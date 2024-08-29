@@ -129,7 +129,7 @@
 				2F11ABBC2BFFBB95000451A4 /* Views */,
 				2F0DA9742BE12F0300979111 /* Models */,
 				2F11ABA92BFFB945000451A4 /* Utilities */,
-				2F11ABC32BFFBF0D000451A4 /* Resources */,
+				2F11ABC32BFFBF0D000451A4 /* Preview Content */,
 				2FB533EE2C25E9FD0003FDA7 /* Testing */,
 				2FFD83022C7E510200BE511C /* Archive */,
 			);
@@ -182,12 +182,12 @@
 			path = Views;
 			sourceTree = "<group>";
 		};
-		2F11ABC32BFFBF0D000451A4 /* Resources */ = {
+		2F11ABC32BFFBF0D000451A4 /* Preview Content */ = {
 			isa = PBXGroup;
 			children = (
 				2F0DA96D2BE12EC900979111 /* Preview Assets.xcassets */,
 			);
-			path = Resources;
+			path = "Preview Content";
 			sourceTree = "<group>";
 		};
 		2FB533EE2C25E9FD0003FDA7 /* Testing */ = {
