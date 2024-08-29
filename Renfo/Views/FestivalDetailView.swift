@@ -1,0 +1,474 @@
+import SwiftUI
+import SDWebImageSwiftUI
+
+// MARK: - Festival Detail View
+struct FestivalDetailView: View {
+    @ObservedObject private var favoritesManager = FavoritesManager.shared
+    
+    @State private var scrollOffset: CGFloat = 0
+    @State private var copiedToClipboard = false
+    @State private var isEditing = false
+    @State private var hasMapImage: Bool = false
+    @State private var hasCampImage: Bool = false
+    
+    let festival: Festival
+    
+    var body: some View {
+        VStack {
+            List {
+                detailsSection
+                addressSection
+                resourcesSection
+                socialSection
+                mapSection
+                establishedBanner
+            }
+            .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                return geometry.contentOffset.y
+            } action: { oldValue, newValue in
+                scrollOffset = newValue
+                //                print("Scroll Offset: \(scrollOffset)") // Debugging print statement
+            }
+        }
+        .scrollIndicators(.hidden)
+        .toolbarBackground(.hidden, for: .navigationBar)
+        .navigationBarItems(trailing: HStack {
+            editButton
+            favoriteButton
+        })
+        .safeAreaInset(edge: .top) {
+            headerSection
+        }
+        .edgesIgnoringSafeArea(.top)
+        .overlay {
+            if copiedToClipboard {
+                Text("Copied to Clipboard")
+                    .font(.system(.body, design: .rounded, weight: .semibold))
+                    .padding()
+                    .background(.ultraThinMaterial)
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .padding(.bottom)
+                    .shadow(radius: 5)
+                    .transition(.move(edge: .bottom))
+                    .frame(maxHeight: .infinity, alignment: .bottom)
+            }
+        }
+        .onAppear {
+            checkImageAvailability()
+        }
+    }
+    
+    // MARK: - Function to check image availability
+    private func checkImageAvailability() {
+        // Check if the map image exists
+        if let mapURL = imageURL(for: festival, type: .map) {
+            imageExists(at: mapURL) { exists in
+                DispatchQueue.main.async {
+                    self.hasMapImage = exists
+                }
+            }
+        }
+
+        // Check if the camp image exists
+        if let campURL = imageURL(for: festival, type: .camp) {
+            imageExists(at: campURL) { exists in
+                DispatchQueue.main.async {
+                    self.hasCampImage = exists
+                }
+            }
+        }
+    }
+    
+    // MARK: - Map Background - TESTING
+    private var mapBackground: some View {
+        Section {
+            if let latitude = festival.latitude, let longitude = festival.longitude {
+                MapSnapshot(latitude: latitude, longitude: longitude)
+            }
+        }
+    }
+    
+    // MARK: - Navigation Bar Buttons
+    // Favorite Button
+    private var favoriteButton: some View {
+        ColoredButton(systemImage: favoritesManager.isFavorite(festivalID: festival.id) ? "star.fill" : "star", tint: favoritesManager.isFavorite(festivalID: festival.id) ? .yellow : .secondary) {
+            favoritesManager.toggleFavorite(for: festival.id)
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        }
+    }
+    
+    // Edit Button
+    private var editButton: some View {
+        ColoredButton(systemImage: isEditing ? "xmark" : "pencil", tint: isEditing ? .red : .secondary) {
+            isEditing.toggle()
+        }
+    }
+    
+    // MARK: - Header Section
+    private var headerSection: some View {
+        VStack {
+            Group {
+                LogoImage(festival: festival)
+                .frame(
+                    width: 200 + (40 - 200) * ((min(max(scrollOffset, -419), -220) + 419) / 199),
+                    height: 200 + (40 - 200) * ((min(max(scrollOffset, -419), -220) + 419) / 199)
+                )
+                .clipShape(Circle())
+            }
+            .frame(height: 200, alignment: .bottom)
+            
+            Group {
+                Text(festival.name)
+                    .foregroundColor(.white)
+                    .fontDesign(.rounded)
+                    .fontWeight(.bold)
+                    .font(.system(size: 20 + (15 - 20) * ((min(max(scrollOffset, -419), -220) + 419) / 199)))
+                    .minimumScaleFactor(0.5) // Allows text to scale down
+                    .lineLimit(1) // Ensures text stays on one line
+            }
+            .frame(height: 30)
+            
+            headerButtons
+        }
+        .padding(.horizontal)
+        .padding(.bottom)
+        .padding(.top, 95)
+//        .background(mapBackground
+//            .overlay(.ultraThinMaterial)
+//        )
+        .background(MeshgradientAnimation()
+            .overlay(.ultraThinMaterial)
+        )
+//        .background(Image(uiImage: viewModel.logoImage ?? UIImage())
+//            .resizable()
+//            .scaledToFit()
+//            .blur(radius: 50)
+//            .overlay(.ultraThinMaterial)
+//        )
+//        .background(RadialGradient(gradient: Gradient(colors: [.orange, .red]), center: .center, startRadius: 100, endRadius: 300)
+//        )
+//        .background(LinearGradient(colors: [.green.opacity(0.3), .blue.opacity(0.5)], startPoint: .top, endPoint: .bottom)
+//            .overlay(.ultraThinMaterial)
+//        )
+//        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(
+            Rectangle()
+                .stroke(.ultraThinMaterial, lineWidth: 1)
+        )
+        .offset(y: min(0, max(-420 - scrollOffset, -200)))
+    }
+    
+    // MARK: - Header Buttons
+    private var headerButtons: some View {
+        HStack {
+            // Call
+            Button(action: {
+                if let phoneNumber = festival.phone {
+                    let telScheme = "tel://"
+                    let formattedNumber = phoneNumber.replacingOccurrences(of: "-", with: "")
+                    if let url = URL(string: "\(telScheme)\(formattedNumber)") {
+                        UIApplication.shared.open(url)
+                    }
+                }
+            }) {
+                VStack {
+                    Image(systemName: "phone.fill")
+                        .resizable()
+                        .aspectRatio(contentMode: .fit)
+                        .padding(.vertical, 2)
+                    Text("Call")
+                        .font(.caption2)
+                        .fontWeight(.semibold)
+                        .fontDesign(.rounded)
+                }
+                .frame(height: 40)
+                .frame(maxWidth: .infinity)
+                .foregroundColor(.white)
+            }
+            .buttonStyle(.bordered)
+
+            // Mail
+            Button(action: {
+                let email = festival.email
+                let mailto = "mailto:\(String(describing: email))"
+                if let url = URL(string: mailto) {
+                    UIApplication.shared.open(url)
+                }
+            }) {
+                VStack {
+                    Image(systemName: "envelope.fill")
+                        .resizable()
+                        .aspectRatio(contentMode: .fit)
+                        .padding(.vertical, 3)
+                    Text("Mail")
+                        .font(.caption2)
+                        .fontWeight(.semibold)
+                        .fontDesign(.rounded)
+                }
+                .frame(height: 40)
+                .frame(maxWidth: .infinity)
+                .foregroundColor(.white)
+            }
+            .buttonStyle(.bordered)
+
+            // Directions
+            Button(action: {
+                if let latitude = festival.latitude, let longitude = festival.longitude {
+                    let url = URL(string: "http://maps.apple.com/?q=\(latitude),\(longitude)")!
+                    if UIApplication.shared.canOpenURL(url) {
+                        UIApplication.shared.open(url)
+                    } else {
+                        print("Can't open Apple Maps.")
+                    }
+                } else {
+                    print("Coordinates not found.")
+                }
+            }) {
+                VStack {
+                    Image(systemName: "arrow.triangle.turn.up.right.circle.fill")
+                        .resizable()
+                        .aspectRatio(contentMode: .fit)
+                        .padding(.vertical, 1)
+                    Text("Directions")
+                        .font(.caption2)
+                        .fontWeight(.semibold)
+                        .fontDesign(.rounded)
+                }
+                .frame(height: 40)
+                .frame(maxWidth: .infinity)
+                .foregroundColor(.white)
+            }
+            .buttonStyle(.bordered)
+
+            // Website
+            Button(action: {
+                let website = festival.website
+                if let url = URL(string: website!) {
+                    UIApplication.shared.open(url)
+                }
+            }) {
+                VStack {
+                    Image(systemName: "safari.fill")
+                        .resizable()
+                        .aspectRatio(contentMode: .fit)
+                        .padding(.vertical, 1)
+                    Text("Website")
+                        .font(.caption2)
+                        .fontWeight(.semibold)
+                        .fontDesign(.rounded)
+                }
+                .frame(height: 40)
+                .frame(maxWidth: .infinity)
+                .foregroundColor(.white)
+            }
+            .buttonStyle(.bordered)
+        }
+    }
+    
+    // MARK: - Details Section
+    private var detailsSection: some View {
+        Section(header: Text("Details")) {
+            let startDate = festival.dateBeginDate!.formatted(date: .abbreviated, time: .omitted)
+            let endDate = festival.dateEndDate!.formatted(date: .abbreviated, time: .omitted)
+            let startTime = festival.timeBeginDate!.formatted(date: .omitted, time: .shortened)
+            let endTime = festival.timeEndDate!.formatted(date: .omitted, time: .shortened)
+            
+            // Active Dates
+            Label {
+                HStack {
+                    Text("\(startDate) - \(endDate)")
+                        .font(.body)
+                        .foregroundColor(.primary)
+                    Spacer()
+                    ActiveIndicator(startDate: festival.dateBeginDate!,
+                                     endDate: festival.dateEndDate!)
+                }
+            } icon: {
+                Image(systemName: "calendar")
+                    .foregroundColor(nil)
+            }
+            
+            // Active Times
+            Label {
+                Text("\(startTime) - \(endTime)")
+                    .font(.body)
+                    .foregroundColor(.primary)
+            } icon: {
+                Image(systemName: "clock")
+                    .foregroundColor(nil)
+            }
+        }
+    }
+    
+    // MARK: - Address Section
+    private var addressSection: some View {
+        Section {
+            // Address
+            HStack {
+                Label {
+                    Text(festival.address!)
+                        .font(.body)
+                        .foregroundColor(.primary)
+                } icon: {
+                    Image(systemName: "")
+                        .foregroundColor(nil)
+                }
+                Spacer()
+            }
+            
+            // City, State, ZIP
+            HStack {
+                Label {
+                    Text("\(festival.city!), \(festival.state) \(String(festival.zip!))")
+                        .font(.body)
+                        .foregroundColor(.primary)
+                } icon: {
+                    Image(systemName: "location")
+                        .foregroundColor(nil)
+                }
+                Spacer()
+            }
+            
+            // Country
+            HStack {
+                Label {
+                    Text("United States")
+                        .font(.body)
+                        .foregroundColor(.primary)
+                } icon: {
+                    Image(systemName: "")
+                        .foregroundColor(nil)
+                }
+                Spacer()
+            }
+        }
+        .onTapGesture {
+            // Construct the full address
+            let fullAddress = """
+            \(festival.address!)
+            \(festival.city!), \(festival.state) \(festival.zip!)
+            United States
+            """
+//            print(fullAddress)
+            
+            UIPasteboard.general.string = fullAddress
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            
+            withAnimation(.snappy) {
+                copiedToClipboard = true
+            }
+            
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                withAnimation(.snappy) {
+                    copiedToClipboard = false
+                }
+            }
+        }
+    }
+    
+    // MARK: - Resources Section
+    private var resourcesSection: some View {
+        Section(header: Text("Resources")) {
+            // Merchants
+            NavigationLink(destination: MerchantView(festivalID: String(festival.id))) {
+                Label("Merchants", systemImage: "cart")
+            }
+            
+            // Festival Map
+            if hasMapImage {
+                NavigationLink(destination: ImageLoader(festival: festival, type: .map)) {
+                    Label("Festival Map", systemImage: "map")
+                }
+            }
+            
+            // Campground Map
+            if hasCampImage {
+                NavigationLink(destination: ImageLoader(festival: festival, type: .camp)) {
+                    Label("Campground Map", systemImage: "map.circle")
+                }
+            }
+            
+            // Tickets
+            if let ticketsURL = festival.tickets, !ticketsURL.isEmpty {
+                URLButtonInApp(label: "Tickets", systemImage: "ticket", urlString: ticketsURL)
+            }
+            
+            // Lost & Found
+            if let lostAndFoundURL = festival.lostAndFound, !lostAndFoundURL.isEmpty {
+                URLButtonInApp(label: "Lost & Found", systemImage: "questionmark.app", urlString: lostAndFoundURL)
+            }
+        }
+    }
+    
+    // MARK: - Social Section
+    private var socialSection: some View {
+        Section(header: Text("Social")) {
+            // Facebook
+            if let facebookHandle = festival.facebook, !facebookHandle.isEmpty {
+                SocialButton(label: "Facebook", image: Image("facebook"), handle: facebookHandle, urlString: "https://www.facebook.com/\(facebookHandle)")
+            }
+            
+            // Instagram
+            if let instagramHandle = festival.instagram, !instagramHandle.isEmpty {
+                SocialButton(label: "Instagram", image: Image("instagram"), handle: instagramHandle, urlString: "https://www.instagram.com/\(instagramHandle)")
+            }
+            
+            // X
+            if let xHandle = festival.x, !xHandle.isEmpty {
+                SocialButton(label: "X", image: Image("x"), handle: xHandle, urlString: "https://www.x.com/\(xHandle)")
+            }
+            
+            // YouTube
+            if let youtubeHandle = festival.youtube, !youtubeHandle.isEmpty {
+                SocialButton(label: "YouTube", image: Image("youtube"), handle: youtubeHandle, urlString: "https://www.youtube.com/\(youtubeHandle)")
+            }
+        }
+    }
+    
+    // MARK: - Map Section
+    private var mapSection: some View {
+        Section {
+            if let latitude = festival.latitude, let longitude = festival.longitude {
+                MapSnapshot(latitude: latitude, longitude: longitude)
+                    .frame(height: 150)
+                    .listRowInsets(EdgeInsets())
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .stroke(.ultraThinMaterial, lineWidth: 1)
+                    )
+            } else {
+                Text("Location not available")
+                    .frame(height: 150)
+                    .listRowInsets(EdgeInsets())
+            }
+        }
+    }
+    
+    // MARK: - Established Banner
+    private var establishedBanner: some View {
+        Group {
+            if let establishedYear = festival.established {
+                HStack {
+                    Spacer()
+                    Image(systemName: "laurel.leading")
+                        .font(.system(size: 30))
+                    Text("Est. \(String(establishedYear))")
+                    Image(systemName: "laurel.trailing")
+                        .font(.system(size: 30))
+                    Spacer()
+                }
+                .foregroundStyle(.secondary)
+                .fontWeight(.bold)
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+            }
+        }
+    }
+}
+
+// MARK: - Preview Provider
+#Preview {
+    NavigationStack {
+        FestivalDetailView(festival: .sample)
+    }
+}

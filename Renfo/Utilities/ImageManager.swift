@@ -1,0 +1,135 @@
+import Foundation
+import SDWebImageSwiftUI
+import SwiftUI
+
+// Define the different image types
+enum ImageType {
+    case logo
+    case map
+    case camp
+    
+    var suffix: String {
+        switch self {
+        case .logo:
+            return "-logo"
+        case .map:
+            return "-map"
+        case .camp:
+            return "-camp"
+        }
+    }
+}
+
+// Function to generate the URL based on the festival and image type
+func imageURL(for festival: Festival, type: ImageType) -> URL? {
+    let imagePath = "\(festival.state.lowercased())-\(festival.abbreviation.lowercased())\(type.suffix).png"
+    let publicURLString = "https://wtfywbnkrfqnktljvfcj.supabase.co/storage/v1/object/public/assets/\(imagePath)"
+//    print(publicURLString)
+    return URL(string: publicURLString)
+}
+
+// Helper function to check image existence
+func imageExists(at url: URL, completion: @escaping (Bool) -> Void) {
+    var request = URLRequest(url: url)
+    request.httpMethod = "HEAD" // Use HEAD to check headers only, not to download the image
+
+    URLSession.shared.dataTask(with: request) { (_, response, error) in
+        if let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 {
+            completion(true) // Image exists
+        } else {
+            completion(false) // Image does not exist
+        }
+    }.resume()
+}
+
+// Retrieve the image using SDWebImageSwiftUI
+struct ImageLoader: View {
+    let festival: Festival
+    let type: ImageType
+
+    var body: some View {
+        let url = imageURL(for: festival, type: type)
+        
+        WebImage(url: url) { image in
+            image.resizable()
+        } placeholder: {
+            Image(systemName: "crown.fill")
+                .resizable()
+                .opacity(0.1)
+        }
+        .scaledToFit()
+    }
+}
+
+// Retrieve the logo image using SDWebImageSwiftUI
+struct LogoImage: View {
+    let festival: Festival
+    
+    var body: some View {
+        let url = imageURL(for: festival, type: .logo)
+        
+        WebImage(url: url) { image in
+            image.resizable()
+                .scaledToFit()
+        } placeholder: {
+            Image(systemName: "crown.fill")
+                .resizable()
+                .scaledToFit()
+                .padding(4)
+                .opacity(0.1)
+        }
+    }
+}
+
+// MARK: - Image Prefetching
+// Image Prefetching class
+//final class ImagePrefetcher {
+//    static let instance = ImagePrefetcher()
+//    private let prefetcher = SDWebImagePrefetcher.shared
+//
+//    private init() {}
+//
+//    func startPrefetching(urls: [URL]) {
+//        prefetcher.prefetchURLs(urls)
+//    }
+//
+//    func stopPrefetching() {
+//        prefetcher.cancelPrefetching()
+//    }
+//}
+
+// Image prefetching usage example
+//.onAppear {
+//    ImagePrefetcher.instance.startPrefetching(urls:[URL])
+//}
+
+// MARK: - Original SDWebImage Code
+//WebImage(url: viewModel.imageURL(for: festival)) { image in
+//    image.resizable()
+//    
+//} placeholder: {
+//    Image(systemName: "photo.circle.fill")
+//        .resizable()
+//        .opacity(0.1)
+//}
+//.onSuccess { image, data, cacheType in
+//}
+//.indicator(.activity) // Activity Indicator
+//.transition(.fade(duration: 0.5)) // Fade Transition with duration
+//.scaledToFit()
+//.frame(width: 40, height: 40)
+//.clipShape(Circle())
+
+// MARK: - Original Fetch Image Function
+// Function to fetch image from Supabase Storage using a public URL
+//func fetchImage(path: String) async throws -> UIImage? {
+//    // Construct the public URL directly
+//    let publicURL = "https://wtfywbnkrfqnktljvfcj.supabase.co/storage/v1/object/public/assets/\(path)"
+//
+//    // Use the public URL to download the image data
+//    if let url = URL(string: publicURL) {
+//        let (data, _) = try await URLSession.shared.data(from: url)
+//        return UIImage(data: data)
+//    }
+//    return nil
+//}
