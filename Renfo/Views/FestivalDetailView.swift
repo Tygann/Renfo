@@ -268,34 +268,45 @@ struct FestivalDetailView: View {
     // MARK: - Details Section
     private var detailsSection: some View {
         Section(header: Text("Details")) {
-            let startDate = festival.dateBeginDate!.formatted(date: .abbreviated, time: .omitted)
-            let endDate = festival.dateEndDate!.formatted(date: .abbreviated, time: .omitted)
-            let startTime = festival.timeBeginDate!.formatted(date: .omitted, time: .shortened)
-            let endTime = festival.timeEndDate!.formatted(date: .omitted, time: .shortened)
-            
-            // Active Dates
-            Label {
-                HStack {
-                    Text("\(startDate) - \(endDate)")
+            if festival.discontinued == false {
+                let startDate = festival.dateBeginDate!.formatted(date: .abbreviated, time: .omitted)
+                let endDate = festival.dateEndDate!.formatted(date: .abbreviated, time: .omitted)
+                let startTime = festival.timeBeginDate!.formatted(date: .omitted, time: .shortened)
+                let endTime = festival.timeEndDate!.formatted(date: .omitted, time: .shortened)
+                
+                // Active Dates
+                Label {
+                    HStack {
+                        Text("\(startDate) - \(endDate)")
+                            .font(.body)
+                            .foregroundColor(.primary)
+                        Spacer()
+                        ActiveIndicator(startDate: festival.dateBeginDate!,
+                                        endDate: festival.dateEndDate!)
+                    }
+                } icon: {
+                    Image(systemName: "calendar")
+                        .foregroundColor(nil)
+                }
+                
+                // Active Times
+                Label {
+                    Text("\(startTime) - \(endTime)")
                         .font(.body)
                         .foregroundColor(.primary)
-                    Spacer()
-                    ActiveIndicator(startDate: festival.dateBeginDate!,
-                                     endDate: festival.dateEndDate!)
+                } icon: {
+                    Image(systemName: "clock")
+                        .foregroundColor(nil)
                 }
-            } icon: {
-                Image(systemName: "calendar")
-                    .foregroundColor(nil)
-            }
-            
-            // Active Times
-            Label {
-                Text("\(startTime) - \(endTime)")
-                    .font(.body)
-                    .foregroundColor(.primary)
-            } icon: {
-                Image(systemName: "clock")
-                    .foregroundColor(nil)
+            } else {
+                // Discontinued Indicator
+                Label {
+                    Text("Discontinued")
+                } icon: {
+                    Image(systemName: "circle.slash")
+                }
+                .foregroundColor(.red)
+                .fontWeight(.semibold)
             }
         }
     }

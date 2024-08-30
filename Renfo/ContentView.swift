@@ -27,8 +27,6 @@ struct ContentView: View {
             }
         }
         .accentColor(appColor.color)
-//        .environment(\.font, Font.system(design: .rounded))
-//        .tabViewStyle(.sidebarAdaptable)
     }
 }
 

@@ -300,7 +300,5 @@ struct MapView: View {
 
 // MARK: - Preview Provider
 #Preview {
-    NavigationStack {
-        MapView()
-    }
+    MapView()
 }

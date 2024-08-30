@@ -1,123 +1,153 @@
 import SwiftUI
 
+// MARK: - Settings View
 struct SettingsView: View {
+    // AppStorage properties to store user preferences
     @AppStorage("appTheme") var appTheme: AppTheme = .system
     @AppStorage("selectedIcon") var selectedIcon: AppIcon = .default
     @AppStorage("appColor") var appColor: AppColor = .default
+    
+    // EnvironmentObject for session management
     @EnvironmentObject var sessionStore: SessionStore
+    
+    // State variables for managing UI state
     @State private var isShowingLogin = false
     @State private var isShowingProfile = false
+    @State private var showAlert = false
     
+    // MARK: - View Body
     var body: some View {
         Form {
-            // Profile Header Section
-            Section {
-//                if sessionStore.isUserSignedIn {
-//                    NavigationLink(destination: AccountView()) {
-//                        HStack(spacing: 15) {
-//                            Image(systemName: "person.crop.circle.fill")
-//                                .resizable()
-//                                .frame(width: 60, height: 60)
-//                                .clipShape(Circle())
-//                                .foregroundColor(.gray)
-//                            VStack(alignment: .leading) {
-//                                if let userName = sessionStore.userName { // Display the user's name if available
-//                                    Text(userName) // Now a computed property in SessionStore
-//                                        .font(.headline)
-//                                }
-////                                Text(sessionStore.userEmail) // Ensure this is a computed property in SessionStore
-////                                    .font(.subheadline)
-////                                    .foregroundColor(.gray)
-//                            }
-//                        }
-//                    }
-//                } else {
-//                    NavigationLink(destination: AuthenticationView()) {
-//                        HStack(spacing: 15) {
-//                            Image(systemName: "person.crop.circle.fill") // Directly use the system image
-//                                .resizable() // Make the image resizable
-//                                .scaledToFit() // Scale the image to fit
-//                                .frame(width: 60, height: 60) // Set the frame for the image
-//                                .foregroundColor(.gray) // Set the color for the image
-//                            VStack(alignment: .leading) {
-//                                Text("Guest")
-//                                    .font(.headline)
-//                                Text("Sign in")
-//                                    .foregroundColor(.blue)
-//                            }
-//                        }
-//                    }
-//                }
-            }
-            
-            Section(header: Text("Appearance")) {
-                NavigationLink(value: AppTheme.system) {
-                    Label("App Theme", systemImage: "paintbrush.pointed")
-                }
-                
-                NavigationLink(value: AppColorSelectionView(selectedColor: $appColor)) {
-                    Label("App Color", systemImage: "paintpalette")
-                }
-                
-                NavigationLink(value: AppIconSelectionView(selectedIcon: $selectedIcon)) {
-                    Label("App Icon", systemImage: "app")
-                }
-            }
-            
-            Section(header: Text("Other")) {
-//                NavigationLink(destination: AboutView()) {
-//                    Label("About", systemImage: "info.circle")
-//                }
-                
-                NavigationLink(destination: WishKitView()) {
-                    Label("Feature Requests", systemImage: "lightbulb.max")
-                }
-                
-                
-                NavigationLink(destination: ComingSoonView()) {
-                    Label("Rate App", systemImage: "star")
-                }
-                
-                Button(action: {
-                    let url = URL(string: "https://testflight.apple.com/join/WnvOF5Jg")
-                    let activityVC = UIActivityViewController(activityItems: [url!], applicationActivities: nil)
-                    
-                    if let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene {
-                        windowScene.windows.first?.rootViewController?.present(activityVC, animated: true, completion: nil)
-                    }
-                }) {
-                    Label {
-                        Text("Share App")
-                            .foregroundColor(.primary)
-                    } icon: {
-                        Image(systemName: "square.and.arrow.up")
-                    }
-                }
-                
-//                NavigationLink(destination: BeanBandits()) {
-//                    Label("Bean Bandits", systemImage: "surfboard")
-//                }
-            }
+//            profileHeaderSection
+            appearanceSection
+            otherSettingsSection
         }
         .navigationTitle("Settings")
-        
-        // Define the navigation destination for ThemeSelectionView
-        .navigationDestination(for: AppTheme.self) { theme in
-            ThemeSelectionView(selectedTheme: $appTheme)
+        .overlay(alertOverlay)
+    }
+    
+//    // MARK: - Profile Header Section
+//    private var profileHeaderSection: some View {
+//        Section {
+//            if sessionStore.isUserSignedIn {
+//                NavigationLink(destination: AccountView()) {
+//                    userProfileView(userName: sessionStore.userName, isGuest: false)
+//                }
+//            } else {
+//                NavigationLink(destination: AuthenticationView()) {
+//                    userProfileView(userName: "Guest", isGuest: true)
+//                }
+//            }
+//        }
+//    }
+//
+//    // MARK: - User Profile View
+//    @ViewBuilder
+//    private func userProfileView(userName: String?, isGuest: Bool) -> some View {
+//        HStack(spacing: 15) {
+//            Image(systemName: "person.crop.circle.fill")
+//                .resizable()
+//                .frame(width: 60, height: 60)
+//                .clipShape(Circle())
+//                .foregroundColor(.gray)
+//            VStack(alignment: .leading) {
+//                Text(userName ?? "Guest")
+//                    .font(.headline)
+//                if isGuest {
+//                    Text("Sign in")
+//                        .foregroundColor(.blue)
+//                }
+//            }
+//        }
+//    }
+    
+    // MARK: - Appearance Settings Section
+    private var appearanceSection: some View {
+        Section(header: Text("Appearance")) {
+            NavigationLink(destination: AppThemeSelectionView(selectedTheme: $appTheme)) {
+                Label("App Theme", systemImage: "paintbrush.pointed")
+            }
+
+            NavigationLink(destination: AppColorSelectionView(selectedColor: $appColor)) {
+                Label("App Color", systemImage: "paintpalette")
+            }
+
+            NavigationLink(destination: AppIconSelectionView(selectedIcon: $selectedIcon)) {
+                Label("App Icon", systemImage: "app")
+            }
         }
+    }
         
-        // Define the navigation destination for AppColorSelectionView
-        .navigationDestination(for: AppColorSelectionView.self) { appColorSelectionView in
-            appColorSelectionView
+    // MARK: - Other Settings Section
+    private var otherSettingsSection: some View {
+        Section(header: Text("Other")) {
+            NavigationLink(destination: AboutView()) {
+                Label("About", systemImage: "info.circle")
+            }
+            
+            NavigationLink(destination: WishKitView()) {
+                Label("Feature Requests", systemImage: "lightbulb.max")
+            }
+            
+            // Rate App Button
+            Button(action: {
+                withAnimation(.snappy) {
+                    showAlert = true
+                }
+                
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                    withAnimation(.snappy) {
+                        showAlert = false
+                    }
+                }
+            }) {
+                Label {
+                    Text("Rate App")
+                        .foregroundColor(.primary)
+                } icon: {
+                    Image(systemName: "star")
+                }
+            }
+            
+            // Share App Button
+            Button(action: {
+                let url = URL(string: "https://testflight.apple.com/join/WnvOF5Jg")
+                let activityVC = UIActivityViewController(activityItems: [url!], applicationActivities: nil)
+                
+                if let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene {
+                    windowScene.windows.first?.rootViewController?.present(activityVC, animated: true, completion: nil)
+                }
+            }) {
+                Label {
+                    Text("Share App")
+                        .foregroundColor(.primary)
+                } icon: {
+                    Image(systemName: "square.and.arrow.up")
+                }
+            }
         }
-        // Define the navigation destination for AppIconSelectionView
-        .navigationDestination(for: AppIconSelectionView.self) { appIconSelectionView in
-            appIconSelectionView
+    }
+    
+    // MARK: - Alert Overlay
+    private var alertOverlay: some View {
+        Group {
+            if showAlert {
+                Text("Coming Soon")
+                    .font(.system(.body, design: .rounded, weight: .semibold))
+                    .padding()
+                    .background(.ultraThinMaterial)
+                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                    .padding(.bottom)
+                    .shadow(radius: 5)
+                    .transition(.move(edge: .bottom))
+                    .frame(maxHeight: .infinity, alignment: .bottom)
+            }
         }
     }
 }
 
-struct ThemeSelectionView: View {
+// MARK: - App Theme Selection View
+struct AppThemeSelectionView: View {
     @Binding var selectedTheme: AppTheme // This binds to the appTheme in SettingsView
     
     var body: some View {
@@ -142,31 +172,18 @@ struct ThemeSelectionView: View {
     }
     
     // Function to return the corresponding system image name for each theme
-    func iconForTheme(_ theme: AppTheme) -> String {
+    private func iconForTheme(_ theme: AppTheme) -> String {
         switch theme {
-        case .system:
-            return "gear"
-        case .light:
-            return "sun.max"
-        case .dark:
-            return "moon"
+        case .system: return "gear"
+        case .light: return "sun.max"
+        case .dark: return "moon"
         }
     }
 }
 
-// Add a new view for AppColor selection
+// MARK: - App Color Selection View
 struct AppColorSelectionView: View, Hashable, Equatable {
     @Binding var selectedColor: AppColor // This binds to the appColor in SettingsView
-    
-    // Implement the hash function
-    func hash(into hasher: inout Hasher) {
-        hasher.combine(selectedColor)
-    }
-    
-    // Equatable conformance
-    static func == (lhs: AppColorSelectionView, rhs: AppColorSelectionView) -> Bool {
-        lhs.selectedColor == rhs.selectedColor
-    }
     
     var body: some View {
         List {
@@ -191,35 +208,21 @@ struct AppColorSelectionView: View, Hashable, Equatable {
         }
         .navigationBarTitle("App Color", displayMode: .inline)
     }
+    
+    // Implement the hash function
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(selectedColor)
+    }
+    
+    // Equatable conformance
+    static func == (lhs: AppColorSelectionView, rhs: AppColorSelectionView) -> Bool {
+        lhs.selectedColor == rhs.selectedColor
+    }
 }
 
-// Define a new view for App Icon selection
+// MARK: - App Icon Selection View
 struct AppIconSelectionView: View, Hashable {
     @Binding var selectedIcon: AppIcon
-    
-    // Implement the hash function for Hashable conformance
-    func hash(into hasher: inout Hasher) {
-        hasher.combine(selectedIcon)
-    }
-    
-    // Implement the equality function for Hashable conformance
-    static func == (lhs: AppIconSelectionView, rhs: AppIconSelectionView) -> Bool {
-        lhs.selectedIcon == rhs.selectedIcon
-    }
-    
-    func changeAppIcon(to iconName: String?) {
-        guard UIApplication.shared.supportsAlternateIcons else {
-            return
-        }
-
-        UIApplication.shared.setAlternateIconName(iconName) { error in
-            if let error = error {
-                print(error.localizedDescription)
-            } else {
-                print("App icon changed successfully!")
-            }
-        }
-    }
     
     var body: some View {
         List {
@@ -251,11 +254,27 @@ struct AppIconSelectionView: View, Hashable {
         }
         .navigationBarTitle("App Icons", displayMode: .inline)
     }
-}
-
-struct ComingSoonView: View {
-    var body: some View {
-        Text("Coming Soon")
+    
+    private func changeAppIcon(to iconName: String?) {
+        guard UIApplication.shared.supportsAlternateIcons else { return }
+        
+        UIApplication.shared.setAlternateIconName(iconName) { error in
+            if let error = error {
+                print(error.localizedDescription)
+            } else {
+                print("App icon changed successfully!")
+            }
+        }
+    }
+    
+    // Implement the hash function for Hashable conformance
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(selectedIcon)
+    }
+    
+    // Implement the equality function for Hashable conformance
+    static func == (lhs: AppIconSelectionView, rhs: AppIconSelectionView) -> Bool {
+        lhs.selectedIcon == rhs.selectedIcon
     }
 }
 
