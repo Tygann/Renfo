@@ -6,10 +6,11 @@ struct FestivalDetailView: View {
     @ObservedObject private var favoritesManager = FavoritesManager.shared
     
     @State private var scrollOffset: CGFloat = 0
-    @State private var copiedToClipboard = false
+    @State private var showAlert = false
     @State private var isEditing = false
     @State private var hasMapImage: Bool = false
     @State private var hasCampImage: Bool = false
+    @State private var animateGradient: Bool = false
     
     let festival: Festival
     
@@ -22,18 +23,19 @@ struct FestivalDetailView: View {
                 socialSection
                 mapSection
                 establishedBanner
+                lastUpdated
             }
             .onScrollGeometryChange(for: CGFloat.self) { geometry in
                 return geometry.contentOffset.y
             } action: { oldValue, newValue in
                 scrollOffset = newValue
-                //                print("Scroll Offset: \(scrollOffset)") // Debugging print statement
+//                print("Scroll Offset: \(scrollOffset)") // Debugging print statement
             }
         }
         .scrollIndicators(.hidden)
         .toolbarBackground(.hidden, for: .navigationBar)
         .navigationBarItems(trailing: HStack {
-            editButton
+//            editButton
             favoriteButton
         })
         .safeAreaInset(edge: .top) {
@@ -41,16 +43,8 @@ struct FestivalDetailView: View {
         }
         .edgesIgnoringSafeArea(.top)
         .overlay {
-            if copiedToClipboard {
-                Text("Copied to Clipboard")
-                    .font(.system(.body, design: .rounded, weight: .semibold))
-                    .padding()
-                    .background(.ultraThinMaterial)
-                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .padding(.bottom)
-                    .shadow(radius: 5)
-                    .transition(.move(edge: .bottom))
-                    .frame(maxHeight: .infinity, alignment: .bottom)
+            if showAlert {
+                AlertOverlay(message: "Copied to Clipboard")
             }
         }
         .onAppear {
@@ -133,11 +127,20 @@ struct FestivalDetailView: View {
         .padding(.horizontal)
         .padding(.bottom)
         .padding(.top, 95)
+//        .background {
+//            LinearGradient(colors: [.orange, .cyan], startPoint: .topLeading, endPoint: .bottomTrailing)
+//                .hueRotation(.degrees(animateGradient ? 45 : 0))
+//                .onAppear {
+//                    withAnimation(.easeInOut(duration: 3).repeatForever(autoreverses: true)) {
+//                        animateGradient.toggle()
+//                    }
+//                }
+//        }
 //        .background(mapBackground
 //            .overlay(.ultraThinMaterial)
 //        )
         .background(MeshgradientAnimation()
-            .overlay(.ultraThinMaterial)
+//            .overlay(.ultraThinMaterial)
         )
 //        .background(Image(uiImage: viewModel.logoImage ?? UIImage())
 //            .resizable()
@@ -314,66 +317,49 @@ struct FestivalDetailView: View {
     // MARK: - Address Section
     private var addressSection: some View {
         Section {
-            // Address
-            HStack {
-                Label {
-                    Text(festival.address!)
-                        .font(.body)
-                        .foregroundColor(.primary)
-                } icon: {
-                    Image(systemName: "")
-                        .foregroundColor(nil)
+            Button(action: {
+                // Construct the full address
+                let fullAddress = """
+                 \(festival.address!)
+                 \(festival.city!), \(festival.state) \(festival.zip!)
+                 United States
+                 """
+//                print(fullAddress)
+                
+                UIPasteboard.general.string = fullAddress
+                
+                if showAlert == false {
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    
+                    withAnimation(.snappy) {
+                        showAlert = true
+                    }
+                    
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                        withAnimation(.snappy) {
+                            showAlert = false
+                        }
+                    }
                 }
-                Spacer()
-            }
-            
-            // City, State, ZIP
-            HStack {
+            }) {
                 Label {
-                    Text("\(festival.city!), \(festival.state) \(String(festival.zip!))")
-                        .font(.body)
-                        .foregroundColor(.primary)
+                    VStack(alignment: .leading) {
+                        // Address
+                        Text(festival.address!)
+                        Divider()
+                        // City, State, ZIP
+                        Text("\(festival.city!), \(festival.state) \(String(festival.zip!))")
+                        Divider()
+                        // Country
+                        Text("United States")
+                    }
+                    .foregroundColor(.primary)
                 } icon: {
                     Image(systemName: "location")
                         .foregroundColor(nil)
                 }
-                Spacer()
             }
-            
-            // Country
-            HStack {
-                Label {
-                    Text("United States")
-                        .font(.body)
-                        .foregroundColor(.primary)
-                } icon: {
-                    Image(systemName: "")
-                        .foregroundColor(nil)
-                }
-                Spacer()
-            }
-        }
-        .onTapGesture {
-            // Construct the full address
-            let fullAddress = """
-            \(festival.address!)
-            \(festival.city!), \(festival.state) \(festival.zip!)
-            United States
-            """
-//            print(fullAddress)
-            
-            UIPasteboard.general.string = fullAddress
-            UIImpactFeedbackGenerator(style: .light).impactOccurred()
-            
-            withAnimation(.snappy) {
-                copiedToClipboard = true
-            }
-            
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-                withAnimation(.snappy) {
-                    copiedToClipboard = false
-                }
-            }
+            .listRowInsets(EdgeInsets(top: 13, leading: 20, bottom: 13, trailing: 0))
         }
     }
     
@@ -381,22 +367,23 @@ struct FestivalDetailView: View {
     private var resourcesSection: some View {
         Section(header: Text("Resources")) {
             // Merchants
-            NavigationLink(destination: MerchantView(festivalID: String(festival.id))) {
+//            NavigationLink(destination: MerchantView(festivalID: String(festival.id))) {
+//                Label("Merchants", systemImage: "cart")
+//            }
+            
+            // Merchants - Coming Soon
+            NavigationLink(destination: ComingSoonView()) {
                 Label("Merchants", systemImage: "cart")
             }
             
             // Festival Map
             if hasMapImage {
-                NavigationLink(destination: ImageLoader(festival: festival, type: .map)) {
-                    Label("Festival Map", systemImage: "map")
-                }
+                ImageButton(festival: festival, type: .map, label: "Festival Map", systemImage: "map")
             }
             
             // Campground Map
             if hasCampImage {
-                NavigationLink(destination: ImageLoader(festival: festival, type: .camp)) {
-                    Label("Campground Map", systemImage: "map.circle")
-                }
+                ImageButton(festival: festival, type: .camp, label: "Campground Map", systemImage: "map.circle")
             }
             
             // Tickets
@@ -413,6 +400,10 @@ struct FestivalDetailView: View {
     
     // MARK: - Social Section
     private var socialSection: some View {
+//        Section(header: HStack {
+//            Image(systemName: "person.fill")
+//            Text("Social")
+//        }) {
         Section(header: Text("Social")) {
             // Facebook
             if let facebookHandle = festival.facebook, !facebookHandle.isEmpty {
@@ -474,6 +465,19 @@ struct FestivalDetailView: View {
                 .listRowSeparator(.hidden)
             }
         }
+    }
+    
+    // MARK: - Last Updated
+    private var lastUpdated: some View {
+        HStack {
+            let dateModified = festival.modified.formatted(date: .abbreviated, time: .shortened)
+            Spacer()
+            Text("Last Updated: \(dateModified)")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            Spacer()
+        }
+        .listRowBackground(Color.clear)
     }
 }
 

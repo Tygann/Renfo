@@ -7,14 +7,14 @@ struct MeshgradientAnimation: View {
         let colorsA: [Color] = [
 //            Color.yellow.opacity(0.7), Color.yellow.opacity(0.5), Color.yellow.opacity(0.1),
             Color.orange.opacity(0.7), Color.orange.opacity(0.5), Color.orange.opacity(0.1),
-            Color.green.opacity(0.5), Color.green.opacity(0.5), Color.green.opacity(0.5),
-            Color.blue.opacity(0.5), Color.blue.opacity(0.5), Color.blue.opacity(0.5)
+            Color.teal.opacity(0.5), Color.teal.opacity(0.5), Color.teal.opacity(0.5),
+            Color.cyan.opacity(0.5), Color.cyan.opacity(0.5), Color.cyan.opacity(0.5)
         ]
         
         let colorsB: [Color] = [
 //            Color.yellow.opacity(0.7), Color.yellow.opacity(0.7), Color.yellow.opacity(0.7),
             Color.orange.opacity(0.7), Color.orange.opacity(0.7), Color.orange.opacity(0.7),
-            Color.green.opacity(0.1), Color.green.opacity(0.1), Color.green.opacity(0.1),
+            Color.teal.opacity(0.1), Color.teal.opacity(0.1), Color.teal.opacity(0.1),
             Color.cyan.opacity(0.4), Color.cyan.opacity(0.8), Color.cyan.opacity(0.5)
 //            Color.purple.opacity(0.4), Color.purple.opacity(0.8), Color.purple.opacity(0.5)
         ]
@@ -33,9 +33,11 @@ struct MeshgradientAnimation: View {
         )
         .blendMode(.exclusion)
         .ignoresSafeArea()
-        .background(Color.black)
+        .background(.ultraThinMaterial)
+//        .background(Color.black)
         .onAppear {
-            withAnimation(.easeInOut(duration: 5).repeatForever()) {
+            withAnimation(.easeInOut(duration: 4).repeatForever(autoreverses: true)) {
+//            withAnimation(.easeInOut(duration: 4).repeatForever()) {
                 isAnimating.toggle()
             }
         }

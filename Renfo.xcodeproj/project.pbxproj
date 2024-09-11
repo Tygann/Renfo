@@ -16,8 +16,13 @@
 		2F11ABAB2BFFB95D000451A4 /* URLButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F11ABAA2BFFB95D000451A4 /* URLButton.swift */; };
 		2F11ABAD2BFFB968000451A4 /* ImageViewer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F11ABAC2BFFB968000451A4 /* ImageViewer.swift */; };
 		2F11ABB32BFFB988000451A4 /* SafariView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F11ABB22BFFB988000451A4 /* SafariView.swift */; };
+		2F2CAE9D2C82701D005C8E66 /* SwiftUIImageViewer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F2CAE9C2C827013005C8E66 /* SwiftUIImageViewer.swift */; };
+		2F2CAE9F2C874A22005C8E66 /* LoadingCrown.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F2CAE9E2C874A1D005C8E66 /* LoadingCrown.swift */; };
+		2F2CAEA12C878050005C8E66 /* AlertOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F2CAEA02C87804D005C8E66 /* AlertOverlay.swift */; };
 		2F306BF42BEEEE7D000DD792 /* AuthenticationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F306BF32BEEEE7D000DD792 /* AuthenticationView.swift */; };
 		2F306BFD2BF1CA11000DD792 /* AboutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F306BFC2BF1CA11000DD792 /* AboutView.swift */; };
+		2F3494252C8F3A9B005A4690 /* DataManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F3494242C8F3A96005A4690 /* DataManager.swift */; };
+		2F3494272C8F6205005A4690 /* ComingSoonView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F3494262C8F61FD005A4690 /* ComingSoonView.swift */; };
 		2F3FD1B22C2DCE75002899A1 /* Test.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F3FD1B12C2DCE73002899A1 /* Test.swift */; };
 		2F3FD1B62C2DDF1D002899A1 /* ActiveIndicator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F3FD1B52C2DDF15002899A1 /* ActiveIndicator.swift */; };
 		2F481E4F2C359753009BE519 /* AnimatedGradientView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F481E4E2C359748009BE519 /* AnimatedGradientView.swift */; };
@@ -60,8 +65,13 @@
 		2F11ABAA2BFFB95D000451A4 /* URLButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = URLButton.swift; sourceTree = "<group>"; };
 		2F11ABAC2BFFB968000451A4 /* ImageViewer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageViewer.swift; sourceTree = "<group>"; };
 		2F11ABB22BFFB988000451A4 /* SafariView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SafariView.swift; sourceTree = "<group>"; };
+		2F2CAE9C2C827013005C8E66 /* SwiftUIImageViewer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftUIImageViewer.swift; sourceTree = "<group>"; };
+		2F2CAE9E2C874A1D005C8E66 /* LoadingCrown.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoadingCrown.swift; sourceTree = "<group>"; };
+		2F2CAEA02C87804D005C8E66 /* AlertOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlertOverlay.swift; sourceTree = "<group>"; };
 		2F306BF32BEEEE7D000DD792 /* AuthenticationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthenticationView.swift; sourceTree = "<group>"; };
 		2F306BFC2BF1CA11000DD792 /* AboutView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutView.swift; sourceTree = "<group>"; };
+		2F3494242C8F3A96005A4690 /* DataManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DataManager.swift; sourceTree = "<group>"; };
+		2F3494262C8F61FD005A4690 /* ComingSoonView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComingSoonView.swift; sourceTree = "<group>"; };
 		2F3FD1B12C2DCE73002899A1 /* Test.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Test.swift; sourceTree = "<group>"; };
 		2F3FD1B52C2DDF15002899A1 /* ActiveIndicator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActiveIndicator.swift; sourceTree = "<group>"; };
 		2F481E4E2C359748009BE519 /* AnimatedGradientView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnimatedGradientView.swift; sourceTree = "<group>"; };
@@ -143,6 +153,7 @@
 			children = (
 				2F612F5C2C74E13D00E96B51 /* Festival.swift */,
 				2F612F602C7533EA00E96B51 /* Merchant.swift */,
+				2F3494242C8F3A96005A4690 /* DataManager.swift */,
 				2F612F082C73AE7B00E96B51 /* Supabase.swift */,
 			);
 			path = Models;
@@ -151,6 +162,9 @@
 		2F11ABA92BFFB945000451A4 /* Utilities */ = {
 			isa = PBXGroup;
 			children = (
+				2F2CAEA02C87804D005C8E66 /* AlertOverlay.swift */,
+				2F2CAE9E2C874A1D005C8E66 /* LoadingCrown.swift */,
+				2F2CAE9C2C827013005C8E66 /* SwiftUIImageViewer.swift */,
 				2FED452B2C8238B000972633 /* AppSettings.swift */,
 				2FED452D2C823A4E00972633 /* SessionStore.swift */,
 				2FFD83032C7E6C7500BE511C /* FavoritesManager.swift */,
@@ -181,6 +195,7 @@
 				2FF991FA2BE9535E00587C68 /* AccountView.swift */,
 				2F306BFC2BF1CA11000DD792 /* AboutView.swift */,
 				2F7576642C330380004BE1CA /* WishKitView.swift */,
+				2F3494262C8F61FD005A4690 /* ComingSoonView.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -298,8 +313,10 @@
 				2FED452E2C823A5000972633 /* SessionStore.swift in Sources */,
 				2F11ABB32BFFB988000451A4 /* SafariView.swift in Sources */,
 				2FFD83012C7E133700BE511C /* FestivalView.swift in Sources */,
+				2F2CAE9D2C82701D005C8E66 /* SwiftUIImageViewer.swift in Sources */,
 				2F0DA9672BE12EC800979111 /* ContentView.swift in Sources */,
 				2FB642B72BFBBCD4002E8292 /* MerchantView.swift in Sources */,
+				2F2CAEA12C878050005C8E66 /* AlertOverlay.swift in Sources */,
 				2F7576652C330383004BE1CA /* WishKitView.swift in Sources */,
 				2F306BFD2BF1CA11000DD792 /* AboutView.swift in Sources */,
 				2FB3A7652C099049005C9397 /* MapView.swift in Sources */,
@@ -313,6 +330,7 @@
 				2F3FD1B62C2DDF1D002899A1 /* ActiveIndicator.swift in Sources */,
 				2F11ABAB2BFFB95D000451A4 /* URLButton.swift in Sources */,
 				2F0DA97E2BE1305A00979111 /* SettingsView.swift in Sources */,
+				2F2CAE9F2C874A22005C8E66 /* LoadingCrown.swift in Sources */,
 				2FB642B52BFBB897002E8292 /* MerchantDetailView.swift in Sources */,
 				2FB533F62C2654A60003FDA7 /* FestivalDetailView.swift in Sources */,
 				2F306BF42BEEEE7D000DD792 /* AuthenticationView.swift in Sources */,
@@ -322,6 +340,8 @@
 				2FB3A7672C0A3695005C9397 /* LocationManager.swift in Sources */,
 				2F481E512C3598B4009BE519 /* ColoredButton.swift in Sources */,
 				2F3FD1B22C2DCE75002899A1 /* Test.swift in Sources */,
+				2F3494272C8F6205005A4690 /* ComingSoonView.swift in Sources */,
+				2F3494252C8F3A9B005A4690 /* DataManager.swift in Sources */,
 				2FB533EC2C24BAD40003FDA7 /* MeshgradientAnimation.swift in Sources */,
 				2F0DA9652BE12EC800979111 /* RenfoApp.swift in Sources */,
 			);

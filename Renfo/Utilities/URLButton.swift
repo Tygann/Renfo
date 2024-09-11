@@ -53,6 +53,7 @@ struct SocialButton: View {
             HStack {
                 Label {
                     Text(handle)
+                        .foregroundColor(.primary)
                         .lineLimit(1)
 //                        .minimumScaleFactor(0.5)
                 } icon: {
@@ -62,12 +63,12 @@ struct SocialButton: View {
                 Spacer()
                 Image(systemName: "chevron.up")
                     .foregroundStyle(.placeholder)
+                    .foregroundColor(.primary)
                     .fontWeight(.bold)
                     .rotationEffect(.degrees(45))
                     .font(.system(size: 13))
             }
         }
-        .buttonStyle(PlainButtonStyle())
     }
 }
 
@@ -82,12 +83,19 @@ struct URLButtonInApp: View {
         Button(action: {
             self.showingSafariView = true
         }) {
-            HStack {
-                Label(label, systemImage: systemImage)
-                Spacer()
+//            HStack {
+//                Label(label, systemImage: systemImage)
+//                Spacer()
+//            }
+            
+            Label {
+                Text(label)
+                    .foregroundColor(.primary)
+            } icon: {
+                Image(systemName: systemImage)
             }
         }
-        .buttonStyle(PlainButtonStyle())
+//        .buttonStyle(PlainButtonStyle())
         .fullScreenCover(isPresented: $showingSafariView) {
             if let url = URL(string: urlString) {
                 SafariView(url: url)

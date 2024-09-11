@@ -3,6 +3,7 @@ import SwiftUI
 // MARK: - Content View
 struct ContentView: View {
     @AppStorage("appColor") var appColor: AppColor = .default
+    @EnvironmentObject var dataManager: DataManager
 
     // MARK: - View Body
     var body: some View {
@@ -33,4 +34,5 @@ struct ContentView: View {
 // MARK: - Preview Provider
 #Preview {
     ContentView()
+        .environmentObject(DataManager())
 }

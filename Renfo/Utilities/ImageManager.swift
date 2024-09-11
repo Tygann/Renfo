@@ -50,14 +50,11 @@ struct ImageLoader: View {
     var body: some View {
         let url = imageURL(for: festival, type: type)
         
-        WebImage(url: url) { image in
-            image.resizable()
-        } placeholder: {
-            Image(systemName: "crown.fill")
-                .resizable()
-                .opacity(0.1)
-        }
-        .scaledToFit()
+        WebImage(url: url)
+            .resizable()
+            .indicator(.activity)
+//            .indicator(Indicator.progress)
+            .scaledToFit()
     }
 }
 
@@ -77,6 +74,38 @@ struct LogoImage: View {
                 .scaledToFit()
                 .padding(4)
                 .opacity(0.1)
+        }
+    }
+}
+
+// Full screen image viewer button
+struct ImageButton: View {
+    let festival: Festival
+    let type: ImageType
+    let label: String
+    let systemImage: String
+
+    @State private var showImageViewer = false
+
+    var body: some View {
+        Button(action: {
+            self.showImageViewer = true
+        }) {
+            Label {
+                Text(label)
+                    .foregroundColor(.primary)
+            } icon: {
+                Image(systemName: systemImage)
+            }
+        }
+        .fullScreenCover(isPresented: $showImageViewer) {
+            SwiftUIImageViewer(imageView: ImageLoader(festival: festival, type: type))
+                .overlay(alignment: .topTrailing) {
+                    ColoredButton(systemImage: "xmark", tint: .secondary) {
+                        showImageViewer = false
+                    }
+                    .padding(.horizontal)
+                }
         }
     }
 }

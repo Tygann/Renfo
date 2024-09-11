@@ -4,77 +4,89 @@ import MapKit
 
 // MARK: - Map View
 struct MapView: View {
+    // Environment and State Variables
+    @EnvironmentObject var dataManager: DataManager
     @StateObject private var locationManager = LocationManager()
     @State private var position = MapCameraPosition.automatic
     @State private var isHybridStyle = false
-    @State private var festivals: [Festival] = []
     @State private var selectedFestival: Festival?
-    @State private var isSheetPresented: Bool = false
+    @State private var isSheetPresented = false
     @State private var showFestivalPreview = false
     @State private var showSearchBar = true
-    @State private var showSearchList: Bool = false
+    @State private var showSearchList = false
     @State private var searchText = ""
     @State private var isEditing = false
     @FocusState private var isFocused: Bool
 
+    // Observed Objects
+    @ObservedObject private var favoritesManager = FavoritesManager.shared
+    
+    // Computed Properties
+    private var festivals: [Festival] { dataManager.festivals }
+
     // MARK: - View Body
     var body: some View {
         map
-        .safeAreaInset(edge: .top) {
-            Color.clear
-                .frame(height: 0)
-                .background(.ultraThinMaterial)
-        }
-        
-        .sheet(isPresented: $isSheetPresented) {
-            if let festival = selectedFestival {
-                NavigationStack {
-                    FestivalDetailView(festival: festival) // Pass the selected festival to the sheet
-                }
-                .presentationDragIndicator(.visible)
-                .presentationDetents([.fraction(0.99)])
+            .safeAreaInset(edge: .top) {
+                Color.clear
+                    .frame(height: 0)
+                    .background(.ultraThinMaterial)
             }
-        }
-        .onChange(of: selectedFestival) { oldFestival, newFestival in
-            withAnimation(.smooth(duration: 0.1)) {
-//            withAnimation {
-                showSearchBar = newFestival == nil
-                showFestivalPreview = newFestival != nil // Present the sheet when a marker is selected
-            }
-            
-            if newFestival == nil {
-                withAnimation {
-                    position = MapCameraPosition.automatic
+            .sheet(isPresented: $isSheetPresented) {
+                if let festival = selectedFestival {
+                    NavigationStack {
+                        FestivalDetailView(festival: festival) // Pass the selected festival to the sheet
+                    }
+                    .presentationDragIndicator(.visible)
+                    .presentationDetents([.fraction(0.99)])
                 }
             }
-        }
-        .overlay(alignment: .topTrailing) {
-            buttons
-        }
-        .overlay(
-            Group {
-                if let festival = selectedFestival, showFestivalPreview {
-                    festivalPreview(festival: festival, showFestivalPreview: $showFestivalPreview)
-                        .transition(.move(edge: .bottom))
-                        .animation(.spring(), value: showFestivalPreview)
+            .onChange(of: selectedFestival) { oldFestival, newFestival in
+                withAnimation(.smooth(duration: 0.1)) {
+                    //            withAnimation {
+                    showSearchBar = newFestival == nil
+                    showFestivalPreview = newFestival != nil // Present the sheet when a marker is selected
                 }
                 
-                if showSearchBar {
-                    searchSheet
+                if newFestival == nil {
+                    withAnimation {
+                        position = MapCameraPosition.automatic
+                    }
                 }
             }
-        )
+            .overlay(alignment: .topTrailing) {
+                buttons
+            }
+            .overlay(
+                Group {
+                    if let festival = selectedFestival, showFestivalPreview {
+                        festivalPreview(festival: festival, showFestivalPreview: $showFestivalPreview)
+                            .transition(.move(edge: .bottom))
+                            .animation(.spring(), value: showFestivalPreview)
+                    }
+                    
+                    if showSearchBar {
+                        searchSheet
+                    }
+                }
+            )
+            .overlay {
+                if dataManager.isLoading {
+                    LoadingCrown()
+                }
+            }
     }
     
     // MARK: - Map Components
     private var map: some View {
         Map(position: $position, selection: $selectedFestival) {
-                    // ForEach to iterate through festivals and place markers
+            // ForEach to iterate through festivals and place markers
             ForEach(festivals) { festival in
                 if let latitude = festival.latitude, let longitude = festival.longitude {
                     Marker(festival.name, systemImage: "crown.fill", coordinate: CLLocationCoordinate2D(latitude: latitude, longitude: longitude))
                         .tag(festival)
                         .tint(festival.festivalStatus == "Active" ? .green : .red)
+//                        .tint(favoritesManager.isFavorite(festivalID: festival.id) ? .yellow : (festival.festivalStatus == "Active" ? .green : .red))
                 }
             }
             UserAnnotation()
@@ -87,14 +99,14 @@ struct MapView: View {
         .mapFeatureSelectionAccessory(.callout)
         .mapStyle(isHybridStyle ? .hybrid(elevation: .realistic) : .standard)
         .ignoresSafeArea(edges: .all)
-        .task {
-            do {
-                festivals = try await fetchFestivals()
-            } catch {
-                // Handle error (e.g., show an alert)
-                print("Failed to fetch festivals: \(error)")
-            }
-        }
+//        .task {
+//            do {
+//                festivals = try await fetchFestivals()
+//            } catch {
+//                // Handle error (e.g., show an alert)
+//                print("Failed to fetch festivals: \(error)")
+//            }
+//        }
         .mapControls {
             MapCompass()
             MapPitchToggle()
@@ -301,4 +313,5 @@ struct MapView: View {
 // MARK: - Preview Provider
 #Preview {
     MapView()
+        .environmentObject(DataManager())
 }

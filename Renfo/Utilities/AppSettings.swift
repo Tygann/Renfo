@@ -10,7 +10,6 @@ enum AppTheme: String, CaseIterable, Identifiable {
 enum AppIcon: String, CaseIterable {
     case `default` = "AppIcon"
     case chalice = "AppIcon-Chalice"
-    case gold = "AppIcon-Gold"
 
     var displayName: String {
         switch self {
@@ -18,8 +17,6 @@ enum AppIcon: String, CaseIterable {
             return "Default"
         case .chalice:
             return "Chalice"
-        case .gold:
-            return "Gold"
         }
     }
 

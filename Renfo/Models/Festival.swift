@@ -29,7 +29,7 @@ struct Festival: Decodable, Identifiable, Hashable {
     var x: String?
     var youtube: String?
     var status: String?
-    var modified: Date?
+    var modified: Date
     
     // Computed property to convert dateBegin string to Date
     var dateBeginDate: Date? {

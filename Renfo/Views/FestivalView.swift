@@ -2,13 +2,18 @@ import SwiftUI
 
 // MARK: - Festival View
 struct FestivalView: View {
-    @ObservedObject private var favoritesManager = FavoritesManager.shared
-    
-    @State private var festivals: [Festival] = []
+    // Environment and State Variables
+    @EnvironmentObject var dataManager: DataManager
     @State private var groupOption: GroupOption = GroupOption.loadFromUserDefaults()
     @State private var sortOption: SortOption = .name
     @State private var searchText = ""
     @State private var showMailSheet = false
+
+    // Observed Objects
+    @ObservedObject private var favoritesManager = FavoritesManager.shared
+    
+    // Computed Properties
+    private var festivals: [Festival] { dataManager.festivals }
     
     // MARK: - View Body
     var body: some View {
@@ -23,11 +28,14 @@ struct FestivalView: View {
             }
         }
         .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search")
-        .task {
-            do {
-                festivals = try await fetchFestivals()
-            } catch {
-                print("Failed to fetch festivals: \(error)")
+        .overlay {
+            if dataManager.isLoading {
+                ZStack {
+                    // Background dimming to cover the entire screen
+                    Color(UIColor.systemBackground)
+                        .edgesIgnoringSafeArea(.all)
+                    LoadingCrown()
+                }
             }
         }
         .onChange(of: groupOption) { oldValue, newValue in
@@ -58,7 +66,9 @@ struct FestivalView: View {
                         .tint(.yellow)
                     }
                 }
+                
             }
+            
         }
     }
     
@@ -99,7 +109,7 @@ struct FestivalView: View {
             Picker("Group By", selection: $groupOption) {
                 Label("Name", systemImage: "textformat").tag(GroupOption.name)
                 Label("State", systemImage: "map").tag(GroupOption.state)
-                Label("Status", systemImage: "calendar").tag(GroupOption.status)
+                Label("Active", systemImage: "calendar").tag(GroupOption.status)
                 Label("Favorite", systemImage: "star").tag(GroupOption.favorite)
             }
         } label: {
@@ -172,5 +182,6 @@ struct FestivalView: View {
 #Preview {
     NavigationStack {
         FestivalView()
+            .environmentObject(DataManager())
     }
 }

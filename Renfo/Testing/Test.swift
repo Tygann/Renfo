@@ -1,218 +1,291 @@
 import SwiftUI
-import MapKit
+import UIKit
 
-struct Home: View {
-    @State private var cameraPosition: MapCameraPosition = .region(.myRegion)
-    @Namespace private var locationSpace
+@available(iOS 13.0, *)
+public struct ImageViewer2: View {
+    @Binding var viewerShown: Bool
+    @Binding var image: Image
+    @Binding var imageOpt: Image?
+    @State var caption: Text?
+    @State var closeButtonTopRight: Bool?
     
-    @State private var searchText: String = ""
-    @State private var showSearch: Bool = false
-    @State private var searchResults: [MKMapItem] = []
+    var aspectRatio: Binding<CGFloat>?
     
-    @State private var mapSelection: MKMapItem?
+    @State var dragOffset: CGSize = CGSize.zero
+    @State var dragOffsetPredicted: CGSize = CGSize.zero
     
-    @State private var showDetails: Bool = false
-    @State private var lookAroundScene: MKLookAroundScene?
-    
-    @State private var viewingRegion: MKCoordinateRegion?
-    @State private var routeDisplaying: Bool = false
-    @State private var route: MKRoute?
-    
-    @State private var routeDestination: MKMapItem?
-    
-    var body: some View {
-        NavigationStack {
-            Map(position: $cameraPosition, selection: $mapSelection, scope: locationSpace){
-                Annotation("Apple Park", coordinate: .myLocation) {
-                    Image(systemName: "applelogo")
-                        .font(.title3)
-                }
-                .annotationTitles(.hidden)
-                
-                ForEach(searchResults, id: \.self) { mapItem in
-                    if routeDisplaying {
-                        if mapItem == routeDestination {
-                            let placemark = mapItem.placemark
-                            Marker(placemark.name ?? "Place", coordinate: placemark.coordinate)
-                                .tint(Color("lightGreen"))
-                        }
-                    } else {
-                        let placemark = mapItem.placemark
-                        Marker(placemark.name ?? "Place", coordinate: placemark.coordinate)
-                            .tint(Color("lightGreen"))
-                    }
-                }
-                
-                if let route {
-                    MapPolyline(route.polyline)
-                        .stroke(.green, lineWidth: 7)
-                }
-                
-                UserAnnotation()
-            }
-            .onMapCameraChange({ ctx in
-                viewingRegion = ctx.region
-            })
-            .overlay(alignment: .bottomTrailing) {
-                VStack (spacing: 15) {
-                    MapCompass(scope: locationSpace)
-                    MapUserLocationButton(scope: locationSpace)
-//                    MapPitchButton(scope: locationSpace)
-                }
-                .buttonBorderShape(.circle)
-                .padding()
-            }
-            .mapScope(locationSpace)
-            .navigationTitle("Map")
-            .navigationBarTitleDisplayMode(.inline)
-            .searchable(text: $searchText, isPresented: $showSearch)
-            .toolbarBackground(.visible, for: .navigationBar)
-            .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
-            .toolbar(routeDisplaying ? .hidden : .visible, for: .navigationBar)
-            .sheet(isPresented: $showDetails, onDismiss: {
-                withAnimation(.snappy) {
-                    if let boudingRect = route?.polyline.boundingMapRect, routeDisplaying {
-                        cameraPosition = .rect(boudingRect)
-                    }
-                }
-            }) {
-                MapDetails()
-                    .presentationDetents([.height(300)])
-                    .presentationBackgroundInteraction(.enabled(upThrough: .height(300)))
-                    .presentationCornerRadius(25)
-                    .interactiveDismissDisabled(true)
-            }
-            .safeAreaInset(edge: .bottom) {
-                if routeDisplaying {
-                    Button("End Route") {
-                        withAnimation(.snappy) {
-                            routeDisplaying = false
-                            showDetails = true
-                            mapSelection = routeDestination
-                            routeDestination = nil
-                            route = nil
-                            cameraPosition = .region(.myRegion)
-                        }
-                    }.foregroundColor(.white)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 12)
-                        .background(.red.gradient, in: .rect(cornerRadius: 15))
-                        .padding()
-                        .background(.ultraThinMaterial)
-                }
-            }
-        }
-        .onSubmit(of: .search) {
-            Task {
-                guard !searchText.isEmpty else { return }
-                
-                await searchPlaces()
-            }
-        }
-        .onChange(of: showSearch, initial: false) {
-            if !showSearch {
-                searchResults.removeAll(keepingCapacity:  false)
-                showDetails = false
-                
-                withAnimation(.snappy) {
-                    cameraPosition = .region(.myRegion)
-                }
-            }
-        }
-        .onChange(of: mapSelection) { oldValue, newValue in
-            showDetails = newValue != nil
-            fetchLookAroundPreview()
-        }
+    public init(image: Binding<Image>, viewerShown: Binding<Bool>, aspectRatio: Binding<CGFloat>? = nil, caption: Text? = nil, closeButtonTopRight: Bool? = false) {
+        _image = image
+        _viewerShown = viewerShown
+        _imageOpt = .constant(nil)
+        self.aspectRatio = aspectRatio
+        _caption = State(initialValue: caption)
+        _closeButtonTopRight = State(initialValue: closeButtonTopRight)
     }
     
-    func searchPlaces() async {
-        let request = MKLocalSearch.Request()
-        request.naturalLanguageQuery = searchText
-        request.region = viewingRegion ?? .myRegion
-        
-        let results = try? await MKLocalSearch(request: request).start()
-        searchResults = results?.mapItems ?? []
+    public init(image: Binding<Image?>, viewerShown: Binding<Bool>, aspectRatio: Binding<CGFloat>? = nil, caption: Text? = nil, closeButtonTopRight: Bool? = false) {
+        _image = .constant(Image(systemName: ""))
+        _imageOpt = image
+        _viewerShown = viewerShown
+        self.aspectRatio = aspectRatio
+        _caption = State(initialValue: caption)
+        _closeButtonTopRight = State(initialValue: closeButtonTopRight)
     }
     
+    func getImage() -> Image {
+        if(self.imageOpt == nil) {
+            return self.image
+        }
+        else {
+            return self.imageOpt ?? Image(systemName: "questionmark.diamond")
+        }
+    }
+
     @ViewBuilder
-    func MapDetails() -> some View {
-        VStack(spacing: 15) {
-            ZStack {
-                if lookAroundScene == nil {
-                    ContentUnavailableView("No Preview Available", systemImage: "eye.slash")
-                } else {
-                    LookAroundPreview(scene: $lookAroundScene)
-                }
-            }
-            .frame(height: 200)
-            .clipShape(.rect(cornerRadius: 15))
-            .overlay(alignment: .topTrailing) {
-                Button(action: {
-                    showDetails = false
-                    withAnimation(.snappy) {
-                        mapSelection = nil
+    public var body: some View {
+        VStack {
+            if(viewerShown) {
+                ZStack {
+                    VStack {
+                        HStack {
+                            
+                            if self.closeButtonTopRight == true {
+                                Spacer()
+                            }
+                            
+                            Button(action: { self.viewerShown = false }) {
+                                Image(systemName: "xmark")
+                                    .foregroundColor(Color(UIColor.white))
+                                    .font(.system(size: UIFontMetrics.default.scaledValue(for: 24)))
+                            }
+                            
+                            if self.closeButtonTopRight != true {
+                                Spacer()
+                            }
+                        }
+                        
+                        Spacer()
                     }
-                }, label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.title)
-                        .foregroundColor(.black)
-                        .background(.white, in: .circle)
-                })
-                .padding(10)
-            }
-            
-            Button("Get Directions", action: fetchRoute)
-                .foregroundColor(.white)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 12)
-                .background(Color("lightGreen"), in: .rect(cornerRadius: 15))
-        }
-        .padding(15)
-    }
-    
-    func fetchLookAroundPreview() {
-        if let mapSelection {
-            lookAroundScene = nil
-            Task {
-                let request = MKLookAroundSceneRequest(mapItem: mapSelection)
-                lookAroundScene = try? await request.scene
-            }
-        }
-    }
-    
-    func fetchRoute() {
-        if let mapSelection {
-            let request = MKDirections.Request()
-            request.source = .init(placemark: .init(coordinate: .myLocation))
-            request.destination = mapSelection
-            
-            Task {
-                let result = try? await MKDirections(request: request).calculate()
-                route = result?.routes.first
-                
-                routeDestination = mapSelection
-                
-                withAnimation(.snappy) {
-                    routeDisplaying = true
-                    showDetails = false
+                    .padding()
+                    .zIndex(2)
+                    
+                    VStack {
+                        ZStack {
+                            self.getImage()
+                                .resizable()
+                                .aspectRatio(self.aspectRatio?.wrappedValue, contentMode: .fit)
+                                .offset(x: self.dragOffset.width, y: self.dragOffset.height)
+                                .rotationEffect(.init(degrees: Double(self.dragOffset.width / 30)))
+                                .pinchToZoom()
+                            .gesture(DragGesture()
+                                .onChanged { value in
+                                    self.dragOffset = value.translation
+                                    self.dragOffsetPredicted = value.predictedEndTranslation
+                                }
+                                .onEnded { value in
+                                    if((abs(self.dragOffset.height) + abs(self.dragOffset.width) > 570) || ((abs(self.dragOffsetPredicted.height)) / (abs(self.dragOffset.height)) > 3) || ((abs(self.dragOffsetPredicted.width)) / (abs(self.dragOffset.width))) > 3) {
+                                        withAnimation(.spring()) {
+                                            self.dragOffset = self.dragOffsetPredicted
+                                        }
+                                        self.viewerShown = false
+                                        
+                                        return
+                                    }
+                                    withAnimation(.interactiveSpring()) {
+                                        self.dragOffset = .zero
+                                    }
+                                }
+                            )
+                            
+                            if(self.caption != nil) {
+                                VStack {
+                                    Spacer()
+                                    
+                                    VStack {
+                                        Spacer()
+                                        
+                                        HStack {
+                                            Spacer()
+                                            
+                                            self.caption
+                                                .foregroundColor(.white)
+                                                .multilineTextAlignment(.center)
+                                            
+                                            Spacer()
+                                        }
+                                    }
+                                    .padding()
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                }
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            }
+                        }
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Color(red: 0.12, green: 0.12, blue: 0.12, opacity: (1.0 - Double(abs(self.dragOffset.width) + abs(self.dragOffset.height)) / 1000)).edgesIgnoringSafeArea(.all))
+                    .zIndex(1)
+                }
+                .transition(AnyTransition.opacity.animation(.easeInOut(duration: 0.2)))
+                .onAppear() {
+                    self.dragOffset = .zero
+                    self.dragOffsetPredicted = .zero
                 }
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
-#Preview {
-    Home()
+
+class PinchZoomView: UIView {
+
+    weak var delegate: PinchZoomViewDelgate?
+
+    private(set) var scale: CGFloat = 0 {
+        didSet {
+            delegate?.pinchZoomView(self, didChangeScale: scale)
+        }
+    }
+
+    private(set) var anchor: UnitPoint = .center {
+        didSet {
+            delegate?.pinchZoomView(self, didChangeAnchor: anchor)
+        }
+    }
+
+    private(set) var offset: CGSize = .zero {
+        didSet {
+            delegate?.pinchZoomView(self, didChangeOffset: offset)
+        }
+    }
+
+    private(set) var isPinching: Bool = false {
+        didSet {
+            delegate?.pinchZoomView(self, didChangePinching: isPinching)
+        }
+    }
+
+    private var startLocation: CGPoint = .zero
+    private var location: CGPoint = .zero
+    private var numberOfTouches: Int = 0
+
+    init() {
+        super.init(frame: .zero)
+
+        let pinchGesture = UIPinchGestureRecognizer(target: self, action: #selector(pinch(gesture:)))
+        pinchGesture.cancelsTouchesInView = false
+        addGestureRecognizer(pinchGesture)
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError()
+    }
+
+    @objc private func pinch(gesture: UIPinchGestureRecognizer) {
+
+        switch gesture.state {
+        case .began:
+            isPinching = true
+            startLocation = gesture.location(in: self)
+            anchor = UnitPoint(x: startLocation.x / bounds.width, y: startLocation.y / bounds.height)
+            numberOfTouches = gesture.numberOfTouches
+
+        case .changed:
+            if gesture.numberOfTouches != numberOfTouches {
+                // If the number of fingers being used changes, the start location needs to be adjusted to avoid jumping.
+                let newLocation = gesture.location(in: self)
+                let jumpDifference = CGSize(width: newLocation.x - location.x, height: newLocation.y - location.y)
+                startLocation = CGPoint(x: startLocation.x + jumpDifference.width, y: startLocation.y + jumpDifference.height)
+
+                numberOfTouches = gesture.numberOfTouches
+            }
+
+            scale = gesture.scale
+
+            location = gesture.location(in: self)
+            offset = CGSize(width: location.x - startLocation.x, height: location.y - startLocation.y)
+
+        case .ended, .cancelled, .failed:
+            withAnimation(.interactiveSpring()) {
+                isPinching = false
+                scale = 1.0
+                anchor = .center
+                offset = .zero
+            }
+        default:
+            break
+        }
+    }
+
 }
 
-extension CLLocationCoordinate2D {
-    static var myLocation: CLLocationCoordinate2D {
-        return .init(latitude: 37.3346, longitude: -122.0098)
+protocol PinchZoomViewDelgate: AnyObject {
+    func pinchZoomView(_ pinchZoomView: PinchZoomView, didChangePinching isPinching: Bool)
+    func pinchZoomView(_ pinchZoomView: PinchZoomView, didChangeScale scale: CGFloat)
+    func pinchZoomView(_ pinchZoomView: PinchZoomView, didChangeAnchor anchor: UnitPoint)
+    func pinchZoomView(_ pinchZoomView: PinchZoomView, didChangeOffset offset: CGSize)
+}
+
+struct PinchZoom: UIViewRepresentable {
+
+    @Binding var scale: CGFloat
+    @Binding var anchor: UnitPoint
+    @Binding var offset: CGSize
+    @Binding var isPinching: Bool
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(self)
+    }
+
+    func makeUIView(context: Context) -> PinchZoomView {
+        let pinchZoomView = PinchZoomView()
+        pinchZoomView.delegate = context.coordinator
+        return pinchZoomView
+    }
+
+    func updateUIView(_ pageControl: PinchZoomView, context: Context) { }
+
+    class Coordinator: NSObject, PinchZoomViewDelgate {
+        var pinchZoom: PinchZoom
+
+        init(_ pinchZoom: PinchZoom) {
+            self.pinchZoom = pinchZoom
+        }
+
+        func pinchZoomView(_ pinchZoomView: PinchZoomView, didChangePinching isPinching: Bool) {
+            pinchZoom.isPinching = isPinching
+        }
+
+        func pinchZoomView(_ pinchZoomView: PinchZoomView, didChangeScale scale: CGFloat) {
+            pinchZoom.scale = scale
+        }
+
+        func pinchZoomView(_ pinchZoomView: PinchZoomView, didChangeAnchor anchor: UnitPoint) {
+            pinchZoom.anchor = anchor
+        }
+
+        func pinchZoomView(_ pinchZoomView: PinchZoomView, didChangeOffset offset: CGSize) {
+            pinchZoom.offset = offset
+        }
     }
 }
 
-extension MKCoordinateRegion {
-    static var myRegion: MKCoordinateRegion {
-        return .init(center: .myLocation, latitudinalMeters: 10000, longitudinalMeters: 10000)
+struct PinchToZoom: ViewModifier {
+    @State var scale: CGFloat = 1.0
+    @State var anchor: UnitPoint = .center
+    @State var offset: CGSize = .zero
+    @State var isPinching: Bool = false
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(scale, anchor: anchor)
+            .offset(offset)
+            .overlay(PinchZoom(scale: $scale, anchor: $anchor, offset: $offset, isPinching: $isPinching))
+    }
+}
+
+extension View {
+    func pinchToZoom() -> some View {
+        self.modifier(PinchToZoom())
     }
 }

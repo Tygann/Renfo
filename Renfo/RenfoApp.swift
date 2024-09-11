@@ -10,13 +10,14 @@ import SwiftUI
 // MARK: - Main Application Entry Point
 @main
 struct RenfoApp: App {
-    // MARK: - App Storage Properties
+    // App Storage Properties
     @AppStorage("appTheme") private var appTheme: AppTheme = .system
-    @AppStorage("selectedIcon") private var selectedIcon: AppIcon = .default
     @AppStorage("appColor") private var appColor: AppColor = .default
+    @AppStorage("appIcon") private var appIcon: AppIcon = .default
     
-    // MARK: - State Object
+    // State Objects
     @StateObject private var sessionStore = SessionStore()
+    @StateObject private var dataManager = DataManager()
     
     init() {
         // You can initialize any required resources or settings here
@@ -27,6 +28,7 @@ struct RenfoApp: App {
         WindowGroup {
             ContentView()
                 .environmentObject(sessionStore) // Provide sessionStore to the views
+                .environmentObject(dataManager) // Provide dataManager to the views
                 .preferredColorScheme(determineColorScheme(appTheme: appTheme)) // Apply color scheme based on user preference
         }
     }

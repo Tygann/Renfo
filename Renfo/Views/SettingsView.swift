@@ -23,7 +23,11 @@ struct SettingsView: View {
             otherSettingsSection
         }
         .navigationTitle("Settings")
-        .overlay(alertOverlay)
+        .overlay {
+            if showAlert {
+                AlertOverlay(message: "Coming Soon")
+            }
+        }
     }
     
 //    // MARK: - Profile Header Section
@@ -91,13 +95,17 @@ struct SettingsView: View {
             
             // Rate App Button
             Button(action: {
-                withAnimation(.snappy) {
-                    showAlert = true
-                }
-                
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                if showAlert == false {
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    
                     withAnimation(.snappy) {
-                        showAlert = false
+                        showAlert = true
+                    }
+                    
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                        withAnimation(.snappy) {
+                            showAlert = false
+                        }
                     }
                 }
             }) {
@@ -124,23 +132,6 @@ struct SettingsView: View {
                 } icon: {
                     Image(systemName: "square.and.arrow.up")
                 }
-            }
-        }
-    }
-    
-    // MARK: - Alert Overlay
-    private var alertOverlay: some View {
-        Group {
-            if showAlert {
-                Text("Coming Soon")
-                    .font(.system(.body, design: .rounded, weight: .semibold))
-                    .padding()
-                    .background(.ultraThinMaterial)
-                    .clipShape(RoundedRectangle(cornerRadius: 10))
-                    .padding(.bottom)
-                    .shadow(radius: 5)
-                    .transition(.move(edge: .bottom))
-                    .frame(maxHeight: .infinity, alignment: .bottom)
             }
         }
     }
