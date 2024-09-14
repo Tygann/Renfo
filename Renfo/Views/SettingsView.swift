@@ -3,17 +3,18 @@ import SwiftUI
 // MARK: - Settings View
 struct SettingsView: View {
     // AppStorage properties to store user preferences
-    @AppStorage("appTheme") var appTheme: AppTheme = .system
     @AppStorage("selectedIcon") var selectedIcon: AppIcon = .default
     @AppStorage("appColor") var appColor: AppColor = .default
     
     // EnvironmentObject for session management
     @EnvironmentObject var sessionStore: SessionStore
+    @Environment(\.colorScheme) private var scheme
     
     // State variables for managing UI state
     @State private var isShowingLogin = false
     @State private var isShowingProfile = false
     @State private var showAlert = false
+
     
     // MARK: - View Body
     var body: some View {
@@ -28,6 +29,7 @@ struct SettingsView: View {
                 AlertOverlay(message: "Coming Soon")
             }
         }
+
     }
     
 //    // MARK: - Profile Header Section
@@ -68,7 +70,8 @@ struct SettingsView: View {
     // MARK: - Appearance Settings Section
     private var appearanceSection: some View {
         Section(header: Text("Appearance")) {
-            NavigationLink(destination: AppThemeSelectionView(selectedTheme: $appTheme)) {
+            
+            NavigationLink(destination: ThemeChangeView()) {
                 Label("App Theme", systemImage: "paintbrush.pointed")
             }
 
@@ -133,41 +136,6 @@ struct SettingsView: View {
                     Image(systemName: "square.and.arrow.up")
                 }
             }
-        }
-    }
-}
-
-// MARK: - App Theme Selection View
-struct AppThemeSelectionView: View {
-    @Binding var selectedTheme: AppTheme // This binds to the appTheme in SettingsView
-    
-    var body: some View {
-        List {
-            Section(header: Text("App Theme")) {
-                ForEach(AppTheme.allCases) { theme in
-                    HStack {
-                        Label(theme.rawValue, systemImage: iconForTheme(theme))
-                        Spacer()
-                        if theme == selectedTheme {
-                            Image(systemName: "checkmark")
-                        }
-                    }
-                    .contentShape(Rectangle())
-                    .onTapGesture {
-                        selectedTheme = theme
-                    }
-                }
-            }
-        }
-        .navigationBarTitle("App Theme", displayMode: .inline)
-    }
-    
-    // Function to return the corresponding system image name for each theme
-    private func iconForTheme(_ theme: AppTheme) -> String {
-        switch theme {
-        case .system: return "gear"
-        case .light: return "sun.max"
-        case .dark: return "moon"
         }
     }
 }
@@ -274,6 +242,7 @@ struct AppIconSelectionView: View, Hashable {
     NavigationStack {
         SettingsView()
             .environmentObject(SessionStore())
+            .environmentObject(ThemeManager())
     }
 }
 

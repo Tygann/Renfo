@@ -1,4 +1,5 @@
 import SwiftUI
+import MessageUI
 
 // MARK: - Festival View
 struct FestivalView: View {
@@ -7,7 +8,8 @@ struct FestivalView: View {
     @State private var groupOption: GroupOption = GroupOption.loadFromUserDefaults()
     @State private var sortOption: SortOption = .name
     @State private var searchText = ""
-    @State private var showMailSheet = false
+    @State private var showMailView = false
+    @State private var mailResult: Result<MFMailComposeResult, Error>? = nil
 
     // Observed Objects
     @ObservedObject private var favoritesManager = FavoritesManager.shared
@@ -40,6 +42,12 @@ struct FestivalView: View {
         }
         .onChange(of: groupOption) { oldValue, newValue in
             newValue.saveToUserDefaults()
+        }
+        .sheet(isPresented: $showMailView) {
+            MailView(result: self.$mailResult,
+                     recipients: ["support@renfo.com"],
+                     subject: "New Festival Request",
+                     body: "Festival Details:")
         }
     }
     
@@ -90,9 +98,10 @@ struct FestivalView: View {
         HStack {
             Text("Don't see a festival?")
             Button(action: {
-                if MailView.canSendMail {
-                    showMailSheet = true
-                }
+                self.showMailView.toggle()
+//                if MailView.canSendMail {
+//                    showMailSheet = true
+//                }
             }) {
                 Text("Let's add it!")
                     .foregroundColor(.blue)

@@ -1,11 +1,11 @@
 import SwiftUI
 
 // MARK: - Enumerations
-enum AppTheme: String, CaseIterable, Identifiable {
-    case system, light, dark
-    
-    var id: String { self.rawValue }
-}
+//enum AppTheme: String, CaseIterable, Identifiable {
+//    case system, light, dark
+//    
+//    var id: String { self.rawValue }
+//}
 
 enum AppIcon: String, CaseIterable {
     case `default` = "AppIcon"
@@ -63,14 +63,14 @@ enum AppColor: String, CaseIterable, Identifiable, Hashable {
     }
 }
 
-// MARK: - Helper Methods
-func determineColorScheme(appTheme: AppTheme) -> ColorScheme? {
-    switch appTheme {
-    case .light:
-        return .light
-    case .dark:
-        return .dark
-    case .system:
-        return nil
-    }
-}
+//// MARK: - Helper Methods
+//func determineColorScheme(appTheme: AppTheme) -> ColorScheme? {
+//    switch appTheme {
+//    case .light:
+//        return .light
+//    case .dark:
+//        return .dark
+//    case .system:
+//        return nil
+//    }
+//}

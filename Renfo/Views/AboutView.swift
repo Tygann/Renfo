@@ -1,6 +1,11 @@
 import SwiftUI
+import MessageUI
 
 struct AboutView: View {
+    @State private var showMailView = false
+    @State private var mailResult: Result<MFMailComposeResult, Error>? = nil
+//    @State private var isSpinning = false
+    
     var body: some View {
         List {
             // Header
@@ -9,6 +14,17 @@ struct AboutView: View {
                     Image("RenfoLogo") // Replace "appIcon" with the name of your app's icon asset
                         .resizable()
                         .frame(width: 120, height: 120)
+//                        .rotation3DEffect(
+//                            .degrees(isSpinning ? 360 : 0),
+//                            axis: (x: 0.0, y: 1.0, z: 0.0)
+//                        ) // 3D rotation effect for flipping animation
+//                        .animation(
+//                            .linear(duration: 2).repeatForever(autoreverses: false),
+//                            value: isSpinning
+//                        ) // Continuous animation
+//                        .onAppear {
+//                            isSpinning = true // Start the animation when the view appears
+//                        }
                     
                     Text("Renfo")
                         .font(.largeTitle)
@@ -36,7 +52,7 @@ struct AboutView: View {
             // Email Support Button
             Section {
                 Button(action: {
-                    print("Email Support action to be implemented.")
+                    self.showMailView.toggle()
                 }) {
                     Label {
                         Text("Contact Support")
@@ -57,6 +73,12 @@ struct AboutView: View {
             .listRowBackground(Color.clear)
         }
         .navigationBarTitle("About", displayMode: .inline)
+        .sheet(isPresented: $showMailView) {
+            MailView(result: self.$mailResult,
+                     recipients: ["support@renfo.com"],
+                     subject: "Support Request",
+                     body: "Request Details:")
+        }
     }
 }
 

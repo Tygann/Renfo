@@ -11,13 +11,13 @@ import SwiftUI
 @main
 struct RenfoApp: App {
     // App Storage Properties
-    @AppStorage("appTheme") private var appTheme: AppTheme = .system
     @AppStorage("appColor") private var appColor: AppColor = .default
     @AppStorage("appIcon") private var appIcon: AppIcon = .default
     
     // State Objects
     @StateObject private var sessionStore = SessionStore()
     @StateObject private var dataManager = DataManager()
+    @StateObject private var themeManager = ThemeManager()
     
     init() {
         // You can initialize any required resources or settings here
@@ -29,7 +29,11 @@ struct RenfoApp: App {
             ContentView()
                 .environmentObject(sessionStore) // Provide sessionStore to the views
                 .environmentObject(dataManager) // Provide dataManager to the views
-                .preferredColorScheme(determineColorScheme(appTheme: appTheme)) // Apply color scheme based on user preference
+                .environmentObject(themeManager) // Provide ThemeManager to the entire app
+                .onAppear {
+                    themeManager.applyTheme()
+                }
+//                .preferredColorScheme(appTheme.colorScheme) // Apply color scheme based on user preference
         }
     }
 }
