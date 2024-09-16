@@ -3,7 +3,7 @@
 	archiveVersion = 1;
 	classes = {
 	};
-	objectVersion = 73;
+	objectVersion = 77;
 	objects = {
 
 /* Begin PBXBuildFile section */
@@ -291,7 +291,7 @@
 				2F612EFB2C73A99700E96B51 /* XCRemoteSwiftPackageReference "supabase-swift" */,
 				2FD944952C7699B500A183EA /* XCRemoteSwiftPackageReference "SDWebImageSwiftUI" */,
 			);
-			preferredProjectObjectVersion = 73;
+			preferredProjectObjectVersion = 77;
 			productRefGroup = 2F0DA9622BE12EC800979111 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
