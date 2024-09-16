@@ -1,5 +1,5 @@
 import SwiftUI
-import MessageUI
+//import MessageUI
 
 // MARK: - Festival View
 struct FestivalView: View {
@@ -9,7 +9,9 @@ struct FestivalView: View {
     @State private var sortOption: SortOption = .name
     @State private var searchText = ""
     @State private var showMailView = false
-    @State private var mailResult: Result<MFMailComposeResult, Error>? = nil
+//    @State private var showActiveIndicator = false
+    @State private var showActiveIndicator = UserDefaults.standard.bool(forKey: "showActiveIndicator")
+
 
     // Observed Objects
     @ObservedObject private var favoritesManager = FavoritesManager.shared
@@ -26,7 +28,7 @@ struct FestivalView: View {
         .navigationTitle("Festivals")
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
-                groupMenu
+                optionsMenu
             }
         }
         .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search")
@@ -43,8 +45,11 @@ struct FestivalView: View {
         .onChange(of: groupOption) { oldValue, newValue in
             newValue.saveToUserDefaults()
         }
+        .onChange(of: showActiveIndicator) { _, newValue in
+            UserDefaults.standard.set(newValue, forKey: "showActiveIndicator")
+        }
         .sheet(isPresented: $showMailView) {
-            MailView(result: self.$mailResult,
+            MailView(
                      recipients: ["support@renfo.com"],
                      subject: "New Festival Request",
                      body: "Festival Details:")
@@ -74,9 +79,7 @@ struct FestivalView: View {
                         .tint(.yellow)
                     }
                 }
-                
             }
-            
         }
     }
     
@@ -90,6 +93,13 @@ struct FestivalView: View {
             
             Text(festival.name)
                 .fontDesign(.rounded)
+            
+            if showActiveIndicator {
+                Spacer()
+                
+                ActiveIndicator(startDate: festival.dateBeginDate!,
+                                endDate: festival.dateEndDate!)
+            }
         }
     }
     
@@ -112,15 +122,42 @@ struct FestivalView: View {
     }
     
     // MARK: - Search, Sort, and Group Components
-    // Festival Group Menu
-    private var groupMenu: some View {
+    // Festival Options Menu
+    private var optionsMenu: some View {
         Menu {
-            Picker("Group By", selection: $groupOption) {
-                Label("Name", systemImage: "textformat").tag(GroupOption.name)
-                Label("State", systemImage: "map").tag(GroupOption.state)
-                Label("Active", systemImage: "calendar").tag(GroupOption.status)
-                Label("Favorite", systemImage: "star").tag(GroupOption.favorite)
-            }
+            // Grouping Options
+//            Section("Group By") {
+                Picker("Group By", selection: $groupOption) {
+                    Label("None", systemImage: "circle.slash").tag(GroupOption.none)
+//                    Label("Name", systemImage: "textformat").tag(GroupOption.name)
+                    Label("State", systemImage: "map").tag(GroupOption.state)
+                    Label("Status", systemImage: "calendar").tag(GroupOption.status)
+                    Label("Favorite", systemImage: "star").tag(GroupOption.favorite)
+                }
+//                .pickerStyle(.menu)
+//            }
+
+//            // Sorting Options
+//            Section("Sort By") {
+//                Picker("Sort By", selection: $sortOption) {
+//                    Label("Name", systemImage: "textformat").tag(SortOption.name)
+//                    Label("Activity", systemImage: "calendar").tag(SortOption.startDate)
+//                }
+//                .pickerStyle(.menu)
+//            }
+            
+            // Show/Hide Active Indicator
+//            Section {
+                Button(action: {
+                    showActiveIndicator.toggle() // Toggle the visibility state
+                }) {
+                    if showActiveIndicator {
+                        Label("Hide Indicator", systemImage: "eye.slash")
+                    } else {
+                        Label("Show Indicator", systemImage: "eye")
+                    }
+                }
+//            }
         } label: {
             Image(systemName: "ellipsis.circle")
         }
@@ -153,7 +190,7 @@ struct FestivalView: View {
     
     // Festival Group Options
     enum GroupOption: String {
-        case name, state, status, favorite
+        case none, state, status, favorite
         
         // UserDefaults key for saving the group option
         private static let userDefaultsKey = "groupOption"
@@ -175,8 +212,10 @@ struct FestivalView: View {
     
     private var groupedFestivals: [String: [Festival]] {
         switch groupOption {
-        case .name:
-            return Dictionary(grouping: sortedFestivals) { String($0.name.prefix(1)) }
+        case .none:
+            return ["": sortedFestivals]
+//        case .name:
+//            return Dictionary(grouping: sortedFestivals) { String($0.name.prefix(1)) }
         case .state:
             return Dictionary(grouping: sortedFestivals) { $0.stateName }
         case .status:

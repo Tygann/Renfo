@@ -67,7 +67,14 @@ struct Festival: Decodable, Identifiable, Hashable {
     var festivalStatus: String {
         guard let dateBegin = dateBeginDate, let dateEnd = dateEndDate else { return "Inactive" }
         let currentDate = Date()
-        return (currentDate >= dateBegin && currentDate <= dateEnd) ? "Active" : "Inactive"
+
+        if currentDate >= dateBegin && currentDate <= dateEnd {
+            return " Active"
+        } else if currentDate < dateBegin {
+            return " Upcoming"
+        } else {
+            return "Inactive"
+        }
     }
     
     // Computed property to determine number of days until festival starts

@@ -6,6 +6,7 @@ struct LoadingCrown: View {
     var body: some View {
         // Spinning crown animation
         Image(systemName: "crown.fill")
+            .frame(maxWidth: .infinity)
             .font(.system(size: 50)) // Adjust the size as needed
             .foregroundStyle(.ultraThinMaterial)
             .rotationEffect(Angle(degrees: isSpinning ? 360 : 0))

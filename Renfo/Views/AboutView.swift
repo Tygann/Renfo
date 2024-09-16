@@ -1,9 +1,8 @@
 import SwiftUI
-import MessageUI
+//import MessageUI
 
 struct AboutView: View {
     @State private var showMailView = false
-    @State private var mailResult: Result<MFMailComposeResult, Error>? = nil
 //    @State private var isSpinning = false
     
     var body: some View {
@@ -74,10 +73,11 @@ struct AboutView: View {
         }
         .navigationBarTitle("About", displayMode: .inline)
         .sheet(isPresented: $showMailView) {
-            MailView(result: self.$mailResult,
-                     recipients: ["support@renfo.com"],
-                     subject: "Support Request",
-                     body: "Request Details:")
+            MailView(
+                recipients: ["support@renfo.com"],
+                subject: "Support Request",
+                body: "Request Details:"
+            )
         }
     }
 }
