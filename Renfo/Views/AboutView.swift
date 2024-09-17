@@ -4,7 +4,9 @@ import SwiftUI
 struct AboutView: View {
     @State private var showMailView = false
 //    @State private var isSpinning = false
-    
+    let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as! String
+    let build = Bundle.main.infoDictionary?["CFBundleVersion"] as! String
+        
     var body: some View {
         List {
             // Header
@@ -29,13 +31,16 @@ struct AboutView: View {
                         .font(.largeTitle)
                         .fontWeight(.bold)
                     
-                    Text("Version 1.0.0") // Replace with dynamic version if needed
+                    Text("Version \(version)")
                         .font(.caption)
                         .foregroundColor(.secondary)
                 }
             }
             .frame(maxWidth: .infinity)
             .listRowBackground(Color.clear)
+            
+//            Spacer()
+//                .listRowBackground(Color.clear)
             
             // About Description
             Section {
@@ -72,11 +77,19 @@ struct AboutView: View {
             .listRowBackground(Color.clear)
         }
         .navigationBarTitle("About", displayMode: .inline)
+        .scrollBounceBehavior(.basedOnSize, axes: [.vertical])
         .sheet(isPresented: $showMailView) {
             MailView(
                 recipients: ["support@renfo.com"],
                 subject: "Support Request",
-                body: "Request Details:"
+                body: """
+                Version: \(version)
+                Build: \(build)
+                Device: \(UIDevice.current.name)
+                iOS: \(UIDevice.current.systemVersion)
+                
+                Please describe your issue or request:
+                """
             )
         }
     }

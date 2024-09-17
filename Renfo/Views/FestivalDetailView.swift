@@ -8,6 +8,7 @@ struct FestivalDetailView: View {
     @State private var scrollOffset: CGFloat = 0
     @State private var showAlert = false
     @State private var isEditing = false
+    @State private var showMailView = false
     @State private var hasMapImage: Bool = false
     @State private var hasCampImage: Bool = false
     @State private var animateGradient: Bool = false
@@ -46,6 +47,38 @@ struct FestivalDetailView: View {
             if showAlert {
                 AlertOverlay(message: "Copied to Clipboard")
             }
+        }
+        .sheet(isPresented: $showMailView) {
+            MailView(
+                recipients: ["support@renfo.com"],
+                subject: "Festival Request - Edit",
+                body: """
+                Please fill out the details that should be updated, leave any details that don't need updating blank.
+                
+                Festival: \(festival.name)
+                
+                DETAILS
+                Name: 
+                Start Date: 
+                End Date: 
+                Start Time: 
+                End Time: 
+                Address: 
+                Established Year: 
+
+                RESOURCES
+                Festival Map (URL): 
+                Campground Map (URL): 
+                Tickets (URL): 
+                Lost & Found (URL): 
+                
+                SOCIAL
+                Facebook: 
+                Instagram: 
+                X: 
+                YouTube: 
+                """
+            )
         }
         .onAppear {
             checkImageAvailability()
@@ -284,8 +317,9 @@ struct FestivalDetailView: View {
                             .font(.body)
                             .foregroundColor(.primary)
                         Spacer()
-                        ActiveIndicator(startDate: festival.dateBeginDate!,
-                                        endDate: festival.dateEndDate!)
+//                        ActiveIndicator(startDate: festival.dateBeginDate!,
+//                                        endDate: festival.dateEndDate!)
+                        ActiveIndicator(festival: festival)
                     }
                 } icon: {
                     Image(systemName: "calendar")
@@ -471,10 +505,25 @@ struct FestivalDetailView: View {
     private var lastUpdated: some View {
         HStack {
             let dateModified = festival.modified.formatted(date: .abbreviated, time: .shortened)
+            
             Spacer()
+            
+            Image(systemName: "pencil")
+                .fontWeight(.bold)
+                .opacity(0)
+            
             Text("Last Updated: \(dateModified)")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
+            
+            Button(action: {
+                self.showMailView.toggle()
+            }) {
+                Image(systemName: "pencil")
+                    .fontWeight(.bold)
+                    .foregroundStyle(.primary)
+            }
+            
             Spacer()
         }
         .listRowBackground(Color.clear)

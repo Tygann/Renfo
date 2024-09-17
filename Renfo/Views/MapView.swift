@@ -85,7 +85,7 @@ struct MapView: View {
                 if let latitude = festival.latitude, let longitude = festival.longitude {
                     Marker(festival.name, systemImage: "crown.fill", coordinate: CLLocationCoordinate2D(latitude: latitude, longitude: longitude))
                         .tag(festival)
-                        .tint(festival.festivalStatus == "Active" ? .green : .red)
+                        .tint(festival.festivalStatus == .active ? .green : .red)
 //                        .tint(favoritesManager.isFavorite(festivalID: festival.id) ? .yellow : (festival.festivalStatus == "Active" ? .green : .red))
                 }
             }

@@ -33,56 +33,49 @@ struct Festival: Decodable, Identifiable, Hashable {
     
     // Computed property to convert dateBegin string to Date
     var dateBeginDate: Date? {
-        guard let dateBegin = dateBegin else {
-            return nil
-        }
+        guard let dateBegin = dateBegin else { return nil }
         return convertStringToDate(dateString: dateBegin)
     }
 
     // Computed property to convert dateEnd string to Date
     var dateEndDate: Date? {
-        guard let dateEnd = dateEnd else {
-            return nil
-        }
+        guard let dateEnd = dateEnd else { return nil }
         return convertStringToDate(dateString: dateEnd)
     }
 
     // Computed property to convert timeBegin string to Date
     var timeBeginDate: Date? {
-        guard let timeBegin = timeBegin else {
-            return nil
-        }
+        guard let timeBegin = timeBegin else { return nil }
         return convertStringToTime(timeString: timeBegin)
     }
 
     // Computed property to convert timeEnd string to Date
     var timeEndDate: Date? {
-        guard let timeEnd = timeEnd else {
-            return nil
-        }
+        guard let timeEnd = timeEnd else { return nil }
         return convertStringToTime(timeString: timeEnd)
     }
     
     // Computed property to determine the festival's status
-    var festivalStatus: String {
-        guard let dateBegin = dateBeginDate, let dateEnd = dateEndDate else { return "Inactive" }
+    var festivalStatus: FestivalStatus {
+        guard let dateBegin = dateBeginDate, let dateEnd = dateEndDate else { return .inactive }
         let currentDate = Date()
 
         if currentDate >= dateBegin && currentDate <= dateEnd {
-            return " Active"
+            return .active
         } else if currentDate < dateBegin {
-            return " Upcoming"
+            return .upcoming
         } else {
-            return "Inactive"
+            return .inactive
         }
     }
     
     // Computed property to determine number of days until festival starts
     var daysUntilStart: String {
-        guard let dateBegin = dateBeginDate else { return "TBA" }
+        guard let dateBegin = dateBeginDate else { return "" }
         let currentDate = Date()
-        if currentDate >= dateBegin { return "0" }
+
         let daysUntilStart = Calendar.current.dateComponents([.day], from: currentDate, to: dateBegin).day ?? 0
+        
         return "\(daysUntilStart)"
     }
 }
@@ -123,6 +116,14 @@ extension Festival {
         )
         return festival
     }
+}
+
+// MARK: - Festival Enumerations
+enum FestivalStatus: String {
+    case active = " Active"
+    case upcoming = " Upcoming"
+    case inactive = "Inactive"
+
 }
 
 // MARK: - Helper Functions

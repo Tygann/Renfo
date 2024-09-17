@@ -1,5 +1,4 @@
 import SwiftUI
-//import MessageUI
 
 // MARK: - Festival View
 struct FestivalView: View {
@@ -9,7 +8,6 @@ struct FestivalView: View {
     @State private var sortOption: SortOption = .name
     @State private var searchText = ""
     @State private var showMailView = false
-//    @State private var showActiveIndicator = false
     @State private var showActiveIndicator = UserDefaults.standard.bool(forKey: "showActiveIndicator")
 
 
@@ -50,9 +48,33 @@ struct FestivalView: View {
         }
         .sheet(isPresented: $showMailView) {
             MailView(
-                     recipients: ["support@renfo.com"],
-                     subject: "New Festival Request",
-                     body: "Festival Details:")
+                recipients: ["support@renfo.com"],
+                subject: "Festival Request - Add",
+                body: """
+                Please fill out as many details as possible, leave other details blank and I'll do my best to look it up.                
+                
+                DETAILS
+                Name: 
+                Start Date: 
+                End Date: 
+                Start Time: 
+                End Time: 
+                Address: 
+                Established Year: 
+
+                RESOURCES
+                Festival Map (URL): 
+                Campground Map (URL): 
+                Tickets (URL): 
+                Lost & Found (URL): 
+                
+                SOCIAL
+                Facebook: 
+                Instagram: 
+                X: 
+                YouTube: 
+                """
+            )
         }
     }
     
@@ -64,6 +86,14 @@ struct FestivalView: View {
                 ForEach(groupedFestivals[key] ?? []) { festival in
                     NavigationLink(destination: FestivalDetailView(festival: festival)) {
                         festivalRow(for: festival)
+                    }
+                    .overlay {
+                        if showActiveIndicator {
+                            HStack {
+                                Spacer()
+                                ActiveIndicator(festival: festival)
+                            }
+                        }
                     }
                     .swipeActions(edge: .trailing) {
                         Button {
@@ -86,20 +116,13 @@ struct FestivalView: View {
     // Festival Row
     private func festivalRow(for festival: Festival) -> some View {
         HStack {
-//            ImageLoader(festival: festival, type: .logo)
             LogoImage(festival: festival)
                 .frame(width: 40, height: 40)
                 .clipShape(Circle())
             
             Text(festival.name)
                 .fontDesign(.rounded)
-            
-            if showActiveIndicator {
-                Spacer()
-                
-                ActiveIndicator(startDate: festival.dateBeginDate!,
-                                endDate: festival.dateEndDate!)
-            }
+                .padding(.trailing, showActiveIndicator ? 0.4 : 0)
         }
     }
     
@@ -184,7 +207,8 @@ struct FestivalView: View {
         case .name:
             return filteredFestivals.sorted { $0.name < $1.name }
         case .startDate:
-            return filteredFestivals.sorted { $0.dateBeginDate ?? Date.distantPast < $1.dateBeginDate ?? Date.distantPast }
+            return filteredFestivals.sorted { $0.daysUntilStart < $1.daysUntilStart }
+//            return filteredFestivals.sorted { $0.dateBeginDate ?? Date.distantPast < $1.dateBeginDate ?? Date.distantPast }
         }
     }
     
@@ -219,7 +243,7 @@ struct FestivalView: View {
         case .state:
             return Dictionary(grouping: sortedFestivals) { $0.stateName }
         case .status:
-            return Dictionary(grouping: sortedFestivals) { $0.festivalStatus }
+            return Dictionary(grouping: sortedFestivals) { $0.festivalStatus.rawValue }
         case .favorite:
             return Dictionary(grouping: sortedFestivals) { favoritesManager.isFavorite(festivalID: $0.id) ? "Favorites" : "Others" }
         }
