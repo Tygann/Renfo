@@ -524,7 +524,7 @@ struct FestivalDetailView: View {
     // MARK: - Mail Message
     private var mailMessage: some View {
         MailView(
-            recipients: ["support@renfo.com"],
+            recipients: ["support@renfo.app"],
             subject: "Festival Request - Edit",
             body: """
         Please fill out the details that should be updated, leave any details that don't need updating blank.

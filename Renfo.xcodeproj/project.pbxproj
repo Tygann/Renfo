@@ -56,6 +56,7 @@
 		2FDB04EB2C93C911003A4EFA /* HeaderTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FDB04EA2C93C90E003A4EFA /* HeaderTest.swift */; };
 		2FED452C2C8238B300972633 /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FED452B2C8238B000972633 /* AppSettings.swift */; };
 		2FED452E2C823A5000972633 /* SessionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FED452D2C823A4E00972633 /* SessionStore.swift */; };
+		2FEEDDB02CA33F9E009891A6 /* Test.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FEEDDAF2CA33F9A009891A6 /* Test.swift */; };
 		2FF991FB2BE9535E00587C68 /* AccountViewFirebase.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FF991FA2BE9535E00587C68 /* AccountViewFirebase.swift */; };
 		2FFD83012C7E133700BE511C /* FestivalView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FFD83002C7E133200BE511C /* FestivalView.swift */; };
 		2FFD83042C7E6C7A00BE511C /* FavoritesManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FFD83032C7E6C7500BE511C /* FavoritesManager.swift */; };
@@ -106,6 +107,7 @@
 		2FDB04EA2C93C90E003A4EFA /* HeaderTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeaderTest.swift; sourceTree = "<group>"; };
 		2FED452B2C8238B000972633 /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
 		2FED452D2C823A4E00972633 /* SessionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionStore.swift; sourceTree = "<group>"; };
+		2FEEDDAF2CA33F9A009891A6 /* Test.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Test.swift; sourceTree = "<group>"; };
 		2FF991FA2BE9535E00587C68 /* AccountViewFirebase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountViewFirebase.swift; sourceTree = "<group>"; };
 		2FFD83002C7E133200BE511C /* FestivalView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalView.swift; sourceTree = "<group>"; };
 		2FFD83032C7E6C7500BE511C /* FavoritesManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FavoritesManager.swift; sourceTree = "<group>"; };
@@ -230,6 +232,7 @@
 		2FB533EE2C25E9FD0003FDA7 /* Testing */ = {
 			isa = PBXGroup;
 			children = (
+				2FEEDDAF2CA33F9A009891A6 /* Test.swift */,
 				2F3F3D3A2C9CC4330084D1CE /* FestivalDetailViewTest.swift */,
 				2FDB04EA2C93C90E003A4EFA /* HeaderTest.swift */,
 				2F481E4E2C359748009BE519 /* AnimatedGradientView.swift */,
@@ -362,6 +365,7 @@
 				2FB533F62C2654A60003FDA7 /* FestivalDetailView.swift in Sources */,
 				2F306BF42BEEEE7D000DD792 /* AuthenticationViewFirebase.swift in Sources */,
 				2FF991FB2BE9535E00587C68 /* AccountViewFirebase.swift in Sources */,
+				2FEEDDB02CA33F9E009891A6 /* Test.swift in Sources */,
 				2FDB04E12C93509C003A4EFA /* ThemeChangeView.swift in Sources */,
 				2FCFDC072CA1B46E000ADED7 /* ViewExtensions.swift in Sources */,
 				2F7576582C2F3922004BE1CA /* MapSnapshot.swift in Sources */,
@@ -537,10 +541,11 @@
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Debug;
 		};
@@ -578,10 +583,11 @@
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Release;
 		};

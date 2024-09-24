@@ -23,8 +23,7 @@ struct SwiftUIView2: View {
     var body: some View {
         NavigationStack {
             VStack {
-                headerSection
-                
+//            headerSection
                 List {
                     detailsSection
                     addressSection
@@ -44,6 +43,9 @@ struct SwiftUIView2: View {
             .toolbar {
               favoriteButton
             }
+            .customHeaderView({
+                headerSection
+            }, height: 300)
             .scrollIndicators(.hidden)
         }
     }

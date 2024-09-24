@@ -24,6 +24,7 @@ struct FestivalView: View {
             addFestival
         }
         .navigationTitle("Festivals")
+//        .toolbarTitleDisplayMode(.inlineLarge)
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
                 optionsMenu
@@ -227,7 +228,7 @@ struct FestivalView: View {
     // MARK: - Mail Message
     private var mailMessage: some View {
         MailView(
-            recipients: ["support@renfo.com"],
+            recipients: ["support@renfo.app"],
             subject: "Festival Request - Add",
             body: """
             Please fill out as many details as possible, leave other details blank and I'll do my best to look it up.                

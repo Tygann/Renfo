@@ -107,7 +107,7 @@ struct AboutView: View {
         .scrollBounceBehavior(.basedOnSize, axes: [.vertical])
         .sheet(isPresented: $showMailView) {
             MailView(
-                recipients: ["support@renfo.com"],
+                recipients: ["support@renfo.app"],
                 subject: "Support Request",
                 body: """
                 Version: \(version)
