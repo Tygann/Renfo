@@ -75,9 +75,9 @@ struct SettingsView: View {
                 Label("App Color", systemImage: "paintpalette")
             }
 
-            NavigationLink(destination: AppIconSelectionView(selectedIcon: $selectedIcon)) {
-                Label("App Icon", systemImage: "app")
-            }
+//            NavigationLink(destination: AppIconSelectionView(selectedIcon: $selectedIcon)) {
+//                Label("App Icon", systemImage: "app")
+//            }
         }
     }
         
