@@ -43,7 +43,6 @@ struct MapView: View {
             }
             .onChange(of: selectedFestival) { oldFestival, newFestival in
                 withAnimation(.smooth(duration: 0.1)) {
-                    //            withAnimation {
                     showSearchBar = newFestival == nil
                     showFestivalPreview = newFestival != nil // Present the sheet when a marker is selected
                 }

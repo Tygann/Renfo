@@ -67,15 +67,42 @@ struct AboutView: View {
                 }
             }
             
-            // Copyright Section
+            // Copyright/Socials Section
             Section {
+                HStack {
+                    Button(action: {
+                        if let url = URL(string: "https://renfo.framer.website") {
+                            UIApplication.shared.open(url)
+                        }
+                    }) {
+                        Label {
+                            Text("")
+                        } icon: {
+                            Image(systemName: "safari")
+                        }
+                    }
+                    
+                    Button(action: {
+                        if let url = URL(string: "https://www.x.com/RenfoApp") {
+                            UIApplication.shared.open(url)
+                        }
+                    }) {
+                        Label {
+                            Text("")
+                        } icon: {
+                            Image("x")
+                        }
+                    }
+                }
                 Text("© 2024 Renfo. All rights reserved.")
                     .font(.footnote)
                     .foregroundColor(.secondary)
             }
             .frame(maxWidth: .infinity)
             .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
         }
+        .frame(maxHeight: .infinity)
         .navigationBarTitle("About", displayMode: .inline)
         .scrollBounceBehavior(.basedOnSize, axes: [.vertical])
         .sheet(isPresented: $showMailView) {

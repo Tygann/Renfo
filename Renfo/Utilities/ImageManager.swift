@@ -104,7 +104,9 @@ struct ImageButton: View {
                     ColoredButton(systemImage: "xmark", tint: .secondary) {
                         showImageViewer = false
                     }
+                    
                     .padding(.horizontal)
+                    
                 }
         }
     }

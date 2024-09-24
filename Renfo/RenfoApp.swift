@@ -32,8 +32,10 @@ struct RenfoApp: App {
                 .environmentObject(themeManager) // Provide ThemeManager to the entire app
                 .onAppear {
                     themeManager.applyTheme()
+                    Task {
+                        await sessionStore.checkIfSignedIn() // Check for existing session on app launch
+                    }
                 }
-//                .preferredColorScheme(appTheme.colorScheme) // Apply color scheme based on user preference
         }
     }
 }

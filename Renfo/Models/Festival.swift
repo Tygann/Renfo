@@ -1,7 +1,7 @@
 import Foundation
 
 // MARK: - Festival Struct
-struct Festival: Decodable, Identifiable, Hashable {
+struct Festival: Decodable, Encodable, Identifiable, Hashable {
     var id: Int
     var name: String
     var abbreviation: String
@@ -106,7 +106,7 @@ extension Festival {
             description: "The Texas Renaissance Festival is an annual Renaissance fair located in Todd Mission, Texas.",
             website: "https://www.texrenfest.com",
             tickets: "https://www.texrenfest.com/tickets",
-            lostAndFound: "https://www.texrenfest.com/lost-and-found",
+//            lostAndFound: "https://www.texrenfest.com/lost-and-found",
             facebook: "texrenfest",
             instagram: "texrenfest",
             x: "texrenfest",

@@ -3,6 +3,7 @@ import SDWebImageSwiftUI
 
 // MARK: - Festival Detail View
 struct FestivalDetailView: View {
+    @EnvironmentObject var sessionStore: SessionStore
     @ObservedObject private var favoritesManager = FavoritesManager.shared
     
     @State private var scrollOffset: CGFloat = 0
@@ -48,37 +49,11 @@ struct FestivalDetailView: View {
                 AlertOverlay(message: "Copied to Clipboard")
             }
         }
+        .fullScreenCover(isPresented: $isEditing) {
+            FestivalEditView(festival: festival)
+        }
         .sheet(isPresented: $showMailView) {
-            MailView(
-                recipients: ["support@renfo.com"],
-                subject: "Festival Request - Edit",
-                body: """
-                Please fill out the details that should be updated, leave any details that don't need updating blank.
-                
-                Festival: \(festival.name)
-                
-                DETAILS
-                Name: 
-                Start Date: 
-                End Date: 
-                Start Time: 
-                End Time: 
-                Address: 
-                Established Year: 
-
-                RESOURCES
-                Festival Map (URL): 
-                Campground Map (URL): 
-                Tickets (URL): 
-                Lost & Found (URL): 
-                
-                SOCIAL
-                Facebook: 
-                Instagram: 
-                X: 
-                YouTube: 
-                """
-            )
+            mailMessage
         }
         .onAppear {
             checkImageAvailability()
@@ -126,9 +101,20 @@ struct FestivalDetailView: View {
     
     // Edit Button
     private var editButton: some View {
-        ColoredButton(systemImage: isEditing ? "xmark" : "pencil", tint: isEditing ? .red : .secondary) {
-            isEditing.toggle()
+        Group {
+            if sessionStore.userID == "6694D0D2-C101-4ADC-99A6-C69C8D3A95AE" {
+                ColoredButton(systemImage: isEditing ? "xmark" : "pencil", tint: isEditing ? .red : .secondary) {
+                    withAnimation {
+                        isEditing.toggle()
+                    }
+                }
+            }
         }
+//        ColoredButton(systemImage: isEditing ? "xmark" : "pencil", tint: isEditing ? .red : .secondary) {
+//            withAnimation {
+//                isEditing.toggle()
+//            }
+//        }
     }
     
     // MARK: - Header Section
@@ -160,6 +146,7 @@ struct FestivalDetailView: View {
         .padding(.horizontal)
         .padding(.bottom)
         .padding(.top, 95)
+        .background(MeshgradientAnimation())
 //        .background {
 //            LinearGradient(colors: [.orange, .cyan], startPoint: .topLeading, endPoint: .bottomTrailing)
 //                .hueRotation(.degrees(animateGradient ? 45 : 0))
@@ -172,9 +159,6 @@ struct FestivalDetailView: View {
 //        .background(mapBackground
 //            .overlay(.ultraThinMaterial)
 //        )
-        .background(MeshgradientAnimation()
-//            .overlay(.ultraThinMaterial)
-        )
 //        .background(Image(uiImage: viewModel.logoImage ?? UIImage())
 //            .resizable()
 //            .scaledToFit()
@@ -222,6 +206,7 @@ struct FestivalDetailView: View {
                 .foregroundColor(.white)
             }
             .buttonStyle(.bordered)
+            .disabled(festival.phone?.isEmpty ?? true)
 
             // Mail
             Button(action: {
@@ -246,6 +231,7 @@ struct FestivalDetailView: View {
                 .foregroundColor(.white)
             }
             .buttonStyle(.bordered)
+            .disabled(festival.email?.isEmpty ?? true)
 
             // Directions
             Button(action: {
@@ -298,6 +284,7 @@ struct FestivalDetailView: View {
                 .foregroundColor(.white)
             }
             .buttonStyle(.bordered)
+            .disabled(festival.website?.isEmpty ?? true)
         }
     }
     
@@ -517,7 +504,12 @@ struct FestivalDetailView: View {
                 .foregroundStyle(.secondary)
             
             Button(action: {
-                self.showMailView.toggle()
+                print("User ID: \(sessionStore.userID ?? "")") // Debugging print statement
+                if sessionStore.userID == "6694D0D2-C101-4ADC-99A6-C69C8D3A95AE" {
+                    isEditing.toggle()
+                } else {
+                    self.showMailView.toggle()
+                }
             }) {
                 Image(systemName: "pencil")
                     .fontWeight(.bold)
@@ -528,11 +520,49 @@ struct FestivalDetailView: View {
         }
         .listRowBackground(Color.clear)
     }
+    
+    // MARK: - Mail Message
+    private var mailMessage: some View {
+        MailView(
+            recipients: ["support@renfo.com"],
+            subject: "Festival Request - Edit",
+            body: """
+        Please fill out the details that should be updated, leave any details that don't need updating blank.
+        
+        Festival: \(festival.name)
+        
+        DETAILS
+        Name: 
+        Start Date: 
+        End Date: 
+        Start Time: 
+        End Time: 
+        Address: 
+        Established Year: 
+        
+        RESOURCES
+        Festival Map (URL): 
+        Campground Map (URL): 
+        Tickets (URL): 
+        Lost & Found (URL): 
+        
+        SOCIAL
+        Facebook: 
+        Instagram: 
+        X: 
+        YouTube: 
+        """
+        )
+    }
 }
 
 // MARK: - Preview Provider
 #Preview {
     NavigationStack {
         FestivalDetailView(festival: .sample)
+            .environmentObject(SessionStore())
     }
 }
+
+
+

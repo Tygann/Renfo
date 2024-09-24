@@ -1,4 +1,5 @@
 import SwiftUI
+import AuthenticationServices
 
 // MARK: - Settings View
 struct SettingsView: View {
@@ -11,15 +12,13 @@ struct SettingsView: View {
     @Environment(\.colorScheme) private var scheme
     
     // State variables for managing UI state
-    @State private var isShowingLogin = false
-    @State private var isShowingProfile = false
     @State private var showAlert = false
 
     
     // MARK: - View Body
     var body: some View {
         Form {
-//            profileHeaderSection
+            profileHeaderSection
             appearanceSection
             otherSettingsSection
         }
@@ -29,43 +28,40 @@ struct SettingsView: View {
                 AlertOverlay(message: "Coming Soon")
             }
         }
-
     }
     
-//    // MARK: - Profile Header Section
-//    private var profileHeaderSection: some View {
-//        Section {
-//            if sessionStore.isUserSignedIn {
-//                NavigationLink(destination: AccountView()) {
-//                    userProfileView(userName: sessionStore.userName, isGuest: false)
-//                }
-//            } else {
-//                NavigationLink(destination: AuthenticationView()) {
-//                    userProfileView(userName: "Guest", isGuest: true)
-//                }
+    // MARK: - Profile Header Section
+    private var profileHeaderSection: some View {
+        Section {
+            NavigationLink(destination: AccountView()
+                            .environmentObject(sessionStore)) { // Pass the sessionStore to AccountView
+                userProfileView(userName: sessionStore.isSignedIn ? sessionStore.userEmail ?? "User" : "Guest")
+            }
+//            NavigationLink(destination: AccountView()) {
+//                userProfileView(userName: sessionStore.isSignedIn ? sessionStore.userEmail ?? "User" : "Guest")
+//                userProfileView(userName: sessionStore.isSignedIn ? sessionStore.userFullName ?? "User" : "Guest")
 //            }
-//        }
-//    }
-//
-//    // MARK: - User Profile View
-//    @ViewBuilder
-//    private func userProfileView(userName: String?, isGuest: Bool) -> some View {
-//        HStack(spacing: 15) {
-//            Image(systemName: "person.crop.circle.fill")
-//                .resizable()
-//                .frame(width: 60, height: 60)
-//                .clipShape(Circle())
-//                .foregroundColor(.gray)
-//            VStack(alignment: .leading) {
-//                Text(userName ?? "Guest")
-//                    .font(.headline)
-//                if isGuest {
-//                    Text("Sign in")
-//                        .foregroundColor(.blue)
-//                }
-//            }
-//        }
-//    }
+        }
+    }
+
+    // MARK: - User Profile View
+    private func userProfileView(userName: String) -> some View {
+        HStack(spacing: 15) {
+            Image(systemName: "person.crop.circle.fill")
+                .resizable()
+                .frame(width: 60, height: 60)
+                .clipShape(Circle())
+                .foregroundColor(.gray)
+            VStack(alignment: .leading) {
+                Text(userName)
+                    .font(.headline)
+                if !sessionStore.isSignedIn {
+                    Text("Sign in")
+                        .foregroundColor(.blue)
+                }
+            }
+        }
+    }
     
     // MARK: - Appearance Settings Section
     private var appearanceSection: some View {

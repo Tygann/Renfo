@@ -33,6 +33,7 @@ struct ContentView: View {
 // MARK: - Preview Provider
 #Preview {
     ContentView()
+        .environmentObject(SessionStore())
         .environmentObject(DataManager())
         .environmentObject(ThemeManager())
 }

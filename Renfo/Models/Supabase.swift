@@ -17,3 +17,46 @@ func fetchFestivals() async throws -> [Festival] {
         .value
     return festivals
 }
+
+// Function to update a field in the festivals table
+func updateFestival(id: Int, field: String, value: String) async throws {
+    try await supabase
+        .from("festivals")
+        .update([field: value])
+        .eq("id", value: id)
+        .select()  // Fetch the updated record
+        .execute()
+}
+
+
+//func updateFestival(id: Int, field: String, value: Any) async throws {
+//    // Prepare the value to send based on its type
+//    var finalValue: Encodable
+//    
+//    if let dateValue = value as? Date {
+//        // Convert Date to String in ISO8601 format (JSON expects Date as a String)
+//        let formatter = ISO8601DateFormatter()
+//        finalValue = formatter.string(from: dateValue)
+//    } else if let stringValue = value as? String {
+//        finalValue = stringValue
+//    } else if let intValue = value as? Int {
+//        finalValue = intValue
+//    } else if let boolValue = value as? Bool {
+//        finalValue = boolValue
+//    } else if let doubleValue = value as? Double {
+//        finalValue = doubleValue
+//    } else {
+//        // If the value is of a type not supported, throw an error
+//        throw NSError(domain: "Invalid type", code: 1, userInfo: nil)
+//    }
+//    
+//    // Send the updated field to Supabase as a concrete type
+//    try await supabase
+//        .from("festivals")
+//        .update([field: finalValue])  // Ensure value is either String, Int, etc.
+//        .eq("id", value: id)          // Matching the correct festival ID
+//        .select()                     // Optionally fetch the updated record
+//        .execute()
+//}
+
+

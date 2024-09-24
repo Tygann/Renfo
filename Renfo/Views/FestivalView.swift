@@ -40,6 +40,9 @@ struct FestivalView: View {
                 }
             }
         }
+        .refreshable {
+            await dataManager.loadFestivals()
+        }
         .onChange(of: groupOption) { oldValue, newValue in
             newValue.saveToUserDefaults()
         }
@@ -47,34 +50,7 @@ struct FestivalView: View {
             UserDefaults.standard.set(newValue, forKey: "showActiveIndicator")
         }
         .sheet(isPresented: $showMailView) {
-            MailView(
-                recipients: ["support@renfo.com"],
-                subject: "Festival Request - Add",
-                body: """
-                Please fill out as many details as possible, leave other details blank and I'll do my best to look it up.                
-                
-                DETAILS
-                Name: 
-                Start Date: 
-                End Date: 
-                Start Time: 
-                End Time: 
-                Address: 
-                Established Year: 
-
-                RESOURCES
-                Festival Map (URL): 
-                Campground Map (URL): 
-                Tickets (URL): 
-                Lost & Found (URL): 
-                
-                SOCIAL
-                Facebook: 
-                Instagram: 
-                X: 
-                YouTube: 
-                """
-            )
+            mailMessage
         }
     }
     
@@ -150,15 +126,14 @@ struct FestivalView: View {
         Menu {
             // Grouping Options
 //            Section("Group By") {
-                Picker("Group By", selection: $groupOption) {
-                    Label("None", systemImage: "circle.slash").tag(GroupOption.none)
-//                    Label("Name", systemImage: "textformat").tag(GroupOption.name)
-                    Label("State", systemImage: "map").tag(GroupOption.state)
-                    Label("Status", systemImage: "calendar").tag(GroupOption.status)
-                    Label("Favorite", systemImage: "star").tag(GroupOption.favorite)
-                }
+            Picker("Group By", selection: $groupOption) {
+                Label("None", systemImage: "circle.slash").tag(GroupOption.none)
+//                Label("Name", systemImage: "textformat").tag(GroupOption.name)
+                Label("State", systemImage: "map").tag(GroupOption.state)
+                Label("Status", systemImage: "calendar").tag(GroupOption.status)
+                Label("Favorite", systemImage: "star").tag(GroupOption.favorite)
 //                .pickerStyle(.menu)
-//            }
+            }
 
 //            // Sorting Options
 //            Section("Sort By") {
@@ -168,8 +143,8 @@ struct FestivalView: View {
 //                }
 //                .pickerStyle(.menu)
 //            }
-            
-            // Show/Hide Active Indicator
+
+                // Show/Hide Active Indicator
 //            Section {
                 Button(action: {
                     showActiveIndicator.toggle() // Toggle the visibility state
@@ -181,10 +156,10 @@ struct FestivalView: View {
                     }
                 }
 //            }
-        } label: {
-            Image(systemName: "ellipsis.circle")
+            } label: {
+                Image(systemName: "ellipsis.circle")
+            }
         }
-    }
     
     // Search Filter
     var filteredFestivals: [Festival] {
@@ -247,6 +222,38 @@ struct FestivalView: View {
         case .favorite:
             return Dictionary(grouping: sortedFestivals) { favoritesManager.isFavorite(festivalID: $0.id) ? "Favorites" : "Others" }
         }
+    }
+    
+    // MARK: - Mail Message
+    private var mailMessage: some View {
+        MailView(
+            recipients: ["support@renfo.com"],
+            subject: "Festival Request - Add",
+            body: """
+            Please fill out as many details as possible, leave other details blank and I'll do my best to look it up.                
+            
+            DETAILS
+            Name: 
+            Start Date: 
+            End Date: 
+            Start Time: 
+            End Time: 
+            Address: 
+            Established Year: 
+
+            RESOURCES
+            Festival Map (URL): 
+            Campground Map (URL): 
+            Tickets (URL): 
+            Lost & Found (URL): 
+            
+            SOCIAL
+            Facebook: 
+            Instagram: 
+            X: 
+            YouTube: 
+            """
+        )
     }
 }
 
