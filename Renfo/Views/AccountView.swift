@@ -6,25 +6,38 @@ struct AccountView: View {
     @EnvironmentObject var sessionStore: SessionStore
     @Environment(\.colorScheme) var currentScheme
     @Environment(\.dismiss) var dismiss
+    
+    @State private var showDeleteAlert = false
 
     var body: some View {
         List {
             headerSection
             signInButton
+            deleteAccountButton
         }
         .navigationTitle("Account")
         .navigationBarTitleDisplayMode(.inline)
-        .onAppear {
-            Task {
-                await sessionStore.checkIfSignedIn()
-            }
-        }
         .onChange(of: sessionStore.isSignedIn) { oldValue, newValue in
             if newValue {
                 Task {
                     await sessionStore.checkIfSignedIn()
                 }
             }
+        }
+        .actionSheet(isPresented: $showDeleteAlert) {
+            ActionSheet(
+                title: Text("Delete Account"),
+                message: Text("Deleting this account will remove its data from Renfo."),
+//                message: Text("Are you sure you want to delete your account? This action cannot be undone."),
+                buttons: [
+                    .destructive(Text("Delete Account")) {
+                        Task {
+                            await sessionStore.deleteUserAccount()
+                        }
+                    },
+                    .cancel()
+                ]
+            )
         }
     }
     
@@ -38,18 +51,14 @@ struct AccountView: View {
                     .clipShape(Circle())
                     .foregroundColor(.gray)
                 
-                Text(sessionStore.isSignedIn ? sessionStore.userEmail ?? "User" : "Guest")
+                Text(sessionStore.isSignedIn ? sessionStore.userName ?? "User" : "Guest")
                     .font(.title)
                     .fontWeight(.bold)
                     .frame(maxWidth: .infinity, alignment: .center)
-                
-                //                    Text(sessionStore.isSignedIn ? sessionStore.userFullName ?? "User" : "Guest")
-                //                        .font(.title)
-                //                        .frame(maxWidth: .infinity, alignment: .center)
-                //
-                //                    Text(sessionStore.isSignedIn ? sessionStore.userEmail ?? "Not Provided" : "")
-                //                        .foregroundColor(.gray)
-                //                        .frame(maxWidth: .infinity, alignment: .center)
+
+                Text(sessionStore.isSignedIn ? sessionStore.userEmail ?? "Not Provided" : "")
+                    .foregroundColor(.gray)
+                    .frame(maxWidth: .infinity, alignment: .center)
             }
         }
         .listRowBackground(Color.clear)
@@ -64,7 +73,7 @@ struct AccountView: View {
                 Button("Sign Out") {
                     sessionStore.signOut()
                 }
-                .foregroundColor(.red)
+                .foregroundColor(.blue)
                 .frame(maxWidth: .infinity)
             } else {
                 // Apple Sign In Button
@@ -79,12 +88,31 @@ struct AccountView: View {
             }
         }
     }
+    
+    // MARK: - Delete Account Button
+    private var deleteAccountButton: some View {
+        Section {
+            if sessionStore.isSignedIn {
+                // Show delete account button if the user is signed in
+                Button("Delete Account") {
+                    showDeleteAlert = true
+                }
+                .foregroundColor(.red)
+                .frame(maxWidth: .infinity)
+            }
+        }
+    }
 }
 
 // MARK: - Preview
 #Preview {
-    NavigationStack {
+    let mockSessionStore = SessionStore()
+    mockSessionStore.isSignedIn = true // Simulate logged-in state
+    mockSessionStore.userID = "6694D0D2-C101-4ADC-99A6-C69C8D3A95AE"
+    mockSessionStore.userEmail = "tyler@keegan.pro"
+    
+    return NavigationStack {
         AccountView()
-            .environmentObject(SessionStore()) // Provide a mock session store for previews
+            .environmentObject(mockSessionStore) // Provide the mock session store for previews
     }
 }

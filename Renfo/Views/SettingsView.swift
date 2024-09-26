@@ -34,13 +34,9 @@ struct SettingsView: View {
     private var profileHeaderSection: some View {
         Section {
             NavigationLink(destination: AccountView()
-                            .environmentObject(sessionStore)) { // Pass the sessionStore to AccountView
-                userProfileView(userName: sessionStore.isSignedIn ? sessionStore.userEmail ?? "User" : "Guest")
+                            .environmentObject(sessionStore)) {
+                userProfileView(userName: sessionStore.isSignedIn ? sessionStore.userName ?? "User" : "Guest")
             }
-//            NavigationLink(destination: AccountView()) {
-//                userProfileView(userName: sessionStore.isSignedIn ? sessionStore.userEmail ?? "User" : "Guest")
-//                userProfileView(userName: sessionStore.isSignedIn ? sessionStore.userFullName ?? "User" : "Guest")
-//            }
         }
     }
 
@@ -92,46 +88,46 @@ struct SettingsView: View {
                 Label("Feature Requests", systemImage: "lightbulb.max")
             }
             
-            // Rate App Button
-            Button(action: {
-                if showAlert == false {
-                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                    
-                    withAnimation(.snappy) {
-                        showAlert = true
-                    }
-                    
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-                        withAnimation(.snappy) {
-                            showAlert = false
-                        }
-                    }
-                }
-            }) {
-                Label {
-                    Text("Rate App")
-                        .foregroundColor(.primary)
-                } icon: {
-                    Image(systemName: "star")
-                }
-            }
-            
-            // Share App Button
-            Button(action: {
-                let url = URL(string: "https://testflight.apple.com/join/WnvOF5Jg")
-                let activityVC = UIActivityViewController(activityItems: [url!], applicationActivities: nil)
-                
-                if let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene {
-                    windowScene.windows.first?.rootViewController?.present(activityVC, animated: true, completion: nil)
-                }
-            }) {
-                Label {
-                    Text("Share App")
-                        .foregroundColor(.primary)
-                } icon: {
-                    Image(systemName: "square.and.arrow.up")
-                }
-            }
+//            // Rate App Button
+//            Button(action: {
+//                if showAlert == false {
+//                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+//                    
+//                    withAnimation(.snappy) {
+//                        showAlert = true
+//                    }
+//                    
+//                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+//                        withAnimation(.snappy) {
+//                            showAlert = false
+//                        }
+//                    }
+//                }
+//            }) {
+//                Label {
+//                    Text("Rate App")
+//                        .foregroundColor(.primary)
+//                } icon: {
+//                    Image(systemName: "star")
+//                }
+//            }
+//            
+//            // Share App Button
+//            Button(action: {
+//                let url = URL(string: "https://testflight.apple.com/join/WnvOF5Jg")
+//                let activityVC = UIActivityViewController(activityItems: [url!], applicationActivities: nil)
+//                
+//                if let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene {
+//                    windowScene.windows.first?.rootViewController?.present(activityVC, animated: true, completion: nil)
+//                }
+//            }) {
+//                Label {
+//                    Text("Share App")
+//                        .foregroundColor(.primary)
+//                } icon: {
+//                    Image(systemName: "square.and.arrow.up")
+//                }
+//            }
         }
     }
 }

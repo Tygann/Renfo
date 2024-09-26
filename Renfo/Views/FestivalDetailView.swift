@@ -505,7 +505,7 @@ struct FestivalDetailView: View {
             
             Button(action: {
                 print("User ID: \(sessionStore.userID ?? "")") // Debugging print statement
-                if sessionStore.userID == "6694D0D2-C101-4ADC-99A6-C69C8D3A95AE" {
+                if sessionStore.userID == "3016FBBC-FCEF-4FAC-8995-4094588A614F" {
                     isEditing.toggle()
                 } else {
                     self.showMailView.toggle()
