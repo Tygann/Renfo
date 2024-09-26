@@ -10,14 +10,11 @@ import SwiftUI
 // MARK: - Main Application Entry Point
 @main
 struct RenfoApp: App {
-    // App Storage Properties
-    @AppStorage("appColor") private var appColor: AppColor = .default
-    @AppStorage("appIcon") private var appIcon: AppIcon = .default
-    
     // State Objects
     @StateObject private var sessionStore = SessionStore()
     @StateObject private var dataManager = DataManager()
     @StateObject private var themeManager = ThemeManager()
+    @StateObject private var appColorManager = AppColorManager()
     
     init() {
         // You can initialize any required resources or settings here
@@ -30,8 +27,11 @@ struct RenfoApp: App {
                 .environmentObject(sessionStore) // Provide sessionStore to the views
                 .environmentObject(dataManager) // Provide dataManager to the views
                 .environmentObject(themeManager) // Provide ThemeManager to the entire app
+                .environmentObject(appColorManager) // Provide AppColorManager to the entire app
+//                .accentColor(appColorManager.appColor.color) // Apply globally here - Not working
                 .onAppear {
                     themeManager.applyTheme()
+                    appColorManager.applyColorScheme()
                 }
         }
     }

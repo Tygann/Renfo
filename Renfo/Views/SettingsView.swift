@@ -1,20 +1,14 @@
 import SwiftUI
 import AuthenticationServices
+import StoreKit
 
 // MARK: - Settings View
 struct SettingsView: View {
-    // AppStorage properties to store user preferences
-    @AppStorage("selectedIcon") var selectedIcon: AppIcon = .default
-    @AppStorage("appColor") var appColor: AppColor = .default
-    
     // EnvironmentObject for session management
     @EnvironmentObject var sessionStore: SessionStore
     @Environment(\.colorScheme) private var scheme
-    
-    // State variables for managing UI state
-    @State private var showAlert = false
+    @Environment(\.requestReview) private var requestReview
 
-    
     // MARK: - View Body
     var body: some View {
         Form {
@@ -23,11 +17,6 @@ struct SettingsView: View {
             otherSettingsSection
         }
         .navigationTitle("Settings")
-        .overlay {
-            if showAlert {
-                AlertOverlay(message: "Coming Soon")
-            }
-        }
     }
     
     // MARK: - Profile Header Section
@@ -67,13 +56,13 @@ struct SettingsView: View {
                 Label("App Theme", systemImage: "paintbrush.pointed")
             }
 
-            NavigationLink(destination: AppColorSelectionView(selectedColor: $appColor)) {
+            NavigationLink(destination: AppColorView()) {
                 Label("App Color", systemImage: "paintpalette")
             }
-
-//            NavigationLink(destination: AppIconSelectionView(selectedIcon: $selectedIcon)) {
-//                Label("App Icon", systemImage: "app")
-//            }
+            
+            NavigationLink(destination: AppIconView()) {
+                Label("App Icon", systemImage: "app")
+            }
         }
     }
         
@@ -88,144 +77,41 @@ struct SettingsView: View {
                 Label("Feature Requests", systemImage: "lightbulb.max")
             }
             
-//            // Rate App Button
-//            Button(action: {
-//                if showAlert == false {
-//                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
-//                    
-//                    withAnimation(.snappy) {
-//                        showAlert = true
-//                    }
-//                    
-//                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-//                        withAnimation(.snappy) {
-//                            showAlert = false
-//                        }
-//                    }
+            // Rate App Button
+            Button(action: {
+                // In-app review prompt, allowing only a star rating
+                requestReview()
+                
+                // Opens App Store review page, allowing for a written review and a star rating
+//                if let url = URL(string: "itms-apps://itunes.apple.com/app/id6502414968?action=write-review") {
+//                    UIApplication.shared.open(url, options: [:], completionHandler: nil)
 //                }
-//            }) {
-//                Label {
-//                    Text("Rate App")
-//                        .foregroundColor(.primary)
-//                } icon: {
-//                    Image(systemName: "star")
-//                }
-//            }
-//            
-//            // Share App Button
-//            Button(action: {
-//                let url = URL(string: "https://testflight.apple.com/join/WnvOF5Jg")
-//                let activityVC = UIActivityViewController(activityItems: [url!], applicationActivities: nil)
-//                
-//                if let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene {
-//                    windowScene.windows.first?.rootViewController?.present(activityVC, animated: true, completion: nil)
-//                }
-//            }) {
-//                Label {
-//                    Text("Share App")
-//                        .foregroundColor(.primary)
-//                } icon: {
-//                    Image(systemName: "square.and.arrow.up")
-//                }
-//            }
-        }
-    }
-}
-
-// MARK: - App Color Selection View
-struct AppColorSelectionView: View, Hashable, Equatable {
-    @Binding var selectedColor: AppColor // This binds to the appColor in SettingsView
-    
-    var body: some View {
-        List {
-            Section(header: Text("App Color")) {
-                ForEach(AppColor.allCases) { color in
-                    HStack {
-                        Circle()
-                            .fill(color.color)
-                            .frame(width: 24, height: 24)
-                        Text(color.rawValue.capitalized)
-                        Spacer()
-                        if color == selectedColor {
-                            Image(systemName: "checkmark")
-                        }
-                    }
-                    .contentShape(Rectangle())
-                    .onTapGesture {
-                        selectedColor = color
-                    }
+            }) {
+                Label {
+                    Text("Rate App")
+                        .foregroundColor(.primary)
+                } icon: {
+                    Image(systemName: "star")
+                }
+            }
+            
+            // Share App Button
+            Button(action: {
+                let url = URL(string: "https://apps.apple.com/us/app/renfo/id6502414968")
+                let activityVC = UIActivityViewController(activityItems: [url!], applicationActivities: nil)
+                
+                if let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene {
+                    windowScene.windows.first?.rootViewController?.present(activityVC, animated: true, completion: nil)
+                }
+            }) {
+                Label {
+                    Text("Share App")
+                        .foregroundColor(.primary)
+                } icon: {
+                    Image(systemName: "square.and.arrow.up")
                 }
             }
         }
-        .navigationBarTitle("App Color", displayMode: .inline)
-    }
-    
-    // Implement the hash function
-    func hash(into hasher: inout Hasher) {
-        hasher.combine(selectedColor)
-    }
-    
-    // Equatable conformance
-    static func == (lhs: AppColorSelectionView, rhs: AppColorSelectionView) -> Bool {
-        lhs.selectedColor == rhs.selectedColor
-    }
-}
-
-// MARK: - App Icon Selection View
-struct AppIconSelectionView: View, Hashable {
-    @Binding var selectedIcon: AppIcon
-    
-    var body: some View {
-        List {
-            Section(header: Text("App Icon")) {
-                ForEach(AppIcon.allCases, id: \.self) { icon in
-                    HStack {
-//                        Image(icon.rawValue)
-                        Image(icon.settingsImageName)
-                            .resizable()
-                            .scaledToFit()
-                            .frame(width: 60, height: 60)
-                            .clipShape(RoundedRectangle(cornerRadius: 15))
-                            .onAppear {
-//                                print("Attempting to load image: \(icon.rawValue)")
-                                print("Attempting to load image: \(icon.settingsImageName)")
-                            }
-                        Text(icon.displayName)
-                        Spacer()
-                        if icon == selectedIcon {
-                            Image(systemName: "checkmark")
-                        }
-                    }
-                    .onTapGesture {
-                        selectedIcon = icon
-                        changeAppIcon(to: icon.iconName)
-                    }
-                }
-            }
-        }
-        .navigationBarTitle("App Icons", displayMode: .inline)
-    }
-    
-    private func changeAppIcon(to iconName: String?) {
-        guard UIApplication.shared.supportsAlternateIcons else { return }
-        
-        UIApplication.shared.setAlternateIconName(iconName) { error in
-            if let error = error {
-                print(error.localizedDescription)
-            } else {
-                print("App icon changed successfully!")
-            }
-        }
-    }
-    
-    // Implement the hash function for Hashable conformance
-    func hash(into hasher: inout Hasher) {
-        hasher.combine(selectedIcon)
-    }
-    
-    // Implement the equality function for Hashable conformance
-    static func == (lhs: AppIconSelectionView, rhs: AppIconSelectionView) -> Bool {
-        lhs.selectedIcon == rhs.selectedIcon
     }
 }
 

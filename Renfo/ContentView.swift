@@ -2,7 +2,7 @@ import SwiftUI
 
 // MARK: - Content View
 struct ContentView: View {
-    @AppStorage("appColor") var appColor: AppColor = .default
+    @EnvironmentObject var appColorManager: AppColorManager
 
     // MARK: - View Body
     var body: some View {
@@ -26,7 +26,7 @@ struct ContentView: View {
                 }
             }
         }
-        .accentColor(appColor.color)
+        .accentColor(appColorManager.appColor.color)
     }
 }
 
@@ -36,4 +36,5 @@ struct ContentView: View {
         .environmentObject(SessionStore())
         .environmentObject(DataManager())
         .environmentObject(ThemeManager())
+        .environmentObject(AppColorManager())
 }
