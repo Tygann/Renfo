@@ -42,6 +42,7 @@
 		2F7576632C32FF77004BE1CA /* WishKit in Frameworks */ = {isa = PBXBuildFile; productRef = 2F7576622C32FF77004BE1CA /* WishKit */; };
 		2F7576652C330383004BE1CA /* WishKitView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F7576642C330380004BE1CA /* WishKitView.swift */; };
 		2F8F7F672C94A9E500E3F58F /* ThemeManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F8F7F662C94A9DD00E3F58F /* ThemeManager.swift */; };
+		2F9A49422CA71182006FE6AE /* UserData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F9A49412CA7117D006FE6AE /* UserData.swift */; };
 		2F9F924F2C9B459E0038EF34 /* FestivalEditView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F9F924E2C9B45990038EF34 /* FestivalEditView.swift */; };
 		2FB3A7652C099049005C9397 /* MapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FB3A7642C099049005C9397 /* MapView.swift */; };
 		2FB3A7672C0A3695005C9397 /* LocationManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FB3A7662C0A3695005C9397 /* LocationManager.swift */; };
@@ -95,6 +96,7 @@
 		2F7576572C2F3914004BE1CA /* MapSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapSnapshot.swift; sourceTree = "<group>"; };
 		2F7576642C330380004BE1CA /* WishKitView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WishKitView.swift; sourceTree = "<group>"; };
 		2F8F7F662C94A9DD00E3F58F /* ThemeManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThemeManager.swift; sourceTree = "<group>"; };
+		2F9A49412CA7117D006FE6AE /* UserData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserData.swift; sourceTree = "<group>"; };
 		2F9F924E2C9B45990038EF34 /* FestivalEditView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalEditView.swift; sourceTree = "<group>"; };
 		2FB3A7642C099049005C9397 /* MapView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapView.swift; sourceTree = "<group>"; };
 		2FB3A7662C0A3695005C9397 /* LocationManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationManager.swift; sourceTree = "<group>"; };
@@ -173,9 +175,10 @@
 			children = (
 				2F612F5C2C74E13D00E96B51 /* Festival.swift */,
 				2F612F602C7533EA00E96B51 /* Merchant.swift */,
+				2F9A49412CA7117D006FE6AE /* UserData.swift */,
 				2F3494242C8F3A96005A4690 /* DataManager.swift */,
-				2F612F082C73AE7B00E96B51 /* Supabase.swift */,
 				2FED452D2C823A4E00972633 /* SessionStore.swift */,
+				2F612F082C73AE7B00E96B51 /* Supabase.swift */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -341,6 +344,7 @@
 				2F11ABAD2BFFB968000451A4 /* ImageViewer.swift in Sources */,
 				2FDB04EB2C93C911003A4EFA /* HeaderTest.swift in Sources */,
 				2FED452E2C823A5000972633 /* SessionStore.swift in Sources */,
+				2F9A49422CA71182006FE6AE /* UserData.swift in Sources */,
 				2F11ABB32BFFB988000451A4 /* SafariView.swift in Sources */,
 				2FFD83012C7E133700BE511C /* FestivalView.swift in Sources */,
 				2F2845DD2CA5A5BF008012CF /* AppIconView.swift in Sources */,

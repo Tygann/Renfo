@@ -28,16 +28,6 @@ func updateFestival(id: Int, field: String, value: String) async throws {
         .execute()
 }
 
-// Function to update a field in the profiles table
-func updateUserProfile(userID: String, field: String, value: String) async throws {
-    try await supabase
-        .from("profiles")
-        .update([field: value])
-        .eq("id", value: userID)
-        .select()  // Fetch the updated record (optional)
-        .execute()
-}
-
 // Function to retrieve the entire user profile based on the userID
 func fetchUserProfile(userID: String) async throws -> UserData {
     let userData: UserData = try await supabase
@@ -50,10 +40,14 @@ func fetchUserProfile(userID: String) async throws -> UserData {
     return userData
 }
 
-struct UserData: Decodable {
-    let id: String
-    let username: String?
-    let email: String?
+// Function to update a field in the profiles table
+func updateUserProfile(userID: String, field: String, value: String) async throws {
+    try await supabase
+        .from("profiles")
+        .update([field: value])
+        .eq("id", value: userID)
+        .select()  // Fetch the updated record (optional)
+        .execute()
 }
 
 //func updateFestival(id: Int, field: String, value: Any) async throws {

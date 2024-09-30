@@ -13,6 +13,7 @@ struct FestivalEditView: View {
     @State private var editedEndDate: Date = Date()
     @State private var editedStartTime: Date = Date()
     @State private var editedEndTime: Date = Date()
+    @State private var editedAttendance: String = ""
     @State private var editedAddress: String = ""
     @State private var editedCity: String = ""
     @State private var editedState: String = ""
@@ -136,6 +137,15 @@ struct FestivalEditView: View {
                 
                 DatePicker("End Time", selection: $editedEndTime, displayedComponents: .hourAndMinute)
                     .foregroundColor(.gray)
+                
+                HStack {
+                    Text("Attendance")
+                        .foregroundColor(.gray)
+                    Spacer()
+                    TextField("", text: $editedAttendance)
+                        .multilineTextAlignment(.trailing)
+                        .keyboardType(.numberPad)
+                }
             }
             
             // MARK: - Address Section
@@ -243,6 +253,7 @@ struct FestivalEditView: View {
         editedEndDate = festival.dateEndDate ?? Date()
         editedStartTime = festival.timeBeginDate ?? Date()
         editedEndTime = festival.timeEndDate ?? Date()
+        editedAttendance = festival.attendance.map { String($0) } ?? ""
         editedAddress = festival.address ?? ""
         editedCity = festival.city ?? ""
         editedState = festival.state
@@ -275,6 +286,7 @@ struct FestivalEditView: View {
         compareField(festival.city, editedCity, fieldName: "city")
         compareField(festival.state, editedState, fieldName: "state")
         compareField(festival.zip.map { String($0) }, editedZIP, fieldName: "zip")
+        compareField(festival.attendance.map { String($0) }, editedAttendance, fieldName: "attendance")
         compareField(festival.tickets, editedTickets, fieldName: "tickets")
         compareField(festival.lostAndFound, editedLostAndFound, fieldName: "lostAndFound")
         compareField(festival.facebook, editedFacebook, fieldName: "facebook")

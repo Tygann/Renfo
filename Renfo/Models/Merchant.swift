@@ -1,5 +1,6 @@
 import Foundation
 
+// MARK: - Merchant Struct
 struct Merchant: Decodable, Identifiable {
     var id: Int?
     var festivalIDs: [String] = [] // Array to link the vendor to multiple festivals
@@ -15,6 +16,7 @@ struct Merchant: Decodable, Identifiable {
     var youtube: String
 }
 
+// MARK: - Sample Merchant
 // Extension to provide a sample instance of Merchant for use in SwiftUI previews and testing.
 extension Merchant {
     static var sample: Merchant {

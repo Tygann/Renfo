@@ -18,6 +18,7 @@ struct Festival: Decodable, Encodable, Identifiable, Hashable {
     var dateEnd: String?
     var timeBegin: String?
     var timeEnd: String?
+    var attendance: Int?
     var established: Int?
     var discontinued: Bool?
     var description: String?
@@ -101,6 +102,7 @@ extension Festival {
             dateEnd: "2024-12-01", // Ensure format matches expected input.
             timeBegin: "09:00:00", // Ensure format matches expected input.
             timeEnd: "20:00:00", // Ensure format matches expected input.
+            attendance: 600000,
             established: 1974,
             discontinued: false,
             description: "The Texas Renaissance Festival is an annual Renaissance fair located in Todd Mission, Texas.",

@@ -24,7 +24,7 @@ struct SettingsView: View {
         Section {
             NavigationLink(destination: AccountView()
                             .environmentObject(sessionStore)) {
-                userProfileView(userName: sessionStore.isSignedIn ? sessionStore.userName ?? "User" : "Guest")
+                userProfileView(userName: sessionStore.isSignedIn ? sessionStore.userUsername ?? "User" : "Guest")
             }
         }
     }

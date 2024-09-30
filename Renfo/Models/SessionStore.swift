@@ -6,7 +6,8 @@ class SessionStore: ObservableObject {
     @Published var isSignedIn = false
     @Published var userID: String?
     @Published var userEmail: String?
-    @Published var userName: String?
+    @Published var userUsername: String?
+    @Published var userRole: String?
     
     // Use the existing Supabase client
     let client = supabase
@@ -17,146 +18,67 @@ class SessionStore: ObservableObject {
         }
     }
     
-    // MARK: - Apple Sign In Method
+    // MARK: - Apple Sign-In Method
     func signInWithApple(result: Result<ASAuthorization, Error>) {
-        switch result {
-        case .success(let authorization):
-            if let appleIDCredential = authorization.credential as? ASAuthorizationAppleIDCredential {
-                guard let identityToken = appleIDCredential.identityToken,
-                      let idTokenString = String(data: identityToken, encoding: .utf8) else {
-                    print("Unable to retrieve identity token")
-                    return
-                }
-
-                // Extract the full name and email if they are available (only available on first login)
-                let email = appleIDCredential.email
-                let fullName = appleIDCredential.fullName
-                
-                // Prepare full name as a string (if available)
-                let username: String? = {
-                    if let givenName = fullName?.givenName, let familyName = fullName?.familyName {
-                        return "\(givenName) \(familyName)"
-                    }
-                    return nil
-                }()
-                
-                Task {
-                    do {
-                        // Use Supabase to sign in with the Apple ID token
-                        try await client.auth.signInWithIdToken(credentials: .init(
-                            provider: .apple,
-                            idToken: idTokenString
-                        ))
-                        
-                        // Retrieve the current Supabase session to get the user UUID
-                        let session = try await client.auth.session
-                        
-                        // Use the Supabase user ID (UUID)
-                        let userID = session.user.id.uuidString
-                        
-                        // If first login (only happens when email is available), update user metadata
-                        if let email = email {
-                            // Store the email in the user metadata if available
-                            let updates = UserAttributes(email: email)
-                            
-                            // Update the user's metadata in Supabase
-                            try await client.auth.update(user: updates)
-                        }
-                        
-                        // Save the user's name and email in the profiles table
-                        if let email = email {
-                            try await updateUserProfile(userID: userID, field: "email", value: email)
-                        }
-                        if let username = username {
-                            try await updateUserProfile(userID: userID, field: "username", value: username)
-                        }
-                        
-                        // Retrieve updated user profile from Supabase
-                        await self.retrieveUserProfile(userID: userID)
-                        
-                        // Update session state on the main thread
-                        DispatchQueue.main.async {
-                            self.userID = userID
-                            self.isSignedIn = true
-                        }
-                    } catch {
-                        print("Error signing in with Apple: \(error)")
-                    }
-                }
-            }
-        case .failure(let error):
-            print("Sign in failed: \(error.localizedDescription)")
-        }
-    }
-
-    // MARK: - Update User Profile in Supabase
-    func updateUserProfile(userID: String, field: String, value: String) async throws {
-        do {
-            try await client
-                .from("profiles")
-                .update([field: value])
-                .eq("id", value: userID)
-                .execute()
-        } catch {
-            print("Error updating \(field) in profiles table: \(error)")
-        }
-    }
-
-    // MARK: - Retrieve User Profile
-    func retrieveUserProfile(userID: String) async {
-        do {
-            let userData = try await fetchUserProfile(userID: userID)
-            
-            DispatchQueue.main.async {
-                // Update the local user data using decoded profile
-                self.userName = userData.username ?? "User"
-                self.userEmail = userData.email ?? "Not Provided"
-            }
-            
-        } catch {
-            print("Error retrieving user profile: \(error)")
-        }
-    }
-
-    // MARK: - Sign Out Method
-    func signOut() {
-        Task {
-            do {
-                try await client.auth.signOut()
-                DispatchQueue.main.async {
-                    self.isSignedIn = false
-                    self.userID = nil
-                    self.userEmail = nil
-                    self.userName = nil
-                }
-            } catch {
-                print("Error signing out: \(error)")
-            }
-        }
-    }
-
-    // MARK: - Delete User Account
-    func deleteUserAccount() async {
-        guard userID != nil else {
-            print("User ID is nil, cannot delete account.")
+        guard case .success(let authorization) = result,
+              let appleIDCredential = authorization.credential as? ASAuthorizationAppleIDCredential,
+              let identityToken = appleIDCredential.identityToken,
+              let idTokenString = String(data: identityToken, encoding: .utf8) else {
+            print("Failed to retrieve Apple identity token.")
             return
         }
 
-        do {
-            // Delete the user from the auth.users table
-            try await client
-              .rpc("delete_user") // This is a function I defined in the SQL editor
-              .execute()
-            
-            print("User account deleted from auth.users table.")
-            
-            // Sign out locally
-            signOut()
-        } catch {
-            print("Error deleting user account: \(error)")
+        Task {
+            do {
+                // 1. Sign in with the Apple ID token.
+                try await client.auth.signInWithIdToken(credentials: .init(provider: .apple, idToken: idTokenString))
+
+                // 2. Check if the user is signed in successfully and retrieve the session.
+                await checkIfSignedIn()
+
+                // 3. If it's the first login, handle the sign-up process.
+                if let email = appleIDCredential.email {
+                    print("First time logging in, handling sign-up logic.")
+                    await userSignUp(userID: userID, email: email, fullName: appleIDCredential.fullName)
+                }
+
+            } catch {
+                print("Error signing in with Apple: \(error)")
+            }
         }
     }
 
+    // MARK: - User Sign-Up Method
+    private func userSignUp(userID: String?, email: String, fullName: PersonNameComponents?) async {
+        guard let userID = userID else { return }
+
+        // Extract first name and last name from fullName.
+        let firstName = fullName?.givenName ?? ""
+        let lastName = fullName?.familyName ?? ""
+        let username = "\(firstName) \(lastName)"
+
+        do {
+            // Update metadata in the `auth.users` table.
+            let updates = UserAttributes(email: email)
+            try await client.auth.update(user: updates)
+
+            // Save fields to profiles table.
+            try await updateUserProfile(userID: userID, field: "email", value: email)
+            if !firstName.isEmpty {
+                try await updateUserProfile(userID: userID, field: "firstName", value: firstName)
+            }
+            if !lastName.isEmpty {
+                try await updateUserProfile(userID: userID, field: "lastName", value: lastName)
+            }
+            if !username.isEmpty {
+                try await updateUserProfile(userID: userID, field: "username", value: username)
+            }
+
+        } catch {
+            print("Error handling first-time sign-up: \(error)")
+        }
+    }
+    
     // MARK: - Check if Signed In
     func checkIfSignedIn() async {
         do {
@@ -189,6 +111,70 @@ class SessionStore: ObservableObject {
             }
         }
     }
+    
+    // MARK: - Retrieve User Profile
+    func retrieveUserProfile(userID: String) async {
+        do {
+            let userData = try await fetchUserProfile(userID: userID)
+            
+            DispatchQueue.main.async {
+                // Update the local user data using decoded profile
+                self.userUsername = userData.username ?? "User"
+                self.userEmail = userData.email ?? "Not Provided"
+                self.userRole = userData.role
+            }
+            
+        } catch {
+            print("Error retrieving user profile: \(error)")
+        }
+    }
+
+    // MARK: - Sign Out Method
+    func signOut() {
+        Task {
+            do {
+                try await client.auth.signOut()
+                resetSession()
+            } catch {
+                print("Error signing out: \(error)")
+            }
+        }
+    }
+
+    // MARK: - Delete User Account
+    func deleteUserAccount() async {
+        guard userID != nil else {
+            print("User ID is nil, cannot delete account.")
+            return
+        }
+        do {
+            try await client
+              .rpc("delete_user") // Custom Supabase function to delete the user from the auth.users table
+              .execute()
+            print("User account deleted.")
+            resetSession()
+        } catch {
+            print("Error deleting user account: \(error)")
+        }
+    }
+
+    // MARK: - Reset Session Variables
+    func resetSession() {
+        DispatchQueue.main.async {
+            self.isSignedIn = false
+            self.userID = nil
+            self.userEmail = nil
+            self.userUsername = nil
+            self.userRole = nil
+        }
+    }
+    
+    static let previewInstance: SessionStore = {
+        let store = SessionStore()
+        store.userID = "Preview-User-ID"
+        store.userRole = "Admin"
+        return store
+    }()
 }
 
 //import SwiftUI

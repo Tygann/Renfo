@@ -7,6 +7,7 @@ struct FestivalDetailView: View {
     @ObservedObject private var favoritesManager = FavoritesManager.shared
     
     @State private var scrollOffset: CGFloat = 0
+    @State private var alertMessage: String? = nil
     @State private var showAlert = false
     @State private var isEditing = false
     @State private var showMailView = false
@@ -59,7 +60,7 @@ struct FestivalDetailView: View {
             checkImageAvailability()
         }
     }
-    
+
     // MARK: - Function to check image availability
     private func checkImageAvailability() {
         // Check if the map image exists
@@ -296,6 +297,7 @@ struct FestivalDetailView: View {
                 let endDate = festival.dateEndDate!.formatted(date: .abbreviated, time: .omitted)
                 let startTime = festival.timeBeginDate!.formatted(date: .omitted, time: .shortened)
                 let endTime = festival.timeEndDate!.formatted(date: .omitted, time: .shortened)
+//                let attendance = NumberFormatter().string(from: NSNumber(value:festival.attendance!))
                 
                 // Active Dates
                 Label {
@@ -321,6 +323,20 @@ struct FestivalDetailView: View {
                 } icon: {
                     Image(systemName: "clock")
                         .foregroundColor(nil)
+                }
+                
+                // Attendance
+                if let attendance = festival.attendance {
+                    Label {
+                        // SwiftUI example
+                        Text("\(attendance)+")
+                            .font(.body)
+                            .foregroundColor(.primary)
+                    } icon: {
+                        //                        Image(systemName: "person.2")
+                        Image(systemName: "person.badge.shield.checkmark")
+                            .foregroundColor(nil)
+                    }
                 }
             } else {
                 // Discontinued Indicator
@@ -504,8 +520,10 @@ struct FestivalDetailView: View {
                 .foregroundStyle(.secondary)
             
             Button(action: {
-                print("User ID: \(sessionStore.userID ?? "")") // Debugging print statement
-                if sessionStore.userID == "3016FBBC-FCEF-4FAC-8995-4094588A614F" {
+//                print("User ID: \(sessionStore.userID ?? "")") // Debugging print statement
+//                if sessionStore.userID == "3016FBBC-FCEF-4FAC-8995-4094588A614F" {
+                print("User Role: \(sessionStore.userRole ?? "")") // Debugging print statement
+                if sessionStore.userRole == "Admin" {
                     isEditing.toggle()
                 } else {
                     self.showMailView.toggle()
@@ -560,6 +578,7 @@ struct FestivalDetailView: View {
 #Preview {
     NavigationStack {
         FestivalDetailView(festival: .sample)
+//            .environmentObject(SessionStore.previewInstance)
             .environmentObject(SessionStore())
     }
 }

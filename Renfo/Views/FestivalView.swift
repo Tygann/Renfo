@@ -263,5 +263,6 @@ struct FestivalView: View {
     NavigationStack {
         FestivalView()
             .environmentObject(DataManager())
+//            .environmentObject(SessionStore())
     }
 }

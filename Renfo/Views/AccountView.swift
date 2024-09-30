@@ -8,15 +8,34 @@ struct AccountView: View {
     @Environment(\.dismiss) var dismiss
     
     @State private var showDeleteAlert = false
+    @State private var isEditing = false
+    @State private var newUsername = ""
 
     var body: some View {
-        List {
+        Form {
             headerSection
-            signInButton
-            deleteAccountButton
+            if isEditing {
+                editSection
+            } else {
+                signInButton
+                deleteAccountButton
+            }
         }
-        .navigationTitle("Account")
+        .navigationTitle(isEditing ? "Edit Account" : "Account")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            // Show the Edit button only if the user is signed in
+            if sessionStore.isSignedIn {
+                Button(action: {
+                    isEditing.toggle()
+                    if isEditing {
+                        newUsername = sessionStore.userUsername ?? ""
+                    }
+                }) {
+                    Text(isEditing ? "Cancel" : "Edit")
+                }
+            }
+        }
         .onChange(of: sessionStore.isSignedIn) { oldValue, newValue in
             if newValue {
                 Task {
@@ -41,6 +60,9 @@ struct AccountView: View {
         }
     }
     
+    
+
+    
     // MARK: - Header Section
     private var headerSection: some View {
         Section {
@@ -51,18 +73,47 @@ struct AccountView: View {
                     .clipShape(Circle())
                     .foregroundColor(.gray)
                 
-                Text(sessionStore.isSignedIn ? sessionStore.userName ?? "User" : "Guest")
-                    .font(.title)
-                    .fontWeight(.bold)
-                    .frame(maxWidth: .infinity, alignment: .center)
-
-                Text(sessionStore.isSignedIn ? sessionStore.userEmail ?? "Not Provided" : "")
-                    .foregroundColor(.gray)
-                    .frame(maxWidth: .infinity, alignment: .center)
+                if !isEditing {
+                    Text(sessionStore.isSignedIn ? sessionStore.userUsername ?? "User" : "Guest")
+                        .font(.title)
+                        .fontWeight(.bold)
+//                        .frame(maxWidth: .infinity, alignment: .center)
+                    
+                    Text(sessionStore.isSignedIn ? sessionStore.userEmail ?? "Not Provided" : "")
+                        .foregroundColor(.gray)
+//                        .frame(maxWidth: .infinity, alignment: .center)
+                }
             }
+            .frame(maxWidth: .infinity, alignment: .center)
         }
         .listRowBackground(Color.clear)
-        .padding(.bottom, 150)
+    }
+    
+    // MARK: - Edit Section
+    private var editSection: some View {
+        Group {
+            // Edit Account Details
+            Section {
+                HStack {
+                    Text("Username")
+                        .foregroundColor(.gray)
+                    Spacer()
+                    TextField("enter username", text: $newUsername)
+                        .multilineTextAlignment(.trailing)
+                }
+            }
+            
+            // Update Account Button
+            Section {
+                if isEditing {
+                    Button("Save") {
+                        updateAccount()
+                    }
+                    .foregroundColor(.blue)
+                    .frame(maxWidth: .infinity)
+                }
+            }
+        }
     }
     
     // MARK: - Sign In/Out Button
@@ -102,17 +153,28 @@ struct AccountView: View {
             }
         }
     }
+    
+    // MARK: - Update Account Function
+    private func updateAccount() {
+        Task {
+            if let userID = sessionStore.userID {
+                do {
+                    try await updateUserProfile(userID: userID, field: "username", value: newUsername)
+                    await sessionStore.checkIfSignedIn()
+                    isEditing = false
+                    // Add logic to refresh SessionStore/AccountView to reflect changes
+                } catch {
+                    print("Failed to update profile: \(error.localizedDescription)")
+                }
+            }
+        }
+    }
 }
 
 // MARK: - Preview
 #Preview {
-    let mockSessionStore = SessionStore()
-    mockSessionStore.isSignedIn = true // Simulate logged-in state
-    mockSessionStore.userID = "6694D0D2-C101-4ADC-99A6-C69C8D3A95AE"
-    mockSessionStore.userEmail = "tyler@keegan.pro"
-    
-    return NavigationStack {
+    NavigationStack {
         AccountView()
-            .environmentObject(mockSessionStore) // Provide the mock session store for previews
+            .environmentObject(SessionStore())
     }
 }
