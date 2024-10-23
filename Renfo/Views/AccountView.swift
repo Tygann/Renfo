@@ -77,10 +77,12 @@ struct AccountView: View {
                     Text(sessionStore.isSignedIn ? sessionStore.userUsername ?? "User" : "Guest")
                         .font(.title)
                         .fontWeight(.bold)
+                        .fontDesign(.rounded)
 //                        .frame(maxWidth: .infinity, alignment: .center)
                     
                     Text(sessionStore.isSignedIn ? sessionStore.userEmail ?? "Not Provided" : "")
                         .foregroundColor(.gray)
+                        .fontDesign(.rounded)
 //                        .frame(maxWidth: .infinity, alignment: .center)
                 }
             }

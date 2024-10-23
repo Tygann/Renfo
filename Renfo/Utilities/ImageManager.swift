@@ -42,6 +42,16 @@ func imageExists(at url: URL, completion: @escaping (Bool) -> Void) {
     }.resume()
 }
 
+// MARK: - Clear Image Cache Function
+func clearImageCache() {
+    SDImageCache.shared.clear(with: .all, completion: {
+        print("Memory and disk cache cleared successfully.")
+
+        // Additional manual removal from disk cache
+        SDImageCache.shared.removeImageFromDisk(forKey: nil)
+    })
+}
+
 // Retrieve the image using SDWebImageSwiftUI
 struct ImageLoader: View {
     let festival: Festival

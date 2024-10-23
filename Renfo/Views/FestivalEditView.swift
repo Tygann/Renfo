@@ -174,7 +174,7 @@ struct FestivalEditView: View {
                     }
                     .foregroundColor(.gray)
                     .accentColor(.primary)
-//                    .pickerStyle(MenuPickerStyle()) // Use a menu-style picker for compact layout
+                    .pickerStyle(MenuPickerStyle()) // Use a menu-style picker for compact layout
                 }
                 
                 HStack {

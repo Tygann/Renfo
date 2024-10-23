@@ -8,6 +8,9 @@ struct SettingsView: View {
     @EnvironmentObject var sessionStore: SessionStore
     @Environment(\.colorScheme) private var scheme
     @Environment(\.requestReview) private var requestReview
+    
+    @State private var alertMessage: String? = nil
+    @State private var showAlert = false
 
     // MARK: - View Body
     var body: some View {
@@ -17,6 +20,11 @@ struct SettingsView: View {
             otherSettingsSection
         }
         .navigationTitle("Settings")
+        .overlay {
+            if showAlert {
+                AlertOverlay(message: "$alertMessage")
+            }
+        }
     }
     
     // MARK: - Profile Header Section
@@ -40,6 +48,7 @@ struct SettingsView: View {
             VStack(alignment: .leading) {
                 Text(userName)
                     .font(.headline)
+                    .fontDesign(.rounded)
                 if !sessionStore.isSignedIn {
                     Text("Sign in")
                         .foregroundColor(.blue)
@@ -109,6 +118,33 @@ struct SettingsView: View {
                         .foregroundColor(.primary)
                 } icon: {
                     Image(systemName: "square.and.arrow.up")
+                }
+            }
+            
+            // Clear Image Cache Button
+            Button(action: {
+                clearImageCache()
+                
+                if showAlert == false {
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    
+                    withAnimation(.snappy) {
+                        alertMessage = "Image cache cleared successfully."
+                        showAlert = true
+                    }
+                    
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                        withAnimation(.snappy) {
+                            showAlert = false
+                        }
+                    }
+                }
+            }) {
+                Label {
+                    Text("Clear Image Cache")
+                        .foregroundColor(.primary)
+                } icon: {
+                    Image(systemName: "exclamationmark.arrow.trianglehead.2.clockwise.rotate.90")
                 }
             }
         }

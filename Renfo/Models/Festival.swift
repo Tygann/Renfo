@@ -102,7 +102,7 @@ extension Festival {
             dateEnd: "2024-12-01", // Ensure format matches expected input.
             timeBegin: "09:00:00", // Ensure format matches expected input.
             timeEnd: "20:00:00", // Ensure format matches expected input.
-            attendance: 600000,
+            attendance: 500000,
             established: 1974,
             discontinued: false,
             description: "The Texas Renaissance Festival is an annual Renaissance fair located in Todd Mission, Texas.",

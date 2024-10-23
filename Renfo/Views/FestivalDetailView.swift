@@ -293,43 +293,41 @@ struct FestivalDetailView: View {
     private var detailsSection: some View {
         Section(header: Text("Details")) {
             if festival.discontinued == false {
-                let startDate = festival.dateBeginDate!.formatted(date: .abbreviated, time: .omitted)
-                let endDate = festival.dateEndDate!.formatted(date: .abbreviated, time: .omitted)
-                let startTime = festival.timeBeginDate!.formatted(date: .omitted, time: .shortened)
-                let endTime = festival.timeEndDate!.formatted(date: .omitted, time: .shortened)
-//                let attendance = NumberFormatter().string(from: NSNumber(value:festival.attendance!))
-                
                 // Active Dates
-                Label {
-                    HStack {
-                        Text("\(startDate) - \(endDate)")
-                            .font(.body)
-                            .foregroundColor(.primary)
-                        Spacer()
-//                        ActiveIndicator(startDate: festival.dateBeginDate!,
-//                                        endDate: festival.dateEndDate!)
-                        ActiveIndicator(festival: festival)
+                if let startDate = festival.dateBeginDate?.formatted(date: .abbreviated, time: .omitted),
+                   let endDate = festival.dateEndDate?.formatted(date: .abbreviated, time: .omitted) {
+                    Label {
+                        HStack {
+                            Text("\(startDate) - \(endDate)")
+                                .font(.body)
+                                .foregroundColor(.primary)
+                            Spacer()
+                            ActiveIndicator(festival: festival)
+                        }
+                    } icon: {
+                        Image(systemName: "calendar")
+                            .foregroundColor(nil)
                     }
-                } icon: {
-                    Image(systemName: "calendar")
-                        .foregroundColor(nil)
                 }
                 
                 // Active Times
-                Label {
-                    Text("\(startTime) - \(endTime)")
-                        .font(.body)
-                        .foregroundColor(.primary)
-                } icon: {
-                    Image(systemName: "clock")
-                        .foregroundColor(nil)
+                if let startTime = festival.timeBeginDate?.formatted(date: .omitted, time: .shortened),
+                   let endTime = festival.timeEndDate?.formatted(date: .omitted, time: .shortened) {
+                    Label {
+                        Text("\(startTime) - \(endTime)")
+                            .font(.body)
+                            .foregroundColor(.primary)
+                    } icon: {
+                        Image(systemName: "clock")
+                            .foregroundColor(nil)
+                    }
                 }
                 
                 // Attendance
                 if let attendance = festival.attendance {
                     Label {
                         // SwiftUI example
-                        Text("\(attendance)+")
+                        Text("Attendance: \(attendance)+")
                             .font(.body)
                             .foregroundColor(.primary)
                     } icon: {
@@ -475,10 +473,6 @@ struct FestivalDetailView: View {
                         RoundedRectangle(cornerRadius: 10, style: .continuous)
                             .stroke(.ultraThinMaterial, lineWidth: 1)
                     )
-            } else {
-                Text("Location not available")
-                    .frame(height: 150)
-                    .listRowInsets(EdgeInsets())
             }
         }
     }

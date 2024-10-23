@@ -4,13 +4,14 @@ import SwiftUI
 struct FestivalView: View {
     // Environment and State Variables
     @EnvironmentObject var dataManager: DataManager
+    @Environment(\.colorScheme) var colorScheme
     @State private var groupOption: GroupOption = GroupOption.loadFromUserDefaults()
     @State private var sortOption: SortOption = .name
     @State private var searchText = ""
     @State private var showMailView = false
+    @State private var viewMode: ViewMode = ViewMode.loadFromUserDefaults()
     @State private var showActiveIndicator = UserDefaults.standard.bool(forKey: "showActiveIndicator")
-
-
+    
     // Observed Objects
     @ObservedObject private var favoritesManager = FavoritesManager.shared
     
@@ -23,6 +24,7 @@ struct FestivalView: View {
             festivalList
             addFestival
         }
+        .listStyle(.automatic)
         .navigationTitle("Festivals")
 //        .toolbarTitleDisplayMode(.inlineLarge)
         .toolbar {
@@ -58,11 +60,39 @@ struct FestivalView: View {
     // MARK: - View Components
     // Festival list
     private var festivalList: some View {
+        switch viewMode {
+        case .list:
+            AnyView(listView)
+        case .grid:
+            AnyView(gridView)
+        }
+    }
+    
+    enum ViewMode: String {
+        case list, grid
+        
+        // Save the current view mode to UserDefaults
+        func saveToUserDefaults() {
+            UserDefaults.standard.set(self.rawValue, forKey: "viewMode")
+        }
+        
+        // Load the view mode from UserDefaults, or return a default value
+        static func loadFromUserDefaults() -> ViewMode {
+            if let rawValue = UserDefaults.standard.string(forKey: "viewMode"),
+               let mode = ViewMode(rawValue: rawValue) {
+                return mode
+            }
+            return .list  // Default to list view if not found
+        }
+    }
+    
+    // List View
+    private var listView: some View {
         ForEach(groupedFestivals.keys.sorted(), id: \.self) { key in
             Section(header: Text(key)) {
                 ForEach(groupedFestivals[key] ?? []) { festival in
                     NavigationLink(destination: FestivalDetailView(festival: festival)) {
-                        festivalRow(for: festival)
+                        listItem(for: festival)
                     }
                     .overlay {
                         if showActiveIndicator {
@@ -90,8 +120,8 @@ struct FestivalView: View {
         }
     }
     
-    // Festival Row
-    private func festivalRow(for festival: Festival) -> some View {
+    // Festival List Item
+    private func listItem(for festival: Festival) -> some View {
         HStack {
             LogoImage(festival: festival)
                 .frame(width: 40, height: 40)
@@ -103,15 +133,61 @@ struct FestivalView: View {
         }
     }
     
+    // Grid View
+    private var gridView: some View {
+        ForEach(groupedFestivals.keys.sorted(), id: \.self) { key in
+            Section(header: Text(key)) {
+                ScrollView {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 150))]) {
+                        ForEach(groupedFestivals[key] ?? []) { festival in
+                            NavigationLink(destination: FestivalDetailView(festival: festival)) {
+                                gridItem(for: festival)
+                            }
+                        }
+                    }
+                }
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
+            }
+        }
+    }
+    
+    // Festival Grid Item
+    private func gridItem(for festival: Festival) -> some View {
+        VStack {
+            LogoImage(festival: festival)
+                .frame(width: 90, height: 90)
+                .clipShape(Circle())
+            
+            Text(festival.name)
+                .frame(height: 40)
+                .fontDesign(.rounded)
+                .foregroundColor(.primary)
+                .multilineTextAlignment(.center)
+                .minimumScaleFactor(0.5)
+                .lineLimit(2)
+        }
+        .padding(5)
+        .frame(maxWidth: .infinity)
+        .background(colorScheme == .dark ? Color(UIColor.secondarySystemBackground) : .white)
+        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(alignment: .topTrailing) {
+            if showActiveIndicator {
+                HStack {
+                    Spacer()
+                    ActiveIndicator(festival: festival)
+                }
+                .padding(5)
+            }
+        }
+    }
+    
     // Add Festival Footer
     private var addFestival: some View {
         HStack {
             Text("Don't see a festival?")
             Button(action: {
                 self.showMailView.toggle()
-//                if MailView.canSendMail {
-//                    showMailSheet = true
-//                }
             }) {
                 Text("Let's add it!")
                     .foregroundColor(.blue)
@@ -145,6 +221,14 @@ struct FestivalView: View {
 //                .pickerStyle(.menu)
 //            }
 
+                // View Mode Toggle
+                Button(action: {
+                    viewMode = (viewMode == .list) ? .grid : .list
+                    viewMode.saveToUserDefaults() // Save the new view mode
+                }) {
+                    Label(viewMode == .list ? "Grid View" : "List View", systemImage: viewMode == .list ? "square.grid.2x2" : "list.bullet")
+                }
+            
                 // Show/Hide Active Indicator
 //            Section {
                 Button(action: {

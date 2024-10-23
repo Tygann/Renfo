@@ -54,7 +54,7 @@
 		2FCFDC092CA1E3E5000ADED7 /* AccountView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FCFDC082CA1E3E2000ADED7 /* AccountView.swift */; };
 		2FD944972C7699B500A183EA /* SDWebImageSwiftUI in Frameworks */ = {isa = PBXBuildFile; productRef = 2FD944962C7699B500A183EA /* SDWebImageSwiftUI */; };
 		2FD944992C77B42000A183EA /* ImageManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FD944982C77B41C00A183EA /* ImageManager.swift */; };
-		2FDB04E12C93509C003A4EFA /* ThemeChangeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FDB04E02C935096003A4EFA /* ThemeChangeView.swift */; };
+		2FDB04E12C93509C003A4EFA /* AppThemeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FDB04E02C935096003A4EFA /* AppThemeView.swift */; };
 		2FDB04EB2C93C911003A4EFA /* HeaderTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FDB04EA2C93C90E003A4EFA /* HeaderTest.swift */; };
 		2FED452C2C8238B300972633 /* AppColorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FED452B2C8238B000972633 /* AppColorView.swift */; };
 		2FED452E2C823A5000972633 /* SessionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FED452D2C823A4E00972633 /* SessionStore.swift */; };
@@ -107,7 +107,7 @@
 		2FCFDC062CA1B466000ADED7 /* ViewExtensions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewExtensions.swift; sourceTree = "<group>"; };
 		2FCFDC082CA1E3E2000ADED7 /* AccountView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountView.swift; sourceTree = "<group>"; };
 		2FD944982C77B41C00A183EA /* ImageManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageManager.swift; sourceTree = "<group>"; };
-		2FDB04E02C935096003A4EFA /* ThemeChangeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThemeChangeView.swift; sourceTree = "<group>"; };
+		2FDB04E02C935096003A4EFA /* AppThemeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppThemeView.swift; sourceTree = "<group>"; };
 		2FDB04EA2C93C90E003A4EFA /* HeaderTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeaderTest.swift; sourceTree = "<group>"; };
 		2FED452B2C8238B000972633 /* AppColorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppColorView.swift; sourceTree = "<group>"; };
 		2FED452D2C823A4E00972633 /* SessionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionStore.swift; sourceTree = "<group>"; };
@@ -187,11 +187,11 @@
 			isa = PBXGroup;
 			children = (
 				2FCFDC062CA1B466000ADED7 /* ViewExtensions.swift */,
-				2F8F7F662C94A9DD00E3F58F /* ThemeManager.swift */,
 				2F2CAEA02C87804D005C8E66 /* AlertOverlay.swift */,
 				2F2CAE9E2C874A1D005C8E66 /* LoadingCrown.swift */,
 				2F3FD1B52C2DDF15002899A1 /* ActiveIndicator.swift */,
 				2F2CAE9C2C827013005C8E66 /* SwiftUIImageViewer.swift */,
+				2F8F7F662C94A9DD00E3F58F /* ThemeManager.swift */,
 				2FFD83032C7E6C7500BE511C /* FavoritesManager.swift */,
 				2FD944982C77B41C00A183EA /* ImageManager.swift */,
 				2FB3A7662C0A3695005C9397 /* LocationManager.swift */,
@@ -217,7 +217,7 @@
 				2FB3A7642C099049005C9397 /* MapView.swift */,
 				2F0DA97D2BE1305A00979111 /* SettingsView.swift */,
 				2FCFDC082CA1E3E2000ADED7 /* AccountView.swift */,
-				2FDB04E02C935096003A4EFA /* ThemeChangeView.swift */,
+				2FDB04E02C935096003A4EFA /* AppThemeView.swift */,
 				2FED452B2C8238B000972633 /* AppColorView.swift */,
 				2F2845DC2CA5A5BE008012CF /* AppIconView.swift */,
 				2F306BFC2BF1CA11000DD792 /* AboutView.swift */,
@@ -374,7 +374,7 @@
 				2F306BF42BEEEE7D000DD792 /* AuthenticationViewFirebase.swift in Sources */,
 				2FF991FB2BE9535E00587C68 /* AccountViewFirebase.swift in Sources */,
 				2FEEDDB02CA33F9E009891A6 /* UINavigationBarPaletteTest.swift in Sources */,
-				2FDB04E12C93509C003A4EFA /* ThemeChangeView.swift in Sources */,
+				2FDB04E12C93509C003A4EFA /* AppThemeView.swift in Sources */,
 				2FCFDC072CA1B46E000ADED7 /* ViewExtensions.swift in Sources */,
 				2F7576582C2F3922004BE1CA /* MapSnapshot.swift in Sources */,
 				2F11ABA62BFF9ED0000451A4 /* MailView.swift in Sources */,
@@ -544,7 +544,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.1;
+				MARKETING_VERSION = 1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.tyler.Renfo;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -586,7 +586,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.1;
+				MARKETING_VERSION = 1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.tyler.Renfo;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
