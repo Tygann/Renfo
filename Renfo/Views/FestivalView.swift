@@ -156,7 +156,7 @@ struct FestivalView: View {
     private func gridItem(for festival: Festival) -> some View {
         VStack {
             LogoImage(festival: festival)
-                .frame(width: 90, height: 90)
+                .frame(width: 70, height: 70)
                 .clipShape(Circle())
             
             Text(festival.name)

@@ -38,6 +38,7 @@
 		2F612F092C73AE8200E96B51 /* Supabase.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F612F082C73AE7B00E96B51 /* Supabase.swift */; };
 		2F612F5D2C74E14000E96B51 /* Festival.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F612F5C2C74E13D00E96B51 /* Festival.swift */; };
 		2F612F612C7533EC00E96B51 /* Merchant.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F612F602C7533EA00E96B51 /* Merchant.swift */; };
+		2F62C1D52CCC2BC500915080 /* WeatherManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F62C1D42CCC2BC000915080 /* WeatherManager.swift */; };
 		2F7576582C2F3922004BE1CA /* MapSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F7576572C2F3914004BE1CA /* MapSnapshot.swift */; };
 		2F7576632C32FF77004BE1CA /* WishKit in Frameworks */ = {isa = PBXBuildFile; productRef = 2F7576622C32FF77004BE1CA /* WishKit */; };
 		2F7576652C330383004BE1CA /* WishKitView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F7576642C330380004BE1CA /* WishKitView.swift */; };
@@ -93,6 +94,7 @@
 		2F612F082C73AE7B00E96B51 /* Supabase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Supabase.swift; sourceTree = "<group>"; };
 		2F612F5C2C74E13D00E96B51 /* Festival.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Festival.swift; sourceTree = "<group>"; };
 		2F612F602C7533EA00E96B51 /* Merchant.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Merchant.swift; sourceTree = "<group>"; };
+		2F62C1D42CCC2BC000915080 /* WeatherManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeatherManager.swift; sourceTree = "<group>"; };
 		2F7576572C2F3914004BE1CA /* MapSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapSnapshot.swift; sourceTree = "<group>"; };
 		2F7576642C330380004BE1CA /* WishKitView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WishKitView.swift; sourceTree = "<group>"; };
 		2F8F7F662C94A9DD00E3F58F /* ThemeManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThemeManager.swift; sourceTree = "<group>"; };
@@ -162,6 +164,7 @@
 				2F0DA9662BE12EC800979111 /* ContentView.swift */,
 				2F11ABBC2BFFBB95000451A4 /* Views */,
 				2F0DA9742BE12F0300979111 /* Models */,
+				2F2868412CCC4A9D00EAB329 /* Managers */,
 				2F11ABA92BFFB945000451A4 /* Utilities */,
 				2F11ABC32BFFBF0D000451A4 /* Preview Content */,
 				2FB533EE2C25E9FD0003FDA7 /* Testing */,
@@ -191,10 +194,6 @@
 				2F2CAE9E2C874A1D005C8E66 /* LoadingCrown.swift */,
 				2F3FD1B52C2DDF15002899A1 /* ActiveIndicator.swift */,
 				2F2CAE9C2C827013005C8E66 /* SwiftUIImageViewer.swift */,
-				2F8F7F662C94A9DD00E3F58F /* ThemeManager.swift */,
-				2FFD83032C7E6C7500BE511C /* FavoritesManager.swift */,
-				2FD944982C77B41C00A183EA /* ImageManager.swift */,
-				2FB3A7662C0A3695005C9397 /* LocationManager.swift */,
 				2F481E502C3598AE009BE519 /* ColoredButton.swift */,
 				2F7576572C2F3914004BE1CA /* MapSnapshot.swift */,
 				2FB533EB2C24BACB0003FDA7 /* MeshgradientAnimation.swift */,
@@ -233,6 +232,18 @@
 				2F0DA96D2BE12EC900979111 /* Preview Assets.xcassets */,
 			);
 			path = "Preview Content";
+			sourceTree = "<group>";
+		};
+		2F2868412CCC4A9D00EAB329 /* Managers */ = {
+			isa = PBXGroup;
+			children = (
+				2F8F7F662C94A9DD00E3F58F /* ThemeManager.swift */,
+				2FFD83032C7E6C7500BE511C /* FavoritesManager.swift */,
+				2FD944982C77B41C00A183EA /* ImageManager.swift */,
+				2FB3A7662C0A3695005C9397 /* LocationManager.swift */,
+				2F62C1D42CCC2BC000915080 /* WeatherManager.swift */,
+			);
+			path = Managers;
 			sourceTree = "<group>";
 		};
 		2FB533EE2C25E9FD0003FDA7 /* Testing */ = {
@@ -367,6 +378,7 @@
 				2F612F5D2C74E14000E96B51 /* Festival.swift in Sources */,
 				2F3FD1B62C2DDF1D002899A1 /* ActiveIndicator.swift in Sources */,
 				2F11ABAB2BFFB95D000451A4 /* URLButton.swift in Sources */,
+				2F62C1D52CCC2BC500915080 /* WeatherManager.swift in Sources */,
 				2F0DA97E2BE1305A00979111 /* SettingsView.swift in Sources */,
 				2F2CAE9F2C874A22005C8E66 /* LoadingCrown.swift in Sources */,
 				2FB642B52BFBB897002E8292 /* MerchantDetailView.swift in Sources */,
@@ -544,7 +556,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.2;
+				MARKETING_VERSION = 1.3;
 				PRODUCT_BUNDLE_IDENTIFIER = com.tyler.Renfo;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -586,7 +598,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.2;
+				MARKETING_VERSION = 1.3;
 				PRODUCT_BUNDLE_IDENTIFIER = com.tyler.Renfo;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";

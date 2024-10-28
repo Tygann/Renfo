@@ -5,6 +5,7 @@ import SDWebImageSwiftUI
 struct FestivalDetailView: View {
     @EnvironmentObject var sessionStore: SessionStore
     @ObservedObject private var favoritesManager = FavoritesManager.shared
+    @StateObject private var weatherManager = WeatherManager()
     
     @State private var scrollOffset: CGFloat = 0
     @State private var alertMessage: String? = nil
@@ -336,6 +337,9 @@ struct FestivalDetailView: View {
                             .foregroundColor(nil)
                     }
                 }
+                
+                // Weather
+                weatherSection
             } else {
                 // Discontinued Indicator
                 Label {
@@ -458,6 +462,80 @@ struct FestivalDetailView: View {
             // YouTube
             if let youtubeHandle = festival.youtube, !youtubeHandle.isEmpty {
                 SocialButton(label: "YouTube", image: Image("youtube"), handle: youtubeHandle, urlString: "https://www.youtube.com/\(youtubeHandle)")
+            }
+        }
+    }
+    
+    // MARK: - Weather Section
+    private var weatherSection: some View {
+        VStack(alignment: .leading) {
+            // Check if latitude and longitude exist
+            if festival.latitude != nil && festival.longitude != nil {
+                // Display current day's weather
+                HStack {
+                    // Current temperature with icon on the left
+                    Label {
+//                        HStack {
+//                            Text("Now: ") // Prefix text
+                            Text(weatherManager.temp)
+//                        }
+                    } icon: {
+                        Image(systemName: weatherManager.symbol)
+                            .symbolRenderingMode(.multicolor) // Enable multicolor rendering
+                    }
+                    
+                    Spacer()
+                    
+                    // High and low temperatures for today
+                    Text("H:\(weatherManager.highTemp)")
+                    Text("L:\(weatherManager.lowTemp)")
+                        .foregroundColor(Color.gray)
+                    
+                    // Button to expand or collapse the future forecast
+                    Button(action: {
+                        weatherManager.isFutureForecastVisible.toggle()
+                    }) {
+                        Image(systemName: weatherManager.isFutureForecastVisible ? "chevron.up" : "chevron.down")
+                            .foregroundColor(.primary)
+                    }
+                }
+                
+                // Future forecast days, shown only when isFutureForecastVisible is true
+                if weatherManager.isFutureForecastVisible {
+                    ForEach(weatherManager.availableForecastDates.dropFirst(), id: \.self) { date in
+                        if let dayForecast = weatherManager.forecast(for: date) {
+                            Divider()
+                            HStack {
+                                // Day of the week with icon
+                                Label {
+                                    Text(weatherManager.formattedDayLabel(for: date))
+                                } icon: {
+                                    Image(systemName: dayForecast.symbol)
+                                        .symbolRenderingMode(.multicolor) // Multicolor for forecast icons
+                                }
+                                
+                                Spacer()
+                                
+                                // High and low temperatures for the forecast day
+                                Text("H:\(dayForecast.highTemp)")
+                                Text("L:\(dayForecast.lowTemp)")
+                                    .foregroundColor(Color.gray)
+                                
+                                // Hidden image to adjust spacing to match first line
+                                Image(systemName: "chevron.up")
+                                    .opacity(0)
+                            }
+                            .frame(height: 25)
+                        }
+                    }
+                }
+            }
+        }
+        .monospacedDigit()
+        .task {
+            // Fetch the weather when the view appears
+            if let latitude = festival.latitude, let longitude = festival.longitude {
+                await weatherManager.getWeather(latitude: latitude, longitude: longitude)
             }
         }
     }
