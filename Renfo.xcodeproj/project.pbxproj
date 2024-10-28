@@ -179,7 +179,6 @@
 				2F612F5C2C74E13D00E96B51 /* Festival.swift */,
 				2F612F602C7533EA00E96B51 /* Merchant.swift */,
 				2F9A49412CA7117D006FE6AE /* UserData.swift */,
-				2F3494242C8F3A96005A4690 /* DataManager.swift */,
 				2FED452D2C823A4E00972633 /* SessionStore.swift */,
 				2F612F082C73AE7B00E96B51 /* Supabase.swift */,
 			);
@@ -237,6 +236,7 @@
 		2F2868412CCC4A9D00EAB329 /* Managers */ = {
 			isa = PBXGroup;
 			children = (
+				2F3494242C8F3A96005A4690 /* DataManager.swift */,
 				2F8F7F662C94A9DD00E3F58F /* ThemeManager.swift */,
 				2FFD83032C7E6C7500BE511C /* FavoritesManager.swift */,
 				2FD944982C77B41C00A183EA /* ImageManager.swift */,

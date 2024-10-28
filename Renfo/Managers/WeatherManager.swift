@@ -79,7 +79,7 @@ class WeatherManager: ObservableObject {
             return "Today"
         } else {
             let dateFormatter = DateFormatter()
-            dateFormatter.dateFormat = "EEEE"
+            dateFormatter.dateFormat = "EEE"
             return dateFormatter.string(from: date)
         }
     }

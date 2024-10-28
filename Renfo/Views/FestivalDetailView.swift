@@ -340,6 +340,7 @@ struct FestivalDetailView: View {
                 
                 // Weather
                 weatherSection
+                
             } else {
                 // Discontinued Indicator
                 Label {
@@ -509,10 +510,15 @@ struct FestivalDetailView: View {
                                 // Day of the week with icon
                                 Label {
                                     Text(weatherManager.formattedDayLabel(for: date))
+                                        .frame(width: 60, alignment: .leading)
                                 } icon: {
                                     Image(systemName: dayForecast.symbol)
                                         .symbolRenderingMode(.multicolor) // Multicolor for forecast icons
                                 }
+                                
+                                // Display the formatted date next to the day of the week
+                                Text("\(date.formatted(.dateTime.month(.twoDigits).day(.twoDigits)))")
+                                    .foregroundColor(.gray)
                                 
                                 Spacer()
                                 
