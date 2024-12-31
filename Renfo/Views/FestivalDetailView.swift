@@ -8,6 +8,7 @@ struct FestivalDetailView: View {
     @StateObject private var weatherManager = WeatherManager()
     
     @State private var scrollOffset: CGFloat = 0
+    @State private var headerHeight: CGFloat = 0
     @State private var alertMessage: String? = nil
     @State private var showAlert = false
     @State private var isEditing = false
@@ -15,42 +16,53 @@ struct FestivalDetailView: View {
     @State private var hasMapImage: Bool = false
     @State private var hasCampImage: Bool = false
     @State private var animateGradient: Bool = false
+    @State private var isAnimating = false
+    @State private var dynamicColor: Color = .gray // Default color
     
     let festival: Festival
     
     var body: some View {
-        VStack {
-            List {
-                detailsSection
-                addressSection
-                resourcesSection
-                socialSection
-                mapSection
-                establishedBanner
-                lastUpdated
-            }
-            .onScrollGeometryChange(for: CGFloat.self) { geometry in
-                return geometry.contentOffset.y
-            } action: { oldValue, newValue in
-                scrollOffset = newValue
-//                print("Scroll Offset: \(scrollOffset)") // Debugging print statement
-            }
+        List {
+            Rectangle()
+                .frame(height: headerHeight + 140)
+                .foregroundStyle(Color.clear)
+                .listRowBackground(Color.clear)
+            detailsSection
+            addressSection
+            resourcesSection
+            socialSection
+            mapSection
+            establishedBanner
+            lastUpdated
         }
+        .onScrollGeometryChange(for: CGFloat.self) { geometry in
+//            if geometry.contentInsets.top > 0 {
+//                print("Content Insets Top: \(geometry.contentInsets.top)")
+//                headerInset = geometry.contentInsets.top
+//            }
+            return geometry.contentOffset.y + geometry.contentInsets.top
+//            return geometry.contentOffset.y + headerInset
+        } action: { oldValue, newValue in
+            scrollOffset = newValue
+//            print("Scroll Offset: \(scrollOffset)") // Debugging print statement
+        }
+//        .padding(.top, 120 + headerHeight)
         .scrollIndicators(.hidden)
         .toolbarBackground(.hidden, for: .navigationBar)
         .navigationBarItems(trailing: HStack {
-//            editButton
             favoriteButton
         })
-        .safeAreaInset(edge: .top) {
+//        .safeAreaInset(edge: .top) {
+        .overlay(alignment: .top) {
             headerSection
+//            testSection
         }
-        .edgesIgnoringSafeArea(.top)
         .overlay {
             if showAlert {
                 AlertOverlay(message: "Copied to Clipboard")
             }
         }
+//        .listSectionSpacing(.compact)
         .fullScreenCover(isPresented: $isEditing) {
             FestivalEditView(festival: festival)
         }
@@ -62,122 +74,148 @@ struct FestivalDetailView: View {
         }
     }
 
-    // MARK: - Function to check image availability
-    private func checkImageAvailability() {
-        // Check if the map image exists
-        if let mapURL = imageURL(for: festival, type: .map) {
-            imageExists(at: mapURL) { exists in
-                DispatchQueue.main.async {
-                    self.hasMapImage = exists
-                }
-            }
+    // MARK: - Header Section
+    private var headerSection: some View {
+        VStack {
+            LogoImage(festival: festival)
+//                .frame(height: 200)
+//                .frame(height: max(200 - max(scrollOffset - 40, 0), 40))
+                .frame(
+                    width: max(200 - scrollOffset, 40),
+                    height: max(200 - scrollOffset, 40)
+                )
+                .clipShape(Circle())
+                .shadow(color: .black.opacity(0.5), radius: 5)
+            
+            Text(festival.name)
+                .foregroundColor(.white)
+                .fontDesign(.rounded)
+                .fontWeight(.bold)
+//                .font(.system(size: 15 + (5 * (1 - min(max(scrollOffset / 200, 0), 1)))))
+                .minimumScaleFactor(0.5) // Allows text to scale down
+                .lineLimit(1) // Ensures text stays on one line
+            
+            headerButtons
         }
+        .onGeometryChange(for: CGFloat.self) { geometry in
+//            print("Header Height: \(geometry.safeAreaInsets.top)")
+            return geometry.safeAreaInsets.top
 
-        // Check if the camp image exists
-        if let campURL = imageURL(for: festival, type: .camp) {
-            imageExists(at: campURL) { exists in
-                DispatchQueue.main.async {
-                    self.hasCampImage = exists
-                }
-            }
+//            print("Header Height: \(geometry.size.height)")
+//            return geometry.size.height
+        } action: { oldValue, newValue in
+            headerHeight = newValue
         }
-    }
-    
-    // MARK: - Map Background - TESTING
-    private var mapBackground: some View {
-        Section {
-            if let latitude = festival.latitude, let longitude = festival.longitude {
-                MapSnapshot(latitude: latitude, longitude: longitude)
-            }
-        }
-    }
-    
-    // MARK: - Navigation Bar Buttons
-    // Favorite Button
-    private var favoriteButton: some View {
-        ColoredButton(systemImage: favoritesManager.isFavorite(festivalID: festival.id) ? "star.fill" : "star", tint: favoritesManager.isFavorite(festivalID: festival.id) ? .yellow : .secondary) {
-            favoritesManager.toggleFavorite(for: festival.id)
-            UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        }
-    }
-    
-    // Edit Button
-    private var editButton: some View {
-        Group {
-            if sessionStore.userID == "6694D0D2-C101-4ADC-99A6-C69C8D3A95AE" {
-                ColoredButton(systemImage: isEditing ? "xmark" : "pencil", tint: isEditing ? .red : .secondary) {
-                    withAnimation {
-                        isEditing.toggle()
+        .padding(.top, -40)
+        .padding(.horizontal)
+        .padding(.bottom)
+        .background(
+            RadialGradient(
+                colors: [dynamicColor, .primary.opacity(0.1)],
+                center: .center,
+                startRadius: 0,
+                endRadius: max(UIScreen.main.bounds.width, UIScreen.main.bounds.height) / 2
+            )
+            .edgesIgnoringSafeArea(.top)
+            .background(.ultraThinMaterial)
+        )
+//        .background(.ultraThinMaterial)
+        .overlay(Divider(), alignment: .bottom)
+        .onAppear {
+            // Fetch the average color of the festival logo
+            if let url = imageURL(for: festival, type: .logo) {
+                averageColorFromURL(url) { color in
+                    if let color = color {
+                        dynamicColor = Color(uiColor: color) // Update the gradient's dynamic color
+                        print("Fetching color for URL: \(url)")
+                        print("Computed color: \(color)")
                     }
                 }
             }
         }
-//        ColoredButton(systemImage: isEditing ? "xmark" : "pencil", tint: isEditing ? .red : .secondary) {
-//            withAnimation {
-//                isEditing.toggle()
-//            }
-//        }
     }
     
-    // MARK: - Header Section
-    private var headerSection: some View {
-        VStack {
-            Group {
+    // MARK: - Header Section Test
+    private var testSection: some View {
+        ZStack {
+            VStack {
                 LogoImage(festival: festival)
-                .frame(
-                    width: 200 + (40 - 200) * ((min(max(scrollOffset, -419), -220) + 419) / 199),
-                    height: 200 + (40 - 200) * ((min(max(scrollOffset, -419), -220) + 419) / 199)
-                )
-                .clipShape(Circle())
-            }
-            .frame(height: 200, alignment: .bottom)
-            
-            Group {
+                //                .frame(height: 200)
+                //                .frame(height: max(200 - max(scrollOffset - 40, 0), 40))
+                    .frame(
+                        width: max(200 - scrollOffset, 40),
+                        height: max(200 - scrollOffset, 40)
+                    )
+                    .clipShape(Circle())
+                    .shadow(color: .black.opacity(0.5), radius: 5)
+                
                 Text(festival.name)
                     .foregroundColor(.white)
                     .fontDesign(.rounded)
                     .fontWeight(.bold)
-                    .font(.system(size: 20 + (15 - 20) * ((min(max(scrollOffset, -419), -220) + 419) / 199)))
+                //                .font(.system(size: 15 + (5 * (1 - min(max(scrollOffset / 200, 0), 1)))))
                     .minimumScaleFactor(0.5) // Allows text to scale down
                     .lineLimit(1) // Ensures text stays on one line
+                
+                headerButtons
+                    .opacity(0)
             }
-            .frame(height: 30)
+
+            .padding(.horizontal)
+            .padding(.bottom)
+
+            .background(
+                RadialGradient(
+                    colors: [dynamicColor, .primary.opacity(0.1)],
+                    center: .center,
+                    startRadius: 0,
+                    endRadius: max(UIScreen.main.bounds.width, UIScreen.main.bounds.height) / 2
+                )
+                .edgesIgnoringSafeArea(.top)
+                .background(.ultraThinMaterial)
+            )
             
-            headerButtons
+            
+            VStack {
+                LogoImage(festival: festival)
+                //                .frame(height: 200)
+                //                .frame(height: max(200 - max(scrollOffset - 40, 0), 40))
+                    .frame(
+                        width: max(200 - scrollOffset, 40),
+                        height: max(200 - scrollOffset, 40)
+                    )
+                    .clipShape(Circle())
+                    .shadow(color: .black.opacity(0.5), radius: 5)
+                    .opacity(0)
+                
+                Text(festival.name)
+                    .foregroundColor(.white)
+                    .fontDesign(.rounded)
+                    .fontWeight(.bold)
+                //                .font(.system(size: 15 + (5 * (1 - min(max(scrollOffset / 200, 0), 1)))))
+                    .minimumScaleFactor(0.5) // Allows text to scale down
+                    .lineLimit(1) // Ensures text stays on one line
+                    .opacity(0)
+                
+                headerButtons
+            }
+            .blendMode(.destinationOut)
+            .padding(.horizontal)
+            .padding(.bottom)
         }
-        .padding(.horizontal)
-        .padding(.bottom)
-        .padding(.top, 95)
-        .background(MeshgradientAnimation())
-//        .background {
-//            LinearGradient(colors: [.orange, .cyan], startPoint: .topLeading, endPoint: .bottomTrailing)
-//                .hueRotation(.degrees(animateGradient ? 45 : 0))
-//                .onAppear {
-//                    withAnimation(.easeInOut(duration: 3).repeatForever(autoreverses: true)) {
-//                        animateGradient.toggle()
-//                    }
-//                }
-//        }
-//        .background(mapBackground
-//            .overlay(.ultraThinMaterial)
-//        )
-//        .background(Image(uiImage: viewModel.logoImage ?? UIImage())
-//            .resizable()
-//            .scaledToFit()
-//            .blur(radius: 50)
-//            .overlay(.ultraThinMaterial)
-//        )
-//        .background(RadialGradient(gradient: Gradient(colors: [.orange, .red]), center: .center, startRadius: 100, endRadius: 300)
-//        )
-//        .background(LinearGradient(colors: [.green.opacity(0.3), .blue.opacity(0.5)], startPoint: .top, endPoint: .bottom)
-//            .overlay(.ultraThinMaterial)
-//        )
-//        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay(
-            Rectangle()
-                .stroke(.ultraThinMaterial, lineWidth: 1)
-        )
-        .offset(y: min(0, max(-420 - scrollOffset, -200)))
+        .padding(.top, -40)
+        .compositingGroup()
+        .onGeometryChange(for: CGFloat.self) { geometry in
+//            print("Header Height: \(geometry.safeAreaInsets.top)")
+            return geometry.safeAreaInsets.top
+
+//            print("Header Height: \(geometry.size.height)")
+//            return geometry.size.height
+        } action: { oldValue, newValue in
+            headerHeight = newValue
+        }
+//        .background(.ultraThinMaterial)
+        .overlay(Divider(), alignment: .bottom)
     }
     
     // MARK: - Header Buttons
@@ -309,6 +347,7 @@ struct FestivalDetailView: View {
                         Image(systemName: "calendar")
                             .foregroundColor(nil)
                     }
+//                    .badge(5)
                 }
                 
                 // Active Times
@@ -469,72 +508,63 @@ struct FestivalDetailView: View {
     
     // MARK: - Weather Section
     private var weatherSection: some View {
-        VStack(alignment: .leading) {
+//        VStack(alignment: .leading) {
+        Group {
             // Check if latitude and longitude exist
             if festival.latitude != nil && festival.longitude != nil {
-                // Display current day's weather
-                HStack {
-                    // Current temperature with icon on the left
-                    Label {
-//                        HStack {
-//                            Text("Now: ") // Prefix text
-                            Text(weatherManager.temp)
-//                        }
-                    } icon: {
-                        Image(systemName: weatherManager.symbol)
-                            .symbolRenderingMode(.multicolor) // Enable multicolor rendering
-                    }
-                    
-                    Spacer()
-                    
-                    // High and low temperatures for today
-                    Text("H:\(weatherManager.highTemp)")
-                    Text("L:\(weatherManager.lowTemp)")
-                        .foregroundColor(Color.gray)
-                    
-                    // Button to expand or collapse the future forecast
-                    Button(action: {
-                        weatherManager.isFutureForecastVisible.toggle()
-                    }) {
-                        Image(systemName: weatherManager.isFutureForecastVisible ? "chevron.up" : "chevron.down")
-                            .foregroundColor(.primary)
-                    }
-                }
-                
-                // Future forecast days, shown only when isFutureForecastVisible is true
-                if weatherManager.isFutureForecastVisible {
-                    ForEach(weatherManager.availableForecastDates.dropFirst(), id: \.self) { date in
-                        if let dayForecast = weatherManager.forecast(for: date) {
-                            Divider()
-                            HStack {
+                DisclosureGroup(
+                    isExpanded: $weatherManager.isFutureForecastVisible,
+                    content: {
+                        // Future forecast days, shown only when isFutureForecastVisible is true
+                        ForEach(weatherManager.availableForecastDates.dropFirst(), id: \.self) { date in
+                            if let dayForecast = weatherManager.forecast(for: date) {
+//                                Divider()
                                 // Day of the week with icon
                                 Label {
-                                    Text(weatherManager.formattedDayLabel(for: date))
-                                        .frame(width: 60, alignment: .leading)
+                                    HStack {
+                                        Text(weatherManager.formattedDayLabel(for: date))
+                                            .frame(width: 60, alignment: .leading)
+                                        
+                                        // Display the formatted date next to the day of the week
+                                        Text("\(date.formatted(.dateTime.month(.twoDigits).day(.twoDigits)))")
+                                            .foregroundColor(.gray)
+                                        
+                                        Spacer()
+                                        
+                                        // High and low temperatures for the forecast day
+                                        Text("H:\(dayForecast.highTemp)")
+                                        Text("L:\(dayForecast.lowTemp)")
+                                            .foregroundColor(Color.gray)
+                                    }
                                 } icon: {
                                     Image(systemName: dayForecast.symbol)
                                         .symbolRenderingMode(.multicolor) // Multicolor for forecast icons
                                 }
-                                
-                                // Display the formatted date next to the day of the week
-                                Text("\(date.formatted(.dateTime.month(.twoDigits).day(.twoDigits)))")
-                                    .foregroundColor(.gray)
-                                
-                                Spacer()
-                                
-                                // High and low temperatures for the forecast day
-                                Text("H:\(dayForecast.highTemp)")
-                                Text("L:\(dayForecast.lowTemp)")
-                                    .foregroundColor(Color.gray)
-                                
-                                // Hidden image to adjust spacing to match first line
-                                Image(systemName: "chevron.up")
-                                    .opacity(0)
                             }
-                            .frame(height: 25)
+                        }
+                        .padding(.leading, -20)
+                        .padding(.trailing, 18)
+                    },
+                    label: {
+                        // Display current day's weather as the label
+                        HStack {
+                            // Current temperature with icon on the left
+                            Label {
+                                Text(weatherManager.temp)
+                            } icon: {
+                                Image(systemName: weatherManager.symbol)
+                                    .symbolRenderingMode(.multicolor) // Enable multicolor rendering
+                            }
+
+                            Spacer()
+
+                            // High and low temperatures for today
+                            Text("H:\(weatherManager.highTemp)")
+                            Text("L:\(weatherManager.lowTemp)")
+                                .foregroundColor(Color.gray)
                         }
                     }
-                }
+                )
             }
         }
         .monospacedDigit()
@@ -598,9 +628,7 @@ struct FestivalDetailView: View {
                 .foregroundStyle(.secondary)
             
             Button(action: {
-//                print("User ID: \(sessionStore.userID ?? "")") // Debugging print statement
-//                if sessionStore.userID == "3016FBBC-FCEF-4FAC-8995-4094588A614F" {
-                print("User Role: \(sessionStore.userRole ?? "")") // Debugging print statement
+                print("User Role: \(sessionStore.userRole ?? "Guest")") // Debugging print statement
                 if sessionStore.userRole == "Admin" {
                     isEditing.toggle()
                 } else {
@@ -615,6 +643,45 @@ struct FestivalDetailView: View {
             Spacer()
         }
         .listRowBackground(Color.clear)
+    }
+    
+    // MARK: - Navigation Bar Buttons
+    // Favorite Button
+    private var favoriteButton: some View {
+        ColoredButton(systemImage: favoritesManager.isFavorite(festivalID: festival.id) ? "star.fill" : "star", tint: favoritesManager.isFavorite(festivalID: festival.id) ? .yellow : .secondary) {
+            favoritesManager.toggleFavorite(for: festival.id)
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        }
+    }
+    
+    // MARK: - Map Background - TESTING
+    private var mapBackground: some View {
+        Section {
+            if let latitude = festival.latitude, let longitude = festival.longitude {
+                MapSnapshot(latitude: latitude, longitude: longitude)
+            }
+        }
+    }
+    
+    // MARK: - Function to check image availability
+    private func checkImageAvailability() {
+        // Check if the map image exists
+        if let mapURL = imageURL(for: festival, type: .map) {
+            imageExists(at: mapURL) { exists in
+                DispatchQueue.main.async {
+                    self.hasMapImage = exists
+                }
+            }
+        }
+
+        // Check if the camp image exists
+        if let campURL = imageURL(for: festival, type: .camp) {
+            imageExists(at: campURL) { exists in
+                DispatchQueue.main.async {
+                    self.hasCampImage = exists
+                }
+            }
+        }
     }
     
     // MARK: - Mail Message
@@ -656,10 +723,6 @@ struct FestivalDetailView: View {
 #Preview {
     NavigationStack {
         FestivalDetailView(festival: .sample)
-//            .environmentObject(SessionStore.previewInstance)
             .environmentObject(SessionStore())
     }
 }
-
-
-

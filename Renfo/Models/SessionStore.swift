@@ -11,8 +11,25 @@ class SessionStore: ObservableObject {
     
     // Use the existing Supabase client
     let client = supabase
+//    
+//    init() {
+//        Task {
+//            await checkIfSignedIn()
+//        }
+//    }
     
     init() {
+        // Check if we're in the SwiftUI preview environment
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] == "1" {
+            // Bypass session check in preview
+            self.isSignedIn = true
+            self.userRole = "Admin"
+            return
+        }
+        #endif
+
+        // Regular initialization for the app
         Task {
             await checkIfSignedIn()
         }
@@ -88,14 +105,16 @@ class SessionStore: ObservableObject {
             // Ensure session is valid and user ID exists
             guard let userID = session.user.id.uuidString as String? else {
                 print("Session exists but user ID is nil, cannot retrieve profile.")
-                DispatchQueue.main.async {
-                    self.isSignedIn = false
-                }
+//                DispatchQueue.main.async {
+//                    self.isSignedIn = false
+//                }
+                await resetSession()
                 return
             }
             
             // Update the userID and isSignedIn on the main thread
-            DispatchQueue.main.async {
+//            DispatchQueue.main.async {
+            await MainActor.run {
                 self.userID = userID
                 self.isSignedIn = true
             }
@@ -106,7 +125,8 @@ class SessionStore: ObservableObject {
         } catch {
             // Handle errors
             print("Error checking session: \(error)")
-            DispatchQueue.main.async {
+//            DispatchQueue.main.async {
+            await MainActor.run {
                 self.isSignedIn = false
             }
         }
@@ -117,7 +137,8 @@ class SessionStore: ObservableObject {
         do {
             let userData = try await fetchUserProfile(userID: userID)
             
-            DispatchQueue.main.async {
+//            DispatchQueue.main.async {
+            await MainActor.run {
                 // Update the local user data using decoded profile
                 self.userUsername = userData.username ?? "User"
                 self.userEmail = userData.email ?? "Not Provided"
@@ -134,7 +155,7 @@ class SessionStore: ObservableObject {
         Task {
             do {
                 try await client.auth.signOut()
-                resetSession()
+                await resetSession()
             } catch {
                 print("Error signing out: \(error)")
             }
@@ -152,15 +173,17 @@ class SessionStore: ObservableObject {
               .rpc("delete_user") // Custom Supabase function to delete the user from the auth.users table
               .execute()
             print("User account deleted.")
-            resetSession()
+            await resetSession()
         } catch {
             print("Error deleting user account: \(error)")
         }
     }
 
-    // MARK: - Reset Session Variables
-    func resetSession() {
-        DispatchQueue.main.async {
+//    // MARK: - Reset Session Variables
+//    func resetSession() {
+//        DispatchQueue.main.async {
+    func resetSession() async {
+        await MainActor.run {
             self.isSignedIn = false
             self.userID = nil
             self.userEmail = nil
@@ -171,8 +194,8 @@ class SessionStore: ObservableObject {
     
     static let previewInstance: SessionStore = {
         let store = SessionStore()
-        store.userID = "Preview-User-ID"
-        store.userRole = "Admin"
+        store.userRole = "Admin" // Ensure the userRole is set to Admin
+        store.isSignedIn = true // Indicate that the user is signed in
         return store
     }()
 }

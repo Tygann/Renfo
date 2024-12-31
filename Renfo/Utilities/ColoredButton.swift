@@ -15,9 +15,9 @@ struct ColoredButton: View {
                 .frame(width: 18, height: 18)
                 .foregroundStyle(tint)
         }
+        .tint(tint)
         .buttonStyle(.bordered)
         .buttonBorderShape(.circle)
-        .tint(tint)
     }
 }
 
@@ -44,3 +44,12 @@ struct ColoredButton_Previews: PreviewProvider {
 //.tint(.blue.opacity(0.2))
 //.foregroundStyle(.blue)
 //.padding(10)
+
+// Test Simplistic Button
+//Button(action: action) {
+//    Image(systemName: systemImage)
+//        .font(.system(size: 30))
+//        .foregroundStyle(tint)
+//        .symbolRenderingMode(.hierarchical)
+////                .symbolEffect(.pulse)
+//}

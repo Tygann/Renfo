@@ -15,6 +15,7 @@ struct AboutView: View {
                     Image("RenfoLogo") // Replace "appIcon" with the name of your app's icon asset
                         .resizable()
                         .frame(width: 120, height: 120)
+                        .foregroundStyle(.purple.gradient)
 //                        .rotation3DEffect(
 //                            .degrees(isSpinning ? 360 : 0),
 //                            axis: (x: 0.0, y: 1.0, z: 0.0)

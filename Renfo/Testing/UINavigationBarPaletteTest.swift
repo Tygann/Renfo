@@ -8,6 +8,9 @@ struct TestView: View {
                 }
                 .customHeaderView({
                     Text("My bottom header")
+                    Image("BeanBanditsLogo")
+                        .resizable()
+                        .scaledToFit()
                 }, height: 150)
             }, label: {
                 Text("Goooooo")

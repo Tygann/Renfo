@@ -32,13 +32,23 @@ struct MapView: View {
                     .frame(height: 0)
                     .background(.ultraThinMaterial)
             }
-            .sheet(isPresented: $isSheetPresented) {
+//            .sheet(isPresented: $isSheetPresented) {
+            .fullScreenCover(isPresented: $isSheetPresented) {
                 if let festival = selectedFestival {
                     NavigationStack {
                         FestivalDetailView(festival: festival) // Pass the selected festival to the sheet
+                            .toolbar {
+                                ToolbarItem(placement: .navigationBarLeading) {
+                                    // Close Button
+                                    ColoredButton(systemImage: "xmark", tint: .secondary) {
+                                        isSheetPresented = false
+                                    }
+                                    .padding(10)
+                                }
+                            }
                     }
-                    .presentationDragIndicator(.visible)
-                    .presentationDetents([.fraction(0.99)])
+//                    .presentationDragIndicator(.visible)
+//                    .presentationDetents([.fraction(0.99)])
                 }
             }
             .onChange(of: selectedFestival) { oldFestival, newFestival in
@@ -150,6 +160,7 @@ struct MapView: View {
                     searchList
                 }
             }
+            
             .frame(maxWidth: .infinity)
             .background(.ultraThinMaterial)
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
@@ -157,6 +168,7 @@ struct MapView: View {
             .overlay(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .stroke(.ultraThinMaterial, lineWidth: 1)
+//                    .strokeBorder(.ultraThinMaterial, lineWidth: 1)
             )
             .padding()
         }
@@ -265,14 +277,14 @@ struct MapView: View {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .stroke(.ultraThinMaterial, lineWidth: 1)
             )
-            .overlay(alignment: .topTrailing) {
+            .overlay(alignment: .topLeading) {
                 // Close Button
                 ColoredButton(systemImage: "xmark", tint: .secondary) {
                     selectedFestival = nil
                 }
                 .padding(10)
             }
-            .overlay(alignment: .topLeading) {
+            .overlay(alignment: .topTrailing) {
                 // Learn More Button
                 ColoredButton(systemImage: "info", tint: .blue) {
                     isSheetPresented = true

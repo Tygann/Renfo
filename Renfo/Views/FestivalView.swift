@@ -24,6 +24,7 @@ struct FestivalView: View {
             festivalList
             addFestival
         }
+//        .listSectionSpacing(.compact)
         .listStyle(.automatic)
         .navigationTitle("Festivals")
 //        .toolbarTitleDisplayMode(.inlineLarge)
@@ -94,6 +95,7 @@ struct FestivalView: View {
                     NavigationLink(destination: FestivalDetailView(festival: festival)) {
                         listItem(for: festival)
                     }
+//                    .badge(5)
                     .overlay {
                         if showActiveIndicator {
                             HStack {

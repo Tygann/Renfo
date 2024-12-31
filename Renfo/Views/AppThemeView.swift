@@ -11,6 +11,7 @@ struct ThemeChangeView: View {
             themeCircle
             themeTitle
             themePicker
+//            themePickerT
         }
     }
     
@@ -46,7 +47,8 @@ struct ThemeChangeView: View {
             .padding(.horizontal, 100)
             .offset(x: currentTheme.pickerOffset)
             .padding(3)
-            .background(Capsule().fill(Color.primary.opacity(0.06)))
+            .background(Capsule().fill(.gray.tertiary))
+//            .background(Capsule().fill(Color.primary.opacity(0.06)))
             .frame(width: 300, height: 44)
             .overlay {
                 HStack {
@@ -62,6 +64,41 @@ struct ThemeChangeView: View {
                     }
                 }
             }
+    }
+    
+    // Testing theme picker with matchedgeometryeffect
+    enum SegmentedControlState: String, CaseIterable {
+            case option1 = "System"
+            case option2 = "Light"
+            case option3 = "Dark"
+    }
+
+    @State private var state: SegmentedControlState = .option1
+    @Namespace private var segmentedControl
+
+    private var themePickerT: some View {
+        HStack {
+            ForEach(SegmentedControlState.allCases, id: \.self) { item in
+                Text(item.rawValue)
+                    .padding(10)
+                    .foregroundColor(state == item ? .white : .gray)
+                    .matchedGeometryEffect(id: item, in: segmentedControl)
+                    .onTapGesture {
+                        withAnimation {
+                            self.state = item
+                        }
+                    }
+            }
+        }
+        .padding(3)
+        .background(
+            Capsule().fill(.gray.tertiary)
+                .overlay(
+                    Capsule().fill(.gray.tertiary)
+                        .matchedGeometryEffect(id: state, in: segmentedControl, isSource: false)
+                        .padding(.horizontal, 200)
+                )
+        )
     }
     
     // Combined computed property for gradient colors, overlay offset, picker offset
