@@ -55,7 +55,7 @@ struct FestivalDetailView: View {
 //        .safeAreaInset(edge: .top) {
         .overlay(alignment: .top) {
             headerSection
-//            testSection
+            testSection
         }
         .overlay {
             if showAlert {
