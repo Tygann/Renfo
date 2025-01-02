@@ -131,6 +131,21 @@ func primaryColorFromURL(_ url: URL, completion: @escaping (UIColor?) -> Void) {
         if let image = image {
             completion(primaryColor(from: image)) // Use the primary color function
         } else {
+            print("Error loading image")
+            completion(nil) // Handle failure
+        }
+    }
+}
+
+func averageColorFromURL(_ url: URL, completion: @escaping (UIColor?) -> Void) {
+    SDWebImageManager.shared.loadImage(
+        with: url,
+        options: .highPriority,
+        progress: nil
+    ) { (image, _, _, _, _, _) in
+        if let image = image {
+            completion(averageColor(from: image)) // Use the average color function
+        } else {
             completion(nil) // Handle failure
         }
     }
@@ -141,40 +156,26 @@ func primaryColorFromURL(_ url: URL, completion: @escaping (UIColor?) -> Void) {
 //        with: url,
 //        options: .highPriority,
 //        progress: nil
-//    ) { (image, _, _, _, _, _) in
-//        if let image = image {
-//            completion(averageColor(from: image)) // Use the average color function
-//        } else {
-//            completion(nil) // Handle failure
+//    ) { (image, data, error, cacheType, _, _) in
+//        guard let image = image else {
+//            print("Error loading image: \(error?.localizedDescription ?? "Unknown error")")
+//            completion(nil)
+//            return
 //        }
+//        
+//        // Log for debugging
+//        if cacheType == .disk {
+//            print("Image loaded from disk cache.")
+//        } else if cacheType == .memory {
+//            print("Image loaded from memory cache.")
+//        } else {
+//            print("Image loaded from network.")
+//        }
+//        
+//        // Compute the color only after ensuring the image is valid
+//        completion(averageColor(from: image))
 //    }
 //}
-
-func averageColorFromURL(_ url: URL, completion: @escaping (UIColor?) -> Void) {
-    SDWebImageManager.shared.loadImage(
-        with: url,
-        options: .highPriority,
-        progress: nil
-    ) { (image, data, error, cacheType, _, _) in
-        guard let image = image else {
-            print("Error loading image: \(error?.localizedDescription ?? "Unknown error")")
-            completion(nil)
-            return
-        }
-        
-        // Log for debugging
-        if cacheType == .disk {
-            print("Image loaded from disk cache.")
-        } else if cacheType == .memory {
-            print("Image loaded from memory cache.")
-        } else {
-            print("Image loaded from network.")
-        }
-        
-        // Compute the color only after ensuring the image is valid
-        completion(averageColor(from: image))
-    }
-}
 
 func computeColorFromURL(_ url: URL, colorCalculation: @escaping (UIImage) -> UIColor?, completion: @escaping (UIColor?) -> Void) {
     SDWebImageManager.shared.loadImage(

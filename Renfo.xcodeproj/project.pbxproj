@@ -45,6 +45,7 @@
 		2F8F7F672C94A9E500E3F58F /* ThemeManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F8F7F662C94A9DD00E3F58F /* ThemeManager.swift */; };
 		2F9A49422CA71182006FE6AE /* UserData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F9A49412CA7117D006FE6AE /* UserData.swift */; };
 		2F9CC61A2D23417100EAAAA4 /* ColorCalculation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F9CC6192D23416E00EAAAA4 /* ColorCalculation.swift */; };
+		2F9CC61C2D26F59E00EAAAA4 /* HeaderButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F9CC61B2D26F59900EAAAA4 /* HeaderButton.swift */; };
 		2F9F924F2C9B459E0038EF34 /* FestivalEditView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F9F924E2C9B45990038EF34 /* FestivalEditView.swift */; };
 		2FB3A7652C099049005C9397 /* MapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FB3A7642C099049005C9397 /* MapView.swift */; };
 		2FB3A7672C0A3695005C9397 /* LocationManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FB3A7662C0A3695005C9397 /* LocationManager.swift */; };
@@ -99,6 +100,7 @@
 		2F8F7F662C94A9DD00E3F58F /* ThemeManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThemeManager.swift; sourceTree = "<group>"; };
 		2F9A49412CA7117D006FE6AE /* UserData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserData.swift; sourceTree = "<group>"; };
 		2F9CC6192D23416E00EAAAA4 /* ColorCalculation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ColorCalculation.swift; sourceTree = "<group>"; };
+		2F9CC61B2D26F59900EAAAA4 /* HeaderButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeaderButton.swift; sourceTree = "<group>"; };
 		2F9F924E2C9B45990038EF34 /* FestivalEditView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalEditView.swift; sourceTree = "<group>"; };
 		2FB3A7642C099049005C9397 /* MapView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapView.swift; sourceTree = "<group>"; };
 		2FB3A7662C0A3695005C9397 /* LocationManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationManager.swift; sourceTree = "<group>"; };
@@ -192,6 +194,7 @@
 				2F2CAE9E2C874A1D005C8E66 /* LoadingCrown.swift */,
 				2F3FD1B52C2DDF15002899A1 /* ActiveIndicator.swift */,
 				2F2CAE9C2C827013005C8E66 /* SwiftUIImageViewer.swift */,
+				2F9CC61B2D26F59900EAAAA4 /* HeaderButton.swift */,
 				2F481E502C3598AE009BE519 /* ColoredButton.swift */,
 				2F7576572C2F3914004BE1CA /* MapSnapshot.swift */,
 				2FB533EB2C24BACB0003FDA7 /* MeshgradientAnimation.swift */,
@@ -375,6 +378,7 @@
 				2F612F5D2C74E14000E96B51 /* Festival.swift in Sources */,
 				2F3FD1B62C2DDF1D002899A1 /* ActiveIndicator.swift in Sources */,
 				2F11ABAB2BFFB95D000451A4 /* URLButton.swift in Sources */,
+				2F9CC61C2D26F59E00EAAAA4 /* HeaderButton.swift in Sources */,
 				2F62C1D52CCC2BC500915080 /* WeatherManager.swift in Sources */,
 				2F0DA97E2BE1305A00979111 /* SettingsView.swift in Sources */,
 				2F2CAE9F2C874A22005C8E66 /* LoadingCrown.swift in Sources */,

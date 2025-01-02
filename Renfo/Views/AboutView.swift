@@ -15,7 +15,7 @@ struct AboutView: View {
                     Image("RenfoLogo") // Replace "appIcon" with the name of your app's icon asset
                         .resizable()
                         .frame(width: 120, height: 120)
-                        .foregroundStyle(.purple.gradient)
+//                        .foregroundStyle(.purple.gradient)
 //                        .rotation3DEffect(
 //                            .degrees(isSpinning ? 360 : 0),
 //                            axis: (x: 0.0, y: 1.0, z: 0.0)
@@ -68,8 +68,9 @@ struct AboutView: View {
                 }
             }
             
-            // Copyright/Socials Section
+            // Footer Section
             Section {
+                // Social Buttons
                 HStack {
                     Button(action: {
                         if let url = URL(string: "https://renfo.framer.website") {
@@ -95,9 +96,22 @@ struct AboutView: View {
                         }
                     }
                 }
-                Text("© 2024 Renfo. All rights reserved.")
+                
+                VStack {
+                    // Apple Weather Attribution
+                    HStack {
+                        Text("Weather powered by:")
+                            .foregroundColor(.secondary)
+                        
+                        Link(" Weather", destination: URL(string: "https://weatherkit.apple.com/legal-attribution.html")!)
+                    }
                     .font(.footnote)
-                    .foregroundColor(.secondary)
+                    
+                    // Renfo Copyright
+                    Text("© 2025 Renfo. All rights reserved.")
+                        .font(.footnote)
+                        .foregroundColor(.secondary)
+                }
             }
             .frame(maxWidth: .infinity)
             .listRowBackground(Color.clear)

@@ -23,47 +23,32 @@ struct FestivalDetailView: View {
     
     var body: some View {
         List {
-            Rectangle()
-                .frame(height: headerHeight + 140)
-                .foregroundStyle(Color.clear)
+            Spacer()
+//                .frame(height: headerHeight + 145)
+//                .frame(height: headerHeight * 3.5)
+                .frame(height: headerHeight * 2.1)
                 .listRowBackground(Color.clear)
             detailsSection
             addressSection
             resourcesSection
             socialSection
-            mapSection
             establishedBanner
             lastUpdated
         }
-        .onScrollGeometryChange(for: CGFloat.self) { geometry in
-//            if geometry.contentInsets.top > 0 {
-//                print("Content Insets Top: \(geometry.contentInsets.top)")
-//                headerInset = geometry.contentInsets.top
-//            }
-            return geometry.contentOffset.y + geometry.contentInsets.top
-//            return geometry.contentOffset.y + headerInset
-        } action: { oldValue, newValue in
-            scrollOffset = newValue
-//            print("Scroll Offset: \(scrollOffset)") // Debugging print statement
-        }
-//        .padding(.top, 120 + headerHeight)
-        .scrollIndicators(.hidden)
-        .toolbarBackground(.hidden, for: .navigationBar)
         .navigationBarItems(trailing: HStack {
             favoriteButton
         })
-//        .safeAreaInset(edge: .top) {
+        .toolbarBackground(.hidden, for: .navigationBar)
+        .scrollIndicators(.hidden)
+        .listSectionSpacing(.compact)
         .overlay(alignment: .top) {
             headerSection
-//            testSection
-            // Test
         }
         .overlay {
             if showAlert {
                 AlertOverlay(message: "Copied to Clipboard")
             }
         }
-//        .listSectionSpacing(.compact)
         .fullScreenCover(isPresented: $isEditing) {
             FestivalEditView(festival: festival)
         }
@@ -72,6 +57,12 @@ struct FestivalDetailView: View {
         }
         .onAppear {
             checkImageAvailability()
+        }
+        .onScrollGeometryChange(for: CGFloat.self) { geometry in
+            return geometry.contentOffset.y + geometry.contentInsets.top
+        } action: { oldValue, newValue in
+            scrollOffset = newValue
+//            print("Scroll Offset: \(scrollOffset)") // Debugging print statement
         }
     }
 
@@ -97,22 +88,14 @@ struct FestivalDetailView: View {
                 .lineLimit(1) // Ensures text stays on one line
             
             headerButtons
-        }
-        .onGeometryChange(for: CGFloat.self) { geometry in
-//            print("Header Height: \(geometry.safeAreaInsets.top)")
-            return geometry.safeAreaInsets.top
-
-//            print("Header Height: \(geometry.size.height)")
-//            return geometry.size.height
-        } action: { oldValue, newValue in
-            headerHeight = newValue
+//                .blendMode(.destinationOut)
         }
         .padding(.top, -40)
         .padding(.horizontal)
         .padding(.bottom)
         .background(
             RadialGradient(
-                colors: [dynamicColor, .primary.opacity(0.1)],
+                colors: [dynamicColor, .primary.opacity(0.2)],
                 center: .center,
                 startRadius: 0,
                 endRadius: max(UIScreen.main.bounds.width, UIScreen.main.bounds.height) / 2
@@ -120,6 +103,7 @@ struct FestivalDetailView: View {
             .edgesIgnoringSafeArea(.top)
             .background(.ultraThinMaterial)
         )
+//        .compositingGroup()
 //        .background(.ultraThinMaterial)
         .overlay(Divider(), alignment: .bottom)
         .onAppear {
@@ -127,85 +111,13 @@ struct FestivalDetailView: View {
             if let url = imageURL(for: festival, type: .logo) {
                 averageColorFromURL(url) { color in
                     if let color = color {
-                        dynamicColor = Color(uiColor: color) // Update the gradient's dynamic color
-                        print("Fetching color for URL: \(url)")
-                        print("Computed color: \(color)")
+                        dynamicColor = Color(uiColor: color) // Update the dynamic color
+//                        print("Fetching color for URL: \(url)")
+//                        print("Computed color: \(color)")
                     }
                 }
             }
         }
-    }
-    
-    // MARK: - Header Section Test
-    private var testSection: some View {
-        ZStack {
-            VStack {
-                LogoImage(festival: festival)
-                //                .frame(height: 200)
-                //                .frame(height: max(200 - max(scrollOffset - 40, 0), 40))
-                    .frame(
-                        width: max(200 - scrollOffset, 40),
-                        height: max(200 - scrollOffset, 40)
-                    )
-                    .clipShape(Circle())
-                    .shadow(color: .black.opacity(0.5), radius: 5)
-                
-                Text(festival.name)
-                    .foregroundColor(.white)
-                    .fontDesign(.rounded)
-                    .fontWeight(.bold)
-                //                .font(.system(size: 15 + (5 * (1 - min(max(scrollOffset / 200, 0), 1)))))
-                    .minimumScaleFactor(0.5) // Allows text to scale down
-                    .lineLimit(1) // Ensures text stays on one line
-                
-                headerButtons
-                    .opacity(0)
-            }
-
-            .padding(.horizontal)
-            .padding(.bottom)
-
-            .background(
-                RadialGradient(
-                    colors: [dynamicColor, .primary.opacity(0.1)],
-                    center: .center,
-                    startRadius: 0,
-                    endRadius: max(UIScreen.main.bounds.width, UIScreen.main.bounds.height) / 2
-                )
-                .edgesIgnoringSafeArea(.top)
-                .background(.ultraThinMaterial)
-            )
-            
-            
-            VStack {
-                LogoImage(festival: festival)
-                //                .frame(height: 200)
-                //                .frame(height: max(200 - max(scrollOffset - 40, 0), 40))
-                    .frame(
-                        width: max(200 - scrollOffset, 40),
-                        height: max(200 - scrollOffset, 40)
-                    )
-                    .clipShape(Circle())
-                    .shadow(color: .black.opacity(0.5), radius: 5)
-                    .opacity(0)
-                
-                Text(festival.name)
-                    .foregroundColor(.white)
-                    .fontDesign(.rounded)
-                    .fontWeight(.bold)
-                //                .font(.system(size: 15 + (5 * (1 - min(max(scrollOffset / 200, 0), 1)))))
-                    .minimumScaleFactor(0.5) // Allows text to scale down
-                    .lineLimit(1) // Ensures text stays on one line
-                    .opacity(0)
-                
-                headerButtons
-            }
-            .blendMode(.destinationOut)
-            .padding(.horizontal)
-            .padding(.bottom)
-        }
-        .padding(.top, -40)
-        .compositingGroup()
         .onGeometryChange(for: CGFloat.self) { geometry in
 //            print("Header Height: \(geometry.safeAreaInsets.top)")
             return geometry.safeAreaInsets.top
@@ -215,15 +127,14 @@ struct FestivalDetailView: View {
         } action: { oldValue, newValue in
             headerHeight = newValue
         }
-//        .background(.ultraThinMaterial)
-        .overlay(Divider(), alignment: .bottom)
     }
     
     // MARK: - Header Buttons
     private var headerButtons: some View {
         HStack {
-            // Call
-            Button(action: {
+            // Call Button
+            HeaderButton(systemImage: "phone.fill", name: "Call", padding: 2) {
+                // Action for the button
                 if let phoneNumber = festival.phone {
                     let telScheme = "tel://"
                     let formattedNumber = phoneNumber.replacingOccurrences(of: "-", with: "")
@@ -231,51 +142,23 @@ struct FestivalDetailView: View {
                         UIApplication.shared.open(url)
                     }
                 }
-            }) {
-                VStack {
-                    Image(systemName: "phone.fill")
-                        .resizable()
-                        .aspectRatio(contentMode: .fit)
-                        .padding(.vertical, 2)
-                    Text("Call")
-                        .font(.caption2)
-                        .fontWeight(.semibold)
-                        .fontDesign(.rounded)
-                }
-                .frame(height: 40)
-                .frame(maxWidth: .infinity)
-                .foregroundColor(.white)
             }
-            .buttonStyle(.bordered)
             .disabled(festival.phone?.isEmpty ?? true)
-
-            // Mail
-            Button(action: {
+            
+            // Mail Button
+            HeaderButton(systemImage: "envelope.fill", name: "Mail", padding: 3) {
+                // Action for the button
                 let email = festival.email
                 let mailto = "mailto:\(String(describing: email))"
                 if let url = URL(string: mailto) {
                     UIApplication.shared.open(url)
                 }
-            }) {
-                VStack {
-                    Image(systemName: "envelope.fill")
-                        .resizable()
-                        .aspectRatio(contentMode: .fit)
-                        .padding(.vertical, 3)
-                    Text("Mail")
-                        .font(.caption2)
-                        .fontWeight(.semibold)
-                        .fontDesign(.rounded)
-                }
-                .frame(height: 40)
-                .frame(maxWidth: .infinity)
-                .foregroundColor(.white)
             }
-            .buttonStyle(.bordered)
             .disabled(festival.email?.isEmpty ?? true)
-
-            // Directions
-            Button(action: {
+            
+            // Directions Button
+            HeaderButton(systemImage: "arrow.triangle.turn.up.right.circle.fill", name: "Directions", padding: 1) {
+                // Action for the button
                 if let latitude = festival.latitude, let longitude = festival.longitude {
                     let url = URL(string: "http://maps.apple.com/?q=\(latitude),\(longitude)")!
                     if UIApplication.shared.canOpenURL(url) {
@@ -286,45 +169,16 @@ struct FestivalDetailView: View {
                 } else {
                     print("Coordinates not found.")
                 }
-            }) {
-                VStack {
-                    Image(systemName: "arrow.triangle.turn.up.right.circle.fill")
-                        .resizable()
-                        .aspectRatio(contentMode: .fit)
-                        .padding(.vertical, 1)
-                    Text("Directions")
-                        .font(.caption2)
-                        .fontWeight(.semibold)
-                        .fontDesign(.rounded)
-                }
-                .frame(height: 40)
-                .frame(maxWidth: .infinity)
-                .foregroundColor(.white)
             }
-            .buttonStyle(.bordered)
-
-            // Website
-            Button(action: {
+            
+            // Website Button
+            HeaderButton(systemImage: "safari.fill", name: "Website", padding: 1) {
+                // Action for the button
                 let website = festival.website
                 if let url = URL(string: website!) {
                     UIApplication.shared.open(url)
                 }
-            }) {
-                VStack {
-                    Image(systemName: "safari.fill")
-                        .resizable()
-                        .aspectRatio(contentMode: .fit)
-                        .padding(.vertical, 1)
-                    Text("Website")
-                        .font(.caption2)
-                        .fontWeight(.semibold)
-                        .fontDesign(.rounded)
-                }
-                .frame(height: 40)
-                .frame(maxWidth: .infinity)
-                .foregroundColor(.white)
             }
-            .buttonStyle(.bordered)
             .disabled(festival.website?.isEmpty ?? true)
         }
     }
@@ -390,119 +244,6 @@ struct FestivalDetailView: View {
                 }
                 .foregroundColor(.red)
                 .fontWeight(.semibold)
-            }
-        }
-    }
-    
-    // MARK: - Address Section
-    private var addressSection: some View {
-        Section {
-            Button(action: {
-                // Construct the full address
-                let fullAddress = """
-                 \(festival.address!)
-                 \(festival.city!), \(festival.state) \(festival.zip!)
-                 United States
-                 """
-//                print(fullAddress)
-                
-                UIPasteboard.general.string = fullAddress
-                
-                if showAlert == false {
-                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                    
-                    withAnimation(.snappy) {
-                        showAlert = true
-                    }
-                    
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-                        withAnimation(.snappy) {
-                            showAlert = false
-                        }
-                    }
-                }
-            }) {
-                Label {
-                    VStack(alignment: .leading) {
-                        // Address
-                        Text(festival.address!)
-                        Divider()
-                        // City, State, ZIP
-                        Text("\(festival.city!), \(festival.state) \(String(festival.zip!))")
-                        Divider()
-                        // Country
-                        Text("United States")
-                    }
-                    .foregroundColor(.primary)
-                } icon: {
-                    Image(systemName: "location")
-                        .foregroundColor(nil)
-                }
-            }
-            .listRowInsets(EdgeInsets(top: 13, leading: 20, bottom: 13, trailing: 0))
-        }
-    }
-    
-    // MARK: - Resources Section
-    private var resourcesSection: some View {
-        Section(header: Text("Resources")) {
-            // Merchants
-//            NavigationLink(destination: MerchantView(festivalID: String(festival.id))) {
-//                Label("Merchants", systemImage: "cart")
-//            }
-            
-            // Merchants - Coming Soon
-            NavigationLink(destination: ComingSoonView()) {
-                Label("Merchants", systemImage: "cart")
-            }
-            
-            // Festival Map
-            if hasMapImage {
-                ImageButton(festival: festival, type: .map, label: "Festival Map", systemImage: "map")
-            }
-            
-            // Campground Map
-            if hasCampImage {
-                ImageButton(festival: festival, type: .camp, label: "Campground Map", systemImage: "map.circle")
-            }
-            
-            // Tickets
-            if let ticketsURL = festival.tickets, !ticketsURL.isEmpty {
-                URLButtonInApp(label: "Tickets", systemImage: "ticket", urlString: ticketsURL)
-            }
-            
-            // Lost & Found
-            if let lostAndFoundURL = festival.lostAndFound, !lostAndFoundURL.isEmpty {
-                URLButtonInApp(label: "Lost & Found", systemImage: "questionmark.app", urlString: lostAndFoundURL)
-            }
-        }
-    }
-    
-    // MARK: - Social Section
-    private var socialSection: some View {
-//        Section(header: HStack {
-//            Image(systemName: "person.fill")
-//            Text("Social")
-//        }) {
-        Section(header: Text("Social")) {
-            // Facebook
-            if let facebookHandle = festival.facebook, !facebookHandle.isEmpty {
-                SocialButton(label: "Facebook", image: Image("facebook"), handle: facebookHandle, urlString: "https://www.facebook.com/\(facebookHandle)")
-            }
-            
-            // Instagram
-            if let instagramHandle = festival.instagram, !instagramHandle.isEmpty {
-                SocialButton(label: "Instagram", image: Image("instagram"), handle: instagramHandle, urlString: "https://www.instagram.com/\(instagramHandle)")
-            }
-            
-            // X
-            if let xHandle = festival.x, !xHandle.isEmpty {
-                SocialButton(label: "X", image: Image("x"), handle: xHandle, urlString: "https://www.x.com/\(xHandle)")
-            }
-            
-            // YouTube
-            if let youtubeHandle = festival.youtube, !youtubeHandle.isEmpty {
-                SocialButton(label: "YouTube", image: Image("youtube"), handle: youtubeHandle, urlString: "https://www.youtube.com/\(youtubeHandle)")
             }
         }
     }
@@ -577,17 +318,132 @@ struct FestivalDetailView: View {
         }
     }
     
-    // MARK: - Map Section
-    private var mapSection: some View {
+    // MARK: - Address Section
+    private var addressSection: some View {
         Section {
-            if let latitude = festival.latitude, let longitude = festival.longitude {
-                MapSnapshot(latitude: latitude, longitude: longitude)
-                    .frame(height: 150)
-                    .listRowInsets(EdgeInsets())
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .stroke(.ultraThinMaterial, lineWidth: 1)
-                    )
+            Button(action: {
+                // Construct the full address
+                let fullAddress = """
+                 \(festival.address!)
+                 \(festival.city!), \(festival.state) \(festival.zip!)
+                 United States
+                 """
+//                print(fullAddress)
+                
+                UIPasteboard.general.string = fullAddress
+                
+                if showAlert == false {
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    
+                    withAnimation(.snappy) {
+                        showAlert = true
+                    }
+                    
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                        withAnimation(.snappy) {
+                            showAlert = false
+                        }
+                    }
+                }
+            }) {
+                HStack {
+                    // Festival Address
+                    VStack(alignment: .leading) {
+                        // Address
+                        Text(festival.address!)
+                        Divider()
+                        // City, State, ZIP
+                        Text("\(festival.city!), \(festival.state) \(String(festival.zip!))")
+                        Divider()
+                        // Country
+                        Text("United States")
+                    }
+                    .foregroundColor(.primary)
+
+                    // Map Preview
+                    if let latitude = festival.latitude, let longitude = festival.longitude {
+                        MapSnapshot(latitude: latitude, longitude: longitude)
+                            .frame(width: 115)
+                            .padding(.vertical, -5)
+                            .padding(.trailing, -20)
+                    }
+                    
+//                    if let latitude = festival.latitude, let longitude = festival.longitude {
+//                        MapSnapshot(latitude: latitude, longitude: longitude)
+//                            .frame(height: 100)
+//                            .frame(width: 100)
+//                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+//                            .overlay(
+//                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+//                                    .stroke(.ultraThinMaterial, lineWidth: 1)
+//                            )
+//                            .padding(.trailing, -8)
+//                    }
+                }
+            }
+        }
+    }
+    
+    // MARK: - Resources Section
+    private var resourcesSection: some View {
+        Section(header: Text("Resources")) {
+            // Merchants
+//            NavigationLink(destination: MerchantView(festivalID: String(festival.id))) {
+//                Label("Merchants", systemImage: "cart")
+//            }
+            
+            // Merchants - Coming Soon
+            NavigationLink(destination: ComingSoonView()) {
+                Label("Merchants", systemImage: "cart")
+            }
+            
+            // Festival Map
+            if hasMapImage {
+                ImageButton(festival: festival, type: .map, label: "Festival Map", systemImage: "map")
+            }
+            
+            // Campground Map
+            if hasCampImage {
+                ImageButton(festival: festival, type: .camp, label: "Campground Map", systemImage: "map.circle")
+            }
+            
+            // Tickets
+            if let ticketsURL = festival.tickets, !ticketsURL.isEmpty {
+                URLButtonInApp(label: "Tickets", systemImage: "ticket", urlString: ticketsURL)
+            }
+            
+            // Lost & Found
+            if let lostAndFoundURL = festival.lostAndFound, !lostAndFoundURL.isEmpty {
+                URLButtonInApp(label: "Lost & Found", systemImage: "questionmark.app", urlString: lostAndFoundURL)
+            }
+        }
+    }
+    
+    // MARK: - Social Section
+    private var socialSection: some View {
+//        Section(header: HStack {
+//            Image(systemName: "person.fill")
+//            Text("Social")
+//        }) {
+        Section(header: Text("Social")) {
+            // Facebook
+            if let facebookHandle = festival.facebook, !facebookHandle.isEmpty {
+                SocialButton(label: "Facebook", image: Image("facebook"), handle: facebookHandle, urlString: "https://www.facebook.com/\(facebookHandle)")
+            }
+            
+            // Instagram
+            if let instagramHandle = festival.instagram, !instagramHandle.isEmpty {
+                SocialButton(label: "Instagram", image: Image("instagram"), handle: instagramHandle, urlString: "https://www.instagram.com/\(instagramHandle)")
+            }
+            
+            // X
+            if let xHandle = festival.x, !xHandle.isEmpty {
+                SocialButton(label: "X", image: Image("x"), handle: xHandle, urlString: "https://www.x.com/\(xHandle)")
+            }
+            
+            // YouTube
+            if let youtubeHandle = festival.youtube, !youtubeHandle.isEmpty {
+                SocialButton(label: "YouTube", image: Image("youtube"), handle: youtubeHandle, urlString: "https://www.youtube.com/\(youtubeHandle)")
             }
         }
     }
@@ -646,21 +502,11 @@ struct FestivalDetailView: View {
         .listRowBackground(Color.clear)
     }
     
-    // MARK: - Navigation Bar Buttons
-    // Favorite Button
+    // MARK: - Favorite Button
     private var favoriteButton: some View {
         ColoredButton(systemImage: favoritesManager.isFavorite(festivalID: festival.id) ? "star.fill" : "star", tint: favoritesManager.isFavorite(festivalID: festival.id) ? .yellow : .secondary) {
             favoritesManager.toggleFavorite(for: festival.id)
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        }
-    }
-    
-    // MARK: - Map Background - TESTING
-    private var mapBackground: some View {
-        Section {
-            if let latitude = festival.latitude, let longitude = festival.longitude {
-                MapSnapshot(latitude: latitude, longitude: longitude)
-            }
         }
     }
     

@@ -9,7 +9,7 @@ struct SettingsView: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.requestReview) private var requestReview
     
-    @State private var alertMessage: String? = nil
+    @State private var alertMessage: String = ""
     @State private var showAlert = false
 
     // MARK: - View Body
@@ -22,7 +22,7 @@ struct SettingsView: View {
         .navigationTitle("Settings")
         .overlay {
             if showAlert {
-                AlertOverlay(message: "$alertMessage")
+                AlertOverlay(message: alertMessage)
             }
         }
     }
