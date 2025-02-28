@@ -38,7 +38,7 @@ struct URLButtonCustom: View {
     }
 }
 
-struct SocialButton: View {
+struct SocialLabelButton: View {
     let label: String
     let image: Image
     let handle: String
@@ -67,6 +67,25 @@ struct SocialButton: View {
                     .fontWeight(.bold)
                     .rotationEffect(.degrees(45))
                     .font(.system(size: 13))
+            }
+        }
+    }
+}
+
+struct SocialButton: View {
+    let image: Image
+    let url: String
+
+    var body: some View {
+        Button(action: {
+            if let url = URL(string: url) {
+                UIApplication.shared.open(url)
+            }
+        }) {
+            Label {
+                Text("")
+            } icon: {
+                image
             }
         }
     }

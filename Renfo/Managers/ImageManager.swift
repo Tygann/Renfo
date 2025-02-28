@@ -1,6 +1,6 @@
 import Foundation
-import SDWebImageSwiftUI
 import SwiftUI
+import SDWebImageSwiftUI
 
 // Define the different image types
 enum ImageType {
@@ -71,6 +71,8 @@ struct ImageLoader: View {
 // Retrieve the logo image using SDWebImageSwiftUI
 struct LogoImage: View {
     let festival: Festival
+//    // Optional callback that's triggered when the image loads successfully.
+//    var onLoad: (() -> Void)? = nil
     
     var body: some View {
         let url = imageURL(for: festival, type: .logo)
@@ -85,6 +87,10 @@ struct LogoImage: View {
                 .padding(4)
                 .opacity(0.1)
         }
+//        .onSuccess { image, cacheType, url in
+//            // Call the callback if one was provided.
+//            onLoad?()
+//        }
     }
 }
 

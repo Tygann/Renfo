@@ -1,0 +1,595 @@
+import SwiftUI
+
+// MARK: - Festival Detail View
+struct FestivalDetailViewTest: View {
+    @EnvironmentObject var sessionStore: SessionStore
+    @ObservedObject private var favoritesManager = FavoritesManager.shared
+    @StateObject private var weatherManager = WeatherManager()
+    
+    @State private var scrollOffset: CGFloat = 0
+    @State private var headerHeight: CGFloat = 0
+    @State private var alertMessage: String? = nil
+    @State private var showAlert = false
+    @State private var isEditing = false
+    @State private var showMailView = false
+    @State private var hasMapImage: Bool = false
+    @State private var hasCampImage: Bool = false
+    @State private var animateGradient: Bool = false
+    @State private var isAnimating = false
+    @State private var dynamicColor: Color = .gray // Default color
+    @State private var initialOffset: CGFloat?
+    let festival: Festival
+    
+    var body: some View {
+        List {
+            detailsSection
+            addressSection
+            resourcesSection
+            socialSection
+            establishedBanner
+            lastUpdated
+        }
+        .navigationBarItems(trailing: HStack {
+            favoriteButton
+        })
+        .toolbarBackground(.hidden, for: .navigationBar)
+        .scrollIndicators(.hidden)
+        .listSectionSpacing(.compact)
+        .safeAreaInset(edge: .top) {
+            headerSection
+        }
+        .overlay {
+            if showAlert {
+                AlertOverlay(message: "Copied to Clipboard")
+            }
+        }
+        .fullScreenCover(isPresented: $isEditing) {
+            FestivalEditView(festival: festival)
+        }
+        .sheet(isPresented: $showMailView) {
+            mailMessage
+        }
+        .onAppear {
+            checkImageAvailability()
+            // Initialize the starting offset
+            initialOffset = nil
+        }
+//        .onScrollGeometryChange(for: CGFloat.self) { geometry in
+//            // Return the current contentOffset.y
+//            return geometry.contentOffset.y
+//        } action: { oldValue, newValue in
+//            // Capture the initial offset
+//            if initialOffset == nil {
+//                initialOffset = newValue
+////                print("Initial Scroll Offset: \(initialOffset)") // Debugging print statement
+//            }
+//            
+//            // Normalize the newValue by subtracting the initialOffset
+//            let normalizedOffset = newValue - (initialOffset ?? 0)
+//            
+//            scrollOffset = normalizedOffset
+//            print("Normalized Scroll Offset: \(scrollOffset)") // Debugging print statement
+//        }
+        
+//        .onScrollGeometryChange(for: CGFloat.self) { geometry in
+//            return geometry.contentOffset.y
+//        } action: { oldValue, newValue in
+//            if initialOffset == nil {
+//                initialOffset = newValue
+////                print("Initial Scroll Offset: \(initialOffset)") // Debugging print statement
+//            }
+//            scrollOffset = newValue - (initialOffset ?? 0)
+//            print("Scroll Offset: \(scrollOffset)") // Debugging print statement
+//        }
+        
+        .onScrollGeometryChange(for: CGFloat.self) { geometry in
+            return geometry.contentOffset.y
+        } action: { oldValue, newValue in
+            scrollOffset = newValue
+            print("Scroll Offset: \(scrollOffset)") // Debugging print statement
+        }
+    }
+
+    // MARK: - Header Section
+    private var headerSection: some View {
+        VStack {
+            LogoImage(festival: festival)
+//                .frame(height: max(200 - max(scrollOffset - 40, 0), 40))
+//                .frame(
+//                    width: 200 + (40 - 200) * ((min(max(scrollOffset, -419), -220) + 419) / 199),
+//                    height: 200 + (40 - 200) * ((min(max(scrollOffset, -419), -220) + 419) / 199)
+//                )
+//                .frame(height: 200 - 160 * ((min(max(scrollOffset, -403), -200) + 403) / 200))
+//                .frame(
+//                    width: max(200 - scrollOffset, 40),
+//                    height: max(200 - scrollOffset, 40)
+//                )
+                .frame(height: min(max(-175 - scrollOffset, 40), 200))
+//                .frame(height: min(max(200 - scrollOffset, 40), 200))
+//                .frame(height: max(200 - scrollOffset, 40))
+                .clipShape(Circle())
+                .shadow(color: .black.opacity(0.5), radius: 5)
+            
+            Text(festival.name)
+                .foregroundColor(.white)
+                .fontDesign(.rounded)
+                .fontWeight(.bold)
+                .minimumScaleFactor(0.5) // Allows text to scale down
+                .lineLimit(1) // Ensures text stays on one line
+            
+            headerButtons
+        }
+//        .padding(.top, 0)
+        .padding(.top, -40)
+        .padding(.horizontal)
+        .padding(.bottom)
+        .background(
+            RadialGradient(
+                colors: [dynamicColor, .primary.opacity(0.2)],
+                center: .center,
+                startRadius: 0,
+                endRadius: max(UIScreen.main.bounds.width, UIScreen.main.bounds.height) / 2
+            )
+            .edgesIgnoringSafeArea(.top)
+            .background(.ultraThinMaterial)
+        )
+        .overlay(Divider(), alignment: .bottom)
+//        .offset(y: max(0 - scrollOffset, -40))
+        .onAppear {
+            // Fetch the average color of the festival logo
+            if let url = imageURL(for: festival, type: .logo) {
+                averageColorFromURL(url) { color in
+                    if let color = color {
+                        dynamicColor = Color(uiColor: color) // Update the dynamic color
+//                        print("Fetching color for URL: \(url)")
+//                        print("Computed color: \(color)")
+                    }
+                }
+            }
+        }
+    }
+    
+    // MARK: - Header Buttons
+    private var headerButtons: some View {
+        HStack {
+            // Call Button
+            HeaderButton(systemImage: "phone.fill", name: "Call", padding: 2) {
+                // Action for the button
+                if let phoneNumber = festival.phone {
+                    let telScheme = "tel://"
+                    let formattedNumber = phoneNumber.replacingOccurrences(of: "-", with: "")
+                    if let url = URL(string: "\(telScheme)\(formattedNumber)") {
+                        UIApplication.shared.open(url)
+                    }
+                }
+            }
+            .disabled(festival.phone?.isEmpty ?? true)
+            
+            // Mail Button
+            HeaderButton(systemImage: "envelope.fill", name: "Mail", padding: 3) {
+                // Action for the button
+                let email = festival.email
+                let mailto = "mailto:\(String(describing: email))"
+                if let url = URL(string: mailto) {
+                    UIApplication.shared.open(url)
+                }
+            }
+            .disabled(festival.email?.isEmpty ?? true)
+            
+            // Directions Button
+            HeaderButton(systemImage: "arrow.triangle.turn.up.right.circle.fill", name: "Directions", padding: 1) {
+                // Action for the button
+                if let latitude = festival.latitude, let longitude = festival.longitude {
+                    let url = URL(string: "http://maps.apple.com/?q=\(latitude),\(longitude)")!
+                    if UIApplication.shared.canOpenURL(url) {
+                        UIApplication.shared.open(url)
+                    } else {
+                        print("Can't open Apple Maps.")
+                    }
+                } else {
+                    print("Coordinates not found.")
+                }
+            }
+            
+            // Website Button
+            HeaderButton(systemImage: "safari.fill", name: "Website", padding: 1) {
+                // Action for the button
+                let website = festival.website
+                if let url = URL(string: website!) {
+                    UIApplication.shared.open(url)
+                }
+            }
+            .disabled(festival.website?.isEmpty ?? true)
+        }
+    }
+    
+    // MARK: - Details Section
+    private var detailsSection: some View {
+        Section(header: Text("Details")) {
+            if festival.discontinued == false {
+                // Active Dates
+                if let startDate = festival.dateBeginDate?.formatted(date: .abbreviated, time: .omitted),
+                   let endDate = festival.dateEndDate?.formatted(date: .abbreviated, time: .omitted) {
+                    Label {
+                        HStack {
+                            Text("\(startDate) - \(endDate)")
+                                .font(.body)
+                                .foregroundColor(.primary)
+                            Spacer()
+                            ActiveIndicator(festival: festival)
+                        }
+                    } icon: {
+                        Image(systemName: "calendar")
+                            .foregroundColor(nil)
+                    }
+//                    .badge(5)
+                }
+                
+                // Active Times
+                if let startTime = festival.timeBeginDate?.formatted(date: .omitted, time: .shortened),
+                   let endTime = festival.timeEndDate?.formatted(date: .omitted, time: .shortened) {
+                    Label {
+                        Text("\(startTime) - \(endTime)")
+                            .font(.body)
+                            .foregroundColor(.primary)
+                    } icon: {
+                        Image(systemName: "clock")
+                            .foregroundColor(nil)
+                    }
+                }
+                
+                // Attendance
+                if let attendance = festival.attendance {
+                    Label {
+                        // SwiftUI example
+                        Text("Attendance: \(attendance)+")
+                            .font(.body)
+                            .foregroundColor(.primary)
+                    } icon: {
+                        //                        Image(systemName: "person.2")
+                        Image(systemName: "person.badge.shield.checkmark")
+                            .foregroundColor(nil)
+                    }
+                }
+                
+                // Weather
+                weatherSection
+                
+            } else {
+                // Discontinued Indicator
+                Label {
+                    Text("Discontinued")
+                } icon: {
+                    Image(systemName: "circle.slash")
+                }
+                .foregroundColor(.red)
+                .fontWeight(.semibold)
+            }
+        }
+    }
+    
+    // MARK: - Weather Section
+    private var weatherSection: some View {
+//        VStack(alignment: .leading) {
+        Group {
+            // Check if latitude and longitude exist
+            if festival.latitude != nil && festival.longitude != nil {
+                DisclosureGroup(
+                    isExpanded: $weatherManager.isFutureForecastVisible,
+                    content: {
+                        // Future forecast days, shown only when isFutureForecastVisible is true
+                        ForEach(weatherManager.availableForecastDates.dropFirst(), id: \.self) { date in
+                            if let dayForecast = weatherManager.forecast(for: date) {
+//                                Divider()
+                                // Day of the week with icon
+                                Label {
+                                    HStack {
+                                        Text(weatherManager.formattedDayLabel(for: date))
+                                            .frame(width: 60, alignment: .leading)
+                                        
+                                        // Display the formatted date next to the day of the week
+                                        Text("\(date.formatted(.dateTime.month(.twoDigits).day(.twoDigits)))")
+                                            .foregroundColor(.gray)
+                                        
+                                        Spacer()
+                                        
+                                        // High and low temperatures for the forecast day
+                                        Text("H:\(dayForecast.highTemp)")
+                                        Text("L:\(dayForecast.lowTemp)")
+                                            .foregroundColor(Color.gray)
+                                    }
+                                } icon: {
+                                    Image(systemName: dayForecast.symbol)
+                                        .symbolRenderingMode(.multicolor) // Multicolor for forecast icons
+                                }
+                            }
+                        }
+                        .padding(.leading, -20)
+                        .padding(.trailing, 18)
+                    },
+                    label: {
+                        // Display current day's weather as the label
+                        HStack {
+                            // Current temperature with icon on the left
+                            Label {
+                                Text(weatherManager.temp)
+                            } icon: {
+                                Image(systemName: weatherManager.symbol)
+                                    .symbolRenderingMode(.multicolor) // Enable multicolor rendering
+                            }
+
+                            Spacer()
+
+                            // High and low temperatures for today
+                            Text("H:\(weatherManager.highTemp)")
+                            Text("L:\(weatherManager.lowTemp)")
+                                .foregroundColor(Color.gray)
+                        }
+                    }
+                )
+            }
+        }
+        .monospacedDigit()
+        .task {
+            // Fetch the weather when the view appears
+            if let latitude = festival.latitude, let longitude = festival.longitude {
+                await weatherManager.getWeather(latitude: latitude, longitude: longitude)
+            }
+        }
+    }
+    
+    // MARK: - Address Section
+    private var addressSection: some View {
+        Section {
+            Button(action: {
+                // Construct the full address
+                let fullAddress = """
+                 \(festival.address!)
+                 \(festival.city!), \(festival.state) \(festival.zip!)
+                 United States
+                 """
+//                print(fullAddress)
+                
+                UIPasteboard.general.string = fullAddress
+                
+                if showAlert == false {
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    
+                    withAnimation(.snappy) {
+                        showAlert = true
+                    }
+                    
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                        withAnimation(.snappy) {
+                            showAlert = false
+                        }
+                    }
+                }
+            }) {
+                HStack {
+                    // Festival Address
+                    VStack(alignment: .leading) {
+                        // Address
+                        Text(festival.address!)
+                        Divider()
+                        // City, State, ZIP
+                        Text("\(festival.city!), \(festival.state) \(String(festival.zip!))")
+                        Divider()
+                        // Country
+                        Text("United States")
+                    }
+                    .foregroundColor(.primary)
+
+                    // Map Preview
+                    if let latitude = festival.latitude, let longitude = festival.longitude {
+                        MapSnapshot(latitude: latitude, longitude: longitude)
+                            .frame(width: 115)
+                            .padding(.vertical, -5)
+                            .padding(.trailing, -20)
+                    }
+                    
+//                    if let latitude = festival.latitude, let longitude = festival.longitude {
+//                        MapSnapshot(latitude: latitude, longitude: longitude)
+//                            .frame(height: 100)
+//                            .frame(width: 100)
+//                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+//                            .overlay(
+//                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+//                                    .stroke(.ultraThinMaterial, lineWidth: 1)
+//                            )
+//                            .padding(.trailing, -8)
+//                    }
+                }
+            }
+        }
+    }
+    
+    // MARK: - Resources Section
+    private var resourcesSection: some View {
+        Section(header: Text("Resources")) {
+            // Merchants
+//            NavigationLink(destination: MerchantView(festivalID: String(festival.id))) {
+//                Label("Merchants", systemImage: "cart")
+//            }
+            
+            // Merchants - Coming Soon
+            NavigationLink(destination: ComingSoonView()) {
+                Label("Merchants", systemImage: "cart")
+            }
+            
+            // Festival Map
+            if hasMapImage {
+                ImageButton(festival: festival, type: .map, label: "Festival Map", systemImage: "map")
+            }
+            
+            // Campground Map
+            if hasCampImage {
+                ImageButton(festival: festival, type: .camp, label: "Campground Map", systemImage: "map.circle")
+            }
+            
+            // Tickets
+            if let ticketsURL = festival.tickets, !ticketsURL.isEmpty {
+                URLButtonInApp(label: "Tickets", systemImage: "ticket", urlString: ticketsURL)
+            }
+            
+            // Lost & Found
+            if let lostAndFoundURL = festival.lostAndFound, !lostAndFoundURL.isEmpty {
+                URLButtonInApp(label: "Lost & Found", systemImage: "questionmark.app", urlString: lostAndFoundURL)
+            }
+        }
+    }
+    
+    // MARK: - Social Section
+    private var socialSection: some View {
+//        Section(header: HStack {
+//            Image(systemName: "person.fill")
+//            Text("Social")
+//        }) {
+        Section(header: Text("Social")) {
+            // Facebook
+            if let facebookHandle = festival.facebook, !facebookHandle.isEmpty {
+                SocialLabelButton(label: "Facebook", image: Image("facebook"), handle: facebookHandle, urlString: "https://www.facebook.com/\(facebookHandle)")
+            }
+            
+            // Instagram
+            if let instagramHandle = festival.instagram, !instagramHandle.isEmpty {
+                SocialLabelButton(label: "Instagram", image: Image("instagram"), handle: instagramHandle, urlString: "https://www.instagram.com/\(instagramHandle)")
+            }
+            
+            // X
+            if let xHandle = festival.x, !xHandle.isEmpty {
+                SocialLabelButton(label: "X", image: Image("x"), handle: xHandle, urlString: "https://www.x.com/\(xHandle)")
+            }
+            
+            // YouTube
+            if let youtubeHandle = festival.youtube, !youtubeHandle.isEmpty {
+                SocialLabelButton(label: "YouTube", image: Image("youtube"), handle: youtubeHandle, urlString: "https://www.youtube.com/\(youtubeHandle)")
+            }
+        }
+    }
+    
+    // MARK: - Established Banner
+    private var establishedBanner: some View {
+        Group {
+            if let establishedYear = festival.established {
+                HStack {
+                    Spacer()
+                    Image(systemName: "laurel.leading")
+                        .font(.system(size: 30))
+                    Text("Est. \(String(establishedYear))")
+                    Image(systemName: "laurel.trailing")
+                        .font(.system(size: 30))
+                    Spacer()
+                }
+                .foregroundStyle(.secondary)
+                .fontWeight(.bold)
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+            }
+        }
+    }
+    
+    // MARK: - Last Updated
+    private var lastUpdated: some View {
+        HStack {
+            let dateModified = festival.modified.formatted(date: .abbreviated, time: .shortened)
+            
+            Spacer()
+            
+            Image(systemName: "pencil")
+                .fontWeight(.bold)
+                .opacity(0)
+            
+            Text("Last Updated: \(dateModified)")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            
+            Button(action: {
+                print("User Role: \(sessionStore.userRole ?? "Guest")") // Debugging print statement
+                if sessionStore.userRole == "Admin" {
+                    isEditing.toggle()
+                } else {
+                    self.showMailView.toggle()
+                }
+            }) {
+                Image(systemName: "pencil")
+                    .fontWeight(.bold)
+                    .foregroundStyle(.primary)
+            }
+            
+            Spacer()
+        }
+        .listRowBackground(Color.clear)
+    }
+    
+    // MARK: - Favorite Button
+    private var favoriteButton: some View {
+        ColoredButton(systemImage: favoritesManager.isFavorite(festivalID: festival.id) ? "star.fill" : "star", tint: favoritesManager.isFavorite(festivalID: festival.id) ? .yellow : .secondary) {
+            favoritesManager.toggleFavorite(for: festival.id)
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        }
+    }
+    
+    // MARK: - Function to check image availability
+    private func checkImageAvailability() {
+        // Check if the map image exists
+        if let mapURL = imageURL(for: festival, type: .map) {
+            imageExists(at: mapURL) { exists in
+                DispatchQueue.main.async {
+                    self.hasMapImage = exists
+                }
+            }
+        }
+
+        // Check if the camp image exists
+        if let campURL = imageURL(for: festival, type: .camp) {
+            imageExists(at: campURL) { exists in
+                DispatchQueue.main.async {
+                    self.hasCampImage = exists
+                }
+            }
+        }
+    }
+    
+    // MARK: - Mail Message
+    private var mailMessage: some View {
+        MailView(
+            recipients: ["support@renfo.app"],
+            subject: "Festival Request - Edit",
+            body: """
+        Please fill out the details that should be updated, leave any details that don't need updating blank.
+        
+        Festival: \(festival.name)
+        
+        DETAILS
+        Name: 
+        Start Date: 
+        End Date: 
+        Start Time: 
+        End Time: 
+        Address: 
+        Established Year: 
+        
+        RESOURCES
+        Festival Map (URL): 
+        Campground Map (URL): 
+        Tickets (URL): 
+        Lost & Found (URL): 
+        
+        SOCIAL
+        Facebook: 
+        Instagram: 
+        X: 
+        YouTube: 
+        """
+        )
+    }
+}
+
+// MARK: - Preview Provider
+#Preview {
+    NavigationStack {
+        FestivalDetailViewTest(festival: .sample)
+            .environmentObject(SessionStore())
+    }
+}

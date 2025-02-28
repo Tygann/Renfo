@@ -395,22 +395,22 @@ struct FestivalDetailViewBackup: View {
         Section(header: Text("Social")) {
             // Facebook
             if let facebookHandle = festival.facebook, !facebookHandle.isEmpty {
-                SocialButton(label: "Facebook", image: Image("facebook"), handle: facebookHandle, urlString: "https://www.facebook.com/\(facebookHandle)")
+                SocialLabelButton(label: "Facebook", image: Image("facebook"), handle: facebookHandle, urlString: "https://www.facebook.com/\(facebookHandle)")
             }
             
             // Instagram
             if let instagramHandle = festival.instagram, !instagramHandle.isEmpty {
-                SocialButton(label: "Instagram", image: Image("instagram"), handle: instagramHandle, urlString: "https://www.instagram.com/\(instagramHandle)")
+                SocialLabelButton(label: "Instagram", image: Image("instagram"), handle: instagramHandle, urlString: "https://www.instagram.com/\(instagramHandle)")
             }
             
             // X
             if let xHandle = festival.x, !xHandle.isEmpty {
-                SocialButton(label: "X", image: Image("x"), handle: xHandle, urlString: "https://www.x.com/\(xHandle)")
+                SocialLabelButton(label: "X", image: Image("x"), handle: xHandle, urlString: "https://www.x.com/\(xHandle)")
             }
             
             // YouTube
             if let youtubeHandle = festival.youtube, !youtubeHandle.isEmpty {
-                SocialButton(label: "YouTube", image: Image("youtube"), handle: youtubeHandle, urlString: "https://www.youtube.com/\(youtubeHandle)")
+                SocialLabelButton(label: "YouTube", image: Image("youtube"), handle: youtubeHandle, urlString: "https://www.youtube.com/\(youtubeHandle)")
             }
         }
     }

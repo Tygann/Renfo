@@ -13,11 +13,15 @@ struct FestivalDetailView: View {
     @State private var showAlert = false
     @State private var isEditing = false
     @State private var showMailView = false
+    @State private var showCardView = false
+    @State private var cardOffset = CGSize.zero  // For swipe-to-dismiss
     @State private var hasMapImage: Bool = false
     @State private var hasCampImage: Bool = false
     @State private var animateGradient: Bool = false
     @State private var isAnimating = false
     @State private var dynamicColor: Color = .gray // Default color
+    @State private var cardSnapshot: UIImage? = nil // Trading card snapshot
+    @State private var logoLoaded: Bool = false
     
     let festival: Festival
     
@@ -26,9 +30,10 @@ struct FestivalDetailView: View {
             Spacer()
 //                .frame(height: headerHeight + 145)
 //                .frame(height: headerHeight * 3.5)
-                .frame(height: headerHeight * 2.1)
+                .frame(height: headerHeight * 2.0)
                 .listRowBackground(Color.clear)
             detailsSection
+            weatherSection
             addressSection
             resourcesSection
             socialSection
@@ -36,6 +41,7 @@ struct FestivalDetailView: View {
             lastUpdated
         }
         .navigationBarItems(trailing: HStack {
+            cardButton
             favoriteButton
         })
         .toolbarBackground(.hidden, for: .navigationBar)
@@ -47,6 +53,11 @@ struct FestivalDetailView: View {
         .overlay {
             if showAlert {
                 AlertOverlay(message: "Copied to Clipboard")
+            }
+        }
+        .overlay {
+            if showCardView {
+                cardView
             }
         }
         .fullScreenCover(isPresented: $isEditing) {
@@ -65,7 +76,7 @@ struct FestivalDetailView: View {
 //            print("Scroll Offset: \(scrollOffset)") // Debugging print statement
         }
     }
-
+    
     // MARK: - Header Section
     private var headerSection: some View {
         VStack {
@@ -77,7 +88,7 @@ struct FestivalDetailView: View {
                     height: max(200 - scrollOffset, 40)
                 )
                 .clipShape(Circle())
-                .shadow(color: .black.opacity(0.5), radius: 5)
+                .shadow(radius: 4)
             
             Text(festival.name)
                 .foregroundColor(.white)
@@ -233,7 +244,7 @@ struct FestivalDetailView: View {
                 }
                 
                 // Weather
-                weatherSection
+//                weatherSection
                 
             } else {
                 // Discontinued Indicator
@@ -248,7 +259,7 @@ struct FestivalDetailView: View {
         }
     }
     
-    // MARK: - Weather Section
+    //  MARK: - Weather Section
     private var weatherSection: some View {
 //        VStack(alignment: .leading) {
         Group {
@@ -266,13 +277,13 @@ struct FestivalDetailView: View {
                                     HStack {
                                         Text(weatherManager.formattedDayLabel(for: date))
                                             .frame(width: 60, alignment: .leading)
-                                        
+
                                         // Display the formatted date next to the day of the week
                                         Text("\(date.formatted(.dateTime.month(.twoDigits).day(.twoDigits)))")
                                             .foregroundColor(.gray)
-                                        
+
                                         Spacer()
-                                        
+
                                         // High and low temperatures for the forecast day
                                         Text("H:\(dayForecast.highTemp)")
                                         Text("L:\(dayForecast.lowTemp)")
@@ -317,6 +328,76 @@ struct FestivalDetailView: View {
             }
         }
     }
+    
+//    // MARK: - Weather Section
+//    private var weatherSection: some View {
+////        VStack(alignment: .leading) {
+//        Group {
+//            // Check if latitude and longitude exist
+//            if festival.latitude != nil && festival.longitude != nil {
+//                DisclosureGroup(
+//                    isExpanded: $weatherManager.isFutureForecastVisible,
+//                    content: {
+//                        // Future forecast days, shown only when isFutureForecastVisible is true
+//                        ForEach(weatherManager.availableForecastDates.dropFirst(), id: \.self) { date in
+//                            if let dayForecast = weatherManager.forecast(for: date) {
+////                                Divider()
+//                                // Day of the week with icon
+//                                Label {
+//                                    HStack {
+//                                        Text(weatherManager.formattedDayLabel(for: date))
+//                                            .frame(width: 60, alignment: .leading)
+//                                        
+//                                        // Display the formatted date next to the day of the week
+//                                        Text("\(date.formatted(.dateTime.month(.twoDigits).day(.twoDigits)))")
+//                                            .foregroundColor(.gray)
+//                                        
+//                                        Spacer()
+//                                        
+//                                        // High and low temperatures for the forecast day
+//                                        Text("H:\(dayForecast.highTemp)")
+//                                        Text("L:\(dayForecast.lowTemp)")
+//                                            .foregroundColor(Color.gray)
+//                                    }
+//                                } icon: {
+//                                    Image(systemName: dayForecast.symbol)
+//                                        .symbolRenderingMode(.multicolor) // Multicolor for forecast icons
+//                                }
+//                            }
+//                        }
+//                        .padding(.leading, -20)
+//                        .padding(.trailing, 18)
+//                    },
+//                    label: {
+//                        // Display current day's weather as the label
+//                        HStack {
+//                            // Current temperature with icon on the left
+//                            Label {
+//                                Text(weatherManager.temp)
+//                            } icon: {
+//                                Image(systemName: weatherManager.symbol)
+//                                    .symbolRenderingMode(.multicolor) // Enable multicolor rendering
+//                            }
+//
+//                            Spacer()
+//
+//                            // High and low temperatures for today
+//                            Text("H:\(weatherManager.highTemp)")
+//                            Text("L:\(weatherManager.lowTemp)")
+//                                .foregroundColor(Color.gray)
+//                        }
+//                    }
+//                )
+//            }
+//        }
+//        .monospacedDigit()
+//        .task {
+//            // Fetch the weather when the view appears
+//            if let latitude = festival.latitude, let longitude = festival.longitude {
+//                await weatherManager.getWeather(latitude: latitude, longitude: longitude)
+//            }
+//        }
+//    }
     
     // MARK: - Address Section
     private var addressSection: some View {
@@ -428,22 +509,22 @@ struct FestivalDetailView: View {
         Section(header: Text("Social")) {
             // Facebook
             if let facebookHandle = festival.facebook, !facebookHandle.isEmpty {
-                SocialButton(label: "Facebook", image: Image("facebook"), handle: facebookHandle, urlString: "https://www.facebook.com/\(facebookHandle)")
+                SocialLabelButton(label: "Facebook", image: Image("facebook"), handle: facebookHandle, urlString: "https://www.facebook.com/\(facebookHandle)")
             }
             
             // Instagram
             if let instagramHandle = festival.instagram, !instagramHandle.isEmpty {
-                SocialButton(label: "Instagram", image: Image("instagram"), handle: instagramHandle, urlString: "https://www.instagram.com/\(instagramHandle)")
+                SocialLabelButton(label: "Instagram", image: Image("instagram"), handle: instagramHandle, urlString: "https://www.instagram.com/\(instagramHandle)")
             }
             
             // X
             if let xHandle = festival.x, !xHandle.isEmpty {
-                SocialButton(label: "X", image: Image("x"), handle: xHandle, urlString: "https://www.x.com/\(xHandle)")
+                SocialLabelButton(label: "X", image: Image("x"), handle: xHandle, urlString: "https://www.x.com/\(xHandle)")
             }
             
             // YouTube
             if let youtubeHandle = festival.youtube, !youtubeHandle.isEmpty {
-                SocialButton(label: "YouTube", image: Image("youtube"), handle: youtubeHandle, urlString: "https://www.youtube.com/\(youtubeHandle)")
+                SocialLabelButton(label: "YouTube", image: Image("youtube"), handle: youtubeHandle, urlString: "https://www.youtube.com/\(youtubeHandle)")
             }
         }
     }
@@ -510,6 +591,60 @@ struct FestivalDetailView: View {
         }
     }
     
+    // MARK: - Card Button
+    private var cardButton: some View {
+        ColoredButton(systemImage: "text.rectangle.page.fill", tint: .white) {
+            withAnimation(.snappy) {
+                showCardView.toggle()
+            }
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        }
+        .scaleEffect(y: -1)
+    }
+    
+    // MARK: - Card View
+    private var cardView: some View {
+        ZStack {
+            // Dimmed background that also lets you tap to dismiss
+            Color.black.opacity(0.1)
+//            Color.clear
+                .ignoresSafeArea()
+                .onTapGesture {
+                    withAnimation { showCardView = false }
+                }
+                // Save button overlay (positioned at the bottom)
+//                .overlay(alignment: .bottom) {
+//                    AnimatedButton(title: "Download", icon: "square.and.arrow.down", color: .blue) {
+//                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+//                        
+//                        // Use the stored snapshot instead of re-generating TradingCardView.
+//                        if let snapshot = cardSnapshot {
+//                            UIImageWriteToSavedPhotosAlbum(snapshot, nil, nil, nil)
+//                        }
+//                    }
+////                    .padding()
+//                    .padding(.bottom, 230)
+//                }
+
+            // The pop-up card itself
+            TradingCardView(festival: festival)
+                .scaleEffect(0.45)
+                .onAppear {
+                    // Wrap the card in a fixed frame so its size is known.
+                    let sizedCard = TradingCardView(festival: festival)
+                        .frame(width: 750, height: 1050)
+                    
+                    // Create the renderer and capture the image.
+                    let renderer = ImageRenderer(content: sizedCard)
+                    cardSnapshot = renderer.uiImage
+                }
+            .padding()
+            .shadow(radius: 10)
+        }
+        .background(.ultraThinMaterial)
+        .animation(.easeInOut, value: showCardView)
+    }
+
     // MARK: - Function to check image availability
     private func checkImageAvailability() {
         // Check if the map image exists
@@ -568,8 +703,10 @@ struct FestivalDetailView: View {
 
 // MARK: - Preview Provider
 #Preview {
-    NavigationStack {
-        FestivalDetailView(festival: .sample)
-            .environmentObject(SessionStore())
+    TabView {
+        NavigationStack {
+            FestivalDetailView(festival: .sample)
+                .environmentObject(SessionStore())
+        }
     }
 }

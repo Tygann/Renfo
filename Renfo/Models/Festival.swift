@@ -100,14 +100,14 @@ extension Festival {
             longitude: -95.83062,
             phone: "1234567890",
             email: "info@texrenfest.com",
-            dateBegin: "2024-10-12", // Ensure format matches expected input.
-            dateEnd: "2024-12-01", // Ensure format matches expected input.
+            dateBegin: "2025-10-11", // Ensure format matches expected input.
+            dateEnd: "2025-12-01", // Ensure format matches expected input.
             timeBegin: "09:00:00", // Ensure format matches expected input.
             timeEnd: "20:00:00", // Ensure format matches expected input.
             attendance: 500000,
             established: 1974,
             discontinued: false,
-            description: "The Texas Renaissance Festival is an annual Renaissance fair located in Todd Mission, Texas.",
+            description: "Huzzah and welcome to the Texas Renaissance Festival, a grand spectacle that transports visitors to an era of chivalry, merriment, and enchantment. Nestled in the heart of Texas, we are the largest and most acclaimed Renaissance-themed attraction in the United States.",
             website: "https://www.texrenfest.com",
             tickets: "https://www.texrenfest.com/tickets",
 //            lostAndFound: "https://www.texrenfest.com/lost-and-found",
