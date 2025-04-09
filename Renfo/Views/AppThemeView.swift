@@ -38,6 +38,7 @@ struct ThemeChangeView: View {
         Text("Choose a style")
             .font(.title2)
             .fontWeight(.bold)
+//            .customAttribute(AppearanceEffectRenderer)
     }
     
     // Custom Theme Picker
@@ -125,3 +126,22 @@ struct ThemeChangeView_Previews: PreviewProvider {
             .environmentObject(ThemeManager())
     }
 }
+
+//struct AppearanceEffectRenderer: TextRenderer {
+//    func draw(
+//        layout: Text.Layout,
+//        in context: inout GraphicsContext
+//    ) {
+//        for line in layout {
+//            for run in line {
+//                var glow = context
+//
+//                glow.addFilter(.blur(radius: 8))
+////                glow.addFilter(purpleColorFilter)
+//
+//                glow.draw(run)
+//                context.draw(run)
+//            }
+//        }
+//    }
+//}

@@ -1,14 +1,16 @@
 import SwiftUI
+import SDWebImageSwiftUI
 
 // MARK: - Trading Card View
 struct TradingCardView: View {
     // MARK: Stored Properties - Constants (Card Dimensions)
+    private let cardSize = CGSize(width: 750, height: 1050)
     let cardWidth: CGFloat = 750
     let cardHeight: CGFloat = 1050
     let borderWidth: CGFloat = 30
     let cornerRadius: CGFloat = 20
     let middleSectionHeight: CGFloat = 80
-    
+
     // MARK: Stored Properties - Festival Data
     let festival: Festival
     
@@ -35,71 +37,69 @@ struct TradingCardView: View {
     
     // MARK: - View Body
     var body: some View {
-        ZStack {
-            // Outer Card Border
-            RoundedRectangle(cornerRadius: cornerRadius)
-                .strokeBorder(Color.black, lineWidth: borderWidth)
-                .frame(width: cardWidth, height: cardHeight)
-                // White fill behind the stroke (including rounded corners)
-//                .background(
-//                    RoundedRectangle(cornerRadius: cornerRadius)
-//                        .fill(Color.white)
-//                )
-            
-            // Inner Card Content
-            VStack(spacing: 0) {
-                topSection
-                middleSection
-                bottomSection
+        GeometryReader { geometry in
+            // Determine the maximum scale that fits both width and height
+            let scale = min(geometry.size.width / cardSize.width,
+                            geometry.size.height / cardSize.height)
+            ZStack {
+                // Outer Card Border
+                RoundedRectangle(cornerRadius: cornerRadius)
+                    .strokeBorder(Color.black, lineWidth: borderWidth)
+                    .frame(width: cardWidth, height: cardHeight)
+                
+                // Inner Card Content
+                VStack(spacing: 0) {
+                    topSection
+                    middleSection
+                    bottomSection
+                }
+                .fontDesign(.rounded)
+                .frame(width: contentWidth, height: contentHeight)
+                .background(Color.black)
             }
-            .fontDesign(.rounded)
-            .frame(width: contentWidth, height: contentHeight)
-//            .background(Color.white)
-            .background(Color.black)
+            .frame(width: cardSize.width, height: cardSize.height)
+            .scaleEffect(scale)
+            .position(x: geometry.size.width / 2,
+                      y: geometry.size.height / 2)
 
+            // 3D Effect and Drag Gesture
+            .rotation3DEffect(
+                .degrees(isDragging ? 10 : 0),
+                axis: (x: -valueTranslation.height, y: valueTranslation.width, z: 0.0)
+            )
+            .gesture(
+                DragGesture()
+                    .onChanged { value in
+                        withAnimation {
+                            valueTranslation = value.translation
+                            isDragging = true
+                        }
+                    }
+                    .onEnded { _ in
+                        withAnimation {
+                            valueTranslation = .zero
+                            isDragging = false
+                        }
+                    }
+            )
         }
-//        // Shrink the card to fit
-//        .scaleEffect(0.5)
-        
-        // 3D Effect and Drag Gesture
-        .rotation3DEffect(
-            .degrees(isDragging ? 10 : 0),
-            axis: (x: -valueTranslation.height, y: valueTranslation.width, z: 0.0)
-        )
-        .gesture(
-            DragGesture()
-                .onChanged { value in
-                    withAnimation {
-                        valueTranslation = value.translation
-                        isDragging = true
-                    }
-                }
-                .onEnded { _ in
-                    withAnimation {
-                        valueTranslation = .zero
-                        isDragging = false
-                    }
-                }
-        )
     }
     
     // MARK: - Top Section Subview
     private var topSection: some View {
         ZStack {
             // Festival banner (background image)
-            Image("trfbg")
-                .resizable()
-                .scaledToFill()
-//                .blur(radius: 3)
-//                // Background 'shine'
-//                .overlay(
-//                    Rectangle()
-//                        .frame(width: 300, height: 50)
-//                        // Remove .colorInvert() if it displays the 'shine' in dark shade on device
-//                        .colorInvert()
-//                        .blur(radius: 50)
-//                        .offset(x: -ValueTranslation.width / 1.5, y: -ValueTranslation.height / 1.5)
-//                    )
+//            ImageLoader(festival: festival, type: .banner)
+            let url = imageURL(for: festival, type: .banner)
+            
+            WebImage(url: url) { image in
+                image.resizable()
+            } placeholder: {
+                Image("trfbg")
+                    .resizable()
+                    .blur(radius: 3)
+            }
+            .scaledToFill()
             
             // Blurred logo image for a shadow effect
             LogoImage(festival: festival)
@@ -113,7 +113,7 @@ struct TradingCardView: View {
 //                    .frame(height: topSectionHeight * 0.75)
 //                    .mask(LogoImage(festival: festival))
 //                    .blur(radius: 5)
-//                    .offset(x: ValueTranslation.width / 30, y: ValueTranslation.height / 30)
+//                    .offset(x: valueTranslation.width / 30, y: valueTranslation.height / 30)
             
             // Festival logo (main logo image on top)
             LogoImage(festival: festival)
@@ -121,7 +121,7 @@ struct TradingCardView: View {
 //                .shadow(color: .white, radius: 5)
                 .shadow(radius: 20)
                 .offset(x: valueTranslation.width / 30, y: valueTranslation.height / 30)
-            
+                
         }
         .frame(height: topSectionHeight)
         .clipped()
@@ -241,26 +241,43 @@ struct TradingCardView: View {
             Spacer()
             
             // Festival features
-            HStack {
-//                featureText("⚔️ Jousting")
-//                featureText("🎭 Acts")
-//                featureText("🏕️ Camping")
-                featureText("Jousting")
-                featureText("Acts")
-                featureText("Camping")
+            if !festival.tags.isEmpty {
+                HStack {
+                    ForEach(festival.tags, id: \.id) { tag in
+//                        featureText(tag.name)
+                        Text(tag.name)
+                            .font(.system(size: 30))
+                            .bold()
+                            .scaledToFit()
+                            .minimumScaleFactor(0.1)
+                            .lineLimit(1)
+                            .padding(.horizontal)
+                            .frame(height: middleSectionHeight * 0.7)
+                            .frame(maxWidth: .infinity)
+                            .overlay(
+                                Rectangle()
+                                    .inset(by: 5)
+                                    .stroke(Color.black, lineWidth: 3)
+                                    .blur(radius: 4)
+                                    .mask(Rectangle().inset(by: 5))
+                            )
+                    }
+                }
+                Spacer()
             }
-            Spacer()
             
             // Divider between features and description
-            Divider()
-                .frame(height: 3)
-                .overlay(Color.black.opacity(0.4))
-            Spacer()
+//            Divider()
+//                .frame(height: 3)
+//                .overlay(Color.black.opacity(0.4))
+//            Spacer()
             
             // Festival description
-            Text(festival.description ?? "")
-                .font(.system(size: 30))
-            Spacer()
+            if let description = festival.description {
+                Text(description)
+                    .font(.system(size: 30))
+                Spacer()
+            }
             
             // Footer with additional details
             HStack {
@@ -300,24 +317,24 @@ struct TradingCardView: View {
     }
     
     // MARK: - Feature Text Helper
-    private func featureText(_ text: String) -> some View {
-        Text(text)
-            .font(.system(size: 30))
-            .bold()
-            .scaledToFit()
-            .minimumScaleFactor(0.1)
-            .lineLimit(1)
-            .padding(.horizontal)
-            .frame(height: middleSectionHeight * 0.7)
-            .frame(maxWidth: .infinity)
-            .overlay(
-                Rectangle()
-                    .inset(by: 5)
-                    .stroke(Color.black, lineWidth: 3)
-                    .blur(radius: 4)
-                    .mask(Rectangle().inset(by: 5))
-            )
-    }
+//    private func featureText(_ text: String) -> some View {
+//        Text(text)
+//            .font(.system(size: 30))
+//            .bold()
+//            .scaledToFit()
+//            .minimumScaleFactor(0.1)
+//            .lineLimit(1)
+//            .padding(.horizontal)
+//            .frame(height: middleSectionHeight * 0.7)
+//            .frame(maxWidth: .infinity)
+//            .overlay(
+//                Rectangle()
+//                    .inset(by: 5)
+//                    .stroke(Color.black, lineWidth: 3)
+//                    .blur(radius: 4)
+//                    .mask(Rectangle().inset(by: 5))
+//            )
+//    }
     
     // MARK: - Compute the "festival level" (or age)
     func calculateAge() -> Int {
@@ -345,5 +362,4 @@ struct TradingCardView: View {
 // MARK: - Preview
 #Preview {
     TradingCardView(festival: .sample)
-        .scaleEffect(0.5)
 }

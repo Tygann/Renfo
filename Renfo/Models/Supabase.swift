@@ -12,9 +12,11 @@ let supabase = SupabaseClient(
 func fetchFestivals() async throws -> [Festival] {
     let festivals: [Festival] = try await supabase
         .from("festivals")
-        .select()
+//        .select()
+        .select("*, festival_tags(*, tags(*))")
         .execute()
         .value
+//    print("Fetched festivals: \(festivals)") // Add this for debugging
     return festivals
 }
 
@@ -49,6 +51,7 @@ func updateUserProfile(userID: String, field: String, value: String) async throw
         .select()  // Fetch the updated record (optional)
         .execute()
 }
+
 
 //func updateFestival(id: Int, field: String, value: Any) async throws {
 //    // Prepare the value to send based on its type

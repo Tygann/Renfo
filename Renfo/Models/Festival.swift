@@ -31,6 +31,14 @@ struct Festival: Decodable, Encodable, Identifiable, Hashable {
     var youtube: String?
     var status: String?
     var modified: Date
+
+    // Include the join data from the festival_tags table.
+    var festival_tags: [FestivalTag]?
+    
+    // Computed property to extract just the Tag objects
+    var tags: [Tag] {
+        festival_tags?.compactMap { $0.tags } ?? []
+    }
     
     // Computed property to convert dateBegin string to Date
     var dateBeginDate: Date? {
@@ -85,6 +93,16 @@ struct Festival: Decodable, Encodable, Identifiable, Hashable {
 // Extension to provide a sample instance of Festival for use in SwiftUI previews and testing.
 extension Festival {
     static var sample: Festival {
+        // Create some sample Tag objects:
+        let sampleTag1 = Tag(id: 1, name: "Jousting")
+        let sampleTag2 = Tag(id: 2, name: "Camping")
+        let sampleTag3 = Tag(id: 3, name: "Live Music")
+        
+        // Wrap them in FestivalTag entries (the join records)
+        let festivalTag1 = FestivalTag(festivalID: 1, featureID: 1, tags: sampleTag1)
+        let festivalTag2 = FestivalTag(festivalID: 1, featureID: 2, tags: sampleTag2)
+        let festivalTag3 = FestivalTag(festivalID: 1, featureID: 3, tags: sampleTag3)
+        
         let festival = Festival(
             id: 1,
             name: "Texas Renaissance Festival",
@@ -116,7 +134,8 @@ extension Festival {
             x: "texrenfest",
             youtube: "texasrenaissancefestival3257",
             status: "Active",
-            modified: Date()
+            modified: Date(),
+            festival_tags: [festivalTag1, festivalTag2, festivalTag3]
         )
         return festival
     }
@@ -143,4 +162,10 @@ func convertStringToTime(timeString: String) -> Date? {
     let timeFormatter = DateFormatter()
     timeFormatter.dateFormat = "HH:mm:ss" // The format your time string is in
     return timeFormatter.date(from: timeString)
+}
+
+struct FestivalTag: Codable, Hashable {
+    let festivalID: Int
+    let featureID: Int
+    let tags: Tag
 }

@@ -17,13 +17,10 @@
 		2F11ABAD2BFFB968000451A4 /* ImageViewer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F11ABAC2BFFB968000451A4 /* ImageViewer.swift */; };
 		2F11ABB32BFFB988000451A4 /* SafariView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F11ABB22BFFB988000451A4 /* SafariView.swift */; };
 		2F1C61A92D6D7E2200EFEA2A /* CardPokemon.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F1C61A82D6D7E1E00EFEA2A /* CardPokemon.swift */; };
-		2F1C61AB2D6D7E4F00EFEA2A /* CardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F1C61AA2D6D7E4C00EFEA2A /* CardView.swift */; };
-		2F1C61AD2D6D80C700EFEA2A /* CardViewGrok.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F1C61AC2D6D80C400EFEA2A /* CardViewGrok.swift */; };
-		2F1C61B52D6E24BF00EFEA2A /* CardMTGStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F1C61B42D6E24BD00EFEA2A /* CardMTGStyle.swift */; };
-		2F1C61B82D6E2A1700EFEA2A /* CardMTGTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F1C61B72D6E2A1400EFEA2A /* CardMTGTest.swift */; };
 		2F1C61BA2D6E2A8000EFEA2A /* CardGlassmorphism.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F1C61B92D6E2A7C00EFEA2A /* CardGlassmorphism.swift */; };
-		2F1C61BC2D6F541900EFEA2A /* TradingCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F1C61BB2D6F541600EFEA2A /* TradingCardView.swift */; };
 		2F26602E2D71064C00E8F56A /* AnimatedButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F26602D2D71064600E8F56A /* AnimatedButton.swift */; };
+		2F26603E2D7627A700E8F56A /* TradingCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F26603D2D7627A300E8F56A /* TradingCardView.swift */; };
+		2F2660402D765F1700E8F56A /* Tag.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F26603F2D765F1400E8F56A /* Tag.swift */; };
 		2F2845DD2CA5A5BF008012CF /* AppIconView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F2845DC2CA5A5BE008012CF /* AppIconView.swift */; };
 		2F2CAE9D2C82701D005C8E66 /* SwiftUIImageViewer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F2CAE9C2C827013005C8E66 /* SwiftUIImageViewer.swift */; };
 		2F2CAE9F2C874A22005C8E66 /* LoadingCrown.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F2CAE9E2C874A1D005C8E66 /* LoadingCrown.swift */; };
@@ -31,13 +28,11 @@
 		2F306BFD2BF1CA11000DD792 /* AboutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F306BFC2BF1CA11000DD792 /* AboutView.swift */; };
 		2F3494252C8F3A9B005A4690 /* DataManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F3494242C8F3A96005A4690 /* DataManager.swift */; };
 		2F3494272C8F6205005A4690 /* ComingSoonView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F3494262C8F61FD005A4690 /* ComingSoonView.swift */; };
-		2F3FD1B22C2DCE75002899A1 /* ImageViewerTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F3FD1B12C2DCE73002899A1 /* ImageViewerTest.swift */; };
 		2F3FD1B62C2DDF1D002899A1 /* ActiveIndicator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F3FD1B52C2DDF15002899A1 /* ActiveIndicator.swift */; };
 		2F481E4F2C359753009BE519 /* AnimatedGradientView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F481E4E2C359748009BE519 /* AnimatedGradientView.swift */; };
 		2F481E512C3598B4009BE519 /* ColoredButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F481E502C3598AE009BE519 /* ColoredButton.swift */; };
 		2F55D3832D1A0AF90098411F /* AnimatedBGView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F55D3822D1A0AF90098411F /* AnimatedBGView.swift */; };
 		2F55D3862D1A18850098411F /* FestivalDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F55D3852D1A18850098411F /* FestivalDetailView.swift */; };
-		2F57AC582D29D78400D39F08 /* FestivalTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F57AC572D29D77F00D39F08 /* FestivalTest.swift */; };
 		2F612EFD2C73A99700E96B51 /* Auth in Frameworks */ = {isa = PBXBuildFile; productRef = 2F612EFC2C73A99700E96B51 /* Auth */; };
 		2F612EFF2C73A99700E96B51 /* Functions in Frameworks */ = {isa = PBXBuildFile; productRef = 2F612EFE2C73A99700E96B51 /* Functions */; };
 		2F612F012C73A99700E96B51 /* PostgREST in Frameworks */ = {isa = PBXBuildFile; productRef = 2F612F002C73A99700E96B51 /* PostgREST */; };
@@ -51,6 +46,18 @@
 		2F7576582C2F3922004BE1CA /* MapSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F7576572C2F3914004BE1CA /* MapSnapshot.swift */; };
 		2F7576632C32FF77004BE1CA /* WishKit in Frameworks */ = {isa = PBXBuildFile; productRef = 2F7576622C32FF77004BE1CA /* WishKit */; };
 		2F7576652C330383004BE1CA /* WishKitView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F7576642C330380004BE1CA /* WishKitView.swift */; };
+		2F78CB922D8871EF00C555E8 /* AnimatedMeshView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F78CB912D8871E700C555E8 /* AnimatedMeshView.swift */; };
+		2F78CB952D88B92F00C555E8 /* LazyPager in Frameworks */ = {isa = PBXBuildFile; productRef = 2F78CB942D88B92F00C555E8 /* LazyPager */; };
+		2F78CB9F2D88D1FC00C555E8 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 2F78CB9E2D88D1FC00C555E8 /* WidgetKit.framework */; };
+		2F78CBA12D88D1FC00C555E8 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 2F78CBA02D88D1FC00C555E8 /* SwiftUI.framework */; };
+		2F78CBB22D88D1FE00C555E8 /* RenfoWidgetExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 2F78CB9C2D88D1FC00C555E8 /* RenfoWidgetExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		2F78CBBE2D89E54100C555E8 /* GradientAnimation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F78CBBD2D89E53B00C555E8 /* GradientAnimation.swift */; };
+		2F78CBC02D91B58E00C555E8 /* SessionEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F78CBBF2D91B57900C555E8 /* SessionEditor.swift */; };
+		2F78CBC22D97257400C555E8 /* FloatingTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F78CBC12D97256E00C555E8 /* FloatingTabView.swift */; };
+		2F78CBC42D97279D00C555E8 /* MaterialTabBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F78CBC32D97279800C555E8 /* MaterialTabBar.swift */; };
+		2F78CBCA2D97445B00C555E8 /* MapViewTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F78CBC92D97445800C555E8 /* MapViewTest.swift */; };
+		2F78CBCC2D9B26B900C555E8 /* FestivalViewSplit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F78CBCB2D9B26B500C555E8 /* FestivalViewSplit.swift */; };
+		2F78CBCE2D9B412100C555E8 /* FestivalViewSplitGrok.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F78CBCD2D9B411C00C555E8 /* FestivalViewSplitGrok.swift */; };
 		2F8F7F672C94A9E500E3F58F /* ThemeManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F8F7F662C94A9DD00E3F58F /* ThemeManager.swift */; };
 		2F9A49422CA71182006FE6AE /* UserData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F9A49412CA7117D006FE6AE /* UserData.swift */; };
 		2F9CC61A2D23417100EAAAA4 /* ColorCalculation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F9CC6192D23416E00EAAAA4 /* ColorCalculation.swift */; };
@@ -59,23 +66,45 @@
 		2FB3A7652C099049005C9397 /* MapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FB3A7642C099049005C9397 /* MapView.swift */; };
 		2FB3A7672C0A3695005C9397 /* LocationManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FB3A7662C0A3695005C9397 /* LocationManager.swift */; };
 		2FB533EC2C24BAD40003FDA7 /* MeshgradientAnimation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FB533EB2C24BACB0003FDA7 /* MeshgradientAnimation.swift */; };
-		2FB533F62C2654A60003FDA7 /* FestivalDetailViewOriginal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FB533F52C2654A40003FDA7 /* FestivalDetailViewOriginal.swift */; };
-		2FB642B52BFBB897002E8292 /* MerchantDetailViewOrig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FB642B42BFBB897002E8292 /* MerchantDetailViewOrig.swift */; };
 		2FB642B72BFBBCD4002E8292 /* MerchantView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FB642B62BFBBCD4002E8292 /* MerchantView.swift */; };
+		2FBEBBA72DA2157800DC17D3 /* FestivalViewiPad.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FBEBBA62DA2157600DC17D3 /* FestivalViewiPad.swift */; };
 		2FCFDC072CA1B46E000ADED7 /* ViewExtensions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FCFDC062CA1B466000ADED7 /* ViewExtensions.swift */; };
 		2FCFDC092CA1E3E5000ADED7 /* AccountView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FCFDC082CA1E3E2000ADED7 /* AccountView.swift */; };
 		2FD3C10A2D3A0C8D00BF5F51 /* AppleMusicProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FD3C1092D3A0C8800BF5F51 /* AppleMusicProfile.swift */; };
-		2FD3C1102D3A130200BF5F51 /* TestHeader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FD3C10F2D3A130000BF5F51 /* TestHeader.swift */; };
-		2FD3C1122D3ED72400BF5F51 /* MerchantDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FD3C1112D3ED71E00BF5F51 /* MerchantDetailView.swift */; };
+		2FD3C1102D3A130200BF5F51 /* MerchantDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FD3C10F2D3A130000BF5F51 /* MerchantDetailView.swift */; };
+		2FD3C1122D3ED72400BF5F51 /* MerchantDetailViewOriginal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FD3C1112D3ED71E00BF5F51 /* MerchantDetailViewOriginal.swift */; };
 		2FD944972C7699B500A183EA /* SDWebImageSwiftUI in Frameworks */ = {isa = PBXBuildFile; productRef = 2FD944962C7699B500A183EA /* SDWebImageSwiftUI */; };
 		2FD944992C77B42000A183EA /* ImageManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FD944982C77B41C00A183EA /* ImageManager.swift */; };
 		2FDB04E12C93509C003A4EFA /* AppThemeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FDB04E02C935096003A4EFA /* AppThemeView.swift */; };
 		2FED452C2C8238B300972633 /* AppColorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FED452B2C8238B000972633 /* AppColorView.swift */; };
 		2FED452E2C823A5000972633 /* SessionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FED452D2C823A4E00972633 /* SessionStore.swift */; };
-		2FEEDDB02CA33F9E009891A6 /* UINavigationBarPaletteTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FEEDDAF2CA33F9A009891A6 /* UINavigationBarPaletteTest.swift */; };
 		2FFD83012C7E133700BE511C /* FestivalView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FFD83002C7E133200BE511C /* FestivalView.swift */; };
 		2FFD83042C7E6C7A00BE511C /* FavoritesManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FFD83032C7E6C7500BE511C /* FavoritesManager.swift */; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		2F78CBB02D88D1FE00C555E8 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 2F0DA9592BE12EC800979111 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 2F78CB9B2D88D1FC00C555E8;
+			remoteInfo = RenfoWidgetExtension;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		2F78CBB72D88D1FE00C555E8 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				2F78CBB22D88D1FE00C555E8 /* RenfoWidgetExtension.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		2F0BCCBA2C9A0EE10050FADC /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
@@ -90,13 +119,10 @@
 		2F11ABAC2BFFB968000451A4 /* ImageViewer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageViewer.swift; sourceTree = "<group>"; };
 		2F11ABB22BFFB988000451A4 /* SafariView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SafariView.swift; sourceTree = "<group>"; };
 		2F1C61A82D6D7E1E00EFEA2A /* CardPokemon.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardPokemon.swift; sourceTree = "<group>"; };
-		2F1C61AA2D6D7E4C00EFEA2A /* CardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardView.swift; sourceTree = "<group>"; };
-		2F1C61AC2D6D80C400EFEA2A /* CardViewGrok.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardViewGrok.swift; sourceTree = "<group>"; };
-		2F1C61B42D6E24BD00EFEA2A /* CardMTGStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardMTGStyle.swift; sourceTree = "<group>"; };
-		2F1C61B72D6E2A1400EFEA2A /* CardMTGTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardMTGTest.swift; sourceTree = "<group>"; };
 		2F1C61B92D6E2A7C00EFEA2A /* CardGlassmorphism.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardGlassmorphism.swift; sourceTree = "<group>"; };
-		2F1C61BB2D6F541600EFEA2A /* TradingCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TradingCardView.swift; sourceTree = "<group>"; };
 		2F26602D2D71064600E8F56A /* AnimatedButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnimatedButton.swift; sourceTree = "<group>"; };
+		2F26603D2D7627A300E8F56A /* TradingCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TradingCardView.swift; sourceTree = "<group>"; };
+		2F26603F2D765F1400E8F56A /* Tag.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tag.swift; sourceTree = "<group>"; };
 		2F2845DC2CA5A5BE008012CF /* AppIconView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppIconView.swift; sourceTree = "<group>"; };
 		2F2CAE9C2C827013005C8E66 /* SwiftUIImageViewer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftUIImageViewer.swift; sourceTree = "<group>"; };
 		2F2CAE9E2C874A1D005C8E66 /* LoadingCrown.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoadingCrown.swift; sourceTree = "<group>"; };
@@ -104,20 +130,29 @@
 		2F306BFC2BF1CA11000DD792 /* AboutView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutView.swift; sourceTree = "<group>"; };
 		2F3494242C8F3A96005A4690 /* DataManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DataManager.swift; sourceTree = "<group>"; };
 		2F3494262C8F61FD005A4690 /* ComingSoonView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComingSoonView.swift; sourceTree = "<group>"; };
-		2F3FD1B12C2DCE73002899A1 /* ImageViewerTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageViewerTest.swift; sourceTree = "<group>"; };
 		2F3FD1B52C2DDF15002899A1 /* ActiveIndicator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActiveIndicator.swift; sourceTree = "<group>"; };
 		2F481E4E2C359748009BE519 /* AnimatedGradientView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnimatedGradientView.swift; sourceTree = "<group>"; };
 		2F481E502C3598AE009BE519 /* ColoredButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ColoredButton.swift; sourceTree = "<group>"; };
 		2F4E68352BEC15B400F86888 /* Renfo.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Renfo.entitlements; sourceTree = "<group>"; };
 		2F55D3822D1A0AF90098411F /* AnimatedBGView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnimatedBGView.swift; sourceTree = "<group>"; };
 		2F55D3852D1A18850098411F /* FestivalDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalDetailView.swift; sourceTree = "<group>"; };
-		2F57AC572D29D77F00D39F08 /* FestivalTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalTest.swift; sourceTree = "<group>"; };
 		2F612F082C73AE7B00E96B51 /* Supabase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Supabase.swift; sourceTree = "<group>"; };
 		2F612F5C2C74E13D00E96B51 /* Festival.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Festival.swift; sourceTree = "<group>"; };
 		2F612F602C7533EA00E96B51 /* Merchant.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Merchant.swift; sourceTree = "<group>"; };
 		2F62C1D42CCC2BC000915080 /* WeatherManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeatherManager.swift; sourceTree = "<group>"; };
 		2F7576572C2F3914004BE1CA /* MapSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapSnapshot.swift; sourceTree = "<group>"; };
 		2F7576642C330380004BE1CA /* WishKitView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WishKitView.swift; sourceTree = "<group>"; };
+		2F78CB912D8871E700C555E8 /* AnimatedMeshView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnimatedMeshView.swift; sourceTree = "<group>"; };
+		2F78CB9C2D88D1FC00C555E8 /* RenfoWidgetExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = RenfoWidgetExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		2F78CB9E2D88D1FC00C555E8 /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
+		2F78CBA02D88D1FC00C555E8 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
+		2F78CBBD2D89E53B00C555E8 /* GradientAnimation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GradientAnimation.swift; sourceTree = "<group>"; };
+		2F78CBBF2D91B57900C555E8 /* SessionEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionEditor.swift; sourceTree = "<group>"; };
+		2F78CBC12D97256E00C555E8 /* FloatingTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FloatingTabView.swift; sourceTree = "<group>"; };
+		2F78CBC32D97279800C555E8 /* MaterialTabBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MaterialTabBar.swift; sourceTree = "<group>"; };
+		2F78CBC92D97445800C555E8 /* MapViewTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapViewTest.swift; sourceTree = "<group>"; };
+		2F78CBCB2D9B26B500C555E8 /* FestivalViewSplit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalViewSplit.swift; sourceTree = "<group>"; };
+		2F78CBCD2D9B411C00C555E8 /* FestivalViewSplitGrok.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalViewSplitGrok.swift; sourceTree = "<group>"; };
 		2F8F7F662C94A9DD00E3F58F /* ThemeManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThemeManager.swift; sourceTree = "<group>"; };
 		2F9A49412CA7117D006FE6AE /* UserData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserData.swift; sourceTree = "<group>"; };
 		2F9CC6192D23416E00EAAAA4 /* ColorCalculation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ColorCalculation.swift; sourceTree = "<group>"; };
@@ -126,28 +161,48 @@
 		2FB3A7642C099049005C9397 /* MapView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapView.swift; sourceTree = "<group>"; };
 		2FB3A7662C0A3695005C9397 /* LocationManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationManager.swift; sourceTree = "<group>"; };
 		2FB533EB2C24BACB0003FDA7 /* MeshgradientAnimation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeshgradientAnimation.swift; sourceTree = "<group>"; };
-		2FB533F52C2654A40003FDA7 /* FestivalDetailViewOriginal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalDetailViewOriginal.swift; sourceTree = "<group>"; };
-		2FB642B42BFBB897002E8292 /* MerchantDetailViewOrig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MerchantDetailViewOrig.swift; sourceTree = "<group>"; };
 		2FB642B62BFBBCD4002E8292 /* MerchantView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MerchantView.swift; sourceTree = "<group>"; };
+		2FBEBBA62DA2157600DC17D3 /* FestivalViewiPad.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalViewiPad.swift; sourceTree = "<group>"; };
 		2FCFDC062CA1B466000ADED7 /* ViewExtensions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewExtensions.swift; sourceTree = "<group>"; };
 		2FCFDC082CA1E3E2000ADED7 /* AccountView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountView.swift; sourceTree = "<group>"; };
 		2FD3C1092D3A0C8800BF5F51 /* AppleMusicProfile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleMusicProfile.swift; sourceTree = "<group>"; };
-		2FD3C10F2D3A130000BF5F51 /* TestHeader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TestHeader.swift; sourceTree = "<group>"; };
-		2FD3C1112D3ED71E00BF5F51 /* MerchantDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MerchantDetailView.swift; sourceTree = "<group>"; };
+		2FD3C10F2D3A130000BF5F51 /* MerchantDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MerchantDetailView.swift; sourceTree = "<group>"; };
+		2FD3C1112D3ED71E00BF5F51 /* MerchantDetailViewOriginal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MerchantDetailViewOriginal.swift; sourceTree = "<group>"; };
 		2FD944982C77B41C00A183EA /* ImageManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageManager.swift; sourceTree = "<group>"; };
 		2FDB04E02C935096003A4EFA /* AppThemeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppThemeView.swift; sourceTree = "<group>"; };
 		2FED452B2C8238B000972633 /* AppColorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppColorView.swift; sourceTree = "<group>"; };
 		2FED452D2C823A4E00972633 /* SessionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionStore.swift; sourceTree = "<group>"; };
-		2FEEDDAF2CA33F9A009891A6 /* UINavigationBarPaletteTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UINavigationBarPaletteTest.swift; sourceTree = "<group>"; };
 		2FFD83002C7E133200BE511C /* FestivalView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalView.swift; sourceTree = "<group>"; };
 		2FFD83032C7E6C7500BE511C /* FavoritesManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FavoritesManager.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		2F78CBB32D88D1FE00C555E8 /* Exceptions for "RenfoWidget" folder in "RenfoWidgetExtension" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 2F78CB9B2D88D1FC00C555E8 /* RenfoWidgetExtension */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		2F78CBA22D88D1FC00C555E8 /* RenfoWidget */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				2F78CBB32D88D1FE00C555E8 /* Exceptions for "RenfoWidget" folder in "RenfoWidgetExtension" target */,
+			);
+			path = RenfoWidget;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		2F0DA95E2BE12EC800979111 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				2F78CB952D88B92F00C555E8 /* LazyPager in Frameworks */,
 				2F612F052C73A99700E96B51 /* Storage in Frameworks */,
 				2F612EFF2C73A99700E96B51 /* Functions in Frameworks */,
 				2F612F012C73A99700E96B51 /* PostgREST in Frameworks */,
@@ -159,6 +214,15 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		2F78CB992D88D1FC00C555E8 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				2F78CBA12D88D1FC00C555E8 /* SwiftUI.framework in Frameworks */,
+				2F78CB9F2D88D1FC00C555E8 /* WidgetKit.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -166,6 +230,8 @@
 			isa = PBXGroup;
 			children = (
 				2F0DA9632BE12EC800979111 /* Renfo */,
+				2F78CBA22D88D1FC00C555E8 /* RenfoWidget */,
+				2F78CB9D2D88D1FC00C555E8 /* Frameworks */,
 				2F0DA9622BE12EC800979111 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -174,6 +240,7 @@
 			isa = PBXGroup;
 			children = (
 				2F0DA9612BE12EC800979111 /* Renfo.app */,
+				2F78CB9C2D88D1FC00C555E8 /* RenfoWidgetExtension.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -186,14 +253,13 @@
 				2F0DA96A2BE12EC900979111 /* Assets.xcassets */,
 				2F0DA9642BE12EC800979111 /* RenfoApp.swift */,
 				2F0DA9662BE12EC800979111 /* ContentView.swift */,
-				2F1C61B62D6E262500EFEA2A /* CardTest */,
 				2F11ABBC2BFFBB95000451A4 /* Views */,
 				2F0DA9742BE12F0300979111 /* Models */,
 				2F2868412CCC4A9D00EAB329 /* Managers */,
 				2F11ABA92BFFB945000451A4 /* Utilities */,
-				2F11ABC32BFFBF0D000451A4 /* Preview Content */,
 				2FB533EE2C25E9FD0003FDA7 /* Testing */,
 				2FFD83022C7E510200BE511C /* Archive */,
+				2F11ABC32BFFBF0D000451A4 /* Preview Content */,
 			);
 			path = Renfo;
 			sourceTree = "<group>";
@@ -204,6 +270,7 @@
 				2F612F5C2C74E13D00E96B51 /* Festival.swift */,
 				2F612F602C7533EA00E96B51 /* Merchant.swift */,
 				2F9A49412CA7117D006FE6AE /* UserData.swift */,
+				2F26603F2D765F1400E8F56A /* Tag.swift */,
 				2FED452D2C823A4E00972633 /* SessionStore.swift */,
 				2F612F082C73AE7B00E96B51 /* Supabase.swift */,
 			);
@@ -235,13 +302,15 @@
 		2F11ABBC2BFFBB95000451A4 /* Views */ = {
 			isa = PBXGroup;
 			children = (
+				2F78CBCB2D9B26B500C555E8 /* FestivalViewSplit.swift */,
 				2FFD83002C7E133200BE511C /* FestivalView.swift */,
 				2F55D3852D1A18850098411F /* FestivalDetailView.swift */,
 				2F9F924E2C9B45990038EF34 /* FestivalEditView.swift */,
-				2F1C61BB2D6F541600EFEA2A /* TradingCardView.swift */,
+				2F26603D2D7627A300E8F56A /* TradingCardView.swift */,
 				2FB642B62BFBBCD4002E8292 /* MerchantView.swift */,
-				2FD3C1112D3ED71E00BF5F51 /* MerchantDetailView.swift */,
+				2FD3C10F2D3A130000BF5F51 /* MerchantDetailView.swift */,
 				2FB3A7642C099049005C9397 /* MapView.swift */,
+				2F78CBC92D97445800C555E8 /* MapViewTest.swift */,
 				2F0DA97D2BE1305A00979111 /* SettingsView.swift */,
 				2FCFDC082CA1E3E2000ADED7 /* AccountView.swift */,
 				2FDB04E02C935096003A4EFA /* AppThemeView.swift */,
@@ -262,19 +331,6 @@
 			path = "Preview Content";
 			sourceTree = "<group>";
 		};
-		2F1C61B62D6E262500EFEA2A /* CardTest */ = {
-			isa = PBXGroup;
-			children = (
-				2F1C61AA2D6D7E4C00EFEA2A /* CardView.swift */,
-				2F1C61AC2D6D80C400EFEA2A /* CardViewGrok.swift */,
-				2F1C61A82D6D7E1E00EFEA2A /* CardPokemon.swift */,
-				2F1C61B42D6E24BD00EFEA2A /* CardMTGStyle.swift */,
-				2F1C61B72D6E2A1400EFEA2A /* CardMTGTest.swift */,
-				2F1C61B92D6E2A7C00EFEA2A /* CardGlassmorphism.swift */,
-			);
-			path = CardTest;
-			sourceTree = "<group>";
-		};
 		2F2868412CCC4A9D00EAB329 /* Managers */ = {
 			isa = PBXGroup;
 			children = (
@@ -288,15 +344,25 @@
 			path = Managers;
 			sourceTree = "<group>";
 		};
+		2F78CB9D2D88D1FC00C555E8 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				2F78CB9E2D88D1FC00C555E8 /* WidgetKit.framework */,
+				2F78CBA02D88D1FC00C555E8 /* SwiftUI.framework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
 		2FB533EE2C25E9FD0003FDA7 /* Testing */ = {
 			isa = PBXGroup;
 			children = (
-				2FD3C10F2D3A130000BF5F51 /* TestHeader.swift */,
-				2FD3C1092D3A0C8800BF5F51 /* AppleMusicProfile.swift */,
-				2F3FD1B12C2DCE73002899A1 /* ImageViewerTest.swift */,
-				2FEEDDAF2CA33F9A009891A6 /* UINavigationBarPaletteTest.swift */,
+				2F78CBC32D97279800C555E8 /* MaterialTabBar.swift */,
+				2F78CBC12D97256E00C555E8 /* FloatingTabView.swift */,
+				2F78CBBF2D91B57900C555E8 /* SessionEditor.swift */,
+				2F78CB912D8871E700C555E8 /* AnimatedMeshView.swift */,
 				2F55D3822D1A0AF90098411F /* AnimatedBGView.swift */,
 				2F481E4E2C359748009BE519 /* AnimatedGradientView.swift */,
+				2FD3C1092D3A0C8800BF5F51 /* AppleMusicProfile.swift */,
 			);
 			path = Testing;
 			sourceTree = "<group>";
@@ -304,9 +370,12 @@
 		2FFD83022C7E510200BE511C /* Archive */ = {
 			isa = PBXGroup;
 			children = (
-				2FB642B42BFBB897002E8292 /* MerchantDetailViewOrig.swift */,
-				2F57AC572D29D77F00D39F08 /* FestivalTest.swift */,
-				2FB533F52C2654A40003FDA7 /* FestivalDetailViewOriginal.swift */,
+				2FD3C1112D3ED71E00BF5F51 /* MerchantDetailViewOriginal.swift */,
+				2F78CBBD2D89E53B00C555E8 /* GradientAnimation.swift */,
+				2F1C61A82D6D7E1E00EFEA2A /* CardPokemon.swift */,
+				2F1C61B92D6E2A7C00EFEA2A /* CardGlassmorphism.swift */,
+				2F78CBCD2D9B411C00C555E8 /* FestivalViewSplitGrok.swift */,
+				2FBEBBA62DA2157600DC17D3 /* FestivalViewiPad.swift */,
 			);
 			path = Archive;
 			sourceTree = "<group>";
@@ -321,10 +390,12 @@
 				2F0DA95D2BE12EC800979111 /* Sources */,
 				2F0DA95E2BE12EC800979111 /* Frameworks */,
 				2F0DA95F2BE12EC800979111 /* Resources */,
+				2F78CBB72D88D1FE00C555E8 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				2F78CBB12D88D1FE00C555E8 /* PBXTargetDependency */,
 			);
 			name = Renfo;
 			packageProductDependencies = (
@@ -336,10 +407,33 @@
 				2F612F042C73A99700E96B51 /* Storage */,
 				2F612F062C73A99700E96B51 /* Supabase */,
 				2FD944962C7699B500A183EA /* SDWebImageSwiftUI */,
+				2F78CB942D88B92F00C555E8 /* LazyPager */,
 			);
 			productName = Renfo;
 			productReference = 2F0DA9612BE12EC800979111 /* Renfo.app */;
 			productType = "com.apple.product-type.application";
+		};
+		2F78CB9B2D88D1FC00C555E8 /* RenfoWidgetExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 2F78CBB42D88D1FE00C555E8 /* Build configuration list for PBXNativeTarget "RenfoWidgetExtension" */;
+			buildPhases = (
+				2F78CB982D88D1FC00C555E8 /* Sources */,
+				2F78CB992D88D1FC00C555E8 /* Frameworks */,
+				2F78CB9A2D88D1FC00C555E8 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				2F78CBA22D88D1FC00C555E8 /* RenfoWidget */,
+			);
+			name = RenfoWidgetExtension;
+			packageProductDependencies = (
+			);
+			productName = RenfoWidgetExtension;
+			productReference = 2F78CB9C2D88D1FC00C555E8 /* RenfoWidgetExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -348,11 +442,14 @@
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = 1;
-				LastSwiftUpdateCheck = 1530;
-				LastUpgradeCheck = 1530;
+				LastSwiftUpdateCheck = 1620;
+				LastUpgradeCheck = 1630;
 				TargetAttributes = {
 					2F0DA9602BE12EC800979111 = {
 						CreatedOnToolsVersion = 15.3;
+					};
+					2F78CB9B2D88D1FC00C555E8 = {
+						CreatedOnToolsVersion = 16.2;
 					};
 				};
 			};
@@ -368,6 +465,7 @@
 				2F7576612C32FF77004BE1CA /* XCRemoteSwiftPackageReference "wishkit-ios" */,
 				2F612EFB2C73A99700E96B51 /* XCRemoteSwiftPackageReference "supabase-swift" */,
 				2FD944952C7699B500A183EA /* XCRemoteSwiftPackageReference "SDWebImageSwiftUI" */,
+				2F78CB932D88B92F00C555E8 /* XCRemoteSwiftPackageReference "LazyPager" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 2F0DA9622BE12EC800979111 /* Products */;
@@ -375,6 +473,7 @@
 			projectRoot = "";
 			targets = (
 				2F0DA9602BE12EC800979111 /* Renfo */,
+				2F78CB9B2D88D1FC00C555E8 /* RenfoWidgetExtension */,
 			);
 		};
 /* End PBXProject section */
@@ -389,6 +488,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		2F78CB9A2D88D1FC00C555E8 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -396,6 +502,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				2F78CBC02D91B58E00C555E8 /* SessionEditor.swift in Sources */,
 				2F11ABAD2BFFB968000451A4 /* ImageViewer.swift in Sources */,
 				2F26602E2D71064C00E8F56A /* AnimatedButton.swift in Sources */,
 				2FED452E2C823A5000972633 /* SessionStore.swift in Sources */,
@@ -403,22 +510,21 @@
 				2F11ABB32BFFB988000451A4 /* SafariView.swift in Sources */,
 				2F55D3832D1A0AF90098411F /* AnimatedBGView.swift in Sources */,
 				2F9CC61A2D23417100EAAAA4 /* ColorCalculation.swift in Sources */,
-				2F1C61AD2D6D80C700EFEA2A /* CardViewGrok.swift in Sources */,
+				2F2660402D765F1700E8F56A /* Tag.swift in Sources */,
 				2FFD83012C7E133700BE511C /* FestivalView.swift in Sources */,
-				2F1C61BC2D6F541900EFEA2A /* TradingCardView.swift in Sources */,
+				2F78CBC42D97279D00C555E8 /* MaterialTabBar.swift in Sources */,
+				2F78CBCA2D97445B00C555E8 /* MapViewTest.swift in Sources */,
 				2F2845DD2CA5A5BF008012CF /* AppIconView.swift in Sources */,
 				2F2CAE9D2C82701D005C8E66 /* SwiftUIImageViewer.swift in Sources */,
 				2F9F924F2C9B459E0038EF34 /* FestivalEditView.swift in Sources */,
-				2F1C61B82D6E2A1700EFEA2A /* CardMTGTest.swift in Sources */,
-				2F57AC582D29D78400D39F08 /* FestivalTest.swift in Sources */,
 				2F0DA9672BE12EC800979111 /* ContentView.swift in Sources */,
+				2F78CBCE2D9B412100C555E8 /* FestivalViewSplitGrok.swift in Sources */,
 				2FB642B72BFBBCD4002E8292 /* MerchantView.swift in Sources */,
 				2F2CAEA12C878050005C8E66 /* AlertOverlay.swift in Sources */,
 				2F7576652C330383004BE1CA /* WishKitView.swift in Sources */,
 				2F306BFD2BF1CA11000DD792 /* AboutView.swift in Sources */,
 				2FB3A7652C099049005C9397 /* MapView.swift in Sources */,
 				2FED452C2C8238B300972633 /* AppColorView.swift in Sources */,
-				2F1C61B52D6E24BF00EFEA2A /* CardMTGStyle.swift in Sources */,
 				2FD944992C77B42000A183EA /* ImageManager.swift in Sources */,
 				2F612F612C7533EC00E96B51 /* Merchant.swift in Sources */,
 				2F481E4F2C359753009BE519 /* AnimatedGradientView.swift in Sources */,
@@ -432,32 +538,48 @@
 				2F9CC61C2D26F59E00EAAAA4 /* HeaderButton.swift in Sources */,
 				2F62C1D52CCC2BC500915080 /* WeatherManager.swift in Sources */,
 				2F0DA97E2BE1305A00979111 /* SettingsView.swift in Sources */,
-				2FD3C1102D3A130200BF5F51 /* TestHeader.swift in Sources */,
+				2FD3C1102D3A130200BF5F51 /* MerchantDetailView.swift in Sources */,
 				2F2CAE9F2C874A22005C8E66 /* LoadingCrown.swift in Sources */,
-				2FB642B52BFBB897002E8292 /* MerchantDetailViewOrig.swift in Sources */,
-				2FB533F62C2654A60003FDA7 /* FestivalDetailViewOriginal.swift in Sources */,
-				2FEEDDB02CA33F9E009891A6 /* UINavigationBarPaletteTest.swift in Sources */,
+				2F78CBBE2D89E54100C555E8 /* GradientAnimation.swift in Sources */,
 				2FDB04E12C93509C003A4EFA /* AppThemeView.swift in Sources */,
 				2FCFDC072CA1B46E000ADED7 /* ViewExtensions.swift in Sources */,
 				2F7576582C2F3922004BE1CA /* MapSnapshot.swift in Sources */,
 				2F11ABA62BFF9ED0000451A4 /* MailView.swift in Sources */,
+				2FBEBBA72DA2157800DC17D3 /* FestivalViewiPad.swift in Sources */,
+				2F78CBCC2D9B26B900C555E8 /* FestivalViewSplit.swift in Sources */,
 				2FD3C10A2D3A0C8D00BF5F51 /* AppleMusicProfile.swift in Sources */,
 				2FB3A7672C0A3695005C9397 /* LocationManager.swift in Sources */,
 				2F481E512C3598B4009BE519 /* ColoredButton.swift in Sources */,
-				2F3FD1B22C2DCE75002899A1 /* ImageViewerTest.swift in Sources */,
 				2F3494272C8F6205005A4690 /* ComingSoonView.swift in Sources */,
+				2F78CB922D8871EF00C555E8 /* AnimatedMeshView.swift in Sources */,
 				2F3494252C8F3A9B005A4690 /* DataManager.swift in Sources */,
 				2FB533EC2C24BAD40003FDA7 /* MeshgradientAnimation.swift in Sources */,
-				2F1C61AB2D6D7E4F00EFEA2A /* CardView.swift in Sources */,
 				2F55D3862D1A18850098411F /* FestivalDetailView.swift in Sources */,
 				2F0DA9652BE12EC800979111 /* RenfoApp.swift in Sources */,
 				2F8F7F672C94A9E500E3F58F /* ThemeManager.swift in Sources */,
 				2F1C61A92D6D7E2200EFEA2A /* CardPokemon.swift in Sources */,
-				2FD3C1122D3ED72400BF5F51 /* MerchantDetailView.swift in Sources */,
+				2FD3C1122D3ED72400BF5F51 /* MerchantDetailViewOriginal.swift in Sources */,
+				2F78CBC22D97257400C555E8 /* FloatingTabView.swift in Sources */,
+				2F26603E2D7627A700E8F56A /* TradingCardView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		2F78CB982D88D1FC00C555E8 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		2F78CBB12D88D1FE00C555E8 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 2F78CB9B2D88D1FC00C555E8 /* RenfoWidgetExtension */;
+			targetProxy = 2F78CBB02D88D1FE00C555E8 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		2F0DA96F2BE12EC900979111 /* Debug */ = {
@@ -495,6 +617,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
 				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = XKQ424HQ33;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
@@ -560,6 +683,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = XKQ424HQ33;
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
@@ -594,7 +718,6 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_ASSET_PATHS = "\"Renfo/Preview Content\"";
-				DEVELOPMENT_TEAM = XKQ424HQ33;
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -621,7 +744,7 @@
 				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = 1;
+				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Debug;
 		};
@@ -636,7 +759,6 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_ASSET_PATHS = "\"Renfo/Preview Content\"";
-				DEVELOPMENT_TEAM = XKQ424HQ33;
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -663,7 +785,61 @@
 				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = 1;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		2F78CBB52D88D1FE00C555E8 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = WidgetBackground;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = RenfoWidget/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = RenfoWidget;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 18.2;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.5;
+				PRODUCT_BUNDLE_IDENTIFIER = com.tyler.Renfo.RenfoWidget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		2F78CBB62D88D1FE00C555E8 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = WidgetBackground;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = RenfoWidget/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = RenfoWidget;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 18.2;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.5;
+				PRODUCT_BUNDLE_IDENTIFIER = com.tyler.Renfo.RenfoWidget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Release;
 		};
@@ -688,6 +864,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		2F78CBB42D88D1FE00C555E8 /* Build configuration list for PBXNativeTarget "RenfoWidgetExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				2F78CBB52D88D1FE00C555E8 /* Debug */,
+				2F78CBB62D88D1FE00C555E8 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCRemoteSwiftPackageReference section */
@@ -705,6 +890,14 @@
 			requirement = {
 				kind = upToNextMajorVersion;
 				minimumVersion = 4.1.1;
+			};
+		};
+		2F78CB932D88B92F00C555E8 /* XCRemoteSwiftPackageReference "LazyPager" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/gh123man/LazyPager";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 1.1.7;
 			};
 		};
 		2FD944952C7699B500A183EA /* XCRemoteSwiftPackageReference "SDWebImageSwiftUI" */ = {
@@ -752,6 +945,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 2F7576612C32FF77004BE1CA /* XCRemoteSwiftPackageReference "wishkit-ios" */;
 			productName = WishKit;
+		};
+		2F78CB942D88B92F00C555E8 /* LazyPager */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 2F78CB932D88B92F00C555E8 /* XCRemoteSwiftPackageReference "LazyPager" */;
+			productName = LazyPager;
 		};
 		2FD944962C7699B500A183EA /* SDWebImageSwiftUI */ = {
 			isa = XCSwiftPackageProductDependency;

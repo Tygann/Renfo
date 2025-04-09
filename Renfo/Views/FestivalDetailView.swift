@@ -8,7 +8,8 @@ struct FestivalDetailView: View {
     @StateObject private var weatherManager = WeatherManager()
     
     @State private var scrollOffset: CGFloat = 0
-    @State private var headerHeight: CGFloat = 0
+//    @State private var headerHeight: CGFloat = 0
+    @State private var selectedTab: Int = 0 // Added for segmented control
     @State private var alertMessage: String? = nil
     @State private var showAlert = false
     @State private var isEditing = false
@@ -23,22 +24,43 @@ struct FestivalDetailView: View {
     @State private var cardSnapshot: UIImage? = nil // Trading card snapshot
     @State private var logoLoaded: Bool = false
     
+    @Namespace var animation
+    
     let festival: Festival
     
     var body: some View {
         List {
+            // Header Spacer
             Spacer()
 //                .frame(height: headerHeight + 145)
 //                .frame(height: headerHeight * 3.5)
-                .frame(height: headerHeight * 2.0)
+//                .frame(height: headerHeight * 2.2)
+                .frame(height: 220)
                 .listRowBackground(Color.clear)
-            detailsSection
-            weatherSection
-            addressSection
-            resourcesSection
-            socialSection
-            establishedBanner
-            lastUpdated
+            
+//            // Segmented Picker
+//            Picker("Select Tab", selection: $selectedTab) {
+//                Text("Information").tag(0)
+//                Text("Announcements").tag(1)
+//            }
+//            .pickerStyle(SegmentedPickerStyle())
+//            .listRowInsets(EdgeInsets())
+//            .listRowBackground(Color.clear)
+//            .listRowSeparator(.hidden)
+            
+            if selectedTab == 0 {
+                // Information Tab
+                detailsSection
+                weatherSection
+                addressSection
+                resourcesSection
+                socialSection
+                establishedBanner
+                lastUpdated
+            } else {
+                // Announcements Tab
+                announcementsSection
+            }
         }
         .navigationBarItems(trailing: HStack {
             cardButton
@@ -47,19 +69,42 @@ struct FestivalDetailView: View {
         .toolbarBackground(.hidden, for: .navigationBar)
         .scrollIndicators(.hidden)
         .listSectionSpacing(.compact)
+        .scrollContentBackground(.hidden)
+
         .overlay(alignment: .top) {
             headerSection
         }
+//        .background(
+//            RadialGradient(
+//                colors: [dynamicColor, dynamicColor.opacity(0.5)],
+//                center: .center,
+//                startRadius: 0,
+//                endRadius: max(UIScreen.main.bounds.width, UIScreen.main.bounds.height) / 2
+//            )
+//            .overlay(.ultraThinMaterial)
+//        )
+        .background(
+            dynamicColor
+                .overlay(.ultraThinMaterial)
+                .blur(radius: 100)
+        )
         .overlay {
             if showAlert {
                 AlertOverlay(message: "Copied to Clipboard")
             }
         }
-        .overlay {
-            if showCardView {
-                cardView
-            }
+        .fullScreenCover(isPresented: $showCardView) {
+            cardView
+//                .presentationBackground(.clear)
+//                .navigationTransition(.zoom(sourceID: festival.id, in: animation))
+               
+//                .matchedTransitionSource(id: festival.id, in: animation)
         }
+//        .overlay {
+//            if showCardView {
+//                cardView
+//            }
+//        }
         .fullScreenCover(isPresented: $isEditing) {
             FestivalEditView(festival: festival)
         }
@@ -117,7 +162,8 @@ struct FestivalDetailView: View {
 //        .compositingGroup()
 //        .background(.ultraThinMaterial)
         .overlay(Divider(), alignment: .bottom)
-        .onAppear {
+//        .onAppear {
+        .onChange(of: festival) { _, newFestival in
             // Fetch the average color of the festival logo
             if let url = imageURL(for: festival, type: .logo) {
                 averageColorFromURL(url) { color in
@@ -129,15 +175,17 @@ struct FestivalDetailView: View {
                 }
             }
         }
-        .onGeometryChange(for: CGFloat.self) { geometry in
-//            print("Header Height: \(geometry.safeAreaInsets.top)")
-            return geometry.safeAreaInsets.top
-
-//            print("Header Height: \(geometry.size.height)")
+//        .onGeometryChange(for: CGFloat.self) { geometry in
+////            print("Header Height: \(geometry.safeAreaInsets.top)")
+////            return geometry.safeAreaInsets.top
 //            return geometry.size.height
-        } action: { oldValue, newValue in
-            headerHeight = newValue
-        }
+//
+////            print("Header Height: \(geometry.size.height)")
+////            return geometry.size.height
+//        } action: { oldValue, newValue in
+//            headerHeight = newValue
+//            print("Header Height: \(headerHeight)")
+//        }
     }
     
     // MARK: - Header Buttons
@@ -193,10 +241,19 @@ struct FestivalDetailView: View {
             .disabled(festival.website?.isEmpty ?? true)
         }
     }
+
+    // MARK: - Announcements Section
+    private var announcementsSection: some View {
+//        Section(header: Text("Latest Announcements")) {
+            Section {
+                Text("No announcements available at this time.")
+            }
+        }
     
     // MARK: - Details Section
     private var detailsSection: some View {
-        Section(header: Text("Details")) {
+//        Section(header: Text("Details")) {
+        Section {
             if festival.discontinued == false {
                 // Active Dates
                 if let startDate = festival.dateBeginDate?.formatted(date: .abbreviated, time: .omitted),
@@ -257,6 +314,12 @@ struct FestivalDetailView: View {
                 .fontWeight(.semibold)
             }
         }
+//        .listRowBackground(
+//            Color.clear
+//                .background(.thinMaterial)
+//        )
+        .listRowBackground(Color.white.opacity(0.15))
+        .listRowSeparatorTint(Color.white.opacity(0.2))
     }
     
     //  MARK: - Weather Section
@@ -270,7 +333,7 @@ struct FestivalDetailView: View {
                     content: {
                         // Future forecast days, shown only when isFutureForecastVisible is true
                         ForEach(weatherManager.availableForecastDates.dropFirst(), id: \.self) { date in
-                            if let dayForecast = weatherManager.forecast(for: date) {
+                             if let dayForecast = weatherManager.forecast(for: date) {
 //                                Divider()
                                 // Day of the week with icon
                                 Label {
@@ -287,7 +350,9 @@ struct FestivalDetailView: View {
                                         // High and low temperatures for the forecast day
                                         Text("H:\(dayForecast.highTemp)")
                                         Text("L:\(dayForecast.lowTemp)")
-                                            .foregroundColor(Color.gray)
+//                                            .foregroundColor(Color.gray)
+                                            .foregroundStyle(.thinMaterial)
+
                                     }
                                 } icon: {
                                     Image(systemName: dayForecast.symbol)
@@ -327,6 +392,12 @@ struct FestivalDetailView: View {
                 await weatherManager.getWeather(latitude: latitude, longitude: longitude)
             }
         }
+//        .listRowBackground(
+//            Color.clear
+//                .background(.thinMaterial)
+//        )
+        .listRowBackground(Color.white.opacity(0.15))
+        .listRowSeparatorTint(Color.white.opacity(0.2))
     }
     
 //    // MARK: - Weather Section
@@ -433,9 +504,11 @@ struct FestivalDetailView: View {
                         // Address
                         Text(festival.address!)
                         Divider()
+                            .overlay(Color.white.opacity(0.2))
                         // City, State, ZIP
                         Text("\(festival.city!), \(festival.state) \(String(festival.zip!))")
                         Divider()
+                            .overlay(Color.white.opacity(0.2))
                         // Country
                         Text("United States")
                     }
@@ -463,6 +536,12 @@ struct FestivalDetailView: View {
                 }
             }
         }
+//        .listRowBackground(
+//            Color.clear
+//                .background(.thinMaterial)
+//        )
+        .listRowBackground(Color.white.opacity(0.15))
+        .listRowSeparatorTint(Color.white.opacity(0.2))
     }
     
     // MARK: - Resources Section
@@ -477,6 +556,7 @@ struct FestivalDetailView: View {
             NavigationLink(destination: ComingSoonView()) {
                 Label("Merchants", systemImage: "cart")
             }
+//            .matchedTransitionSource(id: festival.id, in: animation)
             
             // Festival Map
             if hasMapImage {
@@ -498,6 +578,12 @@ struct FestivalDetailView: View {
                 URLButtonInApp(label: "Lost & Found", systemImage: "questionmark.app", urlString: lostAndFoundURL)
             }
         }
+//        .listRowBackground(
+//            Color.clear
+//                .background(.thinMaterial)
+//        )
+        .listRowBackground(Color.white.opacity(0.15))
+        .listRowSeparatorTint(Color.white.opacity(0.2))
     }
     
     // MARK: - Social Section
@@ -527,6 +613,12 @@ struct FestivalDetailView: View {
                 SocialLabelButton(label: "YouTube", image: Image("youtube"), handle: youtubeHandle, urlString: "https://www.youtube.com/\(youtubeHandle)")
             }
         }
+//        .listRowBackground(
+//            Color.clear
+//                .background(.thinMaterial)
+//        )
+        .listRowBackground(Color.white.opacity(0.15))
+        .listRowSeparatorTint(Color.white.opacity(0.2))
     }
     
     // MARK: - Established Banner
@@ -585,9 +677,25 @@ struct FestivalDetailView: View {
     
     // MARK: - Favorite Button
     private var favoriteButton: some View {
-        ColoredButton(systemImage: favoritesManager.isFavorite(festivalID: festival.id) ? "star.fill" : "star", tint: favoritesManager.isFavorite(festivalID: festival.id) ? .yellow : .secondary) {
+//        ColoredButton(systemImage: favoritesManager.isFavorite(festivalID: festival.id) ? "star.fill" : "star", tint: favoritesManager.isFavorite(festivalID: festival.id) ? .yellow : .secondary) {
+//            favoritesManager.toggleFavorite(for: festival.id)
+//            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+//        }
+        
+        Button(action: {
             favoritesManager.toggleFavorite(for: festival.id)
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        }) {
+            Image(systemName: favoritesManager.isFavorite(festivalID: festival.id) ? "star.circle.fill" : "star.circle.fill")
+//                .symbolRenderingMode(.palette)
+                .symbolRenderingMode(.hierarchical)
+//                .symbolRenderingMode(.monochrome)
+            
+//                .foregroundStyle(.yellow, .ultraThinMaterial)
+                .foregroundStyle(favoritesManager.isFavorite(festivalID: festival.id) ? .yellow : .secondary)
+//                .foregroundStyle(favoritesManager.isFavorite(festivalID: festival.id) ? .yellow : .secondary, .ultraThinMaterial)
+                .symbolEffect(.rotate, options: .speed(5).repeat(1), value: favoritesManager.isFavorite(festivalID: festival.id))
+                .scaleEffect(1.5)
         }
     }
     
@@ -600,10 +708,77 @@ struct FestivalDetailView: View {
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
         }
         .scaleEffect(y: -1)
+        
+//        Button("Close", systemImage: "ellipsis") {
+//            self.showCardView.toggle()
+//        }
+//        .labelStyle(.iconOnly)
+//        .bold()
+//        .background(
+//            Ellipse()
+//                .foregroundStyle(.ultraThinMaterial)
+//        )
     }
     
     // MARK: - Card View
     private var cardView: some View {
+        // The pop-up card itself
+        TradingCardView(festival: festival)
+            .onAppear {
+                // Wrap the card in a fixed frame so its size is known.
+                let sizedCard = TradingCardView(festival: festival)
+                    .frame(width: 750, height: 1050)
+                
+                // Create the renderer and capture the image.
+                let renderer = ImageRenderer(content: sizedCard)
+                cardSnapshot = renderer.uiImage
+            }
+            .shadow(radius: 10)
+            .overlay(alignment: .topLeading) {
+                // Close button
+                Button(action: {
+                    withAnimation { showCardView = false }
+                }) {
+                    Image(systemName: "xmark.circle.fill")
+                        .symbolRenderingMode(.palette)
+                        .foregroundStyle(.gray, .ultraThinMaterial)
+                        .scaleEffect(2)
+                        .padding(.horizontal)
+                }
+            }
+            .overlay(alignment: .bottom) {
+                // Save button
+                Button(action: {
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    
+                    // Use the stored snapshot instead of re-generating TradingCardView
+                    if let snapshot = cardSnapshot {
+                        UIImageWriteToSavedPhotosAlbum(snapshot, nil, nil, nil)
+                    }
+                }) {
+                    Image(systemName: "square.and.arrow.up.circle.fill")
+                        .symbolRenderingMode(.palette)
+                        .foregroundStyle(.blue, .ultraThinMaterial)
+                        .scaleEffect(3)
+                        .scaleEffect(y: -1)
+                        .padding()
+                        .padding()
+//                        .symbolEffect(.wiggle)
+//                        .hoverEffect { effect, isActive, _ in
+//                            effect.scaleEffect(isActive ? 1.05 : 1.0)
+//                        }
+                }
+            }
+            .padding()
+            .presentationBackground(.ultraThinMaterial)
+//            .presentationBackground(Color.white.opacity(0.15))
+//            .background(.ultraThinMaterial)
+//            .background(AnimatedMeshView())
+            .navigationTransition(.zoom(sourceID: festival.id, in: animation))
+    }
+    
+    // MARK: - Card View OLD
+    private var cardViewOLD: some View {
         ZStack {
             // Dimmed background that also lets you tap to dismiss
             Color.black.opacity(0.1)
@@ -613,7 +788,7 @@ struct FestivalDetailView: View {
                     withAnimation { showCardView = false }
                 }
                 // Save button overlay (positioned at the bottom)
-//                .overlay(alignment: .bottom) {
+                .overlay(alignment: .bottom) {
 //                    AnimatedButton(title: "Download", icon: "square.and.arrow.down", color: .blue) {
 //                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
 //                        
@@ -622,13 +797,55 @@ struct FestivalDetailView: View {
 //                            UIImageWriteToSavedPhotosAlbum(snapshot, nil, nil, nil)
 //                        }
 //                    }
-////                    .padding()
+//                    .padding()
 //                    .padding(.bottom, 230)
+                    
+                Button(action: {
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    
+                    // Use the stored snapshot instead of re-generating TradingCardView
+                    if let snapshot = cardSnapshot {
+                        UIImageWriteToSavedPhotosAlbum(snapshot, nil, nil, nil)
+                    }
+                }) {
+                    Image(systemName: "square.and.arrow.up.circle")
+                        .symbolRenderingMode(.palette)
+                        .foregroundStyle(.blue, .ultraThinMaterial)
+                }
+                .scaleEffect(3)
+                .scaleEffect(y: -1)
+                .padding()
+                .padding()
+                }
+                .overlay(alignment: .topLeading) {
+                    Button(action: {
+//                        showSettingsView.toggle()
+                    }) {
+                        Image(systemName: "xmark.circle.fill")
+                            .symbolRenderingMode(.palette)
+                            .foregroundStyle(.gray, .ultraThinMaterial)
+                            .scaleEffect(2)
+                            .padding()
+                            .padding(.horizontal)
+                    }
+                   
+                }
+//                .overlay(alignment: .top) {
+                    .navigationBarItems(trailing: HStack {
+                        cardButton
+                        favoriteButton
+                    })
+//                }
+//                .overlay(alignment: .topLeading) {
+//                    ColoredButton(systemImage: "xmark", tint: .secondary) {
+////                        showImageViewer = false
+//                    }
+//                    .padding(.horizontal)
 //                }
 
             // The pop-up card itself
             TradingCardView(festival: festival)
-                .scaleEffect(0.45)
+//                .scaleEffect(0.45)
                 .onAppear {
                     // Wrap the card in a fixed frame so its size is known.
                     let sizedCard = TradingCardView(festival: festival)
@@ -641,7 +858,11 @@ struct FestivalDetailView: View {
             .padding()
             .shadow(radius: 10)
         }
-        .background(.ultraThinMaterial)
+//        .toolbar(.hidden)
+        .presentationBackground(.clear)
+//        .background(.ultraThinMaterial)
+//        .background(Color.white.opacity(0.5))
+//        .ignoresSafeArea()
         .animation(.easeInOut, value: showCardView)
     }
 
@@ -703,10 +924,10 @@ struct FestivalDetailView: View {
 
 // MARK: - Preview Provider
 #Preview {
-    TabView {
+//    TabView {
         NavigationStack {
             FestivalDetailView(festival: .sample)
                 .environmentObject(SessionStore())
         }
-    }
+//    }
 }

@@ -5,6 +5,7 @@ import SDWebImageSwiftUI
 // Define the different image types
 enum ImageType {
     case logo
+    case banner
     case map
     case camp
     
@@ -12,6 +13,8 @@ enum ImageType {
         switch self {
         case .logo:
             return "-logo"
+        case .banner:
+            return "-banner"
         case .map:
             return "-map"
         case .camp:
@@ -102,6 +105,7 @@ struct ImageButton: View {
     let systemImage: String
 
     @State private var showImageViewer = false
+    @Namespace var animation
 
     var body: some View {
         Button(action: {
@@ -120,10 +124,9 @@ struct ImageButton: View {
                     ColoredButton(systemImage: "xmark", tint: .secondary) {
                         showImageViewer = false
                     }
-                    
                     .padding(.horizontal)
-                    
                 }
+                .navigationTransition(.zoom(sourceID: festival.id, in: animation))
         }
     }
 }

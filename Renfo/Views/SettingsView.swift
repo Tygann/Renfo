@@ -6,6 +6,7 @@ import StoreKit
 struct SettingsView: View {
     // EnvironmentObject for session management
     @EnvironmentObject var sessionStore: SessionStore
+    @EnvironmentObject var appColorManager: AppColorManager
     @Environment(\.colorScheme) private var scheme
     @Environment(\.requestReview) private var requestReview
     
@@ -14,12 +15,19 @@ struct SettingsView: View {
 
     // MARK: - View Body
     var body: some View {
-        Form {
-            profileHeaderSection
-            appearanceSection
-            otherSettingsSection
+        List {
+            Group {
+                profileHeaderSection
+                appearanceSection
+                otherSettingsSection
+            }
+//            .listRowBackground(Color.gray.opacity(0.2))
         }
         .navigationTitle("Settings")
+        .toolbarTitleDisplayMode(.inline)
+        .accentColor(appColorManager.appColor.color)
+//        .scrollContentBackground(.hidden)
+//        .listStyle(PlainListStyle())
         .overlay {
             if showAlert {
                 AlertOverlay(message: alertMessage)
@@ -157,6 +165,7 @@ struct SettingsView: View {
         SettingsView()
             .environmentObject(SessionStore())
             .environmentObject(ThemeManager())
+            .environmentObject(AppColorManager())
     }
 }
 

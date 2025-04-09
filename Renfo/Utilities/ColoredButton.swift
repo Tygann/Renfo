@@ -13,7 +13,7 @@ struct ColoredButton: View {
                 .fontWeight(.bold)
                 .padding(2)
                 .frame(width: 18, height: 18)
-                .foregroundStyle(tint)
+//                .foregroundStyle(tint)
         }
         .tint(tint)
         .buttonStyle(.bordered)

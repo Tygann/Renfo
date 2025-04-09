@@ -16,6 +16,7 @@ struct MapView: View {
     @State private var showSearchList = false
     @State private var searchText = ""
     @State private var isEditing = false
+    @State private var isCenteredOnUser = false
     @FocusState private var isFocused: Bool
 
     // Observed Objects
@@ -32,8 +33,8 @@ struct MapView: View {
                     .frame(height: 0)
                     .background(.ultraThinMaterial)
             }
-//            .sheet(isPresented: $isSheetPresented) {
-            .fullScreenCover(isPresented: $isSheetPresented) {
+            .sheet(isPresented: $isSheetPresented) {
+//            .fullScreenCover(isPresented: $isSheetPresented) {
                 if let festival = selectedFestival {
                     NavigationStack {
                         FestivalDetailView(festival: festival) // Pass the selected festival to the sheet
@@ -43,13 +44,17 @@ struct MapView: View {
                                     ColoredButton(systemImage: "xmark", tint: .secondary) {
                                         isSheetPresented = false
                                     }
-                                    .padding(10)
                                 }
                             }
                     }
-//                    .presentationDragIndicator(.visible)
-//                    .presentationDetents([.fraction(0.99)])
+                    .presentationDragIndicator(.visible)
+                    .presentationDetents([.fraction(0.99)])
+//                    .presentationSizing(.form)
                 }
+            }
+            .onChange(of: position) { _, newPosition in
+                // Update isCenteredOnUser when the camera position changes
+                updateIsCenteredOnUser()
             }
             .onChange(of: selectedFestival) { oldFestival, newFestival in
                 withAnimation(.smooth(duration: 0.1)) {
@@ -57,11 +62,11 @@ struct MapView: View {
                     showFestivalPreview = newFestival != nil // Present the sheet when a marker is selected
                 }
                 
-                if newFestival == nil {
-                    withAnimation {
-                        position = MapCameraPosition.automatic
-                    }
-                }
+//                if newFestival == nil {
+//                    withAnimation {
+//                        position = MapCameraPosition.automatic
+//                    }
+//                }
             }
             .overlay(alignment: .topTrailing) {
                 buttons
@@ -135,9 +140,18 @@ struct MapView: View {
             Divider()
 
             Button(action: {
-                centerOnUserLocation()
+                withAnimation {
+                    if isCenteredOnUser {
+                        position = .automatic
+                    } else {
+                        centerOnUserLocation()
+                    }
+                    selectedFestival = nil
+                }
+//                centerOnUserLocation()
             }) {
-                Image(systemName: "location.fill")
+//                Image(systemName: "location.fill")
+                Image(systemName: isCenteredOnUser ? "location.fill" : "location")
                     .frame(width: 44, height: 44)
             }
         }
@@ -300,9 +314,11 @@ struct MapView: View {
         if let userLocation = locationManager.userLocation {
             withAnimation {
                 position = .region(MKCoordinateRegion(
-                    center: userLocation,
+//                    center: userLocation,
+                    center: userLocation.coordinate, // Use .coordinate to get CLLocationCoordinate2D
                     span: MKCoordinateSpan(latitudeDelta: 5, longitudeDelta: 5)
                 ))
+                isCenteredOnUser = true
             }
         }
     }
@@ -316,6 +332,21 @@ struct MapView: View {
                     center: CLLocationCoordinate2D(latitude: latitude, longitude: longitude),
                     span: MKCoordinateSpan(latitudeDelta: 0.05, longitudeDelta: 0.05)
                 ))
+            }
+        }
+    }
+    
+    // MARK: - Check Map Location
+    private func updateIsCenteredOnUser() {
+        if let userLocation = locationManager.userLocation {
+            if position == .region(MKCoordinateRegion(
+//                center: userLocation,
+                center: userLocation.coordinate,
+                span: MKCoordinateSpan(latitudeDelta: 5, longitudeDelta: 5)
+            )) {
+                isCenteredOnUser = true
+            } else {
+                isCenteredOnUser = false
             }
         }
     }
