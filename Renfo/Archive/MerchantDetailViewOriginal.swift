@@ -93,14 +93,3 @@ struct MerchantDetailViewOriginal: View {
         MerchantDetailViewOriginal(merchant: Merchant.sample)
     }
 }
-
-extension String {
-    func formattedPhoneNumber() -> String {
-        let cleanedNumber = self.filter { $0.isNumber }
-        guard cleanedNumber.count == 10 else { return self }
-        let areaCode = cleanedNumber.prefix(3)
-        let centralOfficeCode = cleanedNumber.dropFirst(3).prefix(3)
-        let lineNumber = cleanedNumber.suffix(4)
-        return "(\(areaCode)) \(centralOfficeCode)-\(lineNumber)"
-    }
-}

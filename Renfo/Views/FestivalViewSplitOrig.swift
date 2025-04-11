@@ -2,18 +2,20 @@ import SwiftUI
 import SDWebImageSwiftUI
 
 // MARK: - Festival View
-struct FestivalViewiPad: View {
+struct FestivalViewSplitOrig: View {
     // Environment and State Variables
     @EnvironmentObject var dataManager: DataManager
     @Environment(\.colorScheme) var colorScheme
     @State private var groupOption: GroupOption = GroupOption.loadFromUserDefaults()
     @State private var sortOption: SortOption = SortOption.loadFromUserDefaults()
-//    @State private var sortOption: SortOption = .name
+    @State private var selectedFestival: Festival? = nil
     @State private var searchText = ""
     @State private var showMailView = false
     @State private var showSettingsView = false
     @State private var viewMode: ViewMode = ViewMode.loadFromUserDefaults()
     @State private var showActiveIndicator = UserDefaults.standard.bool(forKey: "showActiveIndicator")
+//    @State private var columnVisibility = NavigationSplitViewVisibility.doubleColumn
+    @State private var columnVisibility: NavigationSplitViewVisibility = .all
     
     // Observed Objects
     @ObservedObject private var favoritesManager = FavoritesManager.shared
@@ -23,44 +25,15 @@ struct FestivalViewiPad: View {
     
     // MARK: - View Body
     var body: some View {
-        NavigationView {
-            List {
-                festivalList
-                    .padding(.leading, 1)
-                addFestival
-            }
-            .padding(.leading, 1)
-//            .overlay(alignment: .topTrailing) {
-//                HStack {
-//                    // Settings Button
-//                    Button(action: {
-//                        showSettingsView.toggle()
-//                    }) {
-//                        Image(systemName: "person.crop.circle.fill")
-//                            .symbolRenderingMode(.palette)
-//                            .foregroundStyle(.primary, .ultraThinMaterial)
-//                            .scaleEffect(2)
-//                    }
-//                }
-//                .padding(.horizontal, 23)
-//                .offset(y: -88)
-//            }
-//            .scrollContentBackground(.hidden)
-            .background(
-                AnimatedMeshView()
-//                .overlay(.ultraThinMaterial)
-            )
-//        .background(.ultraThinMaterial)
-//        .background(Color.red)
-//        .listSectionSpacing(.compact)
-//        .listStyle(.automatic)
-//        .listRowBackground(Color.clear)
+//        NavigationSplitView {
+            NavigationSplitView(columnVisibility: $columnVisibility) {
+//                NavigationStack {
+                List(selection: $selectedFestival) {
+                    festivalList
+                    //                addFestival
+                    //                }
+                }
             .navigationTitle("Festivals")
-//            .toolbarBackground(.hidden, for: .tabBar)
-//        .toolbarTitleDisplayMode(.inlineLarge)
-//        .toolbarTitleMenu {
-//            optionsMenu
-//        }
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
                     // Settings Button
@@ -79,18 +52,9 @@ struct FestivalViewiPad: View {
                     optionsMenu
                 }
             }
+            .toolbar(removing: .sidebarToggle)
             .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .automatic), prompt: "Search")
-            .overlay {
-                if dataManager.isLoading {
-                    ZStack {
-                        // Background dimming to cover the entire screen
-                        Color(UIColor.systemBackground)
-                            .edgesIgnoringSafeArea(.all)
-                        LoadingCrown()
-                    }
-                }
-            }
-            
+//            .navigationSplitViewColumnWidth(350)
             .refreshable {
                 await dataManager.loadFestivals()
             }
@@ -113,14 +77,38 @@ struct FestivalViewiPad: View {
                             }
                         }
                 }
-//            .presentationBackground(.ultraThinMaterial)
             }
             .sheet(isPresented: $showMailView) {
                 mailMessage
             }
-            .padding(.leading, 1)
+//            .overlay {
+//                if dataManager.isLoading {
+//                    ZStack {
+//                        // Background dimming to cover the entire screen
+////                        Color(UIColor.systemBackground)
+////                            .edgesIgnoringSafeArea(.all)
+//                        LoadingCrown()
+//                    }
+//                }
+//            }
+        } detail: {
+            // Detail: Show selected festival details or a placeholder.
+            if let festival = selectedFestival {
+                FestivalDetailView(festival: festival)
+            } else {
+//                Text("Select a festival")
+//                    .foregroundStyle(.secondary)
+                ContentUnavailableView(
+                    "No Festival Selected",
+                    systemImage: "crown.fill"
+//                    description: Text("Select a festival")
+                )
+                .foregroundStyle(.secondary)
+            }
         }
-        .padding(.leading, 1)
+        .navigationSplitViewStyle(.balanced)
+        .toolbar(removing: .sidebarToggle)
+        .listStyle(.insetGrouped)
     }
     
     // MARK: - View Components
@@ -157,41 +145,25 @@ struct FestivalViewiPad: View {
         ForEach(groupedFestivals.keys.sorted(), id: \.self) { key in
             Section(header: Text(key)) {
                 ForEach(groupedFestivals[key] ?? []) { festival in
-                    NavigationLink(destination: FestivalDetailView(festival: festival)) {
-                        listItem(for: festival)
-                    }
-                    //                    .badge(5)
-                    .overlay {
-                        if showActiveIndicator {
-                            HStack {
-                                Spacer()
-                                ActiveIndicator(festival: festival)
-                            }
+                    listItem(for: festival)
+                        .tag(festival)
+                        .onTapGesture {
+                            selectedFestival = festival
                         }
-                    }
-                    .swipeActions(edge: .trailing) {
-                        Button {
-                            favoritesManager.toggleFavorite(for: festival.id)
-                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                        } label: {
-                            if favoritesManager.isFavorite(festivalID: festival.id) {
-                                Label("Unfavorite", systemImage: "star.slash")
-                            } else {
-                                Label("Favorite", systemImage: "star")
+                        .swipeActions(edge: .trailing) {
+                            Button {
+                                favoritesManager.toggleFavorite(for: festival.id)
+                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                            } label: {
+                                if favoritesManager.isFavorite(festivalID: festival.id) {
+                                    Label("Unfavorite", systemImage: "star.slash")
+                                } else {
+                                    Label("Favorite", systemImage: "star")
+                                }
                             }
+                            .tint(.yellow)
                         }
-                        .tint(.yellow)
-                    }
                 }
-////                .listRowBackground(Color.gray.opacity(0.2))
-////                .listRowBackground(Color.clear)
-//                .listRowBackground(
-//                    Color.white.opacity(0.15)
-////                    Color.clear
-////                        .background(.ultraThinMaterial)
-////                        .background(.ultraThinMaterial.opacity(0.8))
-//                )
-//                .listRowSeparatorTint(Color.white.opacity(0.2))
             }
         }
     }
@@ -203,15 +175,12 @@ struct FestivalViewiPad: View {
                 .frame(width: 40, height: 40)
                 .clipShape(Circle())
                 .shadow(radius: 3)
-//                .background(
-//                    Circle()
-//                        .fill(Color.white.opacity(0.15))
-//                        .strokeBorder(Color.white.opacity(0.2), lineWidth: 1)
-//                    )
-            
             Text(festival.name)
                 .fontDesign(.rounded)
-                .padding(.trailing, showActiveIndicator ? 0.4 : 0)
+            if showActiveIndicator {
+                Spacer()
+                ActiveIndicator(festival: festival)
+            }
         }
     }
     
@@ -224,7 +193,6 @@ struct FestivalViewiPad: View {
                         ForEach(groupedFestivals[key] ?? []) { festival in
                             NavigationLink(destination: FestivalDetailView(festival: festival)) {
                                 gridItem(for: festival)
-//                                gridItemTest(for: festival)
                             }
                         }
                     }
@@ -245,7 +213,6 @@ struct FestivalViewiPad: View {
             Text(festival.name)
                 .frame(height: 40)
                 .fontDesign(.rounded)
-//                .bold()
                 .foregroundColor(.primary)
                 .multilineTextAlignment(.center)
                 .minimumScaleFactor(0.5)
@@ -253,57 +220,11 @@ struct FestivalViewiPad: View {
         }
         .padding(5)
         .frame(maxWidth: .infinity)
-//        .background(colorScheme == .dark ? Color(UIColor.secondarySystemBackground) : .white)
         .background {
-////            Image("trfbg")
-////                .resizable()
- 
-//            RoundedRectangle(cornerRadius: 10)
-//                .fill(.ultraThinMaterial)
-//                .strokeBorder(.ultraThinMaterial, lineWidth: 2)
-////                .mask(
-////                    LinearGradient(colors: [Color.black,
-////                                           Color.black,
-////                                           Color.black.opacity(0),
-////                                           Color.black.opacity(0)],
-////                                  startPoint: .top,
-////                                  endPoint: .bottom)
-
             RoundedRectangle(cornerRadius: 10)
                 .fill(Color.white.opacity(0.15))
                 .strokeBorder(Color.white.opacity(0.2), lineWidth: 1)
-//                .strokeBorder(Color.white.opacity(0.8), lineWidth: 1)
-//                .fill(.white)
-//                .opacity(0.15)
-//                .shadow(radius: 5)
         }
-
-//        .background(
-//            // Blurred name background
-//            WebImage(url: imageURL(for: festival, type: .banner)) { image in
-//                image.resizable()
-//            } placeholder: {
-//                Image("trfbg")
-//                    .resizable()
-//            }
-//                .overlay {
-//                    // Actual background image
-//                    WebImage(url: imageURL(for: festival, type: .banner)) { image in
-//                        image.resizable()
-//                    } placeholder: {
-//                        Image("trfbg")
-//                            .resizable()
-//                            .blur(radius: 1)
-//                    }
-//                    .clipped()
-//                    .mask(LinearGradient(stops: [.init(color: .white, location: 0),
-//                                                 .init(color: .white, location: 0.4),
-//                                                 .init(color: .clear, location: 0.65),
-//                                                 .init(color: .clear, location: 0.8)],
-//                                         startPoint: .top, endPoint: .bottom))
-//                    .background(.ultraThinMaterial)
-//                }
-//        )
         .overlay(alignment: .topTrailing) {
             if showActiveIndicator {
                 HStack {
@@ -314,64 +235,6 @@ struct FestivalViewiPad: View {
             }
         }
 
-    }
-    
-    // Festival Grid Item Test
-    private func gridItemTest(for festival: Festival) -> some View {
-        ZStack {
-            // Background frame and name
-            VStack {
-                LogoImage(festival: festival)
-                    .frame(width: 70, height: 70)
-                    .clipShape(Circle())
-//                Spacer()
-                Text(festival.name)
-                    .frame(height: 40)
-                    .fontDesign(.rounded)
-                //                .bold()
-                    .foregroundColor(.clear)
-                    .multilineTextAlignment(.center)
-                    .minimumScaleFactor(0.1)
-                    .lineLimit(1)
-            }
-            .padding(5)
-            .frame(maxWidth: .infinity)
-            .background(colorScheme == .dark ? Color(UIColor.secondarySystemBackground) : .white)
-            .background(
-                WebImage(url: imageURL(for: festival, type: .banner)) { image in
-                    image.resizable()
-                } placeholder: {
-                    Image("trfbg")
-                        .resizable()
-                }
-            )
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-            
-            VStack {
-                // Foreground image and logo
-                WebImage(url: imageURL(for: festival, type: .banner)) { image in
-                    image.resizable()
-                } placeholder: {
-                    Image("trfbg")
-                        .resizable()
-                }
-                .scaledToFit()
-                .overlay(
-                    LogoImage(festival: festival)
-                        .frame(width: 70, height: 70)
-                        .clipShape(Circle())
-                )
-                .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
-                .padding(.horizontal, 10)
-                .padding(.bottom, 10)
-                //            .offset(y: -5)
-                Text(festival.name)
-                    .foregroundColor(.primary)
-                    .minimumScaleFactor(0.1)
-                    .lineLimit(1)
-                    .padding(.horizontal, 5)
-            }
-        }
     }
     
     // Add Festival Footer
@@ -407,31 +270,6 @@ struct FestivalViewiPad: View {
                     Label("Grid View", systemImage: "square.grid.2x2")
                 }
             }
-//            .controlGroupStyle(.menu)
-            
-//            Picker(selection: $viewMode, label: Text("")) {
-//                Label("List View", systemImage: "list.bullet")
-//                    .tag(ViewMode.list)
-//                Spacer()
-//                Label("Grid View", systemImage: "square.grid.2x2")
-//                    .tag(ViewMode.grid)
-//            }
-//            .pickerStyle(.segmented)
-            
-//            Picker("", selection: $viewMode) {
-//                ForEach(SortOption.allCases) { option in
-////                    VStack {
-////                        Label("Sort By", systemImage: "arrow.up.arrow.down")
-//                        Image(systemName: "arrow.up.arrow.down")
-//                        Text(option.displayName)
-////                        Label("Sort By", systemImage: "arrow.up.arrow.down")
-//
-////                            .font(.title)
-////                    }
-//                    .tag(option)
-//                }
-//            }.pickerStyle(.segmented)
-            
             
             Section {
                 // Grouping Options
@@ -459,13 +297,6 @@ struct FestivalViewiPad: View {
                 .pickerStyle(.menu)
             }
             
-//            // View Mode Toggle
-//            Button(action: {
-//                viewMode = (viewMode == .list) ? .grid : .list
-//                viewMode.saveToUserDefaults() // Save the new view mode
-//            }) {
-//                Label(viewMode == .list ? "Grid View" : "List View", systemImage: viewMode == .list ? "square.grid.2x2" : "list.bullet")
-//            }
             Section {
                 // Show/Hide Active Indicator
                 Button(action: {
@@ -623,7 +454,7 @@ struct FestivalViewiPad: View {
 // MARK: - Preview Provider
 #Preview {
     NavigationStack {
-        FestivalViewiPad()
+        FestivalViewSplitOrig()
             .environmentObject(DataManager())
             .environmentObject(SessionStore())
             .environmentObject(ThemeManager())
