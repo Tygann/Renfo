@@ -26,7 +26,8 @@ struct MerchantDetailView: View {
         ZStack {
             // (1) Blurred profile image for background
 //            Image(merchant.logo)
-            Image("Icon")
+//            Image("Icon")
+            Image("TRFDragonSlayerLogo")
                 .resizable()
                 .aspectRatio(contentMode: .fill)
                 .blur(radius: 32)
@@ -35,7 +36,8 @@ struct MerchantDetailView: View {
             VStack {
                 // (2a) clipped profile image for display
 //                Image(merchant.logo)
-                Image("Icon")
+//                Image("Icon")
+                Image("TRFDragonSlayerLogo")
                     .resizable()
                     .aspectRatio(contentMode: .fill)
                     .frame(width: 200, height: 200)
@@ -44,7 +46,6 @@ struct MerchantDetailView: View {
                 
                 // (2b) Text content
                 Text(merchant.name)
-//                        .fontDesign(.rounded)
                     .font(.title)
                     .fontWeight(.bold)
                     .blendMode(.destinationOut)
@@ -81,7 +82,7 @@ struct MerchantDetailView: View {
             
             Section {
 //            Section(header: Text("")) {
-                // Phone Number Row
+                // Phone Number
                 HStack {
                     Text("Phone")
                         .foregroundColor(.gray)
@@ -98,7 +99,7 @@ struct MerchantDetailView: View {
                     }
                 }
                 
-                // Email Row
+                // Email
                 HStack {
                     Text("Email")
                         .foregroundColor(.gray)
@@ -110,7 +111,7 @@ struct MerchantDetailView: View {
                     }
                 }
                 
-                // Website Row
+                // Website
                 HStack {
                     Text("Website")
                         .foregroundColor(.gray)
@@ -128,28 +129,24 @@ struct MerchantDetailView: View {
             // Social Buttons
             HStack {
                 // Facebook
-//                if let facebookHandle = festival.facebook, !facebookHandle.isEmpty {
-                SocialButton(image: Image("facebook"), url: "https://www.facebook.com/")
-//                SocialButton2(image: Image("facebook"), url: "https://www.facebook.com/\(facebookHandle)")
-//                }
+                if let facebookHandle = merchant.facebook, !facebookHandle.isEmpty {
+                    SocialButton(image: Image("facebook"), url: "https://www.facebook.com/\(facebookHandle)")
+                }
                 
                 // Instagram
-//                if let instagramHandle = festival.instagram, !instagramHandle.isEmpty {
-                SocialButton(image: Image("instagram"), url: "https://www.instagram.com/")
-//                SocialButton2(image: Image("facebook"), url: "https://www.instagram.com/\(instagramHandle)")
-//                }
+                if let instagramHandle = merchant.instagram, !instagramHandle.isEmpty {
+                    SocialButton(image: Image("instagram"), url: "https://www.instagram.com/\(instagramHandle)")
+                }
                 
                 // X
-//                if let xHandle = festival.x, !xHandle.isEmpty {
-                SocialButton(image: Image("x"), url: "https://www.x.com/")
-//                SocialButton2(image: Image("x"), url: "https://www.x.com/\(xHandle)")
-//                }
+                if let xHandle = merchant.x, !xHandle.isEmpty {
+                    SocialButton(image: Image("x"), url: "https://www.x.com/\(xHandle)")
+                }
                 
                 // YouTube
-//                if let youtubeHandle = festival.youtube, !youtubeHandle.isEmpty {
-                SocialButton(image: Image("youtube"), url: "https://www.youtube.com/")
-//                SocialButton2(image: Image("youtube"), url: "https://www.youtube.com/\(youtubeHandle)")
-//                }
+                if let youtubeHandle = merchant.youtube, !youtubeHandle.isEmpty {
+                    SocialButton(image: Image("youtube"), url: "https://www.youtube.com/\(youtubeHandle)")
+                }
             }
         }
         .frame(maxWidth: .infinity)
@@ -161,5 +158,16 @@ struct MerchantDetailView: View {
 #Preview {
     NavigationStack {
         MerchantDetailView(merchant: Merchant.sample)
+    }
+}
+
+extension String {
+    func formattedPhoneNumber() -> String {
+        let cleanedNumber = self.filter { $0.isNumber }
+        guard cleanedNumber.count == 10 else { return self }
+        let areaCode = cleanedNumber.prefix(3)
+        let centralOfficeCode = cleanedNumber.dropFirst(3).prefix(3)
+        let lineNumber = cleanedNumber.suffix(4)
+        return "(\(areaCode)) \(centralOfficeCode)-\(lineNumber)"
     }
 }

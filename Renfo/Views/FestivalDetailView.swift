@@ -4,6 +4,7 @@ import SDWebImageSwiftUI
 // MARK: - Festival Detail View
 struct FestivalDetailView: View {
     @EnvironmentObject var sessionStore: SessionStore
+    @Environment(\.horizontalSizeClass) var horizontalSize
     @ObservedObject private var favoritesManager = FavoritesManager.shared
     @StateObject private var weatherManager = WeatherManager()
     
@@ -70,34 +71,26 @@ struct FestivalDetailView: View {
         .scrollIndicators(.hidden)
         .listSectionSpacing(.compact)
         .scrollContentBackground(.hidden)
-
-        .overlay(alignment: .top) {
-            headerSection
-        }
-//        .background(
-//            RadialGradient(
-//                colors: [dynamicColor, dynamicColor.opacity(0.5)],
-//                center: .center,
-//                startRadius: 0,
-//                endRadius: max(UIScreen.main.bounds.width, UIScreen.main.bounds.height) / 2
-//            )
-//            .overlay(.ultraThinMaterial)
-//        )
         .background(
             dynamicColor
                 .overlay(.ultraThinMaterial)
                 .blur(radius: 100)
         )
+        .overlay(alignment: .top) {
+            headerSection
+        }
         .overlay {
             if showAlert {
                 AlertOverlay(message: "Copied to Clipboard")
             }
         }
+//        .sheet(isPresented: $showCardView) {
+//            cardView
+//        }
         .fullScreenCover(isPresented: $showCardView) {
             cardView
 //                .presentationBackground(.clear)
 //                .navigationTransition(.zoom(sourceID: festival.id, in: animation))
-               
 //                .matchedTransitionSource(id: festival.id, in: animation)
         }
 //        .overlay {
@@ -162,8 +155,7 @@ struct FestivalDetailView: View {
 //        .compositingGroup()
 //        .background(.ultraThinMaterial)
         .overlay(Divider(), alignment: .bottom)
-//        .onAppear {
-        .onChange(of: festival) { _, newFestival in
+        .onAppear {
             // Fetch the average color of the festival logo
             if let url = imageURL(for: festival, type: .logo) {
                 averageColorFromURL(url) { color in
@@ -171,6 +163,16 @@ struct FestivalDetailView: View {
                         dynamicColor = Color(uiColor: color) // Update the dynamic color
 //                        print("Fetching color for URL: \(url)")
 //                        print("Computed color: \(color)")
+                    }
+                }
+            }
+        }
+        .onChange(of: festival) { _, newFestival in
+            // Fetch the average color of the festival logo
+            if let url = imageURL(for: festival, type: .logo) {
+                averageColorFromURL(url) { color in
+                    if let color = color {
+                        dynamicColor = Color(uiColor: color)
                     }
                 }
             }
@@ -343,7 +345,8 @@ struct FestivalDetailView: View {
 
                                         // Display the formatted date next to the day of the week
                                         Text("\(date.formatted(.dateTime.month(.twoDigits).day(.twoDigits)))")
-                                            .foregroundColor(.gray)
+//                                            .foregroundColor(.gray)
+                                            .foregroundColor(Color.secondary)
 
                                         Spacer()
 
@@ -351,7 +354,8 @@ struct FestivalDetailView: View {
                                         Text("H:\(dayForecast.highTemp)")
                                         Text("L:\(dayForecast.lowTemp)")
 //                                            .foregroundColor(Color.gray)
-                                            .foregroundStyle(.thinMaterial)
+                                            .foregroundColor(Color.secondary)
+//                                            .foregroundStyle(.thinMaterial)
 
                                     }
                                 } icon: {
@@ -379,7 +383,8 @@ struct FestivalDetailView: View {
                             // High and low temperatures for today
                             Text("H:\(weatherManager.highTemp)")
                             Text("L:\(weatherManager.lowTemp)")
-                                .foregroundColor(Color.gray)
+//                                .foregroundColor(Color.gray)
+                                .foregroundColor(Color.secondary)
                         }
                     }
                 )
@@ -553,8 +558,10 @@ struct FestivalDetailView: View {
 //            }
             
             // Merchants - Coming Soon
-            NavigationLink(destination: ComingSoonView()) {
-                Label("Merchants", systemImage: "cart")
+            NavigationStack {
+                NavigationLink(destination: ComingSoonView()) {
+                    Label("Merchants", systemImage: "cart")
+                }
             }
 //            .matchedTransitionSource(id: festival.id, in: animation)
             
@@ -690,7 +697,6 @@ struct FestivalDetailView: View {
 //                .symbolRenderingMode(.palette)
                 .symbolRenderingMode(.hierarchical)
 //                .symbolRenderingMode(.monochrome)
-            
 //                .foregroundStyle(.yellow, .ultraThinMaterial)
                 .foregroundStyle(favoritesManager.isFavorite(festivalID: festival.id) ? .yellow : .secondary)
 //                .foregroundStyle(favoritesManager.isFavorite(festivalID: festival.id) ? .yellow : .secondary, .ultraThinMaterial)
@@ -732,6 +738,11 @@ struct FestivalDetailView: View {
                 // Create the renderer and capture the image.
                 let renderer = ImageRenderer(content: sizedCard)
                 cardSnapshot = renderer.uiImage
+            }
+            // MARK: iPad Only Modifiers
+            .if(horizontalSize == .regular) { view in
+                view
+                    .padding(200)
             }
             .shadow(radius: 10)
             .overlay(alignment: .topLeading) {
@@ -775,95 +786,6 @@ struct FestivalDetailView: View {
 //            .background(.ultraThinMaterial)
 //            .background(AnimatedMeshView())
             .navigationTransition(.zoom(sourceID: festival.id, in: animation))
-    }
-    
-    // MARK: - Card View OLD
-    private var cardViewOLD: some View {
-        ZStack {
-            // Dimmed background that also lets you tap to dismiss
-            Color.black.opacity(0.1)
-//            Color.clear
-                .ignoresSafeArea()
-                .onTapGesture {
-                    withAnimation { showCardView = false }
-                }
-                // Save button overlay (positioned at the bottom)
-                .overlay(alignment: .bottom) {
-//                    AnimatedButton(title: "Download", icon: "square.and.arrow.down", color: .blue) {
-//                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-//                        
-//                        // Use the stored snapshot instead of re-generating TradingCardView.
-//                        if let snapshot = cardSnapshot {
-//                            UIImageWriteToSavedPhotosAlbum(snapshot, nil, nil, nil)
-//                        }
-//                    }
-//                    .padding()
-//                    .padding(.bottom, 230)
-                    
-                Button(action: {
-                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                    
-                    // Use the stored snapshot instead of re-generating TradingCardView
-                    if let snapshot = cardSnapshot {
-                        UIImageWriteToSavedPhotosAlbum(snapshot, nil, nil, nil)
-                    }
-                }) {
-                    Image(systemName: "square.and.arrow.up.circle")
-                        .symbolRenderingMode(.palette)
-                        .foregroundStyle(.blue, .ultraThinMaterial)
-                }
-                .scaleEffect(3)
-                .scaleEffect(y: -1)
-                .padding()
-                .padding()
-                }
-                .overlay(alignment: .topLeading) {
-                    Button(action: {
-//                        showSettingsView.toggle()
-                    }) {
-                        Image(systemName: "xmark.circle.fill")
-                            .symbolRenderingMode(.palette)
-                            .foregroundStyle(.gray, .ultraThinMaterial)
-                            .scaleEffect(2)
-                            .padding()
-                            .padding(.horizontal)
-                    }
-                   
-                }
-//                .overlay(alignment: .top) {
-                    .navigationBarItems(trailing: HStack {
-                        cardButton
-                        favoriteButton
-                    })
-//                }
-//                .overlay(alignment: .topLeading) {
-//                    ColoredButton(systemImage: "xmark", tint: .secondary) {
-////                        showImageViewer = false
-//                    }
-//                    .padding(.horizontal)
-//                }
-
-            // The pop-up card itself
-            TradingCardView(festival: festival)
-//                .scaleEffect(0.45)
-                .onAppear {
-                    // Wrap the card in a fixed frame so its size is known.
-                    let sizedCard = TradingCardView(festival: festival)
-                        .frame(width: 750, height: 1050)
-                    
-                    // Create the renderer and capture the image.
-                    let renderer = ImageRenderer(content: sizedCard)
-                    cardSnapshot = renderer.uiImage
-                }
-            .padding()
-            .shadow(radius: 10)
-        }
-//        .toolbar(.hidden)
-        .presentationBackground(.clear)
-//        .background(.ultraThinMaterial)
-//        .background(Color.white.opacity(0.5))
-//        .ignoresSafeArea()
-        .animation(.easeInOut, value: showCardView)
     }
 
     // MARK: - Function to check image availability

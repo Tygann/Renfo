@@ -6,14 +6,16 @@ struct FestivalView: View {
     // Environment and State Variables
     @EnvironmentObject var dataManager: DataManager
     @Environment(\.colorScheme) var colorScheme
+    @Environment(\.horizontalSizeClass) var horizontalSize
     @State private var groupOption: GroupOption = GroupOption.loadFromUserDefaults()
     @State private var sortOption: SortOption = SortOption.loadFromUserDefaults()
-//    @State private var sortOption: SortOption = .name
     @State private var searchText = ""
     @State private var showMailView = false
     @State private var showSettingsView = false
     @State private var viewMode: ViewMode = ViewMode.loadFromUserDefaults()
     @State private var showActiveIndicator = UserDefaults.standard.bool(forKey: "showActiveIndicator")
+    @State private var columnVisibility: NavigationSplitViewVisibility = .all
+    @State private var selectedFestival: Festival? = nil
     
     // Observed Objects
     @ObservedObject private var favoritesManager = FavoritesManager.shared
@@ -23,98 +25,164 @@ struct FestivalView: View {
     
     // MARK: - View Body
     var body: some View {
-        NavigationStack {
-            List {
-                festivalList
-                addFestival
-            }
-//            .overlay(alignment: .topTrailing) {
-//                HStack {
-//                    // Settings Button
-//                    Button(action: {
-//                        showSettingsView.toggle()
-//                    }) {
-//                        Image(systemName: "person.crop.circle.fill")
-//                            .symbolRenderingMode(.palette)
-//                            .foregroundStyle(.primary, .ultraThinMaterial)
-//                            .scaleEffect(2)
-//                    }
-//                }
-//                .padding(.horizontal, 23)
-//                .offset(y: -88)
-//            }
-            .scrollContentBackground(.hidden)
-            .background(
-                AnimatedMeshView()
-//                .overlay(.ultraThinMaterial)
-            )
-//        .background(.ultraThinMaterial)
-//        .background(Color.red)
-//        .listSectionSpacing(.compact)
-//        .listStyle(.automatic)
-//        .listRowBackground(Color.clear)
-            .navigationTitle("Festivals")
-//            .toolbarBackground(.hidden, for: .tabBar)
-//        .toolbarTitleDisplayMode(.inlineLarge)
-//        .toolbarTitleMenu {
-//            optionsMenu
-//        }
-            .toolbar {
-                ToolbarItem(placement: .navigationBarLeading) {
-                    // Settings Button
-                    Button(action: {
-                        showSettingsView.toggle()
-                    }) {
-                        Image(systemName: "person.crop.circle.fill")
-                            .symbolRenderingMode(.palette)
-                            .foregroundStyle(.primary, .ultraThinMaterial)
-                            .scaleEffect(1.5)
+        Group {
+            if horizontalSize == .regular {
+                // MARK: iPad Layout
+                NavigationSplitView(columnVisibility: $columnVisibility) {
+                    List(selection: $selectedFestival) {
+                        festivalList
+//                        addFestival
                     }
-                }
-                
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    // Options Button
-                    optionsMenu
-                }
-            }
-            .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .automatic), prompt: "Search")
-            .overlay {
-                if dataManager.isLoading {
-                    ZStack {
-                        // Background dimming to cover the entire screen
-                        Color(UIColor.systemBackground)
-                            .edgesIgnoringSafeArea(.all)
-                        LoadingCrown()
-                    }
-                }
-            }
-            
-            .refreshable {
-                await dataManager.loadFestivals()
-            }
-            .onChange(of: groupOption) { oldValue, newValue in
-                newValue.saveToUserDefaults()
-            }
-            .onChange(of: showActiveIndicator) { _, newValue in
-                UserDefaults.standard.set(newValue, forKey: "showActiveIndicator")
-            }
-            .sheet(isPresented: $showSettingsView) {
-                NavigationStack {
-                    SettingsView()
-                        .presentationBackground(.ultraThinMaterial)
-                        .toolbar {
-                            ToolbarItem(placement: .confirmationAction) {
-                                // Close Button
-                                Button("Done") {
-                                    showSettingsView = false
-                                }
+                    .navigationTitle("Festivals")
+                    .toolbar {
+                        // Settings Button
+                        ToolbarItem(placement: .navigationBarLeading) {
+                            Button(action: {
+                                showSettingsView.toggle()
+                            }) {
+                                Image(systemName: "person.crop.circle.fill")
+                                    .symbolRenderingMode(.palette)
+                                    .foregroundStyle(.primary, .ultraThinMaterial)
+                                    .scaleEffect(1.5)
                             }
                         }
+                        
+                        // Options Button
+                        ToolbarItem(placement: .navigationBarTrailing) {
+                            optionsMenu
+                        }
+                    }
+                    .toolbar(removing: .sidebarToggle)
+//                    .scrollContentBackground(.hidden)
+//                    .background(
+//                        Color.black
+//                            .blur(radius: 100)
+//                            .overlay(.ultraThinMaterial)
+//                            .edgesIgnoringSafeArea(.vertical)
+//                    )
+//                    .onChange(of: festival) { _, newFestival in
+//                        // Fetch the average color of the festival logo
+//                        if let url = imageURL(for: festival, type: .logo) {
+//                            averageColorFromURL(url) { color in
+//                                if let color = color {
+//                                    dynamicColor = Color(uiColor: color)
+//                                }
+//                            }
+//                        }
+//                    }
+                    .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .automatic), prompt: "Search")
+//                    .navigationSplitViewColumnWidth(350)
+                    .refreshable {
+                        await dataManager.loadFestivals()
+                    }
+                    .onChange(of: groupOption) { oldValue, newValue in
+                        newValue.saveToUserDefaults()
+                    }
+                    .onChange(of: showActiveIndicator) { _, newValue in
+                        UserDefaults.standard.set(newValue, forKey: "showActiveIndicator")
+                    }
+                    .sheet(isPresented: $showSettingsView) {
+                        NavigationStack {
+                            SettingsView()
+                                .presentationBackground(.ultraThinMaterial)
+                                .toolbar {
+                                    ToolbarItem(placement: .confirmationAction) {
+                                        // Close Button
+                                        Button("Done") {
+                                            showSettingsView = false
+                                        }
+                                    }
+                                }
+                        }
+                    }
+                    .sheet(isPresented: $showMailView) {
+                        mailMessage
+                    }
+                } detail: {
+                    if let festival = selectedFestival {
+                        FestivalDetailView(festival: festival)
+                    } else {
+                        ContentUnavailableView(
+                            "No Festival Selected",
+                            systemImage: "crown.fill"
+                        )
+                        .foregroundStyle(.secondary)
+                    }
                 }
-//            .presentationBackground(.ultraThinMaterial)
-            }
-            .sheet(isPresented: $showMailView) {
-                mailMessage
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .edgesIgnoringSafeArea(.all)
+                .navigationSplitViewStyle(.balanced)
+                .toolbar(removing: .sidebarToggle)
+                .listStyle(.insetGrouped)
+            } else {
+                // MARK: iPhone Layout
+                NavigationStack {
+                    List {
+                        festivalList
+                        addFestival
+                    }
+                    .navigationTitle("Festivals")
+                    .toolbar {
+                        // Settings Button
+                        ToolbarItem(placement: .navigationBarLeading) {
+                            Button(action: {
+                                showSettingsView.toggle()
+                            }) {
+                                Image(systemName: "person.crop.circle.fill")
+                                    .symbolRenderingMode(.palette)
+                                    .foregroundStyle(.primary, .ultraThinMaterial)
+                                    .scaleEffect(1.5)
+                            }
+                        }
+                        
+                        // Options Button
+                        ToolbarItem(placement: .navigationBarTrailing) {
+                            optionsMenu
+                        }
+                    }
+                    .scrollContentBackground(.hidden)
+                    .background(
+                        AnimatedMeshView()
+//                            .overlay(.ultraThinMaterial)
+                    )
+                    .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .automatic), prompt: "Search")
+                    .refreshable {
+                        await dataManager.loadFestivals()
+                    }
+                    .onChange(of: groupOption) { oldValue, newValue in
+                        newValue.saveToUserDefaults()
+                    }
+                    .onChange(of: showActiveIndicator) { _, newValue in
+                        UserDefaults.standard.set(newValue, forKey: "showActiveIndicator")
+                    }
+                    .sheet(isPresented: $showSettingsView) {
+                        NavigationStack {
+                            SettingsView()
+                                .presentationBackground(.ultraThinMaterial)
+                                .toolbar {
+                                    ToolbarItem(placement: .confirmationAction) {
+                                        // Close Button
+                                        Button("Done") {
+                                            showSettingsView = false
+                                        }
+                                    }
+                                }
+                        }
+                    }
+                    .sheet(isPresented: $showMailView) {
+                        mailMessage
+                    }
+//                    .overlay {
+//                        if dataManager.isLoading {
+//                            ZStack {
+//                                // Background dimming to cover the entire screen
+//        //                        Color(UIColor.systemBackground)
+//        //                            .edgesIgnoringSafeArea(.all)
+//                                LoadingCrown()
+//                            }
+//                        }
+//                    }
+                }
             }
         }
     }
@@ -156,15 +224,6 @@ struct FestivalView: View {
                     NavigationLink(destination: FestivalDetailView(festival: festival)) {
                         listItem(for: festival)
                     }
-//                    .badge(5)
-                    .overlay {
-                        if showActiveIndicator {
-                            HStack {
-                                Spacer()
-                                ActiveIndicator(festival: festival)
-                            }
-                        }
-                    }
                     .swipeActions(edge: .trailing) {
                         Button {
                             favoritesManager.toggleFavorite(for: festival.id)
@@ -178,16 +237,22 @@ struct FestivalView: View {
                         }
                         .tint(.yellow)
                     }
+                    
+                    // MARK: iPhone Only Modifiers
+                    .if(horizontalSize == .compact) { view in
+                        view
+                            .listRowBackground(Color.white.opacity(0.15))
+                            .listRowSeparatorTint(Color.white.opacity(0.2))
+                            .overlay {
+                                if showActiveIndicator {
+                                    HStack {
+                                        Spacer()
+                                        ActiveIndicator(festival: festival)
+                                    }
+                                }
+                            }
+                    }
                 }
-//                .listRowBackground(Color.gray.opacity(0.2))
-//                .listRowBackground(Color.clear)
-                .listRowBackground(
-                    Color.white.opacity(0.15)
-//                    Color.clear
-//                        .background(.ultraThinMaterial)
-//                        .background(.ultraThinMaterial.opacity(0.8))
-                )
-                .listRowSeparatorTint(Color.white.opacity(0.2))
             }
         }
     }
@@ -199,15 +264,18 @@ struct FestivalView: View {
                 .frame(width: 40, height: 40)
                 .clipShape(Circle())
                 .shadow(radius: 3)
-//                .background(
-//                    Circle()
-//                        .fill(Color.white.opacity(0.15))
-//                        .strokeBorder(Color.white.opacity(0.2), lineWidth: 1)
-//                    )
             
             Text(festival.name)
                 .fontDesign(.rounded)
                 .padding(.trailing, showActiveIndicator ? 0.4 : 0)
+            
+            // MARK: iPad Only
+            if horizontalSize == .regular {
+                if showActiveIndicator {
+                    Spacer()
+                    ActiveIndicator(festival: festival)
+                }
+            }
         }
     }
     
@@ -360,7 +428,7 @@ struct FestivalView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
                 .padding(.horizontal, 10)
                 .padding(.bottom, 10)
-                //            .offset(y: -5)
+    //            .offset(y: -5)
                 Text(festival.name)
                     .foregroundColor(.primary)
                     .minimumScaleFactor(0.1)
@@ -403,31 +471,6 @@ struct FestivalView: View {
                     Label("Grid View", systemImage: "square.grid.2x2")
                 }
             }
-//            .controlGroupStyle(.menu)
-            
-//            Picker(selection: $viewMode, label: Text("")) {
-//                Label("List View", systemImage: "list.bullet")
-//                    .tag(ViewMode.list)
-//                Spacer()
-//                Label("Grid View", systemImage: "square.grid.2x2")
-//                    .tag(ViewMode.grid)
-//            }
-//            .pickerStyle(.segmented)
-            
-//            Picker("", selection: $viewMode) {
-//                ForEach(SortOption.allCases) { option in
-////                    VStack {
-////                        Label("Sort By", systemImage: "arrow.up.arrow.down")
-//                        Image(systemName: "arrow.up.arrow.down")
-//                        Text(option.displayName)
-////                        Label("Sort By", systemImage: "arrow.up.arrow.down")
-//                            
-////                            .font(.title)
-////                    }
-//                    .tag(option)
-//                }
-//            }.pickerStyle(.segmented)
-            
             
             Section {
                 // Grouping Options
@@ -455,17 +498,10 @@ struct FestivalView: View {
                 .pickerStyle(.menu)
             }
             
-//            // View Mode Toggle
-//            Button(action: {
-//                viewMode = (viewMode == .list) ? .grid : .list
-//                viewMode.saveToUserDefaults() // Save the new view mode
-//            }) {
-//                Label(viewMode == .list ? "Grid View" : "List View", systemImage: viewMode == .list ? "square.grid.2x2" : "list.bullet")
-//            }
             Section {
                 // Show/Hide Active Indicator
                 Button(action: {
-                    showActiveIndicator.toggle() // Toggle the visibility state
+                    showActiveIndicator.toggle()
                 }) {
                     if showActiveIndicator {
                         Label("Hide Indicator", systemImage: "eye.slash")
@@ -531,8 +567,6 @@ struct FestivalView: View {
         switch groupOption {
         case .none:
             return ["": sortedFestivals]
-//        case .name:
-//            return Dictionary(grouping: sortedFestivals) { String($0.name.prefix(1)) }
         case .state:
             return Dictionary(grouping: sortedFestivals) { $0.stateName }
         case .status:
@@ -616,13 +650,50 @@ struct FestivalView: View {
     }
 }
 
-// MARK: - Preview Provider
-#Preview {
-    NavigationStack {
-        FestivalView()
-            .environmentObject(DataManager())
-            .environmentObject(SessionStore())
-            .environmentObject(ThemeManager())
-            .environmentObject(AppColorManager())
+// MARK: - View Extension
+extension View {
+    @ViewBuilder
+    func `if`<Content: View>(_ condition: Bool, transform: (Self) -> Content) -> some View {
+        if condition {
+            transform(self)
+        } else {
+            self
+        }
     }
 }
+
+// MARK: - Preview Provider
+#Preview {
+    FestivalView()
+        .environmentObject(DataManager())
+        .environmentObject(SessionStore())
+        .environmentObject(ThemeManager())
+        .environmentObject(AppColorManager())
+}
+//struct FestivalView_Previews: PreviewProvider {
+//    static var previews: some View {
+//        Group {
+//            // iPhone Preview
+//            FestivalView()
+////                .previewDevice("iPhone 14")
+////                .previewDisplayName("iPhone Preview")
+//                .previewDevice(PreviewDevice(rawValue: "iPhone 16"))
+//                           .previewDisplayName("iPhone")
+//                .environmentObject(DataManager())
+//                .environmentObject(SessionStore())
+//                .environmentObject(ThemeManager())
+//                .environmentObject(AppColorManager())
+//            
+//            // iPad Preview
+//            FestivalView()
+////                .previewDevice("iPad Pro (11-inch) (3rd generation)")
+////                .previewDisplayName("iPad Preview")
+//                .previewDevice(PreviewDevice(rawValue: "iPad Air 5"))
+//                            .previewDisplayName("iPad")
+//                .environmentObject(DataManager())
+//                .environmentObject(SessionStore())
+//                .environmentObject(ThemeManager())
+//                .environmentObject(AppColorManager())
+//        }
+//    }
+//}

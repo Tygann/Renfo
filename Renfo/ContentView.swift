@@ -29,10 +29,9 @@ struct ContentView: View {
 //                }
 
                 Tab("Festivals", systemImage: "crown.fill") {
-//                    FestivalViewSplitGrok()
-                    FestivalViewSplit()
-//                    FestivalViewiPad()
-//                    FestivalView()
+//                    FestivalViewSplit()
+                    FestivalView()
+//                    FestivalViewSplitOrig()
                 }
 
                 Tab("Map", systemImage: "map.fill") {
@@ -81,6 +80,7 @@ struct ContentView: View {
             .ignoresSafeArea(.keyboard)
 //            .ignoresSafeArea(.keyboard, edges: .bottom)
         }
+           
     }
 }
 

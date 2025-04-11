@@ -8,7 +8,7 @@ struct LoadingCrown: View {
         Image(systemName: "crown.fill")
             .frame(maxWidth: .infinity)
             .font(.system(size: 50)) // Adjust the size as needed
-            .foregroundStyle(.ultraThinMaterial)
+            .foregroundStyle(.thinMaterial)
             .rotationEffect(Angle(degrees: isSpinning ? 360 : 0))
             .animation(.linear(duration: 2).repeatForever(autoreverses: false), value: isSpinning)
             .onAppear {

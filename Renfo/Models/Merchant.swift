@@ -10,10 +10,10 @@ struct Merchant: Decodable, Identifiable {
     var phone: String
     var email: String
     var website: String
-    var facebook: String
-    var instagram: String
-    var x: String
-    var youtube: String
+    var facebook: String?
+    var instagram: String?
+    var x: String?
+    var youtube: String?
 }
 
 // MARK: - Sample Merchant
@@ -29,10 +29,10 @@ extension Merchant {
             phone: "1234567890",
             email: "sales@trfdragonslayer.com",
             website: "http://www.trfdragonslayer.com/",
-            facebook: "sampleVendorFacebook",
-            instagram: "sampleVendorInstagram",
-            x: "sampleVendorX",
-            youtube: "sampleVendorYouTube"
+            facebook: "texrenfest",
+            instagram: "texrenfest",
+            x: "texrenfest",
+            youtube: "texasrenaissancefestival3257"
         )
         return merchant
     }
