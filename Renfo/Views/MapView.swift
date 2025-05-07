@@ -6,6 +6,7 @@ import MapKit
 struct MapView: View {
     // Environment and State Variables
     @EnvironmentObject var dataManager: DataManager
+    @Environment(\.horizontalSizeClass) var horizontalSizeClass
     @StateObject private var locationManager = LocationManager()
     @State private var position = MapCameraPosition.automatic
     @State private var isHybridStyle = false
@@ -18,13 +19,13 @@ struct MapView: View {
     @State private var isEditing = false
     @State private var isCenteredOnUser = false
     @FocusState private var isFocused: Bool
-
+    
     // Observed Objects
     @ObservedObject private var favoritesManager = FavoritesManager.shared
     
     // Computed Properties
     private var festivals: [Festival] { dataManager.festivals }
-
+    
     // MARK: - View Body
     var body: some View {
         map
@@ -37,7 +38,7 @@ struct MapView: View {
 //            .fullScreenCover(isPresented: $isSheetPresented) {
                 if let festival = selectedFestival {
                     NavigationStack {
-                        FestivalDetailView(festival: festival) // Pass the selected festival to the sheet
+                        FestivalDetailView(festival: festival)
                             .toolbar {
                                 ToolbarItem(placement: .navigationBarLeading) {
                                     // Close Button
@@ -84,11 +85,11 @@ struct MapView: View {
                     }
                 }
             )
-            .overlay {
-                if dataManager.isLoading {
-                    LoadingCrown()
-                }
-            }
+//            .overlay {
+//                if dataManager.isLoading {
+//                    LoadingCrown()
+//                }
+//            }
     }
     
     // MARK: - Map Components
@@ -126,7 +127,7 @@ struct MapView: View {
             MapPitchToggle()
         }
     }
-
+    
     // MARK: - Map Style & Location Buttons
     private var buttons: some View {
         VStack(spacing: 0) {
@@ -136,9 +137,9 @@ struct MapView: View {
                 Image(systemName: isHybridStyle ? "globe.americas.fill" : "map.fill")
                     .frame(width: 44, height: 44)
             }
-
+            
             Divider()
-
+            
             Button(action: {
                 withAnimation {
                     if isCenteredOnUser {
@@ -174,8 +175,8 @@ struct MapView: View {
                     searchList
                 }
             }
-            
-            .frame(maxWidth: .infinity)
+//            .frame(maxWidth: .infinity)
+            .frame(maxWidth: horizontalSizeClass == .compact ? .infinity : 400)
             .background(.ultraThinMaterial)
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             .shadow(color: Color.black.opacity(0.2), radius: 20)
@@ -196,7 +197,7 @@ struct MapView: View {
                 if editingChanged {
 //                    print("TextField focused")
 //                    withAnimation {
-                        showSearchList = true
+                    showSearchList = true
 //                    }
                 } else {
 //                    print("TextField focus removed")
@@ -219,9 +220,9 @@ struct MapView: View {
             if showSearchList {
                 Button(action: {
 //                    withAnimation {
-                        isFocused = false
-                        showSearchList = false
-                        searchText = ""
+                    isFocused = false
+                    showSearchList = false
+                    searchText = ""
 //                    }
                 }) {
                     Text("Cancel")
@@ -282,7 +283,8 @@ struct MapView: View {
                     .minimumScaleFactor(0.5) // Allows text to scale down
                     .lineLimit(1) // Ensures text stays on one line
             }
-            .frame(maxWidth: .infinity)
+//            .frame(maxWidth: .infinity)
+            .frame(maxWidth: horizontalSizeClass == .compact ? .infinity : 400)
             .frame(height: 200)
             .background(.ultraThinMaterial)
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))

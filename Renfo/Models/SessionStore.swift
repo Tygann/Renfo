@@ -11,12 +11,6 @@ class SessionStore: ObservableObject {
     
     // Use the existing Supabase client
     let client = supabase
-//    
-//    init() {
-//        Task {
-//            await checkIfSignedIn()
-//        }
-//    }
     
     init() {
         // Check if we're in the SwiftUI preview environment
@@ -56,6 +50,10 @@ class SessionStore: ObservableObject {
                 // 3. If it's the first login, handle the sign-up process.
                 if let email = appleIDCredential.email {
                     print("First time logging in, handling sign-up logic.")
+                    guard let userID = self.userID else {
+                        print("Error: userID is nil after signInWithIdToken")
+                        return
+                    }
                     await userSignUp(userID: userID, email: email, fullName: appleIDCredential.fullName)
                 }
 
@@ -66,34 +64,57 @@ class SessionStore: ObservableObject {
     }
 
     // MARK: - User Sign-Up Method
-    private func userSignUp(userID: String?, email: String, fullName: PersonNameComponents?) async {
-        guard let userID = userID else { return }
+//    private func userSignUp(userID: String?, email: String, fullName: PersonNameComponents?) async {
+//        guard let userID = userID else { return }
+//
+//        // Extract first name and last name from fullName.
+//        let firstName = fullName?.givenName ?? ""
+//        let lastName = fullName?.familyName ?? ""
+//        let username = "\(firstName) \(lastName)"
+//
+//        do {
+//            // Update metadata in the `auth.users` table.
+//            let updates = UserAttributes(email: email)
+//            try await client.auth.update(user: updates)
+//
+//            // Save fields to profiles table.
+//            try await updateUserProfile(userID: userID, field: "email", value: email)
+//            if !firstName.isEmpty {
+//                try await updateUserProfile(userID: userID, field: "firstName", value: firstName)
+//            }
+//            if !lastName.isEmpty {
+//                try await updateUserProfile(userID: userID, field: "lastName", value: lastName)
+//            }
+//            if !username.isEmpty {
+//                try await updateUserProfile(userID: userID, field: "username", value: username)
+//            }
+//
+//        } catch {
+//            print("Error handling first-time sign-up: \(error)")
+//        }
+//    }
+    
+    private func userSignUp(userID: String, email: String, fullName: PersonNameComponents?) async {
+      let firstName = fullName?.givenName ?? ""
+      let lastName  = fullName?.familyName ?? ""
+      let username  = "\(firstName) \(lastName)".trimmingCharacters(in: .whitespaces)
 
-        // Extract first name and last name from fullName.
-        let firstName = fullName?.givenName ?? ""
-        let lastName = fullName?.familyName ?? ""
-        let username = "\(firstName) \(lastName)"
-
-        do {
-            // Update metadata in the `auth.users` table.
-            let updates = UserAttributes(email: email)
-            try await client.auth.update(user: updates)
-
-            // Save fields to profiles table.
-            try await updateUserProfile(userID: userID, field: "email", value: email)
-            if !firstName.isEmpty {
-                try await updateUserProfile(userID: userID, field: "firstName", value: firstName)
-            }
-            if !lastName.isEmpty {
-                try await updateUserProfile(userID: userID, field: "lastName", value: lastName)
-            }
-            if !username.isEmpty {
-                try await updateUserProfile(userID: userID, field: "username", value: username)
-            }
-
-        } catch {
-            print("Error handling first-time sign-up: \(error)")
-        }
+      do {
+        let profile = [
+          "id": userID,
+          "email": email,
+          "firstName": firstName,
+          "lastName": lastName,
+          "username": username
+        ]
+        let response = try await client
+          .from("profiles")
+          .upsert(profile, onConflict: "id")
+          .execute()
+        print("Upserted profile:", response)
+      } catch {
+        print("Error upserting profile:", error)
+      }
     }
     
     // MARK: - Check if Signed In

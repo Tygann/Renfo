@@ -3,15 +3,13 @@ import SwiftUI
 // MARK: - Content View
 struct ContentView: View {
     @EnvironmentObject var appColorManager: AppColorManager
-    @Environment(\.horizontalSizeClass)
-
-    var horizontalSize
+    @Environment(\.horizontalSizeClass) var horizontalSizeClass
 
     @State private var selectedIndex = 0
 
     // MARK: - View Body
     var body: some View {
-        if horizontalSize == .regular {
+        if horizontalSizeClass == .regular {
             // MARK: - iPad Tab Bar
             TabView {
 //                TabSection("Festivals") {

@@ -6,7 +6,7 @@ struct FestivalView: View {
     // Environment and State Variables
     @EnvironmentObject var dataManager: DataManager
     @Environment(\.colorScheme) var colorScheme
-    @Environment(\.horizontalSizeClass) var horizontalSize
+    @Environment(\.horizontalSizeClass) var horizontalSizeClass
     @State private var groupOption: GroupOption = GroupOption.loadFromUserDefaults()
     @State private var sortOption: SortOption = SortOption.loadFromUserDefaults()
     @State private var searchText = ""
@@ -16,6 +16,8 @@ struct FestivalView: View {
     @State private var showActiveIndicator = UserDefaults.standard.bool(forKey: "showActiveIndicator")
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
     @State private var selectedFestival: Festival? = nil
+    @State private var backgroundFestival: Festival? = nil
+    @State private var visibleFestivalIDs: Set<Festival.ID> = []
     
     // Observed Objects
     @ObservedObject private var favoritesManager = FavoritesManager.shared
@@ -26,7 +28,7 @@ struct FestivalView: View {
     // MARK: - View Body
     var body: some View {
         Group {
-            if horizontalSize == .regular {
+            if horizontalSizeClass == .regular {
                 // MARK: iPad Layout
                 NavigationSplitView(columnVisibility: $columnVisibility) {
                     List(selection: $selectedFestival) {
@@ -143,7 +145,18 @@ struct FestivalView: View {
                     .scrollContentBackground(.hidden)
                     .background(
                         AnimatedMeshView()
-//                            .overlay(.ultraThinMaterial)
+                        
+//                        Group {
+//                            let visible = festivals.filter { visibleFestivalIDs.contains($0.id) }
+//                            if !visible.isEmpty {
+//                                blurredBackground(for: visible)
+//                            } else {
+//                                Color(UIColor.systemBackground)
+//                                    .ignoresSafeArea()
+//                            }
+//                        }
+//                        .animation(.smooth(duration: 0.5), value: visibleFestivalIDs)
+                        .overlay(.ultraThinMaterial)
                     )
                     .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .automatic), prompt: "Search")
                     .refreshable {
@@ -239,7 +252,7 @@ struct FestivalView: View {
                     }
                     
                     // MARK: iPhone Only Modifiers
-                    .if(horizontalSize == .compact) { view in
+                    .if(horizontalSizeClass == .compact) { view in
                         view
                             .listRowBackground(Color.white.opacity(0.15))
                             .listRowSeparatorTint(Color.white.opacity(0.2))
@@ -270,13 +283,21 @@ struct FestivalView: View {
                 .padding(.trailing, showActiveIndicator ? 0.4 : 0)
             
             // MARK: iPad Only
-            if horizontalSize == .regular {
+            if horizontalSizeClass == .regular {
                 if showActiveIndicator {
                     Spacer()
                     ActiveIndicator(festival: festival)
                 }
             }
         }
+        // whenever this row scrolls into view, update the set of visible IDs (iPhone only)
+        .onAppear {
+            visibleFestivalIDs.insert(festival.id)
+        }
+        .onDisappear {
+            visibleFestivalIDs.remove(festival.id)
+        }
+//        .redacted(reason: dataManager.isLoading ? .placeholder : [])
     }
     
     // Grid View
@@ -647,6 +668,41 @@ struct FestivalView: View {
             YouTube: 
             """
         )
+    }
+//    private func blurredBackground(for festival: Festival) -> some View {
+//        VStack {
+//            WebImage(url: imageURL(for: festival, type: .logo))
+//                .resizable()
+//                .scaledToFit()
+//                .blur(radius: 200)
+////                .opacity(0.4)
+//                .edgesIgnoringSafeArea(.top)
+////                .ignoresSafeArea()
+//      //          .transition(.opacity)
+//            WebImage(url: imageURL(for: festival, type: .logo))
+//                .resizable()
+//                .scaledToFill()
+//                .blur(radius: 200)
+////                .opacity(0.2)
+//                .ignoresSafeArea()
+//      //          .transition(.opacity)
+//        }
+//
+//    }
+    
+    private func blurredBackground(for festivals: [Festival]) -> some View {
+        ZStack {
+            ForEach(festivals) { fest in
+                WebImage(url: imageURL(for: fest, type: .logo))
+                    .resizable()
+//                    .scaledToFit()                  // preserve aspect ratio
+                    .frame(maxWidth: .infinity)     // fill horizontally
+                    .clipped()                      // crop any overflow
+                    .blur(radius: 100)               // blur effect
+                    .opacity(0.5)                   // semi-transparent
+                    .ignoresSafeArea()              // extend behind safe areas
+            }
+        }
     }
 }
 

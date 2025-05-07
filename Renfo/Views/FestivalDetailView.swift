@@ -4,7 +4,7 @@ import SDWebImageSwiftUI
 // MARK: - Festival Detail View
 struct FestivalDetailView: View {
     @EnvironmentObject var sessionStore: SessionStore
-    @Environment(\.horizontalSizeClass) var horizontalSize
+    @Environment(\.horizontalSizeClass) var horizontalSizeClass
     @ObservedObject private var favoritesManager = FavoritesManager.shared
     @StateObject private var weatherManager = WeatherManager()
     
@@ -740,7 +740,7 @@ struct FestivalDetailView: View {
                 cardSnapshot = renderer.uiImage
             }
             // MARK: iPad Only Modifiers
-            .if(horizontalSize == .regular) { view in
+            .if(horizontalSizeClass == .regular) { view in
                 view
                     .padding(200)
             }
