@@ -665,11 +665,14 @@ struct FestivalDetailView: View {
                 .foregroundStyle(.secondary)
             
             Button(action: {
-                print("User Role: \(sessionStore.userRole ?? "Guest")") // Debugging print statement
+                // Debug: log the current role
+                print("User Role: \(sessionStore.userRole ?? "Guest")")
+                
+                // Allow admins to edit, others to send an email
                 if sessionStore.userRole == "Admin" {
                     isEditing.toggle()
                 } else {
-                    self.showMailView.toggle()
+                    showMailView.toggle()
                 }
             }) {
                 Image(systemName: "pencil")

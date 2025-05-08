@@ -12,6 +12,11 @@
 		2F0DA96B2BE12EC900979111 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 2F0DA96A2BE12EC900979111 /* Assets.xcassets */; };
 		2F0DA96E2BE12EC900979111 /* Preview Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 2F0DA96D2BE12EC900979111 /* Preview Assets.xcassets */; };
 		2F0DA97E2BE1305A00979111 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F0DA97D2BE1305A00979111 /* SettingsView.swift */; };
+		2F10F1772DCD4D780089CAAC /* SessionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F10F1762DCD4D730089CAAC /* SessionStore.swift */; };
+		2F10F1792DCD4ECE0089CAAC /* SessionStoreBeforeRestructure.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F10F1782DCD4EC60089CAAC /* SessionStoreBeforeRestructure.swift */; };
+		2F10F17B2DCD52B20089CAAC /* AccountViewBackup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F10F17A2DCD52AB0089CAAC /* AccountViewBackup.swift */; };
+		2F10F17D2DCD52C10089CAAC /* SettingsViewBackup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F10F17C2DCD52BD0089CAAC /* SettingsViewBackup.swift */; };
+		2F10F17F2DCD52CB0089CAAC /* FestivalDetailViewBackup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F10F17E2DCD52C60089CAAC /* FestivalDetailViewBackup.swift */; };
 		2F11ABA62BFF9ED0000451A4 /* MailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F11ABA52BFF9ED0000451A4 /* MailView.swift */; };
 		2F11ABAB2BFFB95D000451A4 /* URLButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F11ABAA2BFFB95D000451A4 /* URLButton.swift */; };
 		2F11ABAD2BFFB968000451A4 /* ImageViewer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F11ABAC2BFFB968000451A4 /* ImageViewer.swift */; };
@@ -72,7 +77,7 @@
 		2FD944992C77B42000A183EA /* ImageManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FD944982C77B41C00A183EA /* ImageManager.swift */; };
 		2FDB04E12C93509C003A4EFA /* AppThemeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FDB04E02C935096003A4EFA /* AppThemeView.swift */; };
 		2FED452C2C8238B300972633 /* AppColorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FED452B2C8238B000972633 /* AppColorView.swift */; };
-		2FED452E2C823A5000972633 /* SessionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FED452D2C823A4E00972633 /* SessionStore.swift */; };
+		2FED452E2C823A5000972633 /* SessionStoreBeforeCleanup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FED452D2C823A4E00972633 /* SessionStoreBeforeCleanup.swift */; };
 		2FFD83012C7E133700BE511C /* FestivalView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FFD83002C7E133200BE511C /* FestivalView.swift */; };
 		2FFD83042C7E6C7A00BE511C /* FavoritesManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FFD83032C7E6C7500BE511C /* FavoritesManager.swift */; };
 /* End PBXBuildFile section */
@@ -109,6 +114,11 @@
 		2F0DA96A2BE12EC900979111 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		2F0DA96D2BE12EC900979111 /* Preview Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "Preview Assets.xcassets"; sourceTree = "<group>"; };
 		2F0DA97D2BE1305A00979111 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		2F10F1762DCD4D730089CAAC /* SessionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionStore.swift; sourceTree = "<group>"; };
+		2F10F1782DCD4EC60089CAAC /* SessionStoreBeforeRestructure.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionStoreBeforeRestructure.swift; sourceTree = "<group>"; };
+		2F10F17A2DCD52AB0089CAAC /* AccountViewBackup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountViewBackup.swift; sourceTree = "<group>"; };
+		2F10F17C2DCD52BD0089CAAC /* SettingsViewBackup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsViewBackup.swift; sourceTree = "<group>"; };
+		2F10F17E2DCD52C60089CAAC /* FestivalDetailViewBackup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalDetailViewBackup.swift; sourceTree = "<group>"; };
 		2F11ABA52BFF9ED0000451A4 /* MailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MailView.swift; sourceTree = "<group>"; };
 		2F11ABAA2BFFB95D000451A4 /* URLButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = URLButton.swift; sourceTree = "<group>"; };
 		2F11ABAC2BFFB968000451A4 /* ImageViewer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageViewer.swift; sourceTree = "<group>"; };
@@ -161,7 +171,7 @@
 		2FD944982C77B41C00A183EA /* ImageManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageManager.swift; sourceTree = "<group>"; };
 		2FDB04E02C935096003A4EFA /* AppThemeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppThemeView.swift; sourceTree = "<group>"; };
 		2FED452B2C8238B000972633 /* AppColorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppColorView.swift; sourceTree = "<group>"; };
-		2FED452D2C823A4E00972633 /* SessionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionStore.swift; sourceTree = "<group>"; };
+		2FED452D2C823A4E00972633 /* SessionStoreBeforeCleanup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionStoreBeforeCleanup.swift; sourceTree = "<group>"; };
 		2FFD83002C7E133200BE511C /* FestivalView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalView.swift; sourceTree = "<group>"; };
 		2FFD83032C7E6C7500BE511C /* FavoritesManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FavoritesManager.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -261,7 +271,9 @@
 				2F612F602C7533EA00E96B51 /* Merchant.swift */,
 				2F9A49412CA7117D006FE6AE /* UserData.swift */,
 				2F26603F2D765F1400E8F56A /* Tag.swift */,
-				2FED452D2C823A4E00972633 /* SessionStore.swift */,
+				2F10F1762DCD4D730089CAAC /* SessionStore.swift */,
+				2F10F1782DCD4EC60089CAAC /* SessionStoreBeforeRestructure.swift */,
+				2FED452D2C823A4E00972633 /* SessionStoreBeforeCleanup.swift */,
 				2F612F082C73AE7B00E96B51 /* Supabase.swift */,
 			);
 			path = Models;
@@ -294,6 +306,7 @@
 			children = (
 				2FFD83002C7E133200BE511C /* FestivalView.swift */,
 				2F55D3852D1A18850098411F /* FestivalDetailView.swift */,
+				2F10F17E2DCD52C60089CAAC /* FestivalDetailViewBackup.swift */,
 				2F9F924E2C9B45990038EF34 /* FestivalEditView.swift */,
 				2F26603D2D7627A300E8F56A /* TradingCardView.swift */,
 				2FB642B62BFBBCD4002E8292 /* MerchantView.swift */,
@@ -301,7 +314,9 @@
 				2FB3A7642C099049005C9397 /* MapView.swift */,
 				2F78CBC92D97445800C555E8 /* MapViewTest.swift */,
 				2F0DA97D2BE1305A00979111 /* SettingsView.swift */,
+				2F10F17C2DCD52BD0089CAAC /* SettingsViewBackup.swift */,
 				2FCFDC082CA1E3E2000ADED7 /* AccountView.swift */,
+				2F10F17A2DCD52AB0089CAAC /* AccountViewBackup.swift */,
 				2FDB04E02C935096003A4EFA /* AppThemeView.swift */,
 				2FED452B2C8238B000972633 /* AppColorView.swift */,
 				2F2845DC2CA5A5BE008012CF /* AppIconView.swift */,
@@ -488,8 +503,9 @@
 			buildActionMask = 2147483647;
 			files = (
 				2F11ABAD2BFFB968000451A4 /* ImageViewer.swift in Sources */,
+				2F10F1772DCD4D780089CAAC /* SessionStore.swift in Sources */,
 				2F26602E2D71064C00E8F56A /* AnimatedButton.swift in Sources */,
-				2FED452E2C823A5000972633 /* SessionStore.swift in Sources */,
+				2FED452E2C823A5000972633 /* SessionStoreBeforeCleanup.swift in Sources */,
 				2F9A49422CA71182006FE6AE /* UserData.swift in Sources */,
 				2F11ABB32BFFB988000451A4 /* SafariView.swift in Sources */,
 				2F55D3832D1A0AF90098411F /* AnimatedBGView.swift in Sources */,
@@ -520,6 +536,8 @@
 				2F11ABAB2BFFB95D000451A4 /* URLButton.swift in Sources */,
 				2F9CC61C2D26F59E00EAAAA4 /* HeaderButton.swift in Sources */,
 				2F62C1D52CCC2BC500915080 /* WeatherManager.swift in Sources */,
+				2F10F1792DCD4ECE0089CAAC /* SessionStoreBeforeRestructure.swift in Sources */,
+				2F10F17F2DCD52CB0089CAAC /* FestivalDetailViewBackup.swift in Sources */,
 				2F0DA97E2BE1305A00979111 /* SettingsView.swift in Sources */,
 				2FD3C1102D3A130200BF5F51 /* MerchantDetailView.swift in Sources */,
 				2F2CAE9F2C874A22005C8E66 /* LoadingCrown.swift in Sources */,
@@ -535,10 +553,12 @@
 				2F481E512C3598B4009BE519 /* ColoredButton.swift in Sources */,
 				2F3494272C8F6205005A4690 /* ComingSoonView.swift in Sources */,
 				2F78CB922D8871EF00C555E8 /* AnimatedMeshView.swift in Sources */,
+				2F10F17B2DCD52B20089CAAC /* AccountViewBackup.swift in Sources */,
 				2F3494252C8F3A9B005A4690 /* DataManager.swift in Sources */,
 				2FB533EC2C24BAD40003FDA7 /* MeshgradientAnimation.swift in Sources */,
 				2F55D3862D1A18850098411F /* FestivalDetailView.swift in Sources */,
 				2F0DA9652BE12EC800979111 /* RenfoApp.swift in Sources */,
+				2F10F17D2DCD52C10089CAAC /* SettingsViewBackup.swift in Sources */,
 				2F8F7F672C94A9E500E3F58F /* ThemeManager.swift in Sources */,
 				2F26603E2D7627A700E8F56A /* TradingCardView.swift in Sources */,
 			);

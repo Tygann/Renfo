@@ -16,18 +16,13 @@ struct SettingsView: View {
     // MARK: - View Body
     var body: some View {
         List {
-            Group {
-                profileHeaderSection
-                appearanceSection
-                otherSettingsSection
-            }
-//            .listRowBackground(Color.gray.opacity(0.2))
+            profileHeaderSection
+            appearanceSection
+            otherSettingsSection
         }
         .navigationTitle("Settings")
         .toolbarTitleDisplayMode(.inline)
         .accentColor(appColorManager.appColor.color)
-//        .scrollContentBackground(.hidden)
-//        .listStyle(PlainListStyle())
         .overlay {
             if showAlert {
                 AlertOverlay(message: alertMessage)
@@ -40,7 +35,7 @@ struct SettingsView: View {
         Section {
             NavigationLink(destination: AccountView()
                             .environmentObject(sessionStore)) {
-                userProfileView(userName: sessionStore.isSignedIn ? sessionStore.userUsername ?? "User" : "Guest")
+                userProfileView(userName: sessionStore.isSignedIn ? sessionStore.userName ?? "User" : "Guest")
             }
         }
     }

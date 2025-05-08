@@ -35,17 +35,10 @@ struct AccountView: View {
                 Button(action: {
                     isEditing.toggle()
                     if isEditing {
-                        newUsername = sessionStore.userUsername ?? ""
+                        newUsername = sessionStore.userName ?? ""
                     }
                 }) {
                     Text(isEditing ? "Cancel" : "Edit")
-                }
-            }
-        }
-        .onChange(of: sessionStore.isSignedIn) { oldValue, newValue in
-            if newValue {
-                Task {
-                    await sessionStore.checkIfSignedIn()
                 }
             }
         }
@@ -77,7 +70,7 @@ struct AccountView: View {
                     .foregroundColor(.gray)
                 
                 if !isEditing {
-                    Text(sessionStore.isSignedIn ? sessionStore.userUsername ?? "User" : "Guest")
+                    Text(sessionStore.isSignedIn ? sessionStore.userName ?? "User" : "Guest")
                         .font(.title)
                         .fontWeight(.bold)
                         .fontDesign(.rounded)
@@ -206,7 +199,9 @@ struct AccountView: View {
             if let userID = sessionStore.userID {
                 do {
                     try await updateUserProfile(userID: userID, field: "username", value: newUsername)
-                    await sessionStore.checkIfSignedIn()
+                    await MainActor.run {
+                        sessionStore.userName = newUsername
+                    }
                     isEditing = false
                     // Add logic to refresh SessionStore/AccountView to reflect changes
                 } catch {
