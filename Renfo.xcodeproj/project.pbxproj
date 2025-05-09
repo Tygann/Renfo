@@ -272,8 +272,6 @@
 				2F9A49412CA7117D006FE6AE /* UserData.swift */,
 				2F26603F2D765F1400E8F56A /* Tag.swift */,
 				2F10F1762DCD4D730089CAAC /* SessionStore.swift */,
-				2F10F1782DCD4EC60089CAAC /* SessionStoreBeforeRestructure.swift */,
-				2FED452D2C823A4E00972633 /* SessionStoreBeforeCleanup.swift */,
 				2F612F082C73AE7B00E96B51 /* Supabase.swift */,
 			);
 			path = Models;
@@ -306,7 +304,6 @@
 			children = (
 				2FFD83002C7E133200BE511C /* FestivalView.swift */,
 				2F55D3852D1A18850098411F /* FestivalDetailView.swift */,
-				2F10F17E2DCD52C60089CAAC /* FestivalDetailViewBackup.swift */,
 				2F9F924E2C9B45990038EF34 /* FestivalEditView.swift */,
 				2F26603D2D7627A300E8F56A /* TradingCardView.swift */,
 				2FB642B62BFBBCD4002E8292 /* MerchantView.swift */,
@@ -314,9 +311,7 @@
 				2FB3A7642C099049005C9397 /* MapView.swift */,
 				2F78CBC92D97445800C555E8 /* MapViewTest.swift */,
 				2F0DA97D2BE1305A00979111 /* SettingsView.swift */,
-				2F10F17C2DCD52BD0089CAAC /* SettingsViewBackup.swift */,
 				2FCFDC082CA1E3E2000ADED7 /* AccountView.swift */,
-				2F10F17A2DCD52AB0089CAAC /* AccountViewBackup.swift */,
 				2FDB04E02C935096003A4EFA /* AppThemeView.swift */,
 				2FED452B2C8238B000972633 /* AppColorView.swift */,
 				2F2845DC2CA5A5BE008012CF /* AppIconView.swift */,
@@ -376,6 +371,11 @@
 				2F78CBCB2D9B26B500C555E8 /* FestivalViewSplitOrig.swift */,
 				2FBF49782DA9588F008B8E22 /* FestivalViewSplit.swift */,
 				2F5B97602DA9A40600334DCA /* FestivalViewBeforeCombine.swift */,
+				2F10F1782DCD4EC60089CAAC /* SessionStoreBeforeRestructure.swift */,
+				2FED452D2C823A4E00972633 /* SessionStoreBeforeCleanup.swift */,
+				2F10F17E2DCD52C60089CAAC /* FestivalDetailViewBackup.swift */,
+				2F10F17C2DCD52BD0089CAAC /* SettingsViewBackup.swift */,
+				2F10F17A2DCD52AB0089CAAC /* AccountViewBackup.swift */,
 			);
 			path = Archive;
 			sourceTree = "<group>";
