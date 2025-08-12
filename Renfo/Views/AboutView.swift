@@ -45,10 +45,16 @@ struct AboutView: View {
             
             // About Description
             Section {
-                Text("Renfo is your ultimate companion for exploring the enchanting world of Renaissance Festivals, designed by a passionate fair goer just like yourself.")
-                    .multilineTextAlignment(.center)
+                HStack {
+                    Spacer()
+                    
+                    Text("Renfo is your ultimate companion for exploring the enchanting world of Renaissance Festivals, designed by a passionate fair goer just like yourself.")
+                        .multilineTextAlignment(.center)
+                    
+                    Spacer()
+                }
             }
-            .listRowInsets(EdgeInsets())
+//            .listRowInsets(EdgeInsets())
             .listRowBackground(Color.clear)
             
             Spacer()
@@ -143,3 +149,4 @@ struct AboutView: View {
         AboutView()
     }
 }
+

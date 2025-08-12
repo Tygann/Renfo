@@ -357,7 +357,7 @@ struct MapViewTest: View {
 
 // MARK: - Preview Provider
 #Preview {
-    ContentView()
-//    MapViewTest()
+//    ContentView()
+    MapViewTest()
         .environmentObject(DataManager())
 }

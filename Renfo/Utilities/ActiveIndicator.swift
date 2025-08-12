@@ -46,6 +46,46 @@ struct ActiveIndicator: View {
     }
 }
 
+struct FestivalStatusLabel: View {
+    let festival: Festival
+    @Environment(\.colorScheme) var colorScheme
+
+    var body: some View {
+        Text(statusText)
+//            .font(.caption)
+//            .fontWeight(.semibold)
+//            .foregroundColor(statusColor)
+//            .padding(.horizontal, 6)
+//            .padding(.vertical, 4)
+//            .background(
+//                Capsule()
+//                    .fill(statusColor.opacity(0.15))
+//            )
+    }
+
+    private var statusText: String {
+        switch festival.festivalStatus {
+        case .active:
+            return "✓"
+        case .upcoming:
+            return "\(festival.daysUntilStart)"
+        case .inactive:
+            return "TBA"
+        }
+    }
+
+    private var statusColor: Color {
+        switch festival.festivalStatus {
+        case .active:
+            return .green
+        case .upcoming:
+            return .blue
+        case .inactive:
+            return .gray
+        }
+    }
+}
+
 //import SwiftUI
 //
 //struct ActiveIndicator: View {

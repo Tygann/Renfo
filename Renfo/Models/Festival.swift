@@ -31,6 +31,8 @@ struct Festival: Decodable, Encodable, Identifiable, Hashable {
     var youtube: String?
     var status: String?
     var modified: Date
+    
+    var festival_dates: [FestivalDate]?
 
     // Include the join data from the festival_tags table.
     var festival_tags: [FestivalTag]?
@@ -168,4 +170,18 @@ struct FestivalTag: Codable, Hashable {
     let festivalID: Int
     let featureID: Int
     let tags: Tag
+}
+
+struct FestivalDate: Identifiable, Codable, Hashable {
+  let id: Int
+  let festivalId: Int
+  let startDate: Date
+  let endDate: Date
+
+  enum CodingKeys: String, CodingKey {
+    case id
+    case festivalId = "festival_id"
+    case startDate  = "start_date"
+    case endDate    = "end_date"
+  }
 }

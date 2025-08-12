@@ -118,15 +118,23 @@ struct ImageButton: View {
                 Image(systemName: systemImage)
             }
         }
+        .matchedTransitionSource(id: "map", in: animation)
         .fullScreenCover(isPresented: $showImageViewer) {
-            SwiftUIImageViewer(imageView: ImageLoader(festival: festival, type: type))
-                .overlay(alignment: .topLeading) {
-                    ColoredButton(systemImage: "xmark", tint: .secondary) {
-                        showImageViewer = false
+            NavigationStack {
+                SwiftUIImageViewer(imageView: ImageLoader(festival: festival, type: type))
+                    .toolbar {
+                        // Close Button
+                        ToolbarItem(placement: .navigationBarLeading) {
+                            Button(role: .close) {
+                                showImageViewer = false
+                            }
+                        }
                     }
-                    .padding(.horizontal)
-                }
-                .navigationTransition(.zoom(sourceID: festival.id, in: animation))
+                    .background(Color(UIColor.systemBackground))
+//                    .presentationBackground(.clear)
+//                    .glassEffect(in: .rect)
+            }
+            .navigationTransition(.zoom(sourceID: "map", in: animation))
         }
     }
 }

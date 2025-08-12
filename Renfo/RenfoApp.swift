@@ -23,6 +23,7 @@ struct RenfoApp: App {
     // MARK: - Scene Builder
     var body: some Scene {
         WindowGroup {
+//            ContentViewTabs()
             ContentView()
                 .environmentObject(sessionStore) // Provide sessionStore to the views
                 .environmentObject(dataManager) // Provide dataManager to the views

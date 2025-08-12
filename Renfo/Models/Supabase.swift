@@ -13,7 +13,13 @@ func fetchFestivals() async throws -> [Festival] {
     let festivals: [Festival] = try await supabase
         .from("festivals")
 //        .select()
-        .select("*, festival_tags(*, tags(*))")
+//        .select("*, festival_tags(*, tags(*))")
+        .select("""
+          *,
+          festival_tags(*, tags(*)),
+          festival_dates(*)
+          """)
+//        .order(column: "name", ascending: true)
         .execute()
         .value
 //    print("Fetched festivals: \(festivals)") // Add this for debugging

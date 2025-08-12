@@ -17,6 +17,7 @@ struct ColoredButton: View {
         }
         .tint(tint)
         .buttonStyle(.bordered)
+//        .buttonStyle(.borderedProminent)
         .buttonBorderShape(.circle)
     }
 }

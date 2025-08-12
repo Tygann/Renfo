@@ -16,8 +16,6 @@ struct FestivalView: View {
     @State private var showActiveIndicator = UserDefaults.standard.bool(forKey: "showActiveIndicator")
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
     @State private var selectedFestival: Festival? = nil
-    @State private var backgroundFestival: Festival? = nil
-    @State private var visibleFestivalIDs: Set<Festival.ID> = []
     
     // Observed Objects
     @ObservedObject private var favoritesManager = FavoritesManager.shared
@@ -33,25 +31,28 @@ struct FestivalView: View {
                 NavigationSplitView(columnVisibility: $columnVisibility) {
                     List(selection: $selectedFestival) {
                         festivalList
-//                        addFestival
+                        addFestival
                     }
-                    .navigationTitle("Festivals")
+//                    .navigationTitle("Festivals")
+//                    .toolbarTitleDisplayMode(.inlineLarge)
                     .toolbar {
+                        // Options Button
+                        ToolbarItem(placement: .primaryAction) {
+                            optionsMenu
+                        }
+                        
+                        ToolbarSpacer(.fixed, placement: .primaryAction)
+                        
                         // Settings Button
-                        ToolbarItem(placement: .navigationBarLeading) {
+                        ToolbarItem(placement: .primaryAction) {
                             Button(action: {
                                 showSettingsView.toggle()
                             }) {
                                 Image(systemName: "person.crop.circle.fill")
                                     .symbolRenderingMode(.palette)
-                                    .foregroundStyle(.primary, .ultraThinMaterial)
+                                    .foregroundStyle(.primary, .clear)
                                     .scaleEffect(1.5)
                             }
-                        }
-                        
-                        // Options Button
-                        ToolbarItem(placement: .navigationBarTrailing) {
-                            optionsMenu
                         }
                     }
                     .toolbar(removing: .sidebarToggle)
@@ -72,7 +73,8 @@ struct FestivalView: View {
 //                            }
 //                        }
 //                    }
-                    .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .automatic), prompt: "Search")
+                    .toolbar(removing: .sidebarToggle)
+                    .searchable(text: $searchText)
 //                    .navigationSplitViewColumnWidth(350)
                     .refreshable {
                         await dataManager.loadFestivals()
@@ -111,10 +113,11 @@ struct FestivalView: View {
                         .foregroundStyle(.secondary)
                     }
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .edgesIgnoringSafeArea(.all)
-                .navigationSplitViewStyle(.balanced)
-                .toolbar(removing: .sidebarToggle)
+//                .frame(maxWidth: .infinity, maxHeight: .infinity)
+//                .edgesIgnoringSafeArea(.all)
+                .ignoresSafeArea(edges: .top)
+//                .navigationSplitViewStyle(.balanced)
+//                .toolbar(removing: .sidebarToggle)
                 .listStyle(.insetGrouped)
             } else {
                 // MARK: iPhone Layout
@@ -124,41 +127,35 @@ struct FestivalView: View {
                         addFestival
                     }
                     .navigationTitle("Festivals")
+                    .toolbarTitleDisplayMode(.inlineLarge)
                     .toolbar {
+                        // Options Button
+                        ToolbarItem(placement: .primaryAction) {
+                            optionsMenu
+                        }
+                        
+                        ToolbarSpacer(.fixed, placement: .primaryAction)
+                        
                         // Settings Button
-                        ToolbarItem(placement: .navigationBarLeading) {
+                        ToolbarItem(placement: .primaryAction) {
                             Button(action: {
                                 showSettingsView.toggle()
                             }) {
                                 Image(systemName: "person.crop.circle.fill")
                                     .symbolRenderingMode(.palette)
-                                    .foregroundStyle(.primary, .ultraThinMaterial)
+                                    .foregroundStyle(.primary, .clear)
                                     .scaleEffect(1.5)
                             }
                         }
-                        
-                        // Options Button
-                        ToolbarItem(placement: .navigationBarTrailing) {
-                            optionsMenu
-                        }
                     }
-                    .scrollContentBackground(.hidden)
-                    .background(
-                        AnimatedMeshView()
-                        
-//                        Group {
-//                            let visible = festivals.filter { visibleFestivalIDs.contains($0.id) }
-//                            if !visible.isEmpty {
-//                                blurredBackground(for: visible)
-//                            } else {
-//                                Color(UIColor.systemBackground)
-//                                    .ignoresSafeArea()
-//                            }
-//                        }
-//                        .animation(.smooth(duration: 0.5), value: visibleFestivalIDs)
-                        .overlay(.ultraThinMaterial)
-                    )
-                    .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .automatic), prompt: "Search")
+//                    .scrollContentBackground(.hidden)
+//                    .background(
+//                        AnimatedMeshView()
+//                        .overlay(.ultraThinMaterial)
+//                    )
+                    .searchable(text: $searchText)
+//                    .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always))
+
                     .refreshable {
                         await dataManager.loadFestivals()
                     }
@@ -290,14 +287,6 @@ struct FestivalView: View {
                 }
             }
         }
-        // whenever this row scrolls into view, update the set of visible IDs (iPhone only)
-        .onAppear {
-            visibleFestivalIDs.insert(festival.id)
-        }
-        .onDisappear {
-            visibleFestivalIDs.remove(festival.id)
-        }
-//        .redacted(reason: dataManager.isLoading ? .placeholder : [])
     }
     
     // Grid View
@@ -305,12 +294,9 @@ struct FestivalView: View {
         ForEach(groupedFestivals.keys.sorted(), id: \.self) { key in
             Section(header: Text(key)) {
                 ScrollView {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 150))]) {
-                        ForEach(groupedFestivals[key] ?? []) { festival in
-                            NavigationLink(destination: FestivalDetailView(festival: festival)) {
-                                gridItem(for: festival)
-//                                gridItemTest(for: festival)
-                            }
+                    ForEach(groupedFestivals[key] ?? []) { festival in
+                        NavigationLink(destination: FestivalDetailView(festival: festival)) {
+                            gridItemCard(for: festival)
                         }
                     }
                 }
@@ -318,6 +304,52 @@ struct FestivalView: View {
                 .listRowInsets(EdgeInsets())
             }
         }
+    }
+    
+    // Festival Grid Item Card
+    private func gridItemCard(for festival: Festival) -> some View {
+        VStack(spacing: 0) {
+            let url = imageURL(for: festival, type: .banner)
+            
+            WebImage(url: url) { image in
+                image.resizable()
+            } placeholder: {
+                Image("trfbg")
+                    .resizable()
+                    .blur(radius: 3)
+            }
+            .resizable()
+            .scaledToFill()
+            .frame(height: 150)
+            .clipped()
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+//            .backgroundExtensionEffect()
+            .overlay(
+                LogoImage(festival: festival)
+                    .padding()
+                    .shadow(radius: 5)
+            )
+            
+            Spacer()
+            
+            HStack {
+                Text(festival.name)
+                    .foregroundColor(.primary)
+                if showActiveIndicator {
+                    Text("•")
+                        .foregroundColor(.primary)
+                    FestivalStatusLabel(festival: festival)
+                        .foregroundColor(.secondary)
+                }
+            }
+            .font(.subheadline)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .minimumScaleFactor(0.5)
+            .lineLimit(1)
+        }
+        .padding(12)
+        .background(Color(UIColor.secondarySystemBackground))
+        .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
     }
     
     // Festival Grid Item
@@ -330,7 +362,6 @@ struct FestivalView: View {
             Text(festival.name)
                 .frame(height: 40)
                 .fontDesign(.rounded)
-//                .bold()
                 .foregroundColor(.primary)
                 .multilineTextAlignment(.center)
                 .minimumScaleFactor(0.5)
@@ -338,57 +369,11 @@ struct FestivalView: View {
         }
         .padding(5)
         .frame(maxWidth: .infinity)
-//        .background(colorScheme == .dark ? Color(UIColor.secondarySystemBackground) : .white)
         .background {
-////            Image("trfbg")
-////                .resizable()
- 
-//            RoundedRectangle(cornerRadius: 10)
-//                .fill(.ultraThinMaterial)
-//                .strokeBorder(.ultraThinMaterial, lineWidth: 2)
-////                .mask(
-////                    LinearGradient(colors: [Color.black,
-////                                           Color.black,
-////                                           Color.black.opacity(0),
-////                                           Color.black.opacity(0)],
-////                                  startPoint: .top,
-////                                  endPoint: .bottom)
-
             RoundedRectangle(cornerRadius: 10)
                 .fill(Color.white.opacity(0.15))
                 .strokeBorder(Color.white.opacity(0.2), lineWidth: 1)
-//                .strokeBorder(Color.white.opacity(0.8), lineWidth: 1)
-//                .fill(.white)
-//                .opacity(0.15)
-//                .shadow(radius: 5)
         }
-
-//        .background(
-//            // Blurred name background
-//            WebImage(url: imageURL(for: festival, type: .banner)) { image in
-//                image.resizable()
-//            } placeholder: {
-//                Image("trfbg")
-//                    .resizable()
-//            }
-//                .overlay {
-//                    // Actual background image
-//                    WebImage(url: imageURL(for: festival, type: .banner)) { image in
-//                        image.resizable()
-//                    } placeholder: {
-//                        Image("trfbg")
-//                            .resizable()
-//                            .blur(radius: 1)
-//                    }
-//                    .clipped()
-//                    .mask(LinearGradient(stops: [.init(color: .white, location: 0),
-//                                                 .init(color: .white, location: 0.4),
-//                                                 .init(color: .clear, location: 0.65),
-//                                                 .init(color: .clear, location: 0.8)],
-//                                         startPoint: .top, endPoint: .bottom))
-//                    .background(.ultraThinMaterial)
-//                }
-//        )
         .overlay(alignment: .topTrailing) {
             if showActiveIndicator {
                 HStack {
@@ -396,65 +381,6 @@ struct FestivalView: View {
                     ActiveIndicator(festival: festival)
                 }
                 .padding(5)
-            }
-        }
-
-    }
-    
-    // Festival Grid Item Test
-    private func gridItemTest(for festival: Festival) -> some View {
-        ZStack {
-            // Background frame and name
-            VStack {
-                LogoImage(festival: festival)
-                    .frame(width: 70, height: 70)
-                    .clipShape(Circle())
-//                Spacer()
-                Text(festival.name)
-                    .frame(height: 40)
-                    .fontDesign(.rounded)
-                //                .bold()
-                    .foregroundColor(.clear)
-                    .multilineTextAlignment(.center)
-                    .minimumScaleFactor(0.1)
-                    .lineLimit(1)
-            }
-            .padding(5)
-            .frame(maxWidth: .infinity)
-            .background(colorScheme == .dark ? Color(UIColor.secondarySystemBackground) : .white)
-            .background(
-                WebImage(url: imageURL(for: festival, type: .banner)) { image in
-                    image.resizable()
-                } placeholder: {
-                    Image("trfbg")
-                        .resizable()
-                }
-            )
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-            
-            VStack {
-                // Foreground image and logo
-                WebImage(url: imageURL(for: festival, type: .banner)) { image in
-                    image.resizable()
-                } placeholder: {
-                    Image("trfbg")
-                        .resizable()
-                }
-                .scaledToFit()
-                .overlay(
-                    LogoImage(festival: festival)
-                        .frame(width: 70, height: 70)
-                        .clipShape(Circle())
-                )
-                .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
-                .padding(.horizontal, 10)
-                .padding(.bottom, 10)
-    //            .offset(y: -5)
-                Text(festival.name)
-                    .foregroundColor(.primary)
-                    .minimumScaleFactor(0.1)
-                    .lineLimit(1)
-                    .padding(.horizontal, 5)
             }
         }
     }
@@ -532,10 +458,8 @@ struct FestivalView: View {
                 }
             }
         } label: {
-            Image(systemName: "ellipsis.circle.fill")
-                .symbolRenderingMode(.palette)
-                .foregroundStyle(.primary, .ultraThinMaterial)
-                .scaleEffect(1.5)
+            Image(systemName: "ellipsis")
+                .bold()
         }
     }
     
@@ -634,7 +558,6 @@ struct FestivalView: View {
             return filteredFestivals.sorted { $0.name < $1.name }
         case .startDate:
             return filteredFestivals.sorted { $0.daysUntilStart < $1.daysUntilStart }
-//            return filteredFestivals.sorted { $0.dateBeginDate ?? Date.distantPast < $1.dateBeginDate ?? Date.distantPast }
         }
     }
     
@@ -669,53 +592,6 @@ struct FestivalView: View {
             """
         )
     }
-//    private func blurredBackground(for festival: Festival) -> some View {
-//        VStack {
-//            WebImage(url: imageURL(for: festival, type: .logo))
-//                .resizable()
-//                .scaledToFit()
-//                .blur(radius: 200)
-////                .opacity(0.4)
-//                .edgesIgnoringSafeArea(.top)
-////                .ignoresSafeArea()
-//      //          .transition(.opacity)
-//            WebImage(url: imageURL(for: festival, type: .logo))
-//                .resizable()
-//                .scaledToFill()
-//                .blur(radius: 200)
-////                .opacity(0.2)
-//                .ignoresSafeArea()
-//      //          .transition(.opacity)
-//        }
-//
-//    }
-    
-    private func blurredBackground(for festivals: [Festival]) -> some View {
-        ZStack {
-            ForEach(festivals) { fest in
-                WebImage(url: imageURL(for: fest, type: .logo))
-                    .resizable()
-//                    .scaledToFit()                  // preserve aspect ratio
-                    .frame(maxWidth: .infinity)     // fill horizontally
-                    .clipped()                      // crop any overflow
-                    .blur(radius: 100)               // blur effect
-                    .opacity(0.5)                   // semi-transparent
-                    .ignoresSafeArea()              // extend behind safe areas
-            }
-        }
-    }
-}
-
-// MARK: - View Extension
-extension View {
-    @ViewBuilder
-    func `if`<Content: View>(_ condition: Bool, transform: (Self) -> Content) -> some View {
-        if condition {
-            transform(self)
-        } else {
-            self
-        }
-    }
 }
 
 // MARK: - Preview Provider
@@ -726,30 +602,3 @@ extension View {
         .environmentObject(ThemeManager())
         .environmentObject(AppColorManager())
 }
-//struct FestivalView_Previews: PreviewProvider {
-//    static var previews: some View {
-//        Group {
-//            // iPhone Preview
-//            FestivalView()
-////                .previewDevice("iPhone 14")
-////                .previewDisplayName("iPhone Preview")
-//                .previewDevice(PreviewDevice(rawValue: "iPhone 16"))
-//                           .previewDisplayName("iPhone")
-//                .environmentObject(DataManager())
-//                .environmentObject(SessionStore())
-//                .environmentObject(ThemeManager())
-//                .environmentObject(AppColorManager())
-//            
-//            // iPad Preview
-//            FestivalView()
-////                .previewDevice("iPad Pro (11-inch) (3rd generation)")
-////                .previewDisplayName("iPad Preview")
-//                .previewDevice(PreviewDevice(rawValue: "iPad Air 5"))
-//                            .previewDisplayName("iPad")
-//                .environmentObject(DataManager())
-//                .environmentObject(SessionStore())
-//                .environmentObject(ThemeManager())
-//                .environmentObject(AppColorManager())
-//        }
-//    }
-//}
