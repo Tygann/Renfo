@@ -1,266 +1,169 @@
+// FestivalViewU.swift
+
 import SwiftUI
 import SDWebImageSwiftUI
 
-// MARK: - Festival View
 struct FestivalView: View {
-    // Environment and State Variables
+    // Bindings from ContentView
+    @Binding var searchText: String
+    @Binding var selectedFestival: Festival?
+
+    // Environment & Managers
     @EnvironmentObject var dataManager: DataManager
-    @Environment(\.colorScheme) var colorScheme
-    @Environment(\.horizontalSizeClass) var horizontalSizeClass
-    @State private var groupOption: GroupOption = GroupOption.loadFromUserDefaults()
-    @State private var sortOption: SortOption = SortOption.loadFromUserDefaults()
-    @State private var searchText = ""
+    @ObservedObject private var favoritesManager = FavoritesManager.shared
+
+    // Local UI State
+    @State private var viewMode: ViewMode = ViewMode.loadFromUserDefaults()
+    @AppStorage("groupOption") private var groupOptionRaw: String = GroupOption.none.rawValue
+    private var groupOption: GroupOption {
+        get { GroupOption(rawValue: groupOptionRaw) ?? .none }
+        set { groupOptionRaw = newValue.rawValue }
+    }
+    @AppStorage("sortOption") private var sortOptionRaw: String = SortOption.name.rawValue
+    private var sortOption: SortOption {
+        get { SortOption(rawValue: sortOptionRaw) ?? .name }
+        set { sortOptionRaw = newValue.rawValue }
+    }
+//    @State private var showActiveIndicator = UserDefaults.standard.bool(forKey: "showActiveIndicator")
+    @AppStorage("showActiveIndicator") private var showActiveIndicator = false
     @State private var showMailView = false
     @State private var showSettingsView = false
-    @State private var viewMode: ViewMode = ViewMode.loadFromUserDefaults()
-    @State private var showActiveIndicator = UserDefaults.standard.bool(forKey: "showActiveIndicator")
-    @State private var columnVisibility: NavigationSplitViewVisibility = .all
-    @State private var selectedFestival: Festival? = nil
-    
-    // Observed Objects
-    @ObservedObject private var favoritesManager = FavoritesManager.shared
-    
-    // Computed Properties
-    private var festivals: [Festival] { dataManager.festivals }
-    
-    // MARK: - View Body
-    var body: some View {
-        Group {
-            if horizontalSizeClass == .regular {
-                // MARK: iPad Layout
-                NavigationSplitView(columnVisibility: $columnVisibility) {
-                    List(selection: $selectedFestival) {
-                        festivalList
-                        addFestival
-                    }
-//                    .navigationTitle("Festivals")
-//                    .toolbarTitleDisplayMode(.inlineLarge)
-                    .toolbar {
-                        // Options Button
-                        ToolbarItem(placement: .primaryAction) {
-                            optionsMenu
-                        }
-                        
-                        ToolbarSpacer(.fixed, placement: .primaryAction)
-                        
-                        // Settings Button
-                        ToolbarItem(placement: .primaryAction) {
-                            Button(action: {
-                                showSettingsView.toggle()
-                            }) {
-                                Image(systemName: "person.crop.circle.fill")
-                                    .symbolRenderingMode(.palette)
-                                    .foregroundStyle(.primary, .clear)
-                                    .scaleEffect(1.5)
-                            }
-                        }
-                    }
-                    .toolbar(removing: .sidebarToggle)
-//                    .scrollContentBackground(.hidden)
-//                    .background(
-//                        Color.black
-//                            .blur(radius: 100)
-//                            .overlay(.ultraThinMaterial)
-//                            .edgesIgnoringSafeArea(.vertical)
-//                    )
-//                    .onChange(of: festival) { _, newFestival in
-//                        // Fetch the average color of the festival logo
-//                        if let url = imageURL(for: festival, type: .logo) {
-//                            averageColorFromURL(url) { color in
-//                                if let color = color {
-//                                    dynamicColor = Color(uiColor: color)
-//                                }
-//                            }
-//                        }
-//                    }
-                    .toolbar(removing: .sidebarToggle)
-                    .searchable(text: $searchText)
-//                    .navigationSplitViewColumnWidth(350)
-                    .refreshable {
-                        await dataManager.loadFestivals()
-                    }
-                    .onChange(of: groupOption) { oldValue, newValue in
-                        newValue.saveToUserDefaults()
-                    }
-                    .onChange(of: showActiveIndicator) { _, newValue in
-                        UserDefaults.standard.set(newValue, forKey: "showActiveIndicator")
-                    }
-                    .sheet(isPresented: $showSettingsView) {
-                        NavigationStack {
-                            SettingsView()
-                                .presentationBackground(.ultraThinMaterial)
-                                .toolbar {
-                                    ToolbarItem(placement: .confirmationAction) {
-                                        // Close Button
-                                        Button("Done") {
-                                            showSettingsView = false
-                                        }
-                                    }
-                                }
-                        }
-                    }
-                    .sheet(isPresented: $showMailView) {
-                        mailMessage
-                    }
-                } detail: {
-                    if let festival = selectedFestival {
-                        FestivalDetailView(festival: festival)
-                    } else {
-                        ContentUnavailableView(
-                            "No Festival Selected",
-                            systemImage: "crown.fill"
-                        )
-                        .foregroundStyle(.secondary)
-                    }
-                }
-//                .frame(maxWidth: .infinity, maxHeight: .infinity)
-//                .edgesIgnoringSafeArea(.all)
-                .ignoresSafeArea(edges: .top)
-//                .navigationSplitViewStyle(.balanced)
-//                .toolbar(removing: .sidebarToggle)
-                .listStyle(.insetGrouped)
-            } else {
-                // MARK: iPhone Layout
-                NavigationStack {
-                    List {
-                        festivalList
-                        addFestival
-                    }
-                    .navigationTitle("Festivals")
-                    .toolbarTitleDisplayMode(.inlineLarge)
-                    .toolbar {
-                        // Options Button
-                        ToolbarItem(placement: .primaryAction) {
-                            optionsMenu
-                        }
-                        
-                        ToolbarSpacer(.fixed, placement: .primaryAction)
-                        
-                        // Settings Button
-                        ToolbarItem(placement: .primaryAction) {
-                            Button(action: {
-                                showSettingsView.toggle()
-                            }) {
-                                Image(systemName: "person.crop.circle.fill")
-                                    .symbolRenderingMode(.palette)
-                                    .foregroundStyle(.primary, .clear)
-                                    .scaleEffect(1.5)
-                            }
-                        }
-                    }
-//                    .scrollContentBackground(.hidden)
-//                    .background(
-//                        AnimatedMeshView()
-//                        .overlay(.ultraThinMaterial)
-//                    )
-                    .searchable(text: $searchText)
-//                    .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always))
+    @State private var showingDetail = false
 
-                    .refreshable {
-                        await dataManager.loadFestivals()
+    @Namespace var animation
+    @Namespace var navigation
+    
+    // Computed Data
+    private var festivals: [Festival] { dataManager.festivals }
+
+    // MARK: - Body
+    var body: some View {
+        NavigationStack {
+            List {
+                if viewMode == .list {
+                    festivalList
+                } else {
+                    festivalGrid
+                }
+
+                // Footer
+                footer
+            }
+            .listStyle(.insetGrouped)
+            .navigationTitle("Festivals")
+            .toolbarTitleDisplayMode(.inlineLarge)
+//            .toolbar { toolbarMenu }
+//            .searchable(text: $searchText)
+
+            .toolbar {
+//                // Search Button
+//                DefaultToolbarItem(kind: .search, placement: .primaryAction)
+//                
+//                ToolbarSpacer(.fixed, placement: .primaryAction)
+//                
+                // Options Button
+                ToolbarItem(placement: .primaryAction) {
+                    optionsMenu
+                }
+                
+                ToolbarSpacer(.fixed, placement: .primaryAction)
+                
+                // Settings Button
+                ToolbarItem(placement: .primaryAction) {
+                    Button(action: {
+                        showSettingsView.toggle()
+                    }) {
+                        Image(systemName: "person.crop.circle.fill")
+                            .symbolRenderingMode(.palette)
+                            .foregroundStyle(.primary, .clear)
+                            .scaleEffect(1.5)
                     }
-                    .onChange(of: groupOption) { oldValue, newValue in
-                        newValue.saveToUserDefaults()
-                    }
-                    .onChange(of: showActiveIndicator) { _, newValue in
-                        UserDefaults.standard.set(newValue, forKey: "showActiveIndicator")
-                    }
-                    .sheet(isPresented: $showSettingsView) {
-                        NavigationStack {
-                            SettingsView()
-                                .presentationBackground(.ultraThinMaterial)
-                                .toolbar {
-                                    ToolbarItem(placement: .confirmationAction) {
-                                        // Close Button
-                                        Button("Done") {
-                                            showSettingsView = false
-                                        }
-                                    }
-                                }
-                        }
-                    }
-                    .sheet(isPresented: $showMailView) {
-                        mailMessage
-                    }
-//                    .overlay {
-//                        if dataManager.isLoading {
-//                            ZStack {
-//                                // Background dimming to cover the entire screen
-//        //                        Color(UIColor.systemBackground)
-//        //                            .edgesIgnoringSafeArea(.all)
-//                                LoadingCrown()
-//                            }
-//                        }
-//                    }
                 }
             }
-        }
-    }
-    
-    // MARK: - View Components
-    // Festival list
-    private var festivalList: some View {
-        switch viewMode {
-        case .list:
-            AnyView(listView)
-        case .grid:
-            AnyView(gridView)
-        }
-    }
-    
-    enum ViewMode: String {
-        case list, grid
-        
-        // Save the current view mode to UserDefaults
-        func saveToUserDefaults() {
-            UserDefaults.standard.set(self.rawValue, forKey: "viewMode")
-        }
-        
-        // Load the view mode from UserDefaults, or return a default value
-        static func loadFromUserDefaults() -> ViewMode {
-            if let rawValue = UserDefaults.standard.string(forKey: "viewMode"),
-               let mode = ViewMode(rawValue: rawValue) {
-                return mode
+            .searchable(text: $searchText, placement: .navigationBarDrawer)
+//            .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always))
+            // OLD
+            // .refreshable { await dataManager.loadFestivals() }
+            // NEW
+            .refreshable {
+                await dataManager.fullRefresh()
             }
-            return .list  // Default to list view if not found
+         
+            .scrollContentBackground(.hidden)
+//            .onChange(of: selectedFestival) { _, newFestival in
+//                showingDetail = newFestival != nil
+//            }
+        }
+//        .sheet(isPresented: $showingDetail) {
+//            if let festival = selectedFestival {
+//                NavigationStack {
+//                    FestivalDetailView(festival: festival)
+//                }
+//            }
+//        }
+        
+        // Settings & Mail sheets
+        .sheet(isPresented: $showSettingsView) {
+            NavigationStack {
+                SettingsView()
+                    .presentationBackground(.ultraThinMaterial)
+                    .toolbar {
+                        ToolbarItem(placement: .automatic) {
+                            // Close Button
+//                            Button("Done") { showSettingsView = false }
+                            Button(role: .close) {
+                                showSettingsView = false
+                            }
+                        }
+                    }
+            }
+        }
+        .sheet(isPresented: $showMailView) {
+            mailMessage
         }
     }
-    
-    // List View
-    private var listView: some View {
-        ForEach(groupedFestivals.keys.sorted(), id: \.self) { key in
+
+    // MARK: – List Mode
+    private var festivalList: some View {
+//        ForEach(groupedFestivals.keys.sorted(), id: \.self) { key in
+        ForEach(sectionKeys, id: \.self) { key in
             Section(header: Text(key)) {
-                ForEach(groupedFestivals[key] ?? []) { festival in
-                    NavigationLink(destination: FestivalDetailView(festival: festival)) {
+                ForEach(groupedFestivals[key]!) { festival in
+                    NavigationLink(destination: FestivalDetailView(festival: festival)
+                        .navigationTransition(.zoom(sourceID: festival.id, in: navigation))
+                        .onTapGesture {
+                            selectedFestival = festival
+                        }
+                    
+                    ) {
                         listItem(for: festival)
+//                            .matchedTransitionSource(id: festival.id, in: navigation)
                     }
+                    .simultaneousGesture(TapGesture().onEnded {
+                        selectedFestival = festival
+                    })
+                    .navigationLinkIndicatorVisibility(.hidden)
+                    .navigationLinkIndicatorVisibility(showActiveIndicator ? .hidden : .visible)
+                    
+//                    Button {
+//                      selectedFestival = festival
+//                      showingDetail = true
+//                    } label: {
+//                        listItem(for: festival)
+//                            .contentShape(Rectangle()) // makes the whole row tappable
+//                    }
+//                    .buttonStyle(.plain) // remove default button styling
+
                     .swipeActions(edge: .trailing) {
                         Button {
                             favoritesManager.toggleFavorite(for: festival.id)
-                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
                         } label: {
-                            if favoritesManager.isFavorite(festivalID: festival.id) {
-                                Label("Unfavorite", systemImage: "star.slash")
-                            } else {
-                                Label("Favorite", systemImage: "star")
-                            }
+                            Label(
+                                favoritesManager.isFavorite(festivalID: festival.id) ? "Unfavorite" : "Favorite",
+                                systemImage: favoritesManager.isFavorite(festivalID: festival.id) ? "star.slash" : "star"
+                            )
                         }
                         .tint(.yellow)
-                    }
-                    
-                    // MARK: iPhone Only Modifiers
-                    .if(horizontalSizeClass == .compact) { view in
-                        view
-                            .listRowBackground(Color.white.opacity(0.15))
-                            .listRowSeparatorTint(Color.white.opacity(0.2))
-                            .overlay {
-                                if showActiveIndicator {
-                                    HStack {
-                                        Spacer()
-                                        ActiveIndicator(festival: festival)
-                                    }
-                                }
-                            }
                     }
                 }
             }
@@ -272,159 +175,93 @@ struct FestivalView: View {
         HStack {
             LogoImage(festival: festival)
                 .frame(width: 40, height: 40)
-                .clipShape(Circle())
+//                .clipShape(Circle())
                 .shadow(radius: 3)
+                .matchedTransitionSource(id: festival.id, in: navigation)
             
             Text(festival.name)
                 .fontDesign(.rounded)
                 .padding(.trailing, showActiveIndicator ? 0.4 : 0)
             
-            // MARK: iPad Only
-            if horizontalSizeClass == .regular {
-                if showActiveIndicator {
-                    Spacer()
-                    ActiveIndicator(festival: festival)
-                }
+            if showActiveIndicator {
+                Spacer()
+//                ActiveIndicator(festival: festival)
+                FestivalStatusCountdown(festival: festival)
             }
         }
     }
-    
-    // Grid View
-    private var gridView: some View {
-        ForEach(groupedFestivals.keys.sorted(), id: \.self) { key in
+
+    // MARK: - Grid Mode
+    private var festivalGrid: some View {
+//        ForEach(groupedFestivals.keys.sorted(), id: \.self) { key in
+        ForEach(sectionKeys, id: \.self) { key in
             Section(header: Text(key)) {
-                ScrollView {
-                    ForEach(groupedFestivals[key] ?? []) { festival in
-                        NavigationLink(destination: FestivalDetailView(festival: festival)) {
-                            gridItemCard(for: festival)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 12) {
+                        ForEach(groupedFestivals[key]!) { fest in
+                            Button {
+                                selectedFestival = fest
+                            } label: {
+                                VStack(spacing: 4) {
+                                    WebImage(url: imageURL(for: fest, type: .banner))
+                                        .resizable()
+                                        .scaledToFill()
+                                        .frame(width: 120, height: 80)
+                                        .clipped()
+                                        .cornerRadius(8)
+
+                                    Text(fest.name)
+                                        .font(.caption)
+                                        .lineLimit(1)
+                                }
+                                .frame(width: 120)
+                            }
                         }
                     }
+                    .padding(.vertical, 4)
                 }
-                .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
             }
         }
     }
-    
-    // Festival Grid Item Card
-    private func gridItemCard(for festival: Festival) -> some View {
-        VStack(spacing: 0) {
-            let url = imageURL(for: festival, type: .banner)
-            
-            WebImage(url: url) { image in
-                image.resizable()
-            } placeholder: {
-                Image("trfbg")
-                    .resizable()
-                    .blur(radius: 3)
-            }
-            .resizable()
-            .scaledToFill()
-            .frame(height: 150)
-            .clipped()
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-//            .backgroundExtensionEffect()
-            .overlay(
-                LogoImage(festival: festival)
-                    .padding()
-                    .shadow(radius: 5)
-            )
-            
-            Spacer()
-            
-            HStack {
-                Text(festival.name)
-                    .foregroundColor(.primary)
-                if showActiveIndicator {
-                    Text("•")
-                        .foregroundColor(.primary)
-                    FestivalStatusLabel(festival: festival)
-                        .foregroundColor(.secondary)
-                }
-            }
-            .font(.subheadline)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .minimumScaleFactor(0.5)
-            .lineLimit(1)
-        }
-        .padding(12)
-        .background(Color(UIColor.secondarySystemBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
-    }
-    
-    // Festival Grid Item
-    private func gridItem(for festival: Festival) -> some View {
-        VStack {
-            LogoImage(festival: festival)
-                .frame(width: 70, height: 70)
-                .clipShape(Circle())
-            
-            Text(festival.name)
-                .frame(height: 40)
-                .fontDesign(.rounded)
-                .foregroundColor(.primary)
-                .multilineTextAlignment(.center)
-                .minimumScaleFactor(0.5)
-                .lineLimit(2)
-        }
-        .padding(5)
-        .frame(maxWidth: .infinity)
-        .background {
-            RoundedRectangle(cornerRadius: 10)
-                .fill(Color.white.opacity(0.15))
-                .strokeBorder(Color.white.opacity(0.2), lineWidth: 1)
-        }
-        .overlay(alignment: .topTrailing) {
-            if showActiveIndicator {
-                HStack {
-                    Spacer()
-                    ActiveIndicator(festival: festival)
-                }
-                .padding(5)
-            }
-        }
-    }
-    
-    // Add Festival Footer
-    private var addFestival: some View {
+
+    // MARK: - Footer
+    private var footer: some View {
         HStack {
             Text("Don't see a festival?")
-            Button(action: {
-                self.showMailView.toggle()
-            }) {
-                Text("Let's add it!")
-                    .foregroundColor(.blue)
-            }
+            Button("Let's add it!") { showMailView = true }
+                .foregroundColor(.blue)
         }
         .frame(maxWidth: .infinity)
         .listRowBackground(Color.clear)
     }
-    
+
     // MARK: - Options Menu
     private var optionsMenu: some View {
         Menu {
-            ControlGroup {
-                Button {
-                    viewMode = .list
-                    viewMode.saveToUserDefaults() // Save the new view mode
-                } label: {
-                    Label("List View", systemImage: "list.bullet")
-                }
-                
-                Button {
-                    viewMode = .grid
-                    viewMode.saveToUserDefaults() // Save the new view mode
-                } label: {
-                    Label("Grid View", systemImage: "square.grid.2x2")
-                }
-            }
+//            ControlGroup {
+//                Button {
+//                    viewMode = .list
+//                    viewMode.saveToUserDefaults() // Save the new view mode
+//                } label: {
+//                    Label("List View", systemImage: "list.bullet")
+//                }
+//                
+//                Button {
+//                    viewMode = .grid
+//                    viewMode.saveToUserDefaults() // Save the new view mode
+//                } label: {
+//                    Label("Grid View", systemImage: "square.grid.2x2")
+//                }
+//            }
             
             Section {
                 // Grouping Options
-                Picker(selection: $groupOption) {
+                Picker(selection: $groupOptionRaw) {
                     ForEach(GroupOption.allCases) { option in
                         Text(option.displayName)
-                            .tag(option)
+                            .tag(option.rawValue)
                     }
                 } label: {
                     Label("Group By", systemImage: "rectangle.grid.1x2")
@@ -433,10 +270,10 @@ struct FestivalView: View {
                 .pickerStyle(.menu)
                 
                 // Sorting Options
-                Picker(selection: $sortOption) {
+                Picker(selection: $sortOptionRaw) {
                     ForEach(SortOption.allCases) { option in
                         Text(option.displayName)
-                            .tag(option)
+                            .tag(option.rawValue)
                     }
                 } label: {
                     Label("Sort By", systemImage: "arrow.up.arrow.down")
@@ -462,8 +299,37 @@ struct FestivalView: View {
                 .bold()
         }
     }
-    
-    // MARK: - Search, Sort, and Group Components
+
+    // MARK: – Mail Compose
+    private var mailMessage: some View {
+        MailView(
+            recipients: ["support@renfo.app"],
+            subject: "Festival Request - Add",
+            body: """
+            Please fill out as many details as possible…
+            """
+        )
+    }
+
+    // MARK: – ViewMode / Group / Sort enums
+    enum ViewMode: String {
+        case list, grid
+        
+        // Save the current view mode to UserDefaults
+        func saveToUserDefaults() {
+            UserDefaults.standard.set(self.rawValue, forKey: "viewMode")
+        }
+        
+        // Load the view mode from UserDefaults, or return a default value
+        static func loadFromUserDefaults() -> ViewMode {
+            if let rawValue = UserDefaults.standard.string(forKey: "viewMode"),
+               let mode = ViewMode(rawValue: rawValue) {
+                return mode
+            }
+            return .list  // Default to list view if not found
+        }
+    }
+
     // Search Filter
     var filteredFestivals: [Festival] {
         if searchText.isEmpty {
@@ -489,23 +355,6 @@ struct FestivalView: View {
             case .favorite: return "Favorite"
             }
         }
-        
-        // UserDefaults key for saving the group option
-        private static let userDefaultsKey = "groupOption"
-            
-        // Save the current group option to UserDefaults
-        func saveToUserDefaults() {
-            UserDefaults.standard.set(self.rawValue, forKey: Self.userDefaultsKey)
-        }
-            
-        // Load the group option from UserDefaults, or return a default value
-        static func loadFromUserDefaults() -> GroupOption {
-            if let rawValue = UserDefaults.standard.string(forKey: userDefaultsKey),
-               let option = GroupOption(rawValue: rawValue) {
-                return option
-            }
-            return .state  // Default value if not found
-        }
     }
     
     private var groupedFestivals: [String: [Festival]] {
@@ -521,6 +370,20 @@ struct FestivalView: View {
         }
     }
     
+    private var sectionKeys: [String] {
+        let keys = Array(groupedFestivals.keys)
+        guard groupOption == .status else {
+            return keys.sorted()
+        }
+        let order: [String: Int] = [
+            FestivalStatus.active.rawValue: 0,
+            FestivalStatus.upcoming.rawValue: 1,
+            FestivalStatus.inactive.rawValue: 2,
+            FestivalStatus.discontinued.rawValue: 3
+        ]
+        return keys.sorted { (order[$0] ?? 99, $0) < (order[$1] ?? 99, $1) }
+    }
+    
     // Festival Sort Options
     enum SortOption: String, CaseIterable, Identifiable {
         case name, startDate
@@ -533,23 +396,6 @@ struct FestivalView: View {
             case .startDate: return "Start Date"
             }
         }
-        
-        // UserDefaults key for saving the sort option
-        private static let userDefaultsKey = "sortOption"
-        
-        // Save the current sort option to UserDefaults
-        func saveToUserDefaults() {
-            UserDefaults.standard.set(self.rawValue, forKey: Self.userDefaultsKey)
-        }
-        
-        // Load the sort option from UserDefaults, or return a default value
-        static func loadFromUserDefaults() -> SortOption {
-            if let rawValue = UserDefaults.standard.string(forKey: userDefaultsKey),
-               let option = SortOption(rawValue: rawValue) {
-                return option
-            }
-            return .name  // Default value if not found
-        }
     }
 
     private var sortedFestivals: [Festival] {
@@ -557,48 +403,46 @@ struct FestivalView: View {
         case .name:
             return filteredFestivals.sorted { $0.name < $1.name }
         case .startDate:
-            return filteredFestivals.sorted { $0.daysUntilStart < $1.daysUntilStart }
+//            return filteredFestivals.sorted { $0.daysUntilStart < $1.daysUntilStart }
+            return filteredFestivals.sorted {
+                let statusOrder: (FestivalStatus) -> Int = {
+                    switch $0 {
+                    case .active: return 0
+                    case .upcoming: return 1
+                    case .inactive: return 2
+                    case .discontinued: return 3
+                    }
+                }
+                let lhsStatus = $0.festivalStatus
+                let rhsStatus = $1.festivalStatus
+                let lhsDate = $0.dateBeginDate ?? Date.distantFuture
+                let rhsDate = $1.dateBeginDate ?? Date.distantFuture
+                let lhsKey = statusOrder(lhsStatus)
+                let rhsKey = statusOrder(rhsStatus)
+                if lhsKey == 2 && rhsKey == 2 {
+                    // For inactive, sort by descending date (most recent first)
+                    return lhsDate > rhsDate
+                } else {
+                    // Otherwise, sort by status order and ascending date
+                    return (lhsKey, lhsDate) < (rhsKey, rhsDate)
+                }
+            }
         }
     }
-    
-    // MARK: - Mail Message
-    private var mailMessage: some View {
-        MailView(
-            recipients: ["support@renfo.app"],
-            subject: "Festival Request - Add",
-            body: """
-            Please fill out as many details as possible, leave other details blank and I'll do my best to look it up.                
-            
-            DETAILS
-            Name: 
-            Start Date: 
-            End Date: 
-            Start Time: 
-            End Time: 
-            Address: 
-            Established Year: 
-
-            RESOURCES
-            Festival Map (URL): 
-            Campground Map (URL): 
-            Tickets (URL): 
-            Lost & Found (URL): 
-            
-            SOCIAL
-            Facebook: 
-            Instagram: 
-            X: 
-            YouTube: 
-            """
-        )
-    }
 }
 
-// MARK: - Preview Provider
+// MARK: – Preview
 #Preview {
-    FestivalView()
-        .environmentObject(DataManager())
-        .environmentObject(SessionStore())
-        .environmentObject(ThemeManager())
-        .environmentObject(AppColorManager())
+    @Previewable @State var searchText = ""
+    @Previewable @State var selectedFestival: Festival? = nil
+
+    FestivalView(
+        searchText: $searchText,
+        selectedFestival: $selectedFestival
+    )
+    .environmentObject(DataManager())
+    .environmentObject(SessionStore())
+    .environmentObject(ThemeManager())
+    .environmentObject(AppColorManager())
 }
+

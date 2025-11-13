@@ -25,6 +25,12 @@ struct RenfoApp: App {
         WindowGroup {
 //            ContentViewTabs()
             ContentView()
+//            ContentView(
+//                        searchText: .constant(""),
+//                                 selectedFestival: .constant(nil)
+////                    searchText: $searchText,
+////                    selectedFestival: $selectedFestival
+//                )
                 .environmentObject(sessionStore) // Provide sessionStore to the views
                 .environmentObject(dataManager) // Provide dataManager to the views
                 .environmentObject(themeManager) // Provide ThemeManager to the entire app

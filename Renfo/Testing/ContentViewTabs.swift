@@ -14,13 +14,13 @@ struct ContentViewTabs: View {
     var body: some View {
         TabView(selection: $selectedTab) {
             Tab("Festivals", systemImage: "crown.fill", value: 0){
-                FestivalView()
+                FestivalViewTabs()
 //                FestivalViewSplitViewOnly()
 //                FestivalView(searchText: $searchText)
             }
 
             Tab("Map", systemImage: "map.fill", value: 1) {
-                MapView()
+                MapViewTabs()
 //                MapView(searchText: $searchText)
             }
 

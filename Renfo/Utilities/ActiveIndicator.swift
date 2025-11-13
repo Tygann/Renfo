@@ -1,5 +1,6 @@
 import SwiftUI
 
+// MARK: - Festival Active Indicator
 struct ActiveIndicator: View {
     @State private var isAnimating = false
     @Environment(\.colorScheme) var colorScheme
@@ -14,7 +15,7 @@ struct ActiveIndicator: View {
             .foregroundColor(festival.festivalStatus == .active ? .green : .red)
             .scaleEffect(festival.festivalStatus == .active ? (isAnimating ? 1.0 : 0.9) : 1.0)
             .overlay(
-                festival.festivalStatus == .upcoming ? Text(festival.daysUntilStart)
+                festival.festivalStatus == .upcoming ? Text("\(String(describing: festival.daysUntilStart))")
                     .font(.system(size: 9))
                     .fontWeight(.heavy)
                     .fontDesign(.rounded)
@@ -42,10 +43,75 @@ struct ActiveIndicator: View {
             return "shield.fill"
         case .inactive:
             return "xmark.shield.fill"
+        case .discontinued:
+            return "xmark.shield.fill" // or "nosign" or "slash.circle" if you prefer
         }
     }
 }
 
+// MARK: - Festival Status Countdown
+struct FestivalStatusCountdown: View {
+    let festival: Festival
+    @Environment(\.colorScheme) var colorScheme
+
+    var body: some View {
+        Group {
+            switch festival.festivalStatus {
+            case .active:
+                Image(systemName: "checkmark.circle.fill")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 24, height: 24)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(.green)
+                    .symbolRenderingMode(.hierarchical)
+                    .symbolColorRenderingMode(.gradient)
+//                    .glassEffect(.regular, in: .circle)
+                
+            case .upcoming:
+                VStack {
+//                    let dayCount = Int(festival.daysUntilStart) ?? 0
+                    Text("\(String(describing: festival.daysUntilStart))")
+                        .font(.headline.weight(.semibold))
+                        .foregroundStyle(.primary.opacity(0.9))
+                    Text(festival.daysUntilStart == 1 ? "day" : "days")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                
+            case .inactive:
+                Image(systemName: "questionmark.circle.fill")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 24, height: 24)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(.secondary)
+//                    .foregroundStyle(.orange)
+                    .symbolRenderingMode(.hierarchical)
+                    .symbolColorRenderingMode(.gradient)
+//                    .glassEffect(.regular, in: .circle)
+                
+            case .discontinued:
+                Image(systemName: "xmark.circle.fill")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 24, height: 24)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(.red)
+                    .symbolRenderingMode(.hierarchical)
+                    .symbolColorRenderingMode(.gradient)
+            }
+        }
+        .frame(minWidth: 34)
+        .fontDesign(.rounded)
+    }
+}
+
+#Preview {
+    FestivalStatusCountdown(festival: Festival.sample)
+}
+
+// MARK: - Festival Status Label
 struct FestivalStatusLabel: View {
     let festival: Festival
     @Environment(\.colorScheme) var colorScheme
@@ -71,6 +137,8 @@ struct FestivalStatusLabel: View {
             return "\(festival.daysUntilStart)"
         case .inactive:
             return "TBA"
+        case .discontinued:
+            return "✕"
         }
     }
 
@@ -82,6 +150,8 @@ struct FestivalStatusLabel: View {
             return .blue
         case .inactive:
             return .gray
+        case .discontinued:
+            return .red
         }
     }
 }
@@ -205,3 +275,4 @@ struct FestivalStatusLabel: View {
 //        }
 //    }
 //}
+

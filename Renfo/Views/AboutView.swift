@@ -12,7 +12,7 @@ struct AboutView: View {
             // Header
             Section {
                 VStack {
-                    Image("RenfoLogo") // Replace "appIcon" with the name of your app's icon asset
+                    Image("RenfoLogo")
                         .resizable()
                         .frame(width: 120, height: 120)
 //                        .foregroundStyle(.purple.gradient)

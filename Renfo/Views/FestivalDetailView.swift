@@ -1,5 +1,6 @@
 import SwiftUI
 import SDWebImageSwiftUI
+import SDWebImage
 
 // MARK: - Festival Detail View
 struct FestivalDetailView: View {
@@ -46,7 +47,9 @@ struct FestivalDetailView: View {
 //                Text("Information").tag(0)
 //                Text("Announcements").tag(1)
 //            }
-//            .pickerStyle(SegmentedPickerStyle())
+//            .pickerStyle(.segmented)
+////            .controlSize(.large)
+////            .glassEffect()
 //            .listRowInsets(EdgeInsets())
 //            .listRowBackground(Color.clear)
 //            .listRowSeparator(.hidden)
@@ -71,7 +74,7 @@ struct FestivalDetailView: View {
 //            ToolbarItem { cardButton }
 //            ToolbarSpacer(.fixed)
 //            ToolbarItem { favoriteButton }
-            ToolbarItem(placement: .topBarLeading) { favoriteButton }
+            ToolbarItem(placement: .topBarTrailing) { favoriteButton }
         }
 //        })
         .toolbarBackground(.hidden, for: .navigationBar)
@@ -133,11 +136,12 @@ struct FestivalDetailView: View {
             LogoImage(festival: festival)
 //                .frame(height: 200)
 //                .frame(height: max(200 - max(scrollOffset - 40, 0), 40))
+//                .navigationTransition(.zoom(sourceID: festival.id, in: navigation))
                 .frame(
                     width: max(200 - scrollOffset, 40),
                     height: max(200 - scrollOffset, 40)
                 )
-                .clipShape(Circle())
+//                .clipShape(Circle())
 //                .clipShape(.rect(corners: .concentric, isUniform: true))
                 .shadow(radius: 4)
             
@@ -166,16 +170,23 @@ struct FestivalDetailView: View {
                     endRadius: max(geometry.size.width, geometry.size.height)
                 )
             }
-            .clipShape(.containerRelative)
-            .glassEffect(in: .containerRelative)
+//            .clipShape(.containerRelative)
+//            .glassEffect(in: .containerRelative)
+            
 //            .clipShape(.rect(corners: .concentric, isUniform: true))
 //            .glassEffect(in: .rect(corners: .concentric, isUniform: true))
+            
+//            .clipShape(RoundedRectangle(cornerRadius: 26))
+//            .glassEffect(.regular, in: .rect(cornerRadius: 26))
+            
+            .glassEffect(.regular, in: .rect(cornerRadius: 1))
+            
 //            .glassEffect(in: .rect)
 //            .clipShape(
 //                UnevenRoundedRectangle(
 //                    topLeadingRadius: 0,
-//                    bottomLeadingRadius: 30,
-//                    bottomTrailingRadius: 30,
+//                    bottomLeadingRadius: 65,
+//                    bottomTrailingRadius: 65,
 //                    topTrailingRadius: 0,
 //                    style: .continuous
 //                )
@@ -237,7 +248,7 @@ struct FestivalDetailView: View {
     private var headerButtons: some View {
         HStack {
             // Call Button
-            Button(action: {
+            Button {
                 if let phoneNumber = festival.phone {
                     let telScheme = "tel://"
                     let formattedNumber = phoneNumber.replacingOccurrences(of: "-", with: "")
@@ -245,38 +256,58 @@ struct FestivalDetailView: View {
                         UIApplication.shared.open(url)
                     }
                 }
-            }) {
-                Image(systemName: "phone.fill")
-                    .foregroundColor(.primary)
+            } label: {
+//                Image(systemName: "phone.fill")
+                Label("Call", systemImage: "phone.fill")
+//                    .foregroundColor(.primary)
 //                    .foregroundStyle(.white)
 //                    .tint(((festival.phone?.isEmpty) != nil) ? .white : .secondary)
 //                    .bold()
+                    .fontWeight(.semibold)
+                    .labelStyle(.iconOnly)
+                    .foregroundColor(.primary)
+                    .imageScale(.large)
+                    .frame(width: 40, height: 40)
             }
-            .padding()
-            .glassEffect(in: .circle)
+//            .padding()
+//            .glassEffect(in: .circle)
+            .buttonStyle(.bordered)
+            .glassEffect(.regular, in: .circle)
+            .clipShape(.circle)
+            .tint(.secondary.opacity(0.8))
 //            .glassEffect(.regular.interactive(), in: .circle)
             .disabled(festival.phone?.isEmpty ?? true)
             
             // Mail Button
-            Button(action: {
+            Button {
                 let email = festival.email
                 let mailto = "mailto:\(String(describing: email))"
                 if let url = URL(string: mailto) {
                     UIApplication.shared.open(url)
                 }
-            }) {
-                Image(systemName: "envelope.fill")
+            } label: {
+//                Image(systemName: "envelope.fill")
+                Label("Mail", systemImage: "envelope.fill")
 //                    .foregroundStyle(.white)
+//                    .foregroundColor(.primary)
+//                    .bold()
+                    .fontWeight(.semibold)
+                    .labelStyle(.iconOnly)
                     .foregroundColor(.primary)
-                    .bold()
+                    .imageScale(.large)
+                    .frame(width: 40, height: 40)
             }
-            .padding()
-            .glassEffect(in: .circle)
+//            .padding()
+//            .glassEffect(in: .circle)
 //            .glassEffect(.regular.interactive(), in: .circle)
+            .buttonStyle(.bordered)
+            .glassEffect(.regular, in: .circle)
+            .clipShape(.circle)
+            .tint(.secondary.opacity(0.8))
             .disabled(festival.email?.isEmpty ?? true)
             
             // Directions Button
-            Button(action: {
+            Button {
                 if let latitude = festival.latitude, let longitude = festival.longitude {
                     let url = URL(string: "http://maps.apple.com/?q=\(latitude),\(longitude)")!
                     if UIApplication.shared.canOpenURL(url) {
@@ -287,29 +318,49 @@ struct FestivalDetailView: View {
                 } else {
                     print("Coordinates not found.")
                 }
-            }) {
-                Image(systemName: "arrow.triangle.turn.up.right.circle.fill")
+            } label: {
+//                Image(systemName: "arrow.triangle.turn.up.right.circle.fill")
+                Label("Directions", systemImage: "arrow.triangle.turn.up.right.circle.fill")
 //                    .foregroundStyle(.white)
-                    .foregroundColor(.primary)
+//                    .foregroundColor(.primary)
 //                    .bold()
+                    .fontWeight(.semibold)
+                    .labelStyle(.iconOnly)
+                    .foregroundColor(.primary)
+                    .imageScale(.large)
+                    .frame(width: 40, height: 40)
             }
-            .padding()
-            .glassEffect(in: .circle)
+//            .padding()
+//            .glassEffect(in: .circle)
+            .buttonStyle(.bordered)
+            .glassEffect(.regular, in: .circle)
+            .clipShape(.circle)
+            .tint(.secondary.opacity(0.8))
             
             // Website Button
-            Button(action: {
+            Button {
                 let website = festival.website
                 if let url = URL(string: website!) {
                     UIApplication.shared.open(url)
                 }
-            }) {
-                Image(systemName: "safari.fill")
+            } label: {
+//                Image(systemName: "safari.fill")
+                Label("Website", systemImage: "safari.fill")
 //                    .foregroundStyle(.white)
-                    .foregroundColor(.primary)
+//                    .foregroundColor(.primary)
 //                    .bold()
+                    .fontWeight(.semibold)
+                    .labelStyle(.iconOnly)
+                    .foregroundColor(.primary)
+                    .imageScale(.large)
+                    .frame(width: 40, height: 40)
             }
-            .padding()
-            .glassEffect(in: .circle)
+//            .padding()
+//            .glassEffect(in: .circle)
+            .buttonStyle(.bordered)
+            .glassEffect(.regular, in: .circle)
+            .clipShape(.circle)
+            .tint(.secondary.opacity(0.8))
             .disabled(festival.website?.isEmpty ?? true)
         }
 //        .labelReservedIconWidth(50)
@@ -423,6 +474,7 @@ struct FestivalDetailView: View {
 //        )
         .listRowBackground(Color.white.opacity(0.15))
         .listRowSeparatorTint(Color.white.opacity(0.2))
+//        .glassEffect(.regular, in: .rect(cornerRadius: 12))
     }
     
     //  MARK: - Weather Section
@@ -462,6 +514,7 @@ struct FestivalDetailView: View {
                                 } icon: {
                                     Image(systemName: dayForecast.symbol)
                                         .symbolRenderingMode(.multicolor) // Multicolor for forecast icons
+                                    
                                 }
                             }
                         }
@@ -678,6 +731,8 @@ struct FestivalDetailView: View {
                     UIImpactFeedbackGenerator(style: .light).impactOccurred()
                 }
             
+            Spacer()
+            
             if let establishedYear = festival.established {
                 HStack {
                     Spacer()
@@ -691,6 +746,8 @@ struct FestivalDetailView: View {
                 .foregroundStyle(.secondary)
                 .fontWeight(.bold)
             }
+            
+            Spacer()
             
             Image(systemName:"pencil")
                 .foregroundStyle(.primary)
@@ -833,23 +890,35 @@ struct FestivalDetailView: View {
         .navigationTransition(.zoom(sourceID: "card", in: animation))
     }
 
-    // MARK: - Function to check image availability
-    private func checkImageAvailability() {
-        // Check if the map image exists
-        if let mapURL = imageURL(for: festival, type: .map) {
-            imageExists(at: mapURL) { exists in
-                DispatchQueue.main.async {
-                    self.hasMapImage = exists
-                }
-            }
-        }
+    // MARK: - Function to check image availability (OLD - remote HEAD only)
+    // private func checkImageAvailability() {
+    //     // Check if the map image exists
+    //     if let mapURL = imageURL(for: festival, type: .map) {
+    //         imageExists(at: mapURL) { exists in
+    //             DispatchQueue.main.async {
+    //                 self.hasMapImage = exists
+    //             }
+    //         }
+    //     }
+    //
+    //     // Check if the camp image exists
+    //     if let campURL = imageURL(for: festival, type: .camp) {
+    //         imageExists(at: campURL) { exists in
+    //             DispatchQueue.main.async {
+    //                 self.hasCampImage = exists
+    //             }
+    //         }
+    //     }
+    // }
 
-        // Check if the camp image exists
-        if let campURL = imageURL(for: festival, type: .camp) {
-            imageExists(at: campURL) { exists in
-                DispatchQueue.main.async {
-                    self.hasCampImage = exists
-                }
+    // MARK: - Function to check image availability (NEW v3 - delegate to ImageManager; local truth, optional ensure)
+    private func checkImageAvailability() {
+        Task {
+            // If you want to avoid any fetching here, set ensureIfMissing: false
+            let availability = await ImageStore.mapAvailability(for: festival, ensureIfMissing: true)
+            await MainActor.run {
+                self.hasMapImage = availability.map
+                self.hasCampImage = availability.camp
             }
         }
     }
@@ -897,3 +966,4 @@ struct FestivalDetailView: View {
     }
     
 }
+

@@ -4,21 +4,25 @@ import StoreKit
 
 // MARK: - Settings View
 struct SettingsView: View {
-    // EnvironmentObject for session management
     @EnvironmentObject var sessionStore: SessionStore
     @EnvironmentObject var appColorManager: AppColorManager
     @Environment(\.colorScheme) private var scheme
     @Environment(\.requestReview) private var requestReview
     
+    @AppStorage("defaultView") private var defaultView: Int = 0 // 0=Unified, 1=Tabs
+    
     @State private var alertMessage: String = ""
     @State private var showAlert = false
+    @State private var hideDiscontinuedFestivals: Bool = false
 
     // MARK: - View Body
     var body: some View {
         List {
             profileHeaderSection
             appearanceSection
+//            discontinuedSection
             otherSettingsSection
+            aboutSection
         }
         .navigationTitle("Settings")
         .toolbarTitleDisplayMode(.inline)
@@ -63,30 +67,86 @@ struct SettingsView: View {
     // MARK: - Appearance Settings Section
     private var appearanceSection: some View {
         Section(header: Text("Appearance")) {
-            
             NavigationLink(destination: ThemeChangeView()) {
-                Label("App Theme", systemImage: "paintbrush.pointed")
+                Label("App Theme", systemImage: "paintbrush")
             }
 
             NavigationLink(destination: AppColorView()) {
                 Label("App Color", systemImage: "paintpalette")
             }
             
-            NavigationLink(destination: AppIconView()) {
-                Label("App Icon", systemImage: "app")
+//            NavigationLink(destination: AppIconView()) {
+//                Label("App Icon", systemImage: "app")
+//            }
+            
+            // Default Tab Selection
+            Label {
+                Picker("Default View", selection: $defaultView) {
+                    Text("Unified").tag(0)
+                    Text("Tabs").tag(1)
+                }
+            } icon: {
+                Image(systemName: "platter.2.filled.iphone.landscape")
             }
         }
     }
-        
+    
+    // MARK: - Discontinued Section
+    private var discontinuedSection: some View {
+        Section(
+//            header: Text("Discontinued Festivals"),
+            footer: Text("Hide discontinued festivals from the map.")
+        ) {
+            Label {
+                Toggle("Hide Discontinued Festivals", isOn: $hideDiscontinuedFestivals)
+            } icon: {
+                Image(systemName: "eye.slash")
+            }
+        }
+    }
+    
     // MARK: - Other Settings Section
     private var otherSettingsSection: some View {
-        Section(header: Text("Other")) {
-            NavigationLink(destination: AboutView()) {
-                Label("About", systemImage: "info.circle")
-            }
-            
+//        Section(header: Text("Other")) {
+        Section {
             NavigationLink(destination: WishKitView()) {
                 Label("Feature Requests", systemImage: "lightbulb.max")
+            }
+            
+            // Clear Image Cache Button
+            Button(action: {
+                clearImageCache()
+                
+                if showAlert == false {
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    
+                    withAnimation(.snappy) {
+                        alertMessage = "Image cache cleared successfully."
+                        showAlert = true
+                    }
+                    
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                        withAnimation(.snappy) {
+                            showAlert = false
+                        }
+                    }
+                }
+            }) {
+                Label {
+                    Text("Clear Image Cache")
+                        .foregroundColor(.primary)
+                } icon: {
+                    Image(systemName: "exclamationmark.arrow.trianglehead.2.clockwise.rotate.90")
+                }
+            }
+        }
+    }
+    
+    // MARK: - About Section
+    private var aboutSection: some View {
+        Section {
+            NavigationLink(destination: AboutView()) {
+                Label("About", systemImage: "info.circle")
             }
             
             // Rate App Button
@@ -121,33 +181,6 @@ struct SettingsView: View {
                         .foregroundColor(.primary)
                 } icon: {
                     Image(systemName: "square.and.arrow.up")
-                }
-            }
-            
-            // Clear Image Cache Button
-            Button(action: {
-                clearImageCache()
-                
-                if showAlert == false {
-                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                    
-                    withAnimation(.snappy) {
-                        alertMessage = "Image cache cleared successfully."
-                        showAlert = true
-                    }
-                    
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-                        withAnimation(.snappy) {
-                            showAlert = false
-                        }
-                    }
-                }
-            }) {
-                Label {
-                    Text("Clear Image Cache")
-                        .foregroundColor(.primary)
-                } icon: {
-                    Image(systemName: "exclamationmark.arrow.trianglehead.2.clockwise.rotate.90")
                 }
             }
         }

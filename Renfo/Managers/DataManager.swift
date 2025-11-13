@@ -1,43 +1,48 @@
 import SwiftUI
 import Combine
+import Foundation
 
 // MARK: - Festival Data Manager
-class DataManager: ObservableObject {
+@MainActor
+final class DataManager: ObservableObject {
     @Published var festivals: [Festival] = []
     @Published var isLoading: Bool = true
-    
-    private let festivalCacheKey = "cachedFestivals"
 
-    init() {
-        // Try loading cached festivals first
-        loadCachedFestivals()
-        
-        // Then try loading from Supabase
-        Task {
-            await loadFestivals()
+    private let festivalStore: FestivalStore
+    private let fetchFestivalsRemote: () async throws -> [Festival]
+    private let prefetchImages: ([Festival]) async -> Void
+
+    init(
+        festivalStore: FestivalStore = FestivalStore(),
+        fetchFestivalsRemote: @escaping () async throws -> [Festival] = { try await fetchFestivals() },
+        prefetchImages: @escaping ([Festival]) async -> Void = { await ImageStore.prefetchAll(for: $0) }
+    ) {
+        self.festivalStore = festivalStore
+        self.fetchFestivalsRemote = fetchFestivalsRemote
+        self.prefetchImages = prefetchImages
+
+        loadLocal()
+        Task { await loadFestivals() }
+    }
+
+    private func loadLocal() {
+        let loaded = festivalStore.load()
+        if !loaded.isEmpty {
+            self.festivals = loaded
+            self.isLoading = false
         }
     }
-    
-    // MARK: - Load Cached Festivals from UserDefaults
-    private func loadCachedFestivals() {
-        if let cachedData = UserDefaults.standard.data(forKey: festivalCacheKey) {
-            do {
-                let cachedFestivals = try JSONDecoder().decode([Festival].self, from: cachedData)
-                self.festivals = cachedFestivals
-            } catch {
-                print("Failed to load cached festivals: \(error)")
+
+    private func merge(local: [Festival], remote: [Festival]) -> [Festival] {
+        var byID = Dictionary(uniqueKeysWithValues: local.map { ($0.id, $0) })
+        for r in remote {
+            if let l = byID[r.id] {
+                if r.modified > l.modified { byID[r.id] = r }
+            } else {
+                byID[r.id] = r
             }
         }
-    }
-    
-    // MARK: - Cache Festivals to UserDefaults
-    private func cacheFestivals(_ festivals: [Festival]) {
-        do {
-            let encodedData = try JSONEncoder().encode(festivals)
-            UserDefaults.standard.set(encodedData, forKey: festivalCacheKey)
-        } catch {
-            print("Failed to cache festivals: \(error)")
-        }
+        return Array(byID.values)
     }
 
     // MARK: - Load Festivals from Supabase
@@ -45,40 +50,31 @@ class DataManager: ObservableObject {
     func loadFestivals() async {
         isLoading = true
         do {
-            let fetchedFestivals = try await fetchFestivals()
-            self.festivals = fetchedFestivals
-            cacheFestivals(fetchedFestivals)  // Cache the fetched festivals
+            let fetchedFestivals = try await fetchFestivalsRemote()
+            let merged = merge(local: self.festivals, remote: fetchedFestivals)
+            self.festivals = merged
+            festivalStore.save(merged)
             isLoading = false
+            Task.detached { await self.prefetchImages(merged) }
         } catch {
             print("Failed to fetch festivals: \(error)")
             isLoading = false
         }
     }
+
+    // MARK: - Full Refresh (NEW)
+    @MainActor
+    func fullRefresh() async {
+        isLoading = true
+        do {
+            let fetchedFestivals = try await fetchFestivalsRemote()
+            self.festivals = fetchedFestivals
+            festivalStore.save(fetchedFestivals)
+            isLoading = false
+            Task.detached { await self.prefetchImages(fetchedFestivals) }
+        } catch {
+            print("Full refresh failed: \(error)")
+            isLoading = false
+        }
+    }
 }
-
-
-//import SwiftUI
-//import Combine
-//
-//// MARK: - Festival Data Manager
-//class DataManager: ObservableObject {
-//    @Published var festivals: [Festival] = []
-//    @Published var isLoading: Bool = true
-//
-//    init() {
-//        Task {
-//            await loadFestivals()
-//        }
-//    }
-//
-//    @MainActor
-//    func loadFestivals() async {
-//        do {
-//            festivals = try await fetchFestivals()
-//            isLoading = false
-//        } catch {
-//            print("Failed to fetch festivals: \(error)")
-//            isLoading = false
-//        }
-//    }
-//}

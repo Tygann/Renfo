@@ -67,28 +67,52 @@ struct Festival: Decodable, Encodable, Identifiable, Hashable {
     }
     
     // Computed property to determine the festival's status
+//    var festivalStatus: FestivalStatus {
+//        guard let dateBegin = dateBeginDate, let dateEnd = dateEndDate else { return .inactive }
+//        let currentDate = Date()
+//
+//        if currentDate >= dateBegin && currentDate <= dateEnd {
+//            return .active
+//        } else if currentDate < dateBegin {
+//            return .upcoming
+//        } else {
+//            return .inactive
+//        }
+//    }
     var festivalStatus: FestivalStatus {
+        if discontinued ?? false { return .discontinued }
         guard let dateBegin = dateBeginDate, let dateEnd = dateEndDate else { return .inactive }
-        let currentDate = Date()
-
-        if currentDate >= dateBegin && currentDate <= dateEnd {
-            return .active
-        } else if currentDate < dateBegin {
-            return .upcoming
-        } else {
-            return .inactive
-        }
+        let now = Date()
+        if now >= dateBegin && now <= dateEnd { return .active }
+        if now < dateBegin { return .upcoming }
+        return .inactive
     }
     
     // Computed property to determine number of days until festival starts
-    var daysUntilStart: String {
-        guard let dateBegin = dateBeginDate else { return "" }
-        let currentDate = Date()
-
-        let daysUntilStart = Calendar.current.dateComponents([.day], from: currentDate, to: dateBegin).day ?? 0
-        
-        return "\(daysUntilStart)"
+//    var daysUntilStart: String {
+//        guard let dateBegin = dateBeginDate else { return "" }
+//        let calendar = Calendar.current
+//        let startOfToday = calendar.startOfDay(for: Date())
+//        let startOfBegin = calendar.startOfDay(for: dateBegin)
+//        let days = calendar.dateComponents([.day], from: startOfToday, to: startOfBegin).day ?? 0
+//        return "\(days)"
+//    }
+    var daysUntilStart: Int {
+        guard let dateBegin = dateBeginDate else { return 0 }
+        let calendar = Calendar.current
+        let startOfToday = calendar.startOfDay(for: Date())
+        let startOfBegin = calendar.startOfDay(for: dateBegin)
+        return calendar.dateComponents([.day], from: startOfToday, to: startOfBegin).day ?? 0
     }
+    
+//    var daysUntilStart: String {
+//        guard let dateBegin = dateBeginDate else { return "" }
+//        let currentDate = Date()
+//
+//        let daysUntilStart = Calendar.current.dateComponents([.day], from: currentDate, to: dateBegin).day ?? 0
+//        
+//        return "\(daysUntilStart)"
+//    }
 }
 
 // MARK: - Sample Festival
@@ -120,7 +144,7 @@ extension Festival {
             longitude: -95.83062,
             phone: "1234567890",
             email: "info@texrenfest.com",
-            dateBegin: "2025-10-11", // Ensure format matches expected input.
+            dateBegin: "2025-10-26", // Ensure format matches expected input.
             dateEnd: "2025-12-01", // Ensure format matches expected input.
             timeBegin: "09:00:00", // Ensure format matches expected input.
             timeEnd: "20:00:00", // Ensure format matches expected input.
@@ -145,10 +169,10 @@ extension Festival {
 
 // MARK: - Festival Enumerations
 enum FestivalStatus: String {
-    case active = " Active"
-    case upcoming = " Upcoming"
+    case active = "Active"
+    case upcoming = "Upcoming"
     case inactive = "Inactive"
-
+    case discontinued = "Discontinued"
 }
 
 // MARK: - Helper Functions

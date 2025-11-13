@@ -1,320 +1,134 @@
+// MapView.swift
+
 import SwiftUI
-import SDWebImageSwiftUI
 import MapKit
 
 // MARK: - Map View
 struct MapView: View {
-    // Environment and State Variables
+    // Bindings from ContentView
+    @Binding var searchText: String
+    @Binding var selectedFestival: Festival?
+
+    // Environment & Managers
     @EnvironmentObject var dataManager: DataManager
-    @Environment(\.horizontalSizeClass) var horizontalSizeClass
-    @StateObject private var locationManager = LocationManager()
-    @State private var position = MapCameraPosition.automatic
-    @State private var isHybridStyle = false
-    @State private var selectedFestival: Festival?
-    @State private var isSheetPresented = false
-    @State private var isCenteredOnUser = false
-    @State private var searchText = ""
-//    @Binding var searchText: String
-    @State private var showFullDetails = false
-    @State private var scrollOffset: CGFloat = 0
-    @State private var detent: PresentationDetent = .height(200)
-    
-    // Observed Objects
     @ObservedObject private var favoritesManager = FavoritesManager.shared
     
-    // Computed Properties
-    private var festivals: [Festival] { dataManager.festivals }
+    // Local UI State
+    @StateObject private var locationManager = LocationManager()
+    @State private var mapPosition = MapCameraPosition.automatic
+    @State private var isCenteredOnUser = false
+    @State private var isHybridStyle = false
+
+    // Computed Data
     private var filteredFestivals: [Festival] {
-        searchText.isEmpty ? festivals : festivals.filter { $0.name.localizedCaseInsensitiveContains(searchText) }
-    }
-
-    // MARK: - View Body
-    var body: some View {
-        NavigationStack {
-            map
-                .searchable(text: $searchText)
-                .searchToolbarBehavior(.minimize)
-                .searchPresentationToolbarBehavior(.avoidHidingContent)
-                .toolbar {
-//                    // Settings Button
-//                    ToolbarItem(placement: .primaryAction) {
-//                        Button(action: {
-////                        showSettingsView.toggle()
-//                        }) {
-//                            Image(systemName: "person.crop.circle.fill")
-//                                .symbolRenderingMode(.palette)
-//                                .foregroundStyle(.primary, .clear)
-//                                .scaleEffect(1.5)
-//                        }
-//                    }
-                    
-//                    ToolbarItem(placement: .bottomBar){
-//                        Button("Search"){}
-//                    }
-                    
-                    ToolbarSpacer(.flexible, placement: .bottomBar)
-                    
-                    // Search Button
-                    DefaultToolbarItem(kind: .search, placement: .bottomBar)
-                }
-//                .ignoresSafeArea(edges: .all)
-                .ignoresSafeArea(.keyboard)
-                .sheet(isPresented: $isSheetPresented) {
-                    if let festival = selectedFestival {
-                        NavigationStack {
-                            Group {
-                                if showFullDetails {
-                                    FestivalDetailView(festival: festival)
-                                } else {
-                                    festivalPreview(festival: festival)
-                                }
-                            }
-                            .toolbar {
-                                ToolbarItem(placement: .navigationBarLeading) {
-                                    // Close Button
-                                    Button(role: .close) {
-                                        selectedFestival = nil
-                                        detent = .height(200)
-                                        showFullDetails = false
-                                    }
-                                }
-                            }
-                        }
-//                        .presentationBackground(.clear)
-                        .presentationBackgroundInteraction(.enabled)
-                        .presentationDetents([.height(200), .large], selection: $detent)
-//                        // MARK: iPad Only Modifiers
-//                        .if(horizontalSizeClass == .regular) { view in
-//                            view
-//                                .presentationDetents([.height(316), .large], selection: $detent)
-//                        }
-//
-//                        // MARK: iPhone Only Modifiers
-//                        .if(horizontalSizeClass != .regular) { view in
-//                            view
-//                                .presentationDetents([.height(194), .large], selection: $detent)
-//                        }
-                        
-                        .onChange(of: detent) { oldValue, newValue in
-                            withAnimation {
-                                if newValue == .large {
-                                    // Show or hide UI as you need
-                                    showFullDetails = true
-                                } else {
-                                    showFullDetails = false
-                                }
-                            }
-                        }
-//                        .presentationDetents([.fraction(0.99)])
-//                        .presentationDetents([.height(194), .medium, .large])
-
-//                        .presentationDetents([.height(194), .large])
-//                        .presentationStyle(.pageSheet)
-//                        .presentationDetents([.medium])
-//                        .presentationSizing(.form)
-                    }
-                    
-                }
-                .onChange(of: position) { _, newPosition in
-                    // Update isCenteredOnUser when the camera position changes
-                    updateIsCenteredOnUser()
-                }
-                .onChange(of: selectedFestival) { oldFestival, newFestival in
-                    isSheetPresented = newFestival != nil
-                }
-//                .overlay(alignment: .topTrailing) {
-                .safeAreaBar(edge: .top, alignment: .trailing) {
-                    VStack {
-                        // Settings Button
-                        Button(action: {
-//                        showSettingsView.toggle()
-                        }) {
-                            Image(systemName: "person.crop.circle.fill")
-                        }
-                        .symbolRenderingMode(.palette)
-                        .foregroundStyle(.primary, .clear)
-                        .font(.largeTitle)
-                        .padding(.vertical, 2)
-                        .padding(.horizontal, 2)
-//                        .buttonStyle(.glass)
-                        .glassEffect(.regular.interactive(), in: .circle)
-
-                        // Map buttons
-                        mapButtons
-                    }
-                    .padding()
-                }
-//                .backgroundExtensionEffect()
+        if searchText.isEmpty { return dataManager.festivals }
+        return dataManager.festivals.filter {
+            $0.name.localizedCaseInsensitiveContains(searchText)
         }
     }
     
-    // MARK: - Map Components
-    private var map: some View {
-        Map(position: $position, selection: $selectedFestival) {
-            // ForEach to iterate through filtered festivals and place markers
-            ForEach(filteredFestivals) { festival in
-                if let latitude = festival.latitude, let longitude = festival.longitude {
-                    Marker(festival.name, systemImage: "crown.fill", coordinate: CLLocationCoordinate2D(latitude: latitude, longitude: longitude))
-                        .tag(festival)
-                        .tint(festival.festivalStatus == .active ? .green : .red)
-//                        .tint(favoritesManager.isFavorite(festivalID: festival.id) ? .yellow : (festival.festivalStatus == "Active" ? .green : .red))
+    @AppStorage("defaultView") private var defaultView: Int = 0
+    
+    // MARK: - Body
+    var body: some View {
+        Map(position: $mapPosition, selection: $selectedFestival) {
+            ForEach(filteredFestivals) { fest in
+                if let lat = fest.latitude, let lon = fest.longitude {
+                    Marker(fest.name,
+//                           systemImage: "crown.fill",
+                           systemImage: favoritesManager.isFavorite(festivalID: fest.id) ? "heart.fill" : "crown.fill",
+                           coordinate: .init(latitude: lat, longitude: lon)
+                    )
+                    .tag(fest)
+                    .tint(fest.festivalStatus == .active ? .green : .red)
                 }
             }
             UserAnnotation()
                 .mapItemDetailSelectionAccessory(.callout)
         }
-        .mapFeatureSelectionAccessory(.callout)
+//        .if(defaultView == 1) { view in
+//            view.toolbar {
+//                // Search Button
+//                DefaultToolbarItem(kind: .search, placement: .bottomBar)
+//            }
+//        }
+        .searchable(text: $searchText)
         .mapStyle(isHybridStyle ? .hybrid(elevation: .realistic) : .standard)
         .mapControls {
             MapCompass()
             MapPitchToggle()
-//            MapUserLocationButton()
         }
-    }
+        .overlay(alignment: .topTrailing) {
+            VStack(spacing: 8) {
+                Button {
+                    isHybridStyle.toggle()
+                } label: {
+                    Image(systemName: isHybridStyle ? "globe.americas.fill" : "square.2.layers.3d.fill")
+                        .frame(width: 44, height: 44)
+                }
 
-    // MARK: - Map Style & Location Buttons
-    private var mapButtons: some View {
-        VStack {
-            // Map Style Button
-            Button("Map Style", systemImage: isHybridStyle ? "globe.americas.fill" : "square.2.layers.3d.fill") {
-                isHybridStyle.toggle()
-            }
-            .frame(width: 46, height: 46)
-            
-            // Location Button
-            Button("Location", systemImage: isCenteredOnUser ? "location.fill" : "location") {
-                withAnimation {
-                    if isCenteredOnUser {
-                        position = .automatic
-                    } else {
-                        centerOnUserLocation()
+                Button {
+                    withAnimation {
+                        if isCenteredOnUser {
+                            mapPosition = .automatic
+                        } else {
+                            centerOnUser()
+                        }
+                        selectedFestival = nil
                     }
-                    selectedFestival = nil
+                } label: {
+                    Image(systemName: isCenteredOnUser ? "location.fill" : "location")
+                        .frame(width: 44, height: 44)
                 }
             }
-            .frame(width: 46, height: 46)
+            .glassEffect()
+            .padding(.top, 15)
+            .padding(.trailing, 10)
         }
-        .glassEffect(.regular.interactive())
-        .labelStyle(.iconOnly)
-        .font(.title3)
-        .foregroundStyle(Color.primary)
-        .symbolRenderingMode(.hierarchical)
-    }
-    
-    // MARK: - Festival Preview Sheet
-    private func festivalPreview(festival: Festival) -> some View {
-//        VStack {
-//            Spacer()
-            VStack {
-                LogoImage(festival: festival)
-                    .frame(width: 150, height: 150)
-                    .clipShape(Circle())
-
-                Text(festival.name)
-                    .foregroundColor(.white)
-                    .fontDesign(.rounded)
-                    .font(.title3)
-                    .fontWeight(.bold)
-                    .padding(.horizontal)
-                    .minimumScaleFactor(0.5) // Allows text to scale down
-                    .lineLimit(1) // Ensures text stays on one line
-            }
-            .padding()
-            .frame(maxWidth: .infinity)
-            .frame(maxHeight: .infinity)
-            .ignoresSafeArea(edges: .top)
-//            .frame(maxWidth: horizontalSizeClass == .compact ? .infinity : 400)
-//            .frame(height: 200)
-
-       
-//            .background(.ultraThinMaterial)
-//            .glassEffect(in: .rect)
-//            .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
-//            .shadow(color: Color.black.opacity(0.2), radius: 20)
-//            .overlay(
-//                RoundedRectangle(cornerRadius: 10, style: .continuous)
-//                    .stroke(.ultraThinMaterial, lineWidth: 1)
-//            )
-//            .toolbar {
-//                Button("close", systemImage: "xmark") {
-//                    selectedFestival = nil
-//                }
+        .onChange(of: mapPosition) { _, newMapPosition in
+//            withAnimation {
+                updateCenteredOnUser()
 //            }
-//            .overlay(alignment: .topLeading) {
-//                // Close Button
-//
-//                Button(action: {
-//                    selectedFestival = nil
-//                }) {
-//                    Image(systemName: "xmark")
-////                            .font(.system(size: 15, weight: .bold))
-//                        .bold()
-////                            .foregroundStyle(.secondary)
-//                        .tint(.secondary)
-////                            .padding(.vertical, 5)
-//                        .padding()
+        }
+//        .onChange(of: selectedFestival) { _, newFestival in
+//            if newFestival != nil {
+//                withAnimation(.smooth(duration: 0.1)) {
+//                  centerOnFestival(newFestival)
 //                }
-//                .glassEffect(in: .circle)
-//                .padding(10)
-//            }
-//            .overlay(alignment: .topTrailing) {
-//                // Learn More Button
-//                Button(action: {
-//                    isSheetPresented = true
-//                }) {
-//                    Image(systemName: "info")
-////                        .font(.system(size: 15, weight: .bold))
-//                        .bold()
-////                        .foregroundStyle(.blue)
-//                        .tint(.blue)
-////                        .padding(.vertical, 5)
-//                        .padding()
-//                }
-//                .glassEffect(in: .circle)
-//                .padding(10)
 //            }
 //        }
-//        .padding()
-    }
-    
-    // MARK: - Center on User Location
-    private func centerOnUserLocation() {
-        if let userLocation = locationManager.userLocation {
-            withAnimation {
-                position = .region(MKCoordinateRegion(
-//                    center: userLocation,
-                    center: userLocation.coordinate, // Use .coordinate to get CLLocationCoordinate2D
-                    span: MKCoordinateSpan(latitudeDelta: 5, longitudeDelta: 5)
-                ))
-                isCenteredOnUser = true
+        .onChange(of: selectedFestival) { oldFestival, newFestival in
+            if let festival = newFestival {
+                centerOnFestival(festival) // Only call when a festival is selected
             }
         }
     }
+
+    // MARK: - Map Position Functions
+    private func centerOnUser() {
+        guard let loc = locationManager.userLocation else { return }
+        withAnimation {
+            mapPosition = .region(.init(center: loc.coordinate, span: .init(latitudeDelta: 5, longitudeDelta: 5)))
+            isCenteredOnUser = true
+        }
+    }
+
+    private func updateCenteredOnUser() {
+        guard let loc = locationManager.userLocation else { return }
+        let region = MKCoordinateRegion(center: loc.coordinate, span: .init(latitudeDelta: 5, longitudeDelta: 5))
+        withAnimation {
+            isCenteredOnUser = (mapPosition == .region(region))
+        }
+    }
     
-    // MARK: - Center on Selected Festival
-    private func selectFestival(_ festival: Festival) {
-        selectedFestival = festival
+    private func centerOnFestival(_ festival: Festival) {
+//        selectedFestival = festival
         if let latitude = festival.latitude, let longitude = festival.longitude {
             withAnimation {
-                position = .region(MKCoordinateRegion(
+                mapPosition = .region(MKCoordinateRegion(
                     center: CLLocationCoordinate2D(latitude: latitude, longitude: longitude),
                     span: MKCoordinateSpan(latitudeDelta: 0.05, longitudeDelta: 0.05)
                 ))
-            }
-        }
-    }
-    
-    // MARK: - Check Map Location
-    private func updateIsCenteredOnUser() {
-        if let userLocation = locationManager.userLocation {
-            if position == .region(MKCoordinateRegion(
-//                center: userLocation,
-                center: userLocation.coordinate,
-                span: MKCoordinateSpan(latitudeDelta: 5, longitudeDelta: 5)
-            )) {
-                isCenteredOnUser = true
-            } else {
-                isCenteredOnUser = false
             }
         }
     }
@@ -322,8 +136,15 @@ struct MapView: View {
 
 // MARK: - Preview Provider
 #Preview {
-//    @Previewable @State var searchText = ""
-    MapView()
-//    MapView(searchText: $searchText)
-        .environmentObject(DataManager())
+    @Previewable @State var searchText = ""
+    @Previewable @State var selectedFestival: Festival? = nil
+
+    MapView(
+        searchText: $searchText,
+        selectedFestival: $selectedFestival
+    )
+    .environmentObject(DataManager())
+    .environmentObject(SessionStore())
+    .environmentObject(ThemeManager())
+    .environmentObject(AppColorManager())
 }

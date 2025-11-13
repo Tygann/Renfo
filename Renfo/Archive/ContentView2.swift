@@ -13,7 +13,7 @@ struct ContentView2: View {
     // MARK: - View Body
     var body: some View {
         Group {
-            MapView()
+            MapViewTabs()
                 .sheet(isPresented: $isSheetPresented) {
                     FestivalView2()
 //                        .presentationDetents([.height(75), .medium, .large])
