@@ -88,12 +88,18 @@ struct FestivalView: View {
             .refreshable {
                 await dataManager.fullRefresh()
             }
-         
+            .navigationDestination(item: $selectedFestival) { festival in
+                FestivalDetailView(festival: festival)
+                    .navigationTransition(.zoom(sourceID: festival.id, in: navigation))
+            }
+            
             .scrollContentBackground(.hidden)
 //            .onChange(of: selectedFestival) { _, newFestival in
 //                showingDetail = newFestival != nil
 //            }
+            
         }
+        
 //        .sheet(isPresented: $showingDetail) {
 //            if let festival = selectedFestival {
 //                NavigationStack {
@@ -101,6 +107,8 @@ struct FestivalView: View {
 //                }
 //            }
 //        }
+        
+      
         
         // Settings & Mail sheets
         .sheet(isPresented: $showSettingsView) {
@@ -129,19 +137,25 @@ struct FestivalView: View {
         ForEach(sectionKeys, id: \.self) { key in
             Section(header: Text(key)) {
                 ForEach(groupedFestivals[key]!) { festival in
-                    NavigationLink(destination: FestivalDetailView(festival: festival)
-                        .navigationTransition(.zoom(sourceID: festival.id, in: navigation))
-                        .onTapGesture {
-                            selectedFestival = festival
-                        }
-                    
-                    ) {
-                        listItem(for: festival)
-//                            .matchedTransitionSource(id: festival.id, in: navigation)
-                    }
-                    .simultaneousGesture(TapGesture().onEnded {
+//                    NavigationLink(destination: FestivalDetailView(festival: festival)
+//                        .navigationTransition(.zoom(sourceID: festival.id, in: navigation))
+//                        .onTapGesture {
+//                            selectedFestival = festival
+//                        }
+//                    
+//                    ) {
+//                        listItem(for: festival)
+////                            .matchedTransitionSource(id: festival.id, in: navigation)
+//                    }
+                    Button {
                         selectedFestival = festival
-                    })
+                    } label: {
+                        listItem(for: festival)
+                    }
+                    .buttonStyle(.plain)
+//                    .simultaneousGesture(TapGesture().onEnded {
+//                        selectedFestival = festival
+//                    })
                     .navigationLinkIndicatorVisibility(.hidden)
                     .navigationLinkIndicatorVisibility(showActiveIndicator ? .hidden : .visible)
                     
@@ -183,12 +197,15 @@ struct FestivalView: View {
                 .fontDesign(.rounded)
                 .padding(.trailing, showActiveIndicator ? 0.4 : 0)
             
+            Spacer()
+            
             if showActiveIndicator {
-                Spacer()
 //                ActiveIndicator(festival: festival)
                 FestivalStatusCountdown(festival: festival)
             }
         }
+        .contentShape(Rectangle()) // Make the whole row tappable
+
     }
 
     // MARK: - Grid Mode

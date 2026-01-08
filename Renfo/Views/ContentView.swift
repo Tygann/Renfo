@@ -13,9 +13,9 @@ struct ContentView: View {
     @State private var searchText = ""
     @State private var selectedFestival: Festival?
     @State private var isSheetPresented = true
-    @State private var detent: PresentationDetent = .height(130)
+//    @State private var detent: PresentationDetent = .height(130)
     @State private var selectedTab = 0
-    
+
     // MARK: - Body
     var body: some View {
         Group {
@@ -26,34 +26,34 @@ struct ContentView: View {
                     selectedFestival: $selectedFestival
                 )
                 .sheet(isPresented: $isSheetPresented) {
-                    NavigationStack {
+//                    NavigationStack {
                         FestivalView(
                             searchText: $searchText,
                             selectedFestival: $selectedFestival
                         )
-                        .navigationDestination(item: $selectedFestival) { festival in
-                            FestivalDetailView(festival: festival)
-                        }
-                    }
-                    .presentationDetents(
-                        selectedFestival == nil
-                        ? [.height(130), .height(285), .large]
-                        : [.height(285), .large],
-                        selection: $detent
-                    )
-                    .onChange(of: selectedFestival) { _, newValue in
-                        if newValue != nil && detent == .height(130) {
-                            detent = .height(285)
-                        }
-                    }
-                    .presentationBackgroundInteraction(.enabled)
-                    .interactiveDismissDisabled(true)
+//                        .navigationDestination(item: $selectedFestival) { festival in
+//                            FestivalDetailView(festival: festival)
+//                        }
+//                    }
+//                    .presentationDetents(
+//                        selectedFestival == nil
+//                        ? [.height(130), .height(285), .large]
+//                        : [.height(285), .large]
+//                    )
+//                    .onChange(of: selectedFestival) { _, newValue in
+//                        if newValue != nil && detent == .height(130) {
+//                            detent = .height(285)
+//                        }
+//                    }
+//                    .presentationBackgroundInteraction(.enabled)
+//                    .interactiveDismissDisabled(true)
 //                    .onChange(of: selectedFestival) { _, newValue in
 //                        if newValue != nil {
 //                            detent = .large
 //                        }
 //                    }
-                    .presentationDetents([.height(130), .height(285), .large], selection: $detent)
+                    .presentationDetents([.height(101), .height(285), .large])
+//                    .presentationDetents([.height(130), .height(285), .large], selection: $detent)
                     .presentationBackgroundInteraction(.enabled)
                     .interactiveDismissDisabled(true)
                 }

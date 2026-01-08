@@ -190,6 +190,34 @@ func convertStringToTime(timeString: String) -> Date? {
     return timeFormatter.date(from: timeString)
 }
 
+//private enum FestivalFormatters {
+//    static let date: DateFormatter = {
+//        let f = DateFormatter()
+//        f.calendar = Calendar(identifier: .gregorian)
+//        f.locale = Locale(identifier: "en_US_POSIX")
+//        f.timeZone = TimeZone(secondsFromGMT: 0)
+//        f.dateFormat = "yyyy-MM-dd"
+//        return f
+//    }()
+//
+//    static let time: DateFormatter = {
+//        let f = DateFormatter()
+//        f.calendar = Calendar(identifier: .gregorian)
+//        f.locale = Locale(identifier: "en_US_POSIX")
+//        f.timeZone = TimeZone(secondsFromGMT: 0)
+//        f.dateFormat = "HH:mm:ss"
+//        return f
+//    }()
+//}
+//
+//func convertStringToDate(dateString: String) -> Date? {
+//    FestivalFormatters.date.date(from: dateString)
+//}
+//
+//func convertStringToTime(timeString: String) -> Date? {
+//    FestivalFormatters.time.date(from: timeString)
+//}
+
 struct FestivalTag: Codable, Hashable {
     let festivalID: Int
     let featureID: Int

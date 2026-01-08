@@ -7,6 +7,7 @@
   },
   "groups" : [
     {
+      "blur-material" : null,
       "hidden" : true,
       "layers" : [
         {
@@ -51,7 +52,7 @@
     {
       "blend-mode" : "normal",
       "blur-material" : 0.5,
-      "hidden" : false,
+      "hidden" : true,
       "layers" : [
         {
           "blend-mode" : "normal",
@@ -71,10 +72,11 @@
               }
             }
           },
-          "glass" : false,
+          "glass" : true,
           "hidden" : false,
           "image-name" : "RenfoLogo.png",
           "name" : "RenfoLogo",
+          "opacity" : 1,
           "position" : {
             "scale" : 1.15,
             "translation-in-points" : [
@@ -85,14 +87,64 @@
         }
       ],
       "lighting" : "individual",
+      "opacity" : 1,
       "shadow" : {
-        "kind" : "neutral",
-        "opacity" : 1
+        "kind" : "layer-color",
+        "opacity" : 0.5
       },
       "specular" : true,
       "translucency" : {
         "enabled" : true,
-        "value" : 0.65
+        "value" : 0.5
+      }
+    },
+    {
+      "blend-mode" : "normal",
+      "blur-material" : 0.5,
+      "hidden" : false,
+      "layers" : [
+        {
+          "blend-mode" : "normal",
+          "fill" : {
+            "linear-gradient" : [
+              "display-p3:0.85273,0.62085,0.28839,1.00000",
+              "display-p3:0.94474,0.84817,0.46339,1.00000"
+            ],
+            "orientation" : {
+              "start" : {
+                "x" : 0.5,
+                "y" : 1
+              },
+              "stop" : {
+                "x" : 0.5,
+                "y" : 0.3
+              }
+            }
+          },
+          "glass" : true,
+          "hidden" : false,
+          "image-name" : "RenfoLogo.png",
+          "name" : "RenfoLogo",
+          "opacity" : 1,
+          "position" : {
+            "scale" : 1.15,
+            "translation-in-points" : [
+              0,
+              20
+            ]
+          }
+        }
+      ],
+      "lighting" : "individual",
+      "opacity" : 1,
+      "shadow" : {
+        "kind" : "neutral",
+        "opacity" : 0.5
+      },
+      "specular" : true,
+      "translucency" : {
+        "enabled" : true,
+        "value" : 0.5
       }
     }
   ],

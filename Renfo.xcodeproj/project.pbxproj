@@ -267,7 +267,6 @@
 				2F0DA96A2BE12EC900979111 /* Assets.xcassets */,
 				2FB9F87B2EC5254900EEA226 /* AppIcon.icon */,
 				2F0DA9642BE12EC800979111 /* RenfoApp.swift */,
-				2FA631762E4262830018F30D /* ContentView.swift */,
 				2F11ABBC2BFFBB95000451A4 /* Views */,
 				2F0DA9742BE12F0300979111 /* Models */,
 				2FB9F8692EC5127200EEA226 /* Stores */,
@@ -321,6 +320,7 @@
 		2F11ABBC2BFFBB95000451A4 /* Views */ = {
 			isa = PBXGroup;
 			children = (
+				2FA631762E4262830018F30D /* ContentView.swift */,
 				2FA6317A2E4262950018F30D /* FestivalView.swift */,
 				2FA631782E42628E0018F30D /* MapView.swift */,
 				2F55D3852D1A18850098411F /* FestivalDetailView.swift */,
@@ -781,7 +781,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.0;
+				MARKETING_VERSION = 2.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.tyler.Renfo;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -822,7 +822,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.0;
+				MARKETING_VERSION = 2.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.tyler.Renfo;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
