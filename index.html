@@ -6,15 +6,16 @@
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
+    <meta name="color-scheme" content="light dark" />
     <meta
       name="theme-color"
       media="(prefers-color-scheme: light)"
-      content="#f2f2f7"
+      content="#f1f1f1"
     />
     <meta
       name="theme-color"
       media="(prefers-color-scheme: dark)"
-      content="#1c1c1e"
+      content="#343434"
     />
     <meta name="apple-itunes-app" content="app-id=6502414968" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -105,197 +106,204 @@
       </span>
     </button>
 
-    <div id="sidebar">
-      <div id="sidebarHeader">
-        <div id="sidebarGrabber" aria-hidden="true"></div>
-        <div id="brandRow">
-          <div id="brandLeft">
-            <img
-              id="brandLogo"
-              src="/assets/images/renfo-logo.png"
-              alt=""
-              aria-hidden="true"
-            />
+    <div id="mobileSheetHost" aria-hidden="true">
+      <div class="mobileSheetSnap mobileSheetSnap--peek" aria-hidden="true"></div>
+      <div class="mobileSheetSnap mobileSheetSnap--mid" aria-hidden="true"></div>
+      <div class="mobileSheetSnap mobileSheetSnap--full" aria-hidden="true"></div>
+      <div id="mobileSheetTrack" aria-hidden="true"></div>
 
-            <div id="brandTitle">
-              <h1>Renfo</h1>
+      <div id="sidebar">
+        <div id="sidebarHeader">
+          <div id="sidebarGrabber" aria-hidden="true"></div>
+          <div id="brandRow">
+            <div id="brandLeft">
+              <img
+                id="brandLogo"
+                src="/assets/images/renfo-logo.png"
+                alt=""
+                aria-hidden="true"
+              />
+
+              <div id="brandTitle">
+                <h1>Renfo</h1>
+              </div>
+            </div>
+
+            <div id="headerActions">
+              <button
+                id="optionsBtn"
+                type="button"
+                class="iconButton"
+                aria-label="Display grouping and sorting options"
+                title="Options"
+              >
+                <span class="icon" aria-hidden="true">
+                  <i data-lucide="more-horizontal"></i>
+                </span>
+              </button>
+
+              <button
+                id="collapseBtn"
+                class="iconButton"
+                aria-label="Collapse sidebar"
+                title="Collapse"
+              >
+                <span class="icon" aria-hidden="true">
+                  <i data-lucide="panel-left-close"></i>
+                </span>
+              </button>
             </div>
           </div>
 
-          <div id="headerActions">
+          <div id="optionsMenu" hidden>
             <button
-              id="optionsBtn"
-              type="button"
-              class="iconButton"
-              aria-label="Display grouping and sorting options"
-              title="Options"
-            >
-              <span class="icon" aria-hidden="true">
-                <i data-lucide="more-horizontal"></i>
-              </span>
-            </button>
-
-            <button
-              id="collapseBtn"
-              class="iconButton"
-              aria-label="Collapse sidebar"
-              title="Collapse"
-            >
-              <span class="icon" aria-hidden="true">
-                <i data-lucide="panel-left-close"></i>
-              </span>
-            </button>
-          </div>
-        </div>
-
-        <div id="optionsMenu" hidden>
-          <button
-            id="groupMenuRow"
-            class="optionsRow"
-            type="button"
-            aria-label="Group by setting"
-            aria-expanded="false"
-          >
-            <span class="optionsIcon" aria-hidden="true">
-              <i data-lucide="layout-list"></i>
-            </span>
-            <span class="optionsText">
-              <p class="optionsTitle">Group By</p>
-              <p id="groupSummary" class="optionsValue">None</p>
-            </span>
-            <span class="optionsChevron" aria-hidden="true">
-              <i data-lucide="chevron-right"></i>
-            </span>
-          </button>
-          <div id="groupChoices" class="optionsChoices" hidden>
-            <button
-              type="button"
-              class="optionChoice"
-              data-select="group"
-              data-value="none"
-            >
-              None
-            </button>
-            <button
-              type="button"
-              class="optionChoice"
-              data-select="group"
-              data-value="state"
-            >
-              State
-            </button>
-            <button
-              type="button"
-              class="optionChoice"
-              data-select="group"
-              data-value="status"
-            >
-              Status
-            </button>
-          </div>
-
-          <button
-            id="sortMenuRow"
-            class="optionsRow"
-            type="button"
-            aria-label="Sort by setting"
-            aria-expanded="false"
-          >
-            <span class="optionsIcon" aria-hidden="true">
-              <i data-lucide="arrow-up-down"></i>
-            </span>
-            <span class="optionsText">
-              <p class="optionsTitle">Sort By</p>
-              <p id="sortSummary" class="optionsValue">Name</p>
-            </span>
-            <span class="optionsChevron" aria-hidden="true">
-              <i data-lucide="chevron-right"></i>
-            </span>
-          </button>
-          <div id="sortChoices" class="optionsChoices" hidden>
-            <button
-              type="button"
-              class="optionChoice"
-              data-select="sort"
-              data-value="name"
-            >
-              Name
-            </button>
-            <button
-              type="button"
-              class="optionChoice"
-              data-select="sort"
-              data-value="startDate"
-            >
-              Start Date
-            </button>
-          </div>
-
-          <div class="optionsChoices">
-            <button
-              id="daysUntilToggleRow"
+              id="groupMenuRow"
               class="optionsRow"
               type="button"
-              aria-label="Toggle list indicators"
+              aria-label="Group by setting"
+              aria-expanded="false"
             >
-              <span
-                id="daysUntilToggleIcon"
-                class="optionsIcon"
-                aria-hidden="true"
-              >
-                <i data-lucide="eye"></i>
+              <span class="optionsIcon" aria-hidden="true">
+                <i data-lucide="layout-list"></i>
               </span>
               <span class="optionsText">
-                <p id="daysUntilToggleTitle" class="optionsTitle">
-                  Hide Indicator
-                </p>
+                <p class="optionsTitle">Group By</p>
+                <p id="groupSummary" class="optionsValue">None</p>
+              </span>
+              <span class="optionsChevron" aria-hidden="true">
+                <i data-lucide="chevron-right"></i>
               </span>
             </button>
+            <div id="groupChoices" class="optionsChoices" hidden>
+              <button
+                type="button"
+                class="optionChoice"
+                data-select="group"
+                data-value="none"
+              >
+                None
+              </button>
+              <button
+                type="button"
+                class="optionChoice"
+                data-select="group"
+                data-value="state"
+              >
+                State
+              </button>
+              <button
+                type="button"
+                class="optionChoice"
+                data-select="group"
+                data-value="status"
+              >
+                Status
+              </button>
+            </div>
+
+            <button
+              id="sortMenuRow"
+              class="optionsRow"
+              type="button"
+              aria-label="Sort by setting"
+              aria-expanded="false"
+            >
+              <span class="optionsIcon" aria-hidden="true">
+                <i data-lucide="arrow-up-down"></i>
+              </span>
+              <span class="optionsText">
+                <p class="optionsTitle">Sort By</p>
+                <p id="sortSummary" class="optionsValue">Name</p>
+              </span>
+              <span class="optionsChevron" aria-hidden="true">
+                <i data-lucide="chevron-right"></i>
+              </span>
+            </button>
+            <div id="sortChoices" class="optionsChoices" hidden>
+              <button
+                type="button"
+                class="optionChoice"
+                data-select="sort"
+                data-value="name"
+              >
+                Name
+              </button>
+              <button
+                type="button"
+                class="optionChoice"
+                data-select="sort"
+                data-value="startDate"
+              >
+                Start Date
+              </button>
+            </div>
+
+            <div class="optionsChoices">
+              <button
+                id="daysUntilToggleRow"
+                class="optionsRow"
+                type="button"
+                aria-label="Toggle list indicators"
+              >
+                <span
+                  id="daysUntilToggleIcon"
+                  class="optionsIcon"
+                  aria-hidden="true"
+                >
+                  <i data-lucide="eye"></i>
+                </span>
+                <span class="optionsText">
+                  <p id="daysUntilToggleTitle" class="optionsTitle">
+                    Hide Indicator
+                  </p>
+                </span>
+              </button>
+            </div>
+          </div>
+
+          <div id="searchWrap">
+            <span id="searchIcon" aria-hidden="true">
+              <i data-lucide="search"></i>
+            </span>
+            <input
+              id="search"
+              type="search"
+              placeholder="Search"
+              autocomplete="off"
+            />
+            <button
+              id="searchClearBtn"
+              type="button"
+              aria-label="Clear search"
+              title="Clear search"
+              hidden
+            >
+              <i data-lucide="x" aria-hidden="true"></i>
+            </button>
+          </div>
+
+          <div id="controlsRow" hidden>
+            <div class="selectWrap">
+              <div class="label">Group</div>
+              <select id="groupSelect">
+                <option value="none" selected>None</option>
+                <option value="state">State</option>
+                <option value="status">Status</option>
+              </select>
+            </div>
+
+            <div class="selectWrap">
+              <div class="label">Sort</div>
+              <select id="sortSelect">
+                <option value="name" selected>Name</option>
+                <option value="startDate">Start Date</option>
+              </select>
+            </div>
           </div>
         </div>
 
-        <div id="searchWrap">
-          <span id="searchIcon" aria-hidden="true">
-            <i data-lucide="search"></i>
-          </span>
-          <input
-            id="search"
-            type="search"
-            placeholder="Search"
-            autocomplete="off"
-          />
-          <button
-            id="searchClearBtn"
-            type="button"
-            aria-label="Clear search"
-            title="Clear search"
-            hidden
-          >
-            <i data-lucide="x" aria-hidden="true"></i>
-          </button>
-        </div>
-
-        <div id="controlsRow" hidden>
-          <div class="selectWrap">
-            <div class="label">Group</div>
-            <select id="groupSelect">
-              <option value="none" selected>None</option>
-              <option value="state">State</option>
-              <option value="status">Status</option>
-            </select>
-          </div>
-
-          <div class="selectWrap">
-            <div class="label">Sort</div>
-            <select id="sortSelect">
-              <option value="name" selected>Name</option>
-              <option value="startDate">Start Date</option>
-            </select>
-          </div>
-        </div>
+        <div id="list"></div>
       </div>
-
-      <div id="list"></div>
     </div>
 
     <div id="detailSidebar" hidden>

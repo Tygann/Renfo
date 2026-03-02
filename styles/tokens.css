@@ -1,6 +1,7 @@
 :root {
-  --ios-browser-chrome: #f2f2f7;
-  --browser-bottom-inset: 0px;
+  color-scheme: light dark;
+  --app-shell-bg: #f1f1f1;
+  --icon-cutout-fill: var(--app-shell-bg);
   --panel-bg: rgba(255, 255, 255, 0.88);
   --panel-border: rgba(0, 0, 0, 0.08);
   --shadow: 0 12px 28px rgba(0, 0, 0, 0.12);
@@ -19,7 +20,7 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --ios-browser-chrome: #1c1c1e;
+    --app-shell-bg: #343434;
     --panel-bg: rgba(30, 30, 30, 0.78);
     --panel-border: rgba(255, 255, 255, 0.1);
     --shadow: 0 12px 28px rgba(0, 0, 0, 0.45);

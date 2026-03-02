@@ -1,15 +1,14 @@
 html {
   height: 100%;
-  height: -webkit-fill-available;
+  background: var(--app-shell-bg);
 }
 
 body {
   margin: 0;
   min-height: 100%;
   min-height: 100dvh;
-  min-height: -webkit-fill-available;
   overflow: hidden;
-  background: var(--ios-browser-chrome);
+  background: var(--app-shell-bg);
   color: var(--text);
   font-family:
     system-ui,
@@ -31,10 +30,7 @@ body {
 #siteMeta {
   position: fixed;
   right: 132px;
-  bottom: calc(
-    8px +
-      max(env(safe-area-inset-bottom, 0px), var(--browser-bottom-inset, 0px))
-  );
+  bottom: calc(8px + env(safe-area-inset-bottom, 0px));
   z-index: 22;
   display: flex;
   align-items: center;
@@ -95,7 +91,7 @@ body {
   align-items: center;
   justify-content: center;
   padding: calc(12px + env(safe-area-inset-top, 0px)) 12px
-    calc(12px + max(env(safe-area-inset-bottom, 0px), var(--browser-bottom-inset, 0px)));
+    calc(12px + env(safe-area-inset-bottom, 0px));
 }
 
 #aboutBackdrop {
@@ -113,10 +109,7 @@ body {
   width: min(560px, calc(100vw - 24px));
   max-height: min(
     92svh,
-    calc(
-      100svh - 24px -
-        max(env(safe-area-inset-bottom, 0px), var(--browser-bottom-inset, 0px))
-    )
+    calc(100svh - 24px - env(safe-area-inset-bottom, 0px))
   );
   overflow: auto;
   border-radius: 32px;
