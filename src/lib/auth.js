@@ -84,6 +84,27 @@ async function getCurrentSession() {
   return data.session ?? null;
 }
 
+async function getCurrentProfile() {
+  const client = getAuthClient();
+  if (!client) return null;
+
+  const { data: sessionData, error: sessionError } =
+    await client.auth.getSession();
+  if (sessionError) throw sessionError;
+
+  const userId = String(sessionData?.session?.user?.id ?? "").trim();
+  if (!userId) return null;
+
+  const { data, error } = await client
+    .from("profiles")
+    .select("id, username, email, role")
+    .eq("id", userId)
+    .maybeSingle();
+
+  if (error) throw error;
+  return data ?? null;
+}
+
 function onAuthStateChange(callback) {
   const client = getAuthClient();
   if (!client) {
@@ -174,6 +195,7 @@ async function signOut() {
 export {
   ensureProfile,
   getAuthClient,
+  getCurrentProfile,
   getCurrentSession,
   isAuthConfigured,
   onAuthStateChange,

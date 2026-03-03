@@ -808,14 +808,56 @@
         <div id="authSignedInView" hidden>
           <p id="authSignedInEyebrow">Signed in as</p>
           <p id="authUserEmail"></p>
+          <p id="authUserRole" hidden></p>
           <p id="authSignedInDetail">
             Your account is ready. You can now submit festival edit suggestions from
             the detail panel.
           </p>
+          <button id="authReviewOpenBtn" type="button" hidden>
+            Review Edit Suggestions
+          </button>
           <button id="authSignOutBtn" type="button">Sign Out</button>
         </div>
 
         <p id="authStatus" hidden></p>
+      </section>
+    </div>
+
+    <div id="reviewModal" hidden>
+      <button
+        id="reviewBackdrop"
+        type="button"
+        aria-label="Close review dialog"
+      ></button>
+      <section
+        id="reviewDialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="reviewTitle"
+      >
+        <header id="reviewHeader">
+          <p id="reviewTitle">Edit Review</p>
+          <button
+            id="reviewCloseBtn"
+            type="button"
+            aria-label="Close review dialog"
+            title="Close"
+          >
+            <i data-lucide="x" aria-hidden="true"></i>
+          </button>
+        </header>
+
+        <p id="reviewDescription">
+          Review pending festival edit suggestions and decide what gets published.
+        </p>
+
+        <div id="reviewToolbar">
+          <button id="reviewRefreshBtn" type="button">Refresh</button>
+        </div>
+
+        <p id="reviewStatus" hidden></p>
+        <div id="reviewEmptyState" hidden>No pending submissions.</div>
+        <div id="reviewList"></div>
       </section>
     </div>
 

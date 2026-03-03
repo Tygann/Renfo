@@ -3,6 +3,7 @@ const encoder = new TextEncoder();
 const DEFAULT_FESTIVALS_VIEW = "public_festivals_feed";
 const DEFAULT_FESTIVALS_CACHE_TTL_SECONDS = 300;
 const MAX_SUBMISSION_NOTES_LENGTH = 2000;
+const MAX_REVIEW_NOTES_LENGTH = 2000;
 const EDITABLE_FESTIVAL_FIELDS = new Set([
   "address",
   "attendance",
@@ -28,6 +29,7 @@ const EDITABLE_FESTIVAL_FIELDS = new Set([
   "youtube",
   "zip",
 ]);
+const REVIEWER_ROLES = new Set(["editor", "admin"]);
 
 let cachedSigningKeyPromise = null;
 let cachedToken = null;
@@ -334,6 +336,13 @@ function getSupabasePublicApiKey(env) {
   );
 }
 
+function getSupabaseAdminApiKey(env) {
+  return (
+    getEnvString(env, "SUPABASE_SERVICE_ROLE_KEY") ||
+    getEnvString(env, "SUPABASE_SECRET_KEY")
+  );
+}
+
 function getSupabaseApiKey(env) {
   return (
     getEnvString(env, "SUPABASE_API_KEY") ||
@@ -394,6 +403,16 @@ function buildSupabaseUserAuthHeaders(apiKey, accessToken) {
   });
 }
 
+function buildSupabaseAdminHeaders(env) {
+  const adminApiKey = getSupabaseAdminApiKey(env);
+  if (!adminApiKey) {
+    throw new Error(
+      "Missing SUPABASE_SERVICE_ROLE_KEY or SUPABASE_SECRET_KEY for admin review operations.",
+    );
+  }
+  return buildSupabaseRequestHeaders(adminApiKey);
+}
+
 function buildSupabaseRequestHeaders(apiKey) {
   if (!apiKey) {
     throw new Error(
@@ -436,6 +455,70 @@ function buildSupabaseFestivalEditSubmissionUrl(env) {
   url.searchParams.set(
     "select",
     "id,festival_id,submitted_by,status,proposed_changes,submission_notes,created_at,updated_at",
+  );
+  return url.toString();
+}
+
+function buildSupabaseFestivalEditSubmissionsListUrl(env, status, limit = 50) {
+  const url = buildSupabaseTableUrl(env, "festival_edit_submissions");
+  url.searchParams.set(
+    "select",
+    "id,festival_id,submitted_by,status,proposed_changes,submission_notes,review_notes,reviewed_by,reviewed_at,created_at,updated_at",
+  );
+  if (status) {
+    url.searchParams.set("status", `eq.${status}`);
+  }
+  url.searchParams.set("order", "created_at.asc");
+  url.searchParams.set("limit", String(limit));
+  return url.toString();
+}
+
+function buildSupabaseFestivalEditSubmissionByIdUrl(env, submissionId) {
+  const url = buildSupabaseTableUrl(env, "festival_edit_submissions");
+  url.searchParams.set(
+    "select",
+    "id,festival_id,submitted_by,status,proposed_changes,submission_notes,review_notes,reviewed_by,reviewed_at,created_at,updated_at",
+  );
+  url.searchParams.set("id", `eq.${submissionId}`);
+  url.searchParams.set("limit", "1");
+  return url.toString();
+}
+
+function buildSupabaseFestivalByIdUrl(env, festivalId, select = "*") {
+  const url = buildSupabaseTableUrl(env, "festivals");
+  url.searchParams.set("select", select);
+  url.searchParams.set("id", `eq.${festivalId}`);
+  url.searchParams.set("limit", "1");
+  return url.toString();
+}
+
+function buildSupabaseFestivalsByIdsUrl(env, festivalIds) {
+  const url = buildSupabaseTableUrl(env, "festivals");
+  url.searchParams.set("select", "id,name,city,state,stateName");
+  url.searchParams.set("id", `in.(${festivalIds.join(",")})`);
+  return url.toString();
+}
+
+function buildSupabaseProfilesByIdsUrl(env, userIds) {
+  const url = buildSupabaseTableUrl(env, "profiles");
+  url.searchParams.set("select", "id,username,email,role");
+  url.searchParams.set("id", `in.(${userIds.join(",")})`);
+  return url.toString();
+}
+
+function buildSupabaseProfileByIdUrl(env, userId) {
+  const url = buildSupabaseTableUrl(env, "profiles");
+  url.searchParams.set("select", "id,username,email,role");
+  url.searchParams.set("id", `eq.${userId}`);
+  url.searchParams.set("limit", "1");
+  return url.toString();
+}
+
+function buildSupabaseFestivalRevisionLogUrl(env) {
+  const url = buildSupabaseTableUrl(env, "festival_revision_log");
+  url.searchParams.set(
+    "select",
+    "id,festival_id,submission_id,changed_by,previous_values,applied_values,created_at",
   );
   return url.toString();
 }
@@ -541,6 +624,16 @@ function normalizeFestivalStatus(value) {
     discontinued: "Discontinued",
   };
   return canonical[normalized] ?? null;
+}
+
+function normalizeAppRole(value) {
+  return String(value ?? "")
+    .trim()
+    .toLowerCase();
+}
+
+function isReviewerRole(role) {
+  return REVIEWER_ROLES.has(normalizeAppRole(role));
 }
 
 function normalizeFestivalInteger(value, min = 0, max = Number.MAX_SAFE_INTEGER) {
@@ -680,6 +773,264 @@ async function getAuthenticatedSupabaseUser(env, accessToken) {
 
   const payload = await response.json();
   return payload?.id ? payload : null;
+}
+
+async function fetchSupabaseJson(url, options = {}, fallbackErrorLabel = "Supabase request failed") {
+  const response = await fetch(url, options);
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(
+      `${fallbackErrorLabel} with status ${response.status}: ${errorText.slice(0, 500)}`,
+    );
+  }
+
+  if (response.status === 204) return null;
+  return response.json();
+}
+
+async function fetchSupabaseSingle(url, options = {}, fallbackErrorLabel = "Supabase request failed") {
+  const payload = await fetchSupabaseJson(url, options, fallbackErrorLabel);
+  if (Array.isArray(payload)) return payload[0] ?? null;
+  return payload ?? null;
+}
+
+async function getReviewerProfile(env, userId) {
+  if (!userId) return null;
+  return fetchSupabaseSingle(
+    buildSupabaseProfileByIdUrl(env, userId),
+    { headers: buildSupabaseAdminHeaders(env) },
+    "Supabase profile request failed",
+  );
+}
+
+function sanitizeReviewNotes(value) {
+  if (value == null) return null;
+  const normalized = String(value).trim();
+  if (!normalized) return null;
+  return normalized.slice(0, MAX_REVIEW_NOTES_LENGTH);
+}
+
+function getFestivalColumnNameForEditField(fieldName) {
+  if (fieldName === "placeId") return "placeID";
+  return fieldName;
+}
+
+function getFestivalFieldValueForReview(row, fieldName) {
+  const columnName = getFestivalColumnNameForEditField(fieldName);
+  return getRecordValue(row, fieldName, columnName);
+}
+
+function mapProposedChangesToFestivalUpdate(proposedChanges) {
+  const update = {};
+  for (const [fieldName, value] of Object.entries(proposedChanges ?? {})) {
+    update[getFestivalColumnNameForEditField(fieldName)] = value;
+  }
+  update.modified = new Date().toISOString();
+  return update;
+}
+
+function buildPreviousValuesSnapshot(festivalRow, proposedChanges) {
+  const previousValues = {};
+  for (const fieldName of Object.keys(proposedChanges ?? {})) {
+    previousValues[fieldName] = getFestivalFieldValueForReview(
+      festivalRow,
+      fieldName,
+    );
+  }
+  return previousValues;
+}
+
+function formatSubmissionForAdmin(
+  submission,
+  festivalsById,
+  profilesById,
+) {
+  const proposedChanges =
+    submission?.proposed_changes && typeof submission.proposed_changes === "object"
+      ? submission.proposed_changes
+      : {};
+
+  return {
+    id: submission.id,
+    festivalId: submission.festival_id,
+    submittedBy: submission.submitted_by,
+    status: submission.status,
+    proposedChanges,
+    submissionNotes: submission.submission_notes ?? null,
+    reviewNotes: submission.review_notes ?? null,
+    reviewedBy: submission.reviewed_by ?? null,
+    reviewedAt: submission.reviewed_at ?? null,
+    createdAt: submission.created_at ?? null,
+    updatedAt: submission.updated_at ?? null,
+    festival: festivalsById.get(String(submission.festival_id)) ?? null,
+    submitter: profilesById.get(String(submission.submitted_by)) ?? null,
+    reviewer: submission.reviewed_by
+      ? profilesById.get(String(submission.reviewed_by)) ?? null
+      : null,
+  };
+}
+
+async function fetchAdminFestivalEditSubmissions(env, status = "pending", limit = 50) {
+  const submissions = await fetchSupabaseJson(
+    buildSupabaseFestivalEditSubmissionsListUrl(env, status, limit),
+    { headers: buildSupabaseAdminHeaders(env) },
+    "Supabase festival edit submissions request failed",
+  );
+
+  if (!Array.isArray(submissions) || submissions.length === 0) {
+    return [];
+  }
+
+  const festivalIds = [
+    ...new Set(
+      submissions
+        .map((submission) => normalizeFestivalId(submission?.festival_id))
+        .filter((value) => value != null),
+    ),
+  ];
+  const profileIds = [
+    ...new Set(
+      submissions
+        .flatMap((submission) => [submission?.submitted_by, submission?.reviewed_by])
+        .map((value) => String(value ?? "").trim())
+        .filter(Boolean),
+    ),
+  ];
+
+  const [festivals, profiles] = await Promise.all([
+    festivalIds.length > 0
+      ? fetchSupabaseJson(
+          buildSupabaseFestivalsByIdsUrl(env, festivalIds),
+          { headers: buildSupabaseAdminHeaders(env) },
+          "Supabase festivals lookup failed",
+        )
+      : Promise.resolve([]),
+    profileIds.length > 0
+      ? fetchSupabaseJson(
+          buildSupabaseProfilesByIdsUrl(env, profileIds),
+          { headers: buildSupabaseAdminHeaders(env) },
+          "Supabase profiles lookup failed",
+        )
+      : Promise.resolve([]),
+  ]);
+
+  const festivalsById = new Map(
+    (Array.isArray(festivals) ? festivals : []).map((festival) => [
+      String(festival.id),
+      {
+        id: festival.id,
+        name: festival.name ?? null,
+        city: festival.city ?? null,
+        state: festival.state ?? null,
+        stateName: festival.stateName ?? null,
+      },
+    ]),
+  );
+  const profilesById = new Map(
+    (Array.isArray(profiles) ? profiles : []).map((profile) => [
+      String(profile.id),
+      {
+        id: profile.id,
+        username: profile.username ?? null,
+        email: profile.email ?? null,
+        role: profile.role ?? null,
+      },
+    ]),
+  );
+
+  return submissions.map((submission) =>
+    formatSubmissionForAdmin(submission, festivalsById, profilesById),
+  );
+}
+
+async function fetchFestivalEditSubmissionById(env, submissionId) {
+  return fetchSupabaseSingle(
+    buildSupabaseFestivalEditSubmissionByIdUrl(env, submissionId),
+    { headers: buildSupabaseAdminHeaders(env) },
+    "Supabase festival edit submission request failed",
+  );
+}
+
+async function fetchFestivalRecordById(env, festivalId) {
+  return fetchSupabaseSingle(
+    buildSupabaseFestivalByIdUrl(env, festivalId),
+    { headers: buildSupabaseAdminHeaders(env) },
+    "Supabase festival request failed",
+  );
+}
+
+async function updateFestivalEditSubmissionReview(env, submissionId, patch) {
+  const url = buildSupabaseTableUrl(env, "festival_edit_submissions");
+  url.searchParams.set(
+    "select",
+    "id,festival_id,submitted_by,status,proposed_changes,submission_notes,review_notes,reviewed_by,reviewed_at,created_at,updated_at",
+  );
+  url.searchParams.set("id", `eq.${submissionId}`);
+
+  return fetchSupabaseSingle(
+    url.toString(),
+    {
+      method: "PATCH",
+      headers: new Headers({
+        ...Object.fromEntries(buildSupabaseAdminHeaders(env).entries()),
+        "Content-Type": "application/json; charset=utf-8",
+        Prefer: "return=representation",
+      }),
+      body: JSON.stringify(patch),
+    },
+    "Supabase festival edit submission update failed",
+  );
+}
+
+async function applyFestivalUpdate(env, festivalId, patch) {
+  const url = buildSupabaseTableUrl(env, "festivals");
+  url.searchParams.set("select", "id,modified");
+  url.searchParams.set("id", `eq.${festivalId}`);
+
+  return fetchSupabaseSingle(
+    url.toString(),
+    {
+      method: "PATCH",
+      headers: new Headers({
+        ...Object.fromEntries(buildSupabaseAdminHeaders(env).entries()),
+        "Content-Type": "application/json; charset=utf-8",
+        Prefer: "return=representation",
+      }),
+      body: JSON.stringify(patch),
+    },
+    "Supabase festival update failed",
+  );
+}
+
+async function insertFestivalRevisionLog(env, payload) {
+  return fetchSupabaseSingle(
+    buildSupabaseFestivalRevisionLogUrl(env),
+    {
+      method: "POST",
+      headers: new Headers({
+        ...Object.fromEntries(buildSupabaseAdminHeaders(env).entries()),
+        "Content-Type": "application/json; charset=utf-8",
+        Prefer: "return=representation",
+      }),
+      body: JSON.stringify(payload),
+    },
+    "Supabase festival revision log insert failed",
+  );
+}
+
+async function purgeFestivalFeedCache(request) {
+  const cache = caches.default;
+  const requestUrl = new URL(request.url);
+  const candidates = [
+    new URL("/api/festivals", requestUrl.origin).toString(),
+    new URL("/api/festivals/", requestUrl.origin).toString(),
+  ];
+
+  await Promise.all(
+    candidates.map((url) =>
+      cache.delete(new Request(url, { method: "GET" })),
+    ),
+  );
 }
 
 function normalizeFestivalSlugSegment(value) {
@@ -1050,6 +1401,223 @@ async function handleFestivalEditSubmissionRequest(request, env, corsHeaders) {
   }
 }
 
+async function requireReviewer(request, env, corsHeaders) {
+  const accessToken = getBearerToken(request);
+  if (!accessToken) {
+    return {
+      errorResponse: jsonResponse(
+        401,
+        { error: "missing_auth_token" },
+        corsHeaders,
+      ),
+    };
+  }
+
+  const user = await getAuthenticatedSupabaseUser(env, accessToken);
+  if (!user?.id) {
+    return {
+      errorResponse: jsonResponse(
+        401,
+        { error: "invalid_auth_token" },
+        corsHeaders,
+      ),
+    };
+  }
+
+  const reviewerProfile = await getReviewerProfile(env, user.id);
+  if (!isReviewerRole(reviewerProfile?.role)) {
+    return {
+      errorResponse: jsonResponse(
+        403,
+        { error: "reviewer_role_required" },
+        corsHeaders,
+      ),
+    };
+  }
+
+  return { user, reviewerProfile, accessToken, errorResponse: null };
+}
+
+async function handleAdminFestivalEditsListRequest(request, env, corsHeaders) {
+  if (request.method === "OPTIONS") {
+    return new Response(null, { status: 204, headers: corsHeaders });
+  }
+
+  if (request.method !== "GET") {
+    return jsonResponse(405, { error: "method_not_allowed" }, corsHeaders);
+  }
+
+  try {
+    const reviewer = await requireReviewer(request, env, corsHeaders);
+    if (reviewer.errorResponse) return reviewer.errorResponse;
+
+    const url = new URL(request.url);
+    const requestedStatus = String(url.searchParams.get("status") ?? "pending")
+      .trim()
+      .toLowerCase();
+    const allowedStatuses = new Set([
+      "pending",
+      "approved",
+      "rejected",
+      "withdrawn",
+    ]);
+    const status = allowedStatuses.has(requestedStatus)
+      ? requestedStatus
+      : "pending";
+    const rawLimit = Number(url.searchParams.get("limit") ?? "50");
+    const limit = Number.isFinite(rawLimit)
+      ? Math.max(1, Math.min(100, Math.floor(rawLimit)))
+      : 50;
+
+    const submissions = await fetchAdminFestivalEditSubmissions(env, status, limit);
+    return jsonResponse(200, submissions, corsHeaders);
+  } catch (error) {
+    return jsonResponse(
+      500,
+      {
+        error: "admin_festival_edits_error",
+        message: String(error?.message ?? "Unknown error."),
+      },
+      corsHeaders,
+    );
+  }
+}
+
+async function handleAdminFestivalEditReviewRequest(
+  request,
+  env,
+  corsHeaders,
+  ctx,
+  submissionId,
+  decision,
+) {
+  if (request.method === "OPTIONS") {
+    return new Response(null, { status: 204, headers: corsHeaders });
+  }
+
+  if (request.method !== "POST") {
+    return jsonResponse(405, { error: "method_not_allowed" }, corsHeaders);
+  }
+
+  const normalizedDecision =
+    decision === "approve" || decision === "reject" ? decision : "";
+  if (!normalizedDecision) {
+    return jsonResponse(404, { error: "not_found" }, corsHeaders);
+  }
+
+  const body = (await readJsonBody(request)) ?? {};
+  const reviewNotes = sanitizeReviewNotes(body.reviewNotes);
+
+  try {
+    const reviewer = await requireReviewer(request, env, corsHeaders);
+    if (reviewer.errorResponse) return reviewer.errorResponse;
+
+    const submission = await fetchFestivalEditSubmissionById(env, submissionId);
+    if (!submission) {
+      return jsonResponse(
+        404,
+        { error: "submission_not_found" },
+        corsHeaders,
+      );
+    }
+
+    if (String(submission.status ?? "").toLowerCase() !== "pending") {
+      return jsonResponse(
+        409,
+        { error: "submission_not_pending" },
+        corsHeaders,
+      );
+    }
+
+    if (normalizedDecision === "reject") {
+      const rejectedSubmission = await updateFestivalEditSubmissionReview(
+        env,
+        submissionId,
+        {
+          status: "rejected",
+          review_notes: reviewNotes,
+          reviewed_by: reviewer.user.id,
+          reviewed_at: new Date().toISOString(),
+        },
+      );
+      return jsonResponse(
+        200,
+        { decision: "rejected", submission: rejectedSubmission },
+        corsHeaders,
+      );
+    }
+
+    const festival = await fetchFestivalRecordById(env, submission.festival_id);
+    if (!festival) {
+      return jsonResponse(
+        404,
+        { error: "festival_not_found" },
+        corsHeaders,
+      );
+    }
+
+    const proposedChanges =
+      submission.proposed_changes &&
+      typeof submission.proposed_changes === "object" &&
+      !Array.isArray(submission.proposed_changes)
+        ? submission.proposed_changes
+        : null;
+    if (!proposedChanges || Object.keys(proposedChanges).length === 0) {
+      return jsonResponse(
+        400,
+        { error: "empty_proposed_changes" },
+        corsHeaders,
+      );
+    }
+
+    const previousValues = buildPreviousValuesSnapshot(festival, proposedChanges);
+    const appliedValues = Object.fromEntries(
+      Object.entries(proposedChanges).map(([key, value]) => [key, value]),
+    );
+
+    await applyFestivalUpdate(
+      env,
+      submission.festival_id,
+      mapProposedChangesToFestivalUpdate(proposedChanges),
+    );
+
+    await insertFestivalRevisionLog(env, {
+      festival_id: submission.festival_id,
+      submission_id: submission.id,
+      changed_by: reviewer.user.id,
+      previous_values: previousValues,
+      applied_values: appliedValues,
+    });
+
+    const approvedSubmission = await updateFestivalEditSubmissionReview(
+      env,
+      submissionId,
+      {
+        status: "approved",
+        review_notes: reviewNotes,
+        reviewed_by: reviewer.user.id,
+        reviewed_at: new Date().toISOString(),
+      },
+    );
+
+    ctx.waitUntil(purgeFestivalFeedCache(request));
+    return jsonResponse(
+      200,
+      { decision: "approved", submission: approvedSubmission },
+      corsHeaders,
+    );
+  } catch (error) {
+    return jsonResponse(
+      500,
+      {
+        error: "admin_festival_edit_review_error",
+        message: String(error?.message ?? "Unknown error."),
+      },
+      corsHeaders,
+    );
+  }
+}
+
 export default {
   async fetch(request, env, ctx) {
     const corsHeaders = buildCorsHeaders(request, env);
@@ -1074,6 +1642,27 @@ export default {
       url.pathname === "/api/festival-edits/"
     ) {
       return handleFestivalEditSubmissionRequest(request, env, corsHeaders);
+    }
+
+    if (
+      url.pathname === "/api/admin/festival-edits" ||
+      url.pathname === "/api/admin/festival-edits/"
+    ) {
+      return handleAdminFestivalEditsListRequest(request, env, corsHeaders);
+    }
+
+    const adminReviewMatch = url.pathname.match(
+      /^\/api\/admin\/festival-edits\/([^/]+)\/(approve|reject)\/?$/i,
+    );
+    if (adminReviewMatch) {
+      return handleAdminFestivalEditReviewRequest(
+        request,
+        env,
+        corsHeaders,
+        ctx,
+        adminReviewMatch[1],
+        adminReviewMatch[2].toLowerCase(),
+      );
     }
 
     if (request.method === "OPTIONS") {

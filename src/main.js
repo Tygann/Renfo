@@ -22,6 +22,7 @@ import {
 } from "./lib/festival-utils.js";
 import {
   ensureProfile,
+  getCurrentProfile,
   getCurrentSession,
   isAuthConfigured,
   onAuthStateChange,
@@ -475,8 +476,18 @@ const $authForm = document.getElementById("authForm");
 const $authSubmitBtn = document.getElementById("authSubmitBtn");
 const $authHelperText = document.getElementById("authHelperText");
 const $authUserEmail = document.getElementById("authUserEmail");
+const $authUserRole = document.getElementById("authUserRole");
+const $authReviewOpenBtn = document.getElementById("authReviewOpenBtn");
 const $authStatus = document.getElementById("authStatus");
 const $authSignOutBtn = document.getElementById("authSignOutBtn");
+const $reviewModal = document.getElementById("reviewModal");
+const $reviewDialog = document.getElementById("reviewDialog");
+const $reviewBackdrop = document.getElementById("reviewBackdrop");
+const $reviewCloseBtn = document.getElementById("reviewCloseBtn");
+const $reviewRefreshBtn = document.getElementById("reviewRefreshBtn");
+const $reviewStatus = document.getElementById("reviewStatus");
+const $reviewEmptyState = document.getElementById("reviewEmptyState");
+const $reviewList = document.getElementById("reviewList");
 
 // Shared UI/runtime state.
 let selectedFestivalId = null;
@@ -498,11 +509,13 @@ let syncMapChromeForViewport = null;
 let detailHeaderTitleSyncRaf = null;
 let authMode = "signIn";
 let authSession = null;
+let authProfile = null;
 let authBusy = false;
 let selectedFestival = null;
 let detailEditBusy = false;
 let detailEditExpanded = false;
 let detailEditOriginalValues = Object.create(null);
+let reviewBusy = false;
 
 const DETAIL_EDIT_FIELDS = [
   {
@@ -724,6 +737,7 @@ function isAboutModalOpen() {
 function openAboutModal() {
   if (!$aboutModal) return;
   closeAuthModal({ restoreFocus: false });
+  closeReviewModal({ restoreFocus: false });
   closeOptionsMenu();
   $aboutModal.hidden = false;
   document.body.classList.add("about-open");
@@ -743,6 +757,20 @@ function closeAboutModal(options = {}) {
 
 function normalizeEditTextInput(value) {
   return String(value ?? "").trim();
+}
+
+function escapeHtml(value) {
+  return String(value ?? "").replace(
+    /[&<>"']/g,
+    (char) =>
+      ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;",
+      })[char] ?? char,
+  );
 }
 
 function normalizeEditTextareaValue(value) {
@@ -950,6 +978,328 @@ async function submitFestivalEdit(payload) {
   return parsed;
 }
 
+function normalizeRole(value) {
+  return String(value ?? "")
+    .trim()
+    .toLowerCase();
+}
+
+function isReviewerRole(role) {
+  const normalized = normalizeRole(role);
+  return normalized === "editor" || normalized === "admin";
+}
+
+function formatRoleLabel(role) {
+  const normalized = normalizeRole(role);
+  if (!normalized) return "";
+  return normalized.charAt(0).toUpperCase() + normalized.slice(1);
+}
+
+function formatReviewFieldLabel(fieldName) {
+  const labels = {
+    dateBegin: "Start Date",
+    dateEnd: "End Date",
+    timeBegin: "Start Time",
+    timeEnd: "End Time",
+    website: "Website",
+    tickets: "Tickets",
+    email: "Email",
+    phone: "Phone",
+    lostAndFound: "Lost & Found",
+    description: "Description",
+    stateName: "State Name",
+    placeId: "Apple Place ID",
+  };
+  return labels[fieldName] ?? fieldName;
+}
+
+function formatReviewFieldValue(value) {
+  if (value == null || value === "") return "Not provided";
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  return String(value);
+}
+
+function formatReviewTimestamp(value) {
+  const parsed = new Date(String(value ?? ""));
+  if (!Number.isFinite(parsed.getTime())) return "Unknown time";
+  return parsed.toLocaleString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+function isReviewModalOpen() {
+  return Boolean($reviewModal && !$reviewModal.hidden);
+}
+
+function setReviewStatus(message = "", variant = "default") {
+  if (!$reviewStatus) return;
+  const text = String(message ?? "").trim();
+  $reviewStatus.textContent = text;
+  $reviewStatus.hidden = !text;
+  $reviewStatus.classList.toggle("is-error", variant === "error");
+  $reviewStatus.classList.toggle("is-success", variant === "success");
+}
+
+function setReviewBusy(nextBusy) {
+  reviewBusy = Boolean(nextBusy);
+  $reviewRefreshBtn?.toggleAttribute("disabled", reviewBusy);
+  $reviewCloseBtn?.toggleAttribute("disabled", reviewBusy);
+  const actionButtons = $reviewList?.querySelectorAll(
+    ".reviewApproveBtn, .reviewRejectBtn, textarea",
+  );
+  actionButtons?.forEach((element) => {
+    element.toggleAttribute("disabled", reviewBusy);
+  });
+}
+
+async function refreshAuthProfile() {
+  if (!isAuthConfigured() || !authSession?.user) {
+    authProfile = null;
+    return;
+  }
+
+  authProfile = await getCurrentProfile();
+}
+
+async function fetchAdminFestivalEdits() {
+  const accessToken = await getCurrentAccessToken();
+  if (!accessToken) {
+    throw new Error("Sign in again before reviewing edit submissions.");
+  }
+
+  const response = await fetch("/api/admin/festival-edits?status=pending", {
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+    },
+  });
+  const responseText = await response.text();
+  let parsed = null;
+  try {
+    parsed = responseText ? JSON.parse(responseText) : null;
+  } catch (_) {}
+
+  if (!response.ok) {
+    throw new Error(
+      String(
+        parsed?.message ??
+          parsed?.error ??
+          `Review request failed with status ${response.status}.`,
+      ),
+    );
+  }
+
+  return Array.isArray(parsed) ? parsed : [];
+}
+
+async function submitFestivalEditReview(submissionId, decision, reviewNotes = "") {
+  const accessToken = await getCurrentAccessToken();
+  if (!accessToken) {
+    throw new Error("Sign in again before reviewing edit submissions.");
+  }
+
+  const response = await fetch(
+    `/api/admin/festival-edits/${encodeURIComponent(submissionId)}/${encodeURIComponent(decision)}`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json; charset=utf-8",
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify({
+        reviewNotes: normalizeEditTextareaValue(reviewNotes),
+      }),
+    },
+  );
+
+  const responseText = await response.text();
+  let parsed = null;
+  try {
+    parsed = responseText ? JSON.parse(responseText) : null;
+  } catch (_) {}
+
+  if (!response.ok) {
+    throw new Error(
+      String(
+        parsed?.message ??
+          parsed?.error ??
+          `Review action failed with status ${response.status}.`,
+      ),
+    );
+  }
+
+  return parsed;
+}
+
+function renderReviewList(submissions) {
+  if (!$reviewList || !$reviewEmptyState) return;
+  $reviewList.innerHTML = "";
+  $reviewEmptyState.hidden = submissions.length > 0;
+
+  for (const submission of submissions) {
+    const card = document.createElement("section");
+    card.className = "reviewCard";
+    card.dataset.submissionId = String(submission.id ?? "");
+
+    const festivalName = submission?.festival?.name || "Unknown festival";
+    const locationParts = [
+      submission?.festival?.city,
+      submission?.festival?.state,
+    ].filter(Boolean);
+    const submitterLabel =
+      submission?.submitter?.username ||
+      submission?.submitter?.email ||
+      submission?.submittedBy ||
+      "Unknown reviewer";
+
+    const changesMarkup = Object.entries(submission?.proposedChanges ?? {})
+      .map(
+        ([fieldName, value]) => `
+          <div class="reviewField">
+            <span class="reviewFieldLabel">${escapeHtml(formatReviewFieldLabel(fieldName))}</span>
+            <p class="reviewFieldValue">${escapeHtml(formatReviewFieldValue(value))}</p>
+          </div>
+        `,
+      )
+      .join("");
+
+    card.innerHTML = `
+      <div class="reviewCardHeader">
+        <div>
+          <p class="reviewCardTitle">${escapeHtml(festivalName)}</p>
+          <p class="reviewCardMeta">${escapeHtml(locationParts.join(", ") || "Location unavailable")}</p>
+          <p class="reviewCardMeta">Submitted by ${escapeHtml(submitterLabel)}</p>
+        </div>
+        <p class="reviewCardTimestamp">${escapeHtml(formatReviewTimestamp(submission?.createdAt))}</p>
+      </div>
+      <div class="reviewChanges">${changesMarkup}</div>
+      ${
+        submission?.submissionNotes
+          ? `
+            <div class="reviewCardNotes">
+              <span class="reviewCardNotesLabel">Submission Notes</span>
+              <p class="reviewCardNotesText">${escapeHtml(submission.submissionNotes)}</p>
+            </div>
+          `
+          : ""
+      }
+      <div class="reviewCardActions">
+        <textarea
+          aria-label="Review notes for ${festivalName}"
+          maxlength="2000"
+          placeholder="Optional reviewer notes"
+        ></textarea>
+        <div class="reviewActionRow">
+          <button type="button" class="reviewRejectBtn">Reject</button>
+          <button type="button" class="reviewApproveBtn">Approve</button>
+        </div>
+      </div>
+    `;
+
+    const notesField = card.querySelector("textarea");
+    const approveBtn = card.querySelector(".reviewApproveBtn");
+    const rejectBtn = card.querySelector(".reviewRejectBtn");
+
+    approveBtn?.addEventListener("click", async () => {
+      if (reviewBusy) return;
+      setReviewStatus("", "default");
+      setReviewBusy(true);
+      try {
+        await submitFestivalEditReview(
+          submission.id,
+          "approve",
+          notesField?.value ?? "",
+        );
+        setReviewStatus("Submission approved and published.", "success");
+        await loadReviewQueue();
+      } catch (error) {
+        setReviewStatus(String(error?.message ?? "Approval failed."), "error");
+      } finally {
+        setReviewBusy(false);
+      }
+    });
+
+    rejectBtn?.addEventListener("click", async () => {
+      if (reviewBusy) return;
+      setReviewStatus("", "default");
+      setReviewBusy(true);
+      try {
+        await submitFestivalEditReview(
+          submission.id,
+          "reject",
+          notesField?.value ?? "",
+        );
+        setReviewStatus("Submission rejected.", "success");
+        await loadReviewQueue();
+      } catch (error) {
+        setReviewStatus(String(error?.message ?? "Rejection failed."), "error");
+      } finally {
+        setReviewBusy(false);
+      }
+    });
+
+    $reviewList.appendChild(card);
+  }
+}
+
+async function loadReviewQueue() {
+  if (!$reviewList || !$reviewEmptyState) return;
+
+  setReviewBusy(true);
+  if (!$reviewList.childElementCount) {
+    setReviewStatus("Loading pending submissions...", "default");
+  }
+
+  try {
+    const submissions = await fetchAdminFestivalEdits();
+    renderReviewList(submissions);
+    setReviewStatus(
+      submissions.length > 0
+        ? `Loaded ${submissions.length} pending submission${submissions.length === 1 ? "" : "s"}.`
+        : "",
+      submissions.length > 0 ? "success" : "default",
+    );
+  } catch (error) {
+    renderReviewList([]);
+    setReviewStatus(
+      String(error?.message ?? "Unable to load review submissions."),
+      "error",
+    );
+  } finally {
+    setReviewBusy(false);
+  }
+}
+
+function openReviewModal() {
+  if (!$reviewModal) return;
+  if (!isReviewerRole(authProfile?.role)) return;
+  closeAuthModal({ restoreFocus: false });
+  closeAboutModal({ restoreFocus: false });
+  closeOptionsMenu();
+  $reviewModal.hidden = false;
+  document.body.classList.add("review-open");
+  refreshLucideIcons();
+  requestAnimationFrame(() => {
+    $reviewCloseBtn?.focus();
+  });
+  loadReviewQueue().catch((error) => {
+    setReviewStatus(String(error?.message ?? "Unable to load review queue."), "error");
+  });
+}
+
+function closeReviewModal(options = {}) {
+  const { restoreFocus = true } = options;
+  if (!$reviewModal || $reviewModal.hidden) return;
+  $reviewModal.hidden = true;
+  document.body.classList.remove("review-open");
+  if (restoreFocus) {
+    $authReviewOpenBtn?.focus();
+  }
+}
+
 function isAuthModalOpen() {
   return Boolean($authModal && !$authModal.hidden);
 }
@@ -1042,12 +1392,19 @@ function syncAccountButtonState() {
 function syncAuthUi() {
   const configured = isAuthConfigured();
   const signedIn = Boolean(authSession?.user);
+  const reviewer = isReviewerRole(authProfile?.role);
+
+  if ((!configured || !reviewer) && isReviewModalOpen()) {
+    closeReviewModal({ restoreFocus: false });
+  }
 
   syncAccountButtonState();
 
   if (!configured) {
     $authSignedOutView.hidden = false;
     $authSignedInView.hidden = true;
+    $authUserRole.hidden = true;
+    $authReviewOpenBtn.hidden = true;
     for (const el of [$authDisplayName, $authEmail, $authPassword, $authSubmitBtn]) {
       if (!el) continue;
       el.disabled = true;
@@ -1069,6 +1426,11 @@ function syncAuthUi() {
     $authSignedOutView.hidden = true;
     $authSignedInView.hidden = false;
     $authUserEmail.textContent = getCurrentAuthEmail() || "Signed in";
+    $authUserRole.hidden = !authProfile?.role;
+    $authUserRole.textContent = authProfile?.role
+      ? `${formatRoleLabel(authProfile.role)} Role`
+      : "";
+    $authReviewOpenBtn.hidden = !reviewer;
     if (!$authStatus.classList.contains("is-error")) {
       setAuthStatus("", "default");
     }
@@ -1078,12 +1440,15 @@ function syncAuthUi() {
 
   $authSignedOutView.hidden = false;
   $authSignedInView.hidden = true;
+  $authUserRole.hidden = true;
+  $authReviewOpenBtn.hidden = true;
   syncDetailEditUi();
 }
 
 function openAuthModal() {
   if (!$authModal) return;
   closeAboutModal({ restoreFocus: false });
+  closeReviewModal({ restoreFocus: false });
   closeOptionsMenu();
   syncAuthUi();
   $authModal.hidden = false;
@@ -1133,6 +1498,7 @@ async function initializeAuth() {
     authSession = await getCurrentSession();
     if (authSession?.user) {
       await ensureProfile(authSession.user);
+      await refreshAuthProfile();
     }
     syncAuthUi();
   } catch (error) {
@@ -1140,8 +1506,14 @@ async function initializeAuth() {
     setAuthStatus("Account unavailable right now.", "error");
   }
 
-  onAuthStateChange((session) => {
+  onAuthStateChange(async (session) => {
     authSession = session;
+    try {
+      await refreshAuthProfile();
+    } catch (error) {
+      console.error("Failed to refresh auth profile.", error);
+      authProfile = null;
+    }
     syncAuthUi();
   });
 }
@@ -1492,6 +1864,23 @@ $authBackdrop?.addEventListener("click", () => {
   closeAuthModal();
 });
 $authDialog?.addEventListener("click", (event) => event.stopPropagation());
+$authReviewOpenBtn?.addEventListener("click", () => {
+  if (authBusy) return;
+  openReviewModal();
+});
+$reviewCloseBtn?.addEventListener("click", () => {
+  if (reviewBusy) return;
+  closeReviewModal();
+});
+$reviewBackdrop?.addEventListener("click", () => {
+  if (reviewBusy) return;
+  closeReviewModal();
+});
+$reviewDialog?.addEventListener("click", (event) => event.stopPropagation());
+$reviewRefreshBtn?.addEventListener("click", async () => {
+  if (reviewBusy) return;
+  await loadReviewQueue();
+});
 $authModeSignInBtn?.addEventListener("click", () => {
   if (authBusy) return;
   setAuthStatus("", "default");
@@ -1628,6 +2017,10 @@ $detailEditForm?.addEventListener("submit", async (event) => {
 });
 document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape") return;
+  if (isReviewModalOpen()) {
+    closeReviewModal();
+    return;
+  }
   if (isAuthModalOpen()) {
     closeAuthModal();
     return;

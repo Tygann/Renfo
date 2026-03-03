@@ -67,6 +67,7 @@ Set in Cloudflare Worker settings:
 - `WEATHERKIT_P8` (secret)
 - `SUPABASE_URL` (secret/text)
 - `SUPABASE_API_KEY` (secret, preferred: Supabase publishable key for the public festivals view)
+- `SUPABASE_SERVICE_ROLE_KEY` or `SUPABASE_SECRET_KEY` (secret, required for admin review/approval endpoints)
 - `WEATHERKIT_TOKEN_TTL_SECONDS` (text, e.g. `1800`)
 - `SUPABASE_FESTIVALS_VIEW` (text, default `public_festivals_feed`)
 - `FESTIVALS_CACHE_TTL_SECONDS` (text, e.g. `300`)
@@ -121,9 +122,14 @@ Edit submissions are not wired yet. Auth is the foundation for the next step.
 The worker now exposes an authenticated submission endpoint:
 
 - `POST /api/festival-edits`
+- `GET /api/admin/festival-edits?status=pending`
+- `POST /api/admin/festival-edits/:submissionId/approve`
+- `POST /api/admin/festival-edits/:submissionId/reject`
 
 The web UI now uses that endpoint from the festival detail panel's `Suggest Edit`
 card when a signed-in user submits changes.
+Editors and admins also get a reviewer UI from the account modal that consumes the
+admin endpoints.
 
 Request requirements:
 
@@ -153,6 +159,11 @@ Example payload:
 The worker validates allowed fields and inserts into `public.festival_edit_submissions`
 using the authenticated user's Supabase JWT, so your existing RLS policies remain
 the write gate.
+
+The admin review endpoints verify the caller's Supabase account, check
+`public.profiles.role`, then use the server-side secret key to publish approved
+changes, record an audit row in `festival_revision_log`, and clear the cached
+festival feed.
 
 ## Development commands
 
