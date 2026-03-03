@@ -12,12 +12,15 @@ Renfo map + festival detail web app with a Cloudflare Worker WeatherKit proxy.
 - `styles/mobile.css`: mobile-specific overrides.
 - `src/main.js`: main orchestration (map wiring + UI state + rendering).
 - `src/lib/festival-utils.js`: festival/data formatting and grouping helpers.
+- `src/lib/auth.js`: Supabase Auth client helpers and profile bootstrap.
 - `src/lib/weather.js`: forecast fetching, mapping, and caching.
 - `src/types.js`: shared JSDoc typedefs (`Festival`, `WeatherForecast`).
 - `config.js`: runtime client config (`MAPKIT_TOKEN`, weather endpoint, assets URL).
 - `assets/images/`: app images (brand logo, crown marker glyph, favicon).
 - `cloudflare/api-worker.js`: WeatherKit proxy + public festivals API worker.
 - `supabase/public_festivals_feed.template.sql`: template SQL for the sanitized public festivals view.
+- `supabase/festival_editing.template.sql`: template SQL for auth-ready edit submissions and revision history.
+- `docs/festival-editing-architecture.md`: recommended panel-based editing architecture for the next phase.
 - `wrangler.jsonc`: worker name/routes/vars for deploys.
 
 ## Code map
@@ -85,6 +88,31 @@ This phase keeps Supabase as the source of truth and exposes a sanitized public 
    - Reserve a secret/service key for later authenticated write flows only.
 4. Deploy the worker after updating the route pattern to `*.renfo.app/api/*`.
 5. The frontend reads `/api/festivals` directly once the worker is configured.
+
+## Supabase Auth setup (phase 2)
+
+The app now includes a client-side account modal powered by Supabase Auth.
+
+1. In Supabase, go to `Authentication` -> `Providers`.
+   - Enable `Email`.
+   - Enable the email/password sign-in method you want to support.
+2. In Supabase, go to `Authentication` -> `URL Configuration`.
+   - Set `Site URL` to `https://www.renfo.app`.
+   - Add any additional redirect URLs you need, for example `https://dev.renfo.app`.
+3. In [config.js](config.js), set `SUPABASE_PUBLISHABLE_KEY` to your Supabase publishable key.
+   - `SUPABASE_URL` is already checked into this repo because it is public.
+   - Do not put your Supabase secret key in the client config.
+4. The client will create a `profiles` row automatically after signup/sign-in if one does not already exist.
+
+Current auth scope:
+
+- Sign up
+- Sign in
+- Sign out
+- Session persistence in the browser
+- Automatic profile bootstrap in `public.profiles`
+
+Edit submissions are not wired yet. Auth is the foundation for the next step.
 
 ## Development commands
 

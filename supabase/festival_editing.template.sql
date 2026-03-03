@@ -1,0 +1,242 @@
+-- Template for the next editing phase.
+-- This is designed for the current Renfo UI, where users open a detail panel
+-- from the map/list and submit changes from that panel rather than navigating
+-- to dedicated festival pages.
+--
+-- Goals:
+-- 1. Keep `public.festivals` as the published source of truth.
+-- 2. Store user-submitted edits separately until reviewed.
+-- 3. Apply approved changes through a server-side workflow later
+--    (Cloudflare Worker with a secret key), not directly from the browser.
+--
+-- Assumptions to verify before running:
+-- - You already have `public.festivals(id ...)`.
+-- - You plan to use Supabase Auth, which provides `auth.users(id)`.
+-- - `gen_random_uuid()` is available in your database. If not, enable pgcrypto.
+
+create extension if not exists pgcrypto;
+
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_type t
+    join pg_namespace n on n.oid = t.typnamespace
+    where t.typname = 'app_role'
+      and n.nspname = 'public'
+  ) then
+    create type public.app_role as enum ('user', 'editor', 'admin');
+  end if;
+end
+$$;
+
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_type t
+    join pg_namespace n on n.oid = t.typnamespace
+    where t.typname = 'festival_edit_status'
+      and n.nspname = 'public'
+  ) then
+    create type public.festival_edit_status as enum (
+      'pending',
+      'approved',
+      'rejected',
+      'withdrawn'
+    );
+  end if;
+end
+$$;
+
+create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  display_name text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.user_roles (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  role public.app_role not null,
+  created_at timestamptz not null default now(),
+  primary key (user_id, role)
+);
+
+create table if not exists public.festival_edit_submissions (
+  id uuid primary key default gen_random_uuid(),
+  festival_id integer not null references public.festivals(id) on delete cascade,
+  submitted_by uuid not null references auth.users(id) on delete cascade,
+  status public.festival_edit_status not null default 'pending',
+  proposed_changes jsonb not null,
+  submission_notes text,
+  review_notes text,
+  reviewed_by uuid references auth.users(id) on delete set null,
+  reviewed_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint festival_edit_submissions_proposed_changes_object_chk
+    check (jsonb_typeof(proposed_changes) = 'object')
+);
+
+create table if not exists public.festival_revision_log (
+  id uuid primary key default gen_random_uuid(),
+  festival_id integer not null references public.festivals(id) on delete cascade,
+  submission_id uuid references public.festival_edit_submissions(id) on delete set null,
+  changed_by uuid references auth.users(id) on delete set null,
+  previous_values jsonb not null,
+  applied_values jsonb not null,
+  created_at timestamptz not null default now(),
+  constraint festival_revision_log_previous_values_object_chk
+    check (jsonb_typeof(previous_values) = 'object'),
+  constraint festival_revision_log_applied_values_object_chk
+    check (jsonb_typeof(applied_values) = 'object')
+);
+
+create index if not exists festival_edit_submissions_festival_id_idx
+  on public.festival_edit_submissions (festival_id);
+
+create index if not exists festival_edit_submissions_submitted_by_idx
+  on public.festival_edit_submissions (submitted_by);
+
+create index if not exists festival_edit_submissions_status_idx
+  on public.festival_edit_submissions (status);
+
+create index if not exists festival_revision_log_festival_id_idx
+  on public.festival_revision_log (festival_id);
+
+create or replace function public.set_updated_at()
+returns trigger
+language plpgsql
+as $$
+begin
+  new.updated_at = now();
+  return new;
+end;
+$$;
+
+drop trigger if exists profiles_set_updated_at on public.profiles;
+create trigger profiles_set_updated_at
+before update on public.profiles
+for each row execute function public.set_updated_at();
+
+drop trigger if exists festival_edit_submissions_set_updated_at
+  on public.festival_edit_submissions;
+create trigger festival_edit_submissions_set_updated_at
+before update on public.festival_edit_submissions
+for each row execute function public.set_updated_at();
+
+create or replace function public.has_role(required_role public.app_role)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1
+    from public.user_roles ur
+    where ur.user_id = auth.uid()
+      and ur.role = required_role
+  );
+$$;
+
+alter table public.profiles enable row level security;
+alter table public.user_roles enable row level security;
+alter table public.festival_edit_submissions enable row level security;
+alter table public.festival_revision_log enable row level security;
+
+drop policy if exists "profiles_select_own_or_admin" on public.profiles;
+create policy "profiles_select_own_or_admin"
+on public.profiles
+for select
+to authenticated
+using (
+  id = auth.uid()
+  or public.has_role('admin')
+);
+
+drop policy if exists "profiles_insert_own" on public.profiles;
+create policy "profiles_insert_own"
+on public.profiles
+for insert
+to authenticated
+with check (id = auth.uid());
+
+drop policy if exists "profiles_update_own_or_admin" on public.profiles;
+create policy "profiles_update_own_or_admin"
+on public.profiles
+for update
+to authenticated
+using (
+  id = auth.uid()
+  or public.has_role('admin')
+)
+with check (
+  id = auth.uid()
+  or public.has_role('admin')
+);
+
+drop policy if exists "user_roles_admin_read" on public.user_roles;
+create policy "user_roles_admin_read"
+on public.user_roles
+for select
+to authenticated
+using (
+  public.has_role('admin')
+  or user_id = auth.uid()
+);
+
+drop policy if exists "festival_edits_submit_own" on public.festival_edit_submissions;
+create policy "festival_edits_submit_own"
+on public.festival_edit_submissions
+for insert
+to authenticated
+with check (
+  submitted_by = auth.uid()
+  and status = 'pending'
+);
+
+drop policy if exists "festival_edits_read_own_or_reviewer" on public.festival_edit_submissions;
+create policy "festival_edits_read_own_or_reviewer"
+on public.festival_edit_submissions
+for select
+to authenticated
+using (
+  submitted_by = auth.uid()
+  or public.has_role('editor')
+  or public.has_role('admin')
+);
+
+drop policy if exists "festival_edits_withdraw_own_pending" on public.festival_edit_submissions;
+create policy "festival_edits_withdraw_own_pending"
+on public.festival_edit_submissions
+for update
+to authenticated
+using (
+  submitted_by = auth.uid()
+  and status = 'pending'
+)
+with check (
+  submitted_by = auth.uid()
+  and status in ('pending', 'withdrawn')
+);
+
+drop policy if exists "festival_revisions_read_reviewer" on public.festival_revision_log;
+create policy "festival_revisions_read_reviewer"
+on public.festival_revision_log
+for select
+to authenticated
+using (
+  public.has_role('editor')
+  or public.has_role('admin')
+);
+
+comment on table public.festival_edit_submissions is
+  'Pending and reviewed user-submitted changes for festival data.';
+
+comment on table public.festival_revision_log is
+  'Audit trail of approved festival changes applied to the published table.';
+
+comment on column public.festival_edit_submissions.proposed_changes is
+  'JSON object containing only the fields being changed, for example dateBegin, dateEnd, website, tickets, or description.';

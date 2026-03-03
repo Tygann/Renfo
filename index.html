@@ -131,6 +131,18 @@
 
             <div id="headerActions">
               <button
+                id="accountOpenBtn"
+                type="button"
+                class="iconButton"
+                aria-label="Open account"
+                title="Account"
+              >
+                <span class="icon" aria-hidden="true">
+                  <i data-lucide="user"></i>
+                </span>
+              </button>
+
+              <button
                 id="optionsBtn"
                 type="button"
                 class="iconButton"
@@ -581,6 +593,115 @@
       </section>
     </div>
 
+    <div id="authModal" hidden>
+      <button
+        id="authBackdrop"
+        type="button"
+        aria-label="Close account dialog"
+      ></button>
+      <section
+        id="authDialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="authTitle"
+      >
+        <header id="authHeader">
+          <p id="authTitle">Account</p>
+          <button
+            id="authCloseBtn"
+            type="button"
+            aria-label="Close account dialog"
+            title="Close"
+          >
+            <i data-lucide="x" aria-hidden="true"></i>
+          </button>
+        </header>
+
+        <div id="authSignedOutView">
+          <p id="authDescription">
+            Sign in to manage your Renfo account and prepare to submit festival updates.
+          </p>
+
+          <div id="authModeTabs" role="tablist" aria-label="Account form mode">
+            <button
+              id="authModeSignInBtn"
+              type="button"
+              class="authModeTab is-active"
+              role="tab"
+              aria-selected="true"
+            >
+              Sign In
+            </button>
+            <button
+              id="authModeSignUpBtn"
+              type="button"
+              class="authModeTab"
+              role="tab"
+              aria-selected="false"
+            >
+              Create Account
+            </button>
+          </div>
+
+          <form id="authForm">
+            <div id="authDisplayNameRow" class="authField" hidden>
+              <label for="authDisplayName">Display Name</label>
+              <input
+                id="authDisplayName"
+                name="displayName"
+                type="text"
+                autocomplete="nickname"
+                maxlength="60"
+              />
+            </div>
+
+            <div class="authField">
+              <label for="authEmail">Email</label>
+              <input
+                id="authEmail"
+                name="email"
+                type="email"
+                autocomplete="email"
+                required
+              />
+            </div>
+
+            <div class="authField">
+              <label for="authPassword">Password</label>
+              <input
+                id="authPassword"
+                name="password"
+                type="password"
+                autocomplete="current-password"
+                minlength="8"
+                required
+              />
+            </div>
+
+            <button id="authSubmitBtn" type="submit">
+              Sign In
+            </button>
+          </form>
+
+          <p id="authHelperText">
+            New here? Create an account to save your identity for future edit submissions.
+          </p>
+        </div>
+
+        <div id="authSignedInView" hidden>
+          <p id="authSignedInEyebrow">Signed in as</p>
+          <p id="authUserEmail"></p>
+          <p id="authSignedInDetail">
+            Your account is ready. Editing tools will hook into this session next.
+          </p>
+          <button id="authSignOutBtn" type="button">Sign Out</button>
+        </div>
+
+        <p id="authStatus" hidden></p>
+      </section>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script type="module" src="/src/main.js"></script>
     <script
       defer

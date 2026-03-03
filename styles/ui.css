@@ -142,6 +142,24 @@
   height: 44px;
 }
 
+#accountOpenBtn {
+  width: 44px;
+  height: 44px;
+  position: relative;
+}
+
+#accountOpenBtn.is-authenticated::after {
+  content: "";
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: #30d158;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--panel-bg) 96%, transparent);
+}
+
 #optionsBtn.is-menu-open {
   opacity: 0;
   transform: scale(0.84);

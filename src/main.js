@@ -20,6 +20,15 @@ import {
   getSocialEntries,
   getResourceEntries,
 } from "./lib/festival-utils.js";
+import {
+  ensureProfile,
+  getCurrentSession,
+  isAuthConfigured,
+  onAuthStateChange,
+  signInWithPassword,
+  signOut,
+  signUpWithPassword,
+} from "./lib/auth.js";
 import { getWeatherForecast } from "./lib/weather.js";
 
 /** @typedef {import("./types.js").Festival} Festival */
@@ -425,6 +434,25 @@ const $aboutModal = document.getElementById("aboutModal");
 const $aboutDialog = document.getElementById("aboutDialog");
 const $aboutCloseBtn = document.getElementById("aboutCloseBtn");
 const $aboutBackdrop = document.getElementById("aboutBackdrop");
+const $accountOpenBtn = document.getElementById("accountOpenBtn");
+const $authModal = document.getElementById("authModal");
+const $authDialog = document.getElementById("authDialog");
+const $authBackdrop = document.getElementById("authBackdrop");
+const $authCloseBtn = document.getElementById("authCloseBtn");
+const $authSignedOutView = document.getElementById("authSignedOutView");
+const $authSignedInView = document.getElementById("authSignedInView");
+const $authModeSignInBtn = document.getElementById("authModeSignInBtn");
+const $authModeSignUpBtn = document.getElementById("authModeSignUpBtn");
+const $authDisplayNameRow = document.getElementById("authDisplayNameRow");
+const $authDisplayName = document.getElementById("authDisplayName");
+const $authEmail = document.getElementById("authEmail");
+const $authPassword = document.getElementById("authPassword");
+const $authForm = document.getElementById("authForm");
+const $authSubmitBtn = document.getElementById("authSubmitBtn");
+const $authHelperText = document.getElementById("authHelperText");
+const $authUserEmail = document.getElementById("authUserEmail");
+const $authStatus = document.getElementById("authStatus");
+const $authSignOutBtn = document.getElementById("authSignOutBtn");
 
 // Shared UI/runtime state.
 let selectedFestivalId = null;
@@ -444,6 +472,9 @@ let mobileSheetScrollRaf = null;
 let mobileSheetAnimationRaf = null;
 let syncMapChromeForViewport = null;
 let detailHeaderTitleSyncRaf = null;
+let authMode = "signIn";
+let authSession = null;
+let authBusy = false;
 
 function getSelectLabel(selectEl) {
   return selectEl.options[selectEl.selectedIndex]?.textContent ?? "";
@@ -577,6 +608,7 @@ function isAboutModalOpen() {
 
 function openAboutModal() {
   if (!$aboutModal) return;
+  closeAuthModal({ restoreFocus: false });
   closeOptionsMenu();
   $aboutModal.hidden = false;
   document.body.classList.add("about-open");
@@ -592,6 +624,199 @@ function closeAboutModal(options = {}) {
   $aboutModal.hidden = true;
   document.body.classList.remove("about-open");
   if (restoreFocus) $aboutOpenBtn?.focus();
+}
+
+function isAuthModalOpen() {
+  return Boolean($authModal && !$authModal.hidden);
+}
+
+function setAuthStatus(message = "", variant = "default") {
+  if (!$authStatus) return;
+  const text = String(message ?? "").trim();
+  $authStatus.textContent = text;
+  $authStatus.hidden = !text;
+  $authStatus.classList.toggle("is-error", variant === "error");
+  $authStatus.classList.toggle("is-success", variant === "success");
+}
+
+function setAuthBusy(nextBusy) {
+  authBusy = nextBusy;
+  const disabled = Boolean(nextBusy);
+  for (const el of [
+    $authModeSignInBtn,
+    $authModeSignUpBtn,
+    $authDisplayName,
+    $authEmail,
+    $authPassword,
+    $authSubmitBtn,
+    $authSignOutBtn,
+  ]) {
+    if (!el) continue;
+    el.disabled = disabled;
+  }
+}
+
+function setAuthMode(nextMode) {
+  authMode = nextMode === "signUp" ? "signUp" : "signIn";
+  if ($authDisplayNameRow) {
+    $authDisplayNameRow.hidden = authMode !== "signUp";
+  }
+  if ($authPassword) {
+    $authPassword.autocomplete =
+      authMode === "signUp" ? "new-password" : "current-password";
+  }
+  if ($authSubmitBtn) {
+    $authSubmitBtn.textContent =
+      authMode === "signUp" ? "Create Account" : "Sign In";
+  }
+  if ($authHelperText) {
+    $authHelperText.textContent =
+      authMode === "signUp"
+        ? "Already have an account? Switch back to sign in."
+        : "New here? Create an account to save your identity for future edit submissions.";
+  }
+  if ($authModeSignInBtn) {
+    $authModeSignInBtn.classList.toggle("is-active", authMode === "signIn");
+    $authModeSignInBtn.setAttribute(
+      "aria-selected",
+      authMode === "signIn" ? "true" : "false",
+    );
+  }
+  if ($authModeSignUpBtn) {
+    $authModeSignUpBtn.classList.toggle("is-active", authMode === "signUp");
+    $authModeSignUpBtn.setAttribute(
+      "aria-selected",
+      authMode === "signUp" ? "true" : "false",
+    );
+  }
+}
+
+function getCurrentAuthEmail() {
+  return String(authSession?.user?.email ?? "").trim();
+}
+
+function syncAccountButtonState() {
+  if (!$accountOpenBtn) return;
+  const configured = isAuthConfigured();
+  const signedIn = Boolean(authSession?.user);
+  $accountOpenBtn.classList.toggle("is-authenticated", signedIn);
+  $accountOpenBtn.setAttribute(
+    "aria-label",
+    !configured
+      ? "Account unavailable"
+      : signedIn
+        ? "Open account"
+        : "Sign in or create account",
+  );
+  $accountOpenBtn.title = !configured
+    ? "Account unavailable"
+    : signedIn
+      ? "Account"
+      : "Sign in";
+}
+
+function syncAuthUi() {
+  const configured = isAuthConfigured();
+  const signedIn = Boolean(authSession?.user);
+
+  syncAccountButtonState();
+
+  if (!configured) {
+    $authSignedOutView.hidden = false;
+    $authSignedInView.hidden = true;
+    for (const el of [$authDisplayName, $authEmail, $authPassword, $authSubmitBtn]) {
+      if (!el) continue;
+      el.disabled = true;
+    }
+    setAuthStatus(
+      "Supabase Auth is not configured yet. Add SUPABASE_PUBLISHABLE_KEY to config.js to enable sign in.",
+      "error",
+    );
+    return;
+  }
+
+  for (const el of [$authDisplayName, $authEmail, $authPassword, $authSubmitBtn]) {
+    if (!el) continue;
+    el.disabled = authBusy;
+  }
+
+  if (signedIn) {
+    $authSignedOutView.hidden = true;
+    $authSignedInView.hidden = false;
+    $authUserEmail.textContent = getCurrentAuthEmail() || "Signed in";
+    if (!$authStatus.classList.contains("is-error")) {
+      setAuthStatus("", "default");
+    }
+    return;
+  }
+
+  $authSignedOutView.hidden = false;
+  $authSignedInView.hidden = true;
+}
+
+function openAuthModal() {
+  if (!$authModal) return;
+  closeAboutModal({ restoreFocus: false });
+  closeOptionsMenu();
+  syncAuthUi();
+  $authModal.hidden = false;
+  document.body.classList.add("auth-open");
+  refreshLucideIcons();
+  requestAnimationFrame(() => {
+    if (authSession?.user) {
+      $authCloseBtn?.focus();
+      return;
+    }
+    if (authMode === "signUp" && !$authDisplayNameRow.hidden) {
+      $authDisplayName?.focus();
+      return;
+    }
+    $authEmail?.focus();
+  });
+}
+
+function closeAuthModal(options = {}) {
+  const { restoreFocus = true } = options;
+  if (!$authModal || $authModal.hidden) return;
+  $authModal.hidden = true;
+  document.body.classList.remove("auth-open");
+  if (restoreFocus) $accountOpenBtn?.focus();
+}
+
+function formatAuthError(error) {
+  const raw = String(error?.message ?? "Authentication failed.").trim();
+  if (/invalid login credentials/i.test(raw)) {
+    return "Invalid email or password.";
+  }
+  if (/email not confirmed/i.test(raw)) {
+    return "Check your email and confirm your account before signing in.";
+  }
+  if (/user already registered/i.test(raw)) {
+    return "That email already has an account. Try signing in instead.";
+  }
+  return raw;
+}
+
+async function initializeAuth() {
+  setAuthMode("signIn");
+  syncAuthUi();
+  if (!isAuthConfigured()) return;
+
+  try {
+    authSession = await getCurrentSession();
+    if (authSession?.user) {
+      await ensureProfile(authSession.user);
+    }
+    syncAuthUi();
+  } catch (error) {
+    console.error("Failed to initialize auth session.", error);
+    setAuthStatus("Account unavailable right now.", "error");
+  }
+
+  onAuthStateChange((session) => {
+    authSession = session;
+    syncAuthUi();
+  });
 }
 
 function setSelectValue(selectEl, value) {
@@ -918,6 +1143,10 @@ $optionsMenu.addEventListener("click", (event) => event.stopPropagation());
 $groupMenuRow.addEventListener("click", () => toggleChoices("group"));
 $sortMenuRow.addEventListener("click", () => toggleChoices("sort"));
 document.addEventListener("click", closeOptionsMenu);
+$accountOpenBtn?.addEventListener("click", (event) => {
+  event.stopPropagation();
+  openAuthModal();
+});
 $aboutOpenBtn?.addEventListener("click", (event) => {
   event.stopPropagation();
   openAboutModal();
@@ -929,8 +1158,89 @@ $aboutBackdrop?.addEventListener("click", () => {
   closeAboutModal();
 });
 $aboutDialog?.addEventListener("click", (event) => event.stopPropagation());
+$authCloseBtn?.addEventListener("click", () => {
+  closeAuthModal();
+});
+$authBackdrop?.addEventListener("click", () => {
+  closeAuthModal();
+});
+$authDialog?.addEventListener("click", (event) => event.stopPropagation());
+$authModeSignInBtn?.addEventListener("click", () => {
+  if (authBusy) return;
+  setAuthStatus("", "default");
+  setAuthMode("signIn");
+});
+$authModeSignUpBtn?.addEventListener("click", () => {
+  if (authBusy) return;
+  setAuthStatus("", "default");
+  setAuthMode("signUp");
+});
+$authForm?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (authBusy) return;
+  if (!isAuthConfigured()) {
+    syncAuthUi();
+    return;
+  }
+  if (!$authForm.reportValidity()) return;
+
+  setAuthStatus("", "default");
+  setAuthBusy(true);
+
+  try {
+    const email = $authEmail.value;
+    const password = $authPassword.value;
+    if (authMode === "signUp") {
+      const data = await signUpWithPassword({
+        email,
+        password,
+        displayName: $authDisplayName?.value ?? "",
+      });
+      if (data.session) {
+        authSession = data.session;
+        syncAuthUi();
+        closeAuthModal({ restoreFocus: false });
+      } else {
+        setAuthStatus(
+          "Account created. Check your email to confirm your account before signing in.",
+          "success",
+        );
+        setAuthMode("signIn");
+      }
+    } else {
+      const data = await signInWithPassword({ email, password });
+      authSession = data.session ?? authSession;
+      syncAuthUi();
+      closeAuthModal({ restoreFocus: false });
+    }
+    $authPassword.value = "";
+  } catch (error) {
+    setAuthStatus(formatAuthError(error), "error");
+  } finally {
+    setAuthBusy(false);
+  }
+});
+$authSignOutBtn?.addEventListener("click", async () => {
+  if (authBusy) return;
+  setAuthStatus("", "default");
+  setAuthBusy(true);
+  try {
+    await signOut();
+    authSession = null;
+    syncAuthUi();
+    closeAuthModal({ restoreFocus: false });
+  } catch (error) {
+    setAuthStatus(formatAuthError(error), "error");
+  } finally {
+    setAuthBusy(false);
+  }
+});
 document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape") return;
+  if (isAuthModalOpen()) {
+    closeAuthModal();
+    return;
+  }
   if (isAboutModalOpen()) {
     closeAboutModal();
     return;
@@ -2012,6 +2322,7 @@ function applySystemColorScheme(map) {
 // ---------- Main ----------
 async function main() {
   refreshLucideIcons();
+  await initializeAuth();
   await waitForMapKit();
 
   const map = new mapkit.Map("map", {
