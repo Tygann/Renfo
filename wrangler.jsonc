@@ -13,6 +13,7 @@
   ],
   "vars": {
     "ALLOWED_ORIGINS": "https://*.renfo.app",
+    "SUPABASE_URL": "https://wtfywbnkrfqnktljvfcj.supabase.co",
     "SUPABASE_FESTIVALS_VIEW": "public_festivals_feed",
     "FESTIVALS_CACHE_TTL_SECONDS": "300",
     "WEATHERKIT_TOKEN_TTL_SECONDS": "1800",
