@@ -97,12 +97,6 @@ function getFestivalsApiUrl() {
   return String(window.RENFO_CONFIG?.FESTIVALS_API_URL ?? "").trim();
 }
 
-function getFestivalsFallbackUrl() {
-  return String(
-    window.RENFO_CONFIG?.FESTIVALS_FALLBACK_URL ?? "/data/festivals.json",
-  ).trim();
-}
-
 async function fetchFestivalFeed(url) {
   const response = await fetch(url);
   if (!response.ok) {
@@ -115,22 +109,11 @@ async function fetchFestivalFeed(url) {
 async function loadFestivals() {
   // Normalize raw festival JSON into view-ready objects used throughout the UI.
   const primaryUrl = getFestivalsApiUrl();
-  const fallbackUrl = getFestivalsFallbackUrl();
-  let data;
-
-  try {
-    data = await fetchFestivalFeed(primaryUrl || fallbackUrl);
-  } catch (error) {
-    const canRetryWithFallback =
-      Boolean(primaryUrl) && Boolean(fallbackUrl) && primaryUrl !== fallbackUrl;
-    if (!canRetryWithFallback) throw error;
-
-    console.warn(
-      "Primary festival API failed; falling back to static festival data.",
-      error,
-    );
-    data = await fetchFestivalFeed(fallbackUrl);
+  if (!primaryUrl) {
+    throw new Error("Missing FESTIVALS_API_URL in config.js.");
   }
+
+  const data = await fetchFestivalFeed(primaryUrl);
 
   const now = new Date();
 

@@ -15,7 +15,6 @@ Renfo map + festival detail web app with a Cloudflare Worker WeatherKit proxy.
 - `src/lib/weather.js`: forecast fetching, mapping, and caching.
 - `src/types.js`: shared JSDoc typedefs (`Festival`, `WeatherForecast`).
 - `config.js`: runtime client config (`MAPKIT_TOKEN`, weather endpoint, assets URL).
-- `data/festivals.json`: static fallback festival data source.
 - `assets/images/`: app images (brand logo, crown marker glyph, favicon).
 - `cloudflare/api-worker.js`: WeatherKit proxy + public festivals API worker.
 - `supabase/public_festivals_feed.template.sql`: template SQL for the sanitized public festivals view.
@@ -24,7 +23,7 @@ Renfo map + festival detail web app with a Cloudflare Worker WeatherKit proxy.
 ## Code map
 
 - `src/main.js`
-  - `loadFestivals()`: fetches festivals from `/api/festivals` with static fallback.
+  - `loadFestivals()`: fetches festivals from `/api/festivals`.
   - `renderListGrouped()`: renders the grouped/sorted left list.
   - `updateDetailPanel()`: hydrates the right-side detail panel.
   - `renderDetailWeather()`: renders forecast state/rows for selected festival.
@@ -85,7 +84,7 @@ This phase keeps Supabase as the source of truth and exposes a sanitized public 
    - `SUPABASE_API_KEY` should be a publishable key for phase 1, since the view itself is the public contract.
    - Reserve a secret/service key for later authenticated write flows only.
 4. Deploy the worker after updating the route pattern to `*.renfo.app/api/*`.
-5. The frontend will then read `/api/festivals` first and fall back to `data/festivals.json` if the API is not ready yet.
+5. The frontend reads `/api/festivals` directly once the worker is configured.
 
 ## Development commands
 

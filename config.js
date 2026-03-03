@@ -4,6 +4,5 @@ window.RENFO_CONFIG = {
   WEATHERKIT_TOKEN: "",
   WEATHER_API_URL: "/api/weather",
   FESTIVALS_API_URL: "/api/festivals",
-  FESTIVALS_FALLBACK_URL: "/data/festivals.json",
   ASSETS_BASE_URL: "https://assets.renfo.app",
 };
