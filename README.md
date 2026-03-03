@@ -68,6 +68,8 @@ Set in Cloudflare Worker settings:
 - `SUPABASE_URL` (secret/text)
 - `SUPABASE_API_KEY` (secret, preferred: Supabase publishable key for the public festivals view)
 - `SUPABASE_SERVICE_ROLE_KEY` or `SUPABASE_SECRET_KEY` (secret, required for admin review/approval endpoints)
+- `CLOUDFLARE_API_TOKEN` (secret, required for global `/api/festivals` cache purges after an approval)
+- `CLOUDFLARE_ZONE_ID` (text, required for global `/api/festivals` cache purges after an approval)
 - `WEATHERKIT_TOKEN_TTL_SECONDS` (text, e.g. `1800`)
 - `SUPABASE_FESTIVALS_VIEW` (text, default `public_festivals_feed`)
 - `FESTIVALS_CACHE_TTL_SECONDS` (text, e.g. `300`)
@@ -165,6 +167,15 @@ The admin review endpoints verify the caller's Supabase account, check
 changes, record an audit row in `festival_revision_log`, and clear the cached
 festival feed.
 
+For the strongest publish behavior, also add:
+
+- `CLOUDFLARE_API_TOKEN`: a token with cache purge access for the `renfo.app` zone
+- `CLOUDFLARE_ZONE_ID`: the `renfo.app` zone ID
+
+When those are present, the worker purges the festivals feed globally by cache
+tag after an approval. Without them, the worker falls back to a local edge-only
+cache delete.
+
 ## Development commands
 
 - `npm run check`: run lint checks.
@@ -185,3 +196,4 @@ festival feed.
 - HTML/JS/CSS/config/data/manifest are set to `max-age=0, must-revalidate` so clients (including iOS Safari) check for updates quickly.
 - `/assets/*` is cached for 7 days to keep image loads fast.
 - `/api/festivals` is cached inside the worker using the configured TTL (`FESTIVALS_CACHE_TTL_SECONDS`, default `300`).
+- Approved festival edits also trigger a tag-based Cloudflare purge for the cached festivals feed when `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ZONE_ID` are configured.

@@ -2,6 +2,7 @@ const WEATHERKIT_BASE_URL = "https://weatherkit.apple.com/api/v1/weather/en";
 const encoder = new TextEncoder();
 const DEFAULT_FESTIVALS_VIEW = "public_festivals_feed";
 const DEFAULT_FESTIVALS_CACHE_TTL_SECONDS = 300;
+const FESTIVALS_CACHE_TAG = "renfo-festivals-feed";
 const MAX_SUBMISSION_NOTES_LENGTH = 2000;
 const MAX_REVIEW_NOTES_LENGTH = 2000;
 const EDITABLE_FESTIVAL_FIELDS = new Set([
@@ -546,6 +547,22 @@ function buildFestivalCacheControl(env) {
   return `public, max-age=${browserTtl}, s-maxage=${edgeTtl}`;
 }
 
+function getCloudflareApiToken(env) {
+  return getEnvString(env, "CLOUDFLARE_API_TOKEN");
+}
+
+function getCloudflareZoneId(env) {
+  return getEnvString(env, "CLOUDFLARE_ZONE_ID");
+}
+
+function buildCloudflareZonePurgeUrl(env) {
+  const zoneId = getCloudflareZoneId(env);
+  if (!zoneId) {
+    throw new Error("Missing CLOUDFLARE_ZONE_ID.");
+  }
+  return `https://api.cloudflare.com/client/v4/zones/${encodeURIComponent(zoneId)}/purge_cache`;
+}
+
 function getRecordValue(record, ...keys) {
   for (const key of keys) {
     if (!Object.hasOwn(record, key)) continue;
@@ -1033,6 +1050,58 @@ async function purgeFestivalFeedCache(request) {
   );
 }
 
+async function purgeFestivalFeedCacheGlobally(env) {
+  const token = getCloudflareApiToken(env);
+  const zoneId = getCloudflareZoneId(env);
+  if (!token || !zoneId) {
+    return false;
+  }
+
+  const response = await fetch(buildCloudflareZonePurgeUrl(env), {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json; charset=utf-8",
+    },
+    body: JSON.stringify({
+      tags: [FESTIVALS_CACHE_TAG],
+    }),
+  });
+
+  if (!response.ok) {
+    const details = await response.text();
+    throw new Error(
+      `Cloudflare festival cache purge failed (${response.status}): ${details || "Unknown error."}`,
+    );
+  }
+
+  return true;
+}
+
+async function invalidateFestivalFeedCache(request, env) {
+  let localDeleteError = null;
+
+  try {
+    await purgeFestivalFeedCache(request);
+  } catch (error) {
+    localDeleteError = error;
+    console.error("Local festival cache purge failed.", error);
+  }
+
+  try {
+    const purgedGlobally = await purgeFestivalFeedCacheGlobally(env);
+    if (!purgedGlobally && localDeleteError) {
+      throw localDeleteError;
+    }
+  } catch (error) {
+    console.error("Global festival cache purge failed.", error);
+    if (localDeleteError) {
+      throw localDeleteError;
+    }
+    throw error;
+  }
+}
+
 function normalizeFestivalSlugSegment(value) {
   return String(value ?? "")
     .trim()
@@ -1284,7 +1353,10 @@ async function handleFestivalsRequest(request, env, corsHeaders, ctx) {
       festivals,
       {},
       buildFestivalCacheControl(env),
-      lastModified ? { "last-modified": lastModified } : {},
+      {
+        "Cache-Tag": FESTIVALS_CACHE_TAG,
+        ...(lastModified ? { "last-modified": lastModified } : {}),
+      },
     );
 
     ctx.waitUntil(cache.put(request, response.clone()));
@@ -1600,7 +1672,7 @@ async function handleAdminFestivalEditReviewRequest(
       },
     );
 
-    ctx.waitUntil(purgeFestivalFeedCache(request));
+    ctx.waitUntil(invalidateFestivalFeedCache(request, env));
     return jsonResponse(
       200,
       { decision: "approved", submission: approvedSubmission },
