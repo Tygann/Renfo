@@ -192,6 +192,41 @@ async function signOut() {
   if (error) throw error;
 }
 
+async function updateCurrentProfile(updates) {
+  const client = getAuthClient();
+  if (!client) {
+    throw new Error("Supabase Auth is not configured in config.js.");
+  }
+
+  const { data: sessionData, error: sessionError } =
+    await client.auth.getSession();
+  if (sessionError) throw sessionError;
+
+  const userId = String(sessionData?.session?.user?.id ?? "").trim();
+  if (!userId) {
+    throw new Error("Sign in again before updating your account.");
+  }
+
+  const payload = {};
+  const username = String(updates?.username ?? "").trim();
+  if ("username" in Object(updates ?? {})) {
+    if (!username) {
+      throw new Error("Username cannot be empty.");
+    }
+    payload.username = username;
+  }
+
+  const { data, error } = await client
+    .from("profiles")
+    .update(payload)
+    .eq("id", userId)
+    .select("id, username, email, role")
+    .single();
+
+  if (error) throw error;
+  return data;
+}
+
 export {
   ensureProfile,
   getAuthClient,
@@ -202,4 +237,5 @@ export {
   signInWithPassword,
   signOut,
   signUpWithPassword,
+  updateCurrentProfile,
 };

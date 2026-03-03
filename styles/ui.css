@@ -166,8 +166,15 @@
   pointer-events: none;
 }
 
+#detailMoreBtn.is-menu-open {
+  opacity: 0;
+  transform: scale(0.84);
+  pointer-events: none;
+}
+
 #collapseBtn,
-#detailCloseBtn {
+#detailCloseBtn,
+#detailMoreBtn {
   width: 44px;
   height: 44px;
 }
@@ -571,6 +578,12 @@ body.list-collapsed #detailSidebar {
   flex: 0 0 auto;
 }
 
+#detailHeader[data-mode="edit"] {
+  display: grid;
+  grid-template-columns: minmax(74px, auto) 1fr minmax(74px, auto);
+  align-items: center;
+}
+
 #detailHeaderLogo {
   width: 44px;
   height: 44px;
@@ -585,6 +598,15 @@ body.list-collapsed #detailSidebar {
     opacity 180ms ease-out,
     transform 220ms ease-out;
   pointer-events: none;
+}
+
+#detailHeaderLogo[hidden],
+#detailHeaderTitle[hidden],
+#detailHeaderEditTitle[hidden],
+#detailHeaderActions[hidden],
+#detailEditCancelBtn[hidden],
+#detailEditSubmitBtn[hidden] {
+  display: none !important;
 }
 
 #detailHeaderTitle {
@@ -609,8 +631,76 @@ body.list-collapsed #detailSidebar {
   pointer-events: none;
 }
 
+#detailHeaderEditTitle {
+  margin: 0;
+  grid-column: 2;
+  text-align: center;
+  font-size: 16px;
+  line-height: 1.2;
+  font-weight: 670;
+  letter-spacing: -0.02em;
+}
+
+#detailHeaderActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+#detailMoreBtn,
 #detailCloseBtn {
   flex: 0 0 auto;
+}
+
+.detailHeaderTextBtn {
+  border: 0;
+  border-radius: 999px;
+  min-height: 40px;
+  padding: 0 16px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 430;
+  color: var(--text);
+  background: color-mix(in srgb, var(--row-hover) 74%, transparent);
+  cursor: pointer;
+}
+
+.detailHeaderTextBtn--primary {
+  color: #4ba9ff;
+  font-weight: 650;
+}
+
+.detailHeaderTextBtn:hover,
+.detailHeaderTextBtn:focus-visible {
+  background: color-mix(in srgb, var(--row-hover) 94%, transparent);
+}
+
+.detailHeaderTextBtn:disabled {
+  opacity: 0.48;
+  cursor: default;
+}
+
+#detailOptionsMenu {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 4;
+  width: min(212px, calc(100% - 24px));
+  padding: 8px 8px 10px 8px;
+  border-radius: 24px;
+  background: color-mix(in srgb, var(--panel-bg) 86%, rgba(10, 10, 14, 0.56));
+  color: var(--text);
+  box-shadow: 0 16px 34px rgba(0, 0, 0, 0.32);
+  backdrop-filter: blur(20px) saturate(120%);
+  -webkit-backdrop-filter: blur(20px) saturate(120%);
+  transform-origin: top right;
+  animation: optionsMenuInDown 170ms ease;
+}
+
+#detailOptionsMenu[hidden] {
+  display: none !important;
 }
 
 #detailBody {
@@ -627,6 +717,18 @@ body.list-collapsed #detailSidebar {
 
 #detailBody > * {
   flex: 0 0 auto;
+}
+
+#detailContentView[hidden],
+#detailEditView[hidden] {
+  display: none !important;
+}
+
+#detailContentView,
+#detailEditView {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
 
 #detailHero {
@@ -918,7 +1020,6 @@ body.list-collapsed #detailSidebar {
 
 #detailAddressCard,
 #detailAppleCard,
-#detailEditCard,
 #detailLookAroundCard,
 #detailWeatherCard,
 #detailResourcesCard,
@@ -928,7 +1029,6 @@ body.list-collapsed #detailSidebar {
 }
 
 #detailAppleCard[hidden],
-#detailEditCard[hidden],
 #detailLookAroundCard[hidden],
 #detailWeatherCard[hidden],
 #detailResourcesCard[hidden],
@@ -972,6 +1072,132 @@ body.list-collapsed #detailSidebar {
 
 .detailDescriptionPanel {
   padding: 10px 12px;
+}
+
+#detailEditNotice {
+  margin: 0;
+  padding: 12px 13px;
+  border-radius: 16px;
+  font-size: 14px;
+  line-height: 1.4;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--subtext);
+}
+
+#detailEditNotice[hidden] {
+  display: none !important;
+}
+
+#detailEditNotice.is-error {
+  background: rgba(166, 44, 44, 0.28);
+  color: #ffe3e0;
+}
+
+#detailEditNotice.is-success {
+  background: rgba(49, 114, 66, 0.28);
+  color: #dffbe5;
+}
+
+#detailEditForm {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.detailEditSection {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.detailEditSectionTitle {
+  margin: 0;
+  padding: 4px 2px 0;
+  font-size: 14px;
+  line-height: 1.2;
+  font-weight: 650;
+}
+
+.detailEditSectionCard {
+  overflow: hidden;
+}
+
+.detailEditSectionCard--textarea {
+  padding: 12px;
+}
+
+.detailEditRow {
+  min-height: 52px;
+  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+}
+
+.detailEditRow + .detailEditRow {
+  border-top: 1px solid var(--row-sep);
+}
+
+.detailEditRowLabel {
+  min-width: 0;
+  flex: 0 0 110px;
+  font-size: 15px;
+  line-height: 1.2;
+  color: var(--subtext);
+}
+
+.detailEditRow input,
+.detailEditRow select {
+  min-width: 0;
+  flex: 1 1 auto;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  text-align: right;
+  outline: none;
+  padding: 0;
+}
+
+.detailEditRow input::placeholder,
+.detailEditRow textarea::placeholder {
+  color: color-mix(in srgb, var(--subtext) 90%, transparent);
+}
+
+.detailEditRow select {
+  appearance: none;
+  -webkit-appearance: none;
+  text-align-last: right;
+}
+
+.detailEditRow--static .detailEditRowValue {
+  min-width: 0;
+  flex: 1 1 auto;
+  text-align: right;
+  font-size: 15px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.detailEditStackedField {
+  display: block;
+}
+
+.detailEditStackedField textarea {
+  width: 100%;
+  min-height: 120px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.5;
+  resize: vertical;
+  padding: 0;
+  outline: none;
+  box-sizing: border-box;
 }
 
 .detailEditPanel {

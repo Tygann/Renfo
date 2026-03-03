@@ -29,6 +29,7 @@ import {
   signInWithPassword,
   signOut,
   signUpWithPassword,
+  updateCurrentProfile,
 } from "./lib/auth.js";
 import { getWeatherForecast } from "./lib/weather.js";
 
@@ -154,6 +155,7 @@ const SETTINGS_STORAGE_KEYS = {
   group: "renfo.group",
   sort: "renfo.sort",
   showUpcomingDaysInList: "renfo.showUpcomingDaysInList",
+  theme: "renfo.theme",
 };
 
 function readStoredSetting(key) {
@@ -168,6 +170,48 @@ function writeStoredSetting(key, value) {
   try {
     window.localStorage?.setItem(key, String(value));
   } catch (_) {}
+}
+
+function normalizeThemePreference(value) {
+  const normalized = String(value ?? "")
+    .trim()
+    .toLowerCase();
+  return normalized === "light" || normalized === "dark" ? normalized : "system";
+}
+
+function getEffectiveTheme() {
+  if (themePreference === "light" || themePreference === "dark") {
+    return themePreference;
+  }
+  return systemThemeMedia?.matches ? "dark" : "light";
+}
+
+function applyThemePreference() {
+  const effectiveTheme = getEffectiveTheme();
+  const root = document.documentElement;
+  root.dataset.theme = themePreference;
+  root.dataset.effectiveTheme = effectiveTheme;
+  root.style.colorScheme = effectiveTheme;
+
+  if ($themeSelect && $themeSelect.value !== themePreference) {
+    $themeSelect.value = themePreference;
+  }
+
+  if (activeMap) {
+    try {
+      const colorSchemes = window.mapkit?.Map?.ColorSchemes;
+      if (colorSchemes) {
+        activeMap.colorScheme =
+          effectiveTheme === "dark" ? colorSchemes.Dark : colorSchemes.Light;
+      }
+    } catch (_) {}
+  }
+}
+
+function setThemePreference(nextTheme) {
+  themePreference = normalizeThemePreference(nextTheme);
+  writeStoredSetting(SETTINGS_STORAGE_KEYS.theme, themePreference);
+  applyThemePreference();
 }
 
 function getLucideIconMarkup(name) {
@@ -378,8 +422,16 @@ const $detailSidebar = document.getElementById("detailSidebar");
 const $detailHeader = document.getElementById("detailHeader");
 const $detailHeaderLogo = document.getElementById("detailHeaderLogo");
 const $detailHeaderTitle = document.getElementById("detailHeaderTitle");
+const $detailHeaderEditTitle = document.getElementById("detailHeaderEditTitle");
+const $detailHeaderActions = document.getElementById("detailHeaderActions");
+const $detailMoreBtn = document.getElementById("detailMoreBtn");
 const $detailCloseBtn = document.getElementById("detailCloseBtn");
+const $detailOptionsMenu = document.getElementById("detailOptionsMenu");
+const $detailOptionsEditBtn = document.getElementById("detailOptionsEditBtn");
 const $detailBody = document.getElementById("detailBody");
+const $detailContentView = document.getElementById("detailContentView");
+const $detailEditView = document.getElementById("detailEditView");
+const $detailEditNotice = document.getElementById("detailEditNotice");
 const $detailHeroLogo = document.getElementById("detailHeroLogo");
 const $detailTitle = document.getElementById("detailTitle");
 const $detailMetaRow = document.getElementById("detailMetaRow");
@@ -427,23 +479,28 @@ const $detailLookAroundViewport = document.getElementById(
 );
 const $detailResourcesCard = document.getElementById("detailResourcesCard");
 const $detailResources = document.getElementById("detailResources");
-const $detailEditCard = document.getElementById("detailEditCard");
-const $detailEditSignedOutView = document.getElementById(
-  "detailEditSignedOutView",
-);
-const $detailEditSignedInView = document.getElementById("detailEditSignedInView");
-const $detailEditSignInBtn = document.getElementById("detailEditSignInBtn");
-const $detailEditToggleBtn = document.getElementById("detailEditToggleBtn");
 const $detailEditForm = document.getElementById("detailEditForm");
+const $detailEditFestivalName = document.getElementById("detailEditFestivalName");
 const $detailEditDateBegin = document.getElementById("detailEditDateBegin");
 const $detailEditDateEnd = document.getElementById("detailEditDateEnd");
 const $detailEditTimeBegin = document.getElementById("detailEditTimeBegin");
 const $detailEditTimeEnd = document.getElementById("detailEditTimeEnd");
+const $detailEditAttendance = document.getElementById("detailEditAttendance");
+const $detailEditEstablished = document.getElementById("detailEditEstablished");
+const $detailEditStatusField = document.getElementById("detailEditStatusField");
+const $detailEditAddress = document.getElementById("detailEditAddress");
+const $detailEditCity = document.getElementById("detailEditCity");
+const $detailEditState = document.getElementById("detailEditState");
+const $detailEditZip = document.getElementById("detailEditZip");
 const $detailEditWebsite = document.getElementById("detailEditWebsite");
 const $detailEditTickets = document.getElementById("detailEditTickets");
 const $detailEditEmail = document.getElementById("detailEditEmail");
 const $detailEditPhone = document.getElementById("detailEditPhone");
 const $detailEditLostAndFound = document.getElementById("detailEditLostAndFound");
+const $detailEditFacebook = document.getElementById("detailEditFacebook");
+const $detailEditInstagram = document.getElementById("detailEditInstagram");
+const $detailEditX = document.getElementById("detailEditX");
+const $detailEditYoutube = document.getElementById("detailEditYoutube");
 const $detailEditDescription = document.getElementById("detailEditDescription");
 const $detailEditSubmissionNotes = document.getElementById(
   "detailEditSubmissionNotes",
@@ -454,16 +511,35 @@ const $detailEditStatus = document.getElementById("detailEditStatus");
 const $mobileMapControls = document.getElementById("mobileMapControls");
 const $mobileMapStyleBtn = document.getElementById("mobileMapStyleBtn");
 const $mobileUserLocationBtn = document.getElementById("mobileUserLocationBtn");
-const $aboutOpenBtn = document.getElementById("aboutOpenBtn");
-const $aboutModal = document.getElementById("aboutModal");
-const $aboutDialog = document.getElementById("aboutDialog");
-const $aboutCloseBtn = document.getElementById("aboutCloseBtn");
-const $aboutBackdrop = document.getElementById("aboutBackdrop");
 const $accountOpenBtn = document.getElementById("accountOpenBtn");
 const $authModal = document.getElementById("authModal");
 const $authDialog = document.getElementById("authDialog");
 const $authBackdrop = document.getElementById("authBackdrop");
 const $authCloseBtn = document.getElementById("authCloseBtn");
+const $settingsPages = document.getElementById("settingsPages");
+const $settingsRootView = document.getElementById("settingsRootView");
+const $settingsAccountView = document.getElementById("settingsAccountView");
+const $settingsAboutView = document.getElementById("settingsAboutView");
+const $settingsProfileBtn = document.getElementById("settingsProfileBtn");
+const $settingsProfileName = document.getElementById("settingsProfileName");
+const $settingsProfileSubtitle = document.getElementById(
+  "settingsProfileSubtitle",
+);
+const $accountAvatar = document.querySelector('[data-avatar-host="account"]');
+const $settingsAvatar = document.querySelector('[data-avatar-host="settings"]');
+const $authHeroAvatar = document.querySelector('[data-avatar-host="hero"]');
+const $settingsReviewSection = document.getElementById("settingsReviewSection");
+const $settingsReviewOpenBtn = document.getElementById("settingsReviewOpenBtn");
+const $settingsAboutBtn = document.getElementById("settingsAboutBtn");
+const $settingsAccountBackBtn = document.getElementById(
+  "settingsAccountBackBtn",
+);
+const $settingsAccountEditBtn = document.getElementById(
+  "settingsAccountEditBtn",
+);
+const $settingsAccountTitle = document.getElementById("settingsAccountTitle");
+const $settingsAboutBackBtn = document.getElementById("settingsAboutBackBtn");
+const $themeSelect = document.getElementById("themeSelect");
 const $authSignedOutView = document.getElementById("authSignedOutView");
 const $authSignedInView = document.getElementById("authSignedInView");
 const $authModeSignInBtn = document.getElementById("authModeSignInBtn");
@@ -475,9 +551,17 @@ const $authPassword = document.getElementById("authPassword");
 const $authForm = document.getElementById("authForm");
 const $authSubmitBtn = document.getElementById("authSubmitBtn");
 const $authHelperText = document.getElementById("authHelperText");
+const $authHeroName = document.getElementById("authHeroName");
+const $authHeroSubtitle = document.getElementById("authHeroSubtitle");
 const $authUserEmail = document.getElementById("authUserEmail");
 const $authUserRole = document.getElementById("authUserRole");
-const $authReviewOpenBtn = document.getElementById("authReviewOpenBtn");
+const $authAccountEditForm = document.getElementById("authAccountEditForm");
+const $authAccountUsername = document.getElementById("authAccountUsername");
+const $authAccountSaveBtn = document.getElementById("authAccountSaveBtn");
+const $authAccountActions = document.getElementById("authAccountActions");
+const $authSubmissionsOpenBtn = document.getElementById(
+  "authSubmissionsOpenBtn",
+);
 const $authStatus = document.getElementById("authStatus");
 const $authSignOutBtn = document.getElementById("authSignOutBtn");
 const $reviewModal = document.getElementById("reviewModal");
@@ -500,6 +584,10 @@ const applePlaceCache = new Map();
 let activeAppleLookAround = null;
 let appleLookAroundProbeHost = null;
 const mobileMedia = window.matchMedia("(max-width: 640px)");
+const systemThemeMedia =
+  typeof window.matchMedia === "function"
+    ? window.matchMedia("(prefers-color-scheme: dark)")
+    : null;
 const MOBILE_SHEET_STATES = ["peek", "mid", "full"];
 let mobileSheetState = "peek";
 let mobileSheetDrag = null;
@@ -511,11 +599,29 @@ let authMode = "signIn";
 let authSession = null;
 let authProfile = null;
 let authBusy = false;
+let authAccountEditMode = false;
 let selectedFestival = null;
 let detailEditBusy = false;
 let detailEditExpanded = false;
 let detailEditOriginalValues = Object.create(null);
 let reviewBusy = false;
+let settingsRoute = "settings";
+let themePreference = "system";
+let activeMap = null;
+
+if (systemThemeMedia) {
+  const handleSystemThemeChange = () => {
+    if (themePreference === "system") {
+      applyThemePreference();
+    }
+  };
+
+  if (typeof systemThemeMedia.addEventListener === "function") {
+    systemThemeMedia.addEventListener("change", handleSystemThemeChange);
+  } else if (typeof systemThemeMedia.addListener === "function") {
+    systemThemeMedia.addListener(handleSystemThemeChange);
+  }
+}
 
 const DETAIL_EDIT_FIELDS = [
   {
@@ -551,6 +657,63 @@ const DETAIL_EDIT_FIELDS = [
     readFestivalValue: (festival) => normalizeEditTimeInput(festival?.timeEnd),
     readInputValue: () => normalizeEditTimeInput($detailEditTimeEnd?.value),
     serializeValue: () => serializeEditTimeValue($detailEditTimeEnd?.value),
+  },
+  {
+    key: "attendance",
+    label: "attendance",
+    input: $detailEditAttendance,
+    readFestivalValue: (festival) => normalizeEditIntegerInput(festival?.attendance),
+    readInputValue: () => normalizeEditIntegerInput($detailEditAttendance?.value),
+    serializeValue: () => normalizeEditIntegerInput($detailEditAttendance?.value),
+  },
+  {
+    key: "established",
+    label: "established year",
+    input: $detailEditEstablished,
+    readFestivalValue: (festival) =>
+      normalizeEditIntegerInput(festival?.established),
+    readInputValue: () => normalizeEditIntegerInput($detailEditEstablished?.value),
+    serializeValue: () => normalizeEditIntegerInput($detailEditEstablished?.value),
+  },
+  {
+    key: "status",
+    label: "status",
+    input: $detailEditStatusField,
+    readFestivalValue: (festival) => normalizeEditTextInput(festival?.status),
+    readInputValue: () => normalizeEditTextInput($detailEditStatusField?.value),
+    serializeValue: () => normalizeEditTextInput($detailEditStatusField?.value),
+  },
+  {
+    key: "address",
+    label: "street address",
+    input: $detailEditAddress,
+    readFestivalValue: (festival) => normalizeEditTextInput(festival?.address),
+    readInputValue: () => normalizeEditTextInput($detailEditAddress?.value),
+    serializeValue: () => normalizeEditTextInput($detailEditAddress?.value),
+  },
+  {
+    key: "city",
+    label: "city",
+    input: $detailEditCity,
+    readFestivalValue: (festival) => normalizeEditTextInput(festival?.city),
+    readInputValue: () => normalizeEditTextInput($detailEditCity?.value),
+    serializeValue: () => normalizeEditTextInput($detailEditCity?.value),
+  },
+  {
+    key: "state",
+    label: "state",
+    input: $detailEditState,
+    readFestivalValue: (festival) => normalizeEditStateInput(festival?.state),
+    readInputValue: () => normalizeEditStateInput($detailEditState?.value),
+    serializeValue: () => normalizeEditStateInput($detailEditState?.value),
+  },
+  {
+    key: "zip",
+    label: "zip code",
+    input: $detailEditZip,
+    readFestivalValue: (festival) => normalizeEditTextInput(festival?.zip),
+    readInputValue: () => normalizeEditTextInput($detailEditZip?.value),
+    serializeValue: () => normalizeEditTextInput($detailEditZip?.value),
   },
   {
     key: "website",
@@ -594,6 +757,38 @@ const DETAIL_EDIT_FIELDS = [
     serializeValue: () => normalizeEditTextInput($detailEditLostAndFound?.value),
   },
   {
+    key: "facebook",
+    label: "facebook",
+    input: $detailEditFacebook,
+    readFestivalValue: (festival) => normalizeEditTextInput(festival?.facebook),
+    readInputValue: () => normalizeEditTextInput($detailEditFacebook?.value),
+    serializeValue: () => normalizeEditTextInput($detailEditFacebook?.value),
+  },
+  {
+    key: "instagram",
+    label: "instagram",
+    input: $detailEditInstagram,
+    readFestivalValue: (festival) => normalizeEditTextInput(festival?.instagram),
+    readInputValue: () => normalizeEditTextInput($detailEditInstagram?.value),
+    serializeValue: () => normalizeEditTextInput($detailEditInstagram?.value),
+  },
+  {
+    key: "x",
+    label: "x profile",
+    input: $detailEditX,
+    readFestivalValue: (festival) => normalizeEditTextInput(festival?.x),
+    readInputValue: () => normalizeEditTextInput($detailEditX?.value),
+    serializeValue: () => normalizeEditTextInput($detailEditX?.value),
+  },
+  {
+    key: "youtube",
+    label: "youtube",
+    input: $detailEditYoutube,
+    readFestivalValue: (festival) => normalizeEditTextInput(festival?.youtube),
+    readInputValue: () => normalizeEditTextInput($detailEditYoutube?.value),
+    serializeValue: () => normalizeEditTextInput($detailEditYoutube?.value),
+  },
+  {
     key: "description",
     label: "description",
     input: $detailEditDescription,
@@ -617,7 +812,7 @@ function setDetailHeaderTitleProgress(progress) {
 }
 
 function syncDetailHeaderTitleProgress() {
-  if ($detailSidebar.hidden) {
+  if ($detailSidebar.hidden || detailEditExpanded) {
     setDetailHeaderTitleProgress(0);
     return;
   }
@@ -730,33 +925,161 @@ function toggleChoices(type) {
   setChoicesOpen("group", false);
 }
 
-function isAboutModalOpen() {
-  return Boolean($aboutModal && !$aboutModal.hidden);
+function closeDetailOptionsMenu() {
+  if (!$detailOptionsMenu || !$detailMoreBtn) return;
+  $detailOptionsMenu.hidden = true;
+  $detailMoreBtn.classList.remove("is-menu-open");
 }
 
-function openAboutModal() {
-  if (!$aboutModal) return;
-  closeAuthModal({ restoreFocus: false });
-  closeReviewModal({ restoreFocus: false });
-  closeOptionsMenu();
-  $aboutModal.hidden = false;
-  document.body.classList.add("about-open");
+function positionDetailOptionsMenu() {
+  if (!$detailOptionsMenu || !$detailMoreBtn || !$detailHeader) return;
+
+  const headerRect = $detailHeader.getBoundingClientRect();
+  const btnRect = $detailMoreBtn.getBoundingClientRect();
+  const right = Math.max(0, Math.round(headerRect.right - btnRect.right));
+  const top = Math.max(0, Math.round(btnRect.top - headerRect.top));
+
+  $detailOptionsMenu.style.right = `${right}px`;
+  $detailOptionsMenu.style.top = `${top}px`;
+}
+
+function toggleDetailOptionsMenu() {
+  if (!$detailOptionsMenu || !$detailMoreBtn || !selectedFestival || detailEditExpanded) {
+    return;
+  }
+
+  const opening = $detailOptionsMenu.hidden;
+  if (!opening) {
+    closeDetailOptionsMenu();
+    return;
+  }
+
+  positionDetailOptionsMenu();
+  $detailOptionsMenu.hidden = false;
+  $detailMoreBtn.classList.add("is-menu-open");
   refreshLucideIcons();
-  requestAnimationFrame(() => {
-    $aboutCloseBtn?.focus();
-  });
 }
 
-function closeAboutModal(options = {}) {
-  const { restoreFocus = true } = options;
-  if (!$aboutModal || $aboutModal.hidden) return;
-  $aboutModal.hidden = true;
-  document.body.classList.remove("about-open");
-  if (restoreFocus) $aboutOpenBtn?.focus();
+function getAuthDisplayName() {
+  const explicit = String(authProfile?.username ?? "").trim();
+  if (explicit) return explicit;
+
+  const email = getCurrentAuthEmail();
+  if (email.includes("@")) {
+    return email.split("@")[0].trim();
+  }
+
+  return "Guest";
+}
+
+function getAvatarInitial(value) {
+  const match = String(value ?? "")
+    .trim()
+    .match(/[a-z0-9]/i);
+  return match ? match[0].toUpperCase() : "";
+}
+
+function syncAvatarHost(host, options = {}) {
+  if (!host) return;
+  const { signedIn = false, displayName = "" } = options;
+  const $initial = host.querySelector(".avatarInitial");
+  const initial = signedIn ? getAvatarInitial(displayName) : "";
+
+  host.classList.toggle("has-initial", Boolean(initial));
+
+  if ($initial) {
+    $initial.textContent = initial;
+  }
+}
+
+function syncAccountAvatars() {
+  const signedIn = Boolean(authSession?.user);
+  const displayName = getAuthDisplayName();
+
+  for (const host of [$accountAvatar, $settingsAvatar, $authHeroAvatar]) {
+    syncAvatarHost(host, { signedIn, displayName });
+  }
+}
+
+function setSettingsRoute(nextRoute, options = {}) {
+  const { focus = true } = options;
+  settingsRoute =
+    nextRoute === "account" || nextRoute === "about" ? nextRoute : "settings";
+
+  if (settingsRoute !== "account") {
+    authAccountEditMode = false;
+  }
+
+  if ($settingsPages) {
+    $settingsPages.dataset.route = settingsRoute;
+  }
+
+  if ($settingsRootView) {
+    $settingsRootView.hidden = settingsRoute !== "settings";
+  }
+  if ($settingsAccountView) {
+    $settingsAccountView.hidden = settingsRoute !== "account";
+  }
+  if ($settingsAboutView) {
+    $settingsAboutView.hidden = settingsRoute !== "about";
+  }
+
+  if (!$authModal || $authModal.hidden || !focus) return;
+
+  requestAnimationFrame(() => {
+    if (settingsRoute === "settings") {
+      $authCloseBtn?.focus();
+      return;
+    }
+
+    if (settingsRoute === "account") {
+      if (authSession?.user && authAccountEditMode) {
+        $authAccountUsername?.focus();
+      } else if (authSession?.user) {
+        $settingsAccountBackBtn?.focus();
+      } else if (authMode === "signUp" && !$authDisplayNameRow.hidden) {
+        $authDisplayName?.focus();
+      } else {
+        $authEmail?.focus();
+      }
+      return;
+    }
+
+    $settingsAboutBackBtn?.focus();
+  });
 }
 
 function normalizeEditTextInput(value) {
   return String(value ?? "").trim();
+}
+
+function populateAuthAccountEditForm() {
+  if (!$authAccountUsername) return;
+  $authAccountUsername.value = authSession?.user ? getAuthDisplayName() : "";
+}
+
+function setAuthAccountEditMode(nextMode, options = {}) {
+  const { focus = true } = options;
+  authAccountEditMode =
+    Boolean(nextMode) && Boolean(authSession?.user) && isAuthConfigured();
+
+  if (authAccountEditMode) {
+    populateAuthAccountEditForm();
+  }
+
+  syncAuthUi();
+
+  if (!$authModal || $authModal.hidden || settingsRoute !== "account" || !focus) {
+    return;
+  }
+
+  requestAnimationFrame(() => {
+    if (authAccountEditMode) {
+      $authAccountUsername?.focus();
+    } else {
+      $settingsAccountEditBtn?.focus();
+    }
+  });
 }
 
 function escapeHtml(value) {
@@ -777,6 +1100,11 @@ function normalizeEditTextareaValue(value) {
   return String(value ?? "").trim();
 }
 
+function normalizeEditIntegerInput(value) {
+  const normalized = String(value ?? "").trim();
+  return /^\d+$/.test(normalized) ? normalized : "";
+}
+
 function normalizeEditDateInput(value) {
   const normalized = String(value ?? "").trim();
   return /^\d{4}-\d{2}-\d{2}$/.test(normalized) ? normalized : "";
@@ -794,6 +1122,10 @@ function serializeEditTimeValue(value) {
   return normalized ? `${normalized}:00` : "";
 }
 
+function normalizeEditStateInput(value) {
+  return String(value ?? "").trim().toUpperCase();
+}
+
 function setDetailEditStatus(message = "", variant = "default") {
   if (!$detailEditStatus) return;
   const text = String(message ?? "").trim();
@@ -803,20 +1135,32 @@ function setDetailEditStatus(message = "", variant = "default") {
   $detailEditStatus.classList.toggle("is-success", variant === "success");
 }
 
+function setDetailEditNotice(message = "", variant = "default") {
+  if (!$detailEditNotice) return;
+  const text = String(message ?? "").trim();
+  $detailEditNotice.textContent = text;
+  $detailEditNotice.hidden = !text;
+  $detailEditNotice.classList.toggle("is-error", variant === "error");
+  $detailEditNotice.classList.toggle("is-success", variant === "success");
+}
+
 function setDetailEditBusy(nextBusy) {
   detailEditBusy = Boolean(nextBusy);
   for (const field of DETAIL_EDIT_FIELDS) {
     field.input?.toggleAttribute("disabled", detailEditBusy);
   }
   $detailEditSubmissionNotes?.toggleAttribute("disabled", detailEditBusy);
-  $detailEditToggleBtn?.toggleAttribute("disabled", detailEditBusy);
+  $detailMoreBtn?.toggleAttribute("disabled", detailEditBusy);
+  $detailOptionsEditBtn?.toggleAttribute("disabled", detailEditBusy);
   $detailEditCancelBtn?.toggleAttribute("disabled", detailEditBusy);
   $detailEditSubmitBtn?.toggleAttribute("disabled", detailEditBusy);
-  $detailEditSignInBtn?.toggleAttribute("disabled", detailEditBusy);
 }
 
 function populateDetailEditForm(festival) {
   detailEditOriginalValues = Object.create(null);
+  if ($detailEditFestivalName) {
+    $detailEditFestivalName.textContent = festival?.name ?? "Festival";
+  }
   for (const field of DETAIL_EDIT_FIELDS) {
     const normalizedValue = field.readFestivalValue(festival);
     detailEditOriginalValues[field.key] = normalizedValue;
@@ -834,6 +1178,9 @@ function resetDetailEditForm() {
     populateDetailEditForm(selectedFestival);
   } else {
     detailEditOriginalValues = Object.create(null);
+    if ($detailEditFestivalName) {
+      $detailEditFestivalName.textContent = "";
+    }
     for (const field of DETAIL_EDIT_FIELDS) {
       if (field.input) field.input.value = "";
     }
@@ -844,56 +1191,57 @@ function resetDetailEditForm() {
 }
 
 function syncDetailEditUi() {
-  if (!$detailEditCard) return;
+  if (!$detailEditView || !$detailContentView) return;
 
   if (!selectedFestival) {
     detailEditExpanded = false;
+    closeDetailOptionsMenu();
     setDetailEditBusy(false);
     setDetailEditStatus("", "default");
-    $detailEditCard.hidden = true;
+    setDetailEditNotice("", "default");
+    $detailContentView.hidden = false;
+    $detailEditView.hidden = true;
+    $detailHeader.dataset.mode = "details";
+    $detailHeaderLogo.hidden = false;
+    $detailHeaderTitle.hidden = false;
+    $detailHeaderEditTitle.hidden = true;
+    $detailHeaderActions.hidden = false;
+    $detailEditCancelBtn.hidden = true;
+    $detailEditSubmitBtn.hidden = true;
     return;
   }
 
   const configured = isAuthConfigured();
   const signedIn = Boolean(authSession?.user);
+  const canEdit = configured && signedIn;
 
-  $detailEditCard.hidden = false;
-  $detailEditSignedOutView.hidden = configured && signedIn;
-  $detailEditSignedInView.hidden = !configured || !signedIn;
-  $detailEditForm.hidden = !configured || !signedIn || !detailEditExpanded;
-
-  if ($detailEditToggleBtn) {
-    $detailEditToggleBtn.textContent = detailEditExpanded
-      ? "Hide Form"
-      : "Open Form";
-    $detailEditToggleBtn.setAttribute(
-      "aria-expanded",
-      detailEditExpanded ? "true" : "false",
-    );
-  }
-
-  if ($detailEditSignInBtn) {
-    $detailEditSignInBtn.disabled = !configured || detailEditBusy;
-    $detailEditSignInBtn.textContent = configured
-      ? "Sign In to Suggest Changes"
-      : "Account Unavailable";
-  }
-
-  if (!configured) {
+  if (!canEdit) {
     detailEditExpanded = false;
-    setDetailEditBusy(false);
-    setDetailEditStatus(
-      "Account sign-in is not configured yet, so edit suggestions are unavailable.",
-      "error",
-    );
-    return;
   }
 
-  if (!signedIn) {
-    detailEditExpanded = false;
-    setDetailEditBusy(false);
-    setDetailEditStatus("", "default");
-    return;
+  $detailHeader.dataset.mode = detailEditExpanded ? "edit" : "details";
+  $detailHeaderLogo.hidden = detailEditExpanded;
+  $detailHeaderTitle.hidden = detailEditExpanded;
+  $detailHeaderEditTitle.hidden = !detailEditExpanded;
+  $detailHeaderActions.hidden = detailEditExpanded;
+  $detailEditCancelBtn.hidden = !detailEditExpanded;
+  $detailEditSubmitBtn.hidden = !detailEditExpanded;
+  $detailContentView.hidden = detailEditExpanded;
+  $detailEditView.hidden = !detailEditExpanded;
+
+  if ($detailOptionsEditBtn) {
+    $detailOptionsEditBtn.disabled = detailEditBusy;
+    const $detailOptionsEditTitle =
+      $detailOptionsEditBtn.querySelector(".optionsTitle");
+    if ($detailOptionsEditTitle) {
+      $detailOptionsEditTitle.textContent = canEdit
+        ? "Edit Festival"
+        : "Sign In to Edit";
+    }
+  }
+
+  if ($detailEditFestivalName) {
+    $detailEditFestivalName.textContent = selectedFestival?.name ?? "Festival";
   }
 
   if (!detailEditBusy) {
@@ -987,12 +1335,6 @@ function normalizeRole(value) {
 function isReviewerRole(role) {
   const normalized = normalizeRole(role);
   return normalized === "editor" || normalized === "admin";
-}
-
-function formatRoleLabel(role) {
-  const normalized = normalizeRole(role);
-  if (!normalized) return "";
-  return normalized.charAt(0).toUpperCase() + normalized.slice(1);
 }
 
 function formatReviewFieldLabel(fieldName) {
@@ -1277,7 +1619,6 @@ function openReviewModal() {
   if (!$reviewModal) return;
   if (!isReviewerRole(authProfile?.role)) return;
   closeAuthModal({ restoreFocus: false });
-  closeAboutModal({ restoreFocus: false });
   closeOptionsMenu();
   $reviewModal.hidden = false;
   document.body.classList.add("review-open");
@@ -1296,7 +1637,15 @@ function closeReviewModal(options = {}) {
   $reviewModal.hidden = true;
   document.body.classList.remove("review-open");
   if (restoreFocus) {
-    $authReviewOpenBtn?.focus();
+    if (isAuthModalOpen()) {
+      if (settingsRoute === "settings") {
+        $settingsReviewOpenBtn?.focus();
+      } else {
+        $settingsAccountBackBtn?.focus();
+      }
+    } else {
+      $accountOpenBtn?.focus();
+    }
   }
 }
 
@@ -1323,6 +1672,11 @@ function setAuthBusy(nextBusy) {
     $authEmail,
     $authPassword,
     $authSubmitBtn,
+    $settingsAccountEditBtn,
+    $authAccountUsername,
+    $authAccountSaveBtn,
+    $authSubmissionsOpenBtn,
+    $settingsReviewOpenBtn,
     $authSignOutBtn,
   ]) {
     if (!el) continue;
@@ -1344,10 +1698,8 @@ function setAuthMode(nextMode) {
       authMode === "signUp" ? "Create Account" : "Sign In";
   }
   if ($authHelperText) {
-    $authHelperText.textContent =
-      authMode === "signUp"
-        ? "Already have an account? Switch back to sign in."
-        : "New here? Create an account to save your identity for future edit submissions.";
+    $authHelperText.hidden = true;
+    $authHelperText.textContent = "";
   }
   if ($authModeSignInBtn) {
     $authModeSignInBtn.classList.toggle("is-active", authMode === "signIn");
@@ -1376,35 +1728,79 @@ function syncAccountButtonState() {
   $accountOpenBtn.classList.toggle("is-authenticated", signedIn);
   $accountOpenBtn.setAttribute(
     "aria-label",
-    !configured
-      ? "Account unavailable"
-      : signedIn
-        ? "Open account"
-        : "Sign in or create account",
+    configured ? "Open settings" : "Settings unavailable",
   );
-  $accountOpenBtn.title = !configured
-    ? "Account unavailable"
-    : signedIn
-      ? "Account"
-      : "Sign in";
+  $accountOpenBtn.title = configured ? "Settings" : "Settings unavailable";
 }
 
 function syncAuthUi() {
   const configured = isAuthConfigured();
   const signedIn = Boolean(authSession?.user);
   const reviewer = isReviewerRole(authProfile?.role);
+  const displayName = getAuthDisplayName();
+  const email = getCurrentAuthEmail();
+
+  if ((!configured || !signedIn) && authAccountEditMode) {
+    authAccountEditMode = false;
+  }
 
   if ((!configured || !reviewer) && isReviewModalOpen()) {
     closeReviewModal({ restoreFocus: false });
   }
 
   syncAccountButtonState();
+  syncAccountAvatars();
+
+  if ($settingsProfileBtn) {
+    $settingsProfileBtn.classList.toggle("is-authenticated", signedIn);
+    $settingsProfileBtn.disabled = !configured;
+  }
+  if ($settingsProfileName) {
+    $settingsProfileName.textContent = signedIn ? displayName : "Guest";
+  }
+  if ($settingsProfileSubtitle) {
+    $settingsProfileSubtitle.textContent = signedIn
+      ? email || "Account"
+      : configured
+        ? "Sign in"
+        : "Account unavailable";
+  }
+  if ($settingsReviewSection) {
+    $settingsReviewSection.hidden = !reviewer;
+  }
+  if ($authHeroName) {
+    $authHeroName.hidden = signedIn && authAccountEditMode;
+    $authHeroName.textContent = signedIn ? displayName : "Guest";
+  }
+  if ($authHeroSubtitle) {
+    $authHeroSubtitle.hidden = true;
+    $authHeroSubtitle.textContent = "";
+  }
+  if ($authUserEmail) {
+    $authUserEmail.hidden = !signedIn || authAccountEditMode || !email;
+    $authUserEmail.textContent = signedIn ? email || "" : "";
+  }
+  if ($authUserRole) {
+    delete $authUserRole.dataset.role;
+  }
+  if ($settingsAccountTitle) {
+    $settingsAccountTitle.textContent =
+      signedIn && authAccountEditMode ? "Edit Account" : "Account";
+  }
+  if ($settingsAccountEditBtn) {
+    $settingsAccountEditBtn.hidden = !signedIn;
+    $settingsAccountEditBtn.textContent =
+      signedIn && authAccountEditMode ? "Cancel" : "Edit";
+  }
 
   if (!configured) {
     $authSignedOutView.hidden = false;
     $authSignedInView.hidden = true;
     $authUserRole.hidden = true;
-    $authReviewOpenBtn.hidden = true;
+    $settingsAccountEditBtn.hidden = true;
+    $authAccountEditForm.hidden = true;
+    $authAccountActions.hidden = true;
+    $authSubmissionsOpenBtn.hidden = true;
     for (const el of [$authDisplayName, $authEmail, $authPassword, $authSubmitBtn]) {
       if (!el) continue;
       el.disabled = true;
@@ -1425,12 +1821,16 @@ function syncAuthUi() {
   if (signedIn) {
     $authSignedOutView.hidden = true;
     $authSignedInView.hidden = false;
-    $authUserEmail.textContent = getCurrentAuthEmail() || "Signed in";
-    $authUserRole.hidden = !authProfile?.role;
+    $authUserRole.hidden = !authProfile?.role || authAccountEditMode;
     $authUserRole.textContent = authProfile?.role
-      ? `${formatRoleLabel(authProfile.role)} Role`
+      ? normalizeRole(authProfile.role).toUpperCase()
       : "";
-    $authReviewOpenBtn.hidden = !reviewer;
+    if (authProfile?.role) {
+      $authUserRole.dataset.role = normalizeRole(authProfile.role);
+    }
+    $authAccountEditForm.hidden = !authAccountEditMode;
+    $authAccountActions.hidden = authAccountEditMode;
+    $authSubmissionsOpenBtn.hidden = false;
     if (!$authStatus.classList.contains("is-error")) {
       setAuthStatus("", "default");
     }
@@ -1441,35 +1841,32 @@ function syncAuthUi() {
   $authSignedOutView.hidden = false;
   $authSignedInView.hidden = true;
   $authUserRole.hidden = true;
-  $authReviewOpenBtn.hidden = true;
+  delete $authUserRole.dataset.role;
+  $settingsAccountEditBtn.hidden = true;
+  $authAccountEditForm.hidden = true;
+  $authAccountActions.hidden = true;
+  $authSubmissionsOpenBtn.hidden = true;
   syncDetailEditUi();
 }
 
-function openAuthModal() {
+function openAuthModal(options = {}) {
+  const { route = "settings" } = options;
   if (!$authModal) return;
-  closeAboutModal({ restoreFocus: false });
   closeReviewModal({ restoreFocus: false });
   closeOptionsMenu();
+  authAccountEditMode = false;
   syncAuthUi();
   $authModal.hidden = false;
   document.body.classList.add("auth-open");
+  setSettingsRoute(route, { focus: false });
   refreshLucideIcons();
-  requestAnimationFrame(() => {
-    if (authSession?.user) {
-      $authCloseBtn?.focus();
-      return;
-    }
-    if (authMode === "signUp" && !$authDisplayNameRow.hidden) {
-      $authDisplayName?.focus();
-      return;
-    }
-    $authEmail?.focus();
-  });
+  setSettingsRoute(route);
 }
 
 function closeAuthModal(options = {}) {
   const { restoreFocus = true } = options;
   if (!$authModal || $authModal.hidden) return;
+  authAccountEditMode = false;
   $authModal.hidden = true;
   document.body.classList.remove("auth-open");
   if (restoreFocus) $accountOpenBtn?.focus();
@@ -1548,6 +1945,11 @@ function applyStoredUiSettings() {
   if (storedShowUpcomingDays != null) {
     showUpcomingDaysInList = storedShowUpcomingDays === "true";
   }
+
+  themePreference = normalizeThemePreference(
+    readStoredSetting(SETTINGS_STORAGE_KEYS.theme),
+  );
+  applyThemePreference();
 }
 
 function isMobileViewport() {
@@ -1785,6 +2187,7 @@ function syncMobileModeClasses() {
     document.documentElement.style.removeProperty("--mobile-sheet-scroll-range");
     syncOptionsMenuDirection();
     positionOptionsMenu();
+    if (!$detailOptionsMenu.hidden) positionDetailOptionsMenu();
     if (typeof syncMapChromeForViewport === "function")
       syncMapChromeForViewport();
     return;
@@ -1793,6 +2196,9 @@ function syncMobileModeClasses() {
   if (!$optionsMenu.hidden) {
     syncOptionsMenuDirection();
     positionOptionsMenu();
+  }
+  if (!$detailOptionsMenu.hidden) {
+    positionDetailOptionsMenu();
   }
 }
 
@@ -1842,21 +2248,35 @@ $optionsMenu.addEventListener("click", (event) => event.stopPropagation());
 $groupMenuRow.addEventListener("click", () => toggleChoices("group"));
 $sortMenuRow.addEventListener("click", () => toggleChoices("sort"));
 document.addEventListener("click", closeOptionsMenu);
+document.addEventListener("click", closeDetailOptionsMenu);
 $accountOpenBtn?.addEventListener("click", (event) => {
   event.stopPropagation();
-  openAuthModal();
+  openAuthModal({ route: "settings" });
 });
-$aboutOpenBtn?.addEventListener("click", (event) => {
-  event.stopPropagation();
-  openAboutModal();
+$settingsProfileBtn?.addEventListener("click", () => {
+  if ($settingsProfileBtn.disabled) return;
+  setAuthStatus("", "default");
+  setSettingsRoute("account");
 });
-$aboutCloseBtn?.addEventListener("click", () => {
-  closeAboutModal();
+$settingsAboutBtn?.addEventListener("click", () => {
+  setSettingsRoute("about");
 });
-$aboutBackdrop?.addEventListener("click", () => {
-  closeAboutModal();
+$settingsAccountBackBtn?.addEventListener("click", () => {
+  setAuthStatus("", "default");
+  authAccountEditMode = false;
+  setSettingsRoute("settings");
 });
-$aboutDialog?.addEventListener("click", (event) => event.stopPropagation());
+$settingsAboutBackBtn?.addEventListener("click", () => {
+  setSettingsRoute("settings");
+});
+$settingsAccountEditBtn?.addEventListener("click", () => {
+  if (authBusy || !authSession?.user) return;
+  setAuthStatus("", "default");
+  setAuthAccountEditMode(!authAccountEditMode);
+});
+$themeSelect?.addEventListener("change", () => {
+  setThemePreference($themeSelect.value);
+});
 $authCloseBtn?.addEventListener("click", () => {
   closeAuthModal();
 });
@@ -1864,7 +2284,33 @@ $authBackdrop?.addEventListener("click", () => {
   closeAuthModal();
 });
 $authDialog?.addEventListener("click", (event) => event.stopPropagation());
-$authReviewOpenBtn?.addEventListener("click", () => {
+$detailMoreBtn?.addEventListener("click", (event) => {
+  event.stopPropagation();
+  toggleDetailOptionsMenu();
+});
+$detailOptionsMenu?.addEventListener("click", (event) => event.stopPropagation());
+$detailOptionsEditBtn?.addEventListener("click", () => {
+  closeDetailOptionsMenu();
+  if (detailEditBusy || !selectedFestival) return;
+  if (!isAuthConfigured()) {
+    setDetailEditNotice("Account sign-in is not configured yet.", "error");
+    return;
+  }
+  if (!authSession?.user) {
+    openAuthModal({ route: "account" });
+    return;
+  }
+
+  detailEditExpanded = true;
+  resetDetailEditForm();
+  setDetailEditStatus("", "default");
+  setDetailEditNotice("", "default");
+  syncDetailEditUi();
+  requestAnimationFrame(() => {
+    $detailEditPhone?.focus();
+  });
+});
+$settingsReviewOpenBtn?.addEventListener("click", () => {
   if (authBusy) return;
   openReviewModal();
 });
@@ -1915,7 +2361,7 @@ $authForm?.addEventListener("submit", async (event) => {
       if (data.session) {
         authSession = data.session;
         syncAuthUi();
-        closeAuthModal({ restoreFocus: false });
+        setSettingsRoute("account");
       } else {
         setAuthStatus(
           "Account created. Check your email to confirm your account before signing in.",
@@ -1927,7 +2373,7 @@ $authForm?.addEventListener("submit", async (event) => {
       const data = await signInWithPassword({ email, password });
       authSession = data.session ?? authSession;
       syncAuthUi();
-      closeAuthModal({ restoreFocus: false });
+      setSettingsRoute("account");
     }
     $authPassword.value = "";
   } catch (error) {
@@ -1943,31 +2389,44 @@ $authSignOutBtn?.addEventListener("click", async () => {
   try {
     await signOut();
     authSession = null;
+    authProfile = null;
+    authAccountEditMode = false;
+    setAuthMode("signIn");
     syncAuthUi();
-    closeAuthModal({ restoreFocus: false });
+    setAuthStatus("Signed out.", "success");
+    setSettingsRoute("account");
   } catch (error) {
     setAuthStatus(formatAuthError(error), "error");
   } finally {
     setAuthBusy(false);
   }
 });
-$detailEditSignInBtn?.addEventListener("click", () => {
-  if (detailEditBusy) return;
-  openAuthModal();
+$authAccountEditForm?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (authBusy || !authSession?.user) return;
+
+  const username = normalizeEditTextInput($authAccountUsername?.value);
+  if (!username) {
+    setAuthStatus("Enter a username before saving.", "error");
+    $authAccountUsername?.focus();
+    return;
+  }
+
+  setAuthStatus("", "default");
+  setAuthBusy(true);
+  try {
+    authProfile = await updateCurrentProfile({ username });
+    setAuthAccountEditMode(false, { focus: false });
+    setAuthStatus("Account updated.", "success");
+  } catch (error) {
+    setAuthStatus(String(error?.message ?? "Unable to update account."), "error");
+  } finally {
+    setAuthBusy(false);
+  }
 });
-$detailEditToggleBtn?.addEventListener("click", () => {
-  if (detailEditBusy || !selectedFestival || !authSession?.user) return;
-  detailEditExpanded = !detailEditExpanded;
-  if (detailEditExpanded) {
-    resetDetailEditForm();
-    setDetailEditStatus("", "default");
-  }
-  syncDetailEditUi();
-  if (detailEditExpanded) {
-    requestAnimationFrame(() => {
-      $detailEditDateBegin?.focus();
-    });
-  }
+$authSubmissionsOpenBtn?.addEventListener("click", () => {
+  if (authBusy) return;
+  setAuthStatus("My Submissions is coming soon.", "default");
 });
 $detailEditCancelBtn?.addEventListener("click", () => {
   if (detailEditBusy) return;
@@ -1976,11 +2435,15 @@ $detailEditCancelBtn?.addEventListener("click", () => {
   setDetailEditStatus("", "default");
   syncDetailEditUi();
 });
+$detailEditSubmitBtn?.addEventListener("click", () => {
+  if (detailEditBusy || !$detailEditForm) return;
+  $detailEditForm.requestSubmit();
+});
 $detailEditForm?.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (detailEditBusy || !selectedFestival) return;
   if (!authSession?.user) {
-    openAuthModal();
+    openAuthModal({ route: "account" });
     return;
   }
   if (!$detailEditForm.reportValidity()) return;
@@ -1998,8 +2461,9 @@ $detailEditForm?.addEventListener("submit", async (event) => {
     await submitFestivalEdit(payload);
     detailEditExpanded = false;
     resetDetailEditForm();
-    setDetailEditStatus(
-      "Suggestion submitted for review. It will appear on the site after approval.",
+    setDetailEditStatus("", "default");
+    setDetailEditNotice(
+      "Suggestion submitted for review. It will appear after approval.",
       "success",
     );
   } catch (submissionError) {
@@ -2022,11 +2486,12 @@ document.addEventListener("keydown", (event) => {
     return;
   }
   if (isAuthModalOpen()) {
-    closeAuthModal();
-    return;
-  }
-  if (isAboutModalOpen()) {
-    closeAboutModal();
+    if (settingsRoute !== "settings") {
+      setAuthStatus("", "default");
+      setSettingsRoute("settings");
+    } else {
+      closeAuthModal();
+    }
     return;
   }
   closeOptionsMenu();
@@ -2893,6 +3358,7 @@ function updateDetailPanel(f) {
   selectedFestival = f ?? null;
   if (!f) {
     detailEditExpanded = false;
+    closeDetailOptionsMenu();
     $detailWeatherRows.innerHTML = "";
     $detailWeatherStatus.textContent = "";
     $detailWeatherStatus.hidden = true;
@@ -2916,14 +3382,17 @@ function updateDetailPanel(f) {
     $detailMetaRow.hidden = true;
     $detailSidebar.hidden = true;
     resetDetailEditForm();
+    setDetailEditNotice("", "default");
     syncDetailEditUi();
     syncMobileDetailSheetState(false);
     return;
   }
 
   detailEditExpanded = false;
+  closeDetailOptionsMenu();
   populateDetailEditForm(f);
   setDetailEditStatus("", "default");
+  setDetailEditNotice("", "default");
   syncDetailEditUi();
 
   setImageWithFallback($detailHeroLogo, f.logoAssetUrl);
@@ -3095,26 +3564,9 @@ function makeMarker(f) {
   return marker;
 }
 
-function applySystemColorScheme(map) {
-  const mql = window.matchMedia?.("(prefers-color-scheme: dark)");
-  const set = () => {
-    const isDark = !!mql?.matches;
-
-    // MapKit JS supports color schemes; this is the common API shape.
-    // If Apple changes names, this will just no-op safely.
-    try {
-      const cs = mapkit?.Map?.ColorSchemes;
-      if (cs) map.colorScheme = isDark ? cs.Dark : cs.Light;
-    } catch (_) {}
-  };
-
-  set();
-  if (mql?.addEventListener) mql.addEventListener("change", set);
-  else if (mql?.addListener) mql.addListener(set);
-}
-
 // ---------- Main ----------
 async function main() {
+  applyStoredUiSettings();
   refreshLucideIcons();
   await initializeAuth();
   await waitForMapKit();
@@ -3225,11 +3677,10 @@ async function main() {
   }
 
   syncMapChromeForViewport();
-
-  applySystemColorScheme(map);
+  activeMap = map;
+  applyThemePreference();
 
   const allFestivals = await loadFestivals();
-  applyStoredUiSettings();
 
   // Create annotations + lookup
   const annotations = allFestivals.map(makeMarker);

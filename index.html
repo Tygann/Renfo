@@ -131,18 +131,6 @@
 
             <div id="headerActions">
               <button
-                id="accountOpenBtn"
-                type="button"
-                class="iconButton"
-                aria-label="Open account"
-                title="Account"
-              >
-                <span class="icon" aria-hidden="true">
-                  <i data-lucide="user"></i>
-                </span>
-              </button>
-
-              <button
                 id="optionsBtn"
                 type="button"
                 class="iconButton"
@@ -151,6 +139,23 @@
               >
                 <span class="icon" aria-hidden="true">
                   <i data-lucide="more-horizontal"></i>
+                </span>
+              </button>
+
+              <button
+                id="accountOpenBtn"
+                type="button"
+                class="iconButton"
+                aria-label="Open settings"
+                title="Settings"
+              >
+                <span
+                  class="settingsProfileAvatar settingsProfileAvatar--button"
+                  data-avatar-host="account"
+                  aria-hidden="true"
+                >
+                  <span class="avatarInitial" hidden></span>
+                  <i class="avatarIcon" data-lucide="user-round"></i>
                 </span>
               </button>
 
@@ -320,6 +325,14 @@
 
     <div id="detailSidebar" hidden>
       <div id="detailHeader">
+        <button
+          id="detailEditCancelBtn"
+          type="button"
+          class="detailHeaderTextBtn"
+          hidden
+        >
+          Cancel
+        </button>
         <img
           id="detailHeaderLogo"
           src="/assets/images/renfo-logo.png"
@@ -327,19 +340,58 @@
           aria-hidden="true"
         />
         <p id="detailHeaderTitle" aria-hidden="true"></p>
+        <p id="detailHeaderEditTitle" hidden>Edit Festival</p>
+        <div id="detailHeaderActions">
+          <button
+            id="detailMoreBtn"
+            type="button"
+            class="iconButton"
+            aria-label="Open festival actions"
+            title="Festival actions"
+          >
+            <span class="icon" aria-hidden="true">
+              <i data-lucide="ellipsis"></i>
+            </span>
+          </button>
+          <button
+            id="detailCloseBtn"
+            type="button"
+            class="iconButton"
+            aria-label="Close festival details"
+            title="Close details"
+          >
+            <span class="icon" aria-hidden="true">
+              <i data-lucide="x"></i>
+            </span>
+          </button>
+        </div>
         <button
-          id="detailCloseBtn"
+          id="detailEditSubmitBtn"
           type="button"
-          class="iconButton"
-          aria-label="Close festival details"
-          title="Close details"
+          class="detailHeaderTextBtn detailHeaderTextBtn--primary"
+          hidden
         >
-          <span class="icon" aria-hidden="true">
-            <i data-lucide="x"></i>
-          </span>
+          Done
         </button>
+        <div id="detailOptionsMenu" hidden>
+          <button
+            id="detailOptionsEditBtn"
+            type="button"
+            class="optionsRow"
+            aria-label="Edit festival"
+          >
+            <span class="optionsIcon" aria-hidden="true">
+              <i data-lucide="square-pen"></i>
+            </span>
+            <span class="optionsText">
+              <p class="optionsTitle">Edit Festival</p>
+            </span>
+          </button>
+        </div>
       </div>
       <div id="detailBody">
+        <div id="detailContentView">
+          <p id="detailEditNotice" hidden></p>
         <section id="detailHero">
           <div id="detailHeroLogoWrap">
             <img
@@ -432,123 +484,6 @@
           </section>
         </div>
 
-        <div id="detailEditCard" hidden>
-          <p class="sectionHeader detailSectionHeader">Suggest Edit</p>
-          <section class="detailCard detailEditPanel">
-            <div id="detailEditSignedOutView" class="detailEditAuthView">
-              <p class="detailEditIntro">
-                Sign in to suggest updated dates, times, links, and festival details.
-              </p>
-              <button
-                id="detailEditSignInBtn"
-                type="button"
-                class="detailEditPrimaryBtn"
-              >
-                Sign In to Suggest Changes
-              </button>
-            </div>
-
-            <div id="detailEditSignedInView" class="detailEditAuthView" hidden>
-              <div class="detailEditHeaderRow">
-                <p class="detailEditIntro">
-                  Submit only the fields that changed. Suggestions are reviewed before
-                  they go live.
-                </p>
-                <button
-                  id="detailEditToggleBtn"
-                  type="button"
-                  class="detailEditSecondaryBtn"
-                  aria-expanded="false"
-                >
-                  Open Form
-                </button>
-              </div>
-
-              <form id="detailEditForm" hidden>
-                <div class="detailEditGrid">
-                  <div class="detailEditField">
-                    <label for="detailEditDateBegin">Start Date</label>
-                    <input id="detailEditDateBegin" name="dateBegin" type="date" />
-                  </div>
-                  <div class="detailEditField">
-                    <label for="detailEditDateEnd">End Date</label>
-                    <input id="detailEditDateEnd" name="dateEnd" type="date" />
-                  </div>
-                  <div class="detailEditField">
-                    <label for="detailEditTimeBegin">Start Time</label>
-                    <input id="detailEditTimeBegin" name="timeBegin" type="time" />
-                  </div>
-                  <div class="detailEditField">
-                    <label for="detailEditTimeEnd">End Time</label>
-                    <input id="detailEditTimeEnd" name="timeEnd" type="time" />
-                  </div>
-                  <div class="detailEditField">
-                    <label for="detailEditWebsite">Website</label>
-                    <input id="detailEditWebsite" name="website" type="text" />
-                  </div>
-                  <div class="detailEditField">
-                    <label for="detailEditTickets">Tickets</label>
-                    <input id="detailEditTickets" name="tickets" type="text" />
-                  </div>
-                  <div class="detailEditField">
-                    <label for="detailEditEmail">Email</label>
-                    <input id="detailEditEmail" name="email" type="email" />
-                  </div>
-                  <div class="detailEditField">
-                    <label for="detailEditPhone">Phone</label>
-                    <input id="detailEditPhone" name="phone" type="text" />
-                  </div>
-                  <div class="detailEditField detailEditField--full">
-                    <label for="detailEditLostAndFound">Lost &amp; Found</label>
-                    <input
-                      id="detailEditLostAndFound"
-                      name="lostAndFound"
-                      type="text"
-                    />
-                  </div>
-                  <div class="detailEditField detailEditField--full">
-                    <label for="detailEditDescription">About / Description</label>
-                    <textarea
-                      id="detailEditDescription"
-                      name="description"
-                      rows="5"
-                    ></textarea>
-                  </div>
-                  <div class="detailEditField detailEditField--full">
-                    <label for="detailEditSubmissionNotes">Notes for Review</label>
-                    <textarea
-                      id="detailEditSubmissionNotes"
-                      name="submissionNotes"
-                      rows="3"
-                      maxlength="2000"
-                      placeholder="Where did you confirm this change?"
-                    ></textarea>
-                  </div>
-                </div>
-
-                <div class="detailEditActions">
-                  <button
-                    id="detailEditCancelBtn"
-                    type="button"
-                    class="detailEditSecondaryBtn"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    id="detailEditSubmitBtn"
-                    type="submit"
-                    class="detailEditPrimaryBtn"
-                  >
-                    Submit Suggestion
-                  </button>
-                </div>
-              </form>
-            </div>
-
-            <p id="detailEditStatus" hidden></p>
-          </section>
-        </div>
-
         <div id="detailAppleCard" hidden>
           <section class="detailCard detailAppleSummaryPanel">
             <a
@@ -607,6 +542,168 @@
         </section>
 
         <p id="detailLastUpdated" hidden></p>
+        </div>
+
+        <section id="detailEditView" hidden>
+          <form id="detailEditForm">
+            <div class="detailEditSection">
+              <p class="detailEditSectionTitle">Festival</p>
+              <section class="detailCard detailEditSectionCard">
+                <div class="detailEditRow detailEditRow--static">
+                  <span class="detailEditRowLabel">Name</span>
+                  <span id="detailEditFestivalName" class="detailEditRowValue"></span>
+                </div>
+              </section>
+            </div>
+
+            <div class="detailEditSection">
+              <p class="detailEditSectionTitle">Contact</p>
+              <section class="detailCard detailEditSectionCard">
+                <label class="detailEditRow" for="detailEditPhone">
+                  <span class="detailEditRowLabel">Phone</span>
+                  <input id="detailEditPhone" name="phone" type="text" />
+                </label>
+                <label class="detailEditRow" for="detailEditEmail">
+                  <span class="detailEditRowLabel">Email</span>
+                  <input id="detailEditEmail" name="email" type="email" />
+                </label>
+                <label class="detailEditRow" for="detailEditWebsite">
+                  <span class="detailEditRowLabel">Website</span>
+                  <input id="detailEditWebsite" name="website" type="text" />
+                </label>
+              </section>
+            </div>
+
+            <div class="detailEditSection">
+              <p class="detailEditSectionTitle">Details</p>
+              <section class="detailCard detailEditSectionCard">
+                <label class="detailEditRow" for="detailEditDateBegin">
+                  <span class="detailEditRowLabel">Start Date</span>
+                  <input id="detailEditDateBegin" name="dateBegin" type="date" />
+                </label>
+                <label class="detailEditRow" for="detailEditDateEnd">
+                  <span class="detailEditRowLabel">End Date</span>
+                  <input id="detailEditDateEnd" name="dateEnd" type="date" />
+                </label>
+                <label class="detailEditRow" for="detailEditTimeBegin">
+                  <span class="detailEditRowLabel">Start Time</span>
+                  <input id="detailEditTimeBegin" name="timeBegin" type="time" />
+                </label>
+                <label class="detailEditRow" for="detailEditTimeEnd">
+                  <span class="detailEditRowLabel">End Time</span>
+                  <input id="detailEditTimeEnd" name="timeEnd" type="time" />
+                </label>
+                <label class="detailEditRow" for="detailEditAttendance">
+                  <span class="detailEditRowLabel">Attendance</span>
+                  <input id="detailEditAttendance" name="attendance" type="number" min="0" />
+                </label>
+                <label class="detailEditRow" for="detailEditEstablished">
+                  <span class="detailEditRowLabel">Established</span>
+                  <input id="detailEditEstablished" name="established" type="number" min="1000" max="2500" />
+                </label>
+                <label class="detailEditRow" for="detailEditStatusField">
+                  <span class="detailEditRowLabel">Status</span>
+                  <select id="detailEditStatusField" name="status">
+                    <option value="">Select</option>
+                    <option value="Active">Active</option>
+                    <option value="Upcoming">Upcoming</option>
+                    <option value="Inactive">Inactive</option>
+                    <option value="Discontinued">Discontinued</option>
+                  </select>
+                </label>
+              </section>
+            </div>
+
+            <div class="detailEditSection">
+              <p class="detailEditSectionTitle">Address</p>
+              <section class="detailCard detailEditSectionCard">
+                <label class="detailEditRow" for="detailEditAddress">
+                  <span class="detailEditRowLabel">Street</span>
+                  <input id="detailEditAddress" name="address" type="text" />
+                </label>
+                <label class="detailEditRow" for="detailEditCity">
+                  <span class="detailEditRowLabel">City</span>
+                  <input id="detailEditCity" name="city" type="text" />
+                </label>
+                <label class="detailEditRow" for="detailEditState">
+                  <span class="detailEditRowLabel">State</span>
+                  <input id="detailEditState" name="state" type="text" maxlength="2" />
+                </label>
+                <label class="detailEditRow" for="detailEditZip">
+                  <span class="detailEditRowLabel">ZIP</span>
+                  <input id="detailEditZip" name="zip" type="text" />
+                </label>
+              </section>
+            </div>
+
+            <div class="detailEditSection">
+              <p class="detailEditSectionTitle">Resources</p>
+              <section class="detailCard detailEditSectionCard">
+                <label class="detailEditRow" for="detailEditTickets">
+                  <span class="detailEditRowLabel">Tickets</span>
+                  <input id="detailEditTickets" name="tickets" type="text" />
+                </label>
+                <label class="detailEditRow" for="detailEditLostAndFound">
+                  <span class="detailEditRowLabel">Lost &amp; Found</span>
+                  <input id="detailEditLostAndFound" name="lostAndFound" type="text" />
+                </label>
+              </section>
+            </div>
+
+            <div class="detailEditSection">
+              <p class="detailEditSectionTitle">Social</p>
+              <section class="detailCard detailEditSectionCard">
+                <label class="detailEditRow" for="detailEditFacebook">
+                  <span class="detailEditRowLabel">Facebook</span>
+                  <input id="detailEditFacebook" name="facebook" type="text" />
+                </label>
+                <label class="detailEditRow" for="detailEditInstagram">
+                  <span class="detailEditRowLabel">Instagram</span>
+                  <input id="detailEditInstagram" name="instagram" type="text" />
+                </label>
+                <label class="detailEditRow" for="detailEditX">
+                  <span class="detailEditRowLabel">X</span>
+                  <input id="detailEditX" name="x" type="text" />
+                </label>
+                <label class="detailEditRow" for="detailEditYoutube">
+                  <span class="detailEditRowLabel">YouTube</span>
+                  <input id="detailEditYoutube" name="youtube" type="text" />
+                </label>
+              </section>
+            </div>
+
+            <div class="detailEditSection">
+              <p class="detailEditSectionTitle">About</p>
+              <section class="detailCard detailEditSectionCard detailEditSectionCard--textarea">
+                <label class="detailEditStackedField" for="detailEditDescription">
+                  <textarea
+                    id="detailEditDescription"
+                    name="description"
+                    rows="6"
+                    placeholder="Add updated festival details"
+                  ></textarea>
+                </label>
+              </section>
+            </div>
+
+            <div class="detailEditSection">
+              <p class="detailEditSectionTitle">Review Notes</p>
+              <section class="detailCard detailEditSectionCard detailEditSectionCard--textarea">
+                <label class="detailEditStackedField" for="detailEditSubmissionNotes">
+                  <textarea
+                    id="detailEditSubmissionNotes"
+                    name="submissionNotes"
+                    rows="4"
+                    maxlength="2000"
+                    placeholder="Where did you confirm this change?"
+                  ></textarea>
+                </label>
+              </section>
+            </div>
+
+            <p id="detailEditStatus" hidden></p>
+          </form>
+        </section>
       </div>
     </div>
 
@@ -631,195 +728,318 @@
         <i data-lucide="navigation" aria-hidden="true"></i>
       </button>
     </div>
-    <div id="siteMeta" aria-label="Site info">
-      <button
-        id="aboutOpenBtn"
-        type="button"
-        class="siteMetaIconBtn"
-        aria-label="Open about"
-        title="About"
-      >
-        <span class="siteMetaInfoGlyph" aria-hidden="true">i</span>
-      </button>
-    </div>
-
-    <div id="aboutModal" hidden>
-      <button
-        id="aboutBackdrop"
-        type="button"
-        aria-label="Close about dialog"
-      ></button>
-      <section
-        id="aboutDialog"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="aboutTitle"
-      >
-        <header id="aboutHeader">
-          <p id="aboutTitle">About</p>
-          <button
-            id="aboutCloseBtn"
-            type="button"
-            aria-label="Close about dialog"
-            title="Close"
-          >
-            <i data-lucide="x" aria-hidden="true"></i>
-          </button>
-        </header>
-
-        <div id="aboutBrand">
-          <img
-            id="aboutBrandLogo"
-            src="/assets/images/renfo-logo.png"
-            alt=""
-            aria-hidden="true"
-          />
-          <p id="aboutBrandName">Renfo</p>
-        </div>
-
-        <p id="aboutDescription">
-          Renfo is your ultimate companion for exploring the enchanting world of
-          Renaissance Festivals, designed by a passionate fair goer just like yourself.
-        </p>
-
-        <a
-          id="aboutSupportBtn"
-          href="mailto:support@renfo.app"
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label="Contact support by email"
-        >
-          <span id="aboutSupportIcon" aria-hidden="true">
-            <i data-lucide="message-square-more"></i>
-          </span>
-          <span>Contact Support</span>
-        </a>
-
-        <p id="aboutWeather">
-          Weather powered by:
-          <a
-            href="https://weatherkit.apple.com/legal-attribution.html"
-            target="_blank"
-            rel="noopener noreferrer"
-            >Apple Weather</a
-          >
-        </p>
-        <p id="aboutLegal">
-          &copy; <span class="siteYear"></span> Renfo. All rights reserved.
-        </p>
-      </section>
-    </div>
 
     <div id="authModal" hidden>
       <button
         id="authBackdrop"
         type="button"
-        aria-label="Close account dialog"
+        aria-label="Close settings"
       ></button>
       <section
         id="authDialog"
         role="dialog"
         aria-modal="true"
-        aria-labelledby="authTitle"
+        aria-label="Settings"
       >
-        <header id="authHeader">
-          <p id="authTitle">Account</p>
-          <button
-            id="authCloseBtn"
-            type="button"
-            aria-label="Close account dialog"
-            title="Close"
+        <div id="settingsPages">
+          <section id="settingsRootView" class="settingsPage" data-route="settings">
+            <header class="settingsPageHeader settingsPageHeader--root">
+              <p class="settingsPageTitle">Settings</p>
+              <button
+                id="authCloseBtn"
+                type="button"
+                class="settingsHeaderCloseBtn"
+                aria-label="Close settings"
+                title="Close"
+              >
+                <i data-lucide="x" aria-hidden="true"></i>
+              </button>
+            </header>
+
+            <button
+              id="settingsProfileBtn"
+              type="button"
+              class="settingsProfileCard"
+              aria-label="Open account"
+            >
+              <span
+                class="settingsProfileAvatar"
+                data-avatar-host="settings"
+                aria-hidden="true"
+              >
+                <span class="avatarInitial" hidden></span>
+                <i class="avatarIcon" data-lucide="user-round"></i>
+              </span>
+              <span class="settingsProfileCopy">
+                <span id="settingsProfileName">Guest</span>
+                <span id="settingsProfileSubtitle">Sign in</span>
+              </span>
+              <span class="settingsChevron" aria-hidden="true">
+                <i data-lucide="chevron-right"></i>
+              </span>
+            </button>
+
+            <section class="settingsSection">
+              <p class="settingsSectionTitle">Appearance</p>
+              <div class="settingsGroup">
+                <label class="settingsRow settingsRow--select" for="themeSelect">
+                  <span class="settingsRowIcon" aria-hidden="true">
+                    <i data-lucide="palette"></i>
+                  </span>
+                  <span class="settingsRowCopy">
+                    <span class="settingsRowLabel">Theme</span>
+                  </span>
+                  <span class="settingsSelectWrap">
+                    <select id="themeSelect" aria-label="App theme">
+                      <option value="system">System</option>
+                      <option value="light">Light</option>
+                      <option value="dark">Dark</option>
+                    </select>
+                  </span>
+                </label>
+              </div>
+            </section>
+
+            <section class="settingsSection">
+              <div id="settingsReviewSection" class="settingsGroup" hidden>
+                <button
+                  id="settingsReviewOpenBtn"
+                  type="button"
+                  class="settingsRow"
+                  aria-label="Review edit suggestions"
+                >
+                  <span class="settingsRowIcon" aria-hidden="true">
+                    <i data-lucide="shield-check"></i>
+                  </span>
+                  <span class="settingsRowCopy">
+                    <span class="settingsRowLabel">Review Edit Suggestions</span>
+                  </span>
+                  <span class="settingsChevron" aria-hidden="true">
+                    <i data-lucide="chevron-right"></i>
+                  </span>
+                </button>
+              </div>
+            </section>
+
+            <section class="settingsSection">
+              <div class="settingsGroup">
+                <button
+                  id="settingsAboutBtn"
+                  type="button"
+                  class="settingsRow"
+                  aria-label="Open about"
+                >
+                  <span class="settingsRowIcon" aria-hidden="true">
+                    <i data-lucide="info"></i>
+                  </span>
+                  <span class="settingsRowCopy">
+                    <span class="settingsRowLabel">About</span>
+                  </span>
+                  <span class="settingsChevron" aria-hidden="true">
+                    <i data-lucide="chevron-right"></i>
+                  </span>
+                </button>
+              </div>
+            </section>
+          </section>
+
+          <section
+            id="settingsAccountView"
+            class="settingsPage"
+            data-route="account"
+            aria-labelledby="settingsAccountTitle"
           >
-            <i data-lucide="x" aria-hidden="true"></i>
-          </button>
-        </header>
+            <header class="settingsPageHeader">
+              <button
+                id="settingsAccountBackBtn"
+                type="button"
+                class="settingsHeaderBackBtn"
+                aria-label="Back to settings"
+                title="Back"
+              >
+                <i data-lucide="chevron-left" aria-hidden="true"></i>
+              </button>
+              <p id="settingsAccountTitle" class="settingsPageTitle">Account</p>
+              <button
+                id="settingsAccountEditBtn"
+                type="button"
+                class="settingsHeaderActionBtn"
+                hidden
+              >
+                Edit
+              </button>
+            </header>
 
-        <div id="authSignedOutView">
-          <p id="authDescription">
-            Sign in to manage your Renfo account and prepare to submit festival updates.
-          </p>
+            <div id="authAccountHero">
+              <p id="authUserRole" hidden></p>
+              <span
+                class="settingsProfileAvatar settingsProfileAvatar--hero"
+                data-avatar-host="hero"
+                aria-hidden="true"
+              >
+                <span class="avatarInitial" hidden></span>
+                <i class="avatarIcon" data-lucide="user-round"></i>
+              </span>
+              <p id="authHeroName">Guest</p>
+              <p id="authUserEmail" hidden></p>
+              <p id="authHeroSubtitle" hidden></p>
+            </div>
 
-          <div id="authModeTabs" role="tablist" aria-label="Account form mode">
-            <button
-              id="authModeSignInBtn"
-              type="button"
-              class="authModeTab is-active"
-              role="tab"
-              aria-selected="true"
+            <div id="authSignedOutView">
+              <div id="authModeTabs" role="tablist" aria-label="Account form mode">
+                <button
+                  id="authModeSignInBtn"
+                  type="button"
+                  class="authModeTab is-active"
+                  role="tab"
+                  aria-selected="true"
+                >
+                  Sign In
+                </button>
+                <button
+                  id="authModeSignUpBtn"
+                  type="button"
+                  class="authModeTab"
+                  role="tab"
+                  aria-selected="false"
+                >
+                  Create Account
+                </button>
+              </div>
+
+              <form id="authForm">
+                <div id="authDisplayNameRow" class="authField" hidden>
+                  <label for="authDisplayName">Username</label>
+                  <input
+                    id="authDisplayName"
+                    name="displayName"
+                    type="text"
+                    autocomplete="nickname"
+                    maxlength="60"
+                  />
+                </div>
+
+                <div class="authField">
+                  <label for="authEmail">Email</label>
+                  <input
+                    id="authEmail"
+                    name="email"
+                    type="email"
+                    autocomplete="email"
+                    required
+                  />
+                </div>
+
+                <div class="authField">
+                  <label for="authPassword">Password</label>
+                  <input
+                    id="authPassword"
+                    name="password"
+                    type="password"
+                    autocomplete="current-password"
+                    minlength="8"
+                    required
+                  />
+                </div>
+
+                <button id="authSubmitBtn" type="submit">
+                  Sign In
+                </button>
+              </form>
+
+              <p id="authHelperText" hidden></p>
+            </div>
+
+            <div id="authSignedInView" hidden>
+              <form id="authAccountEditForm" hidden>
+                <div class="authField">
+                  <label for="authAccountUsername">Username</label>
+                  <input
+                    id="authAccountUsername"
+                    name="username"
+                    type="text"
+                    autocomplete="nickname"
+                    maxlength="60"
+                    required
+                  />
+                </div>
+
+                <button id="authAccountSaveBtn" type="submit">Save</button>
+              </form>
+
+              <div id="authAccountActions" class="accountActionGroup">
+                <button id="authSubmissionsOpenBtn" type="button">
+                  My Submissions
+                </button>
+                <button id="authSignOutBtn" type="button">Sign Out</button>
+              </div>
+            </div>
+
+            <p id="authStatus" hidden></p>
+          </section>
+
+          <section
+            id="settingsAboutView"
+            class="settingsPage"
+            data-route="about"
+            aria-labelledby="settingsAboutTitle"
+          >
+            <header class="settingsPageHeader">
+              <button
+                id="settingsAboutBackBtn"
+                type="button"
+                class="settingsHeaderBackBtn"
+                aria-label="Back to settings"
+                title="Back"
+              >
+                <i data-lucide="chevron-left" aria-hidden="true"></i>
+              </button>
+              <p id="settingsAboutTitle" class="settingsPageTitle">About</p>
+              <span class="settingsHeaderSpacer" aria-hidden="true"></span>
+            </header>
+
+            <div id="aboutBrand">
+              <img
+                id="aboutBrandLogo"
+                src="/assets/images/renfo-logo.png"
+                alt=""
+                aria-hidden="true"
+              />
+              <p id="aboutBrandName">Renfo</p>
+            </div>
+
+            <p id="aboutDescription">
+              Renfo is your ultimate companion for exploring the enchanting world of
+              Renaissance Festivals, designed by a passionate fair goer just like yourself.
+            </p>
+
+            <a
+              id="aboutSupportBtn"
+              href="mailto:support@renfo.app"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Contact support by email"
             >
-              Sign In
-            </button>
-            <button
-              id="authModeSignUpBtn"
-              type="button"
-              class="authModeTab"
-              role="tab"
-              aria-selected="false"
-            >
-              Create Account
-            </button>
-          </div>
+              <span id="aboutSupportIcon" aria-hidden="true">
+                <i data-lucide="message-square-more"></i>
+              </span>
+              <span>Contact Support</span>
+            </a>
 
-          <form id="authForm">
-            <div id="authDisplayNameRow" class="authField" hidden>
-              <label for="authDisplayName">Display Name</label>
-              <input
-                id="authDisplayName"
-                name="displayName"
-                type="text"
-                autocomplete="nickname"
-                maxlength="60"
-              />
-            </div>
-
-            <div class="authField">
-              <label for="authEmail">Email</label>
-              <input
-                id="authEmail"
-                name="email"
-                type="email"
-                autocomplete="email"
-                required
-              />
-            </div>
-
-            <div class="authField">
-              <label for="authPassword">Password</label>
-              <input
-                id="authPassword"
-                name="password"
-                type="password"
-                autocomplete="current-password"
-                minlength="8"
-                required
-              />
-            </div>
-
-            <button id="authSubmitBtn" type="submit">
-              Sign In
-            </button>
-          </form>
-
-          <p id="authHelperText">
-            New here? Create an account to save your identity for future edit submissions.
-          </p>
+            <p id="aboutWeather">
+              Weather powered by:
+              <a
+                href="https://weatherkit.apple.com/legal-attribution.html"
+                target="_blank"
+                rel="noopener noreferrer"
+                >Apple Weather</a
+              >
+            </p>
+            <p id="aboutLegal">
+              &copy; <span class="siteYear"></span> Renfo. All rights reserved.
+            </p>
+          </section>
         </div>
-
-        <div id="authSignedInView" hidden>
-          <p id="authSignedInEyebrow">Signed in as</p>
-          <p id="authUserEmail"></p>
-          <p id="authUserRole" hidden></p>
-          <p id="authSignedInDetail">
-            Your account is ready. You can now submit festival edit suggestions from
-            the detail panel.
-          </p>
-          <button id="authReviewOpenBtn" type="button" hidden>
-            Review Edit Suggestions
-          </button>
-          <button id="authSignOutBtn" type="button">Sign Out</button>
-        </div>
-
-        <p id="authStatus" hidden></p>
       </section>
     </div>
 
