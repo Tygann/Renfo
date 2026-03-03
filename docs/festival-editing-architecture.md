@@ -125,6 +125,12 @@ Recommended roles:
 - `admin`
   - same as editor, plus role/user management
 
+Use `public.profiles.role` as the single source of truth for those permissions.
+Renfo already has a live `profiles` table, so introducing a second role table
+creates drift risk for the website and iOS app. The SQL scaffold treats role
+checks case-insensitively so existing values like `User` and `Admin` continue
+to work, but lowercase values are the cleaner long-term standard.
+
 Even trusted editors should normally approve through the submission workflow first.
 You can add an expedited admin-only path later if needed.
 
@@ -165,7 +171,7 @@ The matching Supabase template is:
 That template adds:
 
 - `profiles`
-- `user_roles`
+- `profiles.role`-based RLS helpers and policies
 - `festival_edit_submissions`
 - `festival_revision_log`
 - RLS policies for submitters and reviewers

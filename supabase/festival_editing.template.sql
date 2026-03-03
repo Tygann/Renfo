@@ -22,20 +22,6 @@ begin
     select 1
     from pg_type t
     join pg_namespace n on n.oid = t.typnamespace
-    where t.typname = 'app_role'
-      and n.nspname = 'public'
-  ) then
-    create type public.app_role as enum ('user', 'editor', 'admin');
-  end if;
-end
-$$;
-
-do $$
-begin
-  if not exists (
-    select 1
-    from pg_type t
-    join pg_namespace n on n.oid = t.typnamespace
     where t.typname = 'festival_edit_status'
       and n.nspname = 'public'
   ) then
@@ -51,17 +37,24 @@ $$;
 
 create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
-  display_name text,
+  username text,
+  email text,
+  role text not null default 'user',
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
+  modified timestamptz not null default now()
 );
 
-create table if not exists public.user_roles (
-  user_id uuid not null references auth.users(id) on delete cascade,
-  role public.app_role not null,
-  created_at timestamptz not null default now(),
-  primary key (user_id, role)
-);
+alter table public.profiles
+  add column if not exists username text;
+
+alter table public.profiles
+  add column if not exists email text;
+
+alter table public.profiles
+  add column if not exists role text not null default 'user';
+
+alter table public.profiles
+  add column if not exists modified timestamptz not null default now();
 
 create table if not exists public.festival_edit_submissions (
   id uuid primary key default gen_random_uuid(),
@@ -105,7 +98,7 @@ create index if not exists festival_edit_submissions_status_idx
 create index if not exists festival_revision_log_festival_id_idx
   on public.festival_revision_log (festival_id);
 
-create or replace function public.set_updated_at()
+create or replace function public.set_festival_edit_submission_updated_at()
 returns trigger
 language plpgsql
 as $$
@@ -115,18 +108,28 @@ begin
 end;
 $$;
 
-drop trigger if exists profiles_set_updated_at on public.profiles;
-create trigger profiles_set_updated_at
+create or replace function public.set_profile_modified()
+returns trigger
+language plpgsql
+as $$
+begin
+  new.modified = now();
+  return new;
+end;
+$$;
+
+drop trigger if exists profiles_set_modified on public.profiles;
+create trigger profiles_set_modified
 before update on public.profiles
-for each row execute function public.set_updated_at();
+for each row execute function public.set_profile_modified();
 
 drop trigger if exists festival_edit_submissions_set_updated_at
   on public.festival_edit_submissions;
 create trigger festival_edit_submissions_set_updated_at
 before update on public.festival_edit_submissions
-for each row execute function public.set_updated_at();
+for each row execute function public.set_festival_edit_submission_updated_at();
 
-create or replace function public.has_role(required_role public.app_role)
+create or replace function public.has_role(required_role text)
 returns boolean
 language sql
 stable
@@ -135,14 +138,13 @@ set search_path = public
 as $$
   select exists (
     select 1
-    from public.user_roles ur
-    where ur.user_id = auth.uid()
-      and ur.role = required_role
+    from public.profiles p
+    where p.id = auth.uid()
+      and lower(trim(coalesce(p.role, ''))) = lower(trim(required_role))
   );
 $$;
 
 alter table public.profiles enable row level security;
-alter table public.user_roles enable row level security;
 alter table public.festival_edit_submissions enable row level security;
 alter table public.festival_revision_log enable row level security;
 
@@ -175,16 +177,6 @@ using (
 with check (
   id = auth.uid()
   or public.has_role('admin')
-);
-
-drop policy if exists "user_roles_admin_read" on public.user_roles;
-create policy "user_roles_admin_read"
-on public.user_roles
-for select
-to authenticated
-using (
-  public.has_role('admin')
-  or user_id = auth.uid()
 );
 
 drop policy if exists "festival_edits_submit_own" on public.festival_edit_submissions;
@@ -237,6 +229,9 @@ comment on table public.festival_edit_submissions is
 
 comment on table public.festival_revision_log is
   'Audit trail of approved festival changes applied to the published table.';
+
+comment on column public.profiles.role is
+  'Single source of truth for app permissions. Recommended values: user, editor, admin.';
 
 comment on column public.festival_edit_submissions.proposed_changes is
   'JSON object containing only the fields being changed, for example dateBegin, dateEnd, website, tickets, or description.';

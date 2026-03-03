@@ -35,14 +35,37 @@ function getAuthClient() {
   return authClient;
 }
 
+function getUserMetadataString(user, ...keys) {
+  for (const key of keys) {
+    const value = String(user?.user_metadata?.[key] ?? "").trim();
+    if (value) return value;
+  }
+  return "";
+}
+
+function deriveProfileUsername(user) {
+  const explicit = getUserMetadataString(
+    user,
+    "username",
+    "display_name",
+    "name",
+  );
+  if (explicit) return explicit;
+
+  const email = String(user?.email ?? "").trim();
+  if (!email.includes("@")) return "";
+  return email.split("@")[0].trim();
+}
+
 async function ensureProfile(user) {
   const client = getAuthClient();
   if (!client || !user?.id) return;
 
-  const displayName = String(user.user_metadata?.display_name ?? "").trim();
+  const username = deriveProfileUsername(user);
   const payload = {
     id: user.id,
-    ...(displayName ? { display_name: displayName } : {}),
+    ...(username ? { username } : {}),
+    ...(user.email ? { email: String(user.email).trim() } : {}),
   };
 
   const { error } = await client.from("profiles").upsert(payload, {
@@ -103,7 +126,12 @@ async function signUpWithPassword({
     options: {
       emailRedirectTo: getAuthRedirectUrl(),
       ...(trimmedDisplayName
-        ? { data: { display_name: trimmedDisplayName } }
+        ? {
+            data: {
+              display_name: trimmedDisplayName,
+              username: trimmedDisplayName,
+            },
+          }
         : {}),
     },
   });

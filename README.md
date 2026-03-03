@@ -102,7 +102,9 @@ The app now includes a client-side account modal powered by Supabase Auth.
 3. In [config.js](config.js), set `SUPABASE_PUBLISHABLE_KEY` to your Supabase publishable key.
    - `SUPABASE_URL` is already checked into this repo because it is public.
    - Do not put your Supabase secret key in the client config.
-4. The client will create a `profiles` row automatically after signup/sign-in if one does not already exist.
+4. The client will create or update a `profiles` row automatically after signup/sign-in if one does not already exist.
+   - The current auth helper expects `public.profiles` to support `id`, `username`, and `email`.
+   - Editing permissions are designed to use `public.profiles.role` as the single role source of truth.
 
 Current auth scope:
 
@@ -113,6 +115,41 @@ Current auth scope:
 - Automatic profile bootstrap in `public.profiles`
 
 Edit submissions are not wired yet. Auth is the foundation for the next step.
+
+## Festival edit submission API
+
+The worker now exposes an authenticated submission endpoint:
+
+- `POST /api/festival-edits`
+
+Request requirements:
+
+- Send the current Supabase access token as `Authorization: Bearer <access_token>`.
+- Send JSON with:
+  - `festivalId`
+  - `proposedChanges`
+  - optional `submissionNotes`
+
+Example payload:
+
+```json
+{
+  "festivalId": 31,
+  "proposedChanges": {
+    "dateBegin": "2026-04-04",
+    "dateEnd": "2026-04-26",
+    "timeBegin": "10:00:00",
+    "timeEnd": "18:00:00",
+    "website": "https://www.avalonfaire.com",
+    "tickets": "https://www.avalonfaire.com/tickets"
+  },
+  "submissionNotes": "Confirmed dates and ticket link from the festival website."
+}
+```
+
+The worker validates allowed fields and inserts into `public.festival_edit_submissions`
+using the authenticated user's Supabase JWT, so your existing RLS policies remain
+the write gate.
 
 ## Development commands
 

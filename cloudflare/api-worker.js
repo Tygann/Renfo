@@ -2,6 +2,32 @@ const WEATHERKIT_BASE_URL = "https://weatherkit.apple.com/api/v1/weather/en";
 const encoder = new TextEncoder();
 const DEFAULT_FESTIVALS_VIEW = "public_festivals_feed";
 const DEFAULT_FESTIVALS_CACHE_TTL_SECONDS = 300;
+const MAX_SUBMISSION_NOTES_LENGTH = 2000;
+const EDITABLE_FESTIVAL_FIELDS = new Set([
+  "address",
+  "attendance",
+  "city",
+  "dateBegin",
+  "dateEnd",
+  "description",
+  "email",
+  "established",
+  "facebook",
+  "instagram",
+  "lostAndFound",
+  "phone",
+  "placeId",
+  "state",
+  "stateName",
+  "status",
+  "tickets",
+  "timeBegin",
+  "timeEnd",
+  "website",
+  "x",
+  "youtube",
+  "zip",
+]);
 
 let cachedSigningKeyPromise = null;
 let cachedToken = null;
@@ -248,8 +274,8 @@ function buildCorsHeaders(request, env) {
 
   return {
     "Access-Control-Allow-Origin": origin,
-    "Access-Control-Allow-Methods": "GET, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type",
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization",
     "Access-Control-Max-Age": "86400",
     Vary: "Origin",
   };
@@ -302,6 +328,12 @@ function buildWeatherKitUrl(lat, lng) {
   return url.toString();
 }
 
+function getSupabasePublicApiKey(env) {
+  return (
+    getEnvString(env, "SUPABASE_API_KEY") || getEnvString(env, "SUPABASE_ANON_KEY")
+  );
+}
+
 function getSupabaseApiKey(env) {
   return (
     getEnvString(env, "SUPABASE_API_KEY") ||
@@ -322,6 +354,18 @@ function getSupabaseRestBaseUrl(env) {
   return url;
 }
 
+function getSupabaseAuthBaseUrl(env) {
+  const rawUrl = getEnvString(env, "SUPABASE_URL");
+  if (!rawUrl) {
+    throw new Error("Missing SUPABASE_URL.");
+  }
+
+  const url = new URL(rawUrl);
+  const path = url.pathname.replace(/\/+$/, "");
+  url.pathname = `${path}/auth/v1/`;
+  return url;
+}
+
 function getSupabaseFestivalsView(env) {
   const viewName = getEnvString(env, "SUPABASE_FESTIVALS_VIEW");
   const normalized = viewName || DEFAULT_FESTIVALS_VIEW;
@@ -331,6 +375,23 @@ function getSupabaseFestivalsView(env) {
     );
   }
   return normalized;
+}
+
+function buildSupabaseUserAuthHeaders(apiKey, accessToken) {
+  if (!apiKey) {
+    throw new Error(
+      "Missing SUPABASE_API_KEY (preferred) or SUPABASE_ANON_KEY for authenticated requests.",
+    );
+  }
+  if (!accessToken) {
+    throw new Error("Missing Supabase access token.");
+  }
+
+  return new Headers({
+    apikey: apiKey,
+    Accept: "application/json",
+    Authorization: `Bearer ${accessToken}`,
+  });
 }
 
 function buildSupabaseRequestHeaders(apiKey) {
@@ -351,10 +412,37 @@ function buildSupabaseRequestHeaders(apiKey) {
   return headers;
 }
 
+function buildSupabaseTableUrl(env, tableName) {
+  if (!/^[a-zA-Z0-9_]+$/.test(String(tableName ?? ""))) {
+    throw new Error(
+      "Supabase table names must contain only letters, numbers, and underscores.",
+    );
+  }
+
+  const url = getSupabaseRestBaseUrl(env);
+  url.pathname = `${url.pathname.replace(/\/+$/, "")}/${tableName}`;
+  return url;
+}
+
 function buildSupabaseFestivalsUrl(env) {
   const url = getSupabaseRestBaseUrl(env);
   url.pathname = `${url.pathname.replace(/\/+$/, "")}/${getSupabaseFestivalsView(env)}`;
   url.searchParams.set("select", "*");
+  return url.toString();
+}
+
+function buildSupabaseFestivalEditSubmissionUrl(env) {
+  const url = buildSupabaseTableUrl(env, "festival_edit_submissions");
+  url.searchParams.set(
+    "select",
+    "id,festival_id,submitted_by,status,proposed_changes,submission_notes,created_at,updated_at",
+  );
+  return url.toString();
+}
+
+function buildSupabaseAuthUserUrl(env) {
+  const url = getSupabaseAuthBaseUrl(env);
+  url.pathname = `${url.pathname.replace(/\/+$/, "")}/user`;
   return url.toString();
 }
 
@@ -402,6 +490,196 @@ function normalizeFestivalBoolean(value) {
   if (["true", "t", "1", "yes", "y"].includes(normalized)) return true;
   if (["false", "f", "0", "no", "n"].includes(normalized)) return false;
   return null;
+}
+
+function normalizeFestivalEditableString(value, maxLength = 2000) {
+  if (value == null) return null;
+  const normalized = String(value).trim();
+  if (!normalized) return null;
+  return normalized.slice(0, maxLength);
+}
+
+function normalizeFestivalDate(value) {
+  if (value == null) return null;
+  const normalized = String(value).trim();
+  if (!normalized) return null;
+  return /^\d{4}-\d{2}-\d{2}$/.test(normalized) ? normalized : null;
+}
+
+function normalizeFestivalTime(value) {
+  if (value == null) return null;
+  const normalized = String(value).trim();
+  if (!normalized) return null;
+  return /^(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(normalized)
+    ? normalized
+    : null;
+}
+
+function normalizeFestivalEmail(value) {
+  const normalized = normalizeFestivalEditableString(value, 320);
+  if (normalized == null) return null;
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized) ? normalized : null;
+}
+
+function normalizeFestivalZip(value) {
+  if (value == null) return null;
+  const normalized = String(value).trim();
+  if (!normalized) return null;
+  return /^[a-z0-9 -]{3,12}$/i.test(normalized) ? normalized : null;
+}
+
+function normalizeFestivalStatus(value) {
+  const normalized = String(value ?? "")
+    .trim()
+    .toLowerCase();
+  if (!normalized) return null;
+
+  const canonical = {
+    active: "Active",
+    upcoming: "Upcoming",
+    inactive: "Inactive",
+    discontinued: "Discontinued",
+  };
+  return canonical[normalized] ?? null;
+}
+
+function normalizeFestivalInteger(value, min = 0, max = Number.MAX_SAFE_INTEGER) {
+  if (value == null || value === "") return null;
+  if (typeof value === "string" && !/^-?\d+$/.test(value.trim())) return null;
+
+  const normalized = Number(value);
+  if (!Number.isInteger(normalized) || normalized < min || normalized > max) {
+    return null;
+  }
+  return normalized;
+}
+
+function canonicalizeEditableFieldName(key) {
+  const normalized = String(key ?? "").trim();
+  if (normalized === "placeID") return "placeId";
+  return normalized;
+}
+
+function normalizeEditableFieldValue(key, value) {
+  switch (key) {
+    case "address":
+    case "city":
+    case "description":
+    case "facebook":
+    case "instagram":
+    case "lostAndFound":
+    case "phone":
+    case "placeId":
+    case "state":
+    case "stateName":
+    case "tickets":
+    case "website":
+    case "x":
+    case "youtube":
+      return normalizeFestivalEditableString(value);
+    case "dateBegin":
+    case "dateEnd":
+      return normalizeFestivalDate(value);
+    case "email":
+      return normalizeFestivalEmail(value);
+    case "status":
+      return normalizeFestivalStatus(value);
+    case "timeBegin":
+    case "timeEnd":
+      return normalizeFestivalTime(value);
+    case "zip":
+      return normalizeFestivalZip(value);
+    case "attendance":
+      return normalizeFestivalInteger(value, 0, 1000000000);
+    case "established":
+      return normalizeFestivalInteger(value, 1000, 2500);
+    default:
+      return undefined;
+  }
+}
+
+async function readJsonBody(request) {
+  try {
+    return await request.json();
+  } catch {
+    return null;
+  }
+}
+
+function getBearerToken(request) {
+  const authHeader = request.headers.get("Authorization");
+  if (!authHeader) return "";
+
+  const match = authHeader.match(/^Bearer\s+(.+)$/i);
+  return match ? match[1].trim() : "";
+}
+
+function normalizeFestivalId(value) {
+  return normalizeFestivalInteger(value, 1, Number.MAX_SAFE_INTEGER);
+}
+
+function sanitizeSubmissionNotes(value) {
+  if (value == null) return null;
+  const normalized = String(value).trim();
+  if (!normalized) return null;
+  return normalized.slice(0, MAX_SUBMISSION_NOTES_LENGTH);
+}
+
+function sanitizeProposedChanges(rawChanges) {
+  if (!rawChanges || typeof rawChanges !== "object" || Array.isArray(rawChanges)) {
+    return { value: null, error: "proposedChanges must be a JSON object." };
+  }
+
+  const entries = Object.entries(rawChanges);
+  if (entries.length === 0) {
+    return { value: null, error: "At least one changed field is required." };
+  }
+
+  const proposedChanges = {};
+  for (const [rawKey, rawValue] of entries) {
+    const key = canonicalizeEditableFieldName(rawKey);
+    if (!EDITABLE_FESTIVAL_FIELDS.has(key)) {
+      return {
+        value: null,
+        error: `Field "${rawKey}" is not allowed in festival edit submissions.`,
+      };
+    }
+
+    const normalizedValue = normalizeEditableFieldValue(key, rawValue);
+    if (normalizedValue === undefined || normalizedValue === null) {
+      return {
+        value: null,
+        error: `Field "${rawKey}" has an invalid value.`,
+      };
+    }
+
+    proposedChanges[key] = normalizedValue;
+  }
+
+  return { value: proposedChanges, error: null };
+}
+
+async function getAuthenticatedSupabaseUser(env, accessToken) {
+  const response = await fetch(buildSupabaseAuthUserUrl(env), {
+    headers: buildSupabaseUserAuthHeaders(
+      getSupabasePublicApiKey(env),
+      accessToken,
+    ),
+  });
+
+  if (response.status === 401 || response.status === 403) {
+    return null;
+  }
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(
+      `Supabase auth user request failed with status ${response.status}: ${errorText.slice(0, 300)}`,
+    );
+  }
+
+  const payload = await response.json();
+  return payload?.id ? payload : null;
 }
 
 function normalizeFestivalSlugSegment(value) {
@@ -672,6 +950,106 @@ async function handleFestivalsRequest(request, env, corsHeaders, ctx) {
   }
 }
 
+async function handleFestivalEditSubmissionRequest(request, env, corsHeaders) {
+  if (request.method === "OPTIONS") {
+    return new Response(null, { status: 204, headers: corsHeaders });
+  }
+
+  if (request.method !== "POST") {
+    return jsonResponse(405, { error: "method_not_allowed" }, corsHeaders);
+  }
+
+  const accessToken = getBearerToken(request);
+  if (!accessToken) {
+    return jsonResponse(401, { error: "missing_auth_token" }, corsHeaders);
+  }
+
+  const body = await readJsonBody(request);
+  if (!body) {
+    return jsonResponse(400, { error: "invalid_json_body" }, corsHeaders);
+  }
+
+  const festivalId = normalizeFestivalId(body.festivalId);
+  if (festivalId == null) {
+    return jsonResponse(400, { error: "invalid_festival_id" }, corsHeaders);
+  }
+
+  const { value: proposedChanges, error: proposedChangesError } =
+    sanitizeProposedChanges(body.proposedChanges);
+  if (proposedChangesError) {
+    return jsonResponse(
+      400,
+      { error: "invalid_proposed_changes", message: proposedChangesError },
+      corsHeaders,
+    );
+  }
+
+  const submissionNotes = sanitizeSubmissionNotes(body.submissionNotes);
+
+  try {
+    const user = await getAuthenticatedSupabaseUser(env, accessToken);
+    if (!user?.id) {
+      return jsonResponse(401, { error: "invalid_auth_token" }, corsHeaders);
+    }
+
+    const response = await fetch(buildSupabaseFestivalEditSubmissionUrl(env), {
+      method: "POST",
+      headers: new Headers({
+        ...Object.fromEntries(
+          buildSupabaseUserAuthHeaders(
+            getSupabasePublicApiKey(env),
+            accessToken,
+          ).entries(),
+        ),
+        "Content-Type": "application/json; charset=utf-8",
+        Prefer: "return=representation",
+      }),
+      body: JSON.stringify({
+        festival_id: festivalId,
+        submitted_by: user.id,
+        proposed_changes: proposedChanges,
+        submission_notes: submissionNotes,
+      }),
+    });
+
+    if (response.status === 401 || response.status === 403) {
+      return jsonResponse(
+        response.status,
+        { error: "festival_edit_forbidden" },
+        corsHeaders,
+      );
+    }
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      return jsonResponse(
+        response.status === 409 ? 409 : 400,
+        {
+          error: "festival_edit_submission_failed",
+          message: errorText.slice(0, 500),
+        },
+        corsHeaders,
+      );
+    }
+
+    const payload = await response.json();
+    return jsonResponse(
+      201,
+      Array.isArray(payload) ? payload[0] ?? null : payload,
+      corsHeaders,
+    );
+  } catch (error) {
+    return jsonResponse(
+      500,
+      {
+        error: "festival_edit_submission_error",
+        message: String(error?.message ?? "Unknown error."),
+      },
+      corsHeaders,
+    );
+  }
+}
+
 export default {
   async fetch(request, env, ctx) {
     const corsHeaders = buildCorsHeaders(request, env);
@@ -689,6 +1067,13 @@ export default {
       url.pathname === "/api/festivals/"
     ) {
       return handleFestivalsRequest(request, env, corsHeaders, ctx);
+    }
+
+    if (
+      url.pathname === "/api/festival-edits" ||
+      url.pathname === "/api/festival-edits/"
+    ) {
+      return handleFestivalEditSubmissionRequest(request, env, corsHeaders);
     }
 
     if (request.method === "OPTIONS") {
