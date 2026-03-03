@@ -9,6 +9,7 @@
  * @property {string=} state
  * @property {string=} stateName
  * @property {string=} abbreviation
+ * @property {string=} email
  * @property {string=} status
  * @property {string|null=} placeId
  * @property {string|null=} placeID

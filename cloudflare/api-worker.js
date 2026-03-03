@@ -1,5 +1,7 @@
 const WEATHERKIT_BASE_URL = "https://weatherkit.apple.com/api/v1/weather/en";
 const encoder = new TextEncoder();
+const DEFAULT_FESTIVALS_VIEW = "public_festivals_feed";
+const DEFAULT_FESTIVALS_CACHE_TTL_SECONDS = 300;
 
 let cachedSigningKeyPromise = null;
 let cachedToken = null;
@@ -258,6 +260,7 @@ function jsonResponse(
   payload,
   corsHeaders = {},
   cacheControl = "no-store",
+  extraHeaders = {},
 ) {
   return new Response(JSON.stringify(payload), {
     status,
@@ -265,7 +268,21 @@ function jsonResponse(
       "content-type": "application/json; charset=utf-8",
       "cache-control": cacheControl,
       ...corsHeaders,
+      ...extraHeaders,
     },
+  });
+}
+
+function cloneResponseWithHeaders(response, extraHeaders = {}) {
+  const headers = new Headers(response.headers);
+  for (const [key, value] of Object.entries(extraHeaders)) {
+    headers.set(key, value);
+  }
+
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
   });
 }
 
@@ -285,64 +302,399 @@ function buildWeatherKitUrl(lat, lng) {
   return url.toString();
 }
 
+function getSupabaseApiKey(env) {
+  return (
+    getEnvString(env, "SUPABASE_API_KEY") ||
+    getEnvString(env, "SUPABASE_ANON_KEY") ||
+    getEnvString(env, "SUPABASE_SECRET_KEY")
+  );
+}
+
+function getSupabaseRestBaseUrl(env) {
+  const rawUrl = getEnvString(env, "SUPABASE_URL");
+  if (!rawUrl) {
+    throw new Error("Missing SUPABASE_URL.");
+  }
+
+  const url = new URL(rawUrl);
+  const path = url.pathname.replace(/\/+$/, "");
+  url.pathname = `${path}/rest/v1/`;
+  return url;
+}
+
+function getSupabaseFestivalsView(env) {
+  const viewName = getEnvString(env, "SUPABASE_FESTIVALS_VIEW");
+  const normalized = viewName || DEFAULT_FESTIVALS_VIEW;
+  if (!/^[a-zA-Z0-9_]+$/.test(normalized)) {
+    throw new Error(
+      "SUPABASE_FESTIVALS_VIEW must contain only letters, numbers, and underscores.",
+    );
+  }
+  return normalized;
+}
+
+function buildSupabaseRequestHeaders(apiKey) {
+  if (!apiKey) {
+    throw new Error(
+      "Missing SUPABASE_API_KEY (preferred) or SUPABASE_ANON_KEY for festival reads.",
+    );
+  }
+
+  const headers = new Headers({
+    apikey: apiKey,
+    Accept: "application/json",
+  });
+  const usesLegacyJwtKey = !/^sb_(publishable|secret)_/.test(apiKey);
+  if (usesLegacyJwtKey) {
+    headers.set("Authorization", `Bearer ${apiKey}`);
+  }
+  return headers;
+}
+
+function buildSupabaseFestivalsUrl(env) {
+  const url = getSupabaseRestBaseUrl(env);
+  url.pathname = `${url.pathname.replace(/\/+$/, "")}/${getSupabaseFestivalsView(env)}`;
+  url.searchParams.set("select", "*");
+  return url.toString();
+}
+
+function getFestivalCacheTtlSeconds(env) {
+  const raw = Number(
+    getEnvString(env, "FESTIVALS_CACHE_TTL_SECONDS") ||
+      DEFAULT_FESTIVALS_CACHE_TTL_SECONDS,
+  );
+  if (!Number.isFinite(raw) || raw <= 0) {
+    return DEFAULT_FESTIVALS_CACHE_TTL_SECONDS;
+  }
+  return Math.max(60, Math.min(3600, Math.floor(raw)));
+}
+
+function buildFestivalCacheControl(env) {
+  const edgeTtl = getFestivalCacheTtlSeconds(env);
+  const browserTtl = Math.min(60, edgeTtl);
+  return `public, max-age=${browserTtl}, s-maxage=${edgeTtl}`;
+}
+
+function getRecordValue(record, ...keys) {
+  for (const key of keys) {
+    if (!Object.hasOwn(record, key)) continue;
+    const value = record[key];
+    if (value === undefined) continue;
+    return value;
+  }
+  return undefined;
+}
+
+function normalizeFestivalNumber(value) {
+  if (value == null || value === "") return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function normalizeFestivalBoolean(value) {
+  if (typeof value === "boolean") return value;
+  if (typeof value === "number") return value !== 0;
+
+  const normalized = String(value ?? "")
+    .trim()
+    .toLowerCase();
+  if (!normalized) return null;
+  if (["true", "t", "1", "yes", "y"].includes(normalized)) return true;
+  if (["false", "f", "0", "no", "n"].includes(normalized)) return false;
+  return null;
+}
+
+function normalizeFestivalSlugSegment(value) {
+  return String(value ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+function deriveFestivalSlug(row) {
+  const explicitSlug = String(
+    getRecordValue(row, "slug", "festival_slug") ?? "",
+  ).trim();
+  if (explicitSlug) return explicitSlug;
+
+  const state = normalizeFestivalSlugSegment(
+    getRecordValue(row, "state", "state_code"),
+  );
+  const abbreviation = normalizeFestivalSlugSegment(
+    getRecordValue(row, "abbreviation", "short_name", "festival_code"),
+  );
+  const handle = normalizeFestivalSlugSegment(getRecordValue(row, "x"));
+  const name = normalizeFestivalSlugSegment(getRecordValue(row, "name"));
+  const id = normalizeFestivalSlugSegment(getRecordValue(row, "id"));
+
+  if (state && abbreviation) return `${state}-${abbreviation}`;
+  return state || abbreviation || handle || name || id || null;
+}
+
+function setFestivalField(target, key, value) {
+  if (value !== undefined) {
+    target[key] = value;
+  }
+}
+
+function sanitizeFestivalRow(row) {
+  const festival = {};
+
+  setFestivalField(festival, "id", getRecordValue(row, "id"));
+  setFestivalField(festival, "slug", deriveFestivalSlug(row));
+  setFestivalField(festival, "x", getRecordValue(row, "x"));
+  setFestivalField(festival, "zip", getRecordValue(row, "zip"));
+  setFestivalField(festival, "city", getRecordValue(row, "city"));
+  setFestivalField(festival, "name", getRecordValue(row, "name"));
+  setFestivalField(festival, "email", getRecordValue(row, "email"));
+  setFestivalField(festival, "phone", getRecordValue(row, "phone"));
+  setFestivalField(festival, "state", getRecordValue(row, "state"));
+  setFestivalField(festival, "status", getRecordValue(row, "status"));
+  setFestivalField(festival, "address", getRecordValue(row, "address"));
+  setFestivalField(
+    festival,
+    "dateEnd",
+    getRecordValue(row, "dateEnd", "date_end"),
+  );
+  setFestivalField(
+    festival,
+    "placeId",
+    getRecordValue(row, "placeId", "placeID", "place_id"),
+  );
+  setFestivalField(festival, "tickets", getRecordValue(row, "tickets"));
+  setFestivalField(
+    festival,
+    "timeEnd",
+    getRecordValue(row, "timeEnd", "time_end"),
+  );
+  setFestivalField(festival, "website", getRecordValue(row, "website"));
+  setFestivalField(festival, "youtube", getRecordValue(row, "youtube"));
+  setFestivalField(festival, "facebook", getRecordValue(row, "facebook"));
+  setFestivalField(
+    festival,
+    "latitude",
+    normalizeFestivalNumber(getRecordValue(row, "latitude", "lat")),
+  );
+  setFestivalField(festival, "modified", getRecordValue(row, "modified"));
+  setFestivalField(
+    festival,
+    "dateBegin",
+    getRecordValue(row, "dateBegin", "date_begin"),
+  );
+  setFestivalField(festival, "instagram", getRecordValue(row, "instagram"));
+  setFestivalField(
+    festival,
+    "longitude",
+    normalizeFestivalNumber(getRecordValue(row, "longitude", "lng", "lon")),
+  );
+  setFestivalField(
+    festival,
+    "stateName",
+    getRecordValue(row, "stateName", "state_name"),
+  );
+  setFestivalField(
+    festival,
+    "timeBegin",
+    getRecordValue(row, "timeBegin", "time_begin"),
+  );
+  setFestivalField(
+    festival,
+    "attendance",
+    getRecordValue(row, "attendance"),
+  );
+  setFestivalField(
+    festival,
+    "description",
+    getRecordValue(row, "description"),
+  );
+  setFestivalField(
+    festival,
+    "established",
+    getRecordValue(row, "established"),
+  );
+  setFestivalField(
+    festival,
+    "abbreviation",
+    getRecordValue(row, "abbreviation"),
+  );
+  setFestivalField(
+    festival,
+    "discontinued",
+    normalizeFestivalBoolean(getRecordValue(row, "discontinued")),
+  );
+  setFestivalField(
+    festival,
+    "lostAndFound",
+    getRecordValue(row, "lostAndFound", "lost_and_found"),
+  );
+
+  return festival;
+}
+
+function compareFestivals(a, b) {
+  const stateA = String(a.stateName ?? a.state ?? "").toLowerCase();
+  const stateB = String(b.stateName ?? b.state ?? "").toLowerCase();
+  if (stateA !== stateB) return stateA.localeCompare(stateB);
+
+  const nameA = String(a.name ?? "").toLowerCase();
+  const nameB = String(b.name ?? "").toLowerCase();
+  return nameA.localeCompare(nameB);
+}
+
+function getFestivalsLastModified(festivals) {
+  let latestUnix = 0;
+
+  for (const festival of festivals) {
+    const value = Date.parse(String(festival?.modified ?? ""));
+    if (!Number.isFinite(value)) continue;
+    latestUnix = Math.max(latestUnix, value);
+  }
+
+  if (!latestUnix) return null;
+  return new Date(latestUnix).toUTCString();
+}
+
+async function fetchPublicFestivals(env) {
+  const response = await fetch(buildSupabaseFestivalsUrl(env), {
+    headers: buildSupabaseRequestHeaders(getSupabaseApiKey(env)),
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(
+      `Supabase festivals request failed with status ${response.status}: ${errorText.slice(0, 300)}`,
+    );
+  }
+
+  const payload = await response.json();
+  if (!Array.isArray(payload)) {
+    throw new Error("Supabase festivals response must be an array.");
+  }
+
+  return payload
+    .map((row) => sanitizeFestivalRow(row))
+    .filter((festival) => festival.id != null)
+    .sort(compareFestivals);
+}
+
+async function handleWeatherRequest(request, env, corsHeaders) {
+  if (request.method === "OPTIONS") {
+    return new Response(null, { status: 204, headers: corsHeaders });
+  }
+
+  if (request.method !== "GET") {
+    return jsonResponse(405, { error: "method_not_allowed" }, corsHeaders);
+  }
+
+  const url = new URL(request.url);
+  const lat = parseCoordinate(url.searchParams.get("lat"), -90, 90);
+  const lng = parseCoordinate(url.searchParams.get("lng"), -180, 180);
+  if (lat == null || lng == null) {
+    return jsonResponse(400, { error: "invalid_coordinates" }, corsHeaders);
+  }
+
+  try {
+    const token = await getWeatherKitToken(env);
+    const weatherResponse = await fetch(buildWeatherKitUrl(lat, lng), {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+
+    if (!weatherResponse.ok) {
+      return jsonResponse(
+        weatherResponse.status,
+        { error: "weatherkit_error", status: weatherResponse.status },
+        corsHeaders,
+      );
+    }
+
+    const weatherPayload = await weatherResponse.json();
+    return jsonResponse(
+      200,
+      {
+        currentWeather: weatherPayload?.currentWeather ?? null,
+        forecastDaily: weatherPayload?.forecastDaily ?? null,
+      },
+      corsHeaders,
+      "public, max-age=600",
+    );
+  } catch (error) {
+    return jsonResponse(
+      500,
+      {
+        error: "proxy_error",
+        message: String(error?.message ?? "Unknown error."),
+      },
+      corsHeaders,
+    );
+  }
+}
+
+async function handleFestivalsRequest(request, env, corsHeaders, ctx) {
+  if (request.method === "OPTIONS") {
+    return new Response(null, { status: 204, headers: corsHeaders });
+  }
+
+  if (request.method !== "GET") {
+    return jsonResponse(405, { error: "method_not_allowed" }, corsHeaders);
+  }
+
+  const cache = caches.default;
+  const cachedResponse = await cache.match(request);
+  if (cachedResponse) {
+    return cloneResponseWithHeaders(cachedResponse, corsHeaders);
+  }
+
+  try {
+    const festivals = await fetchPublicFestivals(env);
+    const lastModified = getFestivalsLastModified(festivals);
+    const response = jsonResponse(
+      200,
+      festivals,
+      {},
+      buildFestivalCacheControl(env),
+      lastModified ? { "last-modified": lastModified } : {},
+    );
+
+    ctx.waitUntil(cache.put(request, response.clone()));
+    return cloneResponseWithHeaders(response, corsHeaders);
+  } catch (error) {
+    return jsonResponse(
+      500,
+      {
+        error: "festival_feed_error",
+        message: String(error?.message ?? "Unknown error."),
+      },
+      corsHeaders,
+    );
+  }
+}
+
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const corsHeaders = buildCorsHeaders(request, env);
     if (corsHeaders === null) {
       return jsonResponse(403, { error: "forbidden_origin" });
+    }
+
+    const url = new URL(request.url);
+    if (url.pathname === "/api/weather") {
+      return handleWeatherRequest(request, env, corsHeaders);
+    }
+
+    if (
+      url.pathname === "/api/festivals" ||
+      url.pathname === "/api/festivals/"
+    ) {
+      return handleFestivalsRequest(request, env, corsHeaders, ctx);
     }
 
     if (request.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: corsHeaders });
     }
 
-    if (request.method !== "GET") {
-      return jsonResponse(405, { error: "method_not_allowed" }, corsHeaders);
-    }
-
-    const url = new URL(request.url);
-
-    const lat = parseCoordinate(url.searchParams.get("lat"), -90, 90);
-    const lng = parseCoordinate(url.searchParams.get("lng"), -180, 180);
-    if (lat == null || lng == null) {
-      return jsonResponse(400, { error: "invalid_coordinates" }, corsHeaders);
-    }
-
-    try {
-      const token = await getWeatherKitToken(env);
-      const weatherResponse = await fetch(buildWeatherKitUrl(lat, lng), {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
-
-      if (!weatherResponse.ok) {
-        return jsonResponse(
-          weatherResponse.status,
-          { error: "weatherkit_error", status: weatherResponse.status },
-          corsHeaders,
-        );
-      }
-
-      const weatherPayload = await weatherResponse.json();
-      return jsonResponse(
-        200,
-        {
-          currentWeather: weatherPayload?.currentWeather ?? null,
-          forecastDaily: weatherPayload?.forecastDaily ?? null,
-        },
-        corsHeaders,
-        "public, max-age=600",
-      );
-    } catch (error) {
-      return jsonResponse(
-        500,
-        {
-          error: "proxy_error",
-          message: String(error?.message ?? "Unknown error."),
-        },
-        corsHeaders,
-      );
-    }
+    return jsonResponse(404, { error: "not_found" }, corsHeaders);
   },
 };

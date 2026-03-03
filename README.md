@@ -15,15 +15,16 @@ Renfo map + festival detail web app with a Cloudflare Worker WeatherKit proxy.
 - `src/lib/weather.js`: forecast fetching, mapping, and caching.
 - `src/types.js`: shared JSDoc typedefs (`Festival`, `WeatherForecast`).
 - `config.js`: runtime client config (`MAPKIT_TOKEN`, weather endpoint, assets URL).
-- `data/festivals.json`: festival data source.
+- `data/festivals.json`: static fallback festival data source.
 - `assets/images/`: app images (brand logo, crown marker glyph, favicon).
-- `cloudflare/api-worker.js`: WeatherKit proxy worker.
+- `cloudflare/api-worker.js`: WeatherKit proxy + public festivals API worker.
+- `supabase/public_festivals_feed.template.sql`: template SQL for the sanitized public festivals view.
 - `wrangler.jsonc`: worker name/routes/vars for deploys.
 
 ## Code map
 
 - `src/main.js`
-  - `loadFestivals()`: fetches and normalizes `data/festivals.json`.
+  - `loadFestivals()`: fetches festivals from `/api/festivals` with static fallback.
   - `renderListGrouped()`: renders the grouped/sorted left list.
   - `updateDetailPanel()`: hydrates the right-side detail panel.
   - `renderDetailWeather()`: renders forecast state/rows for selected festival.
@@ -36,7 +37,7 @@ Renfo map + festival detail web app with a Cloudflare Worker WeatherKit proxy.
   - `fetchWeatherForecast()`: proxy/direct WeatherKit fetch path.
   - `getWeatherForecast()`: cached weather accessor used by UI.
 - `cloudflare/api-worker.js`
-  - Worker entrypoint for `/api/weather` requests, token generation, and CORS.
+  - Worker entrypoint for `/api/weather` and `/api/festivals` requests, token generation, caching, and CORS.
 
 ## Local preview workflow (recommended)
 
@@ -50,9 +51,9 @@ Use your tunnel-backed dev domain so MapKit and WeatherKit both behave like prod
 
 Current route pattern:
 
-- `*.renfo.app/api/weather*` -> `renfo-api`
+- `*.renfo.app/api/*` -> `renfo-api`
 
-That allows weather requests from production and subdomain previews.
+That allows both weather and festival API requests from production and subdomain previews.
 
 ## Worker vars/secrets
 
@@ -62,8 +63,29 @@ Set in Cloudflare Worker settings:
 - `WEATHERKIT_SERVICE_ID` (secret)
 - `WEATHERKIT_KEY_ID` (secret)
 - `WEATHERKIT_P8` (secret)
+- `SUPABASE_URL` (secret/text)
+- `SUPABASE_API_KEY` (secret, preferred: Supabase publishable key for the public festivals view)
 - `WEATHERKIT_TOKEN_TTL_SECONDS` (text, e.g. `1800`)
+- `SUPABASE_FESTIVALS_VIEW` (text, default `public_festivals_feed`)
+- `FESTIVALS_CACHE_TTL_SECONDS` (text, e.g. `300`)
 - `ALLOWED_ORIGINS` (text, currently `https://*.renfo.app`)
+
+## Festival API setup (phase 1)
+
+This phase keeps Supabase as the source of truth and exposes a sanitized public read model through the existing Cloudflare Worker.
+
+1. In Supabase, create a dedicated public feed view.
+   - Start from [supabase/public_festivals_feed.template.sql](supabase/public_festivals_feed.template.sql).
+   - Adjust the source table name and any column mappings that differ from your schema.
+   - Keep the view limited to public fields only.
+2. In Supabase, keep private/admin-only fields out of that view.
+   - `email` is currently included in the public feed in this repo because the site will use it later.
+   - Add `slug` and `is_published` to the source table now if you want cleaner phase-2 expansion.
+3. In Cloudflare Worker settings, add the Supabase values above.
+   - `SUPABASE_API_KEY` should be a publishable key for phase 1, since the view itself is the public contract.
+   - Reserve a secret/service key for later authenticated write flows only.
+4. Deploy the worker after updating the route pattern to `*.renfo.app/api/*`.
+5. The frontend will then read `/api/festivals` first and fall back to `data/festivals.json` if the API is not ready yet.
 
 ## Development commands
 
@@ -84,3 +106,4 @@ Set in Cloudflare Worker settings:
 - `_headers` defines caching for static site files when deployed on Cloudflare Pages.
 - HTML/JS/CSS/config/data/manifest are set to `max-age=0, must-revalidate` so clients (including iOS Safari) check for updates quickly.
 - `/assets/*` is cached for 7 days to keep image loads fast.
+- `/api/festivals` is cached inside the worker using the configured TTL (`FESTIVALS_CACHE_TTL_SECONDS`, default `300`).

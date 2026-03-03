@@ -93,11 +93,45 @@ function normalizeApplePlaceId(value) {
   return normalized ? normalized : null;
 }
 
+function getFestivalsApiUrl() {
+  return String(window.RENFO_CONFIG?.FESTIVALS_API_URL ?? "").trim();
+}
+
+function getFestivalsFallbackUrl() {
+  return String(
+    window.RENFO_CONFIG?.FESTIVALS_FALLBACK_URL ?? "/data/festivals.json",
+  ).trim();
+}
+
+async function fetchFestivalFeed(url) {
+  const response = await fetch(url);
+  if (!response.ok) {
+    throw new Error(`Festival feed request failed with status ${response.status}.`);
+  }
+  return response.json();
+}
+
 /** @returns {Promise<Festival[]>} */
 async function loadFestivals() {
   // Normalize raw festival JSON into view-ready objects used throughout the UI.
-  const response = await fetch("/data/festivals.json", { cache: "no-store" });
-  const data = await response.json();
+  const primaryUrl = getFestivalsApiUrl();
+  const fallbackUrl = getFestivalsFallbackUrl();
+  let data;
+
+  try {
+    data = await fetchFestivalFeed(primaryUrl || fallbackUrl);
+  } catch (error) {
+    const canRetryWithFallback =
+      Boolean(primaryUrl) && Boolean(fallbackUrl) && primaryUrl !== fallbackUrl;
+    if (!canRetryWithFallback) throw error;
+
+    console.warn(
+      "Primary festival API failed; falling back to static festival data.",
+      error,
+    );
+    data = await fetchFestivalFeed(fallbackUrl);
+  }
+
   const now = new Date();
 
   return (data ?? [])

@@ -6,12 +6,14 @@
   "workers_dev": false,
   "routes": [
     {
-      "pattern": "*.renfo.app/api/weather*",
+      "pattern": "*.renfo.app/api/*",
       "zone_name": "renfo.app",
     },
   ],
   "vars": {
     "ALLOWED_ORIGINS": "https://*.renfo.app",
+    "SUPABASE_FESTIVALS_VIEW": "public_festivals_feed",
+    "FESTIVALS_CACHE_TTL_SECONDS": "300",
     "WEATHERKIT_TOKEN_TTL_SECONDS": "1800",
   },
 }
