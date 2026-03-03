@@ -432,6 +432,123 @@
           </section>
         </div>
 
+        <div id="detailEditCard" hidden>
+          <p class="sectionHeader detailSectionHeader">Suggest Edit</p>
+          <section class="detailCard detailEditPanel">
+            <div id="detailEditSignedOutView" class="detailEditAuthView">
+              <p class="detailEditIntro">
+                Sign in to suggest updated dates, times, links, and festival details.
+              </p>
+              <button
+                id="detailEditSignInBtn"
+                type="button"
+                class="detailEditPrimaryBtn"
+              >
+                Sign In to Suggest Changes
+              </button>
+            </div>
+
+            <div id="detailEditSignedInView" class="detailEditAuthView" hidden>
+              <div class="detailEditHeaderRow">
+                <p class="detailEditIntro">
+                  Submit only the fields that changed. Suggestions are reviewed before
+                  they go live.
+                </p>
+                <button
+                  id="detailEditToggleBtn"
+                  type="button"
+                  class="detailEditSecondaryBtn"
+                  aria-expanded="false"
+                >
+                  Open Form
+                </button>
+              </div>
+
+              <form id="detailEditForm" hidden>
+                <div class="detailEditGrid">
+                  <div class="detailEditField">
+                    <label for="detailEditDateBegin">Start Date</label>
+                    <input id="detailEditDateBegin" name="dateBegin" type="date" />
+                  </div>
+                  <div class="detailEditField">
+                    <label for="detailEditDateEnd">End Date</label>
+                    <input id="detailEditDateEnd" name="dateEnd" type="date" />
+                  </div>
+                  <div class="detailEditField">
+                    <label for="detailEditTimeBegin">Start Time</label>
+                    <input id="detailEditTimeBegin" name="timeBegin" type="time" />
+                  </div>
+                  <div class="detailEditField">
+                    <label for="detailEditTimeEnd">End Time</label>
+                    <input id="detailEditTimeEnd" name="timeEnd" type="time" />
+                  </div>
+                  <div class="detailEditField">
+                    <label for="detailEditWebsite">Website</label>
+                    <input id="detailEditWebsite" name="website" type="text" />
+                  </div>
+                  <div class="detailEditField">
+                    <label for="detailEditTickets">Tickets</label>
+                    <input id="detailEditTickets" name="tickets" type="text" />
+                  </div>
+                  <div class="detailEditField">
+                    <label for="detailEditEmail">Email</label>
+                    <input id="detailEditEmail" name="email" type="email" />
+                  </div>
+                  <div class="detailEditField">
+                    <label for="detailEditPhone">Phone</label>
+                    <input id="detailEditPhone" name="phone" type="text" />
+                  </div>
+                  <div class="detailEditField detailEditField--full">
+                    <label for="detailEditLostAndFound">Lost &amp; Found</label>
+                    <input
+                      id="detailEditLostAndFound"
+                      name="lostAndFound"
+                      type="text"
+                    />
+                  </div>
+                  <div class="detailEditField detailEditField--full">
+                    <label for="detailEditDescription">About / Description</label>
+                    <textarea
+                      id="detailEditDescription"
+                      name="description"
+                      rows="5"
+                    ></textarea>
+                  </div>
+                  <div class="detailEditField detailEditField--full">
+                    <label for="detailEditSubmissionNotes">Notes for Review</label>
+                    <textarea
+                      id="detailEditSubmissionNotes"
+                      name="submissionNotes"
+                      rows="3"
+                      maxlength="2000"
+                      placeholder="Where did you confirm this change?"
+                    ></textarea>
+                  </div>
+                </div>
+
+                <div class="detailEditActions">
+                  <button
+                    id="detailEditCancelBtn"
+                    type="button"
+                    class="detailEditSecondaryBtn"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    id="detailEditSubmitBtn"
+                    type="submit"
+                    class="detailEditPrimaryBtn"
+                  >
+                    Submit Suggestion
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            <p id="detailEditStatus" hidden></p>
+          </section>
+        </div>
+
         <div id="detailAppleCard" hidden>
           <section class="detailCard detailAppleSummaryPanel">
             <a
@@ -692,7 +809,8 @@
           <p id="authSignedInEyebrow">Signed in as</p>
           <p id="authUserEmail"></p>
           <p id="authSignedInDetail">
-            Your account is ready. Editing tools will hook into this session next.
+            Your account is ready. You can now submit festival edit suggestions from
+            the detail panel.
           </p>
           <button id="authSignOutBtn" type="button">Sign Out</button>
         </div>

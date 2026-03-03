@@ -122,6 +122,9 @@ The worker now exposes an authenticated submission endpoint:
 
 - `POST /api/festival-edits`
 
+The web UI now uses that endpoint from the festival detail panel's `Suggest Edit`
+card when a signed-in user submits changes.
+
 Request requirements:
 
 - Send the current Supabase access token as `Authorization: Bearer <access_token>`.

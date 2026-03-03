@@ -426,6 +426,30 @@ const $detailLookAroundViewport = document.getElementById(
 );
 const $detailResourcesCard = document.getElementById("detailResourcesCard");
 const $detailResources = document.getElementById("detailResources");
+const $detailEditCard = document.getElementById("detailEditCard");
+const $detailEditSignedOutView = document.getElementById(
+  "detailEditSignedOutView",
+);
+const $detailEditSignedInView = document.getElementById("detailEditSignedInView");
+const $detailEditSignInBtn = document.getElementById("detailEditSignInBtn");
+const $detailEditToggleBtn = document.getElementById("detailEditToggleBtn");
+const $detailEditForm = document.getElementById("detailEditForm");
+const $detailEditDateBegin = document.getElementById("detailEditDateBegin");
+const $detailEditDateEnd = document.getElementById("detailEditDateEnd");
+const $detailEditTimeBegin = document.getElementById("detailEditTimeBegin");
+const $detailEditTimeEnd = document.getElementById("detailEditTimeEnd");
+const $detailEditWebsite = document.getElementById("detailEditWebsite");
+const $detailEditTickets = document.getElementById("detailEditTickets");
+const $detailEditEmail = document.getElementById("detailEditEmail");
+const $detailEditPhone = document.getElementById("detailEditPhone");
+const $detailEditLostAndFound = document.getElementById("detailEditLostAndFound");
+const $detailEditDescription = document.getElementById("detailEditDescription");
+const $detailEditSubmissionNotes = document.getElementById(
+  "detailEditSubmissionNotes",
+);
+const $detailEditCancelBtn = document.getElementById("detailEditCancelBtn");
+const $detailEditSubmitBtn = document.getElementById("detailEditSubmitBtn");
+const $detailEditStatus = document.getElementById("detailEditStatus");
 const $mobileMapControls = document.getElementById("mobileMapControls");
 const $mobileMapStyleBtn = document.getElementById("mobileMapStyleBtn");
 const $mobileUserLocationBtn = document.getElementById("mobileUserLocationBtn");
@@ -475,6 +499,97 @@ let detailHeaderTitleSyncRaf = null;
 let authMode = "signIn";
 let authSession = null;
 let authBusy = false;
+let selectedFestival = null;
+let detailEditBusy = false;
+let detailEditExpanded = false;
+let detailEditOriginalValues = Object.create(null);
+
+const DETAIL_EDIT_FIELDS = [
+  {
+    key: "dateBegin",
+    label: "start date",
+    input: $detailEditDateBegin,
+    readFestivalValue: (festival) =>
+      normalizeEditDateInput(festival?.dateBegin ?? festival?.startDate),
+    readInputValue: () => normalizeEditDateInput($detailEditDateBegin?.value),
+    serializeValue: () => normalizeEditDateInput($detailEditDateBegin?.value),
+  },
+  {
+    key: "dateEnd",
+    label: "end date",
+    input: $detailEditDateEnd,
+    readFestivalValue: (festival) =>
+      normalizeEditDateInput(festival?.dateEnd ?? festival?.endDate),
+    readInputValue: () => normalizeEditDateInput($detailEditDateEnd?.value),
+    serializeValue: () => normalizeEditDateInput($detailEditDateEnd?.value),
+  },
+  {
+    key: "timeBegin",
+    label: "start time",
+    input: $detailEditTimeBegin,
+    readFestivalValue: (festival) => normalizeEditTimeInput(festival?.timeBegin),
+    readInputValue: () => normalizeEditTimeInput($detailEditTimeBegin?.value),
+    serializeValue: () => serializeEditTimeValue($detailEditTimeBegin?.value),
+  },
+  {
+    key: "timeEnd",
+    label: "end time",
+    input: $detailEditTimeEnd,
+    readFestivalValue: (festival) => normalizeEditTimeInput(festival?.timeEnd),
+    readInputValue: () => normalizeEditTimeInput($detailEditTimeEnd?.value),
+    serializeValue: () => serializeEditTimeValue($detailEditTimeEnd?.value),
+  },
+  {
+    key: "website",
+    label: "website",
+    input: $detailEditWebsite,
+    readFestivalValue: (festival) => normalizeEditTextInput(festival?.website),
+    readInputValue: () => normalizeEditTextInput($detailEditWebsite?.value),
+    serializeValue: () => normalizeEditTextInput($detailEditWebsite?.value),
+  },
+  {
+    key: "tickets",
+    label: "tickets link",
+    input: $detailEditTickets,
+    readFestivalValue: (festival) => normalizeEditTextInput(festival?.tickets),
+    readInputValue: () => normalizeEditTextInput($detailEditTickets?.value),
+    serializeValue: () => normalizeEditTextInput($detailEditTickets?.value),
+  },
+  {
+    key: "email",
+    label: "email",
+    input: $detailEditEmail,
+    readFestivalValue: (festival) => normalizeEditTextInput(festival?.email),
+    readInputValue: () => normalizeEditTextInput($detailEditEmail?.value),
+    serializeValue: () => normalizeEditTextInput($detailEditEmail?.value),
+  },
+  {
+    key: "phone",
+    label: "phone",
+    input: $detailEditPhone,
+    readFestivalValue: (festival) => normalizeEditTextInput(festival?.phone),
+    readInputValue: () => normalizeEditTextInput($detailEditPhone?.value),
+    serializeValue: () => normalizeEditTextInput($detailEditPhone?.value),
+  },
+  {
+    key: "lostAndFound",
+    label: "lost and found link",
+    input: $detailEditLostAndFound,
+    readFestivalValue: (festival) =>
+      normalizeEditTextInput(festival?.lostAndFound),
+    readInputValue: () => normalizeEditTextInput($detailEditLostAndFound?.value),
+    serializeValue: () => normalizeEditTextInput($detailEditLostAndFound?.value),
+  },
+  {
+    key: "description",
+    label: "description",
+    input: $detailEditDescription,
+    readFestivalValue: (festival) =>
+      normalizeEditTextareaValue(festival?.description),
+    readInputValue: () => normalizeEditTextareaValue($detailEditDescription?.value),
+    serializeValue: () => normalizeEditTextareaValue($detailEditDescription?.value),
+  },
+];
 
 function getSelectLabel(selectEl) {
   return selectEl.options[selectEl.selectedIndex]?.textContent ?? "";
@@ -626,6 +741,215 @@ function closeAboutModal(options = {}) {
   if (restoreFocus) $aboutOpenBtn?.focus();
 }
 
+function normalizeEditTextInput(value) {
+  return String(value ?? "").trim();
+}
+
+function normalizeEditTextareaValue(value) {
+  return String(value ?? "").trim();
+}
+
+function normalizeEditDateInput(value) {
+  const normalized = String(value ?? "").trim();
+  return /^\d{4}-\d{2}-\d{2}$/.test(normalized) ? normalized : "";
+}
+
+function normalizeEditTimeInput(value) {
+  const match = String(value ?? "")
+    .trim()
+    .match(/^(\d{2}):(\d{2})/);
+  return match ? `${match[1]}:${match[2]}` : "";
+}
+
+function serializeEditTimeValue(value) {
+  const normalized = normalizeEditTimeInput(value);
+  return normalized ? `${normalized}:00` : "";
+}
+
+function setDetailEditStatus(message = "", variant = "default") {
+  if (!$detailEditStatus) return;
+  const text = String(message ?? "").trim();
+  $detailEditStatus.textContent = text;
+  $detailEditStatus.hidden = !text;
+  $detailEditStatus.classList.toggle("is-error", variant === "error");
+  $detailEditStatus.classList.toggle("is-success", variant === "success");
+}
+
+function setDetailEditBusy(nextBusy) {
+  detailEditBusy = Boolean(nextBusy);
+  for (const field of DETAIL_EDIT_FIELDS) {
+    field.input?.toggleAttribute("disabled", detailEditBusy);
+  }
+  $detailEditSubmissionNotes?.toggleAttribute("disabled", detailEditBusy);
+  $detailEditToggleBtn?.toggleAttribute("disabled", detailEditBusy);
+  $detailEditCancelBtn?.toggleAttribute("disabled", detailEditBusy);
+  $detailEditSubmitBtn?.toggleAttribute("disabled", detailEditBusy);
+  $detailEditSignInBtn?.toggleAttribute("disabled", detailEditBusy);
+}
+
+function populateDetailEditForm(festival) {
+  detailEditOriginalValues = Object.create(null);
+  for (const field of DETAIL_EDIT_FIELDS) {
+    const normalizedValue = field.readFestivalValue(festival);
+    detailEditOriginalValues[field.key] = normalizedValue;
+    if (field.input) {
+      field.input.value = normalizedValue;
+    }
+  }
+  if ($detailEditSubmissionNotes) {
+    $detailEditSubmissionNotes.value = "";
+  }
+}
+
+function resetDetailEditForm() {
+  if (selectedFestival) {
+    populateDetailEditForm(selectedFestival);
+  } else {
+    detailEditOriginalValues = Object.create(null);
+    for (const field of DETAIL_EDIT_FIELDS) {
+      if (field.input) field.input.value = "";
+    }
+    if ($detailEditSubmissionNotes) {
+      $detailEditSubmissionNotes.value = "";
+    }
+  }
+}
+
+function syncDetailEditUi() {
+  if (!$detailEditCard) return;
+
+  if (!selectedFestival) {
+    detailEditExpanded = false;
+    setDetailEditBusy(false);
+    setDetailEditStatus("", "default");
+    $detailEditCard.hidden = true;
+    return;
+  }
+
+  const configured = isAuthConfigured();
+  const signedIn = Boolean(authSession?.user);
+
+  $detailEditCard.hidden = false;
+  $detailEditSignedOutView.hidden = configured && signedIn;
+  $detailEditSignedInView.hidden = !configured || !signedIn;
+  $detailEditForm.hidden = !configured || !signedIn || !detailEditExpanded;
+
+  if ($detailEditToggleBtn) {
+    $detailEditToggleBtn.textContent = detailEditExpanded
+      ? "Hide Form"
+      : "Open Form";
+    $detailEditToggleBtn.setAttribute(
+      "aria-expanded",
+      detailEditExpanded ? "true" : "false",
+    );
+  }
+
+  if ($detailEditSignInBtn) {
+    $detailEditSignInBtn.disabled = !configured || detailEditBusy;
+    $detailEditSignInBtn.textContent = configured
+      ? "Sign In to Suggest Changes"
+      : "Account Unavailable";
+  }
+
+  if (!configured) {
+    detailEditExpanded = false;
+    setDetailEditBusy(false);
+    setDetailEditStatus(
+      "Account sign-in is not configured yet, so edit suggestions are unavailable.",
+      "error",
+    );
+    return;
+  }
+
+  if (!signedIn) {
+    detailEditExpanded = false;
+    setDetailEditBusy(false);
+    setDetailEditStatus("", "default");
+    return;
+  }
+
+  if (!detailEditBusy) {
+    setDetailEditBusy(false);
+  }
+}
+
+async function getCurrentAccessToken() {
+  const currentToken = String(authSession?.access_token ?? "").trim();
+  if (currentToken) return currentToken;
+
+  const session = await getCurrentSession();
+  authSession = session;
+  syncAuthUi();
+  return String(session?.access_token ?? "").trim();
+}
+
+function buildFestivalEditPayload() {
+  const proposedChanges = {};
+
+  for (const field of DETAIL_EDIT_FIELDS) {
+    const originalValue = String(detailEditOriginalValues[field.key] ?? "");
+    const inputValue = field.readInputValue();
+
+    if (!inputValue) {
+      if (originalValue) {
+        return {
+          error: `Clearing the ${field.label} is not supported yet. Leave it unchanged or provide a replacement value.`,
+        };
+      }
+      continue;
+    }
+
+    if (inputValue === originalValue) continue;
+    proposedChanges[field.key] = field.serializeValue();
+  }
+
+  if (Object.keys(proposedChanges).length === 0) {
+    return { error: "Change at least one field before submitting." };
+  }
+
+  return {
+    payload: {
+      festivalId: Number(selectedFestival?.id),
+      proposedChanges,
+      submissionNotes: normalizeEditTextareaValue($detailEditSubmissionNotes?.value),
+    },
+  };
+}
+
+async function submitFestivalEdit(payload) {
+  const accessToken = await getCurrentAccessToken();
+  if (!accessToken) {
+    throw new Error("Sign in again before submitting an edit suggestion.");
+  }
+
+  const response = await fetch("/api/festival-edits", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify(payload),
+  });
+
+  const responseText = await response.text();
+  let parsed = null;
+  try {
+    parsed = responseText ? JSON.parse(responseText) : null;
+  } catch (_) {}
+
+  if (!response.ok) {
+    throw new Error(
+      String(
+        parsed?.message ??
+          parsed?.error ??
+          `Festival edit submission failed with status ${response.status}.`,
+      ),
+    );
+  }
+
+  return parsed;
+}
+
 function isAuthModalOpen() {
   return Boolean($authModal && !$authModal.hidden);
 }
@@ -732,6 +1056,7 @@ function syncAuthUi() {
       "Supabase Auth is not configured yet. Add SUPABASE_PUBLISHABLE_KEY to config.js to enable sign in.",
       "error",
     );
+    syncDetailEditUi();
     return;
   }
 
@@ -747,11 +1072,13 @@ function syncAuthUi() {
     if (!$authStatus.classList.contains("is-error")) {
       setAuthStatus("", "default");
     }
+    syncDetailEditUi();
     return;
   }
 
   $authSignedOutView.hidden = false;
   $authSignedInView.hidden = true;
+  syncDetailEditUi();
 }
 
 function openAuthModal() {
@@ -1233,6 +1560,70 @@ $authSignOutBtn?.addEventListener("click", async () => {
     setAuthStatus(formatAuthError(error), "error");
   } finally {
     setAuthBusy(false);
+  }
+});
+$detailEditSignInBtn?.addEventListener("click", () => {
+  if (detailEditBusy) return;
+  openAuthModal();
+});
+$detailEditToggleBtn?.addEventListener("click", () => {
+  if (detailEditBusy || !selectedFestival || !authSession?.user) return;
+  detailEditExpanded = !detailEditExpanded;
+  if (detailEditExpanded) {
+    resetDetailEditForm();
+    setDetailEditStatus("", "default");
+  }
+  syncDetailEditUi();
+  if (detailEditExpanded) {
+    requestAnimationFrame(() => {
+      $detailEditDateBegin?.focus();
+    });
+  }
+});
+$detailEditCancelBtn?.addEventListener("click", () => {
+  if (detailEditBusy) return;
+  detailEditExpanded = false;
+  resetDetailEditForm();
+  setDetailEditStatus("", "default");
+  syncDetailEditUi();
+});
+$detailEditForm?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (detailEditBusy || !selectedFestival) return;
+  if (!authSession?.user) {
+    openAuthModal();
+    return;
+  }
+  if (!$detailEditForm.reportValidity()) return;
+
+  const { payload, error } = buildFestivalEditPayload();
+  if (error) {
+    setDetailEditStatus(error, "error");
+    return;
+  }
+
+  setDetailEditStatus("", "default");
+  setDetailEditBusy(true);
+
+  try {
+    await submitFestivalEdit(payload);
+    detailEditExpanded = false;
+    resetDetailEditForm();
+    setDetailEditStatus(
+      "Suggestion submitted for review. It will appear on the site after approval.",
+      "success",
+    );
+  } catch (submissionError) {
+    setDetailEditStatus(
+      String(
+        submissionError?.message ??
+          "Unable to submit your edit suggestion right now.",
+      ),
+      "error",
+    );
+  } finally {
+    setDetailEditBusy(false);
+    syncDetailEditUi();
   }
 });
 document.addEventListener("keydown", (event) => {
@@ -2106,7 +2497,9 @@ async function renderDetailResources(f, renderVersion) {
 function updateDetailPanel(f) {
   // Every render attempt gets a new version to guard async weather/resource updates.
   const renderVersion = ++detailRenderVersion;
+  selectedFestival = f ?? null;
   if (!f) {
+    detailEditExpanded = false;
     $detailWeatherRows.innerHTML = "";
     $detailWeatherStatus.textContent = "";
     $detailWeatherStatus.hidden = true;
@@ -2129,9 +2522,16 @@ function updateDetailPanel(f) {
     setDetailHeaderTitleProgress(0);
     $detailMetaRow.hidden = true;
     $detailSidebar.hidden = true;
+    resetDetailEditForm();
+    syncDetailEditUi();
     syncMobileDetailSheetState(false);
     return;
   }
+
+  detailEditExpanded = false;
+  populateDetailEditForm(f);
+  setDetailEditStatus("", "default");
+  syncDetailEditUi();
 
   setImageWithFallback($detailHeroLogo, f.logoAssetUrl);
   setImageWithFallback($detailHeaderLogo, f.logoAssetUrl);
@@ -2264,6 +2664,7 @@ function updateDetailPanel(f) {
   renderDetailAppleMaps(f, renderVersion);
   renderDetailResources(f, renderVersion);
   $detailSidebar.hidden = false;
+  syncDetailEditUi();
   syncMobileDetailSheetState(true);
   queueDetailHeaderTitleSync();
 }
