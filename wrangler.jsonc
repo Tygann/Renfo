@@ -3,6 +3,7 @@
   "name": "renfo-api",
   "main": "cloudflare/api-worker.js",
   "compatibility_date": "2026-02-25",
+  "keep_vars": true,
   "workers_dev": false,
   "routes": [
     {
