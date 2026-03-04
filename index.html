@@ -112,7 +112,7 @@
       <div class="mobileSheetSnap mobileSheetSnap--full" aria-hidden="true"></div>
       <div id="mobileSheetTrack" aria-hidden="true"></div>
 
-      <div id="sidebar">
+      <div id="sidebar" class="glassOutline">
         <div id="sidebarHeader">
           <div id="sidebarGrabber" aria-hidden="true"></div>
           <div id="brandRow">
@@ -172,7 +172,7 @@
             </div>
           </div>
 
-          <div id="optionsMenu" hidden>
+          <div id="optionsMenu" class="glassOutline" hidden>
             <button
               id="groupMenuRow"
               class="optionsRow"
@@ -323,7 +323,7 @@
       </div>
     </div>
 
-    <div id="detailSidebar" hidden>
+    <div id="detailSidebar" class="glassOutline" hidden>
       <div id="detailHeader">
         <button
           id="detailEditCancelBtn"
@@ -373,7 +373,7 @@
         >
           Done
         </button>
-        <div id="detailOptionsMenu" hidden>
+        <div id="detailOptionsMenu" class="glassOutline" hidden>
           <button
             id="detailOptionsEditBtn"
             type="button"
@@ -708,7 +708,7 @@
     </div>
 
     <div id="map"></div>
-    <div id="mobileMapControls" aria-label="Map controls" hidden>
+    <div id="mobileMapControls" class="glassOutline" aria-label="Map controls" hidden>
       <button
         id="mobileMapStyleBtn"
         class="mobileMapControlBtn"
@@ -737,6 +737,7 @@
       ></button>
       <section
         id="authDialog"
+        class="glassOutline"
         role="dialog"
         aria-modal="true"
         aria-label="Settings"
@@ -1067,6 +1068,48 @@
             </header>
 
             <p id="submissionsStatus" hidden></p>
+            <div
+              id="submissionsFilterTabs"
+              role="tablist"
+              aria-label="Submission status filter"
+            >
+              <button
+                id="submissionsFilterAllBtn"
+                type="button"
+                class="submissionsFilterTab is-active"
+                role="tab"
+                aria-selected="true"
+              >
+                All
+              </button>
+              <button
+                id="submissionsFilterPendingBtn"
+                type="button"
+                class="submissionsFilterTab"
+                role="tab"
+                aria-selected="false"
+              >
+                Pending
+              </button>
+              <button
+                id="submissionsFilterApprovedBtn"
+                type="button"
+                class="submissionsFilterTab"
+                role="tab"
+                aria-selected="false"
+              >
+                Approved
+              </button>
+              <button
+                id="submissionsFilterRejectedBtn"
+                type="button"
+                class="submissionsFilterTab"
+                role="tab"
+                aria-selected="false"
+              >
+                Rejected
+              </button>
+            </div>
             <div id="submissionsEmptyState" hidden>No submissions yet.</div>
             <div id="submissionsList"></div>
           </section>

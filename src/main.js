@@ -580,6 +580,18 @@ const $submissionsEmptyState = document.getElementById(
   "submissionsEmptyState",
 );
 const $submissionsList = document.getElementById("submissionsList");
+const $submissionsFilterAllBtn = document.getElementById(
+  "submissionsFilterAllBtn",
+);
+const $submissionsFilterPendingBtn = document.getElementById(
+  "submissionsFilterPendingBtn",
+);
+const $submissionsFilterApprovedBtn = document.getElementById(
+  "submissionsFilterApprovedBtn",
+);
+const $submissionsFilterRejectedBtn = document.getElementById(
+  "submissionsFilterRejectedBtn",
+);
 const $reviewRefreshBtn = document.getElementById("reviewRefreshBtn");
 const $reviewStatus = document.getElementById("reviewStatus");
 const $reviewEmptyState = document.getElementById("reviewEmptyState");
@@ -621,6 +633,7 @@ let reviewBusy = false;
 let settingsRoute = "settings";
 let themePreference = "system";
 let activeMap = null;
+let submissionsFilter = "all";
 
 if (systemThemeMedia) {
   const handleSystemThemeChange = () => {
@@ -1440,6 +1453,15 @@ function formatSubmissionStatusLabel(status) {
   return normalized.charAt(0).toUpperCase() + normalized.slice(1);
 }
 
+function normalizeSubmissionsFilter(value) {
+  const normalized = String(value ?? "").trim().toLowerCase();
+  return normalized === "pending" ||
+    normalized === "approved" ||
+    normalized === "rejected"
+    ? normalized
+    : "all";
+}
+
 function getOrderedReviewEntries(proposedChanges) {
   return Object.entries(proposedChanges ?? {}).sort(([fieldA], [fieldB]) => {
     const indexA = REVIEW_FIELD_ORDER_INDEX.get(fieldA);
@@ -1478,6 +1500,43 @@ function setSubmissionsStatus(message = "", variant = "default") {
 function setSubmissionsBusy(nextBusy) {
   submissionsBusy = Boolean(nextBusy);
   $submissionsRefreshBtn?.toggleAttribute("disabled", submissionsBusy);
+  for (const button of [
+    $submissionsFilterAllBtn,
+    $submissionsFilterPendingBtn,
+    $submissionsFilterApprovedBtn,
+    $submissionsFilterRejectedBtn,
+  ]) {
+    button?.toggleAttribute("disabled", submissionsBusy);
+  }
+}
+
+function syncSubmissionsFilterUi() {
+  const filters = [
+    [$submissionsFilterAllBtn, "all"],
+    [$submissionsFilterPendingBtn, "pending"],
+    [$submissionsFilterApprovedBtn, "approved"],
+    [$submissionsFilterRejectedBtn, "rejected"],
+  ];
+
+  for (const [button, value] of filters) {
+    if (!button) continue;
+    const isActive = submissionsFilter === value;
+    button.classList.toggle("is-active", isActive);
+    button.setAttribute("aria-selected", isActive ? "true" : "false");
+  }
+}
+
+function getSubmissionsFilterLabel(filterValue = submissionsFilter) {
+  switch (normalizeSubmissionsFilter(filterValue)) {
+    case "pending":
+      return "pending";
+    case "approved":
+      return "approved";
+    case "rejected":
+      return "rejected";
+    default:
+      return "";
+  }
 }
 
 function setReviewBusy(nextBusy) {
@@ -1530,13 +1589,18 @@ async function fetchAdminFestivalEdits() {
   return Array.isArray(parsed) ? parsed : [];
 }
 
-async function fetchUserFestivalEdits() {
+async function fetchUserFestivalEdits(status = "") {
   const accessToken = await getCurrentAccessToken();
   if (!accessToken) {
     throw new Error("Sign in again before viewing your submissions.");
   }
 
-  const response = await fetch("/api/festival-edits?limit=50", {
+  const query = new URLSearchParams({ limit: "50" });
+  if (status) {
+    query.set("status", status);
+  }
+
+  const response = await fetch(`/api/festival-edits?${query.toString()}`, {
     headers: {
       Authorization: `Bearer ${accessToken}`,
     },
@@ -1606,7 +1670,7 @@ function renderReviewList(submissions) {
 
   for (const submission of submissions) {
     const card = document.createElement("section");
-    card.className = "reviewCard";
+    card.className = "reviewCard glassOutline";
     card.dataset.submissionId = String(submission.id ?? "");
 
     const festivalName = submission?.festival?.name || "Unknown festival";
@@ -1716,10 +1780,11 @@ function renderSubmissionsList(submissions) {
   if (!$submissionsList || !$submissionsEmptyState) return;
   $submissionsList.innerHTML = "";
   $submissionsEmptyState.hidden = submissions.length > 0;
+  $submissionsEmptyState.textContent = `No ${getSubmissionsFilterLabel() || ""}${getSubmissionsFilterLabel() ? " " : ""}submissions yet.`;
 
   for (const submission of submissions) {
     const card = document.createElement("section");
-    card.className = "reviewCard submissionCard";
+    card.className = "reviewCard submissionCard glassOutline";
     card.dataset.submissionId = String(submission.id ?? "");
 
     const festivalName = submission?.festival?.name || "Unknown festival";
@@ -1751,9 +1816,6 @@ function renderSubmissionsList(submissions) {
           <p class="reviewCardMeta">${escapeHtml(locationParts.join(", ") || "Location unavailable")}</p>
         </div>
         <div class="submissionCardHeaderMeta">
-          <p class="submissionStatusBadge" data-status="${escapeHtml(
-            String(submission?.status ?? "").toLowerCase(),
-          )}">${escapeHtml(statusLabel)}</p>
           <p class="reviewCardTimestamp">${escapeHtml(formatReviewTimestamp(submission?.createdAt))}</p>
         </div>
       </div>
@@ -1780,6 +1842,9 @@ function renderSubmissionsList(submissions) {
       }
       <div class="submissionCardFooter">
         <p class="reviewCardSubmittedBy">Status Updated: ${escapeHtml(reviewMeta)}</p>
+        <p class="submissionStatusBadge" data-status="${escapeHtml(
+          String(submission?.status ?? "").toLowerCase(),
+        )}">${escapeHtml(statusLabel)}</p>
       </div>
     `;
 
@@ -1791,16 +1856,19 @@ async function loadUserSubmissions() {
   if (!$submissionsList || !$submissionsEmptyState) return;
 
   setSubmissionsBusy(true);
+  syncSubmissionsFilterUi();
   if (!$submissionsList.childElementCount) {
     setSubmissionsStatus("Loading your submissions...", "default");
   }
 
   try {
-    const submissions = await fetchUserFestivalEdits();
+    const statusParam = submissionsFilter === "all" ? "" : submissionsFilter;
+    const submissions = await fetchUserFestivalEdits(statusParam);
     renderSubmissionsList(submissions);
+    const filterLabel = getSubmissionsFilterLabel();
     setSubmissionsStatus(
       submissions.length > 0
-        ? `${submissions.length} submission${submissions.length === 1 ? "" : "s"}.`
+        ? `${submissions.length} ${filterLabel ? `${filterLabel} ` : ""}submission${submissions.length === 1 ? "" : "s"}.`
         : "",
       "default",
     );
@@ -1818,12 +1886,25 @@ async function loadUserSubmissions() {
 function openSubmissionsView() {
   if (!authSession?.user) return;
   setSettingsRoute("submissions");
+  syncSubmissionsFilterUi();
   loadUserSubmissions().catch((error) => {
     setSubmissionsStatus(
       String(error?.message ?? "Unable to load your submissions."),
       "error",
     );
   });
+}
+
+async function setSubmissionsFilter(nextFilter) {
+  const normalized = normalizeSubmissionsFilter(nextFilter);
+  if (submissionsFilter === normalized && $submissionsList?.childElementCount) {
+    syncSubmissionsFilterUi();
+    return;
+  }
+
+  submissionsFilter = normalized;
+  syncSubmissionsFilterUi();
+  await loadUserSubmissions();
 }
 
 async function loadReviewQueue() {
@@ -2551,6 +2632,22 @@ $reviewRefreshBtn?.addEventListener("click", async () => {
 $submissionsRefreshBtn?.addEventListener("click", async () => {
   if (submissionsBusy) return;
   await loadUserSubmissions();
+});
+$submissionsFilterAllBtn?.addEventListener("click", async () => {
+  if (submissionsBusy) return;
+  await setSubmissionsFilter("all");
+});
+$submissionsFilterPendingBtn?.addEventListener("click", async () => {
+  if (submissionsBusy) return;
+  await setSubmissionsFilter("pending");
+});
+$submissionsFilterApprovedBtn?.addEventListener("click", async () => {
+  if (submissionsBusy) return;
+  await setSubmissionsFilter("approved");
+});
+$submissionsFilterRejectedBtn?.addEventListener("click", async () => {
+  if (submissionsBusy) return;
+  await setSubmissionsFilter("rejected");
 });
 $authModeSignInBtn?.addEventListener("click", () => {
   if (authBusy) return;
