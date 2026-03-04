@@ -474,6 +474,26 @@ function buildSupabaseFestivalEditSubmissionsListUrl(env, status, limit = 50) {
   return url.toString();
 }
 
+function buildSupabaseFestivalEditSubmissionsByUserUrl(
+  env,
+  userId,
+  status,
+  limit = 50,
+) {
+  const url = buildSupabaseTableUrl(env, "festival_edit_submissions");
+  url.searchParams.set(
+    "select",
+    "id,festival_id,submitted_by,status,proposed_changes,submission_notes,review_notes,reviewed_by,reviewed_at,created_at,updated_at",
+  );
+  url.searchParams.set("submitted_by", `eq.${userId}`);
+  if (status) {
+    url.searchParams.set("status", `eq.${status}`);
+  }
+  url.searchParams.set("order", "created_at.desc");
+  url.searchParams.set("limit", String(limit));
+  return url.toString();
+}
+
 function buildSupabaseFestivalEditSubmissionByIdUrl(env, submissionId) {
   const url = buildSupabaseTableUrl(env, "festival_edit_submissions");
   url.searchParams.set(
@@ -892,6 +912,84 @@ async function fetchAdminFestivalEditSubmissions(env, status = "pending", limit 
     buildSupabaseFestivalEditSubmissionsListUrl(env, status, limit),
     { headers: buildSupabaseAdminHeaders(env) },
     "Supabase festival edit submissions request failed",
+  );
+
+  if (!Array.isArray(submissions) || submissions.length === 0) {
+    return [];
+  }
+
+  const festivalIds = [
+    ...new Set(
+      submissions
+        .map((submission) => normalizeFestivalId(submission?.festival_id))
+        .filter((value) => value != null),
+    ),
+  ];
+  const profileIds = [
+    ...new Set(
+      submissions
+        .flatMap((submission) => [submission?.submitted_by, submission?.reviewed_by])
+        .map((value) => String(value ?? "").trim())
+        .filter(Boolean),
+    ),
+  ];
+
+  const [festivals, profiles] = await Promise.all([
+    festivalIds.length > 0
+      ? fetchSupabaseJson(
+          buildSupabaseFestivalsByIdsUrl(env, festivalIds),
+          { headers: buildSupabaseAdminHeaders(env) },
+          "Supabase festivals lookup failed",
+        )
+      : Promise.resolve([]),
+    profileIds.length > 0
+      ? fetchSupabaseJson(
+          buildSupabaseProfilesByIdsUrl(env, profileIds),
+          { headers: buildSupabaseAdminHeaders(env) },
+          "Supabase profiles lookup failed",
+        )
+      : Promise.resolve([]),
+  ]);
+
+  const festivalsById = new Map(
+    (Array.isArray(festivals) ? festivals : []).map((festival) => [
+      String(festival.id),
+      {
+        id: festival.id,
+        name: festival.name ?? null,
+        city: festival.city ?? null,
+        state: festival.state ?? null,
+        stateName: festival.stateName ?? null,
+      },
+    ]),
+  );
+  const profilesById = new Map(
+    (Array.isArray(profiles) ? profiles : []).map((profile) => [
+      String(profile.id),
+      {
+        id: profile.id,
+        username: profile.username ?? null,
+        email: profile.email ?? null,
+        role: profile.role ?? null,
+      },
+    ]),
+  );
+
+  return submissions.map((submission) =>
+    formatSubmissionForAdmin(submission, festivalsById, profilesById),
+  );
+}
+
+async function fetchUserFestivalEditSubmissions(
+  env,
+  userId,
+  status = "",
+  limit = 50,
+) {
+  const submissions = await fetchSupabaseJson(
+    buildSupabaseFestivalEditSubmissionsByUserUrl(env, userId, status, limit),
+    { headers: buildSupabaseAdminHeaders(env) },
+    "Supabase user festival edit submissions request failed",
   );
 
   if (!Array.isArray(submissions) || submissions.length === 0) {
@@ -1473,6 +1571,61 @@ async function handleFestivalEditSubmissionRequest(request, env, corsHeaders) {
   }
 }
 
+async function handleUserFestivalEditsListRequest(request, env, corsHeaders) {
+  if (request.method === "OPTIONS") {
+    return new Response(null, { status: 204, headers: corsHeaders });
+  }
+
+  if (request.method !== "GET") {
+    return jsonResponse(405, { error: "method_not_allowed" }, corsHeaders);
+  }
+
+  const accessToken = getBearerToken(request);
+  if (!accessToken) {
+    return jsonResponse(401, { error: "missing_auth_token" }, corsHeaders);
+  }
+
+  try {
+    const user = await getAuthenticatedSupabaseUser(env, accessToken);
+    if (!user?.id) {
+      return jsonResponse(401, { error: "invalid_auth_token" }, corsHeaders);
+    }
+
+    const url = new URL(request.url);
+    const requestedStatus = String(url.searchParams.get("status") ?? "")
+      .trim()
+      .toLowerCase();
+    const allowedStatuses = new Set([
+      "pending",
+      "approved",
+      "rejected",
+      "withdrawn",
+    ]);
+    const status = allowedStatuses.has(requestedStatus) ? requestedStatus : "";
+    const rawLimit = Number(url.searchParams.get("limit") ?? "50");
+    const limit = Number.isFinite(rawLimit)
+      ? Math.max(1, Math.min(100, Math.floor(rawLimit)))
+      : 50;
+
+    const submissions = await fetchUserFestivalEditSubmissions(
+      env,
+      user.id,
+      status,
+      limit,
+    );
+    return jsonResponse(200, submissions, corsHeaders);
+  } catch (error) {
+    return jsonResponse(
+      500,
+      {
+        error: "user_festival_edits_error",
+        message: String(error?.message ?? "Unknown error."),
+      },
+      corsHeaders,
+    );
+  }
+}
+
 async function requireReviewer(request, env, corsHeaders) {
   const accessToken = getBearerToken(request);
   if (!accessToken) {
@@ -1713,6 +1866,9 @@ export default {
       url.pathname === "/api/festival-edits" ||
       url.pathname === "/api/festival-edits/"
     ) {
+      if (request.method === "GET") {
+        return handleUserFestivalEditsListRequest(request, env, corsHeaders);
+      }
       return handleFestivalEditSubmissionRequest(request, env, corsHeaders);
     }
 

@@ -305,6 +305,10 @@
     white-space: normal;
   }
 
+  .submissionCardHeaderMeta {
+    align-items: flex-start;
+  }
+
   .reviewField {
     grid-template-columns: 1fr;
     gap: 6px;

@@ -537,13 +537,19 @@ const $settingsReviewOpenBtn = document.getElementById("settingsReviewOpenBtn");
 const $settingsAccountEditBtn = document.getElementById(
   "settingsAccountEditBtn",
 );
-  const $settingsAccountTitle = document.getElementById("settingsAccountTitle");
-  const $settingsAboutBackBtn = document.getElementById("settingsAboutBackBtn");
-  const $settingsReviewView = document.getElementById("settingsReviewView");
-  const $settingsReviewBackBtn = document.getElementById(
-    "settingsReviewBackBtn",
-  );
-  const $themeSelect = document.getElementById("themeSelect");
+const $settingsAccountTitle = document.getElementById("settingsAccountTitle");
+const $settingsAboutBackBtn = document.getElementById("settingsAboutBackBtn");
+const $settingsSubmissionsView = document.getElementById(
+  "settingsSubmissionsView",
+);
+const $settingsSubmissionsBackBtn = document.getElementById(
+  "settingsSubmissionsBackBtn",
+);
+const $settingsReviewView = document.getElementById("settingsReviewView");
+const $settingsReviewBackBtn = document.getElementById(
+  "settingsReviewBackBtn",
+);
+const $themeSelect = document.getElementById("themeSelect");
 const $authSignedOutView = document.getElementById("authSignedOutView");
 const $authSignedInView = document.getElementById("authSignedInView");
 const $authModeSignInBtn = document.getElementById("authModeSignInBtn");
@@ -563,15 +569,21 @@ const $authAccountEditForm = document.getElementById("authAccountEditForm");
 const $authAccountUsername = document.getElementById("authAccountUsername");
 const $authAccountSaveBtn = document.getElementById("authAccountSaveBtn");
 const $authAccountActions = document.getElementById("authAccountActions");
-  const $authSubmissionsOpenBtn = document.getElementById(
-    "authSubmissionsOpenBtn",
-  );
-  const $authStatus = document.getElementById("authStatus");
-  const $authSignOutBtn = document.getElementById("authSignOutBtn");
-  const $reviewRefreshBtn = document.getElementById("reviewRefreshBtn");
-  const $reviewStatus = document.getElementById("reviewStatus");
-  const $reviewEmptyState = document.getElementById("reviewEmptyState");
-  const $reviewList = document.getElementById("reviewList");
+const $authSubmissionsOpenBtn = document.getElementById(
+  "authSubmissionsOpenBtn",
+);
+const $authStatus = document.getElementById("authStatus");
+const $authSignOutBtn = document.getElementById("authSignOutBtn");
+const $submissionsRefreshBtn = document.getElementById("submissionsRefreshBtn");
+const $submissionsStatus = document.getElementById("submissionsStatus");
+const $submissionsEmptyState = document.getElementById(
+  "submissionsEmptyState",
+);
+const $submissionsList = document.getElementById("submissionsList");
+const $reviewRefreshBtn = document.getElementById("reviewRefreshBtn");
+const $reviewStatus = document.getElementById("reviewStatus");
+const $reviewEmptyState = document.getElementById("reviewEmptyState");
+const $reviewList = document.getElementById("reviewList");
 
 // Shared UI/runtime state.
 let selectedFestivalId = null;
@@ -604,6 +616,7 @@ let selectedFestival = null;
 let detailEditBusy = false;
 let detailEditExpanded = false;
 let detailEditOriginalValues = Object.create(null);
+let submissionsBusy = false;
 let reviewBusy = false;
 let settingsRoute = "settings";
 let themePreference = "system";
@@ -1033,6 +1046,7 @@ function setSettingsRoute(nextRoute, options = {}) {
   settingsRoute =
     nextRoute === "account" ||
     nextRoute === "about" ||
+    nextRoute === "submissions" ||
     nextRoute === "review"
       ? nextRoute
       : "settings";
@@ -1053,6 +1067,9 @@ function setSettingsRoute(nextRoute, options = {}) {
   }
   if ($settingsAboutView) {
     $settingsAboutView.hidden = settingsRoute !== "about";
+  }
+  if ($settingsSubmissionsView) {
+    $settingsSubmissionsView.hidden = settingsRoute !== "submissions";
   }
   if ($settingsReviewView) {
     $settingsReviewView.hidden = settingsRoute !== "review";
@@ -1081,6 +1098,11 @@ function setSettingsRoute(nextRoute, options = {}) {
 
     if (settingsRoute === "review") {
       $settingsReviewBackBtn?.focus();
+      return;
+    }
+
+    if (settingsRoute === "submissions") {
+      $settingsSubmissionsBackBtn?.focus();
       return;
     }
 
@@ -1412,6 +1434,12 @@ function formatReviewTimestamp(value) {
   });
 }
 
+function formatSubmissionStatusLabel(status) {
+  const normalized = String(status ?? "").trim().toLowerCase();
+  if (!normalized) return "Unknown";
+  return normalized.charAt(0).toUpperCase() + normalized.slice(1);
+}
+
 function getOrderedReviewEntries(proposedChanges) {
   return Object.entries(proposedChanges ?? {}).sort(([fieldA], [fieldB]) => {
     const indexA = REVIEW_FIELD_ORDER_INDEX.get(fieldA);
@@ -1436,6 +1464,20 @@ function setReviewStatus(message = "", variant = "default") {
   $reviewStatus.hidden = !text;
   $reviewStatus.classList.toggle("is-error", variant === "error");
   $reviewStatus.classList.toggle("is-success", variant === "success");
+}
+
+function setSubmissionsStatus(message = "", variant = "default") {
+  if (!$submissionsStatus) return;
+  const text = String(message ?? "").trim();
+  $submissionsStatus.textContent = text;
+  $submissionsStatus.hidden = !text;
+  $submissionsStatus.classList.toggle("is-error", variant === "error");
+  $submissionsStatus.classList.toggle("is-success", variant === "success");
+}
+
+function setSubmissionsBusy(nextBusy) {
+  submissionsBusy = Boolean(nextBusy);
+  $submissionsRefreshBtn?.toggleAttribute("disabled", submissionsBusy);
 }
 
 function setReviewBusy(nextBusy) {
@@ -1481,6 +1523,36 @@ async function fetchAdminFestivalEdits() {
         parsed?.message ??
           parsed?.error ??
           `Review request failed with status ${response.status}.`,
+      ),
+    );
+  }
+
+  return Array.isArray(parsed) ? parsed : [];
+}
+
+async function fetchUserFestivalEdits() {
+  const accessToken = await getCurrentAccessToken();
+  if (!accessToken) {
+    throw new Error("Sign in again before viewing your submissions.");
+  }
+
+  const response = await fetch("/api/festival-edits?limit=50", {
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+    },
+  });
+  const responseText = await response.text();
+  let parsed = null;
+  try {
+    parsed = responseText ? JSON.parse(responseText) : null;
+  } catch (_) {}
+
+  if (!response.ok) {
+    throw new Error(
+      String(
+        parsed?.message ??
+          parsed?.error ??
+          `Submission request failed with status ${response.status}.`,
       ),
     );
   }
@@ -1640,6 +1712,120 @@ function renderReviewList(submissions) {
   }
 }
 
+function renderSubmissionsList(submissions) {
+  if (!$submissionsList || !$submissionsEmptyState) return;
+  $submissionsList.innerHTML = "";
+  $submissionsEmptyState.hidden = submissions.length > 0;
+
+  for (const submission of submissions) {
+    const card = document.createElement("section");
+    card.className = "reviewCard submissionCard";
+    card.dataset.submissionId = String(submission.id ?? "");
+
+    const festivalName = submission?.festival?.name || "Unknown festival";
+    const locationParts = [
+      submission?.festival?.city,
+      submission?.festival?.state,
+    ].filter(Boolean);
+    const changesMarkup = getOrderedReviewEntries(submission?.proposedChanges)
+      .map(
+        ([fieldName, value]) => `
+          <div class="reviewField">
+            <span class="reviewFieldLabel">${escapeHtml(formatReviewFieldLabel(fieldName))}</span>
+            <p class="reviewFieldValue">${escapeHtml(formatReviewFieldValue(value))}</p>
+          </div>
+        `,
+      )
+      .join("");
+
+    const statusLabel = formatSubmissionStatusLabel(submission?.status);
+    const reviewMeta =
+      submission?.status === "approved" || submission?.status === "rejected"
+        ? formatReviewTimestamp(submission?.reviewedAt)
+        : "Awaiting review";
+
+    card.innerHTML = `
+      <div class="reviewCardHeader submissionCardHeader">
+        <div>
+          <p class="reviewCardTitle">${escapeHtml(festivalName)}</p>
+          <p class="reviewCardMeta">${escapeHtml(locationParts.join(", ") || "Location unavailable")}</p>
+        </div>
+        <div class="submissionCardHeaderMeta">
+          <p class="submissionStatusBadge" data-status="${escapeHtml(
+            String(submission?.status ?? "").toLowerCase(),
+          )}">${escapeHtml(statusLabel)}</p>
+          <p class="reviewCardTimestamp">${escapeHtml(formatReviewTimestamp(submission?.createdAt))}</p>
+        </div>
+      </div>
+      <div class="reviewChanges">${changesMarkup}</div>
+      ${
+        submission?.submissionNotes
+          ? `
+            <div class="reviewCardNotes">
+              <span class="reviewCardNotesLabel">Your Notes</span>
+              <p class="reviewCardNotesText">${escapeHtml(submission.submissionNotes)}</p>
+            </div>
+          `
+          : ""
+      }
+      ${
+        submission?.reviewNotes
+          ? `
+            <div class="reviewCardNotes reviewCardNotes--reviewer">
+              <span class="reviewCardNotesLabel">Reviewer Notes</span>
+              <p class="reviewCardNotesText">${escapeHtml(submission.reviewNotes)}</p>
+            </div>
+          `
+          : ""
+      }
+      <div class="submissionCardFooter">
+        <p class="reviewCardSubmittedBy">Status Updated: ${escapeHtml(reviewMeta)}</p>
+      </div>
+    `;
+
+    $submissionsList.appendChild(card);
+  }
+}
+
+async function loadUserSubmissions() {
+  if (!$submissionsList || !$submissionsEmptyState) return;
+
+  setSubmissionsBusy(true);
+  if (!$submissionsList.childElementCount) {
+    setSubmissionsStatus("Loading your submissions...", "default");
+  }
+
+  try {
+    const submissions = await fetchUserFestivalEdits();
+    renderSubmissionsList(submissions);
+    setSubmissionsStatus(
+      submissions.length > 0
+        ? `${submissions.length} submission${submissions.length === 1 ? "" : "s"}.`
+        : "",
+      "default",
+    );
+  } catch (error) {
+    renderSubmissionsList([]);
+    setSubmissionsStatus(
+      String(error?.message ?? "Unable to load your submissions."),
+      "error",
+    );
+  } finally {
+    setSubmissionsBusy(false);
+  }
+}
+
+function openSubmissionsView() {
+  if (!authSession?.user) return;
+  setSettingsRoute("submissions");
+  loadUserSubmissions().catch((error) => {
+    setSubmissionsStatus(
+      String(error?.message ?? "Unable to load your submissions."),
+      "error",
+    );
+  });
+}
+
 async function loadReviewQueue() {
   if (!$reviewList || !$reviewEmptyState) return;
 
@@ -1775,6 +1961,10 @@ function syncAuthUi() {
 
   if ((!configured || !signedIn) && authAccountEditMode) {
     authAccountEditMode = false;
+  }
+
+  if ((!configured || !signedIn) && settingsRoute === "submissions") {
+    setSettingsRoute("account", { focus: false });
   }
 
   if ((!configured || !reviewer) && isReviewViewOpen()) {
@@ -2305,6 +2495,10 @@ $settingsAccountBackBtn?.addEventListener("click", () => {
 $settingsAboutBackBtn?.addEventListener("click", () => {
   setSettingsRoute("settings");
 });
+$settingsSubmissionsBackBtn?.addEventListener("click", () => {
+  if (submissionsBusy) return;
+  setSettingsRoute("account");
+});
 $settingsReviewBackBtn?.addEventListener("click", () => {
   if (reviewBusy) return;
   closeReviewView();
@@ -2353,6 +2547,10 @@ $detailOptionsEditBtn?.addEventListener("click", () => {
 $reviewRefreshBtn?.addEventListener("click", async () => {
   if (reviewBusy) return;
   await loadReviewQueue();
+});
+$submissionsRefreshBtn?.addEventListener("click", async () => {
+  if (submissionsBusy) return;
+  await loadUserSubmissions();
 });
 $authModeSignInBtn?.addEventListener("click", () => {
   if (authBusy) return;
@@ -2428,6 +2626,11 @@ $authSignOutBtn?.addEventListener("click", async () => {
     setAuthBusy(false);
   }
 });
+$authSubmissionsOpenBtn?.addEventListener("click", () => {
+  if (authBusy || !authSession?.user) return;
+  setAuthStatus("", "default");
+  openSubmissionsView();
+});
 $authAccountEditForm?.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (authBusy || !authSession?.user) return;
@@ -2450,10 +2653,6 @@ $authAccountEditForm?.addEventListener("submit", async (event) => {
   } finally {
     setAuthBusy(false);
   }
-});
-$authSubmissionsOpenBtn?.addEventListener("click", () => {
-  if (authBusy) return;
-  setAuthStatus("My Submissions is coming soon.", "default");
 });
 $detailEditCancelBtn?.addEventListener("click", () => {
   if (detailEditBusy) return;
@@ -2509,7 +2708,10 @@ $detailEditForm?.addEventListener("submit", async (event) => {
 document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape") return;
   if (isAuthModalOpen()) {
-    if (settingsRoute !== "settings") {
+    if (settingsRoute === "submissions") {
+      setAuthStatus("", "default");
+      setSettingsRoute("account");
+    } else if (settingsRoute !== "settings") {
       setAuthStatus("", "default");
       setSettingsRoute("settings");
     } else {

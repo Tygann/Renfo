@@ -850,6 +850,52 @@ body {
   min-width: 86px;
 }
 
+#submissionsRefreshBtn {
+  min-width: 86px;
+}
+
+#submissionsStatus {
+  margin: 16px 0 0 0;
+  padding: 10px 12px;
+  border-radius: 14px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  text-align: center;
+  background: color-mix(in srgb, var(--row-hover) 72%, transparent);
+  color: color-mix(in srgb, var(--text) 90%, transparent);
+}
+
+#submissionsStatus[hidden],
+#submissionsEmptyState[hidden] {
+  display: none !important;
+}
+
+#submissionsStatus.is-error {
+  background: color-mix(in srgb, #ff453a 18%, transparent);
+  color: #ffd8d3;
+}
+
+#submissionsStatus.is-success {
+  background: color-mix(in srgb, #30d158 18%, transparent);
+  color: #d8ffdd;
+}
+
+#submissionsEmptyState {
+  margin-top: 16px;
+  padding: 18px;
+  border-radius: 18px;
+  text-align: center;
+  color: var(--subtext);
+  background: color-mix(in srgb, var(--row-hover) 60%, transparent);
+}
+
+#submissionsList {
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
 #reviewStatus {
   margin: 16px 0 0 0;
   padding: 10px 12px;
@@ -935,6 +981,46 @@ body {
   text-align: right;
   color: var(--subtext);
   white-space: nowrap;
+}
+
+.submissionCardHeaderMeta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.submissionStatusBadge {
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  line-height: 1.25;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  font-weight: 700;
+  color: var(--subtext);
+  background: color-mix(in srgb, var(--panel-bg) 68%, transparent);
+}
+
+.submissionStatusBadge[data-status="pending"] {
+  color: color-mix(in srgb, #f4d57d 94%, white 6%);
+  background: color-mix(in srgb, #f4d57d 18%, transparent);
+}
+
+.submissionStatusBadge[data-status="approved"] {
+  color: color-mix(in srgb, #8cf0a8 92%, white 8%);
+  background: color-mix(in srgb, #8cf0a8 16%, transparent);
+}
+
+.submissionStatusBadge[data-status="rejected"] {
+  color: color-mix(in srgb, #ff8a80 94%, white 6%);
+  background: color-mix(in srgb, #ff5d52 18%, transparent);
+}
+
+.submissionStatusBadge[data-status="withdrawn"] {
+  color: color-mix(in srgb, #79d0ff 94%, white 6%);
+  background: color-mix(in srgb, #79d0ff 18%, transparent);
 }
 
 .reviewChanges {
@@ -1032,6 +1118,14 @@ body {
   text-transform: none;
   letter-spacing: 0;
   font-size: 12px;
+}
+
+.submissionCardFooter {
+  margin-top: 12px;
+}
+
+.reviewCardNotes--reviewer {
+  background: color-mix(in srgb, #79d0ff 8%, var(--panel-bg) 44%);
 }
 
 .reviewApproveBtn,

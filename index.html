@@ -1041,6 +1041,37 @@
           </section>
 
           <section
+            id="settingsSubmissionsView"
+            class="settingsPage"
+            data-route="submissions"
+            aria-labelledby="settingsSubmissionsTitle"
+          >
+            <header class="settingsPageHeader">
+              <button
+                id="settingsSubmissionsBackBtn"
+                type="button"
+                class="settingsHeaderBackBtn"
+                aria-label="Back to account"
+                title="Back"
+              >
+                <i data-lucide="chevron-left" aria-hidden="true"></i>
+              </button>
+              <p id="settingsSubmissionsTitle" class="settingsPageTitle">My Submissions</p>
+              <button
+                id="submissionsRefreshBtn"
+                type="button"
+                class="settingsHeaderActionBtn"
+              >
+                Refresh
+              </button>
+            </header>
+
+            <p id="submissionsStatus" hidden></p>
+            <div id="submissionsEmptyState" hidden>No submissions yet.</div>
+            <div id="submissionsList"></div>
+          </section>
+
+          <section
             id="settingsReviewView"
             class="settingsPage"
             data-route="review"

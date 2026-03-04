@@ -117,13 +117,18 @@ Current auth scope:
 - Session persistence in the browser
 - Automatic profile bootstrap in `public.profiles`
 
-Edit submissions are not wired yet. Auth is the foundation for the next step.
+The web app now also supports:
+
+- submitting festival edit suggestions
+- reviewing edit suggestions for `editor` / `admin` roles
+- viewing `My Submissions` in the settings/account flow
 
 ## Festival edit submission API
 
 The worker now exposes an authenticated submission endpoint:
 
 - `POST /api/festival-edits`
+- `GET /api/festival-edits`
 - `GET /api/admin/festival-edits?status=pending`
 - `POST /api/admin/festival-edits/:submissionId/approve`
 - `POST /api/admin/festival-edits/:submissionId/reject`
