@@ -432,6 +432,7 @@ body.standalone-app #map {
   width: 32px;
   height: 32px;
   background: transparent;
+  color: inherit;
 }
 
 .settingsProfileAvatar--button svg {
@@ -578,7 +579,8 @@ body.standalone-app #map {
   background: transparent;
   color: var(--subtext);
   font-size: 15px;
-  font-weight: 520;
+  font-family: inherit;
+  font-weight: 400;
   line-height: 1.2;
   outline: none;
   appearance: none;

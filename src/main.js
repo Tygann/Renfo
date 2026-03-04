@@ -471,7 +471,6 @@ const $detailAddressLine1 = document.getElementById("detailAddressLine1");
 const $detailAddressLine2 = document.getElementById("detailAddressLine2");
 const $detailAddressLine3 = document.getElementById("detailAddressLine3");
 const $detailAddressOpenBtn = document.getElementById("detailAddressOpenBtn");
-const $detailAppleCard = document.getElementById("detailAppleCard");
 const $detailAppleOpenBtn = document.getElementById("detailAppleOpenBtn");
 const $detailLookAroundCard = document.getElementById("detailLookAroundCard");
 const $detailLookAroundViewport = document.getElementById(
@@ -549,6 +548,7 @@ const $settingsReviewView = document.getElementById("settingsReviewView");
 const $settingsReviewBackBtn = document.getElementById(
   "settingsReviewBackBtn",
 );
+const $settingsThemeRow = document.getElementById("settingsThemeRow");
 const $themeSelect = document.getElementById("themeSelect");
 const $authSignedOutView = document.getElementById("authSignedOutView");
 const $authSignedInView = document.getElementById("authSignedInView");
@@ -2601,6 +2601,14 @@ $settingsAccountEditBtn?.addEventListener("click", () => {
 $themeSelect?.addEventListener("change", () => {
   setThemePreference($themeSelect.value);
 });
+$settingsThemeRow?.addEventListener("click", (event) => {
+  if (!$themeSelect) return;
+  const target = event.target;
+  if (!(target instanceof Node)) return;
+  if (target === $themeSelect || $themeSelect.contains(target)) return;
+  event.preventDefault();
+  triggerThemeSelectPicker();
+});
 $authCloseBtn?.addEventListener("click", () => {
   closeAuthModal();
 });
@@ -2613,6 +2621,17 @@ $detailMoreBtn?.addEventListener("click", (event) => {
   toggleDetailOptionsMenu();
 });
 $detailOptionsMenu?.addEventListener("click", (event) => event.stopPropagation());
+$detailAppleOpenBtn?.addEventListener("click", () => {
+  closeDetailOptionsMenu();
+  const href = String($detailAppleOpenBtn.dataset.href ?? "").trim();
+  if (!href) return;
+  const openInNewTab = $detailAppleOpenBtn.dataset.openInNewTab !== "false";
+  if (openInNewTab) {
+    window.open(href, "_blank", "noopener,noreferrer");
+    return;
+  }
+  window.location.assign(href);
+});
 $detailOptionsEditBtn?.addEventListener("click", () => {
   closeDetailOptionsMenu();
   if (detailEditBusy || !selectedFestival) return;
@@ -3045,6 +3064,8 @@ function renderListGrouped(items, groupMode, onSelect) {
 }
 
 function setDetailActionLink(el, href, openInNewTab = false) {
+  if (!el) return;
+
   if (!href) {
     el.removeAttribute("href");
     el.removeAttribute("target");
@@ -3066,6 +3087,35 @@ function setDetailActionLink(el, href, openInNewTab = false) {
   }
 }
 
+function setDetailOptionAction(el, href, openInNewTab = false) {
+  if (!el) return;
+  const normalizedHref = String(href ?? "").trim();
+  if (!normalizedHref) {
+    delete el.dataset.href;
+    delete el.dataset.openInNewTab;
+    el.setAttribute("aria-disabled", "true");
+    el.classList.add("is-disabled");
+    return;
+  }
+
+  el.dataset.href = normalizedHref;
+  el.dataset.openInNewTab = openInNewTab ? "true" : "false";
+  el.removeAttribute("aria-disabled");
+  el.classList.remove("is-disabled");
+}
+
+function triggerThemeSelectPicker() {
+  if (!$themeSelect || $themeSelect.disabled) return;
+  if (typeof $themeSelect.showPicker === "function") {
+    try {
+      $themeSelect.showPicker();
+      return;
+    } catch (_) {}
+  }
+  $themeSelect.focus();
+  $themeSelect.click();
+}
+
 function renderWeatherStatus(message) {
   const text = String(message ?? "").trim();
   $detailWeatherStatus.textContent = text;
@@ -3078,18 +3128,16 @@ function syncDetailWeatherToggle(dayCount = 0) {
     "is-collapsed",
     hasExpandableForecast && !isDetailWeatherExpanded,
   );
-  const toggleButton = $detailWeatherRows.querySelector(".detailWeatherToggle");
-  if (!toggleButton) return;
-  toggleButton.setAttribute(
-    "aria-expanded",
-    String(hasExpandableForecast && isDetailWeatherExpanded),
+  const toggleRow = $detailWeatherRows.querySelector(
+    ".detailWeatherRow.is-expandable",
   );
+  if (!toggleRow) return;
+  const isExpanded = hasExpandableForecast && isDetailWeatherExpanded;
+  toggleRow.setAttribute("aria-expanded", String(isExpanded));
   const buttonLabel =
-    hasExpandableForecast && isDetailWeatherExpanded
-      ? "Collapse forecast"
-      : "Expand forecast";
-  toggleButton.setAttribute("aria-label", buttonLabel);
-  toggleButton.title = buttonLabel;
+    isExpanded ? "Collapse forecast" : "Expand forecast";
+  toggleRow.setAttribute("aria-label", buttonLabel);
+  toggleRow.title = buttonLabel;
 }
 
 function resetDetailWeatherToggle() {
@@ -3140,9 +3188,11 @@ function destroyDetailAppleEmbeds() {
 
 function clearDetailApplePanels() {
   destroyDetailAppleEmbeds();
-  $detailAppleCard.hidden = true;
   $detailLookAroundCard.hidden = true;
-  setDetailActionLink($detailAppleOpenBtn, null, true);
+  if ($detailAppleOpenBtn) {
+    $detailAppleOpenBtn.hidden = true;
+  }
+  setDetailOptionAction($detailAppleOpenBtn, null, true);
 }
 
 function buildAppleMapsHref(f) {
@@ -3427,8 +3477,10 @@ async function renderDetailAppleMaps(f, renderVersion) {
   }
 
   const mapsHref = buildAppleMapsHref(f);
-  $detailAppleCard.hidden = false;
-  setDetailActionLink($detailAppleOpenBtn, mapsHref, true);
+  if ($detailAppleOpenBtn) {
+    $detailAppleOpenBtn.hidden = false;
+  }
+  setDetailOptionAction($detailAppleOpenBtn, mapsHref, true);
 
   if (
     typeof window.mapkit?.LookAround !== "function" ||
@@ -3493,6 +3545,19 @@ async function renderDetailWeather(f, renderVersion) {
       const isExpandableRow = index === 0 && weather.days.length > 1;
       if (isExpandableRow) {
         row.classList.add("is-expandable");
+        row.setAttribute("role", "button");
+        row.setAttribute("tabindex", "0");
+        row.setAttribute("aria-controls", "detailWeatherRows");
+        const toggleForecastExpansion = () => {
+          isDetailWeatherExpanded = !isDetailWeatherExpanded;
+          syncDetailWeatherToggle($detailWeatherRows.childElementCount);
+        };
+        row.addEventListener("click", toggleForecastExpansion);
+        row.addEventListener("keydown", (event) => {
+          if (event.key !== "Enter" && event.key !== " ") return;
+          event.preventDefault();
+          toggleForecastExpansion();
+        });
       }
 
       const iconWrap = document.createElement("span");
@@ -3557,20 +3622,15 @@ async function renderDetailWeather(f, renderVersion) {
       row.append(iconWrap, main, temps);
 
       if (isExpandableRow) {
-        const toggleButton = document.createElement("button");
-        toggleButton.className = "detailWeatherToggle";
-        toggleButton.type = "button";
-        toggleButton.setAttribute("aria-controls", "detailWeatherRows");
-        toggleButton.innerHTML = `
+        const toggleIcon = document.createElement("span");
+        toggleIcon.className = "detailWeatherToggle";
+        toggleIcon.setAttribute("aria-hidden", "true");
+        toggleIcon.innerHTML = `
           <span class="detailWeatherToggleIcon" aria-hidden="true">
-            ${getLucideIconMarkup("chevron-down")}
+            ${getLucideIconMarkup("chevron-right")}
           </span>
         `;
-        toggleButton.addEventListener("click", () => {
-          isDetailWeatherExpanded = !isDetailWeatherExpanded;
-          syncDetailWeatherToggle($detailWeatherRows.childElementCount);
-        });
-        row.append(toggleButton);
+        row.append(toggleIcon);
       }
 
       $detailWeatherRows.appendChild(row);
