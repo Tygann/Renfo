@@ -10,11 +10,14 @@
 
 #sidebar {
   position: absolute;
-  top: 10px;
-  left: 10px;
+  top: calc(10px + env(safe-area-inset-top, 0px));
+  left: calc(10px + env(safe-area-inset-left, 0px));
   z-index: 20;
   width: 360px;
-  max-height: calc(100dvh - 20px);
+  max-height: calc(
+    100dvh - 20px - env(safe-area-inset-top, 0px) -
+      env(safe-area-inset-bottom, 0px)
+  );
   display: flex;
   flex-direction: column;
 
@@ -539,11 +542,14 @@ select {
 
 #detailSidebar {
   position: absolute;
-  top: 10px;
-  left: 382px;
+  top: calc(10px + env(safe-area-inset-top, 0px));
+  left: calc(382px + env(safe-area-inset-left, 0px));
   z-index: 19;
   width: 348px;
-  max-height: calc(100dvh - 20px);
+  max-height: calc(
+    100dvh - 20px - env(safe-area-inset-top, 0px) -
+      env(safe-area-inset-bottom, 0px)
+  );
   display: flex;
   flex-direction: column;
   background: var(--panel-bg);
@@ -563,7 +569,7 @@ select {
 }
 
 body.list-collapsed #detailSidebar {
-  left: 66px;
+  left: calc(66px + env(safe-area-inset-left, 0px));
   border-left: 0;
   border-radius: 28px;
 }
@@ -1751,8 +1757,8 @@ body.list-collapsed #detailSidebar {
 /* Expand button (shown when sidebar is collapsed) */
 #expandPill {
   position: absolute;
-  top: 10px;
-  left: 10px;
+  top: calc(10px + env(safe-area-inset-top, 0px));
+  left: calc(10px + env(safe-area-inset-left, 0px));
   z-index: 21;
   display: none;
   border: 0;

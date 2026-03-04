@@ -634,6 +634,7 @@ let settingsRoute = "settings";
 let themePreference = "system";
 let activeMap = null;
 let submissionsFilter = "all";
+document.body.classList.toggle("standalone-app", isStandaloneApp());
 
 if (systemThemeMedia) {
   const handleSystemThemeChange = () => {
@@ -2288,16 +2289,24 @@ function getMobileSheetBottomGap() {
   );
 }
 
+function getMobileSheetTopGap() {
+  return Math.max(
+    0,
+    Math.round(readPxCustomProperty(document.body, "--mobile-sheet-top-gap")),
+  );
+}
+
 function getMobileSheetMetrics() {
   const headerHeight = Math.round($sidebarHeader.getBoundingClientRect().height);
   const peekVisible = Math.max(96, headerHeight);
   const viewportHeight = getMobileViewportHeight();
   const bottomGap = getMobileSheetBottomGap();
-  const availableHeight = Math.max(peekVisible, viewportHeight - bottomGap);
-  const fullVisible = Math.max(
+  const topGap = getMobileSheetTopGap();
+  const availableHeight = Math.max(
     peekVisible,
-    Math.round(Math.min(availableHeight * 0.92, availableHeight - 8)),
+    viewportHeight - topGap - bottomGap,
   );
+  const fullVisible = Math.max(peekVisible, Math.round(availableHeight));
   const midVisible = Math.max(
     peekVisible,
     Math.min(
