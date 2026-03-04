@@ -4,6 +4,10 @@
 
 let authClient = null;
 
+function normalizeEmail(value) {
+  return String(value ?? "").trim().toLowerCase();
+}
+
 function getAuthConfig() {
   return {
     url: String(window.RENFO_CONFIG?.SUPABASE_URL ?? "").trim(),
@@ -57,22 +61,53 @@ function deriveProfileUsername(user) {
   return email.split("@")[0].trim();
 }
 
+function isUniqueViolation(error) {
+  return String(error?.code ?? "").trim() === "23505";
+}
+
+function isUsernameConflictError(error) {
+  if (!isUniqueViolation(error)) return false;
+  const details = `${error?.message ?? ""} ${error?.details ?? ""}`.toLowerCase();
+  return details.includes("username");
+}
+
 async function ensureProfile(user) {
   const client = getAuthClient();
   if (!client || !user?.id) return;
 
-  const username = deriveProfileUsername(user);
+  const email = normalizeEmail(user.email);
   const payload = {
     id: user.id,
-    ...(username ? { username } : {}),
-    ...(user.email ? { email: String(user.email).trim() } : {}),
+    ...(email ? { email } : {}),
   };
 
-  const { error } = await client.from("profiles").upsert(payload, {
+  const { error: upsertError } = await client.from("profiles").upsert(payload, {
     onConflict: "id",
-    ignoreDuplicates: true,
   });
-  if (error) throw error;
+  if (upsertError) throw upsertError;
+
+  const username = deriveProfileUsername(user);
+  if (!username) return;
+
+  const { data: profile, error: profileError } = await client
+    .from("profiles")
+    .select("username")
+    .eq("id", user.id)
+    .maybeSingle();
+  if (profileError) throw profileError;
+
+  const currentUsername = String(profile?.username ?? "").trim();
+  if (currentUsername) return;
+
+  const { error: usernameError } = await client
+    .from("profiles")
+    .update({ username })
+    .eq("id", user.id);
+
+  // Do not block sign-in/signup when the auto-derived username is already taken.
+  if (usernameError && !isUsernameConflictError(usernameError)) {
+    throw usernameError;
+  }
 }
 
 async function getCurrentSession() {
@@ -139,10 +174,10 @@ async function signUpWithPassword({
     throw new Error("Supabase Auth is not configured in config.js.");
   }
 
-  const trimmedEmail = String(email ?? "").trim();
+  const normalizedEmail = normalizeEmail(email);
   const trimmedDisplayName = String(displayName ?? "").trim();
   const { data, error } = await client.auth.signUp({
-    email: trimmedEmail,
+    email: normalizedEmail,
     password,
     options: {
       emailRedirectTo: getAuthRedirectUrl(),
@@ -172,7 +207,7 @@ async function signInWithPassword({ email, password }) {
   }
 
   const { data, error } = await client.auth.signInWithPassword({
-    email: String(email ?? "").trim(),
+    email: normalizeEmail(email),
     password,
   });
   if (error) throw error;
@@ -223,7 +258,12 @@ async function updateCurrentProfile(updates) {
     .select("id, username, email, role")
     .single();
 
-  if (error) throw error;
+  if (error) {
+    if (isUsernameConflictError(error)) {
+      throw new Error("That username is already taken.");
+    }
+    throw error;
+  }
   return data;
 }
 

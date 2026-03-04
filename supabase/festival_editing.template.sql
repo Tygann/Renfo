@@ -13,6 +13,12 @@
 -- - You already have `public.festivals(id ...)`.
 -- - You plan to use Supabase Auth, which provides `auth.users(id)`.
 -- - `gen_random_uuid()` is available in your database. If not, enable pgcrypto.
+--
+-- Account data ownership in this template:
+-- - `auth.users` is the canonical source for login identity/email.
+-- - `public.profiles` stores app profile data (username, role, and optional
+--   mirrored email for convenience).
+-- - Username uniqueness is enforced case-insensitively in `public.profiles`.
 
 create extension if not exists pgcrypto;
 
@@ -55,6 +61,41 @@ alter table public.profiles
 
 alter table public.profiles
   add column if not exists modified timestamptz not null default now();
+
+-- If an older migration added a case-sensitive unique constraint on username,
+-- drop it so the case-insensitive index below is the single source of truth.
+alter table public.profiles
+  drop constraint if exists profiles_username_key;
+
+-- Abort with a clear message if data cleanup is needed before enforcing
+-- case-insensitive uniqueness.
+do $$
+begin
+  if exists (
+    select 1
+    from (
+      select lower(trim(username)) as normalized_username, count(*) as entry_count
+      from public.profiles
+      where username is not null
+        and trim(username) <> ''
+      group by 1
+      having count(*) > 1
+    ) duplicate_usernames
+  ) then
+    raise exception
+      'Cannot enforce case-insensitive username uniqueness because duplicate usernames exist after lower(trim(...)) normalization.';
+  end if;
+end
+$$;
+
+create unique index if not exists profiles_username_ci_unique_idx
+  on public.profiles ((lower(trim(username))))
+  where username is not null and trim(username) <> '';
+
+-- Optional mirror-email lookup index. Keep email authority in auth.users.
+create index if not exists profiles_email_ci_lookup_idx
+  on public.profiles ((lower(trim(email))))
+  where email is not null and trim(email) <> '';
 
 create table if not exists public.festival_edit_submissions (
   id uuid primary key default gen_random_uuid(),
@@ -232,6 +273,9 @@ comment on table public.festival_revision_log is
 
 comment on column public.profiles.role is
   'Single source of truth for app permissions. Recommended values: user, editor, admin.';
+
+comment on column public.profiles.email is
+  'Optional mirror of auth.users.email for app read models. auth.users remains canonical.';
 
 comment on column public.festival_edit_submissions.proposed_changes is
   'JSON object containing only the fields being changed, for example dateBegin, dateEnd, website, tickets, or description.';
