@@ -670,8 +670,7 @@ body {
 #authSubmitBtn,
 #authAccountSaveBtn,
 #authSignOutBtn,
-#authSubmissionsOpenBtn,
-#authReviewOpenBtn {
+#authSubmissionsOpenBtn {
   margin-top: 4px;
   width: 100%;
   border: 0;
@@ -693,12 +692,11 @@ body {
 }
 
 #authAccountSaveBtn {
-  color: #1f5ea5;
+  color: #4ba9ff;
   background: color-mix(in srgb, var(--row-hover) 74%, transparent);
 }
 
 #authSubmissionsOpenBtn,
-#authReviewOpenBtn,
 #authSignOutBtn {
   color: var(--text);
   background: color-mix(in srgb, var(--row-hover) 74%, transparent);
@@ -721,8 +719,6 @@ body {
 #authAccountSaveBtn:focus-visible,
 #authSubmissionsOpenBtn:hover,
 #authSubmissionsOpenBtn:focus-visible,
-#authReviewOpenBtn:hover,
-#authReviewOpenBtn:focus-visible,
 #authSignOutBtn:hover,
 #authSignOutBtn:focus-visible {
   filter: brightness(1.04);
@@ -730,8 +726,6 @@ body {
 
 #authSubmissionsOpenBtn:hover,
 #authSubmissionsOpenBtn:focus-visible,
-#authReviewOpenBtn:hover,
-#authReviewOpenBtn:focus-visible,
 #authSignOutBtn:hover,
 #authSignOutBtn:focus-visible {
   background: color-mix(in srgb, var(--row-hover) 94%, transparent);
@@ -741,7 +735,6 @@ body {
 #authSubmitBtn:active,
 #authAccountSaveBtn:active,
 #authSubmissionsOpenBtn:active,
-#authReviewOpenBtn:active,
 #authSignOutBtn:active {
   transform: translateY(0.5px);
 }
@@ -749,7 +742,6 @@ body {
 #authSubmitBtn:disabled,
 #authAccountSaveBtn:disabled,
 #authSubmissionsOpenBtn:disabled,
-#authReviewOpenBtn:disabled,
 #authSignOutBtn:disabled {
   opacity: 0.62;
   cursor: default;
@@ -850,121 +842,19 @@ body {
   color: #d8ffdd;
 }
 
-#authSubmissionsOpenBtn[hidden],
-#authReviewOpenBtn[hidden] {
+#authSubmissionsOpenBtn[hidden] {
   display: none !important;
-}
-
-#reviewModal[hidden] {
-  display: none !important;
-}
-
-#reviewModal {
-  position: fixed;
-  inset: 0;
-  z-index: 47;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: calc(12px + env(safe-area-inset-top, 0px)) 12px
-    calc(12px + env(safe-area-inset-bottom, 0px));
-}
-
-#reviewBackdrop {
-  position: absolute;
-  inset: 0;
-  border: 0;
-  background: rgb(4 8 16 / 56%);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
-  cursor: pointer;
-}
-
-#reviewDialog {
-  position: relative;
-  width: min(760px, calc(100vw - 24px));
-  max-height: min(
-    92svh,
-    calc(100svh - 24px - env(safe-area-inset-bottom, 0px))
-  );
-  overflow: auto;
-  border-radius: 32px;
-  background: color-mix(in srgb, var(--control-bg) 84%, transparent);
-  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.22);
-  backdrop-filter: blur(18px) saturate(1.2);
-  -webkit-backdrop-filter: blur(18px) saturate(1.2);
-  color: var(--text);
-  padding: 14px 16px 18px;
-}
-
-#reviewHeader {
-  position: relative;
-  min-height: 44px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-#reviewCloseBtn {
-  position: absolute;
-  top: 0;
-  right: 0;
-  width: 44px;
-  height: 44px;
-  border: 0;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--row-hover) 68%, transparent);
-  color: inherit;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-}
-
-#reviewCloseBtn svg {
-  width: 22px;
-  height: 22px;
-}
-
-#reviewTitle {
-  margin: 0;
-  font-size: 20px;
-  line-height: 1;
-  font-weight: 620;
-  text-align: center;
-}
-
-#reviewDescription {
-  margin: 14px 0 0 0;
-  text-align: center;
-  font-size: 14.5px;
-  line-height: 1.5;
-  color: color-mix(in srgb, var(--text) 84%, transparent);
-}
-
-#reviewToolbar {
-  margin-top: 18px;
-  display: flex;
-  justify-content: flex-end;
 }
 
 #reviewRefreshBtn {
-  border: 0;
-  border-radius: 16px;
-  min-height: 42px;
-  padding: 0 16px;
-  font-size: 14px;
-  font-weight: 620;
-  color: var(--text);
-  background: color-mix(in srgb, var(--row-hover) 74%, transparent);
-  cursor: pointer;
+  min-width: 86px;
 }
 
 #reviewStatus {
-  margin: 14px 0 0 0;
-  padding: 12px 14px;
-  border-radius: 16px;
-  font-size: 13px;
+  margin: 16px 0 0 0;
+  padding: 10px 12px;
+  border-radius: 14px;
+  font-size: 12.5px;
   line-height: 1.45;
   text-align: center;
   background: color-mix(in srgb, var(--row-hover) 72%, transparent);
@@ -987,9 +877,9 @@ body {
 }
 
 #reviewEmptyState {
-  margin-top: 14px;
+  margin-top: 16px;
   padding: 18px;
-  border-radius: 20px;
+  border-radius: 18px;
   text-align: center;
   color: var(--subtext);
   background: color-mix(in srgb, var(--row-hover) 60%, transparent);
@@ -999,42 +889,43 @@ body {
   margin-top: 14px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
 }
 
 .reviewCard {
-  padding: 16px;
-  border-radius: 24px;
-  background: color-mix(in srgb, var(--panel-bg) 70%, transparent);
+  padding: 14px;
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--row-hover) 64%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--row-sep) 64%, transparent);
 }
 
 .reviewCardHeader {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
   align-items: flex-start;
 }
 
 .reviewCardTitle {
   margin: 0;
-  font-size: 18px;
+  font-size: 17px;
   line-height: 1.2;
-  font-weight: 650;
+  font-weight: 630;
 }
 
 .reviewCardMeta,
+.reviewCardSubmittedBy,
 .reviewCardNotesLabel,
 .reviewFieldLabel {
-  font-size: 12px;
+  font-size: 11px;
   text-transform: uppercase;
-  letter-spacing: 0.6px;
+  letter-spacing: 0.5px;
   font-weight: 700;
   color: var(--subtext);
 }
 
 .reviewCardMeta {
-  margin: 4px 0 0 0;
+  margin: 3px 0 0 0;
 }
 
 .reviewCardTimestamp {
@@ -1043,24 +934,35 @@ body {
   line-height: 1.45;
   text-align: right;
   color: var(--subtext);
+  white-space: nowrap;
 }
 
 .reviewChanges {
-  margin-top: 14px;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--panel-bg) 52%, transparent);
 }
 
 .reviewField {
-  padding: 10px 12px;
-  border-radius: 16px;
-  background: color-mix(in srgb, var(--row-hover) 66%, transparent);
+  display: grid;
+  grid-template-columns: minmax(92px, auto) minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  padding: 12px 14px;
+  background: transparent;
+}
+
+.reviewField + .reviewField {
+  border-top: 1px solid color-mix(in srgb, var(--row-sep) 84%, transparent);
 }
 
 .reviewFieldLabel {
   display: block;
-  margin: 0 0 6px 0;
+  margin: 0;
+  line-height: 1.4;
 }
 
 .reviewFieldValue {
@@ -1068,33 +970,37 @@ body {
   font-size: 14px;
   line-height: 1.45;
   overflow-wrap: anywhere;
+  text-align: right;
 }
 
 .reviewCardNotes {
-  margin-top: 14px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--panel-bg) 46%, transparent);
 }
 
 .reviewCardNotesText {
   margin: 6px 0 0 0;
-  font-size: 14px;
+  font-size: 13.5px;
   line-height: 1.5;
   color: color-mix(in srgb, var(--text) 90%, transparent);
   white-space: pre-wrap;
 }
 
 .reviewCardActions {
-  margin-top: 14px;
+  margin-top: 12px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .reviewCardActions textarea {
   width: 100%;
   box-sizing: border-box;
-  min-height: 92px;
+  min-height: 78px;
   border: 0;
-  border-radius: 16px;
+  border-radius: 18px;
   padding: 12px 14px;
   font: inherit;
   background: color-mix(in srgb, var(--panel-bg) 76%, transparent);
@@ -1110,32 +1016,57 @@ body {
 .reviewActionRow {
   display: flex;
   justify-content: flex-end;
-  gap: 10px;
+  gap: 8px;
+}
+
+.reviewCardFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.reviewCardSubmittedBy {
+  margin: 0;
+  line-height: 1.45;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 12px;
 }
 
 .reviewApproveBtn,
 .reviewRejectBtn {
   border: 0;
-  border-radius: 18px;
-  min-height: 42px;
-  padding: 0 16px;
+  border-radius: 16px;
+  min-height: 40px;
+  padding: 0 15px;
   font-size: 14px;
-  font-weight: 650;
+  font-weight: 430;
   cursor: pointer;
+  background: color-mix(in srgb, var(--row-hover) 74%, transparent);
+  transition:
+    background-color 120ms ease,
+    transform 120ms ease;
 }
 
 .reviewApproveBtn {
-  color: #05141f;
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, #f7d98d 92%, white 8%),
-    color-mix(in srgb, #d9b75d 92%, #b98d2f 8%)
-  );
+  color: #4ba9ff;
 }
 
 .reviewRejectBtn {
-  color: #ffd8d3;
-  background: color-mix(in srgb, #ff453a 18%, transparent);
+  color: #ff5d52;
+}
+
+.reviewApproveBtn:hover,
+.reviewApproveBtn:focus-visible,
+.reviewRejectBtn:hover,
+.reviewRejectBtn:focus-visible {
+  background: color-mix(in srgb, var(--row-hover) 94%, transparent);
+}
+
+.reviewApproveBtn:active,
+.reviewRejectBtn:active {
+  transform: translateY(0.5px);
 }
 
 #mobileMapControls {

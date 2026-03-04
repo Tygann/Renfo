@@ -530,16 +530,20 @@ const $settingsAvatar = document.querySelector('[data-avatar-host="settings"]');
 const $authHeroAvatar = document.querySelector('[data-avatar-host="hero"]');
 const $settingsReviewSection = document.getElementById("settingsReviewSection");
 const $settingsReviewOpenBtn = document.getElementById("settingsReviewOpenBtn");
-const $settingsAboutBtn = document.getElementById("settingsAboutBtn");
-const $settingsAccountBackBtn = document.getElementById(
-  "settingsAccountBackBtn",
-);
+  const $settingsAboutBtn = document.getElementById("settingsAboutBtn");
+  const $settingsAccountBackBtn = document.getElementById(
+    "settingsAccountBackBtn",
+  );
 const $settingsAccountEditBtn = document.getElementById(
   "settingsAccountEditBtn",
 );
-const $settingsAccountTitle = document.getElementById("settingsAccountTitle");
-const $settingsAboutBackBtn = document.getElementById("settingsAboutBackBtn");
-const $themeSelect = document.getElementById("themeSelect");
+  const $settingsAccountTitle = document.getElementById("settingsAccountTitle");
+  const $settingsAboutBackBtn = document.getElementById("settingsAboutBackBtn");
+  const $settingsReviewView = document.getElementById("settingsReviewView");
+  const $settingsReviewBackBtn = document.getElementById(
+    "settingsReviewBackBtn",
+  );
+  const $themeSelect = document.getElementById("themeSelect");
 const $authSignedOutView = document.getElementById("authSignedOutView");
 const $authSignedInView = document.getElementById("authSignedInView");
 const $authModeSignInBtn = document.getElementById("authModeSignInBtn");
@@ -559,19 +563,15 @@ const $authAccountEditForm = document.getElementById("authAccountEditForm");
 const $authAccountUsername = document.getElementById("authAccountUsername");
 const $authAccountSaveBtn = document.getElementById("authAccountSaveBtn");
 const $authAccountActions = document.getElementById("authAccountActions");
-const $authSubmissionsOpenBtn = document.getElementById(
-  "authSubmissionsOpenBtn",
-);
-const $authStatus = document.getElementById("authStatus");
-const $authSignOutBtn = document.getElementById("authSignOutBtn");
-const $reviewModal = document.getElementById("reviewModal");
-const $reviewDialog = document.getElementById("reviewDialog");
-const $reviewBackdrop = document.getElementById("reviewBackdrop");
-const $reviewCloseBtn = document.getElementById("reviewCloseBtn");
-const $reviewRefreshBtn = document.getElementById("reviewRefreshBtn");
-const $reviewStatus = document.getElementById("reviewStatus");
-const $reviewEmptyState = document.getElementById("reviewEmptyState");
-const $reviewList = document.getElementById("reviewList");
+  const $authSubmissionsOpenBtn = document.getElementById(
+    "authSubmissionsOpenBtn",
+  );
+  const $authStatus = document.getElementById("authStatus");
+  const $authSignOutBtn = document.getElementById("authSignOutBtn");
+  const $reviewRefreshBtn = document.getElementById("reviewRefreshBtn");
+  const $reviewStatus = document.getElementById("reviewStatus");
+  const $reviewEmptyState = document.getElementById("reviewEmptyState");
+  const $reviewList = document.getElementById("reviewList");
 
 // Shared UI/runtime state.
 let selectedFestivalId = null;
@@ -799,6 +799,33 @@ const DETAIL_EDIT_FIELDS = [
   },
 ];
 
+const REVIEW_FIELD_ORDER = [
+  "phone",
+  "email",
+  "website",
+  "dateBegin",
+  "dateEnd",
+  "timeBegin",
+  "timeEnd",
+  "attendance",
+  "established",
+  "status",
+  "address",
+  "city",
+  "state",
+  "zip",
+  "tickets",
+  "lostAndFound",
+  "facebook",
+  "instagram",
+  "x",
+  "youtube",
+  "description",
+];
+const REVIEW_FIELD_ORDER_INDEX = new Map(
+  REVIEW_FIELD_ORDER.map((fieldName, index) => [fieldName, index]),
+);
+
 function getSelectLabel(selectEl) {
   return selectEl.options[selectEl.selectedIndex]?.textContent ?? "";
 }
@@ -1004,7 +1031,11 @@ function syncAccountAvatars() {
 function setSettingsRoute(nextRoute, options = {}) {
   const { focus = true } = options;
   settingsRoute =
-    nextRoute === "account" || nextRoute === "about" ? nextRoute : "settings";
+    nextRoute === "account" ||
+    nextRoute === "about" ||
+    nextRoute === "review"
+      ? nextRoute
+      : "settings";
 
   if (settingsRoute !== "account") {
     authAccountEditMode = false;
@@ -1022,6 +1053,9 @@ function setSettingsRoute(nextRoute, options = {}) {
   }
   if ($settingsAboutView) {
     $settingsAboutView.hidden = settingsRoute !== "about";
+  }
+  if ($settingsReviewView) {
+    $settingsReviewView.hidden = settingsRoute !== "review";
   }
 
   if (!$authModal || $authModal.hidden || !focus) return;
@@ -1042,6 +1076,11 @@ function setSettingsRoute(nextRoute, options = {}) {
       } else {
         $authEmail?.focus();
       }
+      return;
+    }
+
+    if (settingsRoute === "review") {
+      $settingsReviewBackBtn?.focus();
       return;
     }
 
@@ -1373,8 +1412,21 @@ function formatReviewTimestamp(value) {
   });
 }
 
-function isReviewModalOpen() {
-  return Boolean($reviewModal && !$reviewModal.hidden);
+function getOrderedReviewEntries(proposedChanges) {
+  return Object.entries(proposedChanges ?? {}).sort(([fieldA], [fieldB]) => {
+    const indexA = REVIEW_FIELD_ORDER_INDEX.get(fieldA);
+    const indexB = REVIEW_FIELD_ORDER_INDEX.get(fieldB);
+
+    if (indexA != null && indexB != null) return indexA - indexB;
+    if (indexA != null) return -1;
+    if (indexB != null) return 1;
+
+    return fieldA.localeCompare(fieldB);
+  });
+}
+
+function isReviewViewOpen() {
+  return Boolean(isAuthModalOpen() && settingsRoute === "review");
 }
 
 function setReviewStatus(message = "", variant = "default") {
@@ -1389,7 +1441,6 @@ function setReviewStatus(message = "", variant = "default") {
 function setReviewBusy(nextBusy) {
   reviewBusy = Boolean(nextBusy);
   $reviewRefreshBtn?.toggleAttribute("disabled", reviewBusy);
-  $reviewCloseBtn?.toggleAttribute("disabled", reviewBusy);
   const actionButtons = $reviewList?.querySelectorAll(
     ".reviewApproveBtn, .reviewRejectBtn, textarea",
   );
@@ -1497,7 +1548,7 @@ function renderReviewList(submissions) {
       submission?.submittedBy ||
       "Unknown reviewer";
 
-    const changesMarkup = Object.entries(submission?.proposedChanges ?? {})
+    const changesMarkup = getOrderedReviewEntries(submission?.proposedChanges)
       .map(
         ([fieldName, value]) => `
           <div class="reviewField">
@@ -1513,7 +1564,6 @@ function renderReviewList(submissions) {
         <div>
           <p class="reviewCardTitle">${escapeHtml(festivalName)}</p>
           <p class="reviewCardMeta">${escapeHtml(locationParts.join(", ") || "Location unavailable")}</p>
-          <p class="reviewCardMeta">Submitted by ${escapeHtml(submitterLabel)}</p>
         </div>
         <p class="reviewCardTimestamp">${escapeHtml(formatReviewTimestamp(submission?.createdAt))}</p>
       </div>
@@ -1532,11 +1582,14 @@ function renderReviewList(submissions) {
         <textarea
           aria-label="Review notes for ${festivalName}"
           maxlength="2000"
-          placeholder="Optional reviewer notes"
+          placeholder="Reviewer notes (optional)"
         ></textarea>
-        <div class="reviewActionRow">
+        <div class="reviewCardFooter">
+          <p class="reviewCardSubmittedBy">Submitted By: ${escapeHtml(submitterLabel)}</p>
+          <div class="reviewActionRow">
           <button type="button" class="reviewRejectBtn">Reject</button>
           <button type="button" class="reviewApproveBtn">Approve</button>
+          </div>
         </div>
       </div>
     `;
@@ -1555,7 +1608,7 @@ function renderReviewList(submissions) {
           "approve",
           notesField?.value ?? "",
         );
-        setReviewStatus("Submission approved and published.", "success");
+        setReviewStatus("Approved and published.", "success");
         await loadReviewQueue();
       } catch (error) {
         setReviewStatus(String(error?.message ?? "Approval failed."), "error");
@@ -1574,7 +1627,7 @@ function renderReviewList(submissions) {
           "reject",
           notesField?.value ?? "",
         );
-        setReviewStatus("Submission rejected.", "success");
+        setReviewStatus("Rejected.", "success");
         await loadReviewQueue();
       } catch (error) {
         setReviewStatus(String(error?.message ?? "Rejection failed."), "error");
@@ -1600,9 +1653,9 @@ async function loadReviewQueue() {
     renderReviewList(submissions);
     setReviewStatus(
       submissions.length > 0
-        ? `Loaded ${submissions.length} pending submission${submissions.length === 1 ? "" : "s"}.`
+        ? `${submissions.length} pending submission${submissions.length === 1 ? "" : "s"}.`
         : "",
-      submissions.length > 0 ? "success" : "default",
+      "default",
     );
   } catch (error) {
     renderReviewList([]);
@@ -1615,38 +1668,18 @@ async function loadReviewQueue() {
   }
 }
 
-function openReviewModal() {
-  if (!$reviewModal) return;
+function openReviewView() {
   if (!isReviewerRole(authProfile?.role)) return;
-  closeAuthModal({ restoreFocus: false });
-  closeOptionsMenu();
-  $reviewModal.hidden = false;
-  document.body.classList.add("review-open");
-  refreshLucideIcons();
-  requestAnimationFrame(() => {
-    $reviewCloseBtn?.focus();
-  });
+  setSettingsRoute("review");
   loadReviewQueue().catch((error) => {
     setReviewStatus(String(error?.message ?? "Unable to load review queue."), "error");
   });
 }
 
-function closeReviewModal(options = {}) {
-  const { restoreFocus = true } = options;
-  if (!$reviewModal || $reviewModal.hidden) return;
-  $reviewModal.hidden = true;
-  document.body.classList.remove("review-open");
-  if (restoreFocus) {
-    if (isAuthModalOpen()) {
-      if (settingsRoute === "settings") {
-        $settingsReviewOpenBtn?.focus();
-      } else {
-        $settingsAccountBackBtn?.focus();
-      }
-    } else {
-      $accountOpenBtn?.focus();
-    }
-  }
+function closeReviewView(options = {}) {
+  const { focus = true } = options;
+  if (settingsRoute !== "review") return;
+  setSettingsRoute("settings", { focus });
 }
 
 function isAuthModalOpen() {
@@ -1744,8 +1777,8 @@ function syncAuthUi() {
     authAccountEditMode = false;
   }
 
-  if ((!configured || !reviewer) && isReviewModalOpen()) {
-    closeReviewModal({ restoreFocus: false });
+  if ((!configured || !reviewer) && isReviewViewOpen()) {
+    setSettingsRoute("settings", { focus: false });
   }
 
   syncAccountButtonState();
@@ -1852,7 +1885,6 @@ function syncAuthUi() {
 function openAuthModal(options = {}) {
   const { route = "settings" } = options;
   if (!$authModal) return;
-  closeReviewModal({ restoreFocus: false });
   closeOptionsMenu();
   authAccountEditMode = false;
   syncAuthUi();
@@ -2261,6 +2293,10 @@ $settingsProfileBtn?.addEventListener("click", () => {
 $settingsAboutBtn?.addEventListener("click", () => {
   setSettingsRoute("about");
 });
+$settingsReviewOpenBtn?.addEventListener("click", () => {
+  if (authBusy) return;
+  openReviewView();
+});
 $settingsAccountBackBtn?.addEventListener("click", () => {
   setAuthStatus("", "default");
   authAccountEditMode = false;
@@ -2268,6 +2304,10 @@ $settingsAccountBackBtn?.addEventListener("click", () => {
 });
 $settingsAboutBackBtn?.addEventListener("click", () => {
   setSettingsRoute("settings");
+});
+$settingsReviewBackBtn?.addEventListener("click", () => {
+  if (reviewBusy) return;
+  closeReviewView();
 });
 $settingsAccountEditBtn?.addEventListener("click", () => {
   if (authBusy || !authSession?.user) return;
@@ -2310,19 +2350,6 @@ $detailOptionsEditBtn?.addEventListener("click", () => {
     $detailEditPhone?.focus();
   });
 });
-$settingsReviewOpenBtn?.addEventListener("click", () => {
-  if (authBusy) return;
-  openReviewModal();
-});
-$reviewCloseBtn?.addEventListener("click", () => {
-  if (reviewBusy) return;
-  closeReviewModal();
-});
-$reviewBackdrop?.addEventListener("click", () => {
-  if (reviewBusy) return;
-  closeReviewModal();
-});
-$reviewDialog?.addEventListener("click", (event) => event.stopPropagation());
 $reviewRefreshBtn?.addEventListener("click", async () => {
   if (reviewBusy) return;
   await loadReviewQueue();
@@ -2481,10 +2508,6 @@ $detailEditForm?.addEventListener("submit", async (event) => {
 });
 document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape") return;
-  if (isReviewModalOpen()) {
-    closeReviewModal();
-    return;
-  }
   if (isAuthModalOpen()) {
     if (settingsRoute !== "settings") {
       setAuthStatus("", "default");
