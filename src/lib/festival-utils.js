@@ -153,9 +153,9 @@ function getGroupKey(f, groupMode) {
   return "All";
 }
 
-function getListIndicatorData(f, showUpcomingDaysInList) {
+function getListIndicatorData(f, showStatusIndicators) {
   // Global toggle: hide all row indicators when disabled.
-  if (!showUpcomingDaysInList) return null;
+  if (!showStatusIndicators) return null;
 
   const status = normalize(f?.status).trim();
 
@@ -171,7 +171,7 @@ function getListIndicatorData(f, showUpcomingDaysInList) {
   if (status === "upcoming") {
     const daysUntilStart = Number.isFinite(f?.daysUntilStart) ? f.daysUntilStart : null;
     // Upcoming rows prefer countdown days, with "Soon" fallback.
-    if (showUpcomingDaysInList && daysUntilStart != null && daysUntilStart >= 0) {
+    if (showStatusIndicators && daysUntilStart != null && daysUntilStart >= 0) {
       return { type: "days", daysUntilStart };
     }
 

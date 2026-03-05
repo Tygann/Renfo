@@ -181,12 +181,14 @@ async function loadFestivals() {
 }
 
 // Persisted UI preferences for grouping/sorting and optional list indicators.
-let showUpcomingDaysInList = false;
+let showStatusIndicators = false;
 const SETTINGS_STORAGE_KEYS = {
   group: "renfo.group",
   sort: "renfo.sort",
-  showUpcomingDaysInList: "renfo.showUpcomingDaysInList",
+  showStatusIndicators: "renfo.showStatusIndicators",
+  showUpcomingDaysInListLegacy: "renfo.showUpcomingDaysInList",
   theme: "renfo.theme",
+  mapStyle: "renfo.mapStyle",
 };
 
 function readStoredSetting(key) {
@@ -208,6 +210,13 @@ function normalizeThemePreference(value) {
     .trim()
     .toLowerCase();
   return normalized === "light" || normalized === "dark" ? normalized : "system";
+}
+
+function normalizeMapStylePreference(value) {
+  const normalized = String(value ?? "")
+    .trim()
+    .toLowerCase();
+  return normalized === "hybrid" || normalized === "satellite" ? normalized : "standard";
 }
 
 function getEffectiveTheme() {
@@ -243,6 +252,11 @@ function setThemePreference(nextTheme) {
   themePreference = normalizeThemePreference(nextTheme);
   writeStoredSetting(SETTINGS_STORAGE_KEYS.theme, themePreference);
   applyThemePreference();
+}
+
+function setMapStylePreference(nextStyle) {
+  mapStylePreference = normalizeMapStylePreference(nextStyle);
+  writeStoredSetting(SETTINGS_STORAGE_KEYS.mapStyle, mapStylePreference);
 }
 
 function refreshLucideIcons() {
@@ -455,6 +469,8 @@ let authSession = null;
 let authProfile = null;
 let authBusy = false;
 let authAccountEditMode = false;
+let authInitialized = false;
+let authInitializationPromise = null;
 let selectedFestival = null;
 let detailEditBusy = false;
 let detailEditExpanded = false;
@@ -463,6 +479,7 @@ let submissionsBusy = false;
 let reviewBusy = false;
 let settingsRoute = "settings";
 let themePreference = "system";
+let mapStylePreference = "standard";
 let activeMap = null;
 let submissionsFilter = "all";
 document.body.classList.toggle("standalone-app", isStandaloneApp());
@@ -688,11 +705,11 @@ function queueDetailHeaderTitleSync() {
 function syncOptionsMenuState() {
   $groupSummary.textContent = getSelectLabel($group);
   $sortSummary.textContent = getSelectLabel($sort);
-  $daysUntilToggleTitle.textContent = showUpcomingDaysInList
+  $daysUntilToggleTitle.textContent = showStatusIndicators
     ? "Hide Indicator"
     : "Show Indicator";
   $daysUntilToggleIcon.innerHTML = getLucideIconMarkup(
-    showUpcomingDaysInList ? "eye-off" : "eye",
+    showStatusIndicators ? "eye-off" : "eye",
   );
   refreshLucideIcons();
 
@@ -1826,6 +1843,7 @@ function openAuthModal(options = {}) {
   setSettingsRoute(route, { focus: false });
   refreshLucideIcons();
   setSettingsRoute(route);
+  void ensureAuthInitialized();
 }
 
 function closeAuthModal(options = {}) {
@@ -1838,9 +1856,14 @@ function closeAuthModal(options = {}) {
 }
 
 async function initializeAuth() {
+  if (authInitialized) return;
+
   setAuthMode("signIn");
   syncAuthUi();
-  if (!isAuthConfigured()) return;
+  if (!isAuthConfigured()) {
+    authInitialized = true;
+    return;
+  }
 
   try {
     authSession = await getCurrentSession();
@@ -1864,6 +1887,39 @@ async function initializeAuth() {
     }
     syncAuthUi();
   });
+
+  authInitialized = true;
+}
+
+async function ensureAuthInitialized() {
+  if (authInitialized) return;
+
+  if (!authInitializationPromise) {
+    authInitializationPromise = initializeAuth()
+      .catch((error) => {
+        console.error("Failed to initialize auth.", error);
+      })
+      .finally(() => {
+        authInitializationPromise = null;
+      });
+  }
+
+  await authInitializationPromise;
+}
+
+function scheduleAuthInitialization() {
+  if (authInitialized || authInitializationPromise) return;
+
+  const start = () => {
+    void ensureAuthInitialized();
+  };
+
+  if (typeof window.requestIdleCallback === "function") {
+    window.requestIdleCallback(start, { timeout: 1500 });
+    return;
+  }
+
+  window.setTimeout(start, 350);
 }
 
 function setSelectValue(selectEl, value) {
@@ -1890,17 +1946,28 @@ function applyStoredUiSettings() {
     $sort.value = storedSort;
   }
 
-  const storedShowUpcomingDays = readStoredSetting(
-    SETTINGS_STORAGE_KEYS.showUpcomingDaysInList,
+  const storedShowStatusIndicators = readStoredSetting(
+    SETTINGS_STORAGE_KEYS.showStatusIndicators,
   );
-  if (storedShowUpcomingDays != null) {
-    showUpcomingDaysInList = storedShowUpcomingDays === "true";
+  const storedLegacyShowIndicators = readStoredSetting(
+    SETTINGS_STORAGE_KEYS.showUpcomingDaysInListLegacy,
+  );
+  const resolvedShowIndicators = storedShowStatusIndicators ?? storedLegacyShowIndicators;
+  if (resolvedShowIndicators != null) {
+    showStatusIndicators = resolvedShowIndicators === "true";
+  }
+  if (storedShowStatusIndicators == null && storedLegacyShowIndicators != null) {
+    writeStoredSetting(SETTINGS_STORAGE_KEYS.showStatusIndicators, showStatusIndicators);
   }
 
   themePreference = normalizeThemePreference(
     readStoredSetting(SETTINGS_STORAGE_KEYS.theme),
   );
   applyThemePreference();
+
+  mapStylePreference = normalizeMapStylePreference(
+    readStoredSetting(SETTINGS_STORAGE_KEYS.mapStyle),
+  );
 }
 
 function isMobileViewport() {
@@ -2209,8 +2276,9 @@ $settingsProfileBtn?.addEventListener("click", () => {
 $settingsAboutBtn?.addEventListener("click", () => {
   setSettingsRoute("about");
 });
-$settingsReviewOpenBtn?.addEventListener("click", () => {
+$settingsReviewOpenBtn?.addEventListener("click", async () => {
   if (authBusy) return;
+  await ensureAuthInitialized();
   openReviewView();
 });
 $settingsAccountBackBtn?.addEventListener("click", () => {
@@ -2268,13 +2336,14 @@ $detailAppleOpenBtn?.addEventListener("click", () => {
   }
   window.location.assign(href);
 });
-$detailOptionsEditBtn?.addEventListener("click", () => {
+$detailOptionsEditBtn?.addEventListener("click", async () => {
   closeDetailOptionsMenu();
   if (detailEditBusy || !selectedFestival) return;
   if (!isAuthConfigured()) {
     setDetailEditNotice("Account sign-in is not configured yet.", "error");
     return;
   }
+  await ensureAuthInitialized();
   if (!authSession?.user) {
     openAuthModal({ route: "account" });
     return;
@@ -2644,7 +2713,7 @@ function renderListGrouped(items, groupMode, onSelect) {
       rowMain.append(logo, title);
       row.appendChild(rowMain);
 
-      const indicatorData = getListIndicatorData(f, showUpcomingDaysInList);
+      const indicatorData = getListIndicatorData(f, showStatusIndicators);
       if (indicatorData?.type === "days") {
         const daysWrap = document.createElement("div");
         daysWrap.className = "rowDaysUntil";
@@ -3506,7 +3575,6 @@ function updateDetailPanel(f) {
 async function main() {
   applyStoredUiSettings();
   refreshLucideIcons();
-  await initializeAuth();
   await waitForMapKit();
 
   const map = new mapkit.Map("map", {
@@ -3521,6 +3589,10 @@ async function main() {
     hybrid: mapTypes?.Hybrid ?? "hybrid",
     satellite: mapTypes?.Satellite ?? "satellite",
   };
+
+  try {
+    map.mapType = mapTypeByStyle[mapStylePreference] ?? mapTypeByStyle.standard;
+  } catch (_) {}
 
   function getMapStyleForType(type) {
     if (type === mapTypeByStyle.hybrid || normalize(type) === "hybrid") return "hybrid";
@@ -3591,8 +3663,9 @@ async function main() {
   if ($mobileMapStyleBtn) {
     $mobileMapStyleBtn.addEventListener("click", () => {
       const currentStyle = getMapStyleForType(map.mapType);
-      map.mapType =
-        currentStyle === "hybrid" ? mapTypeByStyle.standard : mapTypeByStyle.hybrid;
+      const nextStyle = currentStyle === "hybrid" ? "standard" : "hybrid";
+      map.mapType = mapTypeByStyle[nextStyle] ?? mapTypeByStyle.standard;
+      setMapStylePreference(nextStyle);
       syncMobileMapStyleButtonState();
     });
   }
@@ -3768,6 +3841,7 @@ async function main() {
   updateSearchClearVisibility();
   updateDetailPanel(null);
   syncMobileModeClasses();
+  scheduleAuthInitialization();
 
   // Controls
   $search.addEventListener("input", () => {
@@ -3787,11 +3861,8 @@ async function main() {
     rerender();
   });
   $daysUntilToggleRow.addEventListener("click", () => {
-    showUpcomingDaysInList = !showUpcomingDaysInList;
-    writeStoredSetting(
-      SETTINGS_STORAGE_KEYS.showUpcomingDaysInList,
-      showUpcomingDaysInList,
-    );
+    showStatusIndicators = !showStatusIndicators;
+    writeStoredSetting(SETTINGS_STORAGE_KEYS.showStatusIndicators, showStatusIndicators);
     syncOptionsMenuState();
     closeOptionsMenu();
     rerender();

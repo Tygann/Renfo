@@ -816,6 +816,62 @@ function getFestivalsLastModified(festivals) {
   return new Date(latestUnix).toUTCString();
 }
 
+function updateHashWithString(hash, value) {
+  const normalized = String(value ?? "");
+  let nextHash = hash >>> 0;
+
+  for (let i = 0; i < normalized.length; i += 1) {
+    nextHash ^= normalized.charCodeAt(i);
+    nextHash = Math.imul(nextHash, 0x01000193);
+  }
+
+  return nextHash >>> 0;
+}
+
+function buildFestivalsEtag(festivals, lastModified = null) {
+  let hash = 0x811c9dc5;
+  hash = updateHashWithString(hash, lastModified ?? "");
+
+  for (const festival of festivals) {
+    hash = updateHashWithString(hash, "|");
+    hash = updateHashWithString(hash, festival?.id);
+    hash = updateHashWithString(hash, ":");
+    hash = updateHashWithString(hash, festival?.modified);
+    hash = updateHashWithString(hash, ":");
+    hash = updateHashWithString(hash, festival?.slug);
+  }
+
+  return `W/"${(hash >>> 0).toString(16)}-${festivals.length}"`;
+}
+
+function doesIfNoneMatchHeaderMatch(ifNoneMatchHeader, etag) {
+  const normalizedEtag = String(etag ?? "").trim();
+  if (!normalizedEtag) return false;
+
+  const normalizedHeader = String(ifNoneMatchHeader ?? "").trim();
+  if (!normalizedHeader) return false;
+
+  return normalizedHeader
+    .split(",")
+    .map((token) => token.trim())
+    .some((token) => token === "*" || token === normalizedEtag);
+}
+
+function buildNotModifiedResponse(
+  corsHeaders,
+  { etag = "", lastModified = "", cacheControl = "no-store" } = {},
+) {
+  return new Response(null, {
+    status: 304,
+    headers: {
+      "cache-control": cacheControl,
+      ...(etag ? { etag } : {}),
+      ...(lastModified ? { "last-modified": lastModified } : {}),
+      ...corsHeaders,
+    },
+  });
+}
+
 async function fetchPublicFestivals(env) {
   const response = await fetch(buildSupabaseFestivalsUrl(env), {
     headers: buildSupabaseRequestHeaders(getSupabaseApiKey(env)),
@@ -902,21 +958,44 @@ async function handleFestivalsRequest(request, env, corsHeaders, ctx) {
     return jsonResponse(405, { error: "method_not_allowed" }, corsHeaders);
   }
 
+  const requestedEtag = request.headers.get("If-None-Match");
+  const cacheControl = buildFestivalCacheControl(env);
   const cache = caches.default;
   const cachedResponse = await cache.match(request);
   if (cachedResponse) {
+    const cachedEtag = String(cachedResponse.headers.get("etag") ?? "").trim();
+    if (doesIfNoneMatchHeaderMatch(requestedEtag, cachedEtag)) {
+      return buildNotModifiedResponse(corsHeaders, {
+        etag: cachedEtag,
+        lastModified: String(cachedResponse.headers.get("last-modified") ?? "").trim(),
+        cacheControl:
+          String(cachedResponse.headers.get("cache-control") ?? "").trim() ||
+          cacheControl,
+      });
+    }
     return cloneResponseWithHeaders(cachedResponse, corsHeaders);
   }
 
   try {
     const festivals = await fetchPublicFestivals(env);
     const lastModified = getFestivalsLastModified(festivals);
-    const response = jsonResponse(200, festivals, {}, buildFestivalCacheControl(env), {
+    const etag = buildFestivalsEtag(festivals, lastModified);
+    const response = jsonResponse(200, festivals, {}, cacheControl, {
       "Cache-Tag": FESTIVALS_CACHE_TAG,
+      etag,
       ...(lastModified ? { "last-modified": lastModified } : {}),
     });
 
     ctx.waitUntil(cache.put(request, response.clone()));
+
+    if (doesIfNoneMatchHeaderMatch(requestedEtag, etag)) {
+      return buildNotModifiedResponse(corsHeaders, {
+        etag,
+        lastModified: lastModified ?? "",
+        cacheControl,
+      });
+    }
+
     return cloneResponseWithHeaders(response, corsHeaders);
   } catch (error) {
     return jsonResponse(
