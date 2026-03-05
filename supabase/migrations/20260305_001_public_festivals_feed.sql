@@ -1,6 +1,6 @@
--- Template for the read-only public feed used by GET /api/festivals.
+-- Migration: read-only public feed used by GET /api/festivals.
 -- Adjust the source table name and any source column names that differ
--- from your current schema before running this in the Supabase SQL editor.
+-- from your current schema before applying in Supabase.
 --
 -- Goals:
 -- 1. Keep Supabase as the source of truth.

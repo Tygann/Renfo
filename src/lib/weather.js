@@ -6,9 +6,7 @@
 const weatherForecastCache = new Map();
 
 function getWeatherKitToken() {
-  const weatherToken = String(
-    window.RENFO_CONFIG?.WEATHERKIT_TOKEN ?? "",
-  ).trim();
+  const weatherToken = String(window.RENFO_CONFIG?.WEATHERKIT_TOKEN ?? "").trim();
   if (weatherToken) return weatherToken;
   const mapToken = String(window.RENFO_CONFIG?.MAPKIT_TOKEN ?? "").trim();
   return mapToken || null;
@@ -29,11 +27,7 @@ function parseIsoDateParts(dateValue) {
   const year = Number(match[1]);
   const month = Number(match[2]);
   const day = Number(match[3]);
-  if (
-    !Number.isInteger(year) ||
-    !Number.isInteger(month) ||
-    !Number.isInteger(day)
-  ) {
+  if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) {
     return null;
   }
 
@@ -107,9 +101,7 @@ function isMetricWeatherUnits(units) {
 
 function formatWeatherTemperature(value, units = null) {
   if (typeof value !== "number" || !Number.isFinite(value)) return "--";
-  const normalizedValue = isMetricWeatherUnits(units)
-    ? (value * 9) / 5 + 32
-    : value;
+  const normalizedValue = isMetricWeatherUnits(units) ? (value * 9) / 5 + 32 : value;
   return `${Math.round(normalizedValue)}\u00B0`;
 }
 
@@ -166,8 +158,7 @@ function shouldDisplayWeatherPrecipChance(
 function getWeatherConditionIconName(conditionCode, isDaylight = true) {
   const code = String(conditionCode ?? "").toLowerCase();
   if (!code) return "cloud";
-  if (/(thunder|storm|tropicalstorm|hurricane)/.test(code))
-    return "cloud-lightning";
+  if (/(thunder|storm|tropicalstorm|hurricane)/.test(code)) return "cloud-lightning";
   if (/(snow|sleet|flurries|blizzard|hail|frigid|freezing)/.test(code))
     return "snowflake";
   if (/(rain|drizzle|showers)/.test(code)) return "cloud-rain";
@@ -213,11 +204,7 @@ function mapWeatherPayload(payload) {
     );
 
     return {
-      dayLabel: formatWeatherDayLabel(
-        day?.forecastStart,
-        index,
-        firstForecastDate,
-      ),
+      dayLabel: formatWeatherDayLabel(day?.forecastStart, index, firstForecastDate),
       dateLabel: formatWeatherDateLabel(day?.forecastStart),
       icon: iconName,
       tempHigh: formatWeatherTemperature(day?.temperatureMax, forecastUnits),
@@ -243,12 +230,9 @@ async function fetchWeatherForecast(lat, lng) {
   const proxyBaseUrl = getWeatherApiBaseUrl();
   // Preferred path for web: proxy keeps Apple signing credentials off the client.
   if (proxyBaseUrl) {
-    const proxyResponse = await fetch(
-      buildWeatherProxyUrl(proxyBaseUrl, lat, lng),
-      {
-        cache: "no-store",
-      },
-    );
+    const proxyResponse = await fetch(buildWeatherProxyUrl(proxyBaseUrl, lat, lng), {
+      cache: "no-store",
+    });
 
     if (!proxyResponse.ok) {
       const proxyError = new Error(
@@ -282,9 +266,7 @@ async function fetchWeatherForecast(lat, lng) {
   });
 
   if (!response.ok) {
-    const err = new Error(
-      `WeatherKit request failed with status ${response.status}.`,
-    );
+    const err = new Error(`WeatherKit request failed with status ${response.status}.`);
     err.code = "http_error";
     err.status = response.status;
     err.source = "weatherkit_direct";

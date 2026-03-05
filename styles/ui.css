@@ -15,8 +15,7 @@
   z-index: 20;
   width: 360px;
   max-height: calc(
-    100dvh - 20px - env(safe-area-inset-top, 0px) -
-      env(safe-area-inset-bottom, 0px)
+    100dvh - 20px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)
   );
   display: flex;
   flex-direction: column;
@@ -548,8 +547,7 @@ select {
   z-index: 19;
   width: 348px;
   max-height: calc(
-    100dvh - 20px - env(safe-area-inset-top, 0px) -
-      env(safe-area-inset-bottom, 0px)
+    100dvh - 20px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)
   );
   display: flex;
   flex-direction: column;

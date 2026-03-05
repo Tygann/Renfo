@@ -1,4 +1,4 @@
--- Template for the next editing phase.
+-- Migration: festival editing schema + security hardening.
 -- This is designed for the current Renfo UI, where users open a detail panel
 -- from the map/list and submit changes from that panel rather than navigating
 -- to dedicated festival pages.
@@ -14,7 +14,7 @@
 -- - You plan to use Supabase Auth, which provides `auth.users(id)`.
 -- - `gen_random_uuid()` is available in your database. If not, enable pgcrypto.
 --
--- Account data ownership in this template:
+-- Account data ownership in this migration:
 -- - `auth.users` is the canonical source for login identity/email.
 -- - `public.profiles` stores app profile data (username, role, and optional
 --   mirrored email for convenience).

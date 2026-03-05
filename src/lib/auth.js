@@ -5,15 +5,15 @@
 let authClient = null;
 
 function normalizeEmail(value) {
-  return String(value ?? "").trim().toLowerCase();
+  return String(value ?? "")
+    .trim()
+    .toLowerCase();
 }
 
 function getAuthConfig() {
   return {
     url: String(window.RENFO_CONFIG?.SUPABASE_URL ?? "").trim(),
-    publishableKey: String(
-      window.RENFO_CONFIG?.SUPABASE_PUBLISHABLE_KEY ?? "",
-    ).trim(),
+    publishableKey: String(window.RENFO_CONFIG?.SUPABASE_PUBLISHABLE_KEY ?? "").trim(),
   };
 }
 
@@ -48,12 +48,7 @@ function getUserMetadataString(user, ...keys) {
 }
 
 function deriveProfileUsername(user) {
-  const explicit = getUserMetadataString(
-    user,
-    "username",
-    "display_name",
-    "name",
-  );
+  const explicit = getUserMetadataString(user, "username", "display_name", "name");
   if (explicit) return explicit;
 
   const email = String(user?.email ?? "").trim();
@@ -123,8 +118,7 @@ async function getCurrentProfile() {
   const client = getAuthClient();
   if (!client) return null;
 
-  const { data: sessionData, error: sessionError } =
-    await client.auth.getSession();
+  const { data: sessionData, error: sessionError } = await client.auth.getSession();
   if (sessionError) throw sessionError;
 
   const userId = String(sessionData?.session?.user?.id ?? "").trim();
@@ -164,11 +158,7 @@ function getAuthRedirectUrl() {
   return `${window.location.origin}${window.location.pathname}`;
 }
 
-async function signUpWithPassword({
-  email,
-  password,
-  displayName = "",
-}) {
+async function signUpWithPassword({ email, password, displayName = "" }) {
   const client = getAuthClient();
   if (!client) {
     throw new Error("Supabase Auth is not configured in config.js.");
@@ -233,8 +223,7 @@ async function updateCurrentProfile(updates) {
     throw new Error("Supabase Auth is not configured in config.js.");
   }
 
-  const { data: sessionData, error: sessionError } =
-    await client.auth.getSession();
+  const { data: sessionData, error: sessionError } = await client.auth.getSession();
   if (sessionError) throw sessionError;
 
   const userId = String(sessionData?.session?.user?.id ?? "").trim();

@@ -65,13 +65,17 @@ function formatReviewTimestamp(value) {
 }
 
 function formatSubmissionStatusLabel(status) {
-  const normalized = String(status ?? "").trim().toLowerCase();
+  const normalized = String(status ?? "")
+    .trim()
+    .toLowerCase();
   if (!normalized) return "Unknown";
   return normalized.charAt(0).toUpperCase() + normalized.slice(1);
 }
 
 function normalizeSubmissionsFilter(value) {
-  const normalized = String(value ?? "").trim().toLowerCase();
+  const normalized = String(value ?? "")
+    .trim()
+    .toLowerCase();
   return normalized === "pending" ||
     normalized === "approved" ||
     normalized === "rejected"

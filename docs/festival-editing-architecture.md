@@ -164,9 +164,9 @@ Using your Cloudflare Worker for write operations keeps the policy and validatio
 
 ## Database scaffolding
 
-The matching Supabase template is:
+The matching Supabase migration is:
 
-- `supabase/festival_editing.template.sql`
+- `supabase/migrations/20260305_002_festival_editing_security_hardening.sql`
 
 That template adds:
 

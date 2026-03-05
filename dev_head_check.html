@@ -76,10 +76,7 @@
         window.RENFO_CONFIG.MAPKIT_TOKEN,
       );
     </script>
-    <script
-      src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"
-      defer
-    ></script>
+    <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js" defer></script>
   </head>
 
   <body>
@@ -222,17 +219,11 @@
               type="button"
               aria-label="Toggle list indicators"
             >
-              <span
-                id="daysUntilToggleIcon"
-                class="optionsIcon"
-                aria-hidden="true"
-              >
+              <span id="daysUntilToggleIcon" class="optionsIcon" aria-hidden="true">
                 <i data-lucide="eye"></i>
               </span>
               <span class="optionsText">
-                <p id="daysUntilToggleTitle" class="optionsTitle">
-                  Hide Indicator
-                </p>
+                <p id="daysUntilToggleTitle" class="optionsTitle">Hide Indicator</p>
               </span>
             </button>
           </div>
@@ -242,12 +233,7 @@
           <span id="searchIcon" aria-hidden="true">
             <i data-lucide="search"></i>
           </span>
-          <input
-            id="search"
-            type="search"
-            placeholder="Search"
-            autocomplete="off"
-          />
+          <input id="search" type="search" placeholder="Search" autocomplete="off" />
           <button
             id="searchClearBtn"
             type="button"
@@ -491,11 +477,7 @@
     </div>
 
     <div id="aboutModal" hidden>
-      <button
-        id="aboutBackdrop"
-        type="button"
-        aria-label="Close about dialog"
-      ></button>
+      <button id="aboutBackdrop" type="button" aria-label="Close about dialog"></button>
       <section
         id="aboutDialog"
         role="dialog"
@@ -529,7 +511,13 @@
           Renaissance Festivals, designed by a passionate fair goer just like yourself.
         </p>
 
-        <a id="aboutSupportBtn" href="/cdn-cgi/l/email-protection#44373134342b36300436212a222b6a253434" target="_blank" rel="noopener noreferrer" aria-label="Contact support by email">
+        <a
+          id="aboutSupportBtn"
+          href="/cdn-cgi/l/email-protection#44373134342b36300436212a222b6a253434"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Contact support by email"
+        >
           <span id="aboutSupportIcon" aria-hidden="true">
             <i data-lucide="message-square-more"></i>
           </span>
@@ -551,7 +539,11 @@
       </section>
     </div>
 
-    <script data-cfasync="false" src="/cdn-cgi/scripts/5c5dd728/cloudflare-static/email-decode.min.js"></script><script type="module" src="/src/main.js"></script>
+    <script
+      data-cfasync="false"
+      src="/cdn-cgi/scripts/5c5dd728/cloudflare-static/email-decode.min.js"
+    ></script>
+    <script type="module" src="/src/main.js"></script>
     <script
       defer
       src="https://static.cloudflareinsights.com/beacon.min.js/vcd15cbe7772f49c399c6a5babf22c1241717689176015"
@@ -559,43 +551,56 @@
       data-cf-beacon='{"version":"2024.11.0","token":"11660f41b0ec4495bfda86fd385e9f15","r":1,"server_timing":{"name":{"cfCacheStatus":true,"cfEdge":true,"cfExtPri":true,"cfL4":true,"cfOrigin":true,"cfSpeedBrain":true},"location_startswith":null}}'
       crossorigin="anonymous"
     ></script>
-  <!-- Code injected by live-server -->
-<script>
-	// <![CDATA[  <-- For SVG support
-	if ('WebSocket' in window) {
-		(function () {
-			function refreshCSS() {
-				var sheets = [].slice.call(document.getElementsByTagName("link"));
-				var head = document.getElementsByTagName("head")[0];
-				for (var i = 0; i < sheets.length; ++i) {
-					var elem = sheets[i];
-					var parent = elem.parentElement || head;
-					parent.removeChild(elem);
-					var rel = elem.rel;
-					if (elem.href && typeof rel != "string" || rel.length == 0 || rel.toLowerCase() == "stylesheet") {
-						var url = elem.href.replace(/(&|\?)_cacheOverride=\d+/, '');
-						elem.href = url + (url.indexOf('?') >= 0 ? '&' : '?') + '_cacheOverride=' + (new Date().valueOf());
-					}
-					parent.appendChild(elem);
-				}
-			}
-			var protocol = window.location.protocol === 'http:' ? 'ws://' : 'wss://';
-			var address = protocol + window.location.host + window.location.pathname + '/ws';
-			var socket = new WebSocket(address);
-			socket.onmessage = function (msg) {
-				if (msg.data == 'reload') window.location.reload();
-				else if (msg.data == 'refreshcss') refreshCSS();
-			};
-			if (sessionStorage && !sessionStorage.getItem('IsThisFirstTime_Log_From_LiveServer')) {
-				console.log('Live reload enabled.');
-				sessionStorage.setItem('IsThisFirstTime_Log_From_LiveServer', true);
-			}
-		})();
-	}
-	else {
-		console.error('Upgrade your browser. This Browser is NOT supported WebSocket for Live-Reloading.');
-	}
-	// ]]>
-</script>
-</body>
+    <!-- Code injected by live-server -->
+    <script>
+      // <![CDATA[  <-- For SVG support
+      if ("WebSocket" in window) {
+        (function () {
+          function refreshCSS() {
+            var sheets = [].slice.call(document.getElementsByTagName("link"));
+            var head = document.getElementsByTagName("head")[0];
+            for (var i = 0; i < sheets.length; ++i) {
+              var elem = sheets[i];
+              var parent = elem.parentElement || head;
+              parent.removeChild(elem);
+              var rel = elem.rel;
+              if (
+                (elem.href && typeof rel != "string") ||
+                rel.length == 0 ||
+                rel.toLowerCase() == "stylesheet"
+              ) {
+                var url = elem.href.replace(/(&|\?)_cacheOverride=\d+/, "");
+                elem.href =
+                  url +
+                  (url.indexOf("?") >= 0 ? "&" : "?") +
+                  "_cacheOverride=" +
+                  new Date().valueOf();
+              }
+              parent.appendChild(elem);
+            }
+          }
+          var protocol = window.location.protocol === "http:" ? "ws://" : "wss://";
+          var address =
+            protocol + window.location.host + window.location.pathname + "/ws";
+          var socket = new WebSocket(address);
+          socket.onmessage = function (msg) {
+            if (msg.data == "reload") window.location.reload();
+            else if (msg.data == "refreshcss") refreshCSS();
+          };
+          if (
+            sessionStorage &&
+            !sessionStorage.getItem("IsThisFirstTime_Log_From_LiveServer")
+          ) {
+            console.log("Live reload enabled.");
+            sessionStorage.setItem("IsThisFirstTime_Log_From_LiveServer", true);
+          }
+        })();
+      } else {
+        console.error(
+          "Upgrade your browser. This Browser is NOT supported WebSocket for Live-Reloading.",
+        );
+      }
+      // ]]>
+    </script>
+  </body>
 </html>

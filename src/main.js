@@ -47,6 +47,22 @@ import {
   getOrderedReviewEntries,
 } from "./features/review.js";
 import { makeFestivalMarker } from "./features/map.js";
+import {
+  getLucideIconMarkup,
+  getResourceIconSvg,
+  getSocialIconSvg,
+  getWeatherIconSvg,
+} from "./features/icons.js";
+import {
+  escapeHtml,
+  normalizeEditDateInput,
+  normalizeEditIntegerInput,
+  normalizeEditStateInput,
+  normalizeEditTextareaValue,
+  normalizeEditTextInput,
+  normalizeEditTimeInput,
+  serializeEditTimeValue,
+} from "./features/editing.js";
 
 /** @typedef {import("./types.js").Festival} Festival */
 
@@ -229,159 +245,6 @@ function setThemePreference(nextTheme) {
   applyThemePreference();
 }
 
-function getLucideIconMarkup(name) {
-  return `<i data-lucide="${name}" aria-hidden="true"></i>`;
-}
-
-const WEATHER_ICON_COLORS = Object.freeze({
-  sunCore: "#ffd66b",
-  sunCoreStroke: "#ffc24a",
-  sunRay: "#ffb739",
-  moon: "#dce2ff",
-  moonStroke: "#c1caf8",
-  cloud: "#f8fbff",
-  cloudShade: "#dce7f6",
-  cloudStroke: "#cfdbed",
-  rain: "#6ab9ff",
-  lightning: "#ffd65a",
-  lightningStroke: "#ffbf45",
-  fog: "#ccd9eb",
-  wind: "#d3dff2",
-  snow: "#a8deff",
-});
-
-const WEATHER_ICON_PATHS = Object.freeze({
-  cloudFull:
-    "M7 18h8.9a3.9 3.9 0 0 0 .4-7.8 5.2 5.2 0 0 0-9.8.8A3.2 3.2 0 0 0 7 18Z",
-  cloudCompact:
-    "M7.2 18h8.5a3.7 3.7 0 0 0 .3-7.4 4.8 4.8 0 0 0-8.9.7A3.1 3.1 0 0 0 7.2 18Z",
-  cloudLow:
-    "M7.1 15.5h8.8a3.9 3.9 0 0 0 .4-7.8 5.2 5.2 0 0 0-9.8.8 3.2 3.2 0 0 0 .6 7Z",
-});
-
-function getWeatherCloudMarkup(pathData, strokeWidth = "1.35") {
-  const c = WEATHER_ICON_COLORS;
-  return `
-      <path d="${pathData}" fill="${c.cloud}" stroke="${c.cloudStroke}" stroke-width="${strokeWidth}"></path>
-      <ellipse cx="12.5" cy="16.6" rx="5.3" ry="1.45" fill="${c.cloudShade}" opacity="0.62"></ellipse>
-  `;
-}
-
-function getWeatherIconSvg(name) {
-  const iconName = String(name ?? "")
-    .trim()
-    .toLowerCase();
-  const c = WEATHER_ICON_COLORS;
-
-  if (iconName === "sun") {
-    return `<svg class="weatherIconSvg" viewBox="0 0 24 24" aria-hidden="true">
-      <circle cx="12" cy="12" r="5.2" fill="${c.sunCore}" opacity="0.24"></circle>
-      <circle cx="12" cy="12" r="4.1" fill="${c.sunCore}" stroke="${c.sunCoreStroke}" stroke-width="1.35"></circle>
-      <circle cx="11.3" cy="11.3" r="1.95" fill="#fff2bd" opacity="0.55"></circle>
-      <g stroke="${c.sunRay}" stroke-linecap="round" stroke-width="1.7">
-        <path d="M12 2.4v2.2"></path>
-        <path d="M12 19.4v2.2"></path>
-        <path d="m4.9 4.9 1.6 1.6"></path>
-        <path d="m17.5 17.5 1.6 1.6"></path>
-        <path d="M2.4 12h2.2"></path>
-        <path d="M19.4 12h2.2"></path>
-        <path d="m4.9 19.1 1.6-1.6"></path>
-        <path d="m17.5 6.5 1.6-1.6"></path>
-      </g>
-    </svg>`;
-  }
-
-  if (iconName === "moon") {
-    return `<svg class="weatherIconSvg" viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M15.6 3.4a8.8 8.8 0 1 0 5 14.9A9.5 9.5 0 0 1 15.6 3.4Z" fill="${c.moon}" stroke="${c.moonStroke}" stroke-width="1.35"></path>
-      <circle cx="15.1" cy="8.1" r="1.1" fill="#edf0ff" opacity="0.62"></circle>
-    </svg>`;
-  }
-
-  if (iconName === "cloud") {
-    return `<svg class="weatherIconSvg" viewBox="0 0 24 24" aria-hidden="true">
-      ${getWeatherCloudMarkup(WEATHER_ICON_PATHS.cloudFull, "1.35")}
-    </svg>`;
-  }
-
-  if (iconName === "cloud-sun") {
-    return `<svg class="weatherIconSvg" viewBox="0 0 24 24" aria-hidden="true">
-      <circle cx="8.7" cy="8.5" r="3.3" fill="${c.sunCore}" opacity="0.22"></circle>
-      <circle cx="8.7" cy="8.5" r="2.8" fill="${c.sunCore}" stroke="${c.sunCoreStroke}" stroke-width="1.15"></circle>
-      <g stroke="${c.sunRay}" stroke-linecap="round" stroke-width="1.42">
-        <path d="M8.7 3.6v1.5"></path>
-        <path d="M8.7 12v1.5"></path>
-        <path d="m5.2 5.1 1.1 1.1"></path>
-        <path d="m11 10.9 1.1 1.1"></path>
-        <path d="M3.8 8.5h1.5"></path>
-        <path d="M12.1 8.5h1.5"></path>
-      </g>
-      ${getWeatherCloudMarkup(WEATHER_ICON_PATHS.cloudCompact, "1.28")}
-    </svg>`;
-  }
-
-  if (iconName === "cloud-moon") {
-    return `<svg class="weatherIconSvg" viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M10.8 4.2a5.1 5.1 0 0 0 5.4 6.6 5.8 5.8 0 0 1-5.4-6.6Z" fill="${c.moon}" stroke="${c.moonStroke}" stroke-width="1.12"></path>
-      ${getWeatherCloudMarkup(WEATHER_ICON_PATHS.cloudCompact, "1.28")}
-    </svg>`;
-  }
-
-  if (iconName === "cloud-rain") {
-    return `<svg class="weatherIconSvg" viewBox="0 0 24 24" aria-hidden="true">
-      ${getWeatherCloudMarkup(WEATHER_ICON_PATHS.cloudLow, "1.35")}
-      <g stroke="${c.rain}" stroke-linecap="round" stroke-width="1.68">
-        <path d="m9 17.7-.9 2"></path>
-        <path d="m13 17.7-.9 2"></path>
-        <path d="m17 17.7-.9 2"></path>
-      </g>
-    </svg>`;
-  }
-
-  if (iconName === "cloud-lightning") {
-    return `<svg class="weatherIconSvg" viewBox="0 0 24 24" aria-hidden="true">
-      ${getWeatherCloudMarkup(WEATHER_ICON_PATHS.cloudLow, "1.35")}
-      <path d="m11.5 15.8-1.4 3h2.1l-1.3 2.8 4-4.8h-2.1l1.3-3Z" fill="${c.lightning}" stroke="${c.lightningStroke}" stroke-width="1.02"></path>
-    </svg>`;
-  }
-
-  if (iconName === "cloud-fog") {
-    return `<svg class="weatherIconSvg" viewBox="0 0 24 24" aria-hidden="true">
-      ${getWeatherCloudMarkup(WEATHER_ICON_PATHS.cloudLow, "1.35")}
-      <g stroke="${c.fog}" stroke-linecap="round" stroke-width="1.5">
-        <path d="M7.4 17.2h9.4"></path>
-        <path d="M8.8 19.6h8"></path>
-      </g>
-    </svg>`;
-  }
-
-  if (iconName === "wind") {
-    return `<svg class="weatherIconSvg" viewBox="0 0 24 24" aria-hidden="true">
-      <g stroke="${c.wind}" stroke-linecap="round" stroke-width="1.9" fill="none">
-        <path d="M3.6 8.7h9.7c2 0 2-3.1.1-3.1-.9 0-1.6.5-1.9 1.2"></path>
-        <path d="M2.8 12.8h14.1c2.7 0 2.8 3.9.1 3.9-1.2 0-2.1-.7-2.5-1.6"></path>
-        <path d="M4.7 17.1h7.5"></path>
-      </g>
-    </svg>`;
-  }
-
-  if (iconName === "snowflake") {
-    return `<svg class="weatherIconSvg" viewBox="0 0 24 24" aria-hidden="true">
-      <g stroke="${c.snow}" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7">
-        <path d="M12 4.2v15.6"></path>
-        <path d="M5.2 8.1 18.8 16"></path>
-        <path d="M18.8 8.1 5.2 16"></path>
-        <path d="m12 4.2 1.4 1.4"></path>
-        <path d="m12 4.2-1.4 1.4"></path>
-        <path d="m12 19.8 1.4-1.4"></path>
-        <path d="m12 19.8-1.4-1.4"></path>
-      </g>
-    </svg>`;
-  }
-
-  return getLucideIconMarkup(iconName || "cloud");
-}
-
 function refreshLucideIcons() {
   if (!window.lucide?.createIcons) return;
   window.lucide.createIcons({
@@ -390,19 +253,6 @@ function refreshLucideIcons() {
 }
 
 window.addEventListener("load", refreshLucideIcons);
-
-function getSocialIconSvg(platform) {
-  if (platform === "facebook") {
-    return getLucideIconMarkup("facebook");
-  }
-  if (platform === "instagram") {
-    return getLucideIconMarkup("instagram");
-  }
-  if (platform === "youtube") {
-    return getLucideIconMarkup("youtube");
-  }
-  return getLucideIconMarkup("twitter");
-}
 
 // ---------- UI elements ----------
 const $search = document.getElementById("search");
@@ -451,31 +301,19 @@ const $detailHeroLogo = document.getElementById("detailHeroLogo");
 const $detailTitle = document.getElementById("detailTitle");
 const $detailMetaRow = document.getElementById("detailMetaRow");
 const $detailMetaStatusItem = document.getElementById("detailMetaStatusItem");
-const $detailMetaEstablishedItem = document.getElementById(
-  "detailMetaEstablishedItem",
-);
-const $detailMetaAttendanceItem = document.getElementById(
-  "detailMetaAttendanceItem",
-);
+const $detailMetaEstablishedItem = document.getElementById("detailMetaEstablishedItem");
+const $detailMetaAttendanceItem = document.getElementById("detailMetaAttendanceItem");
 const $detailMetaStatusValue = document.getElementById("detailMetaStatusValue");
-const $detailMetaEstablishedValue = document.getElementById(
-  "detailMetaEstablishedValue",
-);
-const $detailMetaAttendanceValue = document.getElementById(
-  "detailMetaAttendanceValue",
-);
-const $detailMetaItems = Array.from(
-  $detailMetaRow.querySelectorAll(".detailMetaItem"),
-);
+const $detailMetaEstablishedValue = document.getElementById("detailMetaEstablishedValue");
+const $detailMetaAttendanceValue = document.getElementById("detailMetaAttendanceValue");
+const $detailMetaItems = Array.from($detailMetaRow.querySelectorAll(".detailMetaItem"));
 const $detailSocialCard = document.getElementById("detailSocialCard");
 const $detailSocials = document.getElementById("detailSocials");
 const $detailLastUpdated = document.getElementById("detailLastUpdated");
 const $detailDescriptionCard = document.getElementById("detailDescriptionCard");
 const $detailDesc = document.getElementById("detailDesc");
 const $detailActionCall = document.getElementById("detailActionCall");
-const $detailActionDirections = document.getElementById(
-  "detailActionDirections",
-);
+const $detailActionDirections = document.getElementById("detailActionDirections");
 const $detailActionWebsite = document.getElementById("detailActionWebsite");
 const $detailDateValue = document.getElementById("detailDateValue");
 const $detailTimeValue = document.getElementById("detailTimeValue");
@@ -488,9 +326,7 @@ const $detailAddressLine3 = document.getElementById("detailAddressLine3");
 const $detailAddressOpenBtn = document.getElementById("detailAddressOpenBtn");
 const $detailAppleOpenBtn = document.getElementById("detailAppleOpenBtn");
 const $detailLookAroundCard = document.getElementById("detailLookAroundCard");
-const $detailLookAroundViewport = document.getElementById(
-  "detailLookAroundViewport",
-);
+const $detailLookAroundViewport = document.getElementById("detailLookAroundViewport");
 const $detailResourcesCard = document.getElementById("detailResourcesCard");
 const $detailResources = document.getElementById("detailResources");
 const $detailEditForm = document.getElementById("detailEditForm");
@@ -516,9 +352,7 @@ const $detailEditInstagram = document.getElementById("detailEditInstagram");
 const $detailEditX = document.getElementById("detailEditX");
 const $detailEditYoutube = document.getElementById("detailEditYoutube");
 const $detailEditDescription = document.getElementById("detailEditDescription");
-const $detailEditSubmissionNotes = document.getElementById(
-  "detailEditSubmissionNotes",
-);
+const $detailEditSubmissionNotes = document.getElementById("detailEditSubmissionNotes");
 const $detailEditCancelBtn = document.getElementById("detailEditCancelBtn");
 const $detailEditSubmitBtn = document.getElementById("detailEditSubmitBtn");
 const $detailEditStatus = document.getElementById("detailEditStatus");
@@ -536,33 +370,21 @@ const $settingsAccountView = document.getElementById("settingsAccountView");
 const $settingsAboutView = document.getElementById("settingsAboutView");
 const $settingsProfileBtn = document.getElementById("settingsProfileBtn");
 const $settingsProfileName = document.getElementById("settingsProfileName");
-const $settingsProfileSubtitle = document.getElementById(
-  "settingsProfileSubtitle",
-);
+const $settingsProfileSubtitle = document.getElementById("settingsProfileSubtitle");
 const $accountAvatar = document.querySelector('[data-avatar-host="account"]');
 const $settingsAvatar = document.querySelector('[data-avatar-host="settings"]');
 const $authHeroAvatar = document.querySelector('[data-avatar-host="hero"]');
 const $settingsReviewSection = document.getElementById("settingsReviewSection");
 const $settingsReviewOpenBtn = document.getElementById("settingsReviewOpenBtn");
-  const $settingsAboutBtn = document.getElementById("settingsAboutBtn");
-  const $settingsAccountBackBtn = document.getElementById(
-    "settingsAccountBackBtn",
-  );
-const $settingsAccountEditBtn = document.getElementById(
-  "settingsAccountEditBtn",
-);
+const $settingsAboutBtn = document.getElementById("settingsAboutBtn");
+const $settingsAccountBackBtn = document.getElementById("settingsAccountBackBtn");
+const $settingsAccountEditBtn = document.getElementById("settingsAccountEditBtn");
 const $settingsAccountTitle = document.getElementById("settingsAccountTitle");
 const $settingsAboutBackBtn = document.getElementById("settingsAboutBackBtn");
-const $settingsSubmissionsView = document.getElementById(
-  "settingsSubmissionsView",
-);
-const $settingsSubmissionsBackBtn = document.getElementById(
-  "settingsSubmissionsBackBtn",
-);
+const $settingsSubmissionsView = document.getElementById("settingsSubmissionsView");
+const $settingsSubmissionsBackBtn = document.getElementById("settingsSubmissionsBackBtn");
 const $settingsReviewView = document.getElementById("settingsReviewView");
-const $settingsReviewBackBtn = document.getElementById(
-  "settingsReviewBackBtn",
-);
+const $settingsReviewBackBtn = document.getElementById("settingsReviewBackBtn");
 const $settingsThemeRow = document.getElementById("settingsThemeRow");
 const $themeSelect = document.getElementById("themeSelect");
 const $authSignedOutView = document.getElementById("authSignedOutView");
@@ -584,20 +406,14 @@ const $authAccountEditForm = document.getElementById("authAccountEditForm");
 const $authAccountUsername = document.getElementById("authAccountUsername");
 const $authAccountSaveBtn = document.getElementById("authAccountSaveBtn");
 const $authAccountActions = document.getElementById("authAccountActions");
-const $authSubmissionsOpenBtn = document.getElementById(
-  "authSubmissionsOpenBtn",
-);
+const $authSubmissionsOpenBtn = document.getElementById("authSubmissionsOpenBtn");
 const $authStatus = document.getElementById("authStatus");
 const $authSignOutBtn = document.getElementById("authSignOutBtn");
 const $submissionsRefreshBtn = document.getElementById("submissionsRefreshBtn");
 const $submissionsStatus = document.getElementById("submissionsStatus");
-const $submissionsEmptyState = document.getElementById(
-  "submissionsEmptyState",
-);
+const $submissionsEmptyState = document.getElementById("submissionsEmptyState");
 const $submissionsList = document.getElementById("submissionsList");
-const $submissionsFilterAllBtn = document.getElementById(
-  "submissionsFilterAllBtn",
-);
+const $submissionsFilterAllBtn = document.getElementById("submissionsFilterAllBtn");
 const $submissionsFilterPendingBtn = document.getElementById(
   "submissionsFilterPendingBtn",
 );
@@ -712,8 +528,7 @@ const DETAIL_EDIT_FIELDS = [
     key: "established",
     label: "established year",
     input: $detailEditEstablished,
-    readFestivalValue: (festival) =>
-      normalizeEditIntegerInput(festival?.established),
+    readFestivalValue: (festival) => normalizeEditIntegerInput(festival?.established),
     readInputValue: () => normalizeEditIntegerInput($detailEditEstablished?.value),
     serializeValue: () => normalizeEditIntegerInput($detailEditEstablished?.value),
   },
@@ -793,8 +608,7 @@ const DETAIL_EDIT_FIELDS = [
     key: "lostAndFound",
     label: "lost and found link",
     input: $detailEditLostAndFound,
-    readFestivalValue: (festival) =>
-      normalizeEditTextInput(festival?.lostAndFound),
+    readFestivalValue: (festival) => normalizeEditTextInput(festival?.lostAndFound),
     readInputValue: () => normalizeEditTextInput($detailEditLostAndFound?.value),
     serializeValue: () => normalizeEditTextInput($detailEditLostAndFound?.value),
   },
@@ -834,8 +648,7 @@ const DETAIL_EDIT_FIELDS = [
     key: "description",
     label: "description",
     input: $detailEditDescription,
-    readFestivalValue: (festival) =>
-      normalizeEditTextareaValue(festival?.description),
+    readFestivalValue: (festival) => normalizeEditTextareaValue(festival?.description),
     readInputValue: () => normalizeEditTextareaValue($detailEditDescription?.value),
     serializeValue: () => normalizeEditTextareaValue($detailEditDescription?.value),
   },
@@ -847,10 +660,7 @@ function getSelectLabel(selectEl) {
 
 function setDetailHeaderTitleProgress(progress) {
   const clamped = Math.min(1, Math.max(0, progress));
-  $detailSidebar.style.setProperty(
-    "--detail-header-title-progress",
-    clamped.toFixed(3),
-  );
+  $detailSidebar.style.setProperty("--detail-header-title-progress", clamped.toFixed(3));
 }
 
 function syncDetailHeaderTitleProgress() {
@@ -863,8 +673,7 @@ function syncDetailHeaderTitleProgress() {
   const titleRect = $detailTitle.getBoundingClientRect();
   const fadeStart = 18;
   const fadeDistance = 44;
-  const progress =
-    (headerRect.bottom + fadeStart - titleRect.bottom) / fadeDistance;
+  const progress = (headerRect.bottom + fadeStart - titleRect.bottom) / fadeDistance;
   setDetailHeaderTitleProgress(progress);
 }
 
@@ -912,8 +721,7 @@ function positionOptionsMenu() {
   const headerRect = $sidebarHeader.getBoundingClientRect();
   const btnRect = $optionsBtn.getBoundingClientRect();
   const right = Math.max(8, Math.round(headerRect.right - btnRect.right));
-  const openUp =
-    isMobileViewport() && $optionsMenu.classList.contains("options-menu-up");
+  const openUp = isMobileViewport() && $optionsMenu.classList.contains("options-menu-up");
   const top = openUp
     ? Math.round(btnRect.bottom - headerRect.top)
     : Math.round(btnRect.top - headerRect.top);
@@ -1112,10 +920,6 @@ function setSettingsRoute(nextRoute, options = {}) {
   });
 }
 
-function normalizeEditTextInput(value) {
-  return String(value ?? "").trim();
-}
-
 function populateAuthAccountEditForm() {
   if (!$authAccountUsername) return;
   $authAccountUsername.value = authSession?.user ? getAuthDisplayName() : "";
@@ -1143,50 +947,6 @@ function setAuthAccountEditMode(nextMode, options = {}) {
       $settingsAccountEditBtn?.focus();
     }
   });
-}
-
-function escapeHtml(value) {
-  return String(value ?? "").replace(
-    /[&<>"']/g,
-    (char) =>
-      ({
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        '"': "&quot;",
-        "'": "&#39;",
-      })[char] ?? char,
-  );
-}
-
-function normalizeEditTextareaValue(value) {
-  return String(value ?? "").trim();
-}
-
-function normalizeEditIntegerInput(value) {
-  const normalized = String(value ?? "").trim();
-  return /^\d+$/.test(normalized) ? normalized : "";
-}
-
-function normalizeEditDateInput(value) {
-  const normalized = String(value ?? "").trim();
-  return /^\d{4}-\d{2}-\d{2}$/.test(normalized) ? normalized : "";
-}
-
-function normalizeEditTimeInput(value) {
-  const match = String(value ?? "")
-    .trim()
-    .match(/^(\d{2}):(\d{2})/);
-  return match ? `${match[1]}:${match[2]}` : "";
-}
-
-function serializeEditTimeValue(value) {
-  const normalized = normalizeEditTimeInput(value);
-  return normalized ? `${normalized}:00` : "";
-}
-
-function normalizeEditStateInput(value) {
-  return String(value ?? "").trim().toUpperCase();
 }
 
 function setDetailEditStatus(message = "", variant = "default") {
@@ -1294,12 +1054,9 @@ function syncDetailEditUi() {
 
   if ($detailOptionsEditBtn) {
     $detailOptionsEditBtn.disabled = detailEditBusy;
-    const $detailOptionsEditTitle =
-      $detailOptionsEditBtn.querySelector(".optionsTitle");
+    const $detailOptionsEditTitle = $detailOptionsEditBtn.querySelector(".optionsTitle");
     if ($detailOptionsEditTitle) {
-      $detailOptionsEditTitle.textContent = canEdit
-        ? "Edit Festival"
-        : "Sign In to Edit";
+      $detailOptionsEditTitle.textContent = canEdit ? "Edit Festival" : "Sign In to Edit";
     }
   }
 
@@ -1653,11 +1410,7 @@ function renderReviewList(submissions) {
       setReviewStatus("", "default");
       setReviewBusy(true);
       try {
-        await submitFestivalEditReview(
-          submission.id,
-          "approve",
-          notesField?.value ?? "",
-        );
+        await submitFestivalEditReview(submission.id, "approve", notesField?.value ?? "");
         setReviewStatus("Approved and published.", "success");
         await loadReviewQueue();
       } catch (error) {
@@ -1672,11 +1425,7 @@ function renderReviewList(submissions) {
       setReviewStatus("", "default");
       setReviewBusy(true);
       try {
-        await submitFestivalEditReview(
-          submission.id,
-          "reject",
-          notesField?.value ?? "",
-        );
+        await submitFestivalEditReview(submission.id, "reject", notesField?.value ?? "");
         setReviewStatus("Rejected.", "success");
         await loadReviewQueue();
       } catch (error) {
@@ -1908,8 +1657,7 @@ function setAuthMode(nextMode) {
       authMode === "signUp" ? "new-password" : "current-password";
   }
   if ($authSubmitBtn) {
-    $authSubmitBtn.textContent =
-      authMode === "signUp" ? "Create Account" : "Sign In";
+    $authSubmitBtn.textContent = authMode === "signUp" ? "Create Account" : "Sign In";
   }
   if ($authHelperText) {
     $authHelperText.hidden = true;
@@ -2169,9 +1917,7 @@ function isStandaloneApp() {
 function getMobileViewportHeight() {
   const vv = window.visualViewport;
   if (vv?.height) return Math.round(vv.height);
-  return Math.round(
-    window.innerHeight || document.documentElement?.clientHeight || 0,
-  );
+  return Math.round(window.innerHeight || document.documentElement?.clientHeight || 0);
 }
 
 function readPxCustomProperty(element, propertyName) {
@@ -2201,10 +1947,7 @@ function getMobileSheetMetrics() {
   const viewportHeight = getMobileViewportHeight();
   const bottomGap = getMobileSheetBottomGap();
   const topGap = getMobileSheetTopGap();
-  const availableHeight = Math.max(
-    peekVisible,
-    viewportHeight - topGap - bottomGap,
-  );
+  const availableHeight = Math.max(peekVisible, viewportHeight - topGap - bottomGap);
   const fullVisible = Math.max(peekVisible, Math.round(availableHeight));
   const midVisible = Math.max(
     peekVisible,
@@ -2282,10 +2025,7 @@ function syncMobileSheetFromHostScroll() {
   const nextState = getNearestMobileSheetState(clamped, metrics);
   const stateChanged = mobileSheetState !== nextState;
 
-  $sidebar.style.setProperty(
-    "--mobile-sheet-visible-height",
-    `${visibleHeight}px`,
-  );
+  $sidebar.style.setProperty("--mobile-sheet-visible-height", `${visibleHeight}px`);
   mobileSheetState = nextState;
   syncMobileSheetMetaVisibility();
 
@@ -2399,8 +2139,7 @@ function syncMobileModeClasses() {
     syncOptionsMenuDirection();
     positionOptionsMenu();
     if (!$detailOptionsMenu.hidden) positionDetailOptionsMenu();
-    if (typeof syncMapChromeForViewport === "function")
-      syncMapChromeForViewport();
+    if (typeof syncMapChromeForViewport === "function") syncMapChromeForViewport();
     return;
   }
   setMobileSheetState(mobileSheetState, { animate: false });
@@ -2426,15 +2165,13 @@ function syncMobileDetailSheetState(isOpen) {
     $mobileSheetHost?.classList.remove("is-dragging");
     document.body.classList.add("mobile-detail-open");
     syncMobileSheetMetaVisibility();
-    if (typeof syncMapChromeForViewport === "function")
-      syncMapChromeForViewport();
+    if (typeof syncMapChromeForViewport === "function") syncMapChromeForViewport();
     return;
   }
 
   document.body.classList.remove("mobile-detail-open");
   syncMobileSheetMetaVisibility();
-  if (typeof syncMapChromeForViewport === "function")
-    syncMapChromeForViewport();
+  if (typeof syncMapChromeForViewport === "function") syncMapChromeForViewport();
 }
 
 function updateSearchClearVisibility() {
@@ -2719,8 +2456,7 @@ $detailEditForm?.addEventListener("submit", async (event) => {
   } catch (submissionError) {
     setDetailEditStatus(
       String(
-        submissionError?.message ??
-          "Unable to submit your edit suggestion right now.",
+        submissionError?.message ?? "Unable to submit your edit suggestion right now.",
       ),
       "error",
     );
@@ -2864,9 +2600,7 @@ function renderListGrouped(items, groupMode, onSelect) {
   }
 
   const groupKeys =
-    groupMode === "none"
-      ? ["All"]
-      : sortGroupKeys(Array.from(grouped.keys()), groupMode);
+    groupMode === "none" ? ["All"] : sortGroupKeys(Array.from(grouped.keys()), groupMode);
 
   for (const key of groupKeys) {
     const groupItems = grouped.get(key) ?? items;
@@ -2890,10 +2624,7 @@ function renderListGrouped(items, groupMode, onSelect) {
       const row = document.createElement("div");
       row.className = "row";
       row.dataset.id = String(f.id);
-      if (
-        selectedFestivalId != null &&
-        String(f.id) === String(selectedFestivalId)
-      ) {
+      if (selectedFestivalId != null && String(f.id) === String(selectedFestivalId)) {
         row.classList.add("is-selected");
       }
 
@@ -2986,14 +2717,11 @@ function syncDetailWeatherToggle(dayCount = 0) {
     "is-collapsed",
     hasExpandableForecast && !isDetailWeatherExpanded,
   );
-  const toggleRow = $detailWeatherRows.querySelector(
-    ".detailWeatherRow.is-expandable",
-  );
+  const toggleRow = $detailWeatherRows.querySelector(".detailWeatherRow.is-expandable");
   if (!toggleRow) return;
   const isExpanded = hasExpandableForecast && isDetailWeatherExpanded;
   toggleRow.setAttribute("aria-expanded", String(isExpanded));
-  const buttonLabel =
-    isExpanded ? "Collapse forecast" : "Expand forecast";
+  const buttonLabel = isExpanded ? "Collapse forecast" : "Expand forecast";
   toggleRow.setAttribute("aria-label", buttonLabel);
   toggleRow.title = buttonLabel;
 }
@@ -3059,9 +2787,7 @@ function buildAppleMapsHref(f) {
     return `https://maps.apple.com/place?place-id=${encodeURIComponent(placeId)}`;
   }
 
-  const q = [f?.name, f?.address, f?.city, f?.state, f?.zip]
-    .filter(Boolean)
-    .join(", ");
+  const q = [f?.name, f?.address, f?.city, f?.state, f?.zip].filter(Boolean).join(", ");
   if (q) return `https://maps.apple.com/?q=${encodeURIComponent(q)}`;
   return buildDirectionsHref(f);
 }
@@ -3132,10 +2858,7 @@ function pickBestAppleSearchPlace(places, f) {
 }
 
 function lookupApplePlaceById(placeId) {
-  if (
-    !placeId ||
-    typeof window.mapkit?.PlaceLookup !== "function"
-  ) {
+  if (!placeId || typeof window.mapkit?.PlaceLookup !== "function") {
     return Promise.resolve(null);
   }
 
@@ -3356,10 +3079,7 @@ async function renderDetailAppleMaps(f, renderVersion) {
 
   const lookAroundCandidates = getLookAroundLocationCandidates(f, place);
   for (const candidate of lookAroundCandidates) {
-    const isAvailable = await probeLookAroundAvailability(
-      candidate,
-      renderVersion,
-    );
+    const isAvailable = await probeLookAroundAvailability(candidate, renderVersion);
     if (renderVersion !== detailRenderVersion) return;
     if (!isAvailable) continue;
 
@@ -3530,23 +3250,9 @@ async function renderDetailWeather(f, renderVersion) {
   }
 }
 
-function getResourceIconSvg(type) {
-  if (type === "camp") {
-    return getLucideIconMarkup("tent");
-  }
-  if (type === "tickets") {
-    return getLucideIconMarkup("ticket");
-  }
-  if (type === "lostFound") {
-    return getLucideIconMarkup("shield-question-mark");
-  }
-  return getLucideIconMarkup("map");
-}
-
 function checkImageAssetExists(url) {
   if (!url) return Promise.resolve(false);
-  if (resourceAssetExistsCache.has(url))
-    return resourceAssetExistsCache.get(url);
+  if (resourceAssetExistsCache.has(url)) return resourceAssetExistsCache.get(url);
 
   const probe = new Promise((resolve) => {
     const img = new Image();
@@ -3569,9 +3275,7 @@ async function renderDetailResources(f, renderVersion) {
 
   const exists = await Promise.all(
     resourceEntries.map((item) =>
-      item.probeImage
-        ? checkImageAssetExists(item.href)
-        : Promise.resolve(true),
+      item.probeImage ? checkImageAssetExists(item.href) : Promise.resolve(true),
     ),
   );
   // Ignore async results if detail panel has moved on to another festival.
@@ -3819,8 +3523,7 @@ async function main() {
   };
 
   function getMapStyleForType(type) {
-    if (type === mapTypeByStyle.hybrid || normalize(type) === "hybrid")
-      return "hybrid";
+    if (type === mapTypeByStyle.hybrid || normalize(type) === "hybrid") return "hybrid";
     if (type === mapTypeByStyle.satellite || normalize(type) === "satellite")
       return "satellite";
     return "standard";
@@ -3854,17 +3557,13 @@ async function main() {
     if (!$mobileUserLocationBtn) return;
     const tracking = !!map.tracksUserLocation;
     $mobileUserLocationBtn.innerHTML = getMobileLocationIconMarkup(tracking);
-    $mobileUserLocationBtn.setAttribute(
-      "aria-pressed",
-      tracking ? "true" : "false",
-    );
+    $mobileUserLocationBtn.setAttribute("aria-pressed", tracking ? "true" : "false");
   }
 
   syncMapChromeForViewport = () => {
     const isAtFullHeight = mobileSheetState === "full";
     const isMobileDetailOpen =
-      isMobileViewport() &&
-      document.body.classList.contains("mobile-detail-open");
+      isMobileViewport() && document.body.classList.contains("mobile-detail-open");
     const hideMapControlsOnMobile =
       isMobileViewport() && (isAtFullHeight || isMobileDetailOpen);
 
@@ -3893,9 +3592,7 @@ async function main() {
     $mobileMapStyleBtn.addEventListener("click", () => {
       const currentStyle = getMapStyleForType(map.mapType);
       map.mapType =
-        currentStyle === "hybrid"
-          ? mapTypeByStyle.standard
-          : mapTypeByStyle.hybrid;
+        currentStyle === "hybrid" ? mapTypeByStyle.standard : mapTypeByStyle.hybrid;
       syncMobileMapStyleButtonState();
     });
   }

@@ -7,22 +7,11 @@
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
     <meta name="color-scheme" content="light dark" />
-    <meta
-      name="theme-color"
-      media="(prefers-color-scheme: light)"
-      content="#f1f1f1"
-    />
-    <meta
-      name="theme-color"
-      media="(prefers-color-scheme: dark)"
-      content="#343434"
-    />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f1f1f1" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#343434" />
     <meta name="apple-itunes-app" content="app-id=6502414968" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta
-      name="apple-mobile-web-app-status-bar-style"
-      content="black-translucent"
-    />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Renfo" />
     <meta
       name="description"
@@ -93,10 +82,7 @@
         window.RENFO_CONFIG.MAPKIT_TOKEN,
       );
     </script>
-    <script
-      src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"
-      defer
-    ></script>
+    <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js" defer></script>
   </head>
 
   <body>
@@ -262,17 +248,11 @@
                 type="button"
                 aria-label="Toggle list indicators"
               >
-                <span
-                  id="daysUntilToggleIcon"
-                  class="optionsIcon"
-                  aria-hidden="true"
-                >
+                <span id="daysUntilToggleIcon" class="optionsIcon" aria-hidden="true">
                   <i data-lucide="eye"></i>
                 </span>
                 <span class="optionsText">
-                  <p id="daysUntilToggleTitle" class="optionsTitle">
-                    Hide Indicator
-                  </p>
+                  <p id="daysUntilToggleTitle" class="optionsTitle">Hide Indicator</p>
                 </span>
               </button>
             </div>
@@ -282,12 +262,7 @@
             <span id="searchIcon" aria-hidden="true">
               <i data-lucide="search"></i>
             </span>
-            <input
-              id="search"
-              type="search"
-              placeholder="Search"
-              autocomplete="off"
-            />
+            <input id="search" type="search" placeholder="Search" autocomplete="off" />
             <button
               id="searchClearBtn"
               type="button"
@@ -325,12 +300,7 @@
 
     <div id="detailSidebar" class="glassOutline" hidden>
       <div id="detailHeader">
-        <button
-          id="detailEditCancelBtn"
-          type="button"
-          class="detailHeaderTextBtn"
-          hidden
-        >
+        <button id="detailEditCancelBtn" type="button" class="detailHeaderTextBtn" hidden>
           Cancel
         </button>
         <img
@@ -406,137 +376,137 @@
       <div id="detailBody">
         <div id="detailContentView">
           <p id="detailEditNotice" hidden></p>
-        <section id="detailHero">
-          <div id="detailHeroLogoWrap">
-            <img
-              id="detailHeroLogo"
-              src="/assets/images/renfo-logo.png"
-              alt=""
-              aria-hidden="true"
-            />
-          </div>
-          <p id="detailTitle"></p>
-        </section>
-
-        <section id="detailActions">
-          <a
-            id="detailActionDirections"
-            class="detailAction"
-            href="#"
-            aria-label="Get directions"
-          >
-            <span class="detailActionIcon" aria-hidden="true">
-              <i data-lucide="navigation"></i>
-            </span>
-            <span class="detailActionLabel">Directions</span>
-          </a>
-          <a
-            id="detailActionCall"
-            class="detailAction"
-            href="#"
-            aria-label="Call festival"
-          >
-            <span class="detailActionIcon" aria-hidden="true">
-              <i data-lucide="phone"></i>
-            </span>
-            <span class="detailActionLabel">Call</span>
-          </a>
-          <a
-            id="detailActionWebsite"
-            class="detailAction"
-            href="#"
-            aria-label="Open website"
-          >
-            <span class="detailActionIcon" aria-hidden="true">
-              <i data-lucide="compass"></i>
-            </span>
-            <span class="detailActionLabel">Website</span>
-          </a>
-        </section>
-
-        <section id="detailMetaRow" class="detailCard">
-          <div id="detailMetaStatusItem" class="detailMetaItem">
-            <p class="detailMetaLabel">Status</p>
-            <p id="detailMetaStatusValue" class="detailMetaValue"></p>
-          </div>
-          <div id="detailMetaAttendanceItem" class="detailMetaItem">
-            <p class="detailMetaLabel">Attendance</p>
-            <p id="detailMetaAttendanceValue" class="detailMetaValue"></p>
-          </div>
-          <div id="detailMetaEstablishedItem" class="detailMetaItem">
-            <p class="detailMetaLabel">Established</p>
-            <p id="detailMetaEstablishedValue" class="detailMetaValue"></p>
-          </div>
-        </section>
-
-        <section id="detailInfoCard" class="detailCard">
-          <div class="detailInfoRow">
-            <span class="detailInfoKey" aria-hidden="true" title="Dates">
-              <i data-lucide="calendar-days"></i>
-            </span>
-            <span id="detailDateValue" class="detailInfoValue"></span>
-          </div>
-          <div class="detailInfoRow">
-            <span class="detailInfoKey" aria-hidden="true" title="Hours">
-              <i data-lucide="clock-3"></i>
-            </span>
-            <span id="detailTimeValue" class="detailInfoValue"></span>
-          </div>
-        </section>
-
-        <div id="detailWeatherCard" hidden>
-          <section class="detailCard detailWeatherPanel">
-            <p id="detailWeatherStatus"></p>
-            <div id="detailWeatherRows"></div>
-          </section>
-        </div>
-
-        <div id="detailAddressCard">
-          <section class="detailCard detailAddressPanel">
-            <div class="detailAddressText">
-              <p id="detailAddressLine1" class="detailAddressLine"></p>
-              <p id="detailAddressLine2" class="detailAddressLine"></p>
-              <p id="detailAddressLine3" class="detailAddressLine"></p>
+          <section id="detailHero">
+            <div id="detailHeroLogoWrap">
+              <img
+                id="detailHeroLogo"
+                src="/assets/images/renfo-logo.png"
+                alt=""
+                aria-hidden="true"
+              />
             </div>
+            <p id="detailTitle"></p>
+          </section>
+
+          <section id="detailActions">
             <a
-              id="detailAddressOpenBtn"
-              class="iconButton detailAddressBtn"
+              id="detailActionDirections"
+              class="detailAction"
               href="#"
-              aria-label="Open address in maps"
-              title="Open in maps"
+              aria-label="Get directions"
             >
-              <span class="icon" aria-hidden="true">
-                <i data-lucide="corner-up-right"></i>
+              <span class="detailActionIcon" aria-hidden="true">
+                <i data-lucide="navigation"></i>
               </span>
+              <span class="detailActionLabel">Directions</span>
+            </a>
+            <a
+              id="detailActionCall"
+              class="detailAction"
+              href="#"
+              aria-label="Call festival"
+            >
+              <span class="detailActionIcon" aria-hidden="true">
+                <i data-lucide="phone"></i>
+              </span>
+              <span class="detailActionLabel">Call</span>
+            </a>
+            <a
+              id="detailActionWebsite"
+              class="detailAction"
+              href="#"
+              aria-label="Open website"
+            >
+              <span class="detailActionIcon" aria-hidden="true">
+                <i data-lucide="compass"></i>
+              </span>
+              <span class="detailActionLabel">Website</span>
             </a>
           </section>
-        </div>
 
-        <div id="detailResourcesCard" hidden>
-          <p class="sectionHeader detailSectionHeader">Resources</p>
-          <section class="detailCard detailResourcesPanel">
-            <div id="detailResources"></div>
+          <section id="detailMetaRow" class="detailCard">
+            <div id="detailMetaStatusItem" class="detailMetaItem">
+              <p class="detailMetaLabel">Status</p>
+              <p id="detailMetaStatusValue" class="detailMetaValue"></p>
+            </div>
+            <div id="detailMetaAttendanceItem" class="detailMetaItem">
+              <p class="detailMetaLabel">Attendance</p>
+              <p id="detailMetaAttendanceValue" class="detailMetaValue"></p>
+            </div>
+            <div id="detailMetaEstablishedItem" class="detailMetaItem">
+              <p class="detailMetaLabel">Established</p>
+              <p id="detailMetaEstablishedValue" class="detailMetaValue"></p>
+            </div>
           </section>
-        </div>
 
-        <div id="detailLookAroundCard" hidden>
-          <section class="detailCard detailLookAroundPanel">
-            <div id="detailLookAroundViewport"></div>
+          <section id="detailInfoCard" class="detailCard">
+            <div class="detailInfoRow">
+              <span class="detailInfoKey" aria-hidden="true" title="Dates">
+                <i data-lucide="calendar-days"></i>
+              </span>
+              <span id="detailDateValue" class="detailInfoValue"></span>
+            </div>
+            <div class="detailInfoRow">
+              <span class="detailInfoKey" aria-hidden="true" title="Hours">
+                <i data-lucide="clock-3"></i>
+              </span>
+              <span id="detailTimeValue" class="detailInfoValue"></span>
+            </div>
           </section>
-        </div>
 
-        <div id="detailDescriptionCard">
-          <p class="sectionHeader detailSectionHeader">About</p>
-          <section class="detailCard detailDescriptionPanel">
-            <p id="detailDesc"></p>
+          <div id="detailWeatherCard" hidden>
+            <section class="detailCard detailWeatherPanel">
+              <p id="detailWeatherStatus"></p>
+              <div id="detailWeatherRows"></div>
+            </section>
+          </div>
+
+          <div id="detailAddressCard">
+            <section class="detailCard detailAddressPanel">
+              <div class="detailAddressText">
+                <p id="detailAddressLine1" class="detailAddressLine"></p>
+                <p id="detailAddressLine2" class="detailAddressLine"></p>
+                <p id="detailAddressLine3" class="detailAddressLine"></p>
+              </div>
+              <a
+                id="detailAddressOpenBtn"
+                class="iconButton detailAddressBtn"
+                href="#"
+                aria-label="Open address in maps"
+                title="Open in maps"
+              >
+                <span class="icon" aria-hidden="true">
+                  <i data-lucide="corner-up-right"></i>
+                </span>
+              </a>
+            </section>
+          </div>
+
+          <div id="detailResourcesCard" hidden>
+            <p class="sectionHeader detailSectionHeader">Resources</p>
+            <section class="detailCard detailResourcesPanel">
+              <div id="detailResources"></div>
+            </section>
+          </div>
+
+          <div id="detailLookAroundCard" hidden>
+            <section class="detailCard detailLookAroundPanel">
+              <div id="detailLookAroundViewport"></div>
+            </section>
+          </div>
+
+          <div id="detailDescriptionCard">
+            <p class="sectionHeader detailSectionHeader">About</p>
+            <section class="detailCard detailDescriptionPanel">
+              <p id="detailDesc"></p>
+            </section>
+          </div>
+
+          <section id="detailSocialCard" hidden>
+            <div id="detailSocials"></div>
           </section>
-        </div>
 
-        <section id="detailSocialCard" hidden>
-          <div id="detailSocials"></div>
-        </section>
-
-        <p id="detailLastUpdated" hidden></p>
+          <p id="detailLastUpdated" hidden></p>
         </div>
 
         <section id="detailEditView" hidden>
@@ -590,11 +560,22 @@
                 </label>
                 <label class="detailEditRow" for="detailEditAttendance">
                   <span class="detailEditRowLabel">Attendance</span>
-                  <input id="detailEditAttendance" name="attendance" type="number" min="0" />
+                  <input
+                    id="detailEditAttendance"
+                    name="attendance"
+                    type="number"
+                    min="0"
+                  />
                 </label>
                 <label class="detailEditRow" for="detailEditEstablished">
                   <span class="detailEditRowLabel">Established</span>
-                  <input id="detailEditEstablished" name="established" type="number" min="1000" max="2500" />
+                  <input
+                    id="detailEditEstablished"
+                    name="established"
+                    type="number"
+                    min="1000"
+                    max="2500"
+                  />
                 </label>
                 <label class="detailEditRow" for="detailEditStatusField">
                   <span class="detailEditRowLabel">Status</span>
@@ -669,7 +650,9 @@
 
             <div class="detailEditSection">
               <p class="detailEditSectionTitle">About</p>
-              <section class="detailCard detailEditSectionCard detailEditSectionCard--textarea">
+              <section
+                class="detailCard detailEditSectionCard detailEditSectionCard--textarea"
+              >
                 <label class="detailEditStackedField" for="detailEditDescription">
                   <textarea
                     id="detailEditDescription"
@@ -683,7 +666,9 @@
 
             <div class="detailEditSection">
               <p class="detailEditSectionTitle">Review Notes</p>
-              <section class="detailCard detailEditSectionCard detailEditSectionCard--textarea">
+              <section
+                class="detailCard detailEditSectionCard detailEditSectionCard--textarea"
+              >
                 <label class="detailEditStackedField" for="detailEditSubmissionNotes">
                   <textarea
                     id="detailEditSubmissionNotes"
@@ -725,11 +710,7 @@
     </div>
 
     <div id="authModal" hidden>
-      <button
-        id="authBackdrop"
-        type="button"
-        aria-label="Close settings"
-      ></button>
+      <button id="authBackdrop" type="button" aria-label="Close settings"></button>
       <section
         id="authDialog"
         class="glassOutline"
@@ -942,9 +923,7 @@
                   />
                 </div>
 
-                <button id="authSubmitBtn" type="submit">
-                  Sign In
-                </button>
+                <button id="authSubmitBtn" type="submit">Sign In</button>
               </form>
 
               <p id="authHelperText" hidden></p>
@@ -968,9 +947,7 @@
               </form>
 
               <div id="authAccountActions" class="accountActionGroup">
-                <button id="authSubmissionsOpenBtn" type="button">
-                  My Submissions
-                </button>
+                <button id="authSubmissionsOpenBtn" type="button">My Submissions</button>
                 <button id="authSignOutBtn" type="button">Sign Out</button>
               </div>
             </div>
@@ -1010,7 +987,8 @@
 
             <p id="aboutDescription">
               Renfo is your ultimate companion for exploring the enchanting world of
-              Renaissance Festivals, designed by a passionate fair goer just like yourself.
+              Renaissance Festivals, designed by a passionate fair goer just like
+              yourself.
             </p>
 
             <a
@@ -1056,7 +1034,9 @@
               >
                 <i data-lucide="chevron-left" aria-hidden="true"></i>
               </button>
-              <p id="settingsSubmissionsTitle" class="settingsPageTitle">My Submissions</p>
+              <p id="settingsSubmissionsTitle" class="settingsPageTitle">
+                My Submissions
+              </p>
               <button
                 id="submissionsRefreshBtn"
                 type="button"
@@ -1130,11 +1110,7 @@
                 <i data-lucide="chevron-left" aria-hidden="true"></i>
               </button>
               <p id="settingsReviewTitle" class="settingsPageTitle">Review Suggestions</p>
-              <button
-                id="reviewRefreshBtn"
-                type="button"
-                class="settingsHeaderActionBtn"
-              >
+              <button id="reviewRefreshBtn" type="button" class="settingsHeaderActionBtn">
                 Refresh
               </button>
             </header>

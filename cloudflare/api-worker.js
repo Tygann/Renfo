@@ -1,6 +1,34 @@
-const WEATHERKIT_BASE_URL = "https://weatherkit.apple.com/api/v1/weather/en";
-const encoder = new TextEncoder();
-const DEFAULT_FESTIVALS_VIEW = "public_festivals_feed";
+import {
+  buildCorsHeaders,
+  cloneResponseWithHeaders,
+  getBearerToken,
+  jsonResponse,
+  parseCoordinate,
+  readJsonBody,
+} from "./lib/http.js";
+import { buildWeatherKitUrl, getWeatherKitToken } from "./lib/weatherkit.js";
+import {
+  buildSupabaseAdminHeaders,
+  buildSupabaseAuthUserUrl,
+  buildSupabaseFestivalByIdUrl,
+  buildSupabaseFestivalEditSubmissionByIdUrl,
+  buildSupabaseFestivalEditSubmissionUrl,
+  buildSupabaseFestivalEditSubmissionsByUserUrl,
+  buildSupabaseFestivalEditSubmissionsListUrl,
+  buildSupabaseFestivalRevisionLogUrl,
+  buildSupabaseFestivalsByIdsUrl,
+  buildSupabaseFestivalsUrl,
+  buildSupabaseProfileByIdUrl,
+  buildSupabaseProfilesByIdsUrl,
+  buildSupabaseRequestHeaders,
+  buildSupabaseTableUrl,
+  buildSupabaseUserAuthHeaders,
+  fetchSupabaseJson,
+  fetchSupabaseSingle,
+  getSupabaseApiKey,
+  getSupabasePublicApiKey,
+} from "./lib/supabase.js";
+
 const DEFAULT_FESTIVALS_CACHE_TTL_SECONDS = 300;
 const FESTIVALS_CACHE_TAG = "renfo-festivals-feed";
 const MAX_SUBMISSION_NOTES_LENGTH = 2000;
@@ -32,522 +60,8 @@ const EDITABLE_FESTIVAL_FIELDS = new Set([
 ]);
 const REVIEWER_ROLES = new Set(["editor", "admin"]);
 
-let cachedSigningKeyPromise = null;
-let cachedToken = null;
-let cachedTokenExpUnix = 0;
-
 function getEnvString(env, key) {
   return String(env?.[key] ?? "").trim();
-}
-
-function getAllowedOrigins(env) {
-  const multi = getEnvString(env, "ALLOWED_ORIGINS");
-  if (multi) {
-    const list = multi
-      .split(",")
-      .map((value) => value.trim())
-      .filter(Boolean);
-    if (list.length > 0) return list;
-  }
-
-  const single = getEnvString(env, "ALLOWED_ORIGIN");
-  return single ? [single] : [];
-}
-
-function escapeRegexLiteral(value) {
-  return String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-function isOriginAllowed(origin, allowedOrigins) {
-  for (const allowed of allowedOrigins) {
-    if (allowed === "*") return true;
-    if (!allowed.includes("*")) {
-      if (origin === allowed) return true;
-      continue;
-    }
-
-    const regex = new RegExp(
-      `^${escapeRegexLiteral(allowed).replace(/\\\*/g, ".*")}$`,
-    );
-    if (regex.test(origin)) return true;
-  }
-  return false;
-}
-
-function toBase64Url(bytes) {
-  let binary = "";
-  for (let i = 0; i < bytes.length; i += 1) {
-    binary += String.fromCharCode(bytes[i]);
-  }
-
-  return btoa(binary)
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_")
-    .replace(/=+$/g, "");
-}
-
-function stringToBase64Url(value) {
-  return toBase64Url(encoder.encode(String(value)));
-}
-
-function pemToArrayBuffer(pem) {
-  const clean = String(pem)
-    .replace(/\r/g, "")
-    .replace(/-----BEGIN PRIVATE KEY-----/g, "")
-    .replace(/-----END PRIVATE KEY-----/g, "")
-    .replace(/\n/g, "")
-    .trim();
-
-  if (!clean) {
-    throw new Error("WEATHERKIT_P8 is empty or invalid.");
-  }
-
-  const binary = atob(clean);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i += 1) {
-    bytes[i] = binary.charCodeAt(i);
-  }
-  return bytes.buffer;
-}
-
-function readAsnLength(bytes, index) {
-  const first = bytes[index];
-  if (first < 0x80) {
-    return { length: first, nextIndex: index + 1 };
-  }
-
-  const count = first & 0x7f;
-  if (count <= 0 || count > 4) {
-    throw new Error("Invalid ASN.1 length.");
-  }
-
-  let length = 0;
-  for (let i = 0; i < count; i += 1) {
-    length = (length << 8) | bytes[index + 1 + i];
-  }
-  return { length, nextIndex: index + 1 + count };
-}
-
-function normalizeInteger(bytes, size) {
-  let start = 0;
-  while (start < bytes.length - 1 && bytes[start] === 0x00) {
-    start += 1;
-  }
-
-  const sliced = bytes.slice(start);
-  if (sliced.length > size) {
-    throw new Error("Invalid ECDSA integer length.");
-  }
-
-  const out = new Uint8Array(size);
-  out.set(sliced, size - sliced.length);
-  return out;
-}
-
-function derToJoseSignature(signatureBytes, size = 32) {
-  if (signatureBytes.length === size * 2 && signatureBytes[0] !== 0x30) {
-    return signatureBytes;
-  }
-
-  let index = 0;
-  if (signatureBytes[index] !== 0x30) {
-    throw new Error("Expected DER sequence.");
-  }
-  index += 1;
-
-  const sequenceLen = readAsnLength(signatureBytes, index);
-  index = sequenceLen.nextIndex;
-  const sequenceEnd = index + sequenceLen.length;
-
-  if (signatureBytes[index] !== 0x02) {
-    throw new Error("Expected DER integer for R.");
-  }
-  index += 1;
-
-  const rLen = readAsnLength(signatureBytes, index);
-  index = rLen.nextIndex;
-  const r = signatureBytes.slice(index, index + rLen.length);
-  index += rLen.length;
-
-  if (signatureBytes[index] !== 0x02) {
-    throw new Error("Expected DER integer for S.");
-  }
-  index += 1;
-
-  const sLen = readAsnLength(signatureBytes, index);
-  index = sLen.nextIndex;
-  const s = signatureBytes.slice(index, index + sLen.length);
-  index += sLen.length;
-
-  if (index !== sequenceEnd) {
-    throw new Error("Invalid DER signature length.");
-  }
-
-  const out = new Uint8Array(size * 2);
-  out.set(normalizeInteger(r, size), 0);
-  out.set(normalizeInteger(s, size), size);
-  return out;
-}
-
-async function getSigningKey(env) {
-  if (cachedSigningKeyPromise) {
-    return cachedSigningKeyPromise;
-  }
-
-  const p8 = getEnvString(env, "WEATHERKIT_P8");
-  if (!p8) {
-    throw new Error("Missing WEATHERKIT_P8 secret.");
-  }
-
-  cachedSigningKeyPromise = crypto.subtle.importKey(
-    "pkcs8",
-    pemToArrayBuffer(p8),
-    { name: "ECDSA", namedCurve: "P-256" },
-    false,
-    ["sign"],
-  );
-  return cachedSigningKeyPromise;
-}
-
-function getTokenTtlSeconds(env) {
-  const raw = Number(
-    getEnvString(env, "WEATHERKIT_TOKEN_TTL_SECONDS") || "1800",
-  );
-  if (!Number.isFinite(raw) || raw <= 0) return 1800;
-  return Math.max(300, Math.min(3600, Math.floor(raw)));
-}
-
-async function getWeatherKitToken(env) {
-  const teamId = getEnvString(env, "WEATHERKIT_TEAM_ID");
-  const serviceId = getEnvString(env, "WEATHERKIT_SERVICE_ID");
-  const keyId = getEnvString(env, "WEATHERKIT_KEY_ID");
-  if (!teamId || !serviceId || !keyId) {
-    throw new Error("Missing required WeatherKit env vars.");
-  }
-
-  const nowUnix = Math.floor(Date.now() / 1000);
-  if (cachedToken && nowUnix < cachedTokenExpUnix - 60) {
-    return cachedToken;
-  }
-
-  const ttl = getTokenTtlSeconds(env);
-  const expUnix = nowUnix + ttl;
-  const key = await getSigningKey(env);
-
-  const header = {
-    alg: "ES256",
-    kid: keyId,
-    id: `${teamId}.${serviceId}`,
-    typ: "JWT",
-  };
-  const payload = {
-    iss: teamId,
-    sub: serviceId,
-    iat: nowUnix,
-    exp: expUnix,
-  };
-
-  const encodedHeader = stringToBase64Url(JSON.stringify(header));
-  const encodedPayload = stringToBase64Url(JSON.stringify(payload));
-  const signingInput = `${encodedHeader}.${encodedPayload}`;
-
-  const signatureDer = new Uint8Array(
-    await crypto.subtle.sign(
-      { name: "ECDSA", hash: "SHA-256" },
-      key,
-      encoder.encode(signingInput),
-    ),
-  );
-  const signatureJose = derToJoseSignature(signatureDer);
-  const token = `${signingInput}.${toBase64Url(signatureJose)}`;
-
-  cachedToken = token;
-  cachedTokenExpUnix = expUnix;
-  return token;
-}
-
-function buildCorsHeaders(request, env) {
-  const allowedOrigins = getAllowedOrigins(env);
-  if (allowedOrigins.length === 0) return {};
-
-  const origin = request.headers.get("Origin");
-  if (!origin) return {};
-
-  if (!isOriginAllowed(origin, allowedOrigins)) return null;
-
-  return {
-    "Access-Control-Allow-Origin": origin,
-    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type, Authorization",
-    "Access-Control-Max-Age": "86400",
-    Vary: "Origin",
-  };
-}
-
-function jsonResponse(
-  status,
-  payload,
-  corsHeaders = {},
-  cacheControl = "no-store",
-  extraHeaders = {},
-) {
-  return new Response(JSON.stringify(payload), {
-    status,
-    headers: {
-      "content-type": "application/json; charset=utf-8",
-      "cache-control": cacheControl,
-      ...corsHeaders,
-      ...extraHeaders,
-    },
-  });
-}
-
-function cloneResponseWithHeaders(response, extraHeaders = {}) {
-  const headers = new Headers(response.headers);
-  for (const [key, value] of Object.entries(extraHeaders)) {
-    headers.set(key, value);
-  }
-
-  return new Response(response.body, {
-    status: response.status,
-    statusText: response.statusText,
-    headers,
-  });
-}
-
-function parseCoordinate(rawValue, min, max) {
-  const value = Number(rawValue);
-  if (!Number.isFinite(value)) return null;
-  if (value < min || value > max) return null;
-  return value;
-}
-
-function buildWeatherKitUrl(lat, lng) {
-  const path = `${encodeURIComponent(lat.toFixed(6))}/${encodeURIComponent(lng.toFixed(6))}`;
-  const url = new URL(`${WEATHERKIT_BASE_URL}/${path}`);
-  url.searchParams.set("dataSets", "currentWeather,forecastDaily");
-  url.searchParams.set("timezone", "auto");
-  url.searchParams.set("countryCode", "US");
-  return url.toString();
-}
-
-function getSupabasePublicApiKey(env) {
-  return (
-    getEnvString(env, "SUPABASE_API_KEY") || getEnvString(env, "SUPABASE_ANON_KEY")
-  );
-}
-
-function getSupabaseAdminApiKey(env) {
-  return (
-    getEnvString(env, "SUPABASE_SERVICE_ROLE_KEY") ||
-    getEnvString(env, "SUPABASE_SECRET_KEY")
-  );
-}
-
-function getSupabaseApiKey(env) {
-  return (
-    getEnvString(env, "SUPABASE_API_KEY") ||
-    getEnvString(env, "SUPABASE_ANON_KEY") ||
-    getEnvString(env, "SUPABASE_SECRET_KEY")
-  );
-}
-
-function getSupabaseRestBaseUrl(env) {
-  const rawUrl = getEnvString(env, "SUPABASE_URL");
-  if (!rawUrl) {
-    throw new Error("Missing SUPABASE_URL.");
-  }
-
-  const url = new URL(rawUrl);
-  const path = url.pathname.replace(/\/+$/, "");
-  url.pathname = `${path}/rest/v1/`;
-  return url;
-}
-
-function getSupabaseAuthBaseUrl(env) {
-  const rawUrl = getEnvString(env, "SUPABASE_URL");
-  if (!rawUrl) {
-    throw new Error("Missing SUPABASE_URL.");
-  }
-
-  const url = new URL(rawUrl);
-  const path = url.pathname.replace(/\/+$/, "");
-  url.pathname = `${path}/auth/v1/`;
-  return url;
-}
-
-function getSupabaseFestivalsView(env) {
-  const viewName = getEnvString(env, "SUPABASE_FESTIVALS_VIEW");
-  const normalized = viewName || DEFAULT_FESTIVALS_VIEW;
-  if (!/^[a-zA-Z0-9_]+$/.test(normalized)) {
-    throw new Error(
-      "SUPABASE_FESTIVALS_VIEW must contain only letters, numbers, and underscores.",
-    );
-  }
-  return normalized;
-}
-
-function buildSupabaseUserAuthHeaders(apiKey, accessToken) {
-  if (!apiKey) {
-    throw new Error(
-      "Missing SUPABASE_API_KEY (preferred) or SUPABASE_ANON_KEY for authenticated requests.",
-    );
-  }
-  if (!accessToken) {
-    throw new Error("Missing Supabase access token.");
-  }
-
-  return new Headers({
-    apikey: apiKey,
-    Accept: "application/json",
-    Authorization: `Bearer ${accessToken}`,
-  });
-}
-
-function buildSupabaseAdminHeaders(env) {
-  const adminApiKey = getSupabaseAdminApiKey(env);
-  if (!adminApiKey) {
-    throw new Error(
-      "Missing SUPABASE_SERVICE_ROLE_KEY or SUPABASE_SECRET_KEY for admin review operations.",
-    );
-  }
-  return buildSupabaseRequestHeaders(adminApiKey);
-}
-
-function buildSupabaseRequestHeaders(apiKey) {
-  if (!apiKey) {
-    throw new Error(
-      "Missing SUPABASE_API_KEY (preferred) or SUPABASE_ANON_KEY for festival reads.",
-    );
-  }
-
-  const headers = new Headers({
-    apikey: apiKey,
-    Accept: "application/json",
-  });
-  const usesLegacyJwtKey = !/^sb_(publishable|secret)_/.test(apiKey);
-  if (usesLegacyJwtKey) {
-    headers.set("Authorization", `Bearer ${apiKey}`);
-  }
-  return headers;
-}
-
-function buildSupabaseTableUrl(env, tableName) {
-  if (!/^[a-zA-Z0-9_]+$/.test(String(tableName ?? ""))) {
-    throw new Error(
-      "Supabase table names must contain only letters, numbers, and underscores.",
-    );
-  }
-
-  const url = getSupabaseRestBaseUrl(env);
-  url.pathname = `${url.pathname.replace(/\/+$/, "")}/${tableName}`;
-  return url;
-}
-
-function buildSupabaseFestivalsUrl(env) {
-  const url = getSupabaseRestBaseUrl(env);
-  url.pathname = `${url.pathname.replace(/\/+$/, "")}/${getSupabaseFestivalsView(env)}`;
-  url.searchParams.set("select", "*");
-  return url.toString();
-}
-
-function buildSupabaseFestivalEditSubmissionUrl(env) {
-  const url = buildSupabaseTableUrl(env, "festival_edit_submissions");
-  url.searchParams.set(
-    "select",
-    "id,festival_id,submitted_by,status,proposed_changes,submission_notes,created_at,updated_at",
-  );
-  return url.toString();
-}
-
-function buildSupabaseFestivalEditSubmissionsListUrl(env, status, limit = 50) {
-  const url = buildSupabaseTableUrl(env, "festival_edit_submissions");
-  url.searchParams.set(
-    "select",
-    "id,festival_id,submitted_by,status,proposed_changes,submission_notes,review_notes,reviewed_by,reviewed_at,created_at,updated_at",
-  );
-  if (status) {
-    url.searchParams.set("status", `eq.${status}`);
-  }
-  url.searchParams.set("order", "created_at.asc");
-  url.searchParams.set("limit", String(limit));
-  return url.toString();
-}
-
-function buildSupabaseFestivalEditSubmissionsByUserUrl(
-  env,
-  userId,
-  status,
-  limit = 50,
-) {
-  const url = buildSupabaseTableUrl(env, "festival_edit_submissions");
-  url.searchParams.set(
-    "select",
-    "id,festival_id,submitted_by,status,proposed_changes,submission_notes,review_notes,reviewed_by,reviewed_at,created_at,updated_at",
-  );
-  url.searchParams.set("submitted_by", `eq.${userId}`);
-  if (status) {
-    url.searchParams.set("status", `eq.${status}`);
-  }
-  url.searchParams.set("order", "created_at.desc");
-  url.searchParams.set("limit", String(limit));
-  return url.toString();
-}
-
-function buildSupabaseFestivalEditSubmissionByIdUrl(env, submissionId) {
-  const url = buildSupabaseTableUrl(env, "festival_edit_submissions");
-  url.searchParams.set(
-    "select",
-    "id,festival_id,submitted_by,status,proposed_changes,submission_notes,review_notes,reviewed_by,reviewed_at,created_at,updated_at",
-  );
-  url.searchParams.set("id", `eq.${submissionId}`);
-  url.searchParams.set("limit", "1");
-  return url.toString();
-}
-
-function buildSupabaseFestivalByIdUrl(env, festivalId, select = "*") {
-  const url = buildSupabaseTableUrl(env, "festivals");
-  url.searchParams.set("select", select);
-  url.searchParams.set("id", `eq.${festivalId}`);
-  url.searchParams.set("limit", "1");
-  return url.toString();
-}
-
-function buildSupabaseFestivalsByIdsUrl(env, festivalIds) {
-  const url = buildSupabaseTableUrl(env, "festivals");
-  url.searchParams.set("select", "id,name,city,state,stateName");
-  url.searchParams.set("id", `in.(${festivalIds.join(",")})`);
-  return url.toString();
-}
-
-function buildSupabaseProfilesByIdsUrl(env, userIds) {
-  const url = buildSupabaseTableUrl(env, "profiles");
-  url.searchParams.set("select", "id,username,email,role");
-  url.searchParams.set("id", `in.(${userIds.join(",")})`);
-  return url.toString();
-}
-
-function buildSupabaseProfileByIdUrl(env, userId) {
-  const url = buildSupabaseTableUrl(env, "profiles");
-  url.searchParams.set("select", "id,username,email,role");
-  url.searchParams.set("id", `eq.${userId}`);
-  url.searchParams.set("limit", "1");
-  return url.toString();
-}
-
-function buildSupabaseFestivalRevisionLogUrl(env) {
-  const url = buildSupabaseTableUrl(env, "festival_revision_log");
-  url.searchParams.set(
-    "select",
-    "id,festival_id,submission_id,changed_by,previous_values,applied_values,created_at",
-  );
-  return url.toString();
-}
-
-function buildSupabaseAuthUserUrl(env) {
-  const url = getSupabaseAuthBaseUrl(env);
-  url.pathname = `${url.pathname.replace(/\/+$/, "")}/user`;
-  return url.toString();
 }
 
 function getFestivalCacheTtlSeconds(env) {
@@ -657,9 +171,7 @@ function normalizeFestivalTime(value) {
   if (value == null) return null;
   const normalized = String(value).trim();
   if (!normalized) return null;
-  return /^(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(normalized)
-    ? normalized
-    : null;
+  return /^(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(normalized) ? normalized : null;
 }
 
 function normalizeFestivalEmail(value) {
@@ -718,7 +230,9 @@ function canonicalizeEditableFieldName(key) {
 }
 
 function normalizeSubmissionId(value) {
-  const normalized = String(value ?? "").trim().toLowerCase();
+  const normalized = String(value ?? "")
+    .trim()
+    .toLowerCase();
   if (!normalized) return null;
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(
     normalized,
@@ -771,22 +285,6 @@ function normalizeEditableFieldValue(key, value) {
   }
 }
 
-async function readJsonBody(request) {
-  try {
-    return await request.json();
-  } catch {
-    return null;
-  }
-}
-
-function getBearerToken(request) {
-  const authHeader = request.headers.get("Authorization");
-  if (!authHeader) return "";
-
-  const match = authHeader.match(/^Bearer\s+(.+)$/i);
-  return match ? match[1].trim() : "";
-}
-
 function normalizeFestivalId(value) {
   return normalizeFestivalInteger(value, 1, Number.MAX_SAFE_INTEGER);
 }
@@ -834,10 +332,7 @@ function sanitizeProposedChanges(rawChanges) {
 
 async function getAuthenticatedSupabaseUser(env, accessToken) {
   const response = await fetch(buildSupabaseAuthUserUrl(env), {
-    headers: buildSupabaseUserAuthHeaders(
-      getSupabasePublicApiKey(env),
-      accessToken,
-    ),
+    headers: buildSupabaseUserAuthHeaders(getSupabasePublicApiKey(env), accessToken),
   });
 
   if (response.status === 401 || response.status === 403) {
@@ -853,25 +348,6 @@ async function getAuthenticatedSupabaseUser(env, accessToken) {
 
   const payload = await response.json();
   return payload?.id ? payload : null;
-}
-
-async function fetchSupabaseJson(url, options = {}, fallbackErrorLabel = "Supabase request failed") {
-  const response = await fetch(url, options);
-  if (!response.ok) {
-    const errorText = await response.text();
-    throw new Error(
-      `${fallbackErrorLabel} with status ${response.status}: ${errorText.slice(0, 500)}`,
-    );
-  }
-
-  if (response.status === 204) return null;
-  return response.json();
-}
-
-async function fetchSupabaseSingle(url, options = {}, fallbackErrorLabel = "Supabase request failed") {
-  const payload = await fetchSupabaseJson(url, options, fallbackErrorLabel);
-  if (Array.isArray(payload)) return payload[0] ?? null;
-  return payload ?? null;
 }
 
 async function getReviewerProfile(env, userId) {
@@ -912,19 +388,12 @@ function mapProposedChangesToFestivalUpdate(proposedChanges) {
 function buildPreviousValuesSnapshot(festivalRow, proposedChanges) {
   const previousValues = {};
   for (const fieldName of Object.keys(proposedChanges ?? {})) {
-    previousValues[fieldName] = getFestivalFieldValueForReview(
-      festivalRow,
-      fieldName,
-    );
+    previousValues[fieldName] = getFestivalFieldValueForReview(festivalRow, fieldName);
   }
   return previousValues;
 }
 
-function formatSubmissionForAdmin(
-  submission,
-  festivalsById,
-  profilesById,
-) {
+function formatSubmissionForAdmin(submission, festivalsById, profilesById) {
   const proposedChanges =
     submission?.proposed_changes && typeof submission.proposed_changes === "object"
       ? submission.proposed_changes
@@ -945,7 +414,7 @@ function formatSubmissionForAdmin(
     festival: festivalsById.get(String(submission.festival_id)) ?? null,
     submitter: profilesById.get(String(submission.submitted_by)) ?? null,
     reviewer: submission.reviewed_by
-      ? profilesById.get(String(submission.reviewed_by)) ?? null
+      ? (profilesById.get(String(submission.reviewed_by)) ?? null)
       : null,
   };
 }
@@ -1023,12 +492,7 @@ async function fetchAdminFestivalEditSubmissions(env, status = "pending", limit 
   );
 }
 
-async function fetchUserFestivalEditSubmissions(
-  env,
-  userId,
-  status = "",
-  limit = 50,
-) {
+async function fetchUserFestivalEditSubmissions(env, userId, status = "", limit = 50) {
   const submissions = await fetchSupabaseJson(
     buildSupabaseFestivalEditSubmissionsByUserUrl(env, userId, status, limit),
     { headers: buildSupabaseAdminHeaders(env) },
@@ -1185,9 +649,7 @@ async function purgeFestivalFeedCache(request) {
   ];
 
   await Promise.all(
-    candidates.map((url) =>
-      cache.delete(new Request(url, { method: "GET" })),
-    ),
+    candidates.map((url) => cache.delete(new Request(url, { method: "GET" }))),
   );
 }
 
@@ -1252,14 +714,10 @@ function normalizeFestivalSlugSegment(value) {
 }
 
 function deriveFestivalSlug(row) {
-  const explicitSlug = String(
-    getRecordValue(row, "slug", "festival_slug") ?? "",
-  ).trim();
+  const explicitSlug = String(getRecordValue(row, "slug", "festival_slug") ?? "").trim();
   if (explicitSlug) return explicitSlug;
 
-  const state = normalizeFestivalSlugSegment(
-    getRecordValue(row, "state", "state_code"),
-  );
+  const state = normalizeFestivalSlugSegment(getRecordValue(row, "state", "state_code"));
   const abbreviation = normalizeFestivalSlugSegment(
     getRecordValue(row, "abbreviation", "short_name", "festival_code"),
   );
@@ -1291,22 +749,14 @@ function sanitizeFestivalRow(row) {
   setFestivalField(festival, "state", getRecordValue(row, "state"));
   setFestivalField(festival, "status", getRecordValue(row, "status"));
   setFestivalField(festival, "address", getRecordValue(row, "address"));
-  setFestivalField(
-    festival,
-    "dateEnd",
-    getRecordValue(row, "dateEnd", "date_end"),
-  );
+  setFestivalField(festival, "dateEnd", getRecordValue(row, "dateEnd", "date_end"));
   setFestivalField(
     festival,
     "placeId",
     getRecordValue(row, "placeId", "placeID", "place_id"),
   );
   setFestivalField(festival, "tickets", getRecordValue(row, "tickets"));
-  setFestivalField(
-    festival,
-    "timeEnd",
-    getRecordValue(row, "timeEnd", "time_end"),
-  );
+  setFestivalField(festival, "timeEnd", getRecordValue(row, "timeEnd", "time_end"));
   setFestivalField(festival, "website", getRecordValue(row, "website"));
   setFestivalField(festival, "youtube", getRecordValue(row, "youtube"));
   setFestivalField(festival, "facebook", getRecordValue(row, "facebook"));
@@ -1316,47 +766,19 @@ function sanitizeFestivalRow(row) {
     normalizeFestivalNumber(getRecordValue(row, "latitude", "lat")),
   );
   setFestivalField(festival, "modified", getRecordValue(row, "modified"));
-  setFestivalField(
-    festival,
-    "dateBegin",
-    getRecordValue(row, "dateBegin", "date_begin"),
-  );
+  setFestivalField(festival, "dateBegin", getRecordValue(row, "dateBegin", "date_begin"));
   setFestivalField(festival, "instagram", getRecordValue(row, "instagram"));
   setFestivalField(
     festival,
     "longitude",
     normalizeFestivalNumber(getRecordValue(row, "longitude", "lng", "lon")),
   );
-  setFestivalField(
-    festival,
-    "stateName",
-    getRecordValue(row, "stateName", "state_name"),
-  );
-  setFestivalField(
-    festival,
-    "timeBegin",
-    getRecordValue(row, "timeBegin", "time_begin"),
-  );
-  setFestivalField(
-    festival,
-    "attendance",
-    getRecordValue(row, "attendance"),
-  );
-  setFestivalField(
-    festival,
-    "description",
-    getRecordValue(row, "description"),
-  );
-  setFestivalField(
-    festival,
-    "established",
-    getRecordValue(row, "established"),
-  );
-  setFestivalField(
-    festival,
-    "abbreviation",
-    getRecordValue(row, "abbreviation"),
-  );
+  setFestivalField(festival, "stateName", getRecordValue(row, "stateName", "state_name"));
+  setFestivalField(festival, "timeBegin", getRecordValue(row, "timeBegin", "time_begin"));
+  setFestivalField(festival, "attendance", getRecordValue(row, "attendance"));
+  setFestivalField(festival, "description", getRecordValue(row, "description"));
+  setFestivalField(festival, "established", getRecordValue(row, "established"));
+  setFestivalField(festival, "abbreviation", getRecordValue(row, "abbreviation"));
   setFestivalField(
     festival,
     "discontinued",
@@ -1489,16 +911,10 @@ async function handleFestivalsRequest(request, env, corsHeaders, ctx) {
   try {
     const festivals = await fetchPublicFestivals(env);
     const lastModified = getFestivalsLastModified(festivals);
-    const response = jsonResponse(
-      200,
-      festivals,
-      {},
-      buildFestivalCacheControl(env),
-      {
-        "Cache-Tag": FESTIVALS_CACHE_TAG,
-        ...(lastModified ? { "last-modified": lastModified } : {}),
-      },
-    );
+    const response = jsonResponse(200, festivals, {}, buildFestivalCacheControl(env), {
+      "Cache-Tag": FESTIVALS_CACHE_TAG,
+      ...(lastModified ? { "last-modified": lastModified } : {}),
+    });
 
     ctx.waitUntil(cache.put(request, response.clone()));
     return cloneResponseWithHeaders(response, corsHeaders);
@@ -1538,8 +954,9 @@ async function handleFestivalEditSubmissionRequest(request, env, corsHeaders) {
     return jsonResponse(400, { error: "invalid_festival_id" }, corsHeaders);
   }
 
-  const { value: proposedChanges, error: proposedChangesError } =
-    sanitizeProposedChanges(body.proposedChanges);
+  const { value: proposedChanges, error: proposedChangesError } = sanitizeProposedChanges(
+    body.proposedChanges,
+  );
   if (proposedChangesError) {
     return jsonResponse(
       400,
@@ -1599,7 +1016,7 @@ async function handleFestivalEditSubmissionRequest(request, env, corsHeaders) {
     const payload = await response.json();
     return jsonResponse(
       201,
-      Array.isArray(payload) ? payload[0] ?? null : payload,
+      Array.isArray(payload) ? (payload[0] ?? null) : payload,
       corsHeaders,
     );
   } catch (error) {
@@ -1638,12 +1055,7 @@ async function handleUserFestivalEditsListRequest(request, env, corsHeaders) {
     const requestedStatus = String(url.searchParams.get("status") ?? "")
       .trim()
       .toLowerCase();
-    const allowedStatuses = new Set([
-      "pending",
-      "approved",
-      "rejected",
-      "withdrawn",
-    ]);
+    const allowedStatuses = new Set(["pending", "approved", "rejected", "withdrawn"]);
     const status = allowedStatuses.has(requestedStatus) ? requestedStatus : "";
     const rawLimit = Number(url.searchParams.get("limit") ?? "50");
     const limit = Number.isFinite(rawLimit)
@@ -1673,33 +1085,21 @@ async function requireReviewer(request, env, corsHeaders) {
   const accessToken = getBearerToken(request);
   if (!accessToken) {
     return {
-      errorResponse: jsonResponse(
-        401,
-        { error: "missing_auth_token" },
-        corsHeaders,
-      ),
+      errorResponse: jsonResponse(401, { error: "missing_auth_token" }, corsHeaders),
     };
   }
 
   const user = await getAuthenticatedSupabaseUser(env, accessToken);
   if (!user?.id) {
     return {
-      errorResponse: jsonResponse(
-        401,
-        { error: "invalid_auth_token" },
-        corsHeaders,
-      ),
+      errorResponse: jsonResponse(401, { error: "invalid_auth_token" }, corsHeaders),
     };
   }
 
   const reviewerProfile = await getReviewerProfile(env, user.id);
   if (!isReviewerRole(reviewerProfile?.role)) {
     return {
-      errorResponse: jsonResponse(
-        403,
-        { error: "reviewer_role_required" },
-        corsHeaders,
-      ),
+      errorResponse: jsonResponse(403, { error: "reviewer_role_required" }, corsHeaders),
     };
   }
 
@@ -1723,15 +1123,8 @@ async function handleAdminFestivalEditsListRequest(request, env, corsHeaders) {
     const requestedStatus = String(url.searchParams.get("status") ?? "pending")
       .trim()
       .toLowerCase();
-    const allowedStatuses = new Set([
-      "pending",
-      "approved",
-      "rejected",
-      "withdrawn",
-    ]);
-    const status = allowedStatuses.has(requestedStatus)
-      ? requestedStatus
-      : "pending";
+    const allowedStatuses = new Set(["pending", "approved", "rejected", "withdrawn"]);
+    const status = allowedStatuses.has(requestedStatus) ? requestedStatus : "pending";
     const rawLimit = Number(url.searchParams.get("limit") ?? "50");
     const limit = Number.isFinite(rawLimit)
       ? Math.max(1, Math.min(100, Math.floor(rawLimit)))
@@ -1785,24 +1178,13 @@ async function handleAdminFestivalEditReviewRequest(
     const reviewer = await requireReviewer(request, env, corsHeaders);
     if (reviewer.errorResponse) return reviewer.errorResponse;
 
-    const submission = await fetchFestivalEditSubmissionById(
-      env,
-      normalizedSubmissionId,
-    );
+    const submission = await fetchFestivalEditSubmissionById(env, normalizedSubmissionId);
     if (!submission) {
-      return jsonResponse(
-        404,
-        { error: "submission_not_found" },
-        corsHeaders,
-      );
+      return jsonResponse(404, { error: "submission_not_found" }, corsHeaders);
     }
 
     if (String(submission.status ?? "").toLowerCase() !== "pending") {
-      return jsonResponse(
-        409,
-        { error: "submission_not_pending" },
-        corsHeaders,
-      );
+      return jsonResponse(409, { error: "submission_not_pending" }, corsHeaders);
     }
 
     if (normalizedDecision === "reject") {
@@ -1825,20 +1207,12 @@ async function handleAdminFestivalEditReviewRequest(
 
     const festivalId = normalizeFestivalId(submission?.festival_id);
     if (festivalId == null) {
-      return jsonResponse(
-        400,
-        { error: "submission_festival_id_invalid" },
-        corsHeaders,
-      );
+      return jsonResponse(400, { error: "submission_festival_id_invalid" }, corsHeaders);
     }
 
     const festival = await fetchFestivalRecordById(env, festivalId);
     if (!festival) {
-      return jsonResponse(
-        404,
-        { error: "festival_not_found" },
-        corsHeaders,
-      );
+      return jsonResponse(404, { error: "festival_not_found" }, corsHeaders);
     }
 
     const rawProposedChanges =
@@ -1848,17 +1222,11 @@ async function handleAdminFestivalEditReviewRequest(
         ? submission.proposed_changes
         : null;
     if (!rawProposedChanges || Object.keys(rawProposedChanges).length === 0) {
-      return jsonResponse(
-        400,
-        { error: "empty_proposed_changes" },
-        corsHeaders,
-      );
+      return jsonResponse(400, { error: "empty_proposed_changes" }, corsHeaders);
     }
 
-    const {
-      value: proposedChanges,
-      error: proposedChangesError,
-    } = sanitizeProposedChanges(rawProposedChanges);
+    const { value: proposedChanges, error: proposedChangesError } =
+      sanitizeProposedChanges(rawProposedChanges);
     if (proposedChangesError) {
       return jsonResponse(
         409,
@@ -1930,10 +1298,7 @@ export default {
       return handleWeatherRequest(request, env, corsHeaders);
     }
 
-    if (
-      url.pathname === "/api/festivals" ||
-      url.pathname === "/api/festivals/"
-    ) {
+    if (url.pathname === "/api/festivals" || url.pathname === "/api/festivals/") {
       return handleFestivalsRequest(request, env, corsHeaders, ctx);
     }
 

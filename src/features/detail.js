@@ -6,12 +6,7 @@ function hasExplicitUriScheme(value) {
 
 function sanitizeNavigationHref(
   value,
-  {
-    allowHttp = true,
-    allowHttps = true,
-    allowMailto = false,
-    allowTel = false,
-  } = {},
+  { allowHttp = true, allowHttps = true, allowMailto = false, allowTel = false } = {},
 ) {
   const raw = String(value ?? "").trim();
   if (!raw) return null;

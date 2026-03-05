@@ -11,6 +11,7 @@ Renfo map + festival detail web app with a Cloudflare Worker WeatherKit proxy.
 - `styles/ui.css`: sidebar/detail/list component styles.
 - `styles/mobile.css`: mobile-specific overrides.
 - `src/main.js`: main orchestration (map wiring + UI state + rendering).
+- `src/features/`: UI feature helpers split by concern (`auth`, `detail`, `editing`, `icons`, `map`, `review`).
 - `src/lib/festival-utils.js`: festival/data formatting and grouping helpers.
 - `src/lib/auth.js`: Supabase Auth client helpers and profile bootstrap.
 - `src/lib/weather.js`: forecast fetching, mapping, and caching.
@@ -18,8 +19,8 @@ Renfo map + festival detail web app with a Cloudflare Worker WeatherKit proxy.
 - `config.js`: runtime client config (`MAPKIT_TOKEN`, weather endpoint, assets URL).
 - `assets/images/`: app images (brand logo, crown marker glyph, favicon).
 - `cloudflare/api-worker.js`: WeatherKit proxy + public festivals API worker.
-- `supabase/public_festivals_feed.template.sql`: template SQL for the sanitized public festivals view.
-- `supabase/festival_editing.template.sql`: template SQL for auth-ready edit submissions and revision history.
+- `cloudflare/lib/`: worker utility modules (`http`, `supabase`, `weatherkit`).
+- `supabase/migrations/`: versioned SQL migrations for feed view and editing security hardening.
 - `docs/festival-editing-architecture.md`: recommended panel-based editing architecture for the next phase.
 - `wrangler.jsonc`: worker name/routes/vars for deploys.
 
@@ -80,7 +81,7 @@ Set in Cloudflare Worker settings:
 This phase keeps Supabase as the source of truth and exposes a sanitized public read model through the existing Cloudflare Worker.
 
 1. In Supabase, create a dedicated public feed view.
-   - Start from [supabase/public_festivals_feed.template.sql](supabase/public_festivals_feed.template.sql).
+   - Run [supabase/migrations/20260305_001_public_festivals_feed.sql](supabase/migrations/20260305_001_public_festivals_feed.sql).
    - Adjust the source table name and any column mappings that differ from your schema.
    - Keep the view limited to public fields only.
 2. In Supabase, keep private/admin-only fields out of that view.
@@ -167,6 +168,9 @@ The worker validates allowed fields and inserts into `public.festival_edit_submi
 using the authenticated user's Supabase JWT, so your existing RLS policies remain
 the write gate.
 
+Run [supabase/migrations/20260305_002_festival_editing_security_hardening.sql](supabase/migrations/20260305_002_festival_editing_security_hardening.sql)
+before enabling submission/review endpoints in production.
+
 The admin review endpoints verify the caller's Supabase account, check
 `public.profiles.role`, then use the server-side secret key to publish approved
 changes, record an audit row in `festival_revision_log`, and clear the cached
@@ -185,10 +189,16 @@ cache delete.
 
 - `npm run check`: run lint checks.
 - `npm run check:all`: run lint + prettier check.
+- `npm run ci:check`: CI quality gate (same as `check:all`).
 - `npm run lint`: lint JavaScript files.
 - `npm run lint:fix`: lint and auto-fix where possible.
 - `npm run format`: format files with Prettier.
 - `npm run format:check`: verify formatting without writing changes.
+
+## CI quality gate
+
+- `.github/workflows/quality.yml` runs on pushes to `main` and pull requests.
+- It executes `npm ci` and `npm run ci:check`.
 
 ## Notes
 

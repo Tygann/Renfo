@@ -27,11 +27,7 @@ function getFestivalAssetUrl(f, type) {
   return `${ASSETS_BASE_URL}/${state}-${abbreviation}-${assetType}.png`;
 }
 
-function setImageWithFallback(
-  img,
-  primarySrc,
-  fallbackSrc = DEFAULT_FESTIVAL_LOGO,
-) {
+function setImageWithFallback(img, primarySrc, fallbackSrc = DEFAULT_FESTIVAL_LOGO) {
   img.onerror = () => {
     img.onerror = null;
     img.src = fallbackSrc;
@@ -173,15 +169,9 @@ function getListIndicatorData(f, showUpcomingDaysInList) {
   }
 
   if (status === "upcoming") {
-    const daysUntilStart = Number.isFinite(f?.daysUntilStart)
-      ? f.daysUntilStart
-      : null;
+    const daysUntilStart = Number.isFinite(f?.daysUntilStart) ? f.daysUntilStart : null;
     // Upcoming rows prefer countdown days, with "Soon" fallback.
-    if (
-      showUpcomingDaysInList &&
-      daysUntilStart != null &&
-      daysUntilStart >= 0
-    ) {
+    if (showUpcomingDaysInList && daysUntilStart != null && daysUntilStart >= 0) {
       return { type: "days", daysUntilStart };
     }
 
@@ -235,10 +225,8 @@ function sortGroupKeys(groupKeys, groupMode) {
   ]);
 
   return groupKeys.sort((a, b) => {
-    const rankA =
-      statusOrder.get(normalize(a).trim()) ?? Number.MAX_SAFE_INTEGER;
-    const rankB =
-      statusOrder.get(normalize(b).trim()) ?? Number.MAX_SAFE_INTEGER;
+    const rankA = statusOrder.get(normalize(a).trim()) ?? Number.MAX_SAFE_INTEGER;
+    const rankB = statusOrder.get(normalize(b).trim()) ?? Number.MAX_SAFE_INTEGER;
     if (rankA !== rankB) return rankA - rankB;
     return a.localeCompare(b, undefined, { sensitivity: "base" });
   });
@@ -320,8 +308,7 @@ function normalizeSocialUrl(platform, rawValue) {
   if (platform === "x") return `https://x.com/${handle}`;
   if (platform === "youtube") {
     if (value.startsWith("@")) return `https://youtube.com/${value}`;
-    if (/^(channel\/|c\/|user\/)/i.test(value))
-      return `https://youtube.com/${value}`;
+    if (/^(channel\/|c\/|user\/)/i.test(value)) return `https://youtube.com/${value}`;
     return `https://youtube.com/${handle}`;
   }
   return null;
@@ -376,7 +363,7 @@ function getResourceEntries(f) {
       probeImage: false,
     },
     {
-      type: "lostFound",
+      type: "lostAndFound",
       label: "Lost & Found",
       href: normalizeResourceHref(f.lostAndFound),
       probeImage: false,

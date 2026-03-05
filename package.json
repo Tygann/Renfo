@@ -6,6 +6,7 @@
   "scripts": {
     "check": "npm run lint",
     "check:all": "npm run lint && npm run format:check",
+    "ci:check": "npm run check:all",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier . --write",

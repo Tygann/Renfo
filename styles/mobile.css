@@ -57,15 +57,13 @@
 
   .mobileSheetSnap--mid {
     --mobile-sheet-snap-offset: calc(
-      var(--mobile-sheet-mid-visible, 0px) -
-        var(--mobile-sheet-peek-visible, 0px)
+      var(--mobile-sheet-mid-visible, 0px) - var(--mobile-sheet-peek-visible, 0px)
     );
   }
 
   .mobileSheetSnap--full {
     --mobile-sheet-snap-offset: calc(
-      var(--mobile-sheet-full-visible, 0px) -
-        var(--mobile-sheet-peek-visible, 0px)
+      var(--mobile-sheet-full-visible, 0px) - var(--mobile-sheet-peek-visible, 0px)
     );
   }
 
@@ -86,8 +84,7 @@
     max-height: var(
       --mobile-sheet-full-visible,
       calc(
-        100dvh - var(--mobile-sheet-top-gap, 0px) -
-          var(--mobile-sheet-bottom-gap, 0px)
+        100dvh - var(--mobile-sheet-top-gap, 0px) - var(--mobile-sheet-bottom-gap, 0px)
       )
     );
     border-radius: 34px 34px 0 0;
@@ -198,8 +195,7 @@
 
   #authDialog {
     width: calc(
-      100vw - 20px - env(safe-area-inset-left, 0px) -
-        env(safe-area-inset-right, 0px)
+      100vw - 20px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)
     );
     border-radius: 28px;
   }
@@ -354,15 +350,13 @@
     height: var(
       --mobile-sheet-full-visible,
       calc(
-        100dvh - var(--mobile-sheet-top-gap, 0px) -
-          var(--mobile-sheet-bottom-gap, 0px)
+        100dvh - var(--mobile-sheet-top-gap, 0px) - var(--mobile-sheet-bottom-gap, 0px)
       )
     );
     max-height: var(
       --mobile-sheet-full-visible,
       calc(
-        100dvh - var(--mobile-sheet-top-gap, 0px) -
-          var(--mobile-sheet-bottom-gap, 0px)
+        100dvh - var(--mobile-sheet-top-gap, 0px) - var(--mobile-sheet-bottom-gap, 0px)
       )
     );
     border-left: 0;
@@ -372,8 +366,7 @@
   }
 
   #detailBody {
-    padding: 12px 18px
-      calc(18px + var(--mobile-sheet-content-bottom-padding)) 18px;
+    padding: 12px 18px calc(18px + var(--mobile-sheet-content-bottom-padding)) 18px;
     gap: 18px;
   }
 
@@ -474,13 +467,7 @@
   }
 
   body.mobile-mode.mobile-detail-open #sidebar {
-    transform: translateY(
-      calc(
-        100% +
-          var(--mobile-sheet-bottom-gap) +
-          72px
-      )
-    ) !important;
+    transform: translateY(calc(100% + var(--mobile-sheet-bottom-gap) + 72px)) !important;
     opacity: 0;
     pointer-events: none;
   }
