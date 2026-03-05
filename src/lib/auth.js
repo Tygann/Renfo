@@ -3,6 +3,7 @@
 /** @typedef {import("@supabase/supabase-js").Session | null} Session */
 
 let authClient = null;
+const PROFILE_SYNC_EVENTS = new Set(["SIGNED_IN", "USER_UPDATED"]);
 
 function normalizeEmail(value) {
   return String(value ?? "")
@@ -142,8 +143,11 @@ function onAuthStateChange(callback) {
     };
   }
 
-  const { data } = client.auth.onAuthStateChange((_event, session) => {
-    if (session?.user) {
+  const { data } = client.auth.onAuthStateChange((event, session) => {
+    const normalizedEvent = String(event ?? "")
+      .trim()
+      .toUpperCase();
+    if (session?.user && PROFILE_SYNC_EVENTS.has(normalizedEvent)) {
       ensureProfile(session.user).catch((error) => {
         console.error("Failed to ensure auth profile.", error);
       });

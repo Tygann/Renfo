@@ -29,7 +29,7 @@ import {
   getSupabasePublicApiKey,
 } from "./lib/supabase.js";
 
-const DEFAULT_FESTIVALS_CACHE_TTL_SECONDS = 300;
+const DEFAULT_FESTIVALS_CACHE_TTL_SECONDS = 900;
 const FESTIVALS_CACHE_TAG = "renfo-festivals-feed";
 const MAX_SUBMISSION_NOTES_LENGTH = 2000;
 const MAX_REVIEW_NOTES_LENGTH = 2000;

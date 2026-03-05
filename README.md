@@ -73,7 +73,7 @@ Set in Cloudflare Worker settings:
 - `CLOUDFLARE_ZONE_ID` (text, required for global `/api/festivals` cache purges after an approval)
 - `WEATHERKIT_TOKEN_TTL_SECONDS` (text, e.g. `1800`)
 - `SUPABASE_FESTIVALS_VIEW` (text, default `public_festivals_feed`)
-- `FESTIVALS_CACHE_TTL_SECONDS` (text, e.g. `300`)
+- `FESTIVALS_CACHE_TTL_SECONDS` (text, e.g. `900`)
 - `ALLOWED_ORIGINS` (text, currently `https://*.renfo.app`)
 
 ## Festival API setup (phase 1)
@@ -210,5 +210,5 @@ cache delete.
 - `_headers` defines caching for static site files when deployed on Cloudflare Pages.
 - HTML/JS/CSS/config/data/manifest are set to `max-age=0, must-revalidate` so clients (including iOS Safari) check for updates quickly.
 - `/assets/*` is cached for 7 days to keep image loads fast.
-- `/api/festivals` is cached inside the worker using the configured TTL (`FESTIVALS_CACHE_TTL_SECONDS`, default `300`).
+- `/api/festivals` is cached inside the worker using the configured TTL (`FESTIVALS_CACHE_TTL_SECONDS`, default `900`).
 - Approved festival edits also trigger a tag-based Cloudflare purge for the cached festivals feed when `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ZONE_ID` are configured.

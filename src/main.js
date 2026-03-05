@@ -21,7 +21,6 @@ import {
   getResourceEntries,
 } from "./lib/festival-utils.js";
 import {
-  ensureProfile,
   getCurrentProfile,
   getCurrentSession,
   isAuthConfigured,
@@ -1868,7 +1867,6 @@ async function initializeAuth() {
   try {
     authSession = await getCurrentSession();
     if (authSession?.user) {
-      await ensureProfile(authSession.user);
       await refreshAuthProfile();
     }
     syncAuthUi();
