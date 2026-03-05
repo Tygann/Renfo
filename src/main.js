@@ -31,6 +31,17 @@ import {
   updateCurrentProfile,
 } from "./lib/auth.js";
 import { getWeatherForecast } from "./lib/weather.js";
+import {
+  calculateDistanceMiles,
+  formatDistanceMiles,
+  getGeolocationPermissionState,
+  getSessionLocationGrant,
+  resolveEffectiveGeolocationPermission,
+  isSharedUserLocationWatchActive,
+  startSharedUserLocationWatch,
+  stopSharedUserLocationWatch,
+  getCurrentUserLocation,
+} from "./lib/location.js";
 import { normalizeRole, isReviewerRole, formatAuthError } from "./features/auth.js";
 import {
   sanitizeNavigationHref,
@@ -316,9 +327,11 @@ const $detailMetaRow = document.getElementById("detailMetaRow");
 const $detailMetaStatusItem = document.getElementById("detailMetaStatusItem");
 const $detailMetaEstablishedItem = document.getElementById("detailMetaEstablishedItem");
 const $detailMetaAttendanceItem = document.getElementById("detailMetaAttendanceItem");
+const $detailMetaDistanceItem = document.getElementById("detailMetaDistanceItem");
 const $detailMetaStatusValue = document.getElementById("detailMetaStatusValue");
 const $detailMetaEstablishedValue = document.getElementById("detailMetaEstablishedValue");
 const $detailMetaAttendanceValue = document.getElementById("detailMetaAttendanceValue");
+const $detailMetaDistanceValue = document.getElementById("detailMetaDistanceValue");
 const $detailMetaItems = Array.from($detailMetaRow.querySelectorAll(".detailMetaItem"));
 const $detailSocialCard = document.getElementById("detailSocialCard");
 const $detailSocials = document.getElementById("detailSocials");
@@ -327,6 +340,7 @@ const $detailDescriptionCard = document.getElementById("detailDescriptionCard");
 const $detailDesc = document.getElementById("detailDesc");
 const $detailActionCall = document.getElementById("detailActionCall");
 const $detailActionDirections = document.getElementById("detailActionDirections");
+const $detailActionEmail = document.getElementById("detailActionEmail");
 const $detailActionWebsite = document.getElementById("detailActionWebsite");
 const $detailDateValue = document.getElementById("detailDateValue");
 const $detailTimeValue = document.getElementById("detailTimeValue");
@@ -481,6 +495,7 @@ let themePreference = "system";
 let mapStylePreference = "standard";
 let activeMap = null;
 let submissionsFilter = "all";
+const DETAIL_DISTANCE_RETRY_DELAY_MS = 2500;
 document.body.classList.toggle("standalone-app", isStandaloneApp());
 
 if (systemThemeMedia) {
@@ -3317,6 +3332,139 @@ async function renderDetailWeather(f, renderVersion) {
   }
 }
 
+function syncDetailMetaRowVisibility() {
+  for (const item of $detailMetaItems) {
+    const valueEl = item.querySelector(".detailMetaValue");
+    if (!valueEl) continue;
+    item.hidden = !String(valueEl.textContent ?? "").trim();
+    item.classList.remove("has-visible-predecessor");
+  }
+
+  let visibleMetaCount = 0;
+  for (const item of $detailMetaItems) {
+    if (item.hidden) continue;
+    if (visibleMetaCount > 0) {
+      item.classList.add("has-visible-predecessor");
+    }
+    visibleMetaCount += 1;
+  }
+  if (visibleMetaCount > 0) {
+    $detailMetaRow.style.setProperty("--detail-meta-columns", String(visibleMetaCount));
+  } else {
+    $detailMetaRow.style.removeProperty("--detail-meta-columns");
+  }
+  $detailMetaRow.hidden = visibleMetaCount === 0;
+}
+
+function hasFestivalDistanceCoordinates(festival) {
+  const latitude = Number(festival?.lat);
+  const longitude = Number(festival?.lng);
+  return Number.isFinite(latitude) && Number.isFinite(longitude);
+}
+
+function shouldKeepSharedLocationWatch(map = activeMap) {
+  const detailNeedsDistance =
+    Boolean(selectedFestival) &&
+    !$detailSidebar.hidden &&
+    hasFestivalDistanceCoordinates(selectedFestival);
+  const mapTrackingEnabled = Boolean(map?.tracksUserLocation);
+  return detailNeedsDistance || mapTrackingEnabled;
+}
+
+function syncSharedLocationWatchLifecycle(map = activeMap) {
+  if (shouldKeepSharedLocationWatch(map)) return;
+  if (!isSharedUserLocationWatchActive()) return;
+  stopSharedUserLocationWatch();
+}
+
+async function renderDetailDistance(festival, renderVersion, options = {}) {
+  const { allowPrompt = false, retryCount = 0 } = options;
+  const festivalLatitude = Number(festival?.lat);
+  const festivalLongitude = Number(festival?.lng);
+  $detailMetaDistanceValue.textContent = "";
+  $detailMetaDistanceItem.hidden = true;
+
+  if (!Number.isFinite(festivalLatitude) || !Number.isFinite(festivalLongitude)) {
+    syncDetailMetaRowVisibility();
+    syncSharedLocationWatchLifecycle();
+    return;
+  }
+
+  const permissionState = await getGeolocationPermissionState();
+  if (renderVersion !== detailRenderVersion) return;
+  const effectivePermission = resolveEffectiveGeolocationPermission(permissionState);
+  const hasSessionGrant = getSessionLocationGrant();
+  if (
+    effectivePermission === "denied" ||
+    (effectivePermission === "prompt" && !hasSessionGrant)
+  ) {
+    syncDetailMetaRowVisibility();
+    syncSharedLocationWatchLifecycle();
+    return;
+  }
+
+  const handleSharedLocationWatchUpdate = () => {
+    refreshSelectedFestivalDistance(false);
+  };
+  await startSharedUserLocationWatch({
+    allowPrompt,
+    onLocationUpdate: handleSharedLocationWatchUpdate,
+    onPermissionDenied: handleSharedLocationWatchUpdate,
+  });
+  if (renderVersion !== detailRenderVersion) return;
+
+  const userLocation = await getCurrentUserLocation({ allowPrompt });
+  if (renderVersion !== detailRenderVersion) return;
+  if (!userLocation) {
+    syncDetailMetaRowVisibility();
+    const nextPermissionState = await getGeolocationPermissionState();
+    if (renderVersion !== detailRenderVersion) return;
+    const nextEffectivePermission =
+      resolveEffectiveGeolocationPermission(nextPermissionState);
+    const shouldRetry =
+      retryCount < 1 &&
+      (nextEffectivePermission === "granted" || getSessionLocationGrant());
+    if (shouldRetry) {
+      window.setTimeout(() => {
+        if (renderVersion !== detailRenderVersion) return;
+        const currentSelectedId = String(selectedFestival?.id ?? "");
+        const targetFestivalId = String(festival?.id ?? "");
+        if (!targetFestivalId || currentSelectedId !== targetFestivalId) return;
+        void renderDetailDistance(festival, renderVersion, {
+          allowPrompt,
+          retryCount: retryCount + 1,
+        });
+      }, DETAIL_DISTANCE_RETRY_DELAY_MS);
+    }
+    return;
+  }
+
+  const distanceMiles = calculateDistanceMiles(
+    userLocation.latitude,
+    userLocation.longitude,
+    festivalLatitude,
+    festivalLongitude,
+  );
+  const distanceLabel = formatDistanceMiles(distanceMiles);
+  if (distanceLabel) {
+    $detailMetaDistanceValue.textContent = distanceLabel;
+    $detailMetaDistanceItem.hidden = false;
+  } else {
+    $detailMetaDistanceValue.textContent = "";
+    $detailMetaDistanceItem.hidden = true;
+  }
+
+  syncDetailMetaRowVisibility();
+}
+
+function refreshSelectedFestivalDistance(allowPrompt = false) {
+  if (!selectedFestival || $detailSidebar.hidden) {
+    syncSharedLocationWatchLifecycle();
+    return;
+  }
+  void renderDetailDistance(selectedFestival, detailRenderVersion, { allowPrompt });
+}
+
 function checkImageAssetExists(url) {
   if (!url) return Promise.resolve(false);
   if (resourceAssetExistsCache.has(url)) return resourceAssetExistsCache.get(url);
@@ -3409,6 +3557,7 @@ function updateDetailPanel(f) {
     $detailMetaStatusValue.classList.remove("is-active", "is-discontinued");
     $detailMetaEstablishedValue.textContent = "";
     $detailMetaAttendanceValue.textContent = "";
+    $detailMetaDistanceValue.textContent = "";
     $detailLastUpdated.textContent = "";
     $detailLastUpdated.hidden = true;
     for (const item of $detailMetaItems) {
@@ -3423,6 +3572,7 @@ function updateDetailPanel(f) {
     setDetailEditNotice("", "default");
     syncDetailEditUi();
     syncMobileDetailSheetState(false);
+    syncSharedLocationWatchLifecycle();
     return;
   }
 
@@ -3474,22 +3624,9 @@ function updateDetailPanel(f) {
     $detailMetaAttendanceItem.hidden = true;
   }
 
-  for (const item of $detailMetaItems) {
-    const valueEl = item.querySelector(".detailMetaValue");
-    if (!valueEl) continue;
-    item.hidden = !String(valueEl.textContent ?? "").trim();
-    item.classList.remove("has-visible-predecessor");
-  }
-
-  let hasVisibleMetaItem = false;
-  for (const item of $detailMetaItems) {
-    if (item.hidden) continue;
-    if (hasVisibleMetaItem) {
-      item.classList.add("has-visible-predecessor");
-    }
-    hasVisibleMetaItem = true;
-  }
-  $detailMetaRow.hidden = $detailMetaItems.every((item) => item.hidden);
+  $detailMetaDistanceValue.textContent = "";
+  $detailMetaDistanceItem.hidden = true;
+  syncDetailMetaRowVisibility();
 
   const dateRange = formatDateRange(f);
   $detailDateValue.textContent = dateRange;
@@ -3528,11 +3665,18 @@ function updateDetailPanel(f) {
 
   const telValue = String(f.phone ?? "").replace(/[^\d+]/g, "");
   const callHref = telValue ? `tel:${telValue}` : null;
+  const emailValue = String(f.email ?? "").trim();
+  const emailHref = emailValue
+    ? /^mailto:/i.test(emailValue)
+      ? emailValue
+      : `mailto:${emailValue}`
+    : null;
   const directionsHref = buildDirectionsHref(f);
   const websiteHref = f.website || null;
 
   setDetailActionLink($detailActionCall, callHref, false, { allowTel: true });
   setDetailActionLink($detailActionDirections, directionsHref, true);
+  setDetailActionLink($detailActionEmail, emailHref, false, { allowMailto: true });
   setDetailActionLink($detailAddressOpenBtn, directionsHref, true);
   setDetailActionLink($detailActionWebsite, websiteHref, true);
 
@@ -3563,6 +3707,7 @@ function updateDetailPanel(f) {
   renderDetailWeather(f, renderVersion);
   renderDetailAppleMaps(f, renderVersion);
   renderDetailResources(f, renderVersion);
+  void renderDetailDistance(f, renderVersion);
   $detailSidebar.hidden = false;
   syncDetailEditUi();
   syncMobileDetailSheetState(true);
@@ -3674,13 +3819,30 @@ async function main() {
         map.showsUserLocation = true;
         map.tracksUserLocation = !map.tracksUserLocation;
       } catch (_) {}
+      if (map.tracksUserLocation) {
+        const handleSharedLocationWatchUpdate = () => {
+          refreshSelectedFestivalDistance(false);
+        };
+        void startSharedUserLocationWatch({
+          allowPrompt: true,
+          onLocationUpdate: handleSharedLocationWatchUpdate,
+          onPermissionDenied: handleSharedLocationWatchUpdate,
+        });
+      } else {
+        syncSharedLocationWatchLifecycle(map);
+      }
       syncMobileMapButtonState();
+      refreshSelectedFestivalDistance(Boolean(map.tracksUserLocation));
     });
   }
 
   syncMapChromeForViewport();
   activeMap = map;
   applyThemePreference();
+
+  window.addEventListener("pagehide", () => {
+    stopSharedUserLocationWatch();
+  });
 
   const allFestivals = await loadFestivals();
 

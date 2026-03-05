@@ -545,7 +545,7 @@ select {
   top: calc(10px + env(safe-area-inset-top, 0px));
   left: calc(382px + env(safe-area-inset-left, 0px));
   z-index: 19;
-  width: 348px;
+  width: 360px;
   max-height: calc(
     100dvh - 20px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)
   );
@@ -764,7 +764,7 @@ body.list-collapsed #detailSidebar {
 
 #detailActions {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
 }
 
@@ -839,7 +839,7 @@ body.list-collapsed #detailSidebar {
 
 #detailMetaRow {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--detail-meta-columns, 1), minmax(0, 1fr));
   align-items: stretch;
   margin: 0;
   border-top: 1px solid var(--row-sep);
