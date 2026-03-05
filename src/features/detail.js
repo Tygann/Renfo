@@ -29,7 +29,13 @@ function sanitizeNavigationHref(
   return null;
 }
 
-function setDetailActionLink(el, href, openInNewTab = false, hrefOptions = {}) {
+function setDetailActionLink(
+  el,
+  href,
+  openInNewTab = false,
+  hrefOptions = {},
+  { hideWhenUnavailable = false } = {},
+) {
   if (!el) return;
   const safeHref = sanitizeNavigationHref(href, hrefOptions);
 
@@ -39,9 +45,15 @@ function setDetailActionLink(el, href, openInNewTab = false, hrefOptions = {}) {
     el.removeAttribute("rel");
     el.setAttribute("aria-disabled", "true");
     el.classList.add("is-disabled");
+    if (hideWhenUnavailable) {
+      el.hidden = true;
+    }
     return;
   }
 
+  if (hideWhenUnavailable) {
+    el.hidden = false;
+  }
   el.href = safeHref;
   el.removeAttribute("aria-disabled");
   el.classList.remove("is-disabled");

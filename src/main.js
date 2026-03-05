@@ -338,10 +338,17 @@ const $detailSocials = document.getElementById("detailSocials");
 const $detailLastUpdated = document.getElementById("detailLastUpdated");
 const $detailDescriptionCard = document.getElementById("detailDescriptionCard");
 const $detailDesc = document.getElementById("detailDesc");
+const $detailActions = document.getElementById("detailActions");
 const $detailActionCall = document.getElementById("detailActionCall");
 const $detailActionDirections = document.getElementById("detailActionDirections");
 const $detailActionEmail = document.getElementById("detailActionEmail");
 const $detailActionWebsite = document.getElementById("detailActionWebsite");
+const $detailActionButtons = [
+  $detailActionDirections,
+  $detailActionCall,
+  $detailActionEmail,
+  $detailActionWebsite,
+];
 const $detailDateValue = document.getElementById("detailDateValue");
 const $detailTimeValue = document.getElementById("detailTimeValue");
 const $detailWeatherCard = document.getElementById("detailWeatherCard");
@@ -3356,6 +3363,25 @@ function syncDetailMetaRowVisibility() {
   $detailMetaRow.hidden = visibleMetaCount === 0;
 }
 
+function syncDetailActionsVisibility() {
+  if (!$detailActions) return;
+
+  let visibleActionCount = 0;
+  for (const action of $detailActionButtons) {
+    if (!action || action.hidden) continue;
+    visibleActionCount += 1;
+  }
+
+  if (visibleActionCount < 1) {
+    $detailActions.hidden = true;
+    $detailActions.style.removeProperty("--detail-action-columns");
+    return;
+  }
+
+  $detailActions.hidden = false;
+  $detailActions.style.setProperty("--detail-action-columns", String(visibleActionCount));
+}
+
 function hasFestivalDistanceCoordinates(festival) {
   const latitude = Number(festival?.lat);
   const longitude = Number(festival?.lng);
@@ -3674,11 +3700,36 @@ function updateDetailPanel(f) {
   const directionsHref = buildDirectionsHref(f);
   const websiteHref = f.website || null;
 
-  setDetailActionLink($detailActionCall, callHref, false, { allowTel: true });
-  setDetailActionLink($detailActionDirections, directionsHref, true);
-  setDetailActionLink($detailActionEmail, emailHref, false, { allowMailto: true });
+  setDetailActionLink(
+    $detailActionCall,
+    callHref,
+    false,
+    { allowTel: true },
+    { hideWhenUnavailable: true },
+  );
+  setDetailActionLink(
+    $detailActionDirections,
+    directionsHref,
+    true,
+    {},
+    { hideWhenUnavailable: true },
+  );
+  setDetailActionLink(
+    $detailActionEmail,
+    emailHref,
+    false,
+    { allowMailto: true },
+    { hideWhenUnavailable: true },
+  );
   setDetailActionLink($detailAddressOpenBtn, directionsHref, true);
-  setDetailActionLink($detailActionWebsite, websiteHref, true);
+  setDetailActionLink(
+    $detailActionWebsite,
+    websiteHref,
+    true,
+    {},
+    { hideWhenUnavailable: true },
+  );
+  syncDetailActionsVisibility();
 
   const socials = getSocialEntries(f);
   $detailSocials.innerHTML = "";

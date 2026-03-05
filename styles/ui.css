@@ -764,8 +764,12 @@ body.list-collapsed #detailSidebar {
 
 #detailActions {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(var(--detail-action-columns, 4), minmax(0, 1fr));
+  gap: 8px;
+}
+
+#detailActions[hidden] {
+  display: none !important;
 }
 
 .detailAction {
@@ -783,6 +787,10 @@ body.list-collapsed #detailSidebar {
   min-height: 48px;
   backdrop-filter: blur(7px);
   -webkit-backdrop-filter: blur(7px);
+}
+
+.detailAction[hidden] {
+  display: none !important;
 }
 
 .detailAction:hover {
@@ -808,27 +816,6 @@ body.list-collapsed #detailSidebar {
   stroke: currentColor;
   stroke-linecap: round;
   stroke-linejoin: round;
-}
-
-#detailActionCall .detailActionIcon svg {
-  fill: currentColor;
-}
-
-#detailActionDirections .detailActionIcon svg {
-  fill: currentColor;
-}
-
-#detailActionWebsite .detailActionIcon svg {
-  fill: none;
-  stroke: none;
-}
-
-#detailActionWebsite .detailActionIcon svg circle {
-  fill: currentColor;
-}
-
-#detailActionWebsite .detailActionIcon svg path {
-  fill: var(--icon-cutout-fill);
 }
 
 .detailActionLabel {
