@@ -159,17 +159,6 @@ begin
 end;
 $$;
 
-drop trigger if exists profiles_set_modified on public.profiles;
-create trigger profiles_set_modified
-before update on public.profiles
-for each row execute function public.set_profile_modified();
-
-drop trigger if exists festival_edit_submissions_set_updated_at
-  on public.festival_edit_submissions;
-create trigger festival_edit_submissions_set_updated_at
-before update on public.festival_edit_submissions
-for each row execute function public.set_festival_edit_submission_updated_at();
-
 create or replace function public.has_role(required_role text)
 returns boolean
 language sql
@@ -184,6 +173,124 @@ as $$
       and lower(trim(coalesce(p.role, ''))) = lower(trim(required_role))
   );
 $$;
+
+do $$
+begin
+  if exists (
+    select 1
+    from public.profiles
+    where lower(trim(coalesce(role, ''))) not in ('user', 'editor', 'admin')
+  ) then
+    raise exception
+      'Cannot enforce profile role constraints because unexpected role values exist.';
+  end if;
+end
+$$;
+
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_constraint c
+    join pg_class t on t.oid = c.conrelid
+    join pg_namespace n on n.oid = t.relnamespace
+    where c.conname = 'profiles_role_allowed_chk'
+      and t.relname = 'profiles'
+      and n.nspname = 'public'
+  ) then
+    alter table public.profiles
+      add constraint profiles_role_allowed_chk
+      check (lower(trim(coalesce(role, ''))) in ('user', 'editor', 'admin'));
+  end if;
+end
+$$;
+
+create or replace function public.guard_profile_role_update()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if new.id is distinct from old.id then
+    raise exception 'Profile id cannot be changed.';
+  end if;
+
+  if
+    new.role is distinct from old.role
+    and auth.role() <> 'service_role'
+    and not public.has_role('admin')
+  then
+    raise exception 'Only admins can change profile roles.';
+  end if;
+
+  return new;
+end;
+$$;
+
+create or replace function public.guard_festival_edit_submission_update()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if
+    auth.role() = 'service_role'
+    or public.has_role('editor')
+    or public.has_role('admin')
+  then
+    return new;
+  end if;
+
+  if old.submitted_by <> auth.uid() then
+    raise exception 'Only the submission owner can modify this row.';
+  end if;
+
+  if old.status <> 'pending' then
+    raise exception 'Only pending submissions can be withdrawn.';
+  end if;
+
+  if new.status <> 'withdrawn' then
+    raise exception 'Pending submissions can only be changed to withdrawn.';
+  end if;
+
+  if
+    new.festival_id is distinct from old.festival_id
+    or new.submitted_by is distinct from old.submitted_by
+    or new.proposed_changes is distinct from old.proposed_changes
+    or new.submission_notes is distinct from old.submission_notes
+    or new.review_notes is distinct from old.review_notes
+    or new.reviewed_by is distinct from old.reviewed_by
+    or new.reviewed_at is distinct from old.reviewed_at
+    or new.created_at is distinct from old.created_at
+  then
+    raise exception 'Only submission status can be changed when withdrawing.';
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists profiles_set_modified on public.profiles;
+create trigger profiles_set_modified
+before update on public.profiles
+for each row execute function public.set_profile_modified();
+
+drop trigger if exists profiles_guard_role_update on public.profiles;
+create trigger profiles_guard_role_update
+before update on public.profiles
+for each row execute function public.guard_profile_role_update();
+
+drop trigger if exists festival_edit_submissions_set_updated_at
+  on public.festival_edit_submissions;
+create trigger festival_edit_submissions_set_updated_at
+before update on public.festival_edit_submissions
+for each row execute function public.set_festival_edit_submission_updated_at();
+
+drop trigger if exists festival_edit_submissions_guard_update
+  on public.festival_edit_submissions;
+create trigger festival_edit_submissions_guard_update
+before update on public.festival_edit_submissions
+for each row execute function public.guard_festival_edit_submission_update();
 
 alter table public.profiles enable row level security;
 alter table public.festival_edit_submissions enable row level security;
@@ -204,7 +311,10 @@ create policy "profiles_insert_own"
 on public.profiles
 for insert
 to authenticated
-with check (id = auth.uid());
+with check (
+  id = auth.uid()
+  and lower(trim(coalesce(role, 'user'))) = 'user'
+);
 
 drop policy if exists "profiles_update_own_or_admin" on public.profiles;
 create policy "profiles_update_own_or_admin"
@@ -252,7 +362,7 @@ using (
 )
 with check (
   submitted_by = auth.uid()
-  and status in ('pending', 'withdrawn')
+  and status = 'withdrawn'
 );
 
 drop policy if exists "festival_revisions_read_reviewer" on public.festival_revision_log;

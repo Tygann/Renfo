@@ -32,6 +32,21 @@ import {
   updateCurrentProfile,
 } from "./lib/auth.js";
 import { getWeatherForecast } from "./lib/weather.js";
+import { normalizeRole, isReviewerRole, formatAuthError } from "./features/auth.js";
+import {
+  sanitizeNavigationHref,
+  setDetailActionLink,
+  setDetailOptionAction,
+} from "./features/detail.js";
+import {
+  formatReviewFieldLabel,
+  formatReviewFieldValue,
+  formatReviewTimestamp,
+  formatSubmissionStatusLabel,
+  normalizeSubmissionsFilter,
+  getOrderedReviewEntries,
+} from "./features/review.js";
+import { makeFestivalMarker } from "./features/map.js";
 
 /** @typedef {import("./types.js").Festival} Festival */
 
@@ -826,33 +841,6 @@ const DETAIL_EDIT_FIELDS = [
   },
 ];
 
-const REVIEW_FIELD_ORDER = [
-  "phone",
-  "email",
-  "website",
-  "dateBegin",
-  "dateEnd",
-  "timeBegin",
-  "timeEnd",
-  "attendance",
-  "established",
-  "status",
-  "address",
-  "city",
-  "state",
-  "zip",
-  "tickets",
-  "lostAndFound",
-  "facebook",
-  "instagram",
-  "x",
-  "youtube",
-  "description",
-];
-const REVIEW_FIELD_ORDER_INDEX = new Map(
-  REVIEW_FIELD_ORDER.map((fieldName, index) => [fieldName, index]),
-);
-
 function getSelectLabel(selectEl) {
   return selectEl.options[selectEl.selectedIndex]?.textContent ?? "";
 }
@@ -1401,81 +1389,6 @@ async function submitFestivalEdit(payload) {
   return parsed;
 }
 
-function normalizeRole(value) {
-  return String(value ?? "")
-    .trim()
-    .toLowerCase();
-}
-
-function isReviewerRole(role) {
-  const normalized = normalizeRole(role);
-  return normalized === "editor" || normalized === "admin";
-}
-
-function formatReviewFieldLabel(fieldName) {
-  const labels = {
-    dateBegin: "Start Date",
-    dateEnd: "End Date",
-    timeBegin: "Start Time",
-    timeEnd: "End Time",
-    website: "Website",
-    tickets: "Tickets",
-    email: "Email",
-    phone: "Phone",
-    lostAndFound: "Lost & Found",
-    description: "Description",
-    stateName: "State Name",
-    placeId: "Apple Place ID",
-  };
-  return labels[fieldName] ?? fieldName;
-}
-
-function formatReviewFieldValue(value) {
-  if (value == null || value === "") return "Not provided";
-  if (typeof value === "boolean") return value ? "Yes" : "No";
-  return String(value);
-}
-
-function formatReviewTimestamp(value) {
-  const parsed = new Date(String(value ?? ""));
-  if (!Number.isFinite(parsed.getTime())) return "Unknown time";
-  return parsed.toLocaleString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
-}
-
-function formatSubmissionStatusLabel(status) {
-  const normalized = String(status ?? "").trim().toLowerCase();
-  if (!normalized) return "Unknown";
-  return normalized.charAt(0).toUpperCase() + normalized.slice(1);
-}
-
-function normalizeSubmissionsFilter(value) {
-  const normalized = String(value ?? "").trim().toLowerCase();
-  return normalized === "pending" ||
-    normalized === "approved" ||
-    normalized === "rejected"
-    ? normalized
-    : "all";
-}
-
-function getOrderedReviewEntries(proposedChanges) {
-  return Object.entries(proposedChanges ?? {}).sort(([fieldA], [fieldB]) => {
-    const indexA = REVIEW_FIELD_ORDER_INDEX.get(fieldA);
-    const indexB = REVIEW_FIELD_ORDER_INDEX.get(fieldB);
-
-    if (indexA != null && indexB != null) return indexA - indexB;
-    if (indexA != null) return -1;
-    if (indexB != null) return 1;
-
-    return fieldA.localeCompare(fieldB);
-  });
-}
-
 function isReviewViewOpen() {
   return Boolean(isAuthModalOpen() && settingsRoute === "review");
 }
@@ -1717,7 +1630,7 @@ function renderReviewList(submissions) {
       }
       <div class="reviewCardActions">
         <textarea
-          aria-label="Review notes for ${festivalName}"
+          aria-label="Review notes for ${escapeHtml(festivalName)}"
           maxlength="2000"
           placeholder="Reviewer notes (optional)"
         ></textarea>
@@ -2176,20 +2089,6 @@ function closeAuthModal(options = {}) {
   if (restoreFocus) $accountOpenBtn?.focus();
 }
 
-function formatAuthError(error) {
-  const raw = String(error?.message ?? "Authentication failed.").trim();
-  if (/invalid login credentials/i.test(raw)) {
-    return "Invalid email or password.";
-  }
-  if (/email not confirmed/i.test(raw)) {
-    return "Check your email and confirm your account before signing in.";
-  }
-  if (/user already registered/i.test(raw)) {
-    return "That email already has an account. Try signing in instead.";
-  }
-  return raw;
-}
-
 async function initializeAuth() {
   setAuthMode("signIn");
   syncAuthUi();
@@ -2623,7 +2522,7 @@ $detailMoreBtn?.addEventListener("click", (event) => {
 $detailOptionsMenu?.addEventListener("click", (event) => event.stopPropagation());
 $detailAppleOpenBtn?.addEventListener("click", () => {
   closeDetailOptionsMenu();
-  const href = String($detailAppleOpenBtn.dataset.href ?? "").trim();
+  const href = sanitizeNavigationHref($detailAppleOpenBtn.dataset.href);
   if (!href) return;
   const openInNewTab = $detailAppleOpenBtn.dataset.openInNewTab !== "false";
   if (openInNewTab) {
@@ -3061,47 +2960,6 @@ function renderListGrouped(items, groupMode, onSelect) {
   }
 
   refreshLucideIcons();
-}
-
-function setDetailActionLink(el, href, openInNewTab = false) {
-  if (!el) return;
-
-  if (!href) {
-    el.removeAttribute("href");
-    el.removeAttribute("target");
-    el.removeAttribute("rel");
-    el.setAttribute("aria-disabled", "true");
-    el.classList.add("is-disabled");
-    return;
-  }
-
-  el.href = href;
-  el.removeAttribute("aria-disabled");
-  el.classList.remove("is-disabled");
-  if (openInNewTab) {
-    el.target = "_blank";
-    el.rel = "noopener noreferrer";
-  } else {
-    el.removeAttribute("target");
-    el.removeAttribute("rel");
-  }
-}
-
-function setDetailOptionAction(el, href, openInNewTab = false) {
-  if (!el) return;
-  const normalizedHref = String(href ?? "").trim();
-  if (!normalizedHref) {
-    delete el.dataset.href;
-    delete el.dataset.openInNewTab;
-    el.setAttribute("aria-disabled", "true");
-    el.classList.add("is-disabled");
-    return;
-  }
-
-  el.dataset.href = normalizedHref;
-  el.dataset.openInNewTab = openInNewTab ? "true" : "false";
-  el.removeAttribute("aria-disabled");
-  el.classList.remove("is-disabled");
 }
 
 function triggerThemeSelectPicker() {
@@ -3724,17 +3582,35 @@ async function renderDetailResources(f, renderVersion) {
   for (let i = 0; i < resourceEntries.length; i++) {
     if (!exists[i]) continue;
     const resource = resourceEntries[i];
+    const safeHref = sanitizeNavigationHref(resource.href, {
+      allowMailto: true,
+      allowTel: true,
+    });
+    if (!safeHref) continue;
+
     const link = document.createElement("a");
     link.className = "detailResourceBtn";
-    link.href = resource.href;
-    link.target = "_blank";
-    link.rel = "noopener noreferrer";
+    link.href = safeHref;
+    if (/^https?:/i.test(safeHref)) {
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+    }
     link.setAttribute("aria-label", resource.label);
-    link.innerHTML = `
-      <span class="detailResourceIcon">${getResourceIconSvg(resource.type)}</span>
-      <span class="detailResourceLabel">${resource.label}</span>
-      <span class="detailResourceChevron" aria-hidden="true">${getLucideIconMarkup("chevron-right")}</span>
-    `;
+
+    const icon = document.createElement("span");
+    icon.className = "detailResourceIcon";
+    icon.innerHTML = getResourceIconSvg(resource.type);
+
+    const label = document.createElement("span");
+    label.className = "detailResourceLabel";
+    label.textContent = resource.label;
+
+    const chevron = document.createElement("span");
+    chevron.className = "detailResourceChevron";
+    chevron.setAttribute("aria-hidden", "true");
+    chevron.innerHTML = getLucideIconMarkup("chevron-right");
+
+    link.append(icon, label, chevron);
     $detailResources.appendChild(link);
   }
 
@@ -3884,7 +3760,7 @@ function updateDetailPanel(f) {
   const directionsHref = buildDirectionsHref(f);
   const websiteHref = f.website || null;
 
-  setDetailActionLink($detailActionCall, callHref, false);
+  setDetailActionLink($detailActionCall, callHref, false, { allowTel: true });
   setDetailActionLink($detailActionDirections, directionsHref, true);
   setDetailActionLink($detailAddressOpenBtn, directionsHref, true);
   setDetailActionLink($detailActionWebsite, websiteHref, true);
@@ -3920,39 +3796,6 @@ function updateDetailPanel(f) {
   syncDetailEditUi();
   syncMobileDetailSheetState(true);
   queueDetailHeaderTitleSync();
-}
-
-// ---------- Map ----------
-function makeMarker(f) {
-  const coord = new mapkit.Coordinate(f.lat, f.lng);
-  const statusText = String(f?.status ?? "")
-    .trim()
-    .toLowerCase();
-  const isActiveFestival = statusText === "active";
-  const crownGlyphImage = {
-    1: "/assets/images/crown.png",
-    2: "/assets/images/crown.png",
-    3: "/assets/images/crown.png",
-  };
-
-  const marker = new mapkit.MarkerAnnotation(coord, {
-    title: f.name,
-    subtitle: f.subtitle,
-    glyphImage: crownGlyphImage,
-    selectedGlyphImage: crownGlyphImage,
-    ...(isActiveFestival
-      ? {
-          color: "#34c759",
-          selectedColor: "#34c759",
-        }
-      : {}),
-  });
-
-  // clustering
-  marker.clusteringIdentifier = "festival";
-
-  marker.data = f;
-  return marker;
 }
 
 // ---------- Main ----------
@@ -4074,7 +3917,9 @@ async function main() {
   const allFestivals = await loadFestivals();
 
   // Create annotations + lookup
-  const annotations = allFestivals.map(makeMarker);
+  const annotations = allFestivals.map((festival) =>
+    makeFestivalMarker(mapkit, festival),
+  );
   const byId = new Map();
   for (const a of annotations) {
     if (a?.data?.id != null) byId.set(String(a.data.id), a);
@@ -4209,6 +4054,17 @@ async function main() {
     }
   }
 
+  let searchRerenderTimer = null;
+  function scheduleSearchRerender() {
+    if (searchRerenderTimer != null) {
+      window.clearTimeout(searchRerenderTimer);
+    }
+    searchRerenderTimer = window.setTimeout(() => {
+      searchRerenderTimer = null;
+      rerender();
+    }, 80);
+  }
+
   // Initial render
   rerender();
   syncOptionsMenuState();
@@ -4219,7 +4075,7 @@ async function main() {
   // Controls
   $search.addEventListener("input", () => {
     updateSearchClearVisibility();
-    rerender();
+    scheduleSearchRerender();
   });
   $group.addEventListener("change", () => {
     writeStoredSetting(SETTINGS_STORAGE_KEYS.group, $group.value);
@@ -4247,5 +4103,10 @@ async function main() {
 
 main().catch((err) => {
   console.error(err);
-  document.body.innerHTML = `<pre style="padding:16px;white-space:pre-wrap">Error:\n${err?.message || err}</pre>`;
+  document.body.replaceChildren();
+  const pre = document.createElement("pre");
+  pre.style.padding = "16px";
+  pre.style.whiteSpace = "pre-wrap";
+  pre.textContent = `Error:\n${String(err?.message ?? err)}`;
+  document.body.appendChild(pre);
 });

@@ -619,6 +619,33 @@ function normalizeFestivalEditableString(value, maxLength = 2000) {
   return normalized.slice(0, maxLength);
 }
 
+function hasExplicitUriScheme(value) {
+  return /^[a-z][a-z0-9+.-]*:/i.test(String(value ?? "").trim());
+}
+
+function normalizeFestivalLinkLikeValue(value, options = {}) {
+  const { allowMailto = false, allowTel = false } = options;
+  const normalized = normalizeFestivalEditableString(value);
+  if (normalized == null) return null;
+
+  if (!hasExplicitUriScheme(normalized)) {
+    return normalized;
+  }
+
+  const lowered = normalized.toLowerCase();
+  if (lowered.startsWith("http://") || lowered.startsWith("https://")) {
+    return normalized;
+  }
+  if (allowMailto && lowered.startsWith("mailto:")) {
+    return normalized;
+  }
+  if (allowTel && lowered.startsWith("tel:")) {
+    return normalized;
+  }
+
+  return null;
+}
+
 function normalizeFestivalDate(value) {
   if (value == null) return null;
   const normalized = String(value).trim();
@@ -690,23 +717,39 @@ function canonicalizeEditableFieldName(key) {
   return normalized;
 }
 
+function normalizeSubmissionId(value) {
+  const normalized = String(value ?? "").trim().toLowerCase();
+  if (!normalized) return null;
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(
+    normalized,
+  )
+    ? normalized
+    : null;
+}
+
 function normalizeEditableFieldValue(key, value) {
   switch (key) {
     case "address":
     case "city":
     case "description":
-    case "facebook":
-    case "instagram":
-    case "lostAndFound":
     case "phone":
     case "placeId":
     case "state":
     case "stateName":
-    case "tickets":
+      return normalizeFestivalEditableString(value);
     case "website":
+      return normalizeFestivalLinkLikeValue(value);
+    case "tickets":
+    case "lostAndFound":
+      return normalizeFestivalLinkLikeValue(value, {
+        allowMailto: true,
+        allowTel: true,
+      });
+    case "facebook":
+    case "instagram":
     case "x":
     case "youtube":
-      return normalizeFestivalEditableString(value);
+      return normalizeFestivalLinkLikeValue(value);
     case "dateBegin":
     case "dateEnd":
       return normalizeFestivalDate(value);
@@ -1730,6 +1773,11 @@ async function handleAdminFestivalEditReviewRequest(
     return jsonResponse(404, { error: "not_found" }, corsHeaders);
   }
 
+  const normalizedSubmissionId = normalizeSubmissionId(submissionId);
+  if (!normalizedSubmissionId) {
+    return jsonResponse(400, { error: "invalid_submission_id" }, corsHeaders);
+  }
+
   const body = (await readJsonBody(request)) ?? {};
   const reviewNotes = sanitizeReviewNotes(body.reviewNotes);
 
@@ -1737,7 +1785,10 @@ async function handleAdminFestivalEditReviewRequest(
     const reviewer = await requireReviewer(request, env, corsHeaders);
     if (reviewer.errorResponse) return reviewer.errorResponse;
 
-    const submission = await fetchFestivalEditSubmissionById(env, submissionId);
+    const submission = await fetchFestivalEditSubmissionById(
+      env,
+      normalizedSubmissionId,
+    );
     if (!submission) {
       return jsonResponse(
         404,
@@ -1757,7 +1808,7 @@ async function handleAdminFestivalEditReviewRequest(
     if (normalizedDecision === "reject") {
       const rejectedSubmission = await updateFestivalEditSubmissionReview(
         env,
-        submissionId,
+        normalizedSubmissionId,
         {
           status: "rejected",
           review_notes: reviewNotes,
@@ -1772,7 +1823,16 @@ async function handleAdminFestivalEditReviewRequest(
       );
     }
 
-    const festival = await fetchFestivalRecordById(env, submission.festival_id);
+    const festivalId = normalizeFestivalId(submission?.festival_id);
+    if (festivalId == null) {
+      return jsonResponse(
+        400,
+        { error: "submission_festival_id_invalid" },
+        corsHeaders,
+      );
+    }
+
+    const festival = await fetchFestivalRecordById(env, festivalId);
     if (!festival) {
       return jsonResponse(
         404,
@@ -1781,16 +1841,31 @@ async function handleAdminFestivalEditReviewRequest(
       );
     }
 
-    const proposedChanges =
+    const rawProposedChanges =
       submission.proposed_changes &&
       typeof submission.proposed_changes === "object" &&
       !Array.isArray(submission.proposed_changes)
         ? submission.proposed_changes
         : null;
-    if (!proposedChanges || Object.keys(proposedChanges).length === 0) {
+    if (!rawProposedChanges || Object.keys(rawProposedChanges).length === 0) {
       return jsonResponse(
         400,
         { error: "empty_proposed_changes" },
+        corsHeaders,
+      );
+    }
+
+    const {
+      value: proposedChanges,
+      error: proposedChangesError,
+    } = sanitizeProposedChanges(rawProposedChanges);
+    if (proposedChangesError) {
+      return jsonResponse(
+        409,
+        {
+          error: "submission_payload_invalid",
+          message: proposedChangesError,
+        },
         corsHeaders,
       );
     }
@@ -1802,12 +1877,12 @@ async function handleAdminFestivalEditReviewRequest(
 
     await applyFestivalUpdate(
       env,
-      submission.festival_id,
+      festivalId,
       mapProposedChangesToFestivalUpdate(proposedChanges),
     );
 
     await insertFestivalRevisionLog(env, {
-      festival_id: submission.festival_id,
+      festival_id: festivalId,
       submission_id: submission.id,
       changed_by: reviewer.user.id,
       previous_values: previousValues,
@@ -1816,7 +1891,7 @@ async function handleAdminFestivalEditReviewRequest(
 
     const approvedSubmission = await updateFestivalEditSubmissionReview(
       env,
-      submissionId,
+      normalizedSubmissionId,
       {
         status: "approved",
         review_notes: reviewNotes,
