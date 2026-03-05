@@ -131,7 +131,8 @@
     margin-left: 0;
   }
 
-  #optionsMenu {
+  #optionsMenu,
+  #detailOptionsMenu {
     width: min(212px, calc(100% - 20px));
     padding: 6px;
     border-radius: 22px;

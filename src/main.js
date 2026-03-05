@@ -190,12 +190,14 @@ async function loadFestivals() {
     });
 }
 
-// Persisted UI preferences for grouping/sorting and optional list indicators.
+// Persisted UI preferences for grouping/sorting and list visibility indicators.
 let showStatusIndicators = false;
+let hideDiscontinuedFestivals = false;
 const SETTINGS_STORAGE_KEYS = {
   group: "renfo.group",
   sort: "renfo.sort",
   showStatusIndicators: "renfo.showStatusIndicators",
+  hideDiscontinuedFestivals: "renfo.hideDiscontinuedFestivals",
   showUpcomingDaysInListLegacy: "renfo.showUpcomingDaysInList",
   theme: "renfo.theme",
   mapStyle: "renfo.mapStyle",
@@ -227,6 +229,14 @@ function normalizeMapStylePreference(value) {
     .trim()
     .toLowerCase();
   return normalized === "hybrid" || normalized === "satellite" ? normalized : "standard";
+}
+
+/**
+ * @param {Festival} festival
+ */
+function isFestivalDiscontinued(festival) {
+  if (festival?.discontinued === true) return true;
+  return normalize(festival?.status).trim() === "discontinued";
 }
 
 function getEffectiveTheme() {
@@ -298,6 +308,9 @@ const $groupChoices = document.getElementById("groupChoices");
 const $sortChoices = document.getElementById("sortChoices");
 const $groupSummary = document.getElementById("groupSummary");
 const $sortSummary = document.getElementById("sortSummary");
+const $discontinuedToggleRow = document.getElementById("discontinuedToggleRow");
+const $discontinuedToggleIcon = document.getElementById("discontinuedToggleIcon");
+const $discontinuedToggleTitle = document.getElementById("discontinuedToggleTitle");
 const $daysUntilToggleRow = document.getElementById("daysUntilToggleRow");
 const $daysUntilToggleIcon = document.getElementById("daysUntilToggleIcon");
 const $daysUntilToggleTitle = document.getElementById("daysUntilToggleTitle");
@@ -726,12 +739,14 @@ function queueDetailHeaderTitleSync() {
 function syncOptionsMenuState() {
   $groupSummary.textContent = getSelectLabel($group);
   $sortSummary.textContent = getSelectLabel($sort);
+  $discontinuedToggleTitle.textContent = hideDiscontinuedFestivals
+    ? "Show Discontinued"
+    : "Hide Discontinued";
+  $discontinuedToggleIcon.innerHTML = getLucideIconMarkup("circle-off");
   $daysUntilToggleTitle.textContent = showStatusIndicators
-    ? "Hide Indicator"
-    : "Show Indicator";
-  $daysUntilToggleIcon.innerHTML = getLucideIconMarkup(
-    showStatusIndicators ? "eye-off" : "eye",
-  );
+    ? "Hide Status Badges"
+    : "Show Status Badges";
+  $daysUntilToggleIcon.innerHTML = getLucideIconMarkup("badge-info");
   refreshLucideIcons();
 
   for (const button of $groupChoiceButtons) {
@@ -1978,6 +1993,13 @@ function applyStoredUiSettings() {
   }
   if (storedShowStatusIndicators == null && storedLegacyShowIndicators != null) {
     writeStoredSetting(SETTINGS_STORAGE_KEYS.showStatusIndicators, showStatusIndicators);
+  }
+
+  const storedHideDiscontinuedFestivals = readStoredSetting(
+    SETTINGS_STORAGE_KEYS.hideDiscontinuedFestivals,
+  );
+  if (storedHideDiscontinuedFestivals != null) {
+    hideDiscontinuedFestivals = storedHideDiscontinuedFestivals === "true";
   }
 
   themePreference = normalizeThemePreference(
@@ -3905,12 +3927,24 @@ async function main() {
   for (const a of annotations) {
     if (a?.data?.id != null) byId.set(String(a.data.id), a);
   }
-
-  map.addAnnotations(annotations);
-  map.showItems(annotations, {
-    animate: false,
-    padding: getMapPadding(60, 60, 60, 60),
-  });
+  const visibleAnnotations = hideDiscontinuedFestivals
+    ? annotations.filter((annotation) => !isFestivalDiscontinued(annotation?.data))
+    : annotations;
+  let visibleMapFestivalIds = new Set(
+    visibleAnnotations
+      .map((annotation) => String(annotation?.data?.id ?? ""))
+      .filter(Boolean),
+  );
+  if (visibleAnnotations.length > 0) {
+    map.addAnnotations(visibleAnnotations);
+  }
+  const initialMapItems = visibleAnnotations.length > 0 ? visibleAnnotations : annotations;
+  if (initialMapItems.length > 0) {
+    map.showItems(initialMapItems, {
+      animate: false,
+      padding: getMapPadding(60, 60, 60, 60),
+    });
+  }
 
   let selectedAnnotation = null;
   let pendingMapSelectionTimer = null;
@@ -3933,6 +3967,57 @@ async function main() {
       } catch (_) {}
     }
     selectedAnnotation = null;
+  }
+
+  function syncVisibleMapAnnotations() {
+    const toAdd = [];
+    const toRemove = [];
+    const nextVisibleMapFestivalIds = new Set();
+
+    for (const annotation of annotations) {
+      const festivalId = String(annotation?.data?.id ?? "");
+      if (!festivalId) continue;
+
+      const shouldShow =
+        !hideDiscontinuedFestivals || !isFestivalDiscontinued(annotation.data);
+      if (shouldShow) {
+        nextVisibleMapFestivalIds.add(festivalId);
+        if (!visibleMapFestivalIds.has(festivalId)) {
+          toAdd.push(annotation);
+        }
+        continue;
+      }
+
+      if (visibleMapFestivalIds.has(festivalId)) {
+        toRemove.push(annotation);
+      }
+    }
+
+    if (toRemove.length > 0) {
+      if (selectedAnnotation && toRemove.includes(selectedAnnotation)) {
+        try {
+          map.deselectAnnotation(selectedAnnotation);
+        } catch (_) {}
+        selectedAnnotation = null;
+      }
+      map.removeAnnotations(toRemove);
+    }
+
+    if (toAdd.length > 0) {
+      map.addAnnotations(toAdd);
+    }
+
+    visibleMapFestivalIds = nextVisibleMapFestivalIds;
+
+    if (
+      selectedFestivalId != null &&
+      !visibleMapFestivalIds.has(String(selectedFestivalId))
+    ) {
+      clearFestivalSelection();
+      return true;
+    }
+
+    return false;
   }
 
   function selectFestival(f, options = {}) {
@@ -4013,10 +4098,13 @@ async function main() {
     const q = normalize($search.value).trim();
     const groupMode = $group.value;
     const sortMode = $sort.value;
+    const visibleFestivals = hideDiscontinuedFestivals
+      ? allFestivals.filter((festival) => !isFestivalDiscontinued(festival))
+      : allFestivals;
 
     const filtered = !q
-      ? allFestivals
-      : allFestivals.filter((f) => {
+      ? visibleFestivals
+      : visibleFestivals.filter((f) => {
           const hay =
             `${f.name ?? ""} ${f.city ?? ""} ${f.state ?? ""} ${f.stateName ?? ""} ${f.status ?? ""}`.toLowerCase();
           return hay.includes(q);
@@ -4028,6 +4116,7 @@ async function main() {
   }
 
   function rerender() {
+    if (syncVisibleMapAnnotations()) return;
     const { items, groupMode } = getFilteredAndSorted();
     renderListGrouped(items, groupMode, focusFestival);
     if (isMobileViewport()) {
@@ -4067,6 +4156,16 @@ async function main() {
   });
   $sort.addEventListener("change", () => {
     writeStoredSetting(SETTINGS_STORAGE_KEYS.sort, $sort.value);
+    syncOptionsMenuState();
+    closeOptionsMenu();
+    rerender();
+  });
+  $discontinuedToggleRow.addEventListener("click", () => {
+    hideDiscontinuedFestivals = !hideDiscontinuedFestivals;
+    writeStoredSetting(
+      SETTINGS_STORAGE_KEYS.hideDiscontinuedFestivals,
+      hideDiscontinuedFestivals,
+    );
     syncOptionsMenuState();
     closeOptionsMenu();
     rerender();

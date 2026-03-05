@@ -169,12 +169,8 @@
   height: 44px;
 }
 
-#optionsMenu {
-  position: absolute;
-  top: 56px;
-  right: 14px;
-  z-index: 40;
-  width: min(212px, calc(100% - 28px));
+#optionsMenu,
+#detailOptionsMenu {
   padding: 8px 8px 10px 8px;
   border-radius: 24px;
   border: 0;
@@ -186,7 +182,16 @@
   transform-origin: top right;
 }
 
-#optionsMenu[hidden] {
+#optionsMenu {
+  position: absolute;
+  top: 56px;
+  right: 14px;
+  z-index: 40;
+  width: min(212px, calc(100% - 28px));
+}
+
+#optionsMenu[hidden],
+#detailOptionsMenu[hidden] {
   display: none !important;
 }
 
@@ -234,6 +239,11 @@
   display: block;
 }
 
+#optionsMenu .optionsIcon svg,
+#detailOptionsMenu .optionsIcon svg {
+  stroke-width: 1.8;
+}
+
 .optionsText {
   min-width: 0;
   flex: 1;
@@ -244,6 +254,12 @@
   font-size: 14px;
   font-weight: 650;
   line-height: 1.1;
+}
+
+#optionsMenu > .optionsRow .optionsTitle,
+#optionsMenu > .optionsChoices > .optionsRow .optionsTitle,
+#detailOptionsMenu > .optionsRow .optionsTitle {
+  font-weight: 500;
 }
 
 .optionsValue {
@@ -693,19 +709,7 @@ body.list-collapsed #detailSidebar {
   right: 0;
   z-index: 4;
   width: min(212px, calc(100% - 24px));
-  padding: 8px 8px 10px 8px;
-  border-radius: 24px;
-  background: color-mix(in srgb, var(--panel-bg) 86%, rgba(10, 10, 14, 0.56));
-  color: var(--text);
-  box-shadow: 0 16px 34px rgba(0, 0, 0, 0.32);
-  backdrop-filter: blur(20px) saturate(120%);
-  -webkit-backdrop-filter: blur(20px) saturate(120%);
-  transform-origin: top right;
   animation: optionsMenuInDown 170ms ease;
-}
-
-#detailOptionsMenu[hidden] {
-  display: none !important;
 }
 
 #detailBody {
@@ -880,7 +884,7 @@ body.list-collapsed #detailSidebar {
   margin: 6px 0 0 0;
   font-size: 16px;
   line-height: 1.05;
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: -0.15px;
   color: var(--text);
 }

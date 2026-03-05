@@ -65,7 +65,10 @@ function startOfLocalDay(date) {
  * @param {Date=} now
  */
 function getDerivedFestivalStatus(f, now = new Date()) {
-  if (f?.discontinued === true) return "Discontinued";
+  const explicitStatus = normalize(f?.status).trim();
+  if (f?.discontinued === true || explicitStatus === "discontinued") {
+    return "Discontinued";
+  }
 
   const start = parseDate(f?.dateBegin ?? f?.startDate);
   const end = parseDate(f?.dateEnd ?? f?.endDate);
