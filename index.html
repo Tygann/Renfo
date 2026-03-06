@@ -1125,6 +1125,165 @@
           </section>
 
           <section
+            id="settingsNewFestivalView"
+            class="settingsPage"
+            data-route="new-festival"
+            aria-labelledby="settingsNewFestivalTitle"
+          >
+            <header class="settingsPageHeader">
+              <button
+                id="settingsNewFestivalBackBtn"
+                type="button"
+                class="settingsHeaderBackBtn"
+                aria-label="Back to account"
+                title="Back"
+              >
+                <i data-lucide="chevron-left" aria-hidden="true"></i>
+              </button>
+              <p id="settingsNewFestivalTitle" class="settingsPageTitle">
+                Submit New Festival
+              </p>
+              <span class="settingsHeaderSpacer" aria-hidden="true"></span>
+            </header>
+
+            <form id="newFestivalForm" class="detailEditPanel">
+              <p class="detailEditIntro">
+                Submit a new festival for moderator review. Provide links or place details
+                so reviewers can verify quickly.
+              </p>
+              <div class="detailEditGrid">
+                <div class="detailEditField detailEditField--full">
+                  <label for="newFestivalName">Festival Name</label>
+                  <input
+                    id="newFestivalName"
+                    name="name"
+                    type="text"
+                    maxlength="200"
+                    required
+                  />
+                </div>
+                <div class="detailEditField">
+                  <label for="newFestivalCity">City</label>
+                  <input
+                    id="newFestivalCity"
+                    name="city"
+                    type="text"
+                    maxlength="120"
+                    required
+                  />
+                </div>
+                <div class="detailEditField">
+                  <label for="newFestivalState">State</label>
+                  <input
+                    id="newFestivalState"
+                    name="state"
+                    type="text"
+                    maxlength="2"
+                    minlength="2"
+                    required
+                  />
+                </div>
+                <div class="detailEditField">
+                  <label for="newFestivalLatitude">Latitude</label>
+                  <input
+                    id="newFestivalLatitude"
+                    name="latitude"
+                    type="number"
+                    step="0.0000001"
+                    min="-90"
+                    max="90"
+                    required
+                  />
+                </div>
+                <div class="detailEditField">
+                  <label for="newFestivalLongitude">Longitude</label>
+                  <input
+                    id="newFestivalLongitude"
+                    name="longitude"
+                    type="number"
+                    step="0.0000001"
+                    min="-180"
+                    max="180"
+                    required
+                  />
+                </div>
+                <div class="detailEditField detailEditField--full">
+                  <label for="newFestivalWebsite">Website</label>
+                  <input
+                    id="newFestivalWebsite"
+                    name="website"
+                    type="url"
+                    maxlength="500"
+                  />
+                </div>
+                <div class="detailEditField detailEditField--full">
+                  <label for="newFestivalPlaceId">Apple Place ID</label>
+                  <input
+                    id="newFestivalPlaceId"
+                    name="placeId"
+                    type="text"
+                    maxlength="255"
+                  />
+                </div>
+                <div class="detailEditField detailEditField--full">
+                  <label for="newFestivalAddress">Street Address</label>
+                  <input
+                    id="newFestivalAddress"
+                    name="address"
+                    type="text"
+                    maxlength="220"
+                  />
+                </div>
+                <div class="detailEditField">
+                  <label for="newFestivalDateBegin">Start Date</label>
+                  <input id="newFestivalDateBegin" name="dateBegin" type="date" />
+                </div>
+                <div class="detailEditField">
+                  <label for="newFestivalDateEnd">End Date</label>
+                  <input id="newFestivalDateEnd" name="dateEnd" type="date" />
+                </div>
+                <div class="detailEditField">
+                  <label for="newFestivalTimeBegin">Start Time</label>
+                  <input id="newFestivalTimeBegin" name="timeBegin" type="time" />
+                </div>
+                <div class="detailEditField">
+                  <label for="newFestivalTimeEnd">End Time</label>
+                  <input id="newFestivalTimeEnd" name="timeEnd" type="time" />
+                </div>
+                <div class="detailEditField detailEditField--full">
+                  <label for="newFestivalTickets">Tickets Link</label>
+                  <input
+                    id="newFestivalTickets"
+                    name="tickets"
+                    type="url"
+                    maxlength="500"
+                  />
+                </div>
+                <div class="detailEditField detailEditField--full">
+                  <label for="newFestivalSubmissionNotes">Review Notes</label>
+                  <textarea
+                    id="newFestivalSubmissionNotes"
+                    name="submissionNotes"
+                    rows="5"
+                    maxlength="2000"
+                    placeholder="Add verification links or notes for reviewers"
+                  ></textarea>
+                </div>
+              </div>
+              <div class="detailEditActions">
+                <button
+                  id="newFestivalSubmitBtn"
+                  type="submit"
+                  class="detailEditPrimaryBtn"
+                >
+                  Submit for Review
+                </button>
+              </div>
+            </form>
+            <p id="newFestivalStatus" hidden></p>
+          </section>
+
+          <section
             id="settingsReviewView"
             class="settingsPage"
             data-route="review"

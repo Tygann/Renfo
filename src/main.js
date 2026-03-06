@@ -431,6 +431,8 @@ const $settingsAccountTitle = document.getElementById("settingsAccountTitle");
 const $settingsAboutBackBtn = document.getElementById("settingsAboutBackBtn");
 const $settingsSubmissionsView = document.getElementById("settingsSubmissionsView");
 const $settingsSubmissionsBackBtn = document.getElementById("settingsSubmissionsBackBtn");
+const $settingsNewFestivalView = document.getElementById("settingsNewFestivalView");
+const $settingsNewFestivalBackBtn = document.getElementById("settingsNewFestivalBackBtn");
 const $settingsReviewView = document.getElementById("settingsReviewView");
 const $settingsReviewBackBtn = document.getElementById("settingsReviewBackBtn");
 const $settingsThemeRow = document.getElementById("settingsThemeRow");
@@ -457,6 +459,23 @@ const $authAccountActions = document.getElementById("authAccountActions");
 const $authSubmissionsOpenBtn = document.getElementById("authSubmissionsOpenBtn");
 const $authStatus = document.getElementById("authStatus");
 const $authSignOutBtn = document.getElementById("authSignOutBtn");
+const $newFestivalForm = document.getElementById("newFestivalForm");
+const $newFestivalName = document.getElementById("newFestivalName");
+const $newFestivalCity = document.getElementById("newFestivalCity");
+const $newFestivalState = document.getElementById("newFestivalState");
+const $newFestivalLatitude = document.getElementById("newFestivalLatitude");
+const $newFestivalLongitude = document.getElementById("newFestivalLongitude");
+const $newFestivalWebsite = document.getElementById("newFestivalWebsite");
+const $newFestivalPlaceId = document.getElementById("newFestivalPlaceId");
+const $newFestivalAddress = document.getElementById("newFestivalAddress");
+const $newFestivalDateBegin = document.getElementById("newFestivalDateBegin");
+const $newFestivalDateEnd = document.getElementById("newFestivalDateEnd");
+const $newFestivalTimeBegin = document.getElementById("newFestivalTimeBegin");
+const $newFestivalTimeEnd = document.getElementById("newFestivalTimeEnd");
+const $newFestivalTickets = document.getElementById("newFestivalTickets");
+const $newFestivalSubmissionNotes = document.getElementById("newFestivalSubmissionNotes");
+const $newFestivalSubmitBtn = document.getElementById("newFestivalSubmitBtn");
+const $newFestivalStatus = document.getElementById("newFestivalStatus");
 const $submissionsRefreshBtn = document.getElementById("submissionsRefreshBtn");
 const $submissionsStatus = document.getElementById("submissionsStatus");
 const $submissionsEmptyState = document.getElementById("submissionsEmptyState");
@@ -509,6 +528,7 @@ let selectedFestival = null;
 let detailEditBusy = false;
 let detailEditExpanded = false;
 let detailEditOriginalValues = Object.create(null);
+let newFestivalBusy = false;
 let submissionsBusy = false;
 let reviewBusy = false;
 let reviewPendingSubmissionsCache = [];
@@ -519,6 +539,8 @@ let themePreference = "system";
 let mapStylePreference = "standard";
 let activeMap = null;
 let submissionsFilter = "all";
+let rerenderFestivalList = null;
+let listNewFestivalCtaVisible = false;
 const DETAIL_DISTANCE_RETRY_DELAY_MS = 2500;
 const REVIEW_PENDING_COUNT_REFRESH_MS = 60 * 1000;
 document.body.classList.toggle("standalone-app", isStandaloneApp());
@@ -707,6 +729,113 @@ const DETAIL_EDIT_FIELDS = [
     readFestivalValue: (festival) => normalizeEditTextareaValue(festival?.description),
     readInputValue: () => normalizeEditTextareaValue($detailEditDescription?.value),
     serializeValue: () => normalizeEditTextareaValue($detailEditDescription?.value),
+  },
+];
+
+const NEW_FESTIVAL_FIELDS = [
+  {
+    key: "name",
+    label: "festival name",
+    input: $newFestivalName,
+    required: true,
+    readInputValue: () => normalizeEditTextInput($newFestivalName?.value),
+    serializeValue: () => normalizeEditTextInput($newFestivalName?.value),
+  },
+  {
+    key: "city",
+    label: "city",
+    input: $newFestivalCity,
+    required: true,
+    readInputValue: () => normalizeEditTextInput($newFestivalCity?.value),
+    serializeValue: () => normalizeEditTextInput($newFestivalCity?.value),
+  },
+  {
+    key: "state",
+    label: "state",
+    input: $newFestivalState,
+    required: true,
+    readInputValue: () => normalizeEditStateInput($newFestivalState?.value),
+    serializeValue: () => normalizeEditStateInput($newFestivalState?.value),
+  },
+  {
+    key: "latitude",
+    label: "latitude",
+    input: $newFestivalLatitude,
+    required: true,
+    readInputValue: () => normalizeEditTextInput($newFestivalLatitude?.value),
+    serializeValue: () => normalizeEditTextInput($newFestivalLatitude?.value),
+  },
+  {
+    key: "longitude",
+    label: "longitude",
+    input: $newFestivalLongitude,
+    required: true,
+    readInputValue: () => normalizeEditTextInput($newFestivalLongitude?.value),
+    serializeValue: () => normalizeEditTextInput($newFestivalLongitude?.value),
+  },
+  {
+    key: "website",
+    label: "website",
+    input: $newFestivalWebsite,
+    required: false,
+    readInputValue: () => normalizeEditTextInput($newFestivalWebsite?.value),
+    serializeValue: () => normalizeEditTextInput($newFestivalWebsite?.value),
+  },
+  {
+    key: "placeId",
+    label: "apple place id",
+    input: $newFestivalPlaceId,
+    required: false,
+    readInputValue: () => normalizeEditTextInput($newFestivalPlaceId?.value),
+    serializeValue: () => normalizeEditTextInput($newFestivalPlaceId?.value),
+  },
+  {
+    key: "address",
+    label: "street address",
+    input: $newFestivalAddress,
+    required: false,
+    readInputValue: () => normalizeEditTextInput($newFestivalAddress?.value),
+    serializeValue: () => normalizeEditTextInput($newFestivalAddress?.value),
+  },
+  {
+    key: "dateBegin",
+    label: "start date",
+    input: $newFestivalDateBegin,
+    required: false,
+    readInputValue: () => normalizeEditDateInput($newFestivalDateBegin?.value),
+    serializeValue: () => normalizeEditDateInput($newFestivalDateBegin?.value),
+  },
+  {
+    key: "dateEnd",
+    label: "end date",
+    input: $newFestivalDateEnd,
+    required: false,
+    readInputValue: () => normalizeEditDateInput($newFestivalDateEnd?.value),
+    serializeValue: () => normalizeEditDateInput($newFestivalDateEnd?.value),
+  },
+  {
+    key: "timeBegin",
+    label: "start time",
+    input: $newFestivalTimeBegin,
+    required: false,
+    readInputValue: () => normalizeEditTimeInput($newFestivalTimeBegin?.value),
+    serializeValue: () => serializeEditTimeValue($newFestivalTimeBegin?.value),
+  },
+  {
+    key: "timeEnd",
+    label: "end time",
+    input: $newFestivalTimeEnd,
+    required: false,
+    readInputValue: () => normalizeEditTimeInput($newFestivalTimeEnd?.value),
+    serializeValue: () => serializeEditTimeValue($newFestivalTimeEnd?.value),
+  },
+  {
+    key: "tickets",
+    label: "tickets link",
+    input: $newFestivalTickets,
+    required: false,
+    readInputValue: () => normalizeEditTextInput($newFestivalTickets?.value),
+    serializeValue: () => normalizeEditTextInput($newFestivalTickets?.value),
   },
 ];
 
@@ -915,6 +1044,7 @@ function setSettingsRoute(nextRoute, options = {}) {
     nextRoute === "account" ||
     nextRoute === "about" ||
     nextRoute === "submissions" ||
+    nextRoute === "new-festival" ||
     nextRoute === "review"
       ? nextRoute
       : "settings";
@@ -938,6 +1068,9 @@ function setSettingsRoute(nextRoute, options = {}) {
   }
   if ($settingsSubmissionsView) {
     $settingsSubmissionsView.hidden = settingsRoute !== "submissions";
+  }
+  if ($settingsNewFestivalView) {
+    $settingsNewFestivalView.hidden = settingsRoute !== "new-festival";
   }
   if ($settingsReviewView) {
     $settingsReviewView.hidden = settingsRoute !== "review";
@@ -971,6 +1104,11 @@ function setSettingsRoute(nextRoute, options = {}) {
 
     if (settingsRoute === "submissions") {
       $settingsSubmissionsBackBtn?.focus();
+      return;
+    }
+
+    if (settingsRoute === "new-festival") {
+      $settingsNewFestivalBackBtn?.focus();
       return;
     }
 
@@ -1023,6 +1161,33 @@ function setDetailEditNotice(message = "", variant = "default") {
   $detailEditNotice.hidden = !text;
   $detailEditNotice.classList.toggle("is-error", variant === "error");
   $detailEditNotice.classList.toggle("is-success", variant === "success");
+}
+
+function setNewFestivalStatus(message = "", variant = "default") {
+  if (!$newFestivalStatus) return;
+  const text = String(message ?? "").trim();
+  $newFestivalStatus.textContent = text;
+  $newFestivalStatus.hidden = !text;
+  $newFestivalStatus.classList.toggle("is-error", variant === "error");
+  $newFestivalStatus.classList.toggle("is-success", variant === "success");
+}
+
+function setNewFestivalBusy(nextBusy) {
+  newFestivalBusy = Boolean(nextBusy);
+  for (const field of NEW_FESTIVAL_FIELDS) {
+    field.input?.toggleAttribute("disabled", newFestivalBusy);
+  }
+  $newFestivalSubmissionNotes?.toggleAttribute("disabled", newFestivalBusy);
+  $newFestivalSubmitBtn?.toggleAttribute("disabled", newFestivalBusy);
+}
+
+function resetNewFestivalForm() {
+  if ($newFestivalForm) {
+    $newFestivalForm.reset();
+  }
+  if ($newFestivalState) {
+    $newFestivalState.value = normalizeEditStateInput($newFestivalState.value);
+  }
 }
 
 function setDetailEditBusy(nextBusy) {
@@ -1204,6 +1369,86 @@ async function submitFestivalEdit(payload) {
   return parsed;
 }
 
+function buildFestivalCreatePayload() {
+  const proposedFestival = {};
+
+  for (const field of NEW_FESTIVAL_FIELDS) {
+    const inputValue = field.readInputValue();
+    if (!inputValue) {
+      if (field.required) {
+        return { error: `Provide a ${field.label} before submitting.` };
+      }
+      continue;
+    }
+    proposedFestival[field.key] = field.serializeValue();
+  }
+
+  if (
+    !proposedFestival.website &&
+    !proposedFestival.placeId &&
+    !proposedFestival.tickets
+  ) {
+    return {
+      error: "Add at least one source reference (website, tickets, or Apple place ID).",
+    };
+  }
+
+  if (String(proposedFestival.state ?? "").length !== 2) {
+    return { error: "State must be a two-letter code." };
+  }
+
+  const latitude = Number(proposedFestival.latitude);
+  if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90) {
+    return { error: "Latitude must be between -90 and 90." };
+  }
+
+  const longitude = Number(proposedFestival.longitude);
+  if (!Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
+    return { error: "Longitude must be between -180 and 180." };
+  }
+
+  return {
+    payload: {
+      proposedFestival,
+      submissionNotes: normalizeEditTextareaValue($newFestivalSubmissionNotes?.value),
+    },
+  };
+}
+
+async function submitFestivalCreate(payload) {
+  const accessToken = await getCurrentAccessToken();
+  if (!accessToken) {
+    throw new Error("Sign in again before submitting a new festival.");
+  }
+
+  const response = await fetch("/api/festival-creates", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify(payload),
+  });
+
+  const responseText = await response.text();
+  let parsed = null;
+  try {
+    parsed = responseText ? JSON.parse(responseText) : null;
+  } catch (_) {}
+
+  if (!response.ok) {
+    throw new Error(
+      String(
+        parsed?.message ??
+          parsed?.error ??
+          `Festival submission failed with status ${response.status}.`,
+      ),
+    );
+  }
+
+  return parsed;
+}
+
 function isReviewViewOpen() {
   return Boolean(isAuthModalOpen() && settingsRoute === "review");
 }
@@ -1313,8 +1558,20 @@ async function fetchPendingReviewSubmissions(options = {}) {
     return reviewPendingSubmissionsRequest;
   }
 
-  reviewPendingSubmissionsRequest = fetchAdminFestivalEdits()
-    .then((submissions) => {
+  reviewPendingSubmissionsRequest = Promise.all([
+    fetchAdminFestivalEdits(),
+    fetchAdminFestivalCreates(),
+  ])
+    .then(([editSubmissions, createSubmissions]) => {
+      const submissions = [...editSubmissions, ...createSubmissions].sort((a, b) => {
+        const aTime = Date.parse(String(a?.createdAt ?? ""));
+        const bTime = Date.parse(String(b?.createdAt ?? ""));
+        if (!Number.isFinite(aTime) && !Number.isFinite(bTime)) return 0;
+        if (!Number.isFinite(aTime)) return 1;
+        if (!Number.isFinite(bTime)) return -1;
+        return aTime - bTime;
+      });
+
       reviewPendingSubmissionsCache = submissions;
       reviewPendingCountSyncedAt = Date.now();
       setSettingsReviewPendingCount(submissions.length);
@@ -1366,6 +1623,36 @@ async function fetchAdminFestivalEdits() {
   return Array.isArray(parsed) ? parsed : [];
 }
 
+async function fetchAdminFestivalCreates() {
+  const accessToken = await getCurrentAccessToken();
+  if (!accessToken) {
+    throw new Error("Sign in again before reviewing create submissions.");
+  }
+
+  const response = await fetch("/api/admin/festival-creates?status=pending", {
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+    },
+  });
+  const responseText = await response.text();
+  let parsed = null;
+  try {
+    parsed = responseText ? JSON.parse(responseText) : null;
+  } catch (_) {}
+
+  if (!response.ok) {
+    throw new Error(
+      String(
+        parsed?.message ??
+          parsed?.error ??
+          `Review request failed with status ${response.status}.`,
+      ),
+    );
+  }
+
+  return Array.isArray(parsed) ? parsed : [];
+}
+
 async function fetchUserFestivalEdits(status = "") {
   const accessToken = await getCurrentAccessToken();
   if (!accessToken) {
@@ -1378,6 +1665,41 @@ async function fetchUserFestivalEdits(status = "") {
   }
 
   const response = await fetch(`/api/festival-edits?${query.toString()}`, {
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+    },
+  });
+  const responseText = await response.text();
+  let parsed = null;
+  try {
+    parsed = responseText ? JSON.parse(responseText) : null;
+  } catch (_) {}
+
+  if (!response.ok) {
+    throw new Error(
+      String(
+        parsed?.message ??
+          parsed?.error ??
+          `Submission request failed with status ${response.status}.`,
+      ),
+    );
+  }
+
+  return Array.isArray(parsed) ? parsed : [];
+}
+
+async function fetchUserFestivalCreates(status = "") {
+  const accessToken = await getCurrentAccessToken();
+  if (!accessToken) {
+    throw new Error("Sign in again before viewing your submissions.");
+  }
+
+  const query = new URLSearchParams({ limit: "50" });
+  if (status) {
+    query.set("status", status);
+  }
+
+  const response = await fetch(`/api/festival-creates?${query.toString()}`, {
     headers: {
       Authorization: `Bearer ${accessToken}`,
     },
@@ -1440,6 +1762,45 @@ async function submitFestivalEditReview(submissionId, decision, reviewNotes = ""
   return parsed;
 }
 
+async function submitFestivalCreateReview(submissionId, decision, reviewNotes = "") {
+  const accessToken = await getCurrentAccessToken();
+  if (!accessToken) {
+    throw new Error("Sign in again before reviewing create submissions.");
+  }
+
+  const response = await fetch(
+    `/api/admin/festival-creates/${encodeURIComponent(submissionId)}/${encodeURIComponent(decision)}`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json; charset=utf-8",
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify({
+        reviewNotes: normalizeEditTextareaValue(reviewNotes),
+      }),
+    },
+  );
+
+  const responseText = await response.text();
+  let parsed = null;
+  try {
+    parsed = responseText ? JSON.parse(responseText) : null;
+  } catch (_) {}
+
+  if (!response.ok) {
+    throw new Error(
+      String(
+        parsed?.message ??
+          parsed?.error ??
+          `Review action failed with status ${response.status}.`,
+      ),
+    );
+  }
+
+  return parsed;
+}
+
 function renderReviewList(submissions) {
   if (!$reviewList || !$reviewEmptyState) return;
   $reviewList.innerHTML = "";
@@ -1449,19 +1810,31 @@ function renderReviewList(submissions) {
     const card = document.createElement("section");
     card.className = "reviewCard glassOutline";
     card.dataset.submissionId = String(submission.id ?? "");
-
-    const festivalName = submission?.festival?.name || "Unknown festival";
-    const locationParts = [
-      submission?.festival?.city,
-      submission?.festival?.state,
-    ].filter(Boolean);
+    const submissionType =
+      String(submission?.submissionType ?? "").toLowerCase() === "create"
+        ? "create"
+        : "edit";
+    card.dataset.submissionType = submissionType;
+    const typeLabel = submissionType === "create" ? "New Festival" : "Festival Edit";
+    const proposedChanges =
+      submission?.proposedChanges && typeof submission.proposedChanges === "object"
+        ? submission.proposedChanges
+        : {};
+    const festivalName =
+      submissionType === "create"
+        ? proposedChanges.name || submission?.festival?.name || "Proposed festival"
+        : submission?.festival?.name || "Unknown festival";
+    const locationParts =
+      submissionType === "create"
+        ? [proposedChanges.city, proposedChanges.state].filter(Boolean)
+        : [submission?.festival?.city, submission?.festival?.state].filter(Boolean);
     const submitterLabel =
       submission?.submitter?.username ||
       submission?.submitter?.email ||
       submission?.submittedBy ||
       "Unknown reviewer";
 
-    const changesMarkup = getOrderedReviewEntries(submission?.proposedChanges)
+    const changesMarkup = getOrderedReviewEntries(proposedChanges)
       .map(
         ([fieldName, value]) => `
           <div class="reviewField">
@@ -1476,7 +1849,7 @@ function renderReviewList(submissions) {
       <div class="reviewCardHeader">
         <div>
           <p class="reviewCardTitle">${escapeHtml(festivalName)}</p>
-          <p class="reviewCardMeta">${escapeHtml(locationParts.join(", ") || "Location unavailable")}</p>
+          <p class="reviewCardMeta">${escapeHtml(locationParts.join(", ") || "Location unavailable")} · ${escapeHtml(typeLabel)}</p>
         </div>
         <p class="reviewCardTimestamp">${escapeHtml(formatReviewTimestamp(submission?.createdAt))}</p>
       </div>
@@ -1516,7 +1889,19 @@ function renderReviewList(submissions) {
       setReviewStatus("", "default");
       setReviewBusy(true);
       try {
-        await submitFestivalEditReview(submission.id, "approve", notesField?.value ?? "");
+        if (submissionType === "create") {
+          await submitFestivalCreateReview(
+            submission.id,
+            "approve",
+            notesField?.value ?? "",
+          );
+        } else {
+          await submitFestivalEditReview(
+            submission.id,
+            "approve",
+            notesField?.value ?? "",
+          );
+        }
         setReviewStatus("Approved and published.", "success");
         await loadReviewQueue();
       } catch (error) {
@@ -1531,7 +1916,19 @@ function renderReviewList(submissions) {
       setReviewStatus("", "default");
       setReviewBusy(true);
       try {
-        await submitFestivalEditReview(submission.id, "reject", notesField?.value ?? "");
+        if (submissionType === "create") {
+          await submitFestivalCreateReview(
+            submission.id,
+            "reject",
+            notesField?.value ?? "",
+          );
+        } else {
+          await submitFestivalEditReview(
+            submission.id,
+            "reject",
+            notesField?.value ?? "",
+          );
+        }
         setReviewStatus("Rejected.", "success");
         await loadReviewQueue();
       } catch (error) {
@@ -1555,13 +1952,24 @@ function renderSubmissionsList(submissions) {
     const card = document.createElement("section");
     card.className = "reviewCard submissionCard glassOutline";
     card.dataset.submissionId = String(submission.id ?? "");
-
-    const festivalName = submission?.festival?.name || "Unknown festival";
-    const locationParts = [
-      submission?.festival?.city,
-      submission?.festival?.state,
-    ].filter(Boolean);
-    const changesMarkup = getOrderedReviewEntries(submission?.proposedChanges)
+    const submissionType =
+      String(submission?.submissionType ?? "").toLowerCase() === "create"
+        ? "create"
+        : "edit";
+    const typeLabel = submissionType === "create" ? "New Festival" : "Festival Edit";
+    const proposedChanges =
+      submission?.proposedChanges && typeof submission.proposedChanges === "object"
+        ? submission.proposedChanges
+        : {};
+    const festivalName =
+      submissionType === "create"
+        ? proposedChanges.name || submission?.festival?.name || "Proposed festival"
+        : submission?.festival?.name || "Unknown festival";
+    const locationParts =
+      submissionType === "create"
+        ? [proposedChanges.city, proposedChanges.state].filter(Boolean)
+        : [submission?.festival?.city, submission?.festival?.state].filter(Boolean);
+    const changesMarkup = getOrderedReviewEntries(proposedChanges)
       .map(
         ([fieldName, value]) => `
           <div class="reviewField">
@@ -1582,7 +1990,7 @@ function renderSubmissionsList(submissions) {
       <div class="reviewCardHeader submissionCardHeader">
         <div>
           <p class="reviewCardTitle">${escapeHtml(festivalName)}</p>
-          <p class="reviewCardMeta">${escapeHtml(locationParts.join(", ") || "Location unavailable")}</p>
+          <p class="reviewCardMeta">${escapeHtml(locationParts.join(", ") || "Location unavailable")} · ${escapeHtml(typeLabel)}</p>
         </div>
         <div class="submissionCardHeaderMeta">
           <p class="reviewCardTimestamp">${escapeHtml(formatReviewTimestamp(submission?.createdAt))}</p>
@@ -1632,7 +2040,18 @@ async function loadUserSubmissions() {
 
   try {
     const statusParam = submissionsFilter === "all" ? "" : submissionsFilter;
-    const submissions = await fetchUserFestivalEdits(statusParam);
+    const [editSubmissions, createSubmissions] = await Promise.all([
+      fetchUserFestivalEdits(statusParam),
+      fetchUserFestivalCreates(statusParam),
+    ]);
+    const submissions = [...editSubmissions, ...createSubmissions].sort((a, b) => {
+      const aTime = Date.parse(String(a?.createdAt ?? ""));
+      const bTime = Date.parse(String(b?.createdAt ?? ""));
+      if (!Number.isFinite(aTime) && !Number.isFinite(bTime)) return 0;
+      if (!Number.isFinite(aTime)) return 1;
+      if (!Number.isFinite(bTime)) return -1;
+      return bTime - aTime;
+    });
     renderSubmissionsList(submissions);
     const filterLabel = getSubmissionsFilterLabel();
     setSubmissionsStatus(
@@ -1662,6 +2081,31 @@ function openSubmissionsView() {
       "error",
     );
   });
+}
+
+async function openNewFestivalView() {
+  if (authBusy) return;
+  if (!isAuthConfigured()) {
+    setAuthStatus("Account sign-in is not configured yet.", "error");
+    return;
+  }
+  await ensureAuthInitialized();
+  if (!authSession?.user) {
+    openAuthModal({ route: "account" });
+    return;
+  }
+  if (normalizeRole(authProfile?.role) !== "admin") {
+    setAuthStatus(
+      "Only admins can access new festival submissions during testing.",
+      "error",
+    );
+    openAuthModal({ route: "account" });
+    return;
+  }
+  resetNewFestivalForm();
+  setNewFestivalStatus("", "default");
+  setNewFestivalBusy(false);
+  openAuthModal({ route: "new-festival" });
 }
 
 async function setSubmissionsFilter(nextFilter) {
@@ -1751,6 +2195,7 @@ function setAuthBusy(nextBusy) {
     if (!el) continue;
     el.disabled = disabled;
   }
+  setNewFestivalBusy(disabled);
 }
 
 function setAuthMode(nextMode) {
@@ -1789,6 +2234,14 @@ function getCurrentAuthEmail() {
   return String(authSession?.user?.email ?? "").trim();
 }
 
+function shouldShowListNewFestivalCta() {
+  return (
+    isAuthConfigured() &&
+    Boolean(authSession?.user) &&
+    normalizeRole(authProfile?.role) === "admin"
+  );
+}
+
 function syncAccountButtonState() {
   if (!$accountOpenBtn) return;
   const configured = isAuthConfigured();
@@ -1805,6 +2258,8 @@ function syncAuthUi() {
   const configured = isAuthConfigured();
   const signedIn = Boolean(authSession?.user);
   const reviewer = isReviewerRole(authProfile?.role);
+  const isAdmin = normalizeRole(authProfile?.role) === "admin";
+  const showListNewFestivalCta = shouldShowListNewFestivalCta();
   const displayName = getAuthDisplayName();
   const email = getCurrentAuthEmail();
 
@@ -1812,8 +2267,20 @@ function syncAuthUi() {
     authAccountEditMode = false;
   }
 
-  if ((!configured || !signedIn) && settingsRoute === "submissions") {
+  if (
+    (!configured || !signedIn) &&
+    (settingsRoute === "submissions" || settingsRoute === "new-festival")
+  ) {
     setSettingsRoute("account", { focus: false });
+  }
+
+  if (settingsRoute === "new-festival" && (!configured || !signedIn || !isAdmin)) {
+    setSettingsRoute("account", { focus: false });
+  }
+
+  if (showListNewFestivalCta !== listNewFestivalCtaVisible) {
+    listNewFestivalCtaVisible = showListNewFestivalCta;
+    rerenderFestivalList?.();
   }
 
   if ((!configured || !reviewer) && isReviewViewOpen()) {
@@ -2399,6 +2866,10 @@ $settingsSubmissionsBackBtn?.addEventListener("click", () => {
   if (submissionsBusy) return;
   setSettingsRoute("account");
 });
+$settingsNewFestivalBackBtn?.addEventListener("click", () => {
+  if (newFestivalBusy) return;
+  setSettingsRoute("account");
+});
 $settingsReviewBackBtn?.addEventListener("click", () => {
   if (reviewBusy) return;
   closeReviewView();
@@ -2640,10 +3111,44 @@ $detailEditForm?.addEventListener("submit", async (event) => {
     syncDetailEditUi();
   }
 });
+$newFestivalForm?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (newFestivalBusy || authBusy) return;
+  if (!authSession?.user) {
+    openAuthModal({ route: "account" });
+    return;
+  }
+  if (!$newFestivalForm.reportValidity()) return;
+
+  const { payload, error } = buildFestivalCreatePayload();
+  if (error) {
+    setNewFestivalStatus(error, "error");
+    return;
+  }
+
+  setNewFestivalStatus("", "default");
+  setNewFestivalBusy(true);
+
+  try {
+    await submitFestivalCreate(payload);
+    resetNewFestivalForm();
+    setNewFestivalStatus(
+      "Festival submission sent for review. It will appear after approval.",
+      "success",
+    );
+  } catch (submissionError) {
+    setNewFestivalStatus(
+      String(submissionError?.message ?? "Unable to submit this festival right now."),
+      "error",
+    );
+  } finally {
+    setNewFestivalBusy(false);
+  }
+});
 document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape") return;
   if (isAuthModalOpen()) {
-    if (settingsRoute === "submissions") {
+    if (settingsRoute === "submissions" || settingsRoute === "new-festival") {
       setAuthStatus("", "default");
       setSettingsRoute("account");
     } else if (settingsRoute !== "settings") {
@@ -2863,6 +3368,26 @@ function renderListGrouped(items, groupMode, onSelect) {
     $list.appendChild(sectionGroup);
 
     if (groupMode === "none") break;
+  }
+
+  if (shouldShowListNewFestivalCta()) {
+    const cta = document.createElement("div");
+    cta.className = "listNewFestivalCta";
+
+    const prompt = document.createElement("span");
+    prompt.className = "listNewFestivalCtaText";
+    prompt.textContent = "Don't see a festival?";
+
+    const ctaBtn = document.createElement("button");
+    ctaBtn.type = "button";
+    ctaBtn.className = "listNewFestivalCtaBtn";
+    ctaBtn.textContent = "Let's add it!";
+    ctaBtn.addEventListener("click", () => {
+      void openNewFestivalView();
+    });
+
+    cta.append(prompt, ctaBtn);
+    $list.appendChild(cta);
   }
 
   refreshLucideIcons();
@@ -4188,6 +4713,7 @@ async function main() {
       setMobileSheetState(mobileSheetState, { animate: false });
     }
   }
+  rerenderFestivalList = rerender;
 
   let searchRerenderTimer = null;
   function scheduleSearchRerender() {

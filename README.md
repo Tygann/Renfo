@@ -121,7 +121,8 @@ Current auth scope:
 The web app now also supports:
 
 - submitting festival edit suggestions
-- reviewing edit suggestions for `editor` / `admin` roles
+- submitting new festival suggestions
+- reviewing submissions for `editor` / `admin` roles
 - viewing `My Submissions` in the settings/account flow
 
 ## Festival edit submission API
@@ -130,9 +131,14 @@ The worker now exposes an authenticated submission endpoint:
 
 - `POST /api/festival-edits`
 - `GET /api/festival-edits`
+- `POST /api/festival-creates`
+- `GET /api/festival-creates`
 - `GET /api/admin/festival-edits?status=pending`
+- `GET /api/admin/festival-creates?status=pending`
 - `POST /api/admin/festival-edits/:submissionId/approve`
 - `POST /api/admin/festival-edits/:submissionId/reject`
+- `POST /api/admin/festival-creates/:submissionId/approve`
+- `POST /api/admin/festival-creates/:submissionId/reject`
 
 The web UI now uses that endpoint from the festival detail panel's `Suggest Edit`
 card when a signed-in user submits changes.
@@ -168,7 +174,12 @@ The worker validates allowed fields and inserts into `public.festival_edit_submi
 using the authenticated user's Supabase JWT, so your existing RLS policies remain
 the write gate.
 
+New festival submissions use `public.festival_create_submissions` with a separate
+workflow and approval endpoint. Approved create submissions publish a new row into
+`public.festivals`, then purge the cached festivals feed.
+
 Run [supabase/migrations/20260305_002_festival_editing_security_hardening.sql](supabase/migrations/20260305_002_festival_editing_security_hardening.sql)
+and [supabase/migrations/20260306_003_festival_create_submissions.sql](supabase/migrations/20260306_003_festival_create_submissions.sql)
 before enabling submission/review endpoints in production.
 
 The admin review endpoints verify the caller's Supabase account, check

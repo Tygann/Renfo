@@ -1,6 +1,11 @@
 // @ts-check
 
 const REVIEW_FIELD_ORDER = [
+  "name",
+  "abbreviation",
+  "latitude",
+  "longitude",
+  "placeId",
   "phone",
   "email",
   "website",
@@ -36,6 +41,10 @@ function formatReviewFieldLabel(fieldName) {
     timeEnd: "End Time",
     website: "Website",
     tickets: "Tickets",
+    name: "Festival Name",
+    abbreviation: "Abbreviation",
+    latitude: "Latitude",
+    longitude: "Longitude",
     email: "Email",
     phone: "Phone",
     lostAndFound: "Lost & Found",

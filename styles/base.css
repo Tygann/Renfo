@@ -989,6 +989,35 @@ body.standalone-app #map {
   gap: 12px;
 }
 
+#newFestivalForm {
+  margin-top: 12px;
+}
+
+#newFestivalStatus {
+  margin: 14px 0 0 0;
+  padding: 10px 12px;
+  border-radius: 14px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  text-align: center;
+  background: color-mix(in srgb, var(--row-hover) 72%, transparent);
+  color: color-mix(in srgb, var(--text) 90%, transparent);
+}
+
+#newFestivalStatus[hidden] {
+  display: none !important;
+}
+
+#newFestivalStatus.is-error {
+  background: color-mix(in srgb, #ff453a 18%, transparent);
+  color: #ffd8d3;
+}
+
+#newFestivalStatus.is-success {
+  background: color-mix(in srgb, #30d158 18%, transparent);
+  color: #d8ffdd;
+}
+
 #reviewStatus {
   margin: 16px 0 0 0;
   padding: 10px 12px;

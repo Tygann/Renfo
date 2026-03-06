@@ -515,6 +515,40 @@ select {
   margin-bottom: 12px;
 }
 
+.listNewFestivalCta {
+  margin: 10px 2px 4px;
+  padding: 4px 8px 2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  font-size: 14px;
+  line-height: 1.25;
+  color: var(--text);
+}
+
+.listNewFestivalCtaText {
+  color: color-mix(in srgb, var(--text) 92%, transparent);
+}
+
+.listNewFestivalCtaBtn {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  color: #0a84ff;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.listNewFestivalCtaBtn:hover,
+.listNewFestivalCtaBtn:focus-visible {
+  text-decoration: underline;
+}
+
 .row {
   padding: 12px 14px;
   border: 0;

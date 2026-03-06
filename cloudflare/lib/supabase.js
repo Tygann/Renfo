@@ -131,11 +131,34 @@ function buildSupabaseFestivalEditSubmissionUrl(env) {
   return url.toString();
 }
 
+function buildSupabaseFestivalCreateSubmissionUrl(env) {
+  const url = buildSupabaseTableUrl(env, "festival_create_submissions");
+  url.searchParams.set(
+    "select",
+    "id,submitted_by,status,proposed_festival,submission_notes,created_festival_id,created_at,updated_at",
+  );
+  return url.toString();
+}
+
 function buildSupabaseFestivalEditSubmissionsListUrl(env, status, limit = 50) {
   const url = buildSupabaseTableUrl(env, "festival_edit_submissions");
   url.searchParams.set(
     "select",
     "id,festival_id,submitted_by,status,proposed_changes,submission_notes,review_notes,reviewed_by,reviewed_at,created_at,updated_at",
+  );
+  if (status) {
+    url.searchParams.set("status", `eq.${status}`);
+  }
+  url.searchParams.set("order", "created_at.asc");
+  url.searchParams.set("limit", String(limit));
+  return url.toString();
+}
+
+function buildSupabaseFestivalCreateSubmissionsListUrl(env, status, limit = 50) {
+  const url = buildSupabaseTableUrl(env, "festival_create_submissions");
+  url.searchParams.set(
+    "select",
+    "id,submitted_by,status,proposed_festival,submission_notes,review_notes,reviewed_by,reviewed_at,created_festival_id,created_at,updated_at",
   );
   if (status) {
     url.searchParams.set("status", `eq.${status}`);
@@ -160,11 +183,42 @@ function buildSupabaseFestivalEditSubmissionsByUserUrl(env, userId, status, limi
   return url.toString();
 }
 
+function buildSupabaseFestivalCreateSubmissionsByUserUrl(
+  env,
+  userId,
+  status,
+  limit = 50,
+) {
+  const url = buildSupabaseTableUrl(env, "festival_create_submissions");
+  url.searchParams.set(
+    "select",
+    "id,submitted_by,status,proposed_festival,submission_notes,review_notes,reviewed_by,reviewed_at,created_festival_id,created_at,updated_at",
+  );
+  url.searchParams.set("submitted_by", `eq.${userId}`);
+  if (status) {
+    url.searchParams.set("status", `eq.${status}`);
+  }
+  url.searchParams.set("order", "created_at.desc");
+  url.searchParams.set("limit", String(limit));
+  return url.toString();
+}
+
 function buildSupabaseFestivalEditSubmissionByIdUrl(env, submissionId) {
   const url = buildSupabaseTableUrl(env, "festival_edit_submissions");
   url.searchParams.set(
     "select",
     "id,festival_id,submitted_by,status,proposed_changes,submission_notes,review_notes,reviewed_by,reviewed_at,created_at,updated_at",
+  );
+  url.searchParams.set("id", `eq.${submissionId}`);
+  url.searchParams.set("limit", "1");
+  return url.toString();
+}
+
+function buildSupabaseFestivalCreateSubmissionByIdUrl(env, submissionId) {
+  const url = buildSupabaseTableUrl(env, "festival_create_submissions");
+  url.searchParams.set(
+    "select",
+    "id,submitted_by,status,proposed_festival,submission_notes,review_notes,reviewed_by,reviewed_at,created_festival_id,created_at,updated_at",
   );
   url.searchParams.set("id", `eq.${submissionId}`);
   url.searchParams.set("limit", "1");
@@ -247,6 +301,10 @@ export {
   buildSupabaseAdminHeaders,
   buildSupabaseAuthUserUrl,
   buildSupabaseFestivalByIdUrl,
+  buildSupabaseFestivalCreateSubmissionByIdUrl,
+  buildSupabaseFestivalCreateSubmissionUrl,
+  buildSupabaseFestivalCreateSubmissionsByUserUrl,
+  buildSupabaseFestivalCreateSubmissionsListUrl,
   buildSupabaseFestivalEditSubmissionByIdUrl,
   buildSupabaseFestivalEditSubmissionUrl,
   buildSupabaseFestivalEditSubmissionsByUserUrl,
