@@ -523,6 +523,16 @@ body.standalone-app #map {
   font-weight: 430;
 }
 
+.settingsRowCount {
+  margin-left: auto;
+  min-width: 1.5ch;
+  color: var(--subtext);
+  font-size: 17px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
 .settingsChevron {
   width: 20px;
   height: 20px;

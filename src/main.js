@@ -423,6 +423,9 @@ const $settingsAvatar = document.querySelector('[data-avatar-host="settings"]');
 const $authHeroAvatar = document.querySelector('[data-avatar-host="hero"]');
 const $settingsReviewSection = document.getElementById("settingsReviewSection");
 const $settingsReviewOpenBtn = document.getElementById("settingsReviewOpenBtn");
+const $settingsReviewPendingCount = document.getElementById(
+  "settingsReviewPendingCount",
+);
 const $settingsAboutBtn = document.getElementById("settingsAboutBtn");
 const $settingsAccountBackBtn = document.getElementById("settingsAccountBackBtn");
 const $settingsAccountEditBtn = document.getElementById("settingsAccountEditBtn");
@@ -510,12 +513,16 @@ let detailEditExpanded = false;
 let detailEditOriginalValues = Object.create(null);
 let submissionsBusy = false;
 let reviewBusy = false;
+let reviewPendingSubmissionsCache = [];
+let reviewPendingSubmissionsRequest = null;
+let reviewPendingCountSyncedAt = 0;
 let settingsRoute = "settings";
 let themePreference = "system";
 let mapStylePreference = "standard";
 let activeMap = null;
 let submissionsFilter = "all";
 const DETAIL_DISTANCE_RETRY_DELAY_MS = 2500;
+const REVIEW_PENDING_COUNT_REFRESH_MS = 60 * 1000;
 document.body.classList.toggle("standalone-app", isStandaloneApp());
 
 if (systemThemeMedia) {
@@ -1274,6 +1281,54 @@ function setReviewBusy(nextBusy) {
   });
 }
 
+function setSettingsReviewPendingCount(count = 0) {
+  if (!$settingsReviewPendingCount) return;
+  const numericCount = Number(count);
+  const normalizedCount = Number.isFinite(numericCount)
+    ? Math.max(0, Math.trunc(numericCount))
+    : 0;
+  $settingsReviewPendingCount.textContent = String(normalizedCount);
+}
+
+async function fetchPendingReviewSubmissions(options = {}) {
+  const { force = false } = options;
+  const reviewerSignedIn = Boolean(
+    authSession?.user && isReviewerRole(authProfile?.role),
+  );
+  if (!reviewerSignedIn) {
+    reviewPendingSubmissionsCache = [];
+    reviewPendingCountSyncedAt = 0;
+    setSettingsReviewPendingCount(0);
+    return [];
+  }
+
+  const cacheIsFresh =
+    !force &&
+    reviewPendingCountSyncedAt > 0 &&
+    Date.now() - reviewPendingCountSyncedAt < REVIEW_PENDING_COUNT_REFRESH_MS;
+  if (cacheIsFresh) {
+    setSettingsReviewPendingCount(reviewPendingSubmissionsCache.length);
+    return reviewPendingSubmissionsCache;
+  }
+
+  if (reviewPendingSubmissionsRequest) {
+    return reviewPendingSubmissionsRequest;
+  }
+
+  reviewPendingSubmissionsRequest = fetchAdminFestivalEdits()
+    .then((submissions) => {
+      reviewPendingSubmissionsCache = submissions;
+      reviewPendingCountSyncedAt = Date.now();
+      setSettingsReviewPendingCount(submissions.length);
+      return submissions;
+    })
+    .finally(() => {
+      reviewPendingSubmissionsRequest = null;
+    });
+
+  return reviewPendingSubmissionsRequest;
+}
+
 async function refreshAuthProfile() {
   if (!isAuthConfigured() || !authSession?.user) {
     authProfile = null;
@@ -1632,7 +1687,7 @@ async function loadReviewQueue() {
   }
 
   try {
-    const submissions = await fetchAdminFestivalEdits();
+    const submissions = await fetchPendingReviewSubmissions({ force: true });
     renderReviewList(submissions);
     setReviewStatus(
       submissions.length > 0
@@ -1787,6 +1842,16 @@ function syncAuthUi() {
   if ($settingsReviewSection) {
     $settingsReviewSection.hidden = !reviewer;
   }
+  if (!reviewer || !signedIn) {
+    reviewPendingSubmissionsCache = [];
+    reviewPendingCountSyncedAt = 0;
+    setSettingsReviewPendingCount(0);
+  } else {
+    setSettingsReviewPendingCount(reviewPendingSubmissionsCache.length);
+    if (isAuthModalOpen()) {
+      void fetchPendingReviewSubmissions().catch(() => {});
+    }
+  }
   if ($authHeroName) {
     $authHeroName.hidden = signedIn && authAccountEditMode;
     $authHeroName.textContent = signedIn ? displayName : "Guest";
@@ -1879,6 +1944,7 @@ function openAuthModal(options = {}) {
   setSettingsRoute(route, { focus: false });
   refreshLucideIcons();
   setSettingsRoute(route);
+  void fetchPendingReviewSubmissions().catch(() => {});
   void ensureAuthInitialized();
 }
 
