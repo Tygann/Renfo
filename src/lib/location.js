@@ -39,9 +39,7 @@ function calculateDistanceMiles(fromLat, fromLng, toLat, toLng) {
   const toLatRadians = toRadians(toLat);
   const a =
     Math.sin(deltaLat / 2) ** 2 +
-    Math.cos(fromLatRadians) *
-      Math.cos(toLatRadians) *
-      Math.sin(deltaLng / 2) ** 2;
+    Math.cos(fromLatRadians) * Math.cos(toLatRadians) * Math.sin(deltaLng / 2) ** 2;
   const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   return earthRadiusMiles * c;
 }
@@ -174,8 +172,7 @@ async function startSharedUserLocationWatch(options = {}) {
   if (sharedUserLocationWatchStarting) return false;
 
   const permissionState = await getGeolocationPermissionState();
-  const hasConfirmedAccess =
-    permissionState === "granted" || getSessionLocationGrant();
+  const hasConfirmedAccess = permissionState === "granted" || getSessionLocationGrant();
   if (!allowPrompt && !hasConfirmedAccess) return false;
 
   sharedUserLocationWatchStarting = true;

@@ -423,9 +423,7 @@ const $settingsAvatar = document.querySelector('[data-avatar-host="settings"]');
 const $authHeroAvatar = document.querySelector('[data-avatar-host="hero"]');
 const $settingsReviewSection = document.getElementById("settingsReviewSection");
 const $settingsReviewOpenBtn = document.getElementById("settingsReviewOpenBtn");
-const $settingsReviewPendingCount = document.getElementById(
-  "settingsReviewPendingCount",
-);
+const $settingsReviewPendingCount = document.getElementById("settingsReviewPendingCount");
 const $settingsAboutBtn = document.getElementById("settingsAboutBtn");
 const $settingsAccountBackBtn = document.getElementById("settingsAccountBackBtn");
 const $settingsAccountEditBtn = document.getElementById("settingsAccountEditBtn");
@@ -4004,7 +4002,8 @@ async function main() {
   if (visibleAnnotations.length > 0) {
     map.addAnnotations(visibleAnnotations);
   }
-  const initialMapItems = visibleAnnotations.length > 0 ? visibleAnnotations : annotations;
+  const initialMapItems =
+    visibleAnnotations.length > 0 ? visibleAnnotations : annotations;
   if (initialMapItems.length > 0) {
     map.showItems(initialMapItems, {
       animate: false,
