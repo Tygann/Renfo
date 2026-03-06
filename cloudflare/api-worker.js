@@ -43,6 +43,7 @@ const EDITABLE_FESTIVAL_FIELDS = new Set([
   "city",
   "dateBegin",
   "dateEnd",
+  "discontinued",
   "description",
   "email",
   "established",
@@ -91,7 +92,7 @@ const CREATABLE_FESTIVAL_FIELDS = new Set([
   "youtube",
   "zip",
 ]);
-const REQUIRED_CREATE_SUBMISSION_FIELDS = ["name", "city", "state"];
+const REQUIRED_CREATE_SUBMISSION_FIELDS = ["name", "address", "city", "state", "zip"];
 const REVIEWER_ROLES = new Set(["editor", "admin"]);
 
 function getEnvString(env, key) {
@@ -323,6 +324,8 @@ function normalizeEditableFieldValue(key, value) {
       return normalizeFestivalEmail(value);
     case "status":
       return normalizeFestivalStatus(value);
+    case "discontinued":
+      return normalizeFestivalBoolean(value);
     case "timeBegin":
     case "timeEnd":
       return normalizeFestivalTime(value);
@@ -426,21 +429,12 @@ function sanitizeProposedFestivalForCreate(rawFestival) {
     }
   }
 
-  if (
-    !proposedFestival.placeId &&
-    !proposedFestival.website &&
-    !proposedFestival.tickets
-  ) {
+  const hasLatitude = Object.hasOwn(proposedFestival, "latitude");
+  const hasLongitude = Object.hasOwn(proposedFestival, "longitude");
+  if (hasLatitude !== hasLongitude) {
     return {
       value: null,
-      error: "Provide at least one source link or Apple place ID.",
-    };
-  }
-
-  if (proposedFestival.latitude == null || proposedFestival.longitude == null) {
-    return {
-      value: null,
-      error: "Both latitude and longitude are required for new festivals.",
+      error: "Provide both latitude and longitude together, or leave both blank.",
     };
   }
 

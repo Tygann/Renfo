@@ -1301,6 +1301,13 @@ body.standalone-app #map {
   transform: translateY(0.5px);
 }
 
+.reviewApproveBtn:disabled,
+.reviewRejectBtn:disabled {
+  opacity: 0.55;
+  cursor: default;
+  transform: none;
+}
+
 #mobileMapControls {
   position: fixed;
   top: calc(10px + env(safe-area-inset-top, 0px));

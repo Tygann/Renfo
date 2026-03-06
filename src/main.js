@@ -384,7 +384,7 @@ const $detailEditTimeBegin = document.getElementById("detailEditTimeBegin");
 const $detailEditTimeEnd = document.getElementById("detailEditTimeEnd");
 const $detailEditAttendance = document.getElementById("detailEditAttendance");
 const $detailEditEstablished = document.getElementById("detailEditEstablished");
-const $detailEditStatusField = document.getElementById("detailEditStatusField");
+const $detailEditDiscontinued = document.getElementById("detailEditDiscontinued");
 const $detailEditAddress = document.getElementById("detailEditAddress");
 const $detailEditCity = document.getElementById("detailEditCity");
 const $detailEditState = document.getElementById("detailEditState");
@@ -463,16 +463,27 @@ const $newFestivalForm = document.getElementById("newFestivalForm");
 const $newFestivalName = document.getElementById("newFestivalName");
 const $newFestivalCity = document.getElementById("newFestivalCity");
 const $newFestivalState = document.getElementById("newFestivalState");
+const $newFestivalZip = document.getElementById("newFestivalZip");
 const $newFestivalLatitude = document.getElementById("newFestivalLatitude");
 const $newFestivalLongitude = document.getElementById("newFestivalLongitude");
+const $newFestivalAttendance = document.getElementById("newFestivalAttendance");
+const $newFestivalEstablished = document.getElementById("newFestivalEstablished");
 const $newFestivalWebsite = document.getElementById("newFestivalWebsite");
 const $newFestivalPlaceId = document.getElementById("newFestivalPlaceId");
 const $newFestivalAddress = document.getElementById("newFestivalAddress");
+const $newFestivalPhone = document.getElementById("newFestivalPhone");
+const $newFestivalEmail = document.getElementById("newFestivalEmail");
 const $newFestivalDateBegin = document.getElementById("newFestivalDateBegin");
 const $newFestivalDateEnd = document.getElementById("newFestivalDateEnd");
 const $newFestivalTimeBegin = document.getElementById("newFestivalTimeBegin");
 const $newFestivalTimeEnd = document.getElementById("newFestivalTimeEnd");
 const $newFestivalTickets = document.getElementById("newFestivalTickets");
+const $newFestivalLostAndFound = document.getElementById("newFestivalLostAndFound");
+const $newFestivalFacebook = document.getElementById("newFestivalFacebook");
+const $newFestivalInstagram = document.getElementById("newFestivalInstagram");
+const $newFestivalX = document.getElementById("newFestivalX");
+const $newFestivalYoutube = document.getElementById("newFestivalYoutube");
+const $newFestivalDescription = document.getElementById("newFestivalDescription");
 const $newFestivalSubmissionNotes = document.getElementById("newFestivalSubmissionNotes");
 const $newFestivalAdvancedToggleBtn = document.getElementById(
   "newFestivalAdvancedToggleBtn",
@@ -616,12 +627,13 @@ const DETAIL_EDIT_FIELDS = [
     serializeValue: () => normalizeEditIntegerInput($detailEditEstablished?.value),
   },
   {
-    key: "status",
-    label: "status",
-    input: $detailEditStatusField,
-    readFestivalValue: (festival) => normalizeEditTextInput(festival?.status),
-    readInputValue: () => normalizeEditTextInput($detailEditStatusField?.value),
-    serializeValue: () => normalizeEditTextInput($detailEditStatusField?.value),
+    key: "discontinued",
+    label: "discontinued status",
+    input: $detailEditDiscontinued,
+    readFestivalValue: (festival) =>
+      isFestivalDiscontinued(festival) ? "true" : "false",
+    readInputValue: () => ($detailEditDiscontinued?.checked ? "true" : "false"),
+    serializeValue: () => Boolean($detailEditDiscontinued?.checked),
   },
   {
     key: "address",
@@ -747,6 +759,14 @@ const NEW_FESTIVAL_FIELDS = [
     serializeValue: () => normalizeEditTextInput($newFestivalName?.value),
   },
   {
+    key: "address",
+    label: "street address",
+    input: $newFestivalAddress,
+    required: true,
+    readInputValue: () => normalizeEditTextInput($newFestivalAddress?.value),
+    serializeValue: () => normalizeEditTextInput($newFestivalAddress?.value),
+  },
+  {
     key: "city",
     label: "city",
     input: $newFestivalCity,
@@ -763,44 +783,28 @@ const NEW_FESTIVAL_FIELDS = [
     serializeValue: () => normalizeEditStateInput($newFestivalState?.value),
   },
   {
-    key: "latitude",
-    label: "latitude",
-    input: $newFestivalLatitude,
+    key: "zip",
+    label: "zip code",
+    input: $newFestivalZip,
     required: true,
-    readInputValue: () => normalizeEditTextInput($newFestivalLatitude?.value),
-    serializeValue: () => normalizeEditTextInput($newFestivalLatitude?.value),
+    readInputValue: () => normalizeEditTextInput($newFestivalZip?.value),
+    serializeValue: () => normalizeEditTextInput($newFestivalZip?.value),
   },
   {
-    key: "longitude",
-    label: "longitude",
-    input: $newFestivalLongitude,
-    required: true,
-    readInputValue: () => normalizeEditTextInput($newFestivalLongitude?.value),
-    serializeValue: () => normalizeEditTextInput($newFestivalLongitude?.value),
-  },
-  {
-    key: "website",
-    label: "website",
-    input: $newFestivalWebsite,
+    key: "phone",
+    label: "phone",
+    input: $newFestivalPhone,
     required: false,
-    readInputValue: () => normalizeEditTextInput($newFestivalWebsite?.value),
-    serializeValue: () => normalizeEditTextInput($newFestivalWebsite?.value),
+    readInputValue: () => normalizeEditTextInput($newFestivalPhone?.value),
+    serializeValue: () => normalizeEditTextInput($newFestivalPhone?.value),
   },
   {
-    key: "placeId",
-    label: "apple place id",
-    input: $newFestivalPlaceId,
+    key: "email",
+    label: "email",
+    input: $newFestivalEmail,
     required: false,
-    readInputValue: () => normalizeEditTextInput($newFestivalPlaceId?.value),
-    serializeValue: () => normalizeEditTextInput($newFestivalPlaceId?.value),
-  },
-  {
-    key: "address",
-    label: "street address",
-    input: $newFestivalAddress,
-    required: false,
-    readInputValue: () => normalizeEditTextInput($newFestivalAddress?.value),
-    serializeValue: () => normalizeEditTextInput($newFestivalAddress?.value),
+    readInputValue: () => normalizeEditTextInput($newFestivalEmail?.value),
+    serializeValue: () => normalizeEditTextInput($newFestivalEmail?.value),
   },
   {
     key: "dateBegin",
@@ -835,12 +839,108 @@ const NEW_FESTIVAL_FIELDS = [
     serializeValue: () => serializeEditTimeValue($newFestivalTimeEnd?.value),
   },
   {
+    key: "attendance",
+    label: "attendance",
+    input: $newFestivalAttendance,
+    required: false,
+    readInputValue: () => normalizeEditIntegerInput($newFestivalAttendance?.value),
+    serializeValue: () => normalizeEditIntegerInput($newFestivalAttendance?.value),
+  },
+  {
+    key: "established",
+    label: "established year",
+    input: $newFestivalEstablished,
+    required: false,
+    readInputValue: () => normalizeEditIntegerInput($newFestivalEstablished?.value),
+    serializeValue: () => normalizeEditIntegerInput($newFestivalEstablished?.value),
+  },
+  {
+    key: "latitude",
+    label: "latitude",
+    input: $newFestivalLatitude,
+    required: false,
+    readInputValue: () => normalizeEditTextInput($newFestivalLatitude?.value),
+    serializeValue: () => normalizeEditTextInput($newFestivalLatitude?.value),
+  },
+  {
+    key: "longitude",
+    label: "longitude",
+    input: $newFestivalLongitude,
+    required: false,
+    readInputValue: () => normalizeEditTextInput($newFestivalLongitude?.value),
+    serializeValue: () => normalizeEditTextInput($newFestivalLongitude?.value),
+  },
+  {
+    key: "website",
+    label: "website",
+    input: $newFestivalWebsite,
+    required: false,
+    readInputValue: () => normalizeEditTextInput($newFestivalWebsite?.value),
+    serializeValue: () => normalizeEditTextInput($newFestivalWebsite?.value),
+  },
+  {
     key: "tickets",
     label: "tickets link",
     input: $newFestivalTickets,
     required: false,
     readInputValue: () => normalizeEditTextInput($newFestivalTickets?.value),
     serializeValue: () => normalizeEditTextInput($newFestivalTickets?.value),
+  },
+  {
+    key: "lostAndFound",
+    label: "lost and found link",
+    input: $newFestivalLostAndFound,
+    required: false,
+    readInputValue: () => normalizeEditTextInput($newFestivalLostAndFound?.value),
+    serializeValue: () => normalizeEditTextInput($newFestivalLostAndFound?.value),
+  },
+  {
+    key: "placeId",
+    label: "apple place id",
+    input: $newFestivalPlaceId,
+    required: false,
+    readInputValue: () => normalizeEditTextInput($newFestivalPlaceId?.value),
+    serializeValue: () => normalizeEditTextInput($newFestivalPlaceId?.value),
+  },
+  {
+    key: "facebook",
+    label: "facebook",
+    input: $newFestivalFacebook,
+    required: false,
+    readInputValue: () => normalizeEditTextInput($newFestivalFacebook?.value),
+    serializeValue: () => normalizeEditTextInput($newFestivalFacebook?.value),
+  },
+  {
+    key: "instagram",
+    label: "instagram",
+    input: $newFestivalInstagram,
+    required: false,
+    readInputValue: () => normalizeEditTextInput($newFestivalInstagram?.value),
+    serializeValue: () => normalizeEditTextInput($newFestivalInstagram?.value),
+  },
+  {
+    key: "x",
+    label: "x profile",
+    input: $newFestivalX,
+    required: false,
+    readInputValue: () => normalizeEditTextInput($newFestivalX?.value),
+    serializeValue: () => normalizeEditTextInput($newFestivalX?.value),
+  },
+  {
+    key: "youtube",
+    label: "youtube",
+    input: $newFestivalYoutube,
+    required: false,
+    readInputValue: () => normalizeEditTextInput($newFestivalYoutube?.value),
+    serializeValue: () => normalizeEditTextInput($newFestivalYoutube?.value),
+  },
+  {
+    key: "description",
+    label: "description",
+    input: $newFestivalDescription,
+    required: false,
+    readInputValue: () => normalizeEditTextareaValue($newFestivalDescription?.value),
+    serializeValue: () => normalizeEditTextareaValue($newFestivalDescription?.value),
   },
 ];
 
@@ -1238,7 +1338,11 @@ function populateDetailEditForm(festival) {
     const normalizedValue = field.readFestivalValue(festival);
     detailEditOriginalValues[field.key] = normalizedValue;
     if (field.input) {
-      field.input.value = normalizedValue;
+      if (field.input instanceof HTMLInputElement && field.input.type === "checkbox") {
+        field.input.checked = String(normalizedValue) === "true";
+      } else {
+        field.input.value = normalizedValue;
+      }
     }
   }
   if ($detailEditSubmissionNotes) {
@@ -1255,7 +1359,12 @@ function resetDetailEditForm() {
       $detailEditFestivalName.textContent = "";
     }
     for (const field of DETAIL_EDIT_FIELDS) {
-      if (field.input) field.input.value = "";
+      if (!field.input) continue;
+      if (field.input instanceof HTMLInputElement && field.input.type === "checkbox") {
+        field.input.checked = false;
+      } else {
+        field.input.value = "";
+      }
     }
     if ($detailEditSubmissionNotes) {
       $detailEditSubmissionNotes.value = "";
@@ -1410,28 +1519,27 @@ function buildFestivalCreatePayload() {
     proposedFestival[field.key] = field.serializeValue();
   }
 
-  if (
-    !proposedFestival.website &&
-    !proposedFestival.placeId &&
-    !proposedFestival.tickets
-  ) {
-    return {
-      error: "Add at least one source reference (website, tickets, or Apple place ID).",
-    };
-  }
-
   if (String(proposedFestival.state ?? "").length !== 2) {
     return { error: "State must be a two-letter code." };
   }
 
-  const latitude = Number(proposedFestival.latitude);
-  if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90) {
-    return { error: "Latitude must be between -90 and 90." };
+  const hasLatitude = Object.hasOwn(proposedFestival, "latitude");
+  const hasLongitude = Object.hasOwn(proposedFestival, "longitude");
+
+  if (hasLatitude !== hasLongitude) {
+    return { error: "Provide both latitude and longitude, or leave both blank." };
   }
 
-  const longitude = Number(proposedFestival.longitude);
-  if (!Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
-    return { error: "Longitude must be between -180 and 180." };
+  if (hasLatitude && hasLongitude) {
+    const latitude = Number(proposedFestival.latitude);
+    if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90) {
+      return { error: "Latitude must be between -90 and 90." };
+    }
+
+    const longitude = Number(proposedFestival.longitude);
+    if (!Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
+      return { error: "Longitude must be between -180 and 180." };
+    }
   }
 
   return {

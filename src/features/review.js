@@ -16,6 +16,7 @@ const REVIEW_FIELD_ORDER = [
   "attendance",
   "established",
   "status",
+  "discontinued",
   "address",
   "city",
   "state",
@@ -51,6 +52,7 @@ function formatReviewFieldLabel(fieldName) {
     description: "Description",
     stateName: "State Name",
     placeId: "Apple Place ID",
+    discontinued: "Discontinued",
   };
   return labels[fieldName] ?? fieldName;
 }
