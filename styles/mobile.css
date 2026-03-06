@@ -438,6 +438,10 @@
     flex-basis: 88px;
   }
 
+  #newFestivalForm .detailEditRowLabel {
+    flex-basis: 104px;
+  }
+
   .detailEditRow input,
   .detailEditRow select {
     font-size: 16px;

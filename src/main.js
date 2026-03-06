@@ -474,6 +474,10 @@ const $newFestivalTimeBegin = document.getElementById("newFestivalTimeBegin");
 const $newFestivalTimeEnd = document.getElementById("newFestivalTimeEnd");
 const $newFestivalTickets = document.getElementById("newFestivalTickets");
 const $newFestivalSubmissionNotes = document.getElementById("newFestivalSubmissionNotes");
+const $newFestivalAdvancedToggleBtn = document.getElementById(
+  "newFestivalAdvancedToggleBtn",
+);
+const $newFestivalAdvancedSection = document.getElementById("newFestivalAdvancedSection");
 const $newFestivalSubmitBtn = document.getElementById("newFestivalSubmitBtn");
 const $newFestivalStatus = document.getElementById("newFestivalStatus");
 const $submissionsRefreshBtn = document.getElementById("submissionsRefreshBtn");
@@ -529,6 +533,7 @@ let detailEditBusy = false;
 let detailEditExpanded = false;
 let detailEditOriginalValues = Object.create(null);
 let newFestivalBusy = false;
+let newFestivalAdvancedExpanded = false;
 let submissionsBusy = false;
 let reviewBusy = false;
 let reviewPendingSubmissionsCache = [];
@@ -1172,12 +1177,32 @@ function setNewFestivalStatus(message = "", variant = "default") {
   $newFestivalStatus.classList.toggle("is-success", variant === "success");
 }
 
+function syncNewFestivalAdvancedUi() {
+  if ($newFestivalAdvancedSection) {
+    $newFestivalAdvancedSection.hidden = !newFestivalAdvancedExpanded;
+  }
+  if ($newFestivalAdvancedToggleBtn) {
+    $newFestivalAdvancedToggleBtn.classList.toggle(
+      "is-expanded",
+      newFestivalAdvancedExpanded,
+    );
+    $newFestivalAdvancedToggleBtn.setAttribute(
+      "aria-expanded",
+      newFestivalAdvancedExpanded ? "true" : "false",
+    );
+    $newFestivalAdvancedToggleBtn.textContent = newFestivalAdvancedExpanded
+      ? "Hide Extra Details"
+      : "Add More Details";
+  }
+}
+
 function setNewFestivalBusy(nextBusy) {
   newFestivalBusy = Boolean(nextBusy);
   for (const field of NEW_FESTIVAL_FIELDS) {
     field.input?.toggleAttribute("disabled", newFestivalBusy);
   }
   $newFestivalSubmissionNotes?.toggleAttribute("disabled", newFestivalBusy);
+  $newFestivalAdvancedToggleBtn?.toggleAttribute("disabled", newFestivalBusy);
   $newFestivalSubmitBtn?.toggleAttribute("disabled", newFestivalBusy);
 }
 
@@ -1188,6 +1213,8 @@ function resetNewFestivalForm() {
   if ($newFestivalState) {
     $newFestivalState.value = normalizeEditStateInput($newFestivalState.value);
   }
+  newFestivalAdvancedExpanded = false;
+  syncNewFestivalAdvancedUi();
 }
 
 function setDetailEditBusy(nextBusy) {
@@ -2870,10 +2897,16 @@ $settingsNewFestivalBackBtn?.addEventListener("click", () => {
   if (newFestivalBusy) return;
   setSettingsRoute("account");
 });
+$newFestivalAdvancedToggleBtn?.addEventListener("click", () => {
+  if (newFestivalBusy) return;
+  newFestivalAdvancedExpanded = !newFestivalAdvancedExpanded;
+  syncNewFestivalAdvancedUi();
+});
 $settingsReviewBackBtn?.addEventListener("click", () => {
   if (reviewBusy) return;
   closeReviewView();
 });
+syncNewFestivalAdvancedUi();
 $settingsAccountEditBtn?.addEventListener("click", () => {
   if (authBusy || !authSession?.user) return;
   setAuthStatus("", "default");

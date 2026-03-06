@@ -1259,6 +1259,49 @@ body.list-collapsed #detailSidebar {
   flex: 1;
 }
 
+#newFestivalForm .detailEditRowLabel {
+  flex-basis: 120px;
+}
+
+#newFestivalForm .detailEditSectionCard--textarea {
+  padding: 12px 14px;
+}
+
+.newFestivalAdvancedToggleBtn {
+  border: 0;
+  border-radius: 999px;
+  min-height: 38px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  background: color-mix(in srgb, var(--row-hover) 76%, transparent);
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    transform 120ms ease,
+    opacity 120ms ease;
+}
+
+.newFestivalAdvancedToggleBtn:hover,
+.newFestivalAdvancedToggleBtn:focus-visible {
+  background: color-mix(in srgb, var(--row-hover) 92%, transparent);
+}
+
+.newFestivalAdvancedToggleBtn:active {
+  transform: translateY(0.5px);
+}
+
+.newFestivalAdvancedToggleBtn.is-expanded {
+  background: color-mix(in srgb, var(--panel-bg) 72%, transparent);
+}
+
+.newFestivalAdvancedToggleBtn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
 #detailEditForm[hidden] {
   display: none !important;
 }

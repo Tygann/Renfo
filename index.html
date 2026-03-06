@@ -1146,130 +1146,175 @@
               <span class="settingsHeaderSpacer" aria-hidden="true"></span>
             </header>
 
-            <form id="newFestivalForm" class="detailEditPanel">
+            <form
+              id="newFestivalForm"
+              class="detailEditPanel detailEditPanel--newFestival"
+            >
               <p class="detailEditIntro">
                 Submit a new festival for moderator review. Provide links or place details
                 so reviewers can verify quickly.
               </p>
-              <div class="detailEditGrid">
-                <div class="detailEditField detailEditField--full">
-                  <label for="newFestivalName">Festival Name</label>
-                  <input
-                    id="newFestivalName"
-                    name="name"
-                    type="text"
-                    maxlength="200"
-                    required
-                  />
-                </div>
-                <div class="detailEditField">
-                  <label for="newFestivalCity">City</label>
-                  <input
-                    id="newFestivalCity"
-                    name="city"
-                    type="text"
-                    maxlength="120"
-                    required
-                  />
-                </div>
-                <div class="detailEditField">
-                  <label for="newFestivalState">State</label>
-                  <input
-                    id="newFestivalState"
-                    name="state"
-                    type="text"
-                    maxlength="2"
-                    minlength="2"
-                    required
-                  />
-                </div>
-                <div class="detailEditField">
-                  <label for="newFestivalLatitude">Latitude</label>
-                  <input
-                    id="newFestivalLatitude"
-                    name="latitude"
-                    type="number"
-                    step="0.0000001"
-                    min="-90"
-                    max="90"
-                    required
-                  />
-                </div>
-                <div class="detailEditField">
-                  <label for="newFestivalLongitude">Longitude</label>
-                  <input
-                    id="newFestivalLongitude"
-                    name="longitude"
-                    type="number"
-                    step="0.0000001"
-                    min="-180"
-                    max="180"
-                    required
-                  />
-                </div>
-                <div class="detailEditField detailEditField--full">
-                  <label for="newFestivalWebsite">Website</label>
-                  <input
-                    id="newFestivalWebsite"
-                    name="website"
-                    type="url"
-                    maxlength="500"
-                  />
-                </div>
-                <div class="detailEditField detailEditField--full">
-                  <label for="newFestivalPlaceId">Apple Place ID</label>
-                  <input
-                    id="newFestivalPlaceId"
-                    name="placeId"
-                    type="text"
-                    maxlength="255"
-                  />
-                </div>
-                <div class="detailEditField detailEditField--full">
-                  <label for="newFestivalAddress">Street Address</label>
-                  <input
-                    id="newFestivalAddress"
-                    name="address"
-                    type="text"
-                    maxlength="220"
-                  />
-                </div>
-                <div class="detailEditField">
-                  <label for="newFestivalDateBegin">Start Date</label>
-                  <input id="newFestivalDateBegin" name="dateBegin" type="date" />
-                </div>
-                <div class="detailEditField">
-                  <label for="newFestivalDateEnd">End Date</label>
-                  <input id="newFestivalDateEnd" name="dateEnd" type="date" />
-                </div>
-                <div class="detailEditField">
-                  <label for="newFestivalTimeBegin">Start Time</label>
-                  <input id="newFestivalTimeBegin" name="timeBegin" type="time" />
-                </div>
-                <div class="detailEditField">
-                  <label for="newFestivalTimeEnd">End Time</label>
-                  <input id="newFestivalTimeEnd" name="timeEnd" type="time" />
-                </div>
-                <div class="detailEditField detailEditField--full">
-                  <label for="newFestivalTickets">Tickets Link</label>
-                  <input
-                    id="newFestivalTickets"
-                    name="tickets"
-                    type="url"
-                    maxlength="500"
-                  />
-                </div>
-                <div class="detailEditField detailEditField--full">
-                  <label for="newFestivalSubmissionNotes">Review Notes</label>
-                  <textarea
-                    id="newFestivalSubmissionNotes"
-                    name="submissionNotes"
-                    rows="5"
-                    maxlength="2000"
-                    placeholder="Add verification links or notes for reviewers"
-                  ></textarea>
-                </div>
+
+              <div class="detailEditSection">
+                <p class="detailEditSectionTitle">Festival</p>
+                <section class="detailCard detailEditSectionCard">
+                  <label class="detailEditRow" for="newFestivalName">
+                    <span class="detailEditRowLabel">Name</span>
+                    <input
+                      id="newFestivalName"
+                      name="name"
+                      type="text"
+                      maxlength="200"
+                      required
+                    />
+                  </label>
+                </section>
               </div>
+
+              <div class="detailEditSection">
+                <p class="detailEditSectionTitle">Location</p>
+                <section class="detailCard detailEditSectionCard">
+                  <label class="detailEditRow" for="newFestivalCity">
+                    <span class="detailEditRowLabel">City</span>
+                    <input
+                      id="newFestivalCity"
+                      name="city"
+                      type="text"
+                      maxlength="120"
+                      required
+                    />
+                  </label>
+                  <label class="detailEditRow" for="newFestivalState">
+                    <span class="detailEditRowLabel">State</span>
+                    <input
+                      id="newFestivalState"
+                      name="state"
+                      type="text"
+                      maxlength="2"
+                      minlength="2"
+                      required
+                    />
+                  </label>
+                  <label class="detailEditRow" for="newFestivalLatitude">
+                    <span class="detailEditRowLabel">Latitude</span>
+                    <input
+                      id="newFestivalLatitude"
+                      name="latitude"
+                      type="number"
+                      step="0.0000001"
+                      min="-90"
+                      max="90"
+                      required
+                    />
+                  </label>
+                  <label class="detailEditRow" for="newFestivalLongitude">
+                    <span class="detailEditRowLabel">Longitude</span>
+                    <input
+                      id="newFestivalLongitude"
+                      name="longitude"
+                      type="number"
+                      step="0.0000001"
+                      min="-180"
+                      max="180"
+                      required
+                    />
+                  </label>
+                  <label class="detailEditRow" for="newFestivalPlaceId">
+                    <span class="detailEditRowLabel">Apple Place ID</span>
+                    <input
+                      id="newFestivalPlaceId"
+                      name="placeId"
+                      type="text"
+                      maxlength="255"
+                    />
+                  </label>
+                </section>
+              </div>
+
+              <div class="detailEditSection">
+                <p class="detailEditSectionTitle">Sources</p>
+                <section class="detailCard detailEditSectionCard">
+                  <label class="detailEditRow" for="newFestivalWebsite">
+                    <span class="detailEditRowLabel">Website</span>
+                    <input
+                      id="newFestivalWebsite"
+                      name="website"
+                      type="url"
+                      maxlength="500"
+                    />
+                  </label>
+                  <label class="detailEditRow" for="newFestivalTickets">
+                    <span class="detailEditRowLabel">Tickets</span>
+                    <input
+                      id="newFestivalTickets"
+                      name="tickets"
+                      type="url"
+                      maxlength="500"
+                    />
+                  </label>
+                </section>
+              </div>
+
+              <div class="detailEditSection">
+                <button
+                  id="newFestivalAdvancedToggleBtn"
+                  type="button"
+                  class="newFestivalAdvancedToggleBtn"
+                  aria-expanded="false"
+                  aria-controls="newFestivalAdvancedSection"
+                >
+                  Add More Details
+                </button>
+              </div>
+
+              <div id="newFestivalAdvancedSection" class="detailEditSection" hidden>
+                <p class="detailEditSectionTitle">Schedule &amp; Address</p>
+                <section class="detailCard detailEditSectionCard">
+                  <label class="detailEditRow" for="newFestivalAddress">
+                    <span class="detailEditRowLabel">Street</span>
+                    <input
+                      id="newFestivalAddress"
+                      name="address"
+                      type="text"
+                      maxlength="220"
+                    />
+                  </label>
+                  <label class="detailEditRow" for="newFestivalDateBegin">
+                    <span class="detailEditRowLabel">Start Date</span>
+                    <input id="newFestivalDateBegin" name="dateBegin" type="date" />
+                  </label>
+                  <label class="detailEditRow" for="newFestivalDateEnd">
+                    <span class="detailEditRowLabel">End Date</span>
+                    <input id="newFestivalDateEnd" name="dateEnd" type="date" />
+                  </label>
+                  <label class="detailEditRow" for="newFestivalTimeBegin">
+                    <span class="detailEditRowLabel">Start Time</span>
+                    <input id="newFestivalTimeBegin" name="timeBegin" type="time" />
+                  </label>
+                  <label class="detailEditRow" for="newFestivalTimeEnd">
+                    <span class="detailEditRowLabel">End Time</span>
+                    <input id="newFestivalTimeEnd" name="timeEnd" type="time" />
+                  </label>
+                </section>
+              </div>
+
+              <div class="detailEditSection">
+                <p class="detailEditSectionTitle">Review Notes</p>
+                <section
+                  class="detailCard detailEditSectionCard detailEditSectionCard--textarea"
+                >
+                  <label class="detailEditStackedField" for="newFestivalSubmissionNotes">
+                    <textarea
+                      id="newFestivalSubmissionNotes"
+                      name="submissionNotes"
+                      rows="5"
+                      maxlength="2000"
+                      placeholder="Add verification links or notes for reviewers"
+                    ></textarea>
+                  </label>
+                </section>
+              </div>
+
               <div class="detailEditActions">
                 <button
                   id="newFestivalSubmitBtn"
