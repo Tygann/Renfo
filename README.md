@@ -179,8 +179,19 @@ workflow and approval endpoint. Approved create submissions publish a new row in
 `public.festivals`, then purge the cached festivals feed.
 
 Run [supabase/migrations/20260305_002_festival_editing_security_hardening.sql](supabase/migrations/20260305_002_festival_editing_security_hardening.sql)
-and [supabase/migrations/20260306_003_festival_create_submissions.sql](supabase/migrations/20260306_003_festival_create_submissions.sql)
+and [supabase/migrations/20260306_003_festival_create_submissions.sql](supabase/migrations/20260306_003_festival_create_submissions.sql),
+then [supabase/migrations/20260306_004_festival_create_required_fields_update.sql](supabase/migrations/20260306_004_festival_create_required_fields_update.sql)
 before enabling submission/review endpoints in production.
+
+If your `public.festivals` table was backfilled with explicit `id` values, also run
+[supabase/migrations/20260309_005_fix_festivals_id_sequence.sql](supabase/migrations/20260309_005_fix_festivals_id_sequence.sql)
+so approved create submissions use the next unused festival id instead of colliding
+with an existing row.
+
+Also run
+[supabase/migrations/20260309_006_festival_revision_log_create_submission_support.sql](supabase/migrations/20260309_006_festival_revision_log_create_submission_support.sql)
+so approved create submissions write their audit rows without violating the
+edit-submission foreign key on `festival_revision_log`.
 
 The admin review endpoints verify the caller's Supabase account, check
 `public.profiles.role`, then use the server-side secret key to publish approved

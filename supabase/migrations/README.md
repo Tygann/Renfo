@@ -5,5 +5,8 @@ Run these files in order:
 1. `20260305_001_public_festivals_feed.sql`
 2. `20260305_002_festival_editing_security_hardening.sql`
 3. `20260306_003_festival_create_submissions.sql`
+4. `20260306_004_festival_create_required_fields_update.sql`
+5. `20260309_005_fix_festivals_id_sequence.sql`
+6. `20260309_006_festival_revision_log_create_submission_support.sql`
 
-Both migrations are written to be idempotent (`if exists` / `if not exists`) for safer re-runs.
+These migrations are written to be idempotent (`if exists` / `if not exists`) for safer re-runs.

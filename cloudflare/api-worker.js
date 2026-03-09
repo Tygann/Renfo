@@ -2088,7 +2088,7 @@ async function handleAdminFestivalCreateReviewRequest(
 
     await insertFestivalRevisionLog(env, {
       festival_id: createdFestivalId,
-      submission_id: submission.id,
+      create_submission_id: submission.id,
       changed_by: reviewer.user.id,
       previous_values: {},
       applied_values: proposedFestival,

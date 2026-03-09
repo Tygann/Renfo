@@ -259,7 +259,7 @@ function buildSupabaseFestivalRevisionLogUrl(env) {
   const url = buildSupabaseTableUrl(env, "festival_revision_log");
   url.searchParams.set(
     "select",
-    "id,festival_id,submission_id,changed_by,previous_values,applied_values,created_at",
+    "id,festival_id,submission_id,create_submission_id,changed_by,previous_values,applied_values,created_at",
   );
   return url.toString();
 }
