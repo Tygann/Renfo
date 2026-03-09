@@ -492,10 +492,11 @@ select {
   position: static;
   margin: 0 2px;
   padding: 10px 10px 8px 10px;
-  font-size: 12px;
+  font-size: 13px;
+  line-height: 1.2;
   font-weight: 700;
-  letter-spacing: 0.3px;
-  text-transform: uppercase;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--list-header);
   background: transparent;
 }
@@ -1135,15 +1136,17 @@ body.list-collapsed #detailSidebar {
 .detailEditSection {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 0;
 }
 
 .detailEditSectionTitle {
-  margin: 0;
-  padding: 4px 2px 0;
-  font-size: 14px;
+  margin: 0 2px;
+  padding: 10px 10px 8px 10px;
+  font-size: 13px;
   line-height: 1.2;
-  font-weight: 650;
+  font-weight: 700;
+  letter-spacing: 0;
+  color: var(--list-header);
 }
 
 .detailEditSectionCard {

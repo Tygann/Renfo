@@ -86,44 +86,6 @@ body.standalone-app #map {
   color: color-mix(in srgb, var(--text) 86%, transparent);
 }
 
-#aboutSupportBtn {
-  margin-top: 24px;
-  width: min(420px, calc(100% - 28px));
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  text-decoration: none;
-  color: var(--text);
-  background: color-mix(in srgb, var(--row-hover) 80%, transparent);
-  border-radius: 16px;
-  padding: 12px 16px;
-  font-size: 16px;
-  font-weight: 520;
-  transition: background-color 120ms ease;
-  margin-left: auto;
-  margin-right: auto;
-}
-
-#aboutSupportBtn:hover,
-#aboutSupportBtn:focus-visible {
-  background: color-mix(in srgb, var(--row-hover) 98%, transparent);
-}
-
-#aboutSupportIcon {
-  width: 22px;
-  height: 22px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: #3ba8ff;
-}
-
-#aboutSupportIcon svg {
-  width: 100%;
-  height: 100%;
-}
-
 #aboutWeather,
 #aboutLegal {
   margin: 10px 0 0 0;
@@ -331,11 +293,13 @@ body.standalone-app #map {
 }
 
 .settingsSectionTitle {
-  margin: 0 0 10px 2px;
+  margin: 0 2px;
+  padding: 10px 10px 8px 10px;
   font-size: 13px;
+  line-height: 1.2;
   font-weight: 700;
-  letter-spacing: 0.02em;
-  color: var(--subtext);
+  letter-spacing: 0;
+  color: var(--list-header);
 }
 
 .settingsProfileCard {
@@ -476,6 +440,7 @@ body.standalone-app #map {
   border: 0;
   background: transparent;
   color: inherit;
+  text-decoration: none;
   padding: 14px 16px;
   min-height: 58px;
   display: flex;
@@ -715,8 +680,7 @@ body.standalone-app #map {
 
 #authSubmitBtn,
 #authAccountSaveBtn,
-#authSignOutBtn,
-#authSubmissionsOpenBtn {
+#authSignOutBtn {
   margin-top: 4px;
   width: 100%;
   border: 0;
@@ -742,7 +706,6 @@ body.standalone-app #map {
   background: color-mix(in srgb, var(--row-hover) 74%, transparent);
 }
 
-#authSubmissionsOpenBtn,
 #authSignOutBtn {
   color: var(--text);
   background: color-mix(in srgb, var(--row-hover) 74%, transparent);
@@ -753,7 +716,6 @@ body.standalone-app #map {
   color: #4ba9ff;
 }
 
-#authSubmissionsOpenBtn,
 #authSignOutBtn,
 #authSubmitBtn {
   font-weight: 430;
@@ -763,15 +725,11 @@ body.standalone-app #map {
 #authSubmitBtn:focus-visible,
 #authAccountSaveBtn:hover,
 #authAccountSaveBtn:focus-visible,
-#authSubmissionsOpenBtn:hover,
-#authSubmissionsOpenBtn:focus-visible,
 #authSignOutBtn:hover,
 #authSignOutBtn:focus-visible {
   filter: brightness(1.04);
 }
 
-#authSubmissionsOpenBtn:hover,
-#authSubmissionsOpenBtn:focus-visible,
 #authSignOutBtn:hover,
 #authSignOutBtn:focus-visible {
   background: color-mix(in srgb, var(--row-hover) 94%, transparent);
@@ -780,14 +738,12 @@ body.standalone-app #map {
 
 #authSubmitBtn:active,
 #authAccountSaveBtn:active,
-#authSubmissionsOpenBtn:active,
 #authSignOutBtn:active {
   transform: translateY(0.5px);
 }
 
 #authSubmitBtn:disabled,
 #authAccountSaveBtn:disabled,
-#authSubmissionsOpenBtn:disabled,
 #authSignOutBtn:disabled {
   opacity: 0.62;
   cursor: default;
@@ -886,10 +842,6 @@ body.standalone-app #map {
 #authStatus.is-success {
   background: color-mix(in srgb, #30d158 18%, transparent);
   color: #d8ffdd;
-}
-
-#authSubmissionsOpenBtn[hidden] {
-  display: none !important;
 }
 
 #reviewRefreshBtn {

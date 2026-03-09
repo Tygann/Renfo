@@ -474,17 +474,6 @@ async function getReviewerProfile(env, userId) {
   );
 }
 
-async function getAuthenticatedUserProfile(env, accessToken, userId) {
-  if (!userId) return null;
-  return fetchSupabaseSingle(
-    buildSupabaseProfileByIdUrl(env, userId),
-    {
-      headers: buildSupabaseUserAuthHeaders(getSupabasePublicApiKey(env), accessToken),
-    },
-    "Supabase self profile request failed",
-  );
-}
-
 function sanitizeReviewNotes(value) {
   if (value == null) return null;
   const normalized = String(value).trim();
@@ -1560,15 +1549,6 @@ async function handleFestivalCreateSubmissionRequest(request, env, corsHeaders) 
     const user = await getAuthenticatedSupabaseUser(env, accessToken);
     if (!user?.id) {
       return jsonResponse(401, { error: "invalid_auth_token" }, corsHeaders);
-    }
-
-    const userProfile = await getAuthenticatedUserProfile(env, accessToken, user.id);
-    if (normalizeAppRole(userProfile?.role) !== "admin") {
-      return jsonResponse(
-        403,
-        { error: "admin_role_required_for_create_submissions" },
-        corsHeaders,
-      );
     }
 
     const response = await fetch(buildSupabaseFestivalCreateSubmissionUrl(env), {

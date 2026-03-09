@@ -286,6 +286,90 @@ function refreshLucideIcons() {
   });
 }
 
+function normalizeAccountEntryMode(value) {
+  return value === "dismiss" ? "dismiss" : "settings";
+}
+
+function dismissAuthModalToTarget(returnFocusTarget) {
+  const canRestoreToTrigger =
+    returnFocusTarget &&
+    returnFocusTarget.isConnected &&
+    typeof returnFocusTarget.focus === "function";
+  closeAuthModal({ restoreFocus: !canRestoreToTrigger });
+  if (canRestoreToTrigger) {
+    returnFocusTarget.focus();
+  }
+}
+
+function syncAccountHeaderAction() {
+  if (!$settingsAccountBackBtn) return;
+
+  const isDismissMode = accountEntryMode === "dismiss" && !authSession?.user;
+  $settingsAccountBackBtn.setAttribute(
+    "aria-label",
+    isDismissMode ? "Close" : "Back to settings",
+  );
+  $settingsAccountBackBtn.title = isDismissMode ? "Close" : "Back";
+  $settingsAccountBackBtn.innerHTML = getLucideIconMarkup(
+    isDismissMode ? "x" : "chevron-left",
+  );
+  refreshLucideIcons();
+}
+
+function setAccountEntryContext(entryMode, returnFocusTarget = null) {
+  accountEntryMode = normalizeAccountEntryMode(entryMode);
+  accountReturnFocusTarget =
+    returnFocusTarget instanceof HTMLElement ? returnFocusTarget : null;
+  syncAccountHeaderAction();
+}
+
+function normalizeNewFestivalEntryMode(value) {
+  return value === "dismiss" || value === "settings" ? value : "account";
+}
+
+function normalizePostAuthRoute(value) {
+  return value === "new-festival" || value === "submissions" ? value : "";
+}
+
+function syncNewFestivalHeaderAction() {
+  if (!$settingsNewFestivalBackBtn) return;
+
+  const isDismissMode = newFestivalEntryMode === "dismiss";
+  const backLabel =
+    newFestivalEntryMode === "settings" ? "Back to settings" : "Back to account";
+  $settingsNewFestivalBackBtn.setAttribute(
+    "aria-label",
+    isDismissMode ? "Close" : backLabel,
+  );
+  $settingsNewFestivalBackBtn.title = isDismissMode ? "Close" : "Back";
+  $settingsNewFestivalBackBtn.innerHTML = getLucideIconMarkup(
+    isDismissMode ? "x" : "chevron-left",
+  );
+  refreshLucideIcons();
+}
+
+function setNewFestivalEntryContext(entryMode, returnFocusTarget = null) {
+  newFestivalEntryMode = normalizeNewFestivalEntryMode(entryMode);
+  newFestivalReturnFocusTarget =
+    returnFocusTarget instanceof HTMLElement ? returnFocusTarget : null;
+  syncNewFestivalHeaderAction();
+}
+
+function completePostAuthRoute(route = pendingPostAuthRoute || "account") {
+  if (route === "new-festival") {
+    prepareNewFestivalView();
+    setSettingsRoute("new-festival");
+    return;
+  }
+
+  if (route === "submissions") {
+    openSubmissionsView();
+    return;
+  }
+
+  setSettingsRoute(route);
+}
+
 window.addEventListener("load", refreshLucideIcons);
 
 // ---------- UI elements ----------
@@ -421,6 +505,11 @@ const $settingsProfileSubtitle = document.getElementById("settingsProfileSubtitl
 const $accountAvatar = document.querySelector('[data-avatar-host="account"]');
 const $settingsAvatar = document.querySelector('[data-avatar-host="settings"]');
 const $authHeroAvatar = document.querySelector('[data-avatar-host="hero"]');
+const $settingsContributeSection = document.getElementById("settingsContributeSection");
+const $settingsSubmissionsOpenBtn = document.getElementById("settingsSubmissionsOpenBtn");
+const $settingsSubmissionsLabel = document.getElementById("settingsSubmissionsLabel");
+const $settingsNewFestivalOpenBtn = document.getElementById("settingsNewFestivalOpenBtn");
+const $settingsNewFestivalLabel = document.getElementById("settingsNewFestivalLabel");
 const $settingsReviewSection = document.getElementById("settingsReviewSection");
 const $settingsReviewOpenBtn = document.getElementById("settingsReviewOpenBtn");
 const $settingsReviewPendingCount = document.getElementById("settingsReviewPendingCount");
@@ -456,7 +545,6 @@ const $authAccountEditForm = document.getElementById("authAccountEditForm");
 const $authAccountUsername = document.getElementById("authAccountUsername");
 const $authAccountSaveBtn = document.getElementById("authAccountSaveBtn");
 const $authAccountActions = document.getElementById("authAccountActions");
-const $authSubmissionsOpenBtn = document.getElementById("authSubmissionsOpenBtn");
 const $authStatus = document.getElementById("authStatus");
 const $authSignOutBtn = document.getElementById("authSignOutBtn");
 const $newFestivalForm = document.getElementById("newFestivalForm");
@@ -551,12 +639,18 @@ let reviewPendingSubmissionsCache = [];
 let reviewPendingSubmissionsRequest = null;
 let reviewPendingCountSyncedAt = 0;
 let settingsRoute = "settings";
+let pendingPostAuthRoute = "";
 let themePreference = "system";
 let mapStylePreference = "standard";
 let activeMap = null;
 let submissionsFilter = "all";
 let rerenderFestivalList = null;
 let listNewFestivalCtaVisible = false;
+let listNewFestivalCtaSignedIn = false;
+let accountEntryMode = "settings";
+let accountReturnFocusTarget = null;
+let newFestivalEntryMode = "account";
+let newFestivalReturnFocusTarget = null;
 const DETAIL_DISTANCE_RETRY_DELAY_MS = 2500;
 const REVIEW_PENDING_COUNT_REFRESH_MS = 60 * 1000;
 document.body.classList.toggle("standalone-app", isStandaloneApp());
@@ -2218,29 +2312,43 @@ function openSubmissionsView() {
   });
 }
 
-async function openNewFestivalView() {
+async function openNewFestivalView(entryMode = "dismiss") {
   if (authBusy) return;
+  const normalizedEntryMode = normalizeNewFestivalEntryMode(entryMode);
+  const returnFocusTarget =
+    document.activeElement instanceof HTMLElement ? document.activeElement : null;
   if (!isAuthConfigured()) {
     setAuthStatus("Account sign-in is not configured yet.", "error");
     return;
   }
   await ensureAuthInitialized();
   if (!authSession?.user) {
-    openAuthModal({ route: "account" });
+    setNewFestivalEntryContext(normalizedEntryMode, returnFocusTarget);
+    openAuthModal({
+      route: "account",
+      postAuthRoute: "new-festival",
+      accountEntryMode: normalizedEntryMode === "dismiss" ? "dismiss" : "settings",
+      returnFocusTarget,
+    });
     return;
   }
-  if (normalizeRole(authProfile?.role) !== "admin") {
-    setAuthStatus(
-      "Only admins can access new festival submissions during testing.",
-      "error",
-    );
-    openAuthModal({ route: "account" });
-    return;
-  }
+  pendingPostAuthRoute = "";
+  prepareNewFestivalView({
+    entryMode: normalizedEntryMode,
+    returnFocusTarget,
+  });
+  openAuthModal({ route: "new-festival" });
+}
+
+function prepareNewFestivalView(options = {}) {
+  const {
+    entryMode = newFestivalEntryMode,
+    returnFocusTarget = newFestivalReturnFocusTarget,
+  } = options;
+  setNewFestivalEntryContext(entryMode, returnFocusTarget);
   resetNewFestivalForm();
   setNewFestivalStatus("", "default");
   setNewFestivalBusy(false);
-  openAuthModal({ route: "new-festival" });
 }
 
 async function setSubmissionsFilter(nextFilter) {
@@ -2323,7 +2431,8 @@ function setAuthBusy(nextBusy) {
     $settingsAccountEditBtn,
     $authAccountUsername,
     $authAccountSaveBtn,
-    $authSubmissionsOpenBtn,
+    $settingsSubmissionsOpenBtn,
+    $settingsNewFestivalOpenBtn,
     $settingsReviewOpenBtn,
     $authSignOutBtn,
   ]) {
@@ -2370,11 +2479,7 @@ function getCurrentAuthEmail() {
 }
 
 function shouldShowListNewFestivalCta() {
-  return (
-    isAuthConfigured() &&
-    Boolean(authSession?.user) &&
-    normalizeRole(authProfile?.role) === "admin"
-  );
+  return isAuthConfigured();
 }
 
 function syncAccountButtonState() {
@@ -2393,10 +2498,10 @@ function syncAuthUi() {
   const configured = isAuthConfigured();
   const signedIn = Boolean(authSession?.user);
   const reviewer = isReviewerRole(authProfile?.role);
-  const isAdmin = normalizeRole(authProfile?.role) === "admin";
   const showListNewFestivalCta = shouldShowListNewFestivalCta();
   const displayName = getAuthDisplayName();
   const email = getCurrentAuthEmail();
+  syncAccountHeaderAction();
 
   if ((!configured || !signedIn) && authAccountEditMode) {
     authAccountEditMode = false;
@@ -2409,12 +2514,16 @@ function syncAuthUi() {
     setSettingsRoute("account", { focus: false });
   }
 
-  if (settingsRoute === "new-festival" && (!configured || !signedIn || !isAdmin)) {
+  if (settingsRoute === "new-festival" && (!configured || !signedIn)) {
     setSettingsRoute("account", { focus: false });
   }
 
-  if (showListNewFestivalCta !== listNewFestivalCtaVisible) {
+  if (
+    showListNewFestivalCta !== listNewFestivalCtaVisible ||
+    signedIn !== listNewFestivalCtaSignedIn
+  ) {
     listNewFestivalCtaVisible = showListNewFestivalCta;
+    listNewFestivalCtaSignedIn = signedIn;
     rerenderFestivalList?.();
   }
 
@@ -2441,6 +2550,33 @@ function syncAuthUi() {
   }
   if ($settingsReviewSection) {
     $settingsReviewSection.hidden = !reviewer;
+  }
+  if ($settingsContributeSection) {
+    $settingsContributeSection.hidden = !configured;
+  }
+  if ($settingsSubmissionsOpenBtn) {
+    $settingsSubmissionsOpenBtn.hidden = !configured;
+    $settingsSubmissionsOpenBtn.setAttribute(
+      "aria-label",
+      signedIn ? "Open my submissions" : "Sign in to view your submissions",
+    );
+  }
+  if ($settingsSubmissionsLabel) {
+    $settingsSubmissionsLabel.textContent = signedIn
+      ? "My Submissions"
+      : "Sign In to View Submissions";
+  }
+  if ($settingsNewFestivalOpenBtn) {
+    $settingsNewFestivalOpenBtn.hidden = !configured;
+    $settingsNewFestivalOpenBtn.setAttribute(
+      "aria-label",
+      signedIn ? "Add new festival" : "Sign in to add a festival",
+    );
+  }
+  if ($settingsNewFestivalLabel) {
+    $settingsNewFestivalLabel.textContent = signedIn
+      ? "Add New Festival"
+      : "Sign In to Add Festival";
   }
   if (!reviewer || !signedIn) {
     reviewPendingSubmissionsCache = [];
@@ -2484,7 +2620,6 @@ function syncAuthUi() {
     $settingsAccountEditBtn.hidden = true;
     $authAccountEditForm.hidden = true;
     $authAccountActions.hidden = true;
-    $authSubmissionsOpenBtn.hidden = true;
     for (const el of [$authDisplayName, $authEmail, $authPassword, $authSubmitBtn]) {
       if (!el) continue;
       el.disabled = true;
@@ -2514,7 +2649,6 @@ function syncAuthUi() {
     }
     $authAccountEditForm.hidden = !authAccountEditMode;
     $authAccountActions.hidden = authAccountEditMode;
-    $authSubmissionsOpenBtn.hidden = false;
     if (!$authStatus.classList.contains("is-error")) {
       setAuthStatus("", "default");
     }
@@ -2529,15 +2663,24 @@ function syncAuthUi() {
   $settingsAccountEditBtn.hidden = true;
   $authAccountEditForm.hidden = true;
   $authAccountActions.hidden = true;
-  $authSubmissionsOpenBtn.hidden = true;
   syncDetailEditUi();
 }
 
 function openAuthModal(options = {}) {
-  const { route = "settings" } = options;
+  const {
+    route = "settings",
+    postAuthRoute = "",
+    accountEntryMode: nextAccountEntryMode = "settings",
+    returnFocusTarget = null,
+  } = options;
   if (!$authModal) return;
   closeOptionsMenu();
   authAccountEditMode = false;
+  pendingPostAuthRoute = !authSession?.user ? normalizePostAuthRoute(postAuthRoute) : "";
+  setAccountEntryContext(
+    route === "account" ? nextAccountEntryMode : "settings",
+    route === "account" ? returnFocusTarget : null,
+  );
   syncAuthUi();
   $authModal.hidden = false;
   document.body.classList.add("auth-open");
@@ -2552,6 +2695,13 @@ function closeAuthModal(options = {}) {
   const { restoreFocus = true } = options;
   if (!$authModal || $authModal.hidden) return;
   authAccountEditMode = false;
+  if (!authSession?.user) {
+    pendingPostAuthRoute = "";
+  }
+  accountEntryMode = "settings";
+  accountReturnFocusTarget = null;
+  newFestivalEntryMode = "account";
+  newFestivalReturnFocusTarget = null;
   $authModal.hidden = true;
   document.body.classList.remove("auth-open");
   if (restoreFocus) $accountOpenBtn?.focus();
@@ -2990,6 +3140,10 @@ $settingsReviewOpenBtn?.addEventListener("click", async () => {
   openReviewView();
 });
 $settingsAccountBackBtn?.addEventListener("click", () => {
+  if (accountEntryMode === "dismiss" && !authSession?.user) {
+    dismissAuthModalToTarget(accountReturnFocusTarget);
+    return;
+  }
   setAuthStatus("", "default");
   authAccountEditMode = false;
   setSettingsRoute("settings");
@@ -2999,11 +3153,15 @@ $settingsAboutBackBtn?.addEventListener("click", () => {
 });
 $settingsSubmissionsBackBtn?.addEventListener("click", () => {
   if (submissionsBusy) return;
-  setSettingsRoute("account");
+  setSettingsRoute("settings");
 });
 $settingsNewFestivalBackBtn?.addEventListener("click", () => {
   if (newFestivalBusy) return;
-  setSettingsRoute("account");
+  if (newFestivalEntryMode === "dismiss") {
+    dismissAuthModalToTarget(newFestivalReturnFocusTarget);
+    return;
+  }
+  setSettingsRoute(newFestivalEntryMode === "settings" ? "settings" : "account");
 });
 $newFestivalAdvancedToggleBtn?.addEventListener("click", () => {
   if (newFestivalBusy) return;
@@ -3063,7 +3221,11 @@ $detailOptionsEditBtn?.addEventListener("click", async () => {
   }
   await ensureAuthInitialized();
   if (!authSession?.user) {
-    openAuthModal({ route: "account" });
+    openAuthModal({
+      route: "account",
+      accountEntryMode: "dismiss",
+      returnFocusTarget: $detailMoreBtn,
+    });
     return;
   }
 
@@ -3132,9 +3294,11 @@ $authForm?.addEventListener("submit", async (event) => {
         displayName: $authDisplayName?.value ?? "",
       });
       if (data.session) {
+        const postAuthRoute = pendingPostAuthRoute || "account";
         authSession = data.session;
         syncAuthUi();
-        setSettingsRoute("account");
+        pendingPostAuthRoute = "";
+        completePostAuthRoute(postAuthRoute);
       } else {
         setAuthStatus(
           "Account created. Check your email to confirm your account before signing in.",
@@ -3143,10 +3307,12 @@ $authForm?.addEventListener("submit", async (event) => {
         setAuthMode("signIn");
       }
     } else {
+      const postAuthRoute = pendingPostAuthRoute || "account";
       const data = await signInWithPassword({ email, password });
       authSession = data.session ?? authSession;
       syncAuthUi();
-      setSettingsRoute("account");
+      pendingPostAuthRoute = "";
+      completePostAuthRoute(postAuthRoute);
     }
     $authPassword.value = "";
   } catch (error) {
@@ -3164,6 +3330,7 @@ $authSignOutBtn?.addEventListener("click", async () => {
     authSession = null;
     authProfile = null;
     authAccountEditMode = false;
+    pendingPostAuthRoute = "";
     setAuthMode("signIn");
     syncAuthUi();
     setAuthStatus("Signed out.", "success");
@@ -3174,10 +3341,25 @@ $authSignOutBtn?.addEventListener("click", async () => {
     setAuthBusy(false);
   }
 });
-$authSubmissionsOpenBtn?.addEventListener("click", () => {
-  if (authBusy || !authSession?.user) return;
+$settingsSubmissionsOpenBtn?.addEventListener("click", async () => {
+  if (authBusy) return;
   setAuthStatus("", "default");
+  await ensureAuthInitialized();
+  if (!authSession?.user) {
+    openAuthModal({
+      route: "account",
+      postAuthRoute: "submissions",
+      accountEntryMode: "settings",
+      returnFocusTarget: $settingsSubmissionsOpenBtn,
+    });
+    return;
+  }
   openSubmissionsView();
+});
+$settingsNewFestivalOpenBtn?.addEventListener("click", async () => {
+  if (authBusy) return;
+  setAuthStatus("", "default");
+  await openNewFestivalView("settings");
 });
 $authAccountEditForm?.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -3217,7 +3399,12 @@ $detailEditForm?.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (detailEditBusy || !selectedFestival) return;
   if (!authSession?.user) {
-    openAuthModal({ route: "account" });
+    openAuthModal({
+      route: "account",
+      accountEntryMode: "dismiss",
+      returnFocusTarget:
+        document.activeElement instanceof HTMLElement ? document.activeElement : null,
+    });
     return;
   }
   if (!$detailEditForm.reportValidity()) return;
@@ -3289,9 +3476,23 @@ $newFestivalForm?.addEventListener("submit", async (event) => {
 document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape") return;
   if (isAuthModalOpen()) {
-    if (settingsRoute === "submissions" || settingsRoute === "new-festival") {
+    if (settingsRoute === "submissions") {
       setAuthStatus("", "default");
-      setSettingsRoute("account");
+      setSettingsRoute("settings");
+    } else if (settingsRoute === "new-festival") {
+      setAuthStatus("", "default");
+      if (newFestivalEntryMode === "dismiss") {
+        dismissAuthModalToTarget(newFestivalReturnFocusTarget);
+      } else {
+        setSettingsRoute(newFestivalEntryMode === "settings" ? "settings" : "account");
+      }
+    } else if (settingsRoute === "account") {
+      if (accountEntryMode === "dismiss" && !authSession?.user) {
+        dismissAuthModalToTarget(accountReturnFocusTarget);
+      } else {
+        setAuthStatus("", "default");
+        setSettingsRoute("settings");
+      }
     } else if (settingsRoute !== "settings") {
       setAuthStatus("", "default");
       setSettingsRoute("settings");
@@ -3514,6 +3715,7 @@ function renderListGrouped(items, groupMode, onSelect) {
   if (shouldShowListNewFestivalCta()) {
     const cta = document.createElement("div");
     cta.className = "listNewFestivalCta";
+    const signedIn = Boolean(authSession?.user);
 
     const prompt = document.createElement("span");
     prompt.className = "listNewFestivalCtaText";
@@ -3522,7 +3724,7 @@ function renderListGrouped(items, groupMode, onSelect) {
     const ctaBtn = document.createElement("button");
     ctaBtn.type = "button";
     ctaBtn.className = "listNewFestivalCtaBtn";
-    ctaBtn.textContent = "Let's add it!";
+    ctaBtn.textContent = signedIn ? "Let's add it!" : "Sign in to add it";
     ctaBtn.addEventListener("click", () => {
       void openNewFestivalView();
     });

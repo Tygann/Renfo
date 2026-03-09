@@ -790,8 +790,73 @@
               </span>
             </button>
 
+            <section id="settingsContributeSection" class="settingsSection" hidden>
+              <p class="settingsSectionTitle">Contribute</p>
+              <div class="settingsGroup">
+                <button
+                  id="settingsSubmissionsOpenBtn"
+                  type="button"
+                  class="settingsRow"
+                  aria-label="Open my submissions"
+                >
+                  <span class="settingsRowIcon" aria-hidden="true">
+                    <i data-lucide="inbox"></i>
+                  </span>
+                  <span class="settingsRowCopy">
+                    <span id="settingsSubmissionsLabel" class="settingsRowLabel"
+                      >My Submissions</span
+                    >
+                  </span>
+                  <span class="settingsChevron" aria-hidden="true">
+                    <i data-lucide="chevron-right"></i>
+                  </span>
+                </button>
+                <button
+                  id="settingsNewFestivalOpenBtn"
+                  type="button"
+                  class="settingsRow"
+                  aria-label="Add new festival"
+                >
+                  <span class="settingsRowIcon" aria-hidden="true">
+                    <i data-lucide="plus"></i>
+                  </span>
+                  <span class="settingsRowCopy">
+                    <span id="settingsNewFestivalLabel" class="settingsRowLabel"
+                      >Add New Festival</span
+                    >
+                  </span>
+                  <span class="settingsChevron" aria-hidden="true">
+                    <i data-lucide="chevron-right"></i>
+                  </span>
+                </button>
+              </div>
+            </section>
+
+            <section id="settingsReviewSection" class="settingsSection" hidden>
+              <p class="settingsSectionTitle">Moderation</p>
+              <div class="settingsGroup">
+                <button
+                  id="settingsReviewOpenBtn"
+                  type="button"
+                  class="settingsRow"
+                  aria-label="Review submissions"
+                >
+                  <span class="settingsRowIcon" aria-hidden="true">
+                    <i data-lucide="shield-check"></i>
+                  </span>
+                  <span class="settingsRowCopy">
+                    <span class="settingsRowLabel">Review Submissions</span>
+                  </span>
+                  <span id="settingsReviewPendingCount" class="settingsRowCount">0</span>
+                  <span class="settingsChevron" aria-hidden="true">
+                    <i data-lucide="chevron-right"></i>
+                  </span>
+                </button>
+              </div>
+            </section>
+
             <section class="settingsSection">
-              <p class="settingsSectionTitle">Appearance</p>
+              <p class="settingsSectionTitle">General</p>
               <div class="settingsGroup">
                 <label
                   id="settingsThemeRow"
@@ -812,33 +877,24 @@
                     </select>
                   </span>
                 </label>
-              </div>
-            </section>
-
-            <section class="settingsSection">
-              <div id="settingsReviewSection" class="settingsGroup" hidden>
-                <button
-                  id="settingsReviewOpenBtn"
-                  type="button"
+                <a
+                  id="settingsSupportBtn"
+                  href="mailto:support@renfo.app"
+                  target="_blank"
+                  rel="noopener noreferrer"
                   class="settingsRow"
-                  aria-label="Review edit suggestions"
+                  aria-label="Contact support by email"
                 >
                   <span class="settingsRowIcon" aria-hidden="true">
-                    <i data-lucide="shield-check"></i>
+                    <i data-lucide="message-square-more"></i>
                   </span>
                   <span class="settingsRowCopy">
-                    <span class="settingsRowLabel">Review Edit Suggestions</span>
+                    <span class="settingsRowLabel">Contact Support</span>
                   </span>
-                  <span id="settingsReviewPendingCount" class="settingsRowCount">0</span>
                   <span class="settingsChevron" aria-hidden="true">
-                    <i data-lucide="chevron-right"></i>
+                    <i data-lucide="arrow-up-right"></i>
                   </span>
-                </button>
-              </div>
-            </section>
-
-            <section class="settingsSection">
-              <div class="settingsGroup">
+                </a>
                 <button
                   id="settingsAboutBtn"
                   type="button"
@@ -982,7 +1038,6 @@
               </form>
 
               <div id="authAccountActions" class="accountActionGroup">
-                <button id="authSubmissionsOpenBtn" type="button">My Submissions</button>
                 <button id="authSignOutBtn" type="button">Sign Out</button>
               </div>
             </div>
@@ -1026,19 +1081,6 @@
               yourself.
             </p>
 
-            <a
-              id="aboutSupportBtn"
-              href="mailto:support@renfo.app"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Contact support by email"
-            >
-              <span id="aboutSupportIcon" aria-hidden="true">
-                <i data-lucide="message-square-more"></i>
-              </span>
-              <span>Contact Support</span>
-            </a>
-
             <p id="aboutWeather">
               Weather powered by:
               <a
@@ -1064,7 +1106,7 @@
                 id="settingsSubmissionsBackBtn"
                 type="button"
                 class="settingsHeaderBackBtn"
-                aria-label="Back to account"
+                aria-label="Back to settings"
                 title="Back"
               >
                 <i data-lucide="chevron-left" aria-hidden="true"></i>
@@ -1139,13 +1181,13 @@
                 id="settingsNewFestivalBackBtn"
                 type="button"
                 class="settingsHeaderBackBtn"
-                aria-label="Back to account"
+                aria-label="Back to settings"
                 title="Back"
               >
                 <i data-lucide="chevron-left" aria-hidden="true"></i>
               </button>
               <p id="settingsNewFestivalTitle" class="settingsPageTitle">
-                Submit New Festival
+                Add New Festival
               </p>
               <span class="settingsHeaderSpacer" aria-hidden="true"></span>
             </header>
@@ -1474,7 +1516,7 @@
               >
                 <i data-lucide="chevron-left" aria-hidden="true"></i>
               </button>
-              <p id="settingsReviewTitle" class="settingsPageTitle">Review Suggestions</p>
+              <p id="settingsReviewTitle" class="settingsPageTitle">Review Submissions</p>
               <button id="reviewRefreshBtn" type="button" class="settingsHeaderActionBtn">
                 Refresh
               </button>
