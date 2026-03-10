@@ -3210,11 +3210,7 @@ function computeAppleCoordinateDistance(place, f) {
   const coordinate = extractApplePlaceCoordinate(place);
   const festivalLatitude = normalizeFestivalCoordinateValue(f?.lat, -90, 90);
   const festivalLongitude = normalizeFestivalCoordinateValue(f?.lng, -180, 180);
-  if (
-    !coordinate ||
-    festivalLatitude == null ||
-    festivalLongitude == null
-  ) {
+  if (!coordinate || festivalLatitude == null || festivalLongitude == null) {
     return Number.POSITIVE_INFINITY;
   }
   return Math.hypot(
@@ -4465,7 +4461,9 @@ async function main() {
   }
 
   function warmFestivalMarkerResolutionQueue() {
-    const queue = allFestivals.filter((festival) => !hasFestivalDistanceCoordinates(festival));
+    const queue = allFestivals.filter(
+      (festival) => !hasFestivalDistanceCoordinates(festival),
+    );
     if (queue.length === 0) return;
 
     const maxConcurrent = 2;

@@ -108,7 +108,12 @@ function buildReviewRequestBody(reviewNotes = "") {
   };
 }
 
-async function submitFestivalEditReview(getAccessToken, submissionId, decision, reviewNotes = "") {
+async function submitFestivalEditReview(
+  getAccessToken,
+  submissionId,
+  decision,
+  reviewNotes = "",
+) {
   return requestAuthenticatedJson({
     getAccessToken,
     missingTokenMessage: "Sign in again before reviewing edit submissions.",

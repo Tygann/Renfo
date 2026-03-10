@@ -116,14 +116,9 @@ function createDetailEditFields(elements, options = {}) {
     createFestivalEditField("attendance", "attendance", elements.attendance, {
       normalizeInputValue: normalizeEditIntegerInput,
     }),
-    createFestivalEditField(
-      "established",
-      "established year",
-      elements.established,
-      {
-        normalizeInputValue: normalizeEditIntegerInput,
-      },
-    ),
+    createFestivalEditField("established", "established year", elements.established, {
+      normalizeInputValue: normalizeEditIntegerInput,
+    }),
     createCheckboxFestivalEditField(
       "discontinued",
       "discontinued status",
@@ -140,11 +135,7 @@ function createDetailEditFields(elements, options = {}) {
     createFestivalEditField("tickets", "tickets link", elements.tickets),
     createFestivalEditField("email", "email", elements.email),
     createFestivalEditField("phone", "phone", elements.phone),
-    createFestivalEditField(
-      "lostAndFound",
-      "lost and found link",
-      elements.lostAndFound,
-    ),
+    createFestivalEditField("lostAndFound", "lost and found link", elements.lostAndFound),
     createFestivalEditField("facebook", "facebook", elements.facebook),
     createFestivalEditField("instagram", "instagram", elements.instagram),
     createFestivalEditField("x", "x profile", elements.x),
@@ -192,14 +183,9 @@ function createNewFestivalFields(elements) {
     createFestivalCreateField("attendance", "attendance", elements.attendance, {
       normalizeInputValue: normalizeEditIntegerInput,
     }),
-    createFestivalCreateField(
-      "established",
-      "established year",
-      elements.established,
-      {
-        normalizeInputValue: normalizeEditIntegerInput,
-      },
-    ),
+    createFestivalCreateField("established", "established year", elements.established, {
+      normalizeInputValue: normalizeEditIntegerInput,
+    }),
     createFestivalCreateField("latitude", "latitude", elements.latitude),
     createFestivalCreateField("longitude", "longitude", elements.longitude),
     createFestivalCreateField("website", "website", elements.website),

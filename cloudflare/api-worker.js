@@ -146,12 +146,7 @@ async function getReviewerProfile(env, userId) {
   );
 }
 
-async function fetchFestivalSummaryMap(
-  env,
-  festivalIds,
-  errorMessage,
-  options = {},
-) {
+async function fetchFestivalSummaryMap(env, festivalIds, errorMessage, options = {}) {
   const { usePublicView = false } = options;
   if (!Array.isArray(festivalIds) || festivalIds.length === 0) {
     return new Map();
