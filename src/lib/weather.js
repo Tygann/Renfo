@@ -4,6 +4,8 @@
 /** @typedef {import("../types.js").WeatherForecast} WeatherForecast */
 
 const weatherForecastCache = new Map();
+const WEATHER_FORECAST_CACHE_TTL_MS = 10 * 60 * 1000;
+const WEATHER_FORECAST_CACHE_MAX_ENTRIES = 100;
 
 function getWeatherKitToken() {
   const weatherToken = String(window.RENFO_CONFIG?.WEATHERKIT_TOKEN ?? "").trim();
@@ -284,15 +286,37 @@ async function fetchWeatherForecast(lat, lng) {
  */
 async function getWeatherForecast(lat, lng) {
   const key = getWeatherCacheKey(lat, lng);
+  const now = Date.now();
+  const cachedEntry = weatherForecastCache.get(key) ?? null;
   // Cache the in-flight promise so repeated requests for same location coalesce.
-  if (weatherForecastCache.has(key)) return weatherForecastCache.get(key);
+  if (cachedEntry && cachedEntry.expiresAt > now) {
+    return cachedEntry.promise;
+  }
+
+  if (cachedEntry) {
+    weatherForecastCache.delete(key);
+  }
 
   const promise = fetchWeatherForecast(lat, lng).catch((err) => {
     // Failed calls should not stay cached.
     weatherForecastCache.delete(key);
     throw err;
   });
-  weatherForecastCache.set(key, promise);
+  weatherForecastCache.set(key, {
+    promise,
+    expiresAt: now + WEATHER_FORECAST_CACHE_TTL_MS,
+  });
+
+  for (const [entryKey, entryValue] of weatherForecastCache) {
+    if (!entryValue || entryValue.expiresAt > now) continue;
+    weatherForecastCache.delete(entryKey);
+  }
+  while (weatherForecastCache.size > WEATHER_FORECAST_CACHE_MAX_ENTRIES) {
+    const oldestKey = weatherForecastCache.keys().next().value;
+    if (!oldestKey) break;
+    weatherForecastCache.delete(oldestKey);
+  }
+
   return promise;
 }
 

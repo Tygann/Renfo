@@ -169,9 +169,7 @@ async function loadFestivals() {
 
   const now = new Date();
 
-  return (data ?? [])
-    .filter((f) => f.latitude != null && f.longitude != null)
-    .map((f) => {
+  return (data ?? []).map((f) => {
       const derivedStatus = getDerivedFestivalStatus(f, now);
       const daysUntilStart = getDaysUntilFestivalStart(f, now, derivedStatus);
       return {
@@ -3835,6 +3833,10 @@ function buildAppleMapsHref(f) {
   return buildDirectionsHref(f);
 }
 
+function buildApplePlaceSearchQuery(f) {
+  return [f?.name, f?.address, f?.city, f?.state, f?.zip].filter(Boolean).join(", ");
+}
+
 function buildAppleSearchRegion(lat, lng) {
   if (
     typeof window.mapkit?.Coordinate !== "function" ||
@@ -3849,18 +3851,47 @@ function buildAppleSearchRegion(lat, lng) {
   );
 }
 
+function extractApplePlaceCoordinate(place) {
+  const latitude = Number(place?.coordinate?.latitude ?? place?.latitude);
+  const longitude = Number(place?.coordinate?.longitude ?? place?.longitude);
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+    return null;
+  }
+  return { latitude, longitude };
+}
+
+function applyFestivalCoordinatesFromPlace(festival, place) {
+  const coordinate = extractApplePlaceCoordinate(place);
+  if (!festival || !coordinate) return false;
+
+  festival.lat = coordinate.latitude;
+  festival.lng = coordinate.longitude;
+  festival.latitude = coordinate.latitude;
+  festival.longitude = coordinate.longitude;
+
+  const placeId = normalizeApplePlaceId(place?.id ?? place?.identifier ?? place?.placeId);
+  if (placeId) {
+    festival.placeId = placeId;
+  }
+
+  return true;
+}
+
 function computeAppleCoordinateDistance(place, f) {
-  const lat = place?.coordinate?.latitude;
-  const lng = place?.coordinate?.longitude;
+  const coordinate = extractApplePlaceCoordinate(place);
+  const festivalLatitude = Number(f?.lat);
+  const festivalLongitude = Number(f?.lng);
   if (
-    typeof lat !== "number" ||
-    !Number.isFinite(lat) ||
-    typeof lng !== "number" ||
-    !Number.isFinite(lng)
+    !coordinate ||
+    !Number.isFinite(festivalLatitude) ||
+    !Number.isFinite(festivalLongitude)
   ) {
     return Number.POSITIVE_INFINITY;
   }
-  return Math.hypot(lat - f.lat, lng - f.lng);
+  return Math.hypot(
+    coordinate.latitude - festivalLatitude,
+    coordinate.longitude - festivalLongitude,
+  );
 }
 
 function scoreApplePlaceSearchMatch(place, f) {
@@ -3918,24 +3949,28 @@ function lookupApplePlaceById(placeId) {
 }
 
 function searchApplePlaceForFestival(f) {
-  if (
-    typeof window.mapkit?.Search !== "function" ||
-    typeof f?.lat !== "number" ||
-    typeof f?.lng !== "number"
-  ) {
+  if (typeof window.mapkit?.Search !== "function") {
     return Promise.resolve(null);
   }
 
-  const region = buildAppleSearchRegion(f.lat, f.lng);
-  const searchOptions = region ? { region } : {};
+  const searchQuery = buildApplePlaceSearchQuery(f);
+  if (!searchQuery) return Promise.resolve(null);
+
+  const searchOptions = {};
+  if (hasFestivalDistanceCoordinates(f)) {
+    const region = buildAppleSearchRegion(f.lat, f.lng);
+    if (region) {
+      searchOptions.region = region;
+    }
+  }
   const regionPriority = window.mapkit?.Search?.RegionPriority?.Required;
-  if (regionPriority) {
+  if (regionPriority && searchOptions.region) {
     searchOptions.regionPriority = regionPriority;
   }
 
   return new Promise((resolve, reject) => {
     const search = new window.mapkit.Search(searchOptions);
-    search.search(f.name ?? "", (error, data) => {
+    search.search(searchQuery, (error, data) => {
       if (error) {
         reject(error);
         return;
@@ -4852,12 +4887,28 @@ async function main() {
   const allFestivals = await loadFestivals();
 
   // Create annotations + lookup
-  const annotations = allFestivals.map((festival) =>
-    makeFestivalMarker(mapkit, festival),
-  );
+  const annotations = [];
   const byId = new Map();
-  for (const a of annotations) {
-    if (a?.data?.id != null) byId.set(String(a.data.id), a);
+  const pendingFestivalMarkerResolutions = new Map();
+
+  function registerFestivalAnnotation(festival) {
+    const festivalId = String(festival?.id ?? "");
+    if (!festivalId) return null;
+    if (byId.has(festivalId)) {
+      return byId.get(festivalId) ?? null;
+    }
+    if (!hasFestivalDistanceCoordinates(festival)) {
+      return null;
+    }
+
+    const annotation = makeFestivalMarker(mapkit, festival);
+    annotations.push(annotation);
+    byId.set(festivalId, annotation);
+    return annotation;
+  }
+
+  for (const festival of allFestivals) {
+    registerFestivalAnnotation(festival);
   }
   const visibleAnnotations = hideDiscontinuedFestivals
     ? annotations.filter((annotation) => !isFestivalDiscontinued(annotation?.data))
@@ -4881,6 +4932,59 @@ async function main() {
 
   let selectedAnnotation = null;
   let pendingMapSelectionTimer = null;
+
+  function addFestivalAnnotationToMap(annotation) {
+    const festivalId = String(annotation?.data?.id ?? "");
+    if (!festivalId || visibleMapFestivalIds.has(festivalId)) return;
+    if (hideDiscontinuedFestivals && isFestivalDiscontinued(annotation?.data)) {
+      return;
+    }
+
+    map.addAnnotations([annotation]);
+    visibleMapFestivalIds.add(festivalId);
+  }
+
+  async function ensureFestivalMarkerResolved(festival, options = {}) {
+    const { zoomToFestival = false } = options;
+    const festivalId = String(festival?.id ?? "");
+    if (!festivalId) return null;
+
+    const existingAnnotation = byId.get(festivalId) ?? null;
+    if (existingAnnotation) return existingAnnotation;
+
+    if (pendingFestivalMarkerResolutions.has(festivalId)) {
+      return pendingFestivalMarkerResolutions.get(festivalId);
+    }
+
+    const promise = (async () => {
+      try {
+        const place = await getFestivalApplePlace(festival);
+        if (!applyFestivalCoordinatesFromPlace(festival, place)) {
+          return null;
+        }
+
+        const annotation = registerFestivalAnnotation(festival);
+        if (!annotation) return null;
+
+        addFestivalAnnotationToMap(annotation);
+
+        if (selectedFestival && String(selectedFestival.id) === festivalId) {
+          updateDetailPanel(festival);
+        }
+
+        if (zoomToFestival && String(selectedFestivalId) === festivalId) {
+          selectFestival(festival, { zoomToFestival: true, annotation });
+        }
+
+        return annotation;
+      } finally {
+        pendingFestivalMarkerResolutions.delete(festivalId);
+      }
+    })();
+
+    pendingFestivalMarkerResolutions.set(festivalId, promise);
+    return promise;
+  }
 
   function clearPendingMapSelection() {
     if (!pendingMapSelectionTimer) return;
@@ -4944,6 +5048,7 @@ async function main() {
 
     if (
       selectedFestivalId != null &&
+      byId.has(String(selectedFestivalId)) &&
       !visibleMapFestivalIds.has(String(selectedFestivalId))
     ) {
       clearFestivalSelection();
@@ -4963,7 +5068,10 @@ async function main() {
     updateDetailPanel(f);
     rerender();
 
-    if (!ann) return;
+    if (!ann) {
+      void ensureFestivalMarkerResolved(f, { zoomToFestival });
+      return;
+    }
 
     if (selectedAnnotation && selectedAnnotation !== ann) {
       try {
@@ -5027,6 +5135,31 @@ async function main() {
     selectFestival(f, { zoomToFestival: true });
   }
 
+  function warmFestivalMarkerResolutionQueue() {
+    const queue = allFestivals.filter((festival) => !hasFestivalDistanceCoordinates(festival));
+    if (queue.length === 0) return;
+
+    const maxConcurrent = 2;
+    let activeCount = 0;
+    let nextIndex = 0;
+
+    const pump = () => {
+      while (activeCount < maxConcurrent && nextIndex < queue.length) {
+        const festival = queue[nextIndex];
+        nextIndex += 1;
+        activeCount += 1;
+        ensureFestivalMarkerResolved(festival)
+          .catch(() => null)
+          .finally(() => {
+            activeCount -= 1;
+            pump();
+          });
+      }
+    };
+
+    pump();
+  }
+
   function getFilteredAndSorted() {
     const q = normalize($search.value).trim();
     const groupMode = $group.value;
@@ -5076,6 +5209,7 @@ async function main() {
   updateDetailPanel(null);
   syncMobileModeClasses();
   scheduleAuthInitialization();
+  warmFestivalMarkerResolutionQueue();
 
   // Controls
   $search.addEventListener("input", () => {

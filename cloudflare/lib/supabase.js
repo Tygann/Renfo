@@ -115,6 +115,18 @@ function buildSupabaseTableUrl(env, tableName) {
   return url;
 }
 
+function buildSupabaseRpcUrl(env, functionName) {
+  if (!/^[a-zA-Z0-9_]+$/.test(String(functionName ?? ""))) {
+    throw new Error(
+      "Supabase function names must contain only letters, numbers, and underscores.",
+    );
+  }
+
+  const url = getSupabaseRestBaseUrl(env);
+  url.pathname = `${url.pathname.replace(/\/+$/, "")}/rpc/${functionName}`;
+  return url.toString();
+}
+
 function buildSupabaseFestivalsUrl(env, fallbackView = DEFAULT_FESTIVALS_VIEW) {
   const url = getSupabaseRestBaseUrl(env);
   url.pathname = `${url.pathname.replace(/\/+$/, "")}/${getSupabaseFestivalsView(env, fallbackView)}`;
@@ -240,6 +252,18 @@ function buildSupabaseFestivalsByIdsUrl(env, festivalIds) {
   return url.toString();
 }
 
+function buildSupabasePublicFestivalsByIdsUrl(
+  env,
+  festivalIds,
+  fallbackView = DEFAULT_FESTIVALS_VIEW,
+) {
+  const url = getSupabaseRestBaseUrl(env);
+  url.pathname = `${url.pathname.replace(/\/+$/, "")}/${getSupabaseFestivalsView(env, fallbackView)}`;
+  url.searchParams.set("select", "id,name,city,state,stateName");
+  url.searchParams.set("id", `in.(${festivalIds.join(",")})`);
+  return url.toString();
+}
+
 function buildSupabaseProfilesByIdsUrl(env, userIds) {
   const url = buildSupabaseTableUrl(env, "profiles");
   url.searchParams.set("select", "id,username,email,role");
@@ -311,8 +335,10 @@ export {
   buildSupabaseFestivalEditSubmissionsListUrl,
   buildSupabaseFestivalRevisionLogUrl,
   buildSupabaseFestivalsByIdsUrl,
+  buildSupabasePublicFestivalsByIdsUrl,
   buildSupabaseFestivalsUrl,
   buildSupabaseProfileByIdUrl,
+  buildSupabaseRpcUrl,
   buildSupabaseProfilesByIdsUrl,
   buildSupabaseRequestHeaders,
   buildSupabaseTableUrl,
