@@ -683,373 +683,202 @@ if (systemThemeMedia) {
   }
 }
 
+function createSubmissionField({
+  key,
+  label,
+  input,
+  required = false,
+  normalizeInputValue = normalizeEditTextInput,
+  serializeValue = normalizeInputValue,
+  getFestivalValue = null,
+}) {
+  const field = {
+    key,
+    label,
+    input,
+    required,
+    readInputValue: () => normalizeInputValue(input?.value),
+    serializeValue: () => serializeValue(input?.value),
+  };
+
+  if (typeof getFestivalValue === "function") {
+    field.readFestivalValue = (festival) =>
+      normalizeInputValue(getFestivalValue(festival));
+  }
+
+  return field;
+}
+
+function createFestivalEditField(key, label, input, options = {}) {
+  const {
+    getFestivalValue = (festival) => festival?.[key],
+    normalizeInputValue = normalizeEditTextInput,
+    serializeValue = normalizeInputValue,
+  } = options;
+  return createSubmissionField({
+    key,
+    label,
+    input,
+    normalizeInputValue,
+    serializeValue,
+    getFestivalValue,
+  });
+}
+
+function createFestivalCreateField(key, label, input, options = {}) {
+  const {
+    required = false,
+    normalizeInputValue = normalizeEditTextInput,
+    serializeValue = normalizeInputValue,
+  } = options;
+  return createSubmissionField({
+    key,
+    label,
+    input,
+    required,
+    normalizeInputValue,
+    serializeValue,
+  });
+}
+
+function createCheckboxFestivalEditField(key, label, input, isChecked) {
+  return {
+    key,
+    label,
+    input,
+    readFestivalValue: (festival) => (isChecked(festival) ? "true" : "false"),
+    readInputValue: () => (input?.checked ? "true" : "false"),
+    serializeValue: () => Boolean(input?.checked),
+  };
+}
+
 const DETAIL_EDIT_FIELDS = [
-  {
-    key: "dateBegin",
-    label: "start date",
-    input: $detailEditDateBegin,
-    readFestivalValue: (festival) =>
-      normalizeEditDateInput(festival?.dateBegin ?? festival?.startDate),
-    readInputValue: () => normalizeEditDateInput($detailEditDateBegin?.value),
-    serializeValue: () => normalizeEditDateInput($detailEditDateBegin?.value),
-  },
-  {
-    key: "dateEnd",
-    label: "end date",
-    input: $detailEditDateEnd,
-    readFestivalValue: (festival) =>
-      normalizeEditDateInput(festival?.dateEnd ?? festival?.endDate),
-    readInputValue: () => normalizeEditDateInput($detailEditDateEnd?.value),
-    serializeValue: () => normalizeEditDateInput($detailEditDateEnd?.value),
-  },
-  {
-    key: "timeBegin",
-    label: "start time",
-    input: $detailEditTimeBegin,
-    readFestivalValue: (festival) => normalizeEditTimeInput(festival?.timeBegin),
-    readInputValue: () => normalizeEditTimeInput($detailEditTimeBegin?.value),
-    serializeValue: () => serializeEditTimeValue($detailEditTimeBegin?.value),
-  },
-  {
-    key: "timeEnd",
-    label: "end time",
-    input: $detailEditTimeEnd,
-    readFestivalValue: (festival) => normalizeEditTimeInput(festival?.timeEnd),
-    readInputValue: () => normalizeEditTimeInput($detailEditTimeEnd?.value),
-    serializeValue: () => serializeEditTimeValue($detailEditTimeEnd?.value),
-  },
-  {
-    key: "attendance",
-    label: "attendance",
-    input: $detailEditAttendance,
-    readFestivalValue: (festival) => normalizeEditIntegerInput(festival?.attendance),
-    readInputValue: () => normalizeEditIntegerInput($detailEditAttendance?.value),
-    serializeValue: () => normalizeEditIntegerInput($detailEditAttendance?.value),
-  },
-  {
-    key: "established",
-    label: "established year",
-    input: $detailEditEstablished,
-    readFestivalValue: (festival) => normalizeEditIntegerInput(festival?.established),
-    readInputValue: () => normalizeEditIntegerInput($detailEditEstablished?.value),
-    serializeValue: () => normalizeEditIntegerInput($detailEditEstablished?.value),
-  },
-  {
-    key: "discontinued",
-    label: "discontinued status",
-    input: $detailEditDiscontinued,
-    readFestivalValue: (festival) =>
-      isFestivalDiscontinued(festival) ? "true" : "false",
-    readInputValue: () => ($detailEditDiscontinued?.checked ? "true" : "false"),
-    serializeValue: () => Boolean($detailEditDiscontinued?.checked),
-  },
-  {
-    key: "address",
-    label: "street address",
-    input: $detailEditAddress,
-    readFestivalValue: (festival) => normalizeEditTextInput(festival?.address),
-    readInputValue: () => normalizeEditTextInput($detailEditAddress?.value),
-    serializeValue: () => normalizeEditTextInput($detailEditAddress?.value),
-  },
-  {
-    key: "city",
-    label: "city",
-    input: $detailEditCity,
-    readFestivalValue: (festival) => normalizeEditTextInput(festival?.city),
-    readInputValue: () => normalizeEditTextInput($detailEditCity?.value),
-    serializeValue: () => normalizeEditTextInput($detailEditCity?.value),
-  },
-  {
-    key: "state",
-    label: "state",
-    input: $detailEditState,
-    readFestivalValue: (festival) => normalizeEditStateInput(festival?.state),
-    readInputValue: () => normalizeEditStateInput($detailEditState?.value),
-    serializeValue: () => normalizeEditStateInput($detailEditState?.value),
-  },
-  {
-    key: "zip",
-    label: "zip code",
-    input: $detailEditZip,
-    readFestivalValue: (festival) => normalizeEditTextInput(festival?.zip),
-    readInputValue: () => normalizeEditTextInput($detailEditZip?.value),
-    serializeValue: () => normalizeEditTextInput($detailEditZip?.value),
-  },
-  {
-    key: "website",
-    label: "website",
-    input: $detailEditWebsite,
-    readFestivalValue: (festival) => normalizeEditTextInput(festival?.website),
-    readInputValue: () => normalizeEditTextInput($detailEditWebsite?.value),
-    serializeValue: () => normalizeEditTextInput($detailEditWebsite?.value),
-  },
-  {
-    key: "tickets",
-    label: "tickets link",
-    input: $detailEditTickets,
-    readFestivalValue: (festival) => normalizeEditTextInput(festival?.tickets),
-    readInputValue: () => normalizeEditTextInput($detailEditTickets?.value),
-    serializeValue: () => normalizeEditTextInput($detailEditTickets?.value),
-  },
-  {
-    key: "email",
-    label: "email",
-    input: $detailEditEmail,
-    readFestivalValue: (festival) => normalizeEditTextInput(festival?.email),
-    readInputValue: () => normalizeEditTextInput($detailEditEmail?.value),
-    serializeValue: () => normalizeEditTextInput($detailEditEmail?.value),
-  },
-  {
-    key: "phone",
-    label: "phone",
-    input: $detailEditPhone,
-    readFestivalValue: (festival) => normalizeEditTextInput(festival?.phone),
-    readInputValue: () => normalizeEditTextInput($detailEditPhone?.value),
-    serializeValue: () => normalizeEditTextInput($detailEditPhone?.value),
-  },
-  {
-    key: "lostAndFound",
-    label: "lost and found link",
-    input: $detailEditLostAndFound,
-    readFestivalValue: (festival) => normalizeEditTextInput(festival?.lostAndFound),
-    readInputValue: () => normalizeEditTextInput($detailEditLostAndFound?.value),
-    serializeValue: () => normalizeEditTextInput($detailEditLostAndFound?.value),
-  },
-  {
-    key: "facebook",
-    label: "facebook",
-    input: $detailEditFacebook,
-    readFestivalValue: (festival) => normalizeEditTextInput(festival?.facebook),
-    readInputValue: () => normalizeEditTextInput($detailEditFacebook?.value),
-    serializeValue: () => normalizeEditTextInput($detailEditFacebook?.value),
-  },
-  {
-    key: "instagram",
-    label: "instagram",
-    input: $detailEditInstagram,
-    readFestivalValue: (festival) => normalizeEditTextInput(festival?.instagram),
-    readInputValue: () => normalizeEditTextInput($detailEditInstagram?.value),
-    serializeValue: () => normalizeEditTextInput($detailEditInstagram?.value),
-  },
-  {
-    key: "x",
-    label: "x profile",
-    input: $detailEditX,
-    readFestivalValue: (festival) => normalizeEditTextInput(festival?.x),
-    readInputValue: () => normalizeEditTextInput($detailEditX?.value),
-    serializeValue: () => normalizeEditTextInput($detailEditX?.value),
-  },
-  {
-    key: "youtube",
-    label: "youtube",
-    input: $detailEditYoutube,
-    readFestivalValue: (festival) => normalizeEditTextInput(festival?.youtube),
-    readInputValue: () => normalizeEditTextInput($detailEditYoutube?.value),
-    serializeValue: () => normalizeEditTextInput($detailEditYoutube?.value),
-  },
-  {
-    key: "description",
-    label: "description",
-    input: $detailEditDescription,
-    readFestivalValue: (festival) => normalizeEditTextareaValue(festival?.description),
-    readInputValue: () => normalizeEditTextareaValue($detailEditDescription?.value),
-    serializeValue: () => normalizeEditTextareaValue($detailEditDescription?.value),
-  },
+  createFestivalEditField("dateBegin", "start date", $detailEditDateBegin, {
+    getFestivalValue: (festival) => festival?.dateBegin ?? festival?.startDate,
+    normalizeInputValue: normalizeEditDateInput,
+  }),
+  createFestivalEditField("dateEnd", "end date", $detailEditDateEnd, {
+    getFestivalValue: (festival) => festival?.dateEnd ?? festival?.endDate,
+    normalizeInputValue: normalizeEditDateInput,
+  }),
+  createFestivalEditField("timeBegin", "start time", $detailEditTimeBegin, {
+    normalizeInputValue: normalizeEditTimeInput,
+    serializeValue: serializeEditTimeValue,
+  }),
+  createFestivalEditField("timeEnd", "end time", $detailEditTimeEnd, {
+    normalizeInputValue: normalizeEditTimeInput,
+    serializeValue: serializeEditTimeValue,
+  }),
+  createFestivalEditField("attendance", "attendance", $detailEditAttendance, {
+    normalizeInputValue: normalizeEditIntegerInput,
+  }),
+  createFestivalEditField("established", "established year", $detailEditEstablished, {
+    normalizeInputValue: normalizeEditIntegerInput,
+  }),
+  createCheckboxFestivalEditField(
+    "discontinued",
+    "discontinued status",
+    $detailEditDiscontinued,
+    isFestivalDiscontinued,
+  ),
+  createFestivalEditField("address", "street address", $detailEditAddress),
+  createFestivalEditField("city", "city", $detailEditCity),
+  createFestivalEditField("state", "state", $detailEditState, {
+    normalizeInputValue: normalizeEditStateInput,
+  }),
+  createFestivalEditField("zip", "zip code", $detailEditZip),
+  createFestivalEditField("website", "website", $detailEditWebsite),
+  createFestivalEditField("tickets", "tickets link", $detailEditTickets),
+  createFestivalEditField("email", "email", $detailEditEmail),
+  createFestivalEditField("phone", "phone", $detailEditPhone),
+  createFestivalEditField(
+    "lostAndFound",
+    "lost and found link",
+    $detailEditLostAndFound,
+  ),
+  createFestivalEditField("facebook", "facebook", $detailEditFacebook),
+  createFestivalEditField("instagram", "instagram", $detailEditInstagram),
+  createFestivalEditField("x", "x profile", $detailEditX),
+  createFestivalEditField("youtube", "youtube", $detailEditYoutube),
+  createFestivalEditField("description", "description", $detailEditDescription, {
+    normalizeInputValue: normalizeEditTextareaValue,
+  }),
 ];
 
+const CLEARABLE_DETAIL_EDIT_FIELD_KEYS = new Set([
+  "description",
+  "email",
+  "facebook",
+  "instagram",
+  "lostAndFound",
+  "phone",
+  "tickets",
+  "website",
+  "x",
+  "youtube",
+]);
+
 const NEW_FESTIVAL_FIELDS = [
-  {
-    key: "name",
-    label: "festival name",
-    input: $newFestivalName,
+  createFestivalCreateField("name", "festival name", $newFestivalName, {
     required: true,
-    readInputValue: () => normalizeEditTextInput($newFestivalName?.value),
-    serializeValue: () => normalizeEditTextInput($newFestivalName?.value),
-  },
-  {
-    key: "address",
-    label: "street address",
-    input: $newFestivalAddress,
+  }),
+  createFestivalCreateField("address", "street address", $newFestivalAddress, {
     required: true,
-    readInputValue: () => normalizeEditTextInput($newFestivalAddress?.value),
-    serializeValue: () => normalizeEditTextInput($newFestivalAddress?.value),
-  },
-  {
-    key: "city",
-    label: "city",
-    input: $newFestivalCity,
+  }),
+  createFestivalCreateField("city", "city", $newFestivalCity, {
     required: true,
-    readInputValue: () => normalizeEditTextInput($newFestivalCity?.value),
-    serializeValue: () => normalizeEditTextInput($newFestivalCity?.value),
-  },
-  {
-    key: "state",
-    label: "state",
-    input: $newFestivalState,
+  }),
+  createFestivalCreateField("state", "state", $newFestivalState, {
     required: true,
-    readInputValue: () => normalizeEditStateInput($newFestivalState?.value),
-    serializeValue: () => normalizeEditStateInput($newFestivalState?.value),
-  },
-  {
-    key: "zip",
-    label: "zip code",
-    input: $newFestivalZip,
+    normalizeInputValue: normalizeEditStateInput,
+  }),
+  createFestivalCreateField("zip", "zip code", $newFestivalZip, {
     required: true,
-    readInputValue: () => normalizeEditTextInput($newFestivalZip?.value),
-    serializeValue: () => normalizeEditTextInput($newFestivalZip?.value),
-  },
-  {
-    key: "phone",
-    label: "phone",
-    input: $newFestivalPhone,
-    required: false,
-    readInputValue: () => normalizeEditTextInput($newFestivalPhone?.value),
-    serializeValue: () => normalizeEditTextInput($newFestivalPhone?.value),
-  },
-  {
-    key: "email",
-    label: "email",
-    input: $newFestivalEmail,
-    required: false,
-    readInputValue: () => normalizeEditTextInput($newFestivalEmail?.value),
-    serializeValue: () => normalizeEditTextInput($newFestivalEmail?.value),
-  },
-  {
-    key: "dateBegin",
-    label: "start date",
-    input: $newFestivalDateBegin,
-    required: false,
-    readInputValue: () => normalizeEditDateInput($newFestivalDateBegin?.value),
-    serializeValue: () => normalizeEditDateInput($newFestivalDateBegin?.value),
-  },
-  {
-    key: "dateEnd",
-    label: "end date",
-    input: $newFestivalDateEnd,
-    required: false,
-    readInputValue: () => normalizeEditDateInput($newFestivalDateEnd?.value),
-    serializeValue: () => normalizeEditDateInput($newFestivalDateEnd?.value),
-  },
-  {
-    key: "timeBegin",
-    label: "start time",
-    input: $newFestivalTimeBegin,
-    required: false,
-    readInputValue: () => normalizeEditTimeInput($newFestivalTimeBegin?.value),
-    serializeValue: () => serializeEditTimeValue($newFestivalTimeBegin?.value),
-  },
-  {
-    key: "timeEnd",
-    label: "end time",
-    input: $newFestivalTimeEnd,
-    required: false,
-    readInputValue: () => normalizeEditTimeInput($newFestivalTimeEnd?.value),
-    serializeValue: () => serializeEditTimeValue($newFestivalTimeEnd?.value),
-  },
-  {
-    key: "attendance",
-    label: "attendance",
-    input: $newFestivalAttendance,
-    required: false,
-    readInputValue: () => normalizeEditIntegerInput($newFestivalAttendance?.value),
-    serializeValue: () => normalizeEditIntegerInput($newFestivalAttendance?.value),
-  },
-  {
-    key: "established",
-    label: "established year",
-    input: $newFestivalEstablished,
-    required: false,
-    readInputValue: () => normalizeEditIntegerInput($newFestivalEstablished?.value),
-    serializeValue: () => normalizeEditIntegerInput($newFestivalEstablished?.value),
-  },
-  {
-    key: "latitude",
-    label: "latitude",
-    input: $newFestivalLatitude,
-    required: false,
-    readInputValue: () => normalizeEditTextInput($newFestivalLatitude?.value),
-    serializeValue: () => normalizeEditTextInput($newFestivalLatitude?.value),
-  },
-  {
-    key: "longitude",
-    label: "longitude",
-    input: $newFestivalLongitude,
-    required: false,
-    readInputValue: () => normalizeEditTextInput($newFestivalLongitude?.value),
-    serializeValue: () => normalizeEditTextInput($newFestivalLongitude?.value),
-  },
-  {
-    key: "website",
-    label: "website",
-    input: $newFestivalWebsite,
-    required: false,
-    readInputValue: () => normalizeEditTextInput($newFestivalWebsite?.value),
-    serializeValue: () => normalizeEditTextInput($newFestivalWebsite?.value),
-  },
-  {
-    key: "tickets",
-    label: "tickets link",
-    input: $newFestivalTickets,
-    required: false,
-    readInputValue: () => normalizeEditTextInput($newFestivalTickets?.value),
-    serializeValue: () => normalizeEditTextInput($newFestivalTickets?.value),
-  },
-  {
-    key: "lostAndFound",
-    label: "lost and found link",
-    input: $newFestivalLostAndFound,
-    required: false,
-    readInputValue: () => normalizeEditTextInput($newFestivalLostAndFound?.value),
-    serializeValue: () => normalizeEditTextInput($newFestivalLostAndFound?.value),
-  },
-  {
-    key: "placeId",
-    label: "apple place id",
-    input: $newFestivalPlaceId,
-    required: false,
-    readInputValue: () => normalizeEditTextInput($newFestivalPlaceId?.value),
-    serializeValue: () => normalizeEditTextInput($newFestivalPlaceId?.value),
-  },
-  {
-    key: "facebook",
-    label: "facebook",
-    input: $newFestivalFacebook,
-    required: false,
-    readInputValue: () => normalizeEditTextInput($newFestivalFacebook?.value),
-    serializeValue: () => normalizeEditTextInput($newFestivalFacebook?.value),
-  },
-  {
-    key: "instagram",
-    label: "instagram",
-    input: $newFestivalInstagram,
-    required: false,
-    readInputValue: () => normalizeEditTextInput($newFestivalInstagram?.value),
-    serializeValue: () => normalizeEditTextInput($newFestivalInstagram?.value),
-  },
-  {
-    key: "x",
-    label: "x profile",
-    input: $newFestivalX,
-    required: false,
-    readInputValue: () => normalizeEditTextInput($newFestivalX?.value),
-    serializeValue: () => normalizeEditTextInput($newFestivalX?.value),
-  },
-  {
-    key: "youtube",
-    label: "youtube",
-    input: $newFestivalYoutube,
-    required: false,
-    readInputValue: () => normalizeEditTextInput($newFestivalYoutube?.value),
-    serializeValue: () => normalizeEditTextInput($newFestivalYoutube?.value),
-  },
-  {
-    key: "description",
-    label: "description",
-    input: $newFestivalDescription,
-    required: false,
-    readInputValue: () => normalizeEditTextareaValue($newFestivalDescription?.value),
-    serializeValue: () => normalizeEditTextareaValue($newFestivalDescription?.value),
-  },
+  }),
+  createFestivalCreateField("phone", "phone", $newFestivalPhone),
+  createFestivalCreateField("email", "email", $newFestivalEmail),
+  createFestivalCreateField("dateBegin", "start date", $newFestivalDateBegin, {
+    normalizeInputValue: normalizeEditDateInput,
+  }),
+  createFestivalCreateField("dateEnd", "end date", $newFestivalDateEnd, {
+    normalizeInputValue: normalizeEditDateInput,
+  }),
+  createFestivalCreateField("timeBegin", "start time", $newFestivalTimeBegin, {
+    normalizeInputValue: normalizeEditTimeInput,
+    serializeValue: serializeEditTimeValue,
+  }),
+  createFestivalCreateField("timeEnd", "end time", $newFestivalTimeEnd, {
+    normalizeInputValue: normalizeEditTimeInput,
+    serializeValue: serializeEditTimeValue,
+  }),
+  createFestivalCreateField("attendance", "attendance", $newFestivalAttendance, {
+    normalizeInputValue: normalizeEditIntegerInput,
+  }),
+  createFestivalCreateField(
+    "established",
+    "established year",
+    $newFestivalEstablished,
+    {
+      normalizeInputValue: normalizeEditIntegerInput,
+    },
+  ),
+  createFestivalCreateField("latitude", "latitude", $newFestivalLatitude),
+  createFestivalCreateField("longitude", "longitude", $newFestivalLongitude),
+  createFestivalCreateField("website", "website", $newFestivalWebsite),
+  createFestivalCreateField("tickets", "tickets link", $newFestivalTickets),
+  createFestivalCreateField(
+    "lostAndFound",
+    "lost and found link",
+    $newFestivalLostAndFound,
+  ),
+  createFestivalCreateField("placeId", "apple place id", $newFestivalPlaceId),
+  createFestivalCreateField("facebook", "facebook", $newFestivalFacebook),
+  createFestivalCreateField("instagram", "instagram", $newFestivalInstagram),
+  createFestivalCreateField("x", "x profile", $newFestivalX),
+  createFestivalCreateField("youtube", "youtube", $newFestivalYoutube),
+  createFestivalCreateField("description", "description", $newFestivalDescription, {
+    normalizeInputValue: normalizeEditTextareaValue,
+  }),
 ];
 
 function getSelectLabel(selectEl) {
@@ -1555,8 +1384,12 @@ function buildFestivalEditPayload() {
 
     if (!inputValue) {
       if (originalValue) {
+        if (CLEARABLE_DETAIL_EDIT_FIELD_KEYS.has(field.key)) {
+          proposedChanges[field.key] = null;
+          continue;
+        }
         return {
-          error: `Clearing the ${field.label} is not supported yet. Leave it unchanged or provide a replacement value.`,
+          error: `Clearing the ${field.label} is not supported. Leave it unchanged or provide a replacement value.`,
         };
       }
       continue;

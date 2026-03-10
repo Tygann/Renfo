@@ -58,7 +58,8 @@ function formatReviewFieldLabel(fieldName) {
 }
 
 function formatReviewFieldValue(value) {
-  if (value == null || value === "") return "Not provided";
+  if (value === null) return "Cleared";
+  if (value === undefined || value === "") return "Not provided";
   if (typeof value === "boolean") return value ? "Yes" : "No";
   return String(value);
 }

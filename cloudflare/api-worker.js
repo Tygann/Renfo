@@ -92,6 +92,18 @@ const CREATABLE_FESTIVAL_FIELDS = new Set([
 ]);
 const REQUIRED_CREATE_SUBMISSION_FIELDS = ["name", "address", "city", "state", "zip"];
 const REVIEWER_ROLES = new Set(["editor", "admin"]);
+const CLEARABLE_EDIT_FESTIVAL_FIELDS = new Set([
+  "description",
+  "email",
+  "facebook",
+  "instagram",
+  "lostAndFound",
+  "phone",
+  "tickets",
+  "website",
+  "x",
+  "youtube",
+]);
 
 function getEnvString(env, key) {
   return String(env?.[key] ?? "").trim();
@@ -353,6 +365,12 @@ function sanitizeSubmissionNotes(value) {
   return normalized.slice(0, MAX_SUBMISSION_NOTES_LENGTH);
 }
 
+function isExplicitClearableEditValue(key, value) {
+  if (!CLEARABLE_EDIT_FESTIVAL_FIELDS.has(key)) return false;
+  if (value === null) return true;
+  return typeof value === "string" && !value.trim();
+}
+
 function sanitizeProposedChanges(rawChanges) {
   if (!rawChanges || typeof rawChanges !== "object" || Array.isArray(rawChanges)) {
     return { value: null, error: "proposedChanges must be a JSON object." };
@@ -371,6 +389,11 @@ function sanitizeProposedChanges(rawChanges) {
         value: null,
         error: `Field "${rawKey}" is not allowed in festival edit submissions.`,
       };
+    }
+
+    if (isExplicitClearableEditValue(key, rawValue)) {
+      proposedChanges[key] = null;
+      continue;
     }
 
     const normalizedValue = normalizeEditableFieldValue(key, rawValue);
@@ -479,25 +502,128 @@ function sanitizeReviewNotes(value) {
   return normalized.slice(0, MAX_REVIEW_NOTES_LENGTH);
 }
 
-function formatSubmissionForAdmin(submission, festivalsById, profilesById) {
-  const proposedChanges =
-    submission?.proposed_changes && typeof submission.proposed_changes === "object"
-      ? submission.proposed_changes
-      : {};
+function getSubmissionProposalValue(submission, proposalKey) {
+  const proposal = submission?.[proposalKey];
+  return proposal && typeof proposal === "object" ? proposal : {};
+}
 
+function buildSubmissionBase(submission, submissionType, festivalId, proposalKey) {
   return {
-    submissionType: "edit",
+    submissionType,
     id: submission.id,
-    festivalId: submission.festival_id,
-    submittedBy: submission.submitted_by,
+    festivalId,
     status: submission.status,
-    proposedChanges,
+    proposedChanges: getSubmissionProposalValue(submission, proposalKey),
     submissionNotes: submission.submission_notes ?? null,
     reviewNotes: submission.review_notes ?? null,
-    reviewedBy: submission.reviewed_by ?? null,
     reviewedAt: submission.reviewed_at ?? null,
     createdAt: submission.created_at ?? null,
     updatedAt: submission.updated_at ?? null,
+  };
+}
+
+function buildFestivalSummaryMap(festivals) {
+  return new Map(
+    (Array.isArray(festivals) ? festivals : []).map((festival) => [
+      String(festival.id),
+      {
+        id: festival.id,
+        name: festival.name ?? null,
+        city: festival.city ?? null,
+        state: festival.state ?? null,
+        stateName: festival.stateName ?? null,
+      },
+    ]),
+  );
+}
+
+function buildProfileSummaryMap(profiles) {
+  return new Map(
+    (Array.isArray(profiles) ? profiles : []).map((profile) => [
+      String(profile.id),
+      {
+        id: profile.id,
+        username: profile.username ?? null,
+        email: profile.email ?? null,
+        role: profile.role ?? null,
+      },
+    ]),
+  );
+}
+
+function collectUniqueFestivalIds(submissions, readFestivalId) {
+  return [
+    ...new Set(
+      submissions
+        .map((submission) => normalizeFestivalId(readFestivalId(submission)))
+        .filter((value) => value != null),
+    ),
+  ];
+}
+
+function collectUniqueProfileIds(submissions) {
+  return [
+    ...new Set(
+      submissions
+        .flatMap((submission) => [submission?.submitted_by, submission?.reviewed_by])
+        .map((value) => String(value ?? "").trim())
+        .filter(Boolean),
+    ),
+  ];
+}
+
+async function fetchFestivalSummaryMap(
+  env,
+  festivalIds,
+  errorMessage,
+  options = {},
+) {
+  const { usePublicView = false } = options;
+  if (!Array.isArray(festivalIds) || festivalIds.length === 0) {
+    return new Map();
+  }
+
+  const festivals = await fetchSupabaseJson(
+    usePublicView
+      ? buildSupabasePublicFestivalsByIdsUrl(env, festivalIds)
+      : buildSupabaseFestivalsByIdsUrl(env, festivalIds),
+    {
+      headers: usePublicView
+        ? buildSupabaseRequestHeaders(getSupabasePublicApiKey(env))
+        : buildSupabaseAdminHeaders(env),
+    },
+    errorMessage,
+  );
+
+  return buildFestivalSummaryMap(festivals);
+}
+
+async function fetchProfileSummaryMap(env, profileIds) {
+  if (!Array.isArray(profileIds) || profileIds.length === 0) {
+    return new Map();
+  }
+
+  const profiles = await fetchSupabaseJson(
+    buildSupabaseProfilesByIdsUrl(env, profileIds),
+    { headers: buildSupabaseAdminHeaders(env) },
+    "Supabase profiles lookup failed",
+  );
+
+  return buildProfileSummaryMap(profiles);
+}
+
+function formatSubmissionForAdmin(submission, festivalsById, profilesById) {
+  const formatted = buildSubmissionBase(
+    submission,
+    "edit",
+    submission.festival_id,
+    "proposed_changes",
+  );
+
+  return {
+    ...formatted,
+    submittedBy: submission.submitted_by,
+    reviewedBy: submission.reviewed_by ?? null,
     festival: festivalsById.get(String(submission.festival_id)) ?? null,
     submitter: profilesById.get(String(submission.submitted_by)) ?? null,
     reviewer: submission.reviewed_by
@@ -507,25 +633,18 @@ function formatSubmissionForAdmin(submission, festivalsById, profilesById) {
 }
 
 function formatCreateSubmissionForAdmin(submission, festivalsById, profilesById) {
-  const proposedFestival =
-    submission?.proposed_festival && typeof submission.proposed_festival === "object"
-      ? submission.proposed_festival
-      : {};
   const createdFestivalId = normalizeFestivalId(submission?.created_festival_id);
+  const formatted = buildSubmissionBase(
+    submission,
+    "create",
+    createdFestivalId,
+    "proposed_festival",
+  );
 
   return {
-    submissionType: "create",
-    id: submission.id,
-    festivalId: createdFestivalId,
+    ...formatted,
     submittedBy: submission.submitted_by,
-    status: submission.status,
-    proposedChanges: proposedFestival,
-    submissionNotes: submission.submission_notes ?? null,
-    reviewNotes: submission.review_notes ?? null,
     reviewedBy: submission.reviewed_by ?? null,
-    reviewedAt: submission.reviewed_at ?? null,
-    createdAt: submission.created_at ?? null,
-    updatedAt: submission.updated_at ?? null,
     festival:
       createdFestivalId != null
         ? (festivalsById.get(String(createdFestivalId)) ?? null)
@@ -538,44 +657,30 @@ function formatCreateSubmissionForAdmin(submission, festivalsById, profilesById)
 }
 
 function formatSubmissionForUser(submission, festivalsById) {
-  const proposedChanges =
-    submission?.proposed_changes && typeof submission.proposed_changes === "object"
-      ? submission.proposed_changes
-      : {};
+  const formatted = buildSubmissionBase(
+    submission,
+    "edit",
+    submission.festival_id,
+    "proposed_changes",
+  );
 
   return {
-    submissionType: "edit",
-    id: submission.id,
-    festivalId: submission.festival_id,
-    status: submission.status,
-    proposedChanges,
-    submissionNotes: submission.submission_notes ?? null,
-    reviewNotes: submission.review_notes ?? null,
-    reviewedAt: submission.reviewed_at ?? null,
-    createdAt: submission.created_at ?? null,
-    updatedAt: submission.updated_at ?? null,
+    ...formatted,
     festival: festivalsById.get(String(submission.festival_id)) ?? null,
   };
 }
 
 function formatCreateSubmissionForUser(submission, festivalsById) {
-  const proposedFestival =
-    submission?.proposed_festival && typeof submission.proposed_festival === "object"
-      ? submission.proposed_festival
-      : {};
   const createdFestivalId = normalizeFestivalId(submission?.created_festival_id);
+  const formatted = buildSubmissionBase(
+    submission,
+    "create",
+    createdFestivalId,
+    "proposed_festival",
+  );
 
   return {
-    submissionType: "create",
-    id: submission.id,
-    festivalId: createdFestivalId,
-    status: submission.status,
-    proposedChanges: proposedFestival,
-    submissionNotes: submission.submission_notes ?? null,
-    reviewNotes: submission.review_notes ?? null,
-    reviewedAt: submission.reviewed_at ?? null,
-    createdAt: submission.created_at ?? null,
-    updatedAt: submission.updated_at ?? null,
+    ...formatted,
     festival:
       createdFestivalId != null
         ? (festivalsById.get(String(createdFestivalId)) ?? null)
@@ -594,62 +699,16 @@ async function fetchAdminFestivalEditSubmissions(env, status = "pending", limit 
     return [];
   }
 
-  const festivalIds = [
-    ...new Set(
-      submissions
-        .map((submission) => normalizeFestivalId(submission?.festival_id))
-        .filter((value) => value != null),
-    ),
-  ];
-  const profileIds = [
-    ...new Set(
-      submissions
-        .flatMap((submission) => [submission?.submitted_by, submission?.reviewed_by])
-        .map((value) => String(value ?? "").trim())
-        .filter(Boolean),
-    ),
-  ];
+  const festivalIds = collectUniqueFestivalIds(
+    submissions,
+    (submission) => submission?.festival_id,
+  );
+  const profileIds = collectUniqueProfileIds(submissions);
 
-  const [festivals, profiles] = await Promise.all([
-    festivalIds.length > 0
-      ? fetchSupabaseJson(
-          buildSupabaseFestivalsByIdsUrl(env, festivalIds),
-          { headers: buildSupabaseAdminHeaders(env) },
-          "Supabase festivals lookup failed",
-        )
-      : Promise.resolve([]),
-    profileIds.length > 0
-      ? fetchSupabaseJson(
-          buildSupabaseProfilesByIdsUrl(env, profileIds),
-          { headers: buildSupabaseAdminHeaders(env) },
-          "Supabase profiles lookup failed",
-        )
-      : Promise.resolve([]),
+  const [festivalsById, profilesById] = await Promise.all([
+    fetchFestivalSummaryMap(env, festivalIds, "Supabase festivals lookup failed"),
+    fetchProfileSummaryMap(env, profileIds),
   ]);
-
-  const festivalsById = new Map(
-    (Array.isArray(festivals) ? festivals : []).map((festival) => [
-      String(festival.id),
-      {
-        id: festival.id,
-        name: festival.name ?? null,
-        city: festival.city ?? null,
-        state: festival.state ?? null,
-        stateName: festival.stateName ?? null,
-      },
-    ]),
-  );
-  const profilesById = new Map(
-    (Array.isArray(profiles) ? profiles : []).map((profile) => [
-      String(profile.id),
-      {
-        id: profile.id,
-        username: profile.username ?? null,
-        email: profile.email ?? null,
-        role: profile.role ?? null,
-      },
-    ]),
-  );
 
   return submissions.map((submission) =>
     formatSubmissionForAdmin(submission, festivalsById, profilesById),
@@ -675,35 +734,15 @@ async function fetchUserFestivalEditSubmissions(
     return [];
   }
 
-  const festivalIds = [
-    ...new Set(
-      submissions
-        .map((submission) => normalizeFestivalId(submission?.festival_id))
-        .filter((value) => value != null),
-      ),
-  ];
-  const festivals =
-    festivalIds.length > 0
-      ? await fetchSupabaseJson(
-          buildSupabasePublicFestivalsByIdsUrl(env, festivalIds),
-          {
-            headers: buildSupabaseRequestHeaders(getSupabasePublicApiKey(env)),
-          },
-          "Supabase public festivals lookup failed",
-        )
-      : [];
-
-  const festivalsById = new Map(
-    (Array.isArray(festivals) ? festivals : []).map((festival) => [
-      String(festival.id),
-      {
-        id: festival.id,
-        name: festival.name ?? null,
-        city: festival.city ?? null,
-        state: festival.state ?? null,
-        stateName: festival.stateName ?? null,
-      },
-    ]),
+  const festivalIds = collectUniqueFestivalIds(
+    submissions,
+    (submission) => submission?.festival_id,
+  );
+  const festivalsById = await fetchFestivalSummaryMap(
+    env,
+    festivalIds,
+    "Supabase public festivals lookup failed",
+    { usePublicView: true },
   );
 
   return submissions.map((submission) =>
@@ -722,62 +761,20 @@ async function fetchAdminFestivalCreateSubmissions(env, status = "pending", limi
     return [];
   }
 
-  const createdFestivalIds = [
-    ...new Set(
-      submissions
-        .map((submission) => normalizeFestivalId(submission?.created_festival_id))
-        .filter((value) => value != null),
-    ),
-  ];
-  const profileIds = [
-    ...new Set(
-      submissions
-        .flatMap((submission) => [submission?.submitted_by, submission?.reviewed_by])
-        .map((value) => String(value ?? "").trim())
-        .filter(Boolean),
-    ),
-  ];
+  const createdFestivalIds = collectUniqueFestivalIds(
+    submissions,
+    (submission) => submission?.created_festival_id,
+  );
+  const profileIds = collectUniqueProfileIds(submissions);
 
-  const [festivals, profiles] = await Promise.all([
-    createdFestivalIds.length > 0
-      ? fetchSupabaseJson(
-          buildSupabaseFestivalsByIdsUrl(env, createdFestivalIds),
-          { headers: buildSupabaseAdminHeaders(env) },
-          "Supabase created festivals lookup failed",
-        )
-      : Promise.resolve([]),
-    profileIds.length > 0
-      ? fetchSupabaseJson(
-          buildSupabaseProfilesByIdsUrl(env, profileIds),
-          { headers: buildSupabaseAdminHeaders(env) },
-          "Supabase profiles lookup failed",
-        )
-      : Promise.resolve([]),
+  const [festivalsById, profilesById] = await Promise.all([
+    fetchFestivalSummaryMap(
+      env,
+      createdFestivalIds,
+      "Supabase created festivals lookup failed",
+    ),
+    fetchProfileSummaryMap(env, profileIds),
   ]);
-
-  const festivalsById = new Map(
-    (Array.isArray(festivals) ? festivals : []).map((festival) => [
-      String(festival.id),
-      {
-        id: festival.id,
-        name: festival.name ?? null,
-        city: festival.city ?? null,
-        state: festival.state ?? null,
-        stateName: festival.stateName ?? null,
-      },
-    ]),
-  );
-  const profilesById = new Map(
-    (Array.isArray(profiles) ? profiles : []).map((profile) => [
-      String(profile.id),
-      {
-        id: profile.id,
-        username: profile.username ?? null,
-        email: profile.email ?? null,
-        role: profile.role ?? null,
-      },
-    ]),
-  );
 
   return submissions.map((submission) =>
     formatCreateSubmissionForAdmin(submission, festivalsById, profilesById),
@@ -803,35 +800,15 @@ async function fetchUserFestivalCreateSubmissions(
     return [];
   }
 
-  const createdFestivalIds = [
-    ...new Set(
-      submissions
-        .map((submission) => normalizeFestivalId(submission?.created_festival_id))
-        .filter((value) => value != null),
-      ),
-  ];
-  const festivals =
-    createdFestivalIds.length > 0
-      ? await fetchSupabaseJson(
-          buildSupabasePublicFestivalsByIdsUrl(env, createdFestivalIds),
-          {
-            headers: buildSupabaseRequestHeaders(getSupabasePublicApiKey(env)),
-          },
-          "Supabase public festivals lookup failed",
-        )
-      : [];
-
-  const festivalsById = new Map(
-    (Array.isArray(festivals) ? festivals : []).map((festival) => [
-      String(festival.id),
-      {
-        id: festival.id,
-        name: festival.name ?? null,
-        city: festival.city ?? null,
-        state: festival.state ?? null,
-        stateName: festival.stateName ?? null,
-      },
-    ]),
+  const createdFestivalIds = collectUniqueFestivalIds(
+    submissions,
+    (submission) => submission?.created_festival_id,
+  );
+  const festivalsById = await fetchFestivalSummaryMap(
+    env,
+    createdFestivalIds,
+    "Supabase public festivals lookup failed",
+    { usePublicView: true },
   );
 
   return submissions.map((submission) =>

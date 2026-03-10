@@ -193,6 +193,15 @@ Also run
 so approved create submissions write their audit rows without violating the
 edit-submission foreign key on `festival_revision_log`.
 
+Then run
+[supabase/migrations/20260310_007_transactional_festival_review_workflows.sql](supabase/migrations/20260310_007_transactional_festival_review_workflows.sql)
+so edit/create approvals happen transactionally in Supabase instead of as
+multi-step worker-side writes.
+
+If you want approved edit submissions to support clearing optional contact,
+resource, social, and description fields, also run
+[supabase/migrations/20260310_008_edit_submission_clearing_support.sql](supabase/migrations/20260310_008_edit_submission_clearing_support.sql).
+
 The admin review endpoints verify the caller's Supabase account, check
 `public.profiles.role`, then use the server-side secret key to publish approved
 changes, record an audit row in `festival_revision_log`, and clear the cached
