@@ -1,3 +1,39 @@
+/* Feed status */
+#appFeedNotice {
+  position: fixed;
+  top: calc(14px + env(safe-area-inset-top, 0px));
+  left: 50%;
+  z-index: 42;
+  width: min(520px, calc(100vw - 28px));
+  margin: 0;
+  padding: 11px 16px;
+  border: 1px solid color-mix(in srgb, var(--detail-card-border) 88%, transparent);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--panel-bg) 92%, transparent);
+  color: var(--text);
+  text-align: center;
+  font-size: 0.95rem;
+  line-height: 1.35;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.22);
+  backdrop-filter: blur(18px) saturate(120%);
+  -webkit-backdrop-filter: blur(18px) saturate(120%);
+  transform: translateX(-50%);
+}
+
+#appFeedNotice[hidden] {
+  display: none !important;
+}
+
+#appFeedNotice.is-stale {
+  background: color-mix(in srgb, #c6911c 18%, var(--panel-bg));
+  border-color: color-mix(in srgb, #c6911c 42%, transparent);
+}
+
+#appFeedNotice.is-offline {
+  background: color-mix(in srgb, #2b7cff 18%, var(--panel-bg));
+  border-color: color-mix(in srgb, #2b7cff 42%, transparent);
+}
+
 /* Sidebar */
 #mobileSheetHost {
   display: contents;

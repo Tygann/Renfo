@@ -8,6 +8,23 @@ import {
 
 /** @typedef {import("../types.js").Festival} Festival */
 
+function buildDefaultFestivalFeedMetadata() {
+  return {
+    dataState: "live",
+    dataSource: "",
+    staleAsOf: "",
+    lastModified: "",
+    etag: "",
+  };
+}
+
+function normalizeFestivalFeedDataState(value) {
+  const normalized = String(value ?? "")
+    .trim()
+    .toLowerCase();
+  return normalized === "stale" ? "stale" : "live";
+}
+
 function normalizeApplePlaceId(value) {
   const normalized = String(value ?? "").trim();
   return normalized ? normalized : null;
@@ -34,7 +51,36 @@ async function fetchFestivalFeed(url, fetchImpl = globalThis.fetch) {
   if (!response.ok) {
     throw new Error(`Festival feed request failed with status ${response.status}.`);
   }
-  return response.json();
+
+  return {
+    festivals: await response.json(),
+    metadata: {
+      dataState: normalizeFestivalFeedDataState(
+        response.headers.get("X-Renfo-Data-State"),
+      ),
+      dataSource: String(response.headers.get("X-Renfo-Data-Source") ?? "").trim(),
+      staleAsOf: String(response.headers.get("X-Renfo-Stale-As-Of") ?? "").trim(),
+      lastModified: String(response.headers.get("Last-Modified") ?? "").trim(),
+      etag: String(response.headers.get("ETag") ?? "").trim(),
+    },
+  };
+}
+
+function normalizeFestivalFeedResult(result) {
+  if (Array.isArray(result)) {
+    return {
+      festivals: result,
+      metadata: buildDefaultFestivalFeedMetadata(),
+    };
+  }
+
+  const festivals = Array.isArray(result?.festivals) ? result.festivals : [];
+  const metadata = {
+    ...buildDefaultFestivalFeedMetadata(),
+    ...(result?.metadata && typeof result.metadata === "object" ? result.metadata : {}),
+  };
+  metadata.dataState = normalizeFestivalFeedDataState(metadata.dataState);
+  return { festivals, metadata };
 }
 
 /**
@@ -64,7 +110,7 @@ function mapFestivalFeedItem(festival, now = new Date()) {
   };
 }
 
-/** @returns {Promise<Festival[]>} */
+/** @returns {Promise<{ festivals: Festival[], metadata: Record<string, string> }>} */
 async function loadFestivals(options = {}) {
   const {
     apiUrl = getFestivalsApiUrl(),
@@ -76,8 +122,11 @@ async function loadFestivals(options = {}) {
     throw new Error("Missing FESTIVALS_API_URL in config.js.");
   }
 
-  const data = await fetchFeed(apiUrl);
-  return (data ?? []).map((festival) => mapFestivalFeedItem(festival, now));
+  const result = normalizeFestivalFeedResult(await fetchFeed(apiUrl));
+  return {
+    festivals: result.festivals.map((festival) => mapFestivalFeedItem(festival, now)),
+    metadata: result.metadata,
+  };
 }
 
 export {
@@ -87,4 +136,5 @@ export {
   mapFestivalFeedItem,
   normalizeApplePlaceId,
   normalizeFestivalCoordinateValue,
+  normalizeFestivalFeedDataState,
 };

@@ -11,6 +11,12 @@
       "zone_name": "renfo.app",
     },
   ],
+  "kv_namespaces": [
+    {
+      "binding": "FESTIVAL_SNAPSHOT_KV",
+      "id": "2f955509b7af45b787d29d9d68776c4a",
+    },
+  ],
   "vars": {
     "ALLOWED_ORIGINS": "https://*.renfo.app",
     "SUPABASE_URL": "https://wtfywbnkrfqnktljvfcj.supabase.co",

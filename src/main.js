@@ -97,7 +97,23 @@ document.querySelectorAll(".siteYear").forEach(($el) => {
   $el.textContent = currentYear;
 });
 
+const $feedStatusNotice = document.createElement("p");
+$feedStatusNotice.id = "appFeedNotice";
+$feedStatusNotice.hidden = true;
+$feedStatusNotice.setAttribute("aria-live", "polite");
+document.body.appendChild($feedStatusNotice);
+
 // ---------- Helpers ----------
+function registerServiceWorker() {
+  if (!("serviceWorker" in navigator)) return;
+
+  navigator.serviceWorker
+    .register("/service-worker.js", { scope: "/" })
+    .catch((error) => {
+      console.error("Failed to register service worker.", error);
+    });
+}
+
 function isMapLibraryLoaded() {
   if (typeof window.mapkit?.Map === "function") return true;
   const libs = window.mapkit?.loadedLibraries;
@@ -113,9 +129,14 @@ async function waitForMapKit() {
   // `__mapKitReady` is flipped by the script callback in index.html.
   // We preserve any existing callback and resolve when it runs.
   if (!window.__mapKitReady) {
-    await new Promise((resolve) => {
+    await new Promise((resolve, reject) => {
       const previousInit = window.initMapKit;
+      const timeoutId = window.setTimeout(() => {
+        window.initMapKit = previousInit;
+        reject(new Error("MapKit script did not finish loading."));
+      }, 8000);
       window.initMapKit = () => {
+        window.clearTimeout(timeoutId);
         try {
           previousInit?.();
         } catch (_) {}
@@ -147,6 +168,34 @@ async function waitForMapKit() {
 
 function getMapFeatureVisibility(visibilityName) {
   return window.mapkit?.FeatureVisibility?.[visibilityName];
+}
+
+function normalizeFestivalFeedDataState(value) {
+  const normalized = String(value ?? "")
+    .trim()
+    .toLowerCase();
+  return normalized === "stale" ? "stale" : "live";
+}
+
+function formatFestivalFeedTimestamp(value) {
+  if (!value) return "";
+  const timestamp = new Date(String(value));
+  if (!Number.isFinite(timestamp.getTime())) return "";
+  return timestamp.toLocaleString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+function setFeedStatusNotice(message = "", variant = "default") {
+  const text = String(message ?? "").trim();
+  $feedStatusNotice.textContent = text;
+  $feedStatusNotice.hidden = !text;
+  $feedStatusNotice.classList.toggle("is-stale", variant === "stale");
+  $feedStatusNotice.classList.toggle("is-offline", variant === "offline");
 }
 
 function getMapPadding(top, right, bottom, left) {
@@ -610,6 +659,7 @@ let themePreference = "system";
 let mapStylePreference = "standard";
 let activeMap = null;
 let submissionsFilter = "all";
+let festivalFeedMetadata = null;
 let rerenderFestivalList = null;
 let listNewFestivalCtaVisible = false;
 let listNewFestivalCtaSignedIn = false;
@@ -620,6 +670,39 @@ let newFestivalReturnFocusTarget = null;
 const DETAIL_DISTANCE_RETRY_DELAY_MS = 2500;
 const REVIEW_PENDING_COUNT_REFRESH_MS = 60 * 1000;
 document.body.classList.toggle("standalone-app", isStandaloneApp());
+
+function syncFeedStatusNotice() {
+  const dataState = normalizeFestivalFeedDataState(festivalFeedMetadata?.dataState);
+  if (dataState !== "stale") {
+    setFeedStatusNotice("", "default");
+    return;
+  }
+
+  const timestamp = formatFestivalFeedTimestamp(
+    festivalFeedMetadata?.staleAsOf || festivalFeedMetadata?.lastModified,
+  );
+  const cachedAtText = timestamp ? ` from ${timestamp}` : "";
+  if (navigator.onLine === false) {
+    setFeedStatusNotice(
+      `Offline mode: showing saved festival data${cachedAtText}.`,
+      "offline",
+    );
+    return;
+  }
+
+  setFeedStatusNotice(
+    `Showing cached festival data${cachedAtText} while live updates are unavailable.`,
+    "stale",
+  );
+}
+
+window.addEventListener("online", () => {
+  syncFeedStatusNotice();
+});
+
+window.addEventListener("offline", () => {
+  syncFeedStatusNotice();
+});
 
 if (systemThemeMedia) {
   const handleSystemThemeChange = () => {
@@ -4209,7 +4292,10 @@ async function main() {
     stopSharedUserLocationWatch();
   });
 
-  const allFestivals = await loadFestivals();
+  const loadedFestivalFeed = await loadFestivals();
+  festivalFeedMetadata = loadedFestivalFeed.metadata;
+  syncFeedStatusNotice();
+  const allFestivals = loadedFestivalFeed.festivals;
 
   // Create annotations + lookup
   const annotations = [];
@@ -4574,12 +4660,19 @@ async function main() {
   });
 }
 
+registerServiceWorker();
+
 main().catch((err) => {
   console.error(err);
   document.body.replaceChildren();
   const pre = document.createElement("pre");
   pre.style.padding = "16px";
   pre.style.whiteSpace = "pre-wrap";
-  pre.textContent = `Error:\n${String(err?.message ?? err)}`;
+  if (navigator.onLine === false) {
+    pre.textContent =
+      "Offline and no saved festival data is available yet.\nOpen Renfo once while online to enable offline browsing.";
+  } else {
+    pre.textContent = `Error:\n${String(err?.message ?? err)}`;
+  }
   document.body.appendChild(pre);
 });

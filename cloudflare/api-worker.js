@@ -51,7 +51,14 @@ import {
 } from "./lib/supabase.js";
 
 const DEFAULT_FESTIVALS_CACHE_TTL_SECONDS = 900;
+const DEFAULT_FESTIVAL_SNAPSHOT_TTL_SECONDS = 60 * 60 * 24 * 30;
 const FESTIVALS_CACHE_TAG = "renfo-festivals-feed";
+const FESTIVAL_FEED_STATE_HEADER = "X-Renfo-Data-State";
+const FESTIVAL_FEED_SOURCE_HEADER = "X-Renfo-Data-Source";
+const FESTIVAL_FEED_STALE_AS_OF_HEADER = "X-Renfo-Stale-As-Of";
+const FESTIVAL_SNAPSHOT_KV_KEY = "festival-feed-snapshot:v1";
+const FESTIVAL_EDGE_SNAPSHOT_PATH = "/__renfo/internal/festival-feed-snapshot";
+const FESTIVAL_SNAPSHOT_VERSION = 1;
 const REVIEWER_ROLES = new Set(["editor", "admin"]);
 
 function getEnvString(env, key) {
@@ -73,6 +80,162 @@ function buildFestivalCacheControl(env) {
   const edgeTtl = getFestivalCacheTtlSeconds(env);
   const browserTtl = Math.min(60, edgeTtl);
   return `public, max-age=${browserTtl}, s-maxage=${edgeTtl}`;
+}
+
+function buildFestivalSnapshotCacheControl() {
+  return `public, max-age=${DEFAULT_FESTIVAL_SNAPSHOT_TTL_SECONDS}, s-maxage=${DEFAULT_FESTIVAL_SNAPSHOT_TTL_SECONDS}`;
+}
+
+function getFestivalSnapshotStore(env) {
+  const store = env?.FESTIVAL_SNAPSHOT_KV;
+  if (
+    store &&
+    typeof store.get === "function" &&
+    typeof store.put === "function"
+  ) {
+    return store;
+  }
+  return null;
+}
+
+function buildFestivalSnapshotCacheRequest(request) {
+  const requestUrl = new URL(request.url);
+  return new Request(new URL(FESTIVAL_EDGE_SNAPSHOT_PATH, requestUrl.origin).toString(), {
+    method: "GET",
+  });
+}
+
+function buildFestivalFeedExtraHeaders({
+  dataState = "live",
+  dataSource = "supabase",
+  etag = "",
+  lastModified = "",
+  staleAsOf = "",
+} = {}) {
+  return {
+    ...(etag ? { etag } : {}),
+    ...(lastModified ? { "last-modified": lastModified } : {}),
+    [FESTIVAL_FEED_STATE_HEADER]: dataState,
+    [FESTIVAL_FEED_SOURCE_HEADER]: dataSource,
+    ...(staleAsOf ? { [FESTIVAL_FEED_STALE_AS_OF_HEADER]: staleAsOf } : {}),
+  };
+}
+
+function isFestivalSnapshotPayload(value) {
+  return (
+    value != null &&
+    typeof value === "object" &&
+    !Array.isArray(value) &&
+    Array.isArray(value.festivals)
+  );
+}
+
+function buildFestivalSnapshotPayload(festivals, { etag = "", lastModified = "" } = {}) {
+  return {
+    version: FESTIVAL_SNAPSHOT_VERSION,
+    festivals,
+    etag,
+    lastModified,
+    cachedAt: new Date().toISOString(),
+  };
+}
+
+async function writeFestivalSnapshotToKv(env, snapshot) {
+  const store = getFestivalSnapshotStore(env);
+  if (!store) return;
+
+  await store.put(FESTIVAL_SNAPSHOT_KV_KEY, JSON.stringify(snapshot), {
+    expirationTtl: DEFAULT_FESTIVAL_SNAPSHOT_TTL_SECONDS,
+  });
+}
+
+async function writeFestivalSnapshotToEdgeCache(request, snapshot) {
+  const cache = caches.default;
+  await cache.put(
+    buildFestivalSnapshotCacheRequest(request),
+    jsonResponse(200, snapshot, {}, buildFestivalSnapshotCacheControl()),
+  );
+}
+
+async function persistFestivalSnapshot(request, env, snapshot) {
+  const tasks = [
+    writeFestivalSnapshotToEdgeCache(request, snapshot).catch((error) => {
+      console.error("Festival snapshot edge-cache write failed.", error);
+    }),
+  ];
+
+  if (getFestivalSnapshotStore(env)) {
+    tasks.push(
+      writeFestivalSnapshotToKv(env, snapshot).catch((error) => {
+        console.error("Festival snapshot KV write failed.", error);
+      }),
+    );
+  }
+
+  await Promise.all(tasks);
+}
+
+async function readFestivalSnapshotFromKv(env) {
+  const store = getFestivalSnapshotStore(env);
+  if (!store) return null;
+
+  const raw = await store.get(FESTIVAL_SNAPSHOT_KV_KEY);
+  if (!raw) return null;
+
+  try {
+    const parsed = JSON.parse(raw);
+    return isFestivalSnapshotPayload(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+async function readFestivalSnapshotFromEdgeCache(request) {
+  const cache = caches.default;
+  const response = await cache.match(buildFestivalSnapshotCacheRequest(request));
+  if (!response || !response.ok) return null;
+
+  try {
+    const parsed = await response.json();
+    return isFestivalSnapshotPayload(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+async function readFestivalSnapshot(request, env) {
+  const kvSnapshot = await readFestivalSnapshotFromKv(env);
+  if (kvSnapshot) {
+    return { snapshot: kvSnapshot, source: "kv-snapshot" };
+  }
+
+  const edgeSnapshot = await readFestivalSnapshotFromEdgeCache(request);
+  if (edgeSnapshot) {
+    return { snapshot: edgeSnapshot, source: "edge-snapshot" };
+  }
+
+  return { snapshot: null, source: "" };
+}
+
+function buildFestivalSnapshotResponse(
+  snapshot,
+  corsHeaders,
+  cacheControl,
+  dataSource = "edge-snapshot",
+) {
+  return jsonResponse(
+    200,
+    snapshot.festivals,
+    corsHeaders,
+    cacheControl,
+    buildFestivalFeedExtraHeaders({
+      dataState: "stale",
+      dataSource,
+      etag: snapshot.etag,
+      lastModified: snapshot.lastModified,
+      staleAsOf: snapshot.cachedAt,
+    }),
+  );
 }
 
 function getCloudflareApiToken(env) {
@@ -809,20 +972,42 @@ async function handleFestivalsRequest(request, env, corsHeaders, ctx) {
           cacheControl,
       });
     }
-    return cloneResponseWithHeaders(cachedResponse, corsHeaders);
+    return cloneResponseWithHeaders(cachedResponse, {
+      ...corsHeaders,
+      [FESTIVAL_FEED_STATE_HEADER]:
+        String(cachedResponse.headers.get(FESTIVAL_FEED_STATE_HEADER) ?? "").trim() ||
+        "live",
+      [FESTIVAL_FEED_SOURCE_HEADER]: "edge-cache",
+    });
   }
 
   try {
     const festivals = await fetchPublicFestivals(env);
     const lastModified = getFestivalsLastModified(festivals);
     const etag = buildFestivalsEtag(festivals, lastModified);
-    const response = jsonResponse(200, festivals, {}, cacheControl, {
-      "Cache-Tag": FESTIVALS_CACHE_TAG,
-      etag,
-      ...(lastModified ? { "last-modified": lastModified } : {}),
-    });
+    const snapshot = buildFestivalSnapshotPayload(festivals, { etag, lastModified });
+    const response = jsonResponse(
+      200,
+      festivals,
+      {},
+      cacheControl,
+      {
+        "Cache-Tag": FESTIVALS_CACHE_TAG,
+        ...buildFestivalFeedExtraHeaders({
+          dataState: "live",
+          dataSource: "supabase",
+          etag,
+          lastModified,
+        }),
+      },
+    );
 
-    ctx.waitUntil(cache.put(request, response.clone()));
+    ctx.waitUntil(
+      Promise.all([
+        cache.put(request, response.clone()),
+        persistFestivalSnapshot(request, env, snapshot),
+      ]),
+    );
 
     if (doesIfNoneMatchHeaderMatch(requestedEtag, etag)) {
       return buildNotModifiedResponse(corsHeaders, {
@@ -834,6 +1019,11 @@ async function handleFestivalsRequest(request, env, corsHeaders, ctx) {
 
     return cloneResponseWithHeaders(response, corsHeaders);
   } catch (error) {
+    const { snapshot, source } = await readFestivalSnapshot(request, env);
+    if (snapshot) {
+      return buildFestivalSnapshotResponse(snapshot, corsHeaders, cacheControl, source);
+    }
+
     return jsonResponse(
       500,
       {
