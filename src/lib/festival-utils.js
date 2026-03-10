@@ -5,7 +5,7 @@
 
 const DEFAULT_FESTIVAL_LOGO = "/assets/images/renfo-logo.png";
 const ASSETS_BASE_URL = String(
-  window.RENFO_CONFIG?.ASSETS_BASE_URL || "https://assets.renfo.app",
+  globalThis.window?.RENFO_CONFIG?.ASSETS_BASE_URL || "https://assets.renfo.app",
 ).replace(/\/+$/, "");
 
 function sanitizeAssetPart(value) {

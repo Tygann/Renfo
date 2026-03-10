@@ -1,0 +1,57 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  sanitizeProposedChanges,
+  sanitizeProposedFestivalForCreate,
+} from "../../cloudflare/lib/festival-submissions.js";
+
+describe("festival submission sanitization", () => {
+  it("preserves explicit nulls for clearable edit fields", () => {
+    const result = sanitizeProposedChanges({
+      website: null,
+      lostAndFound: "mailto:lost@example.com",
+    });
+
+    expect(result.error).toBeNull();
+    expect(result.value).toEqual({
+      website: null,
+      lostAndFound: "mailto:lost@example.com",
+    });
+  });
+
+  it("rejects clearing non-clearable edit fields", () => {
+    const result = sanitizeProposedChanges({
+      city: null,
+    });
+
+    expect(result.value).toBeNull();
+    expect(result.error).toMatch(/invalid value/i);
+  });
+
+  it("requires latitude and longitude together for create submissions", () => {
+    const result = sanitizeProposedFestivalForCreate({
+      name: "Test Festival",
+      address: "123 Main St",
+      city: "Austin",
+      state: "TX",
+      zip: "78701",
+      latitude: "30.2672",
+    });
+
+    expect(result.value).toBeNull();
+    expect(result.error).toMatch(/both latitude and longitude together/i);
+  });
+
+  it("defaults created festivals to active status", () => {
+    const result = sanitizeProposedFestivalForCreate({
+      name: "Test Festival",
+      address: "123 Main St",
+      city: "Austin",
+      state: "TX",
+      zip: "78701",
+    });
+
+    expect(result.error).toBeNull();
+    expect(result.value?.status).toBe("Active");
+  });
+});

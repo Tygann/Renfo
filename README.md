@@ -218,13 +218,15 @@ cache delete.
 
 ## Development commands
 
-- `npm run check`: run lint checks.
-- `npm run check:all`: run lint + prettier check.
+- `npm run check`: run lint + automated tests.
+- `npm run check:all`: run lint + tests + prettier check.
 - `npm run ci:check`: CI quality gate (same as `check:all`).
 - `npm run lint`: lint JavaScript files.
 - `npm run lint:fix`: lint and auto-fix where possible.
 - `npm run format`: format files with Prettier.
 - `npm run format:check`: verify formatting without writing changes.
+- `npm run test`: run Vitest in watch mode.
+- `npm run test:run`: run Vitest once.
 
 ## CI quality gate
 

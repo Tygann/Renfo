@@ -2,11 +2,8 @@
 
 // Main browser entrypoint: wires UI state, MapKit interactions, and detail rendering.
 import {
-  getFestivalAssetUrl,
   setImageWithFallback,
   normalize,
-  getDerivedFestivalStatus,
-  getDaysUntilFestivalStart,
   formatLastUpdated,
   getGroupKey,
   getListIndicatorData,
@@ -49,13 +46,37 @@ import {
   setDetailOptionAction,
 } from "./features/detail.js";
 import {
+  loadFestivals,
+  normalizeApplePlaceId,
+  normalizeFestivalCoordinateValue,
+} from "./features/festival-feed.js";
+import {
   formatReviewFieldLabel,
   formatReviewFieldValue,
   formatReviewTimestamp,
   formatSubmissionStatusLabel,
-  normalizeSubmissionsFilter,
   getOrderedReviewEntries,
+  normalizeSubmissionsFilter,
 } from "./features/review.js";
+import {
+  fetchAdminFestivalCreates as fetchAdminFestivalCreatesRequest,
+  fetchAdminFestivalEdits as fetchAdminFestivalEditsRequest,
+  fetchUserFestivalCreates as fetchUserFestivalCreatesRequest,
+  fetchUserFestivalEdits as fetchUserFestivalEditsRequest,
+  submitFestivalCreate as submitFestivalCreateRequest,
+  submitFestivalCreateReview as submitFestivalCreateReviewRequest,
+  submitFestivalEdit as submitFestivalEditRequest,
+  submitFestivalEditReview as submitFestivalEditReviewRequest,
+} from "./features/submission-api.js";
+import {
+  buildFestivalCreatePayload as buildFestivalCreatePayloadFromForm,
+  buildFestivalEditPayload as buildFestivalEditPayloadFromForm,
+  clearFestivalEditForm,
+  createDetailEditFields,
+  createNewFestivalFields,
+  populateFestivalEditForm,
+  setSubmissionFieldsBusy,
+} from "./features/submission-forms.js";
 import { makeFestivalMarker } from "./features/map.js";
 import {
   getLucideIconMarkup,
@@ -65,13 +86,8 @@ import {
 } from "./features/icons.js";
 import {
   escapeHtml,
-  normalizeEditDateInput,
-  normalizeEditIntegerInput,
   normalizeEditStateInput,
-  normalizeEditTextareaValue,
   normalizeEditTextInput,
-  normalizeEditTimeInput,
-  serializeEditTimeValue,
 } from "./features/editing.js";
 
 /** @typedef {import("./types.js").Festival} Festival */
@@ -138,70 +154,6 @@ function getMapPadding(top, right, bottom, left) {
     return new window.mapkit.Padding(top, right, bottom, left);
   }
   return { top, right, bottom, left };
-}
-
-function normalizeApplePlaceId(value) {
-  const normalized = String(value ?? "").trim();
-  return normalized ? normalized : null;
-}
-
-function normalizeFestivalCoordinateValue(value, min, max) {
-  if (value == null) return null;
-  if (typeof value === "string" && !value.trim()) return null;
-
-  const normalized = Number(value);
-  if (!Number.isFinite(normalized) || normalized < min || normalized > max) {
-    return null;
-  }
-
-  return normalized;
-}
-
-function getFestivalsApiUrl() {
-  return String(window.RENFO_CONFIG?.FESTIVALS_API_URL ?? "").trim();
-}
-
-async function fetchFestivalFeed(url) {
-  const response = await fetch(url);
-  if (!response.ok) {
-    throw new Error(`Festival feed request failed with status ${response.status}.`);
-  }
-  return response.json();
-}
-
-/** @returns {Promise<Festival[]>} */
-async function loadFestivals() {
-  // Normalize raw festival JSON into view-ready objects used throughout the UI.
-  const primaryUrl = getFestivalsApiUrl();
-  if (!primaryUrl) {
-    throw new Error("Missing FESTIVALS_API_URL in config.js.");
-  }
-
-  const data = await fetchFestivalFeed(primaryUrl);
-
-  const now = new Date();
-
-  return (data ?? []).map((f) => {
-      const latitude = normalizeFestivalCoordinateValue(f.latitude, -90, 90);
-      const longitude = normalizeFestivalCoordinateValue(f.longitude, -180, 180);
-      const derivedStatus = getDerivedFestivalStatus(f, now);
-      const daysUntilStart = getDaysUntilFestivalStart(f, now, derivedStatus);
-      return {
-        ...f,
-        latitude,
-        longitude,
-        status: derivedStatus,
-        daysUntilStart,
-        lat: latitude,
-        lng: longitude,
-        subtitle:
-          `${f.city ?? ""}${f.city && f.state ? ", " : ""}${f.state ?? ""}`.trim(),
-        logoAssetUrl: getFestivalAssetUrl(f, "logo"),
-        mapAssetUrl: getFestivalAssetUrl(f, "map"),
-        campAssetUrl: getFestivalAssetUrl(f, "camp"),
-        placeId: normalizeApplePlaceId(f.placeId ?? f.placeID),
-      };
-    });
 }
 
 // Persisted UI preferences for grouping/sorting and list visibility indicators.
@@ -683,203 +635,59 @@ if (systemThemeMedia) {
   }
 }
 
-function createSubmissionField({
-  key,
-  label,
-  input,
-  required = false,
-  normalizeInputValue = normalizeEditTextInput,
-  serializeValue = normalizeInputValue,
-  getFestivalValue = null,
-}) {
-  const field = {
-    key,
-    label,
-    input,
-    required,
-    readInputValue: () => normalizeInputValue(input?.value),
-    serializeValue: () => serializeValue(input?.value),
-  };
+const DETAIL_EDIT_FIELDS = createDetailEditFields(
+  {
+    dateBegin: $detailEditDateBegin,
+    dateEnd: $detailEditDateEnd,
+    timeBegin: $detailEditTimeBegin,
+    timeEnd: $detailEditTimeEnd,
+    attendance: $detailEditAttendance,
+    established: $detailEditEstablished,
+    discontinued: $detailEditDiscontinued,
+    address: $detailEditAddress,
+    city: $detailEditCity,
+    state: $detailEditState,
+    zip: $detailEditZip,
+    website: $detailEditWebsite,
+    tickets: $detailEditTickets,
+    email: $detailEditEmail,
+    phone: $detailEditPhone,
+    lostAndFound: $detailEditLostAndFound,
+    facebook: $detailEditFacebook,
+    instagram: $detailEditInstagram,
+    x: $detailEditX,
+    youtube: $detailEditYoutube,
+    description: $detailEditDescription,
+  },
+  { isFestivalDiscontinued },
+);
 
-  if (typeof getFestivalValue === "function") {
-    field.readFestivalValue = (festival) =>
-      normalizeInputValue(getFestivalValue(festival));
-  }
-
-  return field;
-}
-
-function createFestivalEditField(key, label, input, options = {}) {
-  const {
-    getFestivalValue = (festival) => festival?.[key],
-    normalizeInputValue = normalizeEditTextInput,
-    serializeValue = normalizeInputValue,
-  } = options;
-  return createSubmissionField({
-    key,
-    label,
-    input,
-    normalizeInputValue,
-    serializeValue,
-    getFestivalValue,
-  });
-}
-
-function createFestivalCreateField(key, label, input, options = {}) {
-  const {
-    required = false,
-    normalizeInputValue = normalizeEditTextInput,
-    serializeValue = normalizeInputValue,
-  } = options;
-  return createSubmissionField({
-    key,
-    label,
-    input,
-    required,
-    normalizeInputValue,
-    serializeValue,
-  });
-}
-
-function createCheckboxFestivalEditField(key, label, input, isChecked) {
-  return {
-    key,
-    label,
-    input,
-    readFestivalValue: (festival) => (isChecked(festival) ? "true" : "false"),
-    readInputValue: () => (input?.checked ? "true" : "false"),
-    serializeValue: () => Boolean(input?.checked),
-  };
-}
-
-const DETAIL_EDIT_FIELDS = [
-  createFestivalEditField("dateBegin", "start date", $detailEditDateBegin, {
-    getFestivalValue: (festival) => festival?.dateBegin ?? festival?.startDate,
-    normalizeInputValue: normalizeEditDateInput,
-  }),
-  createFestivalEditField("dateEnd", "end date", $detailEditDateEnd, {
-    getFestivalValue: (festival) => festival?.dateEnd ?? festival?.endDate,
-    normalizeInputValue: normalizeEditDateInput,
-  }),
-  createFestivalEditField("timeBegin", "start time", $detailEditTimeBegin, {
-    normalizeInputValue: normalizeEditTimeInput,
-    serializeValue: serializeEditTimeValue,
-  }),
-  createFestivalEditField("timeEnd", "end time", $detailEditTimeEnd, {
-    normalizeInputValue: normalizeEditTimeInput,
-    serializeValue: serializeEditTimeValue,
-  }),
-  createFestivalEditField("attendance", "attendance", $detailEditAttendance, {
-    normalizeInputValue: normalizeEditIntegerInput,
-  }),
-  createFestivalEditField("established", "established year", $detailEditEstablished, {
-    normalizeInputValue: normalizeEditIntegerInput,
-  }),
-  createCheckboxFestivalEditField(
-    "discontinued",
-    "discontinued status",
-    $detailEditDiscontinued,
-    isFestivalDiscontinued,
-  ),
-  createFestivalEditField("address", "street address", $detailEditAddress),
-  createFestivalEditField("city", "city", $detailEditCity),
-  createFestivalEditField("state", "state", $detailEditState, {
-    normalizeInputValue: normalizeEditStateInput,
-  }),
-  createFestivalEditField("zip", "zip code", $detailEditZip),
-  createFestivalEditField("website", "website", $detailEditWebsite),
-  createFestivalEditField("tickets", "tickets link", $detailEditTickets),
-  createFestivalEditField("email", "email", $detailEditEmail),
-  createFestivalEditField("phone", "phone", $detailEditPhone),
-  createFestivalEditField(
-    "lostAndFound",
-    "lost and found link",
-    $detailEditLostAndFound,
-  ),
-  createFestivalEditField("facebook", "facebook", $detailEditFacebook),
-  createFestivalEditField("instagram", "instagram", $detailEditInstagram),
-  createFestivalEditField("x", "x profile", $detailEditX),
-  createFestivalEditField("youtube", "youtube", $detailEditYoutube),
-  createFestivalEditField("description", "description", $detailEditDescription, {
-    normalizeInputValue: normalizeEditTextareaValue,
-  }),
-];
-
-const CLEARABLE_DETAIL_EDIT_FIELD_KEYS = new Set([
-  "description",
-  "email",
-  "facebook",
-  "instagram",
-  "lostAndFound",
-  "phone",
-  "tickets",
-  "website",
-  "x",
-  "youtube",
-]);
-
-const NEW_FESTIVAL_FIELDS = [
-  createFestivalCreateField("name", "festival name", $newFestivalName, {
-    required: true,
-  }),
-  createFestivalCreateField("address", "street address", $newFestivalAddress, {
-    required: true,
-  }),
-  createFestivalCreateField("city", "city", $newFestivalCity, {
-    required: true,
-  }),
-  createFestivalCreateField("state", "state", $newFestivalState, {
-    required: true,
-    normalizeInputValue: normalizeEditStateInput,
-  }),
-  createFestivalCreateField("zip", "zip code", $newFestivalZip, {
-    required: true,
-  }),
-  createFestivalCreateField("phone", "phone", $newFestivalPhone),
-  createFestivalCreateField("email", "email", $newFestivalEmail),
-  createFestivalCreateField("dateBegin", "start date", $newFestivalDateBegin, {
-    normalizeInputValue: normalizeEditDateInput,
-  }),
-  createFestivalCreateField("dateEnd", "end date", $newFestivalDateEnd, {
-    normalizeInputValue: normalizeEditDateInput,
-  }),
-  createFestivalCreateField("timeBegin", "start time", $newFestivalTimeBegin, {
-    normalizeInputValue: normalizeEditTimeInput,
-    serializeValue: serializeEditTimeValue,
-  }),
-  createFestivalCreateField("timeEnd", "end time", $newFestivalTimeEnd, {
-    normalizeInputValue: normalizeEditTimeInput,
-    serializeValue: serializeEditTimeValue,
-  }),
-  createFestivalCreateField("attendance", "attendance", $newFestivalAttendance, {
-    normalizeInputValue: normalizeEditIntegerInput,
-  }),
-  createFestivalCreateField(
-    "established",
-    "established year",
-    $newFestivalEstablished,
-    {
-      normalizeInputValue: normalizeEditIntegerInput,
-    },
-  ),
-  createFestivalCreateField("latitude", "latitude", $newFestivalLatitude),
-  createFestivalCreateField("longitude", "longitude", $newFestivalLongitude),
-  createFestivalCreateField("website", "website", $newFestivalWebsite),
-  createFestivalCreateField("tickets", "tickets link", $newFestivalTickets),
-  createFestivalCreateField(
-    "lostAndFound",
-    "lost and found link",
-    $newFestivalLostAndFound,
-  ),
-  createFestivalCreateField("placeId", "apple place id", $newFestivalPlaceId),
-  createFestivalCreateField("facebook", "facebook", $newFestivalFacebook),
-  createFestivalCreateField("instagram", "instagram", $newFestivalInstagram),
-  createFestivalCreateField("x", "x profile", $newFestivalX),
-  createFestivalCreateField("youtube", "youtube", $newFestivalYoutube),
-  createFestivalCreateField("description", "description", $newFestivalDescription, {
-    normalizeInputValue: normalizeEditTextareaValue,
-  }),
-];
+const NEW_FESTIVAL_FIELDS = createNewFestivalFields({
+  name: $newFestivalName,
+  address: $newFestivalAddress,
+  city: $newFestivalCity,
+  state: $newFestivalState,
+  zip: $newFestivalZip,
+  phone: $newFestivalPhone,
+  email: $newFestivalEmail,
+  dateBegin: $newFestivalDateBegin,
+  dateEnd: $newFestivalDateEnd,
+  timeBegin: $newFestivalTimeBegin,
+  timeEnd: $newFestivalTimeEnd,
+  attendance: $newFestivalAttendance,
+  established: $newFestivalEstablished,
+  latitude: $newFestivalLatitude,
+  longitude: $newFestivalLongitude,
+  website: $newFestivalWebsite,
+  tickets: $newFestivalTickets,
+  lostAndFound: $newFestivalLostAndFound,
+  placeId: $newFestivalPlaceId,
+  facebook: $newFestivalFacebook,
+  instagram: $newFestivalInstagram,
+  x: $newFestivalX,
+  youtube: $newFestivalYoutube,
+  description: $newFestivalDescription,
+});
 
 function getSelectLabel(selectEl) {
   return selectEl.options[selectEl.selectedIndex]?.textContent ?? "";
@@ -1235,9 +1043,7 @@ function syncNewFestivalAdvancedUi() {
 
 function setNewFestivalBusy(nextBusy) {
   newFestivalBusy = Boolean(nextBusy);
-  for (const field of NEW_FESTIVAL_FIELDS) {
-    field.input?.toggleAttribute("disabled", newFestivalBusy);
-  }
+  setSubmissionFieldsBusy(NEW_FESTIVAL_FIELDS, newFestivalBusy);
   $newFestivalSubmissionNotes?.toggleAttribute("disabled", newFestivalBusy);
   $newFestivalAdvancedToggleBtn?.toggleAttribute("disabled", newFestivalBusy);
   $newFestivalSubmitBtn?.toggleAttribute("disabled", newFestivalBusy);
@@ -1256,9 +1062,7 @@ function resetNewFestivalForm() {
 
 function setDetailEditBusy(nextBusy) {
   detailEditBusy = Boolean(nextBusy);
-  for (const field of DETAIL_EDIT_FIELDS) {
-    field.input?.toggleAttribute("disabled", detailEditBusy);
-  }
+  setSubmissionFieldsBusy(DETAIL_EDIT_FIELDS, detailEditBusy);
   $detailEditSubmissionNotes?.toggleAttribute("disabled", detailEditBusy);
   $detailMoreBtn?.toggleAttribute("disabled", detailEditBusy);
   $detailOptionsEditBtn?.toggleAttribute("disabled", detailEditBusy);
@@ -1267,24 +1071,10 @@ function setDetailEditBusy(nextBusy) {
 }
 
 function populateDetailEditForm(festival) {
-  detailEditOriginalValues = Object.create(null);
-  if ($detailEditFestivalName) {
-    $detailEditFestivalName.textContent = festival?.name ?? "Festival";
-  }
-  for (const field of DETAIL_EDIT_FIELDS) {
-    const normalizedValue = field.readFestivalValue(festival);
-    detailEditOriginalValues[field.key] = normalizedValue;
-    if (field.input) {
-      if (field.input instanceof HTMLInputElement && field.input.type === "checkbox") {
-        field.input.checked = String(normalizedValue) === "true";
-      } else {
-        field.input.value = normalizedValue;
-      }
-    }
-  }
-  if ($detailEditSubmissionNotes) {
-    $detailEditSubmissionNotes.value = "";
-  }
+  detailEditOriginalValues = populateFestivalEditForm(DETAIL_EDIT_FIELDS, festival, {
+    titleEl: $detailEditFestivalName,
+    submissionNotesInput: $detailEditSubmissionNotes,
+  });
 }
 
 function resetDetailEditForm() {
@@ -1292,20 +1082,10 @@ function resetDetailEditForm() {
     populateDetailEditForm(selectedFestival);
   } else {
     detailEditOriginalValues = Object.create(null);
-    if ($detailEditFestivalName) {
-      $detailEditFestivalName.textContent = "";
-    }
-    for (const field of DETAIL_EDIT_FIELDS) {
-      if (!field.input) continue;
-      if (field.input instanceof HTMLInputElement && field.input.type === "checkbox") {
-        field.input.checked = false;
-      } else {
-        field.input.value = "";
-      }
-    }
-    if ($detailEditSubmissionNotes) {
-      $detailEditSubmissionNotes.value = "";
-    }
+    clearFestivalEditForm(DETAIL_EDIT_FIELDS, {
+      titleEl: $detailEditFestivalName,
+      submissionNotesInput: $detailEditSubmissionNotes,
+    });
   }
 }
 
@@ -1376,153 +1156,27 @@ async function getCurrentAccessToken() {
 }
 
 function buildFestivalEditPayload() {
-  const proposedChanges = {};
-
-  for (const field of DETAIL_EDIT_FIELDS) {
-    const originalValue = String(detailEditOriginalValues[field.key] ?? "");
-    const inputValue = field.readInputValue();
-
-    if (!inputValue) {
-      if (originalValue) {
-        if (CLEARABLE_DETAIL_EDIT_FIELD_KEYS.has(field.key)) {
-          proposedChanges[field.key] = null;
-          continue;
-        }
-        return {
-          error: `Clearing the ${field.label} is not supported. Leave it unchanged or provide a replacement value.`,
-        };
-      }
-      continue;
-    }
-
-    if (inputValue === originalValue) continue;
-    proposedChanges[field.key] = field.serializeValue();
-  }
-
-  if (Object.keys(proposedChanges).length === 0) {
-    return { error: "Change at least one field before submitting." };
-  }
-
-  return {
-    payload: {
-      festivalId: Number(selectedFestival?.id),
-      proposedChanges,
-      submissionNotes: normalizeEditTextareaValue($detailEditSubmissionNotes?.value),
-    },
-  };
+  return buildFestivalEditPayloadFromForm({
+    fields: DETAIL_EDIT_FIELDS,
+    originalValues: detailEditOriginalValues,
+    selectedFestivalId: selectedFestival?.id,
+    submissionNotes: $detailEditSubmissionNotes?.value,
+  });
 }
 
 async function submitFestivalEdit(payload) {
-  const accessToken = await getCurrentAccessToken();
-  if (!accessToken) {
-    throw new Error("Sign in again before submitting an edit suggestion.");
-  }
-
-  const response = await fetch("/api/festival-edits", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json; charset=utf-8",
-      Authorization: `Bearer ${accessToken}`,
-    },
-    body: JSON.stringify(payload),
-  });
-
-  const responseText = await response.text();
-  let parsed = null;
-  try {
-    parsed = responseText ? JSON.parse(responseText) : null;
-  } catch (_) {}
-
-  if (!response.ok) {
-    throw new Error(
-      String(
-        parsed?.message ??
-          parsed?.error ??
-          `Festival edit submission failed with status ${response.status}.`,
-      ),
-    );
-  }
-
-  return parsed;
+  return submitFestivalEditRequest(getCurrentAccessToken, payload);
 }
 
 function buildFestivalCreatePayload() {
-  const proposedFestival = {};
-
-  for (const field of NEW_FESTIVAL_FIELDS) {
-    const inputValue = field.readInputValue();
-    if (!inputValue) {
-      if (field.required) {
-        return { error: `Provide a ${field.label} before submitting.` };
-      }
-      continue;
-    }
-    proposedFestival[field.key] = field.serializeValue();
-  }
-
-  if (String(proposedFestival.state ?? "").length !== 2) {
-    return { error: "State must be a two-letter code." };
-  }
-
-  const hasLatitude = Object.hasOwn(proposedFestival, "latitude");
-  const hasLongitude = Object.hasOwn(proposedFestival, "longitude");
-
-  if (hasLatitude !== hasLongitude) {
-    return { error: "Provide both latitude and longitude, or leave both blank." };
-  }
-
-  if (hasLatitude && hasLongitude) {
-    const latitude = Number(proposedFestival.latitude);
-    if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90) {
-      return { error: "Latitude must be between -90 and 90." };
-    }
-
-    const longitude = Number(proposedFestival.longitude);
-    if (!Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
-      return { error: "Longitude must be between -180 and 180." };
-    }
-  }
-
-  return {
-    payload: {
-      proposedFestival,
-      submissionNotes: normalizeEditTextareaValue($newFestivalSubmissionNotes?.value),
-    },
-  };
+  return buildFestivalCreatePayloadFromForm({
+    fields: NEW_FESTIVAL_FIELDS,
+    submissionNotes: $newFestivalSubmissionNotes?.value,
+  });
 }
 
 async function submitFestivalCreate(payload) {
-  const accessToken = await getCurrentAccessToken();
-  if (!accessToken) {
-    throw new Error("Sign in again before submitting a new festival.");
-  }
-
-  const response = await fetch("/api/festival-creates", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json; charset=utf-8",
-      Authorization: `Bearer ${accessToken}`,
-    },
-    body: JSON.stringify(payload),
-  });
-
-  const responseText = await response.text();
-  let parsed = null;
-  try {
-    parsed = responseText ? JSON.parse(responseText) : null;
-  } catch (_) {}
-
-  if (!response.ok) {
-    throw new Error(
-      String(
-        parsed?.message ??
-          parsed?.error ??
-          `Festival submission failed with status ${response.status}.`,
-      ),
-    );
-  }
-
-  return parsed;
+  return submitFestivalCreateRequest(getCurrentAccessToken, payload);
 }
 
 function isReviewViewOpen() {
@@ -1670,211 +1324,37 @@ async function refreshAuthProfile() {
 }
 
 async function fetchAdminFestivalEdits() {
-  const accessToken = await getCurrentAccessToken();
-  if (!accessToken) {
-    throw new Error("Sign in again before reviewing edit submissions.");
-  }
-
-  const response = await fetch("/api/admin/festival-edits?status=pending", {
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-    },
-  });
-  const responseText = await response.text();
-  let parsed = null;
-  try {
-    parsed = responseText ? JSON.parse(responseText) : null;
-  } catch (_) {}
-
-  if (!response.ok) {
-    throw new Error(
-      String(
-        parsed?.message ??
-          parsed?.error ??
-          `Review request failed with status ${response.status}.`,
-      ),
-    );
-  }
-
-  return Array.isArray(parsed) ? parsed : [];
+  return fetchAdminFestivalEditsRequest(getCurrentAccessToken);
 }
 
 async function fetchAdminFestivalCreates() {
-  const accessToken = await getCurrentAccessToken();
-  if (!accessToken) {
-    throw new Error("Sign in again before reviewing create submissions.");
-  }
-
-  const response = await fetch("/api/admin/festival-creates?status=pending", {
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-    },
-  });
-  const responseText = await response.text();
-  let parsed = null;
-  try {
-    parsed = responseText ? JSON.parse(responseText) : null;
-  } catch (_) {}
-
-  if (!response.ok) {
-    throw new Error(
-      String(
-        parsed?.message ??
-          parsed?.error ??
-          `Review request failed with status ${response.status}.`,
-      ),
-    );
-  }
-
-  return Array.isArray(parsed) ? parsed : [];
+  return fetchAdminFestivalCreatesRequest(getCurrentAccessToken);
 }
 
 async function fetchUserFestivalEdits(status = "") {
-  const accessToken = await getCurrentAccessToken();
-  if (!accessToken) {
-    throw new Error("Sign in again before viewing your submissions.");
-  }
-
-  const query = new URLSearchParams({ limit: "50" });
-  if (status) {
-    query.set("status", status);
-  }
-
-  const response = await fetch(`/api/festival-edits?${query.toString()}`, {
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-    },
-  });
-  const responseText = await response.text();
-  let parsed = null;
-  try {
-    parsed = responseText ? JSON.parse(responseText) : null;
-  } catch (_) {}
-
-  if (!response.ok) {
-    throw new Error(
-      String(
-        parsed?.message ??
-          parsed?.error ??
-          `Submission request failed with status ${response.status}.`,
-      ),
-    );
-  }
-
-  return Array.isArray(parsed) ? parsed : [];
+  return fetchUserFestivalEditsRequest(getCurrentAccessToken, status);
 }
 
 async function fetchUserFestivalCreates(status = "") {
-  const accessToken = await getCurrentAccessToken();
-  if (!accessToken) {
-    throw new Error("Sign in again before viewing your submissions.");
-  }
-
-  const query = new URLSearchParams({ limit: "50" });
-  if (status) {
-    query.set("status", status);
-  }
-
-  const response = await fetch(`/api/festival-creates?${query.toString()}`, {
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-    },
-  });
-  const responseText = await response.text();
-  let parsed = null;
-  try {
-    parsed = responseText ? JSON.parse(responseText) : null;
-  } catch (_) {}
-
-  if (!response.ok) {
-    throw new Error(
-      String(
-        parsed?.message ??
-          parsed?.error ??
-          `Submission request failed with status ${response.status}.`,
-      ),
-    );
-  }
-
-  return Array.isArray(parsed) ? parsed : [];
+  return fetchUserFestivalCreatesRequest(getCurrentAccessToken, status);
 }
 
 async function submitFestivalEditReview(submissionId, decision, reviewNotes = "") {
-  const accessToken = await getCurrentAccessToken();
-  if (!accessToken) {
-    throw new Error("Sign in again before reviewing edit submissions.");
-  }
-
-  const response = await fetch(
-    `/api/admin/festival-edits/${encodeURIComponent(submissionId)}/${encodeURIComponent(decision)}`,
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json; charset=utf-8",
-        Authorization: `Bearer ${accessToken}`,
-      },
-      body: JSON.stringify({
-        reviewNotes: normalizeEditTextareaValue(reviewNotes),
-      }),
-    },
+  return submitFestivalEditReviewRequest(
+    getCurrentAccessToken,
+    submissionId,
+    decision,
+    reviewNotes,
   );
-
-  const responseText = await response.text();
-  let parsed = null;
-  try {
-    parsed = responseText ? JSON.parse(responseText) : null;
-  } catch (_) {}
-
-  if (!response.ok) {
-    throw new Error(
-      String(
-        parsed?.message ??
-          parsed?.error ??
-          `Review action failed with status ${response.status}.`,
-      ),
-    );
-  }
-
-  return parsed;
 }
 
 async function submitFestivalCreateReview(submissionId, decision, reviewNotes = "") {
-  const accessToken = await getCurrentAccessToken();
-  if (!accessToken) {
-    throw new Error("Sign in again before reviewing create submissions.");
-  }
-
-  const response = await fetch(
-    `/api/admin/festival-creates/${encodeURIComponent(submissionId)}/${encodeURIComponent(decision)}`,
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json; charset=utf-8",
-        Authorization: `Bearer ${accessToken}`,
-      },
-      body: JSON.stringify({
-        reviewNotes: normalizeEditTextareaValue(reviewNotes),
-      }),
-    },
+  return submitFestivalCreateReviewRequest(
+    getCurrentAccessToken,
+    submissionId,
+    decision,
+    reviewNotes,
   );
-
-  const responseText = await response.text();
-  let parsed = null;
-  try {
-    parsed = responseText ? JSON.parse(responseText) : null;
-  } catch (_) {}
-
-  if (!response.ok) {
-    throw new Error(
-      String(
-        parsed?.message ??
-          parsed?.error ??
-          `Review action failed with status ${response.status}.`,
-      ),
-    );
-  }
-
-  return parsed;
 }
 
 function renderReviewList(submissions) {
