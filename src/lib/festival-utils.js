@@ -8,6 +8,13 @@ const ASSETS_BASE_URL = String(
   globalThis.window?.RENFO_CONFIG?.ASSETS_BASE_URL || "https://assets.renfo.app",
 ).replace(/\/+$/, "");
 
+function normalizeAssetKey(value) {
+  const normalized = String(value ?? "").trim();
+  if (!normalized) return null;
+  if (/^https?:\/\//i.test(normalized)) return normalized;
+  return normalized.replace(/^\/+/, "");
+}
+
 function sanitizeAssetPart(value) {
   return String(value ?? "")
     .trim()
@@ -15,16 +22,34 @@ function sanitizeAssetPart(value) {
     .replace(/[^a-z0-9]/g, "");
 }
 
+function getLegacyFestivalAssetKey(f, assetType) {
+  const state = sanitizeAssetPart(f.state);
+  const abbreviation = sanitizeAssetPart(f.abbreviation);
+  if (!state || !abbreviation || !assetType) return null;
+  return `${state}-${abbreviation}-${assetType}.png`;
+}
+
+function buildAssetUrl(assetKey) {
+  const normalized = normalizeAssetKey(assetKey);
+  if (!normalized) return null;
+  if (/^https?:\/\//i.test(normalized)) return normalized;
+  return `${ASSETS_BASE_URL}/${normalized}`;
+}
+
 /**
  * @param {Festival} f
  * @param {string} type
  */
 function getFestivalAssetUrl(f, type) {
-  const state = sanitizeAssetPart(f.state);
-  const abbreviation = sanitizeAssetPart(f.abbreviation);
   const assetType = sanitizeAssetPart(type);
-  if (!state || !abbreviation || !assetType) return null;
-  return `${ASSETS_BASE_URL}/${state}-${abbreviation}-${assetType}.png`;
+  if (!assetType) return null;
+
+  const explicitAssetKey = normalizeAssetKey(f?.[`${assetType}Key`]);
+  if (explicitAssetKey) {
+    return buildAssetUrl(explicitAssetKey);
+  }
+
+  return buildAssetUrl(getLegacyFestivalAssetKey(f, assetType));
 }
 
 function setImageWithFallback(img, primarySrc, fallbackSrc = DEFAULT_FESTIVAL_LOGO) {

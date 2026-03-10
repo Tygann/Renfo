@@ -28,6 +28,32 @@ describe("festival feed mapping", () => {
     expect(mapped.placeId).toBe("abc123");
   });
 
+  it("prefers explicit asset keys over legacy derived asset filenames", () => {
+    const mapped = mapFestivalFeedItem(
+      {
+        id: 9,
+        name: "Asset Festival",
+        city: "Austin",
+        state: "TX",
+        abbreviation: "AF",
+        logoKey: "festivals/9/logo.abc123.webp",
+        mapKey: "festivals/9/map.def456.png",
+        campKey: "https://assets.renfo.app/festivals/9/camp.ghi789.png",
+      },
+      new Date("2026-03-10T12:00:00"),
+    );
+
+    expect(mapped.logoAssetUrl).toBe(
+      "https://assets.renfo.app/festivals/9/logo.abc123.webp",
+    );
+    expect(mapped.mapAssetUrl).toBe(
+      "https://assets.renfo.app/festivals/9/map.def456.png",
+    );
+    expect(mapped.campAssetUrl).toBe(
+      "https://assets.renfo.app/festivals/9/camp.ghi789.png",
+    );
+  });
+
   it("drops invalid coordinates without dropping the festival", () => {
     const mapped = mapFestivalFeedItem(
       {
@@ -46,6 +72,23 @@ describe("festival feed mapping", () => {
     expect(mapped.longitude).toBeNull();
     expect(mapped.lat).toBeNull();
     expect(mapped.lng).toBeNull();
+  });
+
+  it("falls back to the legacy derived asset filename when no explicit key is present", () => {
+    const mapped = mapFestivalFeedItem(
+      {
+        id: 4,
+        name: "Legacy Asset Festival",
+        city: "Austin",
+        state: "TX",
+        abbreviation: "AF",
+      },
+      new Date("2026-03-10T12:00:00"),
+    );
+
+    expect(mapped.logoAssetUrl).toBe("https://assets.renfo.app/tx-af-logo.png");
+    expect(mapped.mapAssetUrl).toBe("https://assets.renfo.app/tx-af-map.png");
+    expect(mapped.campAssetUrl).toBe("https://assets.renfo.app/tx-af-camp.png");
   });
 
   it("reads feed metadata headers from the API response", async () => {

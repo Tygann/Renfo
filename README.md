@@ -125,6 +125,38 @@ The web app now also supports:
 - reviewing submissions for `editor` / `admin` roles
 - viewing `My Submissions` in the settings/account flow
 
+## Festival Asset Migration
+
+When migrating legacy public asset keys like `tx-af-logo.png` into the hashed R2
+structure used by `logoKey`, `mapKey`, and `campKey`, use:
+
+```bash
+npm run migrate:festival-assets -- --sql-output festival-asset-backfill.sql --report-output festival-asset-report.json
+```
+
+Dry run is the default. Re-run with `--apply` after reviewing the report:
+
+```bash
+npm run migrate:festival-assets -- --apply --sql-output festival-asset-backfill.sql --report-output festival-asset-report.json
+```
+
+Required environment:
+
+- `R2_BUCKET_NAME`
+- `R2_S3_ENDPOINT`
+- `R2_ACCESS_KEY_ID`
+- `R2_SECRET_ACCESS_KEY`
+
+Optional environment:
+
+- `R2_REGION` (defaults to `auto`)
+- `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` (fall back to values in [config.js](config.js) when present)
+- `SUPABASE_FESTIVALS_VIEW` (defaults to `public_festivals_feed`)
+
+The script scans legacy keys, maps them to festivals using `state + abbreviation`,
+copies assets into `festivals/{festivalId}/{assetType}.{hash}.{ext}`, and emits SQL
+to backfill the new asset-key columns.
+
 ## Festival edit submission API
 
 The worker now exposes an authenticated submission endpoint:

@@ -778,6 +778,9 @@ function sanitizeFestivalRow(row) {
   setFestivalField(festival, "description", getRecordValue(row, "description"));
   setFestivalField(festival, "established", getRecordValue(row, "established"));
   setFestivalField(festival, "abbreviation", getRecordValue(row, "abbreviation"));
+  setFestivalField(festival, "logoKey", getRecordValue(row, "logoKey", "logo_key"));
+  setFestivalField(festival, "mapKey", getRecordValue(row, "mapKey", "map_key"));
+  setFestivalField(festival, "campKey", getRecordValue(row, "campKey", "camp_key"));
   setFestivalField(
     festival,
     "discontinued",

@@ -8,5 +8,8 @@ Run these files in order:
 4. `20260306_004_festival_create_required_fields_update.sql`
 5. `20260309_005_fix_festivals_id_sequence.sql`
 6. `20260309_006_festival_revision_log_create_submission_support.sql`
+7. `20260310_007_transactional_festival_review_workflows.sql`
+8. `20260310_008_edit_submission_clearing_support.sql`
+9. `20260310_009_festival_asset_key_support.sql`
 
 These migrations are written to be idempotent (`if exists` / `if not exists`) for safer re-runs.

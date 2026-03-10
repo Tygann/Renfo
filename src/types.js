@@ -19,6 +19,9 @@
  * @property {number=} latitude
  * @property {number=} longitude
  * @property {string=} subtitle
+ * @property {string=} logoKey
+ * @property {string=} mapKey
+ * @property {string=} campKey
  * @property {string=} logoAssetUrl
  * @property {string=} mapAssetUrl
  * @property {string=} campAssetUrl
