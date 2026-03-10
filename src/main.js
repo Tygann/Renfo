@@ -145,6 +145,18 @@ function normalizeApplePlaceId(value) {
   return normalized ? normalized : null;
 }
 
+function normalizeFestivalCoordinateValue(value, min, max) {
+  if (value == null) return null;
+  if (typeof value === "string" && !value.trim()) return null;
+
+  const normalized = Number(value);
+  if (!Number.isFinite(normalized) || normalized < min || normalized > max) {
+    return null;
+  }
+
+  return normalized;
+}
+
 function getFestivalsApiUrl() {
   return String(window.RENFO_CONFIG?.FESTIVALS_API_URL ?? "").trim();
 }
@@ -170,14 +182,18 @@ async function loadFestivals() {
   const now = new Date();
 
   return (data ?? []).map((f) => {
+      const latitude = normalizeFestivalCoordinateValue(f.latitude, -90, 90);
+      const longitude = normalizeFestivalCoordinateValue(f.longitude, -180, 180);
       const derivedStatus = getDerivedFestivalStatus(f, now);
       const daysUntilStart = getDaysUntilFestivalStart(f, now, derivedStatus);
       return {
         ...f,
+        latitude,
+        longitude,
         status: derivedStatus,
         daysUntilStart,
-        lat: f.latitude,
-        lng: f.longitude,
+        lat: latitude,
+        lng: longitude,
         subtitle:
           `${f.city ?? ""}${f.city && f.state ? ", " : ""}${f.state ?? ""}`.trim(),
         logoAssetUrl: getFestivalAssetUrl(f, "logo"),
@@ -3879,12 +3895,12 @@ function applyFestivalCoordinatesFromPlace(festival, place) {
 
 function computeAppleCoordinateDistance(place, f) {
   const coordinate = extractApplePlaceCoordinate(place);
-  const festivalLatitude = Number(f?.lat);
-  const festivalLongitude = Number(f?.lng);
+  const festivalLatitude = normalizeFestivalCoordinateValue(f?.lat, -90, 90);
+  const festivalLongitude = normalizeFestivalCoordinateValue(f?.lng, -180, 180);
   if (
     !coordinate ||
-    !Number.isFinite(festivalLatitude) ||
-    !Number.isFinite(festivalLongitude)
+    festivalLatitude == null ||
+    festivalLongitude == null
   ) {
     return Number.POSITIVE_INFINITY;
   }
@@ -4049,14 +4065,14 @@ function getLookAroundLocationCandidates(f, place = null) {
     appendCandidate(place);
   }
 
+  const latitude = normalizeFestivalCoordinateValue(f?.lat, -90, 90);
+  const longitude = normalizeFestivalCoordinateValue(f?.lng, -180, 180);
   if (
     typeof window.mapkit?.Coordinate === "function" &&
-    typeof f?.lat === "number" &&
-    Number.isFinite(f.lat) &&
-    typeof f?.lng === "number" &&
-    Number.isFinite(f.lng)
+    latitude != null &&
+    longitude != null
   ) {
-    appendCandidate(new window.mapkit.Coordinate(f.lat, f.lng));
+    appendCandidate(new window.mapkit.Coordinate(latitude, longitude));
   }
 
   return candidates;
@@ -4171,7 +4187,7 @@ async function renderDetailWeather(f, renderVersion) {
   $detailWeatherRows.innerHTML = "";
   resetDetailWeatherToggle();
 
-  if (!f || f.lat == null || f.lng == null) {
+  if (!f || !hasFestivalDistanceCoordinates(f)) {
     renderWeatherStatus("");
     $detailWeatherCard.hidden = true;
     return;
@@ -4372,9 +4388,9 @@ function syncDetailActionsVisibility() {
 }
 
 function hasFestivalDistanceCoordinates(festival) {
-  const latitude = Number(festival?.lat);
-  const longitude = Number(festival?.lng);
-  return Number.isFinite(latitude) && Number.isFinite(longitude);
+  const latitude = normalizeFestivalCoordinateValue(festival?.lat, -90, 90);
+  const longitude = normalizeFestivalCoordinateValue(festival?.lng, -180, 180);
+  return latitude != null && longitude != null;
 }
 
 function shouldKeepSharedLocationWatch(map = activeMap) {
@@ -4394,12 +4410,12 @@ function syncSharedLocationWatchLifecycle(map = activeMap) {
 
 async function renderDetailDistance(festival, renderVersion, options = {}) {
   const { allowPrompt = false, retryCount = 0 } = options;
-  const festivalLatitude = Number(festival?.lat);
-  const festivalLongitude = Number(festival?.lng);
+  const festivalLatitude = normalizeFestivalCoordinateValue(festival?.lat, -90, 90);
+  const festivalLongitude = normalizeFestivalCoordinateValue(festival?.lng, -180, 180);
   $detailMetaDistanceValue.textContent = "";
   $detailMetaDistanceItem.hidden = true;
 
-  if (!Number.isFinite(festivalLatitude) || !Number.isFinite(festivalLongitude)) {
+  if (festivalLatitude == null || festivalLongitude == null) {
     syncDetailMetaRowVisibility();
     syncSharedLocationWatchLifecycle();
     return;

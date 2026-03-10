@@ -1,7 +1,9 @@
 // @ts-check
 
 function makeFestivalMarker(mapkit, festival) {
-  const coord = new mapkit.Coordinate(festival.lat, festival.lng);
+  const latitude = Number(festival?.lat);
+  const longitude = Number(festival?.lng);
+  const coord = new mapkit.Coordinate(latitude, longitude);
   const statusText = String(festival?.status ?? "")
     .trim()
     .toLowerCase();
