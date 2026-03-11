@@ -230,14 +230,10 @@ function getMapPadding(top, right, bottom, left) {
   return { top, right, bottom, left };
 }
 
-
 function validateSubmissionAssetUploads(assetInputs) {
   const uploads = collectSubmissionAssetUploads(assetInputs);
   for (const upload of uploads) {
-    const validationError = validateSubmissionAssetFile(
-      upload.assetType,
-      upload.file,
-    );
+    const validationError = validateSubmissionAssetFile(upload.assetType, upload.file);
     if (validationError) {
       return { uploads: [], error: validationError };
     }
@@ -1597,11 +1593,11 @@ function buildSubmissionAssetsMarkup(submission) {
 
   return `
     <section class="reviewSection submissionAssetsBlock">
-      <div class="reviewSectionHeader">
-        <span class="reviewSectionTitle">Attachments</span>
-        <span class="reviewSectionMeta">${escapeHtml(assetCountLabel)}</span>
+      <div class="reviewSectionHeader panelSectionHeader">
+        <span class="reviewSectionTitle panelSectionHeading">Attachments</span>
+        <span class="reviewSectionMeta panelSectionHeading">${escapeHtml(assetCountLabel)}</span>
       </div>
-      <div class="submissionAssetList">
+      <div class="submissionAssetList panelSurface sectionList">
         ${assets
           .map((asset, index) => {
             const assetLabel = getSubmissionAssetLabel(asset?.assetType);
@@ -1617,18 +1613,18 @@ function buildSubmissionAssetsMarkup(submission) {
             return `
               <button
                 type="button"
-                class="submissionAssetRow"
+                class="submissionAssetRow panelNavRow sectionRow"
                 data-asset-index="${escapeHtml(String(index))}"
                 aria-label="Open ${escapeHtml(assetLabel)}"
               >
-                <span class="submissionAssetRowIcon" aria-hidden="true">
+                <span class="submissionAssetRowIcon panelNavRowIcon sectionRowIcon" aria-hidden="true">
                   ${getSubmissionAssetIconMarkup(asset?.assetType)}
                 </span>
-                <span class="submissionAssetRowContent">
-                  <span class="submissionAssetRowTitle">${escapeHtml(assetLabel)}</span>
-                  <span class="submissionAssetRowMeta">${escapeHtml(assetMeta)}</span>
+                <span class="submissionAssetRowContent panelNavRowCopy sectionRowBody">
+                  <span class="submissionAssetRowTitle sectionRowTitle">${escapeHtml(assetLabel)}</span>
+                  <span class="submissionAssetRowMeta sectionRowMeta">${escapeHtml(assetMeta)}</span>
                 </span>
-                <span class="submissionAssetRowChevron" aria-hidden="true">
+                <span class="submissionAssetRowChevron panelNavRowTrailing sectionRowTrailing" aria-hidden="true">
                   ${getLucideIconMarkup("chevron-right")}
                 </span>
               </button>
@@ -1641,7 +1637,10 @@ function buildSubmissionAssetsMarkup(submission) {
 }
 
 async function getSubmissionAssetPreviewUrl(asset) {
-  const isPromoted = String(asset?.status ?? "").trim().toLowerCase() === "promoted";
+  const isPromoted =
+    String(asset?.status ?? "")
+      .trim()
+      .toLowerCase() === "promoted";
   const publicUrl = isPromoted
     ? buildSubmissionAssetPublicUrl(asset?.publishedObjectKey)
     : "";
@@ -1723,9 +1722,9 @@ function renderReviewList(submissions) {
     const changesMarkup = getOrderedReviewEntries(proposedChanges)
       .map(
         ([fieldName, value]) => `
-          <div class="reviewField">
-            <span class="reviewFieldLabel">${escapeHtml(formatReviewFieldLabel(fieldName))}</span>
-            <p class="reviewFieldValue">${escapeHtml(formatReviewFieldValue(value))}</p>
+          <div class="reviewField sectionDataRow">
+            <span class="reviewFieldLabel sectionDataKey">${escapeHtml(formatReviewFieldLabel(fieldName))}</span>
+            <p class="reviewFieldValue sectionDataValue">${escapeHtml(formatReviewFieldValue(value))}</p>
           </div>
         `,
       )
@@ -1745,10 +1744,10 @@ function renderReviewList(submissions) {
         hasRequestedChanges
           ? `
             <section class="reviewSection">
-              <div class="reviewSectionHeader">
-                <span class="reviewSectionTitle">Requested Changes</span>
+              <div class="reviewSectionHeader panelSectionHeader">
+                <span class="reviewSectionTitle panelSectionHeading">Requested Changes</span>
               </div>
-              <div class="reviewChanges">${changesMarkup}</div>
+              <div class="reviewChanges panelSurface sectionList">${changesMarkup}</div>
             </section>
           `
           : ""
@@ -1875,9 +1874,9 @@ function renderSubmissionsList(submissions) {
     const changesMarkup = getOrderedReviewEntries(proposedChanges)
       .map(
         ([fieldName, value]) => `
-          <div class="reviewField">
-            <span class="reviewFieldLabel">${escapeHtml(formatReviewFieldLabel(fieldName))}</span>
-            <p class="reviewFieldValue">${escapeHtml(formatReviewFieldValue(value))}</p>
+          <div class="reviewField sectionDataRow">
+            <span class="reviewFieldLabel sectionDataKey">${escapeHtml(formatReviewFieldLabel(fieldName))}</span>
+            <p class="reviewFieldValue sectionDataValue">${escapeHtml(formatReviewFieldValue(value))}</p>
           </div>
         `,
       )
@@ -1903,10 +1902,10 @@ function renderSubmissionsList(submissions) {
         hasRequestedChanges
           ? `
             <section class="reviewSection">
-              <div class="reviewSectionHeader">
-                <span class="reviewSectionTitle">Requested Changes</span>
+              <div class="reviewSectionHeader panelSectionHeader">
+                <span class="reviewSectionTitle panelSectionHeading">Requested Changes</span>
               </div>
-              <div class="reviewChanges">${changesMarkup}</div>
+              <div class="reviewChanges panelSurface sectionList">${changesMarkup}</div>
             </section>
           `
           : ""
@@ -3096,10 +3095,8 @@ $detailEditForm?.addEventListener("submit", async (event) => {
   }
   if (!$detailEditForm.reportValidity()) return;
 
-  const {
-    uploads: assetUploads,
-    error: assetValidationError,
-  } = validateSubmissionAssetUploads(DETAIL_EDIT_ASSET_INPUTS);
+  const { uploads: assetUploads, error: assetValidationError } =
+    validateSubmissionAssetUploads(DETAIL_EDIT_ASSET_INPUTS);
   if (assetValidationError) {
     setDetailEditStatus(assetValidationError, "error");
     return;
@@ -3163,10 +3160,8 @@ $newFestivalForm?.addEventListener("submit", async (event) => {
     setNewFestivalStatus(error, "error");
     return;
   }
-  const {
-    uploads: assetUploads,
-    error: assetValidationError,
-  } = validateSubmissionAssetUploads(NEW_FESTIVAL_ASSET_INPUTS);
+  const { uploads: assetUploads, error: assetValidationError } =
+    validateSubmissionAssetUploads(NEW_FESTIVAL_ASSET_INPUTS);
   if (assetValidationError) {
     setNewFestivalStatus(assetValidationError, "error");
     return;
@@ -3358,23 +3353,23 @@ function renderListGrouped(items, groupMode, onSelect) {
     const groupItems = grouped.get(key) ?? items;
     if (groupMode !== "none") {
       const header = document.createElement("div");
-      header.className = "sectionHeader";
+      header.className = "panelSectionTitle sectionHeader";
       header.textContent = key;
       $list.appendChild(header);
     } else {
       const spacer = document.createElement("div");
-      spacer.className = "sectionHeader sectionHeaderSpacer";
+      spacer.className = "panelSectionTitle sectionHeader sectionHeaderSpacer";
       spacer.textContent = " ";
       spacer.setAttribute("aria-hidden", "true");
       $list.appendChild(spacer);
     }
 
     const sectionGroup = document.createElement("div");
-    sectionGroup.className = "sectionGroup";
+    sectionGroup.className = "panelSurface sectionGroup sectionList";
 
     for (const f of groupItems) {
       const row = document.createElement("div");
-      row.className = "row";
+      row.className = "row panelNavRow sectionRow";
       row.dataset.id = String(f.id);
       if (selectedFestivalId != null && String(f.id) === String(selectedFestivalId)) {
         row.classList.add("is-selected");
@@ -3390,7 +3385,7 @@ function renderListGrouped(items, groupMode, onSelect) {
       setImageWithFallback(logo, f.logoAssetUrl);
 
       const title = document.createElement("p");
-      title.className = "rowTitle";
+      title.className = "rowTitle sectionRowTitle";
       title.textContent = f.name ?? "Untitled";
 
       rowMain.append(logo, title);
@@ -3925,7 +3920,7 @@ async function renderDetailWeather(f, renderVersion) {
     $detailWeatherRows.innerHTML = "";
     for (const [index, day] of weather.days.entries()) {
       const row = document.createElement("div");
-      row.className = "detailWeatherRow";
+      row.className = "detailWeatherRow panelNavRow sectionRow";
       const isExpandableRow = index === 0 && weather.days.length > 1;
       if (isExpandableRow) {
         row.classList.add("is-expandable");
@@ -3945,7 +3940,7 @@ async function renderDetailWeather(f, renderVersion) {
       }
 
       const iconWrap = document.createElement("span");
-      iconWrap.className = "detailWeatherIconWrap";
+      iconWrap.className = "detailWeatherIconWrap panelNavRowIcon sectionRowIcon";
 
       const icon = document.createElement("span");
       icon.className = "detailWeatherIcon";
@@ -3971,7 +3966,7 @@ async function renderDetailWeather(f, renderVersion) {
       const dayLabel = document.createElement("p");
       dayLabel.className = "detailWeatherDay";
       const dayLabelText = document.createElement("span");
-      dayLabelText.className = "detailWeatherDayText";
+      dayLabelText.className = "detailWeatherDayText sectionRowTitle";
       dayLabelText.textContent = day.dayLabel;
       dayLabel.append(dayLabelText);
 
@@ -3981,7 +3976,7 @@ async function renderDetailWeather(f, renderVersion) {
         dayDateDivider.textContent = "\u00B7";
 
         const dayDateLabel = document.createElement("span");
-        dayDateLabel.className = "detailWeatherDate";
+        dayDateLabel.className = "detailWeatherDate sectionRowMeta";
         dayDateLabel.textContent = day.dateLabel;
 
         dayLabel.append(dayDateDivider, dayDateLabel);
@@ -3989,7 +3984,7 @@ async function renderDetailWeather(f, renderVersion) {
       main.append(dayLabel);
 
       const temps = document.createElement("p");
-      temps.className = "detailWeatherTemps";
+      temps.className = "detailWeatherTemps sectionRowTitle";
       const tempHigh = document.createElement("span");
       tempHigh.className = "detailWeatherTempHigh";
       tempHigh.textContent = day.tempHigh;
@@ -4007,7 +4002,8 @@ async function renderDetailWeather(f, renderVersion) {
 
       if (isExpandableRow) {
         const toggleIcon = document.createElement("span");
-        toggleIcon.className = "detailWeatherToggle";
+        toggleIcon.className =
+          "detailWeatherToggle panelNavRowTrailing sectionRowTrailing";
         toggleIcon.setAttribute("aria-hidden", "true");
         toggleIcon.innerHTML = `
           <span class="detailWeatherToggleIcon" aria-hidden="true">
@@ -4251,7 +4247,7 @@ async function renderDetailResources(f, renderVersion) {
     if (!safeHref) continue;
 
     const link = document.createElement("a");
-    link.className = "detailResourceBtn";
+    link.className = "detailResourceBtn panelNavRow sectionRow";
     link.href = safeHref;
     if (/^https?:/i.test(safeHref)) {
       link.target = "_blank";
@@ -4260,15 +4256,15 @@ async function renderDetailResources(f, renderVersion) {
     link.setAttribute("aria-label", resource.label);
 
     const icon = document.createElement("span");
-    icon.className = "detailResourceIcon";
+    icon.className = "detailResourceIcon panelNavRowIcon sectionRowIcon";
     icon.innerHTML = getResourceIconSvg(resource.type);
 
     const label = document.createElement("span");
-    label.className = "detailResourceLabel";
+    label.className = "detailResourceLabel sectionRowTitle";
     label.textContent = resource.label;
 
     const chevron = document.createElement("span");
-    chevron.className = "detailResourceChevron";
+    chevron.className = "detailResourceChevron panelNavRowTrailing sectionRowTrailing";
     chevron.setAttribute("aria-hidden", "true");
     chevron.innerHTML = getLucideIconMarkup("chevron-right");
 

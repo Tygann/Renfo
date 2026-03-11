@@ -208,28 +208,85 @@ body.standalone-app #map {
   letter-spacing: -0.02em;
 }
 
+.toolbarButton {
+  --toolbar-button-height: 44px;
+  --toolbar-button-padding: 0;
+  --toolbar-button-min-width: 0px;
+  --toolbar-button-radius: 999px;
+  --toolbar-button-gap: 0px;
+  --toolbar-button-bg: var(--control-surface-bg);
+  --toolbar-button-highlight: var(--interactive-highlight);
+  --toolbar-button-color: var(--text);
+  --toolbar-button-font-size: inherit;
+  --toolbar-button-font-weight: inherit;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: var(--toolbar-button-radius);
+  min-height: var(--toolbar-button-height);
+  min-width: var(--toolbar-button-min-width);
+  padding: var(--toolbar-button-padding);
+  background: var(--toolbar-button-bg);
+  color: var(--toolbar-button-color);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--toolbar-button-gap);
+  font: inherit;
+  font-size: var(--toolbar-button-font-size);
+  font-weight: var(--toolbar-button-font-weight);
+  line-height: 1;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    box-shadow 150ms ease,
+    transform 120ms ease,
+    background-color 120ms ease;
+}
+
+.toolbarButton:hover,
+.toolbarButton:focus-visible {
+  box-shadow: inset 0 0 0 999px var(--toolbar-button-highlight);
+}
+
+.toolbarButton:active {
+  transform: translateY(0.5px);
+}
+
+.toolbarButton:disabled,
+.toolbarButton[aria-disabled="true"],
+.toolbarButton.is-disabled {
+  opacity: 0.48;
+  cursor: default;
+  box-shadow: none;
+}
+
+.toolbarButton--icon {
+  width: var(--toolbar-button-height);
+  flex: 0 0 auto;
+}
+
+.toolbarButton > .icon,
+.toolbarButton > svg {
+  width: var(--toolbar-button-icon-size, 22px);
+  height: var(--toolbar-button-icon-size, 22px);
+}
+
+.toolbarButton > .icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.toolbarButton--text {
+  --toolbar-button-padding: 0 16px;
+  --toolbar-button-min-width: 74px;
+}
+
 .settingsHeaderCloseBtn,
 .settingsHeaderBackBtn,
 .settingsHeaderActionBtn {
   position: absolute;
   top: 0;
-  height: 44px;
-  border: 0;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--row-hover) 68%, transparent);
-  color: inherit;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition:
-    transform 120ms ease,
-    background-color 120ms ease;
-}
-
-.settingsHeaderCloseBtn,
-.settingsHeaderBackBtn {
-  width: 44px;
 }
 
 .settingsHeaderCloseBtn {
@@ -245,34 +302,16 @@ body.standalone-app #map {
   position: static;
 }
 
-.settingsHeaderCloseBtn:hover,
-.settingsHeaderCloseBtn:focus-visible,
-.settingsHeaderBackBtn:hover,
-.settingsHeaderBackBtn:focus-visible,
-.settingsHeaderActionBtn:hover,
-.settingsHeaderActionBtn:focus-visible {
-  background: color-mix(in srgb, var(--row-hover) 94%, transparent);
-}
-
-.settingsHeaderCloseBtn:active,
-.settingsHeaderBackBtn:active,
-.settingsHeaderActionBtn:active {
-  transform: translateY(0.5px);
-}
-
-.settingsHeaderCloseBtn svg,
-.settingsHeaderBackBtn svg {
-  width: 22px;
-  height: 22px;
+.settingsHeaderCloseBtn,
+.settingsHeaderBackBtn {
+  --toolbar-button-icon-size: 22px;
 }
 
 .settingsHeaderActionBtn {
   position: static;
   justify-self: end;
-  min-width: 74px;
-  padding: 0 16px;
-  font-size: 15px;
-  font-weight: 430;
+  --toolbar-button-font-size: 15px;
+  --toolbar-button-font-weight: 430;
 }
 
 .settingsHeaderActionBtn[hidden] {
@@ -288,18 +327,232 @@ body.standalone-app #map {
   grid-column: 2;
 }
 
-.settingsSection {
-  margin-top: 18px;
+.panelSectionTitle {
+  position: static;
+  margin: 0 2px;
+  padding: var(--panel-section-title-padding, 10px 10px 8px 10px);
+  font-size: 13px;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--list-header);
+  background: transparent;
 }
 
-.settingsSectionTitle {
-  margin: 0 2px;
-  padding: 10px 10px 8px 10px;
+.panelSectionHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 2px 8px 2px;
+  padding: 10px 10px 0 10px;
+}
+
+.panelSectionHeading {
   font-size: 13px;
   line-height: 1.2;
   font-weight: 700;
   letter-spacing: 0;
   color: var(--list-header);
+}
+
+.panelSurface {
+  overflow: hidden;
+  border-radius: var(--panel-surface-radius, 22px);
+  background: var(--panel-surface-bg, var(--grouped-surface-bg));
+}
+
+.panelNavRow {
+  width: 100%;
+  box-sizing: border-box;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-decoration: none;
+  padding: var(--panel-nav-row-padding, 14px 16px);
+  min-height: var(--panel-nav-row-min-height, 58px);
+  display: flex;
+  align-items: center;
+  gap: var(--panel-nav-row-gap, 12px);
+  text-align: left;
+  cursor: pointer;
+  transition: background 120ms ease;
+}
+
+.panelNavRow + .panelNavRow {
+  border-top: var(
+    --panel-nav-row-separator,
+    1px solid color-mix(in srgb, var(--row-sep) 88%, transparent)
+  );
+}
+
+.panelNavRow:hover,
+.panelNavRow:focus-visible {
+  background: var(--panel-nav-row-hover-bg, var(--interactive-highlight));
+}
+
+.panelNavRowIcon {
+  width: var(--panel-nav-row-icon-size, 24px);
+  height: var(--panel-nav-row-icon-size, 24px);
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(
+    --panel-nav-row-icon-color,
+    color-mix(in srgb, var(--text) 84%, transparent)
+  );
+}
+
+.panelNavRowIcon .icon,
+.panelNavRowIcon svg {
+  width: var(--panel-nav-row-icon-glyph-size, 20px);
+  height: var(--panel-nav-row-icon-glyph-size, 20px);
+}
+
+.panelNavRowCopy {
+  min-width: 0;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--panel-nav-row-copy-gap, 2px);
+}
+
+.panelNavRowLabel {
+  font-size: 16px;
+  line-height: 1.2;
+  font-weight: 430;
+}
+
+.panelNavRowTrailing {
+  width: var(--panel-nav-row-trailing-size, 20px);
+  height: var(--panel-nav-row-trailing-size, 20px);
+  flex: 0 0 auto;
+  color: var(--panel-nav-row-trailing-color, var(--subtext));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.panelNavRowTrailing .icon,
+.panelNavRowTrailing svg {
+  width: var(--panel-nav-row-trailing-icon-size, 18px);
+  height: var(--panel-nav-row-trailing-icon-size, 18px);
+}
+
+.panelSurface.sectionList {
+  --panel-surface-radius: 22px;
+  --panel-surface-bg: var(--grouped-surface-bg);
+}
+
+.panelNavRow.sectionRow {
+  --panel-nav-row-padding: 14px 16px;
+  --panel-nav-row-min-height: 58px;
+  --panel-nav-row-gap: 12px;
+  --panel-nav-row-separator: 1px solid color-mix(in srgb, var(--row-sep) 88%, transparent);
+  --panel-nav-row-hover-bg: var(--interactive-highlight);
+}
+
+.panelNavRowIcon.sectionRowIcon {
+  --panel-nav-row-icon-size: 24px;
+  --panel-nav-row-icon-glyph-size: 20px;
+  --panel-nav-row-icon-color: color-mix(in srgb, var(--text) 84%, transparent);
+}
+
+.panelNavRowCopy.sectionRowBody {
+  --panel-nav-row-copy-gap: 2px;
+}
+
+.panelNavRow.sectionRow.sectionRowMultiline {
+  align-items: center;
+}
+
+.sectionRowMultiline .panelNavRowCopy.sectionRowBody {
+  --panel-nav-row-copy-gap: 4px;
+}
+
+.panelNavRowTrailing.sectionRowTrailing {
+  --panel-nav-row-trailing-size: 20px;
+  --panel-nav-row-trailing-icon-size: 18px;
+  --panel-nav-row-trailing-color: var(--subtext);
+}
+
+.sectionRowTitle {
+  margin: 0;
+  min-width: 0;
+  font-size: 16px;
+  line-height: 1.2;
+  font-weight: 430;
+  color: var(--text);
+}
+
+.sectionRowMeta {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.35;
+  font-weight: 400;
+  color: var(--subtext);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sectionRowMultiline .sectionRowMeta {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+}
+
+.sectionDataRow {
+  min-height: 58px;
+  padding: 14px 16px;
+  display: grid;
+  grid-template-columns: minmax(120px, auto) minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  background: transparent;
+}
+
+.sectionDataRow + .sectionDataRow {
+  border-top: 1px solid color-mix(in srgb, var(--row-sep) 88%, transparent);
+}
+
+.sectionDataKey {
+  display: block;
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.2;
+  font-weight: 430;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--subtext);
+}
+
+.sectionDataValue {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.35;
+  font-weight: 430;
+  color: var(--text);
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+
+.panelSurface.sectionContent {
+  padding: var(--section-content-padding, 14px 16px);
+}
+
+.sectionContentText {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.settingsSection {
+  margin-top: 18px;
 }
 
 .settingsProfileCard {
@@ -428,64 +681,25 @@ body.standalone-app #map {
   color: var(--subtext);
 }
 
-.settingsGroup {
-  overflow: hidden;
-  border-radius: 22px;
-  background: color-mix(in srgb, var(--row-hover) 72%, transparent);
-}
-
 .settingsRow {
-  width: 100%;
-  box-sizing: border-box;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  text-decoration: none;
-  padding: 14px 16px;
-  min-height: 58px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  text-align: left;
-  cursor: pointer;
+  --panel-nav-row-padding: 14px 16px;
+  --panel-nav-row-min-height: 58px;
+  --panel-nav-row-gap: 12px;
 }
 
-.settingsRow + .settingsRow {
-  border-top: 1px solid color-mix(in srgb, var(--row-sep) 88%, transparent);
-}
-
-.settingsRow:hover,
-.settingsRow:focus-visible {
-  background: color-mix(in srgb, var(--row-hover) 26%, transparent);
+.settingsGroup {
+  --panel-surface-radius: 22px;
+  --panel-surface-bg: var(--grouped-surface-bg);
 }
 
 .settingsRowIcon {
-  width: 24px;
-  height: 24px;
-  flex: 0 0 auto;
-  color: color-mix(in srgb, var(--text) 84%, transparent);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.settingsRowIcon svg {
-  width: 20px;
-  height: 20px;
+  --panel-nav-row-icon-size: 24px;
+  --panel-nav-row-icon-glyph-size: 20px;
+  --panel-nav-row-icon-color: color-mix(in srgb, var(--text) 84%, transparent);
 }
 
 .settingsRowCopy {
-  min-width: 0;
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.settingsRowLabel {
-  font-size: 16px;
-  line-height: 1.2;
-  font-weight: 430;
+  --panel-nav-row-copy-gap: 2px;
 }
 
 .settingsRowCount {
@@ -499,18 +713,9 @@ body.standalone-app #map {
 }
 
 .settingsChevron {
-  width: 20px;
-  height: 20px;
-  flex: 0 0 auto;
-  color: var(--subtext);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.settingsChevron svg {
-  width: 18px;
-  height: 18px;
+  --panel-nav-row-trailing-size: 20px;
+  --panel-nav-row-trailing-icon-size: 18px;
+  --panel-nav-row-trailing-color: var(--subtext);
 }
 
 .settingsRow--select {
@@ -1056,8 +1261,7 @@ body.standalone-app #map {
 
 .reviewCardMeta,
 .reviewCardSubmittedBy,
-.reviewCardNotesLabel,
-.reviewFieldLabel {
+.reviewCardNotesLabel {
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.5px;
@@ -1131,61 +1335,27 @@ body.standalone-app #map {
   margin-top: 8px;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
-  border-radius: 22px;
-  background: color-mix(in srgb, var(--row-hover) 72%, transparent);
+  --panel-surface-radius: 22px;
+  --panel-surface-bg: color-mix(in srgb, var(--row-hover) 72%, transparent);
 }
 
 .reviewSection {
   margin-top: 18px;
 }
 
-.reviewSectionHeader {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin: 0 2px 8px 2px;
-  padding: 10px 10px 0 10px;
-}
-
-.reviewSectionTitle,
-.reviewSectionMeta {
-  font-size: 13px;
-  line-height: 1.2;
-  font-weight: 700;
-  letter-spacing: 0;
-  color: var(--list-header);
-}
-
 .reviewField {
-  display: grid;
-  grid-template-columns: minmax(92px, auto) minmax(0, 1fr);
-  gap: 12px;
-  align-items: center;
-  min-height: 58px;
-  padding: 14px 16px;
   background: transparent;
-}
-
-.reviewField + .reviewField {
-  border-top: 1px solid color-mix(in srgb, var(--row-sep) 84%, transparent);
 }
 
 .reviewFieldLabel {
   display: block;
   margin: 0;
-  font-size: 15px;
-  line-height: 1.2;
   color: var(--subtext);
 }
 
 .reviewFieldValue {
   margin: 0;
-  font-size: 15px;
-  line-height: 1.35;
   overflow-wrap: anywhere;
-  text-align: right;
 }
 
 .reviewCardNotes {
@@ -1282,83 +1452,30 @@ body.standalone-app #map {
 
 .submissionAssetList {
   margin-top: 8px;
-  overflow: hidden;
-  border-radius: 22px;
-  background: color-mix(in srgb, var(--row-hover) 72%, transparent);
+  --panel-surface-radius: 22px;
+  --panel-surface-bg: color-mix(in srgb, var(--row-hover) 72%, transparent);
 }
 
 .submissionAssetRow {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 58px;
-  padding: 14px 16px;
-  border: 0;
-  background: transparent;
-  color: var(--text);
-  text-align: left;
-  cursor: pointer;
-}
-
-.submissionAssetRow + .submissionAssetRow {
-  border-top: 1px solid color-mix(in srgb, var(--row-sep) 84%, transparent);
-}
-
-.submissionAssetRow:hover,
-.submissionAssetRow:focus-visible {
-  background: color-mix(in srgb, var(--row-hover) 26%, transparent);
-}
-
-.submissionAssetRowIcon {
-  width: 18px;
-  height: 18px;
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--subtext);
-}
-
-.submissionAssetRowIcon .icon,
-.submissionAssetRowIcon svg,
-.submissionAssetRowChevron .icon,
-.submissionAssetRowChevron svg {
-  width: 100%;
-  height: 100%;
-}
-
-.submissionAssetRowContent {
-  min-width: 0;
-  flex: 1 1 auto;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+  --panel-nav-row-padding: 14px 16px;
+  --panel-nav-row-min-height: 58px;
+  --panel-nav-row-gap: 12px;
+  --panel-nav-row-separator: 1px solid color-mix(in srgb, var(--row-sep) 84%, transparent);
+  --panel-nav-row-copy-gap: 4px;
+  --panel-nav-row-icon-size: 18px;
+  --panel-nav-row-icon-glyph-size: 18px;
+  --panel-nav-row-icon-color: var(--subtext);
+  --panel-nav-row-trailing-size: 18px;
+  --panel-nav-row-trailing-icon-size: 18px;
 }
 
 .submissionAssetRowTitle {
-  font-size: 14px;
-  line-height: 1.25;
-  font-weight: 650;
 }
 
 .submissionAssetRowMeta {
-  font-size: 12px;
-  line-height: 1.4;
-  color: var(--subtext);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.submissionAssetRowChevron {
-  width: 18px;
-  height: 18px;
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--subtext);
 }
 
 .reviewApproveBtn,

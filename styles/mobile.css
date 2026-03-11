@@ -248,13 +248,17 @@
     margin-top: 16px;
   }
 
-  .settingsGroup {
-    border-radius: 20px;
+  .panelSurface.sectionList {
+    --panel-surface-radius: 20px;
   }
 
-  .settingsRow {
-    min-height: 56px;
-    padding: 13px 14px;
+  .panelSurface.sectionContent {
+    --section-content-padding: 13px 14px;
+  }
+
+  .panelNavRow.sectionRow {
+    --panel-nav-row-min-height: 56px;
+    --panel-nav-row-padding: 13px 14px;
   }
 
   #aboutBrand {
@@ -323,12 +327,14 @@
     align-items: flex-start;
   }
 
-  .reviewField {
+  .sectionDataRow {
     grid-template-columns: 1fr;
     gap: 6px;
+    min-height: 56px;
+    padding: 13px 14px;
   }
 
-  .reviewFieldValue {
+  .sectionDataValue {
     text-align: left;
   }
 
@@ -441,18 +447,10 @@
     gap: 12px;
   }
 
-  .detailAddressPanel {
-    padding: 13px 14px;
-  }
-
-  .detailDescriptionPanel {
-    padding: 13px 14px;
-  }
-
   .detailHeaderTextBtn {
-    min-height: 42px;
-    padding: 0 14px;
-    font-size: 14px;
+    --toolbar-button-height: 42px;
+    --toolbar-button-padding: 0 14px;
+    --toolbar-button-font-size: 14px;
   }
 
   .detailEditRow {
@@ -509,10 +507,6 @@
     pointer-events: none;
   }
 
-  .row {
-    padding: 14px 16px;
-  }
-
   .rowMain {
     gap: 14px;
   }
@@ -520,10 +514,5 @@
   .rowLogo {
     width: 34px;
     height: 34px;
-  }
-
-  .rowTitle {
-    font-size: 18px;
-    line-height: 1.18;
   }
 }
