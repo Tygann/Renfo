@@ -689,6 +689,53 @@
             </div>
 
             <div class="detailEditSection">
+              <p class="detailEditSectionTitle">Assets</p>
+              <section
+                class="detailCard detailEditSectionCard detailEditSectionCard--assets"
+              >
+                <label class="submissionAssetUploadField" for="detailEditLogoFile">
+                  <span class="submissionAssetUploadLabel">Logo</span>
+                  <span class="submissionAssetUploadHint"
+                    >PNG, JPG, or WEBP up to 5 MB</span
+                  >
+                  <input
+                    id="detailEditLogoFile"
+                    class="submissionAssetUploadInput"
+                    name="logoFile"
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                  />
+                </label>
+                <label class="submissionAssetUploadField" for="detailEditMapFile">
+                  <span class="submissionAssetUploadLabel">Festival Map</span>
+                  <span class="submissionAssetUploadHint"
+                    >PNG, JPG, or WEBP up to 25 MB</span
+                  >
+                  <input
+                    id="detailEditMapFile"
+                    class="submissionAssetUploadInput"
+                    name="mapFile"
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                  />
+                </label>
+                <label class="submissionAssetUploadField" for="detailEditCampFile">
+                  <span class="submissionAssetUploadLabel">Campground Map</span>
+                  <span class="submissionAssetUploadHint"
+                    >PNG, JPG, or WEBP up to 25 MB</span
+                  >
+                  <input
+                    id="detailEditCampFile"
+                    class="submissionAssetUploadInput"
+                    name="campFile"
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                  />
+                </label>
+              </section>
+            </div>
+
+            <div class="detailEditSection">
               <p class="detailEditSectionTitle">Review Notes</p>
               <section
                 class="detailCard detailEditSectionCard detailEditSectionCard--textarea"
@@ -1462,6 +1509,53 @@
                         maxlength="4000"
                         placeholder="Add a festival description"
                       ></textarea>
+                    </label>
+                  </section>
+                </div>
+
+                <div class="detailEditSection">
+                  <p class="detailEditSectionTitle">Assets</p>
+                  <section
+                    class="detailCard detailEditSectionCard detailEditSectionCard--assets"
+                  >
+                    <label class="submissionAssetUploadField" for="newFestivalLogoFile">
+                      <span class="submissionAssetUploadLabel">Logo</span>
+                      <span class="submissionAssetUploadHint"
+                        >PNG, JPG, or WEBP up to 5 MB</span
+                      >
+                      <input
+                        id="newFestivalLogoFile"
+                        class="submissionAssetUploadInput"
+                        name="logoFile"
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                      />
+                    </label>
+                    <label class="submissionAssetUploadField" for="newFestivalMapFile">
+                      <span class="submissionAssetUploadLabel">Festival Map</span>
+                      <span class="submissionAssetUploadHint"
+                        >PNG, JPG, or WEBP up to 25 MB</span
+                      >
+                      <input
+                        id="newFestivalMapFile"
+                        class="submissionAssetUploadInput"
+                        name="mapFile"
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                      />
+                    </label>
+                    <label class="submissionAssetUploadField" for="newFestivalCampFile">
+                      <span class="submissionAssetUploadLabel">Campground Map</span>
+                      <span class="submissionAssetUploadHint"
+                        >PNG, JPG, or WEBP up to 25 MB</span
+                      >
+                      <input
+                        id="newFestivalCampFile"
+                        class="submissionAssetUploadInput"
+                        name="campFile"
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                      />
                     </label>
                   </section>
                 </div>

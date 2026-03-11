@@ -4,3 +4,5 @@ AuthKey_*.p8
 .wrangler/
 .dev.vars
 node_modules/
+festival-asset-backfill.sql
+festival-asset-report.json

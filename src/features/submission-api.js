@@ -12,7 +12,7 @@ async function parseJsonResponse(response) {
   return { parsed, responseText };
 }
 
-async function requestAuthenticatedJson(options) {
+async function requestAuthenticated(options) {
   const {
     getAccessToken,
     missingTokenMessage,
@@ -20,6 +20,7 @@ async function requestAuthenticatedJson(options) {
     method = "GET",
     body = undefined,
     errorMessage,
+    responseType = "json",
   } = options;
 
   const accessToken = await getAccessToken();
@@ -30,24 +31,40 @@ async function requestAuthenticatedJson(options) {
   const headers = {
     Authorization: `Bearer ${accessToken}`,
   };
-  if (body !== undefined) {
+  const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
+  if (body !== undefined && !isFormData) {
     headers["Content-Type"] = "application/json; charset=utf-8";
   }
 
   const response = await fetch(url, {
     method,
     headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body:
+      body === undefined
+        ? undefined
+        : isFormData
+          ? body
+          : JSON.stringify(body),
   });
-  const { parsed } = await parseJsonResponse(response);
 
   if (!response.ok) {
-    throw new Error(
-      String(parsed?.message ?? parsed?.error ?? `${errorMessage} ${response.status}.`),
-    );
+    const { parsed } = await parseJsonResponse(response);
+    throw new Error(String(parsed?.message ?? parsed?.error ?? `${errorMessage} ${response.status}.`));
   }
 
+  if (responseType === "blob") {
+    return response.blob();
+  }
+
+  const { parsed } = await parseJsonResponse(response);
   return parsed;
+}
+
+async function requestAuthenticatedJson(options) {
+  return requestAuthenticated({
+    ...options,
+    responseType: "json",
+  });
 }
 
 function buildStatusQuery(status = "") {
@@ -162,7 +179,45 @@ async function submitFestivalCreate(getAccessToken, payload) {
   });
 }
 
+function buildSubmissionAssetUploadUrl(submissionType, submissionId) {
+  const pathPrefix = submissionType === "create" ? "festival-creates" : "festival-edits";
+  return `/api/${pathPrefix}/${encodeURIComponent(submissionId)}/assets`;
+}
+
+async function uploadSubmissionAsset(
+  getAccessToken,
+  submissionType,
+  submissionId,
+  assetType,
+  file,
+) {
+  const formData = new FormData();
+  formData.set("assetType", String(assetType ?? ""));
+  formData.set("file", file);
+
+  return requestAuthenticatedJson({
+    getAccessToken,
+    missingTokenMessage: "Sign in again before uploading festival assets.",
+    url: buildSubmissionAssetUploadUrl(submissionType, submissionId),
+    method: "POST",
+    body: formData,
+    errorMessage: "Festival asset upload failed with status",
+  });
+}
+
+async function fetchSubmissionAssetBlob(getAccessToken, previewPath) {
+  return requestAuthenticated({
+    getAccessToken,
+    missingTokenMessage: "Sign in again before loading submission asset previews.",
+    url: previewPath,
+    method: "GET",
+    errorMessage: "Submission asset preview failed with status",
+    responseType: "blob",
+  });
+}
+
 export {
+  fetchSubmissionAssetBlob,
   fetchAdminFestivalCreates,
   fetchAdminFestivalEdits,
   fetchUserFestivalCreates,
@@ -171,4 +226,5 @@ export {
   submitFestivalCreateReview,
   submitFestivalEdit,
   submitFestivalEditReview,
+  uploadSubmissionAsset,
 };

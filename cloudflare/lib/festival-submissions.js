@@ -1,3 +1,5 @@
+import { formatSubmissionAssetsForResponse } from "./submission-assets.js";
+
 const MAX_SUBMISSION_NOTES_LENGTH = 2000;
 const MAX_REVIEW_NOTES_LENGTH = 2000;
 
@@ -393,6 +395,11 @@ function buildSubmissionBase(submission, submissionType, festivalId, proposalKey
     reviewedAt: submission.reviewed_at ?? null,
     createdAt: submission.created_at ?? null,
     updatedAt: submission.updated_at ?? null,
+    assets: formatSubmissionAssetsForResponse(
+      submissionType,
+      submission?.id,
+      submission?.asset_uploads,
+    ),
   };
 }
 

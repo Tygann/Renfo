@@ -157,6 +157,39 @@ The script scans legacy keys, maps them to festivals using `state + abbreviation
 copies assets into `festivals/{festivalId}/{assetType}.{hash}.{ext}`, and emits SQL
 to backfill the new asset-key columns.
 
+## Submission asset upload setup
+
+Phase 2 adds moderated asset uploads for create/edit submissions.
+
+Run [supabase/migrations/20260310_010_submission_asset_upload_support.sql](supabase/migrations/20260310_010_submission_asset_upload_support.sql)
+after the earlier submission/review migrations. That migration:
+
+- adds `asset_uploads` JSON columns to the create/edit submission tables
+- adds asset-aware approval functions
+- reserves festival ids ahead of create approvals so approved assets publish to `festivals/{festivalId}/...`
+
+Worker/bucket requirements:
+
+- `SUBMISSION_ASSETS_PRIVATE`: R2 bucket binding for pending uploaded assets
+- `FESTIVAL_ASSETS_PUBLIC`: R2 bucket binding for the public festival asset bucket (for example `renfo-assets`)
+
+Recommended bucket shape:
+
+- private bucket: pending create/edit submission uploads only
+- public bucket: approved/published festival assets served from `assets.renfo.app`
+
+New authenticated worker routes:
+
+- `POST /api/festival-edits/:submissionId/assets`
+- `POST /api/festival-creates/:submissionId/assets`
+- `GET /api/submission-assets/:submissionType/:submissionId/:assetType`
+
+Current UI behavior:
+
+- signed-in users can attach optional `logo`, `map`, and `camp` images to create/edit submissions
+- reviewers can preview uploaded assets before approving/rejecting
+- approved assets are copied into the public R2 bucket and written into `logoKey`, `mapKey`, and `campKey`
+
 ## Festival edit submission API
 
 The worker now exposes an authenticated submission endpoint:

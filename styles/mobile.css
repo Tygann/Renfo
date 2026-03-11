@@ -337,6 +337,15 @@
     align-items: stretch;
   }
 
+  .submissionAssetGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .submissionAssetCardFooter {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
   .reviewActionRow {
     flex-direction: row;
     justify-content: flex-end;

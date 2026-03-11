@@ -25,6 +25,19 @@ import {
   sanitizeSubmissionNotes,
 } from "./lib/festival-submissions.js";
 import {
+  buildPrivateSubmissionAssetKey,
+  buildPublishedSubmissionAssetKey,
+  formatSubmissionAssetForResponse,
+  getSubmissionAssetFieldName,
+  getSubmissionAssetMaxBytes,
+  hashSubmissionAssetBuffer,
+  inferSubmissionAssetExtension,
+  normalizeSubmissionAssetContentType,
+  normalizeSubmissionAssetType,
+  readSubmissionAssetUploads,
+  writeSubmissionAssetUpload,
+} from "./lib/submission-assets.js";
+import {
   buildSupabaseAdminHeaders,
   buildSupabaseAuthUserUrl,
   buildSupabaseFestivalCreateSubmissionByIdUrl,
@@ -60,9 +73,36 @@ const FESTIVAL_SNAPSHOT_KV_KEY = "festival-feed-snapshot:v1";
 const FESTIVAL_EDGE_SNAPSHOT_PATH = "/__renfo/internal/festival-feed-snapshot";
 const FESTIVAL_SNAPSHOT_VERSION = 1;
 const REVIEWER_ROLES = new Set(["editor", "admin"]);
+const PRIVATE_SUBMISSION_ASSET_CACHE_CONTROL = "private, no-store";
 
 function getEnvString(env, key) {
   return String(env?.[key] ?? "").trim();
+}
+
+function getSubmissionAssetsPrivateBucket(env) {
+  const bucket = env?.SUBMISSION_ASSETS_PRIVATE;
+  if (
+    bucket &&
+    typeof bucket.get === "function" &&
+    typeof bucket.put === "function" &&
+    typeof bucket.delete === "function"
+  ) {
+    return bucket;
+  }
+  return null;
+}
+
+function getFestivalAssetsPublicBucket(env) {
+  const bucket = env?.FESTIVAL_ASSETS_PUBLIC;
+  if (
+    bucket &&
+    typeof bucket.get === "function" &&
+    typeof bucket.put === "function" &&
+    typeof bucket.delete === "function"
+  ) {
+    return bucket;
+  }
+  return null;
 }
 
 function getFestivalCacheTtlSeconds(env) {
@@ -401,9 +441,7 @@ async function fetchUserFestivalEditSubmissions(
     { usePublicView: true },
   );
 
-  return submissions.map((submission) =>
-    formatSubmissionForUser(submission, festivalsById),
-  );
+  return submissions.map((submission) => formatSubmissionForUser(submission, festivalsById));
 }
 
 async function fetchAdminFestivalCreateSubmissions(env, status = "pending", limit = 50) {
@@ -488,6 +526,35 @@ async function fetchFestivalCreateSubmissionById(env, submissionId) {
   );
 }
 
+async function reserveNextFestivalId(env) {
+  const payload = await fetchSupabaseSingle(
+    buildSupabaseRpcUrl(env, "reserve_next_festival_id"),
+    {
+      method: "POST",
+      headers: new Headers({
+        ...Object.fromEntries(buildSupabaseAdminHeaders(env).entries()),
+        "Content-Type": "application/json; charset=utf-8",
+      }),
+      body: JSON.stringify({}),
+    },
+    "Supabase festival id reservation failed",
+  );
+
+  if (typeof payload === "number") {
+    return payload;
+  }
+  if (typeof payload === "string" && /^\d+$/.test(payload)) {
+    return Number(payload);
+  }
+  if (payload && typeof payload === "object") {
+    const raw = payload?.reserve_next_festival_id ?? payload?.id ?? null;
+    if (typeof raw === "number") return raw;
+    if (typeof raw === "string" && /^\d+$/.test(raw)) return Number(raw);
+  }
+
+  throw new Error("Supabase returned an invalid reserved festival id.");
+}
+
 async function updateFestivalEditSubmissionReview(
   env,
   submissionId,
@@ -497,7 +564,7 @@ async function updateFestivalEditSubmissionReview(
   const url = buildSupabaseTableUrl(env, "festival_edit_submissions");
   url.searchParams.set(
     "select",
-    "id,festival_id,submitted_by,status,proposed_changes,submission_notes,review_notes,reviewed_by,reviewed_at,created_at,updated_at",
+    "id,festival_id,submitted_by,status,proposed_changes,asset_uploads,submission_notes,review_notes,reviewed_by,reviewed_at,created_at,updated_at",
   );
   url.searchParams.set("id", `eq.${submissionId}`);
   if (expectedStatus) {
@@ -528,7 +595,7 @@ async function updateFestivalCreateSubmissionReview(
   const url = buildSupabaseTableUrl(env, "festival_create_submissions");
   url.searchParams.set(
     "select",
-    "id,submitted_by,status,proposed_festival,submission_notes,review_notes,reviewed_by,reviewed_at,created_festival_id,created_at,updated_at",
+    "id,submitted_by,status,proposed_festival,asset_uploads,submission_notes,review_notes,reviewed_by,reviewed_at,created_festival_id,created_at,updated_at",
   );
   url.searchParams.set("id", `eq.${submissionId}`);
   if (expectedStatus) {
@@ -550,11 +617,35 @@ async function updateFestivalCreateSubmissionReview(
   );
 }
 
+async function updateSubmissionAssetUploads(
+  env,
+  submissionType,
+  submissionId,
+  assetUploads,
+  expectedStatus = "",
+) {
+  const patch = { asset_uploads: assetUploads };
+  return submissionType === "create"
+    ? updateFestivalCreateSubmissionReview(
+        env,
+        submissionId,
+        patch,
+        expectedStatus,
+      )
+    : updateFestivalEditSubmissionReview(
+        env,
+        submissionId,
+        patch,
+        expectedStatus,
+      );
+}
+
 async function approveFestivalEditSubmission(
   env,
   submissionId,
   reviewerId,
   reviewNotes = null,
+  assetKeys = {},
 ) {
   return fetchSupabaseSingle(
     buildSupabaseRpcUrl(env, "approve_festival_edit_submission"),
@@ -568,6 +659,7 @@ async function approveFestivalEditSubmission(
         p_submission_id: submissionId,
         p_reviewer_id: reviewerId,
         p_review_notes: reviewNotes,
+        p_asset_keys: assetKeys,
       }),
     },
     "Supabase festival edit approval failed",
@@ -579,6 +671,8 @@ async function approveFestivalCreateSubmission(
   submissionId,
   reviewerId,
   reviewNotes = null,
+  targetFestivalId = null,
+  assetKeys = {},
 ) {
   return fetchSupabaseSingle(
     buildSupabaseRpcUrl(env, "approve_festival_create_submission"),
@@ -592,6 +686,8 @@ async function approveFestivalCreateSubmission(
         p_submission_id: submissionId,
         p_reviewer_id: reviewerId,
         p_review_notes: reviewNotes,
+        p_target_festival_id: targetFestivalId,
+        p_asset_keys: assetKeys,
       }),
     },
     "Supabase festival create approval failed",
@@ -622,6 +718,36 @@ function mapReviewWorkflowErrorResponse(error, corsHeaders) {
       error: "festival_duplicate_conflict",
       message: "A matching festival already exists.",
     },
+    {
+      token: "invalid_asset_keys",
+      status: 400,
+      error: "invalid_asset_keys",
+      message: "Asset metadata for this review request is invalid.",
+    },
+    {
+      token: "invalid_target_festival_id",
+      status: 400,
+      error: "invalid_target_festival_id",
+    },
+    {
+      token: "festival_id_conflict",
+      status: 409,
+      error: "festival_id_conflict",
+      message: "The reserved festival id is already in use.",
+    },
+    {
+      token: "submission_asset_bucket_config_missing",
+      status: 500,
+      error: "submission_asset_bucket_config_missing",
+      message:
+        "Submission asset buckets are not configured on the worker environment.",
+    },
+    {
+      token: "submission_asset_missing:",
+      status: 409,
+      error: "submission_asset_missing",
+      message: "One of the uploaded submission assets could not be found.",
+    },
   ];
 
   for (const mapping of mappings) {
@@ -637,6 +763,328 @@ function mapReviewWorkflowErrorResponse(error, corsHeaders) {
   }
 
   return null;
+}
+
+async function requireAuthenticatedUser(request, env, corsHeaders) {
+  const accessToken = getBearerToken(request);
+  if (!accessToken) {
+    return {
+      errorResponse: jsonResponse(401, { error: "missing_auth_token" }, corsHeaders),
+    };
+  }
+
+  const user = await getAuthenticatedSupabaseUser(env, accessToken);
+  if (!user?.id) {
+    return {
+      errorResponse: jsonResponse(401, { error: "invalid_auth_token" }, corsHeaders),
+    };
+  }
+
+  return { user, accessToken, errorResponse: null };
+}
+
+function getPendingSubmissionOwnerId(submission) {
+  return String(submission?.submitted_by ?? "").trim();
+}
+
+function isPendingSubmission(submission) {
+  return String(submission?.status ?? "")
+    .trim()
+    .toLowerCase() === "pending";
+}
+
+function getSubmissionAssetUploads(submission) {
+  return readSubmissionAssetUploads(submission?.asset_uploads);
+}
+
+function getSubmissionAssetUpload(submission, assetType) {
+  return getSubmissionAssetUploads(submission)[normalizeSubmissionAssetType(assetType)] ?? null;
+}
+
+function buildSubmissionAssetUploadRecord(existingAsset, uploadedAsset, privateObjectKey) {
+  const now = new Date().toISOString();
+  return {
+    assetType: uploadedAsset.assetType,
+    status: "uploaded",
+    originalFilename: uploadedAsset.originalFilename,
+    contentType: uploadedAsset.contentType,
+    fileExtension: uploadedAsset.extension,
+    byteSize: uploadedAsset.byteSize,
+    contentHash: uploadedAsset.contentHash,
+    privateObjectKey,
+    publishedObjectKey: null,
+    promotedFestivalId: null,
+    promotedAt: null,
+    createdAt: existingAsset?.createdAt ?? now,
+    updatedAt: now,
+  };
+}
+
+function buildSubmissionAssetUploadsPatch(submission, assetType, assetRecord) {
+  return writeSubmissionAssetUpload(
+    submission?.asset_uploads,
+    assetType,
+    assetRecord,
+  );
+}
+
+function buildSubmissionAssetStatusPatch(submission, nextStatus) {
+  const uploads = getSubmissionAssetUploads(submission);
+  if (!Object.keys(uploads).length) return uploads;
+
+  const now = new Date().toISOString();
+  for (const asset of Object.values(uploads)) {
+    asset.status = nextStatus;
+    asset.updatedAt = now;
+  }
+
+  return uploads;
+}
+
+function hasUploadedSubmissionAssets(submission) {
+  return Object.values(getSubmissionAssetUploads(submission)).some(
+    (asset) => String(asset?.status ?? "").trim().toLowerCase() === "uploaded",
+  );
+}
+
+function createBucketConfigErrorResponse(corsHeaders) {
+  return jsonResponse(
+    500,
+    {
+      error: "submission_asset_bucket_config_missing",
+      message:
+        "Submission asset buckets are not configured on the worker environment.",
+    },
+    corsHeaders,
+  );
+}
+
+async function readUploadedSubmissionAsset(request) {
+  const formData = await request.formData();
+  const assetType = normalizeSubmissionAssetType(formData.get("assetType"));
+  if (!assetType) {
+    return { error: "Select whether this upload is a logo, map, or campground map." };
+  }
+
+  const file = formData.get("file");
+  if (!file || typeof file !== "object" || typeof file.arrayBuffer !== "function") {
+    return { error: "Choose an image file before uploading." };
+  }
+
+  const contentType = normalizeSubmissionAssetContentType(file.type);
+  if (!contentType) {
+    return {
+      error: "Only PNG, JPEG, and WEBP festival assets are supported right now.",
+    };
+  }
+
+  const extension = inferSubmissionAssetExtension(file.name, contentType);
+  if (!extension) {
+    return {
+      error: "Unable to determine a supported file extension for this upload.",
+    };
+  }
+
+  const maxBytes = getSubmissionAssetMaxBytes(assetType);
+  const byteSize = Number(file.size ?? 0);
+  if (!Number.isFinite(byteSize) || byteSize <= 0) {
+    return { error: "The selected file appears to be empty." };
+  }
+  if (byteSize > maxBytes) {
+    const maxMb = Math.round((maxBytes / (1024 * 1024)) * 10) / 10;
+    return {
+      error: `${assetType === "logo" ? "Logo" : "Map"} uploads must be ${maxMb} MB or smaller.`,
+    };
+  }
+
+  const buffer = await file.arrayBuffer();
+  const contentHash = await hashSubmissionAssetBuffer(buffer);
+
+  return {
+    value: {
+      assetType,
+      byteSize,
+      buffer,
+      contentHash,
+      contentType,
+      extension,
+      originalFilename: String(file.name ?? "upload").slice(0, 255),
+    },
+    error: null,
+  };
+}
+
+async function fetchSubmissionRecordForUpload(
+  env,
+  submissionType,
+  normalizedSubmissionId,
+) {
+  return submissionType === "create"
+    ? fetchFestivalCreateSubmissionById(env, normalizedSubmissionId)
+    : fetchFestivalEditSubmissionById(env, normalizedSubmissionId);
+}
+
+async function uploadSubmissionAssetToPrivateBucket(
+  env,
+  submissionType,
+  submissionId,
+  uploadedAsset,
+) {
+  const privateBucket = getSubmissionAssetsPrivateBucket(env);
+  if (!privateBucket) {
+    throw new Error("submission_asset_bucket_config_missing");
+  }
+
+  const privateObjectKey = buildPrivateSubmissionAssetKey(
+    submissionType,
+    submissionId,
+    uploadedAsset.assetType,
+    uploadedAsset.contentHash,
+    uploadedAsset.extension,
+  );
+
+  await privateBucket.put(privateObjectKey, uploadedAsset.buffer, {
+    httpMetadata: { contentType: uploadedAsset.contentType },
+    customMetadata: {
+      assetType: uploadedAsset.assetType,
+      submissionId: normalizedSubmissionIdForMetadata(submissionId),
+      submissionType,
+    },
+  });
+
+  return privateObjectKey;
+}
+
+function normalizedSubmissionIdForMetadata(submissionId) {
+  return String(submissionId ?? "").trim().toLowerCase();
+}
+
+async function rollbackPromotedSubmissionAssets(env, promotedAssets) {
+  const publicBucket = getFestivalAssetsPublicBucket(env);
+  if (!publicBucket || !Array.isArray(promotedAssets) || promotedAssets.length === 0) {
+    return;
+  }
+
+  await Promise.all(
+    promotedAssets.map((entry) =>
+      publicBucket.delete(entry.publishedObjectKey).catch((error) => {
+        console.error("Failed to roll back promoted submission asset.", error);
+      }),
+    ),
+  );
+}
+
+async function promoteSubmissionAssetsForApproval(
+  env,
+  submissionType,
+  submissionId,
+  targetFestivalId,
+  submission = null,
+) {
+  const privateBucket = getSubmissionAssetsPrivateBucket(env);
+  const publicBucket = getFestivalAssetsPublicBucket(env);
+  if (!privateBucket || !publicBucket) {
+    throw new Error("submission_asset_bucket_config_missing");
+  }
+
+  const submissionRecord =
+    submission ?? (await fetchSubmissionRecordForUpload(env, submissionType, submissionId));
+  const rawAssets = Object.values(getSubmissionAssetUploads(submissionRecord));
+  if (rawAssets.length === 0) {
+    return { promotedAssets: [], assetKeyPatch: {} };
+  }
+
+  const promotedAssets = [];
+  const assetKeyPatch = {};
+
+  for (const asset of rawAssets) {
+    if (String(asset.status ?? "").toLowerCase() !== "uploaded") continue;
+
+    const privateObject = await privateBucket.get(asset.privateObjectKey);
+    if (!privateObject) {
+      throw new Error(`submission_asset_missing:${asset.assetType}`);
+    }
+
+    const publishedObjectKey = buildPublishedSubmissionAssetKey(
+      targetFestivalId,
+      asset.assetType,
+      asset.contentHash,
+      asset.fileExtension,
+    );
+
+    await publicBucket.put(publishedObjectKey, await privateObject.arrayBuffer(), {
+      httpMetadata: { contentType: asset.contentType },
+      customMetadata: {
+        sourceSubmissionAssetType: asset.assetType,
+        sourceSubmissionType: submissionType,
+        sourceSubmissionId: normalizedSubmissionIdForMetadata(submissionId),
+      },
+    });
+
+    const fieldName = getSubmissionAssetFieldName(asset.assetType);
+    if (fieldName) {
+      assetKeyPatch[fieldName] = publishedObjectKey;
+    }
+    promotedAssets.push({
+      assetType: asset.assetType,
+      privateObjectKey: asset.privateObjectKey,
+      publishedObjectKey,
+    });
+  }
+
+  return { promotedAssets, assetKeyPatch };
+}
+
+async function finalizePromotedSubmissionAssets(
+  env,
+  submissionType,
+  submission,
+  promotedAssets,
+  festivalId,
+) {
+  if (!Array.isArray(promotedAssets) || promotedAssets.length === 0) {
+    return submission;
+  }
+
+  const privateBucket = getSubmissionAssetsPrivateBucket(env);
+  const assetUploads = getSubmissionAssetUploads(submission);
+  const now = new Date().toISOString();
+
+  for (const entry of promotedAssets) {
+    const asset = assetUploads[entry.assetType];
+    if (!asset) continue;
+    asset.status = "promoted";
+    asset.publishedObjectKey = entry.publishedObjectKey;
+    asset.promotedFestivalId = festivalId;
+    asset.promotedAt = now;
+    asset.updatedAt = now;
+  }
+
+  const updatedSubmission = await updateSubmissionAssetUploads(
+    env,
+    submissionType,
+    normalizeSubmissionId(submission?.id),
+    assetUploads,
+  );
+
+  await Promise.all(
+    promotedAssets.map(async (entry) => {
+      if (!privateBucket) return;
+      await privateBucket.delete(entry.privateObjectKey).catch((error) => {
+        console.error("Failed to delete promoted private submission asset.", error);
+      });
+    }),
+  );
+
+  return updatedSubmission ?? submission;
+}
+
+async function authorizeSubmissionAssetViewer(env, submission, userId) {
+  if (getPendingSubmissionOwnerId(submission) === String(userId ?? "").trim()) {
+    return true;
+  }
+  const reviewerProfile = await getReviewerProfile(env, userId);
+  return isReviewerRole(reviewerProfile?.role);
 }
 
 async function purgeFestivalFeedCache(request) {
@@ -1233,6 +1681,235 @@ async function handleFestivalCreateSubmissionRequest(request, env, corsHeaders) 
   }
 }
 
+async function handleSubmissionAssetUploadRequest(
+  request,
+  env,
+  corsHeaders,
+  submissionType,
+  submissionId,
+) {
+  if (request.method === "OPTIONS") {
+    return new Response(null, { status: 204, headers: corsHeaders });
+  }
+
+  if (request.method !== "POST") {
+    return jsonResponse(405, { error: "method_not_allowed" }, corsHeaders);
+  }
+
+  if (!getSubmissionAssetsPrivateBucket(env)) {
+    return createBucketConfigErrorResponse(corsHeaders);
+  }
+
+  const normalizedSubmissionId = normalizeSubmissionId(submissionId);
+  if (!normalizedSubmissionId) {
+    return jsonResponse(400, { error: "invalid_submission_id" }, corsHeaders);
+  }
+
+  let uploadedPrivateObjectKey = "";
+  let assetRecordPersisted = false;
+
+  try {
+    const auth = await requireAuthenticatedUser(request, env, corsHeaders);
+    if (auth.errorResponse) return auth.errorResponse;
+
+    const submission = await fetchSubmissionRecordForUpload(
+      env,
+      submissionType,
+      normalizedSubmissionId,
+    );
+    if (!submission) {
+      return jsonResponse(404, { error: "submission_not_found" }, corsHeaders);
+    }
+
+    if (getPendingSubmissionOwnerId(submission) !== auth.user.id) {
+      return jsonResponse(403, { error: "submission_asset_forbidden" }, corsHeaders);
+    }
+
+    if (!isPendingSubmission(submission)) {
+      return jsonResponse(409, { error: "submission_not_pending" }, corsHeaders);
+    }
+
+    const uploaded = await readUploadedSubmissionAsset(request);
+    if (uploaded.error) {
+      return jsonResponse(
+        400,
+        { error: "invalid_submission_asset", message: uploaded.error },
+        corsHeaders,
+      );
+    }
+
+	    const existingAsset = getSubmissionAssetUpload(
+	      submission,
+	      uploaded.value.assetType,
+	    );
+
+    const privateObjectKey = await uploadSubmissionAssetToPrivateBucket(
+      env,
+      submissionType,
+      normalizedSubmissionId,
+      uploaded.value,
+    );
+    uploadedPrivateObjectKey = privateObjectKey;
+
+	    const assetRecord = buildSubmissionAssetUploadRecord(
+	      existingAsset,
+	      uploaded.value,
+	      privateObjectKey,
+	    );
+	    const nextAssetUploads = buildSubmissionAssetUploadsPatch(
+	      submission,
+	      uploaded.value.assetType,
+	      assetRecord,
+	    );
+
+	    const updatedSubmission = await updateSubmissionAssetUploads(
+	      env,
+	      submissionType,
+	      normalizedSubmissionId,
+	      nextAssetUploads,
+	      "pending",
+	    );
+	    if (!updatedSubmission) {
+	      if (uploadedPrivateObjectKey) {
+	        getSubmissionAssetsPrivateBucket(env)
+	          ?.delete(uploadedPrivateObjectKey)
+	          .catch((error) => {
+	            console.error("Failed to delete superseded submission asset upload.", error);
+	          });
+	      }
+	      return jsonResponse(409, { error: "submission_not_pending" }, corsHeaders);
+	    }
+	    assetRecordPersisted = true;
+
+	    if (
+	      existingAsset?.privateObjectKey &&
+	      existingAsset.privateObjectKey !== privateObjectKey
+	    ) {
+	      getSubmissionAssetsPrivateBucket(env)
+	        ?.delete(existingAsset.privateObjectKey)
+	        .catch((error) => {
+	          console.error("Failed to delete replaced submission asset.", error);
+	        });
+	    }
+
+	    return jsonResponse(
+	      existingAsset ? 200 : 201,
+	      formatSubmissionAssetForResponse(
+	        assetRecord,
+	        submissionType,
+	        normalizedSubmissionId,
+	      ),
+	      corsHeaders,
+	    );
+  } catch (error) {
+    if (
+      uploadedPrivateObjectKey &&
+      !assetRecordPersisted &&
+      getSubmissionAssetsPrivateBucket(env)
+    ) {
+      getSubmissionAssetsPrivateBucket(env)
+        .delete(uploadedPrivateObjectKey)
+        .catch((deleteError) => {
+          console.error("Failed to delete orphaned submission asset upload.", deleteError);
+        });
+    }
+    const message = String(error?.message ?? "Unknown error.");
+    if (message.includes("submission_asset_bucket_config_missing")) {
+      return createBucketConfigErrorResponse(corsHeaders);
+    }
+    return jsonResponse(
+      500,
+      { error: "submission_asset_upload_error", message },
+      corsHeaders,
+    );
+  }
+}
+
+async function handleSubmissionAssetContentRequest(
+  request,
+  env,
+  corsHeaders,
+  submissionType,
+  submissionId,
+  assetType,
+) {
+  if (request.method === "OPTIONS") {
+    return new Response(null, { status: 204, headers: corsHeaders });
+  }
+
+  if (request.method !== "GET") {
+    return jsonResponse(405, { error: "method_not_allowed" }, corsHeaders);
+  }
+
+  try {
+    const auth = await requireAuthenticatedUser(request, env, corsHeaders);
+    if (auth.errorResponse) return auth.errorResponse;
+
+	    const normalizedSubmissionId = normalizeSubmissionId(submissionId);
+	    const normalizedAssetType = normalizeSubmissionAssetType(assetType);
+	    if (!normalizedSubmissionId || !normalizedAssetType) {
+	      return jsonResponse(400, { error: "invalid_submission_asset_path" }, corsHeaders);
+	    }
+
+	    const submission = await fetchSubmissionRecordForUpload(
+	      env,
+	      submissionType,
+	      normalizedSubmissionId,
+	    );
+	    if (!submission) {
+	      return jsonResponse(404, { error: "submission_not_found" }, corsHeaders);
+	    }
+
+	    const asset = getSubmissionAssetUpload(submission, normalizedAssetType);
+	    if (!asset) {
+	      return jsonResponse(404, { error: "submission_asset_not_found" }, corsHeaders);
+	    }
+
+	    const authorized = await authorizeSubmissionAssetViewer(
+	      env,
+	      submission,
+	      auth.user.id,
+	    );
+	    if (!authorized) {
+	      return jsonResponse(403, { error: "submission_asset_forbidden" }, corsHeaders);
+	    }
+
+    const isPromoted = String(asset.status ?? "").toLowerCase() === "promoted";
+	    const bucket = isPromoted
+	      ? getFestivalAssetsPublicBucket(env)
+	      : getSubmissionAssetsPrivateBucket(env);
+	    const objectKey = isPromoted
+	      ? asset.publishedObjectKey
+	      : asset.privateObjectKey;
+	    if (!bucket || !objectKey) {
+	      return createBucketConfigErrorResponse(corsHeaders);
+	    }
+
+    const object = await bucket.get(objectKey);
+    if (!object) {
+      return jsonResponse(404, { error: "submission_asset_missing" }, corsHeaders);
+    }
+
+    return new Response(object.body, {
+	      status: 200,
+	      headers: {
+	        ...corsHeaders,
+	        "Content-Type": asset.contentType || "application/octet-stream",
+	        "Cache-Control": PRIVATE_SUBMISSION_ASSET_CACHE_CONTROL,
+	      },
+	    });
+  } catch (error) {
+    return jsonResponse(
+      500,
+      {
+        error: "submission_asset_content_error",
+        message: String(error?.message ?? "Unknown error."),
+      },
+      corsHeaders,
+    );
+  }
+}
+
 async function handleUserFestivalEditsListRequest(request, env, corsHeaders) {
   if (request.method === "OPTIONS") {
     return new Response(null, { status: 204, headers: corsHeaders });
@@ -1465,6 +2142,7 @@ async function handleAdminFestivalEditReviewRequest(
 
   const body = (await readJsonBody(request)) ?? {};
   const reviewNotes = sanitizeReviewNotes(body.reviewNotes);
+  let promotedAssets = [];
 
   try {
     const reviewer = await requireReviewer(request, env, corsHeaders);
@@ -1479,35 +2157,58 @@ async function handleAdminFestivalEditReviewRequest(
       return jsonResponse(409, { error: "submission_not_pending" }, corsHeaders);
     }
 
-    if (normalizedDecision === "reject") {
-      const rejectedSubmission = await updateFestivalEditSubmissionReview(
-        env,
-        normalizedSubmissionId,
-        {
-          status: "rejected",
-          review_notes: reviewNotes,
-          reviewed_by: reviewer.user.id,
-          reviewed_at: new Date().toISOString(),
-        },
-        "pending",
-      );
-      if (!rejectedSubmission) {
-        return jsonResponse(409, { error: "submission_not_pending" }, corsHeaders);
-      }
-      return jsonResponse(
-        200,
-        { decision: "rejected", submission: rejectedSubmission },
-        corsHeaders,
-      );
+	    if (normalizedDecision === "reject") {
+	      const rejectedSubmission = await updateFestivalEditSubmissionReview(
+	        env,
+	        normalizedSubmissionId,
+	        {
+	          asset_uploads: buildSubmissionAssetStatusPatch(submission, "rejected"),
+	          status: "rejected",
+	          review_notes: reviewNotes,
+	          reviewed_by: reviewer.user.id,
+	          reviewed_at: new Date().toISOString(),
+	        },
+	        "pending",
+	      );
+	      if (!rejectedSubmission) {
+	        return jsonResponse(409, { error: "submission_not_pending" }, corsHeaders);
+	      }
+	      return jsonResponse(
+	        200,
+	        { decision: "rejected", submission: rejectedSubmission },
+	        corsHeaders,
+	      );
     }
 
+	    const promotionResult = await promoteSubmissionAssetsForApproval(
+	      env,
+	      "edit",
+	      normalizedSubmissionId,
+	      submission.festival_id,
+	      submission,
+	    );
+    promotedAssets = promotionResult.promotedAssets;
+    const assetKeyPatch = promotionResult.assetKeyPatch;
+
+    let approvedSubmission = null;
     const approvalResult = await approveFestivalEditSubmission(
       env,
       normalizedSubmissionId,
       reviewer.user.id,
       reviewNotes,
+      assetKeyPatch,
     );
-    const approvedSubmission = approvalResult?.submission ?? approvalResult ?? null;
+    approvedSubmission = approvalResult?.submission ?? approvalResult ?? null;
+
+	    await finalizePromotedSubmissionAssets(
+	      env,
+	      "edit",
+	      submission,
+	      promotedAssets,
+	      submission.festival_id,
+	    ).catch((error) => {
+      console.error("Failed to finalize promoted edit submission assets.", error);
+    });
 
     ctx.waitUntil(invalidateFestivalFeedCache(request, env));
     return jsonResponse(
@@ -1516,6 +2217,7 @@ async function handleAdminFestivalEditReviewRequest(
       corsHeaders,
     );
   } catch (error) {
+    await rollbackPromotedSubmissionAssets(env, promotedAssets);
     const mappedErrorResponse = mapReviewWorkflowErrorResponse(error, corsHeaders);
     if (mappedErrorResponse) return mappedErrorResponse;
 
@@ -1559,6 +2261,7 @@ async function handleAdminFestivalCreateReviewRequest(
 
   const body = (await readJsonBody(request)) ?? {};
   const reviewNotes = sanitizeReviewNotes(body.reviewNotes);
+  let promotedAssets = [];
 
   try {
     const reviewer = await requireReviewer(request, env, corsHeaders);
@@ -1576,36 +2279,64 @@ async function handleAdminFestivalCreateReviewRequest(
       return jsonResponse(409, { error: "submission_not_pending" }, corsHeaders);
     }
 
-    if (normalizedDecision === "reject") {
-      const rejectedSubmission = await updateFestivalCreateSubmissionReview(
-        env,
-        normalizedSubmissionId,
-        {
-          status: "rejected",
-          review_notes: reviewNotes,
-          reviewed_by: reviewer.user.id,
-          reviewed_at: new Date().toISOString(),
-        },
-        "pending",
-      );
-      if (!rejectedSubmission) {
-        return jsonResponse(409, { error: "submission_not_pending" }, corsHeaders);
-      }
-      return jsonResponse(
-        200,
-        { decision: "rejected", submission: rejectedSubmission },
-        corsHeaders,
-      );
-    }
+	    if (normalizedDecision === "reject") {
+	      const rejectedSubmission = await updateFestivalCreateSubmissionReview(
+	        env,
+	        normalizedSubmissionId,
+	        {
+	          asset_uploads: buildSubmissionAssetStatusPatch(submission, "rejected"),
+	          status: "rejected",
+	          review_notes: reviewNotes,
+	          reviewed_by: reviewer.user.id,
+	          reviewed_at: new Date().toISOString(),
+	        },
+	        "pending",
+	      );
+	      if (!rejectedSubmission) {
+	        return jsonResponse(409, { error: "submission_not_pending" }, corsHeaders);
+	      }
+	      return jsonResponse(
+	        200,
+	        { decision: "rejected", submission: rejectedSubmission },
+	        corsHeaders,
+	      );
+	    }
 
+	    const reservedFestivalId = hasUploadedSubmissionAssets(submission)
+	      ? await reserveNextFestivalId(env)
+	      : null;
+	    const promotionResult = await promoteSubmissionAssetsForApproval(
+	      env,
+	      "create",
+	      normalizedSubmissionId,
+	      reservedFestivalId,
+	      submission,
+	    );
+    promotedAssets = promotionResult.promotedAssets;
+    const assetKeyPatch = promotionResult.assetKeyPatch;
+
+    let approvedSubmission = null;
+    let createdFestival = null;
     const approvalResult = await approveFestivalCreateSubmission(
       env,
       normalizedSubmissionId,
       reviewer.user.id,
       reviewNotes,
+      reservedFestivalId,
+      assetKeyPatch,
     );
-    const approvedSubmission = approvalResult?.submission ?? approvalResult ?? null;
-    const createdFestival = approvalResult?.festival ?? null;
+    approvedSubmission = approvalResult?.submission ?? approvalResult ?? null;
+    createdFestival = approvalResult?.festival ?? null;
+
+	    await finalizePromotedSubmissionAssets(
+	      env,
+	      "create",
+	      submission,
+	      promotedAssets,
+	      createdFestival?.id ?? reservedFestivalId,
+	    ).catch((error) => {
+      console.error("Failed to finalize promoted create submission assets.", error);
+    });
 
     ctx.waitUntil(invalidateFestivalFeedCache(request, env));
     return jsonResponse(
@@ -1618,6 +2349,7 @@ async function handleAdminFestivalCreateReviewRequest(
       corsHeaders,
     );
   } catch (error) {
+    await rollbackPromotedSubmissionAssets(env, promotedAssets);
     const mappedErrorResponse = mapReviewWorkflowErrorResponse(error, corsHeaders);
     if (mappedErrorResponse) return mappedErrorResponse;
 
@@ -1666,6 +2398,46 @@ export default {
         return handleUserFestivalCreatesListRequest(request, env, corsHeaders);
       }
       return handleFestivalCreateSubmissionRequest(request, env, corsHeaders);
+    }
+
+    const submissionEditAssetMatch = url.pathname.match(
+      /^\/api\/festival-edits\/([^/]+)\/assets\/?$/i,
+    );
+    if (submissionEditAssetMatch) {
+      return handleSubmissionAssetUploadRequest(
+        request,
+        env,
+        corsHeaders,
+        "edit",
+        submissionEditAssetMatch[1],
+      );
+    }
+
+    const submissionCreateAssetMatch = url.pathname.match(
+      /^\/api\/festival-creates\/([^/]+)\/assets\/?$/i,
+    );
+    if (submissionCreateAssetMatch) {
+      return handleSubmissionAssetUploadRequest(
+        request,
+        env,
+        corsHeaders,
+        "create",
+        submissionCreateAssetMatch[1],
+      );
+    }
+
+    const submissionAssetMatch = url.pathname.match(
+      /^\/api\/submission-assets\/(create|edit)\/([^/]+)\/([^/]+)\/?$/i,
+    );
+    if (submissionAssetMatch) {
+      return handleSubmissionAssetContentRequest(
+        request,
+        env,
+        corsHeaders,
+        String(submissionAssetMatch[1]).toLowerCase(),
+        submissionAssetMatch[2],
+        submissionAssetMatch[3],
+      );
     }
 
     if (

@@ -61,13 +61,22 @@ import {
 import {
   fetchAdminFestivalCreates as fetchAdminFestivalCreatesRequest,
   fetchAdminFestivalEdits as fetchAdminFestivalEditsRequest,
+  fetchSubmissionAssetBlob as fetchSubmissionAssetBlobRequest,
   fetchUserFestivalCreates as fetchUserFestivalCreatesRequest,
   fetchUserFestivalEdits as fetchUserFestivalEditsRequest,
   submitFestivalCreate as submitFestivalCreateRequest,
   submitFestivalCreateReview as submitFestivalCreateReviewRequest,
   submitFestivalEdit as submitFestivalEditRequest,
   submitFestivalEditReview as submitFestivalEditReviewRequest,
+  uploadSubmissionAsset as uploadSubmissionAssetRequest,
 } from "./features/submission-api.js";
+import {
+  buildSubmissionAssetPublicUrl,
+  formatSubmissionAssetBytes,
+  formatSubmissionAssetStatusLabel,
+  getSubmissionAssetLabel,
+  validateSubmissionAssetFile,
+} from "./features/submission-assets.js";
 import {
   buildFestivalCreatePayload as buildFestivalCreatePayloadFromForm,
   buildFestivalEditPayload as buildFestivalEditPayloadFromForm,
@@ -203,6 +212,59 @@ function getMapPadding(top, right, bottom, left) {
     return new window.mapkit.Padding(top, right, bottom, left);
   }
   return { top, right, bottom, left };
+}
+
+function setSubmissionAssetInputsBusy(assetInputs, nextBusy) {
+  for (const assetInput of assetInputs) {
+    assetInput.input?.toggleAttribute("disabled", nextBusy);
+  }
+}
+
+function resetSubmissionAssetInputs(assetInputs) {
+  for (const assetInput of assetInputs) {
+    if (assetInput.input) {
+      assetInput.input.value = "";
+    }
+  }
+}
+
+function collectSubmissionAssetUploads(assetInputs) {
+  const uploads = [];
+  for (const assetInput of assetInputs) {
+    const file = assetInput.input?.files?.[0] ?? null;
+    if (!file) continue;
+    uploads.push({
+      assetType: assetInput.assetType,
+      file,
+    });
+  }
+  return uploads;
+}
+
+function validateSubmissionAssetUploads(assetInputs) {
+  const uploads = collectSubmissionAssetUploads(assetInputs);
+  for (const upload of uploads) {
+    const validationError = validateSubmissionAssetFile(
+      upload.assetType,
+      upload.file,
+    );
+    if (validationError) {
+      return { uploads: [], error: validationError };
+    }
+  }
+  return { uploads, error: "" };
+}
+
+function revokeSubmissionAssetObjectUrls() {
+  for (const objectUrl of submissionAssetObjectUrls) {
+    URL.revokeObjectURL(objectUrl);
+  }
+  submissionAssetObjectUrls.clear();
+}
+
+function rememberSubmissionAssetObjectUrl(objectUrl) {
+  if (!objectUrl) return;
+  submissionAssetObjectUrls.add(objectUrl);
 }
 
 // Persisted UI preferences for grouping/sorting and list visibility indicators.
@@ -498,6 +560,9 @@ const $detailEditInstagram = document.getElementById("detailEditInstagram");
 const $detailEditX = document.getElementById("detailEditX");
 const $detailEditYoutube = document.getElementById("detailEditYoutube");
 const $detailEditDescription = document.getElementById("detailEditDescription");
+const $detailEditLogoFile = document.getElementById("detailEditLogoFile");
+const $detailEditMapFile = document.getElementById("detailEditMapFile");
+const $detailEditCampFile = document.getElementById("detailEditCampFile");
 const $detailEditSubmissionNotes = document.getElementById("detailEditSubmissionNotes");
 const $detailEditCancelBtn = document.getElementById("detailEditCancelBtn");
 const $detailEditSubmitBtn = document.getElementById("detailEditSubmitBtn");
@@ -587,6 +652,9 @@ const $newFestivalInstagram = document.getElementById("newFestivalInstagram");
 const $newFestivalX = document.getElementById("newFestivalX");
 const $newFestivalYoutube = document.getElementById("newFestivalYoutube");
 const $newFestivalDescription = document.getElementById("newFestivalDescription");
+const $newFestivalLogoFile = document.getElementById("newFestivalLogoFile");
+const $newFestivalMapFile = document.getElementById("newFestivalMapFile");
+const $newFestivalCampFile = document.getElementById("newFestivalCampFile");
 const $newFestivalSubmissionNotes = document.getElementById("newFestivalSubmissionNotes");
 const $newFestivalAdvancedToggleBtn = document.getElementById(
   "newFestivalAdvancedToggleBtn",
@@ -771,6 +839,20 @@ const NEW_FESTIVAL_FIELDS = createNewFestivalFields({
   youtube: $newFestivalYoutube,
   description: $newFestivalDescription,
 });
+
+const DETAIL_EDIT_ASSET_INPUTS = [
+  { assetType: "logo", input: $detailEditLogoFile },
+  { assetType: "map", input: $detailEditMapFile },
+  { assetType: "camp", input: $detailEditCampFile },
+];
+
+const NEW_FESTIVAL_ASSET_INPUTS = [
+  { assetType: "logo", input: $newFestivalLogoFile },
+  { assetType: "map", input: $newFestivalMapFile },
+  { assetType: "camp", input: $newFestivalCampFile },
+];
+
+const submissionAssetObjectUrls = new Set();
 
 function getSelectLabel(selectEl) {
   return selectEl.options[selectEl.selectedIndex]?.textContent ?? "";
@@ -1127,6 +1209,7 @@ function syncNewFestivalAdvancedUi() {
 function setNewFestivalBusy(nextBusy) {
   newFestivalBusy = Boolean(nextBusy);
   setSubmissionFieldsBusy(NEW_FESTIVAL_FIELDS, newFestivalBusy);
+  setSubmissionAssetInputsBusy(NEW_FESTIVAL_ASSET_INPUTS, newFestivalBusy);
   $newFestivalSubmissionNotes?.toggleAttribute("disabled", newFestivalBusy);
   $newFestivalAdvancedToggleBtn?.toggleAttribute("disabled", newFestivalBusy);
   $newFestivalSubmitBtn?.toggleAttribute("disabled", newFestivalBusy);
@@ -1136,6 +1219,7 @@ function resetNewFestivalForm() {
   if ($newFestivalForm) {
     $newFestivalForm.reset();
   }
+  resetSubmissionAssetInputs(NEW_FESTIVAL_ASSET_INPUTS);
   if ($newFestivalState) {
     $newFestivalState.value = normalizeEditStateInput($newFestivalState.value);
   }
@@ -1146,6 +1230,7 @@ function resetNewFestivalForm() {
 function setDetailEditBusy(nextBusy) {
   detailEditBusy = Boolean(nextBusy);
   setSubmissionFieldsBusy(DETAIL_EDIT_FIELDS, detailEditBusy);
+  setSubmissionAssetInputsBusy(DETAIL_EDIT_ASSET_INPUTS, detailEditBusy);
   $detailEditSubmissionNotes?.toggleAttribute("disabled", detailEditBusy);
   $detailMoreBtn?.toggleAttribute("disabled", detailEditBusy);
   $detailOptionsEditBtn?.toggleAttribute("disabled", detailEditBusy);
@@ -1170,6 +1255,7 @@ function resetDetailEditForm() {
       submissionNotesInput: $detailEditSubmissionNotes,
     });
   }
+  resetSubmissionAssetInputs(DETAIL_EDIT_ASSET_INPUTS);
 }
 
 function syncDetailEditUi() {
@@ -1260,6 +1346,49 @@ function buildFestivalCreatePayload() {
 
 async function submitFestivalCreate(payload) {
   return submitFestivalCreateRequest(getCurrentAccessToken, payload);
+}
+
+async function uploadFestivalSubmissionAsset(
+  submissionType,
+  submissionId,
+  assetType,
+  file,
+) {
+  return uploadSubmissionAssetRequest(
+    getCurrentAccessToken,
+    submissionType,
+    submissionId,
+    assetType,
+    file,
+  );
+}
+
+async function fetchSubmissionAssetBlob(previewPath) {
+  return fetchSubmissionAssetBlobRequest(getCurrentAccessToken, previewPath);
+}
+
+async function uploadFestivalSubmissionAssets(
+  submissionType,
+  submissionId,
+  assetUploads,
+) {
+  const normalizedSubmissionId = String(submissionId ?? "").trim();
+  if (!normalizedSubmissionId) {
+    throw new Error(
+      "The submission was created, but its id was missing before asset upload.",
+    );
+  }
+
+  return Promise.all(
+    (Array.isArray(assetUploads) ? assetUploads : []).map((upload) =>
+      uploadFestivalSubmissionAsset(
+        submissionType,
+        normalizedSubmissionId,
+        upload.assetType,
+        upload.file,
+      ),
+    ),
+  );
 }
 
 function isReviewViewOpen() {
@@ -1440,8 +1569,115 @@ async function submitFestivalCreateReview(submissionId, decision, reviewNotes = 
   );
 }
 
+function buildSubmissionAssetsMarkup(submission, festivalName) {
+  const assets = Array.isArray(submission?.assets) ? submission.assets : [];
+  if (!assets.length) return "";
+
+  return `
+    <div class="reviewCardNotes submissionAssetsBlock">
+      <span class="reviewCardNotesLabel">Assets</span>
+      <div class="submissionAssetGrid">
+        ${assets
+          .map((asset) => {
+            const assetLabel = getSubmissionAssetLabel(asset?.assetType);
+            const assetStatus = formatSubmissionAssetStatusLabel(asset?.status);
+            const assetFilename = String(asset?.originalFilename ?? "Uploaded asset");
+            const assetMeta = `${assetStatus} · ${formatSubmissionAssetBytes(asset?.byteSize)}`;
+            const assetAlt = `${festivalName} ${assetLabel} preview`;
+
+            return `
+              <article class="submissionAssetCard" data-asset-id="${escapeHtml(String(asset?.id ?? ""))}">
+                <div class="submissionAssetCardHeader">
+                  <p class="submissionAssetTitle">${escapeHtml(assetLabel)}</p>
+                  <p class="submissionAssetMeta">${escapeHtml(assetMeta)}</p>
+                </div>
+                <div class="submissionAssetPreviewFrame">
+                  <img
+                    class="submissionAssetPreview"
+                    alt="${escapeHtml(assetAlt)}"
+                    loading="lazy"
+                    hidden
+                  />
+                  <p class="submissionAssetPreviewPlaceholder">Loading preview...</p>
+                </div>
+                <div class="submissionAssetCardFooter">
+                  <p class="submissionAssetFilename">${escapeHtml(assetFilename)}</p>
+                  <a
+                    class="submissionAssetOpenBtn"
+                    target="_blank"
+                    rel="noopener"
+                    hidden
+                  >
+                    Open
+                  </a>
+                </div>
+              </article>
+            `;
+          })
+          .join("")}
+      </div>
+    </div>
+  `;
+}
+
+async function hydrateSubmissionAssetPreview(card, asset) {
+  const previewImage = card.querySelector(".submissionAssetPreview");
+  const previewPlaceholder = card.querySelector(".submissionAssetPreviewPlaceholder");
+  const openLink = card.querySelector(".submissionAssetOpenBtn");
+  if (!previewImage || !previewPlaceholder || !openLink) return;
+
+  const isPromoted = String(asset?.status ?? "").trim().toLowerCase() === "promoted";
+  const publicUrl = isPromoted
+    ? buildSubmissionAssetPublicUrl(asset?.publishedObjectKey)
+    : "";
+
+  if (publicUrl) {
+    previewImage.src = publicUrl;
+    previewImage.hidden = false;
+    previewPlaceholder.hidden = true;
+    openLink.href = publicUrl;
+    openLink.hidden = false;
+    return;
+  }
+
+  if (!asset?.previewPath) {
+    previewPlaceholder.textContent = "Preview unavailable.";
+    return;
+  }
+
+  try {
+    const blob = await fetchSubmissionAssetBlob(asset.previewPath);
+    const objectUrl = URL.createObjectURL(blob);
+    if (!card.isConnected) {
+      URL.revokeObjectURL(objectUrl);
+      return;
+    }
+
+    rememberSubmissionAssetObjectUrl(objectUrl);
+    previewImage.src = objectUrl;
+    previewImage.hidden = false;
+    previewPlaceholder.hidden = true;
+    openLink.href = objectUrl;
+    openLink.hidden = false;
+  } catch (_) {
+    previewPlaceholder.textContent = "Preview unavailable.";
+  }
+}
+
+function hydrateSubmissionAssetPreviews(container, submission) {
+  const assets = Array.isArray(submission?.assets) ? submission.assets : [];
+  const assetCards = Array.from(container.querySelectorAll(".submissionAssetCard"));
+
+  assetCards.forEach((assetCard, index) => {
+    const asset = assets[index];
+    if (!asset) return;
+    void hydrateSubmissionAssetPreview(assetCard, asset);
+  });
+}
+
 function renderReviewList(submissions) {
   if (!$reviewList || !$reviewEmptyState) return;
+  revokeSubmissionAssetObjectUrls();
   $reviewList.innerHTML = "";
   $reviewEmptyState.hidden = submissions.length > 0;
 
@@ -1493,6 +1729,7 @@ function renderReviewList(submissions) {
         <p class="reviewCardTimestamp">${escapeHtml(formatReviewTimestamp(submission?.createdAt))}</p>
       </div>
       <div class="reviewChanges">${changesMarkup}</div>
+      ${buildSubmissionAssetsMarkup(submission, festivalName)}
       ${
         submission?.submissionNotes
           ? `
@@ -1578,11 +1815,13 @@ function renderReviewList(submissions) {
     });
 
     $reviewList.appendChild(card);
+    hydrateSubmissionAssetPreviews(card, submission);
   }
 }
 
 function renderSubmissionsList(submissions) {
   if (!$submissionsList || !$submissionsEmptyState) return;
+  revokeSubmissionAssetObjectUrls();
   $submissionsList.innerHTML = "";
   $submissionsEmptyState.hidden = submissions.length > 0;
   $submissionsEmptyState.textContent = `No ${getSubmissionsFilterLabel() || ""}${getSubmissionsFilterLabel() ? " " : ""}submissions yet.`;
@@ -1636,6 +1875,7 @@ function renderSubmissionsList(submissions) {
         </div>
       </div>
       <div class="reviewChanges">${changesMarkup}</div>
+      ${buildSubmissionAssetsMarkup(submission, festivalName)}
       ${
         submission?.submissionNotes
           ? `
@@ -1665,6 +1905,7 @@ function renderSubmissionsList(submissions) {
     `;
 
     $submissionsList.appendChild(card);
+    hydrateSubmissionAssetPreviews(card, submission);
   }
 }
 
@@ -2824,26 +3065,47 @@ $detailEditForm?.addEventListener("submit", async (event) => {
     setDetailEditStatus(error, "error");
     return;
   }
+  const {
+    uploads: assetUploads,
+    error: assetValidationError,
+  } = validateSubmissionAssetUploads(DETAIL_EDIT_ASSET_INPUTS);
+  if (assetValidationError) {
+    setDetailEditStatus(assetValidationError, "error");
+    return;
+  }
 
   setDetailEditStatus("", "default");
   setDetailEditBusy(true);
 
   try {
-    await submitFestivalEdit(payload);
+    const submission = await submitFestivalEdit(payload);
+    if (assetUploads.length > 0) {
+      await uploadFestivalSubmissionAssets("edit", submission?.id, assetUploads);
+    }
     detailEditExpanded = false;
     resetDetailEditForm();
     setDetailEditStatus("", "default");
     setDetailEditNotice(
-      "Suggestion submitted for review. It will appear after approval.",
+      assetUploads.length > 0
+        ? `Suggestion and ${assetUploads.length} asset upload${assetUploads.length === 1 ? "" : "s"} submitted for review. They will appear after approval.`
+        : "Suggestion submitted for review. It will appear after approval.",
       "success",
     );
   } catch (submissionError) {
-    setDetailEditStatus(
-      String(
-        submissionError?.message ?? "Unable to submit your edit suggestion right now.",
-      ),
-      "error",
+    const message = String(
+      submissionError?.message ?? "Unable to submit your edit suggestion right now.",
     );
+    if (/asset upload/i.test(message) || /submission asset/i.test(message)) {
+      detailEditExpanded = false;
+      resetDetailEditForm();
+      setDetailEditStatus("", "default");
+      setDetailEditNotice(
+        `Your edit suggestion was submitted, but an asset upload failed: ${message}`,
+        "error",
+      );
+    } else {
+      setDetailEditStatus(message, "error");
+    }
   } finally {
     setDetailEditBusy(false);
     syncDetailEditUi();
@@ -2863,22 +3125,43 @@ $newFestivalForm?.addEventListener("submit", async (event) => {
     setNewFestivalStatus(error, "error");
     return;
   }
+  const {
+    uploads: assetUploads,
+    error: assetValidationError,
+  } = validateSubmissionAssetUploads(NEW_FESTIVAL_ASSET_INPUTS);
+  if (assetValidationError) {
+    setNewFestivalStatus(assetValidationError, "error");
+    return;
+  }
 
   setNewFestivalStatus("", "default");
   setNewFestivalBusy(true);
 
   try {
-    await submitFestivalCreate(payload);
+    const submission = await submitFestivalCreate(payload);
+    if (assetUploads.length > 0) {
+      await uploadFestivalSubmissionAssets("create", submission?.id, assetUploads);
+    }
     resetNewFestivalForm();
     setNewFestivalStatus(
-      "Festival submission sent for review. It will appear after approval.",
+      assetUploads.length > 0
+        ? `Festival submission and ${assetUploads.length} asset upload${assetUploads.length === 1 ? "" : "s"} sent for review. They will appear after approval.`
+        : "Festival submission sent for review. It will appear after approval.",
       "success",
     );
   } catch (submissionError) {
-    setNewFestivalStatus(
-      String(submissionError?.message ?? "Unable to submit this festival right now."),
-      "error",
+    const message = String(
+      submissionError?.message ?? "Unable to submit this festival right now.",
     );
+    if (/asset upload/i.test(message) || /submission asset/i.test(message)) {
+      resetNewFestivalForm();
+      setNewFestivalStatus(
+        `Your festival submission was created, but an asset upload failed: ${message}`,
+        "error",
+      );
+    } else {
+      setNewFestivalStatus(message, "error");
+    }
   } finally {
     setNewFestivalBusy(false);
   }
