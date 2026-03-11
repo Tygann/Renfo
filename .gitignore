@@ -6,3 +6,5 @@ AuthKey_*.p8
 node_modules/
 festival-asset-backfill.sql
 festival-asset-report.json
+playwright-report/
+test-results/

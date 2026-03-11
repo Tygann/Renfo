@@ -17,6 +17,16 @@
       "id": "2f955509b7af45b787d29d9d68776c4a",
     },
   ],
+  "r2_buckets": [
+    {
+      "binding": "SUBMISSION_ASSETS_PRIVATE",
+      "bucket_name": "renfo-submission-assets",
+    },
+    {
+      "binding": "FESTIVAL_ASSETS_PUBLIC",
+      "bucket_name": "renfo-assets",
+    },
+  ],
   "vars": {
     "ALLOWED_ORIGINS": "https://*.renfo.app",
     "SUPABASE_URL": "https://wtfywbnkrfqnktljvfcj.supabase.co",

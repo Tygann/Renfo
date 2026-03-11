@@ -382,7 +382,6 @@
       </div>
       <div id="detailBody">
         <div id="detailContentView">
-          <p id="detailEditNotice" hidden></p>
           <section id="detailHero">
             <div id="detailHeroLogoWrap">
               <img
@@ -693,11 +692,13 @@
               <section
                 class="detailCard detailEditSectionCard detailEditSectionCard--assets"
               >
-                <label class="submissionAssetUploadField" for="detailEditLogoFile">
-                  <span class="submissionAssetUploadLabel">Logo</span>
-                  <span class="submissionAssetUploadHint"
-                    >PNG, JPG, or WEBP up to 5 MB</span
-                  >
+                <div class="submissionAssetUploadField">
+                  <label class="submissionAssetUploadHeading" for="detailEditLogoFile">
+                    <span class="submissionAssetUploadLabel">Logo</span>
+                    <span class="submissionAssetUploadHint"
+                      >PNG, JPG, or WEBP up to 5 MB</span
+                    >
+                  </label>
                   <input
                     id="detailEditLogoFile"
                     class="submissionAssetUploadInput"
@@ -705,12 +706,44 @@
                     type="file"
                     accept="image/png,image/jpeg,image/webp"
                   />
-                </label>
-                <label class="submissionAssetUploadField" for="detailEditMapFile">
-                  <span class="submissionAssetUploadLabel">Festival Map</span>
-                  <span class="submissionAssetUploadHint"
-                    >PNG, JPG, or WEBP up to 25 MB</span
-                  >
+                  <div class="submissionAssetUploadControl">
+                    <button type="button" class="submissionAssetPickerBtn">
+                      Choose File
+                    </button>
+                    <span class="submissionAssetUploadState" aria-live="polite"
+                      >No file selected</span
+                    >
+                  </div>
+                  <div class="submissionAssetSelectionRow" hidden>
+                    <button
+                      type="button"
+                      class="submissionAssetSelectionPreview"
+                      aria-label="Preview selected logo file"
+                    >
+                      <span class="submissionAssetSelectionPreviewText">
+                        <span class="submissionAssetSelectionPreviewLabel">Logo</span>
+                        <span class="submissionAssetSelectionPreviewMeta">No file selected</span>
+                      </span>
+                      <span class="submissionAssetSelectionPreviewChevron" aria-hidden="true">
+                        <i data-lucide="chevron-right"></i>
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      class="submissionAssetSelectionClear"
+                      aria-label="Remove selected logo file"
+                    >
+                      <i data-lucide="x" aria-hidden="true"></i>
+                    </button>
+                  </div>
+                </div>
+                <div class="submissionAssetUploadField">
+                  <label class="submissionAssetUploadHeading" for="detailEditMapFile">
+                    <span class="submissionAssetUploadLabel">Festival Map</span>
+                    <span class="submissionAssetUploadHint"
+                      >PNG, JPG, or WEBP up to 25 MB</span
+                    >
+                  </label>
                   <input
                     id="detailEditMapFile"
                     class="submissionAssetUploadInput"
@@ -718,12 +751,44 @@
                     type="file"
                     accept="image/png,image/jpeg,image/webp"
                   />
-                </label>
-                <label class="submissionAssetUploadField" for="detailEditCampFile">
-                  <span class="submissionAssetUploadLabel">Campground Map</span>
-                  <span class="submissionAssetUploadHint"
-                    >PNG, JPG, or WEBP up to 25 MB</span
-                  >
+                  <div class="submissionAssetUploadControl">
+                    <button type="button" class="submissionAssetPickerBtn">
+                      Choose File
+                    </button>
+                    <span class="submissionAssetUploadState" aria-live="polite"
+                      >No file selected</span
+                    >
+                  </div>
+                  <div class="submissionAssetSelectionRow" hidden>
+                    <button
+                      type="button"
+                      class="submissionAssetSelectionPreview"
+                      aria-label="Preview selected festival map file"
+                    >
+                      <span class="submissionAssetSelectionPreviewText">
+                        <span class="submissionAssetSelectionPreviewLabel">Festival Map</span>
+                        <span class="submissionAssetSelectionPreviewMeta">No file selected</span>
+                      </span>
+                      <span class="submissionAssetSelectionPreviewChevron" aria-hidden="true">
+                        <i data-lucide="chevron-right"></i>
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      class="submissionAssetSelectionClear"
+                      aria-label="Remove selected festival map file"
+                    >
+                      <i data-lucide="x" aria-hidden="true"></i>
+                    </button>
+                  </div>
+                </div>
+                <div class="submissionAssetUploadField">
+                  <label class="submissionAssetUploadHeading" for="detailEditCampFile">
+                    <span class="submissionAssetUploadLabel">Campground Map</span>
+                    <span class="submissionAssetUploadHint"
+                      >PNG, JPG, or WEBP up to 25 MB</span
+                    >
+                  </label>
                   <input
                     id="detailEditCampFile"
                     class="submissionAssetUploadInput"
@@ -731,7 +796,37 @@
                     type="file"
                     accept="image/png,image/jpeg,image/webp"
                   />
-                </label>
+                  <div class="submissionAssetUploadControl">
+                    <button type="button" class="submissionAssetPickerBtn">
+                      Choose File
+                    </button>
+                    <span class="submissionAssetUploadState" aria-live="polite"
+                      >No file selected</span
+                    >
+                  </div>
+                  <div class="submissionAssetSelectionRow" hidden>
+                    <button
+                      type="button"
+                      class="submissionAssetSelectionPreview"
+                      aria-label="Preview selected campground map file"
+                    >
+                      <span class="submissionAssetSelectionPreviewText">
+                        <span class="submissionAssetSelectionPreviewLabel">Campground Map</span>
+                        <span class="submissionAssetSelectionPreviewMeta">No file selected</span>
+                      </span>
+                      <span class="submissionAssetSelectionPreviewChevron" aria-hidden="true">
+                        <i data-lucide="chevron-right"></i>
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      class="submissionAssetSelectionClear"
+                      aria-label="Remove selected campground map file"
+                    >
+                      <i data-lucide="x" aria-hidden="true"></i>
+                    </button>
+                  </div>
+                </div>
               </section>
             </div>
 
@@ -1518,11 +1613,13 @@
                   <section
                     class="detailCard detailEditSectionCard detailEditSectionCard--assets"
                   >
-                    <label class="submissionAssetUploadField" for="newFestivalLogoFile">
-                      <span class="submissionAssetUploadLabel">Logo</span>
-                      <span class="submissionAssetUploadHint"
-                        >PNG, JPG, or WEBP up to 5 MB</span
-                      >
+                    <div class="submissionAssetUploadField">
+                      <label class="submissionAssetUploadHeading" for="newFestivalLogoFile">
+                        <span class="submissionAssetUploadLabel">Logo</span>
+                        <span class="submissionAssetUploadHint"
+                          >PNG, JPG, or WEBP up to 5 MB</span
+                        >
+                      </label>
                       <input
                         id="newFestivalLogoFile"
                         class="submissionAssetUploadInput"
@@ -1530,12 +1627,49 @@
                         type="file"
                         accept="image/png,image/jpeg,image/webp"
                       />
-                    </label>
-                    <label class="submissionAssetUploadField" for="newFestivalMapFile">
-                      <span class="submissionAssetUploadLabel">Festival Map</span>
-                      <span class="submissionAssetUploadHint"
-                        >PNG, JPG, or WEBP up to 25 MB</span
-                      >
+                      <div class="submissionAssetUploadControl">
+                        <button type="button" class="submissionAssetPickerBtn">
+                          Choose File
+                        </button>
+                        <span class="submissionAssetUploadState" aria-live="polite"
+                          >No file selected</span
+                        >
+                      </div>
+                      <div class="submissionAssetSelectionRow" hidden>
+                        <button
+                          type="button"
+                          class="submissionAssetSelectionPreview"
+                          aria-label="Preview selected logo file"
+                        >
+                          <span class="submissionAssetSelectionPreviewText">
+                            <span class="submissionAssetSelectionPreviewLabel">Logo</span>
+                            <span class="submissionAssetSelectionPreviewMeta"
+                              >No file selected</span
+                            >
+                          </span>
+                          <span
+                            class="submissionAssetSelectionPreviewChevron"
+                            aria-hidden="true"
+                          >
+                            <i data-lucide="chevron-right"></i>
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          class="submissionAssetSelectionClear"
+                          aria-label="Remove selected logo file"
+                        >
+                          <i data-lucide="x" aria-hidden="true"></i>
+                        </button>
+                      </div>
+                    </div>
+                    <div class="submissionAssetUploadField">
+                      <label class="submissionAssetUploadHeading" for="newFestivalMapFile">
+                        <span class="submissionAssetUploadLabel">Festival Map</span>
+                        <span class="submissionAssetUploadHint"
+                          >PNG, JPG, or WEBP up to 25 MB</span
+                        >
+                      </label>
                       <input
                         id="newFestivalMapFile"
                         class="submissionAssetUploadInput"
@@ -1543,12 +1677,51 @@
                         type="file"
                         accept="image/png,image/jpeg,image/webp"
                       />
-                    </label>
-                    <label class="submissionAssetUploadField" for="newFestivalCampFile">
-                      <span class="submissionAssetUploadLabel">Campground Map</span>
-                      <span class="submissionAssetUploadHint"
-                        >PNG, JPG, or WEBP up to 25 MB</span
-                      >
+                      <div class="submissionAssetUploadControl">
+                        <button type="button" class="submissionAssetPickerBtn">
+                          Choose File
+                        </button>
+                        <span class="submissionAssetUploadState" aria-live="polite"
+                          >No file selected</span
+                        >
+                      </div>
+                      <div class="submissionAssetSelectionRow" hidden>
+                        <button
+                          type="button"
+                          class="submissionAssetSelectionPreview"
+                          aria-label="Preview selected festival map file"
+                        >
+                          <span class="submissionAssetSelectionPreviewText">
+                            <span class="submissionAssetSelectionPreviewLabel"
+                              >Festival Map</span
+                            >
+                            <span class="submissionAssetSelectionPreviewMeta"
+                              >No file selected</span
+                            >
+                          </span>
+                          <span
+                            class="submissionAssetSelectionPreviewChevron"
+                            aria-hidden="true"
+                          >
+                            <i data-lucide="chevron-right"></i>
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          class="submissionAssetSelectionClear"
+                          aria-label="Remove selected festival map file"
+                        >
+                          <i data-lucide="x" aria-hidden="true"></i>
+                        </button>
+                      </div>
+                    </div>
+                    <div class="submissionAssetUploadField">
+                      <label class="submissionAssetUploadHeading" for="newFestivalCampFile">
+                        <span class="submissionAssetUploadLabel">Campground Map</span>
+                        <span class="submissionAssetUploadHint"
+                          >PNG, JPG, or WEBP up to 25 MB</span
+                        >
+                      </label>
                       <input
                         id="newFestivalCampFile"
                         class="submissionAssetUploadInput"
@@ -1556,7 +1729,44 @@
                         type="file"
                         accept="image/png,image/jpeg,image/webp"
                       />
-                    </label>
+                      <div class="submissionAssetUploadControl">
+                        <button type="button" class="submissionAssetPickerBtn">
+                          Choose File
+                        </button>
+                        <span class="submissionAssetUploadState" aria-live="polite"
+                          >No file selected</span
+                        >
+                      </div>
+                      <div class="submissionAssetSelectionRow" hidden>
+                        <button
+                          type="button"
+                          class="submissionAssetSelectionPreview"
+                          aria-label="Preview selected campground map file"
+                        >
+                          <span class="submissionAssetSelectionPreviewText">
+                            <span class="submissionAssetSelectionPreviewLabel"
+                              >Campground Map</span
+                            >
+                            <span class="submissionAssetSelectionPreviewMeta"
+                              >No file selected</span
+                            >
+                          </span>
+                          <span
+                            class="submissionAssetSelectionPreviewChevron"
+                            aria-hidden="true"
+                          >
+                            <i data-lucide="chevron-right"></i>
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          class="submissionAssetSelectionClear"
+                          aria-label="Remove selected campground map file"
+                        >
+                          <i data-lucide="x" aria-hidden="true"></i>
+                        </button>
+                      </div>
+                    </div>
                   </section>
                 </div>
 
@@ -1617,7 +1827,7 @@
             </header>
 
             <p id="reviewStatus" hidden></p>
-            <div id="reviewEmptyState" hidden>No pending submissions.</div>
+            <div id="reviewEmptyState" hidden>No submissions are awaiting review.</div>
             <div id="reviewList"></div>
           </section>
         </div>

@@ -292,6 +292,8 @@ cache delete.
 - `npm run format:check`: verify formatting without writing changes.
 - `npm run test`: run Vitest in watch mode.
 - `npm run test:run`: run Vitest once.
+- `npm run test:browser`: run Playwright browser tests against the local harness.
+- `npm run test:browser:headed`: run Playwright browser tests with a visible browser.
 
 ## CI quality gate
 

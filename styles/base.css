@@ -970,6 +970,11 @@ body.standalone-app #map {
   color: #d8ffdd;
 }
 
+#newFestivalStatus.is-progress {
+  background: color-mix(in srgb, #2b7cff 18%, transparent);
+  color: #d9e8ff;
+}
+
 #reviewStatus {
   margin: 16px 0 0 0;
   padding: 10px 12px;
@@ -1026,8 +1031,8 @@ body.standalone-app #map {
 }
 
 .reviewCard {
-  padding: 14px;
-  border-radius: 22px;
+  padding: 16px;
+  border-radius: 24px;
   background: color-mix(in srgb, var(--row-hover) 64%, transparent);
 }
 
@@ -1036,6 +1041,10 @@ body.standalone-app #map {
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 10px;
   align-items: flex-start;
+}
+
+.reviewCardHeader--queue {
+  align-items: start;
 }
 
 .reviewCardTitle {
@@ -1058,6 +1067,10 @@ body.standalone-app #map {
 
 .reviewCardMeta {
   margin: 3px 0 0 0;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 13px;
+  font-weight: 500;
 }
 
 .reviewCardTimestamp {
@@ -1073,7 +1086,7 @@ body.standalone-app #map {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 6px;
+  gap: 8px;
 }
 
 .submissionStatusBadge {
@@ -1087,6 +1100,11 @@ body.standalone-app #map {
   font-weight: 700;
   color: var(--subtext);
   background: color-mix(in srgb, var(--panel-bg) 68%, transparent);
+}
+
+.submissionStatusBadge--kind {
+  color: color-mix(in srgb, #cfe1ff 92%, white 8%);
+  background: color-mix(in srgb, #3a7dff 18%, transparent);
 }
 
 .submissionStatusBadge[data-status="pending"] {
@@ -1110,20 +1128,43 @@ body.standalone-app #map {
 }
 
 .reviewChanges {
-  margin-top: 12px;
+  margin-top: 8px;
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border-radius: 18px;
-  background: color-mix(in srgb, var(--panel-bg) 52%, transparent);
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--row-hover) 72%, transparent);
+}
+
+.reviewSection {
+  margin-top: 18px;
+}
+
+.reviewSectionHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 2px 8px 2px;
+  padding: 10px 10px 0 10px;
+}
+
+.reviewSectionTitle,
+.reviewSectionMeta {
+  font-size: 13px;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: 0;
+  color: var(--list-header);
 }
 
 .reviewField {
   display: grid;
   grid-template-columns: minmax(92px, auto) minmax(0, 1fr);
   gap: 12px;
-  align-items: start;
-  padding: 12px 14px;
+  align-items: center;
+  min-height: 58px;
+  padding: 14px 16px;
   background: transparent;
 }
 
@@ -1134,22 +1175,24 @@ body.standalone-app #map {
 .reviewFieldLabel {
   display: block;
   margin: 0;
-  line-height: 1.4;
+  font-size: 15px;
+  line-height: 1.2;
+  color: var(--subtext);
 }
 
 .reviewFieldValue {
   margin: 0;
-  font-size: 14px;
-  line-height: 1.45;
+  font-size: 15px;
+  line-height: 1.35;
   overflow-wrap: anywhere;
   text-align: right;
 }
 
 .reviewCardNotes {
-  margin-top: 12px;
-  padding: 12px 14px;
-  border-radius: 18px;
-  background: color-mix(in srgb, var(--panel-bg) 46%, transparent);
+  margin-top: 18px;
+  padding: 14px 16px;
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--row-hover) 72%, transparent);
 }
 
 .reviewCardNotesText {
@@ -1161,10 +1204,16 @@ body.standalone-app #map {
 }
 
 .reviewCardActions {
-  margin-top: 12px;
+  margin-top: 18px;
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+.reviewCardActions--queue {
+  padding: 14px 16px;
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--row-hover) 72%, transparent);
 }
 
 .reviewCardActions textarea {
@@ -1172,10 +1221,10 @@ body.standalone-app #map {
   box-sizing: border-box;
   min-height: 78px;
   border: 0;
-  border-radius: 18px;
+  border-radius: 16px;
   padding: 12px 14px;
   font: inherit;
-  background: color-mix(in srgb, var(--panel-bg) 76%, transparent);
+  background: color-mix(in srgb, var(--panel-bg) 72%, transparent);
   color: var(--text);
   resize: vertical;
 }
@@ -1206,6 +1255,15 @@ body.standalone-app #map {
   font-size: 12px;
 }
 
+.reviewActionRow--queue {
+  width: 100%;
+}
+
+.reviewActionRow--queue .reviewApproveBtn,
+.reviewActionRow--queue .reviewRejectBtn {
+  flex: 1 1 0;
+}
+
 .submissionCardFooter {
   margin-top: 12px;
   display: flex;
@@ -1219,107 +1277,88 @@ body.standalone-app #map {
 }
 
 .submissionAssetsBlock {
-  margin-top: 12px;
+  margin-top: 18px;
 }
 
-.submissionAssetGrid {
+.submissionAssetList {
   margin-top: 8px;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 10px;
+  overflow: hidden;
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--row-hover) 72%, transparent);
 }
 
-.submissionAssetCard {
+.submissionAssetRow {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 58px;
+  padding: 14px 16px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.submissionAssetRow + .submissionAssetRow {
+  border-top: 1px solid color-mix(in srgb, var(--row-sep) 84%, transparent);
+}
+
+.submissionAssetRow:hover,
+.submissionAssetRow:focus-visible {
+  background: color-mix(in srgb, var(--row-hover) 26%, transparent);
+}
+
+.submissionAssetRowIcon {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--subtext);
+}
+
+.submissionAssetRowIcon .icon,
+.submissionAssetRowIcon svg,
+.submissionAssetRowChevron .icon,
+.submissionAssetRowChevron svg {
+  width: 100%;
+  height: 100%;
+}
+
+.submissionAssetRowContent {
+  min-width: 0;
+  flex: 1 1 auto;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 12px;
-  border-radius: 18px;
-  background: color-mix(in srgb, var(--panel-bg) 58%, transparent);
+  gap: 4px;
 }
 
-.submissionAssetCardHeader {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.submissionAssetTitle {
-  margin: 0;
+.submissionAssetRowTitle {
   font-size: 14px;
   line-height: 1.25;
   font-weight: 650;
 }
 
-.submissionAssetMeta {
-  margin: 0;
+.submissionAssetRowMeta {
   font-size: 12px;
   line-height: 1.4;
   color: var(--subtext);
-}
-
-.submissionAssetPreviewFrame {
-  min-height: 138px;
-  border-radius: 16px;
   overflow: hidden;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: color-mix(in srgb, var(--row-hover) 72%, transparent);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.submissionAssetPreview {
-  display: block;
-  width: 100%;
-  height: 100%;
-  max-height: 220px;
-  object-fit: contain;
-}
-
-.submissionAssetPreviewPlaceholder {
-  margin: 0;
-  padding: 16px;
-  text-align: center;
-  font-size: 12px;
-  line-height: 1.45;
-  color: var(--subtext);
-}
-
-.submissionAssetCardFooter {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.submissionAssetFilename {
-  margin: 0;
-  min-width: 0;
-  flex: 1 1 auto;
-  font-size: 12px;
-  line-height: 1.4;
-  color: var(--subtext);
-  overflow-wrap: anywhere;
-}
-
-.submissionAssetOpenBtn {
+.submissionAssetRowChevron {
+  width: 18px;
+  height: 18px;
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 34px;
-  padding: 0 12px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--row-hover) 86%, transparent);
-  color: var(--text);
-  font-size: 12px;
-  font-weight: 700;
-  text-decoration: none;
-}
-
-.submissionAssetOpenBtn:hover,
-.submissionAssetOpenBtn:focus-visible {
-  background: color-mix(in srgb, var(--row-hover) 100%, transparent);
+  color: var(--subtext);
 }
 
 .reviewApproveBtn,

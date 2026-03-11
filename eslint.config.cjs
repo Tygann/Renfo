@@ -7,6 +7,26 @@ module.exports = [
   },
   js.configs.recommended,
   {
+    files: ["*.cjs", "scripts/**/*.cjs"],
+    languageOptions: {
+      sourceType: "commonjs",
+      globals: {
+        ...globals.node,
+      },
+    },
+    rules: {
+      "no-empty": ["error", { allowEmptyCatch: true }],
+      "no-unused-vars": [
+        "error",
+        {
+          argsIgnorePattern: "^_",
+          caughtErrors: "all",
+          caughtErrorsIgnorePattern: "^_",
+        },
+      ],
+    },
+  },
+  {
     files: ["src/**/*.js", "config.js"],
     languageOptions: {
       sourceType: "module",

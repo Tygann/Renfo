@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Submission UI Harness</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <main class="settingsPanelFrame" style="max-width: 420px; margin: 32px auto">
+      <section class="glassOutline" style="padding: 24px">
+        <h1 style="margin: 0 0 16px 0; font-size: 20px">Submission UI Harness</h1>
+
+        <div
+          class="submissionAssetUploadField"
+          data-testid="asset-field"
+          style="margin-bottom: 18px"
+        >
+          <label class="submissionAssetUploadHeading" for="testAssetFile">
+            <span class="submissionAssetUploadLabel">Festival Map</span>
+            <span class="submissionAssetUploadHint">PNG, JPG, or WEBP</span>
+          </label>
+          <input
+            id="testAssetFile"
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            hidden
+          />
+          <div class="submissionAssetUploadControl">
+            <button type="button" class="submissionAssetPickerBtn">Choose File</button>
+            <span class="submissionAssetUploadState" aria-live="polite">No file selected</span>
+          </div>
+          <div class="submissionAssetSelectionRow" hidden>
+            <button
+              type="button"
+              class="submissionAssetSelectionPreview"
+              aria-label="Preview selected festival map file"
+            >
+              <span class="submissionAssetSelectionPreviewText">
+                <span class="submissionAssetSelectionPreviewLabel">Festival Map</span>
+                <span class="submissionAssetSelectionPreviewMeta">No file selected</span>
+              </span>
+              <span class="submissionAssetSelectionPreviewChevron" aria-hidden="true">></span>
+            </button>
+            <button
+              type="button"
+              class="submissionAssetSelectionClear"
+              aria-label="Remove selected festival map file"
+            >
+              X
+            </button>
+          </div>
+        </div>
+
+        <div class="settingsSectionCard">
+          <button type="button" class="settingsRow" id="showSuccessToast">
+            <span class="settingsRowLabel">Show Success Toast</span>
+          </button>
+          <button type="button" class="settingsRow" id="showErrorToast">
+            <span class="settingsRowLabel">Show Error Toast</span>
+          </button>
+          <button type="button" class="settingsRow" id="hideToast">
+            <span class="settingsRowLabel">Hide Toast</span>
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <p id="appToast" hidden aria-live="polite"></p>
+
+    <script type="module">
+      import {
+        createAppToastController,
+        createSubmissionAssetInput,
+        initializeSubmissionAssetInputs,
+      } from "/src/features/submission-ui.js";
+
+      const toastEl = document.getElementById("appToast");
+      const { hide, show } = createAppToastController(toastEl);
+      const mapInput = createSubmissionAssetInput(
+        "map",
+        document.getElementById("testAssetFile"),
+      );
+
+      initializeSubmissionAssetInputs([mapInput], show);
+
+      document.getElementById("showSuccessToast")?.addEventListener("click", () => {
+        show("Update sent for review.", "success", { durationMs: 300 });
+      });
+
+      document.getElementById("showErrorToast")?.addEventListener("click", () => {
+        show("Preview unavailable right now.", "error", { durationMs: 300 });
+      });
+
+      document.getElementById("hideToast")?.addEventListener("click", () => {
+        hide();
+      });
+
+      window.__submissionUiHarnessReady = true;
+    </script>
+  </body>
+</html>

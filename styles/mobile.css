@@ -337,18 +337,35 @@
     align-items: stretch;
   }
 
-  .submissionAssetGrid {
-    grid-template-columns: 1fr;
-  }
-
-  .submissionAssetCardFooter {
+  .reviewCardFooter {
     flex-direction: column;
     align-items: stretch;
+  }
+
+  .submissionAssetRow {
+    align-items: flex-start;
+  }
+
+  .submissionAssetRowMeta {
+    white-space: normal;
+  }
+
+  .submissionAssetSelectionRow {
+    align-items: flex-start;
+  }
+
+  .submissionAssetSelectionPreviewMeta {
+    white-space: normal;
   }
 
   .reviewActionRow {
     flex-direction: row;
     justify-content: flex-end;
+  }
+
+  .reviewActionRow--queue .reviewApproveBtn,
+  .reviewActionRow--queue .reviewRejectBtn {
+    width: 100%;
   }
 
   #aboutWeather,
