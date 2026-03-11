@@ -1324,12 +1324,13 @@ async function getCurrentAccessToken() {
   return String(session?.access_token ?? "").trim();
 }
 
-function buildFestivalEditPayload() {
+function buildFestivalEditPayload(options = {}) {
   return buildFestivalEditPayloadFromForm({
     fields: DETAIL_EDIT_FIELDS,
     originalValues: detailEditOriginalValues,
     selectedFestivalId: selectedFestival?.id,
     submissionNotes: $detailEditSubmissionNotes?.value,
+    ...options,
   });
 }
 
@@ -3060,17 +3061,20 @@ $detailEditForm?.addEventListener("submit", async (event) => {
   }
   if (!$detailEditForm.reportValidity()) return;
 
-  const { payload, error } = buildFestivalEditPayload();
-  if (error) {
-    setDetailEditStatus(error, "error");
-    return;
-  }
   const {
     uploads: assetUploads,
     error: assetValidationError,
   } = validateSubmissionAssetUploads(DETAIL_EDIT_ASSET_INPUTS);
   if (assetValidationError) {
     setDetailEditStatus(assetValidationError, "error");
+    return;
+  }
+  const { payload, error } = buildFestivalEditPayload({
+    allowEmptyChanges: assetUploads.length > 0,
+    hasAssetUploads: assetUploads.length > 0,
+  });
+  if (error) {
+    setDetailEditStatus(error, "error");
     return;
   }
 

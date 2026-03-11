@@ -60,6 +60,32 @@ describe("submission form payload builders", () => {
     expect(result.error).toMatch(/clearing the city is not supported/i);
   });
 
+  it("allows asset-only edit submissions when explicitly enabled", () => {
+    const result = buildFestivalEditPayload({
+      fields: [
+        createField({
+          key: "city",
+          label: "city",
+          readInputValue: () => "Austin",
+          serializeValue: () => "Austin",
+        }),
+      ],
+      originalValues: { city: "Austin" },
+      selectedFestivalId: 42,
+      submissionNotes: "Map update only",
+      allowEmptyChanges: true,
+      hasAssetUploads: true,
+    });
+
+    expect(result.error).toBeUndefined();
+    expect(result.payload).toEqual({
+      festivalId: 42,
+      proposedChanges: {},
+      submissionNotes: "Map update only",
+      hasAssetUploads: true,
+    });
+  });
+
   it("requires latitude and longitude together for new festivals", () => {
     const result = buildFestivalCreatePayload({
       fields: [

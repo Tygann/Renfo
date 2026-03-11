@@ -28,6 +28,13 @@ describe("festival submission sanitization", () => {
     expect(result.error).toMatch(/invalid value/i);
   });
 
+  it("allows empty proposed changes when an asset upload will accompany the edit", () => {
+    const result = sanitizeProposedChanges({}, { allowEmpty: true });
+
+    expect(result.error).toBeNull();
+    expect(result.value).toEqual({});
+  });
+
   it("requires latitude and longitude together for create submissions", () => {
     const result = sanitizeProposedFestivalForCreate({
       name: "Test Festival",

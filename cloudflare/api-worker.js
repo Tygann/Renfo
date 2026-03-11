@@ -1510,8 +1510,10 @@ async function handleFestivalEditSubmissionRequest(request, env, corsHeaders) {
     return jsonResponse(400, { error: "invalid_festival_id" }, corsHeaders);
   }
 
+  const hasAssetUploads = body.hasAssetUploads === true;
   const { value: proposedChanges, error: proposedChangesError } = sanitizeProposedChanges(
     body.proposedChanges,
+    { allowEmpty: hasAssetUploads },
   );
   if (proposedChangesError) {
     return jsonResponse(

@@ -283,13 +283,17 @@ function isExplicitClearableEditValue(key, value) {
   return typeof value === "string" && !value.trim();
 }
 
-function sanitizeProposedChanges(rawChanges) {
+function sanitizeProposedChanges(rawChanges, options = {}) {
+  const { allowEmpty = false } = options;
   if (!rawChanges || typeof rawChanges !== "object" || Array.isArray(rawChanges)) {
     return { value: null, error: "proposedChanges must be a JSON object." };
   }
 
   const entries = Object.entries(rawChanges);
   if (entries.length === 0) {
+    if (allowEmpty) {
+      return { value: {}, error: null };
+    }
     return { value: null, error: "At least one changed field is required." };
   }
 

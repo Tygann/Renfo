@@ -12,5 +12,6 @@ Run these files in order:
 8. `20260310_008_edit_submission_clearing_support.sql`
 9. `20260310_009_festival_asset_key_support.sql`
 10. `20260310_010_submission_asset_upload_support.sql`
+11. `20260311_011_edit_submission_asset_only_support.sql`
 
 These migrations are written to be idempotent (`if exists` / `if not exists`) for safer re-runs.

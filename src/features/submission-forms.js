@@ -265,6 +265,8 @@ function buildFestivalEditPayload({
   originalValues,
   selectedFestivalId,
   submissionNotes,
+  allowEmptyChanges = false,
+  hasAssetUploads = false,
 }) {
   const proposedChanges = {};
 
@@ -290,6 +292,16 @@ function buildFestivalEditPayload({
   }
 
   if (Object.keys(proposedChanges).length === 0) {
+    if (allowEmptyChanges) {
+      return {
+        payload: {
+          festivalId: Number(selectedFestivalId),
+          proposedChanges,
+          submissionNotes: normalizeEditTextareaValue(submissionNotes),
+          ...(hasAssetUploads ? { hasAssetUploads: true } : {}),
+        },
+      };
+    }
     return { error: "Change at least one field before submitting." };
   }
 
@@ -298,6 +310,7 @@ function buildFestivalEditPayload({
       festivalId: Number(selectedFestivalId),
       proposedChanges,
       submissionNotes: normalizeEditTextareaValue(submissionNotes),
+      ...(hasAssetUploads ? { hasAssetUploads: true } : {}),
     },
   };
 }
