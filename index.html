@@ -1193,11 +1193,16 @@
             </div>
 
             <div id="authSignedOutView">
-              <div id="authModeTabs" role="tablist" aria-label="Account form mode">
+              <div
+                id="authModeTabs"
+                class="segmentedControl"
+                role="tablist"
+                aria-label="Account form mode"
+              >
                 <button
                   id="authModeSignInBtn"
                   type="button"
-                  class="authModeTab is-active"
+                  class="segmentedControlOption is-active"
                   role="tab"
                   aria-selected="true"
                 >
@@ -1206,7 +1211,7 @@
                 <button
                   id="authModeSignUpBtn"
                   type="button"
-                  class="authModeTab"
+                  class="segmentedControlOption"
                   role="tab"
                   aria-selected="false"
                 >
@@ -1361,13 +1366,14 @@
             <p id="submissionsStatus" hidden></p>
             <div
               id="submissionsFilterTabs"
+              class="segmentedControl"
               role="tablist"
               aria-label="Submission status filter"
             >
               <button
                 id="submissionsFilterAllBtn"
                 type="button"
-                class="submissionsFilterTab is-active"
+                class="segmentedControlOption is-active"
                 role="tab"
                 aria-selected="true"
               >
@@ -1376,7 +1382,7 @@
               <button
                 id="submissionsFilterPendingBtn"
                 type="button"
-                class="submissionsFilterTab"
+                class="segmentedControlOption"
                 role="tab"
                 aria-selected="false"
               >
@@ -1385,7 +1391,7 @@
               <button
                 id="submissionsFilterApprovedBtn"
                 type="button"
-                class="submissionsFilterTab"
+                class="segmentedControlOption"
                 role="tab"
                 aria-selected="false"
               >
@@ -1394,7 +1400,7 @@
               <button
                 id="submissionsFilterRejectedBtn"
                 type="button"
-                class="submissionsFilterTab"
+                class="segmentedControlOption"
                 role="tab"
                 aria-selected="false"
               >
@@ -1933,6 +1939,31 @@
             </header>
 
             <p id="reviewStatus" hidden></p>
+            <div
+              id="reviewFilterTabs"
+              class="segmentedControl"
+              role="tablist"
+              aria-label="Review submission filter"
+            >
+              <button
+                id="reviewFilterPendingBtn"
+                type="button"
+                class="segmentedControlOption is-active"
+                role="tab"
+                aria-selected="true"
+              >
+                Pending
+              </button>
+              <button
+                id="reviewFilterAllBtn"
+                type="button"
+                class="segmentedControlOption"
+                role="tab"
+                aria-selected="false"
+              >
+                All
+              </button>
+            </div>
             <div id="reviewEmptyState" hidden>No submissions are awaiting review.</div>
             <div id="reviewList"></div>
           </section>

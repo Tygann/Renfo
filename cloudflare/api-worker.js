@@ -128,11 +128,7 @@ function buildFestivalSnapshotCacheControl() {
 
 function getFestivalSnapshotStore(env) {
   const store = env?.FESTIVAL_SNAPSHOT_KV;
-  if (
-    store &&
-    typeof store.get === "function" &&
-    typeof store.put === "function"
-  ) {
+  if (store && typeof store.get === "function" && typeof store.put === "function") {
     return store;
   }
   return null;
@@ -441,7 +437,9 @@ async function fetchUserFestivalEditSubmissions(
     { usePublicView: true },
   );
 
-  return submissions.map((submission) => formatSubmissionForUser(submission, festivalsById));
+  return submissions.map((submission) =>
+    formatSubmissionForUser(submission, festivalsById),
+  );
 }
 
 async function fetchAdminFestivalCreateSubmissions(env, status = "pending", limit = 50) {
@@ -626,18 +624,8 @@ async function updateSubmissionAssetUploads(
 ) {
   const patch = { asset_uploads: assetUploads };
   return submissionType === "create"
-    ? updateFestivalCreateSubmissionReview(
-        env,
-        submissionId,
-        patch,
-        expectedStatus,
-      )
-    : updateFestivalEditSubmissionReview(
-        env,
-        submissionId,
-        patch,
-        expectedStatus,
-      );
+    ? updateFestivalCreateSubmissionReview(env, submissionId, patch, expectedStatus)
+    : updateFestivalEditSubmissionReview(env, submissionId, patch, expectedStatus);
 }
 
 async function approveFestivalEditSubmission(
@@ -739,8 +727,7 @@ function mapReviewWorkflowErrorResponse(error, corsHeaders) {
       token: "submission_asset_bucket_config_missing",
       status: 500,
       error: "submission_asset_bucket_config_missing",
-      message:
-        "Submission asset buckets are not configured on the worker environment.",
+      message: "Submission asset buckets are not configured on the worker environment.",
     },
     {
       token: "submission_asset_missing:",
@@ -788,9 +775,11 @@ function getPendingSubmissionOwnerId(submission) {
 }
 
 function isPendingSubmission(submission) {
-  return String(submission?.status ?? "")
-    .trim()
-    .toLowerCase() === "pending";
+  return (
+    String(submission?.status ?? "")
+      .trim()
+      .toLowerCase() === "pending"
+  );
 }
 
 function getSubmissionAssetUploads(submission) {
@@ -798,10 +787,16 @@ function getSubmissionAssetUploads(submission) {
 }
 
 function getSubmissionAssetUpload(submission, assetType) {
-  return getSubmissionAssetUploads(submission)[normalizeSubmissionAssetType(assetType)] ?? null;
+  return (
+    getSubmissionAssetUploads(submission)[normalizeSubmissionAssetType(assetType)] ?? null
+  );
 }
 
-function buildSubmissionAssetUploadRecord(existingAsset, uploadedAsset, privateObjectKey) {
+function buildSubmissionAssetUploadRecord(
+  existingAsset,
+  uploadedAsset,
+  privateObjectKey,
+) {
   const now = new Date().toISOString();
   return {
     assetType: uploadedAsset.assetType,
@@ -821,11 +816,7 @@ function buildSubmissionAssetUploadRecord(existingAsset, uploadedAsset, privateO
 }
 
 function buildSubmissionAssetUploadsPatch(submission, assetType, assetRecord) {
-  return writeSubmissionAssetUpload(
-    submission?.asset_uploads,
-    assetType,
-    assetRecord,
-  );
+  return writeSubmissionAssetUpload(submission?.asset_uploads, assetType, assetRecord);
 }
 
 function buildSubmissionAssetStatusPatch(submission, nextStatus) {
@@ -843,7 +834,10 @@ function buildSubmissionAssetStatusPatch(submission, nextStatus) {
 
 function hasUploadedSubmissionAssets(submission) {
   return Object.values(getSubmissionAssetUploads(submission)).some(
-    (asset) => String(asset?.status ?? "").trim().toLowerCase() === "uploaded",
+    (asset) =>
+      String(asset?.status ?? "")
+        .trim()
+        .toLowerCase() === "uploaded",
   );
 }
 
@@ -852,8 +846,7 @@ function createBucketConfigErrorResponse(corsHeaders) {
     500,
     {
       error: "submission_asset_bucket_config_missing",
-      message:
-        "Submission asset buckets are not configured on the worker environment.",
+      message: "Submission asset buckets are not configured on the worker environment.",
     },
     corsHeaders,
   );
@@ -956,7 +949,9 @@ async function uploadSubmissionAssetToPrivateBucket(
 }
 
 function normalizedSubmissionIdForMetadata(submissionId) {
-  return String(submissionId ?? "").trim().toLowerCase();
+  return String(submissionId ?? "")
+    .trim()
+    .toLowerCase();
 }
 
 async function rollbackPromotedSubmissionAssets(env, promotedAssets) {
@@ -988,7 +983,8 @@ async function promoteSubmissionAssetsForApproval(
   }
 
   const submissionRecord =
-    submission ?? (await fetchSubmissionRecordForUpload(env, submissionType, submissionId));
+    submission ??
+    (await fetchSubmissionRecordForUpload(env, submissionType, submissionId));
   const rawAssets = Object.values(getSubmissionAssetUploads(submissionRecord));
   if (rawAssets.length === 0) {
     return { promotedAssets: [], assetKeyPatch: {} };
@@ -1437,21 +1433,15 @@ async function handleFestivalsRequest(request, env, corsHeaders, ctx) {
     const lastModified = getFestivalsLastModified(festivals);
     const etag = buildFestivalsEtag(festivals, lastModified);
     const snapshot = buildFestivalSnapshotPayload(festivals, { etag, lastModified });
-    const response = jsonResponse(
-      200,
-      festivals,
-      {},
-      cacheControl,
-      {
-        "Cache-Tag": FESTIVALS_CACHE_TAG,
-        ...buildFestivalFeedExtraHeaders({
-          dataState: "live",
-          dataSource: "supabase",
-          etag,
-          lastModified,
-        }),
-      },
-    );
+    const response = jsonResponse(200, festivals, {}, cacheControl, {
+      "Cache-Tag": FESTIVALS_CACHE_TAG,
+      ...buildFestivalFeedExtraHeaders({
+        dataState: "live",
+        dataSource: "supabase",
+        etag,
+        lastModified,
+      }),
+    });
 
     ctx.waitUntil(
       Promise.all([
@@ -1740,10 +1730,7 @@ async function handleSubmissionAssetUploadRequest(
       );
     }
 
-	    const existingAsset = getSubmissionAssetUpload(
-	      submission,
-	      uploaded.value.assetType,
-	    );
+    const existingAsset = getSubmissionAssetUpload(submission, uploaded.value.assetType);
 
     const privateObjectKey = await uploadSubmissionAssetToPrivateBucket(
       env,
@@ -1753,56 +1740,56 @@ async function handleSubmissionAssetUploadRequest(
     );
     uploadedPrivateObjectKey = privateObjectKey;
 
-	    const assetRecord = buildSubmissionAssetUploadRecord(
-	      existingAsset,
-	      uploaded.value,
-	      privateObjectKey,
-	    );
-	    const nextAssetUploads = buildSubmissionAssetUploadsPatch(
-	      submission,
-	      uploaded.value.assetType,
-	      assetRecord,
-	    );
+    const assetRecord = buildSubmissionAssetUploadRecord(
+      existingAsset,
+      uploaded.value,
+      privateObjectKey,
+    );
+    const nextAssetUploads = buildSubmissionAssetUploadsPatch(
+      submission,
+      uploaded.value.assetType,
+      assetRecord,
+    );
 
-	    const updatedSubmission = await updateSubmissionAssetUploads(
-	      env,
-	      submissionType,
-	      normalizedSubmissionId,
-	      nextAssetUploads,
-	      "pending",
-	    );
-	    if (!updatedSubmission) {
-	      if (uploadedPrivateObjectKey) {
-	        getSubmissionAssetsPrivateBucket(env)
-	          ?.delete(uploadedPrivateObjectKey)
-	          .catch((error) => {
-	            console.error("Failed to delete superseded submission asset upload.", error);
-	          });
-	      }
-	      return jsonResponse(409, { error: "submission_not_pending" }, corsHeaders);
-	    }
-	    assetRecordPersisted = true;
+    const updatedSubmission = await updateSubmissionAssetUploads(
+      env,
+      submissionType,
+      normalizedSubmissionId,
+      nextAssetUploads,
+      "pending",
+    );
+    if (!updatedSubmission) {
+      if (uploadedPrivateObjectKey) {
+        getSubmissionAssetsPrivateBucket(env)
+          ?.delete(uploadedPrivateObjectKey)
+          .catch((error) => {
+            console.error("Failed to delete superseded submission asset upload.", error);
+          });
+      }
+      return jsonResponse(409, { error: "submission_not_pending" }, corsHeaders);
+    }
+    assetRecordPersisted = true;
 
-	    if (
-	      existingAsset?.privateObjectKey &&
-	      existingAsset.privateObjectKey !== privateObjectKey
-	    ) {
-	      getSubmissionAssetsPrivateBucket(env)
-	        ?.delete(existingAsset.privateObjectKey)
-	        .catch((error) => {
-	          console.error("Failed to delete replaced submission asset.", error);
-	        });
-	    }
+    if (
+      existingAsset?.privateObjectKey &&
+      existingAsset.privateObjectKey !== privateObjectKey
+    ) {
+      getSubmissionAssetsPrivateBucket(env)
+        ?.delete(existingAsset.privateObjectKey)
+        .catch((error) => {
+          console.error("Failed to delete replaced submission asset.", error);
+        });
+    }
 
-	    return jsonResponse(
-	      existingAsset ? 200 : 201,
-	      formatSubmissionAssetForResponse(
-	        assetRecord,
-	        submissionType,
-	        normalizedSubmissionId,
-	      ),
-	      corsHeaders,
-	    );
+    return jsonResponse(
+      existingAsset ? 200 : 201,
+      formatSubmissionAssetForResponse(
+        assetRecord,
+        submissionType,
+        normalizedSubmissionId,
+      ),
+      corsHeaders,
+    );
   } catch (error) {
     if (
       uploadedPrivateObjectKey &&
@@ -1812,7 +1799,10 @@ async function handleSubmissionAssetUploadRequest(
       getSubmissionAssetsPrivateBucket(env)
         .delete(uploadedPrivateObjectKey)
         .catch((deleteError) => {
-          console.error("Failed to delete orphaned submission asset upload.", deleteError);
+          console.error(
+            "Failed to delete orphaned submission asset upload.",
+            deleteError,
+          );
         });
     }
     const message = String(error?.message ?? "Unknown error.");
@@ -1847,45 +1837,43 @@ async function handleSubmissionAssetContentRequest(
     const auth = await requireAuthenticatedUser(request, env, corsHeaders);
     if (auth.errorResponse) return auth.errorResponse;
 
-	    const normalizedSubmissionId = normalizeSubmissionId(submissionId);
-	    const normalizedAssetType = normalizeSubmissionAssetType(assetType);
-	    if (!normalizedSubmissionId || !normalizedAssetType) {
-	      return jsonResponse(400, { error: "invalid_submission_asset_path" }, corsHeaders);
-	    }
+    const normalizedSubmissionId = normalizeSubmissionId(submissionId);
+    const normalizedAssetType = normalizeSubmissionAssetType(assetType);
+    if (!normalizedSubmissionId || !normalizedAssetType) {
+      return jsonResponse(400, { error: "invalid_submission_asset_path" }, corsHeaders);
+    }
 
-	    const submission = await fetchSubmissionRecordForUpload(
-	      env,
-	      submissionType,
-	      normalizedSubmissionId,
-	    );
-	    if (!submission) {
-	      return jsonResponse(404, { error: "submission_not_found" }, corsHeaders);
-	    }
+    const submission = await fetchSubmissionRecordForUpload(
+      env,
+      submissionType,
+      normalizedSubmissionId,
+    );
+    if (!submission) {
+      return jsonResponse(404, { error: "submission_not_found" }, corsHeaders);
+    }
 
-	    const asset = getSubmissionAssetUpload(submission, normalizedAssetType);
-	    if (!asset) {
-	      return jsonResponse(404, { error: "submission_asset_not_found" }, corsHeaders);
-	    }
+    const asset = getSubmissionAssetUpload(submission, normalizedAssetType);
+    if (!asset) {
+      return jsonResponse(404, { error: "submission_asset_not_found" }, corsHeaders);
+    }
 
-	    const authorized = await authorizeSubmissionAssetViewer(
-	      env,
-	      submission,
-	      auth.user.id,
-	    );
-	    if (!authorized) {
-	      return jsonResponse(403, { error: "submission_asset_forbidden" }, corsHeaders);
-	    }
+    const authorized = await authorizeSubmissionAssetViewer(
+      env,
+      submission,
+      auth.user.id,
+    );
+    if (!authorized) {
+      return jsonResponse(403, { error: "submission_asset_forbidden" }, corsHeaders);
+    }
 
     const isPromoted = String(asset.status ?? "").toLowerCase() === "promoted";
-	    const bucket = isPromoted
-	      ? getFestivalAssetsPublicBucket(env)
-	      : getSubmissionAssetsPrivateBucket(env);
-	    const objectKey = isPromoted
-	      ? asset.publishedObjectKey
-	      : asset.privateObjectKey;
-	    if (!bucket || !objectKey) {
-	      return createBucketConfigErrorResponse(corsHeaders);
-	    }
+    const bucket = isPromoted
+      ? getFestivalAssetsPublicBucket(env)
+      : getSubmissionAssetsPrivateBucket(env);
+    const objectKey = isPromoted ? asset.publishedObjectKey : asset.privateObjectKey;
+    if (!bucket || !objectKey) {
+      return createBucketConfigErrorResponse(corsHeaders);
+    }
 
     const object = await bucket.get(objectKey);
     if (!object) {
@@ -1893,13 +1881,13 @@ async function handleSubmissionAssetContentRequest(
     }
 
     return new Response(object.body, {
-	      status: 200,
-	      headers: {
-	        ...corsHeaders,
-	        "Content-Type": asset.contentType || "application/octet-stream",
-	        "Cache-Control": PRIVATE_SUBMISSION_ASSET_CACHE_CONTROL,
-	      },
-	    });
+      status: 200,
+      headers: {
+        ...corsHeaders,
+        "Content-Type": asset.contentType || "application/octet-stream",
+        "Cache-Control": PRIVATE_SUBMISSION_ASSET_CACHE_CONTROL,
+      },
+    });
   } catch (error) {
     return jsonResponse(
       500,
@@ -2057,7 +2045,12 @@ async function handleAdminFestivalEditsListRequest(request, env, corsHeaders) {
       .trim()
       .toLowerCase();
     const allowedStatuses = new Set(["pending", "approved", "rejected", "withdrawn"]);
-    const status = allowedStatuses.has(requestedStatus) ? requestedStatus : "pending";
+    const status =
+      requestedStatus === "all"
+        ? ""
+        : allowedStatuses.has(requestedStatus)
+          ? requestedStatus
+          : "pending";
     const rawLimit = Number(url.searchParams.get("limit") ?? "50");
     const limit = Number.isFinite(rawLimit)
       ? Math.max(1, Math.min(100, Math.floor(rawLimit)))
@@ -2095,7 +2088,12 @@ async function handleAdminFestivalCreatesListRequest(request, env, corsHeaders) 
       .trim()
       .toLowerCase();
     const allowedStatuses = new Set(["pending", "approved", "rejected", "withdrawn"]);
-    const status = allowedStatuses.has(requestedStatus) ? requestedStatus : "pending";
+    const status =
+      requestedStatus === "all"
+        ? ""
+        : allowedStatuses.has(requestedStatus)
+          ? requestedStatus
+          : "pending";
     const rawLimit = Number(url.searchParams.get("limit") ?? "50");
     const limit = Number.isFinite(rawLimit)
       ? Math.max(1, Math.min(100, Math.floor(rawLimit)))
@@ -2159,36 +2157,36 @@ async function handleAdminFestivalEditReviewRequest(
       return jsonResponse(409, { error: "submission_not_pending" }, corsHeaders);
     }
 
-	    if (normalizedDecision === "reject") {
-	      const rejectedSubmission = await updateFestivalEditSubmissionReview(
-	        env,
-	        normalizedSubmissionId,
-	        {
-	          asset_uploads: buildSubmissionAssetStatusPatch(submission, "rejected"),
-	          status: "rejected",
-	          review_notes: reviewNotes,
-	          reviewed_by: reviewer.user.id,
-	          reviewed_at: new Date().toISOString(),
-	        },
-	        "pending",
-	      );
-	      if (!rejectedSubmission) {
-	        return jsonResponse(409, { error: "submission_not_pending" }, corsHeaders);
-	      }
-	      return jsonResponse(
-	        200,
-	        { decision: "rejected", submission: rejectedSubmission },
-	        corsHeaders,
-	      );
+    if (normalizedDecision === "reject") {
+      const rejectedSubmission = await updateFestivalEditSubmissionReview(
+        env,
+        normalizedSubmissionId,
+        {
+          asset_uploads: buildSubmissionAssetStatusPatch(submission, "rejected"),
+          status: "rejected",
+          review_notes: reviewNotes,
+          reviewed_by: reviewer.user.id,
+          reviewed_at: new Date().toISOString(),
+        },
+        "pending",
+      );
+      if (!rejectedSubmission) {
+        return jsonResponse(409, { error: "submission_not_pending" }, corsHeaders);
+      }
+      return jsonResponse(
+        200,
+        { decision: "rejected", submission: rejectedSubmission },
+        corsHeaders,
+      );
     }
 
-	    const promotionResult = await promoteSubmissionAssetsForApproval(
-	      env,
-	      "edit",
-	      normalizedSubmissionId,
-	      submission.festival_id,
-	      submission,
-	    );
+    const promotionResult = await promoteSubmissionAssetsForApproval(
+      env,
+      "edit",
+      normalizedSubmissionId,
+      submission.festival_id,
+      submission,
+    );
     promotedAssets = promotionResult.promotedAssets;
     const assetKeyPatch = promotionResult.assetKeyPatch;
 
@@ -2202,13 +2200,13 @@ async function handleAdminFestivalEditReviewRequest(
     );
     approvedSubmission = approvalResult?.submission ?? approvalResult ?? null;
 
-	    await finalizePromotedSubmissionAssets(
-	      env,
-	      "edit",
-	      submission,
-	      promotedAssets,
-	      submission.festival_id,
-	    ).catch((error) => {
+    await finalizePromotedSubmissionAssets(
+      env,
+      "edit",
+      submission,
+      promotedAssets,
+      submission.festival_id,
+    ).catch((error) => {
       console.error("Failed to finalize promoted edit submission assets.", error);
     });
 
@@ -2281,39 +2279,39 @@ async function handleAdminFestivalCreateReviewRequest(
       return jsonResponse(409, { error: "submission_not_pending" }, corsHeaders);
     }
 
-	    if (normalizedDecision === "reject") {
-	      const rejectedSubmission = await updateFestivalCreateSubmissionReview(
-	        env,
-	        normalizedSubmissionId,
-	        {
-	          asset_uploads: buildSubmissionAssetStatusPatch(submission, "rejected"),
-	          status: "rejected",
-	          review_notes: reviewNotes,
-	          reviewed_by: reviewer.user.id,
-	          reviewed_at: new Date().toISOString(),
-	        },
-	        "pending",
-	      );
-	      if (!rejectedSubmission) {
-	        return jsonResponse(409, { error: "submission_not_pending" }, corsHeaders);
-	      }
-	      return jsonResponse(
-	        200,
-	        { decision: "rejected", submission: rejectedSubmission },
-	        corsHeaders,
-	      );
-	    }
+    if (normalizedDecision === "reject") {
+      const rejectedSubmission = await updateFestivalCreateSubmissionReview(
+        env,
+        normalizedSubmissionId,
+        {
+          asset_uploads: buildSubmissionAssetStatusPatch(submission, "rejected"),
+          status: "rejected",
+          review_notes: reviewNotes,
+          reviewed_by: reviewer.user.id,
+          reviewed_at: new Date().toISOString(),
+        },
+        "pending",
+      );
+      if (!rejectedSubmission) {
+        return jsonResponse(409, { error: "submission_not_pending" }, corsHeaders);
+      }
+      return jsonResponse(
+        200,
+        { decision: "rejected", submission: rejectedSubmission },
+        corsHeaders,
+      );
+    }
 
-	    const reservedFestivalId = hasUploadedSubmissionAssets(submission)
-	      ? await reserveNextFestivalId(env)
-	      : null;
-	    const promotionResult = await promoteSubmissionAssetsForApproval(
-	      env,
-	      "create",
-	      normalizedSubmissionId,
-	      reservedFestivalId,
-	      submission,
-	    );
+    const reservedFestivalId = hasUploadedSubmissionAssets(submission)
+      ? await reserveNextFestivalId(env)
+      : null;
+    const promotionResult = await promoteSubmissionAssetsForApproval(
+      env,
+      "create",
+      normalizedSubmissionId,
+      reservedFestivalId,
+      submission,
+    );
     promotedAssets = promotionResult.promotedAssets;
     const assetKeyPatch = promotionResult.assetKeyPatch;
 
@@ -2330,13 +2328,13 @@ async function handleAdminFestivalCreateReviewRequest(
     approvedSubmission = approvalResult?.submission ?? approvalResult ?? null;
     createdFestival = approvalResult?.festival ?? null;
 
-	    await finalizePromotedSubmissionAssets(
-	      env,
-	      "create",
-	      submission,
-	      promotedAssets,
-	      createdFestival?.id ?? reservedFestivalId,
-	    ).catch((error) => {
+    await finalizePromotedSubmissionAssets(
+      env,
+      "create",
+      submission,
+      promotedAssets,
+      createdFestival?.id ?? reservedFestivalId,
+    ).catch((error) => {
       console.error("Failed to finalize promoted create submission assets.", error);
     });
 

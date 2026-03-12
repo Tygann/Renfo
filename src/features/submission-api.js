@@ -39,17 +39,14 @@ async function requestAuthenticated(options) {
   const response = await fetch(url, {
     method,
     headers,
-    body:
-      body === undefined
-        ? undefined
-        : isFormData
-          ? body
-          : JSON.stringify(body),
+    body: body === undefined ? undefined : isFormData ? body : JSON.stringify(body),
   });
 
   if (!response.ok) {
     const { parsed } = await parseJsonResponse(response);
-    throw new Error(String(parsed?.message ?? parsed?.error ?? `${errorMessage} ${response.status}.`));
+    throw new Error(
+      String(parsed?.message ?? parsed?.error ?? `${errorMessage} ${response.status}.`),
+    );
   }
 
   if (responseType === "blob") {
@@ -75,22 +72,22 @@ function buildStatusQuery(status = "") {
   return query.toString();
 }
 
-async function fetchAdminFestivalEdits(getAccessToken) {
+async function fetchAdminFestivalEdits(getAccessToken, status = "pending") {
   const parsed = await requestAuthenticatedJson({
     getAccessToken,
     missingTokenMessage: "Sign in again before reviewing edit submissions.",
-    url: "/api/admin/festival-edits?status=pending",
+    url: `/api/admin/festival-edits?${buildStatusQuery(status)}`,
     errorMessage: "Review request failed with status",
   });
 
   return Array.isArray(parsed) ? parsed : [];
 }
 
-async function fetchAdminFestivalCreates(getAccessToken) {
+async function fetchAdminFestivalCreates(getAccessToken, status = "pending") {
   const parsed = await requestAuthenticatedJson({
     getAccessToken,
     missingTokenMessage: "Sign in again before reviewing create submissions.",
-    url: "/api/admin/festival-creates?status=pending",
+    url: `/api/admin/festival-creates?${buildStatusQuery(status)}`,
     errorMessage: "Review request failed with status",
   });
 

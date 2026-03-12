@@ -33,6 +33,10 @@
     scroll-snap-type: none;
   }
 
+  #mobileSheetHost.is-search-focused {
+    scroll-snap-type: none;
+  }
+
   #mobileSheetHost::-webkit-scrollbar {
     display: none;
   }
@@ -303,8 +307,15 @@
     margin-top: 16px;
   }
 
-  #submissionsFilterTabs {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .segmentedControl {
+    gap: 3px;
+    padding: 4px;
+  }
+
+  .segmentedControlOption {
+    min-height: 40px;
+    padding: 0 8px;
+    font-size: 13px;
   }
 
   .authField input {
@@ -327,33 +338,30 @@
     align-items: flex-start;
   }
 
-  .sectionDataRow {
-    grid-template-columns: 1fr;
-    gap: 6px;
-    min-height: 56px;
-    padding: 13px 14px;
-  }
-
-  .sectionDataValue {
+  .submissionCardHeaderMeta .submissionCardMetaNote {
+    align-items: flex-start;
     text-align: left;
   }
 
+  .submissionCard {
+    gap: 16px;
+  }
+
+  .fieldRow,
+  .detailEditRow,
+  .sectionDataRow {
+    --field-row-min-height: 54px;
+    --field-row-padding: 0 14px;
+  }
+
   .submissionCardFooter {
-    flex-direction: column;
-    align-items: stretch;
+    flex-direction: row;
+    align-items: center;
   }
 
   .reviewCardFooter {
     flex-direction: column;
     align-items: stretch;
-  }
-
-  .submissionAssetRow {
-    align-items: flex-start;
-  }
-
-  .submissionAssetRowMeta {
-    white-space: normal;
   }
 
   .submissionAssetSelectionRow {
@@ -451,11 +459,6 @@
     --toolbar-button-height: 42px;
     --toolbar-button-padding: 0 14px;
     --toolbar-button-font-size: 14px;
-  }
-
-  .detailEditRow {
-    min-height: 54px;
-    padding: 0 14px;
   }
 
   .detailEditRowLabel {

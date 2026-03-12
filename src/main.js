@@ -665,6 +665,8 @@ const $reviewRefreshBtn = document.getElementById("reviewRefreshBtn");
 const $reviewStatus = document.getElementById("reviewStatus");
 const $reviewEmptyState = document.getElementById("reviewEmptyState");
 const $reviewList = document.getElementById("reviewList");
+const $reviewFilterPendingBtn = document.getElementById("reviewFilterPendingBtn");
+const $reviewFilterAllBtn = document.getElementById("reviewFilterAllBtn");
 
 // Shared UI/runtime state.
 let selectedFestivalId = null;
@@ -708,6 +710,7 @@ let reviewBusy = false;
 let reviewPendingSubmissionsCache = [];
 let reviewPendingSubmissionsRequest = null;
 let reviewPendingCountSyncedAt = 0;
+let reviewFilter = "pending";
 let settingsRoute = "settings";
 let pendingPostAuthRoute = "";
 let themePreference = "system";
@@ -1469,6 +1472,8 @@ function getSubmissionsFilterLabel(filterValue = submissionsFilter) {
 function setReviewBusy(nextBusy) {
   reviewBusy = Boolean(nextBusy);
   $reviewRefreshBtn?.toggleAttribute("disabled", reviewBusy);
+  $reviewFilterPendingBtn?.toggleAttribute("disabled", reviewBusy);
+  $reviewFilterAllBtn?.toggleAttribute("disabled", reviewBusy);
   const actionButtons = $reviewList?.querySelectorAll(
     ".reviewApproveBtn, .reviewRejectBtn, textarea",
   );
@@ -1516,14 +1521,10 @@ async function fetchPendingReviewSubmissions(options = {}) {
     fetchAdminFestivalCreates(),
   ])
     .then(([editSubmissions, createSubmissions]) => {
-      const submissions = [...editSubmissions, ...createSubmissions].sort((a, b) => {
-        const aTime = Date.parse(String(a?.createdAt ?? ""));
-        const bTime = Date.parse(String(b?.createdAt ?? ""));
-        if (!Number.isFinite(aTime) && !Number.isFinite(bTime)) return 0;
-        if (!Number.isFinite(aTime)) return 1;
-        if (!Number.isFinite(bTime)) return -1;
-        return aTime - bTime;
-      });
+      const submissions = sortReviewSubmissionsByCreatedAt([
+        ...editSubmissions,
+        ...createSubmissions,
+      ]);
 
       reviewPendingSubmissionsCache = submissions;
       reviewPendingCountSyncedAt = Date.now();
@@ -1537,6 +1538,50 @@ async function fetchPendingReviewSubmissions(options = {}) {
   return reviewPendingSubmissionsRequest;
 }
 
+function normalizeReviewFilter(value) {
+  return value === "all" ? "all" : "pending";
+}
+
+function sortReviewSubmissionsByCreatedAt(submissions) {
+  return [...submissions].sort((a, b) => {
+    const aTime = Date.parse(String(a?.createdAt ?? ""));
+    const bTime = Date.parse(String(b?.createdAt ?? ""));
+    if (!Number.isFinite(aTime) && !Number.isFinite(bTime)) return 0;
+    if (!Number.isFinite(aTime)) return 1;
+    if (!Number.isFinite(bTime)) return -1;
+    return aTime - bTime;
+  });
+}
+
+function syncReviewFilterUi() {
+  const filters = [
+    [$reviewFilterPendingBtn, "pending"],
+    [$reviewFilterAllBtn, "all"],
+  ];
+
+  for (const [button, value] of filters) {
+    if (!button) continue;
+    const isActive = reviewFilter === value;
+    button.classList.toggle("is-active", isActive);
+    button.setAttribute("aria-selected", isActive ? "true" : "false");
+  }
+}
+
+async function fetchReviewSubmissions(filter = reviewFilter, options = {}) {
+  const normalizedFilter = normalizeReviewFilter(filter);
+  const { force = false } = options;
+
+  if (normalizedFilter === "pending") {
+    return fetchPendingReviewSubmissions({ force });
+  }
+
+  const [editSubmissions, createSubmissions] = await Promise.all([
+    fetchAdminFestivalEdits("all"),
+    fetchAdminFestivalCreates("all"),
+  ]);
+  return sortReviewSubmissionsByCreatedAt([...editSubmissions, ...createSubmissions]);
+}
+
 async function refreshAuthProfile() {
   if (!isAuthConfigured() || !authSession?.user) {
     authProfile = null;
@@ -1546,12 +1591,12 @@ async function refreshAuthProfile() {
   authProfile = await getCurrentProfile();
 }
 
-async function fetchAdminFestivalEdits() {
-  return fetchAdminFestivalEditsRequest(getCurrentAccessToken);
+async function fetchAdminFestivalEdits(status = "pending") {
+  return fetchAdminFestivalEditsRequest(getCurrentAccessToken, status);
 }
 
-async function fetchAdminFestivalCreates() {
-  return fetchAdminFestivalCreatesRequest(getCurrentAccessToken);
+async function fetchAdminFestivalCreates(status = "pending") {
+  return fetchAdminFestivalCreatesRequest(getCurrentAccessToken, status);
 }
 
 async function fetchUserFestivalEdits(status = "") {
@@ -1584,6 +1629,225 @@ function getSubmissionAssetIconMarkup(assetType) {
   if (assetType === "camp") return getLucideIconMarkup("tent");
   if (assetType === "map") return getLucideIconMarkup("map");
   return getLucideIconMarkup("image");
+}
+
+const SUBMISSION_CARD_SECTION_DEFINITIONS = [
+  {
+    id: "festival",
+    title: "Festival",
+    kind: "fields",
+    fields: ["name", "abbreviation"],
+  },
+  {
+    id: "contact",
+    title: "Contact",
+    kind: "fields",
+    fields: ["phone", "email", "website"],
+  },
+  {
+    id: "details",
+    title: "Details",
+    kind: "fields",
+    fields: [
+      "dateBegin",
+      "dateEnd",
+      "timeBegin",
+      "timeEnd",
+      "attendance",
+      "established",
+      "status",
+      "discontinued",
+      "latitude",
+      "longitude",
+    ],
+  },
+  {
+    id: "address",
+    title: "Address",
+    kind: "fields",
+    fields: ["address", "city", "state", "zip"],
+  },
+  {
+    id: "resources",
+    title: "Resources",
+    kind: "fields",
+    fields: ["tickets", "lostAndFound", "placeId"],
+  },
+  {
+    id: "social",
+    title: "Social",
+    kind: "fields",
+    fields: ["facebook", "instagram", "x", "youtube"],
+  },
+  {
+    id: "about",
+    title: "About",
+    kind: "content",
+    fields: ["description"],
+  },
+];
+
+const SUBMISSION_CARD_SECTION_BY_FIELD = new Map(
+  SUBMISSION_CARD_SECTION_DEFINITIONS.flatMap((section) =>
+    section.fields.map((fieldName) => [fieldName, section.id]),
+  ),
+);
+
+function formatSubmissionCardFieldLabel(fieldName) {
+  const labels = {
+    name: "Name",
+    abbreviation: "Abbreviation",
+    dateBegin: "Start Date",
+    dateEnd: "End Date",
+    timeBegin: "Start Time",
+    timeEnd: "End Time",
+    attendance: "Attendance",
+    established: "Established",
+    discontinued: "Discontinued",
+    address: "Street",
+    city: "City",
+    state: "State",
+    zip: "ZIP",
+    tickets: "Tickets",
+    lostAndFound: "Lost & Found",
+    placeId: "Apple Place ID",
+    latitude: "Latitude",
+    longitude: "Longitude",
+  };
+
+  return labels[fieldName] ?? formatReviewFieldLabel(fieldName);
+}
+
+function getSubmissionCardSections(proposedChanges) {
+  const sections = SUBMISSION_CARD_SECTION_DEFINITIONS.map((section) => ({
+    ...section,
+    entries: [],
+  }));
+  const sectionMap = new Map(sections.map((section) => [section.id, section]));
+  const additionalSection = {
+    id: "additional",
+    title: "Additional Details",
+    kind: "fields",
+    entries: [],
+  };
+
+  for (const [fieldName, value] of getOrderedReviewEntries(proposedChanges)) {
+    const sectionId = SUBMISSION_CARD_SECTION_BY_FIELD.get(fieldName);
+    if (!sectionId) {
+      additionalSection.entries.push([fieldName, value]);
+      continue;
+    }
+    sectionMap.get(sectionId)?.entries.push([fieldName, value]);
+  }
+
+  return [
+    ...sections.filter((section) => section.entries.length > 0),
+    ...(additionalSection.entries.length ? [additionalSection] : []),
+  ];
+}
+
+function buildSubmissionFieldSectionMarkup(title, entries) {
+  if (!Array.isArray(entries) || entries.length === 0) return "";
+
+  const rowsMarkup = entries
+    .map(
+      ([fieldName, value]) => `
+        <div class="reviewField fieldRow fieldRow--static">
+          <span class="reviewFieldLabel fieldRowLabel">${escapeHtml(formatSubmissionCardFieldLabel(fieldName))}</span>
+          <p class="reviewFieldValue fieldRowValue">${escapeHtml(formatReviewFieldValue(value))}</p>
+        </div>
+      `,
+    )
+    .join("");
+
+  return `
+    <section class="detailEditSection submissionCardSection">
+      <p class="panelSectionTitle detailEditSectionTitle">${escapeHtml(title)}</p>
+      <section class="panelSurface detailCard detailEditSectionCard sectionList">
+        ${rowsMarkup}
+      </section>
+    </section>
+  `;
+}
+
+function buildSubmissionContentSectionMarkup(title, text, extraClass = "") {
+  const normalizedText = String(text ?? "").trim();
+  if (!normalizedText) return "";
+
+  const className = ["detailEditSection", "submissionCardSection", extraClass]
+    .filter(Boolean)
+    .join(" ");
+
+  return `
+    <section class="${className}">
+      <p class="panelSectionTitle detailEditSectionTitle">${escapeHtml(title)}</p>
+      <section class="panelSurface detailCard sectionContent">
+        <p class="sectionContentText submissionCardTextBody">${escapeHtml(normalizedText)}</p>
+      </section>
+    </section>
+  `;
+}
+
+function formatSubmissionAssetPreviewKind(asset) {
+  const contentType = String(asset?.contentType ?? "")
+    .trim()
+    .toLowerCase();
+  if (contentType === "image/png") return "PNG";
+  if (contentType === "image/jpeg") return "JPG";
+  if (contentType === "image/webp") return "WEBP";
+
+  const filename = String(asset?.originalFilename ?? "")
+    .trim()
+    .toLowerCase();
+  const extensionMatch = filename.match(/\.([a-z0-9]+)$/);
+  if (!extensionMatch) return "";
+
+  const normalizedExtension = extensionMatch[1];
+  if (normalizedExtension === "jpeg") return "JPG";
+  return normalizedExtension.toUpperCase();
+}
+
+function formatSubmissionAssetPreviewMeta(asset) {
+  const parts = [
+    formatSubmissionAssetStatusLabel(asset?.status),
+    formatSubmissionAssetBytes(asset?.byteSize),
+    formatSubmissionAssetPreviewKind(asset),
+  ].filter(Boolean);
+
+  return parts.join(" - ") || "Preview";
+}
+
+function buildSubmissionAssetSectionMarkup(submission) {
+  const assets = Array.isArray(submission?.assets) ? submission.assets : [];
+  if (!assets.length) return "";
+
+  const rowsMarkup = assets
+    .map((asset, index) => {
+      const assetLabel = getSubmissionAssetLabel(asset?.assetType);
+      const assetMeta = formatSubmissionAssetPreviewMeta(asset);
+
+      return `
+        <button
+          type="button"
+          class="submissionAssetRow fieldRow fieldRow--static fieldRowButton"
+          data-asset-index="${escapeHtml(String(index))}"
+          aria-label="Open ${escapeHtml(assetLabel)}"
+        >
+          <span class="fieldRowLabel">${escapeHtml(assetLabel)}</span>
+          <span class="submissionAssetRowMeta fieldRowValue">${escapeHtml(assetMeta)}</span>
+        </button>
+      `;
+    })
+    .join("");
+
+  return `
+    <section class="detailEditSection submissionCardSection">
+      <p class="panelSectionTitle detailEditSectionTitle">Assets</p>
+      <section class="panelSurface detailCard detailEditSectionCard sectionList">
+        ${rowsMarkup}
+      </section>
+    </section>
+    `;
 }
 
 function buildSubmissionAssetsMarkup(submission) {
@@ -1717,14 +1981,19 @@ function renderReviewList(submissions) {
       submission?.submitter?.email ||
       submission?.submittedBy ||
       "Unknown reviewer";
+    const submissionStatus = String(submission?.status ?? "")
+      .trim()
+      .toLowerCase();
+    const statusLabel = formatSubmissionStatusLabel(submissionStatus);
+    const isPendingReview = submissionStatus === "pending";
     const hasRequestedChanges = Boolean(getOrderedReviewEntries(proposedChanges).length);
 
     const changesMarkup = getOrderedReviewEntries(proposedChanges)
       .map(
         ([fieldName, value]) => `
-          <div class="reviewField sectionDataRow">
-            <span class="reviewFieldLabel sectionDataKey">${escapeHtml(formatReviewFieldLabel(fieldName))}</span>
-            <p class="reviewFieldValue sectionDataValue">${escapeHtml(formatReviewFieldValue(value))}</p>
+          <div class="reviewField fieldRow fieldRow--static">
+            <span class="reviewFieldLabel fieldRowLabel">${escapeHtml(formatReviewFieldLabel(fieldName))}</span>
+            <p class="reviewFieldValue fieldRowValue">${escapeHtml(formatReviewFieldValue(value))}</p>
           </div>
         `,
       )
@@ -1763,20 +2032,45 @@ function renderReviewList(submissions) {
           `
           : ""
       }
-      <div class="reviewCardActions reviewCardActions--queue">
-        <textarea
-          aria-label="Review notes for ${escapeHtml(festivalName)}"
-          maxlength="2000"
-          placeholder="Add a note for the submitter (optional)"
-        ></textarea>
-        <div class="reviewCardFooter">
-          <p class="reviewCardSubmittedBy">Submitted by ${escapeHtml(submitterLabel)}</p>
-          <div class="reviewActionRow reviewActionRow--queue">
-          <button type="button" class="reviewRejectBtn">Reject</button>
-          <button type="button" class="reviewApproveBtn">Approve</button>
-          </div>
-        </div>
-      </div>
+      ${
+        submission?.reviewNotes && !isPendingReview
+          ? `
+            <div class="reviewCardNotes reviewCardNotes--reviewer">
+              <span class="reviewCardNotesLabel">Review Notes</span>
+              <p class="reviewCardNotesText">${escapeHtml(submission.reviewNotes)}</p>
+            </div>
+          `
+          : ""
+      }
+      ${
+        isPendingReview
+          ? `
+            <div class="reviewCardActions reviewCardActions--queue">
+              <textarea
+                aria-label="Review notes for ${escapeHtml(festivalName)}"
+                maxlength="2000"
+                placeholder="Add a note for the submitter (optional)"
+              ></textarea>
+              <div class="reviewCardFooter">
+                <p class="reviewCardSubmittedBy">Submitted by ${escapeHtml(submitterLabel)}</p>
+                <div class="reviewActionRow reviewActionRow--queue">
+                <button type="button" class="reviewRejectBtn">Reject</button>
+                <button type="button" class="reviewApproveBtn">Approve</button>
+                </div>
+              </div>
+            </div>
+          `
+          : `
+            <div class="submissionCardFooter">
+              <p class="reviewCardSubmittedBy">${escapeHtml(
+                `Submitted by ${submitterLabel}${submission?.reviewedAt ? ` - Reviewed ${formatReviewTimestamp(submission.reviewedAt)}` : ""}`,
+              )}</p>
+              <span class="submissionStatusBadge" data-status="${escapeHtml(
+                submissionStatus,
+              )}">${escapeHtml(statusLabel)}</span>
+            </div>
+          `
+      }
     `;
 
     const notesField = card.querySelector("textarea");
@@ -1840,6 +2134,8 @@ function renderReviewList(submissions) {
     $reviewList.appendChild(card);
     bindSubmissionAssetRows(card, submission);
   }
+
+  refreshLucideIcons();
 }
 
 function renderSubmissionsList(submissions) {
@@ -1866,82 +2162,50 @@ function renderSubmissionsList(submissions) {
       submissionType === "create"
         ? proposedChanges.name || submission?.festival?.name || "Proposed festival"
         : submission?.festival?.name || "Unknown festival";
-    const locationParts =
-      submissionType === "create"
-        ? [proposedChanges.city, proposedChanges.state].filter(Boolean)
-        : [submission?.festival?.city, submission?.festival?.state].filter(Boolean);
-    const hasRequestedChanges = Boolean(getOrderedReviewEntries(proposedChanges).length);
-    const changesMarkup = getOrderedReviewEntries(proposedChanges)
-      .map(
-        ([fieldName, value]) => `
-          <div class="reviewField sectionDataRow">
-            <span class="reviewFieldLabel sectionDataKey">${escapeHtml(formatReviewFieldLabel(fieldName))}</span>
-            <p class="reviewFieldValue sectionDataValue">${escapeHtml(formatReviewFieldValue(value))}</p>
-          </div>
-        `,
+    const changeSections = getSubmissionCardSections(proposedChanges);
+    const statusLabel = formatSubmissionStatusLabel(submission?.status);
+    const submittedMeta = formatReviewTimestamp(submission?.createdAt);
+    const sectionMarkup = changeSections
+      .map((section) =>
+        section.kind === "content"
+          ? buildSubmissionContentSectionMarkup(
+              section.title,
+              formatReviewFieldValue(section.entries[0]?.[1]),
+            )
+          : buildSubmissionFieldSectionMarkup(section.title, section.entries),
       )
       .join("");
-    const statusLabel = formatSubmissionStatusLabel(submission?.status);
-    const reviewMeta =
-      submission?.status === "approved" || submission?.status === "rejected"
-        ? formatReviewTimestamp(submission?.reviewedAt)
-        : "Awaiting review";
 
     card.innerHTML = `
-      <div class="reviewCardHeader submissionCardHeader">
-        <div>
+      <div class="reviewCardHeader reviewCardHeader--queue submissionCardHeader">
+        <div class="submissionCardIntro">
           <p class="reviewCardTitle">${escapeHtml(festivalName)}</p>
-          <p class="reviewCardMeta">${escapeHtml(locationParts.join(", ") || "Location unavailable")}</p>
         </div>
         <div class="submissionCardHeaderMeta">
-          <span class="submissionStatusBadge submissionStatusBadge--kind">${escapeHtml(typeLabel)}</span>
-          <p class="reviewCardTimestamp">${escapeHtml(formatReviewTimestamp(submission?.createdAt))}</p>
+          <p class="submissionCardMetaNote">${escapeHtml(submittedMeta)}</p>
         </div>
       </div>
-      ${
-        hasRequestedChanges
-          ? `
-            <section class="reviewSection">
-              <div class="reviewSectionHeader panelSectionHeader">
-                <span class="reviewSectionTitle panelSectionHeading">Requested Changes</span>
-              </div>
-              <div class="reviewChanges panelSurface sectionList">${changesMarkup}</div>
-            </section>
-          `
-          : ""
-      }
-      ${buildSubmissionAssetsMarkup(submission)}
-      ${
-        submission?.submissionNotes
-          ? `
-            <div class="reviewCardNotes">
-              <span class="reviewCardNotesLabel">Your Notes</span>
-              <p class="reviewCardNotesText">${escapeHtml(submission.submissionNotes)}</p>
-            </div>
-          `
-          : ""
-      }
-      ${
-        submission?.reviewNotes
-          ? `
-            <div class="reviewCardNotes reviewCardNotes--reviewer">
-              <span class="reviewCardNotesLabel">Reviewer Notes</span>
-              <p class="reviewCardNotesText">${escapeHtml(submission.reviewNotes)}</p>
-            </div>
-          `
-          : ""
-      }
+      ${sectionMarkup}
+      ${buildSubmissionAssetSectionMarkup(submission)}
+      ${buildSubmissionContentSectionMarkup("Your Notes", submission?.submissionNotes)}
+      ${buildSubmissionContentSectionMarkup(
+        "Reviewer Notes",
+        submission?.reviewNotes,
+        "submissionCardSection--reviewer-notes",
+      )}
       <div class="submissionCardFooter">
-        <p class="reviewCardSubmittedBy">Status Updated: ${escapeHtml(reviewMeta)}</p>
-        <p class="submissionStatusBadge" data-status="${escapeHtml(
+        <span class="submissionStatusBadge submissionStatusBadge--kind">${escapeHtml(typeLabel)}</span>
+        <span class="submissionStatusBadge" data-status="${escapeHtml(
           String(submission?.status ?? "").toLowerCase(),
-        )}">${escapeHtml(statusLabel)}</p>
+        )}">${escapeHtml(statusLabel)}</span>
       </div>
     `;
 
     $submissionsList.appendChild(card);
     bindSubmissionAssetRows(card, submission);
   }
+
+  refreshLucideIcons();
 }
 
 async function loadUserSubmissions() {
@@ -2049,23 +2313,52 @@ async function setSubmissionsFilter(nextFilter) {
   await loadUserSubmissions();
 }
 
+async function setReviewFilter(nextFilter) {
+  const normalized = normalizeReviewFilter(nextFilter);
+  if (reviewFilter === normalized && $reviewList?.childElementCount) {
+    syncReviewFilterUi();
+    return;
+  }
+
+  reviewFilter = normalized;
+  syncReviewFilterUi();
+  await loadReviewQueue();
+}
+
 async function loadReviewQueue() {
   if (!$reviewList || !$reviewEmptyState) return;
 
   setReviewBusy(true);
+  syncReviewFilterUi();
+  $reviewEmptyState.textContent =
+    reviewFilter === "all"
+      ? "No review submissions yet."
+      : "No submissions are awaiting review.";
   if (!$reviewList.childElementCount) {
-    setReviewStatus("Loading submissions awaiting review...", "default");
+    setReviewStatus(
+      reviewFilter === "all"
+        ? "Loading review submissions..."
+        : "Loading submissions awaiting review...",
+      "default",
+    );
   }
 
   try {
-    const submissions = await fetchPendingReviewSubmissions({ force: true });
+    const submissions = await fetchReviewSubmissions(reviewFilter, { force: true });
     renderReviewList(submissions);
     setReviewStatus(
-      submissions.length > 0
-        ? `${submissions.length} submission${submissions.length === 1 ? "" : "s"} awaiting review.`
-        : "",
+      reviewFilter === "all"
+        ? submissions.length > 0
+          ? `${submissions.length} review submission${submissions.length === 1 ? "" : "s"}.`
+          : ""
+        : submissions.length > 0
+          ? `${submissions.length} submission${submissions.length === 1 ? "" : "s"} awaiting review.`
+          : "",
       "default",
     );
+    if (reviewFilter === "all") {
+      void fetchPendingReviewSubmissions({ force: true }).catch(() => {});
+    }
   } catch (error) {
     renderReviewList([]);
     setReviewStatus(
@@ -2080,6 +2373,7 @@ async function loadReviewQueue() {
 function openReviewView() {
   if (!isReviewerRole(authProfile?.role)) return;
   setSettingsRoute("review");
+  syncReviewFilterUi();
   loadReviewQueue().catch((error) => {
     setReviewStatus(String(error?.message ?? "Unable to load review queue."), "error");
   });
@@ -2622,9 +2916,50 @@ function getAdjacentMobileSheetState(state, direction) {
   return MOBILE_SHEET_STATES[nextIndex];
 }
 
+function shouldLockMobileSheetFull() {
+  return (
+    isMobileViewport() &&
+    document.activeElement === $search &&
+    !document.body.classList.contains("mobile-detail-open")
+  );
+}
+
+function syncMobileSearchFocusState() {
+  if (!$mobileSheetHost) return;
+  const searchFocused = shouldLockMobileSheetFull();
+  $mobileSheetHost.classList.toggle("is-search-focused", searchFocused);
+  if (!searchFocused) return;
+  setMobileSheetState("full", { animate: false });
+  requestAnimationFrame(() => {
+    if (shouldLockMobileSheetFull()) {
+      setMobileSheetState("full", { animate: false });
+    }
+  });
+}
+
 function syncMobileSheetFromHostScroll() {
   if (!isMobileViewport()) return;
   const metrics = getMobileSheetMetrics();
+  if (shouldLockMobileSheetFull()) {
+    if (
+      $mobileSheetHost &&
+      Math.abs(getCurrentMobileSheetScrollTop() - metrics.full) > 1
+    ) {
+      $mobileSheetHost.scrollTop = metrics.full;
+    }
+    const stateChanged = mobileSheetState !== "full";
+    $sidebar.style.setProperty(
+      "--mobile-sheet-visible-height",
+      `${metrics.fullVisible}px`,
+    );
+    mobileSheetState = "full";
+    syncMobileSheetMetaVisibility();
+
+    if (stateChanged && typeof syncMapChromeForViewport === "function") {
+      syncMapChromeForViewport();
+    }
+    return;
+  }
   const clamped = Math.min(
     Math.max(getCurrentMobileSheetScrollTop(), metrics.peek),
     metrics.full,
@@ -2742,6 +3077,7 @@ function syncMobileModeClasses() {
     document.body.classList.remove("mobile-sheet-peek");
     stopMobileSheetAnimation();
     $mobileSheetHost?.classList.remove("is-dragging");
+    $mobileSheetHost?.classList.remove("is-search-focused");
     $sidebar.style.removeProperty("--mobile-sheet-visible-height");
     document.documentElement.style.removeProperty("--mobile-sheet-peek-visible");
     document.documentElement.style.removeProperty("--mobile-sheet-mid-visible");
@@ -2753,7 +3089,8 @@ function syncMobileModeClasses() {
     if (typeof syncMapChromeForViewport === "function") syncMapChromeForViewport();
     return;
   }
-  setMobileSheetState(mobileSheetState, { animate: false });
+  const nextState = shouldLockMobileSheetFull() ? "full" : mobileSheetState;
+  setMobileSheetState(nextState, { animate: false });
   if (!$optionsMenu.hidden) {
     syncOptionsMenuDirection();
     positionOptionsMenu();
@@ -2927,6 +3264,14 @@ $detailOptionsEditBtn?.addEventListener("click", async () => {
 $reviewRefreshBtn?.addEventListener("click", async () => {
   if (reviewBusy) return;
   await loadReviewQueue();
+});
+$reviewFilterPendingBtn?.addEventListener("click", async () => {
+  if (reviewBusy) return;
+  await setReviewFilter("pending");
+});
+$reviewFilterAllBtn?.addEventListener("click", async () => {
+  if (reviewBusy) return;
+  await setReviewFilter("all");
 });
 $submissionsRefreshBtn?.addEventListener("click", async () => {
   if (submissionsBusy) return;
@@ -4915,7 +5260,8 @@ async function main() {
     const { items, groupMode } = getFilteredAndSorted();
     renderListGrouped(items, groupMode, focusFestival);
     if (isMobileViewport()) {
-      setMobileSheetState(mobileSheetState, { animate: false });
+      const nextState = shouldLockMobileSheetFull() ? "full" : mobileSheetState;
+      setMobileSheetState(nextState, { animate: false });
     }
   }
   rerenderFestivalList = rerender;
@@ -4944,6 +5290,12 @@ async function main() {
   $search.addEventListener("input", () => {
     updateSearchClearVisibility();
     scheduleSearchRerender();
+  });
+  $search.addEventListener("focus", () => {
+    syncMobileSearchFocusState();
+  });
+  $search.addEventListener("blur", () => {
+    syncMobileSearchFocusState();
   });
   $group.addEventListener("change", () => {
     writeStoredSetting(SETTINGS_STORAGE_KEYS.group, $group.value);
