@@ -957,197 +957,201 @@
               </button>
             </header>
 
-            <button
-              id="settingsProfileBtn"
-              type="button"
-              class="settingsProfileCard"
-              aria-label="Open account"
-            >
-              <span
-                class="settingsProfileAvatar"
-                data-avatar-host="settings"
-                aria-hidden="true"
+            <div class="settingsPageBody">
+              <button
+                id="settingsProfileBtn"
+                type="button"
+                class="settingsProfileCard"
+                aria-label="Open account"
               >
-                <span class="avatarInitial" hidden></span>
-                <i class="avatarIcon" data-lucide="user-round"></i>
-              </span>
-              <span class="settingsProfileCopy">
-                <span id="settingsProfileName">Guest</span>
-                <span id="settingsProfileSubtitle">Sign in</span>
-              </span>
-              <span class="settingsChevron" aria-hidden="true">
-                <i data-lucide="chevron-right"></i>
-              </span>
-            </button>
-
-            <section id="settingsContributeSection" class="settingsSection" hidden>
-              <p class="panelSectionTitle settingsSectionTitle">Contribute</p>
-              <div class="panelSurface settingsGroup sectionList">
-                <button
-                  id="settingsSubmissionsOpenBtn"
-                  type="button"
-                  class="settingsRow panelNavRow sectionRow"
-                  aria-label="Open my submissions"
+                <span
+                  class="settingsProfileAvatar"
+                  data-avatar-host="settings"
+                  aria-hidden="true"
                 >
-                  <span
-                    class="settingsRowIcon panelNavRowIcon sectionRowIcon"
-                    aria-hidden="true"
+                  <span class="avatarInitial" hidden></span>
+                  <i class="avatarIcon" data-lucide="user-round"></i>
+                </span>
+                <span class="settingsProfileCopy">
+                  <span id="settingsProfileName">Guest</span>
+                  <span id="settingsProfileSubtitle">Sign in</span>
+                </span>
+                <span class="settingsChevron" aria-hidden="true">
+                  <i data-lucide="chevron-right"></i>
+                </span>
+              </button>
+
+              <section id="settingsContributeSection" class="settingsSection" hidden>
+                <p class="panelSectionTitle settingsSectionTitle">Contribute</p>
+                <div class="panelSurface settingsGroup sectionList">
+                  <button
+                    id="settingsSubmissionsOpenBtn"
+                    type="button"
+                    class="settingsRow panelNavRow sectionRow"
+                    aria-label="Open my submissions"
                   >
-                    <i data-lucide="inbox"></i>
-                  </span>
-                  <span class="settingsRowCopy panelNavRowCopy sectionRowBody">
                     <span
-                      id="settingsSubmissionsLabel"
-                      class="settingsRowLabel panelNavRowLabel sectionRowTitle"
-                      >My Submissions</span
+                      class="settingsRowIcon panelNavRowIcon sectionRowIcon"
+                      aria-hidden="true"
                     >
-                  </span>
-                  <span
-                    class="settingsChevron panelNavRowTrailing sectionRowTrailing"
-                    aria-hidden="true"
-                  >
-                    <i data-lucide="chevron-right"></i>
-                  </span>
-                </button>
-                <button
-                  id="settingsNewFestivalOpenBtn"
-                  type="button"
-                  class="settingsRow panelNavRow sectionRow"
-                  aria-label="Add new festival"
-                >
-                  <span
-                    class="settingsRowIcon panelNavRowIcon sectionRowIcon"
-                    aria-hidden="true"
-                  >
-                    <i data-lucide="plus"></i>
-                  </span>
-                  <span class="settingsRowCopy panelNavRowCopy sectionRowBody">
+                      <i data-lucide="inbox"></i>
+                    </span>
+                    <span class="settingsRowCopy panelNavRowCopy sectionRowBody">
+                      <span
+                        id="settingsSubmissionsLabel"
+                        class="settingsRowLabel panelNavRowLabel sectionRowTitle"
+                        >My Submissions</span
+                      >
+                    </span>
                     <span
-                      id="settingsNewFestivalLabel"
-                      class="settingsRowLabel panelNavRowLabel sectionRowTitle"
-                      >Add New Festival</span
+                      class="settingsChevron panelNavRowTrailing sectionRowTrailing"
+                      aria-hidden="true"
                     >
-                  </span>
-                  <span
-                    class="settingsChevron panelNavRowTrailing sectionRowTrailing"
-                    aria-hidden="true"
+                      <i data-lucide="chevron-right"></i>
+                    </span>
+                  </button>
+                  <button
+                    id="settingsNewFestivalOpenBtn"
+                    type="button"
+                    class="settingsRow panelNavRow sectionRow"
+                    aria-label="Add new festival"
                   >
-                    <i data-lucide="chevron-right"></i>
-                  </span>
-                </button>
-              </div>
-            </section>
+                    <span
+                      class="settingsRowIcon panelNavRowIcon sectionRowIcon"
+                      aria-hidden="true"
+                    >
+                      <i data-lucide="plus"></i>
+                    </span>
+                    <span class="settingsRowCopy panelNavRowCopy sectionRowBody">
+                      <span
+                        id="settingsNewFestivalLabel"
+                        class="settingsRowLabel panelNavRowLabel sectionRowTitle"
+                        >Add New Festival</span
+                      >
+                    </span>
+                    <span
+                      class="settingsChevron panelNavRowTrailing sectionRowTrailing"
+                      aria-hidden="true"
+                    >
+                      <i data-lucide="chevron-right"></i>
+                    </span>
+                  </button>
+                </div>
+              </section>
 
-            <section id="settingsReviewSection" class="settingsSection" hidden>
-              <p class="panelSectionTitle settingsSectionTitle">Moderation</p>
-              <div class="panelSurface settingsGroup sectionList">
-                <button
-                  id="settingsReviewOpenBtn"
-                  type="button"
-                  class="settingsRow panelNavRow sectionRow"
-                  aria-label="Review submissions"
-                >
-                  <span
-                    class="settingsRowIcon panelNavRowIcon sectionRowIcon"
-                    aria-hidden="true"
+              <section id="settingsReviewSection" class="settingsSection" hidden>
+                <p class="panelSectionTitle settingsSectionTitle">Moderation</p>
+                <div class="panelSurface settingsGroup sectionList">
+                  <button
+                    id="settingsReviewOpenBtn"
+                    type="button"
+                    class="settingsRow panelNavRow sectionRow"
+                    aria-label="Review submissions"
                   >
-                    <i data-lucide="shield-check"></i>
-                  </span>
-                  <span class="settingsRowCopy panelNavRowCopy sectionRowBody">
-                    <span class="settingsRowLabel panelNavRowLabel sectionRowTitle"
-                      >Review Submissions</span
+                    <span
+                      class="settingsRowIcon panelNavRowIcon sectionRowIcon"
+                      aria-hidden="true"
                     >
-                  </span>
-                  <span id="settingsReviewPendingCount" class="settingsRowCount">0</span>
-                  <span
-                    class="settingsChevron panelNavRowTrailing sectionRowTrailing"
-                    aria-hidden="true"
-                  >
-                    <i data-lucide="chevron-right"></i>
-                  </span>
-                </button>
-              </div>
-            </section>
+                      <i data-lucide="shield-check"></i>
+                    </span>
+                    <span class="settingsRowCopy panelNavRowCopy sectionRowBody">
+                      <span class="settingsRowLabel panelNavRowLabel sectionRowTitle"
+                        >Review Submissions</span
+                      >
+                    </span>
+                    <span id="settingsReviewPendingCount" class="settingsRowCount"
+                      >0</span
+                    >
+                    <span
+                      class="settingsChevron panelNavRowTrailing sectionRowTrailing"
+                      aria-hidden="true"
+                    >
+                      <i data-lucide="chevron-right"></i>
+                    </span>
+                  </button>
+                </div>
+              </section>
 
-            <section class="settingsSection">
-              <p class="panelSectionTitle settingsSectionTitle">General</p>
-              <div class="panelSurface settingsGroup sectionList">
-                <label
-                  id="settingsThemeRow"
-                  class="settingsRow panelNavRow sectionRow settingsRow--select"
-                  for="themeSelect"
-                >
-                  <span
-                    class="settingsRowIcon panelNavRowIcon sectionRowIcon"
-                    aria-hidden="true"
+              <section class="settingsSection">
+                <p class="panelSectionTitle settingsSectionTitle">General</p>
+                <div class="panelSurface settingsGroup sectionList">
+                  <label
+                    id="settingsThemeRow"
+                    class="settingsRow panelNavRow sectionRow settingsRow--select"
+                    for="themeSelect"
                   >
-                    <i data-lucide="palette"></i>
-                  </span>
-                  <span class="settingsRowCopy panelNavRowCopy sectionRowBody">
-                    <span class="settingsRowLabel panelNavRowLabel sectionRowTitle"
-                      >Theme</span
+                    <span
+                      class="settingsRowIcon panelNavRowIcon sectionRowIcon"
+                      aria-hidden="true"
                     >
-                  </span>
-                  <span class="settingsSelectWrap">
-                    <select id="themeSelect" aria-label="App theme">
-                      <option value="system">System</option>
-                      <option value="light">Light</option>
-                      <option value="dark">Dark</option>
-                    </select>
-                  </span>
-                </label>
-                <a
-                  id="settingsSupportBtn"
-                  href="mailto:support@renfo.app"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="settingsRow panelNavRow sectionRow"
-                  aria-label="Contact support by email"
-                >
-                  <span
-                    class="settingsRowIcon panelNavRowIcon sectionRowIcon"
-                    aria-hidden="true"
+                      <i data-lucide="palette"></i>
+                    </span>
+                    <span class="settingsRowCopy panelNavRowCopy sectionRowBody">
+                      <span class="settingsRowLabel panelNavRowLabel sectionRowTitle"
+                        >Theme</span
+                      >
+                    </span>
+                    <span class="settingsSelectWrap">
+                      <select id="themeSelect" aria-label="App theme">
+                        <option value="system">System</option>
+                        <option value="light">Light</option>
+                        <option value="dark">Dark</option>
+                      </select>
+                    </span>
+                  </label>
+                  <a
+                    id="settingsSupportBtn"
+                    href="mailto:support@renfo.app"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="settingsRow panelNavRow sectionRow"
+                    aria-label="Contact support by email"
                   >
-                    <i data-lucide="message-square-more"></i>
-                  </span>
-                  <span class="settingsRowCopy panelNavRowCopy sectionRowBody">
-                    <span class="settingsRowLabel panelNavRowLabel sectionRowTitle"
-                      >Contact Support</span
+                    <span
+                      class="settingsRowIcon panelNavRowIcon sectionRowIcon"
+                      aria-hidden="true"
                     >
-                  </span>
-                  <span
-                    class="settingsChevron panelNavRowTrailing sectionRowTrailing"
-                    aria-hidden="true"
-                  >
-                    <i data-lucide="arrow-up-right"></i>
-                  </span>
-                </a>
-                <button
-                  id="settingsAboutBtn"
-                  type="button"
-                  class="settingsRow panelNavRow sectionRow"
-                  aria-label="Open about"
-                >
-                  <span
-                    class="settingsRowIcon panelNavRowIcon sectionRowIcon"
-                    aria-hidden="true"
-                  >
-                    <i data-lucide="info"></i>
-                  </span>
-                  <span class="settingsRowCopy panelNavRowCopy sectionRowBody">
-                    <span class="settingsRowLabel panelNavRowLabel sectionRowTitle"
-                      >About</span
+                      <i data-lucide="message-square-more"></i>
+                    </span>
+                    <span class="settingsRowCopy panelNavRowCopy sectionRowBody">
+                      <span class="settingsRowLabel panelNavRowLabel sectionRowTitle"
+                        >Contact Support</span
+                      >
+                    </span>
+                    <span
+                      class="settingsChevron panelNavRowTrailing sectionRowTrailing"
+                      aria-hidden="true"
                     >
-                  </span>
-                  <span
-                    class="settingsChevron panelNavRowTrailing sectionRowTrailing"
-                    aria-hidden="true"
+                      <i data-lucide="arrow-up-right"></i>
+                    </span>
+                  </a>
+                  <button
+                    id="settingsAboutBtn"
+                    type="button"
+                    class="settingsRow panelNavRow sectionRow"
+                    aria-label="Open about"
                   >
-                    <i data-lucide="chevron-right"></i>
-                  </span>
-                </button>
-              </div>
-            </section>
+                    <span
+                      class="settingsRowIcon panelNavRowIcon sectionRowIcon"
+                      aria-hidden="true"
+                    >
+                      <i data-lucide="info"></i>
+                    </span>
+                    <span class="settingsRowCopy panelNavRowCopy sectionRowBody">
+                      <span class="settingsRowLabel panelNavRowLabel sectionRowTitle"
+                        >About</span
+                      >
+                    </span>
+                    <span
+                      class="settingsChevron panelNavRowTrailing sectionRowTrailing"
+                      aria-hidden="true"
+                    >
+                      <i data-lucide="chevron-right"></i>
+                    </span>
+                  </button>
+                </div>
+              </section>
+            </div>
           </section>
 
           <section
@@ -1177,112 +1181,114 @@
               </button>
             </header>
 
-            <div id="authAccountHero">
-              <p id="authUserRole" hidden></p>
-              <span
-                class="settingsProfileAvatar settingsProfileAvatar--hero"
-                data-avatar-host="hero"
-                aria-hidden="true"
-              >
-                <span class="avatarInitial" hidden></span>
-                <i class="avatarIcon" data-lucide="user-round"></i>
-              </span>
-              <p id="authHeroName">Guest</p>
-              <p id="authUserEmail" hidden></p>
-              <p id="authHeroSubtitle" hidden></p>
-            </div>
-
-            <div id="authSignedOutView">
-              <div
-                id="authModeTabs"
-                class="segmentedControl"
-                role="tablist"
-                aria-label="Account form mode"
-              >
-                <button
-                  id="authModeSignInBtn"
-                  type="button"
-                  class="segmentedControlOption is-active"
-                  role="tab"
-                  aria-selected="true"
+            <div class="settingsPageBody">
+              <div id="authAccountHero">
+                <p id="authUserRole" hidden></p>
+                <span
+                  class="settingsProfileAvatar settingsProfileAvatar--hero"
+                  data-avatar-host="hero"
+                  aria-hidden="true"
                 >
-                  Sign In
-                </button>
-                <button
-                  id="authModeSignUpBtn"
-                  type="button"
-                  class="segmentedControlOption"
-                  role="tab"
-                  aria-selected="false"
-                >
-                  Create Account
-                </button>
+                  <span class="avatarInitial" hidden></span>
+                  <i class="avatarIcon" data-lucide="user-round"></i>
+                </span>
+                <p id="authHeroName">Guest</p>
+                <p id="authUserEmail" hidden></p>
+                <p id="authHeroSubtitle" hidden></p>
               </div>
 
-              <form id="authForm">
-                <div id="authDisplayNameRow" class="authField" hidden>
-                  <label for="authDisplayName">Username</label>
-                  <input
-                    id="authDisplayName"
-                    name="displayName"
-                    type="text"
-                    autocomplete="nickname"
-                    maxlength="60"
-                  />
+              <div id="authSignedOutView">
+                <div
+                  id="authModeTabs"
+                  class="segmentedControl"
+                  role="tablist"
+                  aria-label="Account form mode"
+                >
+                  <button
+                    id="authModeSignInBtn"
+                    type="button"
+                    class="segmentedControlOption is-active"
+                    role="tab"
+                    aria-selected="true"
+                  >
+                    Sign In
+                  </button>
+                  <button
+                    id="authModeSignUpBtn"
+                    type="button"
+                    class="segmentedControlOption"
+                    role="tab"
+                    aria-selected="false"
+                  >
+                    Create Account
+                  </button>
                 </div>
 
-                <div class="authField">
-                  <label for="authEmail">Email</label>
-                  <input
-                    id="authEmail"
-                    name="email"
-                    type="email"
-                    autocomplete="email"
-                    required
-                  />
-                </div>
+                <form id="authForm">
+                  <div id="authDisplayNameRow" class="authField" hidden>
+                    <label for="authDisplayName">Username</label>
+                    <input
+                      id="authDisplayName"
+                      name="displayName"
+                      type="text"
+                      autocomplete="nickname"
+                      maxlength="60"
+                    />
+                  </div>
 
-                <div class="authField">
-                  <label for="authPassword">Password</label>
-                  <input
-                    id="authPassword"
-                    name="password"
-                    type="password"
-                    autocomplete="current-password"
-                    minlength="8"
-                    required
-                  />
-                </div>
+                  <div class="authField">
+                    <label for="authEmail">Email</label>
+                    <input
+                      id="authEmail"
+                      name="email"
+                      type="email"
+                      autocomplete="email"
+                      required
+                    />
+                  </div>
 
-                <button id="authSubmitBtn" type="submit">Sign In</button>
-              </form>
+                  <div class="authField">
+                    <label for="authPassword">Password</label>
+                    <input
+                      id="authPassword"
+                      name="password"
+                      type="password"
+                      autocomplete="current-password"
+                      minlength="8"
+                      required
+                    />
+                  </div>
 
-              <p id="authHelperText" hidden></p>
-            </div>
+                  <button id="authSubmitBtn" type="submit">Sign In</button>
+                </form>
 
-            <div id="authSignedInView" hidden>
-              <form id="authAccountEditForm" hidden>
-                <div class="authField">
-                  <label for="authAccountUsername">Username</label>
-                  <input
-                    id="authAccountUsername"
-                    name="username"
-                    type="text"
-                    autocomplete="nickname"
-                    maxlength="60"
-                    required
-                  />
-                </div>
-
-                <button id="authAccountSaveBtn" type="submit">Save</button>
-              </form>
-
-              <div id="authAccountActions" class="accountActionGroup">
-                <button id="authSignOutBtn" type="button">Sign Out</button>
+                <p id="authHelperText" hidden></p>
               </div>
-            </div>
 
-            <p id="authStatus" hidden></p>
+              <div id="authSignedInView" hidden>
+                <form id="authAccountEditForm" hidden>
+                  <div class="authField">
+                    <label for="authAccountUsername">Username</label>
+                    <input
+                      id="authAccountUsername"
+                      name="username"
+                      type="text"
+                      autocomplete="nickname"
+                      maxlength="60"
+                      required
+                    />
+                  </div>
+
+                  <button id="authAccountSaveBtn" type="submit">Save</button>
+                </form>
+
+                <div id="authAccountActions" class="accountActionGroup">
+                  <button id="authSignOutBtn" type="button">Sign Out</button>
+                </div>
+              </div>
+
+              <p id="authStatus" hidden></p>
+            </div>
           </section>
 
           <section
@@ -1305,34 +1311,36 @@
               <span class="settingsHeaderSpacer" aria-hidden="true"></span>
             </header>
 
-            <div id="aboutBrand">
-              <img
-                id="aboutBrandLogo"
-                src="/assets/images/renfo-logo.png"
-                alt=""
-                aria-hidden="true"
-              />
-              <p id="aboutBrandName">Renfo</p>
+            <div class="settingsPageBody">
+              <div id="aboutBrand">
+                <img
+                  id="aboutBrandLogo"
+                  src="/assets/images/renfo-logo.png"
+                  alt=""
+                  aria-hidden="true"
+                />
+                <p id="aboutBrandName">Renfo</p>
+              </div>
+
+              <p id="aboutDescription">
+                Renfo is your ultimate companion for exploring the enchanting world of
+                Renaissance Festivals, designed by a passionate fair goer just like
+                yourself.
+              </p>
+
+              <p id="aboutWeather">
+                Weather powered by:
+                <a
+                  href="https://weatherkit.apple.com/legal-attribution.html"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  >Apple Weather</a
+                >
+              </p>
+              <p id="aboutLegal">
+                &copy; <span class="siteYear"></span> Renfo. All rights reserved.
+              </p>
             </div>
-
-            <p id="aboutDescription">
-              Renfo is your ultimate companion for exploring the enchanting world of
-              Renaissance Festivals, designed by a passionate fair goer just like
-              yourself.
-            </p>
-
-            <p id="aboutWeather">
-              Weather powered by:
-              <a
-                href="https://weatherkit.apple.com/legal-attribution.html"
-                target="_blank"
-                rel="noopener noreferrer"
-                >Apple Weather</a
-              >
-            </p>
-            <p id="aboutLegal">
-              &copy; <span class="siteYear"></span> Renfo. All rights reserved.
-            </p>
           </section>
 
           <section
@@ -1363,52 +1371,54 @@
               </button>
             </header>
 
-            <p id="submissionsStatus" hidden></p>
-            <div
-              id="submissionsFilterTabs"
-              class="segmentedControl"
-              role="tablist"
-              aria-label="Submission status filter"
-            >
-              <button
-                id="submissionsFilterAllBtn"
-                type="button"
-                class="segmentedControlOption is-active"
-                role="tab"
-                aria-selected="true"
+            <div class="settingsPageBody">
+              <p id="submissionsStatus" hidden></p>
+              <div
+                id="submissionsFilterTabs"
+                class="segmentedControl"
+                role="tablist"
+                aria-label="Submission status filter"
               >
-                All
-              </button>
-              <button
-                id="submissionsFilterPendingBtn"
-                type="button"
-                class="segmentedControlOption"
-                role="tab"
-                aria-selected="false"
-              >
-                Pending
-              </button>
-              <button
-                id="submissionsFilterApprovedBtn"
-                type="button"
-                class="segmentedControlOption"
-                role="tab"
-                aria-selected="false"
-              >
-                Approved
-              </button>
-              <button
-                id="submissionsFilterRejectedBtn"
-                type="button"
-                class="segmentedControlOption"
-                role="tab"
-                aria-selected="false"
-              >
-                Rejected
-              </button>
+                <button
+                  id="submissionsFilterAllBtn"
+                  type="button"
+                  class="segmentedControlOption is-active"
+                  role="tab"
+                  aria-selected="true"
+                >
+                  All
+                </button>
+                <button
+                  id="submissionsFilterPendingBtn"
+                  type="button"
+                  class="segmentedControlOption"
+                  role="tab"
+                  aria-selected="false"
+                >
+                  Pending
+                </button>
+                <button
+                  id="submissionsFilterApprovedBtn"
+                  type="button"
+                  class="segmentedControlOption"
+                  role="tab"
+                  aria-selected="false"
+                >
+                  Approved
+                </button>
+                <button
+                  id="submissionsFilterRejectedBtn"
+                  type="button"
+                  class="segmentedControlOption"
+                  role="tab"
+                  aria-selected="false"
+                >
+                  Rejected
+                </button>
+              </div>
+              <div id="submissionsEmptyState" hidden>No submissions yet.</div>
+              <div id="submissionsList"></div>
             </div>
-            <div id="submissionsEmptyState" hidden>No submissions yet.</div>
-            <div id="submissionsList"></div>
           </section>
 
           <section
@@ -1433,483 +1443,487 @@
               <span class="settingsHeaderSpacer" aria-hidden="true"></span>
             </header>
 
-            <form
-              id="newFestivalForm"
-              class="detailEditPanel detailEditPanel--newFestival"
-            >
-              <p class="detailEditIntro">
-                Submit a new festival for moderator review. Provide links or place details
-                so reviewers can verify quickly.
-              </p>
-
-              <div class="detailEditSection">
-                <p class="panelSectionTitle detailEditSectionTitle">Festival</p>
-                <section class="panelSurface detailCard detailEditSectionCard">
-                  <label class="detailEditRow" for="newFestivalName">
-                    <span class="detailEditRowLabel">Name</span>
-                    <input
-                      id="newFestivalName"
-                      name="name"
-                      type="text"
-                      maxlength="200"
-                      required
-                    />
-                  </label>
-                </section>
-              </div>
-
-              <div class="detailEditSection">
-                <p class="panelSectionTitle detailEditSectionTitle">Address</p>
-                <section class="panelSurface detailCard detailEditSectionCard">
-                  <label class="detailEditRow" for="newFestivalAddress">
-                    <span class="detailEditRowLabel">Street</span>
-                    <input
-                      id="newFestivalAddress"
-                      name="address"
-                      type="text"
-                      maxlength="220"
-                      required
-                    />
-                  </label>
-                  <label class="detailEditRow" for="newFestivalCity">
-                    <span class="detailEditRowLabel">City</span>
-                    <input
-                      id="newFestivalCity"
-                      name="city"
-                      type="text"
-                      maxlength="120"
-                      required
-                    />
-                  </label>
-                  <label class="detailEditRow" for="newFestivalState">
-                    <span class="detailEditRowLabel">State</span>
-                    <input
-                      id="newFestivalState"
-                      name="state"
-                      type="text"
-                      maxlength="2"
-                      minlength="2"
-                      required
-                    />
-                  </label>
-                  <label class="detailEditRow" for="newFestivalZip">
-                    <span class="detailEditRowLabel">ZIP</span>
-                    <input
-                      id="newFestivalZip"
-                      name="zip"
-                      type="text"
-                      maxlength="12"
-                      required
-                    />
-                  </label>
-                </section>
-              </div>
-
-              <div class="detailEditSection">
-                <button
-                  id="newFestivalAdvancedToggleBtn"
-                  type="button"
-                  class="newFestivalAdvancedToggleBtn"
-                  aria-expanded="false"
-                  aria-controls="newFestivalAdvancedSection"
-                >
-                  Add More Details
-                </button>
-              </div>
-
-              <div
-                id="newFestivalAdvancedSection"
-                class="newFestivalAdvancedSection"
-                hidden
+            <div class="settingsPageBody">
+              <form
+                id="newFestivalForm"
+                class="detailEditPanel detailEditPanel--newFestival"
               >
+                <p class="detailEditIntro">
+                  Submit a new festival for moderator review. Provide links or place
+                  details so reviewers can verify quickly.
+                </p>
+
                 <div class="detailEditSection">
-                  <p class="panelSectionTitle detailEditSectionTitle">Contact</p>
+                  <p class="panelSectionTitle detailEditSectionTitle">Festival</p>
                   <section class="panelSurface detailCard detailEditSectionCard">
-                    <label class="detailEditRow" for="newFestivalPhone">
-                      <span class="detailEditRowLabel">Phone</span>
+                    <label class="detailEditRow" for="newFestivalName">
+                      <span class="detailEditRowLabel">Name</span>
                       <input
-                        id="newFestivalPhone"
-                        name="phone"
-                        type="tel"
-                        maxlength="40"
-                      />
-                    </label>
-                    <label class="detailEditRow" for="newFestivalEmail">
-                      <span class="detailEditRowLabel">Email</span>
-                      <input
-                        id="newFestivalEmail"
-                        name="email"
-                        type="email"
-                        maxlength="320"
+                        id="newFestivalName"
+                        name="name"
+                        type="text"
+                        maxlength="200"
+                        required
                       />
                     </label>
                   </section>
                 </div>
 
                 <div class="detailEditSection">
-                  <p class="panelSectionTitle detailEditSectionTitle">Details</p>
+                  <p class="panelSectionTitle detailEditSectionTitle">Address</p>
                   <section class="panelSurface detailCard detailEditSectionCard">
-                    <label class="detailEditRow" for="newFestivalDateBegin">
-                      <span class="detailEditRowLabel">Start Date</span>
-                      <input id="newFestivalDateBegin" name="dateBegin" type="date" />
-                    </label>
-                    <label class="detailEditRow" for="newFestivalDateEnd">
-                      <span class="detailEditRowLabel">End Date</span>
-                      <input id="newFestivalDateEnd" name="dateEnd" type="date" />
-                    </label>
-                    <label class="detailEditRow" for="newFestivalTimeBegin">
-                      <span class="detailEditRowLabel">Start Time</span>
-                      <input id="newFestivalTimeBegin" name="timeBegin" type="time" />
-                    </label>
-                    <label class="detailEditRow" for="newFestivalTimeEnd">
-                      <span class="detailEditRowLabel">End Time</span>
-                      <input id="newFestivalTimeEnd" name="timeEnd" type="time" />
-                    </label>
-                    <label class="detailEditRow" for="newFestivalAttendance">
-                      <span class="detailEditRowLabel">Attendance</span>
+                    <label class="detailEditRow" for="newFestivalAddress">
+                      <span class="detailEditRowLabel">Street</span>
                       <input
-                        id="newFestivalAttendance"
-                        name="attendance"
-                        type="number"
-                        min="0"
-                        step="1"
+                        id="newFestivalAddress"
+                        name="address"
+                        type="text"
+                        maxlength="220"
+                        required
                       />
                     </label>
-                    <label class="detailEditRow" for="newFestivalEstablished">
-                      <span class="detailEditRowLabel">Established</span>
+                    <label class="detailEditRow" for="newFestivalCity">
+                      <span class="detailEditRowLabel">City</span>
                       <input
-                        id="newFestivalEstablished"
-                        name="established"
-                        type="number"
-                        min="1000"
-                        max="3000"
-                        step="1"
+                        id="newFestivalCity"
+                        name="city"
+                        type="text"
+                        maxlength="120"
+                        required
                       />
                     </label>
-                    <label class="detailEditRow" for="newFestivalLatitude">
-                      <span class="detailEditRowLabel">Latitude</span>
+                    <label class="detailEditRow" for="newFestivalState">
+                      <span class="detailEditRowLabel">State</span>
                       <input
-                        id="newFestivalLatitude"
-                        name="latitude"
-                        type="number"
-                        step="0.0000001"
-                        min="-90"
-                        max="90"
+                        id="newFestivalState"
+                        name="state"
+                        type="text"
+                        maxlength="2"
+                        minlength="2"
+                        required
                       />
                     </label>
-                    <label class="detailEditRow" for="newFestivalLongitude">
-                      <span class="detailEditRowLabel">Longitude</span>
+                    <label class="detailEditRow" for="newFestivalZip">
+                      <span class="detailEditRowLabel">ZIP</span>
                       <input
-                        id="newFestivalLongitude"
-                        name="longitude"
-                        type="number"
-                        step="0.0000001"
-                        min="-180"
-                        max="180"
+                        id="newFestivalZip"
+                        name="zip"
+                        type="text"
+                        maxlength="12"
+                        required
                       />
                     </label>
                   </section>
                 </div>
 
                 <div class="detailEditSection">
-                  <p class="panelSectionTitle detailEditSectionTitle">Resources</p>
-                  <section class="panelSurface detailCard detailEditSectionCard">
-                    <label class="detailEditRow" for="newFestivalWebsite">
-                      <span class="detailEditRowLabel">Website</span>
-                      <input
-                        id="newFestivalWebsite"
-                        name="website"
-                        type="url"
-                        maxlength="500"
-                      />
-                    </label>
-                    <label class="detailEditRow" for="newFestivalTickets">
-                      <span class="detailEditRowLabel">Tickets</span>
-                      <input
-                        id="newFestivalTickets"
-                        name="tickets"
-                        type="url"
-                        maxlength="500"
-                      />
-                    </label>
-                    <label class="detailEditRow" for="newFestivalLostAndFound">
-                      <span class="detailEditRowLabel">Lost &amp; Found</span>
-                      <input
-                        id="newFestivalLostAndFound"
-                        name="lostAndFound"
-                        type="url"
-                        maxlength="500"
-                      />
-                    </label>
-                    <label class="detailEditRow" for="newFestivalPlaceId">
-                      <span class="detailEditRowLabel">Apple Place ID</span>
-                      <input
-                        id="newFestivalPlaceId"
-                        name="placeId"
-                        type="text"
-                        maxlength="255"
-                      />
-                    </label>
-                  </section>
-                </div>
-
-                <div class="detailEditSection">
-                  <p class="panelSectionTitle detailEditSectionTitle">Social</p>
-                  <section class="panelSurface detailCard detailEditSectionCard">
-                    <label class="detailEditRow" for="newFestivalFacebook">
-                      <span class="detailEditRowLabel">Facebook</span>
-                      <input
-                        id="newFestivalFacebook"
-                        name="facebook"
-                        type="text"
-                        maxlength="255"
-                      />
-                    </label>
-                    <label class="detailEditRow" for="newFestivalInstagram">
-                      <span class="detailEditRowLabel">Instagram</span>
-                      <input
-                        id="newFestivalInstagram"
-                        name="instagram"
-                        type="text"
-                        maxlength="255"
-                      />
-                    </label>
-                    <label class="detailEditRow" for="newFestivalX">
-                      <span class="detailEditRowLabel">X</span>
-                      <input id="newFestivalX" name="x" type="text" maxlength="255" />
-                    </label>
-                    <label class="detailEditRow" for="newFestivalYoutube">
-                      <span class="detailEditRowLabel">YouTube</span>
-                      <input
-                        id="newFestivalYoutube"
-                        name="youtube"
-                        type="text"
-                        maxlength="255"
-                      />
-                    </label>
-                  </section>
-                </div>
-
-                <div class="detailEditSection">
-                  <p class="panelSectionTitle detailEditSectionTitle">About</p>
-                  <section
-                    class="panelSurface detailCard detailEditSectionCard detailEditSectionCard--textarea"
+                  <button
+                    id="newFestivalAdvancedToggleBtn"
+                    type="button"
+                    class="newFestivalAdvancedToggleBtn"
+                    aria-expanded="false"
+                    aria-controls="newFestivalAdvancedSection"
                   >
-                    <label class="detailEditStackedField" for="newFestivalDescription">
-                      <textarea
-                        id="newFestivalDescription"
-                        name="description"
-                        rows="4"
-                        maxlength="4000"
-                        placeholder="Add a festival description"
-                      ></textarea>
-                    </label>
-                  </section>
+                    Add More Details
+                  </button>
                 </div>
 
-                <div class="detailEditSection">
-                  <p class="panelSectionTitle detailEditSectionTitle">Assets</p>
-                  <section
-                    class="panelSurface detailCard detailEditSectionCard detailEditSectionCard--assets"
-                  >
-                    <div class="submissionAssetUploadField">
-                      <label
-                        class="submissionAssetUploadHeading"
-                        for="newFestivalLogoFile"
-                      >
-                        <span class="submissionAssetUploadLabel">Logo</span>
-                        <span class="submissionAssetUploadHint"
-                          >PNG, JPG, or WEBP up to 5 MB</span
-                        >
-                      </label>
-                      <input
-                        id="newFestivalLogoFile"
-                        class="submissionAssetUploadInput"
-                        name="logoFile"
-                        type="file"
-                        accept="image/png,image/jpeg,image/webp"
-                      />
-                      <div class="submissionAssetUploadControl">
-                        <button type="button" class="submissionAssetPickerBtn">
-                          Choose File
-                        </button>
-                        <span class="submissionAssetUploadState" aria-live="polite"
-                          >No file selected</span
-                        >
-                      </div>
-                      <div class="submissionAssetSelectionRow" hidden>
-                        <button
-                          type="button"
-                          class="submissionAssetSelectionPreview"
-                          aria-label="Preview selected logo file"
-                        >
-                          <span class="submissionAssetSelectionPreviewText">
-                            <span class="submissionAssetSelectionPreviewLabel">Logo</span>
-                            <span class="submissionAssetSelectionPreviewMeta"
-                              >No file selected</span
-                            >
-                          </span>
-                          <span
-                            class="submissionAssetSelectionPreviewChevron"
-                            aria-hidden="true"
-                          >
-                            <i data-lucide="chevron-right"></i>
-                          </span>
-                        </button>
-                        <button
-                          type="button"
-                          class="submissionAssetSelectionClear"
-                          aria-label="Remove selected logo file"
-                        >
-                          <i data-lucide="x" aria-hidden="true"></i>
-                        </button>
-                      </div>
-                    </div>
-                    <div class="submissionAssetUploadField">
-                      <label
-                        class="submissionAssetUploadHeading"
-                        for="newFestivalMapFile"
-                      >
-                        <span class="submissionAssetUploadLabel">Festival Map</span>
-                        <span class="submissionAssetUploadHint"
-                          >PNG, JPG, or WEBP up to 25 MB</span
-                        >
-                      </label>
-                      <input
-                        id="newFestivalMapFile"
-                        class="submissionAssetUploadInput"
-                        name="mapFile"
-                        type="file"
-                        accept="image/png,image/jpeg,image/webp"
-                      />
-                      <div class="submissionAssetUploadControl">
-                        <button type="button" class="submissionAssetPickerBtn">
-                          Choose File
-                        </button>
-                        <span class="submissionAssetUploadState" aria-live="polite"
-                          >No file selected</span
-                        >
-                      </div>
-                      <div class="submissionAssetSelectionRow" hidden>
-                        <button
-                          type="button"
-                          class="submissionAssetSelectionPreview"
-                          aria-label="Preview selected festival map file"
-                        >
-                          <span class="submissionAssetSelectionPreviewText">
-                            <span class="submissionAssetSelectionPreviewLabel"
-                              >Festival Map</span
-                            >
-                            <span class="submissionAssetSelectionPreviewMeta"
-                              >No file selected</span
-                            >
-                          </span>
-                          <span
-                            class="submissionAssetSelectionPreviewChevron"
-                            aria-hidden="true"
-                          >
-                            <i data-lucide="chevron-right"></i>
-                          </span>
-                        </button>
-                        <button
-                          type="button"
-                          class="submissionAssetSelectionClear"
-                          aria-label="Remove selected festival map file"
-                        >
-                          <i data-lucide="x" aria-hidden="true"></i>
-                        </button>
-                      </div>
-                    </div>
-                    <div class="submissionAssetUploadField">
-                      <label
-                        class="submissionAssetUploadHeading"
-                        for="newFestivalCampFile"
-                      >
-                        <span class="submissionAssetUploadLabel">Campground Map</span>
-                        <span class="submissionAssetUploadHint"
-                          >PNG, JPG, or WEBP up to 25 MB</span
-                        >
-                      </label>
-                      <input
-                        id="newFestivalCampFile"
-                        class="submissionAssetUploadInput"
-                        name="campFile"
-                        type="file"
-                        accept="image/png,image/jpeg,image/webp"
-                      />
-                      <div class="submissionAssetUploadControl">
-                        <button type="button" class="submissionAssetPickerBtn">
-                          Choose File
-                        </button>
-                        <span class="submissionAssetUploadState" aria-live="polite"
-                          >No file selected</span
-                        >
-                      </div>
-                      <div class="submissionAssetSelectionRow" hidden>
-                        <button
-                          type="button"
-                          class="submissionAssetSelectionPreview"
-                          aria-label="Preview selected campground map file"
-                        >
-                          <span class="submissionAssetSelectionPreviewText">
-                            <span class="submissionAssetSelectionPreviewLabel"
-                              >Campground Map</span
-                            >
-                            <span class="submissionAssetSelectionPreviewMeta"
-                              >No file selected</span
-                            >
-                          </span>
-                          <span
-                            class="submissionAssetSelectionPreviewChevron"
-                            aria-hidden="true"
-                          >
-                            <i data-lucide="chevron-right"></i>
-                          </span>
-                        </button>
-                        <button
-                          type="button"
-                          class="submissionAssetSelectionClear"
-                          aria-label="Remove selected campground map file"
-                        >
-                          <i data-lucide="x" aria-hidden="true"></i>
-                        </button>
-                      </div>
-                    </div>
-                  </section>
-                </div>
-
-                <div class="detailEditSection">
-                  <p class="panelSectionTitle detailEditSectionTitle">Review Notes</p>
-                  <section
-                    class="panelSurface detailCard detailEditSectionCard detailEditSectionCard--textarea"
-                  >
-                    <label
-                      class="detailEditStackedField"
-                      for="newFestivalSubmissionNotes"
-                    >
-                      <textarea
-                        id="newFestivalSubmissionNotes"
-                        name="submissionNotes"
-                        rows="5"
-                        maxlength="2000"
-                        placeholder="Add verification links or notes for reviewers"
-                      ></textarea>
-                    </label>
-                  </section>
-                </div>
-              </div>
-
-              <div class="detailEditActions">
-                <button
-                  id="newFestivalSubmitBtn"
-                  type="submit"
-                  class="reviewApproveBtn newFestivalSubmitBtn"
+                <div
+                  id="newFestivalAdvancedSection"
+                  class="newFestivalAdvancedSection"
+                  hidden
                 >
-                  Submit for Review
-                </button>
-              </div>
-            </form>
-            <p id="newFestivalStatus" hidden></p>
+                  <div class="detailEditSection">
+                    <p class="panelSectionTitle detailEditSectionTitle">Contact</p>
+                    <section class="panelSurface detailCard detailEditSectionCard">
+                      <label class="detailEditRow" for="newFestivalPhone">
+                        <span class="detailEditRowLabel">Phone</span>
+                        <input
+                          id="newFestivalPhone"
+                          name="phone"
+                          type="tel"
+                          maxlength="40"
+                        />
+                      </label>
+                      <label class="detailEditRow" for="newFestivalEmail">
+                        <span class="detailEditRowLabel">Email</span>
+                        <input
+                          id="newFestivalEmail"
+                          name="email"
+                          type="email"
+                          maxlength="320"
+                        />
+                      </label>
+                    </section>
+                  </div>
+
+                  <div class="detailEditSection">
+                    <p class="panelSectionTitle detailEditSectionTitle">Details</p>
+                    <section class="panelSurface detailCard detailEditSectionCard">
+                      <label class="detailEditRow" for="newFestivalDateBegin">
+                        <span class="detailEditRowLabel">Start Date</span>
+                        <input id="newFestivalDateBegin" name="dateBegin" type="date" />
+                      </label>
+                      <label class="detailEditRow" for="newFestivalDateEnd">
+                        <span class="detailEditRowLabel">End Date</span>
+                        <input id="newFestivalDateEnd" name="dateEnd" type="date" />
+                      </label>
+                      <label class="detailEditRow" for="newFestivalTimeBegin">
+                        <span class="detailEditRowLabel">Start Time</span>
+                        <input id="newFestivalTimeBegin" name="timeBegin" type="time" />
+                      </label>
+                      <label class="detailEditRow" for="newFestivalTimeEnd">
+                        <span class="detailEditRowLabel">End Time</span>
+                        <input id="newFestivalTimeEnd" name="timeEnd" type="time" />
+                      </label>
+                      <label class="detailEditRow" for="newFestivalAttendance">
+                        <span class="detailEditRowLabel">Attendance</span>
+                        <input
+                          id="newFestivalAttendance"
+                          name="attendance"
+                          type="number"
+                          min="0"
+                          step="1"
+                        />
+                      </label>
+                      <label class="detailEditRow" for="newFestivalEstablished">
+                        <span class="detailEditRowLabel">Established</span>
+                        <input
+                          id="newFestivalEstablished"
+                          name="established"
+                          type="number"
+                          min="1000"
+                          max="3000"
+                          step="1"
+                        />
+                      </label>
+                      <label class="detailEditRow" for="newFestivalLatitude">
+                        <span class="detailEditRowLabel">Latitude</span>
+                        <input
+                          id="newFestivalLatitude"
+                          name="latitude"
+                          type="number"
+                          step="0.0000001"
+                          min="-90"
+                          max="90"
+                        />
+                      </label>
+                      <label class="detailEditRow" for="newFestivalLongitude">
+                        <span class="detailEditRowLabel">Longitude</span>
+                        <input
+                          id="newFestivalLongitude"
+                          name="longitude"
+                          type="number"
+                          step="0.0000001"
+                          min="-180"
+                          max="180"
+                        />
+                      </label>
+                    </section>
+                  </div>
+
+                  <div class="detailEditSection">
+                    <p class="panelSectionTitle detailEditSectionTitle">Resources</p>
+                    <section class="panelSurface detailCard detailEditSectionCard">
+                      <label class="detailEditRow" for="newFestivalWebsite">
+                        <span class="detailEditRowLabel">Website</span>
+                        <input
+                          id="newFestivalWebsite"
+                          name="website"
+                          type="url"
+                          maxlength="500"
+                        />
+                      </label>
+                      <label class="detailEditRow" for="newFestivalTickets">
+                        <span class="detailEditRowLabel">Tickets</span>
+                        <input
+                          id="newFestivalTickets"
+                          name="tickets"
+                          type="url"
+                          maxlength="500"
+                        />
+                      </label>
+                      <label class="detailEditRow" for="newFestivalLostAndFound">
+                        <span class="detailEditRowLabel">Lost &amp; Found</span>
+                        <input
+                          id="newFestivalLostAndFound"
+                          name="lostAndFound"
+                          type="url"
+                          maxlength="500"
+                        />
+                      </label>
+                      <label class="detailEditRow" for="newFestivalPlaceId">
+                        <span class="detailEditRowLabel">Apple Place ID</span>
+                        <input
+                          id="newFestivalPlaceId"
+                          name="placeId"
+                          type="text"
+                          maxlength="255"
+                        />
+                      </label>
+                    </section>
+                  </div>
+
+                  <div class="detailEditSection">
+                    <p class="panelSectionTitle detailEditSectionTitle">Social</p>
+                    <section class="panelSurface detailCard detailEditSectionCard">
+                      <label class="detailEditRow" for="newFestivalFacebook">
+                        <span class="detailEditRowLabel">Facebook</span>
+                        <input
+                          id="newFestivalFacebook"
+                          name="facebook"
+                          type="text"
+                          maxlength="255"
+                        />
+                      </label>
+                      <label class="detailEditRow" for="newFestivalInstagram">
+                        <span class="detailEditRowLabel">Instagram</span>
+                        <input
+                          id="newFestivalInstagram"
+                          name="instagram"
+                          type="text"
+                          maxlength="255"
+                        />
+                      </label>
+                      <label class="detailEditRow" for="newFestivalX">
+                        <span class="detailEditRowLabel">X</span>
+                        <input id="newFestivalX" name="x" type="text" maxlength="255" />
+                      </label>
+                      <label class="detailEditRow" for="newFestivalYoutube">
+                        <span class="detailEditRowLabel">YouTube</span>
+                        <input
+                          id="newFestivalYoutube"
+                          name="youtube"
+                          type="text"
+                          maxlength="255"
+                        />
+                      </label>
+                    </section>
+                  </div>
+
+                  <div class="detailEditSection">
+                    <p class="panelSectionTitle detailEditSectionTitle">About</p>
+                    <section
+                      class="panelSurface detailCard detailEditSectionCard detailEditSectionCard--textarea"
+                    >
+                      <label class="detailEditStackedField" for="newFestivalDescription">
+                        <textarea
+                          id="newFestivalDescription"
+                          name="description"
+                          rows="4"
+                          maxlength="4000"
+                          placeholder="Add a festival description"
+                        ></textarea>
+                      </label>
+                    </section>
+                  </div>
+
+                  <div class="detailEditSection">
+                    <p class="panelSectionTitle detailEditSectionTitle">Assets</p>
+                    <section
+                      class="panelSurface detailCard detailEditSectionCard detailEditSectionCard--assets"
+                    >
+                      <div class="submissionAssetUploadField">
+                        <label
+                          class="submissionAssetUploadHeading"
+                          for="newFestivalLogoFile"
+                        >
+                          <span class="submissionAssetUploadLabel">Logo</span>
+                          <span class="submissionAssetUploadHint"
+                            >PNG, JPG, or WEBP up to 5 MB</span
+                          >
+                        </label>
+                        <input
+                          id="newFestivalLogoFile"
+                          class="submissionAssetUploadInput"
+                          name="logoFile"
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                        />
+                        <div class="submissionAssetUploadControl">
+                          <button type="button" class="submissionAssetPickerBtn">
+                            Choose File
+                          </button>
+                          <span class="submissionAssetUploadState" aria-live="polite"
+                            >No file selected</span
+                          >
+                        </div>
+                        <div class="submissionAssetSelectionRow" hidden>
+                          <button
+                            type="button"
+                            class="submissionAssetSelectionPreview"
+                            aria-label="Preview selected logo file"
+                          >
+                            <span class="submissionAssetSelectionPreviewText">
+                              <span class="submissionAssetSelectionPreviewLabel"
+                                >Logo</span
+                              >
+                              <span class="submissionAssetSelectionPreviewMeta"
+                                >No file selected</span
+                              >
+                            </span>
+                            <span
+                              class="submissionAssetSelectionPreviewChevron"
+                              aria-hidden="true"
+                            >
+                              <i data-lucide="chevron-right"></i>
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            class="submissionAssetSelectionClear"
+                            aria-label="Remove selected logo file"
+                          >
+                            <i data-lucide="x" aria-hidden="true"></i>
+                          </button>
+                        </div>
+                      </div>
+                      <div class="submissionAssetUploadField">
+                        <label
+                          class="submissionAssetUploadHeading"
+                          for="newFestivalMapFile"
+                        >
+                          <span class="submissionAssetUploadLabel">Festival Map</span>
+                          <span class="submissionAssetUploadHint"
+                            >PNG, JPG, or WEBP up to 25 MB</span
+                          >
+                        </label>
+                        <input
+                          id="newFestivalMapFile"
+                          class="submissionAssetUploadInput"
+                          name="mapFile"
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                        />
+                        <div class="submissionAssetUploadControl">
+                          <button type="button" class="submissionAssetPickerBtn">
+                            Choose File
+                          </button>
+                          <span class="submissionAssetUploadState" aria-live="polite"
+                            >No file selected</span
+                          >
+                        </div>
+                        <div class="submissionAssetSelectionRow" hidden>
+                          <button
+                            type="button"
+                            class="submissionAssetSelectionPreview"
+                            aria-label="Preview selected festival map file"
+                          >
+                            <span class="submissionAssetSelectionPreviewText">
+                              <span class="submissionAssetSelectionPreviewLabel"
+                                >Festival Map</span
+                              >
+                              <span class="submissionAssetSelectionPreviewMeta"
+                                >No file selected</span
+                              >
+                            </span>
+                            <span
+                              class="submissionAssetSelectionPreviewChevron"
+                              aria-hidden="true"
+                            >
+                              <i data-lucide="chevron-right"></i>
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            class="submissionAssetSelectionClear"
+                            aria-label="Remove selected festival map file"
+                          >
+                            <i data-lucide="x" aria-hidden="true"></i>
+                          </button>
+                        </div>
+                      </div>
+                      <div class="submissionAssetUploadField">
+                        <label
+                          class="submissionAssetUploadHeading"
+                          for="newFestivalCampFile"
+                        >
+                          <span class="submissionAssetUploadLabel">Campground Map</span>
+                          <span class="submissionAssetUploadHint"
+                            >PNG, JPG, or WEBP up to 25 MB</span
+                          >
+                        </label>
+                        <input
+                          id="newFestivalCampFile"
+                          class="submissionAssetUploadInput"
+                          name="campFile"
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                        />
+                        <div class="submissionAssetUploadControl">
+                          <button type="button" class="submissionAssetPickerBtn">
+                            Choose File
+                          </button>
+                          <span class="submissionAssetUploadState" aria-live="polite"
+                            >No file selected</span
+                          >
+                        </div>
+                        <div class="submissionAssetSelectionRow" hidden>
+                          <button
+                            type="button"
+                            class="submissionAssetSelectionPreview"
+                            aria-label="Preview selected campground map file"
+                          >
+                            <span class="submissionAssetSelectionPreviewText">
+                              <span class="submissionAssetSelectionPreviewLabel"
+                                >Campground Map</span
+                              >
+                              <span class="submissionAssetSelectionPreviewMeta"
+                                >No file selected</span
+                              >
+                            </span>
+                            <span
+                              class="submissionAssetSelectionPreviewChevron"
+                              aria-hidden="true"
+                            >
+                              <i data-lucide="chevron-right"></i>
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            class="submissionAssetSelectionClear"
+                            aria-label="Remove selected campground map file"
+                          >
+                            <i data-lucide="x" aria-hidden="true"></i>
+                          </button>
+                        </div>
+                      </div>
+                    </section>
+                  </div>
+
+                  <div class="detailEditSection">
+                    <p class="panelSectionTitle detailEditSectionTitle">Review Notes</p>
+                    <section
+                      class="panelSurface detailCard detailEditSectionCard detailEditSectionCard--textarea"
+                    >
+                      <label
+                        class="detailEditStackedField"
+                        for="newFestivalSubmissionNotes"
+                      >
+                        <textarea
+                          id="newFestivalSubmissionNotes"
+                          name="submissionNotes"
+                          rows="5"
+                          maxlength="2000"
+                          placeholder="Add verification links or notes for reviewers"
+                        ></textarea>
+                      </label>
+                    </section>
+                  </div>
+                </div>
+
+                <div class="detailEditActions">
+                  <button
+                    id="newFestivalSubmitBtn"
+                    type="submit"
+                    class="reviewApproveBtn newFestivalSubmitBtn"
+                  >
+                    Submit for Review
+                  </button>
+                </div>
+              </form>
+              <p id="newFestivalStatus" hidden></p>
+            </div>
           </section>
 
           <section
@@ -1938,34 +1952,36 @@
               </button>
             </header>
 
-            <p id="reviewStatus" hidden></p>
-            <div
-              id="reviewFilterTabs"
-              class="segmentedControl"
-              role="tablist"
-              aria-label="Review submission filter"
-            >
-              <button
-                id="reviewFilterPendingBtn"
-                type="button"
-                class="segmentedControlOption is-active"
-                role="tab"
-                aria-selected="true"
+            <div class="settingsPageBody">
+              <p id="reviewStatus" hidden></p>
+              <div
+                id="reviewFilterTabs"
+                class="segmentedControl"
+                role="tablist"
+                aria-label="Review submission filter"
               >
-                Pending
-              </button>
-              <button
-                id="reviewFilterAllBtn"
-                type="button"
-                class="segmentedControlOption"
-                role="tab"
-                aria-selected="false"
-              >
-                All
-              </button>
+                <button
+                  id="reviewFilterPendingBtn"
+                  type="button"
+                  class="segmentedControlOption is-active"
+                  role="tab"
+                  aria-selected="true"
+                >
+                  Pending
+                </button>
+                <button
+                  id="reviewFilterAllBtn"
+                  type="button"
+                  class="segmentedControlOption"
+                  role="tab"
+                  aria-selected="false"
+                >
+                  All
+                </button>
+              </div>
+              <div id="reviewEmptyState" hidden>No submissions are awaiting review.</div>
+              <div id="reviewList"></div>
             </div>
-            <div id="reviewEmptyState" hidden>No submissions are awaiting review.</div>
-            <div id="reviewList"></div>
           </section>
         </div>
       </section>

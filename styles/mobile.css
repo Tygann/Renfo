@@ -208,11 +208,20 @@
     width: calc(
       100vw - 20px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)
     );
+    height: calc(
+      100svh - 16px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)
+    );
+    min-height: 0;
     border-radius: 28px;
   }
 
   .settingsPage {
-    padding: 11px 12px 16px;
+    gap: 12px;
+    padding: 11px 12px 0;
+  }
+
+  .settingsPageBody {
+    padding-bottom: 16px;
   }
 
   .settingsPageHeader {
