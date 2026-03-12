@@ -161,7 +161,7 @@ function buildSupabaseFestivalEditSubmissionsListUrl(env, status, limit = 50) {
   if (status) {
     url.searchParams.set("status", `eq.${status}`);
   }
-  url.searchParams.set("order", "created_at.asc");
+  url.searchParams.set("order", "created_at.desc");
   url.searchParams.set("limit", String(limit));
   return url.toString();
 }
@@ -175,7 +175,7 @@ function buildSupabaseFestivalCreateSubmissionsListUrl(env, status, limit = 50) 
   if (status) {
     url.searchParams.set("status", `eq.${status}`);
   }
-  url.searchParams.set("order", "created_at.asc");
+  url.searchParams.set("order", "created_at.desc");
   url.searchParams.set("limit", String(limit));
   return url.toString();
 }
