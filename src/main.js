@@ -103,6 +103,11 @@ import {
   getWeatherIconSvg,
 } from "./features/icons.js";
 import {
+  buildFestivalListSkeletonMarkup,
+  buildSubmissionCardsSkeletonMarkup,
+  buildWeatherSkeletonMarkup,
+} from "./features/loading-skeletons.js";
+import {
   escapeHtml,
   normalizeEditStateInput,
   normalizeEditTextInput,
@@ -728,6 +733,65 @@ let newFestivalReturnFocusTarget = null;
 const DETAIL_DISTANCE_RETRY_DELAY_MS = 2500;
 const REVIEW_PENDING_COUNT_REFRESH_MS = 60 * 1000;
 document.body.classList.toggle("standalone-app", isStandaloneApp());
+
+function renderLoadingSkeleton(container, markup) {
+  if (!container) return;
+  container.dataset.loadingState = "skeleton";
+  container.innerHTML = markup;
+}
+
+function clearLoadingSkeleton(container) {
+  if (!container) return;
+  delete container.dataset.loadingState;
+}
+
+function hasLoadedContent(container) {
+  return Boolean(
+    container &&
+      container.childElementCount > 0 &&
+      container.dataset.loadingState !== "skeleton",
+  );
+}
+
+function renderFestivalListLoading() {
+  const groupMode = String($group?.value ?? "state");
+  renderLoadingSkeleton(
+    $list,
+    buildFestivalListSkeletonMarkup({
+      groupCount: groupMode === "none" ? 1 : 2,
+      rowsPerGroup: 5,
+      includeHeaders: groupMode !== "none",
+    }),
+  );
+}
+
+function renderSubmissionsListLoading() {
+  if (!$submissionsList || !$submissionsEmptyState) return;
+  $submissionsEmptyState.hidden = true;
+  renderLoadingSkeleton(
+    $submissionsList,
+    buildSubmissionCardsSkeletonMarkup({
+      count: 3,
+      includeActions: false,
+    }),
+  );
+}
+
+function renderReviewListLoading() {
+  if (!$reviewList || !$reviewEmptyState) return;
+  $reviewEmptyState.hidden = true;
+  renderLoadingSkeleton(
+    $reviewList,
+    buildSubmissionCardsSkeletonMarkup({
+      count: 3,
+      includeActions: reviewFilter !== "all",
+    }),
+  );
+}
+
+function renderWeatherLoading() {
+  renderLoadingSkeleton($detailWeatherRows, buildWeatherSkeletonMarkup({ count: 3 }));
+}
 
 function syncFeedStatusNotice() {
   const dataState = normalizeFestivalFeedDataState(festivalFeedMetadata?.dataState);
@@ -1914,6 +1978,7 @@ function bindSubmissionAssetRows(container, submission) {
 function renderReviewList(submissions) {
   if (!$reviewList || !$reviewEmptyState) return;
   revokeSubmissionAssetObjectUrls();
+  clearLoadingSkeleton($reviewList);
   $reviewList.innerHTML = "";
   $reviewEmptyState.hidden = submissions.length > 0;
 
@@ -2088,6 +2153,7 @@ function renderReviewList(submissions) {
 function renderSubmissionsList(submissions) {
   if (!$submissionsList || !$submissionsEmptyState) return;
   revokeSubmissionAssetObjectUrls();
+  clearLoadingSkeleton($submissionsList);
   $submissionsList.innerHTML = "";
   $submissionsEmptyState.hidden = submissions.length > 0;
   $submissionsEmptyState.textContent = `No ${getSubmissionsFilterLabel() || ""}${getSubmissionsFilterLabel() ? " " : ""}submissions yet.`;
@@ -2158,7 +2224,8 @@ async function loadUserSubmissions() {
 
   setSubmissionsBusy(true);
   syncSubmissionsFilterUi();
-  if (!$submissionsList.childElementCount) {
+  if (!hasLoadedContent($submissionsList)) {
+    renderSubmissionsListLoading();
     setSubmissionsStatus("Loading your submissions...", "default");
   }
 
@@ -2248,7 +2315,7 @@ function prepareNewFestivalView(options = {}) {
 
 async function setSubmissionsFilter(nextFilter) {
   const normalized = normalizeSubmissionsFilter(nextFilter);
-  if (submissionsFilter === normalized && $submissionsList?.childElementCount) {
+  if (submissionsFilter === normalized && hasLoadedContent($submissionsList)) {
     syncSubmissionsFilterUi();
     return;
   }
@@ -2260,7 +2327,7 @@ async function setSubmissionsFilter(nextFilter) {
 
 async function setReviewFilter(nextFilter) {
   const normalized = normalizeReviewFilter(nextFilter);
-  if (reviewFilter === normalized && $reviewList?.childElementCount) {
+  if (reviewFilter === normalized && hasLoadedContent($reviewList)) {
     syncReviewFilterUi();
     return;
   }
@@ -2279,7 +2346,8 @@ async function loadReviewQueue() {
     reviewFilter === "all"
       ? "No review submissions yet."
       : "No submissions are awaiting review.";
-  if (!$reviewList.childElementCount) {
+  if (!hasLoadedContent($reviewList)) {
+    renderReviewListLoading();
     setReviewStatus(
       reviewFilter === "all"
         ? "Loading review submissions..."
@@ -3627,6 +3695,7 @@ for (const button of $sortChoiceButtons) {
  * @param {(festival: Festival) => void} onSelect
  */
 function renderListGrouped(items, groupMode, onSelect) {
+  clearLoadingSkeleton($list);
   $list.innerHTML = "";
 
   const grouped = new Map();
@@ -4181,6 +4250,7 @@ async function renderDetailAppleMaps(f, renderVersion) {
 }
 
 async function renderDetailWeather(f, renderVersion) {
+  clearLoadingSkeleton($detailWeatherRows);
   $detailWeatherRows.innerHTML = "";
   resetDetailWeatherToggle();
 
@@ -4192,6 +4262,7 @@ async function renderDetailWeather(f, renderVersion) {
 
   $detailWeatherCard.hidden = false;
   renderWeatherStatus("Loading forecast...");
+  renderWeatherLoading();
 
   try {
     const weather = await getWeatherForecast(f.lat, f.lng);
@@ -4207,6 +4278,7 @@ async function renderDetailWeather(f, renderVersion) {
       return;
     }
 
+    clearLoadingSkeleton($detailWeatherRows);
     $detailWeatherRows.innerHTML = "";
     for (const [index, day] of weather.days.entries()) {
       const row = document.createElement("div");
@@ -4311,6 +4383,7 @@ async function renderDetailWeather(f, renderVersion) {
     // Same stale-guard for error responses from in-flight requests.
     if (renderVersion !== detailRenderVersion) return;
 
+    clearLoadingSkeleton($detailWeatherRows);
     $detailWeatherRows.innerHTML = "";
     syncDetailWeatherToggle(0);
     if (error?.code === "missing_token") {
@@ -4574,6 +4647,7 @@ function updateDetailPanel(f) {
   if (!f) {
     detailEditExpanded = false;
     closeDetailOptionsMenu();
+    clearLoadingSkeleton($detailWeatherRows);
     $detailWeatherRows.innerHTML = "";
     $detailWeatherStatus.textContent = "";
     $detailWeatherStatus.hidden = true;
@@ -4661,6 +4735,7 @@ function updateDetailPanel(f) {
   $detailDateValue.textContent = dateRange;
   $detailTimeValue.textContent = formatTimeRange(f);
 
+  clearLoadingSkeleton($detailWeatherRows);
   $detailWeatherRows.innerHTML = "";
   $detailWeatherStatus.textContent = "";
   $detailWeatherStatus.hidden = true;
@@ -4772,24 +4847,23 @@ function updateDetailPanel(f) {
 async function main() {
   applyStoredUiSettings();
   refreshLucideIcons();
-  await waitForMapKit();
+  renderFestivalListLoading();
 
-  const map = new mapkit.Map("map", {
-    showsCompass: getMapFeatureVisibility("Visible"),
-    showsZoomControl: true,
-    showsUserLocationControl: false,
-  });
-
-  const mapTypes = mapkit?.Map?.MapTypes ?? null;
-  const mapTypeByStyle = {
-    standard: mapTypes?.Standard ?? "standard",
-    hybrid: mapTypes?.Hybrid ?? "hybrid",
-    satellite: mapTypes?.Satellite ?? "satellite",
+  const festivalFeedPromise = loadFestivals();
+  const mapKitPromise = waitForMapKit();
+  let map = null;
+  let allFestivals = [];
+  let mapTypeByStyle = {
+    standard: "standard",
+    hybrid: "hybrid",
+    satellite: "satellite",
   };
-
-  try {
-    map.mapType = mapTypeByStyle[mapStylePreference] ?? mapTypeByStyle.standard;
-  } catch (_) {}
+  const annotations = [];
+  const byId = new Map();
+  const pendingFestivalMarkerResolutions = new Map();
+  let visibleMapFestivalIds = new Set();
+  let selectedAnnotation = null;
+  let pendingMapSelectionTimer = null;
 
   function getMapStyleForType(type) {
     if (type === mapTypeByStyle.hybrid || normalize(type) === "hybrid") return "hybrid";
@@ -4800,7 +4874,7 @@ async function main() {
 
   function syncMobileMapStyleButtonState() {
     if (!$mobileMapStyleBtn) return;
-    const currentStyle = getMapStyleForType(map.mapType);
+    const currentStyle = map ? getMapStyleForType(map.mapType) : mapStylePreference;
     const iconName = currentStyle === "hybrid" ? "layers-3" : "map";
     $mobileMapStyleBtn.classList.remove("is-active");
     $mobileMapStyleBtn.innerHTML = getLucideIconMarkup(iconName);
@@ -4824,7 +4898,7 @@ async function main() {
 
   function syncMobileMapButtonState() {
     if (!$mobileUserLocationBtn) return;
-    const tracking = !!map.tracksUserLocation;
+    const tracking = !!map?.tracksUserLocation;
     $mobileUserLocationBtn.innerHTML = getMobileLocationIconMarkup(tracking);
     $mobileUserLocationBtn.setAttribute("aria-pressed", tracking ? "true" : "false");
   }
@@ -4834,10 +4908,16 @@ async function main() {
     const isMobileDetailOpen =
       isMobileViewport() && document.body.classList.contains("mobile-detail-open");
     const hideMapControlsOnMobile =
-      isMobileViewport() && (isAtFullHeight || isMobileDetailOpen);
+      !map || (isMobileViewport() && (isAtFullHeight || isMobileDetailOpen));
 
     if ($mobileMapControls) {
       $mobileMapControls.hidden = hideMapControlsOnMobile;
+    }
+
+    if (!map) {
+      syncMobileMapButtonState();
+      syncMobileMapStyleButtonState();
+      return;
     }
 
     try {
@@ -4847,6 +4927,7 @@ async function main() {
 
     // Controls can be re-added during internal relayout; enforce hidden state once more.
     setTimeout(() => {
+      if (!map) return;
       try {
         map.showsMapTypeControl = false;
         map.showsUserLocationControl = false;
@@ -4857,60 +4938,9 @@ async function main() {
     syncMobileMapStyleButtonState();
   };
 
-  if ($mobileMapStyleBtn) {
-    $mobileMapStyleBtn.addEventListener("click", () => {
-      const currentStyle = getMapStyleForType(map.mapType);
-      const nextStyle = currentStyle === "hybrid" ? "standard" : "hybrid";
-      map.mapType = mapTypeByStyle[nextStyle] ?? mapTypeByStyle.standard;
-      setMapStylePreference(nextStyle);
-      syncMobileMapStyleButtonState();
-    });
-  }
-
-  if ($mobileUserLocationBtn) {
-    $mobileUserLocationBtn.addEventListener("click", () => {
-      try {
-        map.showsUserLocation = true;
-        map.tracksUserLocation = !map.tracksUserLocation;
-      } catch (_) {}
-      if (map.tracksUserLocation) {
-        const handleSharedLocationWatchUpdate = () => {
-          refreshSelectedFestivalDistance(false);
-        };
-        void startSharedUserLocationWatch({
-          allowPrompt: true,
-          onLocationUpdate: handleSharedLocationWatchUpdate,
-          onPermissionDenied: handleSharedLocationWatchUpdate,
-        });
-      } else {
-        syncSharedLocationWatchLifecycle(map);
-      }
-      syncMobileMapButtonState();
-      refreshSelectedFestivalDistance(Boolean(map.tracksUserLocation));
-    });
-  }
-
-  syncMapChromeForViewport();
-  activeMap = map;
-  applyThemePreference();
-
-  window.addEventListener("pagehide", () => {
-    stopSharedUserLocationWatch();
-  });
-
-  const loadedFestivalFeed = await loadFestivals();
-  festivalFeedMetadata = loadedFestivalFeed.metadata;
-  syncFeedStatusNotice();
-  const allFestivals = loadedFestivalFeed.festivals;
-
-  // Create annotations + lookup
-  const annotations = [];
-  const byId = new Map();
-  const pendingFestivalMarkerResolutions = new Map();
-
   function registerFestivalAnnotation(festival) {
     const festivalId = String(festival?.id ?? "");
-    if (!festivalId) return null;
+    if (!festivalId || !map) return null;
     if (byId.has(festivalId)) {
       return byId.get(festivalId) ?? null;
     }
@@ -4918,39 +4948,14 @@ async function main() {
       return null;
     }
 
-    const annotation = makeFestivalMarker(mapkit, festival);
+    const annotation = makeFestivalMarker(window.mapkit, festival);
     annotations.push(annotation);
     byId.set(festivalId, annotation);
     return annotation;
   }
 
-  for (const festival of allFestivals) {
-    registerFestivalAnnotation(festival);
-  }
-  const visibleAnnotations = hideDiscontinuedFestivals
-    ? annotations.filter((annotation) => !isFestivalDiscontinued(annotation?.data))
-    : annotations;
-  let visibleMapFestivalIds = new Set(
-    visibleAnnotations
-      .map((annotation) => String(annotation?.data?.id ?? ""))
-      .filter(Boolean),
-  );
-  if (visibleAnnotations.length > 0) {
-    map.addAnnotations(visibleAnnotations);
-  }
-  const initialMapItems =
-    visibleAnnotations.length > 0 ? visibleAnnotations : annotations;
-  if (initialMapItems.length > 0) {
-    map.showItems(initialMapItems, {
-      animate: false,
-      padding: getMapPadding(60, 60, 60, 60),
-    });
-  }
-
-  let selectedAnnotation = null;
-  let pendingMapSelectionTimer = null;
-
   function addFestivalAnnotationToMap(annotation) {
+    if (!map) return;
     const festivalId = String(annotation?.data?.id ?? "");
     if (!festivalId || visibleMapFestivalIds.has(festivalId)) return;
     if (hideDiscontinuedFestivals && isFestivalDiscontinued(annotation?.data)) {
@@ -4964,7 +4969,7 @@ async function main() {
   async function ensureFestivalMarkerResolved(festival, options = {}) {
     const { zoomToFestival = false } = options;
     const festivalId = String(festival?.id ?? "");
-    if (!festivalId) return null;
+    if (!festivalId || !map) return null;
 
     const existingAnnotation = byId.get(festivalId) ?? null;
     if (existingAnnotation) return existingAnnotation;
@@ -4990,7 +4995,7 @@ async function main() {
         }
 
         if (zoomToFestival && String(selectedFestivalId) === festivalId) {
-          selectFestival(festival, { zoomToFestival: true, annotation });
+          selectFestival(festival, { zoomToFestival: true });
         }
 
         return annotation;
@@ -5015,7 +5020,7 @@ async function main() {
     updateDetailPanel(null);
     rerender();
 
-    if (selectedAnnotation) {
+    if (map && selectedAnnotation) {
       try {
         map.deselectAnnotation(selectedAnnotation);
       } catch (_) {}
@@ -5024,6 +5029,8 @@ async function main() {
   }
 
   function syncVisibleMapAnnotations() {
+    if (!map) return false;
+
     const toAdd = [];
     const toRemove = [];
     const nextVisibleMapFestivalIds = new Set();
@@ -5085,6 +5092,8 @@ async function main() {
     updateDetailPanel(f);
     rerender();
 
+    if (!map) return;
+
     if (!ann) {
       void ensureFestivalMarkerResolved(f, { zoomToFestival });
       return;
@@ -5123,36 +5132,13 @@ async function main() {
     }
   }
 
-  $detailCloseBtn.addEventListener("click", clearFestivalSelection);
-
-  // Clicking a cluster zooms in to expand
-  map.addEventListener("select", (event) => {
-    const a = event.annotation;
-    if (!a) return;
-
-    if (Array.isArray(a.memberAnnotations) && a.memberAnnotations.length > 1) {
-      map.showItems(a.memberAnnotations, {
-        animate: true,
-        padding: getMapPadding(60, 60, 60, 60),
-      });
-      map.deselectAnnotation(a);
-      return;
-    }
-
-    const festivalId = a?.data?.id;
-    if (festivalId == null || !byId.has(String(festivalId))) {
-      // Ignore non-festival annotations (for example user location).
-      return;
-    }
-
-    selectFestival(a.data, { annotation: a });
-  });
-
   function focusFestival(f) {
     selectFestival(f, { zoomToFestival: true });
   }
 
   function warmFestivalMarkerResolutionQueue() {
+    if (!map) return;
+
     const queue = allFestivals.filter(
       (festival) => !hasFestivalDistanceCoordinates(festival),
     );
@@ -5222,14 +5208,16 @@ async function main() {
     }, 80);
   }
 
-  // Initial render
-  rerender();
-  syncOptionsMenuState();
-  updateSearchClearVisibility();
-  updateDetailPanel(null);
-  syncMobileModeClasses();
-  scheduleAuthInitialization();
-  warmFestivalMarkerResolutionQueue();
+  window.addEventListener("pagehide", () => {
+    stopSharedUserLocationWatch();
+  });
+
+  const loadedFestivalFeed = await festivalFeedPromise;
+  festivalFeedMetadata = loadedFestivalFeed.metadata;
+  syncFeedStatusNotice();
+  allFestivals = loadedFestivalFeed.festivals;
+
+  $detailCloseBtn.addEventListener("click", clearFestivalSelection);
 
   // Controls
   $search.addEventListener("input", () => {
@@ -5271,6 +5259,132 @@ async function main() {
     closeOptionsMenu();
     rerender();
   });
+
+  rerender();
+  syncOptionsMenuState();
+  updateSearchClearVisibility();
+  updateDetailPanel(null);
+  syncMobileModeClasses();
+  scheduleAuthInitialization();
+  syncMapChromeForViewport();
+
+  try {
+    await mapKitPromise;
+  } catch (error) {
+    console.error("Failed to initialize MapKit.", error);
+    showAppToast(
+      "Map unavailable right now. The festival list is still available.",
+      "info",
+    );
+    return;
+  }
+
+  map = new mapkit.Map("map", {
+    showsCompass: getMapFeatureVisibility("Visible"),
+    showsZoomControl: true,
+    showsUserLocationControl: false,
+  });
+
+  const mapTypes = mapkit?.Map?.MapTypes ?? null;
+  mapTypeByStyle = {
+    standard: mapTypes?.Standard ?? "standard",
+    hybrid: mapTypes?.Hybrid ?? "hybrid",
+    satellite: mapTypes?.Satellite ?? "satellite",
+  };
+
+  try {
+    map.mapType = mapTypeByStyle[mapStylePreference] ?? mapTypeByStyle.standard;
+  } catch (_) {}
+
+  if ($mobileMapStyleBtn) {
+    $mobileMapStyleBtn.addEventListener("click", () => {
+      if (!map) return;
+      const currentStyle = getMapStyleForType(map.mapType);
+      const nextStyle = currentStyle === "hybrid" ? "standard" : "hybrid";
+      map.mapType = mapTypeByStyle[nextStyle] ?? mapTypeByStyle.standard;
+      setMapStylePreference(nextStyle);
+      syncMobileMapStyleButtonState();
+    });
+  }
+
+  if ($mobileUserLocationBtn) {
+    $mobileUserLocationBtn.addEventListener("click", () => {
+      if (!map) return;
+      try {
+        map.showsUserLocation = true;
+        map.tracksUserLocation = !map.tracksUserLocation;
+      } catch (_) {}
+      if (map.tracksUserLocation) {
+        const handleSharedLocationWatchUpdate = () => {
+          refreshSelectedFestivalDistance(false);
+        };
+        void startSharedUserLocationWatch({
+          allowPrompt: true,
+          onLocationUpdate: handleSharedLocationWatchUpdate,
+          onPermissionDenied: handleSharedLocationWatchUpdate,
+        });
+      } else {
+        syncSharedLocationWatchLifecycle(map);
+      }
+      syncMobileMapButtonState();
+      refreshSelectedFestivalDistance(Boolean(map.tracksUserLocation));
+    });
+  }
+
+  activeMap = map;
+  applyThemePreference();
+
+  for (const festival of allFestivals) {
+    registerFestivalAnnotation(festival);
+  }
+  const visibleAnnotations = hideDiscontinuedFestivals
+    ? annotations.filter((annotation) => !isFestivalDiscontinued(annotation?.data))
+    : annotations;
+  visibleMapFestivalIds = new Set(
+    visibleAnnotations
+      .map((annotation) => String(annotation?.data?.id ?? ""))
+      .filter(Boolean),
+  );
+  if (visibleAnnotations.length > 0) {
+    map.addAnnotations(visibleAnnotations);
+  }
+
+  const initialMapItems =
+    visibleAnnotations.length > 0 ? visibleAnnotations : annotations;
+  if (selectedFestival) {
+    selectFestival(selectedFestival, { zoomToFestival: true });
+  } else if (initialMapItems.length > 0) {
+    map.showItems(initialMapItems, {
+      animate: false,
+      padding: getMapPadding(60, 60, 60, 60),
+    });
+  }
+
+  // Clicking a cluster zooms in to expand
+  map.addEventListener("select", (event) => {
+    const a = event.annotation;
+    if (!a) return;
+
+    if (Array.isArray(a.memberAnnotations) && a.memberAnnotations.length > 1) {
+      map.showItems(a.memberAnnotations, {
+        animate: true,
+        padding: getMapPadding(60, 60, 60, 60),
+      });
+      map.deselectAnnotation(a);
+      return;
+    }
+
+    const festivalId = a?.data?.id;
+    if (festivalId == null || !byId.has(String(festivalId))) {
+      // Ignore non-festival annotations (for example user location).
+      return;
+    }
+
+    selectFestival(a.data, { annotation: a });
+  });
+
+  syncMapChromeForViewport();
+  warmFestivalMarkerResolutionQueue();
 }
 
 registerServiceWorker();

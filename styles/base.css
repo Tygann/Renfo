@@ -504,6 +504,163 @@ body.standalone-app #map {
   white-space: normal;
 }
 
+.loadingSkeletonBlock {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--row-hover) 84%, rgba(255, 255, 255, 0.08));
+}
+
+.loadingSkeletonBlock::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.08) 30%,
+    rgba(255, 255, 255, 0.34) 50%,
+    rgba(255, 255, 255, 0.08) 70%,
+    transparent 100%
+  );
+  transform: translateX(-100%);
+  animation: renfoSkeletonShimmer 1.35s ease-in-out infinite;
+}
+
+.loadingSkeletonLine {
+  height: 12px;
+}
+
+.loadingSkeletonLine--header {
+  height: 11px;
+  max-width: 140px;
+}
+
+.loadingSkeletonLine--title {
+  height: 14px;
+}
+
+.loadingSkeletonLine--meta {
+  height: 10px;
+}
+
+.loadingSkeletonLine--cardTitle {
+  height: 16px;
+  max-width: 260px;
+}
+
+.loadingSkeletonLine--fieldLabel {
+  height: 12px;
+  flex: 0 0 auto;
+}
+
+.loadingSkeletonLine--fieldValue {
+  height: 12px;
+  margin-left: auto;
+  max-width: 68%;
+}
+
+.loadingSkeletonLine--weatherTemp {
+  height: 14px;
+}
+
+.loadingSkeletonAvatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  flex: 0 0 auto;
+}
+
+.loadingSkeletonCopy {
+  min-width: 0;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.loadingSkeletonPill {
+  height: 28px;
+  border-radius: 999px;
+  flex: 0 0 auto;
+}
+
+.loadingSkeletonButton {
+  height: 40px;
+  border-radius: 999px;
+  flex: 0 0 auto;
+}
+
+.loadingSkeletonWeatherIcon {
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+}
+
+.loadingSkeletonSurface {
+  overflow: hidden;
+}
+
+.loadingSkeletonListRow,
+.loadingSkeletonWeatherRow,
+.loadingSkeletonCard {
+  pointer-events: none;
+}
+
+.loadingSkeletonListRow:hover,
+.loadingSkeletonListRow:focus-visible,
+.loadingSkeletonWeatherRow:hover,
+.loadingSkeletonWeatherRow:focus-visible {
+  background: transparent;
+}
+
+.loadingSkeletonCardIntro {
+  min-width: 0;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.loadingSkeletonCardMeta {
+  min-width: 84px;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+}
+
+.loadingSkeletonInlineHeader {
+  display: block;
+}
+
+.loadingSkeletonFieldRow {
+  justify-content: space-between;
+}
+
+.loadingSkeletonCardFooter {
+  align-items: center;
+  gap: 10px;
+}
+
+.loadingSkeletonActionRow {
+  display: flex;
+  gap: 10px;
+  margin-left: auto;
+}
+
+@keyframes renfoSkeletonShimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loadingSkeletonBlock::after {
+    animation: none;
+  }
+}
+
 .fieldRow,
 .detailEditRow,
 .sectionDataRow {
