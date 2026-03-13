@@ -119,7 +119,7 @@
               <button
                 id="optionsBtn"
                 type="button"
-                class="iconButton toolbarButton toolbarButton--icon"
+                class="toolbarButton toolbarButton--icon"
                 aria-label="Display grouping and sorting options"
                 title="Options"
               >
@@ -131,7 +131,7 @@
               <button
                 id="accountOpenBtn"
                 type="button"
-                class="iconButton toolbarButton toolbarButton--icon"
+                class="toolbarButton toolbarButton--icon"
                 aria-label="Open settings"
                 title="Settings"
               >
@@ -147,7 +147,7 @@
 
               <button
                 id="collapseBtn"
-                class="iconButton toolbarButton toolbarButton--icon"
+                class="toolbarButton toolbarButton--icon"
                 aria-label="Collapse sidebar"
                 title="Collapse"
               >
@@ -318,7 +318,7 @@
         <button
           id="detailEditCancelBtn"
           type="button"
-          class="detailHeaderTextBtn toolbarButton toolbarButton--text"
+          class="toolbarButton toolbarButton--text toolbarButton--compact"
           hidden
         >
           Cancel
@@ -335,7 +335,7 @@
           <button
             id="detailMoreBtn"
             type="button"
-            class="iconButton toolbarButton toolbarButton--icon"
+            class="toolbarButton toolbarButton--icon"
             aria-label="Open festival actions"
             title="Festival actions"
           >
@@ -346,7 +346,7 @@
           <button
             id="detailCloseBtn"
             type="button"
-            class="iconButton toolbarButton toolbarButton--icon"
+            class="toolbarButton toolbarButton--icon"
             aria-label="Close festival details"
             title="Close details"
           >
@@ -1174,7 +1174,7 @@
               <button
                 id="settingsAccountEditBtn"
                 type="button"
-                class="settingsHeaderActionBtn toolbarButton toolbarButton--text"
+                class="settingsHeaderActionBtn toolbarButton"
                 hidden
               >
                 Edit
@@ -1267,19 +1267,19 @@
 
               <div id="authSignedInView" hidden>
                 <form id="authAccountEditForm" hidden>
-                  <div class="authField">
-                    <label for="authAccountUsername">Username</label>
-                    <input
-                      id="authAccountUsername"
-                      name="username"
-                      type="text"
-                      autocomplete="nickname"
-                      maxlength="60"
-                      required
-                    />
-                  </div>
-
-                  <button id="authAccountSaveBtn" type="submit">Save</button>
+                  <section class="panelSurface detailCard detailEditSectionCard sectionList">
+                    <label class="detailEditRow" for="authAccountUsername">
+                      <span class="detailEditRowLabel">Username</span>
+                      <input
+                        id="authAccountUsername"
+                        name="username"
+                        type="text"
+                        autocomplete="nickname"
+                        maxlength="60"
+                        required
+                      />
+                    </label>
+                  </section>
                 </form>
 
                 <div id="authAccountActions" class="accountActionGroup">
@@ -1365,7 +1365,7 @@
               <button
                 id="submissionsRefreshBtn"
                 type="button"
-                class="settingsHeaderActionBtn iconButton toolbarButton toolbarButton--icon"
+                class="settingsHeaderActionBtn toolbarButton toolbarButton--icon"
                 aria-label="Refresh submissions"
                 title="Refresh"
               >
@@ -1950,7 +1950,7 @@
               <button
                 id="reviewRefreshBtn"
                 type="button"
-                class="settingsHeaderActionBtn iconButton toolbarButton toolbarButton--icon"
+                class="settingsHeaderActionBtn toolbarButton toolbarButton--icon"
                 aria-label="Refresh review submissions"
                 title="Refresh"
               >

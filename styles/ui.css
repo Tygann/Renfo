@@ -197,17 +197,6 @@
   filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.12));
 }
 
-.iconButton {
-  --toolbar-button-bg: var(--control-surface-bg);
-  --toolbar-button-highlight: var(--interactive-highlight);
-}
-
-.iconButton .icon,
-.iconButton .icon svg {
-  width: 22px;
-  height: 22px;
-}
-
 #optionsBtn {
   width: 44px;
   height: 44px;
@@ -612,10 +601,13 @@ select {
 }
 
 .row.panelNavRow.sectionRow {
-  --panel-nav-row-padding: 0 12px;
+  --panel-nav-row-padding-y: 0px;
+  --panel-nav-row-padding-x: 12px;
+  --panel-nav-row-padding: var(--panel-nav-row-padding-y) var(--panel-nav-row-padding-x);
   --panel-nav-row-min-height: 58px;
   --panel-nav-row-gap: 10px;
   --panel-nav-row-separator: 1px solid var(--row-sep);
+  --panel-nav-row-separator-inset-start: calc(var(--panel-nav-row-padding-x) + 44px + 12px);
   --panel-nav-row-hover-bg: var(--interactive-highlight);
 }
 
@@ -756,22 +748,6 @@ body.list-collapsed #detailSidebar {
 #detailMoreBtn,
 #detailCloseBtn {
   flex: 0 0 auto;
-}
-
-.detailHeaderTextBtn {
-  --toolbar-button-height: 40px;
-  --toolbar-button-padding: 0 16px;
-  --toolbar-button-min-width: 0px;
-  --toolbar-button-font-size: 14px;
-  --toolbar-button-font-weight: 430;
-  --toolbar-button-bg: var(--control-surface-bg);
-  --toolbar-button-highlight: var(--interactive-highlight);
-  color: var(--text);
-}
-
-.detailHeaderTextBtn--primary {
-  color: #4ba9ff;
-  --toolbar-button-font-weight: 650;
 }
 
 #detailOptionsMenu {
@@ -1820,7 +1796,9 @@ body.list-collapsed #detailSidebar {
 }
 
 .detailResourceBtn {
-  --panel-nav-row-padding: 0 var(--detail-list-row-padding-x);
+  --panel-nav-row-padding-y: 0px;
+  --panel-nav-row-padding-x: var(--detail-list-row-padding-x);
+  --panel-nav-row-padding: var(--panel-nav-row-padding-y) var(--panel-nav-row-padding-x);
   --panel-nav-row-min-height: var(--detail-list-row-min-height);
   --panel-nav-row-gap: 10px;
   --panel-nav-row-separator: 1px solid var(--row-sep);
@@ -1830,6 +1808,9 @@ body.list-collapsed #detailSidebar {
   --panel-nav-row-icon-color: var(--text);
   --panel-nav-row-trailing-size: 14px;
   --panel-nav-row-trailing-icon-size: 14px;
+  --panel-nav-row-separator-inset-start: calc(
+    var(--panel-nav-row-padding-x) + var(--panel-nav-row-icon-size) + var(--panel-nav-row-gap)
+  );
   font-size: 14px;
   font-weight: 400;
   color: var(--text);

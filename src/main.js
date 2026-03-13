@@ -378,15 +378,41 @@ function dismissAuthModalToTarget(returnFocusTarget) {
 function syncAccountHeaderAction() {
   if (!$settingsAccountBackBtn) return;
 
+  const isEditingAccount = Boolean(authSession?.user) && authAccountEditMode;
   const isDismissMode = accountEntryMode === "dismiss" && !authSession?.user;
   $settingsAccountBackBtn.setAttribute(
     "aria-label",
-    isDismissMode ? "Close" : "Back to settings",
+    isDismissMode ? "Close" : isEditingAccount ? "Cancel editing" : "Back to settings",
   );
-  $settingsAccountBackBtn.title = isDismissMode ? "Close" : "Back";
+  $settingsAccountBackBtn.title = isDismissMode ? "Close" : isEditingAccount ? "Cancel" : "Back";
   $settingsAccountBackBtn.innerHTML = getLucideIconMarkup(
     isDismissMode ? "x" : "chevron-left",
   );
+
+  if ($settingsAccountEditBtn) {
+    const showEditAction = Boolean(authSession?.user);
+    $settingsAccountEditBtn.hidden = !showEditAction;
+    if (showEditAction) {
+      $settingsAccountEditBtn.classList.toggle("toolbarButton--text", !isEditingAccount);
+      $settingsAccountEditBtn.classList.toggle("toolbarButton--icon", isEditingAccount);
+      $settingsAccountEditBtn.classList.toggle("toolbarButton--prominent", isEditingAccount);
+
+      if (isEditingAccount) {
+        $settingsAccountEditBtn.innerHTML = getLucideIconMarkup("check");
+        $settingsAccountEditBtn.setAttribute("aria-label", "Save account changes");
+        $settingsAccountEditBtn.title = "Save";
+        $settingsAccountEditBtn.setAttribute("type", "submit");
+        $settingsAccountEditBtn.setAttribute("form", "authAccountEditForm");
+      } else {
+        $settingsAccountEditBtn.textContent = "Edit";
+        $settingsAccountEditBtn.setAttribute("aria-label", "Edit account");
+        $settingsAccountEditBtn.title = "Edit";
+        $settingsAccountEditBtn.setAttribute("type", "button");
+        $settingsAccountEditBtn.removeAttribute("form");
+      }
+    }
+  }
+
   refreshLucideIcons();
 }
 
@@ -619,7 +645,6 @@ const $authUserEmail = document.getElementById("authUserEmail");
 const $authUserRole = document.getElementById("authUserRole");
 const $authAccountEditForm = document.getElementById("authAccountEditForm");
 const $authAccountUsername = document.getElementById("authAccountUsername");
-const $authAccountSaveBtn = document.getElementById("authAccountSaveBtn");
 const $authAccountActions = document.getElementById("authAccountActions");
 const $authStatus = document.getElementById("authStatus");
 const $authSignOutBtn = document.getElementById("authSignOutBtn");
@@ -2394,7 +2419,6 @@ function setAuthBusy(nextBusy) {
     $authSubmitBtn,
     $settingsAccountEditBtn,
     $authAccountUsername,
-    $authAccountSaveBtn,
     $settingsSubmissionsOpenBtn,
     $settingsNewFestivalOpenBtn,
     $settingsReviewOpenBtn,
@@ -2571,17 +2595,11 @@ function syncAuthUi() {
     $settingsAccountTitle.textContent =
       signedIn && authAccountEditMode ? "Edit Account" : "Account";
   }
-  if ($settingsAccountEditBtn) {
-    $settingsAccountEditBtn.hidden = !signedIn;
-    $settingsAccountEditBtn.textContent =
-      signedIn && authAccountEditMode ? "Cancel" : "Edit";
-  }
 
   if (!configured) {
     $authSignedOutView.hidden = false;
     $authSignedInView.hidden = true;
     $authUserRole.hidden = true;
-    $settingsAccountEditBtn.hidden = true;
     $authAccountEditForm.hidden = true;
     $authAccountActions.hidden = true;
     for (const el of [$authDisplayName, $authEmail, $authPassword, $authSubmitBtn]) {
@@ -2624,7 +2642,6 @@ function syncAuthUi() {
   $authSignedInView.hidden = true;
   $authUserRole.hidden = true;
   delete $authUserRole.dataset.role;
-  $settingsAccountEditBtn.hidden = true;
   $authAccountEditForm.hidden = true;
   $authAccountActions.hidden = true;
   syncDetailEditUi();
@@ -3147,6 +3164,11 @@ $settingsReviewOpenBtn?.addEventListener("click", async () => {
   openReviewView();
 });
 $settingsAccountBackBtn?.addEventListener("click", () => {
+  if (authSession?.user && authAccountEditMode) {
+    setAuthStatus("", "default");
+    setAuthAccountEditMode(false);
+    return;
+  }
   if (accountEntryMode === "dismiss" && !authSession?.user) {
     dismissAuthModalToTarget(accountReturnFocusTarget);
     return;
@@ -3182,8 +3204,12 @@ $settingsReviewBackBtn?.addEventListener("click", () => {
 syncNewFestivalAdvancedUi();
 $settingsAccountEditBtn?.addEventListener("click", () => {
   if (authBusy || !authSession?.user) return;
+  if (authAccountEditMode) return;
   setAuthStatus("", "default");
-  setAuthAccountEditMode(!authAccountEditMode);
+  requestAnimationFrame(() => {
+    if (authBusy || !authSession?.user || authAccountEditMode) return;
+    setAuthAccountEditMode(true);
+  });
 });
 $themeSelect?.addEventListener("change", () => {
   setThemePreference($themeSelect.value);

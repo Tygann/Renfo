@@ -278,6 +278,7 @@ body.standalone-app #map {
 }
 
 .toolbarButton--icon {
+  --toolbar-button-icon-size: 22px;
   width: var(--toolbar-button-height);
   flex: 0 0 auto;
 }
@@ -297,6 +298,20 @@ body.standalone-app #map {
 .toolbarButton--text {
   --toolbar-button-padding: 0 16px;
   --toolbar-button-min-width: 74px;
+  --toolbar-button-font-size: 15px;
+  --toolbar-button-font-weight: 430;
+}
+
+.toolbarButton--compact {
+  --toolbar-button-height: 40px;
+  --toolbar-button-padding: 0 16px;
+  --toolbar-button-min-width: 0px;
+  --toolbar-button-font-size: 14px;
+}
+
+.toolbarButton--primary {
+  --toolbar-button-color: #4ba9ff;
+  --toolbar-button-font-weight: 650;
 }
 
 .settingsHeaderCloseBtn,
@@ -319,16 +334,26 @@ body.standalone-app #map {
   position: static;
 }
 
-.settingsHeaderCloseBtn,
-.settingsHeaderBackBtn {
-  --toolbar-button-icon-size: 22px;
-}
-
 .settingsHeaderActionBtn {
   position: static;
   justify-self: end;
-  --toolbar-button-font-size: 15px;
-  --toolbar-button-font-weight: 430;
+}
+
+.toolbarButton--prominent {
+  --toolbar-button-bg: color-mix(
+    in srgb,
+    rgba(255, 255, 255, 0.24) 42%,
+    var(--control-surface-bg)
+  );
+  --toolbar-button-highlight: color-mix(in srgb, white 16%, transparent);
+  --toolbar-button-color: color-mix(in srgb, var(--text) 96%, white 4%);
+  --toolbar-button-icon-size: 20px;
+  box-shadow: none;
+}
+
+.toolbarButton--prominent:hover,
+.toolbarButton--prominent:focus-visible {
+  box-shadow: inset 0 0 0 999px var(--toolbar-button-highlight);
 }
 
 .settingsHeaderActionBtn[hidden] {
@@ -389,6 +414,7 @@ body.standalone-app #map {
   text-decoration: none;
   padding: var(--panel-nav-row-padding, 14px 16px);
   min-height: var(--panel-nav-row-min-height, 58px);
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--panel-nav-row-gap, 12px);
@@ -398,10 +424,20 @@ body.standalone-app #map {
 }
 
 .panelNavRow + .panelNavRow {
+  border-top: 0;
+}
+
+.panelNavRow + .panelNavRow::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: var(--panel-nav-row-separator-inset-start, 0);
+  right: var(--panel-nav-row-separator-inset-end, 0);
   border-top: var(
     --panel-nav-row-separator,
     1px solid color-mix(in srgb, var(--row-sep) 88%, transparent)
   );
+  pointer-events: none;
 }
 
 .panelNavRow:hover,
@@ -464,10 +500,17 @@ body.standalone-app #map {
 }
 
 .panelNavRow.sectionRow {
-  --panel-nav-row-padding: 14px 16px;
+  --panel-nav-row-padding-y: 14px;
+  --panel-nav-row-padding-x: 16px;
+  --panel-nav-row-padding: var(--panel-nav-row-padding-y) var(--panel-nav-row-padding-x);
   --panel-nav-row-min-height: 58px;
   --panel-nav-row-gap: 12px;
   --panel-nav-row-separator: 1px solid color-mix(in srgb, var(--row-sep) 88%, transparent);
+  --panel-nav-row-separator-inset-start: calc(
+    var(--panel-nav-row-padding-x) + var(--panel-nav-row-icon-size, 24px) +
+      var(--panel-nav-row-gap, 12px)
+  );
+  --panel-nav-row-separator-inset-end: var(--panel-nav-row-padding-x);
   --panel-nav-row-hover-bg: var(--interactive-highlight);
 }
 
@@ -682,11 +725,17 @@ body.standalone-app #map {
 .detailEditRow,
 .sectionDataRow {
   --field-row-min-height: 52px;
-  --field-row-padding: 0 14px;
+  --field-row-padding-y: 0px;
+  --field-row-padding-x: 14px;
+  --field-row-padding: var(--field-row-padding-y) var(--field-row-padding-x);
   --field-row-gap: 12px;
   --field-row-label-basis: 110px;
+  --field-row-separator: 1px solid var(--row-sep);
+  --field-row-separator-inset-start: var(--field-row-padding-x);
+  --field-row-separator-inset-end: var(--field-row-padding-x);
   min-height: var(--field-row-min-height);
   padding: var(--field-row-padding);
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--field-row-gap);
@@ -697,7 +746,19 @@ body.standalone-app #map {
 .fieldRow + .fieldRow,
 .detailEditRow + .detailEditRow,
 .sectionDataRow + .sectionDataRow {
-  border-top: 1px solid var(--row-sep);
+  border-top: 0;
+}
+
+.fieldRow + .fieldRow::before,
+.detailEditRow + .detailEditRow::before,
+.sectionDataRow + .sectionDataRow::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: var(--field-row-separator-inset-start);
+  right: var(--field-row-separator-inset-end);
+  border-top: var(--field-row-separator);
+  pointer-events: none;
 }
 
 .fieldRowLabel,
@@ -1167,7 +1228,6 @@ body.standalone-app #map {
 }
 
 #authSubmitBtn,
-#authAccountSaveBtn,
 #authSignOutBtn {
   margin-top: 4px;
   width: 100%;
@@ -1189,11 +1249,6 @@ body.standalone-app #map {
   background: color-mix(in srgb, var(--row-hover) 74%, transparent);
 }
 
-#authAccountSaveBtn {
-  color: #4ba9ff;
-  background: color-mix(in srgb, var(--row-hover) 74%, transparent);
-}
-
 #authSignOutBtn {
   color: var(--text);
   background: color-mix(in srgb, var(--row-hover) 74%, transparent);
@@ -1211,8 +1266,6 @@ body.standalone-app #map {
 
 #authSubmitBtn:hover,
 #authSubmitBtn:focus-visible,
-#authAccountSaveBtn:hover,
-#authAccountSaveBtn:focus-visible,
 #authSignOutBtn:hover,
 #authSignOutBtn:focus-visible {
   filter: brightness(1.04);
@@ -1225,13 +1278,11 @@ body.standalone-app #map {
 }
 
 #authSubmitBtn:active,
-#authAccountSaveBtn:active,
 #authSignOutBtn:active {
   transform: translateY(0.5px);
 }
 
 #authSubmitBtn:disabled,
-#authAccountSaveBtn:disabled,
 #authSignOutBtn:disabled {
   opacity: 0.62;
   cursor: default;
