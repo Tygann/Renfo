@@ -17,6 +17,7 @@ import {
   getSocialEntries,
   getResourceEntries,
 } from "./lib/festival-utils.js";
+import { getFestivalSelectionCameraDecision } from "./lib/map-selection.js";
 import {
   getCurrentProfile,
   getCurrentSession,
@@ -4908,6 +4909,75 @@ async function main() {
     syncMobileMapStyleButtonState();
   };
 
+  function createMapKitCoordinate(coordinate) {
+    const latitude = Number(coordinate?.latitude);
+    const longitude = Number(coordinate?.longitude);
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
+    const Coordinate = window.mapkit?.Coordinate;
+    if (typeof Coordinate === "function") {
+      return new Coordinate(latitude, longitude);
+    }
+    return { latitude, longitude };
+  }
+
+  function createMapKitRegion(region) {
+    const center = createMapKitCoordinate(region?.center);
+    const latitudeDelta = Number(region?.span?.latitudeDelta);
+    const longitudeDelta = Number(region?.span?.longitudeDelta);
+
+    if (
+      center == null ||
+      !Number.isFinite(latitudeDelta) ||
+      latitudeDelta <= 0 ||
+      !Number.isFinite(longitudeDelta) ||
+      longitudeDelta <= 0
+    ) {
+      return null;
+    }
+
+    const CoordinateSpan = window.mapkit?.CoordinateSpan;
+    const CoordinateRegion = window.mapkit?.CoordinateRegion;
+    if (typeof CoordinateSpan === "function" && typeof CoordinateRegion === "function") {
+      return new CoordinateRegion(center, new CoordinateSpan(latitudeDelta, longitudeDelta));
+    }
+
+    return {
+      center,
+      span: {
+        latitudeDelta,
+        longitudeDelta,
+      },
+    };
+  }
+
+  function focusFestivalSelectionOnMap(annotation) {
+    if (!map || !annotation) return;
+
+    const decision = getFestivalSelectionCameraDecision(annotation.coordinate, map.region);
+    if (decision.type === "none") return;
+
+    if (decision.type === "center") {
+      const center = createMapKitCoordinate(decision.center);
+      if (center != null && typeof map.setCenterAnimated === "function") {
+        map.setCenterAnimated(center, true);
+        return;
+      }
+    }
+
+    if (decision.type === "region") {
+      const region = createMapKitRegion(decision.region);
+      if (region != null && typeof map.setRegionAnimated === "function") {
+        map.setRegionAnimated(region, true);
+        return;
+      }
+    }
+
+    map.showItems([annotation], {
+      animate: true,
+      padding: getMapPadding(90, 90, 90, 90),
+    });
+  }
+
   function registerFestivalAnnotation(festival) {
     const festivalId = String(festival?.id ?? "");
     if (!festivalId || !map) return null;
@@ -5077,10 +5147,7 @@ async function main() {
 
     selectedAnnotation = ann;
     if (zoomToFestival) {
-      map.showItems([ann], {
-        animate: true,
-        padding: getMapPadding(90, 90, 90, 90),
-      });
+      focusFestivalSelectionOnMap(ann);
     }
 
     if (!annotation) {
@@ -5350,7 +5417,7 @@ async function main() {
       return;
     }
 
-    selectFestival(a.data, { annotation: a });
+    selectFestival(a.data, { annotation: a, zoomToFestival: true });
   });
 
   syncMapChromeForViewport();
