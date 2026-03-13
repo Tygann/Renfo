@@ -95,6 +95,54 @@ function normalizeSubmissionsFilter(value) {
     : "all";
 }
 
+function getSubmissionFilterLabel(filterValue) {
+  switch (normalizeSubmissionsFilter(filterValue)) {
+    case "pending":
+      return "pending";
+    case "approved":
+      return "approved";
+    case "rejected":
+      return "rejected";
+    default:
+      return "";
+  }
+}
+
+function normalizeReviewFilter(value) {
+  return value === "all" ? "all" : "pending";
+}
+
+function normalizeSubmissionCount(count) {
+  const numericCount = Number(count);
+  if (!Number.isFinite(numericCount)) return 0;
+  return Math.max(0, Math.trunc(numericCount));
+}
+
+function formatSubmissionSummary(count, filterValue) {
+  const normalizedCount = normalizeSubmissionCount(count);
+  const filterLabel = getSubmissionFilterLabel(filterValue);
+  return `${normalizedCount} ${filterLabel ? `${filterLabel} ` : ""}submission${normalizedCount === 1 ? "" : "s"}.`;
+}
+
+function formatSubmissionEmptyState(filterValue) {
+  const filterLabel = getSubmissionFilterLabel(filterValue);
+  return `No ${filterLabel ? `${filterLabel} ` : ""}submissions yet.`;
+}
+
+function formatReviewSummary(count, filterValue) {
+  const normalizedCount = normalizeSubmissionCount(count);
+  if (normalizeReviewFilter(filterValue) === "all") {
+    return `${normalizedCount} review submission${normalizedCount === 1 ? "" : "s"}.`;
+  }
+  return `${normalizedCount} submission${normalizedCount === 1 ? "" : "s"} awaiting review.`;
+}
+
+function formatReviewEmptyState(filterValue) {
+  return normalizeReviewFilter(filterValue) === "all"
+    ? "No review submissions yet."
+    : "No submissions are awaiting review.";
+}
+
 function getOrderedReviewEntries(proposedChanges) {
   return Object.entries(proposedChanges ?? {}).sort(([fieldA], [fieldB]) => {
     const indexA = REVIEW_FIELD_ORDER_INDEX.get(fieldA);
@@ -112,7 +160,13 @@ export {
   formatReviewFieldLabel,
   formatReviewFieldValue,
   formatReviewTimestamp,
+  formatReviewEmptyState,
+  formatReviewSummary,
+  formatSubmissionEmptyState,
+  formatSubmissionSummary,
   formatSubmissionStatusLabel,
+  getSubmissionFilterLabel,
   normalizeSubmissionsFilter,
+  normalizeReviewFilter,
   getOrderedReviewEntries,
 };

@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  formatReviewEmptyState,
   formatReviewFieldValue,
+  formatReviewSummary,
+  formatSubmissionEmptyState,
+  formatSubmissionSummary,
   getOrderedReviewEntries,
+  normalizeReviewFilter,
   normalizeSubmissionsFilter,
 } from "../../src/features/review.js";
 import {
@@ -29,6 +34,20 @@ describe("review helpers", () => {
   it("normalizes submissions filter inputs", () => {
     expect(normalizeSubmissionsFilter("Pending")).toBe("pending");
     expect(normalizeSubmissionsFilter("other")).toBe("all");
+  });
+
+  it("formats submission summaries and empty states consistently", () => {
+    expect(formatSubmissionSummary(0, "all")).toBe("0 submissions.");
+    expect(formatSubmissionSummary(1, "approved")).toBe("1 approved submission.");
+    expect(formatSubmissionEmptyState("pending")).toBe("No pending submissions yet.");
+  });
+
+  it("formats review summaries and empty states consistently", () => {
+    expect(normalizeReviewFilter("all")).toBe("all");
+    expect(normalizeReviewFilter("other")).toBe("pending");
+    expect(formatReviewSummary(0, "pending")).toBe("0 submissions awaiting review.");
+    expect(formatReviewSummary(2, "all")).toBe("2 review submissions.");
+    expect(formatReviewEmptyState("all")).toBe("No review submissions yet.");
   });
 });
 

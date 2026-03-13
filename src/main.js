@@ -54,8 +54,13 @@ import {
   formatReviewFieldLabel,
   formatReviewFieldValue,
   formatReviewTimestamp,
+  formatReviewEmptyState,
+  formatReviewSummary,
+  formatSubmissionEmptyState,
+  formatSubmissionSummary,
   formatSubmissionStatusLabel,
   getOrderedReviewEntries,
+  normalizeReviewFilter,
   normalizeSubmissionsFilter,
 } from "./features/review.js";
 import {
@@ -1520,19 +1525,6 @@ function syncSubmissionsFilterUi() {
   }
 }
 
-function getSubmissionsFilterLabel(filterValue = submissionsFilter) {
-  switch (normalizeSubmissionsFilter(filterValue)) {
-    case "pending":
-      return "pending";
-    case "approved":
-      return "approved";
-    case "rejected":
-      return "rejected";
-    default:
-      return "";
-  }
-}
-
 function setReviewBusy(nextBusy) {
   reviewBusy = Boolean(nextBusy);
   $reviewRefreshBtn?.toggleAttribute("disabled", reviewBusy);
@@ -1600,10 +1592,6 @@ async function fetchPendingReviewSubmissions(options = {}) {
     });
 
   return reviewPendingSubmissionsRequest;
-}
-
-function normalizeReviewFilter(value) {
-  return value === "all" ? "all" : "pending";
 }
 
 function sortReviewSubmissionsByCreatedAt(submissions) {
@@ -2156,7 +2144,7 @@ function renderSubmissionsList(submissions) {
   clearLoadingSkeleton($submissionsList);
   $submissionsList.innerHTML = "";
   $submissionsEmptyState.hidden = submissions.length > 0;
-  $submissionsEmptyState.textContent = `No ${getSubmissionsFilterLabel() || ""}${getSubmissionsFilterLabel() ? " " : ""}submissions yet.`;
+  $submissionsEmptyState.textContent = formatSubmissionEmptyState(submissionsFilter);
 
   for (const submission of submissions) {
     const card = document.createElement("section");
@@ -2244,13 +2232,7 @@ async function loadUserSubmissions() {
       return bTime - aTime;
     });
     renderSubmissionsList(submissions);
-    const filterLabel = getSubmissionsFilterLabel();
-    setSubmissionsStatus(
-      submissions.length > 0
-        ? `${submissions.length} ${filterLabel ? `${filterLabel} ` : ""}submission${submissions.length === 1 ? "" : "s"}.`
-        : "",
-      "default",
-    );
+    setSubmissionsStatus(formatSubmissionSummary(submissions.length, submissionsFilter), "default");
   } catch (error) {
     renderSubmissionsList([]);
     setSubmissionsStatus(
@@ -2342,10 +2324,7 @@ async function loadReviewQueue() {
 
   setReviewBusy(true);
   syncReviewFilterUi();
-  $reviewEmptyState.textContent =
-    reviewFilter === "all"
-      ? "No review submissions yet."
-      : "No submissions are awaiting review.";
+  $reviewEmptyState.textContent = formatReviewEmptyState(reviewFilter);
   if (!hasLoadedContent($reviewList)) {
     renderReviewListLoading();
     setReviewStatus(
@@ -2359,16 +2338,7 @@ async function loadReviewQueue() {
   try {
     const submissions = await fetchReviewSubmissions(reviewFilter, { force: true });
     renderReviewList(submissions);
-    setReviewStatus(
-      reviewFilter === "all"
-        ? submissions.length > 0
-          ? `${submissions.length} review submission${submissions.length === 1 ? "" : "s"}.`
-          : ""
-        : submissions.length > 0
-          ? `${submissions.length} submission${submissions.length === 1 ? "" : "s"} awaiting review.`
-          : "",
-      "default",
-    );
+    setReviewStatus(formatReviewSummary(submissions.length, reviewFilter), "default");
     if (reviewFilter === "all") {
       void fetchPendingReviewSubmissions({ force: true }).catch(() => {});
     }
