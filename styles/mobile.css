@@ -115,6 +115,10 @@
     --detail-list-row-padding-x: 14px;
   }
 
+  #detailHeader {
+    padding: 14px 14px 10px 14px;
+  }
+
   #brandLeft {
     gap: 6px;
   }
@@ -515,8 +519,6 @@
   }
 
   body.mobile-mode.mobile-detail-open #sidebar {
-    transform: translateY(calc(100% + var(--mobile-sheet-bottom-gap) + 72px)) !important;
-    opacity: 0;
     pointer-events: none;
   }
 
