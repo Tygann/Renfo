@@ -502,7 +502,8 @@
   }
 
   .detailWeatherRow {
-    gap: 8px;
+    column-gap: var(--panel-nav-row-gap, 12px);
+    row-gap: 8px;
   }
 
   .detailResourceBtn {

@@ -1660,9 +1660,14 @@ body.list-collapsed #detailSidebar {
 .detailWeatherRow {
   --panel-nav-row-hover-bg: transparent;
   display: grid;
-  grid-template-columns: 24px minmax(0, 1fr) auto auto;
+  grid-template-columns:
+    var(--panel-nav-row-icon-size, 24px)
+    minmax(0, 1fr)
+    auto
+    var(--panel-nav-row-trailing-size, 20px);
   align-items: center;
-  gap: 6px;
+  column-gap: var(--panel-nav-row-gap, 12px);
+  row-gap: 6px;
 }
 
 .detailWeatherIconWrap {
