@@ -519,12 +519,17 @@
     pointer-events: none;
   }
 
+  .row.panelNavRow.sectionRow {
+    --panel-nav-row-padding: 0 14px;
+    --panel-nav-row-min-height: 60px;
+  }
+
   .rowMain {
-    gap: 14px;
+    gap: 12px;
   }
 
   .rowLogo {
-    width: 34px;
-    height: 34px;
+    width: 44px;
+    height: 44px;
   }
 }

@@ -583,8 +583,8 @@ body.standalone-app #map {
 }
 
 .loadingSkeletonAvatar {
-  width: 34px;
-  height: 34px;
+  width: 44px;
+  height: 44px;
   border-radius: 999px;
   flex: 0 0 auto;
 }

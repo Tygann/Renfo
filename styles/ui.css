@@ -606,14 +606,17 @@ select {
 }
 
 .row {
-  --panel-nav-row-padding: 12px 14px;
-  --panel-nav-row-min-height: 0px;
-  --panel-nav-row-gap: 10px;
-  --panel-nav-row-separator: 1px solid var(--row-sep);
-  --panel-nav-row-hover-bg: var(--interactive-highlight);
   border-radius: 0;
   margin: 0;
   justify-content: space-between;
+}
+
+.row.panelNavRow.sectionRow {
+  --panel-nav-row-padding: 0 12px;
+  --panel-nav-row-min-height: 58px;
+  --panel-nav-row-gap: 10px;
+  --panel-nav-row-separator: 1px solid var(--row-sep);
+  --panel-nav-row-hover-bg: var(--interactive-highlight);
 }
 
 .row.is-selected {
@@ -629,8 +632,8 @@ select {
 }
 
 .rowLogo {
-  width: 34px;
-  height: 34px;
+  width: 44px;
+  height: 44px;
   border-radius: 999px;
   flex: 0 0 auto;
   object-fit: cover;
