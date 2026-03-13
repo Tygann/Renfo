@@ -1332,14 +1332,6 @@ body.standalone-app #map {
   color: #d8ffdd;
 }
 
-#reviewRefreshBtn {
-  min-width: 86px;
-}
-
-#submissionsRefreshBtn {
-  min-width: 86px;
-}
-
 #submissionsStatus {
   margin: 16px 0 0 0;
   padding: 10px 12px;
