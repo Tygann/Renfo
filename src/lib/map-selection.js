@@ -35,11 +35,7 @@ function normalizeLongitudeDistance(a, b) {
   return raw > 180 ? 360 - raw : raw;
 }
 
-function isCoordinateWithinRegion(
-  coordinate,
-  region,
-  options = {},
-) {
+function isCoordinateWithinRegion(coordinate, region, options = {}) {
   const normalizedCoordinate = normalizeCoordinate(coordinate);
   const normalizedCenter = normalizeCoordinate(region?.center);
   const latitudeDelta = normalizePositiveDelta(region?.span?.latitudeDelta);
@@ -61,17 +57,16 @@ function isCoordinateWithinRegion(
   const longitudeLimit = longitudeDelta / 2 - longitudeMargin;
 
   return (
-    Math.abs(normalizedCoordinate.latitude - normalizedCenter.latitude) <= latitudeLimit &&
-    normalizeLongitudeDistance(normalizedCoordinate.longitude, normalizedCenter.longitude) <=
-      longitudeLimit
+    Math.abs(normalizedCoordinate.latitude - normalizedCenter.latitude) <=
+      latitudeLimit &&
+    normalizeLongitudeDistance(
+      normalizedCoordinate.longitude,
+      normalizedCenter.longitude,
+    ) <= longitudeLimit
   );
 }
 
-function buildFestivalSelectionRegion(
-  coordinate,
-  currentRegion,
-  options = {},
-) {
+function buildFestivalSelectionRegion(coordinate, currentRegion, options = {}) {
   const normalizedCoordinate = normalizeCoordinate(coordinate);
   if (normalizedCoordinate == null) return null;
 
@@ -82,7 +77,9 @@ function buildFestivalSelectionRegion(
     normalizePositiveDelta(options.maxLongitudeDelta) ??
     DEFAULT_FESTIVAL_SELECTION_REGION.longitudeDelta;
   const currentLatitudeDelta = normalizePositiveDelta(currentRegion?.span?.latitudeDelta);
-  const currentLongitudeDelta = normalizePositiveDelta(currentRegion?.span?.longitudeDelta);
+  const currentLongitudeDelta = normalizePositiveDelta(
+    currentRegion?.span?.longitudeDelta,
+  );
 
   return {
     center: normalizedCoordinate,
@@ -99,11 +96,7 @@ function buildFestivalSelectionRegion(
   };
 }
 
-function getFestivalSelectionCameraDecision(
-  coordinate,
-  currentRegion,
-  options = {},
-) {
+function getFestivalSelectionCameraDecision(coordinate, currentRegion, options = {}) {
   const normalizedCoordinate = normalizeCoordinate(coordinate);
   if (normalizedCoordinate == null) {
     return { type: "none" };
@@ -116,10 +109,16 @@ function getFestivalSelectionCameraDecision(
     normalizePositiveDelta(options.maxLongitudeDelta) ??
     DEFAULT_FESTIVAL_SELECTION_REGION.longitudeDelta;
   const currentLatitudeDelta = normalizePositiveDelta(currentRegion?.span?.latitudeDelta);
-  const currentLongitudeDelta = normalizePositiveDelta(currentRegion?.span?.longitudeDelta);
-  const isComfortablyVisible = isCoordinateWithinRegion(normalizedCoordinate, currentRegion, {
-    marginRatio: options.marginRatio ?? FESTIVAL_SELECTION_VISIBLE_MARGIN_RATIO,
-  });
+  const currentLongitudeDelta = normalizePositiveDelta(
+    currentRegion?.span?.longitudeDelta,
+  );
+  const isComfortablyVisible = isCoordinateWithinRegion(
+    normalizedCoordinate,
+    currentRegion,
+    {
+      marginRatio: options.marginRatio ?? FESTIVAL_SELECTION_VISIBLE_MARGIN_RATIO,
+    },
+  );
 
   if (
     currentLatitudeDelta == null ||

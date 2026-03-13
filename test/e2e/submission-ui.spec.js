@@ -7,8 +7,8 @@ function createPngFixture(name = "festival-map.png") {
     name,
     mimeType: "image/png",
     buffer: Buffer.from([
-      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d,
-      0x49, 0x48, 0x44, 0x52,
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48,
+      0x44, 0x52,
     ]),
   };
 }
@@ -67,10 +67,7 @@ test("opens one popup for preview without navigating the active page", async ({
   await fileInput.setInputFiles(createPngFixture("popup-map.png"));
 
   const originalUrl = page.url();
-  const [popup] = await Promise.all([
-    page.waitForEvent("popup"),
-    previewButton.click(),
-  ]);
+  const [popup] = await Promise.all([page.waitForEvent("popup"), previewButton.click()]);
 
   await expect(page).toHaveURL(originalUrl);
   await expect

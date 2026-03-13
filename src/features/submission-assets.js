@@ -114,7 +114,9 @@ function validateSubmissionAssetFile(assetType, file) {
 }
 
 function buildSubmissionAssetPublicUrl(objectKey) {
-  const normalizedObjectKey = String(objectKey ?? "").trim().replace(/^\/+/, "");
+  const normalizedObjectKey = String(objectKey ?? "")
+    .trim()
+    .replace(/^\/+/, "");
   if (!normalizedObjectKey) return "";
   if (/^https?:\/\//i.test(normalizedObjectKey)) return normalizedObjectKey;
   return `${ASSETS_BASE_URL}/${normalizedObjectKey}`;

@@ -162,7 +162,8 @@ function buildFestivalAssetUpdateStatements(migrations) {
   const updatesByFestivalId = new Map();
 
   for (const migration of migrations) {
-    if (!migration?.festivalId || !migration?.assetType || !migration?.targetKey) continue;
+    if (!migration?.festivalId || !migration?.assetType || !migration?.targetKey)
+      continue;
     if (!updatesByFestivalId.has(migration.festivalId)) {
       updatesByFestivalId.set(migration.festivalId, {});
     }
@@ -171,11 +172,15 @@ function buildFestivalAssetUpdateStatements(migrations) {
   }
 
   const statements = [];
-  const festivalIds = [...updatesByFestivalId.keys()].sort((a, b) => Number(a) - Number(b));
+  const festivalIds = [...updatesByFestivalId.keys()].sort(
+    (a, b) => Number(a) - Number(b),
+  );
   for (const festivalId of festivalIds) {
     const assignments = Object.entries(updatesByFestivalId.get(festivalId))
       .sort(([fieldA], [fieldB]) => fieldA.localeCompare(fieldB))
-      .map(([fieldName, fieldValue]) => `"${fieldName}" = '${escapeSqlLiteral(fieldValue)}'`)
+      .map(
+        ([fieldName, fieldValue]) => `"${fieldName}" = '${escapeSqlLiteral(fieldValue)}'`,
+      )
       .join(",\n  ");
     if (!assignments) continue;
 
@@ -279,10 +284,7 @@ async function fetchFestivalRows() {
   }
 
   const url = new URL(`/rest/v1/${encodeURIComponent(viewName)}`, supabaseUrl);
-  url.searchParams.set(
-    "select",
-    "id,name,state,abbreviation,logoKey,mapKey,campKey",
-  );
+  url.searchParams.set("select", "id,name,state,abbreviation,logoKey,mapKey,campKey");
   url.searchParams.set("order", "id.asc");
 
   const response = await fetch(url, {
@@ -339,9 +341,7 @@ async function listBucketObjects(client, bucketName, { prefix = "", limit = null
       }
     }
 
-    continuationToken = response.IsTruncated
-      ? response.NextContinuationToken
-      : undefined;
+    continuationToken = response.IsTruncated ? response.NextContinuationToken : undefined;
   } while (continuationToken);
 
   return objects;
@@ -492,8 +492,7 @@ async function migrateLegacyAssets(options = {}) {
       hash,
       extension: parsedKey.extension,
       targetExists,
-      contentType:
-        fetchedObject.contentType || guessContentType(parsedKey.extension),
+      contentType: fetchedObject.contentType || guessContentType(parsedKey.extension),
       festival: summarizeFestival(festival),
     };
 

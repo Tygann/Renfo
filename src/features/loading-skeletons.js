@@ -46,9 +46,12 @@ function buildFestivalListSkeletonMarkup(options = {}) {
           <div class="rowMain">
             ${buildSkeletonBlockMarkup("rowLogo loadingSkeletonAvatar")}
             <div class="loadingSkeletonCopy">
-              ${buildSkeletonBlockMarkup("loadingSkeletonLine loadingSkeletonLine--title", {
-                width: titleWidths[widthIndex % titleWidths.length],
-              })}
+              ${buildSkeletonBlockMarkup(
+                "loadingSkeletonLine loadingSkeletonLine--title",
+                {
+                  width: titleWidths[widthIndex % titleWidths.length],
+                },
+              )}
             </div>
           </div>
           ${buildSkeletonBlockMarkup("loadingSkeletonPill", {
@@ -76,9 +79,12 @@ function buildSubmissionCardsSkeletonMarkup(options = {}) {
       <section class="reviewCard submissionCard glassOutline loadingSkeletonCard" aria-hidden="true">
         <div class="reviewCardHeader reviewCardHeader--queue submissionCardHeader">
           <div class="submissionCardIntro loadingSkeletonCardIntro">
-            ${buildSkeletonBlockMarkup("loadingSkeletonLine loadingSkeletonLine--cardTitle", {
-              width: titleWidth,
-            })}
+            ${buildSkeletonBlockMarkup(
+              "loadingSkeletonLine loadingSkeletonLine--cardTitle",
+              {
+                width: titleWidth,
+              },
+            )}
             ${buildSkeletonBlockMarkup("loadingSkeletonLine loadingSkeletonLine--meta", {
               width: "34%",
             })}
@@ -91,34 +97,55 @@ function buildSubmissionCardsSkeletonMarkup(options = {}) {
         </div>
         <section class="detailEditSection submissionCardSection">
           <p class="panelSectionTitle detailEditSectionTitle loadingSkeletonInlineHeader">
-            ${buildSkeletonBlockMarkup("loadingSkeletonLine loadingSkeletonLine--header", {
-              width: "92px",
-            })}
+            ${buildSkeletonBlockMarkup(
+              "loadingSkeletonLine loadingSkeletonLine--header",
+              {
+                width: "92px",
+              },
+            )}
           </p>
           <section class="panelSurface detailCard detailEditSectionCard sectionList loadingSkeletonSurface">
             <div class="reviewField fieldRow fieldRow--static loadingSkeletonFieldRow">
-              ${buildSkeletonBlockMarkup("loadingSkeletonLine loadingSkeletonLine--fieldLabel", {
-                width: "86px",
-              })}
-              ${buildSkeletonBlockMarkup("loadingSkeletonLine loadingSkeletonLine--fieldValue", {
-                width: "58%",
-              })}
+              ${buildSkeletonBlockMarkup(
+                "loadingSkeletonLine loadingSkeletonLine--fieldLabel",
+                {
+                  width: "86px",
+                },
+              )}
+              ${buildSkeletonBlockMarkup(
+                "loadingSkeletonLine loadingSkeletonLine--fieldValue",
+                {
+                  width: "58%",
+                },
+              )}
             </div>
             <div class="reviewField fieldRow fieldRow--static loadingSkeletonFieldRow">
-              ${buildSkeletonBlockMarkup("loadingSkeletonLine loadingSkeletonLine--fieldLabel", {
-                width: "74px",
-              })}
-              ${buildSkeletonBlockMarkup("loadingSkeletonLine loadingSkeletonLine--fieldValue", {
-                width: "44%",
-              })}
+              ${buildSkeletonBlockMarkup(
+                "loadingSkeletonLine loadingSkeletonLine--fieldLabel",
+                {
+                  width: "74px",
+                },
+              )}
+              ${buildSkeletonBlockMarkup(
+                "loadingSkeletonLine loadingSkeletonLine--fieldValue",
+                {
+                  width: "44%",
+                },
+              )}
             </div>
             <div class="reviewField fieldRow fieldRow--static loadingSkeletonFieldRow">
-              ${buildSkeletonBlockMarkup("loadingSkeletonLine loadingSkeletonLine--fieldLabel", {
-                width: "96px",
-              })}
-              ${buildSkeletonBlockMarkup("loadingSkeletonLine loadingSkeletonLine--fieldValue", {
-                width: "63%",
-              })}
+              ${buildSkeletonBlockMarkup(
+                "loadingSkeletonLine loadingSkeletonLine--fieldLabel",
+                {
+                  width: "96px",
+                },
+              )}
+              ${buildSkeletonBlockMarkup(
+                "loadingSkeletonLine loadingSkeletonLine--fieldValue",
+                {
+                  width: "63%",
+                },
+              )}
             </div>
           </section>
         </section>
@@ -161,9 +188,12 @@ function buildWeatherSkeletonMarkup(options = {}) {
           </p>
         </div>
         <p class="detailWeatherTemps">
-          ${buildSkeletonBlockMarkup("loadingSkeletonLine loadingSkeletonLine--weatherTemp", {
-            width: "64px",
-          })}
+          ${buildSkeletonBlockMarkup(
+            "loadingSkeletonLine loadingSkeletonLine--weatherTemp",
+            {
+              width: "64px",
+            },
+          )}
         </p>
       </div>
     `;

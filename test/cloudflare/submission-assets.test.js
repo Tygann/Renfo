@@ -29,10 +29,14 @@ describe("submission asset worker helpers", () => {
 
   it("formats embedded submission assets for API responses", () => {
     expect(
-      formatSubmissionAssetForResponse({
-        assetType: "camp",
-        status: "promoted",
-      }, "edit", "123e4567-e89b-12d3-a456-426614174000"),
+      formatSubmissionAssetForResponse(
+        {
+          assetType: "camp",
+          status: "promoted",
+        },
+        "edit",
+        "123e4567-e89b-12d3-a456-426614174000",
+      ),
     ).toEqual(
       expect.objectContaining({
         id: "edit:123e4567-e89b-12d3-a456-426614174000:camp",

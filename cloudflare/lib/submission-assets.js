@@ -30,7 +30,9 @@ function normalizeSubmissionAssetType(value) {
 }
 
 function getSubmissionAssetFieldName(assetType) {
-  return SUBMISSION_ASSET_TYPE_TO_FIELD.get(normalizeSubmissionAssetType(assetType)) ?? "";
+  return (
+    SUBMISSION_ASSET_TYPE_TO_FIELD.get(normalizeSubmissionAssetType(assetType)) ?? ""
+  );
 }
 
 function normalizeSubmissionAssetContentType(value) {
@@ -62,7 +64,9 @@ function inferSubmissionAssetExtension(filename = "", contentType = "") {
 }
 
 function getSubmissionAssetContentTypeForExtension(extension = "") {
-  return EXTENSION_TO_CONTENT_TYPE.get(normalizeSubmissionAssetExtension(extension)) ?? "";
+  return (
+    EXTENSION_TO_CONTENT_TYPE.get(normalizeSubmissionAssetExtension(extension)) ?? ""
+  );
 }
 
 function getSubmissionAssetMaxBytes(assetType) {
@@ -89,7 +93,9 @@ function buildPrivateSubmissionAssetKey(
     throw new Error(`Unsupported submission type: ${submissionType}`);
   }
 
-  const normalizedSubmissionId = String(submissionId ?? "").trim().toLowerCase();
+  const normalizedSubmissionId = String(submissionId ?? "")
+    .trim()
+    .toLowerCase();
   const normalizedAssetType = normalizeSubmissionAssetType(assetType);
   const normalizedHash = String(hash ?? "")
     .trim()
@@ -143,7 +149,9 @@ function buildPublishedSubmissionAssetKey(festivalId, assetType, hash, extension
 function buildSubmissionAssetPreviewPath(submissionType, submissionId, assetType) {
   const normalizedSubmissionType =
     submissionType === "create" || submissionType === "edit" ? submissionType : "";
-  const normalizedSubmissionId = String(submissionId ?? "").trim().toLowerCase();
+  const normalizedSubmissionId = String(submissionId ?? "")
+    .trim()
+    .toLowerCase();
   const normalizedAssetType = normalizeSubmissionAssetType(assetType);
   if (!normalizedSubmissionType || !normalizedSubmissionId || !normalizedAssetType) {
     return "";
@@ -156,14 +164,17 @@ function normalizeSubmissionAssetUploadRecord(rawAsset, assetType = "") {
     return null;
   }
 
-  const normalizedAssetType = normalizeSubmissionAssetType(rawAsset.assetType || assetType);
+  const normalizedAssetType = normalizeSubmissionAssetType(
+    rawAsset.assetType || assetType,
+  );
   if (!normalizedAssetType) return null;
 
   return {
     assetType: normalizedAssetType,
-    status: String(rawAsset.status ?? "")
-      .trim()
-      .toLowerCase() || "uploaded",
+    status:
+      String(rawAsset.status ?? "")
+        .trim()
+        .toLowerCase() || "uploaded",
     originalFilename: rawAsset.originalFilename ?? null,
     contentType: rawAsset.contentType ?? null,
     fileExtension: rawAsset.fileExtension ?? null,
@@ -171,8 +182,7 @@ function normalizeSubmissionAssetUploadRecord(rawAsset, assetType = "") {
     contentHash: rawAsset.contentHash ?? null,
     privateObjectKey: rawAsset.privateObjectKey ?? null,
     publishedObjectKey: rawAsset.publishedObjectKey ?? null,
-    promotedFestivalId:
-      Number(rawAsset.promotedFestivalId ?? 0) || null,
+    promotedFestivalId: Number(rawAsset.promotedFestivalId ?? 0) || null,
     promotedAt: rawAsset.promotedAt ?? null,
     createdAt: rawAsset.createdAt ?? null,
     updatedAt: rawAsset.updatedAt ?? null,
@@ -186,7 +196,10 @@ function readSubmissionAssetUploads(value) {
 
   const uploads = {};
   for (const assetType of SUBMISSION_ASSET_TYPES) {
-    const normalizedAsset = normalizeSubmissionAssetUploadRecord(value[assetType], assetType);
+    const normalizedAsset = normalizeSubmissionAssetUploadRecord(
+      value[assetType],
+      assetType,
+    );
     if (normalizedAsset) {
       uploads[assetType] = normalizedAsset;
     }
@@ -219,7 +232,9 @@ function formatSubmissionAssetForResponse(asset, submissionType, submissionId) {
   if (!normalizedAsset) return null;
 
   return {
-    id: `${submissionType}:${String(submissionId ?? "").trim().toLowerCase()}:${normalizedAsset.assetType}`,
+    id: `${submissionType}:${String(submissionId ?? "")
+      .trim()
+      .toLowerCase()}:${normalizedAsset.assetType}`,
     assetType: normalizedAsset.assetType,
     fieldName: getSubmissionAssetFieldName(normalizedAsset.assetType) || null,
     status: normalizedAsset.status,

@@ -384,7 +384,11 @@ function syncAccountHeaderAction() {
     "aria-label",
     isDismissMode ? "Close" : isEditingAccount ? "Cancel editing" : "Back to settings",
   );
-  $settingsAccountBackBtn.title = isDismissMode ? "Close" : isEditingAccount ? "Cancel" : "Back";
+  $settingsAccountBackBtn.title = isDismissMode
+    ? "Close"
+    : isEditingAccount
+      ? "Cancel"
+      : "Back";
   $settingsAccountBackBtn.innerHTML = getLucideIconMarkup(
     isDismissMode ? "x" : "chevron-left",
   );
@@ -395,7 +399,10 @@ function syncAccountHeaderAction() {
     if (showEditAction) {
       $settingsAccountEditBtn.classList.toggle("toolbarButton--text", !isEditingAccount);
       $settingsAccountEditBtn.classList.toggle("toolbarButton--icon", isEditingAccount);
-      $settingsAccountEditBtn.classList.toggle("toolbarButton--prominent", isEditingAccount);
+      $settingsAccountEditBtn.classList.toggle(
+        "toolbarButton--prominent",
+        isEditingAccount,
+      );
 
       if (isEditingAccount) {
         $settingsAccountEditBtn.innerHTML = getLucideIconMarkup("check");
@@ -779,8 +786,8 @@ function clearLoadingSkeleton(container) {
 function hasLoadedContent(container) {
   return Boolean(
     container &&
-      container.childElementCount > 0 &&
-      container.dataset.loadingState !== "skeleton",
+    container.childElementCount > 0 &&
+    container.dataset.loadingState !== "skeleton",
   );
 }
 
@@ -2258,7 +2265,10 @@ async function loadUserSubmissions() {
       return bTime - aTime;
     });
     renderSubmissionsList(submissions);
-    setSubmissionsStatus(formatSubmissionSummary(submissions.length, submissionsFilter), "default");
+    setSubmissionsStatus(
+      formatSubmissionSummary(submissions.length, submissionsFilter),
+      "default",
+    );
   } catch (error) {
     renderSubmissionsList([]);
     setSubmissionsStatus(
@@ -4964,7 +4974,10 @@ async function main() {
     const CoordinateSpan = window.mapkit?.CoordinateSpan;
     const CoordinateRegion = window.mapkit?.CoordinateRegion;
     if (typeof CoordinateSpan === "function" && typeof CoordinateRegion === "function") {
-      return new CoordinateRegion(center, new CoordinateSpan(latitudeDelta, longitudeDelta));
+      return new CoordinateRegion(
+        center,
+        new CoordinateSpan(latitudeDelta, longitudeDelta),
+      );
     }
 
     return {
@@ -4979,7 +4992,10 @@ async function main() {
   function focusFestivalSelectionOnMap(annotation) {
     if (!map || !annotation) return;
 
-    const decision = getFestivalSelectionCameraDecision(annotation.coordinate, map.region);
+    const decision = getFestivalSelectionCameraDecision(
+      annotation.coordinate,
+      map.region,
+    );
     if (decision.type === "none") return;
 
     if (decision.type === "center") {
