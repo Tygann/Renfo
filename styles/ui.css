@@ -1871,10 +1871,11 @@ body.list-collapsed #detailSidebar {
 
 .rowDaysUntil {
   flex: 0 0 auto;
-  min-width: 36px;
+  width: 28px;
   text-align: center;
   line-height: 1;
   color: var(--text);
+  font-variant-numeric: tabular-nums;
 }
 
 .rowDaysUntilValue {
