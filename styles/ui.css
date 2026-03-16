@@ -840,7 +840,7 @@ body.list-collapsed #detailPanel {
 
 .detailAction {
   border: 0;
-  background: var(--detail-action-bg);
+  background: var(--toolbar-button-bg, var(--control-surface-bg));
   border-radius: 16px;
   padding: 5px 8px;
   text-decoration: none;
@@ -851,11 +851,12 @@ body.list-collapsed #detailPanel {
   justify-content: center;
   gap: 3px;
   min-height: 48px;
-  backdrop-filter: blur(7px);
-  -webkit-backdrop-filter: blur(7px);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   transition:
     box-shadow 150ms ease,
-    transform 120ms ease;
+    transform 120ms ease,
+    background-color 120ms ease;
 }
 
 .detailAction[hidden] {
@@ -864,7 +865,8 @@ body.list-collapsed #detailPanel {
 
 .detailAction:hover,
 .detailAction:focus-visible {
-  box-shadow: inset 0 0 0 999px var(--detail-action-bg-hover);
+  box-shadow: inset 0 0 0 999px
+    var(--toolbar-button-highlight, var(--interactive-highlight));
 }
 
 .detailAction:active {
@@ -1006,19 +1008,21 @@ body.list-collapsed #detailPanel {
   text-decoration: none;
   color: var(--text);
   border: 0;
-  background: var(--control-surface-bg);
+  background: var(--toolbar-button-bg, var(--control-surface-bg));
   border-radius: 999px;
   padding: 0;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   transition:
-    background 150ms ease,
-    transform 120ms ease;
+    box-shadow 150ms ease,
+    transform 120ms ease,
+    background-color 120ms ease;
 }
 
 .detailSocialBtn:hover,
 .detailSocialBtn:focus-visible {
-  box-shadow: inset 0 0 0 999px var(--interactive-highlight);
+  box-shadow: inset 0 0 0 999px
+    var(--toolbar-button-highlight, var(--interactive-highlight));
 }
 
 .detailSocialBtn:active {

@@ -22,6 +22,8 @@ const festivalsPayload = [
     timeEnd: "18:00",
     description: "A mocked detail sheet for mobile testing.",
     website: "https://example.com/festival-one",
+    facebook: "mockfestivalone",
+    instagram: "mockfestivalone",
   },
   {
     id: 2,
@@ -309,6 +311,16 @@ async function getRowStyles(page, selector) {
   );
 }
 
+async function getButtonStyle(page, selector) {
+  return page.locator(selector).evaluate((element) => {
+    const styles = globalThis.getComputedStyle(element);
+    return {
+      backgroundColor: styles.backgroundColor,
+      backdropFilter: styles.backdropFilter,
+    };
+  });
+}
+
 test("keeps the same floating width at peek and mid before expanding at full", async ({
   page,
 }) => {
@@ -482,6 +494,24 @@ test("renders static detail rows as non-interactive content", async ({ page }) =
     "#detailWeatherRows .detailWeatherRow",
   );
   expect(weatherAfterHover).toEqual(weatherBeforeHover);
+});
+
+test("matches detail action and social button surfaces to the header controls", async ({
+  page,
+}) => {
+  await gotoMobileApp(page);
+  await page.locator('[data-id="1"]').click();
+
+  await expect(page.locator(".detailSocialBtn")).toHaveCount(2);
+
+  const [closeStyle, actionStyle, socialStyle] = await Promise.all([
+    getButtonStyle(page, "#detailCloseBtn"),
+    getButtonStyle(page, "#detailActionDirections"),
+    getButtonStyle(page, "#detailSocials .detailSocialBtn:first-child"),
+  ]);
+
+  expect(actionStyle).toEqual(closeStyle);
+  expect(socialStyle).toEqual(closeStyle);
 });
 
 test("drags the detail sheet between full and mid, then dismisses it downward", async ({
