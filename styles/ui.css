@@ -80,13 +80,13 @@
   background: color-mix(in srgb, #2b7cff 16%, var(--panel-bg));
 }
 
-/* Sidebar */
+/* List panel */
 #mobileSheetHost,
 #mobileSheetShell {
   display: contents;
 }
 
-#sidebar {
+#listPanel {
   position: absolute;
   top: calc(10px + env(safe-area-inset-top, 0px));
   left: calc(10px + env(safe-area-inset-left, 0px));
@@ -110,19 +110,19 @@
   transition: transform 220ms ease;
 }
 
-#sidebar.is-collapsed {
+#listPanel.is-collapsed {
   transform: translateX(calc(-100% - 64px));
   box-shadow: none;
 }
 
-#sidebarHeader {
+#listHeader {
   position: relative;
   flex: 0 0 auto;
   padding: 14px 14px 14px 14px;
   border-bottom: 0;
 }
 
-#sidebarGrabber {
+#listGrabber {
   display: none;
   position: absolute;
   top: 8px;
@@ -644,7 +644,7 @@ select {
   object-position: center;
 }
 
-#detailSidebar {
+#detailPanel {
   position: absolute;
   top: calc(10px + env(safe-area-inset-top, 0px));
   left: calc(382px + env(safe-area-inset-left, 0px));
@@ -667,11 +667,11 @@ select {
   --detail-list-row-padding-x: 12px;
 }
 
-#detailSidebar[hidden] {
+#detailPanel[hidden] {
   display: none !important;
 }
 
-body.list-collapsed #detailSidebar {
+body.list-collapsed #detailPanel {
   left: calc(66px + env(safe-area-inset-left, 0px));
   border-left: 0;
   border-radius: 28px;
@@ -1942,7 +1942,7 @@ body.list-collapsed #detailSidebar {
   line-height: 1;
 }
 
-/* Expand button (shown when sidebar is collapsed) */
+/* Expand button (shown when the list panel is collapsed) */
 #expandPill {
   position: absolute;
   top: calc(10px + env(safe-area-inset-top, 0px));

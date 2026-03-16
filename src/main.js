@@ -523,9 +523,9 @@ const $group = document.getElementById("groupSelect");
 const $sort = document.getElementById("sortSelect");
 const $mobileSheetHost = document.getElementById("mobileSheetHost");
 const $mobileSheetShell = document.getElementById("mobileSheetShell");
-const $sidebar = document.getElementById("sidebar");
-const $sidebarHeader = document.getElementById("sidebarHeader");
-const $sidebarGrabber = document.getElementById("sidebarGrabber");
+const $listPanel = document.getElementById("listPanel");
+const $listHeader = document.getElementById("listHeader");
+const $listGrabber = document.getElementById("listGrabber");
 const $collapseBtn = document.getElementById("collapseBtn");
 const $expandPill = document.getElementById("expandPill");
 const $optionsBtn = document.getElementById("optionsBtn");
@@ -548,7 +548,7 @@ const $groupChoiceButtons = Array.from(
 const $sortChoiceButtons = Array.from(
   document.querySelectorAll('.optionChoice[data-select="sort"]'),
 );
-const $detailSidebar = document.getElementById("detailSidebar");
+const $detailPanel = document.getElementById("detailPanel");
 const $detailHeader = document.getElementById("detailHeader");
 const $detailGrabber = document.getElementById("detailGrabber");
 const $detailHeaderLogo = document.getElementById("detailHeaderLogo");
@@ -1001,11 +1001,11 @@ function getSelectLabel(selectEl) {
 
 function setDetailHeaderTitleProgress(progress) {
   const clamped = Math.min(1, Math.max(0, progress));
-  $detailSidebar.style.setProperty("--detail-header-title-progress", clamped.toFixed(3));
+  $detailPanel.style.setProperty("--detail-header-title-progress", clamped.toFixed(3));
 }
 
 function syncDetailHeaderTitleProgress() {
-  if ($detailSidebar.hidden || detailEditExpanded) {
+  if ($detailPanel.hidden || detailEditExpanded) {
     setDetailHeaderTitleProgress(0);
     return;
   }
@@ -1054,14 +1054,14 @@ function syncOptionsMenuDirection() {
     return;
   }
 
-  const sheetTop = ($mobileSheetShell ?? $sidebar).getBoundingClientRect().top;
+  const sheetTop = ($mobileSheetShell ?? $listPanel).getBoundingClientRect().top;
   const openDown = sheetTop <= window.innerHeight * 0.5;
   $optionsMenu.classList.toggle("options-menu-down", openDown);
   $optionsMenu.classList.toggle("options-menu-up", !openDown);
 }
 
 function positionOptionsMenu() {
-  const headerRect = $sidebarHeader.getBoundingClientRect();
+  const headerRect = $listHeader.getBoundingClientRect();
   const btnRect = $optionsBtn.getBoundingClientRect();
   const right = Math.max(8, Math.round(headerRect.right - btnRect.right));
   const openUp = isMobileViewport() && $optionsMenu.classList.contains("options-menu-up");
@@ -1085,7 +1085,7 @@ function setChoicesOpen(type, open) {
 function closeOptionsMenu() {
   $optionsMenu.hidden = true;
   $optionsBtn.classList.remove("is-menu-open");
-  $sidebar.classList.remove("options-open");
+  $listPanel.classList.remove("options-open");
   setChoicesOpen("group", false);
   setChoicesOpen("sort", false);
   syncMobileFloatingMenuState();
@@ -1103,7 +1103,7 @@ function toggleOptionsMenu() {
   positionOptionsMenu();
   $optionsMenu.hidden = false;
   $optionsBtn.classList.add("is-menu-open");
-  $sidebar.classList.add("options-open");
+  $listPanel.classList.add("options-open");
   syncMobileFloatingMenuState();
 }
 
@@ -1124,7 +1124,7 @@ function closeDetailOptionsMenu() {
   if (!$detailOptionsMenu || !$detailMoreBtn) return;
   $detailOptionsMenu.hidden = true;
   $detailMoreBtn.classList.remove("is-menu-open");
-  $detailSidebar.classList.remove("options-open");
+  $detailPanel.classList.remove("options-open");
   syncMobileFloatingMenuState();
 }
 
@@ -1154,7 +1154,7 @@ function toggleDetailOptionsMenu() {
   positionDetailOptionsMenu();
   $detailOptionsMenu.hidden = false;
   $detailMoreBtn.classList.add("is-menu-open");
-  $detailSidebar.classList.add("options-open");
+  $detailPanel.classList.add("options-open");
   syncMobileFloatingMenuState();
   refreshLucideIcons();
 }
@@ -2862,8 +2862,8 @@ function getMobileSheetTopGap() {
 const mobileSheetController = createMobileSheetController({
   host: $mobileSheetHost,
   shell: $mobileSheetShell,
-  listHeader: $sidebarHeader,
-  listGrabber: $sidebarGrabber,
+  listHeader: $listHeader,
+  listGrabber: $listGrabber,
   detailHeader: $detailHeader,
   detailGrabber: $detailGrabber,
   isMobileViewport,
@@ -2915,11 +2915,7 @@ function getActiveMobileSheetLockReason() {
   if (!isMobileViewport()) return null;
 
   const mobileSheetState = getMobileSheetState();
-  if (
-    detailEditExpanded &&
-    mobileSheetState.mode === "detail" &&
-    !$detailSidebar.hidden
-  ) {
+  if (detailEditExpanded && mobileSheetState.mode === "detail" && !$detailPanel.hidden) {
     return "editing";
   }
 
@@ -2960,14 +2956,14 @@ function syncMobileSheetA11yState() {
     mobile &&
     mobileSheetState.mode === "detail" &&
     detailEditExpanded &&
-    !$detailSidebar.hidden;
+    !$detailPanel.hidden;
 
   $map?.toggleAttribute("inert", detailModal);
   $mobileMapControls?.toggleAttribute("inert", detailModal);
-  $sidebar.toggleAttribute("inert", mobile && mobileSheetState.mode !== "list");
-  $detailSidebar.toggleAttribute(
+  $listPanel.toggleAttribute("inert", mobile && mobileSheetState.mode !== "list");
+  $detailPanel.toggleAttribute(
     "inert",
-    mobile && (mobileSheetState.mode !== "detail" || $detailSidebar.hidden),
+    mobile && (mobileSheetState.mode !== "detail" || $detailPanel.hidden),
   );
 
   if (detailModal) {
@@ -2975,15 +2971,15 @@ function syncMobileSheetA11yState() {
       String(
         $detailHeaderTitle.textContent || $detailHeaderEditTitle.textContent,
       ).trim() || "Festival details";
-    $detailSidebar.setAttribute("role", "dialog");
-    $detailSidebar.setAttribute("aria-modal", "true");
-    $detailSidebar.setAttribute("aria-label", label);
+    $detailPanel.setAttribute("role", "dialog");
+    $detailPanel.setAttribute("aria-modal", "true");
+    $detailPanel.setAttribute("aria-label", label);
     return;
   }
 
-  $detailSidebar.removeAttribute("role");
-  $detailSidebar.removeAttribute("aria-modal");
-  $detailSidebar.removeAttribute("aria-label");
+  $detailPanel.removeAttribute("role");
+  $detailPanel.removeAttribute("aria-modal");
+  $detailPanel.removeAttribute("aria-label");
 }
 
 function syncMobileSheetUiState() {
@@ -2999,7 +2995,7 @@ function syncMobileSheetUiState() {
     mobile &&
     mobileSheetState.mode === "detail" &&
     detailEditExpanded &&
-    !$detailSidebar.hidden;
+    !$detailPanel.hidden;
   const hasFloatingMenu = mobile && (!$optionsMenu.hidden || !$detailOptionsMenu.hidden);
   const nextSignature = [
     mobile ? "mobile" : "desktop",
@@ -3050,7 +3046,7 @@ function syncMobileModeClasses() {
   }
 
   mobileSheetController.syncViewport();
-  if (selectedFestival && !$detailSidebar.hidden) {
+  if (selectedFestival && !$detailPanel.hidden) {
     mobileSheetController.setMode("detail", { animate: false });
   } else {
     mobileSheetController.setMode("list", { animate: false });
@@ -3098,7 +3094,7 @@ function updateSearchClearVisibility() {
 
 function setCollapsed(collapsed) {
   if (isMobileViewport()) return;
-  $sidebar.classList.toggle("is-collapsed", collapsed);
+  $listPanel.classList.toggle("is-collapsed", collapsed);
   $expandPill.classList.toggle("show", collapsed);
   document.body.classList.toggle("list-collapsed", collapsed);
   if (collapsed) closeOptionsMenu();
@@ -4365,7 +4361,7 @@ function hasFestivalDistanceCoordinates(festival) {
 function shouldKeepSharedLocationWatch(map = activeMap) {
   const detailNeedsDistance =
     Boolean(selectedFestival) &&
-    !$detailSidebar.hidden &&
+    !$detailPanel.hidden &&
     hasFestivalDistanceCoordinates(selectedFestival);
   const mapTrackingEnabled = Boolean(map?.tracksUserLocation);
   return detailNeedsDistance || mapTrackingEnabled;
@@ -4458,7 +4454,7 @@ async function renderDetailDistance(festival, renderVersion, options = {}) {
 }
 
 function refreshSelectedFestivalDistance(allowPrompt = false) {
-  if (!selectedFestival || $detailSidebar.hidden) {
+  if (!selectedFestival || $detailPanel.hidden) {
     syncSharedLocationWatchLifecycle();
     return;
   }
@@ -4570,7 +4566,7 @@ function updateDetailPanel(f, options = {}) {
     $detailHeaderTitle.textContent = "";
     setDetailHeaderTitleProgress(0);
     $detailMetaRow.hidden = true;
-    $detailSidebar.hidden = true;
+    $detailPanel.hidden = true;
     resetDetailEditForm();
     setDetailEditNotice("", "default");
     syncDetailEditUi();
@@ -4738,7 +4734,7 @@ function updateDetailPanel(f, options = {}) {
   renderDetailAppleMaps(f, renderVersion);
   renderDetailResources(f, renderVersion);
   void renderDetailDistance(f, renderVersion);
-  $detailSidebar.hidden = false;
+  $detailPanel.hidden = false;
   syncDetailEditUi();
   syncMobileDetailSheetState(true, { animate });
   queueDetailHeaderTitleSync();
@@ -5062,7 +5058,7 @@ async function main() {
 
   function syncCurrentMobileDetailHistory() {
     const shouldTrack =
-      Boolean(selectedFestival) && isMobileViewport() && !$detailSidebar.hidden;
+      Boolean(selectedFestival) && isMobileViewport() && !$detailPanel.hidden;
     if (shouldTrack) {
       if (isMobileDetailHistoryState()) {
         detailHistoryEntryActive = true;

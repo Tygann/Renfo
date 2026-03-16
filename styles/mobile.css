@@ -1,4 +1,4 @@
-/* Mobile: sidebar becomes top sheet */
+/* Mobile: list panel becomes top sheet */
 @media (max-width: 640px) {
   :root {
     --mobile-sheet-top-gap: env(safe-area-inset-top, 0px);
@@ -88,8 +88,8 @@
     background: color-mix(in srgb, var(--panel-bg) 96%, rgba(8, 10, 16, 0.08));
   }
 
-  #mobileSheetShell > #sidebar,
-  #mobileSheetShell > #detailSidebar {
+  #mobileSheetShell > #listPanel,
+  #mobileSheetShell > #detailPanel {
     position: absolute;
     inset: 0;
     width: auto;
@@ -104,35 +104,35 @@
     overflow: hidden;
   }
 
-  #mobileSheetShell > #sidebar::after,
-  #mobileSheetShell > #detailSidebar::after {
+  #mobileSheetShell > #listPanel::after,
+  #mobileSheetShell > #detailPanel::after {
     display: none;
   }
 
-  #mobileSheetShell[data-mode="list"] > #detailSidebar {
+  #mobileSheetShell[data-mode="list"] > #detailPanel {
     display: none !important;
   }
 
-  #mobileSheetShell[data-mode="detail"] > #sidebar {
+  #mobileSheetShell[data-mode="detail"] > #listPanel {
     display: none !important;
   }
 
-  #sidebar {
+  #listPanel {
     transform: none;
     opacity: 1;
     pointer-events: auto;
   }
 
-  #sidebar.is-collapsed {
+  #listPanel.is-collapsed {
     transform: none;
   }
 
-  #sidebarHeader {
+  #listHeader {
     padding-top: 14px;
     touch-action: pan-y;
   }
 
-  #detailSidebar {
+  #detailPanel {
     --detail-list-row-min-height: 48px;
     --detail-list-row-padding-x: 14px;
   }
@@ -209,7 +209,7 @@
     padding: 10px 10px 10px 34px;
   }
 
-  #sidebarGrabber {
+  #listGrabber {
     display: block;
     touch-action: pan-y;
   }
@@ -441,7 +441,7 @@
     font-size: 13px;
   }
 
-  #detailSidebar {
+  #detailPanel {
     position: absolute;
     inset: 0;
     width: auto;
@@ -543,8 +543,8 @@
     gap: 12px;
   }
 
-  #mobileSheetShell > #sidebar.options-open,
-  #mobileSheetShell > #detailSidebar.options-open {
+  #mobileSheetShell > #listPanel.options-open,
+  #mobileSheetShell > #detailPanel.options-open {
     overflow: visible;
   }
 

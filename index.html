@@ -86,7 +86,7 @@
   </head>
 
   <body>
-    <button id="expandPill" type="button" aria-label="Expand sidebar">
+    <button id="expandPill" type="button" aria-label="Expand list panel">
       <span class="icon" aria-hidden="true">
         <i data-lucide="panel-left-open"></i>
       </span>
@@ -94,9 +94,9 @@
 
     <div id="mobileSheetHost">
       <div id="mobileSheetShell" class="glassOutline">
-        <div id="sidebar" class="glassOutline">
-          <div id="sidebarHeader">
-            <div id="sidebarGrabber" aria-hidden="true"></div>
+        <div id="listPanel" class="glassOutline">
+          <div id="listHeader">
+            <div id="listGrabber" aria-hidden="true"></div>
             <div id="brandRow">
               <div id="brandLeft">
                 <img
@@ -144,7 +144,7 @@
                 <button
                   id="collapseBtn"
                   class="toolbarButton toolbarButton--icon"
-                  aria-label="Collapse sidebar"
+                  aria-label="Collapse list panel"
                   title="Collapse"
                 >
                   <span class="icon" aria-hidden="true">
@@ -314,7 +314,7 @@
           <div id="list"></div>
         </div>
 
-        <div id="detailSidebar" class="glassOutline" hidden>
+        <div id="detailPanel" class="glassOutline" hidden>
           <div id="detailHeader">
             <div id="detailGrabber" aria-hidden="true"></div>
             <button

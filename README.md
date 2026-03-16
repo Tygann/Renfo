@@ -8,7 +8,7 @@ Renfo map + festival detail web app with a Cloudflare Worker WeatherKit proxy.
 - `styles.css`: CSS entrypoint that imports layered style files.
 - `styles/tokens.css`: theme variables and color-scheme tokens.
 - `styles/base.css`: global/page-level layout and base controls.
-- `styles/ui.css`: sidebar/detail/list component styles.
+- `styles/ui.css`: list/detail panel component styles.
 - `styles/mobile.css`: mobile-specific overrides.
 - `src/main.js`: main orchestration (map wiring + UI state + rendering).
 - `src/features/`: UI feature helpers split by concern (`auth`, `detail`, `editing`, `icons`, `map`, `review`).

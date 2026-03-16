@@ -246,9 +246,9 @@ async function gotoMobileApp(page) {
 
 async function dragSheet(page, deltaY, options = {}) {
   const { steps = 12 } = options;
-  const header = page.locator("#sidebarHeader");
+  const header = page.locator("#listHeader");
   const box = await header.boundingBox();
-  if (!box) throw new Error("Sidebar header is not visible.");
+  if (!box) throw new Error("List header is not visible.");
   const startX = box.x + box.width / 2;
   const startY = box.y + Math.min(40, box.height / 2);
   await page.mouse.move(startX, startY);
@@ -356,7 +356,6 @@ test("keeps the same floating width at peek and mid before expanding at full", a
 test("allows the mobile options menu to escape the sheet at peek", async ({ page }) => {
   await gotoMobileApp(page);
 
-  const shell = page.locator("#mobileSheetShell");
   const optionsMenu = page.locator("#optionsMenu");
 
   await page.locator("#optionsBtn").click();
@@ -421,17 +420,17 @@ test("opens detail mode in the shared shell without forcing modal semantics", as
 
   await expect(shell).toHaveAttribute("data-mode", "detail");
   await expect(shell).toHaveAttribute("data-snap", "full");
-  await expect(page.locator("#detailSidebar")).toBeVisible();
-  await expect(page.locator("#sidebar")).toBeHidden();
+  await expect(page.locator("#detailPanel")).toBeVisible();
+  await expect(page.locator("#listPanel")).toBeHidden();
   await expect(page.locator("#map")).not.toHaveAttribute("inert", "");
-  await expect(page.locator("#detailSidebar")).not.toHaveAttribute("role", "dialog");
+  await expect(page.locator("#detailPanel")).not.toHaveAttribute("role", "dialog");
   await expect(page.locator("#detailTitle")).toHaveText("Mock Festival One");
 
   await page.locator("#detailCloseBtn").click();
 
   await expect(shell).toHaveAttribute("data-mode", "list");
-  await expect(page.locator("#detailSidebar")).toBeHidden();
-  await expect(page.locator("#sidebar")).toBeVisible();
+  await expect(page.locator("#detailPanel")).toBeHidden();
+  await expect(page.locator("#listPanel")).toBeVisible();
   await expect(page.locator("#map")).not.toHaveAttribute("inert", "");
 });
 
@@ -462,8 +461,8 @@ test("drags the detail sheet between full and mid, then dismisses it downward", 
 
   await dragDetailSheet(page, 260);
   await expect(shell).toHaveAttribute("data-mode", "list");
-  await expect(page.locator("#detailSidebar")).toBeHidden();
-  await expect(page.locator("#sidebar")).toBeVisible();
+  await expect(page.locator("#detailPanel")).toBeHidden();
+  await expect(page.locator("#listPanel")).toBeVisible();
 });
 
 test("reopens detail at the shared height band instead of stale detail height", async ({
@@ -503,6 +502,6 @@ test("browser back closes mobile detail before leaving the page", async ({ page 
   });
 
   await expect(shell).toHaveAttribute("data-mode", "list");
-  await expect(page.locator("#detailSidebar")).toBeHidden();
-  await expect(page.locator("#sidebar")).toBeVisible();
+  await expect(page.locator("#detailPanel")).toBeHidden();
+  await expect(page.locator("#listPanel")).toBeVisible();
 });
