@@ -243,10 +243,23 @@ async function gotoMobileApp(page) {
   await expect(page.locator('[data-id="1"]')).toBeVisible();
 }
 
-async function dragSheet(page, deltaY) {
+async function dragSheet(page, deltaY, options = {}) {
+  const { steps = 12 } = options;
   const header = page.locator("#sidebarHeader");
   const box = await header.boundingBox();
   if (!box) throw new Error("Sidebar header is not visible.");
+  const startX = box.x + box.width / 2;
+  const startY = box.y + Math.min(40, box.height / 2);
+  await page.mouse.move(startX, startY);
+  await page.mouse.down();
+  await page.mouse.move(startX, startY + deltaY, { steps });
+  await page.mouse.up();
+}
+
+async function dragDetailSheet(page, deltaY) {
+  const header = page.locator("#detailHeader");
+  const box = await header.boundingBox();
+  if (!box) throw new Error("Detail header is not visible.");
   const startX = box.x + box.width / 2;
   const startY = box.y + Math.min(40, box.height / 2);
   await page.mouse.move(startX, startY);
@@ -264,8 +277,9 @@ test("drags and snaps the mobile sheet between peek and full", async ({ page }) 
 
   await dragSheet(page, -420);
   await expect(shell).toHaveAttribute("data-snap", "full");
+  await page.waitForTimeout(350);
 
-  await dragSheet(page, 420);
+  await dragSheet(page, 760);
   await page.locator("#search").blur();
   await expect(shell).toHaveAttribute("data-snap", "peek");
 });
@@ -288,7 +302,7 @@ test("locks full while search is focused and restores the prior snap on blur", a
   await expect(shell).toHaveAttribute("data-snap", "peek");
 });
 
-test("opens detail mode in the shared shell and restores list mode on close", async ({
+test("opens detail mode in the shared shell without forcing modal semantics", async ({
   page,
 }) => {
   await gotoMobileApp(page);
@@ -299,10 +313,11 @@ test("opens detail mode in the shared shell and restores list mode on close", as
   await page.locator('[data-id="1"]').click();
 
   await expect(shell).toHaveAttribute("data-mode", "detail");
+  await expect(shell).toHaveAttribute("data-snap", "full");
   await expect(page.locator("#detailSidebar")).toBeVisible();
   await expect(page.locator("#sidebar")).toBeHidden();
-  await expect(page.locator("#map")).toHaveAttribute("inert", "");
-  await expect(page.locator("#detailSidebar")).toHaveAttribute("role", "dialog");
+  await expect(page.locator("#map")).not.toHaveAttribute("inert", "");
+  await expect(page.locator("#detailSidebar")).not.toHaveAttribute("role", "dialog");
   await expect(page.locator("#detailTitle")).toHaveText("Mock Festival One");
 
   await page.locator("#detailCloseBtn").click();
@@ -311,4 +326,84 @@ test("opens detail mode in the shared shell and restores list mode on close", as
   await expect(page.locator("#detailSidebar")).toBeHidden();
   await expect(page.locator("#sidebar")).toBeVisible();
   await expect(page.locator("#map")).not.toHaveAttribute("inert", "");
+});
+
+test("drags the detail sheet between full and mid, then dismisses it downward", async ({
+  page,
+}) => {
+  await gotoMobileApp(page);
+
+  const shell = page.locator("#mobileSheetShell");
+  await dragSheet(page, -420);
+  await expect(shell).toHaveAttribute("data-snap", "full");
+  await page.locator('[data-id="1"]').click();
+
+  await expect(shell).toHaveAttribute("data-mode", "detail");
+  await expect(shell).toHaveAttribute("data-snap", "full");
+
+  await dragDetailSheet(page, 280);
+  await expect(shell).toHaveAttribute("data-snap", "mid");
+  await page.waitForTimeout(350);
+
+  await dragDetailSheet(page, -280);
+  await expect(shell).toHaveAttribute("data-snap", "full");
+  await page.waitForTimeout(350);
+
+  await dragDetailSheet(page, 280);
+  await expect(shell).toHaveAttribute("data-snap", "mid");
+  await page.waitForTimeout(350);
+
+  await dragDetailSheet(page, 260);
+  await expect(shell).toHaveAttribute("data-mode", "list");
+  await expect(page.locator("#detailSidebar")).toBeHidden();
+  await expect(page.locator("#sidebar")).toBeVisible();
+});
+
+test("reopens detail at the current shared height instead of stale detail height", async ({
+  page,
+}) => {
+  await gotoMobileApp(page);
+
+  const shell = page.locator("#mobileSheetShell");
+  await dragSheet(page, -420);
+  await expect(shell).toHaveAttribute("data-snap", "full");
+  await page.waitForTimeout(350);
+
+  await dragSheet(page, 140, { steps: 24 });
+  await expect(shell).toHaveAttribute("data-snap", "mid");
+  await page.waitForTimeout(350);
+
+  await page.locator('[data-id="1"]').click();
+  await expect(shell).toHaveAttribute("data-mode", "detail");
+  await expect(shell).toHaveAttribute("data-snap", "mid");
+
+  await dragDetailSheet(page, -280);
+  await expect(shell).toHaveAttribute("data-snap", "full");
+  await page.waitForTimeout(350);
+
+  await page.locator("#detailCloseBtn").click();
+  await expect(shell).toHaveAttribute("data-mode", "list");
+  await expect(shell).toHaveAttribute("data-snap", "mid");
+
+  await page.locator('[data-id="1"]').click();
+  await expect(shell).toHaveAttribute("data-mode", "detail");
+  await expect(shell).toHaveAttribute("data-snap", "mid");
+});
+
+test("browser back closes mobile detail before leaving the page", async ({ page }) => {
+  await gotoMobileApp(page);
+
+  const shell = page.locator("#mobileSheetShell");
+  await dragSheet(page, -420);
+  await expect(shell).toHaveAttribute("data-snap", "full");
+  await page.locator('[data-id="1"]').click();
+  await expect(shell).toHaveAttribute("data-mode", "detail");
+
+  await page.evaluate(() => {
+    globalThis.history.back();
+  });
+
+  await expect(shell).toHaveAttribute("data-mode", "list");
+  await expect(page.locator("#detailSidebar")).toBeHidden();
+  await expect(page.locator("#sidebar")).toBeVisible();
 });

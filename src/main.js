@@ -547,6 +547,7 @@ const $sortChoiceButtons = Array.from(
 );
 const $detailSidebar = document.getElementById("detailSidebar");
 const $detailHeader = document.getElementById("detailHeader");
+const $detailGrabber = document.getElementById("detailGrabber");
 const $detailHeaderLogo = document.getElementById("detailHeaderLogo");
 const $detailHeaderTitle = document.getElementById("detailHeaderTitle");
 const $detailHeaderEditTitle = document.getElementById("detailHeaderEditTitle");
@@ -764,8 +765,13 @@ const systemThemeMedia =
   typeof window.matchMedia === "function"
     ? window.matchMedia("(prefers-color-scheme: dark)")
     : null;
+const MOBILE_DETAIL_HISTORY_STATE_KEY = "renfoMobileDetailOpen";
 let syncMapChromeForViewport = null;
+let requestMobileSheetDismiss = null;
+let syncMobileDetailHistory = null;
 let detailHeaderTitleSyncRaf = null;
+let mobileSheetLockSyncRaf = null;
+let mobileSheetUiStateSignature = "";
 let authMode = "signIn";
 let authSession = null;
 let authProfile = null;
@@ -1432,6 +1438,9 @@ function syncDetailEditUi() {
     $detailHeaderActions.hidden = false;
     $detailEditCancelBtn.hidden = true;
     $detailEditSubmitBtn.hidden = true;
+    mobileSheetUiStateSignature = "";
+    syncMobileSheetLockState();
+    syncMobileSheetUiState();
     return;
   }
 
@@ -1464,6 +1473,10 @@ function syncDetailEditUi() {
   if (!detailEditBusy) {
     setDetailEditBusy(false);
   }
+
+  mobileSheetUiStateSignature = "";
+  syncMobileSheetLockState();
+  syncMobileSheetUiState();
 }
 
 async function getCurrentAccessToken() {
@@ -2848,11 +2861,14 @@ const mobileSheetController = createMobileSheetController({
   shell: $mobileSheetShell,
   listHeader: $sidebarHeader,
   listGrabber: $sidebarGrabber,
+  detailHeader: $detailHeader,
+  detailGrabber: $detailGrabber,
   isMobileViewport,
   getViewportHeight: getMobileViewportHeight,
   getTopGap: getMobileSheetTopGap,
   getBottomGap: getMobileSheetBottomGap,
   onStateChange: syncMobileSheetUiState,
+  onDismissRequest: (options) => requestMobileSheetDismiss?.(options),
 });
 
 function getMobileSheetState() {
@@ -2870,16 +2886,86 @@ function syncMobileFloatingMenuState() {
   $mobileSheetShell.classList.toggle("has-floating-menu", hasFloatingMenu);
 }
 
+function isTextInputLikeElement(element) {
+  if (!(element instanceof HTMLElement)) return false;
+  if (element instanceof HTMLTextAreaElement) return true;
+  if (element instanceof HTMLSelectElement) return true;
+  if (element instanceof HTMLInputElement) {
+    const type = String(element.type ?? "text").toLowerCase();
+    return ![
+      "button",
+      "checkbox",
+      "color",
+      "file",
+      "hidden",
+      "image",
+      "radio",
+      "range",
+      "reset",
+      "submit",
+    ].includes(type);
+  }
+  return element.isContentEditable;
+}
+
+function getActiveMobileSheetLockReason() {
+  if (!isMobileViewport()) return null;
+
+  const mobileSheetState = getMobileSheetState();
+  if (
+    detailEditExpanded &&
+    mobileSheetState.mode === "detail" &&
+    !$detailSidebar.hidden
+  ) {
+    return "editing";
+  }
+
+  const activeElement = document.activeElement;
+  if (activeElement === $search && mobileSheetState.mode === "list") {
+    return "search";
+  }
+
+  if (
+    isTextInputLikeElement(activeElement) &&
+    activeElement instanceof HTMLElement &&
+    $mobileSheetShell?.contains(activeElement)
+  ) {
+    return "input-focus";
+  }
+
+  return null;
+}
+
+function syncMobileSheetLockState() {
+  mobileSheetController.setLockReason(getActiveMobileSheetLockReason(), {
+    animate: false,
+  });
+}
+
+function scheduleMobileSheetLockStateSync() {
+  if (mobileSheetLockSyncRaf != null) return;
+  mobileSheetLockSyncRaf = requestAnimationFrame(() => {
+    mobileSheetLockSyncRaf = null;
+    syncMobileSheetLockState();
+  });
+}
+
 function syncMobileSheetA11yState() {
   const mobile = isMobileViewport();
   const mobileSheetState = getMobileSheetState();
   const detailModal =
-    mobile && mobileSheetState.mode === "detail" && !$detailSidebar.hidden;
+    mobile &&
+    mobileSheetState.mode === "detail" &&
+    detailEditExpanded &&
+    !$detailSidebar.hidden;
 
   $map?.toggleAttribute("inert", detailModal);
   $mobileMapControls?.toggleAttribute("inert", detailModal);
   $sidebar.toggleAttribute("inert", mobile && mobileSheetState.mode !== "list");
-  $detailSidebar.toggleAttribute("inert", mobile && !detailModal);
+  $detailSidebar.toggleAttribute(
+    "inert",
+    mobile && (mobileSheetState.mode !== "detail" || $detailSidebar.hidden),
+  );
 
   if (detailModal) {
     const label =
@@ -2906,6 +2992,25 @@ function syncMobileSheetUiState() {
     mobileSheetState.mode === "list" &&
     mobileSheetState.snap === "peek" &&
     mobileSheetState.lockReason == null;
+  const detailModal =
+    mobile &&
+    mobileSheetState.mode === "detail" &&
+    detailEditExpanded &&
+    !$detailSidebar.hidden;
+  const hasFloatingMenu = mobile && (!$optionsMenu.hidden || !$detailOptionsMenu.hidden);
+  const nextSignature = [
+    mobile ? "mobile" : "desktop",
+    mobileSheetState.mode,
+    mobileSheetState.snap,
+    mobileSheetState.lockReason ?? "none",
+    detailOpen ? "detail-open" : "detail-closed",
+    peekVisible ? "peek" : "not-peek",
+    detailModal ? "modal" : "inline",
+    hasFloatingMenu ? "menu-open" : "menu-closed",
+  ].join("|");
+
+  if (nextSignature === mobileSheetUiStateSignature) return;
+  mobileSheetUiStateSignature = nextSignature;
 
   document.body.classList.toggle("mobile-detail-open", detailOpen);
   document.body.classList.toggle("mobile-sheet-peek", peekVisible);
@@ -2918,11 +3023,7 @@ function syncMobileSheetUiState() {
 }
 
 function syncMobileSearchFocusState() {
-  const searchFocused =
-    isMobileViewport() &&
-    document.activeElement === $search &&
-    getMobileSheetState().mode !== "detail";
-  mobileSheetController.setSearchFocused(searchFocused);
+  scheduleMobileSheetLockStateSync();
 }
 
 function syncMobileModeClasses() {
@@ -2931,14 +3032,17 @@ function syncMobileModeClasses() {
   document.body.classList.toggle("standalone-app", isStandaloneApp());
   if (!mobile) {
     mobileSheetController.syncViewport();
+    syncMobileSheetLockState();
     document.body.classList.remove("mobile-detail-open");
     document.body.classList.remove("mobile-sheet-peek");
+    mobileSheetUiStateSignature = "";
     syncMobileFloatingMenuState();
     syncMobileSheetA11yState();
     syncOptionsMenuDirection();
     positionOptionsMenu();
     if (!$detailOptionsMenu.hidden) positionDetailOptionsMenu();
     if (typeof syncMapChromeForViewport === "function") syncMapChromeForViewport();
+    syncMobileDetailHistory?.();
     return;
   }
 
@@ -2947,8 +3051,8 @@ function syncMobileModeClasses() {
     mobileSheetController.setMode("detail", { animate: false });
   } else {
     mobileSheetController.setMode("list", { animate: false });
-    syncMobileSearchFocusState();
   }
+  syncMobileSheetLockState();
 
   if (!$optionsMenu.hidden) {
     syncOptionsMenuDirection();
@@ -2957,13 +3061,17 @@ function syncMobileModeClasses() {
   if (!$detailOptionsMenu.hidden) {
     positionDetailOptionsMenu();
   }
+  syncMobileDetailHistory?.();
+  mobileSheetUiStateSignature = "";
   syncMobileSheetUiState();
 }
 
-function syncMobileDetailSheetState(isOpen) {
+function syncMobileDetailSheetState(isOpen, options = {}) {
+  const { animate = false } = options;
   if (!isMobileViewport()) {
     document.body.classList.remove("mobile-detail-open");
     document.body.classList.remove("mobile-sheet-peek");
+    mobileSheetUiStateSignature = "";
     syncMobileSheetA11yState();
     return;
   }
@@ -2972,13 +3080,13 @@ function syncMobileDetailSheetState(isOpen) {
     if (document.activeElement === $search) {
       $search.blur();
     }
-    mobileSheetController.setSearchFocused(false);
-    mobileSheetController.setMode("detail", { animate: false });
+    mobileSheetController.setMode("detail", { animate });
+    syncMobileSheetLockState();
     return;
   }
 
-  mobileSheetController.setMode("list", { animate: false });
-  syncMobileSearchFocusState();
+  mobileSheetController.setMode("list", { animate });
+  syncMobileSheetLockState();
 }
 
 function updateSearchClearVisibility() {
@@ -4427,7 +4535,8 @@ async function renderDetailResources(f, renderVersion) {
 }
 
 /** @param {Festival|null} f */
-function updateDetailPanel(f) {
+function updateDetailPanel(f, options = {}) {
+  const { animate = false } = options;
   // Every render attempt gets a new version to guard async weather/resource updates.
   const renderVersion = ++detailRenderVersion;
   selectedFestival = f ?? null;
@@ -4462,7 +4571,7 @@ function updateDetailPanel(f) {
     resetDetailEditForm();
     setDetailEditNotice("", "default");
     syncDetailEditUi();
-    syncMobileDetailSheetState(false);
+    syncMobileDetailSheetState(false, { animate });
     syncSharedLocationWatchLifecycle();
     return;
   }
@@ -4628,7 +4737,7 @@ function updateDetailPanel(f) {
   void renderDetailDistance(f, renderVersion);
   $detailSidebar.hidden = false;
   syncDetailEditUi();
-  syncMobileDetailSheetState(true);
+  syncMobileDetailSheetState(true, { animate });
   queueDetailHeaderTitleSync();
 }
 
@@ -4653,6 +4762,8 @@ async function main() {
   let visibleMapFestivalIds = new Set();
   let selectedAnnotation = null;
   let pendingMapSelectionTimer = null;
+  let detailHistoryEntryActive = false;
+  let pendingHistoryDetailClose = null;
 
   function getMapStyleForType(type) {
     if (type === mapTypeByStyle.hybrid || normalize(type) === "hybrid") return "hybrid";
@@ -4694,11 +4805,10 @@ async function main() {
 
   syncMapChromeForViewport = () => {
     const mobileSheetState = getMobileSheetState();
-    const isAtFullHeight =
-      mobileSheetState.mode === "list" && mobileSheetState.snap === "full";
-    const isMobileDetailOpen = isMobileViewport() && mobileSheetState.mode === "detail";
+    const isAtFullHeight = mobileSheetState.snap === "full";
+    const hasBlockingLock = mobileSheetState.lockReason != null;
     const hideMapControlsOnMobile =
-      !map || (isMobileViewport() && (isAtFullHeight || isMobileDetailOpen));
+      !map || (isMobileViewport() && (isAtFullHeight || hasBlockingLock));
 
     if ($mobileMapControls) {
       $mobileMapControls.hidden = hideMapControlsOnMobile;
@@ -4887,11 +4997,86 @@ async function main() {
     pendingMapSelectionTimer = null;
   }
 
-  function clearFestivalSelection() {
+  function isMobileDetailHistoryState(historyState = window.history.state) {
+    return Boolean(
+      historyState &&
+      typeof historyState === "object" &&
+      !Array.isArray(historyState) &&
+      historyState[MOBILE_DETAIL_HISTORY_STATE_KEY],
+    );
+  }
+
+  function getCurrentHistoryStateObject() {
+    const historyState = window.history.state;
+    if (
+      historyState &&
+      typeof historyState === "object" &&
+      !Array.isArray(historyState)
+    ) {
+      return { ...historyState };
+    }
+    return {};
+  }
+
+  function replaceMobileDetailHistoryFlag(isOpen) {
+    if (typeof window.history?.replaceState !== "function") {
+      detailHistoryEntryActive = isOpen;
+      return;
+    }
+    const nextState = getCurrentHistoryStateObject();
+    if (isOpen) {
+      nextState[MOBILE_DETAIL_HISTORY_STATE_KEY] = true;
+    } else {
+      delete nextState[MOBILE_DETAIL_HISTORY_STATE_KEY];
+    }
+    window.history.replaceState(nextState, document.title, window.location.href);
+    detailHistoryEntryActive = isOpen;
+  }
+
+  function pushMobileDetailHistoryEntry() {
+    if (typeof window.history?.pushState !== "function") {
+      detailHistoryEntryActive = true;
+      return;
+    }
+    const nextState = getCurrentHistoryStateObject();
+    nextState[MOBILE_DETAIL_HISTORY_STATE_KEY] = true;
+    window.history.pushState(nextState, document.title, window.location.href);
+    detailHistoryEntryActive = true;
+  }
+
+  function syncCurrentMobileDetailHistory() {
+    const shouldTrack =
+      Boolean(selectedFestival) && isMobileViewport() && !$detailSidebar.hidden;
+    if (shouldTrack) {
+      if (isMobileDetailHistoryState()) {
+        detailHistoryEntryActive = true;
+        return;
+      }
+      if (!detailHistoryEntryActive) {
+        pushMobileDetailHistoryEntry();
+        return;
+      }
+      replaceMobileDetailHistoryFlag(true);
+      return;
+    }
+
+    if (detailHistoryEntryActive || isMobileDetailHistoryState()) {
+      replaceMobileDetailHistoryFlag(false);
+      return;
+    }
+
+    detailHistoryEntryActive = false;
+  }
+
+  syncMobileDetailHistory = syncCurrentMobileDetailHistory;
+
+  function clearFestivalSelection(options = {}) {
+    const { animate = false } = options;
     clearPendingMapSelection();
     selectedFestivalId = null;
-    updateDetailPanel(null);
+    updateDetailPanel(null, { animate });
     rerender();
+    syncMobileDetailHistory?.();
 
     if (map && selectedAnnotation) {
       try {
@@ -4900,6 +5085,24 @@ async function main() {
     }
     selectedAnnotation = null;
   }
+
+  function requestCloseSelectedFestival(options = {}) {
+    if (!selectedFestival) return;
+
+    if (detailHistoryEntryActive && isMobileDetailHistoryState()) {
+      pendingHistoryDetailClose = {
+        animate: options.animate === true,
+      };
+      window.history.back();
+      return;
+    }
+
+    clearFestivalSelection({
+      animate: options.animate === true,
+    });
+  }
+
+  requestMobileSheetDismiss = requestCloseSelectedFestival;
 
   function syncVisibleMapAnnotations() {
     if (!map) return false;
@@ -4964,6 +5167,7 @@ async function main() {
     selectedFestivalId = f.id;
     updateDetailPanel(f);
     rerender();
+    syncMobileDetailHistory?.();
 
     if (!map) return;
 
@@ -5005,6 +5209,20 @@ async function main() {
   function focusFestival(f) {
     selectFestival(f, { zoomToFestival: true });
   }
+
+  window.addEventListener("popstate", () => {
+    const historyHasDetail = isMobileDetailHistoryState();
+    detailHistoryEntryActive = historyHasDetail;
+
+    if (selectedFestival && !historyHasDetail) {
+      const animate = pendingHistoryDetailClose?.animate === true;
+      pendingHistoryDetailClose = null;
+      clearFestivalSelection({ animate });
+      return;
+    }
+
+    pendingHistoryDetailClose = null;
+  });
 
   function warmFestivalMarkerResolutionQueue() {
     if (!map) return;
@@ -5087,7 +5305,9 @@ async function main() {
   syncFeedStatusNotice();
   allFestivals = loadedFestivalFeed.festivals;
 
-  $detailCloseBtn.addEventListener("click", clearFestivalSelection);
+  $detailCloseBtn.addEventListener("click", () => {
+    requestCloseSelectedFestival();
+  });
 
   // Controls
   $search.addEventListener("input", () => {
@@ -5099,6 +5319,12 @@ async function main() {
   });
   $search.addEventListener("blur", () => {
     syncMobileSearchFocusState();
+  });
+  document.addEventListener("focusin", () => {
+    scheduleMobileSheetLockStateSync();
+  });
+  document.addEventListener("focusout", () => {
+    scheduleMobileSheetLockStateSync();
   });
   $group.addEventListener("change", () => {
     writeStoredSetting(SETTINGS_STORAGE_KEYS.group, $group.value);

@@ -98,6 +98,7 @@
 
   #detailHeader {
     padding: 14px 14px 10px 14px;
+    touch-action: pan-y;
   }
 
   #brandLeft {
@@ -172,8 +173,14 @@
     touch-action: pan-y;
   }
 
+  #detailGrabber {
+    display: block;
+    touch-action: pan-y;
+  }
+
   #list {
     padding-bottom: calc(12px + var(--mobile-sheet-content-bottom-padding));
+    overscroll-behavior: contain;
   }
 
   .listNewFestivalCta {
@@ -408,6 +415,7 @@
   #detailBody {
     padding: 12px 18px calc(18px + var(--mobile-sheet-content-bottom-padding)) 18px;
     gap: 18px;
+    overscroll-behavior: contain;
   }
 
   #detailHeader[data-mode="edit"] {
@@ -516,5 +524,12 @@
   .rowLogo {
     width: 44px;
     height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #detailHeaderLogo,
+  #detailHeaderTitle {
+    transition: none;
   }
 }
