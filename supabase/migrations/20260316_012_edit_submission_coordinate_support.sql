@@ -115,6 +115,9 @@ begin
   if v_proposed ? 'lostAndFound' then
     v_previous := v_previous || jsonb_build_object('lostAndFound', to_jsonb(v_festival."lostAndFound"));
   end if;
+  if v_proposed ? 'name' then
+    v_previous := v_previous || jsonb_build_object('name', to_jsonb(v_festival.name));
+  end if;
   if v_proposed ? 'logoKey' then
     v_previous := v_previous || jsonb_build_object('logoKey', to_jsonb(v_festival."logoKey"));
   end if;
@@ -184,6 +187,7 @@ begin
       when v_proposed ? 'lostAndFound' then v_patch."lostAndFound"
       else f."lostAndFound"
     end,
+    name = coalesce(v_patch.name, f.name),
     "logoKey" = case when v_proposed ? 'logoKey' then v_patch."logoKey" else f."logoKey" end,
     "mapKey" = case when v_proposed ? 'mapKey' then v_patch."mapKey" else f."mapKey" end,
     "campKey" = case when v_proposed ? 'campKey' then v_patch."campKey" else f."campKey" end,

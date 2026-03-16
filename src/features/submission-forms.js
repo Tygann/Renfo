@@ -97,6 +97,7 @@ function createCheckboxFestivalEditField(key, label, input, isChecked) {
 function createDetailEditFields(elements, options = {}) {
   const { isFestivalDiscontinued } = options;
   return [
+    createFestivalEditField("name", "festival name", elements.name),
     createFestivalEditField("dateBegin", "start date", elements.dateBegin, {
       getFestivalValue: (festival) => festival?.dateBegin ?? festival?.startDate,
       normalizeInputValue: normalizeEditDateInput,
@@ -222,12 +223,8 @@ function setSubmissionFieldsBusy(fields, nextBusy) {
 }
 
 function populateFestivalEditForm(fields, festival, options = {}) {
-  const { titleEl = null, submissionNotesInput = null } = options;
+  const { submissionNotesInput = null } = options;
   const originalValues = Object.create(null);
-
-  if (titleEl) {
-    titleEl.textContent = festival?.name ?? "Festival";
-  }
 
   for (const field of fields) {
     const normalizedValue = field.readFestivalValue(festival);
@@ -249,11 +246,7 @@ function populateFestivalEditForm(fields, festival, options = {}) {
 }
 
 function clearFestivalEditForm(fields, options = {}) {
-  const { titleEl = null, submissionNotesInput = null } = options;
-
-  if (titleEl) {
-    titleEl.textContent = "";
-  }
+  const { submissionNotesInput = null } = options;
 
   for (const field of fields) {
     if (!field.input) continue;

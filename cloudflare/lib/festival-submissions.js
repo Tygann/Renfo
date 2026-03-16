@@ -18,6 +18,7 @@ const EDITABLE_FESTIVAL_FIELDS = new Set([
   "latitude",
   "longitude",
   "lostAndFound",
+  "name",
   "phone",
   "placeId",
   "state",

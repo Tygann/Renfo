@@ -883,6 +883,7 @@ if (systemThemeMedia) {
 
 const DETAIL_EDIT_FIELDS = createDetailEditFields(
   {
+    name: $detailEditFestivalName,
     dateBegin: $detailEditDateBegin,
     dateEnd: $detailEditDateEnd,
     timeBegin: $detailEditTimeBegin,
@@ -1361,7 +1362,6 @@ function setDetailEditBusy(nextBusy, busyLabel = detailEditBusyLabel) {
 
 function populateDetailEditForm(festival) {
   detailEditOriginalValues = populateFestivalEditForm(DETAIL_EDIT_FIELDS, festival, {
-    titleEl: $detailEditFestivalName,
     submissionNotesInput: $detailEditSubmissionNotes,
   });
 }
@@ -1372,7 +1372,6 @@ function resetDetailEditForm() {
   } else {
     detailEditOriginalValues = Object.create(null);
     clearFestivalEditForm(DETAIL_EDIT_FIELDS, {
-      titleEl: $detailEditFestivalName,
       submissionNotesInput: $detailEditSubmissionNotes,
     });
   }
@@ -1424,10 +1423,6 @@ function syncDetailEditUi() {
     if ($detailOptionsEditTitle) {
       $detailOptionsEditTitle.textContent = canEdit ? "Edit Festival" : "Sign In to Edit";
     }
-  }
-
-  if ($detailEditFestivalName) {
-    $detailEditFestivalName.textContent = selectedFestival?.name ?? "Festival";
   }
 
   if (!detailEditBusy) {

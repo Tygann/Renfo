@@ -90,6 +90,12 @@ describe("submission form payload builders", () => {
     const result = buildFestivalEditPayload({
       fields: [
         createField({
+          key: "name",
+          label: "festival name",
+          readInputValue: () => "Updated Festival Name",
+          serializeValue: () => "Updated Festival Name",
+        }),
+        createField({
           key: "latitude",
           label: "latitude",
           readInputValue: () => "30.2672",
@@ -109,6 +115,7 @@ describe("submission form payload builders", () => {
         }),
       ],
       originalValues: {
+        name: "Original Festival Name",
         latitude: "30.2000",
         longitude: "-97.7000",
         placeId: "",
@@ -121,6 +128,7 @@ describe("submission form payload builders", () => {
     expect(result.payload).toEqual({
       festivalId: 42,
       proposedChanges: {
+        name: "Updated Festival Name",
         latitude: "30.2672",
         longitude: "-97.7431",
         placeId: "abc123",
