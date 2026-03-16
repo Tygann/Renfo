@@ -632,6 +632,49 @@
                     max="2500"
                   />
                 </label>
+                <label
+                  class="detailEditRow detailEditRow--toggle"
+                  for="detailEditDiscontinued"
+                >
+                  <span class="detailEditRowLabel">Discontinued</span>
+                  <input
+                    id="detailEditDiscontinued"
+                    name="discontinued"
+                    type="checkbox"
+                    class="detailEditToggleInput"
+                  />
+                </label>
+              </section>
+            </div>
+
+            <div class="detailEditSection">
+              <p class="panelSectionTitle detailEditSectionTitle">Location</p>
+              <section class="panelSurface detailCard detailEditSectionCard">
+                <label class="detailEditRow" for="detailEditAddress">
+                  <span class="detailEditRowLabel">Street</span>
+                  <input id="detailEditAddress" name="address" type="text" />
+                </label>
+                <label class="detailEditRow" for="detailEditCity">
+                  <span class="detailEditRowLabel">City</span>
+                  <input id="detailEditCity" name="city" type="text" />
+                </label>
+                <label class="detailEditRow" for="detailEditState">
+                  <span class="detailEditRowLabel">State</span>
+                  <input id="detailEditState" name="state" type="text" maxlength="2" />
+                </label>
+                <label class="detailEditRow" for="detailEditZip">
+                  <span class="detailEditRowLabel">ZIP</span>
+                  <input id="detailEditZip" name="zip" type="text" />
+                </label>
+                <label class="detailEditRow" for="detailEditPlaceId">
+                  <span class="detailEditRowLabel">Apple Place ID</span>
+                  <input
+                    id="detailEditPlaceId"
+                    name="placeId"
+                    type="text"
+                    maxlength="255"
+                  />
+                </label>
                 <label class="detailEditRow" for="detailEditLatitude">
                   <span class="detailEditRowLabel">Latitude</span>
                   <input
@@ -654,40 +697,6 @@
                     max="180"
                   />
                 </label>
-                <label
-                  class="detailEditRow detailEditRow--toggle"
-                  for="detailEditDiscontinued"
-                >
-                  <span class="detailEditRowLabel">Discontinued</span>
-                  <input
-                    id="detailEditDiscontinued"
-                    name="discontinued"
-                    type="checkbox"
-                    class="detailEditToggleInput"
-                  />
-                </label>
-              </section>
-            </div>
-
-            <div class="detailEditSection">
-              <p class="panelSectionTitle detailEditSectionTitle">Address</p>
-              <section class="panelSurface detailCard detailEditSectionCard">
-                <label class="detailEditRow" for="detailEditAddress">
-                  <span class="detailEditRowLabel">Street</span>
-                  <input id="detailEditAddress" name="address" type="text" />
-                </label>
-                <label class="detailEditRow" for="detailEditCity">
-                  <span class="detailEditRowLabel">City</span>
-                  <input id="detailEditCity" name="city" type="text" />
-                </label>
-                <label class="detailEditRow" for="detailEditState">
-                  <span class="detailEditRowLabel">State</span>
-                  <input id="detailEditState" name="state" type="text" maxlength="2" />
-                </label>
-                <label class="detailEditRow" for="detailEditZip">
-                  <span class="detailEditRowLabel">ZIP</span>
-                  <input id="detailEditZip" name="zip" type="text" />
-                </label>
               </section>
             </div>
 
@@ -701,15 +710,6 @@
                 <label class="detailEditRow" for="detailEditLostAndFound">
                   <span class="detailEditRowLabel">Lost &amp; Found</span>
                   <input id="detailEditLostAndFound" name="lostAndFound" type="text" />
-                </label>
-                <label class="detailEditRow" for="detailEditPlaceId">
-                  <span class="detailEditRowLabel">Apple Place ID</span>
-                  <input
-                    id="detailEditPlaceId"
-                    name="placeId"
-                    type="text"
-                    maxlength="255"
-                  />
                 </label>
               </section>
             </div>
@@ -1512,7 +1512,7 @@
                 </div>
 
                 <div class="detailEditSection">
-                  <p class="panelSectionTitle detailEditSectionTitle">Address</p>
+                  <p class="panelSectionTitle detailEditSectionTitle">Location</p>
                   <section class="panelSurface detailCard detailEditSectionCard">
                     <label class="detailEditRow" for="newFestivalAddress">
                       <span class="detailEditRowLabel">Street</span>
@@ -1553,6 +1553,37 @@
                         type="text"
                         maxlength="12"
                         required
+                      />
+                    </label>
+                    <label class="detailEditRow" for="newFestivalPlaceId">
+                      <span class="detailEditRowLabel">Apple Place ID</span>
+                      <input
+                        id="newFestivalPlaceId"
+                        name="placeId"
+                        type="text"
+                        maxlength="255"
+                      />
+                    </label>
+                    <label class="detailEditRow" for="newFestivalLatitude">
+                      <span class="detailEditRowLabel">Latitude</span>
+                      <input
+                        id="newFestivalLatitude"
+                        name="latitude"
+                        type="number"
+                        step="0.0000001"
+                        min="-90"
+                        max="90"
+                      />
+                    </label>
+                    <label class="detailEditRow" for="newFestivalLongitude">
+                      <span class="detailEditRowLabel">Longitude</span>
+                      <input
+                        id="newFestivalLongitude"
+                        name="longitude"
+                        type="number"
+                        step="0.0000001"
+                        min="-180"
+                        max="180"
                       />
                     </label>
                   </section>
@@ -1639,28 +1670,6 @@
                           step="1"
                         />
                       </label>
-                      <label class="detailEditRow" for="newFestivalLatitude">
-                        <span class="detailEditRowLabel">Latitude</span>
-                        <input
-                          id="newFestivalLatitude"
-                          name="latitude"
-                          type="number"
-                          step="0.0000001"
-                          min="-90"
-                          max="90"
-                        />
-                      </label>
-                      <label class="detailEditRow" for="newFestivalLongitude">
-                        <span class="detailEditRowLabel">Longitude</span>
-                        <input
-                          id="newFestivalLongitude"
-                          name="longitude"
-                          type="number"
-                          step="0.0000001"
-                          min="-180"
-                          max="180"
-                        />
-                      </label>
                     </section>
                   </div>
 
@@ -1692,15 +1701,6 @@
                           name="lostAndFound"
                           type="url"
                           maxlength="500"
-                        />
-                      </label>
-                      <label class="detailEditRow" for="newFestivalPlaceId">
-                        <span class="detailEditRowLabel">Apple Place ID</span>
-                        <input
-                          id="newFestivalPlaceId"
-                          name="placeId"
-                          type="text"
-                          maxlength="255"
                         />
                       </label>
                     </section>

@@ -31,6 +31,24 @@ describe("review helpers", () => {
     expect(ordered.map(([fieldName]) => fieldName)).toEqual(["website", "city", "zebra"]);
   });
 
+  it("keeps location metadata grouped after the street address fields", () => {
+    const ordered = getOrderedReviewEntries({
+      latitude: "30.2672",
+      zip: "78701",
+      address: "123 Main St",
+      placeId: "abc123",
+      longitude: "-97.7431",
+    });
+
+    expect(ordered.map(([fieldName]) => fieldName)).toEqual([
+      "address",
+      "zip",
+      "placeId",
+      "latitude",
+      "longitude",
+    ]);
+  });
+
   it("omits the legacy status field from review entries", () => {
     const ordered = getOrderedReviewEntries({
       status: "Active",
