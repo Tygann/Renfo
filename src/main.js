@@ -574,6 +574,8 @@ const $detailEditTimeBegin = document.getElementById("detailEditTimeBegin");
 const $detailEditTimeEnd = document.getElementById("detailEditTimeEnd");
 const $detailEditAttendance = document.getElementById("detailEditAttendance");
 const $detailEditEstablished = document.getElementById("detailEditEstablished");
+const $detailEditLatitude = document.getElementById("detailEditLatitude");
+const $detailEditLongitude = document.getElementById("detailEditLongitude");
 const $detailEditDiscontinued = document.getElementById("detailEditDiscontinued");
 const $detailEditAddress = document.getElementById("detailEditAddress");
 const $detailEditCity = document.getElementById("detailEditCity");
@@ -581,6 +583,7 @@ const $detailEditState = document.getElementById("detailEditState");
 const $detailEditZip = document.getElementById("detailEditZip");
 const $detailEditWebsite = document.getElementById("detailEditWebsite");
 const $detailEditTickets = document.getElementById("detailEditTickets");
+const $detailEditPlaceId = document.getElementById("detailEditPlaceId");
 const $detailEditEmail = document.getElementById("detailEditEmail");
 const $detailEditPhone = document.getElementById("detailEditPhone");
 const $detailEditLostAndFound = document.getElementById("detailEditLostAndFound");
@@ -886,6 +889,8 @@ const DETAIL_EDIT_FIELDS = createDetailEditFields(
     timeEnd: $detailEditTimeEnd,
     attendance: $detailEditAttendance,
     established: $detailEditEstablished,
+    latitude: $detailEditLatitude,
+    longitude: $detailEditLongitude,
     discontinued: $detailEditDiscontinued,
     address: $detailEditAddress,
     city: $detailEditCity,
@@ -893,6 +898,7 @@ const DETAIL_EDIT_FIELDS = createDetailEditFields(
     zip: $detailEditZip,
     website: $detailEditWebsite,
     tickets: $detailEditTickets,
+    placeId: $detailEditPlaceId,
     email: $detailEditEmail,
     phone: $detailEditPhone,
     lostAndFound: $detailEditLostAndFound,

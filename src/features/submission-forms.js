@@ -119,6 +119,12 @@ function createDetailEditFields(elements, options = {}) {
     createFestivalEditField("established", "established year", elements.established, {
       normalizeInputValue: normalizeEditIntegerInput,
     }),
+    createFestivalEditField("latitude", "latitude", elements.latitude, {
+      getFestivalValue: (festival) => festival?.latitude ?? festival?.lat,
+    }),
+    createFestivalEditField("longitude", "longitude", elements.longitude, {
+      getFestivalValue: (festival) => festival?.longitude ?? festival?.lng,
+    }),
     createCheckboxFestivalEditField(
       "discontinued",
       "discontinued status",
@@ -133,6 +139,9 @@ function createDetailEditFields(elements, options = {}) {
     createFestivalEditField("zip", "zip code", elements.zip),
     createFestivalEditField("website", "website", elements.website),
     createFestivalEditField("tickets", "tickets link", elements.tickets),
+    createFestivalEditField("placeId", "apple place id", elements.placeId, {
+      getFestivalValue: (festival) => festival?.placeId ?? festival?.placeID,
+    }),
     createFestivalEditField("email", "email", elements.email),
     createFestivalEditField("phone", "phone", elements.phone),
     createFestivalEditField("lostAndFound", "lost and found link", elements.lostAndFound),

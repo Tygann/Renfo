@@ -627,6 +627,28 @@
                     max="2500"
                   />
                 </label>
+                <label class="detailEditRow" for="detailEditLatitude">
+                  <span class="detailEditRowLabel">Latitude</span>
+                  <input
+                    id="detailEditLatitude"
+                    name="latitude"
+                    type="number"
+                    step="0.0000001"
+                    min="-90"
+                    max="90"
+                  />
+                </label>
+                <label class="detailEditRow" for="detailEditLongitude">
+                  <span class="detailEditRowLabel">Longitude</span>
+                  <input
+                    id="detailEditLongitude"
+                    name="longitude"
+                    type="number"
+                    step="0.0000001"
+                    min="-180"
+                    max="180"
+                  />
+                </label>
                 <label
                   class="detailEditRow detailEditRow--toggle"
                   for="detailEditDiscontinued"
@@ -674,6 +696,15 @@
                 <label class="detailEditRow" for="detailEditLostAndFound">
                   <span class="detailEditRowLabel">Lost &amp; Found</span>
                   <input id="detailEditLostAndFound" name="lostAndFound" type="text" />
+                </label>
+                <label class="detailEditRow" for="detailEditPlaceId">
+                  <span class="detailEditRowLabel">Apple Place ID</span>
+                  <input
+                    id="detailEditPlaceId"
+                    name="placeId"
+                    type="text"
+                    maxlength="255"
+                  />
                 </label>
               </section>
             </div>

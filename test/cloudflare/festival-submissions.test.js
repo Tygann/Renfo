@@ -35,6 +35,21 @@ describe("festival submission sanitization", () => {
     expect(result.value).toEqual({});
   });
 
+  it("accepts coordinate and Apple Place ID edits", () => {
+    const result = sanitizeProposedChanges({
+      latitude: "30.2672",
+      longitude: "-97.7431",
+      placeId: "abc123",
+    });
+
+    expect(result.error).toBeNull();
+    expect(result.value).toEqual({
+      latitude: 30.2672,
+      longitude: -97.7431,
+      placeId: "abc123",
+    });
+  });
+
   it("requires latitude and longitude together for create submissions", () => {
     const result = sanitizeProposedFestivalForCreate({
       name: "Test Festival",

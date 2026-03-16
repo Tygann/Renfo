@@ -86,6 +86,49 @@ describe("submission form payload builders", () => {
     });
   });
 
+  it("includes updated coordinate and Apple Place ID values in edit payloads", () => {
+    const result = buildFestivalEditPayload({
+      fields: [
+        createField({
+          key: "latitude",
+          label: "latitude",
+          readInputValue: () => "30.2672",
+          serializeValue: () => "30.2672",
+        }),
+        createField({
+          key: "longitude",
+          label: "longitude",
+          readInputValue: () => "-97.7431",
+          serializeValue: () => "-97.7431",
+        }),
+        createField({
+          key: "placeId",
+          label: "apple place id",
+          readInputValue: () => "abc123",
+          serializeValue: () => "abc123",
+        }),
+      ],
+      originalValues: {
+        latitude: "30.2000",
+        longitude: "-97.7000",
+        placeId: "",
+      },
+      selectedFestivalId: 42,
+      submissionNotes: "Updated location metadata",
+    });
+
+    expect(result.error).toBeUndefined();
+    expect(result.payload).toEqual({
+      festivalId: 42,
+      proposedChanges: {
+        latitude: "30.2672",
+        longitude: "-97.7431",
+        placeId: "abc123",
+      },
+      submissionNotes: "Updated location metadata",
+    });
+  });
+
   it("requires latitude and longitude together for new festivals", () => {
     const result = buildFestivalCreatePayload({
       fields: [
