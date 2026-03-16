@@ -302,7 +302,7 @@
     --section-content-padding: 13px 14px;
   }
 
-  .panelNavRow.sectionRow {
+  .panelRow.sectionRow {
     --panel-nav-row-padding-y: 13px;
     --panel-nav-row-padding-x: 14px;
     --panel-nav-row-padding: var(--panel-nav-row-padding-y) var(--panel-nav-row-padding-x);
@@ -548,7 +548,7 @@
     overflow: visible;
   }
 
-  .row.panelNavRow.sectionRow {
+  .row.panelRow.sectionRow {
     --panel-nav-row-padding-y: 0px;
     --panel-nav-row-padding-x: 14px;
     --panel-nav-row-padding: var(--panel-nav-row-padding-y) var(--panel-nav-row-padding-x);

@@ -609,7 +609,7 @@ select {
   justify-content: space-between;
 }
 
-.row.panelNavRow.sectionRow {
+.row.panelRow.sectionRow {
   --panel-nav-row-padding-y: 0px;
   --panel-nav-row-padding-x: 12px;
   --panel-nav-row-padding: var(--panel-nav-row-padding-y) var(--panel-nav-row-padding-x);

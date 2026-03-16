@@ -405,7 +405,7 @@ body.standalone-app #map {
   background: var(--panel-surface-bg, var(--grouped-surface-bg));
 }
 
-.panelNavRow {
+.panelRow {
   width: 100%;
   box-sizing: border-box;
   border: 0;
@@ -419,15 +419,14 @@ body.standalone-app #map {
   align-items: center;
   gap: var(--panel-nav-row-gap, 12px);
   text-align: left;
-  cursor: pointer;
-  transition: background 120ms ease;
+  cursor: default;
 }
 
-.panelNavRow + .panelNavRow {
+.panelRow + .panelRow {
   border-top: 0;
 }
 
-.panelNavRow + .panelNavRow::before {
+.panelRow + .panelRow::before {
   content: "";
   position: absolute;
   top: 0;
@@ -440,12 +439,17 @@ body.standalone-app #map {
   pointer-events: none;
 }
 
-.panelNavRow:hover,
-.panelNavRow:focus-visible {
+.panelRow--interactive {
+  cursor: pointer;
+  transition: background 120ms ease;
+}
+
+.panelRow--interactive:hover,
+.panelRow--interactive:focus-visible {
   background: var(--panel-nav-row-hover-bg, var(--interactive-highlight));
 }
 
-.panelNavRowIcon {
+.panelRowIcon {
   width: var(--panel-nav-row-icon-size, 24px);
   height: var(--panel-nav-row-icon-size, 24px);
   flex: 0 0 auto;
@@ -458,13 +462,13 @@ body.standalone-app #map {
   );
 }
 
-.panelNavRowIcon .icon,
-.panelNavRowIcon svg {
+.panelRowIcon .icon,
+.panelRowIcon svg {
   width: var(--panel-nav-row-icon-glyph-size, 20px);
   height: var(--panel-nav-row-icon-glyph-size, 20px);
 }
 
-.panelNavRowCopy {
+.panelRowCopy {
   min-width: 0;
   flex: 1 1 auto;
   display: flex;
@@ -472,13 +476,13 @@ body.standalone-app #map {
   gap: var(--panel-nav-row-copy-gap, 2px);
 }
 
-.panelNavRowLabel {
+.panelRowLabel {
   font-size: 16px;
   line-height: 1.2;
   font-weight: 430;
 }
 
-.panelNavRowTrailing {
+.panelRowTrailing {
   width: var(--panel-nav-row-trailing-size, 20px);
   height: var(--panel-nav-row-trailing-size, 20px);
   flex: 0 0 auto;
@@ -488,8 +492,8 @@ body.standalone-app #map {
   justify-content: center;
 }
 
-.panelNavRowTrailing .icon,
-.panelNavRowTrailing svg {
+.panelRowTrailing .icon,
+.panelRowTrailing svg {
   width: var(--panel-nav-row-trailing-icon-size, 18px);
   height: var(--panel-nav-row-trailing-icon-size, 18px);
 }
@@ -499,7 +503,7 @@ body.standalone-app #map {
   --panel-surface-bg: var(--grouped-surface-bg);
 }
 
-.panelNavRow.sectionRow {
+.panelRow.sectionRow {
   --panel-nav-row-padding-y: 14px;
   --panel-nav-row-padding-x: 16px;
   --panel-nav-row-padding: var(--panel-nav-row-padding-y) var(--panel-nav-row-padding-x);
@@ -514,25 +518,25 @@ body.standalone-app #map {
   --panel-nav-row-hover-bg: var(--interactive-highlight);
 }
 
-.panelNavRowIcon.sectionRowIcon {
+.panelRowIcon.sectionRowIcon {
   --panel-nav-row-icon-size: 24px;
   --panel-nav-row-icon-glyph-size: 20px;
   --panel-nav-row-icon-color: color-mix(in srgb, var(--text) 84%, transparent);
 }
 
-.panelNavRowCopy.sectionRowBody {
+.panelRowCopy.sectionRowBody {
   --panel-nav-row-copy-gap: 2px;
 }
 
-.panelNavRow.sectionRow.sectionRowMultiline {
+.panelRow.sectionRow.sectionRowMultiline {
   align-items: center;
 }
 
-.sectionRowMultiline .panelNavRowCopy.sectionRowBody {
+.sectionRowMultiline .panelRowCopy.sectionRowBody {
   --panel-nav-row-copy-gap: 4px;
 }
 
-.panelNavRowTrailing.sectionRowTrailing {
+.panelRowTrailing.sectionRowTrailing {
   --panel-nav-row-trailing-size: 20px;
   --panel-nav-row-trailing-icon-size: 18px;
   --panel-nav-row-trailing-color: var(--subtext);

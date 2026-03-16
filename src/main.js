@@ -3622,7 +3622,7 @@ function renderListGrouped(items, groupMode, onSelect) {
 
     for (const f of groupItems) {
       const row = document.createElement("div");
-      row.className = "row panelNavRow sectionRow";
+      row.className = "row panelRow panelRow--interactive sectionRow";
       row.dataset.id = String(f.id);
       if (selectedFestivalId != null && String(f.id) === String(selectedFestivalId)) {
         row.classList.add("is-selected");
@@ -4176,10 +4176,10 @@ async function renderDetailWeather(f, renderVersion) {
     $detailWeatherRows.innerHTML = "";
     for (const [index, day] of weather.days.entries()) {
       const row = document.createElement("div");
-      row.className = "detailWeatherRow panelNavRow sectionRow";
+      row.className = "detailWeatherRow panelRow sectionRow";
       const isExpandableRow = index === 0 && weather.days.length > 1;
       if (isExpandableRow) {
-        row.classList.add("is-expandable");
+        row.classList.add("is-expandable", "panelRow--interactive");
         row.setAttribute("role", "button");
         row.setAttribute("tabindex", "0");
         row.setAttribute("aria-controls", "detailWeatherRows");
@@ -4196,7 +4196,7 @@ async function renderDetailWeather(f, renderVersion) {
       }
 
       const iconWrap = document.createElement("span");
-      iconWrap.className = "detailWeatherIconWrap panelNavRowIcon sectionRowIcon";
+      iconWrap.className = "detailWeatherIconWrap panelRowIcon sectionRowIcon";
 
       const icon = document.createElement("span");
       icon.className = "detailWeatherIcon";
@@ -4258,8 +4258,7 @@ async function renderDetailWeather(f, renderVersion) {
 
       if (isExpandableRow) {
         const toggleIcon = document.createElement("span");
-        toggleIcon.className =
-          "detailWeatherToggle panelNavRowTrailing sectionRowTrailing";
+        toggleIcon.className = "detailWeatherToggle panelRowTrailing sectionRowTrailing";
         toggleIcon.setAttribute("aria-hidden", "true");
         toggleIcon.innerHTML = `
           <span class="detailWeatherToggleIcon" aria-hidden="true">
@@ -4504,7 +4503,7 @@ async function renderDetailResources(f, renderVersion) {
     if (!safeHref) continue;
 
     const link = document.createElement("a");
-    link.className = "detailResourceBtn panelNavRow sectionRow";
+    link.className = "detailResourceBtn panelRow panelRow--interactive sectionRow";
     link.href = safeHref;
     if (/^https?:/i.test(safeHref)) {
       link.target = "_blank";
@@ -4513,7 +4512,7 @@ async function renderDetailResources(f, renderVersion) {
     link.setAttribute("aria-label", resource.label);
 
     const icon = document.createElement("span");
-    icon.className = "detailResourceIcon panelNavRowIcon sectionRowIcon";
+    icon.className = "detailResourceIcon panelRowIcon sectionRowIcon";
     icon.innerHTML = getResourceIconSvg(resource.type);
 
     const label = document.createElement("span");
@@ -4521,7 +4520,7 @@ async function renderDetailResources(f, renderVersion) {
     label.textContent = resource.label;
 
     const chevron = document.createElement("span");
-    chevron.className = "detailResourceChevron panelNavRowTrailing sectionRowTrailing";
+    chevron.className = "detailResourceChevron panelRowTrailing sectionRowTrailing";
     chevron.setAttribute("aria-hidden", "true");
     chevron.innerHTML = getLucideIconMarkup("chevron-right");
 

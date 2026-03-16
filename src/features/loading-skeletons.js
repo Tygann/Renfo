@@ -42,7 +42,7 @@ function buildFestivalListSkeletonMarkup(options = {}) {
     for (let rowIndex = 0; rowIndex < rowsPerGroup; rowIndex += 1) {
       const widthIndex = groupIndex * rowsPerGroup + rowIndex;
       markup += `
-        <div class="row panelNavRow sectionRow loadingSkeletonListRow">
+        <div class="row panelRow sectionRow loadingSkeletonListRow">
           <div class="rowMain">
             ${buildSkeletonBlockMarkup("rowLogo loadingSkeletonAvatar")}
             <div class="loadingSkeletonCopy">
@@ -176,7 +176,7 @@ function buildWeatherSkeletonMarkup(options = {}) {
 
   for (let index = 0; index < count; index += 1) {
     markup += `
-      <div class="detailWeatherRow panelNavRow sectionRow loadingSkeletonWeatherRow" aria-hidden="true">
+      <div class="detailWeatherRow panelRow sectionRow loadingSkeletonWeatherRow" aria-hidden="true">
         <span class="detailWeatherIconWrap loadingSkeletonWeatherIconWrap">
           ${buildSkeletonBlockMarkup("loadingSkeletonWeatherIcon")}
         </span>

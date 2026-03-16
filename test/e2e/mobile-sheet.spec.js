@@ -297,6 +297,18 @@ async function getVerticalBounds(page, selector) {
   });
 }
 
+async function getRowStyles(page, selector) {
+  return page.locator(selector).evaluateAll((elements) =>
+    elements.map((element) => {
+      const styles = globalThis.getComputedStyle(element);
+      return {
+        backgroundColor: styles.backgroundColor,
+        cursor: styles.cursor,
+      };
+    }),
+  );
+}
+
 test("keeps the same floating width at peek and mid before expanding at full", async ({
   page,
 }) => {
@@ -432,6 +444,44 @@ test("opens detail mode in the shared shell without forcing modal semantics", as
   await expect(page.locator("#detailPanel")).toBeHidden();
   await expect(page.locator("#listPanel")).toBeVisible();
   await expect(page.locator("#map")).not.toHaveAttribute("inert", "");
+});
+
+test("renders static detail rows as non-interactive content", async ({ page }) => {
+  await gotoMobileApp(page);
+  await page.locator('[data-id="1"]').click();
+
+  const detailInfoRows = page.locator("#detailInfoCard .detailInfoRow");
+  const weatherRows = page.locator("#detailWeatherRows .detailWeatherRow");
+  await expect(detailInfoRows).toHaveCount(2);
+  await expect(detailInfoRows.first()).toBeVisible();
+  await expect(weatherRows).toHaveCount(1);
+  await expect(weatherRows.first()).toBeVisible();
+
+  await page.mouse.move(1, 1);
+  const beforeHover = await getRowStyles(page, "#detailInfoCard .detailInfoRow");
+  expect(beforeHover).toEqual([
+    { backgroundColor: "rgba(0, 0, 0, 0)", cursor: "default" },
+    { backgroundColor: "rgba(0, 0, 0, 0)", cursor: "default" },
+  ]);
+
+  await detailInfoRows.first().hover();
+  const afterHover = await getRowStyles(page, "#detailInfoCard .detailInfoRow");
+  expect(afterHover).toEqual(beforeHover);
+
+  const weatherBeforeHover = await getRowStyles(
+    page,
+    "#detailWeatherRows .detailWeatherRow",
+  );
+  expect(weatherBeforeHover).toEqual([
+    { backgroundColor: "rgba(0, 0, 0, 0)", cursor: "default" },
+  ]);
+
+  await weatherRows.first().hover();
+  const weatherAfterHover = await getRowStyles(
+    page,
+    "#detailWeatherRows .detailWeatherRow",
+  );
+  expect(weatherAfterHover).toEqual(weatherBeforeHover);
 });
 
 test("drags the detail sheet between full and mid, then dismisses it downward", async ({
