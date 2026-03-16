@@ -28,7 +28,7 @@ describe("review helpers", () => {
       zebra: "last",
     });
 
-    expect(ordered.map(([fieldName]) => fieldName)).toEqual(["website", "city", "zebra"]);
+    expect(ordered.map(([fieldName]) => fieldName)).toEqual(["city", "website", "zebra"]);
   });
 
   it("keeps location metadata grouped after the street address fields", () => {
@@ -43,9 +43,9 @@ describe("review helpers", () => {
     expect(ordered.map(([fieldName]) => fieldName)).toEqual([
       "address",
       "zip",
-      "placeId",
       "latitude",
       "longitude",
+      "placeId",
     ]);
   });
 

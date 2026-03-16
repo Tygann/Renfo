@@ -101,6 +101,10 @@ import {
   populateFestivalEditForm,
   setSubmissionFieldsBusy,
 } from "./features/submission-forms.js";
+import {
+  SUBMISSION_MODES,
+  getSubmissionSections,
+} from "./features/festival-submission-schema.js";
 import { makeFestivalMarker } from "./features/map.js";
 import {
   getLucideIconMarkup,
@@ -1711,58 +1715,9 @@ async function submitFestivalCreateReview(submissionId, decision, reviewNotes = 
   );
 }
 
-const SUBMISSION_CARD_SECTION_DEFINITIONS = [
-  {
-    id: "festival",
-    title: "Festival",
-    kind: "fields",
-    fields: ["name", "abbreviation"],
-  },
-  {
-    id: "contact",
-    title: "Contact",
-    kind: "fields",
-    fields: ["phone", "email"],
-  },
-  {
-    id: "details",
-    title: "Details",
-    kind: "fields",
-    fields: [
-      "dateBegin",
-      "dateEnd",
-      "timeBegin",
-      "timeEnd",
-      "attendance",
-      "established",
-      "discontinued",
-    ],
-  },
-  {
-    id: "location",
-    title: "Location",
-    kind: "fields",
-    fields: ["address", "city", "state", "zip", "placeId", "latitude", "longitude"],
-  },
-  {
-    id: "resources",
-    title: "Resources",
-    kind: "fields",
-    fields: ["website", "tickets", "lostAndFound"],
-  },
-  {
-    id: "social",
-    title: "Social",
-    kind: "fields",
-    fields: ["facebook", "instagram", "x", "youtube"],
-  },
-  {
-    id: "about",
-    title: "About",
-    kind: "content",
-    fields: ["description"],
-  },
-];
+const SUBMISSION_CARD_SECTION_DEFINITIONS = getSubmissionSections(
+  SUBMISSION_MODES.review,
+);
 
 const SUBMISSION_CARD_SECTION_BY_FIELD = new Map(
   SUBMISSION_CARD_SECTION_DEFINITIONS.flatMap((section) =>

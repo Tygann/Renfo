@@ -1,33 +1,11 @@
 // @ts-check
 
-const REVIEW_FIELD_ORDER = [
-  "name",
-  "abbreviation",
-  "phone",
-  "email",
-  "website",
-  "dateBegin",
-  "dateEnd",
-  "timeBegin",
-  "timeEnd",
-  "attendance",
-  "established",
-  "discontinued",
-  "address",
-  "city",
-  "state",
-  "zip",
-  "placeId",
-  "latitude",
-  "longitude",
-  "tickets",
-  "lostAndFound",
-  "facebook",
-  "instagram",
-  "x",
-  "youtube",
-  "description",
-];
+import {
+  SUBMISSION_MODES,
+  getSubmissionFieldKeys,
+} from "./festival-submission-schema.js";
+
+const REVIEW_FIELD_ORDER = getSubmissionFieldKeys(SUBMISSION_MODES.review);
 
 const HIDDEN_REVIEW_FIELDS = new Set(["status"]);
 

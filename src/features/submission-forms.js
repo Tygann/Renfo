@@ -9,6 +9,10 @@ import {
   normalizeEditTimeInput,
   serializeEditTimeValue,
 } from "./editing.js";
+import {
+  SUBMISSION_MODES,
+  getSubmissionFieldKeys,
+} from "./festival-submission-schema.js";
 
 const CLEARABLE_DETAIL_EDIT_FIELD_KEYS = new Set([
   "description",
@@ -94,126 +98,211 @@ function createCheckboxFestivalEditField(key, label, input, isChecked) {
   };
 }
 
-function createDetailEditFields(elements, options = {}) {
+function createFestivalEditFieldByKey(key, elements, options = {}) {
   const { isFestivalDiscontinued } = options;
-  return [
-    createFestivalEditField("name", "festival name", elements.name),
-    createFestivalEditField("dateBegin", "start date", elements.dateBegin, {
-      getFestivalValue: (festival) => festival?.dateBegin ?? festival?.startDate,
-      normalizeInputValue: normalizeEditDateInput,
-    }),
-    createFestivalEditField("dateEnd", "end date", elements.dateEnd, {
-      getFestivalValue: (festival) => festival?.dateEnd ?? festival?.endDate,
-      normalizeInputValue: normalizeEditDateInput,
-    }),
-    createFestivalEditField("timeBegin", "start time", elements.timeBegin, {
-      normalizeInputValue: normalizeEditTimeInput,
-      serializeValue: serializeEditTimeValue,
-    }),
-    createFestivalEditField("timeEnd", "end time", elements.timeEnd, {
-      normalizeInputValue: normalizeEditTimeInput,
-      serializeValue: serializeEditTimeValue,
-    }),
-    createFestivalEditField("attendance", "attendance", elements.attendance, {
-      normalizeInputValue: normalizeEditIntegerInput,
-    }),
-    createFestivalEditField("established", "established year", elements.established, {
-      normalizeInputValue: normalizeEditIntegerInput,
-    }),
-    createFestivalEditField("latitude", "latitude", elements.latitude, {
-      getFestivalValue: (festival) => festival?.latitude ?? festival?.lat,
-    }),
-    createFestivalEditField("longitude", "longitude", elements.longitude, {
-      getFestivalValue: (festival) => festival?.longitude ?? festival?.lng,
-    }),
-    createCheckboxFestivalEditField(
-      "discontinued",
-      "discontinued status",
-      elements.discontinued,
-      isFestivalDiscontinued,
-    ),
-    createFestivalEditField("address", "street address", elements.address),
-    createFestivalEditField("city", "city", elements.city),
-    createFestivalEditField("state", "state", elements.state, {
-      normalizeInputValue: normalizeEditStateInput,
-    }),
-    createFestivalEditField("zip", "zip code", elements.zip),
-    createFestivalEditField("website", "website", elements.website),
-    createFestivalEditField("tickets", "tickets link", elements.tickets),
-    createFestivalEditField("placeId", "apple place id", elements.placeId, {
-      getFestivalValue: (festival) => festival?.placeId ?? festival?.placeID,
-    }),
-    createFestivalEditField("email", "email", elements.email),
-    createFestivalEditField("phone", "phone", elements.phone),
-    createFestivalEditField("lostAndFound", "lost and found link", elements.lostAndFound),
-    createFestivalEditField("facebook", "facebook", elements.facebook),
-    createFestivalEditField("instagram", "instagram", elements.instagram),
-    createFestivalEditField("x", "x profile", elements.x),
-    createFestivalEditField("youtube", "youtube", elements.youtube),
-    createFestivalEditField("description", "description", elements.description, {
-      normalizeInputValue: normalizeEditTextareaValue,
-    }),
-  ];
+
+  switch (key) {
+    case "name":
+      return createFestivalEditField("name", "festival name", elements.name);
+    case "dateBegin":
+      return createFestivalEditField("dateBegin", "start date", elements.dateBegin, {
+        getFestivalValue: (festival) => festival?.dateBegin ?? festival?.startDate,
+        normalizeInputValue: normalizeEditDateInput,
+      });
+    case "dateEnd":
+      return createFestivalEditField("dateEnd", "end date", elements.dateEnd, {
+        getFestivalValue: (festival) => festival?.dateEnd ?? festival?.endDate,
+        normalizeInputValue: normalizeEditDateInput,
+      });
+    case "timeBegin":
+      return createFestivalEditField("timeBegin", "start time", elements.timeBegin, {
+        normalizeInputValue: normalizeEditTimeInput,
+        serializeValue: serializeEditTimeValue,
+      });
+    case "timeEnd":
+      return createFestivalEditField("timeEnd", "end time", elements.timeEnd, {
+        normalizeInputValue: normalizeEditTimeInput,
+        serializeValue: serializeEditTimeValue,
+      });
+    case "attendance":
+      return createFestivalEditField("attendance", "attendance", elements.attendance, {
+        normalizeInputValue: normalizeEditIntegerInput,
+      });
+    case "established":
+      return createFestivalEditField(
+        "established",
+        "established year",
+        elements.established,
+        {
+          normalizeInputValue: normalizeEditIntegerInput,
+        },
+      );
+    case "discontinued":
+      return createCheckboxFestivalEditField(
+        "discontinued",
+        "discontinued status",
+        elements.discontinued,
+        isFestivalDiscontinued,
+      );
+    case "address":
+      return createFestivalEditField("address", "street address", elements.address);
+    case "city":
+      return createFestivalEditField("city", "city", elements.city);
+    case "state":
+      return createFestivalEditField("state", "state", elements.state, {
+        normalizeInputValue: normalizeEditStateInput,
+      });
+    case "zip":
+      return createFestivalEditField("zip", "zip code", elements.zip);
+    case "latitude":
+      return createFestivalEditField("latitude", "latitude", elements.latitude, {
+        getFestivalValue: (festival) => festival?.latitude ?? festival?.lat,
+      });
+    case "longitude":
+      return createFestivalEditField("longitude", "longitude", elements.longitude, {
+        getFestivalValue: (festival) => festival?.longitude ?? festival?.lng,
+      });
+    case "placeId":
+      return createFestivalEditField("placeId", "apple place id", elements.placeId, {
+        getFestivalValue: (festival) => festival?.placeId ?? festival?.placeID,
+      });
+    case "website":
+      return createFestivalEditField("website", "website", elements.website);
+    case "tickets":
+      return createFestivalEditField("tickets", "tickets link", elements.tickets);
+    case "lostAndFound":
+      return createFestivalEditField(
+        "lostAndFound",
+        "lost and found link",
+        elements.lostAndFound,
+      );
+    case "email":
+      return createFestivalEditField("email", "email", elements.email);
+    case "phone":
+      return createFestivalEditField("phone", "phone", elements.phone);
+    case "facebook":
+      return createFestivalEditField("facebook", "facebook", elements.facebook);
+    case "instagram":
+      return createFestivalEditField("instagram", "instagram", elements.instagram);
+    case "x":
+      return createFestivalEditField("x", "x profile", elements.x);
+    case "youtube":
+      return createFestivalEditField("youtube", "youtube", elements.youtube);
+    case "description":
+      return createFestivalEditField("description", "description", elements.description, {
+        normalizeInputValue: normalizeEditTextareaValue,
+      });
+    default:
+      throw new Error(`Unsupported edit submission field: ${key}`);
+  }
+}
+
+function createFestivalCreateFieldByKey(key, elements) {
+  switch (key) {
+    case "name":
+      return createFestivalCreateField("name", "festival name", elements.name, {
+        required: true,
+      });
+    case "address":
+      return createFestivalCreateField("address", "street address", elements.address, {
+        required: true,
+      });
+    case "city":
+      return createFestivalCreateField("city", "city", elements.city, {
+        required: true,
+      });
+    case "state":
+      return createFestivalCreateField("state", "state", elements.state, {
+        required: true,
+        normalizeInputValue: normalizeEditStateInput,
+      });
+    case "zip":
+      return createFestivalCreateField("zip", "zip code", elements.zip, {
+        required: true,
+      });
+    case "phone":
+      return createFestivalCreateField("phone", "phone", elements.phone);
+    case "email":
+      return createFestivalCreateField("email", "email", elements.email);
+    case "dateBegin":
+      return createFestivalCreateField("dateBegin", "start date", elements.dateBegin, {
+        normalizeInputValue: normalizeEditDateInput,
+      });
+    case "dateEnd":
+      return createFestivalCreateField("dateEnd", "end date", elements.dateEnd, {
+        normalizeInputValue: normalizeEditDateInput,
+      });
+    case "timeBegin":
+      return createFestivalCreateField("timeBegin", "start time", elements.timeBegin, {
+        normalizeInputValue: normalizeEditTimeInput,
+        serializeValue: serializeEditTimeValue,
+      });
+    case "timeEnd":
+      return createFestivalCreateField("timeEnd", "end time", elements.timeEnd, {
+        normalizeInputValue: normalizeEditTimeInput,
+        serializeValue: serializeEditTimeValue,
+      });
+    case "attendance":
+      return createFestivalCreateField("attendance", "attendance", elements.attendance, {
+        normalizeInputValue: normalizeEditIntegerInput,
+      });
+    case "established":
+      return createFestivalCreateField(
+        "established",
+        "established year",
+        elements.established,
+        {
+          normalizeInputValue: normalizeEditIntegerInput,
+        },
+      );
+    case "latitude":
+      return createFestivalCreateField("latitude", "latitude", elements.latitude);
+    case "longitude":
+      return createFestivalCreateField("longitude", "longitude", elements.longitude);
+    case "placeId":
+      return createFestivalCreateField("placeId", "apple place id", elements.placeId);
+    case "website":
+      return createFestivalCreateField("website", "website", elements.website);
+    case "tickets":
+      return createFestivalCreateField("tickets", "tickets link", elements.tickets);
+    case "lostAndFound":
+      return createFestivalCreateField(
+        "lostAndFound",
+        "lost and found link",
+        elements.lostAndFound,
+      );
+    case "facebook":
+      return createFestivalCreateField("facebook", "facebook", elements.facebook);
+    case "instagram":
+      return createFestivalCreateField("instagram", "instagram", elements.instagram);
+    case "x":
+      return createFestivalCreateField("x", "x profile", elements.x);
+    case "youtube":
+      return createFestivalCreateField("youtube", "youtube", elements.youtube);
+    case "description":
+      return createFestivalCreateField(
+        "description",
+        "description",
+        elements.description,
+        {
+          normalizeInputValue: normalizeEditTextareaValue,
+        },
+      );
+    default:
+      throw new Error(`Unsupported create submission field: ${key}`);
+  }
+}
+
+function createDetailEditFields(elements, options = {}) {
+  return getSubmissionFieldKeys(SUBMISSION_MODES.edit).map((key) =>
+    createFestivalEditFieldByKey(key, elements, options),
+  );
 }
 
 function createNewFestivalFields(elements) {
-  return [
-    createFestivalCreateField("name", "festival name", elements.name, {
-      required: true,
-    }),
-    createFestivalCreateField("address", "street address", elements.address, {
-      required: true,
-    }),
-    createFestivalCreateField("city", "city", elements.city, {
-      required: true,
-    }),
-    createFestivalCreateField("state", "state", elements.state, {
-      required: true,
-      normalizeInputValue: normalizeEditStateInput,
-    }),
-    createFestivalCreateField("zip", "zip code", elements.zip, {
-      required: true,
-    }),
-    createFestivalCreateField("phone", "phone", elements.phone),
-    createFestivalCreateField("email", "email", elements.email),
-    createFestivalCreateField("dateBegin", "start date", elements.dateBegin, {
-      normalizeInputValue: normalizeEditDateInput,
-    }),
-    createFestivalCreateField("dateEnd", "end date", elements.dateEnd, {
-      normalizeInputValue: normalizeEditDateInput,
-    }),
-    createFestivalCreateField("timeBegin", "start time", elements.timeBegin, {
-      normalizeInputValue: normalizeEditTimeInput,
-      serializeValue: serializeEditTimeValue,
-    }),
-    createFestivalCreateField("timeEnd", "end time", elements.timeEnd, {
-      normalizeInputValue: normalizeEditTimeInput,
-      serializeValue: serializeEditTimeValue,
-    }),
-    createFestivalCreateField("attendance", "attendance", elements.attendance, {
-      normalizeInputValue: normalizeEditIntegerInput,
-    }),
-    createFestivalCreateField("established", "established year", elements.established, {
-      normalizeInputValue: normalizeEditIntegerInput,
-    }),
-    createFestivalCreateField("latitude", "latitude", elements.latitude),
-    createFestivalCreateField("longitude", "longitude", elements.longitude),
-    createFestivalCreateField("website", "website", elements.website),
-    createFestivalCreateField("tickets", "tickets link", elements.tickets),
-    createFestivalCreateField(
-      "lostAndFound",
-      "lost and found link",
-      elements.lostAndFound,
-    ),
-    createFestivalCreateField("placeId", "apple place id", elements.placeId),
-    createFestivalCreateField("facebook", "facebook", elements.facebook),
-    createFestivalCreateField("instagram", "instagram", elements.instagram),
-    createFestivalCreateField("x", "x profile", elements.x),
-    createFestivalCreateField("youtube", "youtube", elements.youtube),
-    createFestivalCreateField("description", "description", elements.description, {
-      normalizeInputValue: normalizeEditTextareaValue,
-    }),
-  ];
+  return getSubmissionFieldKeys(SUBMISSION_MODES.create).map((key) =>
+    createFestivalCreateFieldByKey(key, elements),
+  );
 }
 
 function setSubmissionFieldsBusy(fields, nextBusy) {
