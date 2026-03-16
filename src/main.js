@@ -2066,26 +2066,27 @@ function renderReviewList(submissions) {
       ${
         isPendingReview
           ? `
-            <section class="detailEditSection submissionCardSection">
-              <p class="panelSectionTitle detailEditSectionTitle">Review</p>
-              <section class="panelSurface detailCard sectionContent reviewActionSection">
+            <div class="submissionCardComposer">
+              <section class="panelSurface detailCard reviewComposerSurface">
                 <textarea
-                  aria-label="Review notes for ${escapeHtml(festivalName)}"
+                  aria-label="Note to submitter for ${escapeHtml(festivalName)}"
                   maxlength="2000"
                   placeholder="Add a note for the submitter (optional)"
                 ></textarea>
-                <div class="reviewCardFooter">
-                  <div class="submissionCardFooterGroup">
-                    <p class="submissionCardMetaNote">Submitted by ${escapeHtml(submitterLabel)}</p>
-                    <span class="badge badge--brand">${escapeHtml(typeLabel)}</span>
-                  </div>
-                  <div class="reviewActionRow reviewActionRow--queue">
+              </section>
+            </div>
+            <div class="submissionCardFooter submissionCardFooter--queue">
+              <div class="submissionCardFooterGroup">
+                <p class="submissionCardMetaNote">Submitted by ${escapeHtml(submitterLabel)}</p>
+                <span class="badge badge--brand">${escapeHtml(typeLabel)}</span>
+              </div>
+              <div class="submissionCardFooterGroup submissionCardFooterGroup--end submissionCardFooterGroup--actions">
+                <div class="reviewActionRow reviewActionRow--queue">
                   <button type="button" class="reviewRejectBtn">Reject</button>
                   <button type="button" class="reviewApproveBtn">Approve</button>
-                  </div>
                 </div>
-              </section>
-            </section>
+              </div>
+            </div>
           `
           : `
             <div class="submissionCardFooter">
