@@ -606,6 +606,7 @@ select {
   --panel-nav-row-padding: var(--panel-nav-row-padding-y) var(--panel-nav-row-padding-x);
   --panel-nav-row-min-height: 58px;
   --panel-nav-row-gap: 10px;
+  --section-row-indicator-size: 28px;
   --panel-nav-row-separator: 1px solid var(--row-sep);
   --panel-nav-row-separator-inset-start: calc(
     var(--panel-nav-row-padding-x) + 44px + 12px
@@ -1859,7 +1860,7 @@ body.list-collapsed #detailSidebar {
   align-items: center;
   justify-content: center;
   flex: 0 0 auto;
-  min-width: 28px;
+  min-width: var(--section-row-indicator-size, 28px);
   text-align: center;
   line-height: 1;
   color: var(--text);
@@ -1882,8 +1883,8 @@ body.list-collapsed #detailSidebar {
 }
 
 .rowStatusIndicator {
-  width: 28px;
-  height: 28px;
+  width: var(--section-row-indicator-size, 28px);
+  height: var(--section-row-indicator-size, 28px);
   border-radius: 999px;
   flex: 0 0 auto;
   display: inline-flex;
