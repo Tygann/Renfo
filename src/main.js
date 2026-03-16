@@ -101,7 +101,9 @@ import {
   populateFestivalEditForm,
   setSubmissionFieldsBusy,
 } from "./features/submission-forms.js";
+import { renderSubmissionFieldSections } from "./features/submission-form-renderer.js";
 import {
+  CREATE_SUBMISSION_PLACEMENTS,
   SUBMISSION_MODES,
   getSubmissionSections,
 } from "./features/festival-submission-schema.js";
@@ -128,6 +130,21 @@ import {
 const currentYear = new Date().getFullYear();
 document.querySelectorAll(".siteYear").forEach(($el) => {
   $el.textContent = currentYear;
+});
+
+renderSubmissionFieldSections({
+  container: document.getElementById("detailEditFieldSections"),
+  mode: SUBMISSION_MODES.edit,
+});
+renderSubmissionFieldSections({
+  container: document.getElementById("newFestivalPrimaryFieldSections"),
+  mode: SUBMISSION_MODES.create,
+  createPlacement: CREATE_SUBMISSION_PLACEMENTS.basic,
+});
+renderSubmissionFieldSections({
+  container: document.getElementById("newFestivalAdvancedFieldSections"),
+  mode: SUBMISSION_MODES.create,
+  createPlacement: CREATE_SUBMISSION_PLACEMENTS.advanced,
 });
 
 const $feedStatusNotice = document.createElement("p");

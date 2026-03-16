@@ -1854,8 +1854,12 @@ body.list-collapsed #detailSidebar {
 }
 
 .rowDaysUntil {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   flex: 0 0 auto;
-  width: 28px;
+  min-width: 28px;
   text-align: center;
   line-height: 1;
   color: var(--text);

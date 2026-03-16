@@ -6,13 +6,22 @@ const SUBMISSION_MODES = Object.freeze({
   review: "review",
 });
 
+const CREATE_SUBMISSION_PLACEMENTS = Object.freeze({
+  basic: "basic",
+  advanced: "advanced",
+});
+
 const SUBMISSION_SECTION_SCHEMA = Object.freeze([
   {
     id: "festival",
     title: "Festival",
     kind: "fields",
     fields: Object.freeze([
-      { key: "name", modes: Object.freeze(["create", "edit", "review"]) },
+      {
+        key: "name",
+        modes: Object.freeze(["create", "edit", "review"]),
+        createPlacement: CREATE_SUBMISSION_PLACEMENTS.basic,
+      },
       { key: "abbreviation", modes: Object.freeze(["review"]) },
     ]),
   },
@@ -21,8 +30,16 @@ const SUBMISSION_SECTION_SCHEMA = Object.freeze([
     title: "Contact",
     kind: "fields",
     fields: Object.freeze([
-      { key: "phone", modes: Object.freeze(["create", "edit", "review"]) },
-      { key: "email", modes: Object.freeze(["create", "edit", "review"]) },
+      {
+        key: "phone",
+        modes: Object.freeze(["create", "edit", "review"]),
+        createPlacement: CREATE_SUBMISSION_PLACEMENTS.advanced,
+      },
+      {
+        key: "email",
+        modes: Object.freeze(["create", "edit", "review"]),
+        createPlacement: CREATE_SUBMISSION_PLACEMENTS.advanced,
+      },
     ]),
   },
   {
@@ -30,12 +47,36 @@ const SUBMISSION_SECTION_SCHEMA = Object.freeze([
     title: "Details",
     kind: "fields",
     fields: Object.freeze([
-      { key: "dateBegin", modes: Object.freeze(["create", "edit", "review"]) },
-      { key: "dateEnd", modes: Object.freeze(["create", "edit", "review"]) },
-      { key: "timeBegin", modes: Object.freeze(["create", "edit", "review"]) },
-      { key: "timeEnd", modes: Object.freeze(["create", "edit", "review"]) },
-      { key: "attendance", modes: Object.freeze(["create", "edit", "review"]) },
-      { key: "established", modes: Object.freeze(["create", "edit", "review"]) },
+      {
+        key: "dateBegin",
+        modes: Object.freeze(["create", "edit", "review"]),
+        createPlacement: CREATE_SUBMISSION_PLACEMENTS.advanced,
+      },
+      {
+        key: "dateEnd",
+        modes: Object.freeze(["create", "edit", "review"]),
+        createPlacement: CREATE_SUBMISSION_PLACEMENTS.advanced,
+      },
+      {
+        key: "timeBegin",
+        modes: Object.freeze(["create", "edit", "review"]),
+        createPlacement: CREATE_SUBMISSION_PLACEMENTS.advanced,
+      },
+      {
+        key: "timeEnd",
+        modes: Object.freeze(["create", "edit", "review"]),
+        createPlacement: CREATE_SUBMISSION_PLACEMENTS.advanced,
+      },
+      {
+        key: "attendance",
+        modes: Object.freeze(["create", "edit", "review"]),
+        createPlacement: CREATE_SUBMISSION_PLACEMENTS.advanced,
+      },
+      {
+        key: "established",
+        modes: Object.freeze(["create", "edit", "review"]),
+        createPlacement: CREATE_SUBMISSION_PLACEMENTS.advanced,
+      },
       { key: "discontinued", modes: Object.freeze(["edit", "review"]) },
     ]),
   },
@@ -44,13 +85,41 @@ const SUBMISSION_SECTION_SCHEMA = Object.freeze([
     title: "Location",
     kind: "fields",
     fields: Object.freeze([
-      { key: "address", modes: Object.freeze(["create", "edit", "review"]) },
-      { key: "city", modes: Object.freeze(["create", "edit", "review"]) },
-      { key: "state", modes: Object.freeze(["create", "edit", "review"]) },
-      { key: "zip", modes: Object.freeze(["create", "edit", "review"]) },
-      { key: "latitude", modes: Object.freeze(["create", "edit", "review"]) },
-      { key: "longitude", modes: Object.freeze(["create", "edit", "review"]) },
-      { key: "placeId", modes: Object.freeze(["create", "edit", "review"]) },
+      {
+        key: "address",
+        modes: Object.freeze(["create", "edit", "review"]),
+        createPlacement: CREATE_SUBMISSION_PLACEMENTS.basic,
+      },
+      {
+        key: "city",
+        modes: Object.freeze(["create", "edit", "review"]),
+        createPlacement: CREATE_SUBMISSION_PLACEMENTS.basic,
+      },
+      {
+        key: "state",
+        modes: Object.freeze(["create", "edit", "review"]),
+        createPlacement: CREATE_SUBMISSION_PLACEMENTS.basic,
+      },
+      {
+        key: "zip",
+        modes: Object.freeze(["create", "edit", "review"]),
+        createPlacement: CREATE_SUBMISSION_PLACEMENTS.basic,
+      },
+      {
+        key: "latitude",
+        modes: Object.freeze(["create", "edit", "review"]),
+        createPlacement: CREATE_SUBMISSION_PLACEMENTS.advanced,
+      },
+      {
+        key: "longitude",
+        modes: Object.freeze(["create", "edit", "review"]),
+        createPlacement: CREATE_SUBMISSION_PLACEMENTS.advanced,
+      },
+      {
+        key: "placeId",
+        modes: Object.freeze(["create", "edit", "review"]),
+        createPlacement: CREATE_SUBMISSION_PLACEMENTS.advanced,
+      },
     ]),
   },
   {
@@ -58,9 +127,21 @@ const SUBMISSION_SECTION_SCHEMA = Object.freeze([
     title: "Resources",
     kind: "fields",
     fields: Object.freeze([
-      { key: "website", modes: Object.freeze(["create", "edit", "review"]) },
-      { key: "tickets", modes: Object.freeze(["create", "edit", "review"]) },
-      { key: "lostAndFound", modes: Object.freeze(["create", "edit", "review"]) },
+      {
+        key: "website",
+        modes: Object.freeze(["create", "edit", "review"]),
+        createPlacement: CREATE_SUBMISSION_PLACEMENTS.advanced,
+      },
+      {
+        key: "tickets",
+        modes: Object.freeze(["create", "edit", "review"]),
+        createPlacement: CREATE_SUBMISSION_PLACEMENTS.advanced,
+      },
+      {
+        key: "lostAndFound",
+        modes: Object.freeze(["create", "edit", "review"]),
+        createPlacement: CREATE_SUBMISSION_PLACEMENTS.advanced,
+      },
     ]),
   },
   {
@@ -68,10 +149,26 @@ const SUBMISSION_SECTION_SCHEMA = Object.freeze([
     title: "Social",
     kind: "fields",
     fields: Object.freeze([
-      { key: "facebook", modes: Object.freeze(["create", "edit", "review"]) },
-      { key: "instagram", modes: Object.freeze(["create", "edit", "review"]) },
-      { key: "x", modes: Object.freeze(["create", "edit", "review"]) },
-      { key: "youtube", modes: Object.freeze(["create", "edit", "review"]) },
+      {
+        key: "facebook",
+        modes: Object.freeze(["create", "edit", "review"]),
+        createPlacement: CREATE_SUBMISSION_PLACEMENTS.advanced,
+      },
+      {
+        key: "instagram",
+        modes: Object.freeze(["create", "edit", "review"]),
+        createPlacement: CREATE_SUBMISSION_PLACEMENTS.advanced,
+      },
+      {
+        key: "x",
+        modes: Object.freeze(["create", "edit", "review"]),
+        createPlacement: CREATE_SUBMISSION_PLACEMENTS.advanced,
+      },
+      {
+        key: "youtube",
+        modes: Object.freeze(["create", "edit", "review"]),
+        createPlacement: CREATE_SUBMISSION_PLACEMENTS.advanced,
+      },
     ]),
   },
   {
@@ -79,7 +176,11 @@ const SUBMISSION_SECTION_SCHEMA = Object.freeze([
     title: "About",
     kind: "content",
     fields: Object.freeze([
-      { key: "description", modes: Object.freeze(["create", "edit", "review"]) },
+      {
+        key: "description",
+        modes: Object.freeze(["create", "edit", "review"]),
+        createPlacement: CREATE_SUBMISSION_PLACEMENTS.advanced,
+      },
     ]),
   },
 ]);
@@ -92,19 +193,39 @@ function normalizeSubmissionMode(mode) {
     : SUBMISSION_MODES.review;
 }
 
-function getSubmissionSections(mode = SUBMISSION_MODES.review) {
+function normalizeCreateSubmissionPlacement(placement) {
+  return placement === CREATE_SUBMISSION_PLACEMENTS.basic ||
+    placement === CREATE_SUBMISSION_PLACEMENTS.advanced
+    ? placement
+    : "";
+}
+
+function getSubmissionSections(mode = SUBMISSION_MODES.review, options = {}) {
   const normalizedMode = normalizeSubmissionMode(mode);
+  const createPlacement = normalizeCreateSubmissionPlacement(options.createPlacement);
 
   return SUBMISSION_SECTION_SCHEMA.map((section) => ({
     ...section,
     fields: section.fields
-      .filter((field) => field.modes.includes(normalizedMode))
+      .filter((field) => {
+        if (!field.modes.includes(normalizedMode)) return false;
+        if (normalizedMode !== SUBMISSION_MODES.create || !createPlacement) return true;
+        return (
+          (field.createPlacement ?? CREATE_SUBMISSION_PLACEMENTS.advanced) ===
+          createPlacement
+        );
+      })
       .map((field) => field.key),
   })).filter((section) => section.fields.length > 0);
 }
 
-function getSubmissionFieldKeys(mode = SUBMISSION_MODES.review) {
-  return getSubmissionSections(mode).flatMap((section) => section.fields);
+function getSubmissionFieldKeys(mode = SUBMISSION_MODES.review, options = {}) {
+  return getSubmissionSections(mode, options).flatMap((section) => section.fields);
 }
 
-export { SUBMISSION_MODES, getSubmissionFieldKeys, getSubmissionSections };
+export {
+  CREATE_SUBMISSION_PLACEMENTS,
+  SUBMISSION_MODES,
+  getSubmissionFieldKeys,
+  getSubmissionSections,
+};
