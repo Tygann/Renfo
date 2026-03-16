@@ -15,7 +15,6 @@ const REVIEW_FIELD_ORDER = [
   "timeEnd",
   "attendance",
   "established",
-  "status",
   "discontinued",
   "address",
   "city",
@@ -29,6 +28,8 @@ const REVIEW_FIELD_ORDER = [
   "youtube",
   "description",
 ];
+
+const HIDDEN_REVIEW_FIELDS = new Set(["status"]);
 
 const REVIEW_FIELD_ORDER_INDEX = new Map(
   REVIEW_FIELD_ORDER.map((fieldName, index) => [fieldName, index]),
@@ -144,16 +145,18 @@ function formatReviewEmptyState(filterValue) {
 }
 
 function getOrderedReviewEntries(proposedChanges) {
-  return Object.entries(proposedChanges ?? {}).sort(([fieldA], [fieldB]) => {
-    const indexA = REVIEW_FIELD_ORDER_INDEX.get(fieldA);
-    const indexB = REVIEW_FIELD_ORDER_INDEX.get(fieldB);
+  return Object.entries(proposedChanges ?? {})
+    .filter(([fieldName]) => !HIDDEN_REVIEW_FIELDS.has(fieldName))
+    .sort(([fieldA], [fieldB]) => {
+      const indexA = REVIEW_FIELD_ORDER_INDEX.get(fieldA);
+      const indexB = REVIEW_FIELD_ORDER_INDEX.get(fieldB);
 
-    if (indexA != null && indexB != null) return indexA - indexB;
-    if (indexA != null) return -1;
-    if (indexB != null) return 1;
+      if (indexA != null && indexB != null) return indexA - indexB;
+      if (indexA != null) return -1;
+      if (indexB != null) return 1;
 
-    return fieldA.localeCompare(fieldB);
-  });
+      return fieldA.localeCompare(fieldB);
+    });
 }
 
 export {

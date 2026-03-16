@@ -161,21 +161,6 @@ function normalizeFestivalZip(value) {
   return /^[a-z0-9 -]{3,12}$/i.test(normalized) ? normalized : null;
 }
 
-function normalizeFestivalStatus(value) {
-  const normalized = String(value ?? "")
-    .trim()
-    .toLowerCase();
-  if (!normalized) return null;
-
-  const canonical = {
-    active: "Active",
-    upcoming: "Upcoming",
-    inactive: "Inactive",
-    discontinued: "Discontinued",
-  };
-  return canonical[normalized] ?? null;
-}
-
 function normalizeFestivalInteger(value, min = 0, max = Number.MAX_SAFE_INTEGER) {
   if (value == null || value === "") return null;
   if (typeof value === "string" && !/^-?\d+$/.test(value.trim())) return null;
@@ -237,8 +222,6 @@ function normalizeEditableFieldValue(key, value) {
       return normalizeFestivalDate(value);
     case "email":
       return normalizeFestivalEmail(value);
-    case "status":
-      return normalizeFestivalStatus(value);
     case "discontinued":
       return normalizeFestivalBoolean(value);
     case "timeBegin":
@@ -373,10 +356,6 @@ function sanitizeProposedFestivalForCreate(rawFestival) {
       value: null,
       error: "Provide both latitude and longitude together, or leave both blank.",
     };
-  }
-
-  if (!proposedFestival.status) {
-    proposedFestival.status = "Active";
   }
 
   return { value: proposedFestival, error: null };
@@ -558,7 +537,6 @@ export {
   normalizeFestivalLatitude,
   normalizeFestivalLinkLikeValue,
   normalizeFestivalLongitude,
-  normalizeFestivalStatus,
   normalizeFestivalTime,
   normalizeFestivalZip,
   normalizeSubmissionId,

@@ -1734,7 +1734,6 @@ const SUBMISSION_CARD_SECTION_DEFINITIONS = [
       "timeEnd",
       "attendance",
       "established",
-      "status",
       "discontinued",
       "latitude",
       "longitude",

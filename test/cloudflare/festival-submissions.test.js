@@ -49,7 +49,7 @@ describe("festival submission sanitization", () => {
     expect(result.error).toMatch(/both latitude and longitude together/i);
   });
 
-  it("defaults created festivals to active status", () => {
+  it("does not inject the legacy status field into create submissions", () => {
     const result = sanitizeProposedFestivalForCreate({
       name: "Test Festival",
       address: "123 Main St",
@@ -59,6 +59,6 @@ describe("festival submission sanitization", () => {
     });
 
     expect(result.error).toBeNull();
-    expect(result.value?.status).toBe("Active");
+    expect(result.value).not.toHaveProperty("status");
   });
 });

@@ -31,6 +31,16 @@ describe("review helpers", () => {
     expect(ordered.map(([fieldName]) => fieldName)).toEqual(["website", "city", "zebra"]);
   });
 
+  it("omits the legacy status field from review entries", () => {
+    const ordered = getOrderedReviewEntries({
+      status: "Active",
+      dateBegin: "2026-03-15",
+      city: "Austin",
+    });
+
+    expect(ordered.map(([fieldName]) => fieldName)).toEqual(["dateBegin", "city"]);
+  });
+
   it("normalizes submissions filter inputs", () => {
     expect(normalizeSubmissionsFilter("Pending")).toBe("pending");
     expect(normalizeSubmissionsFilter("other")).toBe("all");
