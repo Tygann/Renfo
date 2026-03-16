@@ -286,6 +286,17 @@ async function getShellStyleMetrics(page) {
   });
 }
 
+async function getVerticalBounds(page, selector) {
+  return page.locator(selector).evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    return {
+      top: rect.top,
+      bottom: rect.bottom,
+      height: rect.height,
+    };
+  });
+}
+
 test("keeps the same floating width at peek and mid before expanding at full", async ({
   page,
 }) => {
@@ -340,6 +351,25 @@ test("keeps the same floating width at peek and mid before expanding at full", a
   await page.locator("#detailCloseBtn").click();
   await expect(shell).toHaveAttribute("data-mode", "list");
   await expect(shell).toHaveAttribute("data-snap", "peek");
+});
+
+test("allows the mobile options menu to escape the sheet at peek", async ({ page }) => {
+  await gotoMobileApp(page);
+
+  const shell = page.locator("#mobileSheetShell");
+  const optionsMenu = page.locator("#optionsMenu");
+
+  await page.locator("#optionsBtn").click();
+  await expect(optionsMenu).toBeVisible();
+
+  const [shellBounds, menuBounds] = await Promise.all([
+    getVerticalBounds(page, "#mobileSheetShell"),
+    getVerticalBounds(page, "#optionsMenu"),
+  ]);
+
+  expect(menuBounds.height).toBeGreaterThan(0);
+  expect(menuBounds.top).toBeLessThan(shellBounds.top);
+  expect(menuBounds.bottom).toBeGreaterThan(shellBounds.top);
 });
 
 test("hides native map compass and zoom controls on mobile", async ({ page }) => {

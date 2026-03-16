@@ -543,8 +543,8 @@
     gap: 12px;
   }
 
-  #sidebar.options-open,
-  #detailSidebar.options-open {
+  #mobileSheetShell > #sidebar.options-open,
+  #mobileSheetShell > #detailSidebar.options-open {
     overflow: visible;
   }
 
