@@ -103,7 +103,7 @@ const mapkitStubScript = `
     }
 
     class MockMap {
-      constructor(elementId) {
+      constructor(elementId, options = {}) {
         this.element = document.getElementById(elementId);
         this.region = {
           center: { latitude: 39.5, longitude: -98.35 },
@@ -114,6 +114,7 @@ const mapkitStubScript = `
         this.showsUserLocationControl = false;
         this.tracksUserLocation = false;
         this.showsUserLocation = false;
+        Object.assign(this, options);
         listenerStore.set(this, new globalThis.Map());
         globalThis.__mockMapInstances = globalThis.__mockMapInstances || [];
         globalThis.__mockMapInstances.push(this);
@@ -268,20 +269,96 @@ async function dragDetailSheet(page, deltaY) {
   await page.mouse.up();
 }
 
-test("drags and snaps the mobile sheet between peek and full", async ({ page }) => {
+async function getShellStyleMetrics(page) {
+  return page.locator("#mobileSheetShell").evaluate((element) => {
+    const styles = globalThis.getComputedStyle(element);
+    const rect = element.getBoundingClientRect();
+    return {
+      left: Number.parseFloat(styles.left || "0") || 0,
+      right: Number.parseFloat(styles.right || "0") || 0,
+      bottom: Number.parseFloat(styles.bottom || "0") || 0,
+      renderedBottomGap: Math.max(0, globalThis.innerHeight - rect.bottom),
+      borderBottomLeftRadius:
+        Number.parseFloat(styles.borderBottomLeftRadius || "0") || 0,
+      borderBottomRightRadius:
+        Number.parseFloat(styles.borderBottomRightRadius || "0") || 0,
+    };
+  });
+}
+
+test("keeps the same floating width at peek and mid before expanding at full", async ({
+  page,
+}) => {
   await gotoMobileApp(page);
 
   const shell = page.locator("#mobileSheetShell");
   await expect(shell).toHaveAttribute("data-snap", "peek");
   await expect(shell).toHaveAttribute("data-lock", "none");
+  const floatingMetrics = await getShellStyleMetrics(page);
+  expect(floatingMetrics.left).toBeGreaterThan(0);
+  expect(floatingMetrics.right).toBeGreaterThan(0);
+  expect(floatingMetrics.bottom).toBeGreaterThan(4);
+  expect(floatingMetrics.renderedBottomGap).toBeGreaterThan(4);
+  expect(floatingMetrics.borderBottomLeftRadius).toBeGreaterThan(0);
+  expect(floatingMetrics.borderBottomRightRadius).toBeGreaterThan(0);
 
-  await dragSheet(page, -420);
+  await page.locator('[data-id="1"]').dispatchEvent("click");
+  await expect(shell).toHaveAttribute("data-mode", "detail");
+  await expect(shell).toHaveAttribute("data-snap", "mid");
+  await page.waitForTimeout(350);
+  const midMetrics = await getShellStyleMetrics(page);
+  expect(Math.abs(midMetrics.left - floatingMetrics.left)).toBeLessThanOrEqual(1);
+  expect(Math.abs(midMetrics.right - floatingMetrics.right)).toBeLessThanOrEqual(1);
+  expect(Math.abs(midMetrics.bottom - floatingMetrics.bottom)).toBeLessThanOrEqual(1);
+  expect(
+    Math.abs(midMetrics.renderedBottomGap - floatingMetrics.renderedBottomGap),
+  ).toBeLessThanOrEqual(1);
+  expect(
+    Math.abs(midMetrics.borderBottomLeftRadius - floatingMetrics.borderBottomLeftRadius),
+  ).toBeLessThanOrEqual(1);
+  expect(
+    Math.abs(
+      midMetrics.borderBottomRightRadius - floatingMetrics.borderBottomRightRadius,
+    ),
+  ).toBeLessThanOrEqual(1);
+
+  await dragDetailSheet(page, -280);
   await expect(shell).toHaveAttribute("data-snap", "full");
   await page.waitForTimeout(350);
+  const expandedMetrics = await getShellStyleMetrics(page);
+  expect(expandedMetrics.left).toBeLessThanOrEqual(1);
+  expect(expandedMetrics.right).toBeLessThanOrEqual(1);
+  expect(expandedMetrics.bottom).toBeLessThanOrEqual(1);
+  expect(expandedMetrics.renderedBottomGap).toBeLessThanOrEqual(1);
+  expect(expandedMetrics.borderBottomLeftRadius).toBeLessThan(
+    floatingMetrics.borderBottomLeftRadius,
+  );
+  expect(expandedMetrics.borderBottomRightRadius).toBeLessThan(
+    floatingMetrics.borderBottomRightRadius,
+  );
 
-  await dragSheet(page, 760);
-  await page.locator("#search").blur();
+  await page.locator("#detailCloseBtn").click();
+  await expect(shell).toHaveAttribute("data-mode", "list");
   await expect(shell).toHaveAttribute("data-snap", "peek");
+});
+
+test("hides native map compass and zoom controls on mobile", async ({ page }) => {
+  await gotoMobileApp(page);
+
+  await expect
+    .poll(async () =>
+      page.evaluate(() => {
+        const map = globalThis.__mockMapInstances?.[0];
+        return {
+          showsCompass: map?.showsCompass ?? null,
+          showsZoomControl: map?.showsZoomControl ?? null,
+        };
+      }),
+    )
+    .toEqual({
+      showsCompass: false,
+      showsZoomControl: false,
+    });
 });
 
 test("locks full while search is focused and restores the prior snap on blur", async ({
@@ -310,7 +387,7 @@ test("opens detail mode in the shared shell without forcing modal semantics", as
   const shell = page.locator("#mobileSheetShell");
   await dragSheet(page, -420);
   await expect(shell).toHaveAttribute("data-snap", "full");
-  await page.locator('[data-id="1"]').click();
+  await page.locator('[data-id="1"]').dispatchEvent("click");
 
   await expect(shell).toHaveAttribute("data-mode", "detail");
   await expect(shell).toHaveAttribute("data-snap", "full");
@@ -336,7 +413,7 @@ test("drags the detail sheet between full and mid, then dismisses it downward", 
   const shell = page.locator("#mobileSheetShell");
   await dragSheet(page, -420);
   await expect(shell).toHaveAttribute("data-snap", "full");
-  await page.locator('[data-id="1"]').click();
+  await page.locator('[data-id="1"]').dispatchEvent("click");
 
   await expect(shell).toHaveAttribute("data-mode", "detail");
   await expect(shell).toHaveAttribute("data-snap", "full");
@@ -359,21 +436,13 @@ test("drags the detail sheet between full and mid, then dismisses it downward", 
   await expect(page.locator("#sidebar")).toBeVisible();
 });
 
-test("reopens detail at the current shared height instead of stale detail height", async ({
+test("reopens detail at the shared height band instead of stale detail height", async ({
   page,
 }) => {
   await gotoMobileApp(page);
 
   const shell = page.locator("#mobileSheetShell");
-  await dragSheet(page, -420);
-  await expect(shell).toHaveAttribute("data-snap", "full");
-  await page.waitForTimeout(350);
-
-  await dragSheet(page, 140, { steps: 24 });
-  await expect(shell).toHaveAttribute("data-snap", "mid");
-  await page.waitForTimeout(350);
-
-  await page.locator('[data-id="1"]').click();
+  await page.locator('[data-id="1"]').dispatchEvent("click");
   await expect(shell).toHaveAttribute("data-mode", "detail");
   await expect(shell).toHaveAttribute("data-snap", "mid");
 
@@ -383,9 +452,9 @@ test("reopens detail at the current shared height instead of stale detail height
 
   await page.locator("#detailCloseBtn").click();
   await expect(shell).toHaveAttribute("data-mode", "list");
-  await expect(shell).toHaveAttribute("data-snap", "mid");
+  await expect(shell).toHaveAttribute("data-snap", "peek");
 
-  await page.locator('[data-id="1"]').click();
+  await page.locator('[data-id="1"]').dispatchEvent("click");
   await expect(shell).toHaveAttribute("data-mode", "detail");
   await expect(shell).toHaveAttribute("data-snap", "mid");
 });

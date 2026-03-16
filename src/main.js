@@ -258,7 +258,10 @@ function setFeedStatusNotice(message = "", variant = "default") {
 
 function getMobileMapObstructionHeight() {
   if (!isMobileViewport()) return 0;
-  return getMobileSheetVisibleHeight();
+  const bottomInset = Number.parseFloat(
+    window.getComputedStyle($mobileSheetShell).bottom || "0",
+  );
+  return getMobileSheetVisibleHeight() + (Number.isFinite(bottomInset) ? bottomInset : 0);
 }
 
 function getMapPadding(top, right, bottom, left) {
@@ -4803,12 +4806,17 @@ async function main() {
     $mobileUserLocationBtn.setAttribute("aria-pressed", tracking ? "true" : "false");
   }
 
+  function shouldShowNativeMapControls() {
+    return !isMobileViewport();
+  }
+
   syncMapChromeForViewport = () => {
     const mobileSheetState = getMobileSheetState();
     const isAtFullHeight = mobileSheetState.snap === "full";
     const hasBlockingLock = mobileSheetState.lockReason != null;
     const hideMapControlsOnMobile =
       !map || (isMobileViewport() && (isAtFullHeight || hasBlockingLock));
+    const showNativeMapControls = shouldShowNativeMapControls();
 
     if ($mobileMapControls) {
       $mobileMapControls.hidden = hideMapControlsOnMobile;
@@ -4821,6 +4829,10 @@ async function main() {
     }
 
     try {
+      map.showsCompass = showNativeMapControls
+        ? getMapFeatureVisibility("Visible")
+        : false;
+      map.showsZoomControl = showNativeMapControls;
       map.showsMapTypeControl = false;
       map.showsUserLocationControl = false;
     } catch (_) {}
@@ -4829,6 +4841,10 @@ async function main() {
     setTimeout(() => {
       if (!map) return;
       try {
+        map.showsCompass = showNativeMapControls
+          ? getMapFeatureVisibility("Visible")
+          : false;
+        map.showsZoomControl = showNativeMapControls;
         map.showsMapTypeControl = false;
         map.showsUserLocationControl = false;
       } catch (_) {}
@@ -5375,9 +5391,10 @@ async function main() {
     return;
   }
 
+  const showNativeMapControls = shouldShowNativeMapControls();
   map = new mapkit.Map("map", {
-    showsCompass: getMapFeatureVisibility("Visible"),
-    showsZoomControl: true,
+    showsCompass: showNativeMapControls ? getMapFeatureVisibility("Visible") : false,
+    showsZoomControl: showNativeMapControls,
     showsUserLocationControl: false,
   });
 

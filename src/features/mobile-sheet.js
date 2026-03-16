@@ -18,6 +18,31 @@ function getSnapOrder(mode = "list") {
   return SNAP_ORDERS_BY_MODE[mode] ?? SNAP_ORDERS_BY_MODE.list;
 }
 
+function clampSnapToMode(snap, mode = "list") {
+  const allowedSnaps = getSnapOrder(mode);
+  if (allowedSnaps.includes(snap)) return snap;
+
+  const globalIndex = MOBILE_SHEET_SNAP_STATES.indexOf(snap);
+  if (globalIndex === -1) {
+    return allowedSnaps[0] ?? "peek";
+  }
+
+  const firstAllowedIndex = MOBILE_SHEET_SNAP_STATES.indexOf(allowedSnaps[0] ?? "peek");
+  const lastAllowedIndex = MOBILE_SHEET_SNAP_STATES.indexOf(
+    allowedSnaps[allowedSnaps.length - 1] ?? "full",
+  );
+
+  if (globalIndex <= firstAllowedIndex) {
+    return allowedSnaps[0] ?? "peek";
+  }
+
+  if (globalIndex >= lastAllowedIndex) {
+    return allowedSnaps[allowedSnaps.length - 1] ?? "full";
+  }
+
+  return allowedSnaps[0] ?? "peek";
+}
+
 function getNearestSnap(offset, offsets, snapOrder) {
   const snaps =
     Array.isArray(snapOrder) && snapOrder.length > 0
@@ -147,6 +172,25 @@ function createMobileSheetController(options) {
     return Math.max(0, roundPx(metrics.fullVisible - currentOffset));
   }
 
+  function getSheetFullness() {
+    const allowedSnaps = getAllowedSnaps();
+    const maxOffset = Math.max(
+      ...allowedSnaps.map((snap) => metrics.offsets[snap] ?? 0),
+      0,
+    );
+    if (maxOffset <= 0) return 1;
+    return clamp(1 - currentOffset / maxOffset, 0, 1);
+  }
+
+  function getEdgeExpansion() {
+    const midOffset = metrics.offsets.mid ?? metrics.offsets.peek ?? 0;
+    const fullOffset = metrics.offsets.full ?? 0;
+    if (midOffset <= fullOffset) return 1;
+    if (currentOffset >= midOffset) return 0;
+    if (currentOffset <= fullOffset) return 1;
+    return clamp((midOffset - currentOffset) / (midOffset - fullOffset), 0, 1);
+  }
+
   function updateShellStyles() {
     if (!shell) return;
     if (!isMobileViewport()) {
@@ -155,6 +199,10 @@ function createMobileSheetController(options) {
       shell.style.removeProperty("--mobile-sheet-offset");
       shell.style.removeProperty("--mobile-sheet-visible-height");
       shell.style.removeProperty("--mobile-sheet-full-height");
+      shell.style.removeProperty("--mobile-sheet-fullness");
+      shell.style.removeProperty("--mobile-sheet-floatingness");
+      shell.style.removeProperty("--mobile-sheet-edge-expansion");
+      shell.style.removeProperty("--mobile-sheet-edge-floatingness");
       host?.removeAttribute("data-mode");
       host?.removeAttribute("data-snap");
       host?.removeAttribute("data-lock");
@@ -164,8 +212,8 @@ function createMobileSheetController(options) {
       return;
     }
 
-    shell.style.height = `${roundPx(metrics.fullVisible)}px`;
-    shell.style.transform = `translate3d(0, ${roundPx(currentOffset)}px, 0)`;
+    shell.style.height = `${roundPx(getVisibleHeight())}px`;
+    shell.style.removeProperty("transform");
     shell.style.setProperty("--mobile-sheet-offset", `${roundPx(currentOffset)}px`);
     shell.style.setProperty(
       "--mobile-sheet-visible-height",
@@ -174,6 +222,14 @@ function createMobileSheetController(options) {
     shell.style.setProperty(
       "--mobile-sheet-full-height",
       `${roundPx(metrics.fullVisible)}px`,
+    );
+    const sheetFullness = getSheetFullness();
+    const edgeExpansion = getEdgeExpansion();
+    shell.style.setProperty("--mobile-sheet-fullness", sheetFullness.toFixed(4));
+    shell.style.setProperty("--mobile-sheet-edge-expansion", edgeExpansion.toFixed(4));
+    shell.style.setProperty(
+      "--mobile-sheet-edge-floatingness",
+      (1 - edgeExpansion).toFixed(4),
     );
 
     const lockValue = state.lockReason ?? "none";
@@ -343,8 +399,8 @@ function createMobileSheetController(options) {
     const midVisible = Math.max(
       peekVisible,
       Math.min(
-        fullVisible - 88,
-        roundPx(Math.max(detailHeaderHeight + 160, availableHeight * 0.54)),
+        fullVisible - 104,
+        roundPx(Math.max(detailHeaderHeight + 160, availableHeight * 0.46)),
       ),
     );
 
@@ -410,7 +466,7 @@ function createMobileSheetController(options) {
 
     const nextUnlockedSnap =
       nextMode === "detail"
-        ? normalizeSnapForState(sourceUnlockedSnap, "detail", null)
+        ? clampSnapToMode(sourceUnlockedSnap, "detail")
         : getUnlockedSnapForMode("list");
 
     if (nextMode === "detail") {

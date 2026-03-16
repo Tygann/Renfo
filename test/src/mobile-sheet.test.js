@@ -111,6 +111,44 @@ afterEach(() => {
 });
 
 describe("mobile sheet controller mode transitions", () => {
+  it("keeps the floating shell width stable between peek and mid", () => {
+    const { controller, shell } = createController();
+
+    expect(shell.style.getPropertyValue("--mobile-sheet-edge-expansion")).toBe("0.0000");
+    expect(shell.style.getPropertyValue("--mobile-sheet-edge-floatingness")).toBe(
+      "1.0000",
+    );
+
+    controller.setSnap("mid", { animate: false });
+    expect(controller.getState()).toMatchObject({ mode: "list", snap: "mid" });
+    expect(shell.style.getPropertyValue("--mobile-sheet-edge-expansion")).toBe("0.0000");
+    expect(shell.style.getPropertyValue("--mobile-sheet-edge-floatingness")).toBe(
+      "1.0000",
+    );
+
+    controller.setSnap("full", { animate: false });
+    expect(controller.getState()).toMatchObject({ mode: "list", snap: "full" });
+    expect(shell.style.getPropertyValue("--mobile-sheet-edge-expansion")).toBe("1.0000");
+    expect(shell.style.getPropertyValue("--mobile-sheet-edge-floatingness")).toBe(
+      "0.0000",
+    );
+  });
+
+  it("keeps the mid snap below half the mobile viewport height", () => {
+    const { controller, shell } = createController();
+
+    controller.setSnap("mid", { animate: false });
+
+    const midVisibleHeight = Number.parseFloat(
+      shell.style.getPropertyValue("--mobile-sheet-visible-height") || "0",
+    );
+    expect(midVisibleHeight).toBeGreaterThan(0);
+    expect(midVisibleHeight).toBeLessThan(400);
+    expect(shell.style.height).toBe(
+      shell.style.getPropertyValue("--mobile-sheet-visible-height"),
+    );
+  });
+
   it("opens detail at the current shared height instead of stale detail memory", () => {
     const { controller } = createController();
 
@@ -133,6 +171,22 @@ describe("mobile sheet controller mode transitions", () => {
   it("clamps peek list height to mid when entering detail", () => {
     const { controller } = createController();
 
+    expect(controller.getState()).toMatchObject({ mode: "list", snap: "peek" });
+
+    controller.setMode("detail", { animate: false });
+    expect(controller.getState()).toMatchObject({ mode: "detail", snap: "mid" });
+  });
+
+  it("does not reuse stale detail full when reopening from peek", () => {
+    const { controller } = createController();
+
+    controller.setMode("detail", { animate: false });
+    expect(controller.getState()).toMatchObject({ mode: "detail", snap: "mid" });
+
+    controller.setSnap("full", { animate: false });
+    expect(controller.getState()).toMatchObject({ mode: "detail", snap: "full" });
+
+    controller.setMode("list", { animate: false });
     expect(controller.getState()).toMatchObject({ mode: "list", snap: "peek" });
 
     controller.setMode("detail", { animate: false });
