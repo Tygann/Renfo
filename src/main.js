@@ -108,6 +108,7 @@ import {
   getSubmissionSections,
 } from "./features/festival-submission-schema.js";
 import { makeFestivalMarker } from "./features/map.js";
+import { createMobileSheetController } from "./features/mobile-sheet.js";
 import {
   getLucideIconMarkup,
   getResourceIconSvg,
@@ -255,11 +256,22 @@ function setFeedStatusNotice(message = "", variant = "default") {
   $feedStatusNotice.classList.toggle("is-offline", variant === "offline");
 }
 
+function getMobileMapObstructionHeight() {
+  if (!isMobileViewport()) return 0;
+  return getMobileSheetVisibleHeight();
+}
+
 function getMapPadding(top, right, bottom, left) {
+  const obstructionHeight = getMobileMapObstructionHeight();
+  const maxBottomInset = Math.max(bottom, getMobileViewportHeight() - 160);
+  const nextBottom =
+    obstructionHeight > 0
+      ? Math.max(bottom, Math.min(Math.round(obstructionHeight + 18), maxBottomInset))
+      : bottom;
   if (typeof window.mapkit?.Padding === "function") {
-    return new window.mapkit.Padding(top, right, bottom, left);
+    return new window.mapkit.Padding(top, right, nextBottom, left);
   }
-  return { top, right, bottom, left };
+  return { top, right, bottom: nextBottom, left };
 }
 
 function validateSubmissionAssetUploads(assetInputs) {
@@ -507,6 +519,7 @@ const $list = document.getElementById("list");
 const $group = document.getElementById("groupSelect");
 const $sort = document.getElementById("sortSelect");
 const $mobileSheetHost = document.getElementById("mobileSheetHost");
+const $mobileSheetShell = document.getElementById("mobileSheetShell");
 const $sidebar = document.getElementById("sidebar");
 const $sidebarHeader = document.getElementById("sidebarHeader");
 const $sidebarGrabber = document.getElementById("sidebarGrabber");
@@ -620,6 +633,7 @@ const $detailEditSubmissionNotes = document.getElementById("detailEditSubmission
 const $detailEditCancelBtn = document.getElementById("detailEditCancelBtn");
 const $detailEditSubmitBtn = document.getElementById("detailEditSubmitBtn");
 const $detailEditStatus = document.getElementById("detailEditStatus");
+const $map = document.getElementById("map");
 const $mobileMapControls = document.getElementById("mobileMapControls");
 const $mobileMapStyleBtn = document.getElementById("mobileMapStyleBtn");
 const $mobileUserLocationBtn = document.getElementById("mobileUserLocationBtn");
@@ -750,11 +764,6 @@ const systemThemeMedia =
   typeof window.matchMedia === "function"
     ? window.matchMedia("(prefers-color-scheme: dark)")
     : null;
-const MOBILE_SHEET_STATES = ["peek", "mid", "full"];
-let mobileSheetState = "peek";
-let mobileSheetDrag = null;
-let mobileSheetScrollRaf = null;
-let mobileSheetAnimationRaf = null;
 let syncMapChromeForViewport = null;
 let detailHeaderTitleSyncRaf = null;
 let authMode = "signIn";
@@ -1036,7 +1045,7 @@ function syncOptionsMenuDirection() {
     return;
   }
 
-  const sheetTop = $sidebar.getBoundingClientRect().top;
+  const sheetTop = ($mobileSheetShell ?? $sidebar).getBoundingClientRect().top;
   const openDown = sheetTop <= window.innerHeight * 0.5;
   $optionsMenu.classList.toggle("options-menu-down", openDown);
   $optionsMenu.classList.toggle("options-menu-up", !openDown);
@@ -1070,6 +1079,7 @@ function closeOptionsMenu() {
   $sidebar.classList.remove("options-open");
   setChoicesOpen("group", false);
   setChoicesOpen("sort", false);
+  syncMobileFloatingMenuState();
 }
 
 function toggleOptionsMenu() {
@@ -1085,6 +1095,7 @@ function toggleOptionsMenu() {
   $optionsMenu.hidden = false;
   $optionsBtn.classList.add("is-menu-open");
   $sidebar.classList.add("options-open");
+  syncMobileFloatingMenuState();
 }
 
 function toggleChoices(type) {
@@ -1104,6 +1115,8 @@ function closeDetailOptionsMenu() {
   if (!$detailOptionsMenu || !$detailMoreBtn) return;
   $detailOptionsMenu.hidden = true;
   $detailMoreBtn.classList.remove("is-menu-open");
+  $detailSidebar.classList.remove("options-open");
+  syncMobileFloatingMenuState();
 }
 
 function positionDetailOptionsMenu() {
@@ -1132,6 +1145,8 @@ function toggleDetailOptionsMenu() {
   positionDetailOptionsMenu();
   $detailOptionsMenu.hidden = false;
   $detailMoreBtn.classList.add("is-menu-open");
+  $detailSidebar.classList.add("options-open");
+  syncMobileFloatingMenuState();
   refreshLucideIcons();
 }
 
@@ -2828,226 +2843,86 @@ function getMobileSheetTopGap() {
   );
 }
 
-function getMobileSheetMetrics() {
-  const headerHeight = Math.round($sidebarHeader.getBoundingClientRect().height);
-  const peekVisible = Math.max(96, headerHeight);
-  const viewportHeight = getMobileViewportHeight();
-  const bottomGap = getMobileSheetBottomGap();
-  const topGap = getMobileSheetTopGap();
-  const availableHeight = Math.max(peekVisible, viewportHeight - topGap - bottomGap);
-  const fullVisible = Math.max(peekVisible, Math.round(availableHeight));
-  const midVisible = Math.max(
-    peekVisible,
-    Math.min(
-      fullVisible - 88,
-      Math.round(Math.max(peekVisible + 132, availableHeight * 0.42)),
-    ),
-  );
-  const scrollRange = Math.max(0, fullVisible - peekVisible);
-  document.documentElement.style.setProperty(
-    "--mobile-sheet-peek-visible",
-    `${peekVisible}px`,
-  );
-  document.documentElement.style.setProperty(
-    "--mobile-sheet-mid-visible",
-    `${midVisible}px`,
-  );
-  document.documentElement.style.setProperty(
-    "--mobile-sheet-full-visible",
-    `${fullVisible}px`,
-  );
-  document.documentElement.style.setProperty(
-    "--mobile-sheet-scroll-range",
-    `${scrollRange}px`,
-  );
-  return {
-    fullVisible,
-    peekVisible,
-    midVisible,
-    scrollRange,
-    peek: 0,
-    mid: Math.max(0, midVisible - peekVisible),
-    full: scrollRange,
-  };
+const mobileSheetController = createMobileSheetController({
+  host: $mobileSheetHost,
+  shell: $mobileSheetShell,
+  listHeader: $sidebarHeader,
+  listGrabber: $sidebarGrabber,
+  isMobileViewport,
+  getViewportHeight: getMobileViewportHeight,
+  getTopGap: getMobileSheetTopGap,
+  getBottomGap: getMobileSheetBottomGap,
+  onStateChange: syncMobileSheetUiState,
+});
+
+function getMobileSheetState() {
+  return mobileSheetController.getState();
 }
 
-function getCurrentMobileSheetScrollTop() {
-  return Math.max(0, Math.round($mobileSheetHost?.scrollTop ?? 0));
+function getMobileSheetVisibleHeight() {
+  return mobileSheetController.getVisibleHeight();
 }
 
-function getNearestMobileSheetState(scrollTop, metrics) {
-  let nearest = "peek";
-  let nearestDist = Number.POSITIVE_INFINITY;
-  for (const state of MOBILE_SHEET_STATES) {
-    const dist = Math.abs(scrollTop - metrics[state]);
-    if (dist < nearestDist) {
-      nearestDist = dist;
-      nearest = state;
-    }
-  }
-  return nearest;
+function syncMobileFloatingMenuState() {
+  if (!$mobileSheetShell) return;
+  const hasFloatingMenu =
+    isMobileViewport() && (!$optionsMenu.hidden || !$detailOptionsMenu.hidden);
+  $mobileSheetShell.classList.toggle("has-floating-menu", hasFloatingMenu);
 }
 
-function getAdjacentMobileSheetState(state, direction) {
-  const currentIndex = MOBILE_SHEET_STATES.indexOf(state);
-  if (currentIndex === -1) return state;
-  const nextIndex = Math.min(
-    MOBILE_SHEET_STATES.length - 1,
-    Math.max(0, currentIndex + direction),
-  );
-  return MOBILE_SHEET_STATES[nextIndex];
-}
+function syncMobileSheetA11yState() {
+  const mobile = isMobileViewport();
+  const mobileSheetState = getMobileSheetState();
+  const detailModal =
+    mobile && mobileSheetState.mode === "detail" && !$detailSidebar.hidden;
 
-function shouldLockMobileSheetFull() {
-  return (
-    isMobileViewport() &&
-    document.activeElement === $search &&
-    !document.body.classList.contains("mobile-detail-open")
-  );
-}
+  $map?.toggleAttribute("inert", detailModal);
+  $mobileMapControls?.toggleAttribute("inert", detailModal);
+  $sidebar.toggleAttribute("inert", mobile && mobileSheetState.mode !== "list");
+  $detailSidebar.toggleAttribute("inert", mobile && !detailModal);
 
-function syncMobileSearchFocusState() {
-  if (!$mobileSheetHost) return;
-  const searchFocused = shouldLockMobileSheetFull();
-  $mobileSheetHost.classList.toggle("is-search-focused", searchFocused);
-  if (!searchFocused) return;
-  setMobileSheetState("full", { animate: false });
-  requestAnimationFrame(() => {
-    if (shouldLockMobileSheetFull()) {
-      setMobileSheetState("full", { animate: false });
-    }
-  });
-}
-
-function syncMobileSheetFromHostScroll() {
-  if (!isMobileViewport()) return;
-  const metrics = getMobileSheetMetrics();
-  if (shouldLockMobileSheetFull()) {
-    if (
-      $mobileSheetHost &&
-      Math.abs(getCurrentMobileSheetScrollTop() - metrics.full) > 1
-    ) {
-      $mobileSheetHost.scrollTop = metrics.full;
-    }
-    const stateChanged = mobileSheetState !== "full";
-    $sidebar.style.setProperty(
-      "--mobile-sheet-visible-height",
-      `${metrics.fullVisible}px`,
-    );
-    mobileSheetState = "full";
-    syncMobileSheetMetaVisibility();
-
-    if (stateChanged && typeof syncMapChromeForViewport === "function") {
-      syncMapChromeForViewport();
-    }
+  if (detailModal) {
+    const label =
+      String(
+        $detailHeaderTitle.textContent || $detailHeaderEditTitle.textContent,
+      ).trim() || "Festival details";
+    $detailSidebar.setAttribute("role", "dialog");
+    $detailSidebar.setAttribute("aria-modal", "true");
+    $detailSidebar.setAttribute("aria-label", label);
     return;
   }
-  const clamped = Math.min(
-    Math.max(getCurrentMobileSheetScrollTop(), metrics.peek),
-    metrics.full,
-  );
-  const visibleHeight = Math.min(
-    metrics.fullVisible,
-    Math.max(metrics.peekVisible, metrics.peekVisible + clamped),
-  );
-  const nextState = getNearestMobileSheetState(clamped, metrics);
-  const stateChanged = mobileSheetState !== nextState;
 
-  $sidebar.style.setProperty("--mobile-sheet-visible-height", `${visibleHeight}px`);
-  mobileSheetState = nextState;
-  syncMobileSheetMetaVisibility();
+  $detailSidebar.removeAttribute("role");
+  $detailSidebar.removeAttribute("aria-modal");
+  $detailSidebar.removeAttribute("aria-label");
+}
 
-  if (stateChanged && typeof syncMapChromeForViewport === "function") {
+function syncMobileSheetUiState() {
+  const mobile = isMobileViewport();
+  const mobileSheetState = getMobileSheetState();
+  const detailOpen = mobile && mobileSheetState.mode === "detail";
+  const peekVisible =
+    mobile &&
+    mobileSheetState.mode === "list" &&
+    mobileSheetState.snap === "peek" &&
+    mobileSheetState.lockReason == null;
+
+  document.body.classList.toggle("mobile-detail-open", detailOpen);
+  document.body.classList.toggle("mobile-sheet-peek", peekVisible);
+  syncMobileFloatingMenuState();
+  syncMobileSheetA11yState();
+
+  if (typeof syncMapChromeForViewport === "function") {
     syncMapChromeForViewport();
   }
 }
 
-function syncMobileSheetMetaVisibility() {
-  const show =
+function syncMobileSearchFocusState() {
+  const searchFocused =
     isMobileViewport() &&
-    mobileSheetState === "peek" &&
-    !document.body.classList.contains("mobile-detail-open");
-  document.body.classList.toggle("mobile-sheet-peek", show);
-}
-
-function stopMobileSheetAnimation() {
-  if (mobileSheetAnimationRaf != null) {
-    cancelAnimationFrame(mobileSheetAnimationRaf);
-    mobileSheetAnimationRaf = null;
-  }
-  $mobileSheetHost?.classList.remove("is-animating");
-}
-
-function animateMobileSheetTo(target) {
-  if (!$mobileSheetHost) return;
-  stopMobileSheetAnimation();
-
-  const start = getCurrentMobileSheetScrollTop();
-  const distance = target - start;
-  if (Math.abs(distance) <= 1) {
-    $mobileSheetHost.scrollTop = target;
-    syncMobileSheetFromHostScroll();
-    return;
-  }
-
-  const duration = Math.max(180, Math.min(280, Math.abs(distance) * 1.1));
-  const startTime = performance.now();
-  $mobileSheetHost.classList.add("is-animating");
-
-  const step = (now) => {
-    const elapsed = now - startTime;
-    const progress = Math.min(1, elapsed / duration);
-    const eased = 1 - Math.pow(1 - progress, 3);
-    $mobileSheetHost.scrollTop = start + distance * eased;
-    syncMobileSheetFromHostScroll();
-
-    if (progress < 1) {
-      mobileSheetAnimationRaf = requestAnimationFrame(step);
-      return;
-    }
-
-    $mobileSheetHost.scrollTop = target;
-    syncMobileSheetFromHostScroll();
-    $mobileSheetHost.classList.remove("is-animating");
-    mobileSheetAnimationRaf = null;
-  };
-
-  mobileSheetAnimationRaf = requestAnimationFrame(step);
-}
-
-function setMobileSheetState(nextState, options = {}) {
-  if (!isMobileViewport()) return;
-  const { animate = true } = options;
-  const { full, mid, peek } = getMobileSheetMetrics();
-  const target = nextState === "full" ? full : nextState === "mid" ? mid : peek;
-  if (animate) {
-    animateMobileSheetTo(target);
-    return;
-  }
-  stopMobileSheetAnimation();
-  if ($mobileSheetHost) {
-    $mobileSheetHost.scrollTop = target;
-  }
-  syncMobileSheetFromHostScroll();
-}
-
-function settleMobileSheetOnRelease() {
-  if (!isMobileViewport()) return;
-  const metrics = getMobileSheetMetrics();
-  const currentScrollTop = getCurrentMobileSheetScrollTop();
-  const nearest = getNearestMobileSheetState(currentScrollTop, metrics);
-  const releaseVelocity = mobileSheetDrag?.velocityY ?? 0;
-  const flingThreshold = 0.35;
-  let targetState = nearest;
-
-  if (Math.abs(releaseVelocity) >= flingThreshold) {
-    targetState =
-      releaseVelocity < 0
-        ? getAdjacentMobileSheetState(nearest, 1)
-        : getAdjacentMobileSheetState(nearest, -1);
-  }
-
-  setMobileSheetState(targetState, { animate: true });
+    document.activeElement === $search &&
+    getMobileSheetState().mode !== "detail";
+  mobileSheetController.setSearchFocused(searchFocused);
 }
 
 function syncMobileModeClasses() {
@@ -3055,24 +2930,26 @@ function syncMobileModeClasses() {
   document.body.classList.toggle("mobile-mode", mobile);
   document.body.classList.toggle("standalone-app", isStandaloneApp());
   if (!mobile) {
+    mobileSheetController.syncViewport();
     document.body.classList.remove("mobile-detail-open");
     document.body.classList.remove("mobile-sheet-peek");
-    stopMobileSheetAnimation();
-    $mobileSheetHost?.classList.remove("is-dragging");
-    $mobileSheetHost?.classList.remove("is-search-focused");
-    $sidebar.style.removeProperty("--mobile-sheet-visible-height");
-    document.documentElement.style.removeProperty("--mobile-sheet-peek-visible");
-    document.documentElement.style.removeProperty("--mobile-sheet-mid-visible");
-    document.documentElement.style.removeProperty("--mobile-sheet-full-visible");
-    document.documentElement.style.removeProperty("--mobile-sheet-scroll-range");
+    syncMobileFloatingMenuState();
+    syncMobileSheetA11yState();
     syncOptionsMenuDirection();
     positionOptionsMenu();
     if (!$detailOptionsMenu.hidden) positionDetailOptionsMenu();
     if (typeof syncMapChromeForViewport === "function") syncMapChromeForViewport();
     return;
   }
-  const nextState = shouldLockMobileSheetFull() ? "full" : mobileSheetState;
-  setMobileSheetState(nextState, { animate: false });
+
+  mobileSheetController.syncViewport();
+  if (selectedFestival && !$detailSidebar.hidden) {
+    mobileSheetController.setMode("detail", { animate: false });
+  } else {
+    mobileSheetController.setMode("list", { animate: false });
+    syncMobileSearchFocusState();
+  }
+
   if (!$optionsMenu.hidden) {
     syncOptionsMenuDirection();
     positionOptionsMenu();
@@ -3080,28 +2957,28 @@ function syncMobileModeClasses() {
   if (!$detailOptionsMenu.hidden) {
     positionDetailOptionsMenu();
   }
+  syncMobileSheetUiState();
 }
 
 function syncMobileDetailSheetState(isOpen) {
   if (!isMobileViewport()) {
     document.body.classList.remove("mobile-detail-open");
     document.body.classList.remove("mobile-sheet-peek");
-    stopMobileSheetAnimation();
-    $mobileSheetHost?.classList.remove("is-dragging");
+    syncMobileSheetA11yState();
     return;
   }
   if (isOpen) {
-    stopMobileSheetAnimation();
-    $mobileSheetHost?.classList.remove("is-dragging");
-    document.body.classList.add("mobile-detail-open");
-    syncMobileSheetMetaVisibility();
-    if (typeof syncMapChromeForViewport === "function") syncMapChromeForViewport();
+    closeOptionsMenu();
+    if (document.activeElement === $search) {
+      $search.blur();
+    }
+    mobileSheetController.setSearchFocused(false);
+    mobileSheetController.setMode("detail", { animate: false });
     return;
   }
 
-  document.body.classList.remove("mobile-detail-open");
-  syncMobileSheetMetaVisibility();
-  if (typeof syncMapChromeForViewport === "function") syncMapChromeForViewport();
+  mobileSheetController.setMode("list", { animate: false });
+  syncMobileSearchFocusState();
 }
 
 function updateSearchClearVisibility() {
@@ -3574,74 +3451,6 @@ $detailBody.addEventListener("scroll", queueDetailHeaderTitleSync, {
   passive: true,
 });
 window.addEventListener("resize", queueDetailHeaderTitleSync);
-
-function scheduleMobileSheetScrollSync() {
-  if (mobileSheetScrollRaf != null) return;
-  mobileSheetScrollRaf = requestAnimationFrame(() => {
-    mobileSheetScrollRaf = null;
-    syncMobileSheetFromHostScroll();
-  });
-}
-
-function handleMobileSheetPointerDown(event) {
-  if (!isMobileViewport()) return;
-  if (document.body.classList.contains("mobile-detail-open")) return;
-  if (event.target.closest("button, a, input, select, textarea, label")) return;
-  if (event.pointerType === "mouse" && event.button !== 0) return;
-  if (!$mobileSheetHost) return;
-
-  stopMobileSheetAnimation();
-  mobileSheetDrag = {
-    pointerId: event.pointerId,
-    startY: event.clientY,
-    startScrollTop: getCurrentMobileSheetScrollTop(),
-    lastY: event.clientY,
-    lastTime: event.timeStamp,
-    velocityY: 0,
-  };
-  $mobileSheetHost.classList.add("is-dragging");
-  document.body.classList.remove("mobile-sheet-peek");
-  $sidebarHeader.setPointerCapture?.(event.pointerId);
-  event.preventDefault();
-}
-
-function handleMobileSheetPointerMove(event) {
-  if (!mobileSheetDrag) return;
-  if (event.pointerId !== mobileSheetDrag.pointerId) return;
-  const metrics = getMobileSheetMetrics();
-  const delta = event.clientY - mobileSheetDrag.startY;
-  const elapsed = Math.max(1, event.timeStamp - mobileSheetDrag.lastTime);
-  const deltaY = event.clientY - mobileSheetDrag.lastY;
-  const nextScrollTop = Math.min(
-    Math.max(mobileSheetDrag.startScrollTop - delta, metrics.peek),
-    metrics.full,
-  );
-  mobileSheetDrag.velocityY = deltaY / elapsed;
-  mobileSheetDrag.lastY = event.clientY;
-  mobileSheetDrag.lastTime = event.timeStamp;
-  $mobileSheetHost.scrollTop = nextScrollTop;
-  syncMobileSheetFromHostScroll();
-  event.preventDefault();
-}
-
-function handleMobileSheetPointerUp(event) {
-  if (!mobileSheetDrag) return;
-  if (event.pointerId !== mobileSheetDrag.pointerId) return;
-  $mobileSheetHost?.classList.remove("is-dragging");
-  settleMobileSheetOnRelease();
-  mobileSheetDrag = null;
-}
-
-$mobileSheetHost?.addEventListener("scroll", scheduleMobileSheetScrollSync, {
-  passive: true,
-});
-$sidebarGrabber.addEventListener("pointerdown", handleMobileSheetPointerDown);
-$sidebarHeader.addEventListener("pointerdown", handleMobileSheetPointerDown);
-window.addEventListener("pointermove", handleMobileSheetPointerMove, {
-  passive: false,
-});
-window.addEventListener("pointerup", handleMobileSheetPointerUp);
-window.addEventListener("pointercancel", handleMobileSheetPointerUp);
 if (mobileMedia.addEventListener) {
   mobileMedia.addEventListener("change", syncMobileModeClasses);
 } else if (mobileMedia.addListener) {
@@ -4624,6 +4433,7 @@ function updateDetailPanel(f) {
   selectedFestival = f ?? null;
   if (!f) {
     detailEditExpanded = false;
+    closeOptionsMenu();
     closeDetailOptionsMenu();
     clearLoadingSkeleton($detailWeatherRows);
     $detailWeatherRows.innerHTML = "";
@@ -4658,6 +4468,7 @@ function updateDetailPanel(f) {
   }
 
   detailEditExpanded = false;
+  closeOptionsMenu();
   closeDetailOptionsMenu();
   populateDetailEditForm(f);
   setDetailEditStatus("", "default");
@@ -4882,9 +4693,10 @@ async function main() {
   }
 
   syncMapChromeForViewport = () => {
-    const isAtFullHeight = mobileSheetState === "full";
-    const isMobileDetailOpen =
-      isMobileViewport() && document.body.classList.contains("mobile-detail-open");
+    const mobileSheetState = getMobileSheetState();
+    const isAtFullHeight =
+      mobileSheetState.mode === "list" && mobileSheetState.snap === "full";
+    const isMobileDetailOpen = isMobileViewport() && mobileSheetState.mode === "detail";
     const hideMapControlsOnMobile =
       !map || (isMobileViewport() && (isAtFullHeight || isMobileDetailOpen));
 
@@ -4962,6 +4774,14 @@ async function main() {
 
   function focusFestivalSelectionOnMap(annotation) {
     if (!map || !annotation) return;
+
+    if (isMobileViewport()) {
+      map.showItems([annotation], {
+        animate: true,
+        padding: getMapPadding(90, 90, 90, 90),
+      });
+      return;
+    }
 
     const decision = getFestivalSelectionCameraDecision(
       annotation.coordinate,
@@ -5241,8 +5061,8 @@ async function main() {
     const { items, groupMode } = getFilteredAndSorted();
     renderListGrouped(items, groupMode, focusFestival);
     if (isMobileViewport()) {
-      const nextState = shouldLockMobileSheetFull() ? "full" : mobileSheetState;
-      setMobileSheetState(nextState, { animate: false });
+      mobileSheetController.syncViewport();
+      syncMobileSearchFocusState();
     }
   }
   rerenderFestivalList = rerender;

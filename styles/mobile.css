@@ -15,88 +15,69 @@
     display: block;
     position: fixed;
     inset: 0;
-    z-index: 19;
-    overflow-y: auto;
-    overscroll-behavior-y: none;
-    -webkit-overflow-scrolling: touch;
-    scroll-snap-type: y mandatory;
-    pointer-events: none;
-    touch-action: pan-y;
-    scrollbar-width: none;
-  }
-
-  #mobileSheetHost.is-dragging {
-    scroll-snap-type: none;
-  }
-
-  #mobileSheetHost.is-animating {
-    scroll-snap-type: none;
-  }
-
-  #mobileSheetHost.is-search-focused {
-    scroll-snap-type: none;
-  }
-
-  #mobileSheetHost::-webkit-scrollbar {
-    display: none;
-  }
-
-  .mobileSheetSnap {
-    display: block;
-    position: relative;
-    top: var(--mobile-sheet-snap-offset, 0px);
-  }
-
-  .mobileSheetSnap::before {
-    content: "";
-    position: absolute;
-    inset: 0 0 auto 0;
-    height: 1px;
-    scroll-snap-align: start;
-  }
-
-  .mobileSheetSnap--peek {
-    --mobile-sheet-snap-offset: 0px;
-  }
-
-  .mobileSheetSnap--mid {
-    --mobile-sheet-snap-offset: calc(
-      var(--mobile-sheet-mid-visible, 0px) - var(--mobile-sheet-peek-visible, 0px)
-    );
-  }
-
-  .mobileSheetSnap--full {
-    --mobile-sheet-snap-offset: calc(
-      var(--mobile-sheet-full-visible, 0px) - var(--mobile-sheet-peek-visible, 0px)
-    );
-  }
-
-  #mobileSheetTrack {
-    display: block;
-    height: calc(100dvh + var(--mobile-sheet-scroll-range, 0px));
+    z-index: 29;
     pointer-events: none;
   }
 
-  #sidebar {
+  #mobileSheetShell {
     position: fixed;
     left: env(safe-area-inset-left, 0px);
     right: env(safe-area-inset-right, 0px);
     bottom: var(--mobile-sheet-bottom-gap);
-    top: auto;
-    width: auto;
-    height: var(--mobile-sheet-visible-height, var(--mobile-sheet-peek-visible));
-    max-height: var(
-      --mobile-sheet-full-visible,
+    z-index: 30;
+    display: block;
+    height: var(
+      --mobile-sheet-full-height,
       calc(
         100dvh - var(--mobile-sheet-top-gap, 0px) - var(--mobile-sheet-bottom-gap, 0px)
       )
     );
     border-radius: 34px 34px 0 0;
-    border-left: 0;
+    background: var(--panel-bg);
+    box-shadow: var(--shadow);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    overflow: hidden;
+    pointer-events: auto;
+    transform: translate3d(0, 0, 0);
+    will-change: transform;
+  }
+
+  #mobileSheetShell.has-floating-menu {
+    overflow: visible;
+  }
+
+  #mobileSheetShell > #sidebar,
+  #mobileSheetShell > #detailSidebar {
+    position: absolute;
+    inset: 0;
+    width: auto;
+    max-height: none;
+    height: 100%;
+    border: 0;
+    border-radius: inherit;
+    background: transparent;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    overflow: hidden;
+  }
+
+  #mobileSheetShell > #sidebar::after,
+  #mobileSheetShell > #detailSidebar::after {
+    display: none;
+  }
+
+  #mobileSheetShell[data-mode="list"] > #detailSidebar {
+    display: none !important;
+  }
+
+  #mobileSheetShell[data-mode="detail"] > #sidebar {
+    display: none !important;
+  }
+
+  #sidebar {
     transform: none;
-    transition:
-      transform 220ms ease,
-      opacity 180ms ease;
     opacity: 1;
     pointer-events: auto;
   }
@@ -413,27 +394,14 @@
   }
 
   #detailSidebar {
-    position: fixed;
-    left: env(safe-area-inset-left, 0px);
-    right: env(safe-area-inset-right, 0px);
+    position: absolute;
+    inset: 0;
     width: auto;
-    top: auto;
-    bottom: var(--mobile-sheet-bottom-gap);
-    height: var(
-      --mobile-sheet-full-visible,
-      calc(
-        100dvh - var(--mobile-sheet-top-gap, 0px) - var(--mobile-sheet-bottom-gap, 0px)
-      )
-    );
-    max-height: var(
-      --mobile-sheet-full-visible,
-      calc(
-        100dvh - var(--mobile-sheet-top-gap, 0px) - var(--mobile-sheet-bottom-gap, 0px)
-      )
-    );
+    height: 100%;
+    max-height: none;
     border-left: 0;
-    border-radius: 34px 34px 0 0;
-    z-index: 30;
+    border-radius: inherit;
+    z-index: auto;
     padding-bottom: 0;
   }
 
@@ -526,12 +494,9 @@
     gap: 12px;
   }
 
-  #sidebar.options-open {
+  #sidebar.options-open,
+  #detailSidebar.options-open {
     overflow: visible;
-  }
-
-  body.mobile-mode.mobile-detail-open #sidebar {
-    pointer-events: none;
   }
 
   .row.panelNavRow.sectionRow {

@@ -92,669 +92,686 @@
       </span>
     </button>
 
-    <div id="mobileSheetHost" aria-hidden="true">
-      <div class="mobileSheetSnap mobileSheetSnap--peek" aria-hidden="true"></div>
-      <div class="mobileSheetSnap mobileSheetSnap--mid" aria-hidden="true"></div>
-      <div class="mobileSheetSnap mobileSheetSnap--full" aria-hidden="true"></div>
-      <div id="mobileSheetTrack" aria-hidden="true"></div>
+    <div id="mobileSheetHost">
+      <div id="mobileSheetShell" class="glassOutline">
+        <div id="sidebar" class="glassOutline">
+          <div id="sidebarHeader">
+            <div id="sidebarGrabber" aria-hidden="true"></div>
+            <div id="brandRow">
+              <div id="brandLeft">
+                <img
+                  id="brandLogo"
+                  src="/assets/images/renfo-logo.png"
+                  alt=""
+                  aria-hidden="true"
+                />
 
-      <div id="sidebar" class="glassOutline">
-        <div id="sidebarHeader">
-          <div id="sidebarGrabber" aria-hidden="true"></div>
-          <div id="brandRow">
-            <div id="brandLeft">
-              <img
-                id="brandLogo"
-                src="/assets/images/renfo-logo.png"
-                alt=""
-                aria-hidden="true"
-              />
+                <div id="brandTitle">
+                  <h1>Renfo</h1>
+                </div>
+              </div>
 
-              <div id="brandTitle">
-                <h1>Renfo</h1>
+              <div id="headerActions">
+                <button
+                  id="optionsBtn"
+                  type="button"
+                  class="toolbarButton toolbarButton--icon"
+                  aria-label="Display grouping and sorting options"
+                  title="Options"
+                >
+                  <span class="icon" aria-hidden="true">
+                    <i data-lucide="more-horizontal"></i>
+                  </span>
+                </button>
+
+                <button
+                  id="accountOpenBtn"
+                  type="button"
+                  class="toolbarButton toolbarButton--icon"
+                  aria-label="Open settings"
+                  title="Settings"
+                >
+                  <span
+                    class="settingsProfileAvatar settingsProfileAvatar--button"
+                    data-avatar-host="account"
+                    aria-hidden="true"
+                  >
+                    <span class="avatarInitial" hidden></span>
+                    <i class="avatarIcon" data-lucide="user-round"></i>
+                  </span>
+                </button>
+
+                <button
+                  id="collapseBtn"
+                  class="toolbarButton toolbarButton--icon"
+                  aria-label="Collapse sidebar"
+                  title="Collapse"
+                >
+                  <span class="icon" aria-hidden="true">
+                    <i data-lucide="panel-left-close"></i>
+                  </span>
+                </button>
               </div>
             </div>
 
-            <div id="headerActions">
+            <div id="optionsMenu" class="glassOutline" hidden>
               <button
-                id="optionsBtn"
-                type="button"
-                class="toolbarButton toolbarButton--icon"
-                aria-label="Display grouping and sorting options"
-                title="Options"
-              >
-                <span class="icon" aria-hidden="true">
-                  <i data-lucide="more-horizontal"></i>
-                </span>
-              </button>
-
-              <button
-                id="accountOpenBtn"
-                type="button"
-                class="toolbarButton toolbarButton--icon"
-                aria-label="Open settings"
-                title="Settings"
-              >
-                <span
-                  class="settingsProfileAvatar settingsProfileAvatar--button"
-                  data-avatar-host="account"
-                  aria-hidden="true"
-                >
-                  <span class="avatarInitial" hidden></span>
-                  <i class="avatarIcon" data-lucide="user-round"></i>
-                </span>
-              </button>
-
-              <button
-                id="collapseBtn"
-                class="toolbarButton toolbarButton--icon"
-                aria-label="Collapse sidebar"
-                title="Collapse"
-              >
-                <span class="icon" aria-hidden="true">
-                  <i data-lucide="panel-left-close"></i>
-                </span>
-              </button>
-            </div>
-          </div>
-
-          <div id="optionsMenu" class="glassOutline" hidden>
-            <button
-              id="groupMenuRow"
-              class="optionsRow"
-              type="button"
-              aria-label="Group by setting"
-              aria-expanded="false"
-            >
-              <span class="optionsIcon" aria-hidden="true">
-                <i data-lucide="layout-list"></i>
-              </span>
-              <span class="optionsText">
-                <p class="optionsTitle">Group By</p>
-                <p id="groupSummary" class="optionsValue">None</p>
-              </span>
-              <span class="optionsChevron" aria-hidden="true">
-                <i data-lucide="chevron-right"></i>
-              </span>
-            </button>
-            <div id="groupChoices" class="optionsChoices" hidden>
-              <button
-                type="button"
-                class="optionChoice"
-                data-select="group"
-                data-value="none"
-              >
-                None
-              </button>
-              <button
-                type="button"
-                class="optionChoice"
-                data-select="group"
-                data-value="state"
-              >
-                State
-              </button>
-              <button
-                type="button"
-                class="optionChoice"
-                data-select="group"
-                data-value="status"
-              >
-                Status
-              </button>
-            </div>
-
-            <button
-              id="sortMenuRow"
-              class="optionsRow"
-              type="button"
-              aria-label="Sort by setting"
-              aria-expanded="false"
-            >
-              <span class="optionsIcon" aria-hidden="true">
-                <i data-lucide="arrow-up-down"></i>
-              </span>
-              <span class="optionsText">
-                <p class="optionsTitle">Sort By</p>
-                <p id="sortSummary" class="optionsValue">Name</p>
-              </span>
-              <span class="optionsChevron" aria-hidden="true">
-                <i data-lucide="chevron-right"></i>
-              </span>
-            </button>
-            <div id="sortChoices" class="optionsChoices" hidden>
-              <button
-                type="button"
-                class="optionChoice"
-                data-select="sort"
-                data-value="name"
-              >
-                Name
-              </button>
-              <button
-                type="button"
-                class="optionChoice"
-                data-select="sort"
-                data-value="startDate"
-              >
-                Start Date
-              </button>
-            </div>
-
-            <div class="optionsChoices">
-              <button
-                id="daysUntilToggleRow"
+                id="groupMenuRow"
                 class="optionsRow"
                 type="button"
-                aria-label="Toggle status badges"
+                aria-label="Group by setting"
+                aria-expanded="false"
               >
-                <span id="daysUntilToggleIcon" class="optionsIcon" aria-hidden="true">
-                  <i data-lucide="badge-info"></i>
+                <span class="optionsIcon" aria-hidden="true">
+                  <i data-lucide="layout-list"></i>
                 </span>
                 <span class="optionsText">
-                  <p id="daysUntilToggleTitle" class="optionsTitle">Hide Status Badges</p>
+                  <p class="optionsTitle">Group By</p>
+                  <p id="groupSummary" class="optionsValue">None</p>
+                </span>
+                <span class="optionsChevron" aria-hidden="true">
+                  <i data-lucide="chevron-right"></i>
                 </span>
               </button>
+              <div id="groupChoices" class="optionsChoices" hidden>
+                <button
+                  type="button"
+                  class="optionChoice"
+                  data-select="group"
+                  data-value="none"
+                >
+                  None
+                </button>
+                <button
+                  type="button"
+                  class="optionChoice"
+                  data-select="group"
+                  data-value="state"
+                >
+                  State
+                </button>
+                <button
+                  type="button"
+                  class="optionChoice"
+                  data-select="group"
+                  data-value="status"
+                >
+                  Status
+                </button>
+              </div>
+
               <button
-                id="discontinuedToggleRow"
+                id="sortMenuRow"
                 class="optionsRow"
                 type="button"
-                aria-label="Toggle discontinued festivals"
+                aria-label="Sort by setting"
+                aria-expanded="false"
               >
-                <span id="discontinuedToggleIcon" class="optionsIcon" aria-hidden="true">
-                  <i data-lucide="circle-off"></i>
+                <span class="optionsIcon" aria-hidden="true">
+                  <i data-lucide="arrow-up-down"></i>
                 </span>
                 <span class="optionsText">
-                  <p id="discontinuedToggleTitle" class="optionsTitle">
-                    Hide Discontinued
-                  </p>
+                  <p class="optionsTitle">Sort By</p>
+                  <p id="sortSummary" class="optionsValue">Name</p>
+                </span>
+                <span class="optionsChevron" aria-hidden="true">
+                  <i data-lucide="chevron-right"></i>
                 </span>
               </button>
-            </div>
-          </div>
-
-          <div id="searchWrap">
-            <span id="searchIcon" aria-hidden="true">
-              <i data-lucide="search"></i>
-            </span>
-            <input id="search" type="search" placeholder="Search" autocomplete="off" />
-            <button
-              id="searchClearBtn"
-              type="button"
-              aria-label="Clear search"
-              title="Clear search"
-              hidden
-            >
-              <i data-lucide="x" aria-hidden="true"></i>
-            </button>
-          </div>
-
-          <div id="controlsRow" hidden>
-            <div class="selectWrap">
-              <div class="label">Group</div>
-              <select id="groupSelect">
-                <option value="none" selected>None</option>
-                <option value="state">State</option>
-                <option value="status">Status</option>
-              </select>
-            </div>
-
-            <div class="selectWrap">
-              <div class="label">Sort</div>
-              <select id="sortSelect">
-                <option value="name" selected>Name</option>
-                <option value="startDate">Start Date</option>
-              </select>
-            </div>
-          </div>
-        </div>
-
-        <div id="list"></div>
-      </div>
-    </div>
-
-    <div id="detailSidebar" class="glassOutline" hidden>
-      <div id="detailHeader">
-        <button
-          id="detailEditCancelBtn"
-          type="button"
-          class="toolbarButton toolbarButton--text toolbarButton--compact"
-          hidden
-        >
-          Cancel
-        </button>
-        <img
-          id="detailHeaderLogo"
-          src="/assets/images/renfo-logo.png"
-          alt=""
-          aria-hidden="true"
-        />
-        <p id="detailHeaderTitle" aria-hidden="true"></p>
-        <p id="detailHeaderEditTitle" hidden>Edit Festival</p>
-        <div id="detailHeaderActions">
-          <button
-            id="detailMoreBtn"
-            type="button"
-            class="toolbarButton toolbarButton--icon"
-            aria-label="Open festival actions"
-            title="Festival actions"
-          >
-            <span class="icon" aria-hidden="true">
-              <i data-lucide="ellipsis"></i>
-            </span>
-          </button>
-          <button
-            id="detailCloseBtn"
-            type="button"
-            class="toolbarButton toolbarButton--icon"
-            aria-label="Close festival details"
-            title="Close details"
-          >
-            <span class="icon" aria-hidden="true">
-              <i data-lucide="x"></i>
-            </span>
-          </button>
-        </div>
-        <div id="detailOptionsMenu" class="glassOutline" hidden>
-          <button
-            id="detailAppleOpenBtn"
-            type="button"
-            class="optionsRow detailAppleOpenBtn"
-            aria-label="Open in Apple Maps"
-            hidden
-          >
-            <span class="optionsIcon" aria-hidden="true">
-              <i data-lucide="map-pinned"></i>
-            </span>
-            <span class="optionsText">
-              <p class="optionsTitle">Open in Apple Maps</p>
-            </span>
-          </button>
-          <button
-            id="detailOptionsEditBtn"
-            type="button"
-            class="optionsRow"
-            aria-label="Edit festival"
-          >
-            <span class="optionsIcon" aria-hidden="true">
-              <i data-lucide="square-pen"></i>
-            </span>
-            <span class="optionsText">
-              <p class="optionsTitle">Edit Festival</p>
-            </span>
-          </button>
-        </div>
-      </div>
-      <div id="detailBody">
-        <div id="detailContentView">
-          <section id="detailHero">
-            <div id="detailHeroLogoWrap">
-              <img
-                id="detailHeroLogo"
-                src="/assets/images/renfo-logo.png"
-                alt=""
-                aria-hidden="true"
-              />
-            </div>
-            <p id="detailTitle"></p>
-          </section>
-
-          <section id="detailActions">
-            <a
-              id="detailActionDirections"
-              class="detailAction"
-              href="#"
-              aria-label="Get directions"
-            >
-              <span class="detailActionIcon" aria-hidden="true">
-                <i data-lucide="navigation"></i>
-              </span>
-              <span class="detailActionLabel">Directions</span>
-            </a>
-            <a
-              id="detailActionCall"
-              class="detailAction"
-              href="#"
-              aria-label="Call festival"
-            >
-              <span class="detailActionIcon" aria-hidden="true">
-                <i data-lucide="phone"></i>
-              </span>
-              <span class="detailActionLabel">Call</span>
-            </a>
-            <a
-              id="detailActionEmail"
-              class="detailAction"
-              href="#"
-              aria-label="Email festival"
-            >
-              <span class="detailActionIcon" aria-hidden="true">
-                <i data-lucide="mail"></i>
-              </span>
-              <span class="detailActionLabel">Email</span>
-            </a>
-            <a
-              id="detailActionWebsite"
-              class="detailAction"
-              href="#"
-              aria-label="Open website"
-            >
-              <span class="detailActionIcon" aria-hidden="true">
-                <i data-lucide="globe"></i>
-              </span>
-              <span class="detailActionLabel">Website</span>
-            </a>
-          </section>
-
-          <section id="detailMetaRow" class="panelSurface detailCard">
-            <div id="detailMetaStatusItem" class="detailMetaItem">
-              <p class="detailMetaLabel">Status</p>
-              <p id="detailMetaStatusValue" class="detailMetaValue"></p>
-            </div>
-            <div id="detailMetaAttendanceItem" class="detailMetaItem">
-              <p class="detailMetaLabel">Attendance</p>
-              <p id="detailMetaAttendanceValue" class="detailMetaValue"></p>
-            </div>
-            <div id="detailMetaEstablishedItem" class="detailMetaItem">
-              <p class="detailMetaLabel">Established</p>
-              <p id="detailMetaEstablishedValue" class="detailMetaValue"></p>
-            </div>
-            <div id="detailMetaDistanceItem" class="detailMetaItem" hidden>
-              <p class="detailMetaLabel">Distance</p>
-              <p id="detailMetaDistanceValue" class="detailMetaValue"></p>
-            </div>
-          </section>
-
-          <section id="detailInfoCard" class="panelSurface detailCard sectionList">
-            <div class="detailInfoRow panelNavRow sectionRow">
-              <span
-                class="detailInfoKey panelNavRowIcon sectionRowIcon"
-                aria-hidden="true"
-                title="Dates"
-              >
-                <i data-lucide="calendar-days"></i>
-              </span>
-              <span id="detailDateValue" class="detailInfoValue sectionRowTitle"></span>
-            </div>
-            <div class="detailInfoRow panelNavRow sectionRow">
-              <span
-                class="detailInfoKey panelNavRowIcon sectionRowIcon"
-                aria-hidden="true"
-                title="Hours"
-              >
-                <i data-lucide="clock-3"></i>
-              </span>
-              <span id="detailTimeValue" class="detailInfoValue sectionRowTitle"></span>
-            </div>
-          </section>
-
-          <div id="detailWeatherCard" hidden>
-            <section class="panelSurface detailCard detailWeatherPanel sectionList">
-              <p id="detailWeatherStatus"></p>
-              <div id="detailWeatherRows"></div>
-            </section>
-          </div>
-
-          <div id="detailAddressCard">
-            <section class="panelSurface detailCard detailAddressPanel sectionList">
-              <a
-                id="detailAddressOpenBtn"
-                class="detailAddressRow panelNavRow sectionRow sectionRowMultiline"
-                href="#"
-                aria-label="Open address in maps"
-                title="Open in maps"
-              >
-                <span class="detailAddressText panelNavRowCopy sectionRowBody">
-                  <span
-                    id="detailAddressLine1"
-                    class="detailAddressLine sectionRowTitle"
-                  ></span>
-                  <span
-                    id="detailAddressLine2"
-                    class="detailAddressLine sectionRowMeta"
-                  ></span>
-                  <span
-                    id="detailAddressLine3"
-                    class="detailAddressLine sectionRowMeta"
-                  ></span>
-                </span>
-                <span
-                  class="detailAddressChevron panelNavRowTrailing sectionRowTrailing"
-                  aria-hidden="true"
+              <div id="sortChoices" class="optionsChoices" hidden>
+                <button
+                  type="button"
+                  class="optionChoice"
+                  data-select="sort"
+                  data-value="name"
                 >
-                  <span class="icon">
-                    <i data-lucide="corner-up-right"></i>
+                  Name
+                </button>
+                <button
+                  type="button"
+                  class="optionChoice"
+                  data-select="sort"
+                  data-value="startDate"
+                >
+                  Start Date
+                </button>
+              </div>
+
+              <div class="optionsChoices">
+                <button
+                  id="daysUntilToggleRow"
+                  class="optionsRow"
+                  type="button"
+                  aria-label="Toggle status badges"
+                >
+                  <span id="daysUntilToggleIcon" class="optionsIcon" aria-hidden="true">
+                    <i data-lucide="badge-info"></i>
                   </span>
-                </span>
-              </a>
-            </section>
-          </div>
-
-          <div id="detailResourcesCard" hidden>
-            <p class="panelSectionTitle sectionHeader detailSectionHeader">Resources</p>
-            <section class="panelSurface detailCard detailResourcesPanel sectionList">
-              <div id="detailResources"></div>
-            </section>
-          </div>
-
-          <div id="detailLookAroundCard" hidden>
-            <section class="panelSurface detailCard detailLookAroundPanel">
-              <div id="detailLookAroundViewport"></div>
-            </section>
-          </div>
-
-          <div id="detailDescriptionCard">
-            <p class="panelSectionTitle sectionHeader detailSectionHeader">About</p>
-            <section
-              class="panelSurface detailCard detailDescriptionPanel sectionContent"
-            >
-              <p id="detailDesc" class="sectionContentText"></p>
-            </section>
-          </div>
-
-          <section id="detailSocialCard" hidden>
-            <div id="detailSocials"></div>
-          </section>
-
-          <p id="detailLastUpdated" hidden></p>
-        </div>
-
-        <section id="detailEditView" hidden>
-          <form id="detailEditForm">
-            <div id="detailEditFieldSections"></div>
-
-            <div class="detailEditSection">
-              <p class="panelSectionTitle detailEditSectionTitle">Assets</p>
-              <section
-                class="panelSurface detailCard detailEditSectionCard detailEditSectionCard--assets"
-              >
-                <div class="submissionAssetUploadField">
-                  <label class="submissionAssetUploadHeading" for="detailEditLogoFile">
-                    <span class="submissionAssetUploadLabel">Logo</span>
-                    <span class="submissionAssetUploadHint"
-                      >PNG, JPG, or WEBP up to 5 MB</span
-                    >
-                  </label>
-                  <input
-                    id="detailEditLogoFile"
-                    class="submissionAssetUploadInput"
-                    name="logoFile"
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp"
-                  />
-                  <div class="submissionAssetUploadControl">
-                    <button type="button" class="submissionAssetPickerBtn">
-                      Choose File
-                    </button>
-                    <span class="submissionAssetUploadState" aria-live="polite"
-                      >No file selected</span
-                    >
-                  </div>
-                  <div class="submissionAssetSelectionRow" hidden>
-                    <button
-                      type="button"
-                      class="submissionAssetSelectionPreview"
-                      aria-label="Preview selected logo file"
-                    >
-                      <span class="submissionAssetSelectionPreviewText">
-                        <span class="submissionAssetSelectionPreviewLabel">Logo</span>
-                        <span class="submissionAssetSelectionPreviewMeta"
-                          >No file selected</span
-                        >
-                      </span>
-                      <span
-                        class="submissionAssetSelectionPreviewChevron"
-                        aria-hidden="true"
-                      >
-                        <i data-lucide="chevron-right"></i>
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      class="submissionAssetSelectionClear"
-                      aria-label="Remove selected logo file"
-                    >
-                      <i data-lucide="x" aria-hidden="true"></i>
-                    </button>
-                  </div>
-                </div>
-                <div class="submissionAssetUploadField">
-                  <label class="submissionAssetUploadHeading" for="detailEditMapFile">
-                    <span class="submissionAssetUploadLabel">Festival Map</span>
-                    <span class="submissionAssetUploadHint"
-                      >PNG, JPG, or WEBP up to 25 MB</span
-                    >
-                  </label>
-                  <input
-                    id="detailEditMapFile"
-                    class="submissionAssetUploadInput"
-                    name="mapFile"
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp"
-                  />
-                  <div class="submissionAssetUploadControl">
-                    <button type="button" class="submissionAssetPickerBtn">
-                      Choose File
-                    </button>
-                    <span class="submissionAssetUploadState" aria-live="polite"
-                      >No file selected</span
-                    >
-                  </div>
-                  <div class="submissionAssetSelectionRow" hidden>
-                    <button
-                      type="button"
-                      class="submissionAssetSelectionPreview"
-                      aria-label="Preview selected festival map file"
-                    >
-                      <span class="submissionAssetSelectionPreviewText">
-                        <span class="submissionAssetSelectionPreviewLabel"
-                          >Festival Map</span
-                        >
-                        <span class="submissionAssetSelectionPreviewMeta"
-                          >No file selected</span
-                        >
-                      </span>
-                      <span
-                        class="submissionAssetSelectionPreviewChevron"
-                        aria-hidden="true"
-                      >
-                        <i data-lucide="chevron-right"></i>
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      class="submissionAssetSelectionClear"
-                      aria-label="Remove selected festival map file"
-                    >
-                      <i data-lucide="x" aria-hidden="true"></i>
-                    </button>
-                  </div>
-                </div>
-                <div class="submissionAssetUploadField">
-                  <label class="submissionAssetUploadHeading" for="detailEditCampFile">
-                    <span class="submissionAssetUploadLabel">Campground Map</span>
-                    <span class="submissionAssetUploadHint"
-                      >PNG, JPG, or WEBP up to 25 MB</span
-                    >
-                  </label>
-                  <input
-                    id="detailEditCampFile"
-                    class="submissionAssetUploadInput"
-                    name="campFile"
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp"
-                  />
-                  <div class="submissionAssetUploadControl">
-                    <button type="button" class="submissionAssetPickerBtn">
-                      Choose File
-                    </button>
-                    <span class="submissionAssetUploadState" aria-live="polite"
-                      >No file selected</span
-                    >
-                  </div>
-                  <div class="submissionAssetSelectionRow" hidden>
-                    <button
-                      type="button"
-                      class="submissionAssetSelectionPreview"
-                      aria-label="Preview selected campground map file"
-                    >
-                      <span class="submissionAssetSelectionPreviewText">
-                        <span class="submissionAssetSelectionPreviewLabel"
-                          >Campground Map</span
-                        >
-                        <span class="submissionAssetSelectionPreviewMeta"
-                          >No file selected</span
-                        >
-                      </span>
-                      <span
-                        class="submissionAssetSelectionPreviewChevron"
-                        aria-hidden="true"
-                      >
-                        <i data-lucide="chevron-right"></i>
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      class="submissionAssetSelectionClear"
-                      aria-label="Remove selected campground map file"
-                    >
-                      <i data-lucide="x" aria-hidden="true"></i>
-                    </button>
-                  </div>
-                </div>
-              </section>
+                  <span class="optionsText">
+                    <p id="daysUntilToggleTitle" class="optionsTitle">
+                      Hide Status Badges
+                    </p>
+                  </span>
+                </button>
+                <button
+                  id="discontinuedToggleRow"
+                  class="optionsRow"
+                  type="button"
+                  aria-label="Toggle discontinued festivals"
+                >
+                  <span
+                    id="discontinuedToggleIcon"
+                    class="optionsIcon"
+                    aria-hidden="true"
+                  >
+                    <i data-lucide="circle-off"></i>
+                  </span>
+                  <span class="optionsText">
+                    <p id="discontinuedToggleTitle" class="optionsTitle">
+                      Hide Discontinued
+                    </p>
+                  </span>
+                </button>
+              </div>
             </div>
 
-            <div class="detailEditSection">
-              <p class="panelSectionTitle detailEditSectionTitle">Review Notes</p>
-              <section
-                class="panelSurface detailCard detailEditSectionCard detailEditSectionCard--textarea"
-              >
-                <label class="detailEditStackedField" for="detailEditSubmissionNotes">
-                  <textarea
-                    id="detailEditSubmissionNotes"
-                    name="submissionNotes"
-                    rows="4"
-                    maxlength="2000"
-                    placeholder="Where did you confirm this change?"
-                  ></textarea>
-                </label>
-              </section>
-            </div>
-
-            <p id="detailEditStatus" hidden></p>
-            <div class="detailEditActions">
+            <div id="searchWrap">
+              <span id="searchIcon" aria-hidden="true">
+                <i data-lucide="search"></i>
+              </span>
+              <input id="search" type="search" placeholder="Search" autocomplete="off" />
               <button
-                id="detailEditSubmitBtn"
+                id="searchClearBtn"
                 type="button"
-                class="reviewApproveBtn detailEditSubmitBtn"
+                aria-label="Clear search"
+                title="Clear search"
                 hidden
               >
-                Submit for Review
+                <i data-lucide="x" aria-hidden="true"></i>
               </button>
             </div>
-          </form>
-        </section>
+
+            <div id="controlsRow" hidden>
+              <div class="selectWrap">
+                <div class="label">Group</div>
+                <select id="groupSelect">
+                  <option value="none" selected>None</option>
+                  <option value="state">State</option>
+                  <option value="status">Status</option>
+                </select>
+              </div>
+
+              <div class="selectWrap">
+                <div class="label">Sort</div>
+                <select id="sortSelect">
+                  <option value="name" selected>Name</option>
+                  <option value="startDate">Start Date</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div id="list"></div>
+        </div>
+
+        <div id="detailSidebar" class="glassOutline" hidden>
+          <div id="detailHeader">
+            <button
+              id="detailEditCancelBtn"
+              type="button"
+              class="toolbarButton toolbarButton--text toolbarButton--compact"
+              hidden
+            >
+              Cancel
+            </button>
+            <img
+              id="detailHeaderLogo"
+              src="/assets/images/renfo-logo.png"
+              alt=""
+              aria-hidden="true"
+            />
+            <p id="detailHeaderTitle" aria-hidden="true"></p>
+            <p id="detailHeaderEditTitle" hidden>Edit Festival</p>
+            <div id="detailHeaderActions">
+              <button
+                id="detailMoreBtn"
+                type="button"
+                class="toolbarButton toolbarButton--icon"
+                aria-label="Open festival actions"
+                title="Festival actions"
+              >
+                <span class="icon" aria-hidden="true">
+                  <i data-lucide="ellipsis"></i>
+                </span>
+              </button>
+              <button
+                id="detailCloseBtn"
+                type="button"
+                class="toolbarButton toolbarButton--icon"
+                aria-label="Close festival details"
+                title="Close details"
+              >
+                <span class="icon" aria-hidden="true">
+                  <i data-lucide="x"></i>
+                </span>
+              </button>
+            </div>
+            <div id="detailOptionsMenu" class="glassOutline" hidden>
+              <button
+                id="detailAppleOpenBtn"
+                type="button"
+                class="optionsRow detailAppleOpenBtn"
+                aria-label="Open in Apple Maps"
+                hidden
+              >
+                <span class="optionsIcon" aria-hidden="true">
+                  <i data-lucide="map-pinned"></i>
+                </span>
+                <span class="optionsText">
+                  <p class="optionsTitle">Open in Apple Maps</p>
+                </span>
+              </button>
+              <button
+                id="detailOptionsEditBtn"
+                type="button"
+                class="optionsRow"
+                aria-label="Edit festival"
+              >
+                <span class="optionsIcon" aria-hidden="true">
+                  <i data-lucide="square-pen"></i>
+                </span>
+                <span class="optionsText">
+                  <p class="optionsTitle">Edit Festival</p>
+                </span>
+              </button>
+            </div>
+          </div>
+          <div id="detailBody">
+            <div id="detailContentView">
+              <section id="detailHero">
+                <div id="detailHeroLogoWrap">
+                  <img
+                    id="detailHeroLogo"
+                    src="/assets/images/renfo-logo.png"
+                    alt=""
+                    aria-hidden="true"
+                  />
+                </div>
+                <p id="detailTitle"></p>
+              </section>
+
+              <section id="detailActions">
+                <a
+                  id="detailActionDirections"
+                  class="detailAction"
+                  href="#"
+                  aria-label="Get directions"
+                >
+                  <span class="detailActionIcon" aria-hidden="true">
+                    <i data-lucide="navigation"></i>
+                  </span>
+                  <span class="detailActionLabel">Directions</span>
+                </a>
+                <a
+                  id="detailActionCall"
+                  class="detailAction"
+                  href="#"
+                  aria-label="Call festival"
+                >
+                  <span class="detailActionIcon" aria-hidden="true">
+                    <i data-lucide="phone"></i>
+                  </span>
+                  <span class="detailActionLabel">Call</span>
+                </a>
+                <a
+                  id="detailActionEmail"
+                  class="detailAction"
+                  href="#"
+                  aria-label="Email festival"
+                >
+                  <span class="detailActionIcon" aria-hidden="true">
+                    <i data-lucide="mail"></i>
+                  </span>
+                  <span class="detailActionLabel">Email</span>
+                </a>
+                <a
+                  id="detailActionWebsite"
+                  class="detailAction"
+                  href="#"
+                  aria-label="Open website"
+                >
+                  <span class="detailActionIcon" aria-hidden="true">
+                    <i data-lucide="globe"></i>
+                  </span>
+                  <span class="detailActionLabel">Website</span>
+                </a>
+              </section>
+
+              <section id="detailMetaRow" class="panelSurface detailCard">
+                <div id="detailMetaStatusItem" class="detailMetaItem">
+                  <p class="detailMetaLabel">Status</p>
+                  <p id="detailMetaStatusValue" class="detailMetaValue"></p>
+                </div>
+                <div id="detailMetaAttendanceItem" class="detailMetaItem">
+                  <p class="detailMetaLabel">Attendance</p>
+                  <p id="detailMetaAttendanceValue" class="detailMetaValue"></p>
+                </div>
+                <div id="detailMetaEstablishedItem" class="detailMetaItem">
+                  <p class="detailMetaLabel">Established</p>
+                  <p id="detailMetaEstablishedValue" class="detailMetaValue"></p>
+                </div>
+                <div id="detailMetaDistanceItem" class="detailMetaItem" hidden>
+                  <p class="detailMetaLabel">Distance</p>
+                  <p id="detailMetaDistanceValue" class="detailMetaValue"></p>
+                </div>
+              </section>
+
+              <section id="detailInfoCard" class="panelSurface detailCard sectionList">
+                <div class="detailInfoRow panelNavRow sectionRow">
+                  <span
+                    class="detailInfoKey panelNavRowIcon sectionRowIcon"
+                    aria-hidden="true"
+                    title="Dates"
+                  >
+                    <i data-lucide="calendar-days"></i>
+                  </span>
+                  <span
+                    id="detailDateValue"
+                    class="detailInfoValue sectionRowTitle"
+                  ></span>
+                </div>
+                <div class="detailInfoRow panelNavRow sectionRow">
+                  <span
+                    class="detailInfoKey panelNavRowIcon sectionRowIcon"
+                    aria-hidden="true"
+                    title="Hours"
+                  >
+                    <i data-lucide="clock-3"></i>
+                  </span>
+                  <span
+                    id="detailTimeValue"
+                    class="detailInfoValue sectionRowTitle"
+                  ></span>
+                </div>
+              </section>
+
+              <div id="detailWeatherCard" hidden>
+                <section class="panelSurface detailCard detailWeatherPanel sectionList">
+                  <p id="detailWeatherStatus"></p>
+                  <div id="detailWeatherRows"></div>
+                </section>
+              </div>
+
+              <div id="detailAddressCard">
+                <section class="panelSurface detailCard detailAddressPanel sectionList">
+                  <a
+                    id="detailAddressOpenBtn"
+                    class="detailAddressRow panelNavRow sectionRow sectionRowMultiline"
+                    href="#"
+                    aria-label="Open address in maps"
+                    title="Open in maps"
+                  >
+                    <span class="detailAddressText panelNavRowCopy sectionRowBody">
+                      <span
+                        id="detailAddressLine1"
+                        class="detailAddressLine sectionRowTitle"
+                      ></span>
+                      <span
+                        id="detailAddressLine2"
+                        class="detailAddressLine sectionRowMeta"
+                      ></span>
+                      <span
+                        id="detailAddressLine3"
+                        class="detailAddressLine sectionRowMeta"
+                      ></span>
+                    </span>
+                    <span
+                      class="detailAddressChevron panelNavRowTrailing sectionRowTrailing"
+                      aria-hidden="true"
+                    >
+                      <span class="icon">
+                        <i data-lucide="corner-up-right"></i>
+                      </span>
+                    </span>
+                  </a>
+                </section>
+              </div>
+
+              <div id="detailResourcesCard" hidden>
+                <p class="panelSectionTitle sectionHeader detailSectionHeader">
+                  Resources
+                </p>
+                <section class="panelSurface detailCard detailResourcesPanel sectionList">
+                  <div id="detailResources"></div>
+                </section>
+              </div>
+
+              <div id="detailLookAroundCard" hidden>
+                <section class="panelSurface detailCard detailLookAroundPanel">
+                  <div id="detailLookAroundViewport"></div>
+                </section>
+              </div>
+
+              <div id="detailDescriptionCard">
+                <p class="panelSectionTitle sectionHeader detailSectionHeader">About</p>
+                <section
+                  class="panelSurface detailCard detailDescriptionPanel sectionContent"
+                >
+                  <p id="detailDesc" class="sectionContentText"></p>
+                </section>
+              </div>
+
+              <section id="detailSocialCard" hidden>
+                <div id="detailSocials"></div>
+              </section>
+
+              <p id="detailLastUpdated" hidden></p>
+            </div>
+
+            <section id="detailEditView" hidden>
+              <form id="detailEditForm">
+                <div id="detailEditFieldSections"></div>
+
+                <div class="detailEditSection">
+                  <p class="panelSectionTitle detailEditSectionTitle">Assets</p>
+                  <section
+                    class="panelSurface detailCard detailEditSectionCard detailEditSectionCard--assets"
+                  >
+                    <div class="submissionAssetUploadField">
+                      <label
+                        class="submissionAssetUploadHeading"
+                        for="detailEditLogoFile"
+                      >
+                        <span class="submissionAssetUploadLabel">Logo</span>
+                        <span class="submissionAssetUploadHint"
+                          >PNG, JPG, or WEBP up to 5 MB</span
+                        >
+                      </label>
+                      <input
+                        id="detailEditLogoFile"
+                        class="submissionAssetUploadInput"
+                        name="logoFile"
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                      />
+                      <div class="submissionAssetUploadControl">
+                        <button type="button" class="submissionAssetPickerBtn">
+                          Choose File
+                        </button>
+                        <span class="submissionAssetUploadState" aria-live="polite"
+                          >No file selected</span
+                        >
+                      </div>
+                      <div class="submissionAssetSelectionRow" hidden>
+                        <button
+                          type="button"
+                          class="submissionAssetSelectionPreview"
+                          aria-label="Preview selected logo file"
+                        >
+                          <span class="submissionAssetSelectionPreviewText">
+                            <span class="submissionAssetSelectionPreviewLabel">Logo</span>
+                            <span class="submissionAssetSelectionPreviewMeta"
+                              >No file selected</span
+                            >
+                          </span>
+                          <span
+                            class="submissionAssetSelectionPreviewChevron"
+                            aria-hidden="true"
+                          >
+                            <i data-lucide="chevron-right"></i>
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          class="submissionAssetSelectionClear"
+                          aria-label="Remove selected logo file"
+                        >
+                          <i data-lucide="x" aria-hidden="true"></i>
+                        </button>
+                      </div>
+                    </div>
+                    <div class="submissionAssetUploadField">
+                      <label class="submissionAssetUploadHeading" for="detailEditMapFile">
+                        <span class="submissionAssetUploadLabel">Festival Map</span>
+                        <span class="submissionAssetUploadHint"
+                          >PNG, JPG, or WEBP up to 25 MB</span
+                        >
+                      </label>
+                      <input
+                        id="detailEditMapFile"
+                        class="submissionAssetUploadInput"
+                        name="mapFile"
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                      />
+                      <div class="submissionAssetUploadControl">
+                        <button type="button" class="submissionAssetPickerBtn">
+                          Choose File
+                        </button>
+                        <span class="submissionAssetUploadState" aria-live="polite"
+                          >No file selected</span
+                        >
+                      </div>
+                      <div class="submissionAssetSelectionRow" hidden>
+                        <button
+                          type="button"
+                          class="submissionAssetSelectionPreview"
+                          aria-label="Preview selected festival map file"
+                        >
+                          <span class="submissionAssetSelectionPreviewText">
+                            <span class="submissionAssetSelectionPreviewLabel"
+                              >Festival Map</span
+                            >
+                            <span class="submissionAssetSelectionPreviewMeta"
+                              >No file selected</span
+                            >
+                          </span>
+                          <span
+                            class="submissionAssetSelectionPreviewChevron"
+                            aria-hidden="true"
+                          >
+                            <i data-lucide="chevron-right"></i>
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          class="submissionAssetSelectionClear"
+                          aria-label="Remove selected festival map file"
+                        >
+                          <i data-lucide="x" aria-hidden="true"></i>
+                        </button>
+                      </div>
+                    </div>
+                    <div class="submissionAssetUploadField">
+                      <label
+                        class="submissionAssetUploadHeading"
+                        for="detailEditCampFile"
+                      >
+                        <span class="submissionAssetUploadLabel">Campground Map</span>
+                        <span class="submissionAssetUploadHint"
+                          >PNG, JPG, or WEBP up to 25 MB</span
+                        >
+                      </label>
+                      <input
+                        id="detailEditCampFile"
+                        class="submissionAssetUploadInput"
+                        name="campFile"
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                      />
+                      <div class="submissionAssetUploadControl">
+                        <button type="button" class="submissionAssetPickerBtn">
+                          Choose File
+                        </button>
+                        <span class="submissionAssetUploadState" aria-live="polite"
+                          >No file selected</span
+                        >
+                      </div>
+                      <div class="submissionAssetSelectionRow" hidden>
+                        <button
+                          type="button"
+                          class="submissionAssetSelectionPreview"
+                          aria-label="Preview selected campground map file"
+                        >
+                          <span class="submissionAssetSelectionPreviewText">
+                            <span class="submissionAssetSelectionPreviewLabel"
+                              >Campground Map</span
+                            >
+                            <span class="submissionAssetSelectionPreviewMeta"
+                              >No file selected</span
+                            >
+                          </span>
+                          <span
+                            class="submissionAssetSelectionPreviewChevron"
+                            aria-hidden="true"
+                          >
+                            <i data-lucide="chevron-right"></i>
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          class="submissionAssetSelectionClear"
+                          aria-label="Remove selected campground map file"
+                        >
+                          <i data-lucide="x" aria-hidden="true"></i>
+                        </button>
+                      </div>
+                    </div>
+                  </section>
+                </div>
+
+                <div class="detailEditSection">
+                  <p class="panelSectionTitle detailEditSectionTitle">Review Notes</p>
+                  <section
+                    class="panelSurface detailCard detailEditSectionCard detailEditSectionCard--textarea"
+                  >
+                    <label class="detailEditStackedField" for="detailEditSubmissionNotes">
+                      <textarea
+                        id="detailEditSubmissionNotes"
+                        name="submissionNotes"
+                        rows="4"
+                        maxlength="2000"
+                        placeholder="Where did you confirm this change?"
+                      ></textarea>
+                    </label>
+                  </section>
+                </div>
+
+                <p id="detailEditStatus" hidden></p>
+                <div class="detailEditActions">
+                  <button
+                    id="detailEditSubmitBtn"
+                    type="button"
+                    class="reviewApproveBtn detailEditSubmitBtn"
+                    hidden
+                  >
+                    Submit for Review
+                  </button>
+                </div>
+              </form>
+            </section>
+          </div>
+        </div>
       </div>
     </div>
 
