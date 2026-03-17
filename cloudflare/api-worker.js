@@ -1160,16 +1160,26 @@ function deriveFestivalSlug(row) {
   const explicitSlug = String(getRecordValue(row, "slug", "festival_slug") ?? "").trim();
   if (explicitSlug) return explicitSlug;
 
-  const state = normalizeFestivalSlugSegment(getRecordValue(row, "state", "state_code"));
-  const abbreviation = normalizeFestivalSlugSegment(
-    getRecordValue(row, "abbreviation", "short_name", "festival_code"),
-  );
-  const handle = normalizeFestivalSlugSegment(getRecordValue(row, "x"));
   const name = normalizeFestivalSlugSegment(getRecordValue(row, "name"));
+  const city = normalizeFestivalSlugSegment(getRecordValue(row, "city"));
+  const state = normalizeFestivalSlugSegment(getRecordValue(row, "state", "state_code"));
+  const handle = normalizeFestivalSlugSegment(getRecordValue(row, "x"));
   const id = normalizeFestivalSlugSegment(getRecordValue(row, "id"));
+  const nameState = [name, state].filter(Boolean).join("-");
+  const nameCityState = [name, city, state].filter(Boolean).join("-");
+  const cityState = [city, state].filter(Boolean).join("-");
+  const baseSlug =
+    nameState ||
+    nameCityState ||
+    name ||
+    cityState ||
+    city ||
+    state ||
+    handle ||
+    "festival";
 
-  if (state && abbreviation) return `${state}-${abbreviation}`;
-  return state || abbreviation || handle || name || id || null;
+  if (id) return `${baseSlug}-${id}`;
+  return baseSlug || null;
 }
 
 function setFestivalField(target, key, value) {

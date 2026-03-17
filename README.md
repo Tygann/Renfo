@@ -82,6 +82,7 @@ This phase keeps Supabase as the source of truth and exposes a sanitized public 
 
 1. In Supabase, create a dedicated public feed view.
    - Run [supabase/migrations/20260305_001_public_festivals_feed.sql](supabase/migrations/20260305_001_public_festivals_feed.sql).
+   - Also run [supabase/migrations/20260317_013_stable_festival_slug_support.sql](supabase/migrations/20260317_013_stable_festival_slug_support.sql) if you want stable `/f/<slug>` festival links instead of derived state/abbreviation fallbacks.
    - Adjust the source table name and any column mappings that differ from your schema.
    - Keep the view limited to public fields only.
 2. In Supabase, keep private/admin-only fields out of that view.
@@ -308,6 +309,7 @@ cache delete.
 ## Cache behavior (Cloudflare)
 
 - `_headers` defines caching for static site files when deployed on Cloudflare Pages.
+- `_redirects` rewrites `/f/*` festival URLs back to `index.html` so direct deep links load the SPA shell on Cloudflare Pages.
 - HTML/JS/CSS/config/data/manifest are set to `max-age=0, must-revalidate` so clients (including iOS Safari) check for updates quickly.
 - `/assets/*` is cached for 7 days to keep image loads fast.
 - `/api/festivals` is cached inside the worker using the configured TTL (`FESTIVALS_CACHE_TTL_SECONDS`, default `900`).

@@ -28,6 +28,7 @@ const APP_SHELL_URLS = [
   "/src/features/detail.js",
   "/src/features/editing.js",
   "/src/features/festival-feed.js",
+  "/src/features/festival-route.js",
   "/src/features/icons.js",
   "/src/features/loading-skeletons.js",
   "/src/features/map.js",

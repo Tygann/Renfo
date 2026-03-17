@@ -52,6 +52,12 @@ import {
   normalizeFestivalCoordinateValue,
 } from "./features/festival-feed.js";
 import {
+  buildFestivalRouteUrl,
+  findFestivalByRouteValue,
+  getFestivalRouteValue,
+  readFestivalRouteValue,
+} from "./features/festival-route.js";
+import {
   formatReviewFieldLabel,
   formatReviewFieldValue,
   formatReviewTimestamp,
@@ -4745,6 +4751,7 @@ async function main() {
   refreshLucideIcons();
   renderFestivalListLoading();
 
+  const initialFestivalRouteValue = readFestivalRouteValue();
   const festivalFeedPromise = loadFestivals();
   const mapKitPromise = waitForMapKit();
   let map = null;
@@ -5029,65 +5036,117 @@ async function main() {
     return {};
   }
 
-  function replaceMobileDetailHistoryFlag(isOpen) {
-    if (typeof window.history?.replaceState !== "function") {
-      detailHistoryEntryActive = isOpen;
-      return;
-    }
+  function buildFestivalHistoryUrl(festival = null) {
+    return buildFestivalRouteUrl(getFestivalRouteValue(festival));
+  }
+
+  function buildFestivalHistoryState(isMobileDetailOpen = false) {
     const nextState = getCurrentHistoryStateObject();
-    if (isOpen) {
+    if (isMobileDetailOpen) {
       nextState[MOBILE_DETAIL_HISTORY_STATE_KEY] = true;
     } else {
       delete nextState[MOBILE_DETAIL_HISTORY_STATE_KEY];
     }
-    window.history.replaceState(nextState, document.title, window.location.href);
-    detailHistoryEntryActive = isOpen;
+    return nextState;
   }
 
-  function pushMobileDetailHistoryEntry() {
-    if (typeof window.history?.pushState !== "function") {
-      detailHistoryEntryActive = true;
+  function replaceFestivalHistoryEntry(festival = null, options = {}) {
+    const { isMobileDetailOpen = false } = options;
+    if (typeof window.history?.replaceState !== "function") {
+      detailHistoryEntryActive = isMobileDetailOpen;
       return;
     }
-    const nextState = getCurrentHistoryStateObject();
-    nextState[MOBILE_DETAIL_HISTORY_STATE_KEY] = true;
-    window.history.pushState(nextState, document.title, window.location.href);
-    detailHistoryEntryActive = true;
+    window.history.replaceState(
+      buildFestivalHistoryState(isMobileDetailOpen),
+      document.title,
+      buildFestivalHistoryUrl(festival),
+    );
+    detailHistoryEntryActive = isMobileDetailOpen;
+  }
+
+  function pushFestivalHistoryEntry(festival = null, options = {}) {
+    const { isMobileDetailOpen = false } = options;
+    if (typeof window.history?.pushState !== "function") {
+      detailHistoryEntryActive = isMobileDetailOpen;
+      return;
+    }
+    window.history.pushState(
+      buildFestivalHistoryState(isMobileDetailOpen),
+      document.title,
+      buildFestivalHistoryUrl(festival),
+    );
+    detailHistoryEntryActive = isMobileDetailOpen;
   }
 
   function syncCurrentMobileDetailHistory() {
     const shouldTrack =
       Boolean(selectedFestival) && isMobileViewport() && !$detailPanel.hidden;
-    if (shouldTrack) {
-      if (isMobileDetailHistoryState()) {
-        detailHistoryEntryActive = true;
+    if (!shouldTrack) {
+      if (detailHistoryEntryActive || isMobileDetailHistoryState()) {
+        replaceFestivalHistoryEntry(selectedFestival, {
+          isMobileDetailOpen: false,
+        });
         return;
       }
-      if (!detailHistoryEntryActive) {
-        pushMobileDetailHistoryEntry();
-        return;
-      }
-      replaceMobileDetailHistoryFlag(true);
+
+      detailHistoryEntryActive = false;
       return;
     }
 
-    if (detailHistoryEntryActive || isMobileDetailHistoryState()) {
-      replaceMobileDetailHistoryFlag(false);
+    if (isMobileDetailHistoryState()) {
+      detailHistoryEntryActive = true;
       return;
     }
 
-    detailHistoryEntryActive = false;
+    replaceFestivalHistoryEntry(selectedFestival, {
+      isMobileDetailOpen: false,
+    });
+  }
+
+  function syncHistoryAfterFestivalSelection(festival, previousFestival = null) {
+    if (!festival) return;
+
+    if (!isMobileViewport()) {
+      replaceFestivalHistoryEntry(festival, {
+        isMobileDetailOpen: false,
+      });
+      return;
+    }
+
+    if (isMobileDetailHistoryState()) {
+      replaceFestivalHistoryEntry(festival, {
+        isMobileDetailOpen: true,
+      });
+      return;
+    }
+
+    if (previousFestival || readFestivalRouteValue()) {
+      replaceFestivalHistoryEntry(festival, {
+        isMobileDetailOpen: false,
+      });
+      return;
+    }
+
+    pushFestivalHistoryEntry(festival, {
+      isMobileDetailOpen: true,
+    });
   }
 
   syncMobileDetailHistory = syncCurrentMobileDetailHistory;
 
   function clearFestivalSelection(options = {}) {
-    const { animate = false } = options;
+    const { animate = false, syncHistory = true } = options;
     clearPendingMapSelection();
     selectedFestivalId = null;
     updateDetailPanel(null, { animate });
     rerender();
-    syncMobileDetailHistory?.();
+    if (syncHistory) {
+      replaceFestivalHistoryEntry(null, {
+        isMobileDetailOpen: false,
+      });
+    } else {
+      detailHistoryEntryActive = isMobileDetailHistoryState();
+    }
 
     if (map && selectedAnnotation) {
       try {
@@ -5171,14 +5230,19 @@ async function main() {
 
   function selectFestival(f, options = {}) {
     if (!f) return;
-    const { zoomToFestival = false, annotation = null } = options;
+    const { zoomToFestival = false, annotation = null, syncHistory = true } = options;
     const ann = annotation ?? byId.get(String(f.id)) ?? null;
+    const previousFestival = selectedFestival;
     clearPendingMapSelection();
 
     selectedFestivalId = f.id;
     updateDetailPanel(f);
     rerender();
-    syncMobileDetailHistory?.();
+    if (syncHistory) {
+      syncHistoryAfterFestivalSelection(f, previousFestival);
+    } else {
+      detailHistoryEntryActive = isMobileDetailHistoryState();
+    }
 
     if (!map) return;
 
@@ -5224,11 +5288,26 @@ async function main() {
   window.addEventListener("popstate", () => {
     const historyHasDetail = isMobileDetailHistoryState();
     detailHistoryEntryActive = historyHasDetail;
+    const routeFestival = findFestivalByRouteValue(
+      allFestivals,
+      readFestivalRouteValue(),
+    );
 
-    if (selectedFestival && !historyHasDetail) {
+    if (routeFestival) {
+      pendingHistoryDetailClose = null;
+      if (String(selectedFestival?.id ?? "") !== String(routeFestival.id)) {
+        selectFestival(routeFestival, {
+          syncHistory: false,
+          zoomToFestival: true,
+        });
+      }
+      return;
+    }
+
+    if (selectedFestival) {
       const animate = pendingHistoryDetailClose?.animate === true;
       pendingHistoryDetailClose = null;
-      clearFestivalSelection({ animate });
+      clearFestivalSelection({ animate, syncHistory: false });
       return;
     }
 
@@ -5315,6 +5394,10 @@ async function main() {
   festivalFeedMetadata = loadedFestivalFeed.metadata;
   syncFeedStatusNotice();
   allFestivals = loadedFestivalFeed.festivals;
+  const initialFestival = findFestivalByRouteValue(
+    allFestivals,
+    initialFestivalRouteValue,
+  );
 
   $detailCloseBtn.addEventListener("click", () => {
     requestCloseSelectedFestival();
@@ -5370,7 +5453,14 @@ async function main() {
   rerender();
   syncOptionsMenuState();
   updateSearchClearVisibility();
-  updateDetailPanel(null);
+  if (initialFestival) {
+    selectFestival(initialFestival, { syncHistory: false });
+    replaceFestivalHistoryEntry(initialFestival, {
+      isMobileDetailOpen: false,
+    });
+  } else {
+    updateDetailPanel(null);
+  }
   syncMobileModeClasses();
   scheduleAuthInitialization();
   syncMapChromeForViewport();
@@ -5460,7 +5550,10 @@ async function main() {
   const initialMapItems =
     visibleAnnotations.length > 0 ? visibleAnnotations : annotations;
   if (selectedFestival) {
-    selectFestival(selectedFestival, { zoomToFestival: true });
+    selectFestival(selectedFestival, {
+      syncHistory: false,
+      zoomToFestival: true,
+    });
   } else if (initialMapItems.length > 0) {
     map.showItems(initialMapItems, {
       animate: false,

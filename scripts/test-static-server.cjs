@@ -32,24 +32,31 @@ function resolveRequestPath(urlPathname) {
   const requestedPath = decoded === "/" ? "/index.html" : decoded;
   const absolutePath = path.resolve(rootDir, `.${requestedPath}`);
   if (!absolutePath.startsWith(rootDir)) {
-    return "";
+    return null;
   }
-  return absolutePath;
+  return {
+    absolutePath,
+    requestedPath,
+  };
+}
+
+function shouldServeSpaShell(requestedPath) {
+  return Boolean(
+    requestedPath &&
+    !requestedPath.startsWith("/api/") &&
+    !path.extname(requestedPath) &&
+    requestedPath !== "/index.html",
+  );
 }
 
 const server = http.createServer((request, response) => {
-  const absolutePath = resolveRequestPath(request.url || "/");
-  if (!absolutePath) {
+  const resolved = resolveRequestPath(request.url || "/");
+  if (!resolved) {
     writeError(response, 403, "Forbidden");
     return;
   }
 
-  fs.stat(absolutePath, (statError, stat) => {
-    if (statError || !stat.isFile()) {
-      writeError(response, 404, "Not found");
-      return;
-    }
-
+  const serveFile = (absolutePath) => {
     const ext = path.extname(absolutePath).toLowerCase();
     response.writeHead(200, {
       "Cache-Control": "no-store",
@@ -65,6 +72,19 @@ const server = http.createServer((request, response) => {
       }
     });
     stream.pipe(response);
+  };
+
+  fs.stat(resolved.absolutePath, (statError, stat) => {
+    if (statError || !stat.isFile()) {
+      if (shouldServeSpaShell(resolved.requestedPath)) {
+        serveFile(path.resolve(rootDir, "./index.html"));
+        return;
+      }
+      writeError(response, 404, "Not found");
+      return;
+    }
+
+    serveFile(resolved.absolutePath);
   });
 });
 

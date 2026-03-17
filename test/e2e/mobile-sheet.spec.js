@@ -9,6 +9,7 @@ test.use({
 const festivalsPayload = [
   {
     id: 1,
+    slug: "wi-mock-festival-one",
     name: "Mock Festival One",
     address: "123 Test Lane",
     city: "Bristol",
@@ -27,6 +28,7 @@ const festivalsPayload = [
   },
   {
     id: 2,
+    slug: "mn-mock-festival-two",
     name: "Mock Festival Two",
     address: "77 Sample Road",
     city: "Anoka",
@@ -239,11 +241,17 @@ async function stubMobileApp(page) {
   });
 }
 
-async function gotoMobileApp(page) {
+async function gotoMobileApp(page, path = "/", options = {}) {
+  const { expectedMode = "list" } = options;
   await stubMobileApp(page);
-  await page.goto("/");
-  await expect(page.locator("#mobileSheetShell")).toHaveAttribute("data-mode", "list");
-  await expect(page.locator('[data-id="1"]')).toBeVisible();
+  await page.goto(path);
+  await expect(page.locator("#mobileSheetShell")).toHaveAttribute(
+    "data-mode",
+    expectedMode,
+  );
+  if (expectedMode === "list") {
+    await expect(page.locator('[data-id="1"]')).toBeVisible();
+  }
 }
 
 async function dragSheet(page, deltaY, options = {}) {
@@ -458,6 +466,34 @@ test("opens detail mode in the shared shell without forcing modal semantics", as
   await expect(page.locator("#map")).not.toHaveAttribute("inert", "");
 });
 
+test("opens a shared festival route on load and clears it when dismissed", async ({
+  page,
+}) => {
+  await gotoMobileApp(page, "/f/wi-mock-festival-one", {
+    expectedMode: "detail",
+  });
+
+  const shell = page.locator("#mobileSheetShell");
+  await expect(shell).toHaveAttribute("data-mode", "detail");
+  await expect(page.locator("#detailTitle")).toHaveText("Mock Festival One");
+  await expect(page).toHaveURL(/\/f\/wi-mock-festival-one$/);
+
+  await page.locator("#detailCloseBtn").click();
+
+  await expect(shell).toHaveAttribute("data-mode", "list");
+  await expect(page.locator("#detailPanel")).toBeHidden();
+  await expect(page).toHaveURL(/\/$/);
+});
+
+test("canonicalizes legacy query festival links to the slug path", async ({ page }) => {
+  await gotoMobileApp(page, "/?festival=wi-mock-festival-one", {
+    expectedMode: "detail",
+  });
+
+  await expect(page.locator("#detailTitle")).toHaveText("Mock Festival One");
+  await expect(page).toHaveURL(/\/f\/wi-mock-festival-one$/);
+});
+
 test("renders static detail rows as non-interactive content", async ({ page }) => {
   await gotoMobileApp(page);
   await page.locator('[data-id="1"]').click();
@@ -576,6 +612,7 @@ test("browser back closes mobile detail before leaving the page", async ({ page 
   await expect(shell).toHaveAttribute("data-snap", "full");
   await page.locator('[data-id="1"]').click();
   await expect(shell).toHaveAttribute("data-mode", "detail");
+  await expect(page).toHaveURL(/\/f\/wi-mock-festival-one$/);
 
   await page.evaluate(() => {
     globalThis.history.back();
@@ -584,4 +621,13 @@ test("browser back closes mobile detail before leaving the page", async ({ page 
   await expect(shell).toHaveAttribute("data-mode", "list");
   await expect(page.locator("#detailPanel")).toBeHidden();
   await expect(page.locator("#listPanel")).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
+
+  await page.evaluate(() => {
+    globalThis.history.forward();
+  });
+
+  await expect(shell).toHaveAttribute("data-mode", "detail");
+  await expect(page.locator("#detailTitle")).toHaveText("Mock Festival One");
+  await expect(page).toHaveURL(/\/f\/wi-mock-festival-one$/);
 });

@@ -159,7 +159,7 @@ function onAuthStateChange(callback) {
 }
 
 function getAuthRedirectUrl() {
-  return `${window.location.origin}${window.location.pathname}`;
+  return `${window.location.origin}${window.location.pathname}${window.location.search}`;
 }
 
 async function signUpWithPassword({ email, password, displayName = "" }) {
