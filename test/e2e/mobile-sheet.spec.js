@@ -1,0 +1,633 @@
+import { expect, test } from "@playwright/test";
+
+test.use({
+  viewport: { width: 412, height: 915 },
+  isMobile: true,
+  hasTouch: true,
+});
+
+const festivalsPayload = [
+  {
+    id: 1,
+    slug: "wi-mock-festival-one",
+    name: "Mock Festival One",
+    address: "123 Test Lane",
+    city: "Bristol",
+    state: "WI",
+    zip: "53104",
+    latitude: 42.5101,
+    longitude: -88.0499,
+    dateBegin: "2026-06-06",
+    dateEnd: "2026-06-07",
+    timeBegin: "10:00",
+    timeEnd: "18:00",
+    description: "A mocked detail sheet for mobile testing.",
+    website: "https://example.com/festival-one",
+    facebook: "mockfestivalone",
+    instagram: "mockfestivalone",
+  },
+  {
+    id: 2,
+    slug: "mn-mock-festival-two",
+    name: "Mock Festival Two",
+    address: "77 Sample Road",
+    city: "Anoka",
+    state: "MN",
+    zip: "55303",
+    latitude: 45.1977,
+    longitude: -93.3872,
+    dateBegin: "2026-09-11",
+    dateEnd: "2026-09-13",
+    timeBegin: "09:00",
+    timeEnd: "17:00",
+    description: "A second mocked festival for list rendering.",
+    website: "https://example.com/festival-two",
+  },
+];
+
+const weatherPayload = {
+  forecastDaily: {
+    metadata: { units: "f" },
+    days: [
+      {
+        forecastStart: "2026-03-16",
+        temperatureMax: 66,
+        temperatureMin: 49,
+        conditionCode: "Clear",
+      },
+    ],
+  },
+};
+
+const lucideStubScript = `
+  window.lucide = {
+    createIcons() {},
+  };
+`;
+
+const mapkitStubScript = `
+  (() => {
+    const listenerStore = new WeakMap();
+
+    class Padding {
+      constructor(top, right, bottom, left) {
+        this.top = top;
+        this.right = right;
+        this.bottom = bottom;
+        this.left = left;
+      }
+    }
+
+    class Coordinate {
+      constructor(latitude, longitude) {
+        this.latitude = latitude;
+        this.longitude = longitude;
+      }
+    }
+
+    class CoordinateSpan {
+      constructor(latitudeDelta, longitudeDelta) {
+        this.latitudeDelta = latitudeDelta;
+        this.longitudeDelta = longitudeDelta;
+      }
+    }
+
+    class CoordinateRegion {
+      constructor(center, span) {
+        this.center = center;
+        this.span = span;
+      }
+    }
+
+    class MarkerAnnotation {
+      constructor(coordinate, options = {}) {
+        this.coordinate = coordinate;
+        Object.assign(this, options);
+      }
+    }
+
+    class MockMap {
+      constructor(elementId, options = {}) {
+        this.element = document.getElementById(elementId);
+        this.region = {
+          center: { latitude: 39.5, longitude: -98.35 },
+          span: { latitudeDelta: 5, longitudeDelta: 5 },
+        };
+        this.mapType = "standard";
+        this.showsMapTypeControl = false;
+        this.showsUserLocationControl = false;
+        this.tracksUserLocation = false;
+        this.showsUserLocation = false;
+        Object.assign(this, options);
+        listenerStore.set(this, new globalThis.Map());
+        globalThis.__mockMapInstances = globalThis.__mockMapInstances || [];
+        globalThis.__mockMapInstances.push(this);
+      }
+
+      addEventListener(type, handler) {
+        const listeners = listenerStore.get(this);
+        if (!listeners.has(type)) {
+          listeners.set(type, []);
+        }
+        listeners.get(type).push(handler);
+      }
+
+      addAnnotations() {}
+
+      removeAnnotations() {}
+
+      deselectAnnotation() {}
+
+      showItems(items, options = {}) {
+        this.lastShowItems = {
+          count: Array.isArray(items) ? items.length : 0,
+          padding: options.padding || null,
+        };
+        const firstItem = Array.isArray(items) ? items[0] : null;
+        if (firstItem && firstItem.coordinate) {
+          this.region = {
+            center: {
+              latitude: firstItem.coordinate.latitude,
+              longitude: firstItem.coordinate.longitude,
+            },
+            span: {
+              latitudeDelta: 0.2,
+              longitudeDelta: 0.2,
+            },
+          };
+        }
+      }
+
+      setCenterAnimated(center) {
+        this.region = {
+          ...this.region,
+          center,
+        };
+      }
+
+      setRegionAnimated(region) {
+        this.region = region;
+      }
+    }
+
+    window.mapkit = {
+      loadedLibraries: ["map", "full-map"],
+      FeatureVisibility: { Visible: "visible" },
+      Padding,
+      Coordinate,
+      CoordinateSpan,
+      CoordinateRegion,
+      MarkerAnnotation,
+      Map: MockMap,
+    };
+
+    window.__mapKitReady = true;
+    window.initMapKit?.();
+  })();
+`;
+
+async function stubMobileApp(page) {
+  await page.addInitScript(() => {
+    try {
+      Object.defineProperty(globalThis.Navigator.prototype, "serviceWorker", {
+        configurable: true,
+        get() {
+          return {
+            register: async () => ({ scope: "/" }),
+          };
+        },
+      });
+    } catch (_) {}
+  });
+
+  await page.route("https://cdn.apple-mapkit.com/**", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/javascript",
+      body: mapkitStubScript,
+    });
+  });
+
+  await page.route(
+    "https://unpkg.com/lucide@latest/dist/umd/lucide.min.js",
+    async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/javascript",
+        body: lucideStubScript,
+      });
+    },
+  );
+
+  await page.route("**/api/festivals", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      headers: {
+        "Cache-Control": "no-store",
+        "Last-Modified": "Mon, 16 Mar 2026 12:00:00 GMT",
+        "X-Renfo-Data-State": "live",
+      },
+      body: JSON.stringify(festivalsPayload),
+    });
+  });
+
+  await page.route("**/api/weather**", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(weatherPayload),
+    });
+  });
+}
+
+async function gotoMobileApp(page, path = "/", options = {}) {
+  const { expectedMode = "list" } = options;
+  await stubMobileApp(page);
+  await page.goto(path);
+  await expect(page.locator("#mobileSheetShell")).toHaveAttribute(
+    "data-mode",
+    expectedMode,
+  );
+  if (expectedMode === "list") {
+    await expect(page.locator('[data-id="1"]')).toBeVisible();
+  }
+}
+
+async function dragSheet(page, deltaY, options = {}) {
+  const { steps = 12 } = options;
+  const header = page.locator("#listHeader");
+  const box = await header.boundingBox();
+  if (!box) throw new Error("List header is not visible.");
+  const startX = box.x + box.width / 2;
+  const startY = box.y + Math.min(40, box.height / 2);
+  await page.mouse.move(startX, startY);
+  await page.mouse.down();
+  await page.mouse.move(startX, startY + deltaY, { steps });
+  await page.mouse.up();
+}
+
+async function dragDetailSheet(page, deltaY) {
+  const header = page.locator("#detailHeader");
+  const box = await header.boundingBox();
+  if (!box) throw new Error("Detail header is not visible.");
+  const startX = box.x + box.width / 2;
+  const startY = box.y + Math.min(40, box.height / 2);
+  await page.mouse.move(startX, startY);
+  await page.mouse.down();
+  await page.mouse.move(startX, startY + deltaY, { steps: 12 });
+  await page.mouse.up();
+}
+
+async function getShellStyleMetrics(page) {
+  return page.locator("#mobileSheetShell").evaluate((element) => {
+    const styles = globalThis.getComputedStyle(element);
+    const rect = element.getBoundingClientRect();
+    return {
+      left: Number.parseFloat(styles.left || "0") || 0,
+      right: Number.parseFloat(styles.right || "0") || 0,
+      bottom: Number.parseFloat(styles.bottom || "0") || 0,
+      renderedBottomGap: Math.max(0, globalThis.innerHeight - rect.bottom),
+      borderBottomLeftRadius:
+        Number.parseFloat(styles.borderBottomLeftRadius || "0") || 0,
+      borderBottomRightRadius:
+        Number.parseFloat(styles.borderBottomRightRadius || "0") || 0,
+    };
+  });
+}
+
+async function getVerticalBounds(page, selector) {
+  return page.locator(selector).evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    return {
+      top: rect.top,
+      bottom: rect.bottom,
+      height: rect.height,
+    };
+  });
+}
+
+async function getRowStyles(page, selector) {
+  return page.locator(selector).evaluateAll((elements) =>
+    elements.map((element) => {
+      const styles = globalThis.getComputedStyle(element);
+      return {
+        backgroundColor: styles.backgroundColor,
+        cursor: styles.cursor,
+      };
+    }),
+  );
+}
+
+async function getButtonStyle(page, selector) {
+  return page.locator(selector).evaluate((element) => {
+    const styles = globalThis.getComputedStyle(element);
+    return {
+      backgroundColor: styles.backgroundColor,
+      backdropFilter: styles.backdropFilter,
+    };
+  });
+}
+
+test("keeps the same floating width at peek and mid before expanding at full", async ({
+  page,
+}) => {
+  await gotoMobileApp(page);
+
+  const shell = page.locator("#mobileSheetShell");
+  await expect(shell).toHaveAttribute("data-snap", "peek");
+  await expect(shell).toHaveAttribute("data-lock", "none");
+  const floatingMetrics = await getShellStyleMetrics(page);
+  expect(floatingMetrics.left).toBeGreaterThan(0);
+  expect(floatingMetrics.right).toBeGreaterThan(0);
+  expect(floatingMetrics.bottom).toBeGreaterThan(4);
+  expect(floatingMetrics.renderedBottomGap).toBeGreaterThan(4);
+  expect(floatingMetrics.borderBottomLeftRadius).toBeGreaterThan(0);
+  expect(floatingMetrics.borderBottomRightRadius).toBeGreaterThan(0);
+
+  await page.locator('[data-id="1"]').dispatchEvent("click");
+  await expect(shell).toHaveAttribute("data-mode", "detail");
+  await expect(shell).toHaveAttribute("data-snap", "mid");
+  await page.waitForTimeout(350);
+  const midMetrics = await getShellStyleMetrics(page);
+  expect(Math.abs(midMetrics.left - floatingMetrics.left)).toBeLessThanOrEqual(1);
+  expect(Math.abs(midMetrics.right - floatingMetrics.right)).toBeLessThanOrEqual(1);
+  expect(Math.abs(midMetrics.bottom - floatingMetrics.bottom)).toBeLessThanOrEqual(1);
+  expect(
+    Math.abs(midMetrics.renderedBottomGap - floatingMetrics.renderedBottomGap),
+  ).toBeLessThanOrEqual(1);
+  expect(
+    Math.abs(midMetrics.borderBottomLeftRadius - floatingMetrics.borderBottomLeftRadius),
+  ).toBeLessThanOrEqual(1);
+  expect(
+    Math.abs(
+      midMetrics.borderBottomRightRadius - floatingMetrics.borderBottomRightRadius,
+    ),
+  ).toBeLessThanOrEqual(1);
+
+  await dragDetailSheet(page, -280);
+  await expect(shell).toHaveAttribute("data-snap", "full");
+  await page.waitForTimeout(350);
+  const expandedMetrics = await getShellStyleMetrics(page);
+  expect(expandedMetrics.left).toBeLessThanOrEqual(1);
+  expect(expandedMetrics.right).toBeLessThanOrEqual(1);
+  expect(expandedMetrics.bottom).toBeLessThanOrEqual(1);
+  expect(expandedMetrics.renderedBottomGap).toBeLessThanOrEqual(1);
+  expect(expandedMetrics.borderBottomLeftRadius).toBeLessThan(
+    floatingMetrics.borderBottomLeftRadius,
+  );
+  expect(expandedMetrics.borderBottomRightRadius).toBeLessThan(
+    floatingMetrics.borderBottomRightRadius,
+  );
+
+  await page.locator("#detailCloseBtn").click();
+  await expect(shell).toHaveAttribute("data-mode", "list");
+  await expect(shell).toHaveAttribute("data-snap", "peek");
+});
+
+test("allows the mobile options menu to escape the sheet at peek", async ({ page }) => {
+  await gotoMobileApp(page);
+
+  const optionsMenu = page.locator("#optionsMenu");
+
+  await page.locator("#optionsBtn").click();
+  await expect(optionsMenu).toBeVisible();
+
+  const [shellBounds, menuBounds] = await Promise.all([
+    getVerticalBounds(page, "#mobileSheetShell"),
+    getVerticalBounds(page, "#optionsMenu"),
+  ]);
+
+  expect(menuBounds.height).toBeGreaterThan(0);
+  expect(menuBounds.top).toBeLessThan(shellBounds.top);
+  expect(menuBounds.bottom).toBeGreaterThan(shellBounds.top);
+});
+
+test("hides native map compass and zoom controls on mobile", async ({ page }) => {
+  await gotoMobileApp(page);
+
+  await expect
+    .poll(async () =>
+      page.evaluate(() => {
+        const map = globalThis.__mockMapInstances?.[0];
+        return {
+          showsCompass: map?.showsCompass ?? null,
+          showsZoomControl: map?.showsZoomControl ?? null,
+        };
+      }),
+    )
+    .toEqual({
+      showsCompass: false,
+      showsZoomControl: false,
+    });
+});
+
+test("locks full while search is focused and restores the prior snap on blur", async ({
+  page,
+}) => {
+  await gotoMobileApp(page);
+
+  const shell = page.locator("#mobileSheetShell");
+  const search = page.locator("#search");
+
+  await expect(shell).toHaveAttribute("data-snap", "peek");
+  await search.focus();
+  await expect(shell).toHaveAttribute("data-lock", "search");
+  await expect(shell).toHaveAttribute("data-snap", "full");
+
+  await search.blur();
+  await expect(shell).toHaveAttribute("data-lock", "none");
+  await expect(shell).toHaveAttribute("data-snap", "peek");
+});
+
+test("opens detail mode in the shared shell without forcing modal semantics", async ({
+  page,
+}) => {
+  await gotoMobileApp(page);
+
+  const shell = page.locator("#mobileSheetShell");
+  await dragSheet(page, -420);
+  await expect(shell).toHaveAttribute("data-snap", "full");
+  await page.locator('[data-id="1"]').dispatchEvent("click");
+
+  await expect(shell).toHaveAttribute("data-mode", "detail");
+  await expect(shell).toHaveAttribute("data-snap", "full");
+  await expect(page.locator("#detailPanel")).toBeVisible();
+  await expect(page.locator("#listPanel")).toBeHidden();
+  await expect(page.locator("#map")).not.toHaveAttribute("inert", "");
+  await expect(page.locator("#detailPanel")).not.toHaveAttribute("role", "dialog");
+  await expect(page.locator("#detailTitle")).toHaveText("Mock Festival One");
+
+  await page.locator("#detailCloseBtn").click();
+
+  await expect(shell).toHaveAttribute("data-mode", "list");
+  await expect(page.locator("#detailPanel")).toBeHidden();
+  await expect(page.locator("#listPanel")).toBeVisible();
+  await expect(page.locator("#map")).not.toHaveAttribute("inert", "");
+});
+
+test("opens a shared festival route on load and clears it when dismissed", async ({
+  page,
+}) => {
+  await gotoMobileApp(page, "/f/wi-mock-festival-one", {
+    expectedMode: "detail",
+  });
+
+  const shell = page.locator("#mobileSheetShell");
+  await expect(shell).toHaveAttribute("data-mode", "detail");
+  await expect(page.locator("#detailTitle")).toHaveText("Mock Festival One");
+  await expect(page).toHaveURL(/\/f\/wi-mock-festival-one$/);
+
+  await page.locator("#detailCloseBtn").click();
+
+  await expect(shell).toHaveAttribute("data-mode", "list");
+  await expect(page.locator("#detailPanel")).toBeHidden();
+  await expect(page).toHaveURL(/\/$/);
+});
+
+test("canonicalizes legacy query festival links to the slug path", async ({ page }) => {
+  await gotoMobileApp(page, "/?festival=wi-mock-festival-one", {
+    expectedMode: "detail",
+  });
+
+  await expect(page.locator("#detailTitle")).toHaveText("Mock Festival One");
+  await expect(page).toHaveURL(/\/f\/wi-mock-festival-one$/);
+});
+
+test("renders static detail rows as non-interactive content", async ({ page }) => {
+  await gotoMobileApp(page);
+  await page.locator('[data-id="1"]').click();
+
+  const detailInfoRows = page.locator("#detailInfoCard .detailInfoRow");
+  const weatherRows = page.locator("#detailWeatherRows .detailWeatherRow");
+  await expect(detailInfoRows).toHaveCount(2);
+  await expect(detailInfoRows.first()).toBeVisible();
+  await expect(weatherRows).toHaveCount(1);
+  await expect(weatherRows.first()).toBeVisible();
+
+  await page.mouse.move(1, 1);
+  const beforeHover = await getRowStyles(page, "#detailInfoCard .detailInfoRow");
+  expect(beforeHover).toEqual([
+    { backgroundColor: "rgba(0, 0, 0, 0)", cursor: "default" },
+    { backgroundColor: "rgba(0, 0, 0, 0)", cursor: "default" },
+  ]);
+
+  await detailInfoRows.first().hover();
+  const afterHover = await getRowStyles(page, "#detailInfoCard .detailInfoRow");
+  expect(afterHover).toEqual(beforeHover);
+
+  const weatherBeforeHover = await getRowStyles(
+    page,
+    "#detailWeatherRows .detailWeatherRow",
+  );
+  expect(weatherBeforeHover).toEqual([
+    { backgroundColor: "rgba(0, 0, 0, 0)", cursor: "default" },
+  ]);
+
+  await weatherRows.first().hover();
+  const weatherAfterHover = await getRowStyles(
+    page,
+    "#detailWeatherRows .detailWeatherRow",
+  );
+  expect(weatherAfterHover).toEqual(weatherBeforeHover);
+});
+
+test("matches detail action and social button surfaces to the header controls", async ({
+  page,
+}) => {
+  await gotoMobileApp(page);
+  await page.locator('[data-id="1"]').click();
+
+  await expect(page.locator(".detailSocialBtn")).toHaveCount(2);
+
+  const [closeStyle, actionStyle, socialStyle] = await Promise.all([
+    getButtonStyle(page, "#detailCloseBtn"),
+    getButtonStyle(page, "#detailActionDirections"),
+    getButtonStyle(page, "#detailSocials .detailSocialBtn:first-child"),
+  ]);
+
+  expect(actionStyle).toEqual(closeStyle);
+  expect(socialStyle).toEqual(closeStyle);
+});
+
+test("drags the detail sheet between full and mid, then dismisses it downward", async ({
+  page,
+}) => {
+  await gotoMobileApp(page);
+
+  const shell = page.locator("#mobileSheetShell");
+  await dragSheet(page, -420);
+  await expect(shell).toHaveAttribute("data-snap", "full");
+  await page.locator('[data-id="1"]').dispatchEvent("click");
+
+  await expect(shell).toHaveAttribute("data-mode", "detail");
+  await expect(shell).toHaveAttribute("data-snap", "full");
+
+  await dragDetailSheet(page, 280);
+  await expect(shell).toHaveAttribute("data-snap", "mid");
+  await page.waitForTimeout(350);
+
+  await dragDetailSheet(page, -280);
+  await expect(shell).toHaveAttribute("data-snap", "full");
+  await page.waitForTimeout(350);
+
+  await dragDetailSheet(page, 280);
+  await expect(shell).toHaveAttribute("data-snap", "mid");
+  await page.waitForTimeout(350);
+
+  await dragDetailSheet(page, 260);
+  await expect(shell).toHaveAttribute("data-mode", "list");
+  await expect(page.locator("#detailPanel")).toBeHidden();
+  await expect(page.locator("#listPanel")).toBeVisible();
+});
+
+test("reopens detail at the shared height band instead of stale detail height", async ({
+  page,
+}) => {
+  await gotoMobileApp(page);
+
+  const shell = page.locator("#mobileSheetShell");
+  await page.locator('[data-id="1"]').dispatchEvent("click");
+  await expect(shell).toHaveAttribute("data-mode", "detail");
+  await expect(shell).toHaveAttribute("data-snap", "mid");
+
+  await dragDetailSheet(page, -280);
+  await expect(shell).toHaveAttribute("data-snap", "full");
+  await page.waitForTimeout(350);
+
+  await page.locator("#detailCloseBtn").click();
+  await expect(shell).toHaveAttribute("data-mode", "list");
+  await expect(shell).toHaveAttribute("data-snap", "peek");
+
+  await page.locator('[data-id="1"]').dispatchEvent("click");
+  await expect(shell).toHaveAttribute("data-mode", "detail");
+  await expect(shell).toHaveAttribute("data-snap", "mid");
+});
+
+test("browser back closes mobile detail before leaving the page", async ({ page }) => {
+  await gotoMobileApp(page);
+
+  const shell = page.locator("#mobileSheetShell");
+  await dragSheet(page, -420);
+  await expect(shell).toHaveAttribute("data-snap", "full");
+  await page.locator('[data-id="1"]').click();
+  await expect(shell).toHaveAttribute("data-mode", "detail");
+  await expect(page).toHaveURL(/\/f\/wi-mock-festival-one$/);
+
+  await page.evaluate(() => {
+    globalThis.history.back();
+  });
+
+  await expect(shell).toHaveAttribute("data-mode", "list");
+  await expect(page.locator("#detailPanel")).toBeHidden();
+  await expect(page.locator("#listPanel")).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
+
+  await page.evaluate(() => {
+    globalThis.history.forward();
+  });
+
+  await expect(shell).toHaveAttribute("data-mode", "detail");
+  await expect(page.locator("#detailTitle")).toHaveText("Mock Festival One");
+  await expect(page).toHaveURL(/\/f\/wi-mock-festival-one$/);
+});

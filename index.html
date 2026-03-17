@@ -1,0 +1,1631 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f1f1f1" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#343434" />
+    <meta name="apple-itunes-app" content="app-id=6502414968" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Renfo" />
+    <meta
+      name="description"
+      content="Renfo is your Renaissance Festival companion with a searchable festival map, event details, and weather at a glance."
+    />
+    <link rel="canonical" href="https://www.renfo.app/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Renfo" />
+    <meta property="og:title" content="Renfo - Renaissance Festival Companion" />
+    <meta
+      property="og:description"
+      content="Explore Renaissance Festivals with Renfo: searchable locations, festival details, and forecast info in one place."
+    />
+    <meta property="og:url" content="https://www.renfo.app/" />
+    <meta
+      property="og:image"
+      content="https://www.renfo.app/assets/images/renfo-banner.png"
+    />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="Renfo banner with map and Renaissance Festival listings"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Renfo - Renaissance Festival Companion" />
+    <meta
+      name="twitter:description"
+      content="Explore Renaissance Festivals with Renfo: searchable locations, festival details, and forecast info in one place."
+    />
+    <meta
+      name="twitter:image"
+      content="https://www.renfo.app/assets/images/renfo-banner.png"
+    />
+    <meta
+      name="twitter:image:alt"
+      content="Renfo banner with map and Renaissance Festival listings"
+    />
+    <title>Renfo - Renaissance Festival Map</title>
+
+    <!-- Favicon -->
+    <link rel="icon" href="/assets/images/favicon.ico" sizes="any" />
+    <link rel="icon" href="/assets/images/renfo-app-icon.png" type="image/png" />
+    <link rel="apple-touch-icon" href="/assets/images/renfo-app-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+
+    <link rel="stylesheet" href="/styles.css" />
+    <!-- MapKit JS -->
+    <script src="/config.js"></script>
+    <script>
+      window.__mapKitReady = false;
+      window.initMapKit = function initMapKit() {
+        window.__mapKitReady = true;
+      };
+    </script>
+    <script
+      src="https://cdn.apple-mapkit.com/mk/5.x.x/mapkit.core.js"
+      crossorigin
+      defer
+      data-callback="initMapKit"
+      data-libraries="full-map,annotations,user-location,services,look-around"
+      data-token=""
+    ></script>
+    <script>
+      // Inject token at runtime
+      document.currentScript.previousElementSibling.setAttribute(
+        "data-token",
+        window.RENFO_CONFIG.MAPKIT_TOKEN,
+      );
+    </script>
+    <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js" defer></script>
+  </head>
+
+  <body>
+    <button id="expandPill" type="button" aria-label="Expand list panel">
+      <span class="icon" aria-hidden="true">
+        <i data-lucide="panel-left-open"></i>
+      </span>
+    </button>
+
+    <div id="mobileSheetHost">
+      <div id="mobileSheetShell" class="glassOutline">
+        <div id="listPanel" class="glassOutline">
+          <div id="listHeader">
+            <div id="listGrabber" aria-hidden="true"></div>
+            <div id="brandRow">
+              <div id="brandLeft">
+                <img
+                  id="brandLogo"
+                  src="/assets/images/renfo-logo.png"
+                  alt=""
+                  aria-hidden="true"
+                />
+
+                <div id="brandTitle">
+                  <h1>Renfo</h1>
+                </div>
+              </div>
+
+              <div id="headerActions">
+                <button
+                  id="optionsBtn"
+                  type="button"
+                  class="toolbarButton toolbarButton--icon"
+                  aria-label="Display grouping and sorting options"
+                  title="Options"
+                >
+                  <span class="icon" aria-hidden="true">
+                    <i data-lucide="more-horizontal"></i>
+                  </span>
+                </button>
+
+                <button
+                  id="accountOpenBtn"
+                  type="button"
+                  class="toolbarButton toolbarButton--icon"
+                  aria-label="Open settings"
+                  title="Settings"
+                >
+                  <span
+                    class="settingsProfileAvatar settingsProfileAvatar--button"
+                    data-avatar-host="account"
+                    aria-hidden="true"
+                  >
+                    <span class="avatarInitial" hidden></span>
+                    <i class="avatarIcon" data-lucide="user-round"></i>
+                  </span>
+                </button>
+
+                <button
+                  id="collapseBtn"
+                  class="toolbarButton toolbarButton--icon"
+                  aria-label="Collapse list panel"
+                  title="Collapse"
+                >
+                  <span class="icon" aria-hidden="true">
+                    <i data-lucide="panel-left-close"></i>
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            <div id="optionsMenu" class="glassOutline" hidden>
+              <button
+                id="groupMenuRow"
+                class="optionsRow"
+                type="button"
+                aria-label="Group by setting"
+                aria-expanded="false"
+              >
+                <span class="optionsIcon" aria-hidden="true">
+                  <i data-lucide="layout-list"></i>
+                </span>
+                <span class="optionsText">
+                  <p class="optionsTitle">Group By</p>
+                  <p id="groupSummary" class="optionsValue">None</p>
+                </span>
+                <span class="optionsChevron" aria-hidden="true">
+                  <i data-lucide="chevron-right"></i>
+                </span>
+              </button>
+              <div id="groupChoices" class="optionsChoices" hidden>
+                <button
+                  type="button"
+                  class="optionChoice"
+                  data-select="group"
+                  data-value="none"
+                >
+                  None
+                </button>
+                <button
+                  type="button"
+                  class="optionChoice"
+                  data-select="group"
+                  data-value="state"
+                >
+                  State
+                </button>
+                <button
+                  type="button"
+                  class="optionChoice"
+                  data-select="group"
+                  data-value="status"
+                >
+                  Status
+                </button>
+              </div>
+
+              <button
+                id="sortMenuRow"
+                class="optionsRow"
+                type="button"
+                aria-label="Sort by setting"
+                aria-expanded="false"
+              >
+                <span class="optionsIcon" aria-hidden="true">
+                  <i data-lucide="arrow-up-down"></i>
+                </span>
+                <span class="optionsText">
+                  <p class="optionsTitle">Sort By</p>
+                  <p id="sortSummary" class="optionsValue">Name</p>
+                </span>
+                <span class="optionsChevron" aria-hidden="true">
+                  <i data-lucide="chevron-right"></i>
+                </span>
+              </button>
+              <div id="sortChoices" class="optionsChoices" hidden>
+                <button
+                  type="button"
+                  class="optionChoice"
+                  data-select="sort"
+                  data-value="name"
+                >
+                  Name
+                </button>
+                <button
+                  type="button"
+                  class="optionChoice"
+                  data-select="sort"
+                  data-value="startDate"
+                >
+                  Start Date
+                </button>
+              </div>
+
+              <div class="optionsChoices">
+                <button
+                  id="daysUntilToggleRow"
+                  class="optionsRow"
+                  type="button"
+                  aria-label="Toggle status badges"
+                >
+                  <span id="daysUntilToggleIcon" class="optionsIcon" aria-hidden="true">
+                    <i data-lucide="badge-info"></i>
+                  </span>
+                  <span class="optionsText">
+                    <p id="daysUntilToggleTitle" class="optionsTitle">
+                      Hide Status Badges
+                    </p>
+                  </span>
+                </button>
+                <button
+                  id="discontinuedToggleRow"
+                  class="optionsRow"
+                  type="button"
+                  aria-label="Toggle discontinued festivals"
+                >
+                  <span
+                    id="discontinuedToggleIcon"
+                    class="optionsIcon"
+                    aria-hidden="true"
+                  >
+                    <i data-lucide="circle-off"></i>
+                  </span>
+                  <span class="optionsText">
+                    <p id="discontinuedToggleTitle" class="optionsTitle">
+                      Hide Discontinued
+                    </p>
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            <div id="searchWrap">
+              <span id="searchIcon" aria-hidden="true">
+                <i data-lucide="search"></i>
+              </span>
+              <input id="search" type="search" placeholder="Search" autocomplete="off" />
+              <button
+                id="searchClearBtn"
+                type="button"
+                aria-label="Clear search"
+                title="Clear search"
+                hidden
+              >
+                <i data-lucide="x" aria-hidden="true"></i>
+              </button>
+            </div>
+
+            <div id="controlsRow" hidden>
+              <div class="selectWrap">
+                <div class="label">Group</div>
+                <select id="groupSelect">
+                  <option value="none" selected>None</option>
+                  <option value="state">State</option>
+                  <option value="status">Status</option>
+                </select>
+              </div>
+
+              <div class="selectWrap">
+                <div class="label">Sort</div>
+                <select id="sortSelect">
+                  <option value="name" selected>Name</option>
+                  <option value="startDate">Start Date</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div id="list"></div>
+        </div>
+
+        <div id="detailPanel" class="glassOutline" hidden>
+          <div id="detailHeader">
+            <div id="detailGrabber" aria-hidden="true"></div>
+            <button
+              id="detailEditCancelBtn"
+              type="button"
+              class="toolbarButton toolbarButton--text toolbarButton--compact"
+              hidden
+            >
+              Cancel
+            </button>
+            <img
+              id="detailHeaderLogo"
+              src="/assets/images/renfo-logo.png"
+              alt=""
+              aria-hidden="true"
+            />
+            <p id="detailHeaderTitle" aria-hidden="true"></p>
+            <p id="detailHeaderEditTitle" hidden>Edit Festival</p>
+            <div id="detailHeaderActions">
+              <button
+                id="detailMoreBtn"
+                type="button"
+                class="toolbarButton toolbarButton--icon"
+                aria-label="Open festival actions"
+                title="Festival actions"
+              >
+                <span class="icon" aria-hidden="true">
+                  <i data-lucide="ellipsis"></i>
+                </span>
+              </button>
+              <button
+                id="detailCloseBtn"
+                type="button"
+                class="toolbarButton toolbarButton--icon"
+                aria-label="Close festival details"
+                title="Close details"
+              >
+                <span class="icon" aria-hidden="true">
+                  <i data-lucide="x"></i>
+                </span>
+              </button>
+            </div>
+            <div id="detailOptionsMenu" class="glassOutline" hidden>
+              <button
+                id="detailAppleOpenBtn"
+                type="button"
+                class="optionsRow detailAppleOpenBtn"
+                aria-label="Open in Apple Maps"
+                hidden
+              >
+                <span class="optionsIcon" aria-hidden="true">
+                  <i data-lucide="map-pinned"></i>
+                </span>
+                <span class="optionsText">
+                  <p class="optionsTitle">Open in Apple Maps</p>
+                </span>
+              </button>
+              <button
+                id="detailOptionsEditBtn"
+                type="button"
+                class="optionsRow"
+                aria-label="Edit festival"
+              >
+                <span class="optionsIcon" aria-hidden="true">
+                  <i data-lucide="square-pen"></i>
+                </span>
+                <span class="optionsText">
+                  <p class="optionsTitle">Edit Festival</p>
+                </span>
+              </button>
+            </div>
+          </div>
+          <div id="detailBody">
+            <div id="detailContentView">
+              <section id="detailHero">
+                <div id="detailHeroLogoWrap">
+                  <img
+                    id="detailHeroLogo"
+                    src="/assets/images/renfo-logo.png"
+                    alt=""
+                    aria-hidden="true"
+                  />
+                </div>
+                <p id="detailTitle"></p>
+              </section>
+
+              <section id="detailActions">
+                <a
+                  id="detailActionDirections"
+                  class="detailAction"
+                  href="#"
+                  aria-label="Get directions"
+                >
+                  <span class="detailActionIcon" aria-hidden="true">
+                    <i data-lucide="navigation"></i>
+                  </span>
+                  <span class="detailActionLabel">Directions</span>
+                </a>
+                <a
+                  id="detailActionCall"
+                  class="detailAction"
+                  href="#"
+                  aria-label="Call festival"
+                >
+                  <span class="detailActionIcon" aria-hidden="true">
+                    <i data-lucide="phone"></i>
+                  </span>
+                  <span class="detailActionLabel">Call</span>
+                </a>
+                <a
+                  id="detailActionEmail"
+                  class="detailAction"
+                  href="#"
+                  aria-label="Email festival"
+                >
+                  <span class="detailActionIcon" aria-hidden="true">
+                    <i data-lucide="mail"></i>
+                  </span>
+                  <span class="detailActionLabel">Email</span>
+                </a>
+                <a
+                  id="detailActionWebsite"
+                  class="detailAction"
+                  href="#"
+                  aria-label="Open website"
+                >
+                  <span class="detailActionIcon" aria-hidden="true">
+                    <i data-lucide="globe"></i>
+                  </span>
+                  <span class="detailActionLabel">Website</span>
+                </a>
+              </section>
+
+              <section id="detailMetaRow" class="panelSurface detailCard">
+                <div id="detailMetaStatusItem" class="detailMetaItem">
+                  <p class="detailMetaLabel">Status</p>
+                  <p id="detailMetaStatusValue" class="detailMetaValue"></p>
+                </div>
+                <div id="detailMetaAttendanceItem" class="detailMetaItem">
+                  <p class="detailMetaLabel">Attendance</p>
+                  <p id="detailMetaAttendanceValue" class="detailMetaValue"></p>
+                </div>
+                <div id="detailMetaEstablishedItem" class="detailMetaItem">
+                  <p class="detailMetaLabel">Established</p>
+                  <p id="detailMetaEstablishedValue" class="detailMetaValue"></p>
+                </div>
+                <div id="detailMetaDistanceItem" class="detailMetaItem" hidden>
+                  <p class="detailMetaLabel">Distance</p>
+                  <p id="detailMetaDistanceValue" class="detailMetaValue"></p>
+                </div>
+              </section>
+
+              <section id="detailInfoCard" class="panelSurface detailCard sectionList">
+                <div class="detailInfoRow panelRow sectionRow">
+                  <span
+                    class="detailInfoKey panelRowIcon sectionRowIcon"
+                    aria-hidden="true"
+                    title="Dates"
+                  >
+                    <i data-lucide="calendar-days"></i>
+                  </span>
+                  <span
+                    id="detailDateValue"
+                    class="detailInfoValue sectionRowTitle"
+                  ></span>
+                </div>
+                <div class="detailInfoRow panelRow sectionRow">
+                  <span
+                    class="detailInfoKey panelRowIcon sectionRowIcon"
+                    aria-hidden="true"
+                    title="Hours"
+                  >
+                    <i data-lucide="clock-3"></i>
+                  </span>
+                  <span
+                    id="detailTimeValue"
+                    class="detailInfoValue sectionRowTitle"
+                  ></span>
+                </div>
+              </section>
+
+              <div id="detailWeatherCard" hidden>
+                <section class="panelSurface detailCard detailWeatherPanel sectionList">
+                  <p id="detailWeatherStatus"></p>
+                  <div id="detailWeatherRows"></div>
+                </section>
+              </div>
+
+              <div id="detailAddressCard">
+                <section class="panelSurface detailCard detailAddressPanel sectionList">
+                  <a
+                    id="detailAddressOpenBtn"
+                    class="detailAddressRow panelRow panelRow--interactive sectionRow sectionRowMultiline"
+                    href="#"
+                    aria-label="Open address in maps"
+                    title="Open in maps"
+                  >
+                    <span class="detailAddressText panelRowCopy sectionRowBody">
+                      <span
+                        id="detailAddressLine1"
+                        class="detailAddressLine sectionRowTitle"
+                      ></span>
+                      <span
+                        id="detailAddressLine2"
+                        class="detailAddressLine sectionRowMeta"
+                      ></span>
+                      <span
+                        id="detailAddressLine3"
+                        class="detailAddressLine sectionRowMeta"
+                      ></span>
+                    </span>
+                    <span
+                      class="detailAddressChevron panelRowTrailing sectionRowTrailing"
+                      aria-hidden="true"
+                    >
+                      <span class="icon">
+                        <i data-lucide="corner-up-right"></i>
+                      </span>
+                    </span>
+                  </a>
+                </section>
+              </div>
+
+              <div id="detailResourcesCard" hidden>
+                <p class="panelSectionTitle sectionHeader detailSectionHeader">
+                  Resources
+                </p>
+                <section class="panelSurface detailCard detailResourcesPanel sectionList">
+                  <div id="detailResources"></div>
+                </section>
+              </div>
+
+              <div id="detailLookAroundCard" hidden>
+                <section class="panelSurface detailCard detailLookAroundPanel">
+                  <div id="detailLookAroundViewport"></div>
+                </section>
+              </div>
+
+              <div id="detailDescriptionCard">
+                <p class="panelSectionTitle sectionHeader detailSectionHeader">About</p>
+                <section
+                  class="panelSurface detailCard detailDescriptionPanel sectionContent"
+                >
+                  <p id="detailDesc" class="sectionContentText"></p>
+                </section>
+              </div>
+
+              <section id="detailSocialCard" hidden>
+                <div id="detailSocials"></div>
+              </section>
+
+              <p id="detailLastUpdated" hidden></p>
+            </div>
+
+            <section id="detailEditView" hidden>
+              <form id="detailEditForm">
+                <div id="detailEditFieldSections"></div>
+
+                <div class="detailEditSection">
+                  <p class="panelSectionTitle detailEditSectionTitle">Assets</p>
+                  <section
+                    class="panelSurface detailCard detailEditSectionCard detailEditSectionCard--assets"
+                  >
+                    <div class="submissionAssetUploadField">
+                      <label
+                        class="submissionAssetUploadHeading"
+                        for="detailEditLogoFile"
+                      >
+                        <span class="submissionAssetUploadLabel">Logo</span>
+                        <span class="submissionAssetUploadHint"
+                          >PNG, JPG, or WEBP up to 5 MB</span
+                        >
+                      </label>
+                      <input
+                        id="detailEditLogoFile"
+                        class="submissionAssetUploadInput"
+                        name="logoFile"
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                      />
+                      <div class="submissionAssetUploadControl">
+                        <button type="button" class="submissionAssetPickerBtn">
+                          Choose File
+                        </button>
+                        <span class="submissionAssetUploadState" aria-live="polite"
+                          >No file selected</span
+                        >
+                      </div>
+                      <div class="submissionAssetSelectionRow" hidden>
+                        <button
+                          type="button"
+                          class="submissionAssetSelectionPreview"
+                          aria-label="Preview selected logo file"
+                        >
+                          <span class="submissionAssetSelectionPreviewText">
+                            <span class="submissionAssetSelectionPreviewLabel">Logo</span>
+                            <span class="submissionAssetSelectionPreviewMeta"
+                              >No file selected</span
+                            >
+                          </span>
+                          <span
+                            class="submissionAssetSelectionPreviewChevron"
+                            aria-hidden="true"
+                          >
+                            <i data-lucide="chevron-right"></i>
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          class="submissionAssetSelectionClear"
+                          aria-label="Remove selected logo file"
+                        >
+                          <i data-lucide="x" aria-hidden="true"></i>
+                        </button>
+                      </div>
+                    </div>
+                    <div class="submissionAssetUploadField">
+                      <label class="submissionAssetUploadHeading" for="detailEditMapFile">
+                        <span class="submissionAssetUploadLabel">Festival Map</span>
+                        <span class="submissionAssetUploadHint"
+                          >PNG, JPG, or WEBP up to 25 MB</span
+                        >
+                      </label>
+                      <input
+                        id="detailEditMapFile"
+                        class="submissionAssetUploadInput"
+                        name="mapFile"
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                      />
+                      <div class="submissionAssetUploadControl">
+                        <button type="button" class="submissionAssetPickerBtn">
+                          Choose File
+                        </button>
+                        <span class="submissionAssetUploadState" aria-live="polite"
+                          >No file selected</span
+                        >
+                      </div>
+                      <div class="submissionAssetSelectionRow" hidden>
+                        <button
+                          type="button"
+                          class="submissionAssetSelectionPreview"
+                          aria-label="Preview selected festival map file"
+                        >
+                          <span class="submissionAssetSelectionPreviewText">
+                            <span class="submissionAssetSelectionPreviewLabel"
+                              >Festival Map</span
+                            >
+                            <span class="submissionAssetSelectionPreviewMeta"
+                              >No file selected</span
+                            >
+                          </span>
+                          <span
+                            class="submissionAssetSelectionPreviewChevron"
+                            aria-hidden="true"
+                          >
+                            <i data-lucide="chevron-right"></i>
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          class="submissionAssetSelectionClear"
+                          aria-label="Remove selected festival map file"
+                        >
+                          <i data-lucide="x" aria-hidden="true"></i>
+                        </button>
+                      </div>
+                    </div>
+                    <div class="submissionAssetUploadField">
+                      <label
+                        class="submissionAssetUploadHeading"
+                        for="detailEditCampFile"
+                      >
+                        <span class="submissionAssetUploadLabel">Campground Map</span>
+                        <span class="submissionAssetUploadHint"
+                          >PNG, JPG, or WEBP up to 25 MB</span
+                        >
+                      </label>
+                      <input
+                        id="detailEditCampFile"
+                        class="submissionAssetUploadInput"
+                        name="campFile"
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                      />
+                      <div class="submissionAssetUploadControl">
+                        <button type="button" class="submissionAssetPickerBtn">
+                          Choose File
+                        </button>
+                        <span class="submissionAssetUploadState" aria-live="polite"
+                          >No file selected</span
+                        >
+                      </div>
+                      <div class="submissionAssetSelectionRow" hidden>
+                        <button
+                          type="button"
+                          class="submissionAssetSelectionPreview"
+                          aria-label="Preview selected campground map file"
+                        >
+                          <span class="submissionAssetSelectionPreviewText">
+                            <span class="submissionAssetSelectionPreviewLabel"
+                              >Campground Map</span
+                            >
+                            <span class="submissionAssetSelectionPreviewMeta"
+                              >No file selected</span
+                            >
+                          </span>
+                          <span
+                            class="submissionAssetSelectionPreviewChevron"
+                            aria-hidden="true"
+                          >
+                            <i data-lucide="chevron-right"></i>
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          class="submissionAssetSelectionClear"
+                          aria-label="Remove selected campground map file"
+                        >
+                          <i data-lucide="x" aria-hidden="true"></i>
+                        </button>
+                      </div>
+                    </div>
+                  </section>
+                </div>
+
+                <div class="detailEditSection">
+                  <p class="panelSectionTitle detailEditSectionTitle">Review Notes</p>
+                  <section
+                    class="panelSurface detailCard detailEditSectionCard detailEditSectionCard--textarea"
+                  >
+                    <label class="detailEditStackedField" for="detailEditSubmissionNotes">
+                      <textarea
+                        id="detailEditSubmissionNotes"
+                        name="submissionNotes"
+                        rows="4"
+                        maxlength="2000"
+                        placeholder="Where did you confirm this change?"
+                      ></textarea>
+                    </label>
+                  </section>
+                </div>
+
+                <p id="detailEditStatus" hidden></p>
+                <div class="detailEditActions">
+                  <button
+                    id="detailEditSubmitBtn"
+                    type="button"
+                    class="reviewApproveBtn detailEditSubmitBtn"
+                    hidden
+                  >
+                    Submit for Review
+                  </button>
+                </div>
+              </form>
+            </section>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="map"></div>
+    <div id="mobileMapControls" class="glassOutline" aria-label="Map controls" hidden>
+      <button
+        id="mobileMapStyleBtn"
+        class="mobileMapControlBtn"
+        type="button"
+        aria-label="Toggle standard and hybrid map style"
+        title="Map style"
+      >
+        <i data-lucide="map" aria-hidden="true"></i>
+      </button>
+      <button
+        id="mobileUserLocationBtn"
+        class="mobileMapControlBtn"
+        type="button"
+        aria-label="Toggle user location tracking"
+        title="Location"
+      >
+        <i data-lucide="navigation" aria-hidden="true"></i>
+      </button>
+    </div>
+
+    <div id="authModal" hidden>
+      <button id="authBackdrop" type="button" aria-label="Close settings"></button>
+      <section
+        id="authDialog"
+        class="glassOutline"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Settings"
+      >
+        <div id="settingsPages">
+          <section id="settingsRootView" class="settingsPage" data-route="settings">
+            <header class="settingsPageHeader settingsPageHeader--root">
+              <p class="settingsPageTitle">Settings</p>
+              <button
+                id="authCloseBtn"
+                type="button"
+                class="settingsHeaderCloseBtn toolbarButton toolbarButton--icon"
+                aria-label="Close settings"
+                title="Close"
+              >
+                <i data-lucide="x" aria-hidden="true"></i>
+              </button>
+            </header>
+
+            <div class="settingsPageBody">
+              <button
+                id="settingsProfileBtn"
+                type="button"
+                class="settingsProfileCard"
+                aria-label="Open account"
+              >
+                <span
+                  class="settingsProfileAvatar"
+                  data-avatar-host="settings"
+                  aria-hidden="true"
+                >
+                  <span class="avatarInitial" hidden></span>
+                  <i class="avatarIcon" data-lucide="user-round"></i>
+                </span>
+                <span class="settingsProfileCopy">
+                  <span id="settingsProfileName">Guest</span>
+                  <span id="settingsProfileSubtitle">Sign in</span>
+                </span>
+                <span class="settingsChevron" aria-hidden="true">
+                  <i data-lucide="chevron-right"></i>
+                </span>
+              </button>
+
+              <section id="settingsContributeSection" class="settingsSection" hidden>
+                <p class="panelSectionTitle settingsSectionTitle">Contribute</p>
+                <div class="panelSurface settingsGroup sectionList">
+                  <button
+                    id="settingsSubmissionsOpenBtn"
+                    type="button"
+                    class="settingsRow panelRow panelRow--interactive sectionRow"
+                    aria-label="Open my submissions"
+                  >
+                    <span
+                      class="settingsRowIcon panelRowIcon sectionRowIcon"
+                      aria-hidden="true"
+                    >
+                      <i data-lucide="inbox"></i>
+                    </span>
+                    <span class="settingsRowCopy panelRowCopy sectionRowBody">
+                      <span
+                        id="settingsSubmissionsLabel"
+                        class="settingsRowLabel panelRowLabel sectionRowTitle"
+                        >My Submissions</span
+                      >
+                    </span>
+                    <span
+                      class="settingsChevron panelRowTrailing sectionRowTrailing"
+                      aria-hidden="true"
+                    >
+                      <i data-lucide="chevron-right"></i>
+                    </span>
+                  </button>
+                  <button
+                    id="settingsNewFestivalOpenBtn"
+                    type="button"
+                    class="settingsRow panelRow panelRow--interactive sectionRow"
+                    aria-label="Add new festival"
+                  >
+                    <span
+                      class="settingsRowIcon panelRowIcon sectionRowIcon"
+                      aria-hidden="true"
+                    >
+                      <i data-lucide="plus"></i>
+                    </span>
+                    <span class="settingsRowCopy panelRowCopy sectionRowBody">
+                      <span
+                        id="settingsNewFestivalLabel"
+                        class="settingsRowLabel panelRowLabel sectionRowTitle"
+                        >Add New Festival</span
+                      >
+                    </span>
+                    <span
+                      class="settingsChevron panelRowTrailing sectionRowTrailing"
+                      aria-hidden="true"
+                    >
+                      <i data-lucide="chevron-right"></i>
+                    </span>
+                  </button>
+                </div>
+              </section>
+
+              <section id="settingsReviewSection" class="settingsSection" hidden>
+                <p class="panelSectionTitle settingsSectionTitle">Moderation</p>
+                <div class="panelSurface settingsGroup sectionList">
+                  <button
+                    id="settingsReviewOpenBtn"
+                    type="button"
+                    class="settingsRow panelRow panelRow--interactive sectionRow"
+                    aria-label="Review submissions"
+                  >
+                    <span
+                      class="settingsRowIcon panelRowIcon sectionRowIcon"
+                      aria-hidden="true"
+                    >
+                      <i data-lucide="shield-check"></i>
+                    </span>
+                    <span class="settingsRowCopy panelRowCopy sectionRowBody">
+                      <span class="settingsRowLabel panelRowLabel sectionRowTitle"
+                        >Review Submissions</span
+                      >
+                    </span>
+                    <span id="settingsReviewPendingCount" class="settingsRowCount"
+                      >0</span
+                    >
+                    <span
+                      class="settingsChevron panelRowTrailing sectionRowTrailing"
+                      aria-hidden="true"
+                    >
+                      <i data-lucide="chevron-right"></i>
+                    </span>
+                  </button>
+                </div>
+              </section>
+
+              <section class="settingsSection">
+                <p class="panelSectionTitle settingsSectionTitle">General</p>
+                <div class="panelSurface settingsGroup sectionList">
+                  <label
+                    id="settingsThemeRow"
+                    class="settingsRow panelRow panelRow--interactive sectionRow settingsRow--select"
+                    for="themeSelect"
+                  >
+                    <span
+                      class="settingsRowIcon panelRowIcon sectionRowIcon"
+                      aria-hidden="true"
+                    >
+                      <i data-lucide="palette"></i>
+                    </span>
+                    <span class="settingsRowCopy panelRowCopy sectionRowBody">
+                      <span class="settingsRowLabel panelRowLabel sectionRowTitle"
+                        >Theme</span
+                      >
+                    </span>
+                    <span class="settingsSelectWrap">
+                      <select id="themeSelect" aria-label="App theme">
+                        <option value="system">System</option>
+                        <option value="light">Light</option>
+                        <option value="dark">Dark</option>
+                      </select>
+                    </span>
+                  </label>
+                  <a
+                    id="settingsSupportBtn"
+                    href="mailto:support@renfo.app"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="settingsRow panelRow panelRow--interactive sectionRow"
+                    aria-label="Contact support by email"
+                  >
+                    <span
+                      class="settingsRowIcon panelRowIcon sectionRowIcon"
+                      aria-hidden="true"
+                    >
+                      <i data-lucide="message-square-more"></i>
+                    </span>
+                    <span class="settingsRowCopy panelRowCopy sectionRowBody">
+                      <span class="settingsRowLabel panelRowLabel sectionRowTitle"
+                        >Contact Support</span
+                      >
+                    </span>
+                    <span
+                      class="settingsChevron panelRowTrailing sectionRowTrailing"
+                      aria-hidden="true"
+                    >
+                      <i data-lucide="arrow-up-right"></i>
+                    </span>
+                  </a>
+                  <button
+                    id="settingsAboutBtn"
+                    type="button"
+                    class="settingsRow panelRow panelRow--interactive sectionRow"
+                    aria-label="Open about"
+                  >
+                    <span
+                      class="settingsRowIcon panelRowIcon sectionRowIcon"
+                      aria-hidden="true"
+                    >
+                      <i data-lucide="info"></i>
+                    </span>
+                    <span class="settingsRowCopy panelRowCopy sectionRowBody">
+                      <span class="settingsRowLabel panelRowLabel sectionRowTitle"
+                        >About</span
+                      >
+                    </span>
+                    <span
+                      class="settingsChevron panelRowTrailing sectionRowTrailing"
+                      aria-hidden="true"
+                    >
+                      <i data-lucide="chevron-right"></i>
+                    </span>
+                  </button>
+                </div>
+              </section>
+            </div>
+          </section>
+
+          <section
+            id="settingsAccountView"
+            class="settingsPage"
+            data-route="account"
+            aria-labelledby="settingsAccountTitle"
+          >
+            <header class="settingsPageHeader">
+              <button
+                id="settingsAccountBackBtn"
+                type="button"
+                class="settingsHeaderBackBtn toolbarButton toolbarButton--icon"
+                aria-label="Back to settings"
+                title="Back"
+              >
+                <i data-lucide="chevron-left" aria-hidden="true"></i>
+              </button>
+              <p id="settingsAccountTitle" class="settingsPageTitle">Account</p>
+              <button
+                id="settingsAccountEditBtn"
+                type="button"
+                class="settingsHeaderActionBtn toolbarButton"
+                hidden
+              >
+                Edit
+              </button>
+            </header>
+
+            <div class="settingsPageBody">
+              <div id="authAccountHero">
+                <p id="authUserRole" hidden></p>
+                <span
+                  class="settingsProfileAvatar settingsProfileAvatar--hero"
+                  data-avatar-host="hero"
+                  aria-hidden="true"
+                >
+                  <span class="avatarInitial" hidden></span>
+                  <i class="avatarIcon" data-lucide="user-round"></i>
+                </span>
+                <p id="authHeroName">Guest</p>
+                <p id="authUserEmail" hidden></p>
+                <p id="authHeroSubtitle" hidden></p>
+              </div>
+
+              <div id="authSignedOutView">
+                <div
+                  id="authModeTabs"
+                  class="segmentedControl"
+                  role="tablist"
+                  aria-label="Account form mode"
+                >
+                  <button
+                    id="authModeSignInBtn"
+                    type="button"
+                    class="segmentedControlOption is-active"
+                    role="tab"
+                    aria-selected="true"
+                  >
+                    Sign In
+                  </button>
+                  <button
+                    id="authModeSignUpBtn"
+                    type="button"
+                    class="segmentedControlOption"
+                    role="tab"
+                    aria-selected="false"
+                  >
+                    Create Account
+                  </button>
+                </div>
+
+                <form id="authForm">
+                  <div id="authDisplayNameRow" class="authField" hidden>
+                    <label for="authDisplayName">Username</label>
+                    <input
+                      id="authDisplayName"
+                      name="displayName"
+                      type="text"
+                      autocomplete="nickname"
+                      maxlength="60"
+                    />
+                  </div>
+
+                  <div class="authField">
+                    <label for="authEmail">Email</label>
+                    <input
+                      id="authEmail"
+                      name="email"
+                      type="email"
+                      autocomplete="email"
+                      required
+                    />
+                  </div>
+
+                  <div class="authField">
+                    <label for="authPassword">Password</label>
+                    <input
+                      id="authPassword"
+                      name="password"
+                      type="password"
+                      autocomplete="current-password"
+                      minlength="8"
+                      required
+                    />
+                  </div>
+
+                  <button id="authSubmitBtn" type="submit">Sign In</button>
+                </form>
+
+                <p id="authHelperText" hidden></p>
+              </div>
+
+              <div id="authSignedInView" hidden>
+                <form id="authAccountEditForm" hidden>
+                  <section
+                    class="panelSurface detailCard detailEditSectionCard sectionList"
+                  >
+                    <label class="detailEditRow" for="authAccountUsername">
+                      <span class="detailEditRowLabel">Username</span>
+                      <input
+                        id="authAccountUsername"
+                        name="username"
+                        type="text"
+                        autocomplete="nickname"
+                        maxlength="60"
+                        required
+                      />
+                    </label>
+                  </section>
+                </form>
+
+                <div id="authAccountActions" class="accountActionGroup">
+                  <button id="authSignOutBtn" type="button">Sign Out</button>
+                </div>
+              </div>
+
+              <p id="authStatus" hidden></p>
+            </div>
+          </section>
+
+          <section
+            id="settingsAboutView"
+            class="settingsPage"
+            data-route="about"
+            aria-labelledby="settingsAboutTitle"
+          >
+            <header class="settingsPageHeader">
+              <button
+                id="settingsAboutBackBtn"
+                type="button"
+                class="settingsHeaderBackBtn toolbarButton toolbarButton--icon"
+                aria-label="Back to settings"
+                title="Back"
+              >
+                <i data-lucide="chevron-left" aria-hidden="true"></i>
+              </button>
+              <p id="settingsAboutTitle" class="settingsPageTitle">About</p>
+              <span class="settingsHeaderSpacer" aria-hidden="true"></span>
+            </header>
+
+            <div class="settingsPageBody">
+              <div id="aboutBrand">
+                <img
+                  id="aboutBrandLogo"
+                  src="/assets/images/renfo-logo.png"
+                  alt=""
+                  aria-hidden="true"
+                />
+                <p id="aboutBrandName">Renfo</p>
+              </div>
+
+              <p id="aboutDescription">
+                Renfo is your ultimate companion for exploring the enchanting world of
+                Renaissance Festivals, designed by a passionate fair goer just like
+                yourself.
+              </p>
+
+              <p id="aboutWeather">
+                Weather powered by:
+                <a
+                  href="https://weatherkit.apple.com/legal-attribution.html"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  >Apple Weather</a
+                >
+              </p>
+              <p id="aboutLegal">
+                &copy; <span class="siteYear"></span> Renfo. All rights reserved.
+              </p>
+            </div>
+          </section>
+
+          <section
+            id="settingsSubmissionsView"
+            class="settingsPage"
+            data-route="submissions"
+            aria-labelledby="settingsSubmissionsTitle"
+          >
+            <header class="settingsPageHeader">
+              <button
+                id="settingsSubmissionsBackBtn"
+                type="button"
+                class="settingsHeaderBackBtn toolbarButton toolbarButton--icon"
+                aria-label="Back to settings"
+                title="Back"
+              >
+                <i data-lucide="chevron-left" aria-hidden="true"></i>
+              </button>
+              <p id="settingsSubmissionsTitle" class="settingsPageTitle">
+                My Submissions
+              </p>
+              <button
+                id="submissionsRefreshBtn"
+                type="button"
+                class="settingsHeaderActionBtn toolbarButton toolbarButton--icon"
+                aria-label="Refresh submissions"
+                title="Refresh"
+              >
+                <span class="icon" aria-hidden="true">
+                  <i data-lucide="refresh-cw"></i>
+                </span>
+              </button>
+            </header>
+
+            <div class="settingsPageBody">
+              <p id="submissionsStatus" hidden></p>
+              <div
+                id="submissionsFilterTabs"
+                class="segmentedControl"
+                role="tablist"
+                aria-label="Submission status filter"
+              >
+                <button
+                  id="submissionsFilterAllBtn"
+                  type="button"
+                  class="segmentedControlOption is-active"
+                  role="tab"
+                  aria-selected="true"
+                >
+                  All
+                </button>
+                <button
+                  id="submissionsFilterPendingBtn"
+                  type="button"
+                  class="segmentedControlOption"
+                  role="tab"
+                  aria-selected="false"
+                >
+                  Pending
+                </button>
+                <button
+                  id="submissionsFilterApprovedBtn"
+                  type="button"
+                  class="segmentedControlOption"
+                  role="tab"
+                  aria-selected="false"
+                >
+                  Approved
+                </button>
+                <button
+                  id="submissionsFilterRejectedBtn"
+                  type="button"
+                  class="segmentedControlOption"
+                  role="tab"
+                  aria-selected="false"
+                >
+                  Rejected
+                </button>
+              </div>
+              <div id="submissionsEmptyState" hidden>No submissions yet.</div>
+              <div id="submissionsList"></div>
+            </div>
+          </section>
+
+          <section
+            id="settingsNewFestivalView"
+            class="settingsPage"
+            data-route="new-festival"
+            aria-labelledby="settingsNewFestivalTitle"
+          >
+            <header class="settingsPageHeader">
+              <button
+                id="settingsNewFestivalBackBtn"
+                type="button"
+                class="settingsHeaderBackBtn toolbarButton toolbarButton--icon"
+                aria-label="Back to settings"
+                title="Back"
+              >
+                <i data-lucide="chevron-left" aria-hidden="true"></i>
+              </button>
+              <p id="settingsNewFestivalTitle" class="settingsPageTitle">
+                Add New Festival
+              </p>
+              <span class="settingsHeaderSpacer" aria-hidden="true"></span>
+            </header>
+
+            <div class="settingsPageBody">
+              <form
+                id="newFestivalForm"
+                class="detailEditPanel detailEditPanel--newFestival"
+              >
+                <p class="detailEditIntro">
+                  Submit a new festival for moderator review. Provide links or place
+                  details so reviewers can verify quickly.
+                </p>
+
+                <div id="newFestivalPrimaryFieldSections"></div>
+
+                <div class="detailEditSection">
+                  <button
+                    id="newFestivalAdvancedToggleBtn"
+                    type="button"
+                    class="newFestivalAdvancedToggleBtn"
+                    aria-expanded="false"
+                    aria-controls="newFestivalAdvancedSection"
+                  >
+                    Add More Details
+                  </button>
+                </div>
+
+                <div
+                  id="newFestivalAdvancedSection"
+                  class="newFestivalAdvancedSection"
+                  hidden
+                >
+                  <div id="newFestivalAdvancedFieldSections"></div>
+
+                  <div class="detailEditSection">
+                    <p class="panelSectionTitle detailEditSectionTitle">Assets</p>
+                    <section
+                      class="panelSurface detailCard detailEditSectionCard detailEditSectionCard--assets"
+                    >
+                      <div class="submissionAssetUploadField">
+                        <label
+                          class="submissionAssetUploadHeading"
+                          for="newFestivalLogoFile"
+                        >
+                          <span class="submissionAssetUploadLabel">Logo</span>
+                          <span class="submissionAssetUploadHint"
+                            >PNG, JPG, or WEBP up to 5 MB</span
+                          >
+                        </label>
+                        <input
+                          id="newFestivalLogoFile"
+                          class="submissionAssetUploadInput"
+                          name="logoFile"
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                        />
+                        <div class="submissionAssetUploadControl">
+                          <button type="button" class="submissionAssetPickerBtn">
+                            Choose File
+                          </button>
+                          <span class="submissionAssetUploadState" aria-live="polite"
+                            >No file selected</span
+                          >
+                        </div>
+                        <div class="submissionAssetSelectionRow" hidden>
+                          <button
+                            type="button"
+                            class="submissionAssetSelectionPreview"
+                            aria-label="Preview selected logo file"
+                          >
+                            <span class="submissionAssetSelectionPreviewText">
+                              <span class="submissionAssetSelectionPreviewLabel"
+                                >Logo</span
+                              >
+                              <span class="submissionAssetSelectionPreviewMeta"
+                                >No file selected</span
+                              >
+                            </span>
+                            <span
+                              class="submissionAssetSelectionPreviewChevron"
+                              aria-hidden="true"
+                            >
+                              <i data-lucide="chevron-right"></i>
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            class="submissionAssetSelectionClear"
+                            aria-label="Remove selected logo file"
+                          >
+                            <i data-lucide="x" aria-hidden="true"></i>
+                          </button>
+                        </div>
+                      </div>
+                      <div class="submissionAssetUploadField">
+                        <label
+                          class="submissionAssetUploadHeading"
+                          for="newFestivalMapFile"
+                        >
+                          <span class="submissionAssetUploadLabel">Festival Map</span>
+                          <span class="submissionAssetUploadHint"
+                            >PNG, JPG, or WEBP up to 25 MB</span
+                          >
+                        </label>
+                        <input
+                          id="newFestivalMapFile"
+                          class="submissionAssetUploadInput"
+                          name="mapFile"
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                        />
+                        <div class="submissionAssetUploadControl">
+                          <button type="button" class="submissionAssetPickerBtn">
+                            Choose File
+                          </button>
+                          <span class="submissionAssetUploadState" aria-live="polite"
+                            >No file selected</span
+                          >
+                        </div>
+                        <div class="submissionAssetSelectionRow" hidden>
+                          <button
+                            type="button"
+                            class="submissionAssetSelectionPreview"
+                            aria-label="Preview selected festival map file"
+                          >
+                            <span class="submissionAssetSelectionPreviewText">
+                              <span class="submissionAssetSelectionPreviewLabel"
+                                >Festival Map</span
+                              >
+                              <span class="submissionAssetSelectionPreviewMeta"
+                                >No file selected</span
+                              >
+                            </span>
+                            <span
+                              class="submissionAssetSelectionPreviewChevron"
+                              aria-hidden="true"
+                            >
+                              <i data-lucide="chevron-right"></i>
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            class="submissionAssetSelectionClear"
+                            aria-label="Remove selected festival map file"
+                          >
+                            <i data-lucide="x" aria-hidden="true"></i>
+                          </button>
+                        </div>
+                      </div>
+                      <div class="submissionAssetUploadField">
+                        <label
+                          class="submissionAssetUploadHeading"
+                          for="newFestivalCampFile"
+                        >
+                          <span class="submissionAssetUploadLabel">Campground Map</span>
+                          <span class="submissionAssetUploadHint"
+                            >PNG, JPG, or WEBP up to 25 MB</span
+                          >
+                        </label>
+                        <input
+                          id="newFestivalCampFile"
+                          class="submissionAssetUploadInput"
+                          name="campFile"
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                        />
+                        <div class="submissionAssetUploadControl">
+                          <button type="button" class="submissionAssetPickerBtn">
+                            Choose File
+                          </button>
+                          <span class="submissionAssetUploadState" aria-live="polite"
+                            >No file selected</span
+                          >
+                        </div>
+                        <div class="submissionAssetSelectionRow" hidden>
+                          <button
+                            type="button"
+                            class="submissionAssetSelectionPreview"
+                            aria-label="Preview selected campground map file"
+                          >
+                            <span class="submissionAssetSelectionPreviewText">
+                              <span class="submissionAssetSelectionPreviewLabel"
+                                >Campground Map</span
+                              >
+                              <span class="submissionAssetSelectionPreviewMeta"
+                                >No file selected</span
+                              >
+                            </span>
+                            <span
+                              class="submissionAssetSelectionPreviewChevron"
+                              aria-hidden="true"
+                            >
+                              <i data-lucide="chevron-right"></i>
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            class="submissionAssetSelectionClear"
+                            aria-label="Remove selected campground map file"
+                          >
+                            <i data-lucide="x" aria-hidden="true"></i>
+                          </button>
+                        </div>
+                      </div>
+                    </section>
+                  </div>
+
+                  <div class="detailEditSection">
+                    <p class="panelSectionTitle detailEditSectionTitle">Review Notes</p>
+                    <section
+                      class="panelSurface detailCard detailEditSectionCard detailEditSectionCard--textarea"
+                    >
+                      <label
+                        class="detailEditStackedField"
+                        for="newFestivalSubmissionNotes"
+                      >
+                        <textarea
+                          id="newFestivalSubmissionNotes"
+                          name="submissionNotes"
+                          rows="5"
+                          maxlength="2000"
+                          placeholder="Add verification links or notes for reviewers"
+                        ></textarea>
+                      </label>
+                    </section>
+                  </div>
+                </div>
+
+                <div class="detailEditActions">
+                  <button
+                    id="newFestivalSubmitBtn"
+                    type="submit"
+                    class="reviewApproveBtn newFestivalSubmitBtn"
+                  >
+                    Submit for Review
+                  </button>
+                </div>
+              </form>
+              <p id="newFestivalStatus" hidden></p>
+            </div>
+          </section>
+
+          <section
+            id="settingsReviewView"
+            class="settingsPage"
+            data-route="review"
+            aria-labelledby="settingsReviewTitle"
+          >
+            <header class="settingsPageHeader">
+              <button
+                id="settingsReviewBackBtn"
+                type="button"
+                class="settingsHeaderBackBtn toolbarButton toolbarButton--icon"
+                aria-label="Back to settings"
+                title="Back"
+              >
+                <i data-lucide="chevron-left" aria-hidden="true"></i>
+              </button>
+              <p id="settingsReviewTitle" class="settingsPageTitle">Review Submissions</p>
+              <button
+                id="reviewRefreshBtn"
+                type="button"
+                class="settingsHeaderActionBtn toolbarButton toolbarButton--icon"
+                aria-label="Refresh review submissions"
+                title="Refresh"
+              >
+                <span class="icon" aria-hidden="true">
+                  <i data-lucide="refresh-cw"></i>
+                </span>
+              </button>
+            </header>
+
+            <div class="settingsPageBody">
+              <p id="reviewStatus" hidden></p>
+              <div
+                id="reviewFilterTabs"
+                class="segmentedControl"
+                role="tablist"
+                aria-label="Review submission filter"
+              >
+                <button
+                  id="reviewFilterPendingBtn"
+                  type="button"
+                  class="segmentedControlOption is-active"
+                  role="tab"
+                  aria-selected="true"
+                >
+                  Pending
+                </button>
+                <button
+                  id="reviewFilterAllBtn"
+                  type="button"
+                  class="segmentedControlOption"
+                  role="tab"
+                  aria-selected="false"
+                >
+                  All
+                </button>
+              </div>
+              <div id="reviewEmptyState" hidden>No submissions are awaiting review.</div>
+              <div id="reviewList"></div>
+            </div>
+          </section>
+        </div>
+      </section>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script type="module" src="/src/main.js"></script>
+    <script
+      defer
+      src="https://static.cloudflareinsights.com/beacon.min.js/vcd15cbe7772f49c399c6a5babf22c1241717689176015"
+      integrity="sha512-ZpsOmlRQV6y907TI0dKBHq9Md29nnaEIPlkf84rnaERnq6zvWvPUqr2ft8M1aS28oN72PdrCzSjY4U6VaAw1EQ=="
+      data-cf-beacon='{"version":"2024.11.0","token":"11660f41b0ec4495bfda86fd385e9f15","r":1,"server_timing":{"name":{"cfCacheStatus":true,"cfEdge":true,"cfExtPri":true,"cfL4":true,"cfOrigin":true,"cfSpeedBrain":true},"location_startswith":null}}'
+      crossorigin="anonymous"
+    ></script>
+  </body>
+</html>

@@ -1,0 +1,95 @@
+:root {
+  color-scheme: light dark;
+  --app-shell-bg: #f1f1f1;
+  --icon-cutout-fill: var(--app-shell-bg);
+  --panel-bg: rgba(255, 255, 255, 0.88);
+  --panel-border: rgba(0, 0, 0, 0.08);
+  --shadow: 0 12px 28px rgba(0, 0, 0, 0.12);
+  --text: rgba(0, 0, 0, 0.92);
+  --subtext: rgba(0, 0, 0, 0.6);
+  --row-sep: rgba(0, 0, 0, 0.06);
+  --row-hover: rgba(0, 0, 0, 0.04);
+  --grouped-surface-bg: color-mix(in srgb, var(--row-hover) 72%, transparent);
+  --interactive-highlight: color-mix(in srgb, var(--row-hover) 58%, transparent);
+  --section-row-highlight: var(--interactive-highlight);
+  --control-surface-bg: var(--grouped-surface-bg);
+  --control-bg: rgba(255, 255, 255, 0.85);
+  --list-card-bg: rgba(255, 255, 255, 0.42);
+  --list-card-border: rgba(0, 0, 0, 0.1);
+  --list-header: rgba(0, 0, 0, 0.6);
+  --detail-action-bg: var(--control-surface-bg);
+  --detail-action-bg-hover: var(--interactive-highlight);
+  --detail-card-bg: var(--grouped-surface-bg);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="dark"]),
+  :root[data-theme="system"] {
+    --app-shell-bg: #343434;
+    --panel-bg: rgba(30, 30, 30, 0.78);
+    --panel-border: rgba(255, 255, 255, 0.1);
+    --shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+    --text: rgba(255, 255, 255, 0.92);
+    --subtext: rgba(255, 255, 255, 0.6);
+    --row-sep: rgba(255, 255, 255, 0.08);
+    --row-hover: rgba(255, 255, 255, 0.06);
+    --grouped-surface-bg: color-mix(in srgb, var(--row-hover) 72%, transparent);
+    --interactive-highlight: color-mix(in srgb, var(--row-hover) 58%, transparent);
+    --section-row-highlight: var(--interactive-highlight);
+    --control-surface-bg: var(--grouped-surface-bg);
+    --control-bg: rgba(40, 40, 40, 0.85);
+    --list-card-bg: rgba(255, 255, 255, 0.1);
+    --list-card-border: rgba(255, 255, 255, 0.14);
+    --list-header: rgba(255, 255, 255, 0.74);
+    --detail-action-bg: var(--control-surface-bg);
+    --detail-action-bg-hover: var(--interactive-highlight);
+    --detail-card-bg: var(--grouped-surface-bg);
+  }
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --app-shell-bg: #f1f1f1;
+  --icon-cutout-fill: var(--app-shell-bg);
+  --panel-bg: rgba(255, 255, 255, 0.88);
+  --panel-border: rgba(0, 0, 0, 0.08);
+  --shadow: 0 12px 28px rgba(0, 0, 0, 0.12);
+  --text: rgba(0, 0, 0, 0.92);
+  --subtext: rgba(0, 0, 0, 0.6);
+  --row-sep: rgba(0, 0, 0, 0.06);
+  --row-hover: rgba(0, 0, 0, 0.04);
+  --grouped-surface-bg: color-mix(in srgb, var(--row-hover) 72%, transparent);
+  --interactive-highlight: color-mix(in srgb, var(--row-hover) 58%, transparent);
+  --section-row-highlight: var(--interactive-highlight);
+  --control-surface-bg: var(--grouped-surface-bg);
+  --control-bg: rgba(255, 255, 255, 0.85);
+  --list-card-bg: rgba(255, 255, 255, 0.42);
+  --list-card-border: rgba(0, 0, 0, 0.1);
+  --list-header: rgba(0, 0, 0, 0.6);
+  --detail-action-bg: var(--control-surface-bg);
+  --detail-action-bg-hover: var(--interactive-highlight);
+  --detail-card-bg: var(--grouped-surface-bg);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --app-shell-bg: #343434;
+  --panel-bg: rgba(30, 30, 30, 0.78);
+  --panel-border: rgba(255, 255, 255, 0.1);
+  --shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+  --text: rgba(255, 255, 255, 0.92);
+  --subtext: rgba(255, 255, 255, 0.6);
+  --row-sep: rgba(255, 255, 255, 0.08);
+  --row-hover: rgba(255, 255, 255, 0.06);
+  --grouped-surface-bg: color-mix(in srgb, var(--row-hover) 72%, transparent);
+  --interactive-highlight: color-mix(in srgb, var(--row-hover) 58%, transparent);
+  --section-row-highlight: var(--interactive-highlight);
+  --control-surface-bg: var(--grouped-surface-bg);
+  --control-bg: rgba(40, 40, 40, 0.85);
+  --list-card-bg: rgba(255, 255, 255, 0.1);
+  --list-card-border: rgba(255, 255, 255, 0.14);
+  --list-header: rgba(255, 255, 255, 0.74);
+  --detail-action-bg: var(--control-surface-bg);
+  --detail-action-bg-hover: var(--interactive-highlight);
+  --detail-card-bg: var(--grouped-surface-bg);
+}
