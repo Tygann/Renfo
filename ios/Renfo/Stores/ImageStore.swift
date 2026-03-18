@@ -1,6 +1,19 @@
 import Foundation
 import SDWebImage
 
+private enum AssetConfiguration {
+    static let infoPlistKey = "AssetBaseURL"
+    private static let defaultBaseURL = "https://wtfywbnkrfqnktljvfcj.supabase.co/storage/v1/object/public/assets"
+
+    static var baseURL: URL? {
+        let configuredValue = Bundle.main.object(forInfoDictionaryKey: infoPlistKey) as? String
+        let trimmedValue = configuredValue?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let baseURLString = (trimmedValue?.isEmpty == false ? trimmedValue : nil) ?? defaultBaseURL
+
+        return URL(string: baseURLString.trimmingCharacters(in: CharacterSet(charactersIn: "/")))
+    }
+}
+
 // MARK: - ImageStore (NEW)
 // Manages local asset files and remote URL building.
 // If you want concurrency safety later, convert to an actor and expose a shared instance.
@@ -81,8 +94,7 @@ enum ImageStore {
 
     static func remoteImageURL(for festival: Festival, type: ImageType) -> URL? {
         let imagePath = "\(festival.state.lowercased())-\(festival.abbreviation.lowercased())\(type.suffix).png"
-        let publicURLString = "https://wtfywbnkrfqnktljvfcj.supabase.co/storage/v1/object/public/assets/\(imagePath)"
-        return URL(string: publicURLString)
+        return AssetConfiguration.baseURL?.appendingPathComponent(imagePath)
     }
 
     static func imageURL(for festival: Festival, type: ImageType) -> URL? {

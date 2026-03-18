@@ -31,77 +31,113 @@ struct MapView: View {
     
     // MARK: - Body
     var body: some View {
-        Map(position: $mapPosition, selection: $selectedFestival) {
-            ForEach(filteredFestivals) { fest in
-                if let lat = fest.latitude, let lon = fest.longitude {
-                    Marker(fest.name,
-//                           systemImage: "crown.fill",
-                           systemImage: favoritesManager.isFavorite(festivalID: fest.id) ? "heart.fill" : "crown.fill",
-                           coordinate: .init(latitude: lat, longitude: lon)
-                    )
-                    .tag(fest)
-                    .tint(fest.festivalStatus == .active ? .green : .red)
-                }
-            }
-            UserAnnotation()
-                .mapItemDetailSelectionAccessory(.callout)
-        }
-//        .if(defaultView == 1) { view in
-//            view.toolbar {
-//                // Search Button
-//                DefaultToolbarItem(kind: .search, placement: .bottomBar)
-//            }
-//        }
-        .searchable(text: $searchText)
-        .mapStyle(isHybridStyle ? .hybrid(elevation: .realistic) : .standard)
-        .mapControls {
-            MapCompass()
-            MapPitchToggle()
-        }
-        .overlay(alignment: .topTrailing) {
-            VStack(spacing: 8) {
-                Button {
-                    isHybridStyle.toggle()
-                } label: {
-                    Image(systemName: isHybridStyle ? "globe.americas.fill" : "square.2.layers.3d.fill")
-                        .frame(width: 44, height: 44)
-                }
-
-                Button {
-                    withAnimation {
-                        if isCenteredOnUser {
-                            mapPosition = .automatic
-                        } else {
-                            centerOnUser()
-                        }
-                        selectedFestival = nil
+//        NavigationStack {
+            Map(position: $mapPosition, selection: $selectedFestival) {
+                ForEach(filteredFestivals) { fest in
+                    if let lat = fest.latitude, let lon = fest.longitude {
+                        Marker(fest.name,
+                               //                           systemImage: "crown.fill",
+                               systemImage: favoritesManager.isFavorite(festivalID: fest.id) ? "heart.fill" : "crown.fill",
+                               coordinate: .init(latitude: lat, longitude: lon)
+                        )
+                        .tag(fest)
+                        .tint(fest.festivalStatus == .active ? .green : .red)
                     }
-                } label: {
-                    Image(systemName: isCenteredOnUser ? "location.fill" : "location")
-                        .frame(width: 44, height: 44)
+                }
+                UserAnnotation()
+                    .mapItemDetailSelectionAccessory(.callout)
+            }
+            
+//            .if(defaultView == 1) { view in
+//                view.toolbar {
+//                    ToolbarSpacer(.flexible, placement: .bottomBar)
+//                    // Search Button
+//                    DefaultToolbarItem(kind: .search, placement: .automatic)
+//                }
+//             
+//            }
+            
+            //        // Unified View
+            //        .toolbar {
+            //            // Search Bar
+            //            DefaultToolbarItem(kind: .search, placement: .bottomBar)
+            //
+            //            ToolbarSpacer(.flexible, placement: .bottomBar)
+            //
+            //            // Options Button
+            //            ToolbarItem(placement: .bottomBar) {
+            ////                optionsMenu
+            //            }
+            //
+            //            ToolbarSpacer(.fixed, placement: .bottomBar)
+            //
+            //            // Settings Button
+            //            ToolbarItem(placement: .bottomBar) {
+            //                Button(action: {
+            ////                    showSettingsView.toggle()
+            //                }) {
+            //                    Image(systemName: "person.crop.circle.fill")
+            //                        .symbolRenderingMode(.palette)
+            //                        .foregroundStyle(.primary, .clear)
+            //                        .scaleEffect(1.5)
+            //                }
+            //            }
+            //        }
+            
+            .searchable(text: $searchText)
+//            .searchPresentationToolbarBehavior(.avoidHidingContent)
+            .searchToolbarBehavior(.minimize)
+          
+            .mapStyle(isHybridStyle ? .hybrid(elevation: .realistic) : .standard)
+            .mapControls {
+                MapCompass()
+                MapPitchToggle()
+            }
+            .overlay(alignment: .topTrailing) {
+                VStack(spacing: 8) {
+                    Button {
+                        isHybridStyle.toggle()
+                    } label: {
+                        Image(systemName: isHybridStyle ? "globe.americas.fill" : "square.2.layers.3d.fill")
+                            .frame(width: 44, height: 44)
+                    }
+                    
+                    Button {
+                        withAnimation {
+                            if isCenteredOnUser {
+                                mapPosition = .automatic
+                            } else {
+                                centerOnUser()
+                            }
+                            selectedFestival = nil
+                        }
+                    } label: {
+                        Image(systemName: isCenteredOnUser ? "location.fill" : "location")
+                            .frame(width: 44, height: 44)
+                    }
+                }
+                .glassEffect()
+                .padding(.top, 15)
+                .padding(.trailing, 10)
+            }
+            .onChange(of: mapPosition) { _, newMapPosition in
+                //            withAnimation {
+                updateCenteredOnUser()
+                //            }
+            }
+            //        .onChange(of: selectedFestival) { _, newFestival in
+            //            if newFestival != nil {
+            //                withAnimation(.smooth(duration: 0.1)) {
+            //                  centerOnFestival(newFestival)
+            //                }
+            //            }
+            //        }
+            .onChange(of: selectedFestival) { oldFestival, newFestival in
+                if let festival = newFestival {
+                    centerOnFestival(festival) // Only call when a festival is selected
                 }
             }
-            .glassEffect()
-            .padding(.top, 15)
-            .padding(.trailing, 10)
-        }
-        .onChange(of: mapPosition) { _, newMapPosition in
-//            withAnimation {
-                updateCenteredOnUser()
-//            }
-        }
-//        .onChange(of: selectedFestival) { _, newFestival in
-//            if newFestival != nil {
-//                withAnimation(.smooth(duration: 0.1)) {
-//                  centerOnFestival(newFestival)
-//                }
-//            }
 //        }
-        .onChange(of: selectedFestival) { oldFestival, newFestival in
-            if let festival = newFestival {
-                centerOnFestival(festival) // Only call when a festival is selected
-            }
-        }
     }
 
     // MARK: - Map Position Functions

@@ -31,7 +31,28 @@ struct FestivalDetailView: View {
     @Namespace var animation
     
     let festival: Festival
-    
+
+    private var addressLines: [String] {
+        var lines: [String] = []
+        if let address = festival.address, !address.isEmpty {
+            lines.append(address)
+        }
+        let locality = [festival.city, festival.state, festival.zip.map(String.init)]
+            .compactMap { $0 }
+            .filter { !$0.isEmpty }
+            .joined(separator: ", ")
+            .replacingOccurrences(of: ", \(festival.state)", with: festival.city.map { _ in ", \(festival.state)" } ?? festival.state)
+        if !locality.isEmpty {
+            lines.append(locality)
+        }
+        lines.append("United States")
+        return lines
+    }
+
+    private var fullAddress: String {
+        addressLines.joined(separator: "\n")
+    }
+
     var body: some View {
         List {
             // Header Spacer
@@ -247,123 +268,27 @@ struct FestivalDetailView: View {
     // MARK: - Header Buttons
     private var headerButtons: some View {
         HStack {
-            // Call Button
-            Button {
-                if let phoneNumber = festival.phone {
-                    let telScheme = "tel://"
-                    let formattedNumber = phoneNumber.replacingOccurrences(of: "-", with: "")
-                    if let url = URL(string: "\(telScheme)\(formattedNumber)") {
-                        UIApplication.shared.open(url)
-                    }
-                }
-            } label: {
-//                Image(systemName: "phone.fill")
-                Label("Call", systemImage: "phone.fill")
-//                    .foregroundColor(.primary)
-//                    .foregroundStyle(.white)
-//                    .tint(((festival.phone?.isEmpty) != nil) ? .white : .secondary)
-//                    .bold()
-                    .fontWeight(.semibold)
-                    .labelStyle(.iconOnly)
-                    .foregroundColor(.primary)
-                    .imageScale(.large)
-                    .frame(width: 40, height: 40)
+            headerActionButton("Call", systemImage: "phone.fill", isDisabled: festival.phone?.isEmpty ?? true) {
+                guard let phoneNumber = festival.phone else { return }
+                let formattedNumber = phoneNumber.replacingOccurrences(of: "-", with: "")
+                openExternalURL("tel://\(formattedNumber)")
             }
-//            .padding()
-//            .glassEffect(in: .circle)
-            .buttonStyle(.bordered)
-            .glassEffect(.regular, in: .circle)
-            .clipShape(.circle)
-            .tint(.secondary.opacity(0.8))
-//            .glassEffect(.regular.interactive(), in: .circle)
-            .disabled(festival.phone?.isEmpty ?? true)
-            
-            // Mail Button
-            Button {
-                let email = festival.email
-                let mailto = "mailto:\(String(describing: email))"
-                if let url = URL(string: mailto) {
-                    UIApplication.shared.open(url)
-                }
-            } label: {
-//                Image(systemName: "envelope.fill")
-                Label("Mail", systemImage: "envelope.fill")
-//                    .foregroundStyle(.white)
-//                    .foregroundColor(.primary)
-//                    .bold()
-                    .fontWeight(.semibold)
-                    .labelStyle(.iconOnly)
-                    .foregroundColor(.primary)
-                    .imageScale(.large)
-                    .frame(width: 40, height: 40)
+
+            headerActionButton("Mail", systemImage: "envelope.fill", isDisabled: festival.email?.isEmpty ?? true) {
+                guard let email = festival.email else { return }
+                openExternalURL("mailto:\(email)")
             }
-//            .padding()
-//            .glassEffect(in: .circle)
-//            .glassEffect(.regular.interactive(), in: .circle)
-            .buttonStyle(.bordered)
-            .glassEffect(.regular, in: .circle)
-            .clipShape(.circle)
-            .tint(.secondary.opacity(0.8))
-            .disabled(festival.email?.isEmpty ?? true)
-            
-            // Directions Button
-            Button {
-                if let latitude = festival.latitude, let longitude = festival.longitude {
-                    let url = URL(string: "http://maps.apple.com/?q=\(latitude),\(longitude)")!
-                    if UIApplication.shared.canOpenURL(url) {
-                        UIApplication.shared.open(url)
-                    } else {
-                        print("Can't open Apple Maps.")
-                    }
-                } else {
-                    print("Coordinates not found.")
-                }
-            } label: {
-//                Image(systemName: "arrow.triangle.turn.up.right.circle.fill")
-                Label("Directions", systemImage: "arrow.triangle.turn.up.right.circle.fill")
-//                    .foregroundStyle(.white)
-//                    .foregroundColor(.primary)
-//                    .bold()
-                    .fontWeight(.semibold)
-                    .labelStyle(.iconOnly)
-                    .foregroundColor(.primary)
-                    .imageScale(.large)
-                    .frame(width: 40, height: 40)
+
+            headerActionButton("Directions", systemImage: "arrow.triangle.turn.up.right.circle.fill") {
+                guard let latitude = festival.latitude, let longitude = festival.longitude else { return }
+                openExternalURL("http://maps.apple.com/?q=\(latitude),\(longitude)")
             }
-//            .padding()
-//            .glassEffect(in: .circle)
-            .buttonStyle(.bordered)
-            .glassEffect(.regular, in: .circle)
-            .clipShape(.circle)
-            .tint(.secondary.opacity(0.8))
-            
-            // Website Button
-            Button {
-                let website = festival.website
-                if let url = URL(string: website!) {
-                    UIApplication.shared.open(url)
-                }
-            } label: {
-//                Image(systemName: "safari.fill")
-                Label("Website", systemImage: "safari.fill")
-//                    .foregroundStyle(.white)
-//                    .foregroundColor(.primary)
-//                    .bold()
-                    .fontWeight(.semibold)
-                    .labelStyle(.iconOnly)
-                    .foregroundColor(.primary)
-                    .imageScale(.large)
-                    .frame(width: 40, height: 40)
+
+            headerActionButton("Website", systemImage: "safari.fill", isDisabled: festival.website?.isEmpty ?? true) {
+                guard let website = festival.website else { return }
+                openExternalURL(website)
             }
-//            .padding()
-//            .glassEffect(in: .circle)
-            .buttonStyle(.bordered)
-            .glassEffect(.regular, in: .circle)
-            .clipShape(.circle)
-            .tint(.secondary.opacity(0.8))
-            .disabled(festival.website?.isEmpty ?? true)
         }
-//        .labelReservedIconWidth(50)
     }
 
     // MARK: - Announcements Section
@@ -472,9 +397,7 @@ struct FestivalDetailView: View {
 //            Color.clear
 //                .background(.thinMaterial)
 //        )
-        .listRowBackground(Color.white.opacity(0.15))
-        .listRowSeparatorTint(Color.white.opacity(0.2))
-//        .glassEffect(.regular, in: .rect(cornerRadius: 12))
+        .festivalSectionCardStyle()
     }
     
     //  MARK: - Weather Section
@@ -555,84 +478,38 @@ struct FestivalDetailView: View {
 //            Color.clear
 //                .background(.thinMaterial)
 //        )
-        .listRowBackground(Color.white.opacity(0.15))
-        .listRowSeparatorTint(Color.white.opacity(0.2))
+        .festivalSectionCardStyle()
     }
     
     // MARK: - Address Section
     private var addressSection: some View {
         Section {
             Button(action: {
-                // Construct the full address
-                let fullAddress = """
-                 \(festival.address!)
-                 \(festival.city!), \(festival.state) \(festival.zip!)
-                 United States
-                 """
-//                print(fullAddress)
-                
                 UIPasteboard.general.string = fullAddress
-                
-                if showAlert == false {
-                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                    
-                    withAnimation(.snappy) {
-                        showAlert = true
-                    }
-                    
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-                        withAnimation(.snappy) {
-                            showAlert = false
-                        }
-                    }
-                }
+                showCopyConfirmation()
             }) {
                 HStack {
-                    // Festival Address
                     VStack(alignment: .leading) {
-                        // Address
-                        Text(festival.address!)
-                        Divider()
-                            .overlay(Color.white.opacity(0.2))
-                        // City, State, ZIP
-                        Text("\(festival.city!), \(festival.state) \(String(festival.zip!))")
-                        Divider()
-                            .overlay(Color.white.opacity(0.2))
-                        // Country
-                        Text("United States")
+                        ForEach(Array(addressLines.enumerated()), id: \.offset) { index, line in
+                            Text(line)
+                            if index < addressLines.count - 1 {
+                                Divider()
+                                    .overlay(Color.white.opacity(0.2))
+                            }
+                        }
                     }
                     .foregroundColor(.primary)
 
-                    // Map Preview
                     if let latitude = festival.latitude, let longitude = festival.longitude {
                         MapSnapshot(latitude: latitude, longitude: longitude)
                             .frame(width: 118)
                             .padding(.vertical, -15)
                             .padding(.trailing, -16)
                     }
-                    
-//                    if let latitude = festival.latitude, let longitude = festival.longitude {
-//                        MapSnapshot(latitude: latitude, longitude: longitude)
-//                            .frame(height: 100)
-//                            .frame(width: 100)
-//                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-//                            .overlay(
-//                                RoundedRectangle(cornerRadius: 10, style: .continuous)
-//                                    .stroke(.ultraThinMaterial, lineWidth: 1)
-//                            )
-//                            .padding(.trailing, -8)
-//                    }
                 }
             }
         }
-//        .listRowBackground(
-//            Color.clear
-//                .background(.thinMaterial)
-//        )
-//        .listRowInsets(EdgeInsets())
-//        .listRowInsets(EdgeInsets(top: 20, leading: 20, bottom: 20, trailing: 0))
-        .listRowBackground(Color.white.opacity(0.15))
-        .listRowSeparatorTint(Color.white.opacity(0.2))
+        .festivalSectionCardStyle()
     }
     
     // MARK: - Resources Section
@@ -675,11 +552,7 @@ struct FestivalDetailView: View {
 //            Color.clear
 //                .background(.thinMaterial)
 //        )
-        .listRowBackground(Color.white.opacity(0.15))
-//        .listRowBackground(
-//            Color.clear
-//                .glassEffect(in: .rect))
-        .listRowSeparatorTint(Color.white.opacity(0.2))
+        .festivalSectionCardStyle()
     }
     
     // MARK: - Social Section
@@ -713,8 +586,7 @@ struct FestivalDetailView: View {
 //            Color.clear
 //                .background(.thinMaterial)
 //        )
-        .listRowBackground(Color.white.opacity(0.15))
-        .listRowSeparatorTint(Color.white.opacity(0.2))
+        .festivalSectionCardStyle()
     }
     
     // MARK: - Established Banner
@@ -841,6 +713,50 @@ struct FestivalDetailView: View {
 //        .scaleEffect(y: -1)
 //        .matchedTransitionSource(id: "card", in: animation)
     }
+
+    private func headerActionButton(
+        _ title: String,
+        systemImage: String,
+        isDisabled: Bool = false,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: systemImage)
+                .fontWeight(.semibold)
+                .labelStyle(.iconOnly)
+                .foregroundColor(.primary)
+                .imageScale(.large)
+                .frame(width: 40, height: 40)
+        }
+        .buttonStyle(.bordered)
+        .glassEffect(.regular, in: .circle)
+        .clipShape(.circle)
+        .tint(.secondary.opacity(0.8))
+        .disabled(isDisabled)
+    }
+
+    private func openExternalURL(_ string: String) {
+        guard let url = URL(string: string),
+              UIApplication.shared.canOpenURL(url) else {
+            return
+        }
+        UIApplication.shared.open(url)
+    }
+
+    private func showCopyConfirmation() {
+        guard showAlert == false else { return }
+
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        withAnimation(.snappy) {
+            showAlert = true
+        }
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+            withAnimation(.snappy) {
+                showAlert = false
+            }
+        }
+    }
     
     // MARK: - Card View
     private var cardView: some View {
@@ -958,6 +874,13 @@ struct FestivalDetailView: View {
     }
 }
 
+private extension View {
+    func festivalSectionCardStyle() -> some View {
+        listRowBackground(Color.white.opacity(0.15))
+            .listRowSeparatorTint(Color.white.opacity(0.2))
+    }
+}
+
 // MARK: - Preview Provider
 #Preview {
     NavigationStack {
@@ -966,4 +889,3 @@ struct FestivalDetailView: View {
     }
     
 }
-

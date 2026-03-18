@@ -28,13 +28,38 @@ struct FestivalView: View {
     @AppStorage("showActiveIndicator") private var showActiveIndicator = false
     @State private var showMailView = false
     @State private var showSettingsView = false
-    @State private var showingDetail = false
 
     @Namespace var animation
     @Namespace var navigation
     
     // Computed Data
     private var festivals: [Festival] { dataManager.festivals }
+    private var favoriteFestivalIDs: Set<Int> { favoritesManager.favorites }
+    private var displayedSections: [FestivalSection] {
+        let sortedFestivals = sortedFestivals(for: filteredFestivals)
+
+        switch groupOption {
+        case .none:
+            return [FestivalSection(title: "", festivals: sortedFestivals)]
+        case .state:
+            return Dictionary(grouping: sortedFestivals, by: \.stateName)
+                .map { FestivalSection(title: $0.key, festivals: $0.value) }
+                .sorted { $0.title < $1.title }
+        case .status:
+            return Dictionary(grouping: sortedFestivals) { $0.festivalStatus.rawValue }
+                .map { FestivalSection(title: $0.key, festivals: $0.value) }
+                .sorted {
+                    (FestivalSection.statusOrder[$0.title] ?? 99, $0.title) <
+                    (FestivalSection.statusOrder[$1.title] ?? 99, $1.title)
+                }
+        case .favorite:
+            return Dictionary(grouping: sortedFestivals) {
+                favoriteFestivalIDs.contains($0.id) ? "Favorites" : "Others"
+            }
+            .map { FestivalSection(title: $0.key, festivals: $0.value) }
+            .sorted { $0.title < $1.title }
+        }
+    }
 
     // MARK: - Body
     var body: some View {
@@ -55,12 +80,42 @@ struct FestivalView: View {
 //            .toolbar { toolbarMenu }
 //            .searchable(text: $searchText)
 
+//            // Unified View
+//            .toolbar {
+//                // Search Bar
+//                DefaultToolbarItem(kind: .search, placement: .bottomBar)
+//                
+//                ToolbarSpacer(.flexible, placement: .bottomBar)
+//                
+//                // Options Button
+//                ToolbarItem(placement: .bottomBar) {
+//                    optionsMenu
+//                }
+//                
+//                ToolbarSpacer(.fixed, placement: .bottomBar)
+//                
+//                // Settings Button
+//                ToolbarItem(placement: .bottomBar) {
+//                    Button(action: {
+//                        showSettingsView.toggle()
+//                    }) {
+//                        Image(systemName: "person.crop.circle.fill")
+//                            .symbolRenderingMode(.palette)
+//                            .foregroundStyle(.primary, .clear)
+//                            .scaleEffect(1.5)
+//                    }
+////                    .buttonStyle(.glassProminent)
+//                }
+//            }
+            
+            
+//            // Tab View
             .toolbar {
 //                // Search Button
 //                DefaultToolbarItem(kind: .search, placement: .primaryAction)
-//                
+//
 //                ToolbarSpacer(.fixed, placement: .primaryAction)
-//                
+
                 // Options Button
                 ToolbarItem(placement: .primaryAction) {
                     optionsMenu
@@ -80,6 +135,8 @@ struct FestivalView: View {
                     }
                 }
             }
+        
+//            .searchable(text: $searchText)
             .searchable(text: $searchText, placement: .navigationBarDrawer)
 //            .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always))
             // OLD
@@ -92,24 +149,9 @@ struct FestivalView: View {
                 FestivalDetailView(festival: festival)
                     .navigationTransition(.zoom(sourceID: festival.id, in: navigation))
             }
-            
             .scrollContentBackground(.hidden)
-//            .onChange(of: selectedFestival) { _, newFestival in
-//                showingDetail = newFestival != nil
-//            }
-            
         }
-        
-//        .sheet(isPresented: $showingDetail) {
-//            if let festival = selectedFestival {
-//                NavigationStack {
-//                    FestivalDetailView(festival: festival)
-//                }
-//            }
-//        }
-        
-      
-        
+
         // Settings & Mail sheets
         .sheet(isPresented: $showSettingsView) {
             NavigationStack {
@@ -133,10 +175,9 @@ struct FestivalView: View {
 
     // MARK: – List Mode
     private var festivalList: some View {
-//        ForEach(groupedFestivals.keys.sorted(), id: \.self) { key in
-        ForEach(sectionKeys, id: \.self) { key in
-            Section(header: Text(key)) {
-                ForEach(groupedFestivals[key]!) { festival in
+        ForEach(displayedSections) { section in
+            Section(header: Text(section.title)) {
+                ForEach(section.festivals) { festival in
 //                    NavigationLink(destination: FestivalDetailView(festival: festival)
 //                        .navigationTransition(.zoom(sourceID: festival.id, in: navigation))
 //                        .onTapGesture {
@@ -210,12 +251,11 @@ struct FestivalView: View {
 
     // MARK: - Grid Mode
     private var festivalGrid: some View {
-//        ForEach(groupedFestivals.keys.sorted(), id: \.self) { key in
-        ForEach(sectionKeys, id: \.self) { key in
-            Section(header: Text(key)) {
+        ForEach(displayedSections) { section in
+            Section(header: Text(section.title)) {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 12) {
-                        ForEach(groupedFestivals[key]!) { fest in
+                        ForEach(section.festivals) { fest in
                             Button {
                                 selectedFestival = fest
                             } label: {
@@ -348,7 +388,7 @@ struct FestivalView: View {
     }
 
     // Search Filter
-    var filteredFestivals: [Festival] {
+    private var filteredFestivals: [Festival] {
         if searchText.isEmpty {
             return festivals
         } else {
@@ -373,34 +413,7 @@ struct FestivalView: View {
             }
         }
     }
-    
-    private var groupedFestivals: [String: [Festival]] {
-        switch groupOption {
-        case .none:
-            return ["": sortedFestivals]
-        case .state:
-            return Dictionary(grouping: sortedFestivals) { $0.stateName }
-        case .status:
-            return Dictionary(grouping: sortedFestivals) { $0.festivalStatus.rawValue }
-        case .favorite:
-            return Dictionary(grouping: sortedFestivals) { favoritesManager.isFavorite(festivalID: $0.id) ? "Favorites" : "Others" }
-        }
-    }
-    
-    private var sectionKeys: [String] {
-        let keys = Array(groupedFestivals.keys)
-        guard groupOption == .status else {
-            return keys.sorted()
-        }
-        let order: [String: Int] = [
-            FestivalStatus.active.rawValue: 0,
-            FestivalStatus.upcoming.rawValue: 1,
-            FestivalStatus.inactive.rawValue: 2,
-            FestivalStatus.discontinued.rawValue: 3
-        ]
-        return keys.sorted { (order[$0] ?? 99, $0) < (order[$1] ?? 99, $1) }
-    }
-    
+
     // Festival Sort Options
     enum SortOption: String, CaseIterable, Identifiable {
         case name, startDate
@@ -415,37 +428,40 @@ struct FestivalView: View {
         }
     }
 
-    private var sortedFestivals: [Festival] {
+    private func sortedFestivals(for festivals: [Festival]) -> [Festival] {
         switch sortOption {
         case .name:
-            return filteredFestivals.sorted { $0.name < $1.name }
+            return festivals.sorted { $0.name < $1.name }
         case .startDate:
-//            return filteredFestivals.sorted { $0.daysUntilStart < $1.daysUntilStart }
-            return filteredFestivals.sorted {
-                let statusOrder: (FestivalStatus) -> Int = {
-                    switch $0 {
-                    case .active: return 0
-                    case .upcoming: return 1
-                    case .inactive: return 2
-                    case .discontinued: return 3
-                    }
-                }
+            return festivals.sorted {
                 let lhsStatus = $0.festivalStatus
                 let rhsStatus = $1.festivalStatus
                 let lhsDate = $0.dateBeginDate ?? Date.distantFuture
                 let rhsDate = $1.dateBeginDate ?? Date.distantFuture
-                let lhsKey = statusOrder(lhsStatus)
-                let rhsKey = statusOrder(rhsStatus)
+                let lhsKey = FestivalSection.statusOrder[lhsStatus.rawValue] ?? 99
+                let rhsKey = FestivalSection.statusOrder[rhsStatus.rawValue] ?? 99
                 if lhsKey == 2 && rhsKey == 2 {
-                    // For inactive, sort by descending date (most recent first)
                     return lhsDate > rhsDate
                 } else {
-                    // Otherwise, sort by status order and ascending date
                     return (lhsKey, lhsDate) < (rhsKey, rhsDate)
                 }
             }
         }
     }
+}
+
+private struct FestivalSection: Identifiable {
+    let title: String
+    let festivals: [Festival]
+
+    var id: String { title }
+
+    static let statusOrder: [String: Int] = [
+        FestivalStatus.active.rawValue: 0,
+        FestivalStatus.upcoming.rawValue: 1,
+        FestivalStatus.inactive.rawValue: 2,
+        FestivalStatus.discontinued.rawValue: 3
+    ]
 }
 
 // MARK: – Preview
@@ -462,4 +478,3 @@ struct FestivalView: View {
     .environmentObject(ThemeManager())
     .environmentObject(AppColorManager())
 }
-

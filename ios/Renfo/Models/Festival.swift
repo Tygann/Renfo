@@ -45,25 +45,25 @@ struct Festival: Decodable, Encodable, Identifiable, Hashable {
     // Computed property to convert dateBegin string to Date
     var dateBeginDate: Date? {
         guard let dateBegin = dateBegin else { return nil }
-        return convertStringToDate(dateString: dateBegin)
+        return FestivalFormatters.date.date(from: dateBegin)
     }
 
     // Computed property to convert dateEnd string to Date
     var dateEndDate: Date? {
         guard let dateEnd = dateEnd else { return nil }
-        return convertStringToDate(dateString: dateEnd)
+        return FestivalFormatters.date.date(from: dateEnd)
     }
 
     // Computed property to convert timeBegin string to Date
     var timeBeginDate: Date? {
         guard let timeBegin = timeBegin else { return nil }
-        return convertStringToTime(timeString: timeBegin)
+        return FestivalFormatters.time.date(from: timeBegin)
     }
 
     // Computed property to convert timeEnd string to Date
     var timeEndDate: Date? {
         guard let timeEnd = timeEnd else { return nil }
-        return convertStringToTime(timeString: timeEnd)
+        return FestivalFormatters.time.date(from: timeEnd)
     }
     
     // Computed property to determine the festival's status
@@ -176,47 +176,33 @@ enum FestivalStatus: String {
 }
 
 // MARK: - Helper Functions
-// Helper function to convert date string to Date
+private enum FestivalFormatters {
+    static let date: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter
+    }()
+
+    static let time: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        formatter.dateFormat = "HH:mm:ss"
+        return formatter
+    }()
+}
+
 func convertStringToDate(dateString: String) -> Date? {
-    let dateFormatter = DateFormatter()
-    dateFormatter.dateFormat = "yyyy-MM-dd" // Adjust based on your date format
-    return dateFormatter.date(from: dateString)
+    FestivalFormatters.date.date(from: dateString)
 }
 
-// Helper function to convert time string to Date
 func convertStringToTime(timeString: String) -> Date? {
-    let timeFormatter = DateFormatter()
-    timeFormatter.dateFormat = "HH:mm:ss" // The format your time string is in
-    return timeFormatter.date(from: timeString)
+    FestivalFormatters.time.date(from: timeString)
 }
-
-//private enum FestivalFormatters {
-//    static let date: DateFormatter = {
-//        let f = DateFormatter()
-//        f.calendar = Calendar(identifier: .gregorian)
-//        f.locale = Locale(identifier: "en_US_POSIX")
-//        f.timeZone = TimeZone(secondsFromGMT: 0)
-//        f.dateFormat = "yyyy-MM-dd"
-//        return f
-//    }()
-//
-//    static let time: DateFormatter = {
-//        let f = DateFormatter()
-//        f.calendar = Calendar(identifier: .gregorian)
-//        f.locale = Locale(identifier: "en_US_POSIX")
-//        f.timeZone = TimeZone(secondsFromGMT: 0)
-//        f.dateFormat = "HH:mm:ss"
-//        return f
-//    }()
-//}
-//
-//func convertStringToDate(dateString: String) -> Date? {
-//    FestivalFormatters.date.date(from: dateString)
-//}
-//
-//func convertStringToTime(timeString: String) -> Date? {
-//    FestivalFormatters.time.date(from: timeString)
-//}
 
 struct FestivalTag: Codable, Hashable {
     let festivalID: Int

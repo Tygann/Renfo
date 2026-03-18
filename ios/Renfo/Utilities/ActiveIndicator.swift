@@ -55,8 +55,11 @@ struct FestivalStatusCountdown: View {
     @Environment(\.colorScheme) var colorScheme
 
     var body: some View {
+        let status = festival.festivalStatus
+        let daysUntilStart = festival.daysUntilStart
+
         Group {
-            switch festival.festivalStatus {
+            switch status {
             case .active:
                 Image(systemName: "checkmark.circle.fill")
                     .resizable()
@@ -70,11 +73,10 @@ struct FestivalStatusCountdown: View {
                 
             case .upcoming:
                 VStack {
-//                    let dayCount = Int(festival.daysUntilStart) ?? 0
-                    Text("\(String(describing: festival.daysUntilStart))")
+                    Text("\(daysUntilStart)")
                         .font(.headline.weight(.semibold))
                         .foregroundStyle(.primary.opacity(0.9))
-                    Text(festival.daysUntilStart == 1 ? "day" : "days")
+                    Text(daysUntilStart == 1 ? "day" : "days")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -275,4 +277,3 @@ struct FestivalStatusLabel: View {
 //        }
 //    }
 //}
-

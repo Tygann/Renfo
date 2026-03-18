@@ -4,7 +4,7 @@ import SwiftUI
 struct FestivalEditView: View {
     @EnvironmentObject var dataManager: DataManager
     @Environment(\.dismiss) var dismiss
-    
+
     @State private var editedName: String = ""
     @State private var editedPhone: String = ""
     @State private var editedEmail: String = ""
@@ -24,13 +24,17 @@ struct FestivalEditView: View {
     @State private var editedInstagram: String = ""
     @State private var editedX: String = ""
     @State private var editedYouTube: String = ""
-    
+
     @State private var showUnsavedChangesSheet = false
-    
-    let states = ["AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "FL", "GA", "HI", "ID", "IL", "IN", "IA", "KS", "KY", "LA", "ME", "MD", "MA", "MI", "MN", "MS", "MO", "MT", "NE", "NV", "NH", "NJ", "NM", "NY", "NC", "ND", "OH", "OK", "OR", "PA", "RI", "SC", "SD", "TN", "TX", "UT", "VT", "VA", "WA", "WV", "WI", "WY"]
-    
+
     let festival: Festival
-    
+
+    private let states = ["AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "FL", "GA", "HI", "ID", "IL", "IN", "IA", "KS", "KY", "LA", "ME", "MD", "MA", "MI", "MN", "MS", "MO", "MT", "NE", "NV", "NH", "NJ", "NM", "NY", "NC", "ND", "OH", "OK", "OR", "PA", "RI", "SC", "SD", "TN", "TX", "UT", "VT", "VA", "WA", "WV", "WI", "WY"]
+
+    private var hasChanges: Bool {
+        !calculateChanges().isEmpty
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -41,7 +45,7 @@ struct FestivalEditView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") {
-                        if !calculateChanges().isEmpty {
+                        if hasChanges {
                             showUnsavedChangesSheet = true  // Show alert if there are changes
                         } else {
                             dismiss()
@@ -53,7 +57,7 @@ struct FestivalEditView: View {
                     Button("Done") {
                         updateField()
                     }
-                    .disabled(calculateChanges().isEmpty)  // Disable "Done" if no changes
+                    .disabled(!hasChanges)  // Disable "Done" if no changes
                 }
                 
                 ToolbarItemGroup(placement: .keyboard) {
@@ -88,159 +92,80 @@ struct FestivalEditView: View {
     // MARK: - Fields
     private var fieldsView: some View {
         Group {
-            HStack {
-                Text("Name")
-                    .foregroundColor(.gray)
-                Spacer()
-                TextField("enter name", text: $editedName)
-                    .multilineTextAlignment(.trailing)
-            }
-            
+            textFieldRow("Name", text: $editedName, prompt: "enter name")
+
             // MARK: - Contact Section
             Section(header: Text("Contact")) {
-                HStack {
-                    Text("Phone")
-                        .foregroundColor(.gray)
-                    Spacer()
-                    TextField("", text: $editedPhone)
-                        .multilineTextAlignment(.trailing)
-                        .keyboardType(.numberPad)
-                }
-                
-                HStack {
-                    Text("Email")
-                        .foregroundColor(.gray)
-                    Spacer()
-                    TextField("", text: $editedEmail)
-                        .multilineTextAlignment(.trailing)
-                }
-                
-                HStack {
-                    Text("Website")
-                        .foregroundColor(.gray)
-                    Spacer()
-                    TextField("", text: $editedWebsite)
-                        .multilineTextAlignment(.trailing)
-                }
+                textFieldRow("Phone", text: $editedPhone, keyboardType: .numberPad)
+                textFieldRow("Email", text: $editedEmail)
+                textFieldRow("Website", text: $editedWebsite)
             }
-            
+
             // MARK: - Details Section
             Section(header: Text("Details")) {
-                DatePicker("Start Date", selection: $editedStartDate, displayedComponents: .date)
-                    .foregroundColor(.gray)
-                
-                DatePicker("End Date", selection: $editedEndDate, displayedComponents: .date)
-                    .foregroundColor(.gray)
-                
-                DatePicker("Start Time", selection: $editedStartTime, displayedComponents: .hourAndMinute)
-                    .foregroundColor(.gray)
-                
-                DatePicker("End Time", selection: $editedEndTime, displayedComponents: .hourAndMinute)
-                    .foregroundColor(.gray)
-                
-                HStack {
-                    Text("Attendance")
-                        .foregroundColor(.gray)
-                    Spacer()
-                    TextField("", text: $editedAttendance)
-                        .multilineTextAlignment(.trailing)
-                        .keyboardType(.numberPad)
-                }
+                datePickerRow("Start Date", selection: $editedStartDate, displayedComponents: .date)
+                datePickerRow("End Date", selection: $editedEndDate, displayedComponents: .date)
+                datePickerRow("Start Time", selection: $editedStartTime, displayedComponents: .hourAndMinute)
+                datePickerRow("End Time", selection: $editedEndTime, displayedComponents: .hourAndMinute)
+                textFieldRow("Attendance", text: $editedAttendance, keyboardType: .numberPad)
             }
-            
+
             // MARK: - Address Section
             Section(header: Text("Address")) {
-                HStack {
-                    Text("Street")
-                        .foregroundColor(.gray)
-                    Spacer()
-                    TextField("123 Festival Rd", text: $editedAddress)
-                        .multilineTextAlignment(.trailing)
-                }
-                
-                HStack {
-                    Text("City")
-                        .foregroundColor(.gray)
-                    Spacer()
-                    TextField("Houston", text: $editedCity)
-                        .multilineTextAlignment(.trailing)
-                }
-                
-                HStack {
-                    Picker("State", selection: $editedState) {
-                        ForEach(states, id: \.self) { state in
-                            Text(state)
-                        }
-                    }
-                    .foregroundColor(.gray)
-                    .accentColor(.primary)
-                    .pickerStyle(MenuPickerStyle()) // Use a menu-style picker for compact layout
-                }
-                
-                HStack {
-                    Text("ZIP")
-                        .foregroundColor(.gray)
-                    Spacer()
-                    TextField("77363", text: $editedZIP)
-                        .multilineTextAlignment(.trailing)
-                        .keyboardType(.numberPad)
-                }
+                textFieldRow("Street", text: $editedAddress, prompt: "123 Festival Rd")
+                textFieldRow("City", text: $editedCity, prompt: "Houston")
+                statePickerRow
+                textFieldRow("ZIP", text: $editedZIP, prompt: "77363", keyboardType: .numberPad)
             }
-            
+
             // MARK: - Resources Section
             Section(header: Text("Resources")) {
-                HStack {
-                    Text("Tickets")
-                        .foregroundColor(.gray)
-                    Spacer()
-                    TextField("URL", text: $editedTickets)
-                        .multilineTextAlignment(.trailing)
-                }
-                
-                HStack {
-                    Text("Lost & Found")
-                        .foregroundColor(.gray)
-                    Spacer()
-                    TextField("URL", text: $editedLostAndFound)
-                        .multilineTextAlignment(.trailing)
-                }
+                textFieldRow("Tickets", text: $editedTickets, prompt: "URL")
+                textFieldRow("Lost & Found", text: $editedLostAndFound, prompt: "URL")
             }
-            
+
             // MARK: - Social Section
             Section(header: Text("Social")) {
-                HStack {
-                    Text("Facebook")
-                        .foregroundColor(.gray)
-                    Spacer()
-                    TextField("", text: $editedFacebook)
-                        .multilineTextAlignment(.trailing)
-                }
-                
-                HStack {
-                    Text("Instagram")
-                        .foregroundColor(.gray)
-                    Spacer()
-                    TextField("", text: $editedInstagram)
-                        .multilineTextAlignment(.trailing)
-                }
-                
-                HStack {
-                    Text("X")
-                        .foregroundColor(.gray)
-                    Spacer()
-                    TextField("", text: $editedX)
-                        .multilineTextAlignment(.trailing)
-                }
-                
-                HStack {
-                    Text("YouTube")
-                        .foregroundColor(.gray)
-                    Spacer()
-                    TextField("", text: $editedYouTube)
-                        .multilineTextAlignment(.trailing)
-                }
+                textFieldRow("Facebook", text: $editedFacebook)
+                textFieldRow("Instagram", text: $editedInstagram)
+                textFieldRow("X", text: $editedX)
+                textFieldRow("YouTube", text: $editedYouTube)
             }
         }
+    }
+
+    private func textFieldRow(
+        _ title: String,
+        text: Binding<String>,
+        prompt: String = "",
+        keyboardType: UIKeyboardType = .default
+    ) -> some View {
+        FestivalEditTextFieldRow(
+            title: title,
+            text: text,
+            prompt: prompt,
+            keyboardType: keyboardType
+        )
+    }
+
+    private func datePickerRow(
+        _ title: String,
+        selection: Binding<Date>,
+        displayedComponents: DatePickerComponents
+    ) -> some View {
+        FestivalEditDatePickerRow(
+            title: title,
+            selection: selection,
+            displayedComponents: displayedComponents
+        )
+    }
+
+    private var statePickerRow: some View {
+        FestivalEditPickerRow(
+            title: "State",
+            selection: $editedState,
+            options: states
+        )
     }
     
     // MARK: - Initialize Fields
@@ -354,58 +279,48 @@ struct FestivalEditView: View {
     }
 }
 
-//// Bulk update example
-//if !changes.isEmpty {
-//    let formatter = ISO8601DateFormatter()
-//    let currentDate = formatter.string(from: Date())
-//    changes["modified"] = currentDate  // Update the 'modified' field
-//    
-//    // Proceed to update only if there are changes
-//    Task {
-//        do {
-//            // Update all changes at once
-//            try await supabase
-//                .from("festivals")
-//                .update(changes)  // Pass the entire changes dictionary
-//                .eq("id", festival.id)
-//                .execute()
-//            
-//            print("Festival updated successfully")
-//            // Once the update is done, trigger a refresh of the festivals list
-//            await dataManager.loadFestivals()
-//            dismiss()
-//        } catch {
-//            print("Failed to update festival: \(error)")
-//        }
-//    }
-//} else {
-//    print("No changes detected. No updates were made.")
-//}
+private struct FestivalEditTextFieldRow: View {
+    let title: String
+    @Binding var text: String
+    let prompt: String
+    let keyboardType: UIKeyboardType
 
+    var body: some View {
+        HStack {
+            Text(title)
+                .foregroundColor(.gray)
+            Spacer()
+            TextField(prompt, text: $text)
+                .multilineTextAlignment(.trailing)
+                .keyboardType(keyboardType)
+        }
+    }
+}
 
+private struct FestivalEditDatePickerRow: View {
+    let title: String
+    @Binding var selection: Date
+    let displayedComponents: DatePickerComponents
 
-//// Original single update code, this works
-//// If there are any changes, send the update to Supabase
-//if !changes.isEmpty {
-//    let formatter = ISO8601DateFormatter()
-//    let currentDate = formatter.string(from: Date())
-//    changes["modified"] = currentDate  // Update the 'modified' field
-//
-//    // Proceed to update only if there are changes
-//    Task {
-//        for (field, value) in changes {
-//            do {
-//                // Update each field individually in Supabase
-//                try await updateFestival(id: festival.id, field: field, value: value as! String)
-//                print("Updated \(field) successfully")
-//            } catch {
-//                print("Failed to update \(field): \(error)")
-//            }
-//        }
-//        // Once all updates are done, trigger a refresh of the festivals list
-//        await dataManager.loadFestivals()
-//        dismiss() // Dismiss the view after updating
-//    }
-//} else {
-//    print("No changes detected. No updates were made.")
-//}
+    var body: some View {
+        DatePicker(title, selection: $selection, displayedComponents: displayedComponents)
+            .foregroundColor(.gray)
+    }
+}
+
+private struct FestivalEditPickerRow: View {
+    let title: String
+    @Binding var selection: String
+    let options: [String]
+
+    var body: some View {
+        Picker(title, selection: $selection) {
+            ForEach(options, id: \.self) { option in
+                Text(option)
+            }
+        }
+        .foregroundColor(.gray)
+        .accentColor(.primary)
+        .pickerStyle(.menu)
+    }
+}
