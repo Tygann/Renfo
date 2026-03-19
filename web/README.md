@@ -26,6 +26,7 @@
 ```bash
 cd web
 npm ci
+npm run serve
 npm run check
 npm run test:browser
 ```
@@ -34,4 +35,5 @@ npm run test:browser
 
 - `web/` consumes backend behavior from `api/`; it should not own worker routes, migrations, or backend scripts.
 - Keep static deploy concerns such as `_headers` and `_redirects` here.
+- The local preview server always serves the `web/` directory, even when started from the monorepo root through `npm run dev:web`.
 - Use the root docs for repo-wide architecture and change workflow guidance.

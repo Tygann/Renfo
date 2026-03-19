@@ -11,6 +11,7 @@
     "install:api": "npm install --workspace api",
     "install:web": "npm install --workspace web",
     "install:all": "npm install",
+    "dev:web": "npm run -w web serve",
     "check:api": "npm run -w api check",
     "check:web": "npm run -w web check",
     "check": "npm run check:api && npm run check:web",

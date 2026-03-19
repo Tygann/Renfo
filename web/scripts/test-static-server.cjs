@@ -4,7 +4,10 @@ const path = require("path");
 
 const host = process.env.TEST_STATIC_HOST || "127.0.0.1";
 const port = Number(process.env.TEST_STATIC_PORT || "4173");
-const rootDir = process.cwd();
+const configuredRootDir = process.env.TEST_STATIC_ROOT;
+const rootDir = configuredRootDir
+  ? path.resolve(configuredRootDir)
+  : path.resolve(__dirname, "..");
 
 const mimeTypes = new Map([
   [".css", "text/css; charset=utf-8"],
@@ -89,5 +92,5 @@ const server = http.createServer((request, response) => {
 });
 
 server.listen(port, host, () => {
-  console.log(`Static test server ready at http://${host}:${port}`);
+  console.log(`Static test server ready at http://${host}:${port} serving ${rootDir}`);
 });

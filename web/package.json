@@ -7,6 +7,7 @@
     "check": "npm run lint && npm run test:run",
     "check:all": "npm run check && npm run format:check",
     "ci:check": "npm run check:all",
+    "serve": "node scripts/test-static-server.cjs",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier . --write",

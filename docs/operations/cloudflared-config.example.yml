@@ -1,0 +1,11 @@
+# Example Cloudflare Tunnel config for local Renfo web preview.
+# Copy locally and replace the placeholder values with your real tunnel details.
+# Do not commit your tunnel credentials or UUID-specific config.
+
+tunnel: REPLACE_WITH_TUNNEL_ID
+credentials-file: C:\Users\REPLACE_WITH_USERNAME\.cloudflared\REPLACE_WITH_TUNNEL_ID.json
+
+ingress:
+  - hostname: dev.renfo.app
+    service: http://127.0.0.1:4173
+  - service: http_status:404

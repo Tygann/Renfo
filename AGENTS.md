@@ -40,4 +40,5 @@
   1. files inspected
   2. files planned to change
   3. risks or assumptions
+- When you make code or documentation changes, include a suggested commit message in the final response.
 - Call out scope creep before making unrelated edits.

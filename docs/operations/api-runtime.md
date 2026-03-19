@@ -34,6 +34,15 @@ Defined in [api/wrangler.jsonc](../../api/wrangler.jsonc):
 
 Recommended preview flow for the web client:
 
-1. Start the local static server for `web/`.
-2. Ensure the `renfo-dev` Cloudflare tunnel is running.
+1. Start the local static server for `web/` with `npm run dev:web` from the repo root, or `npm run serve` from `web/`.
+2. Ensure the `renfo-dev` Cloudflare tunnel is running and targets `http://127.0.0.1:4173`.
 3. Open `https://dev.renfo.app` so MapKit and WeatherKit behave like production.
+
+Example local tunnel config:
+
+- [cloudflared-config.example.yml](cloudflared-config.example.yml)
+
+Notes:
+
+- Keep actual tunnel UUIDs and credential files out of git.
+- If you use a different local port, update both your local server command and the tunnel config together.
