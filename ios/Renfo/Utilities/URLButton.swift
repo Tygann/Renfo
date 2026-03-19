@@ -1,5 +1,31 @@
 import SwiftUI
 
+private func normalizedExternalURL(_ value: String?) -> URL? {
+    let raw = String(value ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    guard raw.isEmpty == false else { return nil }
+
+    let candidate: String
+    if raw.contains("://") || raw.hasPrefix("mailto:") || raw.hasPrefix("tel:") {
+        candidate = raw
+    } else {
+        candidate = "https://\(raw)"
+    }
+
+    guard let url = URL(string: candidate) else { return nil }
+    let allowedSchemes = ["http", "https", "mailto", "tel"]
+    guard let scheme = url.scheme?.lowercased(), allowedSchemes.contains(scheme) else {
+        return nil
+    }
+    return url
+}
+
+private func openExternalURL(_ value: String?) {
+    guard let url = normalizedExternalURL(value), UIApplication.shared.canOpenURL(url) else {
+        return
+    }
+    UIApplication.shared.open(url)
+}
+
 struct URLButton: View {
     let label: String
     let systemImage: String
@@ -7,9 +33,7 @@ struct URLButton: View {
 
     var body: some View {
         Button(action: {
-            if let url = URL(string: urlString) {
-                UIApplication.shared.open(url)
-            }
+            openExternalURL(urlString)
         }) {
             Label(label, systemImage: systemImage)
         }
@@ -24,9 +48,7 @@ struct URLButtonCustom: View {
 
     var body: some View {
         Button(action: {
-            if let url = URL(string: urlString) {
-                UIApplication.shared.open(url)
-            }
+            openExternalURL(urlString)
         }) {
             Label {
                 Text(label)
@@ -46,20 +68,16 @@ struct SocialLabelButton: View {
 
     var body: some View {
         Button(action: {
-            if let url = URL(string: urlString) {
-                UIApplication.shared.open(url)
-            }
+            openExternalURL(urlString)
         }) {
             HStack {
                 Label {
                     Text(handle)
                         .foregroundColor(.primary)
                         .lineLimit(1)
-//                        .minimumScaleFactor(0.5)
                 } icon: {
                     image
                 }
-//                .symbolRenderingMode(.multicolor)
                 Spacer()
                 Image(systemName: "chevron.up")
                     .foregroundStyle(.placeholder)
@@ -78,9 +96,7 @@ struct SocialButton: View {
 
     var body: some View {
         Button(action: {
-            if let url = URL(string: url) {
-                UIApplication.shared.open(url)
-            }
+            openExternalURL(url)
         }) {
             Label {
                 Text("")
@@ -97,16 +113,13 @@ struct URLButtonInApp: View {
     let urlString: String
 
     @State private var showingSafariView = false
+    @State private var normalizedURL: URL?
 
     var body: some View {
         Button(action: {
-            self.showingSafariView = true
+            normalizedURL = normalizedExternalURL(urlString)
+            showingSafariView = normalizedURL != nil
         }) {
-//            HStack {
-//                Label(label, systemImage: systemImage)
-//                Spacer()
-//            }
-            
             Label {
                 Text(label)
                     .foregroundColor(.primary)
@@ -114,10 +127,9 @@ struct URLButtonInApp: View {
                 Image(systemName: systemImage)
             }
         }
-//        .buttonStyle(PlainButtonStyle())
         .fullScreenCover(isPresented: $showingSafariView) {
-            if let url = URL(string: urlString) {
-                SafariView(url: url)
+            if let normalizedURL {
+                SafariView(url: normalizedURL)
                     .ignoresSafeArea()
             }
         }

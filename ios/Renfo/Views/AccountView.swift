@@ -5,11 +5,11 @@ import AuthenticationServices
 struct AccountView: View {
     @EnvironmentObject var sessionStore: SessionStore
     @Environment(\.colorScheme) var currentScheme
-    @Environment(\.dismiss) var dismiss
     
     @State private var showDeleteAlert = false
     @State private var isEditing = false
     @State private var newUsername = ""
+    @State private var accountErrorMessage: String?
     
     // State to track which card is selected
     @State private var selectedFestival: Festival? = nil
@@ -29,6 +29,16 @@ struct AccountView: View {
         }
         .navigationTitle(isEditing ? "Edit Account" : "Account")
         .navigationBarTitleDisplayMode(.inline)
+        .alert("Account Error", isPresented: Binding(
+            get: { accountErrorMessage != nil },
+            set: { if !$0 { accountErrorMessage = nil } }
+        )) {
+            Button("OK", role: .cancel) {
+                accountErrorMessage = nil
+            }
+        } message: {
+            Text(accountErrorMessage ?? "Something went wrong.")
+        }
         .toolbar {
             // Show the Edit button only if the user is signed in
             if sessionStore.isSignedIn {
@@ -107,6 +117,7 @@ struct AccountView: View {
                     Button("Save") {
                         updateAccount()
                     }
+                    .disabled(sessionStore.isLoading || newUsername.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     .foregroundColor(.blue)
                     .frame(maxWidth: .infinity)
                 }
@@ -163,6 +174,7 @@ struct AccountView: View {
                 Button("Sign Out") {
                     sessionStore.signOut()
                 }
+                .disabled(sessionStore.isLoading)
                 .foregroundColor(.blue)
                 .frame(maxWidth: .infinity)
             } else {
@@ -173,6 +185,7 @@ struct AccountView: View {
                     sessionStore.signInWithApple(result: result)
                 }
                 .frame(height: 45)
+                .disabled(sessionStore.isLoading)
                 .signInWithAppleButtonStyle(currentScheme == .dark ? .white : .black)
                 .listRowBackground(Color.clear)
             }
@@ -187,6 +200,7 @@ struct AccountView: View {
                 Button("Delete Account") {
                     showDeleteAlert = true
                 }
+                .disabled(sessionStore.isLoading)
                 .foregroundColor(.red)
                 .frame(maxWidth: .infinity)
             }
@@ -196,16 +210,14 @@ struct AccountView: View {
     // MARK: - Update Account Function
     private func updateAccount() {
         Task {
-            if let userID = sessionStore.userID {
-                do {
-                    try await updateUserProfile(userID: userID, field: "username", value: newUsername)
-                    await MainActor.run {
-                        sessionStore.userName = newUsername
-                    }
+            do {
+                try await sessionStore.updateUserName(newUsername.trimmingCharacters(in: .whitespacesAndNewlines))
+                await MainActor.run {
                     isEditing = false
-                    // Add logic to refresh SessionStore/AccountView to reflect changes
-                } catch {
-                    print("Failed to update profile: \(error.localizedDescription)")
+                }
+            } catch {
+                await MainActor.run {
+                    accountErrorMessage = error.localizedDescription
                 }
             }
         }

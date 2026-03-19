@@ -1,34 +1,51 @@
 import Foundation
 
-// MARK: - FestivalStore (NEW)
-// Encapsulates JSON load/save for festivals.
 struct FestivalStore {
     private let fileURL: URL = {
         let folder = (try? FileStore.appSupportSubfolder("data")) ?? URL(fileURLWithPath: NSTemporaryDirectory())
-        return folder.appendingPathComponent("festivals.json")
+        return folder.appendingPathComponent("festival-feed.json")
     }()
 
-    func load() -> [Festival] {
-        guard FileManager.default.fileExists(atPath: fileURL.path) else { return [] }
+    func loadFeed() -> CachedFestivalFeed? {
+        guard FileManager.default.fileExists(atPath: fileURL.path) else { return nil }
+
         do {
             let data = try Data(contentsOf: fileURL)
             let decoder = JSONDecoder()
             decoder.dateDecodingStrategy = .iso8601
-            return try decoder.decode([Festival].self, from: data)
+            return try decoder.decode(CachedFestivalFeed.self, from: data)
         } catch {
-            print("FestivalStore.load error: \(error)")
-            return []
+            print("FestivalStore.loadFeed error: \(error)")
+            return nil
+        }
+    }
+
+    func load() -> [Festival] {
+        loadFeed()?.festivals ?? []
+    }
+
+    func saveFeed(_ feed: CachedFestivalFeed) {
+        do {
+            let encoder = JSONEncoder()
+            encoder.dateEncodingStrategy = .iso8601
+            let data = try encoder.encode(feed)
+            try data.write(to: fileURL, options: [.atomic])
+        } catch {
+            print("FestivalStore.saveFeed error: \(error)")
         }
     }
 
     func save(_ festivals: [Festival]) {
-        do {
-            let encoder = JSONEncoder()
-            encoder.dateEncodingStrategy = .iso8601
-            let data = try encoder.encode(festivals)
-            try data.write(to: fileURL, options: [.atomic])
-        } catch {
-            print("FestivalStore.save error: \(error)")
-        }
+        saveFeed(
+            CachedFestivalFeed(
+                festivals: festivals,
+                etag: nil,
+                lastModified: nil,
+                dataState: nil,
+                dataSource: "local",
+                staleAsOf: nil,
+                cachedAt: Date()
+            )
+        )
     }
 }

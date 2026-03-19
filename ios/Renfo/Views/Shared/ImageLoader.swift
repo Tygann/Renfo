@@ -1,7 +1,6 @@
 import SwiftUI
 import SDWebImageSwiftUI
 
-// MARK: - ImageLoader (moved out of ImageManager)
 struct ImageLoader: View {
     let festival: Festival
     let type: ImageType
@@ -12,7 +11,6 @@ struct ImageLoader: View {
         WebImage(url: url)
             .resizable()
             .indicator(.activity)
-//            .indicator(Indicator.progress)
             .scaledToFit()
     }
 }

@@ -1,24 +1,23 @@
-import SwiftUI
-import Combine
 import Foundation
+import SwiftUI
 
-// MARK: - Festival Data Manager
 @MainActor
 final class DataManager: ObservableObject {
     @Published var festivals: [Festival] = []
-    @Published var isLoading: Bool = true
+    @Published var isLoading = true
+    @Published var loadErrorMessage: String?
 
     private let festivalStore: FestivalStore
-    private let fetchFestivalsRemote: () async throws -> [Festival]
+    private let festivalRepository: FestivalRepository
     private let prefetchImages: ([Festival]) async -> Void
 
     init(
         festivalStore: FestivalStore = FestivalStore(),
-        fetchFestivalsRemote: @escaping () async throws -> [Festival] = { try await fetchFestivals() },
+        festivalRepository: FestivalRepository = .shared,
         prefetchImages: @escaping ([Festival]) async -> Void = { await ImageStore.prefetchAll(for: $0) }
     ) {
         self.festivalStore = festivalStore
-        self.fetchFestivalsRemote = fetchFestivalsRemote
+        self.festivalRepository = festivalRepository
         self.prefetchImages = prefetchImages
 
         loadLocal()
@@ -26,54 +25,31 @@ final class DataManager: ObservableObject {
     }
 
     private func loadLocal() {
-        let loaded = festivalStore.load()
-        if !loaded.isEmpty {
-            self.festivals = loaded
-            self.isLoading = false
+        guard let cachedFeed = festivalStore.loadFeed(), cachedFeed.festivals.isEmpty == false else {
+            return
         }
+        festivals = cachedFeed.festivals
+        isLoading = false
     }
 
-    private func merge(local: [Festival], remote: [Festival]) -> [Festival] {
-        var byID = Dictionary(uniqueKeysWithValues: local.map { ($0.id, $0) })
-        for r in remote {
-            if let l = byID[r.id] {
-                if r.modified > l.modified { byID[r.id] = r }
-            } else {
-                byID[r.id] = r
-            }
-        }
-        return Array(byID.values)
-    }
-
-    // MARK: - Load Festivals from Supabase
-    @MainActor
     func loadFestivals() async {
-        isLoading = true
-        do {
-            let fetchedFestivals = try await fetchFestivalsRemote()
-            let merged = merge(local: self.festivals, remote: fetchedFestivals)
-            self.festivals = merged
-            festivalStore.save(merged)
-            isLoading = false
-            Task.detached { await self.prefetchImages(merged) }
-        } catch {
-            print("Failed to fetch festivals: \(error)")
-            isLoading = false
-        }
+        await refresh(forceRefresh: false)
     }
 
-    // MARK: - Full Refresh (NEW)
-    @MainActor
     func fullRefresh() async {
+        await refresh(forceRefresh: true)
+    }
+
+    private func refresh(forceRefresh: Bool) async {
         isLoading = true
         do {
-            let fetchedFestivals = try await fetchFestivalsRemote()
-            self.festivals = fetchedFestivals
-            festivalStore.save(fetchedFestivals)
+            let feed = try await festivalRepository.loadFestivalFeed(forceRefresh: forceRefresh)
+            festivals = feed.festivals
+            loadErrorMessage = nil
             isLoading = false
-            Task.detached { await self.prefetchImages(fetchedFestivals) }
+            // Temporarily disabled: current SDWebImage prefetch bridge can resume its continuation more than once and crash.
         } catch {
-            print("Full refresh failed: \(error)")
+            loadErrorMessage = error.localizedDescription
             isLoading = false
         }
     }

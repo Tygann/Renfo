@@ -1,6 +1,7 @@
 import SwiftUI
 import SDWebImageSwiftUI
 import SDWebImage
+import CoreLocation
 
 // MARK: - Festival Detail View
 struct FestivalDetailView: View {
@@ -27,6 +28,7 @@ struct FestivalDetailView: View {
     @State private var logoLoaded: Bool = false
     @State private var showPopover = false
     @State private var showSignInAlert = false
+    @State private var resolvedCoordinate: CLLocationCoordinate2D?
     
     @Namespace var animation
     
@@ -37,7 +39,7 @@ struct FestivalDetailView: View {
         if let address = festival.address, !address.isEmpty {
             lines.append(address)
         }
-        let locality = [festival.city, festival.state, festival.zip.map(String.init)]
+        let locality = [festival.city, festival.state, festival.zip]
             .compactMap { $0 }
             .filter { !$0.isEmpty }
             .joined(separator: ", ")
@@ -51,6 +53,17 @@ struct FestivalDetailView: View {
 
     private var fullAddress: String {
         addressLines.joined(separator: "\n")
+    }
+
+    private var effectiveCoordinate: CLLocationCoordinate2D? {
+        festival.coordinate ?? resolvedCoordinate
+    }
+
+    private var weatherLoadKey: String {
+        if let coordinate = effectiveCoordinate {
+            return "\(coordinate.latitude),\(coordinate.longitude)"
+        }
+        return "none"
     }
 
     var body: some View {
@@ -142,6 +155,14 @@ struct FestivalDetailView: View {
         }
         .onAppear {
             checkImageAvailability()
+        }
+        .task(id: festival.id) {
+            resolvedCoordinate = await FestivalPlaceResolver.shared.resolveCoordinate(for: festival)
+        }
+        .task(id: weatherLoadKey) {
+            if let coordinate = effectiveCoordinate {
+                await weatherManager.getWeather(latitude: coordinate.latitude, longitude: coordinate.longitude)
+            }
         }
         .onScrollGeometryChange(for: CGFloat.self) { geometry in
             return geometry.contentOffset.y + geometry.contentInsets.top
@@ -280,8 +301,10 @@ struct FestivalDetailView: View {
             }
 
             headerActionButton("Directions", systemImage: "arrow.triangle.turn.up.right.circle.fill") {
-                guard let latitude = festival.latitude, let longitude = festival.longitude else { return }
-                openExternalURL("http://maps.apple.com/?q=\(latitude),\(longitude)")
+                guard let url = FestivalPlaceResolver.shared.appleMapsURL(for: festival, coordinate: effectiveCoordinate) else {
+                    return
+                }
+                openExternalURL(url.absoluteString)
             }
 
             headerActionButton("Website", systemImage: "safari.fill", isDisabled: festival.website?.isEmpty ?? true) {
@@ -402,65 +425,44 @@ struct FestivalDetailView: View {
     
     //  MARK: - Weather Section
     private var weatherSection: some View {
-//        VStack(alignment: .leading) {
         Group {
-            // Check if latitude and longitude exist
-            if festival.latitude != nil && festival.longitude != nil {
+            if effectiveCoordinate != nil, weatherManager.currentDay != nil {
                 DisclosureGroup(
                     isExpanded: $weatherManager.isFutureForecastVisible,
                     content: {
-                        // Future forecast days, shown only when isFutureForecastVisible is true
-                        ForEach(weatherManager.availableForecastDates.dropFirst(), id: \.self) { date in
-                             if let dayForecast = weatherManager.forecast(for: date) {
-//                                Divider()
-                                // Day of the week with icon
-                                Label {
-                                    HStack {
-                                        Text(weatherManager.formattedDayLabel(for: date))
-                                            .frame(width: 60, alignment: .leading)
-
-                                        // Display the formatted date next to the day of the week
-                                        Text("\(date.formatted(.dateTime.month(.twoDigits).day(.twoDigits)))")
-//                                            .foregroundColor(.gray)
-                                            .foregroundColor(Color.secondary)
-
-                                        Spacer()
-
-                                        // High and low temperatures for the forecast day
-                                        Text("H:\(dayForecast.highTemp)")
-                                        Text("L:\(dayForecast.lowTemp)")
-//                                            .foregroundColor(Color.gray)
-                                            .foregroundColor(Color.secondary)
-//                                            .foregroundStyle(.thinMaterial)
-
-                                    }
-                                } icon: {
-                                    Image(systemName: dayForecast.symbol)
-                                        .symbolRenderingMode(.multicolor) // Multicolor for forecast icons
-                                    
+                        ForEach(weatherManager.futureDays) { day in
+                            Label {
+                                HStack {
+                                    Text(day.dayLabel)
+                                        .frame(width: 60, alignment: .leading)
+                                    Text(day.dateLabel)
+                                        .foregroundColor(Color.secondary)
+                                    Spacer()
+                                    Text("H:\(day.tempHigh)")
+                                    Text("L:\(day.tempLow)")
+                                        .foregroundColor(Color.secondary)
                                 }
+                            } icon: {
+                                Image(systemName: day.symbolName)
+                                    .symbolRenderingMode(.multicolor)
                             }
                         }
                         .padding(.leading, -20)
                         .padding(.trailing, 18)
                     },
                     label: {
-                        // Display current day's weather as the label
                         HStack {
-                            // Current temperature with icon on the left
                             Label {
                                 Text(weatherManager.temp)
                             } icon: {
                                 Image(systemName: weatherManager.symbol)
-                                    .symbolRenderingMode(.multicolor) // Enable multicolor rendering
+                                    .symbolRenderingMode(.multicolor)
                             }
 
                             Spacer()
 
-                            // High and low temperatures for today
                             Text("H:\(weatherManager.highTemp)")
                             Text("L:\(weatherManager.lowTemp)")
-//                                .foregroundColor(Color.gray)
                                 .foregroundColor(Color.secondary)
                         }
                     }
@@ -468,16 +470,6 @@ struct FestivalDetailView: View {
             }
         }
         .monospacedDigit()
-        .task {
-            // Fetch the weather when the view appears
-            if let latitude = festival.latitude, let longitude = festival.longitude {
-                await weatherManager.getWeather(latitude: latitude, longitude: longitude)
-            }
-        }
-//        .listRowBackground(
-//            Color.clear
-//                .background(.thinMaterial)
-//        )
         .festivalSectionCardStyle()
     }
     
@@ -500,8 +492,8 @@ struct FestivalDetailView: View {
                     }
                     .foregroundColor(.primary)
 
-                    if let latitude = festival.latitude, let longitude = festival.longitude {
-                        MapSnapshot(latitude: latitude, longitude: longitude)
+                    if let coordinate = effectiveCoordinate {
+                        MapSnapshot(latitude: coordinate.latitude, longitude: coordinate.longitude)
                             .frame(width: 118)
                             .padding(.vertical, -15)
                             .padding(.trailing, -16)
@@ -736,10 +728,7 @@ struct FestivalDetailView: View {
     }
 
     private func openExternalURL(_ string: String) {
-        guard let url = URL(string: string),
-              UIApplication.shared.canOpenURL(url) else {
-            return
-        }
+        guard let url = URL(string: string), UIApplication.shared.canOpenURL(url) else { return }
         UIApplication.shared.open(url)
     }
 

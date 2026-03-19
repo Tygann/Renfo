@@ -41,7 +41,6 @@
 		2F612F032C73A99700E96B51 /* Realtime in Frameworks */ = {isa = PBXBuildFile; productRef = 2F612F022C73A99700E96B51 /* Realtime */; };
 		2F612F052C73A99700E96B51 /* Storage in Frameworks */ = {isa = PBXBuildFile; productRef = 2F612F042C73A99700E96B51 /* Storage */; };
 		2F612F072C73A99700E96B51 /* Supabase in Frameworks */ = {isa = PBXBuildFile; productRef = 2F612F062C73A99700E96B51 /* Supabase */; };
-		2F612F092C73AE8200E96B51 /* Supabase.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F612F082C73AE7B00E96B51 /* Supabase.swift */; };
 		2F612F5D2C74E14000E96B51 /* Festival.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F612F5C2C74E13D00E96B51 /* Festival.swift */; };
 		2F612F612C7533EC00E96B51 /* Merchant.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F612F602C7533EA00E96B51 /* Merchant.swift */; };
 		2F62C1D52CCC2BC500915080 /* WeatherManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F62C1D42CCC2BC000915080 /* WeatherManager.swift */; };
@@ -83,6 +82,17 @@
 		2FD944972C7699B500A183EA /* SDWebImageSwiftUI in Frameworks */ = {isa = PBXBuildFile; productRef = 2FD944962C7699B500A183EA /* SDWebImageSwiftUI */; };
 		2FD944992C77B42000A183EA /* ImageManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FD944982C77B41C00A183EA /* ImageManager.swift */; };
 		2FDB04E12C93509C003A4EFA /* AppThemeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FDB04E02C935096003A4EFA /* AppThemeView.swift */; };
+		2FE101012F60000100A10001 /* RenfoAPIConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE100012F60000100A10001 /* RenfoAPIConfig.swift */; };
+		2FE101022F60000100A10001 /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE100022F60000100A10001 /* APIClient.swift */; };
+		2FE101032F60000100A10001 /* APIError.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE100032F60000100A10001 /* APIError.swift */; };
+		2FE101042F60000100A10001 /* CachedFestivalFeed.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE100042F60000100A10001 /* CachedFestivalFeed.swift */; };
+		2FE101052F60000100A10001 /* WeatherForecast.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE100052F60000100A10001 /* WeatherForecast.swift */; };
+		2FE101062F60000100A10001 /* FestivalRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE100062F60000100A10001 /* FestivalRepository.swift */; };
+		2FE101072F60000100A10001 /* FestivalAssetService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE100072F60000100A10001 /* FestivalAssetService.swift */; };
+		2FE101082F60000100A10001 /* FestivalWeatherService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE100082F60000100A10001 /* FestivalWeatherService.swift */; };
+		2FE101092F60000100A10001 /* FestivalPlaceResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE100092F60000100A10001 /* FestivalPlaceResolver.swift */; };
+		2FE1010A2F60000100A10001 /* AuthService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE1000A2F60000100A10001 /* AuthService.swift */; };
+		2FE1010B2F60000100A10001 /* FestivalSubmissionService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE1000B2F60000100A10001 /* FestivalSubmissionService.swift */; };
 		2FED452C2C8238B300972633 /* AppColorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FED452B2C8238B000972633 /* AppColorView.swift */; };
 		2FFD83012C7E133700BE511C /* FestivalViewSplitViewOnly.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FFD83002C7E133200BE511C /* FestivalViewSplitViewOnly.swift */; };
 		2FFD83042C7E6C7A00BE511C /* FavoritesManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FFD83032C7E6C7500BE511C /* FavoritesManager.swift */; };
@@ -144,7 +154,6 @@
 		2F481E502C3598AE009BE519 /* ColoredButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ColoredButton.swift; sourceTree = "<group>"; };
 		2F4E68352BEC15B400F86888 /* Renfo.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Renfo.entitlements; sourceTree = "<group>"; };
 		2F55D3852D1A18850098411F /* FestivalDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalDetailView.swift; sourceTree = "<group>"; };
-		2F612F082C73AE7B00E96B51 /* Supabase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Supabase.swift; sourceTree = "<group>"; };
 		2F612F5C2C74E13D00E96B51 /* Festival.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Festival.swift; sourceTree = "<group>"; };
 		2F612F602C7533EA00E96B51 /* Merchant.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Merchant.swift; sourceTree = "<group>"; };
 		2F62C1D42CCC2BC000915080 /* WeatherManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeatherManager.swift; sourceTree = "<group>"; };
@@ -183,6 +192,17 @@
 		2FD3C10F2D3A130000BF5F51 /* MerchantDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MerchantDetailView.swift; sourceTree = "<group>"; };
 		2FD944982C77B41C00A183EA /* ImageManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageManager.swift; sourceTree = "<group>"; };
 		2FDB04E02C935096003A4EFA /* AppThemeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppThemeView.swift; sourceTree = "<group>"; };
+		2FE100012F60000100A10001 /* RenfoAPIConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RenfoAPIConfig.swift; sourceTree = "<group>"; };
+		2FE100022F60000100A10001 /* APIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIClient.swift; sourceTree = "<group>"; };
+		2FE100032F60000100A10001 /* APIError.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIError.swift; sourceTree = "<group>"; };
+		2FE100042F60000100A10001 /* CachedFestivalFeed.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CachedFestivalFeed.swift; sourceTree = "<group>"; };
+		2FE100052F60000100A10001 /* WeatherForecast.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeatherForecast.swift; sourceTree = "<group>"; };
+		2FE100062F60000100A10001 /* FestivalRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalRepository.swift; sourceTree = "<group>"; };
+		2FE100072F60000100A10001 /* FestivalAssetService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalAssetService.swift; sourceTree = "<group>"; };
+		2FE100082F60000100A10001 /* FestivalWeatherService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalWeatherService.swift; sourceTree = "<group>"; };
+		2FE100092F60000100A10001 /* FestivalPlaceResolver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalPlaceResolver.swift; sourceTree = "<group>"; };
+		2FE1000A2F60000100A10001 /* AuthService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthService.swift; sourceTree = "<group>"; };
+		2FE1000B2F60000100A10001 /* FestivalSubmissionService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalSubmissionService.swift; sourceTree = "<group>"; };
 		2FED452B2C8238B000972633 /* AppColorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppColorView.swift; sourceTree = "<group>"; };
 		2FFD83002C7E133200BE511C /* FestivalViewSplitViewOnly.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalViewSplitViewOnly.swift; sourceTree = "<group>"; };
 		2FFD83032C7E6C7500BE511C /* FavoritesManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FavoritesManager.swift; sourceTree = "<group>"; };
@@ -267,7 +287,9 @@
 				2F0DA9642BE12EC800979111 /* RenfoApp.swift */,
 				2F11ABBC2BFFBB95000451A4 /* Views */,
 				2F0DA9742BE12F0300979111 /* Models */,
+				2FE102012F60000100A10001 /* Networking */,
 				2FB9F8692EC5127200EEA226 /* Stores */,
+				2FE102022F60000100A10001 /* Services */,
 				2F2868412CCC4A9D00EAB329 /* Managers */,
 				2F11ABA92BFFB945000451A4 /* Utilities */,
 				2FB533EE2C25E9FD0003FDA7 /* Testing */,
@@ -281,11 +303,12 @@
 			isa = PBXGroup;
 			children = (
 				2F612F5C2C74E13D00E96B51 /* Festival.swift */,
+				2FE100042F60000100A10001 /* CachedFestivalFeed.swift */,
+				2FE100052F60000100A10001 /* WeatherForecast.swift */,
 				2F612F602C7533EA00E96B51 /* Merchant.swift */,
 				2F9A49412CA7117D006FE6AE /* UserData.swift */,
 				2F26603F2D765F1400E8F56A /* Tag.swift */,
 				2F10F1762DCD4D730089CAAC /* SessionStore.swift */,
-				2F612F082C73AE7B00E96B51 /* Supabase.swift */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -399,6 +422,29 @@
 				2FB9F8772EC5139D00EEA226 /* ImageButton.swift */,
 			);
 			path = Shared;
+			sourceTree = "<group>";
+		};
+		2FE102012F60000100A10001 /* Networking */ = {
+			isa = PBXGroup;
+			children = (
+				2FE100022F60000100A10001 /* APIClient.swift */,
+				2FE100032F60000100A10001 /* APIError.swift */,
+				2FE100012F60000100A10001 /* RenfoAPIConfig.swift */,
+			);
+			path = Networking;
+			sourceTree = "<group>";
+		};
+		2FE102022F60000100A10001 /* Services */ = {
+			isa = PBXGroup;
+			children = (
+				2FE1000A2F60000100A10001 /* AuthService.swift */,
+				2FE100072F60000100A10001 /* FestivalAssetService.swift */,
+				2FE100092F60000100A10001 /* FestivalPlaceResolver.swift */,
+				2FE100062F60000100A10001 /* FestivalRepository.swift */,
+				2FE1000B2F60000100A10001 /* FestivalSubmissionService.swift */,
+				2FE100082F60000100A10001 /* FestivalWeatherService.swift */,
+			);
+			path = Services;
 			sourceTree = "<group>";
 		};
 		2FFD83022C7E510200BE511C /* Archive */ = {
@@ -539,12 +585,15 @@
 			files = (
 				2F11ABAD2BFFB968000451A4 /* ImageViewer.swift in Sources */,
 				2FB9F87A2EC51B7E00EEA226 /* ImageColors.swift in Sources */,
+				2FE101042F60000100A10001 /* CachedFestivalFeed.swift in Sources */,
 				2FB9F86F2EC512A900EEA226 /* FestivalStore.swift in Sources */,
 				2F10F1772DCD4D780089CAAC /* SessionStore.swift in Sources */,
 				2F26602E2D71064C00E8F56A /* AnimatedButton.swift in Sources */,
 				2FB9F8782EC513A000EEA226 /* ImageButton.swift in Sources */,
 				2F9A49422CA71182006FE6AE /* UserData.swift in Sources */,
+				2FE1010A2F60000100A10001 /* AuthService.swift in Sources */,
 				2F11ABB32BFFB988000451A4 /* SafariView.swift in Sources */,
+				2FE101032F60000100A10001 /* APIError.swift in Sources */,
 				2F9CC61A2D23417100EAAAA4 /* ColorCalculation.swift in Sources */,
 				2F2660402D765F1700E8F56A /* Tag.swift in Sources */,
 				2FA631792E4262910018F30D /* MapView.swift in Sources */,
@@ -560,6 +609,8 @@
 				2FB642B72BFBBCD4002E8292 /* MerchantView.swift in Sources */,
 				2F2CAEA12C878050005C8E66 /* AlertOverlay.swift in Sources */,
 				2FA6317B2E4262990018F30D /* FestivalView.swift in Sources */,
+				2FE1010B2F60000100A10001 /* FestivalSubmissionService.swift in Sources */,
+				2FE101012F60000100A10001 /* RenfoAPIConfig.swift in Sources */,
 				2F7576652C330383004BE1CA /* WishKitView.swift in Sources */,
 				2F306BFD2BF1CA11000DD792 /* AboutView.swift in Sources */,
 				2FB3A7652C099049005C9397 /* MapViewTabs.swift in Sources */,
@@ -567,13 +618,15 @@
 				2FD944992C77B42000A183EA /* ImageManager.swift in Sources */,
 				2F612F612C7533EC00E96B51 /* Merchant.swift in Sources */,
 				2FCFDC092CA1E3E5000ADED7 /* AccountView.swift in Sources */,
-				2F612F092C73AE8200E96B51 /* Supabase.swift in Sources */,
 				2FFD83042C7E6C7A00BE511C /* FavoritesManager.swift in Sources */,
+				2FE101082F60000100A10001 /* FestivalWeatherService.swift in Sources */,
 				2F612F5D2C74E14000E96B51 /* Festival.swift in Sources */,
+				2FE101062F60000100A10001 /* FestivalRepository.swift in Sources */,
 				2FB9F8732EC512B600EEA226 /* ImageStore.swift in Sources */,
 				2FA631772E42628B0018F30D /* ContentView.swift in Sources */,
 				2F3FD1B62C2DDF1D002899A1 /* ActiveIndicator.swift in Sources */,
 				2F11ABAB2BFFB95D000451A4 /* URLButton.swift in Sources */,
+				2FE101072F60000100A10001 /* FestivalAssetService.swift in Sources */,
 				2F24FFF12E1F173F0059B8E4 /* IfModifier.swift in Sources */,
 				2F9CC61C2D26F59E00EAAAA4 /* HeaderButton.swift in Sources */,
 				2F62C1D52CCC2BC500915080 /* WeatherManager.swift in Sources */,
@@ -595,11 +648,14 @@
 				2F78CB922D8871EF00C555E8 /* AnimatedMeshView.swift in Sources */,
 				2F3494252C8F3A9B005A4690 /* DataManager.swift in Sources */,
 				2FB533EC2C24BAD40003FDA7 /* MeshgradientAnimation.swift in Sources */,
+				2FE101092F60000100A10001 /* FestivalPlaceResolver.swift in Sources */,
 				2F248AA02E052FD1005D84F8 /* MapView2.swift in Sources */,
 				2F55D3862D1A18850098411F /* FestivalDetailView.swift in Sources */,
 				2F0DA9652BE12EC800979111 /* RenfoApp.swift in Sources */,
 				2F8F7F672C94A9E500E3F58F /* ThemeManager.swift in Sources */,
+				2FE101052F60000100A10001 /* WeatherForecast.swift in Sources */,
 				2FB9F8752EC5136E00EEA226 /* LogoImage.swift in Sources */,
+				2FE101022F60000100A10001 /* APIClient.swift in Sources */,
 				2F26603E2D7627A700E8F56A /* TradingCardView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -777,7 +833,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.1;
+				MARKETING_VERSION = 2.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.tyler.Renfo;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -818,7 +874,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.1;
+				MARKETING_VERSION = 2.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.tyler.Renfo;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -848,7 +904,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.5;
+				MARKETING_VERSION = 2.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.tyler.Renfo.RenfoWidget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -876,7 +932,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.5;
+				MARKETING_VERSION = 2.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.tyler.Renfo.RenfoWidget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;

@@ -18,6 +18,7 @@ struct MapView: View {
     @State private var mapPosition = MapCameraPosition.automatic
     @State private var isCenteredOnUser = false
     @State private var isHybridStyle = false
+    @State private var resolvedCoordinates: [Int: CLLocationCoordinate2D] = [:]
 
     // Computed Data
     private var filteredFestivals: [Festival] {
@@ -31,14 +32,12 @@ struct MapView: View {
     
     // MARK: - Body
     var body: some View {
-//        NavigationStack {
-            Map(position: $mapPosition, selection: $selectedFestival) {
+        Map(position: $mapPosition, selection: $selectedFestival) {
                 ForEach(filteredFestivals) { fest in
-                    if let lat = fest.latitude, let lon = fest.longitude {
+                    if let coordinate = coordinate(for: fest) {
                         Marker(fest.name,
-                               //                           systemImage: "crown.fill",
                                systemImage: favoritesManager.isFavorite(festivalID: fest.id) ? "heart.fill" : "crown.fill",
-                               coordinate: .init(latitude: lat, longitude: lon)
+                               coordinate: coordinate
                         )
                         .tag(fest)
                         .tint(fest.festivalStatus == .active ? .green : .red)
@@ -84,8 +83,10 @@ struct MapView: View {
             //            }
             //        }
             
-            .searchable(text: $searchText)
-//            .searchPresentationToolbarBehavior(.avoidHidingContent)
+        .task(id: filteredFestivals.map(\.id)) {
+            await resolveMissingCoordinates()
+        }
+        .searchable(text: $searchText)
             .searchToolbarBehavior(.minimize)
           
             .mapStyle(isHybridStyle ? .hybrid(elevation: .realistic) : .standard)
@@ -137,7 +138,6 @@ struct MapView: View {
                     centerOnFestival(festival) // Only call when a festival is selected
                 }
             }
-//        }
     }
 
     // MARK: - Map Position Functions
@@ -158,13 +158,27 @@ struct MapView: View {
     }
     
     private func centerOnFestival(_ festival: Festival) {
-//        selectedFestival = festival
-        if let latitude = festival.latitude, let longitude = festival.longitude {
+        if let coordinate = coordinate(for: festival) {
             withAnimation {
                 mapPosition = .region(MKCoordinateRegion(
-                    center: CLLocationCoordinate2D(latitude: latitude, longitude: longitude),
+                    center: coordinate,
                     span: MKCoordinateSpan(latitudeDelta: 0.05, longitudeDelta: 0.05)
                 ))
+            }
+        }
+    }
+
+    private func coordinate(for festival: Festival) -> CLLocationCoordinate2D? {
+        festival.coordinate ?? resolvedCoordinates[festival.id]
+    }
+
+    private func resolveMissingCoordinates() async {
+        for festival in filteredFestivals where coordinate(for: festival) == nil {
+            guard let coordinate = await FestivalPlaceResolver.shared.resolveCoordinate(for: festival) else {
+                continue
+            }
+            await MainActor.run {
+                resolvedCoordinates[festival.id] = coordinate
             }
         }
     }

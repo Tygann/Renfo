@@ -1,10 +1,33 @@
-AuthKey_*.p8
-*.p8
+# =========================
+# Secrets / keys
+# =========================
 .env
+*.p8
+AuthKey_*.p8
+
+# =========================
+# Node / web
+# =========================
+node_modules/
 .wrangler/
 .dev.vars
-node_modules/
-festival-asset-backfill.sql
-festival-asset-report.json
 playwright-report/
 test-results/
+
+# =========================
+# Xcode / iOS
+# =========================
+xcuserdata/
+*.xcuserstate
+DerivedData/
+
+# =========================
+# macOS system files
+# =========================
+.DS_Store
+
+# =========================
+# Project-specific / tooling
+# =========================
+festival-asset-backfill.sql
+festival-asset-report.json
