@@ -7,6 +7,12 @@
 - `ios/` contains the native iOS client.
 - `.github/` contains repo-level CI for the monorepo.
 
+## Monorepo assumptions
+
+- This repo is a monorepo. Do not assume the repository root is the app root for any package.
+- Treat `web/`, `api/`, and `ios/` as separate app roots with distinct tooling and runtime entrypoints.
+- Before changing commands, paths, deploy settings, or local preview workflows, verify that they still point at the intended package directory rather than the monorepo root.
+
 ## Architecture boundaries
 
 - Treat `api/` as the source of truth for backend logic, API contracts, moderation flows, data validation, and schema/migration history.
@@ -25,6 +31,9 @@
 - Avoid stylistic churn and avoid duplication.
 - If you move files, update imports, scripts, tests, documentation, and CI references in the same change.
 - Use root-level files only for monorepo concerns such as shared documentation or CI.
+- For browser preview or tunnel-related work, treat `web/` as the site root.
+- The canonical local web preview command from the repo root is `npm run dev:web`.
+- The expected local preview origin for `dev.renfo.app` is `http://127.0.0.1:4173` unless the repo docs are intentionally changed.
 
 ## Safety
 
