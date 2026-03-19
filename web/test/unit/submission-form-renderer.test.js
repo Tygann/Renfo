@@ -34,9 +34,9 @@ describe("submission form renderer", () => {
     expect(basicMarkup).toContain('<select');
     expect(basicMarkup).toContain('id="newFestivalState"');
     expect(basicMarkup).toContain('data-state-code-select');
-    expect(basicMarkup).toContain('<option value="NY">NY-New York</option>');
+    expect(basicMarkup).toContain('<option value="NY">New York (NY)</option>');
     expect(editMarkup).toContain('id="detailEditState"');
     expect(editMarkup).toContain('data-state-select-value');
-    expect(editMarkup).toContain('<option value="TX">TX-Texas</option>');
+    expect(editMarkup).toContain('<option value="TX">Texas (TX)</option>');
   });
 });

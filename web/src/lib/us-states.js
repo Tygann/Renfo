@@ -81,7 +81,7 @@ function getUsStateDisplayName(stateCode) {
 function formatUsStateOptionLabel(stateCode) {
   const code = normalizeUsStateCode(stateCode);
   const name = getUsStateName(code);
-  return code && name ? `${code}-${name}` : code;
+  return code && name ? `${name} (${code})` : code;
 }
 
 export {
