@@ -53,6 +53,7 @@ import {
 } from "./features/festival-feed.js";
 import {
   buildFestivalRouteUrl,
+  buildFestivalShareUrl,
   findFestivalByRouteValue,
   getFestivalRouteValue,
   readFestivalRouteValue,
@@ -487,6 +488,7 @@ const $detailAddressLine1 = document.getElementById("detailAddressLine1");
 const $detailAddressLine2 = document.getElementById("detailAddressLine2");
 const $detailAddressLine3 = document.getElementById("detailAddressLine3");
 const $detailAddressOpenBtn = document.getElementById("detailAddressOpenBtn");
+const $detailShareBtn = document.getElementById("detailShareBtn");
 const $detailAppleOpenBtn = document.getElementById("detailAppleOpenBtn");
 const $detailLookAroundCard = document.getElementById("detailLookAroundCard");
 const $detailLookAroundViewport = document.getElementById("detailLookAroundViewport");
@@ -1014,6 +1016,22 @@ function closeDetailOptionsMenu() {
   $detailMoreBtn.classList.remove("is-menu-open");
   $detailPanel.classList.remove("options-open");
   syncMobileFloatingMenuState();
+}
+
+function setDetailShareAction(url) {
+  if (!$detailShareBtn) return;
+  const shareUrl = sanitizeNavigationHref(url);
+
+  if (!shareUrl) {
+    delete $detailShareBtn.dataset.shareUrl;
+    $detailShareBtn.setAttribute("aria-disabled", "true");
+    $detailShareBtn.classList.add("is-disabled");
+    return;
+  }
+
+  $detailShareBtn.dataset.shareUrl = shareUrl;
+  $detailShareBtn.removeAttribute("aria-disabled");
+  $detailShareBtn.classList.remove("is-disabled");
 }
 
 function positionDetailOptionsMenu() {
@@ -3095,6 +3113,39 @@ $detailMoreBtn?.addEventListener("click", (event) => {
   toggleDetailOptionsMenu();
 });
 $detailOptionsMenu?.addEventListener("click", (event) => event.stopPropagation());
+$detailShareBtn?.addEventListener("click", async () => {
+  closeDetailOptionsMenu();
+  if (!selectedFestival) return;
+
+  const shareUrl = sanitizeNavigationHref($detailShareBtn.dataset.shareUrl);
+  if (!shareUrl) return;
+
+  const shareTitle = String(selectedFestival.name ?? "").trim() || "Festival";
+  const shareData = {
+    title: shareTitle,
+    text: shareTitle,
+    url: shareUrl,
+  };
+
+  if (typeof navigator.share === "function") {
+    try {
+      await navigator.share(shareData);
+      return;
+    } catch (error) {
+      if (error?.name === "AbortError") return;
+    }
+  }
+
+  if (navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      showAppToast("Festival link copied.", "success");
+      return;
+    } catch (_) {}
+  }
+
+  showAppToast("Sharing is not available right now.", "error");
+});
 $detailAppleOpenBtn?.addEventListener("click", () => {
   closeDetailOptionsMenu();
   const href = sanitizeNavigationHref($detailAppleOpenBtn.dataset.href);
@@ -3692,6 +3743,7 @@ function destroyDetailAppleEmbeds() {
 function clearDetailApplePanels() {
   destroyDetailAppleEmbeds();
   $detailLookAroundCard.hidden = true;
+  setDetailShareAction(null);
   if ($detailAppleOpenBtn) {
     $detailAppleOpenBtn.hidden = true;
   }
@@ -4008,6 +4060,7 @@ async function renderDetailAppleMaps(f, renderVersion) {
   }
 
   const mapsHref = buildAppleMapsHref(f);
+  setDetailShareAction(buildFestivalShareUrl(f));
   if ($detailAppleOpenBtn) {
     $detailAppleOpenBtn.hidden = false;
   }

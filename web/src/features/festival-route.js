@@ -57,6 +57,23 @@ function buildFestivalRouteUrl(
   return `${pathname}${search ? `?${search}` : ""}${hash}`;
 }
 
+function buildFestivalShareUrl(festival, locationLike = globalThis.window?.location) {
+  const routeValue = getFestivalRouteValue(festival);
+  const relativeUrl = buildFestivalRouteUrl(routeValue, {
+    search: "",
+    hash: "",
+  });
+  const origin = String(locationLike?.origin ?? "").trim();
+
+  if (!origin) return relativeUrl;
+
+  try {
+    return new URL(relativeUrl, origin).toString();
+  } catch (_) {
+    return relativeUrl;
+  }
+}
+
 function findFestivalByRouteValue(festivals, routeValue) {
   const normalizedRouteValue = normalizeFestivalRouteValue(routeValue);
   if (!normalizedRouteValue) return null;
@@ -82,6 +99,7 @@ function findFestivalByRouteValue(festivals, routeValue) {
 
 export {
   buildFestivalRouteUrl,
+  buildFestivalShareUrl,
   FESTIVAL_ROUTE_PATH_PREFIX,
   findFestivalByRouteValue,
   getFestivalRouteValue,

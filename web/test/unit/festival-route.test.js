@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   buildFestivalRouteUrl,
+  buildFestivalShareUrl,
   FESTIVAL_ROUTE_PATH_PREFIX,
   findFestivalByRouteValue,
   getFestivalRouteValue,
@@ -48,6 +49,22 @@ describe("festival route helpers", () => {
         hash: "#section",
       }),
     ).toBe("/?view=map#section");
+  });
+
+  it("builds an absolute share url without carrying over query params or hashes", () => {
+    expect(
+      buildFestivalShareUrl(
+        {
+          id: 42,
+          slug: "wi-bristol-renfaire",
+        },
+        {
+          origin: "https://www.renfo.app",
+          search: "?view=map",
+          hash: "#details",
+        },
+      ),
+    ).toBe("https://www.renfo.app/f/wi-bristol-renfaire");
   });
 
   it("prefers the public slug and falls back to the festival id", () => {
