@@ -14,11 +14,13 @@ The intended architecture is that backend behavior lives in `api/`, while `web/`
 From the repo root you can now use:
 
 ```bash
-npm run install:all
+npm install
 npm run check
 npm run check:api
 npm run check:web
 ```
+
+The Node side of the repo now uses npm workspaces for `api/` and `web/`.
 
 App-specific guides:
 
@@ -30,6 +32,10 @@ Architecture docs:
 
 - [docs/architecture/monorepo-boundaries.md](docs/architecture/monorepo-boundaries.md)
 - [docs/architecture/change-playbook.md](docs/architecture/change-playbook.md)
+
+API contract docs:
+
+- [api/contracts/README.md](api/contracts/README.md)
 
 ## Repo structure
 

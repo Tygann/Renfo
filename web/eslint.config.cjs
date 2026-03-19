@@ -1,5 +1,6 @@
 const js = require("@eslint/js");
 const globals = require("globals");
+const { commonRules } = require("../eslint.shared.cjs");
 
 module.exports = [
   {
@@ -14,17 +15,7 @@ module.exports = [
         ...globals.node,
       },
     },
-    rules: {
-      "no-empty": ["error", { allowEmptyCatch: true }],
-      "no-unused-vars": [
-        "error",
-        {
-          argsIgnorePattern: "^_",
-          caughtErrors: "all",
-          caughtErrorsIgnorePattern: "^_",
-        },
-      ],
-    },
+    rules: commonRules,
   },
   {
     files: ["src/**/*.js", "config.js"],
@@ -36,17 +27,7 @@ module.exports = [
         lucide: "readonly",
       },
     },
-    rules: {
-      "no-empty": ["error", { allowEmptyCatch: true }],
-      "no-unused-vars": [
-        "error",
-        {
-          argsIgnorePattern: "^_",
-          caughtErrors: "all",
-          caughtErrorsIgnorePattern: "^_",
-        },
-      ],
-    },
+    rules: commonRules,
   },
   {
     files: ["service-worker.js"],
@@ -60,17 +41,7 @@ module.exports = [
         btoa: "readonly",
       },
     },
-    rules: {
-      "no-empty": ["error", { allowEmptyCatch: true }],
-      "no-unused-vars": [
-        "error",
-        {
-          argsIgnorePattern: "^_",
-          caughtErrors: "all",
-          caughtErrorsIgnorePattern: "^_",
-        },
-      ],
-    },
+    rules: commonRules,
   },
   {
     files: ["scripts/**/*.js"],
@@ -80,17 +51,7 @@ module.exports = [
         ...globals.node,
       },
     },
-    rules: {
-      "no-empty": ["error", { allowEmptyCatch: true }],
-      "no-unused-vars": [
-        "error",
-        {
-          argsIgnorePattern: "^_",
-          caughtErrors: "all",
-          caughtErrorsIgnorePattern: "^_",
-        },
-      ],
-    },
+    rules: commonRules,
   },
   {
     files: ["test/**/*.js", "**/*.test.js"],
@@ -100,16 +61,6 @@ module.exports = [
         ...globals.node,
       },
     },
-    rules: {
-      "no-empty": ["error", { allowEmptyCatch: true }],
-      "no-unused-vars": [
-        "error",
-        {
-          argsIgnorePattern: "^_",
-          caughtErrors: "all",
-          caughtErrorsIgnorePattern: "^_",
-        },
-      ],
-    },
+    rules: commonRules,
   },
 ];

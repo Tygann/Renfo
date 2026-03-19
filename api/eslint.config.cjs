@@ -1,5 +1,6 @@
 const js = require("@eslint/js");
 const globals = require("globals");
+const { commonRules } = require("../eslint.shared.cjs");
 
 module.exports = [
   {
@@ -18,17 +19,7 @@ module.exports = [
         crypto: "readonly",
       },
     },
-    rules: {
-      "no-empty": ["error", { allowEmptyCatch: true }],
-      "no-unused-vars": [
-        "error",
-        {
-          argsIgnorePattern: "^_",
-          caughtErrors: "all",
-          caughtErrorsIgnorePattern: "^_",
-        },
-      ],
-    },
+    rules: commonRules,
   },
   {
     files: ["scripts/**/*.js"],
@@ -38,17 +29,7 @@ module.exports = [
         ...globals.node,
       },
     },
-    rules: {
-      "no-empty": ["error", { allowEmptyCatch: true }],
-      "no-unused-vars": [
-        "error",
-        {
-          argsIgnorePattern: "^_",
-          caughtErrors: "all",
-          caughtErrorsIgnorePattern: "^_",
-        },
-      ],
-    },
+    rules: commonRules,
   },
   {
     files: ["test/**/*.js"],
@@ -58,16 +39,6 @@ module.exports = [
         ...globals.node,
       },
     },
-    rules: {
-      "no-empty": ["error", { allowEmptyCatch: true }],
-      "no-unused-vars": [
-        "error",
-        {
-          argsIgnorePattern: "^_",
-          caughtErrors: "all",
-          caughtErrorsIgnorePattern: "^_",
-        },
-      ],
-    },
+    rules: commonRules,
   },
 ];

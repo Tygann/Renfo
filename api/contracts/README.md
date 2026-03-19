@@ -1,0 +1,45 @@
+# API Contracts
+
+This folder is the client-facing contract map for Renfo backend behavior.
+
+## Public routes
+
+- `GET /api/festivals`
+  - public
+  - primary read contract for `web/` and `ios/`
+- `GET /api/weather`
+  - public
+  - weather proxy route
+
+## Authenticated user routes
+
+- `POST /api/festival-edits`
+- `GET /api/festival-edits`
+- `POST /api/festival-creates`
+- `GET /api/festival-creates`
+
+Requirements:
+
+- Supabase access token in `Authorization: Bearer <access_token>`
+- request bodies use JSON
+
+## Reviewer/admin routes
+
+- `GET /api/admin/festival-edits?status=pending`
+- `GET /api/admin/festival-creates?status=pending`
+- `POST /api/admin/festival-edits/:submissionId/approve`
+- `POST /api/admin/festival-edits/:submissionId/reject`
+- `POST /api/admin/festival-creates/:submissionId/approve`
+- `POST /api/admin/festival-creates/:submissionId/reject`
+
+## Asset routes
+
+- `POST /api/festival-edits/:submissionId/assets`
+- `POST /api/festival-creates/:submissionId/assets`
+- `GET /api/submission-assets/:submissionType/:submissionId/:assetType`
+
+## Contract rules
+
+- Change contract behavior in `api/` first.
+- When a response shape or auth rule changes, update both clients and this document in the same task.
+- Treat this folder as the stable summary layer; implementation still lives in `worker.js`, `lib/`, and migrations.

@@ -3,21 +3,26 @@
   "version": "1.0.0",
   "private": true,
   "description": "Renfo monorepo orchestration scripts.",
+  "workspaces": [
+    "api",
+    "web"
+  ],
   "scripts": {
-    "install:api": "npm --prefix api ci",
-    "install:web": "npm --prefix web ci",
-    "install:all": "npm run install:api && npm run install:web",
-    "check:api": "npm --prefix api run check",
-    "check:web": "npm --prefix web run check",
+    "install:api": "npm install --workspace api",
+    "install:web": "npm install --workspace web",
+    "install:all": "npm install",
+    "check:api": "npm run -w api check",
+    "check:web": "npm run -w web check",
     "check": "npm run check:api && npm run check:web",
-    "lint:api": "npm --prefix api run lint",
-    "lint:web": "npm --prefix web run lint",
+    "ci:check": "npm run check && npm run format:check:web",
+    "lint:api": "npm run -w api lint",
+    "lint:web": "npm run -w web lint",
     "lint": "npm run lint:api && npm run lint:web",
-    "test:api": "npm --prefix api run test:run",
-    "test:web": "npm --prefix web run test:run",
+    "test:api": "npm run -w api test:run",
+    "test:web": "npm run -w web test:run",
     "test": "npm run test:api && npm run test:web",
-    "format:web": "npm --prefix web run format",
-    "format:check:web": "npm --prefix web run format:check"
+    "format:web": "npm run -w web format",
+    "format:check:web": "npm run -w web format:check"
   },
   "engines": {
     "node": ">=20"
