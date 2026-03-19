@@ -9,6 +9,7 @@ import {
   getSupabaseApiKey,
 } from "../lib/supabase.js";
 import { normalizeFestivalBoolean } from "../lib/festival-submissions.js";
+import { getUsStateDisplayName, normalizeUsStateCode } from "../lib/us-states.js";
 import { buildWeatherKitUrl, getWeatherKitToken } from "../lib/weatherkit.js";
 
 const DEFAULT_FESTIVALS_CACHE_TTL_SECONDS = 900;
@@ -248,6 +249,10 @@ function setFestivalField(target, key, value) {
 
 function sanitizeFestivalRow(row) {
   const festival = {};
+  const rawState = getRecordValue(row, "state");
+  const rawStateName = getRecordValue(row, "stateName", "state_name");
+  const normalizedStateCode = normalizeUsStateCode(rawState ?? rawStateName);
+  const normalizedStateName = getUsStateDisplayName(normalizedStateCode, rawStateName);
 
   setFestivalField(festival, "id", getRecordValue(row, "id"));
   setFestivalField(festival, "slug", deriveFestivalSlug(row));
@@ -257,7 +262,7 @@ function sanitizeFestivalRow(row) {
   setFestivalField(festival, "name", getRecordValue(row, "name"));
   setFestivalField(festival, "email", getRecordValue(row, "email"));
   setFestivalField(festival, "phone", getRecordValue(row, "phone"));
-  setFestivalField(festival, "state", getRecordValue(row, "state"));
+  setFestivalField(festival, "state", normalizedStateCode || rawState);
   setFestivalField(festival, "status", getRecordValue(row, "status"));
   setFestivalField(festival, "address", getRecordValue(row, "address"));
   setFestivalField(festival, "dateEnd", getRecordValue(row, "dateEnd", "date_end"));
@@ -284,7 +289,7 @@ function sanitizeFestivalRow(row) {
     "longitude",
     normalizeFestivalNumber(getRecordValue(row, "longitude", "lng", "lon")),
   );
-  setFestivalField(festival, "stateName", getRecordValue(row, "stateName", "state_name"));
+  setFestivalField(festival, "stateName", normalizedStateName);
   setFestivalField(festival, "timeBegin", getRecordValue(row, "timeBegin", "time_begin"));
   setFestivalField(festival, "attendance", getRecordValue(row, "attendance"));
   setFestivalField(festival, "description", getRecordValue(row, "description"));
@@ -308,8 +313,8 @@ function sanitizeFestivalRow(row) {
 }
 
 function compareFestivals(a, b) {
-  const stateA = String(a.stateName ?? a.state ?? "").toLowerCase();
-  const stateB = String(b.stateName ?? b.state ?? "").toLowerCase();
+  const stateA = getUsStateDisplayName(a?.state, a?.stateName).toLowerCase();
+  const stateB = getUsStateDisplayName(b?.state, b?.stateName).toLowerCase();
   if (stateA !== stateB) return stateA.localeCompare(stateB);
 
   const nameA = String(a.name ?? "").toLowerCase();

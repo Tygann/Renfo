@@ -28,6 +28,22 @@ describe("festival feed mapping", () => {
     expect(mapped.placeId).toBe("abc123");
   });
 
+  it("derives a consistent state name from the state code", () => {
+    const mapped = mapFestivalFeedItem(
+      {
+        id: 11,
+        name: "State Festival",
+        city: "Albany",
+        state: "ny",
+      },
+      new Date("2026-03-10T12:00:00"),
+    );
+
+    expect(mapped.state).toBe("NY");
+    expect(mapped.stateName).toBe("New York");
+    expect(mapped.subtitle).toBe("Albany, NY");
+  });
+
   it("prefers explicit asset keys over legacy derived asset filenames", () => {
     const mapped = mapFestivalFeedItem(
       {

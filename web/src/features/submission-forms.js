@@ -13,6 +13,7 @@ import {
   SUBMISSION_MODES,
   getSubmissionFieldKeys,
 } from "./festival-submission-schema.js";
+import { normalizeUsStateCode } from "../lib/us-states.js";
 
 const CLEARABLE_DETAIL_EDIT_FIELD_KEYS = new Set([
   "description",
@@ -420,9 +421,11 @@ function buildFestivalCreatePayload({ fields, submissionNotes }) {
     proposedFestival[field.key] = field.serializeValue();
   }
 
-  if (String(proposedFestival.state ?? "").length !== 2) {
-    return { error: "State must be a two-letter code." };
+  const normalizedStateCode = normalizeUsStateCode(proposedFestival.state);
+  if (!normalizedStateCode) {
+    return { error: "Select a valid state." };
   }
+  proposedFestival.state = normalizedStateCode;
 
   const hasLatitude = Object.hasOwn(proposedFestival, "latitude");
   const hasLongitude = Object.hasOwn(proposedFestival, "longitude");

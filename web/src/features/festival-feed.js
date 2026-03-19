@@ -5,6 +5,7 @@ import {
   getDerivedFestivalStatus,
   getFestivalAssetUrl,
 } from "../lib/festival-utils.js";
+import { getUsStateDisplayName, normalizeUsStateCode } from "../lib/us-states.js";
 
 /** @typedef {import("../types.js").Festival} Festival */
 
@@ -92,17 +93,24 @@ function mapFestivalFeedItem(festival, now = new Date()) {
   const longitude = normalizeFestivalCoordinateValue(festival?.longitude, -180, 180);
   const derivedStatus = getDerivedFestivalStatus(festival, now);
   const daysUntilStart = getDaysUntilFestivalStart(festival, now, derivedStatus);
+  const normalizedStateCode = normalizeUsStateCode(festival?.state ?? festival?.stateName);
+  const normalizedStateName = getUsStateDisplayName(
+    normalizedStateCode,
+    festival?.stateName ?? festival?.state,
+  );
 
   return {
     ...festival,
     latitude,
     longitude,
+    state: normalizedStateCode || String(festival?.state ?? "").trim(),
+    stateName: normalizedStateName,
     status: derivedStatus,
     daysUntilStart,
     lat: latitude,
     lng: longitude,
     subtitle:
-      `${festival?.city ?? ""}${festival?.city && festival?.state ? ", " : ""}${festival?.state ?? ""}`.trim(),
+      `${festival?.city ?? ""}${festival?.city && normalizedStateCode ? ", " : ""}${normalizedStateCode ?? ""}`.trim(),
     logoAssetUrl: getFestivalAssetUrl(festival, "logo"),
     mapAssetUrl: getFestivalAssetUrl(festival, "map"),
     campAssetUrl: getFestivalAssetUrl(festival, "camp"),

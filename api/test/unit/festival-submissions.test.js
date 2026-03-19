@@ -78,4 +78,46 @@ describe("festival submission sanitization", () => {
     expect(result.error).toBeNull();
     expect(result.value).not.toHaveProperty("status");
   });
+
+  it("normalizes valid states to codes and derived names", () => {
+    const editResult = sanitizeProposedChanges({
+      state: "new york",
+    });
+    const createResult = sanitizeProposedFestivalForCreate({
+      name: "Test Festival",
+      address: "123 Main St",
+      city: "Albany",
+      state: "ny",
+      zip: "12207",
+    });
+
+    expect(editResult.error).toBeNull();
+    expect(editResult.value).toMatchObject({
+      state: "NY",
+      stateName: "New York",
+    });
+    expect(createResult.error).toBeNull();
+    expect(createResult.value).toMatchObject({
+      state: "NY",
+      stateName: "New York",
+    });
+  });
+
+  it("rejects invalid states for edit and create submissions", () => {
+    const editResult = sanitizeProposedChanges({
+      state: "ZZ",
+    });
+    const createResult = sanitizeProposedFestivalForCreate({
+      name: "Test Festival",
+      address: "123 Main St",
+      city: "Austin",
+      state: "ZZ",
+      zip: "78701",
+    });
+
+    expect(editResult.value).toBeNull();
+    expect(editResult.error).toMatch(/invalid value/i);
+    expect(createResult.value).toBeNull();
+    expect(createResult.error).toMatch(/invalid value/i);
+  });
 });

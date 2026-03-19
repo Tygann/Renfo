@@ -43,9 +43,7 @@ function serializeEditTimeValue(value) {
 }
 
 function normalizeEditStateInput(value) {
-  return String(value ?? "")
-    .trim()
-    .toUpperCase();
+  return normalizeUsStateCode(value);
 }
 
 export {
@@ -58,3 +56,4 @@ export {
   normalizeEditTimeInput,
   serializeEditTimeValue,
 };
+import { normalizeUsStateCode } from "../lib/us-states.js";

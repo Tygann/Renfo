@@ -3,6 +3,8 @@
 // Festival/domain formatting helpers shared by rendering and filtering logic.
 /** @typedef {import("../types.js").Festival} Festival */
 
+import { getUsStateDisplayName } from "./us-states.js";
+
 const DEFAULT_FESTIVAL_LOGO = "/assets/images/renfo-logo.png";
 const ASSETS_BASE_URL = String(
   globalThis.window?.RENFO_CONFIG?.ASSETS_BASE_URL || "https://assets.renfo.app",
@@ -177,7 +179,9 @@ function compareByStartDate(a, b) {
 
 function getGroupKey(f, groupMode) {
   if (groupMode === "status") return f.status || "Unknown";
-  if (groupMode === "state") return f.stateName || f.state || "Unknown";
+  if (groupMode === "state") {
+    return getUsStateDisplayName(f?.state, f?.stateName) || "Unknown";
+  }
   return "All";
 }
 

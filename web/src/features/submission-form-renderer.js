@@ -2,6 +2,7 @@
 
 import { escapeHtml } from "./editing.js";
 import { SUBMISSION_MODES, getSubmissionSections } from "./festival-submission-schema.js";
+import { US_STATE_OPTIONS } from "../lib/us-states.js";
 
 const FIELD_PREFIX_BY_MODE = Object.freeze({
   [SUBMISSION_MODES.create]: "newFestival",
@@ -129,18 +130,7 @@ const FORM_FIELD_DEFINITIONS = Object.freeze({
   },
   state: {
     label: "State",
-    kind: "input",
-    attributesByMode: {
-      [SUBMISSION_MODES.create]: {
-        type: "text",
-        maxlength: "2",
-        minlength: "2",
-      },
-      [SUBMISSION_MODES.edit]: {
-        type: "text",
-        maxlength: "2",
-      },
-    },
+    kind: "select",
     requiredModes: [SUBMISSION_MODES.create],
   },
   zip: {
@@ -330,6 +320,26 @@ function buildFieldMarkup(mode, fieldKey) {
           ></textarea>
         </label>
       </section>
+    `;
+  }
+
+  if (definition.kind === "select") {
+    const optionsMarkup = [
+      '<option value=""></option>',
+      ...US_STATE_OPTIONS.map(
+        (option) =>
+          `<option value="${escapeHtml(option.code)}">${escapeHtml(option.name)}</option>`,
+      ),
+    ].join("");
+
+    return `
+      <label class="detailEditRow" for="${escapeHtml(fieldId)}">
+        <span class="detailEditRowLabel">${label}</span>
+        <select
+          id="${escapeHtml(fieldId)}"
+          name="${escapeHtml(fieldKey)}"${formatAttributes(attributes)}
+        >${optionsMarkup}</select>
+      </label>
     `;
   }
 

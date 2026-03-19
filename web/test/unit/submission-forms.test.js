@@ -188,4 +188,50 @@ describe("submission form payload builders", () => {
     expect(result.payload).toBeUndefined();
     expect(result.error).toMatch(/both latitude and longitude/i);
   });
+
+  it("rejects invalid create state codes", () => {
+    const result = buildFestivalCreatePayload({
+      fields: [
+        createField({
+          key: "name",
+          label: "festival name",
+          required: true,
+          readInputValue: () => "Test Festival",
+          serializeValue: () => "Test Festival",
+        }),
+        createField({
+          key: "address",
+          label: "street address",
+          required: true,
+          readInputValue: () => "123 Main St",
+          serializeValue: () => "123 Main St",
+        }),
+        createField({
+          key: "city",
+          label: "city",
+          required: true,
+          readInputValue: () => "Austin",
+          serializeValue: () => "Austin",
+        }),
+        createField({
+          key: "state",
+          label: "state",
+          required: true,
+          readInputValue: () => "ZZ",
+          serializeValue: () => "ZZ",
+        }),
+        createField({
+          key: "zip",
+          label: "zip code",
+          required: true,
+          readInputValue: () => "78701",
+          serializeValue: () => "78701",
+        }),
+      ],
+      submissionNotes: "",
+    });
+
+    expect(result.payload).toBeUndefined();
+    expect(result.error).toMatch(/select a valid state/i);
+  });
 });
