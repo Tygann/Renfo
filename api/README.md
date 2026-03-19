@@ -13,7 +13,11 @@
 ## Key files
 
 - `worker.js`
-- `routes/`
+- `routes/router.js`
+- `routes/public.js`
+- `routes/submissions.js`
+- `routes/admin.js`
+- `domain/`
 - `lib/`
 - `contracts/`
 - `supabase/migrations/`

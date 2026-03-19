@@ -45,6 +45,7 @@ API contract docs:
 
 - `api/worker.js`: Cloudflare Worker entrypoint that composes route handlers for `/api/*`.
 - `api/routes/`: route modules for public and authenticated worker endpoints.
+- `api/domain/`: backend workflow and service-layer orchestration.
 - `api/lib/`: backend helpers for HTTP handling, Supabase access, WeatherKit, submissions, and assets.
 - `api/supabase/migrations/`: source of truth for backend schema and workflow migrations.
 - `api/scripts/`: backend operational scripts.
