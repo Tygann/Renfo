@@ -4850,7 +4850,8 @@ async function main() {
   }
 
   function syncFestivalMarkerDisplayCoordinates() {
-    markerDisplayCoordinatesByFestivalId = buildFestivalMarkerDisplayCoordinates(allFestivals);
+    markerDisplayCoordinatesByFestivalId =
+      buildFestivalMarkerDisplayCoordinates(allFestivals);
 
     for (const [festivalId, annotation] of byId.entries()) {
       const displayCoordinate = markerDisplayCoordinatesByFestivalId.get(festivalId);
@@ -5285,8 +5286,8 @@ async function main() {
 
     const filtered = !q
       ? visibleFestivals
-        : visibleFestivals.filter((f) => {
-            const hay =
+      : visibleFestivals.filter((f) => {
+          const hay =
             `${f.name ?? ""} ${f.city ?? ""} ${f.state ?? ""} ${getUsStateName(f.state) ?? ""} ${f.status ?? ""}`.toLowerCase();
           return hay.includes(q);
         });

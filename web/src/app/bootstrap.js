@@ -95,7 +95,9 @@ async function disableServiceWorkerForPreview() {
   const registrations = await navigator.serviceWorker.getRegistrations();
   const hadController = Boolean(navigator.serviceWorker.controller);
 
-  await Promise.allSettled(registrations.map((registration) => registration.unregister()));
+  await Promise.allSettled(
+    registrations.map((registration) => registration.unregister()),
+  );
   await clearPreviewCaches();
 
   if (!hadController) return;

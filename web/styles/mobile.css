@@ -55,10 +55,7 @@
     );
     z-index: 30;
     display: block;
-    height: var(
-      --mobile-sheet-visible-height,
-      var(--mobile-sheet-initial-peek-height)
-    );
+    height: var(--mobile-sheet-visible-height, var(--mobile-sheet-initial-peek-height));
     border-radius: 34px 34px calc(34px * var(--mobile-sheet-edge-floatingness))
       calc(34px * var(--mobile-sheet-edge-floatingness));
     background: color-mix(in srgb, var(--panel-bg) 92%, rgba(8, 10, 16, 0.1));

@@ -6,7 +6,9 @@ function syncStateSelectDisplay(selectEl) {
     ?.querySelector("[data-state-select-value]");
   if (!(displayEl instanceof HTMLElement)) return;
 
-  displayEl.textContent = String(selectEl.value ?? "").trim().toUpperCase();
+  displayEl.textContent = String(selectEl.value ?? "")
+    .trim()
+    .toUpperCase();
   displayEl.hidden = !displayEl.textContent;
 }
 

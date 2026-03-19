@@ -45,7 +45,9 @@ function buildFestivalMarkerDisplayCoordinates(festivals) {
   }
 
   for (const groupedEntries of groupedFestivals.values()) {
-    groupedEntries.sort((a, b) => compareFestivalsForMarkerLayout(a.festival, b.festival));
+    groupedEntries.sort((a, b) =>
+      compareFestivalsForMarkerLayout(a.festival, b.festival),
+    );
 
     if (groupedEntries.length === 1) {
       const entry = groupedEntries[0];

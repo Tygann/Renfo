@@ -189,29 +189,32 @@ const mapkitStubScript = `
 async function stubMobileApp(page, options = {}) {
   const { festivalResponseDelayMs = 0, standaloneApp = false } = options;
 
-  await page.addInitScript(({ standaloneApp: isStandalone }) => {
-    try {
-      Object.defineProperty(globalThis.Navigator.prototype, "serviceWorker", {
-        configurable: true,
-        get() {
-          return {
-            register: async () => ({ scope: "/" }),
-          };
-        },
-      });
-    } catch (_) {}
-
-    if (isStandalone) {
+  await page.addInitScript(
+    ({ standaloneApp: isStandalone }) => {
       try {
-        Object.defineProperty(globalThis.Navigator.prototype, "standalone", {
+        Object.defineProperty(globalThis.Navigator.prototype, "serviceWorker", {
           configurable: true,
           get() {
-            return true;
+            return {
+              register: async () => ({ scope: "/" }),
+            };
           },
         });
       } catch (_) {}
-    }
-  }, { standaloneApp });
+
+      if (isStandalone) {
+        try {
+          Object.defineProperty(globalThis.Navigator.prototype, "standalone", {
+            configurable: true,
+            get() {
+              return true;
+            },
+          });
+        } catch (_) {}
+      }
+    },
+    { standaloneApp },
+  );
 
   await page.route("https://cdn.apple-mapkit.com/**", async (route) => {
     await route.fulfill({
@@ -372,7 +375,9 @@ async function getElementBounds(page, selector) {
   });
 }
 
-test("keeps the mobile sheet at peek while the list is still loading", async ({ page }) => {
+test("keeps the mobile sheet at peek while the list is still loading", async ({
+  page,
+}) => {
   await stubMobileApp(page, { festivalResponseDelayMs: 1200 });
   await page.goto("/");
 
@@ -398,9 +403,9 @@ test("matches the standalone mobile sheet bottom gap to the side inset", async (
     .toBe(true);
 
   const shellMetrics = await getShellStyleMetrics(page);
-  expect(Math.abs(shellMetrics.renderedBottomGap - shellMetrics.left)).toBeLessThanOrEqual(
-    1,
-  );
+  expect(
+    Math.abs(shellMetrics.renderedBottomGap - shellMetrics.left),
+  ).toBeLessThanOrEqual(1);
 });
 
 test("keeps the same floating width at peek and mid before expanding at full", async ({

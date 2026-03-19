@@ -52,7 +52,9 @@ const US_STATE_OPTIONS = Object.freeze([
   { code: "WY", name: "Wyoming" },
 ]);
 
-const US_STATE_NAME_BY_CODE = new Map(US_STATE_OPTIONS.map((state) => [state.code, state.name]));
+const US_STATE_NAME_BY_CODE = new Map(
+  US_STATE_OPTIONS.map((state) => [state.code, state.name]),
+);
 const US_STATE_CODE_BY_NAME = new Map(
   US_STATE_OPTIONS.map((state) => [state.name.toLowerCase(), state.code]),
 );
