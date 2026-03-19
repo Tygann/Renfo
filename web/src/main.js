@@ -110,7 +110,10 @@ import {
   getSubmissionSections,
   SUBMISSION_MODES,
 } from "./features/festival-submission-schema.js";
-import { makeFestivalMarker } from "./features/map.js";
+import {
+  buildFestivalMarkerDisplayCoordinates,
+  makeFestivalMarker,
+} from "./features/map.js";
 import { createMobileSheetController } from "./features/mobile-sheet.js";
 import {
   getLucideIconMarkup,
@@ -4651,6 +4654,7 @@ async function main() {
   };
   const annotations = [];
   const byId = new Map();
+  let markerDisplayCoordinatesByFestivalId = new Map();
   const pendingFestivalMarkerResolutions = new Map();
   let visibleMapFestivalIds = new Set();
   let selectedAnnotation = null;
@@ -4837,10 +4841,28 @@ async function main() {
       return null;
     }
 
-    const annotation = makeFestivalMarker(window.mapkit, festival);
+    const annotation = makeFestivalMarker(window.mapkit, festival, {
+      displayCoordinate: markerDisplayCoordinatesByFestivalId.get(festivalId),
+    });
     annotations.push(annotation);
     byId.set(festivalId, annotation);
     return annotation;
+  }
+
+  function syncFestivalMarkerDisplayCoordinates() {
+    markerDisplayCoordinatesByFestivalId = buildFestivalMarkerDisplayCoordinates(allFestivals);
+
+    for (const [festivalId, annotation] of byId.entries()) {
+      const displayCoordinate = markerDisplayCoordinatesByFestivalId.get(festivalId);
+      if (!annotation || displayCoordinate == null) continue;
+
+      try {
+        annotation.coordinate = new mapkit.Coordinate(
+          displayCoordinate.latitude,
+          displayCoordinate.longitude,
+        );
+      } catch (_) {}
+    }
   }
 
   function addFestivalAnnotationToMap(annotation) {
@@ -4873,6 +4895,8 @@ async function main() {
         if (!applyFestivalCoordinatesFromPlace(festival, place)) {
           return null;
         }
+
+        syncFestivalMarkerDisplayCoordinates();
 
         const annotation = registerFestivalAnnotation(festival);
         if (!annotation) return null;
@@ -5302,6 +5326,7 @@ async function main() {
   festivalFeedMetadata = loadedFestivalFeed.metadata;
   syncFeedStatusNotice();
   allFestivals = loadedFestivalFeed.festivals;
+  syncFestivalMarkerDisplayCoordinates();
   const initialFestival = findFestivalByRouteValue(
     allFestivals,
     initialFestivalRouteValue,
