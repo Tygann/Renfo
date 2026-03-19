@@ -8,9 +8,11 @@
     "web"
   ],
   "scripts": {
+    "prepare": "node scripts/setup-git-hooks.cjs",
     "install:api": "npm install --workspace api",
     "install:web": "npm install --workspace web",
     "install:all": "npm install",
+    "setup:githooks": "node scripts/setup-git-hooks.cjs",
     "dev:web": "npm run -w web serve",
     "check:api": "npm run -w api check",
     "check:web": "npm run -w web check",

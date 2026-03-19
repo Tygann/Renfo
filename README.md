@@ -22,6 +22,8 @@ npm run check:web
 
 The Node side of the repo now uses npm workspaces for `api/` and `web/`.
 
+Running `npm install` at the repo root also configures the repo-managed Git hooks path for this clone, so pushes run the same `npm run ci:check` gate locally before GitHub Actions does. If needed, you can reapply that setup manually with `npm run setup:githooks`.
+
 App-specific guides:
 
 - [api/README.md](api/README.md)

@@ -1,0 +1,6 @@
+#!/bin/sh
+
+set -e
+
+printf '%s\n' 'Running pre-push checks (npm run ci:check)...'
+npm run ci:check
