@@ -9,6 +9,28 @@ Renfo is organized as a monorepo with a clear client/backend split:
 The intended architecture is that backend behavior lives in `api/`, while `web/` and
 `ios/` consume that contract instead of re-implementing backend/data rules locally.
 
+## Quick start
+
+From the repo root you can now use:
+
+```bash
+npm run install:all
+npm run check
+npm run check:api
+npm run check:web
+```
+
+App-specific guides:
+
+- [api/README.md](api/README.md)
+- [web/README.md](web/README.md)
+- [ios/README.md](ios/README.md)
+
+Architecture docs:
+
+- [docs/architecture/monorepo-boundaries.md](docs/architecture/monorepo-boundaries.md)
+- [docs/architecture/change-playbook.md](docs/architecture/change-playbook.md)
+
 ## Repo structure
 
 - `api/worker.js`: Cloudflare Worker entrypoint for `/api/*`.
@@ -36,6 +58,9 @@ The intended architecture is that backend behavior lives in `api/`, while `web/`
 - If a file is only a client-side consumer of `/api/*`, it belongs in `web/` or `ios/`, not `api/`.
 
 ## Local development
+
+If you prefer to stay at the repo root, use the root `package.json` orchestration scripts.
+If you need app-local workflows, use the app commands below.
 
 ### Web
 
