@@ -343,6 +343,20 @@ async function getButtonStyle(page, selector) {
   });
 }
 
+async function getElementBounds(page, selector) {
+  return page.locator(selector).evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    return {
+      top: rect.top,
+      right: rect.right,
+      bottom: rect.bottom,
+      left: rect.left,
+      width: rect.width,
+      height: rect.height,
+    };
+  });
+}
+
 test("keeps the mobile sheet at peek while the list is still loading", async ({ page }) => {
   await stubMobileApp(page, { festivalResponseDelayMs: 1200 });
   await page.goto("/");
@@ -466,6 +480,26 @@ test("locks full while search is focused and restores the prior snap on blur", a
   await search.blur();
   await expect(shell).toHaveAttribute("data-lock", "none");
   await expect(shell).toHaveAttribute("data-snap", "peek");
+});
+
+test("opens settings as a full-height mobile sheet", async ({ page }) => {
+  await gotoMobileApp(page);
+
+  await page.locator("#accountOpenBtn").click();
+  await expect(page.locator("#authDialog")).toBeVisible();
+  await expect(page.locator("#settingsRootView")).toBeVisible();
+
+  const dialogBounds = await getElementBounds(page, "#authDialog");
+  const viewport = page.viewportSize();
+  if (!viewport) {
+    throw new Error("Viewport size is unavailable.");
+  }
+
+  expect(dialogBounds.top).toBeLessThanOrEqual(2);
+  expect(dialogBounds.left).toBeLessThanOrEqual(2);
+  expect(dialogBounds.bottom).toBeGreaterThanOrEqual(viewport.height - 2);
+  expect(dialogBounds.right).toBeGreaterThanOrEqual(viewport.width - 2);
+  expect(dialogBounds.height).toBeGreaterThan(viewport.height * 0.85);
 });
 
 test("opens detail mode in the shared shell without forcing modal semantics", async ({

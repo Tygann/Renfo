@@ -113,6 +113,10 @@ body.standalone-app #map {
   display: none !important;
 }
 
+body.auth-open {
+  overflow: hidden;
+}
+
 #authModal {
   position: fixed;
   inset: 0;
