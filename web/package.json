@@ -1,7 +1,7 @@
 {
   "name": "renfo-web",
   "version": "1.0.0",
-  "description": "Renfo map + festival detail web app with a Cloudflare Worker WeatherKit proxy.",
+  "description": "Renfo web client.",
   "private": true,
   "scripts": {
     "check": "npm run lint && npm run test:run",
@@ -9,7 +9,6 @@
     "ci:check": "npm run check:all",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
-    "migrate:festival-assets": "node scripts/migrate-festival-assets.js",
     "format": "prettier . --write",
     "format:check": "prettier . --check",
     "test": "vitest",
@@ -19,20 +18,19 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Tygann/Renfo-Web.git"
+    "url": "git+https://github.com/Tygann/Renfo.git"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "commonjs",
   "bugs": {
-    "url": "https://github.com/Tygann/Renfo-Web/issues"
+    "url": "https://github.com/Tygann/Renfo/issues"
   },
-  "homepage": "https://github.com/Tygann/Renfo-Web#readme",
+  "homepage": "https://github.com/Tygann/Renfo#readme",
   "devDependencies": {
-    "@playwright/test": "^1.58.2",
-    "@aws-sdk/client-s3": "^3.1006.0",
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.58.2",
     "eslint": "^10.0.2",
     "globals": "^17.3.0",
     "prettier": "^3.8.1",

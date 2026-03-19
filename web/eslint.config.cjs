@@ -49,7 +49,7 @@ module.exports = [
     },
   },
   {
-    files: ["cloudflare/**/*.js", "service-worker.js"],
+    files: ["service-worker.js"],
     languageOptions: {
       sourceType: "module",
       globals: {

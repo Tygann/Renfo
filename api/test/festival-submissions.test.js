@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   sanitizeProposedChanges,
   sanitizeProposedFestivalForCreate,
-} from "../../cloudflare/lib/festival-submissions.js";
+} from "../lib/festival-submissions.js";
 
 describe("festival submission sanitization", () => {
   it("preserves explicit nulls for clearable edit fields", () => {

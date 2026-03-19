@@ -1,78 +1,36 @@
-# Renfo Web Agent Guide
+# Renfo Web
 
 ## Scope
 
-- This repo is a vanilla web app with a Cloudflare Worker backend and Supabase-backed review flows.
-- Follow this file as the repo-level default. If a deeper `AGENTS.md` exists later, the closer file should win for that subtree.
+- `web/` owns the browser client, static assets, client-side config, and web-only tests.
+- Backend routes, migrations, review logic, and backend scripts live in `../api/`, not here.
 
-## Project Map
+## Project map
 
-- `src/main.js` is the main UI orchestration layer and currently owns a large amount of app state and rendering.
-- `src/features/` contains feature helpers split by concern. Prefer extending an existing helper before creating a new abstraction.
-- `styles/base.css`, `styles/ui.css`, and `styles/mobile.css` define the visual system. Preserve the existing panel/card language unless a task explicitly changes it.
-- `cloudflare/api-worker.js` and `cloudflare/lib/` contain the API worker and server-side review/approval logic.
-- `supabase/migrations/` is the source of truth for schema changes.
-- `README.md` is the primary repo map and environment/setup reference.
+- `src/main.js` is the main UI orchestration layer.
+- `src/features/` contains feature helpers split by concern.
+- `src/lib/` contains browser-side helpers.
+- `styles/base.css`, `styles/ui.css`, and `styles/mobile.css` define the visual system.
+- `service-worker.js` owns offline shell and cached feed behavior for the web client.
+- `docs/` contains web-facing product and UI notes.
 
-## Editing Rules
+## Editing rules
 
 - Prefer small, surgical diffs over broad refactors.
-- Preserve existing naming and structure unless the current pattern is clearly blocking the task.
-- For UI work, check both desktop and mobile behavior. Changes in `styles/base.css` often need a matching look at `styles/mobile.css`.
-- Keep shared card/header/footer patterns visually consistent across related views unless the product intentionally wants a different treatment.
+- Preserve current UI patterns unless the task explicitly asks for a UI change.
+- Do not move backend/data workflow logic back into `web/`.
+- If a change requires worker routes, migrations, or backend validation updates, make those changes in `api/` and keep `web/` as the consumer.
 - Do not put secrets into client-side files such as `config.js` or inline HTML.
-- When changing review or submission flows, verify whether the behavior belongs to `Review Submissions`, `My Submissions`, or both before editing shared UI.
-
-## Engineering Judgment
-
-- Default to established best practices and common conventions when they fit this repo.
-- If the user requests an approach that conflicts with best practices, say so briefly, explain the tradeoff, and recommend the better approach first.
-- If the user still wants the original approach, follow it unless it is unsafe, destructive, or conflicts with explicit repo constraints.
-
-## Refactoring And Optimization
-
-- When making changes, inspect the touched code and directly related code for low-risk refactor or optimization opportunities.
-- Suggest worthwhile improvements when they materially improve clarity, reuse, performance, maintainability, or testability.
-- Do not expand scope into unrelated refactors unless the user asks for it.
-
-## Reuse And Duplication
-
-- Watch for repeated or near-repeated UI, logic, labels, sections, and data-shaping patterns in the touched area.
-- If a pattern is reused or likely to recur, suggest extracting a reusable helper, component, config object, or shared style.
-- Prefer reuse only when it reduces duplication without adding unnecessary abstraction.
 
 ## Validation
 
 - After JavaScript changes, run `npm run lint`.
-- After behavior or data-shaping changes, run `npm run test:run` when the affected area has coverage or could reasonably regress.
-- After formatting-sensitive edits, run `npx prettier --check <touched files>` or `npm run format:check` for broader changes.
-- After meaningful UI flow changes, run browser checks when practical with `npm run test:browser`. If you do not run browser verification, say so explicitly.
+- After behavior changes, run `npm run test:run`.
+- After formatting-sensitive edits, run `npm run format:check` when practical.
+- After meaningful UI flow changes, run `npm run test:browser` when practical, or call out that you did not.
 
-## UI Guidance
+## UI guidance
 
-- Preserve the current glass/panel visual language instead of introducing unrelated UI patterns.
-- Treat reviewer actions as action surfaces, not submission data, unless the design explicitly wants them grouped with submitted details.
-- Prefer clear mobile spacing and readable tap targets over dense layouts.
-- Reuse existing badges, footer groups, and panel surface patterns before inventing new component variants.
-
-## Commit Messages
-
-- After any code change, include 3 copy-pasteable commit message suggestions in the final response.
-- Default format: `<type>(<scope>): <imperative summary>`.
-- Keep the first line at 72 characters or fewer.
-- Focus on the user-visible or architectural outcome, not a file-by-file edit list.
-- Do not mention AI, Codex, or autogenerated content unless explicitly asked.
-- If the work spans multiple logical concerns, suggest split commits instead of one overloaded message.
-
-## Final Response
-
-- Summarize what changed in plain language.
-- List the validation you ran.
-- Call out any important follow-up, risk, or verification gap.
-- When you find a worthwhile improvement outside the immediate request, include a short `Suggestions` section in the final response.
-- Keep `Suggestions` scoped to the highest-value items, usually no more than 3.
-- Separate implemented changes from follow-up suggestions so scope stays clear.
-
-## Manual Preview
-
-- Prefer the tunnel-backed preview flow in `README.md` when manual UI validation depends on production-like MapKit or WeatherKit behavior.
+- Preserve the existing glass/panel visual language unless explicitly asked to redesign it.
+- Keep mobile behavior readable and tappable.
+- Reuse existing badges, footer groups, and panel surface patterns before inventing new variants.

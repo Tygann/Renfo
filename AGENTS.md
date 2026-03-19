@@ -1,0 +1,43 @@
+# Renfo Monorepo
+
+## Repo map
+
+- `api/` contains backend code, worker routes, Supabase migrations, backend scripts, and backend tests.
+- `web/` contains the browser client and web-only tooling.
+- `ios/` contains the native iOS client.
+- `.github/` contains repo-level CI for the monorepo.
+
+## Architecture boundaries
+
+- Treat `api/` as the source of truth for backend logic, API contracts, moderation flows, data validation, and schema/migration history.
+- Treat `web/` and `ios/` as API clients. Do not duplicate backend business rules there unless the client needs a display-only mirror.
+- If you find backend/data-access code under `web/` or `ios/`, prefer moving or centralizing it in `api/` unless there is a concrete runtime reason not to.
+- Keep platform-specific code idiomatic:
+  - Swift/SwiftUI in `ios/`
+  - browser/Node conventions in `web/`
+  - Worker/backend conventions in `api/`
+
+## Working rules
+
+- Identify the target app/package before editing and stay scoped to it.
+- Prefer the smallest safe change that improves boundaries without breaking working behavior.
+- Preserve existing UI/UX unless the task explicitly asks for UI changes.
+- Avoid stylistic churn and avoid duplication.
+- If you move files, update imports, scripts, tests, documentation, and CI references in the same change.
+- Use root-level files only for monorepo concerns such as shared documentation or CI.
+
+## Safety
+
+- Do not modify unrelated folders unless the task explicitly requires cross-app work.
+- Do not modify `.gitignore` unless the task explicitly requires it.
+- Do not commit secrets, keys, `.env` files, `.p8` files, `xcuserdata`, `.xcuserstate`, `.DS_Store`, `node_modules`, or generated output.
+- Prefer keeping changes on the current branch unless explicitly asked to do branch or merge work.
+
+## Communication
+
+- Be concise and explicit.
+- For non-trivial tasks, list:
+  1. files inspected
+  2. files planned to change
+  3. risks or assumptions
+- Call out scope creep before making unrelated edits.

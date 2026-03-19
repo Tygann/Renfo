@@ -1,0 +1,28 @@
+{
+  "name": "renfo-api",
+  "version": "1.0.0",
+  "description": "Renfo Cloudflare Worker, backend tooling, and data migrations.",
+  "private": true,
+  "scripts": {
+    "check": "npm run lint && npm run test:run",
+    "lint": "eslint .",
+    "test": "vitest",
+    "test:run": "vitest run",
+    "migrate:festival-assets": "node scripts/migrate-festival-assets.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Tygann/Renfo.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Tygann/Renfo/issues"
+  },
+  "homepage": "https://github.com/Tygann/Renfo#readme",
+  "devDependencies": {
+    "@aws-sdk/client-s3": "^3.1006.0",
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.0.2",
+    "globals": "^17.3.0",
+    "vitest": "^4.0.18"
+  }
+}

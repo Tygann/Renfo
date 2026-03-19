@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import migrationScript from "../../scripts/migrate-festival-assets.js";
+import migrationScript from "../scripts/migrate-festival-assets.js";
 
 const {
   buildFestivalAssetUpdateStatements,

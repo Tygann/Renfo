@@ -210,12 +210,19 @@ async function readBodyToBuffer(body) {
 }
 
 async function loadConfigJs() {
-  const configPath = path.resolve(process.cwd(), "config.js");
-  try {
-    return await fs.readFile(configPath, "utf8");
-  } catch {
-    return "";
+  const candidatePaths = [
+    path.resolve(process.cwd(), "config.js"),
+    path.resolve(process.cwd(), "web", "config.js"),
+    path.resolve(__dirname, "..", "..", "web", "config.js"),
+  ];
+
+  for (const configPath of candidatePaths) {
+    try {
+      return await fs.readFile(configPath, "utf8");
+    } catch {}
   }
+
+  return "";
 }
 
 function readConfigJsValue(source, key) {
