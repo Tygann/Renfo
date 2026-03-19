@@ -38,6 +38,12 @@ Recommended preview flow for the web client:
 2. Ensure the `renfo-dev` Cloudflare tunnel is running and targets `http://127.0.0.1:4173`.
 3. Open `https://dev.renfo.app` so MapKit and WeatherKit behave like production.
 
+Preview behavior:
+
+- `http://127.0.0.1:4173` is the canonical local web preview origin.
+- `https://dev.renfo.app` should point at that local origin through Cloudflare Tunnel for device testing and Apple SDK behavior.
+- Local preview intentionally bypasses the service worker on `dev.renfo.app`, `localhost`, and `127.0.0.1` so file edits appear on refresh without requiring a commit or deployment.
+
 Example local tunnel config:
 
 - [cloudflared-config.example.yml](cloudflared-config.example.yml)

@@ -64,14 +64,69 @@ function isMapLibraryLoaded() {
   return Boolean(libs.map || libs["map"] || libs["full-map"]);
 }
 
-export function registerServiceWorker() {
+export function shouldBypassServiceWorkerForHost(hostname = window.location.hostname) {
+  const normalizedHostname = String(hostname ?? "")
+    .trim()
+    .toLowerCase();
+
+  return (
+    normalizedHostname === "dev.renfo.app" ||
+    normalizedHostname === "127.0.0.1" ||
+    normalizedHostname === "localhost" ||
+    normalizedHostname === "[::1]" ||
+    normalizedHostname.endsWith(".localhost")
+  );
+}
+
+async function clearPreviewCaches() {
+  if (typeof caches === "undefined") return;
+
+  const cacheNames = await caches.keys();
+  await Promise.allSettled(
+    cacheNames
+      .filter((cacheName) => String(cacheName).startsWith("renfo-"))
+      .map((cacheName) => caches.delete(cacheName)),
+  );
+}
+
+async function disableServiceWorkerForPreview() {
+  const registrations = await navigator.serviceWorker.getRegistrations();
+  const hadController = Boolean(navigator.serviceWorker.controller);
+
+  await Promise.allSettled(registrations.map((registration) => registration.unregister()));
+  await clearPreviewCaches();
+
+  if (!hadController) return;
+
+  try {
+    const reloadKey = "renfoPreviewServiceWorkerBypassReloaded";
+    if (window.sessionStorage?.getItem(reloadKey) === "1") {
+      window.sessionStorage.removeItem(reloadKey);
+      return;
+    }
+    window.sessionStorage?.setItem(reloadKey, "1");
+  } catch (_) {}
+
+  window.location.reload();
+}
+
+export async function registerServiceWorker() {
   if (!("serviceWorker" in navigator)) return;
 
-  navigator.serviceWorker
-    .register("/service-worker.js", { scope: "/" })
-    .catch((error) => {
-      console.error("Failed to register service worker.", error);
-    });
+  if (shouldBypassServiceWorkerForHost()) {
+    try {
+      await disableServiceWorkerForPreview();
+    } catch (error) {
+      console.error("Failed to disable the service worker for local preview.", error);
+    }
+    return;
+  }
+
+  try {
+    await navigator.serviceWorker.register("/service-worker.js", { scope: "/" });
+  } catch (error) {
+    console.error("Failed to register service worker.", error);
+  }
 }
 
 export async function waitForMapKit() {
