@@ -6,6 +6,12 @@
     --mobile-sheet-content-bottom-padding: env(safe-area-inset-bottom, 0px);
     --mobile-sheet-floating-inline-inset: 8px;
     --mobile-sheet-floating-bottom-inset: calc(8px + env(safe-area-inset-bottom, 0px));
+    --mobile-sheet-header-action-size: 44px;
+    --mobile-sheet-search-height: 46px;
+    --mobile-sheet-initial-peek-height: calc(
+      14px + var(--mobile-sheet-header-action-size) + 10px +
+        var(--mobile-sheet-search-height) + 14px
+    );
   }
 
   #expandPill,
@@ -47,9 +53,7 @@
     display: block;
     height: var(
       --mobile-sheet-visible-height,
-      calc(
-        100dvh - var(--mobile-sheet-top-gap, 0px) - var(--mobile-sheet-bottom-gap, 0px)
-      )
+      var(--mobile-sheet-initial-peek-height)
     );
     border-radius: calc(34px - (6px * var(--mobile-sheet-fullness)))
       calc(34px - (6px * var(--mobile-sheet-fullness)))
@@ -178,6 +182,7 @@
 
   #search {
     font-size: 16px;
+    min-height: var(--mobile-sheet-search-height);
   }
 
   .optionsRow {

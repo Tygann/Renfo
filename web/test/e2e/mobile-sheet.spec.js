@@ -186,7 +186,9 @@ const mapkitStubScript = `
   })();
 `;
 
-async function stubMobileApp(page) {
+async function stubMobileApp(page, options = {}) {
+  const { festivalResponseDelayMs = 0 } = options;
+
   await page.addInitScript(() => {
     try {
       Object.defineProperty(globalThis.Navigator.prototype, "serviceWorker", {
@@ -220,6 +222,11 @@ async function stubMobileApp(page) {
   );
 
   await page.route("**/api/festivals", async (route) => {
+    if (festivalResponseDelayMs > 0) {
+      await new Promise((resolve) => {
+        setTimeout(resolve, festivalResponseDelayMs);
+      });
+    }
     await route.fulfill({
       status: 200,
       contentType: "application/json",
@@ -242,8 +249,8 @@ async function stubMobileApp(page) {
 }
 
 async function gotoMobileApp(page, path = "/", options = {}) {
-  const { expectedMode = "list" } = options;
-  await stubMobileApp(page);
+  const { expectedMode = "list", festivalResponseDelayMs = 0 } = options;
+  await stubMobileApp(page, { festivalResponseDelayMs });
   await page.goto(path);
   await expect(page.locator("#mobileSheetShell")).toHaveAttribute(
     "data-mode",
@@ -328,6 +335,20 @@ async function getButtonStyle(page, selector) {
     };
   });
 }
+
+test("keeps the mobile sheet at peek while the list is still loading", async ({ page }) => {
+  await stubMobileApp(page, { festivalResponseDelayMs: 1200 });
+  await page.goto("/");
+
+  const shell = page.locator("#mobileSheetShell");
+  await expect(shell).toHaveAttribute("data-mode", "list");
+  await expect(shell).toHaveAttribute("data-snap", "peek");
+  await expect(page.locator(".loadingSkeletonListRow").first()).toBeVisible();
+
+  const shellBounds = await getVerticalBounds(page, "#mobileSheetShell");
+  expect(shellBounds.height).toBeGreaterThan(100);
+  expect(shellBounds.height).toBeLessThan(220);
+});
 
 test("keeps the same floating width at peek and mid before expanding at full", async ({
   page,

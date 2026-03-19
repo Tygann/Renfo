@@ -4629,6 +4629,7 @@ async function main() {
   applyStoredUiSettings();
   refreshLucideIcons();
   renderFestivalListLoading();
+  syncMobileModeClasses();
 
   const initialFestivalRouteValue = readFestivalRouteValue();
   const festivalFeedPromise = loadFestivals();
