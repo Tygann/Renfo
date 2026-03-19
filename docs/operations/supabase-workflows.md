@@ -6,7 +6,7 @@ This keeps Supabase as the source of truth while exposing a sanitized public rea
 
 1. Create the public feed view in Supabase.
    - Run [api/supabase/migrations/20260305_001_public_festivals_feed.sql](../../api/supabase/migrations/20260305_001_public_festivals_feed.sql).
-   - Also run [api/supabase/migrations/20260317_013_stable_festival_slug_support.sql](../../api/supabase/migrations/20260317_013_stable_festival_slug_support.sql) if you want stable `/f/<slug>` links.
+   - Also run [api/supabase/migrations/20260317_013_stable_festival_slug_support.sql](../../api/supabase/migrations/20260317_013_stable_festival_slug_support.sql) and [api/supabase/migrations/20260319_015_align_festival_slug_authority.sql](../../api/supabase/migrations/20260319_015_align_festival_slug_authority.sql) if you want stable `/f/<slug>` links with DB-owned slug generation.
 2. Keep private/admin-only fields out of that public view.
 3. Configure the worker vars documented in [api-runtime.md](api-runtime.md).
 4. Deploy the worker for `*.renfo.app/api/*`.

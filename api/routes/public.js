@@ -207,38 +207,9 @@ function normalizeFestivalNumber(value) {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
-function normalizeFestivalSlugSegment(value) {
-  return String(value ?? "")
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-}
-
-function deriveFestivalSlug(row) {
+function readFestivalSlug(row) {
   const explicitSlug = String(getRecordValue(row, "slug", "festival_slug") ?? "").trim();
-  if (explicitSlug) return explicitSlug;
-
-  const name = normalizeFestivalSlugSegment(getRecordValue(row, "name"));
-  const city = normalizeFestivalSlugSegment(getRecordValue(row, "city"));
-  const state = normalizeFestivalSlugSegment(getRecordValue(row, "state", "state_code"));
-  const handle = normalizeFestivalSlugSegment(getRecordValue(row, "x"));
-  const id = normalizeFestivalSlugSegment(getRecordValue(row, "id"));
-  const nameState = [name, state].filter(Boolean).join("-");
-  const nameCityState = [name, city, state].filter(Boolean).join("-");
-  const cityState = [city, state].filter(Boolean).join("-");
-  const baseSlug =
-    nameState ||
-    nameCityState ||
-    name ||
-    cityState ||
-    city ||
-    state ||
-    handle ||
-    "festival";
-
-  if (id) return `${baseSlug}-${id}`;
-  return baseSlug || null;
+  return explicitSlug || undefined;
 }
 
 function setFestivalField(target, key, value) {
@@ -253,7 +224,7 @@ function sanitizeFestivalRow(row) {
   const normalizedStateCode = normalizeUsStateCode(rawState);
 
   setFestivalField(festival, "id", getRecordValue(row, "id"));
-  setFestivalField(festival, "slug", deriveFestivalSlug(row));
+  setFestivalField(festival, "slug", readFestivalSlug(row));
   setFestivalField(festival, "x", getRecordValue(row, "x"));
   setFestivalField(festival, "zip", getRecordValue(row, "zip"));
   setFestivalField(festival, "city", getRecordValue(row, "city"));
@@ -308,6 +279,8 @@ function sanitizeFestivalRow(row) {
 
   return festival;
 }
+
+export { sanitizeFestivalRow };
 
 function compareFestivals(a, b) {
   const stateA = getUsStateDisplayName(a?.state).toLowerCase();

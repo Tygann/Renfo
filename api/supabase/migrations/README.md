@@ -15,5 +15,7 @@ Run these files in order:
 11. `20260311_011_edit_submission_asset_only_support.sql`
 12. `20260316_012_edit_submission_coordinate_support.sql`
 13. `20260317_013_stable_festival_slug_support.sql`
+14. `20260319_014_remove_festival_state_name_column.sql`
+15. `20260319_015_align_festival_slug_authority.sql`
 
 These migrations are written to be idempotent (`if exists` / `if not exists`) for safer re-runs.
