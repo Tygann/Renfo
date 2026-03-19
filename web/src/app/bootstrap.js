@@ -1,5 +1,6 @@
 import { createAppToastController } from "../features/submission-ui.js";
 import { renderSubmissionFieldSections } from "../features/submission-form-renderer.js";
+import { initializeStateSelects } from "../features/state-select.js";
 import {
   CREATE_SUBMISSION_PLACEMENTS,
   SUBMISSION_MODES,
@@ -27,6 +28,7 @@ function renderSubmissionFormSections() {
     mode: SUBMISSION_MODES.create,
     createPlacement: CREATE_SUBMISSION_PLACEMENTS.advanced,
   });
+  initializeStateSelects(document);
 }
 
 function createStatusElement(id) {

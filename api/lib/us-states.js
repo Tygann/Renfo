@@ -74,8 +74,8 @@ function getUsStateName(value) {
   return code ? (US_STATE_NAME_BY_CODE.get(code) ?? "") : "";
 }
 
-function getUsStateDisplayName(stateCode, stateName) {
-  return getUsStateName(stateCode) || String(stateName ?? "").trim() || String(stateCode ?? "").trim();
+function getUsStateDisplayName(stateCode) {
+  return getUsStateName(stateCode) || String(stateCode ?? "").trim();
 }
 
 export { getUsStateDisplayName, getUsStateName, normalizeUsStateCode, US_STATE_OPTIONS };

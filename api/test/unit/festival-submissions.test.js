@@ -92,15 +92,9 @@ describe("festival submission sanitization", () => {
     });
 
     expect(editResult.error).toBeNull();
-    expect(editResult.value).toMatchObject({
-      state: "NY",
-      stateName: "New York",
-    });
+    expect(editResult.value).toMatchObject({ state: "NY" });
     expect(createResult.error).toBeNull();
-    expect(createResult.value).toMatchObject({
-      state: "NY",
-      stateName: "New York",
-    });
+    expect(createResult.value).toMatchObject({ state: "NY" });
   });
 
   it("rejects invalid states for edit and create submissions", () => {

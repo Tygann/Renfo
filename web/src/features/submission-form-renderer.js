@@ -2,7 +2,7 @@
 
 import { escapeHtml } from "./editing.js";
 import { SUBMISSION_MODES, getSubmissionSections } from "./festival-submission-schema.js";
-import { US_STATE_OPTIONS } from "../lib/us-states.js";
+import { formatUsStateOptionLabel, US_STATE_OPTIONS } from "../lib/us-states.js";
 
 const FIELD_PREFIX_BY_MODE = Object.freeze({
   [SUBMISSION_MODES.create]: "newFestival",
@@ -328,15 +328,18 @@ function buildFieldMarkup(mode, fieldKey) {
       '<option value=""></option>',
       ...US_STATE_OPTIONS.map(
         (option) =>
-          `<option value="${escapeHtml(option.code)}">${escapeHtml(option.name)}</option>`,
+          `<option value="${escapeHtml(option.code)}">${escapeHtml(formatUsStateOptionLabel(option.code))}</option>`,
       ),
     ].join("");
 
     return `
-      <label class="detailEditRow" for="${escapeHtml(fieldId)}">
+      <label class="detailEditRow detailEditRow--state" for="${escapeHtml(fieldId)}">
         <span class="detailEditRowLabel">${label}</span>
+        <span class="detailEditStateSelectValue" data-state-select-value aria-hidden="true"></span>
         <select
           id="${escapeHtml(fieldId)}"
+          class="detailEditStateSelect"
+          data-state-code-select
           name="${escapeHtml(fieldKey)}"${formatAttributes(attributes)}
         >${optionsMarkup}</select>
       </label>

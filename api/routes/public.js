@@ -250,9 +250,7 @@ function setFestivalField(target, key, value) {
 function sanitizeFestivalRow(row) {
   const festival = {};
   const rawState = getRecordValue(row, "state");
-  const rawStateName = getRecordValue(row, "stateName", "state_name");
-  const normalizedStateCode = normalizeUsStateCode(rawState ?? rawStateName);
-  const normalizedStateName = getUsStateDisplayName(normalizedStateCode, rawStateName);
+  const normalizedStateCode = normalizeUsStateCode(rawState);
 
   setFestivalField(festival, "id", getRecordValue(row, "id"));
   setFestivalField(festival, "slug", deriveFestivalSlug(row));
@@ -289,7 +287,6 @@ function sanitizeFestivalRow(row) {
     "longitude",
     normalizeFestivalNumber(getRecordValue(row, "longitude", "lng", "lon")),
   );
-  setFestivalField(festival, "stateName", normalizedStateName);
   setFestivalField(festival, "timeBegin", getRecordValue(row, "timeBegin", "time_begin"));
   setFestivalField(festival, "attendance", getRecordValue(row, "attendance"));
   setFestivalField(festival, "description", getRecordValue(row, "description"));
@@ -313,8 +310,8 @@ function sanitizeFestivalRow(row) {
 }
 
 function compareFestivals(a, b) {
-  const stateA = getUsStateDisplayName(a?.state, a?.stateName).toLowerCase();
-  const stateB = getUsStateDisplayName(b?.state, b?.stateName).toLowerCase();
+  const stateA = getUsStateDisplayName(a?.state).toLowerCase();
+  const stateB = getUsStateDisplayName(b?.state).toLowerCase();
   if (stateA !== stateB) return stateA.localeCompare(stateB);
 
   const nameA = String(a.name ?? "").toLowerCase();

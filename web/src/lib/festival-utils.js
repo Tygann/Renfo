@@ -180,7 +180,7 @@ function compareByStartDate(a, b) {
 function getGroupKey(f, groupMode) {
   if (groupMode === "status") return f.status || "Unknown";
   if (groupMode === "state") {
-    return getUsStateDisplayName(f?.state, f?.stateName) || "Unknown";
+    return getUsStateDisplayName(f?.state) || "Unknown";
   }
   return "All";
 }

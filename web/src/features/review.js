@@ -29,7 +29,6 @@ function formatReviewFieldLabel(fieldName) {
     phone: "Phone",
     lostAndFound: "Lost & Found",
     description: "Description",
-    stateName: "State Name",
     placeId: "Apple Place ID",
     discontinued: "Discontinued",
   };

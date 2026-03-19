@@ -40,7 +40,6 @@ describe("festival feed mapping", () => {
     );
 
     expect(mapped.state).toBe("NY");
-    expect(mapped.stateName).toBe("New York");
     expect(mapped.subtitle).toBe("Albany, NY");
   });
 

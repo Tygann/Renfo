@@ -247,7 +247,7 @@ function buildSupabaseFestivalByIdUrl(env, festivalId, select = "*") {
 
 function buildSupabaseFestivalsByIdsUrl(env, festivalIds) {
   const url = buildSupabaseTableUrl(env, "festivals");
-  url.searchParams.set("select", "id,name,city,state,stateName");
+  url.searchParams.set("select", "id,name,city,state");
   url.searchParams.set("id", `in.(${festivalIds.join(",")})`);
   return url.toString();
 }
@@ -259,7 +259,7 @@ function buildSupabasePublicFestivalsByIdsUrl(
 ) {
   const url = getSupabaseRestBaseUrl(env);
   url.pathname = `${url.pathname.replace(/\/+$/, "")}/${getSupabaseFestivalsView(env, fallbackView)}`;
-  url.searchParams.set("select", "id,name,city,state,stateName");
+  url.searchParams.set("select", "id,name,city,state");
   url.searchParams.set("id", `in.(${festivalIds.join(",")})`);
   return url.toString();
 }

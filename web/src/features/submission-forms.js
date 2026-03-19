@@ -13,6 +13,7 @@ import {
   SUBMISSION_MODES,
   getSubmissionFieldKeys,
 } from "./festival-submission-schema.js";
+import { syncStateSelectDisplay } from "./state-select.js";
 import { normalizeUsStateCode } from "../lib/us-states.js";
 
 const CLEARABLE_DETAIL_EDIT_FIELD_KEYS = new Set([
@@ -325,6 +326,7 @@ function populateFestivalEditForm(fields, festival, options = {}) {
       field.input.checked = String(normalizedValue) === "true";
     } else {
       field.input.value = normalizedValue;
+      syncStateSelectDisplay(field.input);
     }
   }
 
@@ -344,6 +346,7 @@ function clearFestivalEditForm(fields, options = {}) {
       field.input.checked = false;
     } else {
       field.input.value = "";
+      syncStateSelectDisplay(field.input);
     }
   }
 

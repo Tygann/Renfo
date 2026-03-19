@@ -7,7 +7,6 @@
  * @property {string=} name
  * @property {string=} city
  * @property {string=} state
- * @property {string=} stateName
  * @property {string=} slug
  * @property {string=} abbreviation
  * @property {string=} email

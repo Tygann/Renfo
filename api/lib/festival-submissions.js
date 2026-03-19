@@ -1,5 +1,5 @@
 import { formatSubmissionAssetsForResponse } from "./submission-assets.js";
-import { getUsStateName, normalizeUsStateCode } from "./us-states.js";
+import { normalizeUsStateCode } from "./us-states.js";
 
 const MAX_SUBMISSION_NOTES_LENGTH = 2000;
 const MAX_REVIEW_NOTES_LENGTH = 2000;
@@ -23,7 +23,6 @@ const EDITABLE_FESTIVAL_FIELDS = new Set([
   "phone",
   "placeId",
   "state",
-  "stateName",
   "tickets",
   "timeBegin",
   "timeEnd",
@@ -52,7 +51,6 @@ const CREATABLE_FESTIVAL_FIELDS = new Set([
   "phone",
   "placeId",
   "state",
-  "stateName",
   "tickets",
   "timeBegin",
   "timeEnd",
@@ -208,10 +206,6 @@ function normalizeEditableFieldValue(key, value) {
       return normalizeFestivalEditableString(value);
     case "state":
       return normalizeUsStateCode(value) || null;
-    case "stateName": {
-      const code = normalizeUsStateCode(value);
-      return code ? getUsStateName(code) : null;
-    }
     case "website":
       return normalizeFestivalLinkLikeValue(value);
     case "tickets":
@@ -314,12 +308,9 @@ function sanitizeProposedChanges(rawChanges, options = {}) {
     proposedChanges[key] = normalizedValue;
   }
 
-  const normalizedStateCode = normalizeUsStateCode(
-    proposedChanges.state ?? proposedChanges.stateName,
-  );
+  const normalizedStateCode = normalizeUsStateCode(proposedChanges.state);
   if (normalizedStateCode) {
     proposedChanges.state = normalizedStateCode;
-    proposedChanges.stateName = getUsStateName(normalizedStateCode);
   }
 
   return { value: proposedChanges, error: null };
@@ -356,12 +347,9 @@ function sanitizeProposedFestivalForCreate(rawFestival) {
     proposedFestival[key] = normalizedValue;
   }
 
-  const normalizedStateCode = normalizeUsStateCode(
-    proposedFestival.state ?? proposedFestival.stateName,
-  );
+  const normalizedStateCode = normalizeUsStateCode(proposedFestival.state);
   if (normalizedStateCode) {
     proposedFestival.state = normalizedStateCode;
-    proposedFestival.stateName = getUsStateName(normalizedStateCode);
   }
 
   for (const requiredField of REQUIRED_CREATE_SUBMISSION_FIELDS) {
@@ -418,12 +406,7 @@ function buildFestivalSummaryMap(festivals) {
         id: festival.id,
         name: festival.name ?? null,
         city: festival.city ?? null,
-        state:
-          normalizeUsStateCode(festival.state ?? festival.stateName) ||
-          (festival.state ?? null),
-        stateName:
-          getUsStateName(festival.state ?? festival.stateName) ||
-          (festival.stateName ?? null),
+        state: normalizeUsStateCode(festival.state) || (festival.state ?? null),
       },
     ]),
   );

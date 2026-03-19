@@ -141,6 +141,8 @@ import {
   readStoredSetting,
   writeStoredSetting,
 } from "./app/settings.js";
+import { syncStateSelectDisplay } from "./features/state-select.js";
+import { getUsStateName } from "./lib/us-states.js";
 
 /** @typedef {import("./types.js").Festival} Festival */
 
@@ -1262,6 +1264,7 @@ function resetNewFestivalForm() {
   resetSubmissionAssetInputs(NEW_FESTIVAL_ASSET_INPUTS);
   if ($newFestivalState) {
     $newFestivalState.value = normalizeEditStateInput($newFestivalState.value);
+    syncStateSelectDisplay($newFestivalState);
   }
   newFestivalAdvancedExpanded = false;
   syncNewFestivalAdvancedUi();
@@ -5229,9 +5232,9 @@ async function main() {
 
     const filtered = !q
       ? visibleFestivals
-      : visibleFestivals.filter((f) => {
-          const hay =
-            `${f.name ?? ""} ${f.city ?? ""} ${f.state ?? ""} ${f.stateName ?? ""} ${f.status ?? ""}`.toLowerCase();
+        : visibleFestivals.filter((f) => {
+            const hay =
+            `${f.name ?? ""} ${f.city ?? ""} ${f.state ?? ""} ${getUsStateName(f.state) ?? ""} ${f.status ?? ""}`.toLowerCase();
           return hay.includes(q);
         });
 
