@@ -187,9 +187,9 @@ const mapkitStubScript = `
 `;
 
 async function stubMobileApp(page, options = {}) {
-  const { festivalResponseDelayMs = 0 } = options;
+  const { festivalResponseDelayMs = 0, standaloneApp = false } = options;
 
-  await page.addInitScript(() => {
+  await page.addInitScript(({ standaloneApp: isStandalone }) => {
     try {
       Object.defineProperty(globalThis.Navigator.prototype, "serviceWorker", {
         configurable: true,
@@ -200,7 +200,18 @@ async function stubMobileApp(page, options = {}) {
         },
       });
     } catch (_) {}
-  });
+
+    if (isStandalone) {
+      try {
+        Object.defineProperty(globalThis.Navigator.prototype, "standalone", {
+          configurable: true,
+          get() {
+            return true;
+          },
+        });
+      } catch (_) {}
+    }
+  }, { standaloneApp });
 
   await page.route("https://cdn.apple-mapkit.com/**", async (route) => {
     await route.fulfill({
@@ -249,8 +260,12 @@ async function stubMobileApp(page, options = {}) {
 }
 
 async function gotoMobileApp(page, path = "/", options = {}) {
-  const { expectedMode = "list", festivalResponseDelayMs = 0 } = options;
-  await stubMobileApp(page, { festivalResponseDelayMs });
+  const {
+    expectedMode = "list",
+    festivalResponseDelayMs = 0,
+    standaloneApp = false,
+  } = options;
+  await stubMobileApp(page, { festivalResponseDelayMs, standaloneApp });
   await page.goto(path);
   await expect(page.locator("#mobileSheetShell")).toHaveAttribute(
     "data-mode",
@@ -371,6 +386,23 @@ test("keeps the mobile sheet at peek while the list is still loading", async ({ 
   expect(shellBounds.height).toBeLessThan(220);
 });
 
+test("matches the standalone mobile sheet bottom gap to the side inset", async ({
+  page,
+}) => {
+  await gotoMobileApp(page, "/", { standaloneApp: true });
+
+  await expect
+    .poll(() =>
+      page.evaluate(() => globalThis.document.body.classList.contains("standalone-app")),
+    )
+    .toBe(true);
+
+  const shellMetrics = await getShellStyleMetrics(page);
+  expect(Math.abs(shellMetrics.renderedBottomGap - shellMetrics.left)).toBeLessThanOrEqual(
+    1,
+  );
+});
+
 test("keeps the same floating width at peek and mid before expanding at full", async ({
   page,
 }) => {
@@ -384,8 +416,8 @@ test("keeps the same floating width at peek and mid before expanding at full", a
   expect(floatingMetrics.right).toBeGreaterThan(0);
   expect(floatingMetrics.bottom).toBeGreaterThan(4);
   expect(floatingMetrics.renderedBottomGap).toBeGreaterThan(4);
-  expect(floatingMetrics.borderBottomLeftRadius).toBeGreaterThan(0);
-  expect(floatingMetrics.borderBottomRightRadius).toBeGreaterThan(0);
+  expect(floatingMetrics.borderBottomLeftRadius).toBeGreaterThanOrEqual(33);
+  expect(floatingMetrics.borderBottomRightRadius).toBeGreaterThanOrEqual(33);
 
   await page.locator('[data-id="1"]').dispatchEvent("click");
   await expect(shell).toHaveAttribute("data-mode", "detail");
