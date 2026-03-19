@@ -410,6 +410,7 @@ const $mobileSheetShell = document.getElementById("mobileSheetShell");
 const $listPanel = document.getElementById("listPanel");
 const $listHeader = document.getElementById("listHeader");
 const $listGrabber = document.getElementById("listGrabber");
+const $brandHomeLink = document.getElementById("brandHomeLink");
 const $collapseBtn = document.getElementById("collapseBtn");
 const $expandPill = document.getElementById("expandPill");
 const $optionsBtn = document.getElementById("optionsBtn");
@@ -2977,6 +2978,13 @@ function updateSearchClearVisibility() {
   $searchClearBtn.hidden = !$search.value;
 }
 
+function isPlainPrimaryActivation(event) {
+  if (event.defaultPrevented) return false;
+  if (event.button != null && event.button !== 0) return false;
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return false;
+  return true;
+}
+
 function setCollapsed(collapsed) {
   if (isMobileViewport()) return;
   $listPanel.classList.toggle("is-collapsed", collapsed);
@@ -5036,6 +5044,26 @@ async function main() {
     selectedAnnotation = null;
   }
 
+  function navigateToFestivalHome() {
+    closeOptionsMenu();
+    closeDetailOptionsMenu();
+
+    if (document.activeElement === $search) {
+      $search.blur();
+    }
+
+    if (selectedFestival) {
+      clearFestivalSelection({
+        animate: false,
+      });
+      return;
+    }
+
+    replaceFestivalHistoryEntry(null, {
+      isMobileDetailOpen: false,
+    });
+  }
+
   function requestCloseSelectedFestival(options = {}) {
     if (!selectedFestival) return;
 
@@ -5281,6 +5309,11 @@ async function main() {
 
   $detailCloseBtn.addEventListener("click", () => {
     requestCloseSelectedFestival();
+  });
+  $brandHomeLink?.addEventListener("click", (event) => {
+    if (!isPlainPrimaryActivation(event)) return;
+    event.preventDefault();
+    navigateToFestivalHome();
   });
 
   // Controls

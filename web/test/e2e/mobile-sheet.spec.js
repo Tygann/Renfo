@@ -261,6 +261,13 @@ async function gotoMobileApp(page, path = "/", options = {}) {
   }
 }
 
+async function gotoApp(page, path = "/", options = {}) {
+  const { festivalResponseDelayMs = 0 } = options;
+  await stubMobileApp(page, { festivalResponseDelayMs });
+  await page.goto(path);
+  await expect(page.locator('[data-id="1"]')).toBeVisible();
+}
+
 async function dragSheet(page, deltaY, options = {}) {
   const { steps = 12 } = options;
   const header = page.locator("#listHeader");
@@ -651,4 +658,26 @@ test("browser back closes mobile detail before leaving the page", async ({ page 
   await expect(shell).toHaveAttribute("data-mode", "detail");
   await expect(page.locator("#detailTitle")).toHaveText("Mock Festival One");
   await expect(page).toHaveURL(/\/f\/wi-mock-festival-one$/);
+});
+
+test.describe("desktop brand home link", () => {
+  test.use({
+    viewport: { width: 1280, height: 900 },
+    isMobile: false,
+    hasTouch: false,
+  });
+
+  test("returns a shared festival route to the root view", async ({ page }) => {
+    await gotoApp(page, "/f/wi-mock-festival-one");
+
+    await expect(page.locator("#detailPanel")).toBeVisible();
+    await expect(page.locator("#detailTitle")).toHaveText("Mock Festival One");
+    await expect(page).toHaveURL(/\/f\/wi-mock-festival-one$/);
+
+    await page.locator("#brandHomeLink").click();
+
+    await expect(page.locator("#detailPanel")).toBeHidden();
+    await expect(page.locator("#listPanel")).toBeVisible();
+    await expect(page).toHaveURL(/\/$/);
+  });
 });

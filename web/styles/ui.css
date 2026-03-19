@@ -155,11 +155,34 @@
   gap: 12px;
 }
 
-#brandLeft {
+#brandHomeLink {
   display: flex;
   align-items: center;
   gap: 6px;
   min-width: 0;
+  margin: -4px -6px;
+  padding: 4px 6px;
+  border-radius: 16px;
+  color: inherit;
+  text-decoration: none;
+  transition:
+    background-color 120ms ease,
+    opacity 120ms ease;
+}
+
+#brandHomeLink:active,
+#brandHomeLink:focus-visible {
+  background: var(--interactive-highlight);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  #brandHomeLink:hover {
+    background: var(--interactive-highlight);
+  }
+}
+
+#brandHomeLink:focus-visible {
+  outline: none;
 }
 
 #brandTitle {
