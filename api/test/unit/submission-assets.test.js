@@ -6,7 +6,7 @@ import {
   formatSubmissionAssetsForResponse,
   formatSubmissionAssetForResponse,
   readSubmissionAssetUploads,
-} from "../lib/submission-assets.js";
+} from "../../lib/submission-assets.js";
 
 describe("submission asset worker helpers", () => {
   it("builds deterministic private and published object keys", () => {

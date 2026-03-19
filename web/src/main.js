@@ -91,7 +91,6 @@ import {
 } from "./features/submission-assets.js";
 import {
   collectSubmissionAssetUploads,
-  createAppToastController,
   createSubmissionAssetInput,
   initializeSubmissionAssetInputs,
   openPreviewWindow,
@@ -107,11 +106,9 @@ import {
   populateFestivalEditForm,
   setSubmissionFieldsBusy,
 } from "./features/submission-forms.js";
-import { renderSubmissionFieldSections } from "./features/submission-form-renderer.js";
 import {
-  CREATE_SUBMISSION_PLACEMENTS,
-  SUBMISSION_MODES,
   getSubmissionSections,
+  SUBMISSION_MODES,
 } from "./features/festival-submission-schema.js";
 import { makeFestivalMarker } from "./features/map.js";
 import { createMobileSheetController } from "./features/mobile-sheet.js";
@@ -131,109 +128,25 @@ import {
   normalizeEditStateInput,
   normalizeEditTextInput,
 } from "./features/editing.js";
+import {
+  bootstrapAppShell,
+  getMapFeatureVisibility,
+  registerServiceWorker,
+  waitForMapKit,
+} from "./app/bootstrap.js";
+import {
+  SETTINGS_STORAGE_KEYS,
+  normalizeMapStylePreference,
+  normalizeThemePreference,
+  readStoredSetting,
+  writeStoredSetting,
+} from "./app/settings.js";
 
 /** @typedef {import("./types.js").Festival} Festival */
 
-const currentYear = new Date().getFullYear();
-document.querySelectorAll(".siteYear").forEach(($el) => {
-  $el.textContent = currentYear;
-});
-
-renderSubmissionFieldSections({
-  container: document.getElementById("detailEditFieldSections"),
-  mode: SUBMISSION_MODES.edit,
-});
-renderSubmissionFieldSections({
-  container: document.getElementById("newFestivalPrimaryFieldSections"),
-  mode: SUBMISSION_MODES.create,
-  createPlacement: CREATE_SUBMISSION_PLACEMENTS.basic,
-});
-renderSubmissionFieldSections({
-  container: document.getElementById("newFestivalAdvancedFieldSections"),
-  mode: SUBMISSION_MODES.create,
-  createPlacement: CREATE_SUBMISSION_PLACEMENTS.advanced,
-});
-
-const $feedStatusNotice = document.createElement("p");
-$feedStatusNotice.id = "appFeedNotice";
-$feedStatusNotice.hidden = true;
-$feedStatusNotice.setAttribute("aria-live", "polite");
-document.body.appendChild($feedStatusNotice);
-
-const $appToast = document.createElement("p");
-$appToast.id = "appToast";
-$appToast.hidden = true;
-$appToast.setAttribute("aria-live", "polite");
-document.body.appendChild($appToast);
-const { hide: hideAppToast, show: showAppToast } = createAppToastController($appToast);
+const { $feedStatusNotice, hideAppToast, showAppToast } = bootstrapAppShell();
 
 // ---------- Helpers ----------
-function registerServiceWorker() {
-  if (!("serviceWorker" in navigator)) return;
-
-  navigator.serviceWorker
-    .register("/service-worker.js", { scope: "/" })
-    .catch((error) => {
-      console.error("Failed to register service worker.", error);
-    });
-}
-
-function isMapLibraryLoaded() {
-  if (typeof window.mapkit?.Map === "function") return true;
-  const libs = window.mapkit?.loadedLibraries;
-  if (!libs) return false;
-  if (Array.isArray(libs)) return libs.includes("map") || libs.includes("full-map");
-  if (typeof libs.has === "function") {
-    return libs.has("map") || libs.has("full-map");
-  }
-  return Boolean(libs.map || libs["map"] || libs["full-map"]);
-}
-
-async function waitForMapKit() {
-  // `__mapKitReady` is flipped by the script callback in index.html.
-  // We preserve any existing callback and resolve when it runs.
-  if (!window.__mapKitReady) {
-    await new Promise((resolve, reject) => {
-      const previousInit = window.initMapKit;
-      const timeoutId = window.setTimeout(() => {
-        window.initMapKit = previousInit;
-        reject(new Error("MapKit script did not finish loading."));
-      }, 8000);
-      window.initMapKit = () => {
-        window.clearTimeout(timeoutId);
-        try {
-          previousInit?.();
-        } catch (_) {}
-        resolve();
-      };
-    });
-  }
-
-  if (isMapLibraryLoaded()) return;
-
-  // Callback timing can be ahead of library availability, so poll briefly.
-  await new Promise((resolve, reject) => {
-    const timeoutMs = 8000;
-    const startMs = Date.now();
-    const timer = setInterval(() => {
-      if (isMapLibraryLoaded()) {
-        clearInterval(timer);
-        resolve();
-        return;
-      }
-
-      if (Date.now() - startMs >= timeoutMs) {
-        clearInterval(timer);
-        reject(new Error("MapKit map library did not load."));
-      }
-    }, 50);
-  });
-}
-
-function getMapFeatureVisibility(visibilityName) {
-  return window.mapkit?.FeatureVisibility?.[visibilityName];
-}
-
 function normalizeFestivalFeedDataState(value) {
   const normalized = String(value ?? "")
     .trim()
@@ -309,43 +222,6 @@ function rememberSubmissionAssetObjectUrl(objectUrl) {
 // Persisted UI preferences for grouping/sorting and list visibility indicators.
 let showStatusIndicators = false;
 let hideDiscontinuedFestivals = false;
-const SETTINGS_STORAGE_KEYS = {
-  group: "renfo.group",
-  sort: "renfo.sort",
-  showStatusIndicators: "renfo.showStatusIndicators",
-  hideDiscontinuedFestivals: "renfo.hideDiscontinuedFestivals",
-  showUpcomingDaysInListLegacy: "renfo.showUpcomingDaysInList",
-  theme: "renfo.theme",
-  mapStyle: "renfo.mapStyle",
-};
-
-function readStoredSetting(key) {
-  try {
-    return window.localStorage?.getItem(key) ?? null;
-  } catch (_) {
-    return null;
-  }
-}
-
-function writeStoredSetting(key, value) {
-  try {
-    window.localStorage?.setItem(key, String(value));
-  } catch (_) {}
-}
-
-function normalizeThemePreference(value) {
-  const normalized = String(value ?? "")
-    .trim()
-    .toLowerCase();
-  return normalized === "light" || normalized === "dark" ? normalized : "system";
-}
-
-function normalizeMapStylePreference(value) {
-  const normalized = String(value ?? "")
-    .trim()
-    .toLowerCase();
-  return normalized === "hybrid" || normalized === "satellite" ? normalized : "standard";
-}
 
 /**
  * @param {Festival} festival

@@ -18,7 +18,7 @@
 - `src/features/`
 - `src/lib/`
 - `service-worker.js`
-- `test/src/`
+- `test/unit/`
 - `test/e2e/`
 
 ## Commands

@@ -8,7 +8,7 @@ module.exports = [
   },
   js.configs.recommended,
   {
-    files: ["worker.js", "lib/**/*.js"],
+    files: ["worker.js", "lib/**/*.js", "routes/**/*.js"],
     languageOptions: {
       sourceType: "module",
       globals: {

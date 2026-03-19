@@ -1,0 +1,127 @@
+import { jsonResponse } from "../lib/http.js";
+import { handleFestivalsRequest, handleWeatherRequest } from "./public.js";
+
+export function routeApiRequest({
+  request,
+  url,
+  env,
+  ctx,
+  corsHeaders,
+  handlers,
+}) {
+  if (url.pathname === "/api/weather") {
+    return handleWeatherRequest(request, env, corsHeaders);
+  }
+
+  if (url.pathname === "/api/festivals" || url.pathname === "/api/festivals/") {
+    return handleFestivalsRequest(request, env, corsHeaders, ctx);
+  }
+
+  if (
+    url.pathname === "/api/festival-edits" ||
+    url.pathname === "/api/festival-edits/"
+  ) {
+    if (request.method === "GET") {
+      return handlers.handleUserFestivalEditsListRequest(request, env, corsHeaders);
+    }
+    return handlers.handleFestivalEditSubmissionRequest(request, env, corsHeaders);
+  }
+
+  if (
+    url.pathname === "/api/festival-creates" ||
+    url.pathname === "/api/festival-creates/"
+  ) {
+    if (request.method === "GET") {
+      return handlers.handleUserFestivalCreatesListRequest(request, env, corsHeaders);
+    }
+    return handlers.handleFestivalCreateSubmissionRequest(request, env, corsHeaders);
+  }
+
+  const submissionEditAssetMatch = url.pathname.match(
+    /^\/api\/festival-edits\/([^/]+)\/assets\/?$/i,
+  );
+  if (submissionEditAssetMatch) {
+    return handlers.handleSubmissionAssetUploadRequest(
+      request,
+      env,
+      corsHeaders,
+      "edit",
+      submissionEditAssetMatch[1],
+    );
+  }
+
+  const submissionCreateAssetMatch = url.pathname.match(
+    /^\/api\/festival-creates\/([^/]+)\/assets\/?$/i,
+  );
+  if (submissionCreateAssetMatch) {
+    return handlers.handleSubmissionAssetUploadRequest(
+      request,
+      env,
+      corsHeaders,
+      "create",
+      submissionCreateAssetMatch[1],
+    );
+  }
+
+  const submissionAssetMatch = url.pathname.match(
+    /^\/api\/submission-assets\/(create|edit)\/([^/]+)\/([^/]+)\/?$/i,
+  );
+  if (submissionAssetMatch) {
+    return handlers.handleSubmissionAssetContentRequest(
+      request,
+      env,
+      corsHeaders,
+      String(submissionAssetMatch[1]).toLowerCase(),
+      submissionAssetMatch[2],
+      submissionAssetMatch[3],
+    );
+  }
+
+  if (
+    url.pathname === "/api/admin/festival-edits" ||
+    url.pathname === "/api/admin/festival-edits/"
+  ) {
+    return handlers.handleAdminFestivalEditsListRequest(request, env, corsHeaders);
+  }
+
+  if (
+    url.pathname === "/api/admin/festival-creates" ||
+    url.pathname === "/api/admin/festival-creates/"
+  ) {
+    return handlers.handleAdminFestivalCreatesListRequest(request, env, corsHeaders);
+  }
+
+  const adminReviewMatch = url.pathname.match(
+    /^\/api\/admin\/festival-edits\/([^/]+)\/(approve|reject)\/?$/i,
+  );
+  if (adminReviewMatch) {
+    return handlers.handleAdminFestivalEditReviewRequest(
+      request,
+      env,
+      corsHeaders,
+      ctx,
+      adminReviewMatch[1],
+      adminReviewMatch[2].toLowerCase(),
+    );
+  }
+
+  const adminCreateReviewMatch = url.pathname.match(
+    /^\/api\/admin\/festival-creates\/([^/]+)\/(approve|reject)\/?$/i,
+  );
+  if (adminCreateReviewMatch) {
+    return handlers.handleAdminFestivalCreateReviewRequest(
+      request,
+      env,
+      corsHeaders,
+      ctx,
+      adminCreateReviewMatch[1],
+      adminCreateReviewMatch[2].toLowerCase(),
+    );
+  }
+
+  if (request.method === "OPTIONS") {
+    return new Response(null, { status: 204, headers: corsHeaders });
+  }
+
+  return jsonResponse(404, { error: "not_found" }, corsHeaders);
+}
