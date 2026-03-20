@@ -90,12 +90,13 @@ struct FestivalDetailView: View {
             
             if selectedTab == 0 {
                 // Information Tab
+                metaSection
                 detailsSection
                 weatherSection
                 addressSection
                 resourcesSection
+                aboutSection
                 socialSection
-                establishedBanner
                 lastUpdated
             } else {
                 // Announcements Tab
@@ -108,7 +109,9 @@ struct FestivalDetailView: View {
 //            ToolbarItem { cardButton }
 //            ToolbarSpacer(.fixed)
 //            ToolbarItem { favoriteButton }
-            ToolbarItem(placement: .topBarTrailing) { favoriteButton }
+//            ToolbarItem(placement: .topBarTrailing) { favoriteButton }
+          ToolbarItem(placement: .topBarTrailing) { optionsMenu }
+          
         }
 //        })
         .toolbarBackground(.hidden, for: .navigationBar)
@@ -322,6 +325,88 @@ struct FestivalDetailView: View {
             }
         }
     
+  // MARK: - Meta Section
+  @ViewBuilder
+  private var metaSection: some View {
+    Section {
+      VStack {
+//        Divider()
+//          .overlay(Color.secondary)
+        
+        ScrollView(.horizontal, showsIndicators: false) {
+          HStack(spacing: 0) {
+            // Status
+            if festival.dateBegin != nil {
+              VStack(alignment: .center, spacing: 4) {
+                Text("STATUS")
+                  .font(.caption)
+                  .bold()
+                  .foregroundStyle(.secondary)
+                
+                FestivalStatusLabel(festival: Festival.sample)
+//                  .font(.title3.bold())
+                  .fontWeight(.bold)
+                  .fontDesign(.rounded)
+                  .foregroundStyle(festival.festivalStatus == .active ? .green : .primary)
+//                  .foregroundStyle(festival.festivalStatus == "active" ? .green : .primary)
+              }
+              
+              Divider()
+                .overlay(Color.secondary)
+                .frame(height: 34)
+                .padding(.horizontal, 12)
+              
+            }
+            
+            // Attendance
+            if let attendance = festival.attendance {
+              VStack(alignment: .center, spacing: 4) {
+                Text("ATTENDANCE")
+                  .font(.caption)
+                  .bold()
+                  .foregroundStyle(.secondary)
+                
+                Text("\(attendance)+")
+//                  .font(.title3.bold())
+                  .fontWeight(.bold)
+                  .fontDesign(.rounded)
+                  .foregroundStyle(.primary)
+              }
+              
+              
+              Divider()
+                .overlay(Color.secondary)
+                .frame(height: 34)
+                .padding(.horizontal, 12)
+            }
+            
+            // Established
+            if let establishedYear = festival.established {
+              VStack(alignment: .center, spacing: 4) {
+                Text("ESTABLISHED")
+                  .font(.caption)
+                  .bold()
+                  .foregroundStyle(.secondary)
+                
+                Text(String(establishedYear))
+//                  .font(.title3.bold())
+                  .fontWeight(.bold)
+                  .fontDesign(.rounded)
+                  .foregroundStyle(.primary)
+              }
+            }
+          }
+          .padding(.horizontal, 20)
+        }
+//        Divider()
+//          .overlay(Color.secondary)
+      }
+      .festivalSectionCardStyle()
+      .listRowInsets(EdgeInsets())
+//      .listRowBackground(Color.clear)
+    }
+  }
+  
     // MARK: - Details Section
     private var detailsSection: some View {
 //        Section(header: Text("Details")) {
@@ -331,22 +416,22 @@ struct FestivalDetailView: View {
                 if let startDate = festival.dateBeginDate?.formatted(date: .abbreviated, time: .omitted),
                    let endDate = festival.dateEndDate?.formatted(date: .abbreviated, time: .omitted) {
                     Label {
-                        HStack {
+//                        HStack {
                             Text("\(startDate) - \(endDate)")
                                 .font(.body)
                                 .foregroundColor(.primary)
-                            Spacer()
-                            ActiveIndicator(festival: festival)
-                                .onTapGesture {
-                                    showPopover = true
-                                }
-                                .popover(isPresented: $showPopover, arrowEdge: .bottom) {
-                                    Text("Days until Huzzah!")
-                                        .presentationCompactAdaptation(.popover)
-//                                        .presentationBackground(.ultraThinMaterial)
-                                        .padding(.horizontal)
-                                }
-                        }
+//                            Spacer()
+//                            ActiveIndicator(festival: festival)
+//                                .onTapGesture {
+//                                    showPopover = true
+//                                }
+//                                .popover(isPresented: $showPopover, arrowEdge: .bottom) {
+//                                    Text("Days until Huzzah!")
+//                                        .presentationCompactAdaptation(.popover)
+////                                        .presentationBackground(.ultraThinMaterial)
+//                                        .padding(.horizontal)
+//                                }
+//                        }
                     } icon: {
                         Image(systemName: "calendar")
                             .foregroundColor(nil)
@@ -384,20 +469,6 @@ struct FestivalDetailView: View {
                             .foregroundColor(.primary)
                     } icon: {
                         Image(systemName: "clock")
-                            .foregroundColor(nil)
-                    }
-                }
-                
-                // Attendance
-                if let attendance = festival.attendance {
-                    Label {
-                        // SwiftUI example
-                        Text("Attendance: \(attendance)+")
-                            .font(.body)
-                            .foregroundColor(.primary)
-                    } icon: {
-                        //                        Image(systemName: "person.2")
-                        Image(systemName: "person.badge.shield.checkmark")
                             .foregroundColor(nil)
                     }
                 }
@@ -547,8 +618,46 @@ struct FestivalDetailView: View {
         .festivalSectionCardStyle()
     }
     
-    // MARK: - Social Section
-    private var socialSection: some View {
+  // MARK: - About Section
+  private var aboutSection: some View {
+    Section(header: Text("About")) {
+      if let description = festival.description {
+            Text(description)
+          }
+      }
+      .festivalSectionCardStyle()
+  }
+  
+  // MARK: - Social Section
+  private var socialSection: some View {
+    HStack(alignment: .center) {
+      // Facebook
+      if let facebookHandle = festival.facebook, !facebookHandle.isEmpty {
+          SocialButton(image: Image("facebook"), url: "https://www.facebook.com/\(facebookHandle)")
+      }
+      
+      // Instagram
+      if let instagramHandle = festival.instagram, !instagramHandle.isEmpty {
+        SocialButton(image: Image("instagram"), url: "https://www.instagram.com/\(instagramHandle)")
+      }
+      
+      // X
+      if let xHandle = festival.x, !xHandle.isEmpty {
+        SocialButton(image: Image("x"), url: "https://www.x.com/\(xHandle)")
+      }
+      
+      // YouTube
+      if let youtubeHandle = festival.youtube, !youtubeHandle.isEmpty {
+        SocialButton(image: Image("youtube"), url: "https://www.youtube.com/\(youtubeHandle)")
+      }
+    }
+    .frame(maxWidth: .infinity)
+    .listRowBackground(Color.clear)
+    .listRowSeparator(.hidden)
+  }
+  
+    // MARK: - Social Section Old
+    private var socialSectionOld: some View {
 //        Section(header: HStack {
 //            Image(systemName: "person.fill")
 //            Text("Social")
@@ -579,56 +688,6 @@ struct FestivalDetailView: View {
 //                .background(.thinMaterial)
 //        )
         .festivalSectionCardStyle()
-    }
-    
-    // MARK: - Established Banner
-    private var establishedBanner: some View {
-        HStack {
-            Image(systemName:"text.rectangle.page.fill")
-                .foregroundStyle(.primary)
-                .scaleEffect(y: -1)
-                .padding()
-                .glassEffect(in: .circle)
-                .matchedTransitionSource(id: "card", in: animation)
-                .onTapGesture {
-                    showCardView.toggle()
-                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                }
-            
-            Spacer()
-            
-            if let establishedYear = festival.established {
-                HStack {
-                    Spacer()
-                    Image(systemName: "laurel.leading")
-                        .font(.system(size: 30))
-                    Text("Est. \(String(establishedYear))")
-                    Image(systemName: "laurel.trailing")
-                        .font(.system(size: 30))
-                    Spacer()
-                }
-                .foregroundStyle(.secondary)
-                .fontWeight(.bold)
-            }
-            
-            Spacer()
-            
-            Image(systemName:"pencil")
-                .foregroundStyle(.primary)
-                .padding()
-                .glassEffect(in: .circle)
-                .onTapGesture {
-                    // Allow admins to edit, others to send an email
-                    if sessionStore.isSignedIn == true {
-                        isEditing.toggle()
-                    } else {
-                        showSignInAlert = true
-                    }
-                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                }
-        }
-        .listRowBackground(Color.clear)
-        .listRowSeparator(.hidden)
     }
     
     // MARK: - Last Updated
@@ -666,23 +725,96 @@ struct FestivalDetailView: View {
             Spacer()
         }
         .listRowBackground(Color.clear)
-    }
-    
-    // MARK: - Favorite Button
-    private var favoriteButton: some View {
-        Button(action: {
-            favoritesManager.toggleFavorite(for: festival.id)
-            UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        }) {
-            if favoritesManager.isFavorite(festivalID: festival.id) {
-                Image(systemName:"heart.fill")
-                    .symbolRenderingMode(.multicolor)
-                    .symbolColorRenderingMode(.gradient)
-            } else {
-                Image(systemName:"heart")
-            }
+        .onTapGesture {
+            showPopover = true
+        }
+        .popover(isPresented: $showPopover, arrowEdge: .bottom) {
+          Text("Contributor: ")
+//          Text("Contributor: \(festival.modifiedBy)")
+            .presentationCompactAdaptation(.popover)
+//            .presentationBackground(.ultraThinMaterial)
+            .padding(.horizontal)
         }
     }
+    
+  // MARK: - Options Menu
+  private var optionsMenu: some View {
+    Menu {
+      Section {
+        // Share
+        Button(action: {
+          // TODO:
+        }) {
+          Label("Share", systemImage: "square.and.arrow.up")
+        }
+        
+        // Favorite
+        Button(action: {
+          favoritesManager.toggleFavorite(for: festival.id)
+          UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        }) {
+          if favoritesManager.isFavorite(festivalID: festival.id) {
+            Label("Unfavorite", systemImage: "star.slash")
+          } else {
+            Label("Favorite", systemImage: "star")
+          }
+        }
+        
+        
+        // Open in Apple Maps
+        Button(action: {
+          // TODO:
+        }) {
+          Label("Open in Apple Maps", systemImage: "mappin.and.ellipse")
+        }
+        
+        // Festival Card
+        Button(action: {
+          showCardView.toggle()
+          UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        }) {
+          Label("Festival Card", systemImage: "lanyardcard")
+        }
+        
+        
+        //        }
+        //          
+        //          Section {
+        
+        // Edit Festival
+        Button(action: {
+          // Allow signed in users to edit, others to sign in
+          if sessionStore.isSignedIn == true {
+            isEditing.toggle()
+          } else {
+            showSignInAlert = true
+          }
+          UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        }) {
+          Label("Edit Festival", systemImage: "square.and.pencil")
+        }
+      }
+    } label: {
+      Image(systemName: "ellipsis")
+        .bold()
+    }
+  }
+  
+    // MARK: - Favorite Button
+//    private var favoriteButton: some View {
+//        Button(action: {
+//            favoritesManager.toggleFavorite(for: festival.id)
+//            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+//        }) {
+//            if favoritesManager.isFavorite(festivalID: festival.id) {
+//                Image(systemName:"heart.fill")
+//                    .symbolRenderingMode(.multicolor)
+//                    .symbolColorRenderingMode(.gradient)
+//            } else {
+//                Image(systemName:"heart")
+//            }
+//        }
+//    }
     
     // MARK: - Card Button
     private var cardButton: some View {

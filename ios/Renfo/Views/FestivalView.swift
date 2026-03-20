@@ -340,14 +340,14 @@ struct FestivalView: View {
             }
             
             Section {
-                // Show/Hide Active Indicator
+                // Show/Hide Status Badges
                 Button(action: {
                     showActiveIndicator.toggle()
                 }) {
                     if showActiveIndicator {
-                        Label("Hide Indicator", systemImage: "eye.slash")
+                        Label("Hide Status Badges", systemImage: "eye.slash")
                     } else {
-                        Label("Show Indicator", systemImage: "eye")
+                        Label("Show Status Badges", systemImage: "eye")
                     }
                 }
             }

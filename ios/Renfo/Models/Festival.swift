@@ -30,7 +30,7 @@ struct Festival: Codable, Identifiable, Hashable {
     var instagram: String?
     var x: String?
     var youtube: String?
-    var status: String?
+//    var status: String?  // No longer exists in the db
     var modified: Date
     var placeId: String?
     var logoKey: String?
@@ -77,8 +77,9 @@ struct Festival: Codable, Identifiable, Hashable {
     }
 
     var festivalStatus: FestivalStatus {
-        let explicitStatus = String(status ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        if discontinued == true || explicitStatus == "discontinued" {
+//        let explicitStatus = String(status ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+//        if discontinued == true || explicitStatus == "discontinued" {
+        if discontinued == true {
             return .discontinued
         }
 
@@ -135,8 +136,8 @@ extension Festival {
             longitude: -95.83062,
             phone: "1234567890",
             email: "info@texrenfest.com",
-            dateBegin: "2025-10-26",
-            dateEnd: "2025-12-01",
+            dateBegin: "2026-1-26",
+            dateEnd: "2026-12-01",
             timeBegin: "09:00:00",
             timeEnd: "20:00:00",
             attendance: 500000,
@@ -150,7 +151,7 @@ extension Festival {
             instagram: "texrenfest",
             x: "texrenfest",
             youtube: "texasrenaissancefestival3257",
-            status: "Active",
+//            status: "Active",
             modified: Date(),
             placeId: nil,
             logoKey: nil,

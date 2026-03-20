@@ -95,15 +95,29 @@ struct SocialButton: View {
     let url: String
 
     var body: some View {
-        Button(action: {
-            openExternalURL(url)
-        }) {
-            Label {
-                Text("")
-            } icon: {
-                image
-            }
-        }
+//        Button(action: {
+//            openExternalURL(url)
+//        }) {
+//            Label {
+//                Text("")
+//            } icon: {
+//                image
+//               
+//            }
+//        }
+      
+      Button(action: {openExternalURL(url)}, label: {
+          image
+              .resizable()
+              .scaledToFit()
+              .frame(width: 25, height: 25)
+              .padding(5.5)
+      })
+      .buttonStyle(.borderedProminent)
+      .buttonBorderShape(.circle)
+      .tint(.white.opacity(0.15))
+      .foregroundStyle(.white)
+      
     }
 }
 

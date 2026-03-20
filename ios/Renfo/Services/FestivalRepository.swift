@@ -186,7 +186,7 @@ actor FestivalRepository {
             instagram: trim(dto.instagram),
             x: trim(dto.x),
             youtube: trim(dto.youtube),
-            status: trim(dto.status),
+//            status: trim(dto.status),
             modified: parseModifiedDate(dto.modified),
             placeId: trim(dto.placeId),
             logoKey: trim(dto.logoKey),

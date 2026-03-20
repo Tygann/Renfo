@@ -134,13 +134,16 @@ struct FestivalStatusLabel: View {
     private var statusText: String {
         switch festival.festivalStatus {
         case .active:
-            return "✓"
+//            return "✓"
+          return "Active"
         case .upcoming:
-            return "\(festival.daysUntilStart)"
+          return "\(festival.daysUntilStart) \(festival.daysUntilStart == 1 ? "day" : "days")"
         case .inactive:
-            return "TBA"
+//            return "TBA"
+          return "Inactive"
         case .discontinued:
-            return "✕"
+//            return "✕"
+          return "Discontinued"
         }
     }
 
