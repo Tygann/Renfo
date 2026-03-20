@@ -26,7 +26,7 @@ actor FestivalPlaceResolver {
 
         do {
             let response = try await MKLocalSearch(request: request).start()
-            guard let coordinate = response.mapItems.first?.placemark.coordinate else {
+            guard let coordinate = response.mapItems.first?.location.coordinate else {
                 return nil
             }
             coordinateCache[cacheKey] = coordinate
