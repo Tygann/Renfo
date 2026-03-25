@@ -1,0 +1,114 @@
+.shell {
+  min-height: 100vh;
+}
+
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  backdrop-filter: blur(24px);
+  background:
+    linear-gradient(180deg, rgba(28, 23, 20, 0.9), rgba(28, 23, 20, 0.72)),
+    rgba(28, 23, 20, 0.84);
+  border-bottom: 1px solid rgba(216, 210, 196, 0.12);
+}
+
+.headerInner {
+  width: min(1440px, calc(100% - 2rem));
+  margin: 0 auto;
+  min-height: 4.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.875rem;
+  text-decoration: none;
+  color: inherit;
+}
+
+.brandMark {
+  width: 2.75rem;
+  height: 2.75rem;
+  filter: drop-shadow(0 0.75rem 1rem rgba(0, 0, 0, 0.25));
+}
+
+.brandName {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.brandMeta {
+  display: block;
+  margin-top: 0.35rem;
+  color: var(--color-text-muted);
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.nav {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.navLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.6rem;
+  padding: 0 1rem;
+  border-radius: 999px;
+  color: var(--color-text-muted);
+  text-decoration: none;
+  transition:
+    color 160ms ease,
+    background-color 160ms ease,
+    transform 160ms ease;
+}
+
+.navLink:hover {
+  color: var(--color-text);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.navLinkActive {
+  color: var(--color-text-strong);
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.content {
+  width: min(1440px, calc(100% - 2rem));
+  margin: 0 auto;
+  padding: 2rem 0 3rem;
+}
+
+@media (max-width: 860px) {
+  .headerInner {
+    width: min(100%, calc(100% - 1rem));
+    padding: 0.75rem 0;
+    min-height: auto;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .nav {
+    justify-content: flex-start;
+  }
+
+  .content {
+    width: min(100%, calc(100% - 1rem));
+    padding-top: 1.25rem;
+  }
+}

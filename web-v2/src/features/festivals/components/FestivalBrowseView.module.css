@@ -1,0 +1,75 @@
+.page {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(20rem, 24rem) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.sidebar {
+  display: grid;
+  gap: 1rem;
+  position: sticky;
+  top: 6rem;
+}
+
+.mainColumn {
+  display: grid;
+  gap: 1rem;
+}
+
+.loadingPanel {
+  padding: 1.25rem;
+}
+
+.loadingEyebrow {
+  display: inline-block;
+  margin-bottom: 0.85rem;
+  color: var(--color-accent-contrast);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.78rem;
+}
+
+.loadingBar,
+.loadingBarWide {
+  height: 0.8rem;
+  margin-top: 0.9rem;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.08),
+    rgba(255, 255, 255, 0.18),
+    rgba(255, 255, 255, 0.08)
+  );
+  background-size: 240% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+
+.loadingBarWide {
+  width: 68%;
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 100% 0;
+  }
+
+  to {
+    background-position: -100% 0;
+  }
+}
+
+@media (max-width: 1120px) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+
+  .sidebar {
+    position: static;
+  }
+}

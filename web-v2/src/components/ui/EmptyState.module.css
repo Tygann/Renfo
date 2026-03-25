@@ -1,0 +1,18 @@
+.state {
+  padding: 1.5rem;
+}
+
+.title {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.description {
+  margin: 0.6rem 0 0;
+  color: var(--color-text-muted);
+  line-height: 1.65;
+}
+
+.action {
+  margin-top: 1rem;
+}
