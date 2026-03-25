@@ -1,5 +1,7 @@
 import { Badge } from "@/components/ui/Badge";
+import { Card } from "@/components/ui/Card";
 import { Panel } from "@/components/ui/Panel";
+import { SectionHeader } from "@/components/ui/SectionHeader";
 import type { FestivalFeedMetadata } from "@/features/festivals/types/festival";
 import styles from "@/features/festivals/components/FestivalBrowseSummary.module.css";
 
@@ -20,33 +22,33 @@ export function FestivalBrowseSummary({
 }: FestivalBrowseSummaryProps) {
   return (
     <section className={styles.summary}>
-      <div className={styles.heroCopy}>
-        <span className={styles.eyebrow}>Festival Browse</span>
-        <h1 className={styles.title}>Browse the circuit, not a spreadsheet.</h1>
-        <p className={styles.description}>
-          `web-v2` consumes the current `GET /api/festivals` contract through a typed
-          React data boundary, then layers route-aware browsing, filters, and detail state
-          on top.
-        </p>
-      </div>
-      <Panel className={styles.metrics}>
+      <SectionHeader
+        className={styles.hero}
+        description="Browse festivals through a synced map, list, and detail panel without losing your place in the current route or filter state."
+        eyebrow="Festival Browse"
+        size="hero"
+        title="Browse the circuit, not a spreadsheet."
+        titleAs="h1"
+      />
+
+      <Panel className={styles.metrics} padding="lg">
         <div className={styles.metricGrid}>
-          <div>
+          <Card className={styles.metricCard}>
             <span className={styles.metricLabel}>Visible now</span>
             <strong className={styles.metricValue}>{visibleCount}</strong>
-          </div>
-          <div>
+          </Card>
+          <Card className={styles.metricCard}>
             <span className={styles.metricLabel}>Mapped</span>
             <strong className={styles.metricValue}>{plottedCount}</strong>
-          </div>
-          <div>
+          </Card>
+          <Card className={styles.metricCard}>
             <span className={styles.metricLabel}>States</span>
             <strong className={styles.metricValue}>{stateCount}</strong>
-          </div>
-          <div>
+          </Card>
+          <Card className={styles.metricCard}>
             <span className={styles.metricLabel}>In feed</span>
             <strong className={styles.metricValue}>{totalCount}</strong>
-          </div>
+          </Card>
         </div>
         <div className={styles.metaRow}>
           <Badge tone={metadata?.dataState === "stale" ? "warning" : "success"}>

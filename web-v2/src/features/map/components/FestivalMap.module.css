@@ -1,6 +1,6 @@
 .frame {
   position: relative;
-  overflow: clip;
+  overflow: hidden;
   min-height: 26rem;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-panel);
@@ -12,26 +12,28 @@
   height: 100%;
   min-height: 26rem;
   background:
-    linear-gradient(180deg, rgba(20, 40, 58, 0.55), rgba(243, 234, 215, 0.22)),
+    linear-gradient(180deg, rgba(10, 132, 255, 0.08), rgba(255, 255, 255, 0)),
     var(--color-map-land);
 }
 
 .overlay {
   position: absolute;
-  left: 1rem;
-  right: 1rem;
-  bottom: 1rem;
+  left: var(--space-md);
+  right: var(--space-md);
+  bottom: var(--space-md);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: var(--space-md);
   padding: 0.8rem 1rem;
-  border-radius: 999px;
-  backdrop-filter: blur(18px);
-  background: rgba(23, 19, 17, 0.76);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-background-elevated);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
   color: var(--color-text);
   font-size: 0.85rem;
+  box-shadow: var(--shadow-sm);
 }
 
 .overlay strong {
@@ -39,7 +41,7 @@
 }
 
 :global(.leaflet-control-attribution) {
-  background: rgba(23, 19, 17, 0.76) !important;
+  background: var(--color-background-elevated) !important;
   color: var(--color-text-muted) !important;
   border-radius: 0.75rem 0 0 0 !important;
 }
@@ -50,16 +52,16 @@
 
 :global(.leaflet-tooltip) {
   border: 0 !important;
-  border-radius: 999px !important;
-  background: rgba(23, 19, 17, 0.92) !important;
+  border-radius: var(--radius-pill) !important;
+  background: var(--color-surface-strong) !important;
   color: var(--color-text-strong) !important;
-  box-shadow: 0 0.8rem 1.5rem rgba(0, 0, 0, 0.28) !important;
+  box-shadow: var(--shadow-sm) !important;
 }
 
 @media (max-width: 720px) {
   .overlay {
     flex-direction: column;
     align-items: flex-start;
-    border-radius: 1rem;
+    border-radius: var(--radius-lg);
   }
 }

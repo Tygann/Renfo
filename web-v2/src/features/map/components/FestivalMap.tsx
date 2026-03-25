@@ -61,6 +61,15 @@ export function FestivalMap({
       return;
     }
 
+    const rootStyles = getComputedStyle(document.documentElement);
+    const accentColor = rootStyles.getPropertyValue("--color-accent").trim() || "#0a84ff";
+    const accentStrongColor =
+      rootStyles.getPropertyValue("--color-accent-strong").trim() || "#0066d6";
+    const surfaceColor =
+      rootStyles.getPropertyValue("--color-surface-strong").trim() || "#ffffff";
+    const textStrongColor =
+      rootStyles.getPropertyValue("--color-text-strong").trim() || "#141d2d";
+
     const plottedFestivals = festivals.filter((festival) => festival.hasCoordinates);
     const coordinatesByFestivalId =
       buildFestivalMarkerDisplayCoordinates(plottedFestivals);
@@ -86,8 +95,8 @@ export function FestivalMap({
         {
           radius: isSelected ? 10 : 7,
           weight: isSelected ? 3 : 2,
-          color: isSelected ? "#2a190d" : "#fff8ed",
-          fillColor: isSelected ? "#f2bf70" : "#c45c2e",
+          color: isSelected ? textStrongColor : surfaceColor,
+          fillColor: isSelected ? accentStrongColor : accentColor,
           fillOpacity: 0.92,
         },
       );

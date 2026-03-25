@@ -1,5 +1,6 @@
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Panel } from "@/components/ui/Panel";
 import {
@@ -71,7 +72,7 @@ export function FestivalDetailPanel({
             Return to browse
           </Button>
         }
-        description="The route resolved before the festival feed loaded, or the current feed does not include a matching slug/id."
+        description="The route resolved before the festival feed loaded, or the current feed does not include a matching slug or id."
         title="Festival not found"
       />
     );
@@ -94,16 +95,16 @@ export function FestivalDetailPanel({
   const attendance = formatFestivalAttendance(festival.attendance);
 
   return (
-    <Panel className={styles.panel}>
+    <Panel className={styles.panel} padding="lg">
       <div className={styles.hero}>
         <div className={styles.heroContent}>
           <div className={styles.topRow}>
             <Badge tone={getFestivalStatusTone(festival.status)}>
               {festival.statusLabel}
             </Badge>
-            <button className={styles.closeButton} onClick={onClose} type="button">
+            <Button onClick={onClose} variant="subtle">
               Close
-            </button>
+            </Button>
           </div>
           <h2 className={styles.title}>{festival.name}</h2>
           <p className={styles.subtitle}>
@@ -118,7 +119,7 @@ export function FestivalDetailPanel({
           <div className={styles.actions}>
             {festival.website ? (
               <a
-                className={styles.primaryLink}
+                className={`${styles.actionLink} ${styles.primaryAction}`}
                 href={festival.website}
                 rel="noreferrer"
                 target="_blank"
@@ -128,7 +129,7 @@ export function FestivalDetailPanel({
             ) : null}
             {directionsHref ? (
               <a
-                className={styles.secondaryLink}
+                className={`${styles.actionLink} ${styles.secondaryAction}`}
                 href={directionsHref}
                 rel="noreferrer"
                 target="_blank"
@@ -151,9 +152,7 @@ export function FestivalDetailPanel({
 
       {isOutsideFilters ? (
         <div className={styles.notice}>
-          <p>
-            This festival is selected by route, but it falls outside the active filters.
-          </p>
+          <p>This festival is selected by route, but it falls outside the active filters.</p>
           <Button onClick={onResetFilters} variant="secondary">
             Reset filters
           </Button>
@@ -161,22 +160,22 @@ export function FestivalDetailPanel({
       ) : null}
 
       <div className={styles.metaGrid}>
-        <div className={styles.metaCard}>
+        <Card className={styles.metaCard}>
           <span className={styles.metaLabel}>Dates</span>
           <strong>{formatFestivalDateRange(festival)}</strong>
-        </div>
-        <div className={styles.metaCard}>
+        </Card>
+        <Card className={styles.metaCard}>
           <span className={styles.metaLabel}>Hours</span>
           <strong>{formatFestivalTimeRange(festival)}</strong>
-        </div>
-        <div className={styles.metaCard}>
+        </Card>
+        <Card className={styles.metaCard}>
           <span className={styles.metaLabel}>Attendance</span>
           <strong>{attendance ?? "Not published"}</strong>
-        </div>
-        <div className={styles.metaCard}>
+        </Card>
+        <Card className={styles.metaCard}>
           <span className={styles.metaLabel}>Last updated</span>
           <strong>{lastUpdated ?? "Unknown"}</strong>
-        </div>
+        </Card>
       </div>
 
       <LinkGroup links={resourceLinks} title="Resources" />

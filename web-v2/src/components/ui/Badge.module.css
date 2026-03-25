@@ -2,31 +2,36 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 1.85rem;
-  padding: 0 0.7rem;
-  border-radius: 999px;
-  font-size: 0.78rem;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  min-height: 1.75rem;
+  padding: 0 0.65rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.01em;
 }
 
 .default {
-  background: rgba(216, 107, 44, 0.16);
-  color: var(--color-accent-contrast);
+  border-color: rgba(10, 132, 255, 0.14);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-strong);
 }
 
 .success {
-  background: rgba(91, 166, 108, 0.18);
+  border-color: rgba(47, 157, 98, 0.14);
+  background: var(--color-success-soft);
   color: var(--color-success);
 }
 
 .warning {
-  background: rgba(223, 168, 77, 0.18);
+  border-color: rgba(183, 121, 31, 0.14);
+  background: var(--color-warning-soft);
   color: var(--color-warning);
 }
 
 .muted {
-  background: rgba(255, 255, 255, 0.08);
+  border-color: var(--color-border);
+  background: var(--color-surface-subtle);
   color: var(--color-text-muted);
 }

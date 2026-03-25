@@ -1,77 +1,55 @@
 .summary {
   display: grid;
-  grid-template-columns: minmax(0, 1.3fr) minmax(20rem, 0.95fr);
-  gap: 1rem;
+  grid-template-columns: minmax(0, 1.3fr) minmax(22rem, 0.95fr);
+  gap: var(--space-lg);
   align-items: stretch;
 }
 
-.heroCopy {
-  padding: 1rem 0.25rem 0.5rem;
-}
-
-.eyebrow {
-  display: inline-block;
-  margin-bottom: 0.9rem;
-  color: var(--color-accent-contrast);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  font-size: 0.78rem;
-}
-
-.title {
-  margin: 0;
-  max-width: 12ch;
-  font-family: var(--font-serif);
-  font-size: clamp(2.5rem, 6vw, 4.5rem);
-  line-height: 0.95;
-}
-
-.description {
-  margin: 1.1rem 0 0;
-  max-width: 46rem;
-  color: var(--color-text-muted);
-  line-height: 1.72;
+.hero {
+  align-self: center;
+  padding: var(--space-sm) 0;
 }
 
 .metrics {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  padding: 1.4rem;
+  display: grid;
+  gap: var(--space-md);
+  align-content: start;
 }
 
 .metricGrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1rem;
+  gap: var(--space-sm);
+}
+
+.metricCard {
+  display: grid;
+  gap: 0.35rem;
 }
 
 .metricLabel {
-  display: block;
   color: var(--color-text-muted);
   font-size: 0.8rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-weight: 600;
 }
 
 .metricValue {
-  display: block;
-  margin-top: 0.4rem;
-  font-size: clamp(1.35rem, 4vw, 2rem);
   color: var(--color-text-strong);
+  font-size: clamp(1.5rem, 4vw, 2.15rem);
+  line-height: 1.05;
+  letter-spacing: -0.04em;
 }
 
 .metaRow {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.7rem;
-  margin-top: 1.25rem;
+  gap: 0.75rem;
 }
 
 .metaText {
   color: var(--color-text-muted);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
 }
 
 @media (max-width: 960px) {

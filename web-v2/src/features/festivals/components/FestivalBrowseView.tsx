@@ -40,9 +40,9 @@ function buildMapFestivals(festivals: Festival[], selectedFestival: Festival | n
 
 function LoadingPanel({ title }: { title: string }) {
   return (
-    <Panel className={styles.loadingPanel}>
+    <Panel className={styles.loadingPanel} padding="md">
       <span className={styles.loadingEyebrow}>Loading</span>
-      <strong>{title}</strong>
+      <strong className={styles.loadingTitle}>{title}</strong>
       <div className={styles.loadingBar} />
       <div className={styles.loadingBarWide} />
     </Panel>
@@ -162,7 +162,7 @@ export function FestivalBrowseView() {
 
         <section className={styles.mainColumn}>
           {festivalsQuery.isLoading ? (
-            <LoadingPanel title="Building discovery map" />
+            <LoadingPanel title="Preparing the map" />
           ) : (
             <FestivalMap
               festivals={mapFestivals}

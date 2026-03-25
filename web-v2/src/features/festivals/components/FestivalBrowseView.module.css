@@ -1,50 +1,57 @@
 .page {
   display: grid;
-  gap: 1.5rem;
+  gap: var(--space-xl);
 }
 
 .layout {
   display: grid;
   grid-template-columns: minmax(20rem, 24rem) minmax(0, 1fr);
-  gap: 1rem;
+  gap: var(--space-lg);
   align-items: start;
 }
 
 .sidebar {
   display: grid;
-  gap: 1rem;
+  gap: var(--space-lg);
   position: sticky;
-  top: 6rem;
+  top: calc(5rem + var(--space-md));
 }
 
 .mainColumn {
   display: grid;
-  gap: 1rem;
+  gap: var(--space-lg);
+  min-width: 0;
 }
 
 .loadingPanel {
-  padding: 1.25rem;
+  display: grid;
+  gap: var(--space-xs);
+  min-height: 9.5rem;
 }
 
 .loadingEyebrow {
-  display: inline-block;
-  margin-bottom: 0.85rem;
-  color: var(--color-accent-contrast);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  color: var(--color-accent);
   font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.loadingTitle {
+  color: var(--color-text-strong);
+  font-size: 1rem;
 }
 
 .loadingBar,
 .loadingBarWide {
   height: 0.8rem;
-  margin-top: 0.9rem;
-  border-radius: 999px;
+  margin-top: var(--space-sm);
+  border-radius: var(--radius-pill);
   background: linear-gradient(
     90deg,
-    rgba(255, 255, 255, 0.08),
-    rgba(255, 255, 255, 0.18),
-    rgba(255, 255, 255, 0.08)
+    rgba(10, 132, 255, 0.06),
+    rgba(10, 132, 255, 0.18),
+    rgba(10, 132, 255, 0.06)
   );
   background-size: 240% 100%;
   animation: shimmer 1.4s linear infinite;

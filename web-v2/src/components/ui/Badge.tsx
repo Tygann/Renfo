@@ -1,10 +1,12 @@
+import type { ReactNode } from "react";
+
 import styles from "@/components/ui/Badge.module.css";
 
 type BadgeTone = "default" | "success" | "warning" | "muted";
 
 interface BadgeProps {
   tone?: BadgeTone;
-  children: string;
+  children: ReactNode;
 }
 
 export function Badge({ tone = "default", children }: BadgeProps) {

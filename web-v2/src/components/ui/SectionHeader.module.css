@@ -1,0 +1,74 @@
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-md);
+}
+
+.copy {
+  min-width: 0;
+}
+
+.eyebrow {
+  display: inline-block;
+  margin-bottom: var(--space-xs);
+  color: var(--color-accent);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.title {
+  margin: 0;
+  color: var(--color-text-strong);
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.description {
+  margin: var(--space-xs) 0 0;
+  max-width: 42rem;
+  color: var(--color-text-muted);
+  line-height: 1.65;
+}
+
+.action {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-sm);
+  flex-shrink: 0;
+}
+
+.default .title {
+  font-size: clamp(1.15rem, 2vw, 1.35rem);
+  line-height: 1.2;
+}
+
+.default .description {
+  font-size: 0.95rem;
+}
+
+.hero .title {
+  max-width: 12ch;
+  font-size: clamp(2.6rem, 6vw, 4.75rem);
+  line-height: 0.94;
+  letter-spacing: -0.05em;
+}
+
+.hero .description {
+  max-width: 40rem;
+  font-size: 1rem;
+}
+
+@media (max-width: 720px) {
+  .header {
+    flex-direction: column;
+  }
+
+  .action {
+    justify-content: flex-start;
+  }
+}

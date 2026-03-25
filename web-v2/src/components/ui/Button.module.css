@@ -1,46 +1,75 @@
 .button {
+  --button-shadow: none;
+
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.55rem;
-  min-height: 2.8rem;
-  padding: 0 1rem;
+  gap: var(--space-xs);
+  min-height: 2.75rem;
+  padding: 0 var(--space-md);
   border: 1px solid transparent;
-  border-radius: 999px;
-  font: inherit;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-text-strong);
+  font-size: 0.9375rem;
   font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
   cursor: pointer;
+  box-shadow: var(--button-shadow);
   transition:
-    transform 160ms ease,
-    border-color 160ms ease,
-    background-color 160ms ease,
-    color 160ms ease;
+    transform var(--duration-fast) var(--easing-standard),
+    border-color var(--duration-fast) var(--easing-standard),
+    background-color var(--duration-fast) var(--easing-standard),
+    color var(--duration-fast) var(--easing-standard),
+    box-shadow var(--duration-fast) var(--easing-standard);
 }
 
-.button:hover {
+.button:hover:not(:disabled) {
   transform: translateY(-1px);
 }
 
+.button:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.button:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus), var(--button-shadow);
+}
+
 .button:disabled {
-  opacity: 0.6;
+  opacity: 0.5;
   cursor: not-allowed;
   transform: none;
+  box-shadow: none;
 }
 
 .primary {
-  background: linear-gradient(135deg, var(--color-accent), var(--color-accent-strong));
-  color: var(--color-surface-base);
-  box-shadow: 0 0.75rem 1.5rem rgba(216, 107, 44, 0.24);
+  --button-shadow: 0 12px 24px rgba(10, 132, 255, 0.2);
+
+  background: linear-gradient(180deg, var(--color-accent), var(--color-accent-strong));
+  color: var(--color-accent-contrast);
 }
 
 .secondary {
-  background: rgba(255, 255, 255, 0.06);
+  --button-shadow: var(--shadow-xs);
+
   border-color: var(--color-border);
+  background: var(--color-surface-strong);
   color: var(--color-text-strong);
 }
 
-.ghost {
-  background: transparent;
-  border-color: transparent;
+.secondary:hover:not(:disabled) {
+  border-color: var(--color-border-strong);
+  background: var(--color-surface);
+}
+
+.subtle {
   color: var(--color-text-muted);
+}
+
+.subtle:hover:not(:disabled) {
+  background: var(--color-surface-subtle);
+  color: var(--color-text-strong);
 }

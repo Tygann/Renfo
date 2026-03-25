@@ -20,6 +20,7 @@ export function FestivalCard({
 }: FestivalCardProps) {
   return (
     <button
+      aria-pressed={isSelected}
       className={isSelected ? `${styles.card} ${styles.selected}` : styles.card}
       onClick={() => onSelectFestival(festival)}
       type="button"

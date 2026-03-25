@@ -6,6 +6,7 @@
 
 html {
   font-size: 16px;
+  scroll-behavior: smooth;
 }
 
 body {
@@ -13,31 +14,26 @@ body {
   min-width: 320px;
   min-height: 100vh;
   font-family: var(--font-sans);
+  line-height: 1.5;
   color: var(--color-text);
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   background:
-    radial-gradient(circle at top, rgba(216, 107, 44, 0.2), transparent 34%),
-    radial-gradient(circle at 85% 14%, rgba(241, 179, 100, 0.1), transparent 18%),
-    linear-gradient(180deg, var(--color-page-alt), var(--color-page));
-}
-
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  background-image:
-    linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
-  background-size: 48px 48px;
-  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.8), transparent 85%);
+    radial-gradient(circle at top left, rgba(10, 132, 255, 0.12), transparent 22rem),
+    radial-gradient(circle at top right, rgba(255, 255, 255, 0.72), transparent 18rem),
+    linear-gradient(180deg, var(--color-background-top), var(--color-background));
+  background-attachment: fixed;
 }
 
 #root {
+  min-height: 100vh;
   isolation: isolate;
 }
 
 a {
   color: inherit;
+  text-decoration-skip-ink: auto;
 }
 
 button,
@@ -45,6 +41,11 @@ input,
 select,
 textarea {
   font: inherit;
+  color: inherit;
+}
+
+button {
+  -webkit-tap-highlight-color: transparent;
 }
 
 img {
@@ -52,6 +53,10 @@ img {
   max-width: 100%;
 }
 
+main {
+  min-width: 0;
+}
+
 ::selection {
-  background: rgba(216, 107, 44, 0.35);
+  background: rgba(10, 132, 255, 0.2);
 }

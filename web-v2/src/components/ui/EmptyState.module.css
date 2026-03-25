@@ -1,18 +1,34 @@
+.panel {
+  min-height: 14rem;
+}
+
 .state {
-  padding: 1.5rem;
+  display: grid;
+  align-content: center;
+  gap: var(--space-xs);
+  min-height: 100%;
+}
+
+.inline {
+  min-height: 12rem;
+  padding: var(--space-lg) 0 var(--space-sm);
 }
 
 .title {
   margin: 0;
-  font-size: 1.1rem;
+  color: var(--color-text-strong);
+  font-size: 1.25rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
 }
 
 .description {
-  margin: 0.6rem 0 0;
+  margin: 0;
+  max-width: 36rem;
   color: var(--color-text-muted);
   line-height: 1.65;
 }
 
 .action {
-  margin-top: 1rem;
+  margin-top: var(--space-sm);
 }

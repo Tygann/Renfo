@@ -1,0 +1,49 @@
+.control {
+  --segment-count: 2;
+
+  display: grid;
+  grid-template-columns: repeat(var(--segment-count), minmax(5.25rem, 1fr));
+  gap: 0.25rem;
+  padding: 0.25rem;
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-subtle);
+  scrollbar-width: none;
+}
+
+.control::-webkit-scrollbar {
+  display: none;
+}
+
+.option {
+  min-height: 2.625rem;
+  padding: 0 var(--space-sm);
+  border: 0;
+  border-radius: calc(var(--radius-lg) - 0.25rem);
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: 0.9rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--easing-standard),
+    color var(--duration-fast) var(--easing-standard),
+    box-shadow var(--duration-fast) var(--easing-standard);
+}
+
+.option:hover {
+  color: var(--color-text-strong);
+}
+
+.option:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+.optionActive {
+  background: var(--color-surface-strong);
+  color: var(--color-text-strong);
+  box-shadow: var(--shadow-xs);
+}

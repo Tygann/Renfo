@@ -1,5 +1,7 @@
+import { Badge } from "@/components/ui/Badge";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Panel } from "@/components/ui/Panel";
+import { SectionHeader } from "@/components/ui/SectionHeader";
 import { FestivalCard } from "@/features/festivals/components/FestivalCard";
 import type { Festival } from "@/features/festivals/types/festival";
 import styles from "@/features/festivals/components/FestivalList.module.css";
@@ -16,21 +18,18 @@ export function FestivalList({
   onSelectFestival,
 }: FestivalListProps) {
   return (
-    <Panel className={styles.panel}>
-      <div className={styles.header}>
-        <div>
-          <h2 className={styles.title}>Festival list</h2>
-          <p className={styles.description}>
-            The list and map are driven by the same filters.
-          </p>
-        </div>
-        <span className={styles.count}>{festivals.length}</span>
-      </div>
+    <Panel className={styles.panel} padding="md">
+      <SectionHeader
+        action={<Badge tone="muted">{festivals.length} shown</Badge>}
+        description="The list and map stay in sync with the active browse filters."
+        title="Festival list"
+      />
 
       {festivals.length === 0 ? (
         <EmptyState
           description="Adjust the search, state, or season filters to widen the browse set."
           title="No festivals match these filters"
+          variant="inline"
         />
       ) : (
         <div className={styles.list}>

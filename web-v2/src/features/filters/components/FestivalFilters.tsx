@@ -1,5 +1,12 @@
 import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
+import { Input } from "@/components/ui/Input";
 import { Panel } from "@/components/ui/Panel";
+import {
+  SegmentedControl,
+  type SegmentedControlOption,
+} from "@/components/ui/SegmentedControl";
+import { SectionHeader } from "@/components/ui/SectionHeader";
 import type {
   FestivalBrowseFilters,
   FestivalFacetOption,
@@ -7,13 +14,13 @@ import type {
 } from "@/features/filters/lib/festivalBrowseFilters";
 import styles from "@/features/filters/components/FestivalFilters.module.css";
 
-const STATUS_FILTER_LABELS: Record<FestivalStatusFilter, string> = {
-  all: "All",
-  upcoming: "Upcoming",
-  active: "Active",
-  inactive: "Inactive",
-  discontinued: "Discontinued",
-};
+const STATUS_FILTER_OPTIONS: SegmentedControlOption<FestivalStatusFilter>[] = [
+  { label: "All", value: "all" },
+  { label: "Upcoming", value: "upcoming" },
+  { label: "Active", value: "active" },
+  { label: "Inactive", value: "inactive" },
+  { label: "Retired", value: "discontinued" },
+];
 
 interface FestivalFiltersProps {
   filters: FestivalBrowseFilters;
@@ -47,26 +54,23 @@ export function FestivalFilters({
   onClearFilters,
 }: FestivalFiltersProps) {
   return (
-    <Panel className={styles.panel}>
-      <div className={styles.header}>
-        <div>
-          <h2 className={styles.title}>Filters</h2>
-          <p className={styles.description}>
-            {visibleCount} of {totalCount} festivals currently in view.
-          </p>
-        </div>
-        {hasActiveFilters ? (
-          <Button onClick={onClearFilters} variant="ghost">
-            Reset
-          </Button>
-        ) : null}
-      </div>
+    <Panel className={styles.panel} padding="md">
+      <SectionHeader
+        action={
+          hasActiveFilters ? (
+            <Button onClick={onClearFilters} variant="subtle">
+              Reset
+            </Button>
+          ) : null
+        }
+        description={`${visibleCount} of ${totalCount} festivals currently in view.`}
+        title="Filters"
+      />
 
       <div className={styles.controls}>
         <label className={styles.field}>
           <span className={styles.label}>Search</span>
-          <input
-            className={styles.input}
+          <Input
             onChange={(event) => onSearchChange(event.target.value)}
             placeholder="Festival, city, state, or keyword"
             type="search"
@@ -76,26 +80,12 @@ export function FestivalFilters({
 
         <div className={styles.field}>
           <span className={styles.label}>Status</span>
-          <div className={styles.statusRow}>
-            {Object.entries(STATUS_FILTER_LABELS).map(([value, label]) => {
-              const isActive = filters.status === value;
-
-              return (
-                <button
-                  className={
-                    isActive
-                      ? `${styles.statusChip} ${styles.statusChipActive}`
-                      : styles.statusChip
-                  }
-                  key={value}
-                  onClick={() => onStatusChange(value as FestivalStatusFilter)}
-                  type="button"
-                >
-                  {label}
-                </button>
-              );
-            })}
-          </div>
+          <SegmentedControl
+            ariaLabel="Festival status filter"
+            onChange={onStatusChange}
+            options={STATUS_FILTER_OPTIONS}
+            value={filters.status}
+          />
         </div>
 
         <div className={styles.selectRow}>
@@ -148,17 +138,20 @@ export function FestivalFilters({
             </select>
           </label>
 
-          <label className={styles.toggle}>
-            <input
-              checked={filters.includeDiscontinued}
-              onChange={(event) => onIncludeDiscontinuedChange(event.target.checked)}
-              type="checkbox"
-            />
-            <span>
-              <strong>Include discontinued</strong>
-              <small>Keep retired events visible in the browse set.</small>
-            </span>
-          </label>
+          <Card className={styles.toggleCard}>
+            <label className={styles.toggle}>
+              <input
+                checked={filters.includeDiscontinued}
+                className={styles.checkbox}
+                onChange={(event) => onIncludeDiscontinuedChange(event.target.checked)}
+                type="checkbox"
+              />
+              <span className={styles.toggleCopy}>
+                <strong>Include discontinued</strong>
+                <small>Keep retired events visible in the browse set.</small>
+              </span>
+            </label>
+          </Card>
         </div>
       </div>
     </Panel>

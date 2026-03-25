@@ -11,38 +11,41 @@
 
 .eyebrow {
   display: inline-block;
-  margin-bottom: 1rem;
-  color: var(--color-accent-contrast);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  margin-bottom: var(--space-sm);
+  color: var(--color-accent);
   font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .title {
   margin: 0;
-  font-family: var(--font-serif);
+  color: var(--color-text-strong);
+  font-family: var(--font-display);
   font-size: clamp(2rem, 4vw, 3.4rem);
+  line-height: 1;
+  letter-spacing: -0.04em;
 }
 
 .description {
-  margin: 1rem 0 0;
+  margin: var(--space-md) 0 0;
   max-width: 44rem;
   color: var(--color-text-muted);
   line-height: 1.7;
 }
 
 .todoBlock {
-  margin-top: 2rem;
-  padding-top: 1.5rem;
+  margin-top: var(--space-xl);
+  padding-top: var(--space-lg);
   border-top: 1px solid var(--color-border);
 }
 
 .todoTitle {
-  margin: 0 0 1rem;
+  margin: 0 0 var(--space-sm);
+  color: var(--color-text-strong);
   font-size: 1rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--color-text);
+  font-weight: 650;
 }
 
 .todoList {
@@ -57,11 +60,17 @@
   align-items: center;
   justify-content: center;
   min-height: 2.75rem;
-  margin-top: 1.5rem;
-  padding: 0 1rem;
-  border-radius: 999px;
-  background: linear-gradient(135deg, var(--color-accent), var(--color-accent-strong));
-  color: var(--color-surface-base);
+  margin-top: var(--space-lg);
+  padding: 0 var(--space-md);
+  border-radius: var(--radius-pill);
+  background: linear-gradient(180deg, var(--color-accent), var(--color-accent-strong));
+  color: var(--color-accent-contrast);
   text-decoration: none;
   font-weight: 600;
+  box-shadow: 0 12px 24px rgba(10, 132, 255, 0.2);
+}
+
+.primaryLink:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus), 0 12px 24px rgba(10, 132, 255, 0.2);
 }
