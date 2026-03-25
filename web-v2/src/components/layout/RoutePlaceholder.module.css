@@ -72,12 +72,13 @@
 .metricGrid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-md);
+  gap: 1rem 1.5rem;
 }
 
 .metricCard {
   display: grid;
-  gap: 0.35rem;
+  gap: 0.3rem;
+  padding: 0.25rem 0;
 }
 
 .metricLabel {
@@ -172,14 +173,11 @@
 
 .miniCard {
   padding: 0.9rem 1rem;
-  border: 1px solid var(--surface-border-subtle);
+  border: 0;
   border-radius: var(--radius-lg);
-  background: var(--surface-fill-material);
-  box-shadow:
-    inset 0 1px 0 color-mix(in srgb, var(--color-surface-highlight) 72%, transparent),
-    inset 0 -1px 0
-      color-mix(in srgb, var(--color-material-highlight-soft) 72%, transparent),
-    var(--shadow-xs);
+  background: var(--surface-fill-subtle);
+  box-shadow: inset 0 1px 0
+    color-mix(in srgb, var(--color-surface-highlight) 58%, transparent);
 }
 
 .miniLabel {
@@ -208,14 +206,20 @@
 
 .todoList {
   display: grid;
-  gap: var(--space-md);
+  gap: 0;
 }
 
 .todoCard {
+  position: relative;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: start;
   gap: var(--space-md);
+  padding: 0.95rem 0;
+}
+
+.todoCard + .todoCard {
+  border-top: 1px solid color-mix(in srgb, var(--surface-border-subtle) 88%, transparent);
 }
 
 .todoIndex {

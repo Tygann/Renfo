@@ -17,6 +17,18 @@
     saturate(var(--material-saturate));
 }
 
+.frameCanvas {
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--color-map-land);
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
 .frame::before {
   content: "";
   position: absolute;
@@ -46,6 +58,12 @@
   z-index: 1;
 }
 
+.frameCanvas .map {
+  min-height: 100vh;
+  min-height: 100dvh;
+  border-radius: 0;
+}
+
 .frameLoading {
 }
 
@@ -64,6 +82,14 @@
   width: 100%;
   height: 100%;
   border-radius: calc(var(--radius-panel) - 2px);
+}
+
+.frameCanvas .loadingWash {
+  inset: 0;
+}
+
+.frameCanvas .loadingFill {
+  border-radius: 0;
 }
 
 .status {
@@ -122,6 +148,12 @@
     inset 0 -1px 0 var(--color-material-highlight-soft),
     var(--shadow-sm);
   z-index: 2;
+}
+
+.frameCanvas .overlay {
+  left: auto;
+  right: 1rem;
+  bottom: 1rem;
 }
 
 .overlay strong {

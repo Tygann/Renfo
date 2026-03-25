@@ -30,7 +30,7 @@ export function SubmissionsRoute() {
       ]}
       preview={
         <div className={styles.previewGrid}>
-          <Card className={styles.previewCard}>
+          <Card className={styles.previewCard} variant="material">
             <div className={styles.cardIntro}>
               <h3 className={styles.cardTitle}>Submission intake preview</h3>
               <p className={styles.cardText}>
@@ -62,7 +62,7 @@ export function SubmissionsRoute() {
             </label>
           </Card>
 
-          <Card className={styles.previewCard}>
+          <Card className={styles.previewCard} variant="material">
             <div className={styles.cardIntro}>
               <h3 className={styles.cardTitle}>Pipeline snapshot</h3>
               <p className={styles.cardText}>

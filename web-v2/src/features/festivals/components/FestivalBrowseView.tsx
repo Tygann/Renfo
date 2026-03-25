@@ -1,27 +1,23 @@
 import { useDeferredValue, useMemo } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 
-import { Button } from "@/components/ui/Button";
-import { EmptyState } from "@/components/ui/EmptyState";
-import { FestivalDetailPanel } from "@/features/detail/components/FestivalDetailPanel";
-import { FestivalFilters } from "@/features/filters/components/FestivalFilters";
+import {
+  BrowseShell,
+  BrowseShellErrorState,
+} from "@/features/browse-shell/BrowseShell";
 import {
   applyFestivalBrowseFilters,
   buildFestivalMonthOptions,
   buildFestivalStateOptions,
 } from "@/features/filters/lib/festivalBrowseFilters";
 import { useFestivalBrowseFilters } from "@/features/filters/lib/useFestivalBrowseFilters";
-import { FestivalBrowseSummary } from "@/features/festivals/components/FestivalBrowseSummary";
-import { FestivalList } from "@/features/festivals/components/FestivalList";
+import { useFestivalsQuery } from "@/features/festivals/hooks/useFestivalsQuery";
 import {
   buildFestivalRoutePath,
   findFestivalByRouteKey,
   getFestivalRouteKey,
 } from "@/features/festivals/lib/festivalRouting";
-import { useFestivalsQuery } from "@/features/festivals/hooks/useFestivalsQuery";
 import type { Festival } from "@/features/festivals/types/festival";
-import { FestivalMap } from "@/features/map/components/FestivalMap";
-import styles from "@/features/festivals/components/FestivalBrowseView.module.css";
 
 const EMPTY_FESTIVALS: Festival[] = [];
 
@@ -66,7 +62,7 @@ export function FestivalBrowseView() {
     Boolean(festivalSlugOrId) && !selectedFestival && !festivalsQuery.isLoading;
   const isOutsideFilters = Boolean(
     selectedFestival &&
-    !filteredFestivals.some((festival) => festival.id === selectedFestival.id),
+      !filteredFestivals.some((festival) => festival.id === selectedFestival.id),
   );
   const mapFestivals = useMemo(
     () => buildMapFestivals(filteredFestivals, selectedFestival),
@@ -74,12 +70,7 @@ export function FestivalBrowseView() {
   );
   const stateOptions = useMemo(() => buildFestivalStateOptions(festivals), [festivals]);
   const monthOptions = useMemo(() => buildFestivalMonthOptions(festivals), [festivals]);
-  const mappedCount = filteredFestivals.filter(
-    (festival) => festival.hasCoordinates,
-  ).length;
-  const stateCount = new Set(
-    filteredFestivals.map((festival) => festival.stateCode).filter(Boolean),
-  ).size;
+  const metadata = festivalsQuery.data?.metadata ?? null;
 
   function openFestival(festival: Festival) {
     navigate(buildFestivalRoutePath(getFestivalRouteKey(festival), location.search));
@@ -91,79 +82,40 @@ export function FestivalBrowseView() {
 
   if (festivalsQuery.isError) {
     return (
-      <main className={styles.page}>
-        <EmptyState
-          action={
-            <Button onClick={() => festivalsQuery.refetch()} variant="primary">
-              Retry feed
-            </Button>
-          }
-          description={
-            festivalsQuery.error instanceof Error
-              ? festivalsQuery.error.message
-              : "The festival feed could not be loaded."
-          }
-          title="Festival feed unavailable"
-        />
-      </main>
+      <BrowseShellErrorState
+        description={
+          festivalsQuery.error instanceof Error
+            ? festivalsQuery.error.message
+            : "The festival feed could not be loaded."
+        }
+        onRetry={() => festivalsQuery.refetch()}
+      />
     );
   }
 
   return (
-    <main className={styles.page}>
-      <FestivalBrowseSummary
-        metadata={festivalsQuery.data?.metadata ?? null}
-        plottedCount={mappedCount}
-        stateCount={stateCount}
-        totalCount={festivals.length}
-        visibleCount={filteredFestivals.length}
-      />
-
-      <section className={styles.layout}>
-        <aside className={styles.sidebar}>
-          <FestivalFilters
-            filters={browseFilters.filters}
-            hasActiveFilters={browseFilters.hasActiveFilters}
-            isLoading={festivalsQuery.isLoading}
-            monthOptions={monthOptions}
-            onClearFilters={browseFilters.clearFilters}
-            onIncludeDiscontinuedChange={browseFilters.setIncludeDiscontinued}
-            onMonthChange={browseFilters.setMonth}
-            onSearchChange={browseFilters.setSearch}
-            onSortChange={browseFilters.setSort}
-            onStateCodeChange={browseFilters.setStateCode}
-            onStatusChange={browseFilters.setStatus}
-            stateOptions={stateOptions}
-            totalCount={festivals.length}
-            visibleCount={filteredFestivals.length}
-          />
-
-          <FestivalList
-            festivals={filteredFestivals}
-            isLoading={festivalsQuery.isLoading}
-            onSelectFestival={openFestival}
-            selectedFestivalId={selectedFestival?.id ?? null}
-          />
-        </aside>
-
-        <section className={styles.mainColumn}>
-          <FestivalMap
-            festivals={mapFestivals}
-            isLoading={festivalsQuery.isLoading}
-            onSelectFestival={openFestival}
-            selectedFestivalId={selectedFestival?.id ?? null}
-          />
-
-          <FestivalDetailPanel
-            festival={selectedFestival}
-            isLoading={festivalsQuery.isLoading}
-            isOutsideFilters={isOutsideFilters}
-            isRouteMissing={isRouteMissing}
-            onClose={closeFestival}
-            onResetFilters={browseFilters.clearFilters}
-          />
-        </section>
-      </section>
-    </main>
+    <BrowseShell
+      festivals={festivals}
+      filteredFestivals={filteredFestivals}
+      filters={browseFilters.filters}
+      hasActiveFilters={browseFilters.hasActiveFilters}
+      isLoading={festivalsQuery.isLoading}
+      isOutsideFilters={isOutsideFilters}
+      isRouteMissing={isRouteMissing}
+      mapFestivals={mapFestivals}
+      metadata={metadata}
+      monthOptions={monthOptions}
+      onClearFilters={browseFilters.clearFilters}
+      onCloseFestival={closeFestival}
+      onIncludeDiscontinuedChange={browseFilters.setIncludeDiscontinued}
+      onMonthChange={browseFilters.setMonth}
+      onOpenFestival={openFestival}
+      onSearchChange={browseFilters.setSearch}
+      onSortChange={browseFilters.setSort}
+      onStateCodeChange={browseFilters.setStateCode}
+      onStatusChange={browseFilters.setStatus}
+      selectedFestival={selectedFestival}
+      stateOptions={stateOptions}
+    />
   );
 }

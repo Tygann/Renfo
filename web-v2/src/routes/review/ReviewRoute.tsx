@@ -31,7 +31,7 @@ export function ReviewRoute() {
       ]}
       preview={
         <div className={styles.previewGrid}>
-          <Card className={styles.previewCard}>
+          <Card className={styles.previewCard} variant="material">
             <div className={styles.cardIntro}>
               <h3 className={styles.cardTitle}>Queue filters</h3>
               <p className={styles.cardText}>
@@ -70,7 +70,7 @@ export function ReviewRoute() {
             </div>
           </Card>
 
-          <Card className={styles.previewCard}>
+          <Card className={styles.previewCard} variant="material">
             <div className={styles.cardIntro}>
               <h3 className={styles.cardTitle}>Decision surface</h3>
               <p className={styles.cardText}>

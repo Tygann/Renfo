@@ -12,6 +12,7 @@ interface FestivalListProps {
   isLoading: boolean;
   selectedFestivalId: string | null;
   onSelectFestival: (festival: Festival) => void;
+  surface?: "panel" | "plain";
 }
 
 export function FestivalList({
@@ -19,8 +20,41 @@ export function FestivalList({
   isLoading,
   selectedFestivalId,
   onSelectFestival,
+  surface = "panel",
 }: FestivalListProps) {
+  const listContent =
+    festivals.length === 0 ? (
+      <EmptyState
+        description="Adjust the search, state, or season filters to widen the browse set."
+        title="No festivals match these filters"
+        variant="inline"
+      />
+    ) : (
+      <div className={surface === "plain" ? `${styles.list} ${styles.listPlain}` : styles.list}>
+        {festivals.map((festival) => (
+          <FestivalCard
+            festival={festival}
+            isSelected={festival.id === selectedFestivalId}
+            key={festival.id}
+            onSelectFestival={onSelectFestival}
+          />
+        ))}
+      </div>
+    );
+
   if (isLoading) {
+    const loadingList = (
+      <div className={surface === "plain" ? `${styles.list} ${styles.listPlain}` : styles.list} aria-hidden="true">
+        {Array.from({ length: 5 }, (_, index) => (
+          <SkeletonCard key={`festival-card-skeleton-${index + 1}`} />
+        ))}
+      </div>
+    );
+
+    if (surface === "plain") {
+      return loadingList;
+    }
+
     return (
       <Panel className={styles.panel} padding="md" variant="material">
         <div className={styles.loadingHeader}>
@@ -30,14 +64,13 @@ export function FestivalList({
           </div>
           <Skeleton height="1.75rem" radius="999px" width="5.25rem" />
         </div>
-
-        <div className={styles.list} aria-hidden="true">
-          {Array.from({ length: 5 }, (_, index) => (
-            <SkeletonCard key={`festival-card-skeleton-${index + 1}`} />
-          ))}
-        </div>
+        {loadingList}
       </Panel>
     );
+  }
+
+  if (surface === "plain") {
+    return listContent;
   }
 
   return (
@@ -47,25 +80,7 @@ export function FestivalList({
         description="The list and map stay in sync with the active browse filters."
         title="Festival list"
       />
-
-      {festivals.length === 0 ? (
-        <EmptyState
-          description="Adjust the search, state, or season filters to widen the browse set."
-          title="No festivals match these filters"
-          variant="inline"
-        />
-      ) : (
-        <div className={styles.list}>
-          {festivals.map((festival) => (
-            <FestivalCard
-              festival={festival}
-              isSelected={festival.id === selectedFestivalId}
-              key={festival.id}
-              onSelectFestival={onSelectFestival}
-            />
-          ))}
-        </div>
-      )}
+      {listContent}
     </Panel>
   );
 }

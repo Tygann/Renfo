@@ -1,4 +1,4 @@
-import { NavLink, Outlet } from "react-router-dom";
+import { NavLink, Outlet, matchPath, useLocation } from "react-router-dom";
 
 import brandMarkUrl from "@/assets/brand-mark.svg";
 import { appEnv } from "@/app/config/env";
@@ -18,6 +18,19 @@ const NAV_ITEMS: NavItem[] = [
 ];
 
 export function AppShell() {
+  const location = useLocation();
+  const isBrowseRoute =
+    location.pathname === "/" ||
+    Boolean(matchPath({ path: "/f/:festivalSlugOrId", end: true }, location.pathname));
+
+  if (isBrowseRoute) {
+    return (
+      <div className={`${styles.shell} ${styles.shellBrowse}`}>
+        <Outlet />
+      </div>
+    );
+  }
+
   return (
     <div className={styles.shell}>
       <header className={styles.header}>

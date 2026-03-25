@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 
-import { Card } from "@/components/ui/Card";
 import { Panel } from "@/components/ui/Panel";
 import { SectionHeader } from "@/components/ui/SectionHeader";
 import styles from "@/components/layout/RoutePlaceholder.module.css";
@@ -46,11 +45,11 @@ export function RoutePlaceholder({
 
           <div className={styles.metricGrid}>
             {highlights.map((highlight) => (
-              <Card className={styles.metricCard} key={highlight.label}>
+              <div className={styles.metricCard} key={highlight.label}>
                 <span className={styles.metricLabel}>{highlight.label}</span>
                 <strong className={styles.metricValue}>{highlight.value}</strong>
                 <span className={styles.metricNote}>{highlight.note}</span>
-              </Card>
+              </div>
             ))}
           </div>
         </Panel>
@@ -67,10 +66,10 @@ export function RoutePlaceholder({
           />
           <div className={styles.todoList}>
             {todos.map((todo, index) => (
-              <Card className={styles.todoCard} key={todo}>
+              <div className={styles.todoCard} key={todo}>
                 <span className={styles.todoIndex}>0{index + 1}</span>
                 <p className={styles.todoText}>{todo}</p>
-              </Card>
+              </div>
             ))}
           </div>
         </Panel>

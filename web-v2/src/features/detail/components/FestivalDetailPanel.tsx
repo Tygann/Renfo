@@ -1,20 +1,8 @@
-import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
-import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Panel } from "@/components/ui/Panel";
 import { Skeleton, SkeletonText } from "@/components/ui/Skeleton";
-import {
-  buildFestivalDirectionsHref,
-  formatFestivalAttendance,
-  formatFestivalDateRange,
-  formatFestivalLastUpdated,
-  formatFestivalTimeRange,
-  getFestivalContactLinks,
-  getFestivalResourceLinks,
-  getFestivalSocialLinks,
-  getFestivalStatusTone,
-} from "@/features/festivals/lib/festivalFormatting";
+import { FestivalDetailContent } from "@/features/detail/components/FestivalDetailContent";
 import type { Festival } from "@/features/festivals/types/festival";
 import styles from "@/features/detail/components/FestivalDetailPanel.module.css";
 
@@ -25,38 +13,7 @@ interface FestivalDetailPanelProps {
   isOutsideFilters: boolean;
   onClose: () => void;
   onResetFilters: () => void;
-}
-
-function LinkGroup({
-  title,
-  links,
-}: {
-  title: string;
-  links: { label: string; href: string }[];
-}) {
-  if (links.length === 0) {
-    return null;
-  }
-
-  return (
-    <section className={styles.linkSection}>
-      <h3 className={styles.sectionTitle}>{title}</h3>
-      <div className={styles.linkGrid}>
-        {links.map((link) => (
-          <a
-            className={styles.linkCard}
-            href={link.href}
-            key={`${title}-${link.label}-${link.href}`}
-            rel="noreferrer"
-            target="_blank"
-          >
-            <span>{link.label}</span>
-            <strong>Open</strong>
-          </a>
-        ))}
-      </div>
-    </section>
-  );
+  className?: string;
 }
 
 export function FestivalDetailPanel({
@@ -66,11 +23,12 @@ export function FestivalDetailPanel({
   isOutsideFilters,
   onClose,
   onResetFilters,
+  className,
 }: FestivalDetailPanelProps) {
   if (isLoading) {
     return (
       <Panel
-        className={`${styles.panel} ${styles.loadingPanel}`}
+        className={`${styles.panel} ${styles.loadingPanel} ${className ?? ""}`.trim()}
         padding="lg"
         variant="elevated"
       >
@@ -93,10 +51,10 @@ export function FestivalDetailPanel({
 
         <div className={styles.loadingMetaGrid}>
           {Array.from({ length: 4 }, (_, index) => (
-            <Card className={`${styles.metaCard} ${styles.loadingMetaCard}`} key={index}>
+            <div className={`${styles.metaCard} ${styles.loadingMetaCard}`} key={index}>
               <Skeleton height="0.8rem" width="3.5rem" />
               <Skeleton height="1rem" width="78%" />
-            </Card>
+            </div>
           ))}
         </div>
 
@@ -131,103 +89,18 @@ export function FestivalDetailPanel({
       />
     );
   }
-
-  const directionsHref = buildFestivalDirectionsHref(festival);
-  const resourceLinks = getFestivalResourceLinks(festival);
-  const socialLinks = getFestivalSocialLinks(festival);
-  const contactLinks = getFestivalContactLinks(festival);
-  const lastUpdated = formatFestivalLastUpdated(festival.modified);
-  const attendance = formatFestivalAttendance(festival.attendance);
-
   return (
-    <Panel className={styles.panel} padding="lg" variant="elevated">
-      <div className={styles.hero}>
-        <div className={styles.heroContent}>
-          <div className={styles.topRow}>
-            <Badge tone={getFestivalStatusTone(festival.status)}>
-              {festival.statusLabel}
-            </Badge>
-            <Button onClick={onClose} variant="subtle">
-              Close
-            </Button>
-          </div>
-          <h2 className={styles.title}>{festival.name}</h2>
-          <p className={styles.subtitle}>
-            {[festival.address, festival.city, festival.stateCode, festival.zip]
-              .filter(Boolean)
-              .join(", ")}
-          </p>
-          <p className={styles.description}>
-            {festival.description ||
-              "This festival is in the public feed, but it has not published a longer description yet."}
-          </p>
-          <div className={styles.actions}>
-            {festival.website ? (
-              <a
-                className={`${styles.actionLink} ${styles.primaryAction}`}
-                href={festival.website}
-                rel="noreferrer"
-                target="_blank"
-              >
-                Visit official site
-              </a>
-            ) : null}
-            {directionsHref ? (
-              <a
-                className={`${styles.actionLink} ${styles.secondaryAction}`}
-                href={directionsHref}
-                rel="noreferrer"
-                target="_blank"
-              >
-                Get directions
-              </a>
-            ) : null}
-          </div>
-        </div>
-        {festival.logoUrl ? (
-          <div className={styles.logoWrap}>
-            <img
-              alt={`${festival.name} logo`}
-              className={styles.logo}
-              src={festival.logoUrl}
-            />
-          </div>
-        ) : null}
-      </div>
-
-      {isOutsideFilters ? (
-        <div className={styles.notice}>
-          <p>
-            This festival is selected by route, but it falls outside the active filters.
-          </p>
-          <Button onClick={onResetFilters} variant="secondary">
-            Reset filters
-          </Button>
-        </div>
-      ) : null}
-
-      <div className={styles.metaGrid}>
-        <Card className={styles.metaCard}>
-          <span className={styles.metaLabel}>Dates</span>
-          <strong>{formatFestivalDateRange(festival)}</strong>
-        </Card>
-        <Card className={styles.metaCard}>
-          <span className={styles.metaLabel}>Hours</span>
-          <strong>{formatFestivalTimeRange(festival)}</strong>
-        </Card>
-        <Card className={styles.metaCard}>
-          <span className={styles.metaLabel}>Attendance</span>
-          <strong>{attendance ?? "Not published"}</strong>
-        </Card>
-        <Card className={styles.metaCard}>
-          <span className={styles.metaLabel}>Last updated</span>
-          <strong>{lastUpdated ?? "Unknown"}</strong>
-        </Card>
-      </div>
-
-      <LinkGroup links={resourceLinks} title="Resources" />
-      <LinkGroup links={socialLinks} title="Social" />
-      <LinkGroup links={contactLinks} title="Contact" />
+    <Panel
+      className={`${styles.panel} ${className ?? ""}`.trim()}
+      padding="lg"
+      variant="elevated"
+    >
+      <FestivalDetailContent
+        festival={festival}
+        isOutsideFilters={isOutsideFilters}
+        onClose={onClose}
+        onResetFilters={onResetFilters}
+      />
     </Panel>
   );
 }

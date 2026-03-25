@@ -1,0 +1,55 @@
+.surface {
+  min-height: 0;
+}
+
+.state {
+  min-height: 100%;
+  display: grid;
+  align-content: center;
+}
+
+.loading {
+  display: grid;
+  gap: calc(var(--space-md) + 0.1rem);
+}
+
+.loadingTopRow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-md);
+}
+
+.loadingHero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(7rem, 8rem);
+  gap: calc(var(--space-lg) + 0.25rem);
+}
+
+.loadingCopy {
+  display: grid;
+  gap: var(--space-sm);
+}
+
+.loadingLogo {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: var(--radius-lg);
+}
+
+.loadingActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+.loadingSection {
+  display: grid;
+  gap: var(--space-sm);
+}
+
+@media (max-width: 840px) {
+  .loadingHero {
+    grid-template-columns: 1fr;
+  }
+}

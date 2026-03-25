@@ -17,6 +17,7 @@ interface FestivalMapProps {
   isLoading: boolean;
   selectedFestivalId: string | null;
   onSelectFestival: (festival: Festival) => void;
+  layout?: "canvas" | "panel";
 }
 
 type MapStatus = "error" | "loading" | "missing-token" | "ready";
@@ -31,11 +32,30 @@ function createRegion(
   );
 }
 
+function syncMapColorScheme(map: mapkit.Map) {
+  try {
+    const colorSchemes = window.mapkit?.Map?.ColorSchemes;
+    if (!colorSchemes) {
+      return;
+    }
+
+    const root = document.documentElement;
+    const effectiveScheme =
+      root.style.colorScheme || getComputedStyle(root).colorScheme || "dark";
+    map.colorScheme = effectiveScheme.includes("light")
+      ? colorSchemes.Light
+      : colorSchemes.Dark;
+  } catch {
+    // MapKit color-scheme support is optional across environments.
+  }
+}
+
 export function FestivalMap({
   festivals,
   isLoading,
   selectedFestivalId,
   onSelectFestival,
+  layout = "panel",
 }: FestivalMapProps) {
   const appleMapKitToken = appEnv.appleMapKitToken;
   const mapHostRef = useRef<HTMLDivElement | null>(null);
@@ -82,6 +102,7 @@ export function FestivalMap({
           showsMapTypeControl: false,
           showsZoomControl: true,
         });
+        syncMapColorScheme(map);
 
         handleSelect = (event) => {
           if (
@@ -264,7 +285,15 @@ export function FestivalMap({
         : (mapError ?? "Apple Maps could not be loaded.");
 
   return (
-    <div className={isLoading ? `${styles.frame} ${styles.frameLoading}` : styles.frame}>
+    <div
+      className={
+        isLoading
+          ? `${styles.frame} ${styles.frameLoading} ${
+              layout === "canvas" ? styles.frameCanvas : ""
+            }`
+          : `${styles.frame} ${layout === "canvas" ? styles.frameCanvas : ""}`
+      }
+    >
       <div className={styles.map} ref={mapHostRef} />
       {isLoading ? (
         <div aria-hidden="true" className={styles.loadingWash}>

@@ -2,6 +2,8 @@ export {};
 
 declare global {
   namespace mapkit {
+    type MapColorScheme = string;
+
     class Annotation {
       clusteringIdentifier: string;
       coordinate: Coordinate;
@@ -64,8 +66,14 @@ declare global {
 
     class Map {
       constructor(element: string | HTMLElement, options?: MapConstructorOptions);
+      static ColorSchemes?: {
+        Dark: MapColorScheme;
+        Light: MapColorScheme;
+      };
+      colorScheme?: MapColorScheme;
       element: HTMLElement;
       region: CoordinateRegion;
+      showsZoomControl: boolean;
       addAnnotation(annotation: MarkerAnnotation): void;
       addEventListener(
         type: "select",

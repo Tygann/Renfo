@@ -1,0 +1,140 @@
+.surface {
+  display: grid;
+  grid-template-rows: auto auto auto auto minmax(0, 1fr);
+  gap: 0.5rem;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.1rem 0;
+}
+
+.brandLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.72rem;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.brandMark {
+  width: 2rem;
+  height: 2rem;
+  filter: drop-shadow(
+    0 10px 24px color-mix(in srgb, var(--color-material-shadow) 88%, transparent)
+  );
+}
+
+.brandCopy {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.brandName {
+  color: var(--color-text-strong);
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
+.brandMeta {
+  color: var(--color-text-muted);
+  font-size: 0.76rem;
+  letter-spacing: 0.01em;
+}
+
+.feedState {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.75rem;
+  padding: 0 0.65rem;
+  border: 1px solid var(--surface-border-subtle);
+  border-radius: var(--radius-pill);
+  font-size: 0.75rem;
+  font-weight: 650;
+  line-height: 1;
+  box-shadow: inset 0 1px 0
+    color-mix(in srgb, var(--color-surface-highlight) 72%, transparent);
+}
+
+.feedStateLive {
+  border-color: rgba(47, 157, 98, 0.16);
+  background:
+    linear-gradient(180deg, var(--color-material-highlight), transparent 62%),
+    color-mix(in srgb, var(--color-success-soft) 84%, var(--color-surface-elevated));
+  color: var(--color-success);
+}
+
+.feedStateWarning {
+  border-color: rgba(183, 121, 31, 0.16);
+  background:
+    linear-gradient(180deg, var(--color-material-highlight), transparent 62%),
+    color-mix(in srgb, var(--color-warning-soft) 84%, var(--color-surface-elevated));
+  color: var(--color-warning);
+}
+
+.metaRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.65rem;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.76rem;
+  font-weight: 650;
+  letter-spacing: 0.035em;
+  text-transform: uppercase;
+}
+
+.summary span {
+  display: inline-flex;
+  align-items: center;
+}
+
+.summary span + span::before {
+  content: "·";
+  margin-right: 0.65rem;
+  color: var(--color-text-subtle);
+}
+
+.resetButton {
+  min-height: 1.95rem;
+  padding-inline: 0.75rem;
+  font-size: 0.78rem;
+}
+
+.metaText {
+  margin: -0.15rem 0 0;
+  color: var(--color-text-subtle);
+  font-size: 0.77rem;
+  line-height: 1.4;
+}
+
+.filtersBlock {
+  padding-top: 0.3rem;
+  border-top: 1px solid color-mix(in srgb, var(--surface-border-subtle) 88%, transparent);
+}
+
+.sectionMeta {
+  color: var(--color-text-subtle);
+  font-size: 0.77rem;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+}
+
+.resultsBody {
+  min-height: 0;
+  display: grid;
+}

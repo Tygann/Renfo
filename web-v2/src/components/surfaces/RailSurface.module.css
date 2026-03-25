@@ -1,0 +1,12 @@
+.surface {
+  display: grid;
+  align-content: start;
+  min-height: 0;
+  height: 100%;
+}
+
+.scrollable {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}

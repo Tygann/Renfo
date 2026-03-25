@@ -1,6 +1,10 @@
 .panel {
   display: grid;
-  gap: calc(var(--space-lg) + 0.25rem);
+  gap: calc(var(--space-md) + 0.45rem);
+  max-height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
 }
 
 .hero {
@@ -25,7 +29,7 @@
   margin: var(--space-sm) 0 0;
   color: var(--color-text-strong);
   font-family: var(--font-display);
-  font-size: clamp(2.1rem, 4vw, 3rem);
+  font-size: clamp(1.85rem, 3.2vw, 2.45rem);
   line-height: 1.02;
   letter-spacing: -0.045em;
   text-wrap: balance;
@@ -153,20 +157,16 @@
 
 .metaGrid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.75rem;
-  padding: 0.45rem;
-  border: 1px solid var(--surface-border-subtle);
-  border-radius: calc(var(--radius-xl) - 0.125rem);
-  background: var(--surface-fill-material);
-  box-shadow: inset 0 1px 0
-    color-mix(in srgb, var(--color-surface-highlight) 72%, transparent);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem 1.5rem;
+  padding-top: 0.35rem;
+  border-top: 1px solid color-mix(in srgb, var(--surface-border-subtle) 88%, transparent);
 }
 
 .metaCard {
   display: grid;
-  gap: 0.45rem;
-  padding-block: 0;
+  gap: 0.3rem;
+  padding: 0.25rem 0;
 }
 
 .metaLabel {
@@ -182,18 +182,13 @@
 
 .linkSection {
   display: grid;
-  gap: 0.85rem;
-  padding: 0.45rem;
-  border: 1px solid var(--surface-border-subtle);
-  border-radius: calc(var(--radius-xl) - 0.125rem);
-  background: var(--surface-fill-material);
-  box-shadow: inset 0 1px 0
-    color-mix(in srgb, var(--color-surface-highlight) 72%, transparent);
+  gap: 0.75rem;
+  padding-top: 0.35rem;
+  border-top: 1px solid color-mix(in srgb, var(--surface-border-subtle) 88%, transparent);
 }
 
 .sectionTitle {
   margin: 0;
-  padding: 0.3rem 0.45rem 0;
   color: var(--color-text-strong);
   font-size: 0.96rem;
   font-weight: 650;
@@ -203,7 +198,7 @@
 .linkGrid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-  gap: 0.7rem;
+  gap: 0.55rem;
 }
 
 .linkCard {
@@ -213,41 +208,35 @@
   gap: var(--space-md);
   min-height: 3.55rem;
   padding: 0 calc(var(--space-md) + 0.0625rem);
-  border: 1px solid var(--surface-border-subtle);
+  border: 0;
   border-radius: var(--radius-lg);
-  background: var(--surface-fill-elevated);
+  background: var(--surface-fill-subtle);
   color: var(--color-text);
   text-decoration: none;
   backdrop-filter: blur(var(--material-blur-sm)) saturate(var(--material-saturate));
   -webkit-backdrop-filter: blur(var(--material-blur-sm))
     saturate(var(--material-saturate));
-  box-shadow:
-    inset 0 1px 0 var(--color-surface-highlight),
-    inset 0 -1px 0 var(--color-material-highlight-soft),
-    var(--shadow-xs);
+  box-shadow: inset 0 1px 0
+    color-mix(in srgb, var(--color-surface-highlight) 62%, transparent);
   transition:
     transform var(--duration-fast) var(--easing-standard),
-    border-color var(--duration-fast) var(--easing-standard),
+    background-color var(--duration-fast) var(--easing-standard),
     box-shadow var(--duration-fast) var(--easing-standard);
 }
 
 .linkCard:hover {
-  transform: translateY(-0.5px);
-  border-color: var(--surface-border-strong);
-  background: var(--surface-fill-floating);
+  transform: translateY(-0.25px);
+  background: var(--surface-fill-elevated);
   box-shadow:
-    inset 0 1px 0 var(--color-surface-highlight),
-    inset 0 -1px 0 var(--color-material-highlight-soft),
-    var(--shadow-sm);
+    inset 0 1px 0 color-mix(in srgb, var(--color-surface-highlight) 70%, transparent),
+    var(--shadow-xs);
 }
 
 .linkCard:focus-visible {
   outline: none;
   box-shadow:
     var(--shadow-focus),
-    inset 0 1px 0 var(--color-surface-highlight),
-    inset 0 -1px 0 var(--color-material-highlight-soft),
-    var(--shadow-sm);
+    inset 0 1px 0 color-mix(in srgb, var(--color-surface-highlight) 70%, transparent);
 }
 
 .linkCard strong {
@@ -292,7 +281,7 @@
 
 .loadingMetaGrid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-md);
 }
 
@@ -317,14 +306,6 @@
 
   .logoWrap {
     width: 8rem;
-  }
-
-  .metaGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .loadingMetaGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .loadingLinkGrid {
