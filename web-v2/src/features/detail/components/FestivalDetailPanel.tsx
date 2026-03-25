@@ -69,7 +69,11 @@ export function FestivalDetailPanel({
 }: FestivalDetailPanelProps) {
   if (isLoading) {
     return (
-      <Panel className={`${styles.panel} ${styles.loadingPanel}`} padding="lg">
+      <Panel
+        className={`${styles.panel} ${styles.loadingPanel}`}
+        padding="lg"
+        variant="elevated"
+      >
         <div className={styles.loadingHero}>
           <div className={styles.loadingHeroCopy}>
             <div className={styles.loadingTopRow}>
@@ -136,7 +140,7 @@ export function FestivalDetailPanel({
   const attendance = formatFestivalAttendance(festival.attendance);
 
   return (
-    <Panel className={styles.panel} padding="lg">
+    <Panel className={styles.panel} padding="lg" variant="elevated">
       <div className={styles.hero}>
         <div className={styles.heroContent}>
           <div className={styles.topRow}>

@@ -16,7 +16,7 @@ export function RouteErrorBoundary() {
 
   return (
     <main className={styles.page}>
-      <Panel className={styles.panel}>
+      <Panel className={styles.panel} variant="elevated">
         <span className={styles.eyebrow}>Route Error</span>
         <h1 className={styles.title}>{title}</h1>
         <p className={styles.description}>{description}</p>

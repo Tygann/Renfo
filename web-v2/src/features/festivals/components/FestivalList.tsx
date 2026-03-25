@@ -22,7 +22,7 @@ export function FestivalList({
 }: FestivalListProps) {
   if (isLoading) {
     return (
-      <Panel className={styles.panel} padding="md">
+      <Panel className={styles.panel} padding="md" variant="material">
         <div className={styles.loadingHeader}>
           <div className={styles.loadingCopy}>
             <Skeleton height="1.15rem" width="6.5rem" />
@@ -41,7 +41,7 @@ export function FestivalList({
   }
 
   return (
-    <Panel className={styles.panel} padding="md">
+    <Panel className={styles.panel} padding="md" variant="material">
       <SectionHeader
         action={<Badge tone="muted">{festivals.length} shown</Badge>}
         description="The list and map stay in sync with the active browse filters."

@@ -31,7 +31,7 @@ export function FestivalBrowseSummary({
         titleAs="h1"
       />
 
-      <Panel className={styles.metrics} padding="lg">
+      <Panel className={styles.metrics} padding="lg" variant="material">
         <div className={styles.metricGrid}>
           <Card className={styles.metricCard}>
             <span className={styles.metricLabel}>Visible now</span>

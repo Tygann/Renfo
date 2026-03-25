@@ -59,7 +59,7 @@ export function FestivalFilters({
 }: FestivalFiltersProps) {
   if (isLoading) {
     return (
-      <Panel className={styles.panel} padding="md">
+      <Panel className={styles.panel} padding="md" variant="material">
         <div className={styles.loadingHeader}>
           <Skeleton height="1.15rem" width="5.5rem" />
           <SkeletonText lines={2} />
@@ -112,7 +112,7 @@ export function FestivalFilters({
   }
 
   return (
-    <Panel className={styles.panel} padding="md">
+    <Panel className={styles.panel} padding="md" variant="material">
       <SectionHeader
         action={
           hasActiveFilters ? (

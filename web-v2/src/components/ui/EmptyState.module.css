@@ -5,7 +5,7 @@
 .state {
   display: grid;
   align-content: center;
-  gap: var(--space-xs);
+  gap: 0.7rem;
   min-height: 100%;
 }
 

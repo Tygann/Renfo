@@ -1,11 +1,17 @@
 .panel {
   display: grid;
-  gap: var(--space-lg);
+  gap: calc(var(--space-md) + 0.25rem);
 }
 
 .controls {
   display: grid;
-  gap: var(--space-lg);
+  gap: 0.9rem;
+  padding: 0.45rem;
+  border: 1px solid var(--surface-border-subtle);
+  border-radius: calc(var(--radius-xl) - 0.125rem);
+  background: var(--surface-fill-material);
+  box-shadow: inset 0 1px 0
+    color-mix(in srgb, var(--color-surface-highlight) 72%, transparent);
 }
 
 .field {
@@ -24,11 +30,12 @@
 .selectRow {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-md);
+  gap: 0.75rem;
 }
 
 .toggleCard {
   display: grid;
+  min-height: 100%;
 }
 
 .toggle {
@@ -77,11 +84,9 @@
   display: inline-flex;
   align-items: center;
   padding: 0.2rem;
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--surface-border-subtle);
   border-radius: var(--radius-pill);
-  background:
-    linear-gradient(180deg, var(--color-material-highlight), transparent 62%),
-    var(--color-surface-subtle);
+  background: var(--surface-fill-elevated);
   box-shadow:
     inset 0 1px 0 var(--color-surface-highlight),
     inset 0 -1px 0 var(--color-material-highlight-soft),
@@ -99,9 +104,7 @@
   width: 1.28rem;
   height: 1.28rem;
   border-radius: 50%;
-  background:
-    linear-gradient(180deg, var(--color-material-highlight), transparent 65%),
-    var(--color-surface-strong);
+  background: var(--surface-fill-floating);
   box-shadow:
     inset 0 1px 0 var(--color-surface-highlight),
     0 8px 16px rgba(15, 23, 42, 0.1);

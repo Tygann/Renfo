@@ -1,19 +1,22 @@
 .card {
+  --card-surface-fill: var(--surface-fill-elevated);
+  --card-surface-border: var(--surface-border-subtle);
+  --card-surface-shadow: var(--shadow-xs);
+  --card-surface-blur: var(--material-blur-sm);
+  --card-surface-overlay-opacity: 0.84;
+
   position: relative;
   overflow: hidden;
   isolation: isolate;
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--card-surface-border);
   border-radius: var(--radius-card);
-  background:
-    linear-gradient(180deg, var(--color-material-highlight), transparent 24%),
-    linear-gradient(135deg, var(--color-material-tint), transparent 58%),
-    var(--color-surface-elevated);
+  background: var(--card-surface-fill);
   box-shadow:
     inset 0 1px 0 var(--color-surface-highlight),
     inset 0 -1px 0 var(--color-material-highlight-soft),
-    var(--shadow-xs);
-  backdrop-filter: blur(var(--material-blur-sm)) saturate(var(--material-saturate));
-  -webkit-backdrop-filter: blur(var(--material-blur-sm))
+    var(--card-surface-shadow);
+  backdrop-filter: blur(var(--card-surface-blur)) saturate(var(--material-saturate));
+  -webkit-backdrop-filter: blur(var(--card-surface-blur))
     saturate(var(--material-saturate));
 }
 
@@ -25,11 +28,35 @@
   background:
     radial-gradient(
       circle at top left,
-      var(--color-surface-highlight-muted),
-      transparent 44%
+      color-mix(in srgb, var(--color-surface-highlight-muted) 88%, transparent),
+      transparent 46%
     ),
-    linear-gradient(180deg, var(--color-material-highlight-soft), transparent 38%);
-  opacity: 0.66;
+    linear-gradient(180deg, var(--color-material-highlight), transparent 38%);
+  opacity: var(--card-surface-overlay-opacity);
+}
+
+.material {
+  --card-surface-fill: var(--surface-fill-material);
+  --card-surface-border: var(--surface-border-subtle);
+  --card-surface-shadow: var(--shadow-xs);
+  --card-surface-blur: var(--material-blur-sm);
+  --card-surface-overlay-opacity: 0.78;
+}
+
+.elevated {
+  --card-surface-fill: var(--surface-fill-elevated);
+  --card-surface-border: var(--surface-border-subtle);
+  --card-surface-shadow: var(--shadow-xs);
+  --card-surface-blur: var(--material-blur-sm);
+  --card-surface-overlay-opacity: 0.84;
+}
+
+.floating {
+  --card-surface-fill: var(--surface-fill-floating);
+  --card-surface-border: var(--surface-border-strong);
+  --card-surface-shadow: var(--surface-shadow-floating);
+  --card-surface-blur: var(--material-blur-lg);
+  --card-surface-overlay-opacity: 0.96;
 }
 
 .paddingSm {

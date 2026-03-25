@@ -1,19 +1,22 @@
 .panel {
+  --panel-surface-fill: var(--surface-fill-material);
+  --panel-surface-border: var(--surface-border);
+  --panel-surface-shadow: var(--surface-shadow-material);
+  --panel-surface-blur: var(--material-blur-md);
+  --panel-surface-overlay-opacity: 0.9;
+
   position: relative;
   overflow: hidden;
   isolation: isolate;
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--panel-surface-border);
   border-radius: var(--radius-panel);
-  background:
-    linear-gradient(180deg, var(--color-material-highlight), transparent 24%),
-    linear-gradient(135deg, var(--color-material-tint), transparent 54%),
-    var(--color-surface);
+  background: var(--panel-surface-fill);
   box-shadow:
     inset 0 1px 0 var(--color-surface-highlight),
     inset 0 -1px 0 var(--color-material-highlight-soft),
-    var(--shadow-panel);
-  backdrop-filter: blur(var(--material-blur-md)) saturate(var(--material-saturate));
-  -webkit-backdrop-filter: blur(var(--material-blur-md))
+    var(--panel-surface-shadow);
+  backdrop-filter: blur(var(--panel-surface-blur)) saturate(var(--material-saturate));
+  -webkit-backdrop-filter: blur(var(--panel-surface-blur))
     saturate(var(--material-saturate));
 }
 
@@ -25,11 +28,35 @@
   background:
     radial-gradient(
       circle at top left,
-      var(--color-surface-highlight-muted),
-      transparent 40%
+      color-mix(in srgb, var(--color-surface-highlight-muted) 92%, transparent),
+      transparent 42%
     ),
-    linear-gradient(180deg, var(--color-material-highlight-soft), transparent 36%);
-  opacity: 0.72;
+    linear-gradient(180deg, var(--color-material-highlight), transparent 34%);
+  opacity: var(--panel-surface-overlay-opacity);
+}
+
+.material {
+  --panel-surface-fill: var(--surface-fill-material);
+  --panel-surface-border: var(--surface-border);
+  --panel-surface-shadow: var(--surface-shadow-material);
+  --panel-surface-blur: var(--material-blur-md);
+  --panel-surface-overlay-opacity: 0.9;
+}
+
+.elevated {
+  --panel-surface-fill: var(--surface-fill-elevated);
+  --panel-surface-border: var(--surface-border-strong);
+  --panel-surface-shadow: var(--surface-shadow-elevated);
+  --panel-surface-blur: var(--material-blur-lg);
+  --panel-surface-overlay-opacity: 0.96;
+}
+
+.floating {
+  --panel-surface-fill: var(--surface-fill-floating);
+  --panel-surface-border: var(--surface-border-strong);
+  --panel-surface-shadow: var(--surface-shadow-floating);
+  --panel-surface-blur: var(--material-blur-lg);
+  --panel-surface-overlay-opacity: 1;
 }
 
 .paddingNone {
