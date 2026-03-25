@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { appEnv } from "@/app/config/env";
+import { Skeleton } from "@/components/ui/Skeleton";
 import type { Festival } from "@/features/festivals/types/festival";
 import styles from "@/features/map/components/FestivalMap.module.css";
 import { buildFestivalMarkerDisplayCoordinates } from "@/features/map/lib/buildFestivalMarkerDisplayCoordinates";
@@ -13,6 +14,7 @@ const FESTIVAL_CLUSTER_IDENTIFIER = "festival";
 
 interface FestivalMapProps {
   festivals: Festival[];
+  isLoading: boolean;
   selectedFestivalId: string | null;
   onSelectFestival: (festival: Festival) => void;
 }
@@ -31,6 +33,7 @@ function createRegion(
 
 export function FestivalMap({
   festivals,
+  isLoading,
   selectedFestivalId,
   onSelectFestival,
 }: FestivalMapProps) {
@@ -108,9 +111,7 @@ export function FestivalMap({
 
         setMapStatus("error");
         setMapError(
-          error instanceof Error
-            ? error.message
-            : "Apple MapKit JS failed to load.",
+          error instanceof Error ? error.message : "Apple MapKit JS failed to load.",
         );
       });
 
@@ -188,10 +189,7 @@ export function FestivalMap({
 
       const isSelected = festival.id === selectedFestivalId;
       const marker = new mapkit.MarkerAnnotation(
-        new mapkit.Coordinate(
-          displayCoordinate.latitude,
-          displayCoordinate.longitude,
-        ),
+        new mapkit.Coordinate(displayCoordinate.latitude, displayCoordinate.longitude),
         {
           color: isSelected ? accentStrongColor : accentColor,
           selected: isSelected,
@@ -263,11 +261,16 @@ export function FestivalMap({
       ? null
       : mapStatus === "loading"
         ? "Loading Apple Maps for the current festival browse view."
-        : mapError ?? "Apple Maps could not be loaded.";
+        : (mapError ?? "Apple Maps could not be loaded.");
 
   return (
-    <div className={styles.frame}>
+    <div className={isLoading ? `${styles.frame} ${styles.frameLoading}` : styles.frame}>
       <div className={styles.map} ref={mapHostRef} />
+      {isLoading ? (
+        <div aria-hidden="true" className={styles.loadingWash}>
+          <Skeleton className={styles.loadingFill} />
+        </div>
+      ) : null}
       {statusMessage ? (
         <div
           className={styles.status}
@@ -280,13 +283,22 @@ export function FestivalMap({
         </div>
       ) : null}
       <div className={styles.overlay}>
-        <strong>
-          {festivals.filter((festival) => festival.hasCoordinates).length} mapped
-        </strong>
-        {missingCoordinatesCount > 0 ? (
-          <span>{missingCoordinatesCount} still need coordinates</span>
+        {isLoading ? (
+          <>
+            <Skeleton height="0.95rem" radius="999px" width="5.75rem" />
+            <Skeleton height="0.85rem" radius="999px" width="8.75rem" />
+          </>
         ) : (
-          <span>Markers reflect the active browse filters.</span>
+          <>
+            <strong>
+              {festivals.filter((festival) => festival.hasCoordinates).length} mapped
+            </strong>
+            {missingCoordinatesCount > 0 ? (
+              <span>{missingCoordinatesCount} still need coordinates</span>
+            ) : (
+              <span>Markers reflect the active browse filters.</span>
+            )}
+          </>
         )}
       </div>
     </div>

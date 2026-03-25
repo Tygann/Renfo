@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Panel } from "@/components/ui/Panel";
+import { Skeleton, SkeletonText } from "@/components/ui/Skeleton";
 import {
   buildFestivalDirectionsHref,
   formatFestivalAttendance,
@@ -19,6 +20,7 @@ import styles from "@/features/detail/components/FestivalDetailPanel.module.css"
 
 interface FestivalDetailPanelProps {
   festival: Festival | null;
+  isLoading: boolean;
   isRouteMissing: boolean;
   isOutsideFilters: boolean;
   onClose: () => void;
@@ -59,11 +61,50 @@ function LinkGroup({
 
 export function FestivalDetailPanel({
   festival,
+  isLoading,
   isRouteMissing,
   isOutsideFilters,
   onClose,
   onResetFilters,
 }: FestivalDetailPanelProps) {
+  if (isLoading) {
+    return (
+      <Panel className={`${styles.panel} ${styles.loadingPanel}`} padding="lg">
+        <div className={styles.loadingHero}>
+          <div className={styles.loadingHeroCopy}>
+            <div className={styles.loadingTopRow}>
+              <Skeleton height="1.75rem" radius="999px" width="5rem" />
+              <Skeleton height="2.875rem" radius="999px" width="4.5rem" />
+            </div>
+            <Skeleton height="3.25rem" width="72%" />
+            <Skeleton height="1rem" width="44%" />
+            <SkeletonText lines={4} />
+            <div className={styles.loadingActions}>
+              <Skeleton height="2.875rem" radius="999px" width="10.5rem" />
+              <Skeleton height="2.875rem" radius="999px" width="9rem" />
+            </div>
+          </div>
+          <Skeleton className={styles.loadingLogo} />
+        </div>
+
+        <div className={styles.loadingMetaGrid}>
+          {Array.from({ length: 4 }, (_, index) => (
+            <Card className={`${styles.metaCard} ${styles.loadingMetaCard}`} key={index}>
+              <Skeleton height="0.8rem" width="3.5rem" />
+              <Skeleton height="1rem" width="78%" />
+            </Card>
+          ))}
+        </div>
+
+        <div className={styles.loadingLinkGrid}>
+          <Skeleton height="3.75rem" radius="var(--radius-lg)" />
+          <Skeleton height="3.75rem" radius="var(--radius-lg)" />
+          <Skeleton height="3.75rem" radius="var(--radius-lg)" />
+        </div>
+      </Panel>
+    );
+  }
+
   if (isRouteMissing) {
     return (
       <EmptyState
@@ -152,7 +193,9 @@ export function FestivalDetailPanel({
 
       {isOutsideFilters ? (
         <div className={styles.notice}>
-          <p>This festival is selected by route, but it falls outside the active filters.</p>
+          <p>
+            This festival is selected by route, but it falls outside the active filters.
+          </p>
           <Button onClick={onResetFilters} variant="secondary">
             Reset filters
           </Button>

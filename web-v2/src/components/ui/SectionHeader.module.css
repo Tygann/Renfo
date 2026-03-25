@@ -2,17 +2,19 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: var(--space-md);
+  gap: var(--space-lg);
 }
 
 .copy {
+  display: grid;
+  gap: 0.25rem;
   min-width: 0;
 }
 
 .eyebrow {
   display: inline-block;
-  margin-bottom: var(--space-xs);
-  color: var(--color-accent);
+  margin-bottom: 0;
+  color: var(--color-accent-strong);
   font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -25,19 +27,22 @@
   font-family: var(--font-display);
   font-weight: 700;
   letter-spacing: -0.03em;
+  text-wrap: balance;
 }
 
 .description {
-  margin: var(--space-xs) 0 0;
-  max-width: 42rem;
+  margin: 0;
+  max-width: 44rem;
   color: var(--color-text-muted);
-  line-height: 1.65;
+  line-height: 1.7;
+  text-wrap: pretty;
 }
 
 .action {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
+  align-items: flex-start;
   gap: var(--space-sm);
   flex-shrink: 0;
 }
@@ -52,15 +57,15 @@
 }
 
 .hero .title {
-  max-width: 12ch;
-  font-size: clamp(2.6rem, 6vw, 4.75rem);
+  max-width: 11ch;
+  font-size: clamp(2.75rem, 6vw, 4.85rem);
   line-height: 0.94;
   letter-spacing: -0.05em;
 }
 
 .hero .description {
-  max-width: 40rem;
-  font-size: 1rem;
+  max-width: 38rem;
+  font-size: 1.05rem;
 }
 
 @media (max-width: 720px) {

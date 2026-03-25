@@ -3,7 +3,6 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { Panel } from "@/components/ui/Panel";
 import { FestivalDetailPanel } from "@/features/detail/components/FestivalDetailPanel";
 import { FestivalFilters } from "@/features/filters/components/FestivalFilters";
 import {
@@ -36,17 +35,6 @@ function buildMapFestivals(festivals: Festival[], selectedFestival: Festival | n
   }
 
   return [selectedFestival, ...festivals];
-}
-
-function LoadingPanel({ title }: { title: string }) {
-  return (
-    <Panel className={styles.loadingPanel} padding="md">
-      <span className={styles.loadingEyebrow}>Loading</span>
-      <strong className={styles.loadingTitle}>{title}</strong>
-      <div className={styles.loadingBar} />
-      <div className={styles.loadingBarWide} />
-    </Panel>
-  );
 }
 
 export function FestivalBrowseView() {
@@ -136,6 +124,7 @@ export function FestivalBrowseView() {
           <FestivalFilters
             filters={browseFilters.filters}
             hasActiveFilters={browseFilters.hasActiveFilters}
+            isLoading={festivalsQuery.isLoading}
             monthOptions={monthOptions}
             onClearFilters={browseFilters.clearFilters}
             onIncludeDiscontinuedChange={browseFilters.setIncludeDiscontinued}
@@ -149,30 +138,25 @@ export function FestivalBrowseView() {
             visibleCount={filteredFestivals.length}
           />
 
-          {festivalsQuery.isLoading ? (
-            <LoadingPanel title="Loading festivals" />
-          ) : (
-            <FestivalList
-              festivals={filteredFestivals}
-              onSelectFestival={openFestival}
-              selectedFestivalId={selectedFestival?.id ?? null}
-            />
-          )}
+          <FestivalList
+            festivals={filteredFestivals}
+            isLoading={festivalsQuery.isLoading}
+            onSelectFestival={openFestival}
+            selectedFestivalId={selectedFestival?.id ?? null}
+          />
         </aside>
 
         <section className={styles.mainColumn}>
-          {festivalsQuery.isLoading ? (
-            <LoadingPanel title="Preparing the map" />
-          ) : (
-            <FestivalMap
-              festivals={mapFestivals}
-              onSelectFestival={openFestival}
-              selectedFestivalId={selectedFestival?.id ?? null}
-            />
-          )}
+          <FestivalMap
+            festivals={mapFestivals}
+            isLoading={festivalsQuery.isLoading}
+            onSelectFestival={openFestival}
+            selectedFestivalId={selectedFestival?.id ?? null}
+          />
 
           <FestivalDetailPanel
             festival={selectedFestival}
+            isLoading={festivalsQuery.isLoading}
             isOutsideFilters={isOutsideFilters}
             isRouteMissing={isRouteMissing}
             onClose={closeFestival}

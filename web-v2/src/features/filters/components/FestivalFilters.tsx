@@ -2,11 +2,13 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 import { Panel } from "@/components/ui/Panel";
+import { Select } from "@/components/ui/Select";
 import {
   SegmentedControl,
   type SegmentedControlOption,
 } from "@/components/ui/SegmentedControl";
 import { SectionHeader } from "@/components/ui/SectionHeader";
+import { Skeleton, SkeletonText } from "@/components/ui/Skeleton";
 import type {
   FestivalBrowseFilters,
   FestivalFacetOption,
@@ -28,6 +30,7 @@ interface FestivalFiltersProps {
   monthOptions: FestivalFacetOption[];
   totalCount: number;
   visibleCount: number;
+  isLoading: boolean;
   hasActiveFilters: boolean;
   onSearchChange: (value: string) => void;
   onStateCodeChange: (value: string) => void;
@@ -44,6 +47,7 @@ export function FestivalFilters({
   monthOptions,
   totalCount,
   visibleCount,
+  isLoading,
   hasActiveFilters,
   onSearchChange,
   onStateCodeChange,
@@ -53,6 +57,60 @@ export function FestivalFilters({
   onIncludeDiscontinuedChange,
   onClearFilters,
 }: FestivalFiltersProps) {
+  if (isLoading) {
+    return (
+      <Panel className={styles.panel} padding="md">
+        <div className={styles.loadingHeader}>
+          <Skeleton height="1.15rem" width="5.5rem" />
+          <SkeletonText lines={2} />
+        </div>
+
+        <div className={styles.controls} aria-hidden="true">
+          <div className={styles.field}>
+            <Skeleton height="0.8rem" width="3rem" />
+            <Skeleton height="3rem" radius="var(--radius-md)" />
+          </div>
+
+          <div className={styles.field}>
+            <Skeleton height="0.8rem" width="3.5rem" />
+            <div className={styles.loadingSegmented}>
+              <Skeleton height="2.6875rem" radius="var(--radius-lg)" />
+              <Skeleton height="2.6875rem" radius="var(--radius-lg)" />
+              <Skeleton height="2.6875rem" radius="var(--radius-lg)" />
+            </div>
+          </div>
+
+          <div className={styles.selectRow}>
+            <div className={styles.field}>
+              <Skeleton height="0.8rem" width="2.75rem" />
+              <Skeleton height="3rem" radius="var(--radius-md)" />
+            </div>
+            <div className={styles.field}>
+              <Skeleton height="0.8rem" width="3rem" />
+              <Skeleton height="3rem" radius="var(--radius-md)" />
+            </div>
+          </div>
+
+          <div className={styles.selectRow}>
+            <div className={styles.field}>
+              <Skeleton height="0.8rem" width="2.5rem" />
+              <Skeleton height="3rem" radius="var(--radius-md)" />
+            </div>
+            <Card className={styles.toggleCard}>
+              <div className={styles.loadingToggle}>
+                <Skeleton height="1.75rem" radius="999px" width="3rem" />
+                <div className={styles.toggleCopy}>
+                  <Skeleton height="0.95rem" width="8.75rem" />
+                  <Skeleton height="0.8rem" width="11rem" />
+                </div>
+              </div>
+            </Card>
+          </div>
+        </div>
+      </Panel>
+    );
+  }
+
   return (
     <Panel className={styles.panel} padding="md">
       <SectionHeader
@@ -91,8 +149,7 @@ export function FestivalFilters({
         <div className={styles.selectRow}>
           <label className={styles.field}>
             <span className={styles.label}>State</span>
-            <select
-              className={styles.select}
+            <Select
               onChange={(event) => onStateCodeChange(event.target.value)}
               value={filters.stateCode}
             >
@@ -102,13 +159,12 @@ export function FestivalFilters({
                   {option.label} ({option.count})
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
 
           <label className={styles.field}>
             <span className={styles.label}>Season</span>
-            <select
-              className={styles.select}
+            <Select
               onChange={(event) => onMonthChange(event.target.value)}
               value={filters.month}
             >
@@ -118,15 +174,14 @@ export function FestivalFilters({
                   {option.label} ({option.count})
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
         </div>
 
         <div className={styles.selectRow}>
           <label className={styles.field}>
             <span className={styles.label}>Sort</span>
-            <select
-              className={styles.select}
+            <Select
               onChange={(event) =>
                 onSortChange(event.target.value as FestivalBrowseFilters["sort"])
               }
@@ -135,20 +190,25 @@ export function FestivalFilters({
               <option value="calendar">Calendar order</option>
               <option value="alphabetical">Alphabetical</option>
               <option value="updated">Recently updated</option>
-            </select>
+            </Select>
           </label>
 
           <Card className={styles.toggleCard}>
             <label className={styles.toggle}>
-              <input
-                checked={filters.includeDiscontinued}
-                className={styles.checkbox}
-                onChange={(event) => onIncludeDiscontinuedChange(event.target.checked)}
-                type="checkbox"
-              />
               <span className={styles.toggleCopy}>
                 <strong>Include discontinued</strong>
                 <small>Keep retired events visible in the browse set.</small>
+              </span>
+              <span className={styles.switchWrap}>
+                <input
+                  checked={filters.includeDiscontinued}
+                  className={styles.checkbox}
+                  onChange={(event) => onIncludeDiscontinuedChange(event.target.checked)}
+                  type="checkbox"
+                />
+                <span aria-hidden="true" className={styles.switch}>
+                  <span className={styles.switchThumb} />
+                </span>
               </span>
             </label>
           </Card>

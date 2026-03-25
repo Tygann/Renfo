@@ -14,8 +14,7 @@ export function Button({
   type = "button",
   ...props
 }: ButtonProps) {
-  const resolvedVariant = variant === "ghost" ? "subtle" : variant;
-  const nextClassName = [styles.button, styles[resolvedVariant], className]
+  const nextClassName = [styles.button, styles[variant], className]
     .filter(Boolean)
     .join(" ");
 

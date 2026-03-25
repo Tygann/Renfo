@@ -3,12 +3,17 @@
 
   display: grid;
   grid-template-columns: repeat(var(--segment-count), minmax(5.25rem, 1fr));
-  gap: 0.25rem;
-  padding: 0.25rem;
+  gap: 0.3125rem;
+  padding: 0.3125rem;
   overflow-x: auto;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface-subtle);
+  border-radius: calc(var(--radius-lg) + 0.125rem);
+  background:
+    linear-gradient(180deg, var(--color-surface-highlight-muted), transparent 60%),
+    var(--color-surface-subtle);
+  box-shadow:
+    inset 0 1px 0 var(--color-surface-highlight-muted),
+    var(--shadow-xs);
   scrollbar-width: none;
 }
 
@@ -17,10 +22,10 @@
 }
 
 .option {
-  min-height: 2.625rem;
+  min-height: 2.6875rem;
   padding: 0 var(--space-sm);
   border: 0;
-  border-radius: calc(var(--radius-lg) - 0.25rem);
+  border-radius: calc(var(--radius-lg) - 0.125rem);
   background: transparent;
   color: var(--color-text-muted);
   font-size: 0.9rem;
@@ -35,6 +40,7 @@
 
 .option:hover {
   color: var(--color-text-strong);
+  background: rgba(255, 255, 255, 0.34);
 }
 
 .option:focus-visible {
@@ -43,7 +49,11 @@
 }
 
 .optionActive {
-  background: var(--color-surface-strong);
+  background:
+    linear-gradient(180deg, var(--color-surface-highlight-muted), transparent 55%),
+    var(--color-surface-elevated);
   color: var(--color-text-strong);
-  box-shadow: var(--shadow-xs);
+  box-shadow:
+    inset 0 1px 0 var(--color-surface-highlight),
+    var(--shadow-xs);
 }

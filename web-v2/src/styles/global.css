@@ -7,6 +7,7 @@
 html {
   font-size: 16px;
   scroll-behavior: smooth;
+  background: var(--color-background);
 }
 
 body {
@@ -19,9 +20,15 @@ body {
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  background-color: var(--color-background);
   background:
-    radial-gradient(circle at top left, rgba(10, 132, 255, 0.12), transparent 22rem),
+    radial-gradient(circle at top left, rgba(10, 122, 255, 0.08), transparent 24rem),
     radial-gradient(circle at top right, rgba(255, 255, 255, 0.72), transparent 18rem),
+    radial-gradient(
+      circle at bottom center,
+      rgba(122, 140, 166, 0.08),
+      transparent 30rem
+    ),
     linear-gradient(180deg, var(--color-background-top), var(--color-background));
   background-attachment: fixed;
 }
@@ -58,5 +65,19 @@ main {
 }
 
 ::selection {
-  background: rgba(10, 132, 255, 0.2);
+  background: rgba(10, 122, 255, 0.18);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
