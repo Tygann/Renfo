@@ -1,8 +1,8 @@
 .select {
   width: 100%;
-  min-height: 3rem;
-  padding: 0 calc(var(--space-md) + 0.125rem);
-  padding-right: 2.875rem;
+  min-height: 2.9rem;
+  padding: 0 var(--space-md);
+  padding-right: 2.7rem;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   appearance: none;
@@ -35,7 +35,7 @@
     linear-gradient(135deg, var(--color-text-subtle) 50%, transparent 50%)
       calc(100% - 0.85rem) calc(50% - 0.12rem) / 0.45rem 0.45rem no-repeat,
     linear-gradient(180deg, var(--color-material-highlight), transparent 62%),
-    var(--color-surface-floating);
+    var(--color-surface-elevated);
 }
 
 .select:focus-visible {

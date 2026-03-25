@@ -19,7 +19,7 @@ body {
   min-width: 320px;
   min-height: 100vh;
   font-family: var(--font-sans);
-  line-height: 1.5;
+  line-height: 1.54;
   color: var(--color-text);
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;

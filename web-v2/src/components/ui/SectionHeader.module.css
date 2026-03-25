@@ -2,7 +2,7 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: var(--space-lg);
+  gap: var(--space-md);
 }
 
 .copy {
@@ -26,15 +26,15 @@
   color: var(--color-text-strong);
   font-family: var(--font-display);
   font-weight: 700;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.025em;
   text-wrap: balance;
 }
 
 .description {
   margin: 0;
   max-width: 44rem;
-  color: var(--color-text-muted);
-  line-height: 1.7;
+  color: var(--color-text);
+  line-height: 1.64;
   text-wrap: pretty;
 }
 
@@ -49,7 +49,7 @@
 
 .default .title {
   font-size: clamp(1.15rem, 2vw, 1.35rem);
-  line-height: 1.2;
+  line-height: 1.16;
 }
 
 .default .description {
@@ -59,13 +59,14 @@
 .hero .title {
   max-width: 11ch;
   font-size: clamp(2.75rem, 6vw, 4.85rem);
-  line-height: 0.94;
-  letter-spacing: -0.05em;
+  line-height: 0.96;
+  letter-spacing: -0.045em;
 }
 
 .hero .description {
   max-width: 38rem;
   font-size: 1.05rem;
+  line-height: 1.66;
 }
 
 @media (max-width: 720px) {
