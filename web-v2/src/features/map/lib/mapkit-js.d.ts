@@ -2,6 +2,14 @@ export {};
 
 declare global {
   namespace mapkit {
+    class Annotation {
+      clusteringIdentifier: string;
+      coordinate: Coordinate;
+      selected: boolean;
+      subtitle: string;
+      title: string;
+    }
+
     interface InitOptions {
       authorizationCallback: (done: (token: string) => void) => void;
       language?: string;
@@ -35,17 +43,13 @@ declare global {
       title?: string;
     }
 
-    class MarkerAnnotation {
+    class MarkerAnnotation extends Annotation {
       constructor(
         coordinate: Coordinate,
         options?: MarkerAnnotationConstructorOptions,
       );
       color: string;
-      coordinate: Coordinate;
       glyphText: string;
-      selected: boolean;
-      subtitle: string;
-      title: string;
     }
 
     interface MapConstructorOptions {
@@ -55,7 +59,7 @@ declare global {
     }
 
     interface AnnotationEvent {
-      annotation?: MarkerAnnotation | null;
+      annotation?: Annotation | null;
     }
 
     class Map {

@@ -9,6 +9,7 @@ import { loadMapKit } from "@/features/map/lib/loadMapKit";
 const DEFAULT_CENTER = { latitude: 39.5, longitude: -98.35 };
 const DEFAULT_SPAN = { latitudeDelta: 34, longitudeDelta: 58 };
 const FOCUS_SPAN = { latitudeDelta: 0.75, longitudeDelta: 0.75 };
+const FESTIVAL_CLUSTER_IDENTIFIER = "festival";
 
 interface FestivalMapProps {
   festivals: Festival[];
@@ -80,7 +81,11 @@ export function FestivalMap({
         });
 
         handleSelect = (event) => {
-          if (isSyncingInteractionRef.current || !event.annotation) {
+          if (
+            isSyncingInteractionRef.current ||
+            !event.annotation ||
+            !(event.annotation instanceof mapkit.MarkerAnnotation)
+          ) {
             return;
           }
 
@@ -194,6 +199,7 @@ export function FestivalMap({
           title: festival.name,
         },
       );
+      marker.clusteringIdentifier = FESTIVAL_CLUSTER_IDENTIFIER;
 
       festivalsByAnnotationRef.current.set(marker, festival);
       annotations.push(marker);
