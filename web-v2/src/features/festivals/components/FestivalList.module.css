@@ -1,6 +1,6 @@
 .panel {
   display: grid;
-  gap: var(--space-lg);
+  gap: calc(var(--space-lg) + 0.25rem);
 }
 
 .loadingHeader {
@@ -18,10 +18,10 @@
 
 .list {
   display: grid;
-  gap: var(--space-md);
+  gap: calc(var(--space-md) + 0.25rem);
   max-height: min(68vh, 60rem);
   overflow: auto;
-  padding-right: 0.25rem;
+  padding-right: 0.375rem;
   margin-right: -0.125rem;
   scrollbar-gutter: stable;
 }
@@ -31,7 +31,7 @@
 }
 
 .list::-webkit-scrollbar-thumb {
-  background: rgba(102, 117, 140, 0.24);
+  background: rgba(102, 117, 140, 0.18);
   border-radius: var(--radius-pill);
 }
 

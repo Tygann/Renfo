@@ -7,7 +7,11 @@
 html {
   font-size: 16px;
   scroll-behavior: smooth;
-  background: var(--color-background);
+  background: linear-gradient(
+    180deg,
+    var(--color-background-top),
+    var(--color-background)
+  );
 }
 
 body {
@@ -22,11 +26,24 @@ body {
   -moz-osx-font-smoothing: grayscale;
   background-color: var(--color-background);
   background:
-    radial-gradient(circle at top left, rgba(10, 122, 255, 0.08), transparent 24rem),
-    radial-gradient(circle at top right, rgba(255, 255, 255, 0.72), transparent 18rem),
+    radial-gradient(
+      circle at 12% 8%,
+      var(--color-background-glow-primary),
+      transparent 28rem
+    ),
+    radial-gradient(
+      circle at 86% 4%,
+      var(--color-background-glow-secondary),
+      transparent 20rem
+    ),
+    radial-gradient(
+      circle at 52% 18%,
+      var(--color-material-highlight-soft),
+      transparent 22rem
+    ),
     radial-gradient(
       circle at bottom center,
-      rgba(122, 140, 166, 0.08),
+      var(--color-background-glow-tertiary),
       transparent 30rem
     ),
     linear-gradient(180deg, var(--color-background-top), var(--color-background));

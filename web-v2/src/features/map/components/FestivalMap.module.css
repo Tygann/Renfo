@@ -2,17 +2,19 @@
   position: relative;
   overflow: hidden;
   isolation: isolate;
+  display: grid;
   min-height: 28rem;
+  padding: 1px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-panel);
   background:
-    linear-gradient(180deg, var(--color-surface-highlight-muted), transparent 35%),
+    linear-gradient(180deg, var(--color-material-highlight), transparent 26%),
+    linear-gradient(135deg, var(--color-material-tint), transparent 60%),
     var(--color-surface);
   box-shadow:
     inset 0 1px 0 var(--color-surface-highlight),
+    inset 0 -1px 0 var(--color-material-highlight-soft),
     var(--shadow-panel);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
 }
 
 .frame::before {
@@ -20,33 +22,40 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(
-    180deg,
-    var(--color-surface-highlight-muted),
-    transparent 32%
-  );
-  opacity: 0.72;
+  background:
+    radial-gradient(
+      circle at top left,
+      var(--color-surface-highlight-muted),
+      transparent 38%
+    ),
+    linear-gradient(180deg, var(--color-material-highlight-soft), transparent 34%);
+  opacity: 0.82;
+  z-index: 0;
 }
 
 .map {
+  grid-area: 1 / 1;
   width: 100%;
   height: 100%;
   min-height: 28rem;
+  border-radius: calc(var(--radius-panel) - 2px);
   background:
-    linear-gradient(180deg, rgba(10, 122, 255, 0.08), rgba(255, 255, 255, 0)),
+    linear-gradient(180deg, rgba(10, 122, 255, 0.1), rgba(255, 255, 255, 0)),
+    linear-gradient(135deg, var(--color-material-highlight-soft), transparent 60%),
     var(--color-map-land);
+  z-index: 1;
 }
 
 .frameLoading {
 }
 
 .frameLoading .map {
-  filter: saturate(0.92);
+  filter: saturate(0.92) brightness(0.98);
 }
 
 .loadingWash {
   position: absolute;
-  inset: 0;
+  inset: 1px;
   z-index: 1;
   pointer-events: none;
 }
@@ -54,7 +63,7 @@
 .loadingFill {
   width: 100%;
   height: 100%;
-  border-radius: 0;
+  border-radius: calc(var(--radius-panel) - 2px);
 }
 
 .status {
@@ -71,16 +80,20 @@
 .statusCard {
   display: grid;
   gap: 0.35rem;
-  max-width: 28rem;
-  padding: 1.1rem 1.2rem;
+  max-width: 26rem;
+  padding: 1rem 1.1rem;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
+  border-radius: calc(var(--radius-lg) + 0.125rem);
   background:
-    linear-gradient(180deg, var(--color-surface-highlight-muted), transparent 55%),
-    var(--color-surface-overlay);
+    linear-gradient(180deg, var(--color-material-highlight), transparent 58%),
+    var(--color-surface-floating);
+  backdrop-filter: blur(var(--material-blur-md)) saturate(var(--material-saturate));
+  -webkit-backdrop-filter: blur(var(--material-blur-md))
+    saturate(var(--material-saturate));
   box-shadow:
     inset 0 1px 0 var(--color-surface-highlight),
-    var(--shadow-panel);
+    inset 0 -1px 0 var(--color-material-highlight-soft),
+    var(--shadow-sm);
   color: var(--color-text);
   text-align: left;
 }
@@ -91,25 +104,26 @@
 
 .overlay {
   position: absolute;
-  left: var(--space-md);
-  right: var(--space-md);
-  bottom: var(--space-md);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-md);
-  padding: 0.85rem 1rem;
+  left: var(--space-lg);
+  bottom: var(--space-lg);
+  display: grid;
+  gap: 0.2rem;
+  width: fit-content;
+  max-width: min(24rem, calc(100% - (var(--space-lg) * 2)));
+  padding: 0.9rem 1.05rem;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-pill);
+  border-radius: calc(var(--radius-lg) + 0.25rem);
   background:
-    linear-gradient(180deg, var(--color-surface-highlight-muted), transparent 55%),
-    var(--color-surface-overlay);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+    linear-gradient(180deg, var(--color-material-highlight), transparent 58%),
+    var(--color-surface-floating);
+  backdrop-filter: blur(var(--material-blur-lg)) saturate(var(--material-saturate));
+  -webkit-backdrop-filter: blur(var(--material-blur-lg))
+    saturate(var(--material-saturate));
   color: var(--color-text);
   font-size: 0.85rem;
   box-shadow:
     inset 0 1px 0 var(--color-surface-highlight),
+    inset 0 -1px 0 var(--color-material-highlight-soft),
     var(--shadow-sm);
   z-index: 2;
 }
@@ -118,10 +132,17 @@
   color: var(--color-text-strong);
 }
 
+.overlay span {
+  color: var(--color-text-muted);
+  line-height: 1.5;
+}
+
 @media (max-width: 720px) {
   .overlay {
-    flex-direction: column;
-    align-items: flex-start;
-    border-radius: var(--radius-lg);
+    left: var(--space-md);
+    right: var(--space-md);
+    bottom: var(--space-md);
+    width: auto;
+    max-width: none;
   }
 }

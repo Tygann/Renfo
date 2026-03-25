@@ -1,25 +1,25 @@
 .page {
   display: grid;
-  gap: var(--space-2xl);
+  gap: calc(var(--space-2xl) + 0.25rem);
 }
 
 .layout {
   display: grid;
   grid-template-columns: minmax(20rem, 24rem) minmax(0, 1fr);
-  gap: var(--space-xl);
+  gap: calc(var(--space-xl) + 0.25rem);
   align-items: start;
 }
 
 .sidebar {
   display: grid;
-  gap: var(--space-xl);
+  gap: calc(var(--space-xl) + 0.25rem);
   position: sticky;
-  top: calc(5.5rem + var(--space-md));
+  top: calc(5rem + var(--space-lg));
 }
 
 .mainColumn {
   display: grid;
-  gap: var(--space-xl);
+  gap: calc(var(--space-xl) + 0.25rem);
   min-width: 0;
 }
 

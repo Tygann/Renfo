@@ -23,19 +23,37 @@
   --radius-xl: 1.75rem;
   --radius-pill: 999px;
 
-  --color-background-top: #fbfcfe;
-  --color-background: #f2f4f8;
-  --color-background-elevated: rgba(250, 252, 255, 0.74);
-  --color-surface: rgba(255, 255, 255, 0.68);
-  --color-surface-secondary: rgba(247, 249, 252, 0.88);
-  --color-surface-elevated: rgba(255, 255, 255, 0.94);
-  --color-surface-strong: var(--color-surface-elevated);
-  --color-surface-subtle: var(--color-surface-secondary);
-  --color-surface-overlay: rgba(252, 253, 255, 0.84);
-  --color-surface-highlight: rgba(255, 255, 255, 0.78);
-  --color-surface-highlight-muted: rgba(255, 255, 255, 0.56);
-  --color-border: rgba(43, 59, 84, 0.1);
-  --color-border-strong: rgba(43, 59, 84, 0.16);
+  --color-background-top: hsl(212 100% 98.8%);
+  --color-background: hsl(217 35% 94.8%);
+  --color-background-elevated: hsla(218, 48%, 98%, 0.68);
+  --color-background-glow-primary: rgba(36, 145, 255, 0.18);
+  --color-background-glow-secondary: rgba(255, 255, 255, 0.82);
+  --color-background-glow-tertiary: rgba(123, 144, 171, 0.14);
+
+  --color-material-surface: hsla(218, 58%, 98%, 0.58);
+  --color-material-surface-secondary: hsla(219, 40%, 97%, 0.7);
+  --color-material-elevated: hsla(220, 66%, 99%, 0.74);
+  --color-material-floating: hsla(220, 72%, 99%, 0.8);
+  --color-material-overlay: hsla(220, 70%, 99%, 0.76);
+  --color-material-tint: hsla(204, 100%, 72%, 0.16);
+  --color-material-tint-strong: hsla(204, 100%, 72%, 0.22);
+  --color-material-highlight: rgba(255, 255, 255, 0.46);
+  --color-material-highlight-strong: rgba(255, 255, 255, 0.84);
+  --color-material-highlight-soft: rgba(255, 255, 255, 0.22);
+  --color-material-shadow: rgba(119, 139, 169, 0.12);
+  --color-material-shadow-strong: rgba(92, 113, 146, 0.18);
+
+  --color-surface: var(--color-material-surface);
+  --color-surface-secondary: var(--color-material-surface-secondary);
+  --color-surface-elevated: var(--color-material-elevated);
+  --color-surface-strong: hsla(220, 60%, 99%, 0.86);
+  --color-surface-subtle: var(--color-material-surface-secondary);
+  --color-surface-overlay: var(--color-material-overlay);
+  --color-surface-floating: var(--color-material-floating);
+  --color-surface-highlight: var(--color-material-highlight-strong);
+  --color-surface-highlight-muted: var(--color-material-highlight);
+  --color-border: rgba(78, 99, 128, 0.1);
+  --color-border-strong: rgba(78, 99, 128, 0.16);
   --color-text: #334155;
   --color-text-strong: #172033;
   --color-text-muted: #66758c;
@@ -55,11 +73,16 @@
   --color-skeleton-base: rgba(108, 124, 148, 0.12);
   --color-skeleton-highlight: rgba(255, 255, 255, 0.72);
 
-  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.03), 0 8px 16px rgba(15, 23, 42, 0.03);
-  --shadow-sm: 0 14px 32px rgba(15, 23, 42, 0.06), 0 2px 6px rgba(15, 23, 42, 0.04);
-  --shadow-md: 0 20px 48px rgba(15, 23, 42, 0.08), 0 6px 16px rgba(15, 23, 42, 0.05);
-  --shadow-lg: 0 30px 72px rgba(15, 23, 42, 0.12), 0 10px 24px rgba(15, 23, 42, 0.06);
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.03), 0 12px 28px var(--color-material-shadow);
+  --shadow-sm: 0 2px 6px rgba(15, 23, 42, 0.04), 0 16px 36px var(--color-material-shadow);
+  --shadow-md:
+    0 4px 10px rgba(15, 23, 42, 0.05), 0 24px 52px var(--color-material-shadow-strong);
+  --shadow-lg: 0 10px 20px rgba(15, 23, 42, 0.06), 0 34px 72px rgba(92, 113, 146, 0.22);
   --shadow-focus: 0 0 0 3px rgba(10, 122, 255, 0.16);
+  --material-blur-sm: 12px;
+  --material-blur-md: 18px;
+  --material-blur-lg: 24px;
+  --material-saturate: 180%;
 
   --duration-fast: 140ms;
   --duration-base: 200ms;
@@ -72,7 +95,7 @@
   /* Compatibility aliases for remaining module styles. */
   --color-page: var(--color-background);
   --color-page-alt: var(--color-background-top);
-  --color-surface-base: var(--color-surface-elevated);
+  --color-surface-base: var(--color-surface);
   --shadow-panel: var(--shadow-md);
   --radius-panel: var(--radius-xl);
   --radius-card: var(--radius-lg);
@@ -82,19 +105,37 @@
   :root {
     color-scheme: dark;
 
-    --color-background-top: #151c2b;
-    --color-background: #0d1320;
-    --color-background-elevated: rgba(18, 25, 39, 0.78);
-    --color-surface: rgba(23, 31, 48, 0.72);
-    --color-surface-secondary: rgba(28, 36, 53, 0.9);
-    --color-surface-elevated: rgba(35, 43, 63, 0.96);
-    --color-surface-strong: var(--color-surface-elevated);
-    --color-surface-subtle: var(--color-surface-secondary);
-    --color-surface-overlay: rgba(20, 27, 42, 0.88);
-    --color-surface-highlight: rgba(255, 255, 255, 0.12);
-    --color-surface-highlight-muted: rgba(255, 255, 255, 0.08);
-    --color-border: rgba(148, 163, 184, 0.16);
-    --color-border-strong: rgba(148, 163, 184, 0.26);
+    --color-background-top: hsl(218 30% 16%);
+    --color-background: hsl(224 39% 10%);
+    --color-background-elevated: hsla(220, 34%, 18%, 0.74);
+    --color-background-glow-primary: rgba(72, 149, 255, 0.16);
+    --color-background-glow-secondary: rgba(87, 103, 133, 0.28);
+    --color-background-glow-tertiary: rgba(11, 18, 31, 0.42);
+
+    --color-material-surface: hsla(219, 34%, 18%, 0.58);
+    --color-material-surface-secondary: hsla(220, 24%, 22%, 0.7);
+    --color-material-elevated: hsla(219, 28%, 25%, 0.74);
+    --color-material-floating: hsla(219, 31%, 28%, 0.8);
+    --color-material-overlay: hsla(219, 29%, 24%, 0.76);
+    --color-material-tint: hsla(205, 100%, 72%, 0.14);
+    --color-material-tint-strong: hsla(205, 100%, 72%, 0.18);
+    --color-material-highlight: rgba(255, 255, 255, 0.08);
+    --color-material-highlight-strong: rgba(255, 255, 255, 0.18);
+    --color-material-highlight-soft: rgba(255, 255, 255, 0.05);
+    --color-material-shadow: rgba(0, 0, 0, 0.22);
+    --color-material-shadow-strong: rgba(0, 0, 0, 0.34);
+
+    --color-surface: var(--color-material-surface);
+    --color-surface-secondary: var(--color-material-surface-secondary);
+    --color-surface-elevated: var(--color-material-elevated);
+    --color-surface-strong: hsla(219, 32%, 30%, 0.88);
+    --color-surface-subtle: var(--color-material-surface-secondary);
+    --color-surface-overlay: var(--color-material-overlay);
+    --color-surface-floating: var(--color-material-floating);
+    --color-surface-highlight: var(--color-material-highlight-strong);
+    --color-surface-highlight-muted: var(--color-material-highlight);
+    --color-border: rgba(163, 177, 199, 0.14);
+    --color-border-strong: rgba(163, 177, 199, 0.22);
     --color-text: #dde5f1;
     --color-text-strong: #f8fbff;
     --color-text-muted: #a4afc1;
@@ -114,10 +155,11 @@
     --color-skeleton-base: rgba(134, 151, 176, 0.16);
     --color-skeleton-highlight: rgba(255, 255, 255, 0.12);
 
-    --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.28), 0 10px 20px rgba(0, 0, 0, 0.16);
-    --shadow-sm: 0 16px 34px rgba(0, 0, 0, 0.24), 0 4px 10px rgba(0, 0, 0, 0.16);
-    --shadow-md: 0 22px 48px rgba(0, 0, 0, 0.3), 0 6px 16px rgba(0, 0, 0, 0.18);
-    --shadow-lg: 0 34px 76px rgba(0, 0, 0, 0.38), 0 10px 24px rgba(0, 0, 0, 0.24);
+    --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.22), 0 12px 28px var(--color-material-shadow);
+    --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.24), 0 18px 38px var(--color-material-shadow);
+    --shadow-md:
+      0 4px 10px rgba(0, 0, 0, 0.28), 0 26px 56px var(--color-material-shadow-strong);
+    --shadow-lg: 0 10px 20px rgba(0, 0, 0, 0.28), 0 38px 80px rgba(0, 0, 0, 0.42);
     --shadow-focus: 0 0 0 3px rgba(89, 168, 255, 0.2);
   }
 }
