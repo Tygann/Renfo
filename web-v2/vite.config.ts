@@ -33,10 +33,6 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
-          if (id.includes("node_modules/leaflet")) {
-            return "map";
-          }
-
           if (id.includes("node_modules/@tanstack/react-query")) {
             return "query";
           }

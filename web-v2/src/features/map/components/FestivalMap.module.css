@@ -16,6 +16,33 @@
     var(--color-map-land);
 }
 
+.status {
+  position: absolute;
+  inset: var(--space-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-bottom: 5rem;
+  pointer-events: none;
+}
+
+.statusCard {
+  display: grid;
+  gap: 0.35rem;
+  max-width: 28rem;
+  padding: 1rem 1.15rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--color-background-elevated) 92%, white);
+  box-shadow: var(--shadow-panel);
+  color: var(--color-text);
+  text-align: left;
+}
+
+.statusCard strong {
+  color: var(--color-text-strong);
+}
+
 .overlay {
   position: absolute;
   left: var(--space-md);
@@ -38,24 +65,6 @@
 
 .overlay strong {
   color: var(--color-text-strong);
-}
-
-:global(.leaflet-control-attribution) {
-  background: var(--color-background-elevated) !important;
-  color: var(--color-text-muted) !important;
-  border-radius: 0.75rem 0 0 0 !important;
-}
-
-:global(.leaflet-control-attribution a) {
-  color: var(--color-text-strong) !important;
-}
-
-:global(.leaflet-tooltip) {
-  border: 0 !important;
-  border-radius: var(--radius-pill) !important;
-  background: var(--color-surface-strong) !important;
-  color: var(--color-text-strong) !important;
-  box-shadow: var(--shadow-sm) !important;
 }
 
 @media (max-width: 720px) {

@@ -1,13 +1,14 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
-import L from "leaflet";
-
+import { appEnv } from "@/app/config/env";
 import type { Festival } from "@/features/festivals/types/festival";
-import { buildFestivalMarkerDisplayCoordinates } from "@/features/map/lib/buildFestivalMarkerDisplayCoordinates";
 import styles from "@/features/map/components/FestivalMap.module.css";
+import { buildFestivalMarkerDisplayCoordinates } from "@/features/map/lib/buildFestivalMarkerDisplayCoordinates";
+import { loadMapKit } from "@/features/map/lib/loadMapKit";
 
-const DEFAULT_CENTER: L.LatLngExpression = [39.5, -98.35];
-const DEFAULT_ZOOM = 4;
+const DEFAULT_CENTER = { latitude: 39.5, longitude: -98.35 };
+const DEFAULT_SPAN = { latitudeDelta: 34, longitudeDelta: 58 };
+const FOCUS_SPAN = { latitudeDelta: 0.75, longitudeDelta: 0.75 };
 
 interface FestivalMapProps {
   festivals: Festival[];
@@ -15,49 +16,130 @@ interface FestivalMapProps {
   onSelectFestival: (festival: Festival) => void;
 }
 
+type MapStatus = "error" | "loading" | "missing-token" | "ready";
+
+function createRegion(
+  center: { latitude: number; longitude: number },
+  span: { latitudeDelta: number; longitudeDelta: number },
+) {
+  return new mapkit.CoordinateRegion(
+    new mapkit.Coordinate(center.latitude, center.longitude),
+    new mapkit.CoordinateSpan(span.latitudeDelta, span.longitudeDelta),
+  );
+}
+
 export function FestivalMap({
   festivals,
   selectedFestivalId,
   onSelectFestival,
 }: FestivalMapProps) {
+  const appleMapKitToken = appEnv.appleMapKitToken;
   const mapHostRef = useRef<HTMLDivElement | null>(null);
-  const mapRef = useRef<L.Map | null>(null);
-  const markersLayerRef = useRef<L.LayerGroup | null>(null);
+  const mapRef = useRef<mapkit.Map | null>(null);
+  const annotationsRef = useRef<mapkit.MarkerAnnotation[]>([]);
+  const festivalsByAnnotationRef = useRef(new Map<mapkit.MarkerAnnotation, Festival>());
+  const onSelectFestivalRef = useRef(onSelectFestival);
+  const interactionFrameRef = useRef<number | null>(null);
+  const isSyncingInteractionRef = useRef(false);
+  const [mapStatus, setMapStatus] = useState<MapStatus>(() =>
+    appleMapKitToken ? "loading" : "missing-token",
+  );
+  const [mapError, setMapError] = useState<string | null>(() =>
+    appleMapKitToken
+      ? null
+      : "Configure VITE_APPLE_MAPKIT_TOKEN to enable the Apple map.",
+  );
 
   useEffect(() => {
+    onSelectFestivalRef.current = onSelectFestival;
+  }, [onSelectFestival]);
+
+  useEffect(() => {
+    if (!appleMapKitToken) {
+      return;
+    }
+
     if (!mapHostRef.current || mapRef.current) {
       return;
     }
 
-    const map = L.map(mapHostRef.current, {
-      zoomControl: true,
-      minZoom: 3,
-      maxZoom: 10,
-      scrollWheelZoom: true,
-    }).setView(DEFAULT_CENTER, DEFAULT_ZOOM);
+    const festivalsByAnnotation = festivalsByAnnotationRef.current;
+    let isCancelled = false;
+    let handleSelect: ((event: mapkit.AnnotationEvent) => void) | null = null;
 
-    L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
-      attribution: "&copy; OpenStreetMap contributors &copy; CARTO",
-    }).addTo(map);
+    void loadMapKit(appleMapKitToken)
+      .then(() => {
+        if (isCancelled || !mapHostRef.current) {
+          return;
+        }
 
-    const markersLayer = L.layerGroup().addTo(map);
+        const map = new mapkit.Map(mapHostRef.current, {
+          isRotationEnabled: false,
+          showsMapTypeControl: false,
+          showsZoomControl: true,
+        });
 
-    mapRef.current = map;
-    markersLayerRef.current = markersLayer;
+        handleSelect = (event) => {
+          if (isSyncingInteractionRef.current || !event.annotation) {
+            return;
+          }
+
+          const festival = festivalsByAnnotationRef.current.get(event.annotation);
+          if (festival) {
+            onSelectFestivalRef.current(festival);
+          }
+        };
+
+        map.addEventListener("select", handleSelect);
+        map.region = createRegion(DEFAULT_CENTER, DEFAULT_SPAN);
+
+        mapRef.current = map;
+        setMapStatus("ready");
+      })
+      .catch((error: unknown) => {
+        if (isCancelled) {
+          return;
+        }
+
+        setMapStatus("error");
+        setMapError(
+          error instanceof Error
+            ? error.message
+            : "Apple MapKit JS failed to load.",
+        );
+      });
 
     return () => {
-      markersLayer.clearLayers();
-      map.remove();
+      isCancelled = true;
+
+      if (interactionFrameRef.current != null) {
+        cancelAnimationFrame(interactionFrameRef.current);
+        interactionFrameRef.current = null;
+      }
+
+      const map = mapRef.current;
+      if (map) {
+        annotationsRef.current.forEach((annotation) => {
+          map.removeAnnotation(annotation);
+        });
+
+        if (handleSelect) {
+          map.removeEventListener("select", handleSelect);
+        }
+
+        map.destroy();
+      }
+
       mapRef.current = null;
-      markersLayerRef.current = null;
+      annotationsRef.current = [];
+      festivalsByAnnotation.clear();
     };
-  }, []);
+  }, [appleMapKitToken]);
 
   useEffect(() => {
     const map = mapRef.current;
-    const markersLayer = markersLayerRef.current;
 
-    if (!map || !markersLayer) {
+    if (!map || mapStatus !== "ready") {
       return;
     }
 
@@ -65,23 +147,33 @@ export function FestivalMap({
     const accentColor = rootStyles.getPropertyValue("--color-accent").trim() || "#0a84ff";
     const accentStrongColor =
       rootStyles.getPropertyValue("--color-accent-strong").trim() || "#0066d6";
-    const surfaceColor =
-      rootStyles.getPropertyValue("--color-surface-strong").trim() || "#ffffff";
-    const textStrongColor =
-      rootStyles.getPropertyValue("--color-text-strong").trim() || "#141d2d";
-
     const plottedFestivals = festivals.filter((festival) => festival.hasCoordinates);
     const coordinatesByFestivalId =
       buildFestivalMarkerDisplayCoordinates(plottedFestivals);
 
-    markersLayer.clearLayers();
+    annotationsRef.current.forEach((annotation) => {
+      map.removeAnnotation(annotation);
+    });
+    annotationsRef.current = [];
+    festivalsByAnnotationRef.current.clear();
+
+    if (interactionFrameRef.current != null) {
+      cancelAnimationFrame(interactionFrameRef.current);
+      interactionFrameRef.current = null;
+    }
+
+    isSyncingInteractionRef.current = true;
 
     if (plottedFestivals.length === 0) {
-      map.setView(DEFAULT_CENTER, DEFAULT_ZOOM);
+      map.region = createRegion(DEFAULT_CENTER, DEFAULT_SPAN);
+      interactionFrameRef.current = window.requestAnimationFrame(() => {
+        isSyncingInteractionRef.current = false;
+        interactionFrameRef.current = null;
+      });
       return;
     }
 
-    const bounds = L.latLngBounds([]);
+    const annotations: mapkit.MarkerAnnotation[] = [];
 
     plottedFestivals.forEach((festival) => {
       const displayCoordinate = coordinatesByFestivalId.get(festival.id);
@@ -90,27 +182,34 @@ export function FestivalMap({
       }
 
       const isSelected = festival.id === selectedFestivalId;
-      const marker = L.circleMarker(
-        [displayCoordinate.latitude, displayCoordinate.longitude],
+      const marker = new mapkit.MarkerAnnotation(
+        new mapkit.Coordinate(
+          displayCoordinate.latitude,
+          displayCoordinate.longitude,
+        ),
         {
-          radius: isSelected ? 10 : 7,
-          weight: isSelected ? 3 : 2,
-          color: isSelected ? textStrongColor : surfaceColor,
-          fillColor: isSelected ? accentStrongColor : accentColor,
-          fillOpacity: 0.92,
+          color: isSelected ? accentStrongColor : accentColor,
+          selected: isSelected,
+          subtitle: festival.subtitle,
+          title: festival.name,
         },
       );
 
-      marker.bindTooltip(festival.name, {
-        direction: "top",
-        offset: [0, -12],
-      });
-      marker.on("click", () => onSelectFestival(festival));
-      marker.addTo(markersLayer);
-      bounds.extend(marker.getLatLng());
+      festivalsByAnnotationRef.current.set(marker, festival);
+      annotations.push(marker);
+      map.addAnnotation(marker);
     });
 
-    map.invalidateSize();
+    annotationsRef.current = annotations;
+
+    if (annotations.length === 0) {
+      map.region = createRegion(DEFAULT_CENTER, DEFAULT_SPAN);
+      interactionFrameRef.current = window.requestAnimationFrame(() => {
+        isSyncingInteractionRef.current = false;
+        interactionFrameRef.current = null;
+      });
+      return;
+    }
 
     const selectedFestival = plottedFestivals.find(
       (festival) => festival.id === selectedFestivalId,
@@ -118,31 +217,62 @@ export function FestivalMap({
     if (selectedFestival) {
       const coordinate = coordinatesByFestivalId.get(selectedFestival.id);
       if (coordinate) {
-        map.flyTo(
-          [coordinate.latitude, coordinate.longitude],
-          Math.max(map.getZoom(), 6),
-          {
-            animate: true,
-            duration: 0.6,
-          },
+        map.setRegionAnimated(
+          createRegion(
+            {
+              latitude: coordinate.latitude,
+              longitude: coordinate.longitude,
+            },
+            FOCUS_SPAN,
+          ),
         );
-        return;
       }
+    } else if (annotations.length === 1) {
+      const onlyAnnotation = annotations[0];
+      map.setRegionAnimated(
+        createRegion(
+          {
+            latitude: onlyAnnotation.coordinate.latitude,
+            longitude: onlyAnnotation.coordinate.longitude,
+          },
+          FOCUS_SPAN,
+        ),
+      );
+    } else {
+      map.showItems(annotations);
     }
 
-    map.fitBounds(bounds, {
-      padding: [28, 28],
-      maxZoom: 6,
+    interactionFrameRef.current = window.requestAnimationFrame(() => {
+      isSyncingInteractionRef.current = false;
+      interactionFrameRef.current = null;
     });
-  }, [festivals, onSelectFestival, selectedFestivalId]);
+  }, [festivals, mapStatus, selectedFestivalId]);
 
   const missingCoordinatesCount = festivals.filter(
     (festival) => !festival.hasCoordinates,
   ).length;
+  const statusTitle = mapStatus === "loading" ? "Preparing map" : "Map unavailable";
+  const statusMessage =
+    mapStatus === "ready"
+      ? null
+      : mapStatus === "loading"
+        ? "Loading Apple Maps for the current festival browse view."
+        : mapError ?? "Apple Maps could not be loaded.";
 
   return (
     <div className={styles.frame}>
       <div className={styles.map} ref={mapHostRef} />
+      {statusMessage ? (
+        <div
+          className={styles.status}
+          role={mapStatus === "loading" ? "status" : "alert"}
+        >
+          <div className={styles.statusCard}>
+            <strong>{statusTitle}</strong>
+            <span>{statusMessage}</span>
+          </div>
+        </div>
+      ) : null}
       <div className={styles.overlay}>
         <strong>
           {festivals.filter((festival) => festival.hasCoordinates).length} mapped
