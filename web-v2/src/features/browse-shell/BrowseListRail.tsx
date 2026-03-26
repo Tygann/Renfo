@@ -1,10 +1,14 @@
-import { Link } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { Link, NavLink } from "react-router-dom";
 
 import brandMarkUrl from "@/assets/brand-mark.svg";
 import { appEnv } from "@/app/config/env";
-import { Button } from "@/components/ui/Button";
+import {
+  MoreHorizontalIcon,
+  UserIcon,
+} from "@/components/icons/AppIcons";
+import { Input } from "@/components/ui/Input";
 import { RailSurface } from "@/components/surfaces/RailSurface";
-import { SurfaceSection } from "@/components/surfaces/SurfaceSection";
 import { FestivalFilters } from "@/features/filters/components/FestivalFilters";
 import type {
   FestivalBrowseFilters,
@@ -57,10 +61,42 @@ export function BrowseListRail({
   onClearFilters,
   onOpenFestival,
 }: BrowseListRailProps) {
+  const [isOptionsOpen, setIsOptionsOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement | null>(null);
   const mappedCount = filteredFestivals.filter((festival) => festival.hasCoordinates).length;
   const stateCount = new Set(
     filteredFestivals.map((festival) => festival.stateCode).filter(Boolean),
   ).size;
+
+  useEffect(() => {
+    if (!isOptionsOpen) {
+      return;
+    }
+
+    function handlePointerDown(event: MouseEvent) {
+      if (
+        menuRef.current &&
+        event.target instanceof Node &&
+        !menuRef.current.contains(event.target)
+      ) {
+        setIsOptionsOpen(false);
+      }
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setIsOptionsOpen(false);
+      }
+    }
+
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isOptionsOpen]);
 
   return (
     <RailSurface className={styles.surface} padding="md">
@@ -72,6 +108,95 @@ export function BrowseListRail({
             <span className={styles.brandMeta}>{appEnv.appName}</span>
           </div>
         </Link>
+
+        <div className={styles.headerActions}>
+          <button
+            aria-expanded={isOptionsOpen}
+            aria-haspopup="dialog"
+            aria-label="Open browse options"
+            className={styles.toolbarButton}
+            onClick={() => setIsOptionsOpen((open) => !open)}
+            type="button"
+          >
+            <MoreHorizontalIcon className={styles.toolbarIcon} />
+          </button>
+
+          <NavLink
+            aria-label="Open account and settings"
+            className={({ isActive }) =>
+              isActive
+                ? `${styles.accountButton} ${styles.accountButtonActive}`
+                : styles.accountButton
+            }
+            to="/account"
+          >
+            <UserIcon className={styles.toolbarIcon} />
+          </NavLink>
+        </div>
+
+        {isOptionsOpen ? (
+          <div className={styles.optionsMenu} ref={menuRef}>
+            <div className={styles.menuSection}>
+              <p className={styles.menuTitle}>Browse options</p>
+              <FestivalFilters
+                compact
+                filters={filters}
+                hasActiveFilters={hasActiveFilters}
+                hideSearch
+                isLoading={isLoading}
+                monthOptions={monthOptions}
+                onClearFilters={onClearFilters}
+                onIncludeDiscontinuedChange={onIncludeDiscontinuedChange}
+                onMonthChange={onMonthChange}
+                onSearchChange={onSearchChange}
+                onSortChange={onSortChange}
+                onStateCodeChange={onStateCodeChange}
+                onStatusChange={onStatusChange}
+                stateOptions={stateOptions}
+                surface="plain"
+                totalCount={festivals.length}
+                visibleCount={filteredFestivals.length}
+              />
+            </div>
+
+            <div className={styles.menuFooter}>
+              {hasActiveFilters ? (
+                <button
+                  className={styles.menuButton}
+                  onClick={() => {
+                    onClearFilters();
+                    setIsOptionsOpen(false);
+                  }}
+                  type="button"
+                >
+                  Reset filters
+                </button>
+              ) : null}
+              <NavLink
+                className={styles.menuLink}
+                onClick={() => setIsOptionsOpen(false)}
+                to="/submissions"
+              >
+                Submissions
+              </NavLink>
+              <NavLink
+                className={styles.menuLink}
+                onClick={() => setIsOptionsOpen(false)}
+                to="/review"
+              >
+                Review
+              </NavLink>
+            </div>
+          </div>
+        ) : null}
+      </div>
+
+      <div className={styles.metaRow}>
+        <div className={styles.summary}>
+          <span>{filteredFestivals.length} shown</span>
+          <span>{mappedCount} mapped</span>
+          <span>{stateCount} states</span>
+        </div>
         <span
           className={
             metadata?.dataState === "stale"
@@ -83,57 +208,30 @@ export function BrowseListRail({
         </span>
       </div>
 
-      <div className={styles.metaRow}>
-        <div className={styles.summary}>
-          <span>{filteredFestivals.length} shown</span>
-          <span>{mappedCount} mapped</span>
-          <span>{stateCount} states</span>
-        </div>
-        {hasActiveFilters ? (
-          <Button className={styles.resetButton} onClick={onClearFilters} variant="subtle">
-            Reset
-          </Button>
-        ) : null}
-      </div>
-
       {metadata?.lastModified ? (
         <p className={styles.metaText}>Updated {metadata.lastModified}</p>
       ) : null}
 
-      <div className={styles.filtersBlock}>
-        <FestivalFilters
-          filters={filters}
-          hasActiveFilters={hasActiveFilters}
-          isLoading={isLoading}
-          monthOptions={monthOptions}
-          onClearFilters={onClearFilters}
-          onIncludeDiscontinuedChange={onIncludeDiscontinuedChange}
-          onMonthChange={onMonthChange}
-          onSearchChange={onSearchChange}
-          onSortChange={onSortChange}
-          onStateCodeChange={onStateCodeChange}
-          onStatusChange={onStatusChange}
-          stateOptions={stateOptions}
-          surface="plain"
-          totalCount={festivals.length}
-          visibleCount={filteredFestivals.length}
+      <div className={styles.searchBlock}>
+        <Input
+          aria-label="Search festivals"
+          onChange={(event) => onSearchChange(event.target.value)}
+          placeholder="Search"
+          type="search"
+          value={filters.search}
         />
       </div>
 
-      <SurfaceSection
-        action={<span className={styles.sectionMeta}>{filteredFestivals.length} shown</span>}
-        bodyClassName={styles.resultsBody}
-        separated
-        title="Festivals"
-      >
+      <div className={styles.listSection}>
         <FestivalList
           festivals={filteredFestivals}
+          groupedByStatus
           isLoading={isLoading}
           onSelectFestival={onOpenFestival}
           selectedFestivalId={selectedFestivalId}
           surface="plain"
         />
-      </SurfaceSection>
+      </div>
     </RailSurface>
   );
 }

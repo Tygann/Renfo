@@ -5,7 +5,6 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { BrowseDetailRail } from "@/features/browse-shell/BrowseDetailRail";
 import { BrowseListRail } from "@/features/browse-shell/BrowseListRail";
 import { BrowseMapCanvas } from "@/features/browse-shell/BrowseMapCanvas";
-import { BrowseUtilityDock } from "@/features/browse-shell/BrowseUtilityDock";
 import type {
   FestivalBrowseFilters,
   FestivalFacetOption,
@@ -79,10 +78,6 @@ export function BrowseShell({
           onOpenFestival={onOpenFestival}
           selectedFestivalId={selectedFestival?.id ?? null}
         />
-      </div>
-
-      <div className={styles.utilityDock}>
-        <BrowseUtilityDock />
       </div>
 
       <aside className={styles.listRail}>

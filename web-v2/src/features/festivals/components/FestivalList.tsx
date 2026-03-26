@@ -4,7 +4,7 @@ import { Panel } from "@/components/ui/Panel";
 import { SectionHeader } from "@/components/ui/SectionHeader";
 import { Skeleton, SkeletonCard, SkeletonText } from "@/components/ui/Skeleton";
 import { FestivalCard } from "@/features/festivals/components/FestivalCard";
-import type { Festival } from "@/features/festivals/types/festival";
+import type { Festival, FestivalStatus } from "@/features/festivals/types/festival";
 import styles from "@/features/festivals/components/FestivalList.module.css";
 
 interface FestivalListProps {
@@ -13,7 +13,24 @@ interface FestivalListProps {
   selectedFestivalId: string | null;
   onSelectFestival: (festival: Festival) => void;
   surface?: "panel" | "plain";
+  groupedByStatus?: boolean;
 }
+
+const STATUS_GROUP_ORDER: FestivalStatus[] = [
+  "active",
+  "upcoming",
+  "inactive",
+  "discontinued",
+  "unknown",
+];
+
+const STATUS_GROUP_LABELS: Record<FestivalStatus, string> = {
+  active: "Active",
+  upcoming: "Upcoming",
+  inactive: "Inactive",
+  discontinued: "Retired",
+  unknown: "Other",
+};
 
 export function FestivalList({
   festivals,
@@ -21,6 +38,7 @@ export function FestivalList({
   selectedFestivalId,
   onSelectFestival,
   surface = "panel",
+  groupedByStatus = false,
 }: FestivalListProps) {
   const listContent =
     festivals.length === 0 ? (
@@ -29,6 +47,30 @@ export function FestivalList({
         title="No festivals match these filters"
         variant="inline"
       />
+    ) : surface === "plain" && groupedByStatus ? (
+      <div className={styles.groups}>
+        {STATUS_GROUP_ORDER.map((status) => ({
+          festivals: festivals.filter((festival) => festival.status === status),
+          label: STATUS_GROUP_LABELS[status],
+          status,
+        }))
+          .filter((group) => group.festivals.length > 0)
+          .map((group) => (
+            <section className={styles.group} key={group.status}>
+              <p className={styles.groupTitle}>{group.label}</p>
+              <div className={`${styles.list} ${styles.groupList}`}>
+                {group.festivals.map((festival) => (
+                  <FestivalCard
+                    festival={festival}
+                    isSelected={festival.id === selectedFestivalId}
+                    key={festival.id}
+                    onSelectFestival={onSelectFestival}
+                  />
+                ))}
+              </div>
+            </section>
+          ))}
+      </div>
     ) : (
       <div className={surface === "plain" ? `${styles.list} ${styles.listPlain}` : styles.list}>
         {festivals.map((festival) => (

@@ -44,6 +44,10 @@
   gap: 0.85rem;
 }
 
+.controlsCompact {
+  gap: 0.75rem;
+}
+
 .field {
   display: grid;
   gap: 0.5rem;
@@ -61,6 +65,10 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.75rem;
+}
+
+.selectRowCompact {
+  gap: 0.65rem;
 }
 
 .toggleCard {

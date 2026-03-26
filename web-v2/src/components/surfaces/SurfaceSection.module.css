@@ -5,7 +5,7 @@
 }
 
 .separated {
-  padding-top: 0.15rem;
+  padding-top: 0.35rem;
 }
 
 .header {
@@ -13,7 +13,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  margin: 0 0.125rem;
+  margin: 0 0.125rem 0 0.7rem;
 }
 
 .copy {
@@ -24,9 +24,9 @@
 
 .title {
   margin: 0;
-  color: var(--color-text-strong);
+  color: var(--color-text-muted);
   font-size: 0.82rem;
-  font-weight: 700;
+  font-weight: 650;
   line-height: 1.2;
   letter-spacing: 0.01em;
 }

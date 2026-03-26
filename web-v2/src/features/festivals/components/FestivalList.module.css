@@ -30,6 +30,39 @@
   scrollbar-gutter: stable;
 }
 
+.groups {
+  display: grid;
+  gap: 0.7rem;
+  min-height: 0;
+  height: 100%;
+  overflow: auto;
+  padding-right: 0.35rem;
+  margin-right: -0.1rem;
+  scrollbar-gutter: stable;
+}
+
+.group {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.groupTitle {
+  margin: 0;
+  padding: 0 0.75rem 0 1rem;
+  color: var(--color-text-muted);
+  font-size: 0.82rem;
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+.groupList {
+  max-height: none;
+  height: auto;
+  overflow: hidden;
+  padding-right: 0;
+  margin-right: 0;
+}
+
 .listPlain {
   max-height: none;
   height: 100%;
@@ -39,7 +72,16 @@
   width: 0.5rem;
 }
 
+.groups::-webkit-scrollbar {
+  width: 0.5rem;
+}
+
 .list::-webkit-scrollbar-thumb {
+  background: rgba(102, 117, 140, 0.18);
+  border-radius: var(--radius-pill);
+}
+
+.groups::-webkit-scrollbar-thumb {
   background: rgba(102, 117, 140, 0.18);
   border-radius: var(--radius-pill);
 }

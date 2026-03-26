@@ -43,14 +43,6 @@
   pointer-events: auto;
 }
 
-.utilityDock {
-  position: fixed;
-  top: var(--browse-shell-offset);
-  right: var(--browse-shell-offset);
-  z-index: 22;
-  pointer-events: auto;
-}
-
 .overlaySlot {
   position: fixed;
   inset: 0;
@@ -99,7 +91,6 @@
   .mapLayer,
   .listRail,
   .detailRail,
-  .utilityDock,
   .overlaySlot {
     position: static;
     inset: auto;
@@ -117,9 +108,5 @@
 
   .detailRail {
     order: 3;
-  }
-
-  .utilityDock {
-    display: none;
   }
 }

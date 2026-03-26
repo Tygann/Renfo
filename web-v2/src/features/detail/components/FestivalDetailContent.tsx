@@ -1,5 +1,14 @@
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+
+import {
+  CloseIcon,
+  GlobeIcon,
+  MailIcon,
+  MoreHorizontalIcon,
+  NavigationIcon,
+  PhoneIcon,
+} from "@/components/icons/AppIcons";
 import { Button } from "@/components/ui/Button";
-import { ActionStrip, type ActionStripItem } from "@/components/surfaces/ActionStrip";
 import { LinkRowList } from "@/components/surfaces/LinkRowList";
 import { MetaGrid, type MetaGridItem } from "@/components/surfaces/MetaGrid";
 import { SurfaceSection } from "@/components/surfaces/SurfaceSection";
@@ -13,6 +22,10 @@ import {
   getFestivalResourceLinks,
   getFestivalSocialLinks,
 } from "@/features/festivals/lib/festivalFormatting";
+import {
+  buildFestivalRoutePath,
+  getFestivalRouteKey,
+} from "@/features/festivals/lib/festivalRouting";
 import type { Festival } from "@/features/festivals/types/festival";
 import styles from "@/features/detail/components/FestivalDetailContent.module.css";
 
@@ -23,12 +36,32 @@ interface FestivalDetailContentProps {
   onResetFilters: () => void;
 }
 
+interface DetailAction {
+  href: string;
+  icon: ReactNode;
+  label: string;
+}
+
+function buildCallHref(phone: string) {
+  const normalized = phone.trim();
+  if (!normalized) return null;
+  return normalized.startsWith("tel:") ? normalized : `tel:${normalized}`;
+}
+
+function buildEmailHref(email: string) {
+  const normalized = email.trim();
+  if (!normalized) return null;
+  return normalized.startsWith("mailto:") ? normalized : `mailto:${normalized}`;
+}
+
 export function FestivalDetailContent({
   festival,
   isOutsideFilters,
   onClose,
   onResetFilters,
 }: FestivalDetailContentProps) {
+  const [isOptionsOpen, setIsOptionsOpen] = useState(false);
+  const optionsRef = useRef<HTMLDivElement | null>(null);
   const directionsHref = buildFestivalDirectionsHref(festival);
   const resourceLinks = getFestivalResourceLinks(festival);
   const socialLinks = getFestivalSocialLinks(festival);
@@ -39,22 +72,83 @@ export function FestivalDetailContent({
     festival.address,
     [festival.city, festival.stateCode, festival.zip].filter(Boolean).join(", "),
   ].filter(Boolean);
+  const shareUrl = useMemo(() => {
+    const pathname = buildFestivalRoutePath(getFestivalRouteKey(festival));
 
-  const actionItems: ActionStripItem[] = [];
+    if (typeof window === "undefined") {
+      return pathname;
+    }
 
-  if (festival.website) {
-    actionItems.push({
-      label: "Visit official site",
-      href: festival.website,
-      tone: "primary",
+    return new URL(pathname, window.location.origin).toString();
+  }, [festival]);
+
+  useEffect(() => {
+    if (!isOptionsOpen) {
+      return;
+    }
+
+    function handlePointerDown(event: MouseEvent) {
+      if (
+        optionsRef.current &&
+        event.target instanceof Node &&
+        !optionsRef.current.contains(event.target)
+      ) {
+        setIsOptionsOpen(false);
+      }
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setIsOptionsOpen(false);
+      }
+    }
+
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isOptionsOpen]);
+
+  const detailActions: DetailAction[] = [];
+
+  if (directionsHref) {
+    detailActions.push({
+      href: directionsHref,
+      icon: <NavigationIcon className={styles.detailActionSvg} />,
+      label: "Directions",
     });
   }
 
-  if (directionsHref) {
-    actionItems.push({
-      label: "Get directions",
-      href: directionsHref,
-      tone: "secondary",
+  if (festival.phone) {
+    const callHref = buildCallHref(festival.phone);
+    if (callHref) {
+      detailActions.push({
+        href: callHref,
+        icon: <PhoneIcon className={styles.detailActionSvg} />,
+        label: "Call",
+      });
+    }
+  }
+
+  if (festival.email) {
+    const emailHref = buildEmailHref(festival.email);
+    if (emailHref) {
+      detailActions.push({
+        href: emailHref,
+        icon: <MailIcon className={styles.detailActionSvg} />,
+        label: "Email",
+      });
+    }
+  }
+
+  if (festival.website) {
+    detailActions.push({
+      href: festival.website,
+      icon: <GlobeIcon className={styles.detailActionSvg} />,
+      label: "Website",
     });
   }
 
@@ -91,9 +185,65 @@ export function FestivalDetailContent({
   return (
     <div className={styles.stack}>
       <div className={styles.topRow}>
-        <Button className={styles.closeButton} onClick={onClose} variant="subtle">
-          Close
-        </Button>
+        <div className={styles.headerActions}>
+          <button
+            aria-expanded={isOptionsOpen}
+            aria-haspopup="dialog"
+            aria-label="Open festival actions"
+            className={styles.toolbarButton}
+            onClick={() => setIsOptionsOpen((open) => !open)}
+            type="button"
+          >
+            <MoreHorizontalIcon className={styles.toolbarIcon} />
+          </button>
+          <button
+            aria-label="Close festival details"
+            className={styles.toolbarButton}
+            onClick={onClose}
+            type="button"
+          >
+            <CloseIcon className={styles.toolbarIcon} />
+          </button>
+        </div>
+
+        {isOptionsOpen ? (
+          <div className={styles.optionsMenu} ref={optionsRef}>
+            <button
+              className={styles.optionsRow}
+              onClick={() => {
+                if (navigator.clipboard?.writeText) {
+                  void navigator.clipboard.writeText(shareUrl);
+                }
+                setIsOptionsOpen(false);
+              }}
+              type="button"
+            >
+              Copy link
+            </button>
+            {festival.website ? (
+              <a
+                className={styles.optionsRow}
+                href={festival.website}
+                rel="noreferrer"
+                target="_blank"
+              >
+                Official site
+              </a>
+            ) : null}
+            {isOutsideFilters ? (
+              <button
+                className={styles.optionsRow}
+                onClick={() => {
+                  onResetFilters();
+                  setIsOptionsOpen(false);
+                }}
+                type="button"
+              >
+                Reset filters
+              </button>
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
       <div className={styles.hero}>
@@ -116,7 +266,22 @@ export function FestivalDetailContent({
         </div>
       </div>
 
-      <ActionStrip actions={actionItems} />
+      {detailActions.length > 0 ? (
+        <div className={styles.detailActions}>
+          {detailActions.map((action) => (
+            <a
+              className={styles.detailAction}
+              href={action.href}
+              key={`${action.label}-${action.href}`}
+              rel={action.href.startsWith("http") ? "noreferrer" : undefined}
+              target={action.href.startsWith("http") ? "_blank" : undefined}
+            >
+              <span className={styles.detailActionIcon}>{action.icon}</span>
+              <span className={styles.detailActionLabel}>{action.label}</span>
+            </a>
+          ))}
+        </div>
+      ) : null}
 
       <MetaGrid className={styles.metaStrip} items={metaItems} />
 

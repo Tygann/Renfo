@@ -126,6 +126,64 @@
   color: var(--color-text-strong);
 }
 
+.mapControls {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  display: grid;
+  overflow: hidden;
+  border: 1px solid var(--surface-border-strong);
+  border-radius: 1.15rem;
+  background: var(--surface-fill-floating);
+  backdrop-filter: blur(var(--material-blur-lg)) saturate(var(--material-saturate));
+  -webkit-backdrop-filter: blur(var(--material-blur-lg))
+    saturate(var(--material-saturate));
+  box-shadow:
+    inset 0 1px 0 var(--color-surface-highlight),
+    inset 0 -1px 0 var(--color-material-highlight-soft),
+    var(--shadow-sm);
+  z-index: 3;
+}
+
+.mapControlButton {
+  width: 2.75rem;
+  height: 2.75rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  color: color-mix(in srgb, var(--color-text) 78%, transparent);
+  transition:
+    color var(--duration-fast) var(--easing-standard),
+    background-color var(--duration-fast) var(--easing-standard),
+    transform var(--duration-fast) var(--easing-standard);
+}
+
+.mapControlButton + .mapControlButton {
+  border-top: 1px solid color-mix(in srgb, var(--surface-border-subtle) 88%, transparent);
+}
+
+.mapControlButton:hover,
+.mapControlButton:focus-visible {
+  outline: none;
+  color: var(--color-text-strong);
+  background: color-mix(in srgb, var(--color-material-highlight-soft) 92%, transparent);
+}
+
+.mapControlButton:active {
+  transform: translateY(0.5px);
+}
+
+.mapControlButtonActive {
+  color: var(--color-accent-strong);
+}
+
+.mapControlIcon {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
 .overlay {
   position: absolute;
   left: calc(var(--space-lg) - 0.125rem);
@@ -166,6 +224,11 @@
 }
 
 @media (max-width: 720px) {
+  .mapControls {
+    top: 0.875rem;
+    right: 0.875rem;
+  }
+
   .overlay {
     left: var(--space-md);
     right: var(--space-md);

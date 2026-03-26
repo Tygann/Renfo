@@ -56,7 +56,9 @@ declare global {
 
     interface MapConstructorOptions {
       isRotationEnabled?: boolean;
+      showsCompass?: boolean;
       showsMapTypeControl?: boolean;
+      showsUserLocationControl?: boolean;
       showsZoomControl?: boolean;
     }
 
@@ -70,10 +72,20 @@ declare global {
         Dark: MapColorScheme;
         Light: MapColorScheme;
       };
+      static MapTypes?: {
+        Hybrid: string;
+        Satellite: string;
+        Standard: string;
+      };
       colorScheme?: MapColorScheme;
       element: HTMLElement;
+      mapType?: string;
       region: CoordinateRegion;
+      showsCompass: boolean;
+      showsUserLocation: boolean;
+      showsUserLocationControl: boolean;
       showsZoomControl: boolean;
+      tracksUserLocation: boolean;
       addAnnotation(annotation: MarkerAnnotation): void;
       addEventListener(
         type: "select",

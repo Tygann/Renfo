@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { appEnv } from "@/app/config/env";
+import { MapIcon, NavigationIcon } from "@/components/icons/AppIcons";
 import { Skeleton } from "@/components/ui/Skeleton";
 import type { Festival } from "@/features/festivals/types/festival";
 import styles from "@/features/map/components/FestivalMap.module.css";
@@ -21,6 +22,7 @@ interface FestivalMapProps {
 }
 
 type MapStatus = "error" | "loading" | "missing-token" | "ready";
+type MapStyleMode = "hybrid" | "standard";
 
 function createRegion(
   center: { latitude: number; longitude: number },
@@ -73,6 +75,8 @@ export function FestivalMap({
       ? null
       : "Configure VITE_APPLE_MAPKIT_TOKEN to enable the Apple map.",
   );
+  const [mapStyleMode, setMapStyleMode] = useState<MapStyleMode>("standard");
+  const [isTrackingUserLocation, setIsTrackingUserLocation] = useState(false);
 
   useEffect(() => {
     onSelectFestivalRef.current = onSelectFestival;
@@ -99,10 +103,13 @@ export function FestivalMap({
 
         const map = new mapkit.Map(mapHostRef.current, {
           isRotationEnabled: false,
+          showsCompass: layout !== "canvas",
           showsMapTypeControl: false,
+          showsUserLocationControl: false,
           showsZoomControl: true,
         });
         syncMapColorScheme(map);
+        map.mapType = window.mapkit?.Map?.MapTypes?.Standard ?? "standard";
 
         handleSelect = (event) => {
           if (
@@ -161,7 +168,44 @@ export function FestivalMap({
       annotationsRef.current = [];
       festivalsByAnnotation.clear();
     };
-  }, [appleMapKitToken]);
+  }, [appleMapKitToken, layout]);
+
+  function handleToggleMapStyle() {
+    const map = mapRef.current;
+
+    if (!map) {
+      return;
+    }
+
+    const nextStyle = mapStyleMode === "hybrid" ? "standard" : "hybrid";
+    const mapTypes = window.mapkit?.Map?.MapTypes;
+
+    try {
+      map.mapType =
+        nextStyle === "hybrid"
+          ? (mapTypes?.Hybrid ?? "hybrid")
+          : (mapTypes?.Standard ?? "standard");
+      setMapStyleMode(nextStyle);
+    } catch {
+      // Map type support is optional across MapKit environments.
+    }
+  }
+
+  function handleToggleUserLocation() {
+    const map = mapRef.current;
+
+    if (!map) {
+      return;
+    }
+
+    try {
+      map.showsUserLocation = true;
+      map.tracksUserLocation = !map.tracksUserLocation;
+      setIsTrackingUserLocation(Boolean(map.tracksUserLocation));
+    } catch {
+      setIsTrackingUserLocation(false);
+    }
+  }
 
   useEffect(() => {
     const map = mapRef.current;
@@ -309,6 +353,35 @@ export function FestivalMap({
             <strong>{statusTitle}</strong>
             <span>{statusMessage}</span>
           </div>
+        </div>
+      ) : null}
+      {layout === "canvas" && mapStatus === "ready" ? (
+        <div className={styles.mapControls}>
+          <button
+            aria-label={
+              mapStyleMode === "hybrid"
+                ? "Switch to standard map style"
+                : "Switch to hybrid map style"
+            }
+            className={styles.mapControlButton}
+            onClick={handleToggleMapStyle}
+            type="button"
+          >
+            <MapIcon className={styles.mapControlIcon} />
+          </button>
+          <button
+            aria-label="Toggle user location tracking"
+            aria-pressed={isTrackingUserLocation}
+            className={
+              isTrackingUserLocation
+                ? `${styles.mapControlButton} ${styles.mapControlButtonActive}`
+                : styles.mapControlButton
+            }
+            onClick={handleToggleUserLocation}
+            type="button"
+          >
+            <NavigationIcon className={styles.mapControlIcon} />
+          </button>
         </div>
       ) : null}
       <div className={styles.overlay}>

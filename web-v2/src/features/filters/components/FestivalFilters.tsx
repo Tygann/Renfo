@@ -39,6 +39,8 @@ interface FestivalFiltersProps {
   onIncludeDiscontinuedChange: (value: boolean) => void;
   onClearFilters: () => void;
   surface?: "panel" | "plain";
+  hideSearch?: boolean;
+  compact?: boolean;
 }
 
 export function FestivalFilters({
@@ -57,18 +59,28 @@ export function FestivalFilters({
   onIncludeDiscontinuedChange,
   onClearFilters,
   surface = "panel",
+  hideSearch = false,
+  compact = false,
 }: FestivalFiltersProps) {
+  const controlsClassName = compact
+    ? `${styles.controls} ${styles.controlsCompact}`
+    : styles.controls;
+  const selectRowClassName = compact
+    ? `${styles.selectRow} ${styles.selectRowCompact}`
+    : styles.selectRow;
   const controls = (
-    <div className={styles.controls}>
-      <label className={styles.field}>
-        <span className={styles.label}>Search</span>
-        <Input
-          onChange={(event) => onSearchChange(event.target.value)}
-          placeholder="Festival, city, state, or keyword"
-          type="search"
-          value={filters.search}
-        />
-      </label>
+    <div className={controlsClassName}>
+      {!hideSearch ? (
+        <label className={styles.field}>
+          <span className={styles.label}>Search</span>
+          <Input
+            onChange={(event) => onSearchChange(event.target.value)}
+            placeholder="Festival, city, state, or keyword"
+            type="search"
+            value={filters.search}
+          />
+        </label>
+      ) : null}
 
       <div className={styles.field}>
         <span className={styles.label}>Status</span>
@@ -80,7 +92,7 @@ export function FestivalFilters({
         />
       </div>
 
-      <div className={styles.selectRow}>
+      <div className={selectRowClassName}>
         <label className={styles.field}>
           <span className={styles.label}>State</span>
           <Select
@@ -112,7 +124,7 @@ export function FestivalFilters({
         </label>
       </div>
 
-      <div className={styles.selectRow}>
+      <div className={selectRowClassName}>
         <label className={styles.field}>
           <span className={styles.label}>Sort</span>
           <Select
@@ -152,11 +164,13 @@ export function FestivalFilters({
 
   if (isLoading) {
     const loadingContent = (
-      <div className={styles.controls} aria-hidden="true">
-        <div className={styles.field}>
-          <Skeleton height="0.8rem" width="3rem" />
-          <Skeleton height="3rem" radius="var(--radius-md)" />
-        </div>
+      <div className={controlsClassName} aria-hidden="true">
+        {!hideSearch ? (
+          <div className={styles.field}>
+            <Skeleton height="0.8rem" width="3rem" />
+            <Skeleton height="3rem" radius="var(--radius-md)" />
+          </div>
+        ) : null}
 
         <div className={styles.field}>
           <Skeleton height="0.8rem" width="3.5rem" />
@@ -167,7 +181,7 @@ export function FestivalFilters({
           </div>
         </div>
 
-        <div className={styles.selectRow}>
+        <div className={selectRowClassName}>
           <div className={styles.field}>
             <Skeleton height="0.8rem" width="2.75rem" />
             <Skeleton height="3rem" radius="var(--radius-md)" />
@@ -178,7 +192,7 @@ export function FestivalFilters({
           </div>
         </div>
 
-        <div className={styles.selectRow}>
+        <div className={selectRowClassName}>
           <div className={styles.field}>
             <Skeleton height="0.8rem" width="2.5rem" />
             <Skeleton height="3rem" radius="var(--radius-md)" />
