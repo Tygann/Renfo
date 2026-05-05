@@ -103,6 +103,19 @@ struct Festival: Codable, Identifiable, Hashable {
 
         return .inactive
     }
+  
+    var festivalStatusText: String {
+        switch festivalStatus {
+        case .active:
+            return "Active"
+        case .upcoming:
+            return "\(daysUntilStart) \(daysUntilStart == 1 ? "day" : "days")"
+        case .inactive:
+            return "Inactive"
+        case .discontinued:
+            return "Discontinued"
+        }
+    }
 
     var daysUntilStart: Int {
         guard festivalStatus == .upcoming, let start = dateBeginDate else { return 0 }

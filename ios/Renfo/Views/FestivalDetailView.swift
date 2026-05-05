@@ -66,6 +66,52 @@ struct FestivalDetailView: View {
         return "none"
     }
 
+    private struct MetaItem: Identifiable {
+        let id: String
+        let title: String
+        let value: String
+        let valueColor: Color
+    }
+
+    private var metaItems: [MetaItem] {
+        var items: [MetaItem] = []
+
+        if festival.dateBegin != nil {
+            items.append(
+                MetaItem(
+                    id: "status",
+                    title: "STATUS",
+                    value: festival.festivalStatusText,
+                    valueColor: festival.festivalStatus == .active ? .green : .primary
+                )
+            )
+        }
+
+        if let attendance = festival.attendance {
+            items.append(
+                MetaItem(
+                    id: "attendance",
+                    title: "ATTENDANCE",
+                    value: "\(attendance.formatted(.number.grouping(.automatic)))+",
+                    valueColor: .primary
+                )
+            )
+        }
+
+        if let establishedYear = festival.established {
+            items.append(
+                MetaItem(
+                    id: "established",
+                    title: "ESTABLISHED",
+                    value: String(establishedYear),
+                    valueColor: .primary
+                )
+            )
+        }
+
+        return items
+    }
+  
     var body: some View {
         List {
             // Header Spacer
@@ -324,7 +370,7 @@ struct FestivalDetailView: View {
                 Text("No announcements available at this time.")
             }
         }
-    
+
   // MARK: - Meta Section
   @ViewBuilder
   private var metaSection: some View {
@@ -333,71 +379,93 @@ struct FestivalDetailView: View {
 //        Divider()
 //          .overlay(Color.secondary)
         
-        ScrollView(.horizontal, showsIndicators: false) {
+//        ScrollView(.horizontal, showsIndicators: false) {
           HStack(spacing: 0) {
-            // Status
-            if festival.dateBegin != nil {
+            ForEach(Array(metaItems.enumerated()), id: \.element.id) { index, item in
               VStack(alignment: .center, spacing: 4) {
-                Text("STATUS")
+                Text(item.title)
                   .font(.caption)
                   .bold()
                   .foregroundStyle(.secondary)
                 
-                FestivalStatusLabel(festival: Festival.sample)
-//                  .font(.title3.bold())
+                Text(item.value)
                   .fontWeight(.bold)
                   .fontDesign(.rounded)
-                  .foregroundStyle(festival.festivalStatus == .active ? .green : .primary)
-//                  .foregroundStyle(festival.festivalStatus == "active" ? .green : .primary)
+                  .foregroundStyle(item.valueColor)
               }
-              
-              Divider()
-                .overlay(Color.secondary)
-                .frame(height: 34)
-                .padding(.horizontal, 12)
-              
+
+              if index < metaItems.count - 1 {
+                Divider()
+                  .overlay(Color.secondary)
+                  .frame(height: 34)
+                  .padding(.horizontal, 12)
+              }
             }
             
-            // Attendance
-            if let attendance = festival.attendance {
-              VStack(alignment: .center, spacing: 4) {
-                Text("ATTENDANCE")
-                  .font(.caption)
-                  .bold()
-                  .foregroundStyle(.secondary)
-                
-                Text("\(attendance)+")
-//                  .font(.title3.bold())
-                  .fontWeight(.bold)
-                  .fontDesign(.rounded)
-                  .foregroundStyle(.primary)
-              }
-              
-              
-              Divider()
-                .overlay(Color.secondary)
-                .frame(height: 34)
-                .padding(.horizontal, 12)
-            }
-            
-            // Established
-            if let establishedYear = festival.established {
-              VStack(alignment: .center, spacing: 4) {
-                Text("ESTABLISHED")
-                  .font(.caption)
-                  .bold()
-                  .foregroundStyle(.secondary)
-                
-                Text(String(establishedYear))
-//                  .font(.title3.bold())
-                  .fontWeight(.bold)
-                  .fontDesign(.rounded)
-                  .foregroundStyle(.primary)
-              }
-            }
+//            // Status
+//            if festival.dateBegin != nil {
+//              VStack(alignment: .center, spacing: 4) {
+//                Text("STATUS")
+//                  .font(.caption)
+//                  .bold()
+//                  .foregroundStyle(.secondary)
+//                
+//                FestivalStatusLabel(festival: festival)
+////                  .font(.title3.bold())
+//                  .fontWeight(.bold)
+//                  .fontDesign(.rounded)
+//                  .foregroundStyle(festival.festivalStatus == .active ? .green : .primary)
+////                  .foregroundStyle(festival.festivalStatus == "active" ? .green : .primary)
+//              }
+//              
+//              Divider()
+//                .overlay(Color.secondary)
+//                .frame(height: 34)
+//                .padding(.horizontal, 12)
+//              
+//            }
+//            
+//            // Attendance
+//            if let attendance = festival.attendance {
+//              VStack(alignment: .center, spacing: 4) {
+//                Text("ATTENDANCE")
+//                  .font(.caption)
+//                  .bold()
+//                  .foregroundStyle(.secondary)
+//                
+//                Text("\(attendance)+")
+////                  .font(.title3.bold())
+//                  .fontWeight(.bold)
+//                  .fontDesign(.rounded)
+//                  .foregroundStyle(.primary)
+//              }
+//              
+//              
+//              Divider()
+//                .overlay(Color.secondary)
+//                .frame(height: 34)
+//                .padding(.horizontal, 12)
+//            }
+//            
+//            // Established
+//            if let establishedYear = festival.established {
+//              VStack(alignment: .center, spacing: 4) {
+//                Text("ESTABLISHED")
+//                  .font(.caption)
+//                  .bold()
+//                  .foregroundStyle(.secondary)
+//                
+//                Text(String(establishedYear))
+////                  .font(.title3.bold())
+//                  .fontWeight(.bold)
+//                  .fontDesign(.rounded)
+//                  .foregroundStyle(.primary)
+//              }
+//            }
           }
+          .frame(maxWidth: .infinity)
           .padding(.horizontal, 20)
-        }
+//        }
 //        Divider()
 //          .overlay(Color.secondary)
       }
@@ -728,13 +796,13 @@ struct FestivalDetailView: View {
         .onTapGesture {
             showPopover = true
         }
-        .popover(isPresented: $showPopover, arrowEdge: .bottom) {
-          Text("Contributor: ")
-//          Text("Contributor: \(festival.modifiedBy)")
-            .presentationCompactAdaptation(.popover)
-//            .presentationBackground(.ultraThinMaterial)
-            .padding(.horizontal)
-        }
+//        .popover(isPresented: $showPopover, arrowEdge: .bottom) {
+//          Text("Contributor: ")
+////          Text("Contributor: \(festival.modifiedBy)")
+//            .presentationCompactAdaptation(.popover)
+////            .presentationBackground(.ultraThinMaterial)
+//            .padding(.horizontal)
+//        }
     }
     
   // MARK: - Options Menu
@@ -742,11 +810,11 @@ struct FestivalDetailView: View {
     Menu {
       Section {
         // Share
-        Button(action: {
-          // TODO:
-        }) {
-          Label("Share", systemImage: "square.and.arrow.up")
-        }
+//        Button(action: {
+//          // TODO:
+//        }) {
+//          Label("Share", systemImage: "square.and.arrow.up")
+//        }
         
         // Favorite
         Button(action: {
@@ -762,11 +830,11 @@ struct FestivalDetailView: View {
         
         
         // Open in Apple Maps
-        Button(action: {
-          // TODO:
-        }) {
-          Label("Open in Apple Maps", systemImage: "mappin.and.ellipse")
-        }
+//        Button(action: {
+//          // TODO:
+//        }) {
+//          Label("Open in Apple Maps", systemImage: "mappin.and.ellipse")
+//        }
         
         // Festival Card
         Button(action: {
@@ -777,9 +845,9 @@ struct FestivalDetailView: View {
         }
         
         
-        //        }
-        //          
-        //          Section {
+//        }
+//
+//          Section {
         
         // Edit Festival
         Button(action: {
