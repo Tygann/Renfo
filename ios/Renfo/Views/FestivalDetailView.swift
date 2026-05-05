@@ -798,6 +798,7 @@ struct FestivalDetailView: View {
         }
 //        .popover(isPresented: $showPopover, arrowEdge: .bottom) {
 //          Text("Contributor: ")
+//            // TODO: Add last modified variable to festival struct
 ////          Text("Contributor: \(festival.modifiedBy)")
 //            .presentationCompactAdaptation(.popover)
 ////            .presentationBackground(.ultraThinMaterial)
