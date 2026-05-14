@@ -37,7 +37,9 @@ export function SegmentedControl<T extends string>({
         return (
           <button
             aria-pressed={isActive}
-            className={isActive ? `${styles.option} ${styles.optionActive}` : styles.option}
+            className={
+              isActive ? `${styles.option} ${styles.optionActive}` : styles.option
+            }
             key={option.value}
             onClick={() => onChange(option.value)}
             type="button"

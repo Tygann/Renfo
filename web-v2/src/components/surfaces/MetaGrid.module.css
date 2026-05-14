@@ -4,7 +4,8 @@
   align-items: stretch;
   margin: 0;
   border-top: 1px solid color-mix(in srgb, var(--surface-border-subtle) 88%, transparent);
-  border-bottom: 1px solid color-mix(in srgb, var(--surface-border-subtle) 88%, transparent);
+  border-bottom: 1px solid
+    color-mix(in srgb, var(--surface-border-subtle) 88%, transparent);
   background: transparent;
 }
 

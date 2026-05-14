@@ -72,7 +72,11 @@ export function FestivalList({
           ))}
       </div>
     ) : (
-      <div className={surface === "plain" ? `${styles.list} ${styles.listPlain}` : styles.list}>
+      <div
+        className={
+          surface === "plain" ? `${styles.list} ${styles.listPlain}` : styles.list
+        }
+      >
         {festivals.map((festival) => (
           <FestivalCard
             festival={festival}
@@ -86,7 +90,12 @@ export function FestivalList({
 
   if (isLoading) {
     const loadingList = (
-      <div className={surface === "plain" ? `${styles.list} ${styles.listPlain}` : styles.list} aria-hidden="true">
+      <div
+        className={
+          surface === "plain" ? `${styles.list} ${styles.listPlain}` : styles.list
+        }
+        aria-hidden="true"
+      >
         {Array.from({ length: 5 }, (_, index) => (
           <SkeletonCard key={`festival-card-skeleton-${index + 1}`} />
         ))}

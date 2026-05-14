@@ -42,7 +42,8 @@
   outline: none;
   color: var(--color-text-strong);
   box-shadow:
-    inset 0 0 0 999px color-mix(in srgb, var(--color-material-highlight-soft) 92%, transparent),
+    inset 0 0 0 999px
+      color-mix(in srgb, var(--color-material-highlight-soft) 92%, transparent),
     var(--shadow-xs);
 }
 
@@ -183,7 +184,8 @@
 .detailAction:focus-visible {
   outline: none;
   box-shadow:
-    inset 0 0 0 999px color-mix(in srgb, var(--color-material-highlight-soft) 92%, transparent),
+    inset 0 0 0 999px
+      color-mix(in srgb, var(--color-material-highlight-soft) 92%, transparent),
     var(--shadow-focus);
 }
 

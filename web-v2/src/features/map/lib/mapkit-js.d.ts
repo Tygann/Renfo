@@ -46,10 +46,7 @@ declare global {
     }
 
     class MarkerAnnotation extends Annotation {
-      constructor(
-        coordinate: Coordinate,
-        options?: MarkerAnnotationConstructorOptions,
-      );
+      constructor(coordinate: Coordinate, options?: MarkerAnnotationConstructorOptions);
       color: string;
       glyphText: string;
     }
@@ -87,10 +84,7 @@ declare global {
       showsZoomControl: boolean;
       tracksUserLocation: boolean;
       addAnnotation(annotation: MarkerAnnotation): void;
-      addEventListener(
-        type: "select",
-        listener: (event: AnnotationEvent) => void,
-      ): void;
+      addEventListener(type: "select", listener: (event: AnnotationEvent) => void): void;
       destroy(): void;
       removeAnnotation(annotation: MarkerAnnotation): void;
       removeEventListener(

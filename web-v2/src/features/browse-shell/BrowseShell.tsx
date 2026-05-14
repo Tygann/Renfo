@@ -10,10 +10,7 @@ import type {
   FestivalFacetOption,
   FestivalStatusFilter,
 } from "@/features/filters/lib/festivalBrowseFilters";
-import type {
-  Festival,
-  FestivalFeedMetadata,
-} from "@/features/festivals/types/festival";
+import type { Festival, FestivalFeedMetadata } from "@/features/festivals/types/festival";
 import styles from "@/features/browse-shell/BrowseShell.module.css";
 
 interface BrowseShellProps {

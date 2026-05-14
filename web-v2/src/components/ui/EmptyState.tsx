@@ -17,7 +17,9 @@ export function EmptyState({
   variant = "panel",
 }: EmptyStateProps) {
   const content = (
-    <div className={variant === "inline" ? `${styles.state} ${styles.inline}` : styles.state}>
+    <div
+      className={variant === "inline" ? `${styles.state} ${styles.inline}` : styles.state}
+    >
       <h2 className={styles.title}>{title}</h2>
       <p className={styles.description}>{description}</p>
       {action ? <div className={styles.action}>{action}</div> : null}

@@ -25,7 +25,11 @@ export function SectionHeader({
   ...props
 }: SectionHeaderProps) {
   const TitleTag = titleAs;
-  const nextClassName = [styles.header, size === "hero" ? styles.hero : styles.default, className]
+  const nextClassName = [
+    styles.header,
+    size === "hero" ? styles.hero : styles.default,
+    className,
+  ]
     .filter(Boolean)
     .join(" ");
 

@@ -35,12 +35,7 @@ export function FestivalCard({
     >
       <div className={styles.rowMain}>
         {festival.logoUrl ? (
-          <img
-            alt=""
-            aria-hidden="true"
-            className={styles.logo}
-            src={festival.logoUrl}
-          />
+          <img alt="" aria-hidden="true" className={styles.logo} src={festival.logoUrl} />
         ) : (
           <span aria-hidden="true" className={`${styles.logo} ${styles.logoFallback}`}>
             {initials}

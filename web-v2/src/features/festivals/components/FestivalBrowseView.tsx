@@ -1,10 +1,7 @@
 import { useDeferredValue, useMemo } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 
-import {
-  BrowseShell,
-  BrowseShellErrorState,
-} from "@/features/browse-shell/BrowseShell";
+import { BrowseShell, BrowseShellErrorState } from "@/features/browse-shell/BrowseShell";
 import {
   applyFestivalBrowseFilters,
   buildFestivalMonthOptions,
@@ -62,7 +59,7 @@ export function FestivalBrowseView() {
     Boolean(festivalSlugOrId) && !selectedFestival && !festivalsQuery.isLoading;
   const isOutsideFilters = Boolean(
     selectedFestival &&
-      !filteredFestivals.some((festival) => festival.id === selectedFestival.id),
+    !filteredFestivals.some((festival) => festival.id === selectedFestival.id),
   );
   const mapFestivals = useMemo(
     () => buildMapFestivals(filteredFestivals, selectedFestival),

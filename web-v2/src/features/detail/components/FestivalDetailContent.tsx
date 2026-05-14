@@ -334,7 +334,9 @@ export function FestivalDetailContent({
         </div>
       </SurfaceSection>
 
-      {lastUpdated ? <p className={styles.footerMeta}>Last updated: {lastUpdated}</p> : null}
+      {lastUpdated ? (
+        <p className={styles.footerMeta}>Last updated: {lastUpdated}</p>
+      ) : null}
     </div>
   );
 }

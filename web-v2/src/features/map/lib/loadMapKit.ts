@@ -63,9 +63,8 @@ function ensureMapKitScript(): Promise<void> {
   }
 
   if (!mapkitScriptPromise) {
-    const existingScript = document.querySelector<HTMLScriptElement>(
-      MAPKIT_SCRIPT_SELECTOR,
-    );
+    const existingScript =
+      document.querySelector<HTMLScriptElement>(MAPKIT_SCRIPT_SELECTOR);
 
     if (existingScript) {
       mapkitScriptPromise = waitForScript(existingScript);

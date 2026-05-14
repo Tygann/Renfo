@@ -3,10 +3,7 @@ import { Link, NavLink } from "react-router-dom";
 
 import brandMarkUrl from "@/assets/brand-mark.svg";
 import { appEnv } from "@/app/config/env";
-import {
-  MoreHorizontalIcon,
-  UserIcon,
-} from "@/components/icons/AppIcons";
+import { MoreHorizontalIcon, UserIcon } from "@/components/icons/AppIcons";
 import { Input } from "@/components/ui/Input";
 import { RailSurface } from "@/components/surfaces/RailSurface";
 import { FestivalFilters } from "@/features/filters/components/FestivalFilters";
@@ -16,10 +13,7 @@ import type {
   FestivalStatusFilter,
 } from "@/features/filters/lib/festivalBrowseFilters";
 import { FestivalList } from "@/features/festivals/components/FestivalList";
-import type {
-  Festival,
-  FestivalFeedMetadata,
-} from "@/features/festivals/types/festival";
+import type { Festival, FestivalFeedMetadata } from "@/features/festivals/types/festival";
 import styles from "@/features/browse-shell/BrowseListRail.module.css";
 
 interface BrowseListRailProps {
@@ -63,7 +57,9 @@ export function BrowseListRail({
 }: BrowseListRailProps) {
   const [isOptionsOpen, setIsOptionsOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
-  const mappedCount = filteredFestivals.filter((festival) => festival.hasCoordinates).length;
+  const mappedCount = filteredFestivals.filter(
+    (festival) => festival.hasCoordinates,
+  ).length;
   const stateCount = new Set(
     filteredFestivals.map((festival) => festival.stateCode).filter(Boolean),
   ).size;
@@ -102,7 +98,12 @@ export function BrowseListRail({
     <RailSurface className={styles.surface} padding="md">
       <div className={styles.header}>
         <Link className={styles.brandLink} to="/">
-          <img alt="" aria-hidden="true" className={styles.brandMark} src={brandMarkUrl} />
+          <img
+            alt=""
+            aria-hidden="true"
+            className={styles.brandMark}
+            src={brandMarkUrl}
+          />
           <div className={styles.brandCopy}>
             <span className={styles.brandName}>Renfo</span>
             <span className={styles.brandMeta}>{appEnv.appName}</span>
