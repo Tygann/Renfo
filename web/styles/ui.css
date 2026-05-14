@@ -896,6 +896,19 @@ body.list-collapsed #detailPanel {
   pointer-events: none;
 }
 
+.detailAction:disabled {
+  opacity: 0.54;
+  cursor: default;
+}
+
+.detailAction--checkIn {
+  color: color-mix(in srgb, #4ba9ff 88%, var(--text) 12%);
+}
+
+.detailAction--checkIn.is-earned {
+  color: color-mix(in srgb, #30d158 86%, var(--text) 14%);
+}
+
 .detailActionIcon {
   width: 21px;
   height: 21px;

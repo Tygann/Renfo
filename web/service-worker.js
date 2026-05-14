@@ -25,6 +25,8 @@ const APP_SHELL_URLS = [
   "/src/main.js",
   "/src/types.js",
   "/src/features/auth.js",
+  "/src/features/badge-api.js",
+  "/src/features/badges.js",
   "/src/features/detail.js",
   "/src/features/editing.js",
   "/src/features/festival-feed.js",

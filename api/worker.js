@@ -1,11 +1,18 @@
 import { buildCorsHeaders, jsonResponse } from "./lib/http.js";
 import { authService } from "./domain/auth.js";
+import { badgeService } from "./domain/badges.js";
 import { festivalFeedCacheService } from "./domain/festival-feed-cache.js";
 import { submissionAssetService } from "./domain/submission-assets.js";
 import { submissionService } from "./domain/submissions.js";
 import { createAdminRouteHandlers } from "./routes/admin.js";
+import { createBadgeRouteHandlers } from "./routes/badges.js";
 import { routeApiRequest } from "./routes/router.js";
 import { createSubmissionRouteHandlers } from "./routes/submissions.js";
+
+const badgeRouteHandlers = createBadgeRouteHandlers({
+  authService,
+  badgeService,
+});
 
 const submissionRouteHandlers = createSubmissionRouteHandlers({
   authService,
@@ -35,6 +42,7 @@ export default {
       ctx,
       corsHeaders,
       handlers: {
+        ...badgeRouteHandlers,
         ...submissionRouteHandlers,
         ...adminRouteHandlers,
       },

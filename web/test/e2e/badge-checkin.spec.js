@@ -1,0 +1,372 @@
+import { expect, test } from "@playwright/test";
+
+const festival = {
+  id: 1,
+  slug: "tx-mock-festival-one",
+  name: "Mock Festival One",
+  address: "123 Test Lane",
+  city: "Austin",
+  state: "TX",
+  zip: "78701",
+  latitude: 30.2672,
+  longitude: -97.7431,
+  dateBegin: "2026-05-14",
+  dateEnd: "2026-05-16",
+  timeBegin: "10:00",
+  timeEnd: "18:00",
+  description: "A mocked festival for badge testing.",
+  logoKey: "festivals/1/logo.webp",
+};
+
+const lucideStubScript = `
+  window.lucide = {
+    createIcons() {},
+  };
+`;
+
+const supabaseStubScript = `
+  (() => {
+    const session = {
+      access_token: "test-access-token",
+      user: {
+        id: "user-1",
+        email: "tester@example.com",
+        user_metadata: { username: "Tester" },
+      },
+    };
+    const profile = {
+      id: "user-1",
+      username: "Tester",
+      email: "tester@example.com",
+      role: "user",
+    };
+    window.supabase = {
+      createClient() {
+        return {
+          auth: {
+            getSession: async () => ({ data: { session }, error: null }),
+            onAuthStateChange: () => ({
+              data: {
+                subscription: {
+                  unsubscribe() {},
+                },
+              },
+            }),
+            signInWithPassword: async () => ({ data: { session }, error: null }),
+            signOut: async () => ({ error: null }),
+          },
+          from(table) {
+            if (table !== "profiles") {
+              return {
+                upsert: async () => ({ error: null }),
+              };
+            }
+            return {
+              upsert: async () => ({ error: null }),
+              select() {
+                return {
+                  eq() {
+                    return {
+                      maybeSingle: async () => ({ data: profile, error: null }),
+                      single: async () => ({ data: profile, error: null }),
+                    };
+                  },
+                };
+              },
+              update() {
+                return {
+                  eq() {
+                    return {
+                      select() {
+                        return {
+                          single: async () => ({ data: profile, error: null }),
+                        };
+                      },
+                    };
+                  },
+                };
+              },
+            };
+          },
+        };
+      },
+    };
+  })();
+`;
+
+const mapkitStubScript = `
+  (() => {
+    class Coordinate {
+      constructor(latitude, longitude) {
+        this.latitude = latitude;
+        this.longitude = longitude;
+      }
+    }
+    class CoordinateSpan {
+      constructor(latitudeDelta, longitudeDelta) {
+        this.latitudeDelta = latitudeDelta;
+        this.longitudeDelta = longitudeDelta;
+      }
+    }
+    class CoordinateRegion {
+      constructor(center, span) {
+        this.center = center;
+        this.span = span;
+      }
+    }
+    class Padding {
+      constructor(top, right, bottom, left) {
+        this.top = top;
+        this.right = right;
+        this.bottom = bottom;
+        this.left = left;
+      }
+    }
+    class MarkerAnnotation {
+      constructor(coordinate, options = {}) {
+        this.coordinate = coordinate;
+        Object.assign(this, options);
+      }
+    }
+    class MockMap {
+      constructor() {
+        this.region = {
+          center: { latitude: 39.5, longitude: -98.35 },
+          span: { latitudeDelta: 5, longitudeDelta: 5 },
+        };
+        this.mapType = "standard";
+        this.tracksUserLocation = false;
+        this.showsUserLocation = false;
+      }
+      addEventListener() {}
+      addAnnotations() {}
+      removeAnnotations() {}
+      deselectAnnotation() {}
+      selectAnnotation() {}
+      showItems(items) {
+        const firstItem = Array.isArray(items) ? items[0] : null;
+        if (firstItem?.coordinate) {
+          this.region = {
+            center: firstItem.coordinate,
+            span: { latitudeDelta: 0.2, longitudeDelta: 0.2 },
+          };
+        }
+      }
+      setCenterAnimated(center) {
+        this.region = { ...this.region, center };
+      }
+      setRegionAnimated(region) {
+        this.region = region;
+      }
+    }
+    window.mapkit = {
+      loadedLibraries: ["map", "full-map"],
+      FeatureVisibility: { Visible: "visible" },
+      Coordinate,
+      CoordinateSpan,
+      CoordinateRegion,
+      Padding,
+      MarkerAnnotation,
+      Map: MockMap,
+    };
+    window.__mapKitReady = true;
+    window.initMapKit?.();
+  })();
+`;
+
+async function stubBadgeApp(page) {
+  let badgeAwarded = false;
+
+  await page.addInitScript(() => {
+    try {
+      Object.defineProperty(globalThis.Navigator.prototype, "serviceWorker", {
+        configurable: true,
+        get() {
+          return {
+            register: async () => ({ scope: "/" }),
+          };
+        },
+      });
+    } catch (_) {}
+
+    try {
+      Object.defineProperty(globalThis.Navigator.prototype, "geolocation", {
+        configurable: true,
+        get() {
+          return {
+            getCurrentPosition(success) {
+              success({
+                coords: {
+                  latitude: 30.2672,
+                  longitude: -97.7431,
+                  accuracy: 18,
+                },
+              });
+            },
+            watchPosition(success) {
+              success({
+                coords: {
+                  latitude: 30.2672,
+                  longitude: -97.7431,
+                  accuracy: 18,
+                },
+              });
+              return 1;
+            },
+            clearWatch() {},
+          };
+        },
+      });
+    } catch (_) {}
+
+    try {
+      Object.defineProperty(globalThis.Navigator.prototype, "permissions", {
+        configurable: true,
+        get() {
+          return {
+            query: async () => ({ state: "granted" }),
+          };
+        },
+      });
+    } catch (_) {}
+  });
+
+  await page.route("https://cdn.apple-mapkit.com/**", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/javascript",
+      body: mapkitStubScript,
+    });
+  });
+
+  await page.route(
+    "https://unpkg.com/lucide@latest/dist/umd/lucide.min.js",
+    async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/javascript",
+        body: lucideStubScript,
+      });
+    },
+  );
+
+  await page.route(
+    "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2",
+    async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/javascript",
+        body: supabaseStubScript,
+      });
+    },
+  );
+
+  await page.route("https://assets.renfo.app/festivals/1/logo.webp", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "image/png",
+      body: Buffer.from([
+        0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49,
+        0x48, 0x44, 0x52,
+      ]),
+    });
+  });
+
+  await page.route("**/api/festivals", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      headers: {
+        "Cache-Control": "no-store",
+        "Last-Modified": "Thu, 14 May 2026 12:00:00 GMT",
+        "X-Renfo-Data-State": "live",
+      },
+      body: JSON.stringify([festival]),
+    });
+  });
+
+  await page.route("**/api/weather**", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ forecastDaily: { days: [] } }),
+    });
+  });
+
+  await page.route("**/api/festival-badges", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(
+        badgeAwarded
+          ? [
+              {
+                festivalId: 1,
+                festival,
+                attendanceYears: [2026],
+                earnedCount: 1,
+                firstEarnedAt: "2026-05-14T18:00:00.000Z",
+                lastEarnedAt: "2026-05-14T18:00:00.000Z",
+                checkIns: [
+                  {
+                    attendanceYear: 2026,
+                    checkedInAt: "2026-05-14T18:00:00.000Z",
+                    distanceMiles: 0,
+                    validationMethod: "date_location",
+                  },
+                ],
+              },
+            ]
+          : [],
+      ),
+    });
+  });
+
+  await page.route("**/api/festival-check-ins", async (route) => {
+    badgeAwarded = true;
+    await route.fulfill({
+      status: 201,
+      contentType: "application/json",
+      body: JSON.stringify({
+        created: true,
+        checkIn: {
+          festivalId: 1,
+          attendanceYear: 2026,
+          checkedInAt: "2026-05-14T18:00:00.000Z",
+        },
+      }),
+    });
+  });
+}
+
+test("checks into a festival and opens the earned badge detail", async ({ page }) => {
+  await stubBadgeApp(page);
+  await page.goto("/");
+
+  await expect(page.locator('[data-id="1"]')).toBeVisible();
+  await page.locator('[data-id="1"]').click();
+  await expect(page.locator("#detailTitle")).toHaveText("Mock Festival One");
+
+  const checkInButton = page.locator("#detailActionCheckIn");
+  await expect(checkInButton).toBeVisible();
+  await checkInButton.click();
+
+  await expect(page.locator("#appToast")).toHaveText("Festival badge earned.");
+  await expect(checkInButton).toContainText("Checked In");
+
+  await page.locator("#accountOpenBtn").click();
+  await page.locator("#settingsProfileBtn").click();
+
+  const badgeButton = page.locator('.accountBadgeButton[data-festival-id="1"]');
+  await expect(badgeButton).toBeVisible();
+  await expect(badgeButton).toContainText("Mock Festival One");
+  await badgeButton.click();
+
+  await expect(page.locator("#settingsBadgeDetailView")).toBeVisible();
+  await expect(page.locator("#badgeDetailFestivalName")).toHaveText("Mock Festival One");
+  await expect(page.locator("#badgeDetailYearsValue")).toHaveText("2026");
+
+  const medallion = page.locator("#badgeDetailMedallion");
+  await medallion.press("ArrowRight");
+  await expect(medallion).toHaveCSS("--badge-rotate-y", "5deg");
+});
