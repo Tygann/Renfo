@@ -301,9 +301,25 @@
   background: var(--row-hover);
 }
 
+.optionsRow:disabled,
+.optionsRow.is-disabled {
+  opacity: 0.52;
+  cursor: default;
+}
+
+.optionsRow:disabled:active,
+.optionsRow.is-disabled:active {
+  background: transparent;
+}
+
 @media (hover: hover) and (pointer: fine) {
   .optionsRow:hover {
     background: var(--row-hover);
+  }
+
+  .optionsRow:disabled:hover,
+  .optionsRow.is-disabled:hover {
+    background: transparent;
   }
 }
 
@@ -787,7 +803,7 @@ body.list-collapsed #detailPanel {
   top: 0;
   right: 0;
   z-index: 4;
-  width: min(212px, calc(100% - 24px));
+  width: min(238px, calc(100% - 24px));
   animation: optionsMenuInDown 170ms ease;
 }
 

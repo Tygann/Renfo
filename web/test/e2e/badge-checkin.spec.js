@@ -329,11 +329,12 @@ async function stubBadgeApp(page, options = {}) {
   await page.route("**/api/festival-check-ins", async (route) => {
     checkInRequestCount += 1;
     badgeAwarded = true;
+    const created = checkInRequestCount === 1;
     await route.fulfill({
-      status: 201,
+      status: created ? 201 : 200,
       contentType: "application/json",
       body: JSON.stringify({
-        created: true,
+        created,
         checkIn: {
           festivalId: 1,
           attendanceYear: 2026,
@@ -358,12 +359,19 @@ test("checks into a festival and opens the earned badge detail", async ({ page }
   await page.locator('[data-id="1"]').click();
   await expect(page.locator("#detailTitle")).toHaveText("Mock Festival One");
 
-  const checkInButton = page.locator("#detailActionCheckIn");
+  await expect(page.locator("#detailActionCheckIn")).toHaveCount(0);
+  await page.locator("#detailMoreBtn").click();
+  const checkInButton = page.locator("#detailOptionsCheckInBtn");
   await expect(checkInButton).toBeVisible();
   await checkInButton.click();
 
   await expect(page.locator("#appToast")).toHaveText("Festival badge earned.");
-  await expect(checkInButton).toContainText("Checked In");
+  await page.locator("#detailMoreBtn").click();
+  await expect(checkInButton).toContainText("Check In");
+  await checkInButton.click();
+  await expect(page.locator("#appToast")).toHaveText(
+    "Festival badge already earned for this season.",
+  );
 
   await page.locator("#accountOpenBtn").click();
   await page.locator("#settingsProfileBtn").click();
@@ -371,11 +379,13 @@ test("checks into a festival and opens the earned badge detail", async ({ page }
 
   const badgeButton = page.locator('.accountBadgeButton[data-festival-id="1"]');
   await expect(badgeButton).toBeVisible();
-  await expect(badgeButton).toContainText("Mock Festival One");
+  await expect(badgeButton).not.toContainText("Mock Festival One");
+  await expect(badgeButton).not.toContainText("2026");
   await badgeButton.click();
 
   await expect(page.locator("#settingsBadgeDetailView")).toBeVisible();
   await expect(page.locator("#badgeDetailFestivalName")).toHaveText("Mock Festival One");
+  await expect(page.locator("#badgeDetailYears")).toBeHidden();
   await expect(page.locator("#badgeDetailYearsValue")).toHaveText("2026");
 
   const medallion = page.locator("#badgeDetailMedallion");
@@ -391,12 +401,18 @@ test("previews a dev-only festival badge on localhost", async ({ page }) => {
   await page.locator('[data-id="1"]').click();
   await expect(page.locator("#detailTitle")).toHaveText("Mock Festival One");
 
-  const checkInButton = page.locator("#detailActionCheckIn");
-  await expect(checkInButton).toContainText("Preview Check In");
+  await page.locator("#detailMoreBtn").click();
+  const checkInButton = page.locator("#detailOptionsCheckInBtn");
+  await expect(checkInButton).toContainText("Check In");
   await checkInButton.click();
 
   await expect(page.locator("#appToast")).toHaveText("Preview badge earned.");
-  await expect(checkInButton).toContainText("Preview Earned");
+  await page.locator("#detailMoreBtn").click();
+  await expect(checkInButton).toContainText("Check In");
+  await checkInButton.click();
+  await expect(page.locator("#appToast")).toHaveText(
+    "Festival badge already earned for this season.",
+  );
   expect(badgeApp.getCheckInRequestCount()).toBe(0);
 
   await page.locator("#accountOpenBtn").click();
@@ -404,5 +420,6 @@ test("previews a dev-only festival badge on localhost", async ({ page }) => {
 
   const badgeButton = page.locator('.accountBadgeButton[data-festival-id="1"]');
   await expect(badgeButton).toBeVisible();
-  await expect(badgeButton).toContainText("Mock Festival One");
+  await expect(badgeButton).not.toContainText("Mock Festival One");
+  await expect(badgeButton).not.toContainText("2026");
 });

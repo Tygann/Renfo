@@ -359,6 +359,19 @@
             </div>
             <div id="detailOptionsMenu" class="glassOutline" hidden>
               <button
+                id="detailOptionsCheckInBtn"
+                type="button"
+                class="optionsRow detailOptionsCheckInBtn"
+                aria-label="Check in to festival"
+              >
+                <span class="optionsIcon" aria-hidden="true">
+                  <i data-lucide="badge-check"></i>
+                </span>
+                <span class="optionsText">
+                  <p class="optionsTitle">Check In</p>
+                </span>
+              </button>
+              <button
                 id="detailShareBtn"
                 type="button"
                 class="optionsRow"
@@ -426,17 +439,6 @@
                   </span>
                   <span class="detailActionLabel">Directions</span>
                 </a>
-                <button
-                  id="detailActionCheckIn"
-                  class="detailAction detailAction--checkIn"
-                  type="button"
-                  aria-label="Check in to festival"
-                >
-                  <span class="detailActionIcon" aria-hidden="true">
-                    <i data-lucide="badge-check"></i>
-                  </span>
-                  <span class="detailActionLabel">Check In</span>
-                </button>
                 <a
                   id="detailActionCall"
                   class="detailAction"
@@ -1234,18 +1236,8 @@
                 <p id="badgeDetailYears"></p>
               </div>
 
-              <section
-                id="badgeDetailYearsCard"
-                class="panelSurface detailCard sectionList"
-                hidden
-              >
-                <div class="sectionDataRow fieldRow fieldRow--static">
-                  <span class="sectionDataKey fieldRowLabel">Years Earned</span>
-                  <p
-                    id="badgeDetailYearsValue"
-                    class="sectionDataValue fieldRowValue"
-                  ></p>
-                </div>
+              <section id="badgeDetailYearsCard" class="badgeDetailYears" hidden>
+                <div id="badgeDetailYearsValue" class="badgeDetailYearGrid"></div>
               </section>
             </div>
           </section>

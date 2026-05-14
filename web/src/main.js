@@ -93,7 +93,6 @@ import {
   findFestivalBadgeByFestivalId,
   formatFestivalBadgeYears,
   getFestivalBadgeLogoUrl,
-  getFestivalBadgeSubtitle,
   mergeFestivalBadgeCollections,
   sortFestivalBadges,
 } from "./features/badges.js";
@@ -461,6 +460,7 @@ const $detailHeaderActions = document.getElementById("detailHeaderActions");
 const $detailMoreBtn = document.getElementById("detailMoreBtn");
 const $detailCloseBtn = document.getElementById("detailCloseBtn");
 const $detailOptionsMenu = document.getElementById("detailOptionsMenu");
+const $detailOptionsCheckInBtn = document.getElementById("detailOptionsCheckInBtn");
 const $detailOptionsEditBtn = document.getElementById("detailOptionsEditBtn");
 const $detailBody = document.getElementById("detailBody");
 const $detailContentView = document.getElementById("detailContentView");
@@ -485,12 +485,10 @@ const $detailDesc = document.getElementById("detailDesc");
 const $detailActions = document.getElementById("detailActions");
 const $detailActionCall = document.getElementById("detailActionCall");
 const $detailActionDirections = document.getElementById("detailActionDirections");
-const $detailActionCheckIn = document.getElementById("detailActionCheckIn");
 const $detailActionEmail = document.getElementById("detailActionEmail");
 const $detailActionWebsite = document.getElementById("detailActionWebsite");
 const $detailActionButtons = [
   $detailActionDirections,
-  $detailActionCheckIn,
   $detailActionCall,
   $detailActionEmail,
   $detailActionWebsite,
@@ -2378,8 +2376,6 @@ function renderAccountBadgesLoading() {
           <span class="festivalBadgeEnamel"></span>
         </span>
       </span>
-      <span class="accountBadgeName loadingSkeletonBlock"></span>
-      <span class="accountBadgeYears loadingSkeletonBlock"></span>
     `;
     $accountBadgesGrid.appendChild(item);
   }
@@ -2421,7 +2417,7 @@ function renderAccountBadges() {
 
   if (sortedBadges.length === 0) {
     setAccountBadgesEmpty(
-      festivalBadgesLoaded ? "No festival badges yet." : "Festival badges unavailable.",
+      festivalBadgesLoaded ? "No badges yet." : "Festival badges unavailable.",
     );
     return;
   }
@@ -2433,18 +2429,12 @@ function renderAccountBadges() {
     button.type = "button";
     button.className = "accountBadgeButton";
     button.dataset.festivalId = String(badge.festivalId ?? "");
+    button.title = festivalName;
     button.setAttribute("aria-label", `Open ${festivalName} badge`);
 
     const medallion = createFestivalBadgeMedallion(badge, "mini");
-    const name = document.createElement("span");
-    name.className = "accountBadgeName";
-    name.textContent = festivalName;
 
-    const years = document.createElement("span");
-    years.className = "accountBadgeYears";
-    years.textContent = getFestivalBadgeSubtitle(badge);
-
-    button.append(medallion, name, years);
+    button.append(medallion);
     button.addEventListener("click", () => {
       openBadgeDetailView(badge.festivalId);
     });
@@ -2512,9 +2502,9 @@ function hasCurrentYearBadge(festivalId) {
 }
 
 function syncDetailCheckInUi() {
-  if (!$detailActionCheckIn) return;
-  const label = $detailActionCheckIn.querySelector(".detailActionLabel");
-  const icon = $detailActionCheckIn.querySelector(".detailActionIcon");
+  if (!$detailOptionsCheckInBtn) return;
+  const label = $detailOptionsCheckInBtn.querySelector(".optionsTitle");
+  const icon = $detailOptionsCheckInBtn.querySelector(".optionsIcon");
   const hasFestival = Boolean(selectedFestival);
   const devPreview = isDevFestivalBadgePreviewEnabled();
   const festivalUnavailable =
@@ -2523,35 +2513,24 @@ function syncDetailCheckInUi() {
     (!devPreview && !hasFestivalDistanceCoordinates(selectedFestival));
   const checkedInThisYear = hasFestival && hasCurrentYearBadge(selectedFestival.id);
 
-  $detailActionCheckIn.hidden = festivalUnavailable || !isAuthConfigured();
-  $detailActionCheckIn.disabled = festivalCheckInBusy || checkedInThisYear;
-  $detailActionCheckIn.classList.toggle("is-disabled", $detailActionCheckIn.disabled);
-  $detailActionCheckIn.classList.toggle("is-earned", checkedInThisYear);
-  $detailActionCheckIn.setAttribute(
+  $detailOptionsCheckInBtn.hidden = festivalUnavailable || !isAuthConfigured();
+  $detailOptionsCheckInBtn.disabled = festivalCheckInBusy;
+  $detailOptionsCheckInBtn.classList.toggle("is-disabled", festivalCheckInBusy);
+  $detailOptionsCheckInBtn.classList.remove("is-earned");
+  $detailOptionsCheckInBtn.setAttribute(
     "aria-label",
     checkedInThisYear
-      ? "Festival badge earned"
+      ? "Check in to festival again"
       : devPreview
         ? "Preview festival badge check-in"
         : "Check in to festival",
   );
   if (label) {
-    label.textContent = festivalCheckInBusy
-      ? "Checking In"
-      : checkedInThisYear
-        ? devPreview
-          ? "Preview Earned"
-          : "Checked In"
-        : devPreview
-          ? "Preview Check In"
-          : "Check In";
+    label.textContent = festivalCheckInBusy ? "Checking In" : "Check In";
   }
   if (icon) {
-    icon.innerHTML = getLucideIconMarkup(
-      checkedInThisYear ? "badge-check" : "map-pin-check",
-    );
+    icon.innerHTML = getLucideIconMarkup("map-pin-check");
   }
-  syncDetailActionsVisibility();
   refreshLucideIcons();
 }
 
@@ -2567,7 +2546,7 @@ async function handleFestivalCheckIn() {
     openAuthModal({
       route: "account",
       accountEntryMode: "dismiss",
-      returnFocusTarget: $detailActionCheckIn,
+      returnFocusTarget: $detailMoreBtn,
     });
     return;
   }
@@ -2585,7 +2564,9 @@ async function handleFestivalCheckIn() {
       renderAccountBadges();
       syncDetailCheckInUi();
       showAppToast(
-        result.created ? "Preview badge earned." : "Preview badge already earned.",
+        result.created
+          ? "Preview badge earned."
+          : "Festival badge already earned for this season.",
         "success",
       );
       return;
@@ -2605,7 +2586,7 @@ async function handleFestivalCheckIn() {
     syncDetailCheckInUi();
     showAppToast(
       result?.created === false
-        ? "Festival badge already earned."
+        ? "Festival badge already earned for this season."
         : "Festival badge earned.",
       "success",
     );
@@ -2643,10 +2624,24 @@ function renderBadgeDetailView() {
 
   const festivalName = String(badge?.festival?.name ?? "Festival Badge").trim();
   const yearsText = formatFestivalBadgeYears(badge.attendanceYears);
+  const attendanceYears = Array.isArray(badge.attendanceYears)
+    ? badge.attendanceYears.filter((year) => Number.isInteger(Number(year)))
+    : [];
   $badgeDetailTitle.textContent = "Festival Badge";
   $badgeDetailFestivalName.textContent = festivalName;
-  $badgeDetailYears.textContent = yearsText;
-  $badgeDetailYearsValue.textContent = yearsText;
+  $badgeDetailYears.textContent = "";
+  $badgeDetailYears.hidden = true;
+  $badgeDetailYearsValue.innerHTML = attendanceYears
+    .map(
+      (year) => `
+        <span class="badgeDetailYearChip">
+          <span class="badgeDetailLaurel badgeDetailLaurel--left" aria-hidden="true"></span>
+          <span>${escapeHtml(String(year))}</span>
+          <span class="badgeDetailLaurel badgeDetailLaurel--right" aria-hidden="true"></span>
+        </span>
+      `,
+    )
+    .join("");
   $badgeDetailHero.hidden = false;
   $badgeDetailYearsCard.hidden = !yearsText;
   $badgeDetailMedallion?.setAttribute(
@@ -3640,7 +3635,8 @@ $detailAppleOpenBtn?.addEventListener("click", () => {
   }
   window.location.assign(href);
 });
-$detailActionCheckIn?.addEventListener("click", () => {
+$detailOptionsCheckInBtn?.addEventListener("click", () => {
+  closeDetailOptionsMenu();
   void handleFestivalCheckIn();
 });
 $badgeDetailMedallion?.addEventListener("pointerdown", (event) => {
