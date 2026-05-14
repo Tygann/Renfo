@@ -1,0 +1,100 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-size: 16px;
+  scroll-behavior: smooth;
+  background: linear-gradient(
+    180deg,
+    var(--color-background-top),
+    var(--color-background)
+  );
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  font-family: var(--font-sans);
+  line-height: 1.54;
+  color: var(--color-text);
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  background-color: var(--color-background);
+  background:
+    radial-gradient(
+      circle at 14% 10%,
+      var(--color-background-glow-primary),
+      transparent 24rem
+    ),
+    radial-gradient(
+      circle at 86% 4%,
+      var(--color-background-glow-secondary),
+      transparent 18rem
+    ),
+    radial-gradient(
+      circle at 52% 16%,
+      var(--color-material-highlight-soft),
+      transparent 18rem
+    ),
+    radial-gradient(
+      circle at bottom center,
+      var(--color-background-glow-tertiary),
+      transparent 28rem
+    ),
+    linear-gradient(180deg, var(--color-background-top), var(--color-background));
+  background-attachment: fixed;
+}
+
+#root {
+  min-height: 100vh;
+  isolation: isolate;
+}
+
+a {
+  color: inherit;
+  text-decoration-skip-ink: auto;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  -webkit-tap-highlight-color: transparent;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+}
+
+main {
+  min-width: 0;
+}
+
+::selection {
+  background: rgba(10, 122, 255, 0.18);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

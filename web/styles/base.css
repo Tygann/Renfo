@@ -1392,6 +1392,267 @@ body.auth-open {
   gap: 12px;
 }
 
+.accountBadgesHeader {
+  margin-bottom: 10px;
+}
+
+.accountBadgesHeader .toolbarButton {
+  --toolbar-button-height: 34px;
+  --toolbar-button-icon-size: 17px;
+}
+
+.accountBadgesGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 12px;
+}
+
+.accountBadgeButton {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  border-radius: 18px;
+  padding: 10px 8px 11px 8px;
+  background: color-mix(in srgb, var(--row-hover) 70%, transparent);
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  text-align: center;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    transform 120ms ease;
+}
+
+.accountBadgeButton:hover,
+.accountBadgeButton:focus-visible {
+  background: color-mix(in srgb, var(--row-hover) 94%, transparent);
+}
+
+.accountBadgeButton:active {
+  transform: translateY(0.5px);
+}
+
+.accountBadgeButton--loading {
+  cursor: default;
+  pointer-events: none;
+}
+
+.accountBadgeName,
+.accountBadgeYears {
+  width: 100%;
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.accountBadgeName {
+  font-size: 12px;
+  line-height: 1.2;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.accountBadgeYears {
+  font-size: 11px;
+  line-height: 1.2;
+  color: var(--subtext);
+  white-space: nowrap;
+}
+
+.accountBadgeButton--loading .accountBadgeName,
+.accountBadgeButton--loading .accountBadgeYears {
+  height: 12px;
+  border-radius: 999px;
+}
+
+.accountBadgeButton--loading .accountBadgeName {
+  width: 74%;
+}
+
+.accountBadgeButton--loading .accountBadgeYears {
+  width: 52%;
+}
+
+.accountBadgesEmpty {
+  margin: 10px 8px 0 8px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--subtext);
+  text-align: center;
+}
+
+.accountBadgesEmpty.is-error {
+  color: color-mix(in srgb, #ff6f61 88%, var(--text) 12%);
+}
+
+.accountBadgesEmpty[hidden] {
+  display: none !important;
+}
+
+.festivalBadgeMedallion {
+  --badge-size: 86px;
+  --badge-rotate-x: 0deg;
+  --badge-rotate-y: 0deg;
+  width: var(--badge-size);
+  height: var(--badge-size);
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  perspective: 720px;
+  touch-action: none;
+}
+
+.festivalBadgeMedallion--mini {
+  --badge-size: 76px;
+}
+
+.festivalBadgeMedallion--detail {
+  --badge-size: min(244px, 68vw);
+  margin: 8px auto 0 auto;
+  cursor: grab;
+}
+
+.festivalBadgeMedallion--detail:active {
+  cursor: grabbing;
+}
+
+.festivalBadgeMedallion:focus-visible {
+  outline: 2px solid color-mix(in srgb, #7dc2ff 76%, transparent);
+  outline-offset: 7px;
+}
+
+.festivalBadgeMedallionInner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: block;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--badge-rotate-x)) rotateY(var(--badge-rotate-y));
+  transition:
+    transform 170ms ease,
+    filter 160ms ease;
+  filter: drop-shadow(0 14px 20px rgba(0, 0, 0, 0.22));
+}
+
+.festivalBadgeMedallion--detail .festivalBadgeMedallionInner {
+  filter: drop-shadow(0 24px 30px rgba(0, 0, 0, 0.34));
+}
+
+.festivalBadgeBevel,
+.festivalBadgeEnamel,
+.festivalBadgeMedallionInner::after {
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(25% 6%, 75% 6%, 97% 50%, 75% 94%, 25% 94%, 3% 50%);
+}
+
+.festivalBadgeBevel {
+  background:
+    linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.96),
+      rgba(140, 145, 152, 0.94) 42%,
+      rgba(72, 76, 82, 0.98) 75%,
+      rgba(228, 232, 237, 0.96)
+    ),
+    radial-gradient(circle at 28% 18%, rgba(255, 255, 255, 0.88), transparent 34%);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.72),
+    inset 0 -8px 12px rgba(0, 0, 0, 0.34),
+    inset 0 8px 10px rgba(255, 255, 255, 0.42);
+}
+
+.festivalBadgeEnamel {
+  inset: 10%;
+  background:
+    linear-gradient(
+      145deg,
+      rgba(69, 169, 255, 0.96),
+      rgba(43, 124, 255, 0.82) 48%,
+      rgba(42, 217, 170, 0.88)
+    ),
+    radial-gradient(circle at 32% 22%, rgba(255, 255, 255, 0.58), transparent 38%);
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 255, 255, 0.56),
+    inset 0 -10px 16px rgba(0, 0, 0, 0.24);
+}
+
+.festivalBadgeMedallionInner::after {
+  content: "";
+  background:
+    linear-gradient(
+      115deg,
+      rgba(255, 255, 255, 0.52),
+      transparent 26% 60%,
+      rgba(255, 255, 255, 0.16)
+    ),
+    linear-gradient(to bottom, rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.18));
+  opacity: 0.78;
+  pointer-events: none;
+}
+
+.festivalBadgeLogo {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  top: 50%;
+  width: 48%;
+  height: 48%;
+  border-radius: 999px;
+  padding: 8%;
+  box-sizing: border-box;
+  object-fit: contain;
+  background: color-mix(in srgb, var(--panel-bg) 92%, white 8%);
+  box-shadow:
+    0 7px 13px rgba(0, 0, 0, 0.22),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.62);
+  transform: translate3d(-50%, -50%, 18px);
+}
+
+#badgeDetailHero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+#badgeDetailHero[hidden] {
+  display: none !important;
+}
+
+#badgeDetailFestivalName {
+  margin: 20px 0 0 0;
+  font-size: 26px;
+  line-height: 1.08;
+  font-weight: 720;
+  letter-spacing: -0.02em;
+}
+
+#badgeDetailYears {
+  margin: 9px 0 0 0;
+  font-size: 16px;
+  line-height: 1.3;
+  color: var(--subtext);
+}
+
+#badgeDetailYearsCard {
+  margin-top: 18px;
+}
+
+#badgeDetailYearsCard[hidden] {
+  display: none !important;
+}
+
 #authAccountEditForm {
   display: flex;
   flex-direction: column;

@@ -1,0 +1,57 @@
+.select {
+  width: 100%;
+  min-height: 2.9rem;
+  padding: 0 var(--space-md);
+  padding-right: 2.7rem;
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-md);
+  appearance: none;
+  background:
+    linear-gradient(45deg, transparent 50%, var(--color-text-subtle) 50%)
+      calc(100% - 1.15rem) calc(50% - 0.12rem) / 0.45rem 0.45rem no-repeat,
+    linear-gradient(135deg, var(--color-text-subtle) 50%, transparent 50%)
+      calc(100% - 0.85rem) calc(50% - 0.12rem) / 0.45rem 0.45rem no-repeat,
+    var(--surface-fill-elevated);
+  color: var(--color-text-strong);
+  backdrop-filter: blur(var(--material-blur-sm)) saturate(var(--material-saturate));
+  -webkit-backdrop-filter: blur(var(--material-blur-sm))
+    saturate(var(--material-saturate));
+  box-shadow:
+    inset 0 1px 0 var(--color-surface-highlight),
+    inset 0 -1px 0 var(--color-material-highlight-soft),
+    var(--shadow-xs);
+  transition:
+    border-color var(--duration-fast) var(--easing-standard),
+    background-color var(--duration-fast) var(--easing-standard),
+    box-shadow var(--duration-fast) var(--easing-standard);
+}
+
+.select:hover:not(:disabled) {
+  border-color: var(--surface-border-strong);
+  background:
+    linear-gradient(45deg, transparent 50%, var(--color-text-subtle) 50%)
+      calc(100% - 1.15rem) calc(50% - 0.12rem) / 0.45rem 0.45rem no-repeat,
+    linear-gradient(135deg, var(--color-text-subtle) 50%, transparent 50%)
+      calc(100% - 0.85rem) calc(50% - 0.12rem) / 0.45rem 0.45rem no-repeat,
+    var(--surface-fill-floating);
+}
+
+.select:focus-visible {
+  outline: none;
+  border-color: rgba(10, 122, 255, 0.28);
+  background:
+    linear-gradient(45deg, transparent 50%, var(--color-text-subtle) 50%)
+      calc(100% - 1.15rem) calc(50% - 0.12rem) / 0.45rem 0.45rem no-repeat,
+    linear-gradient(135deg, var(--color-text-subtle) 50%, transparent 50%)
+      calc(100% - 0.85rem) calc(50% - 0.12rem) / 0.45rem 0.45rem no-repeat,
+    var(--surface-fill-floating);
+  box-shadow:
+    var(--shadow-focus),
+    inset 0 1px 0 var(--color-surface-highlight),
+    inset 0 -1px 0 var(--color-material-highlight-soft);
+}
+
+.select:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}

@@ -237,6 +237,45 @@ function buildSupabaseFestivalCreateSubmissionByIdUrl(env, submissionId) {
   return url.toString();
 }
 
+function buildSupabaseFestivalCheckinsUrl(env) {
+  const url = buildSupabaseTableUrl(env, "festival_checkins");
+  url.searchParams.set(
+    "select",
+    "id,user_id,festival_id,attendance_year,checked_in_at,distance_miles,validation_method,created_at",
+  );
+  return url.toString();
+}
+
+function buildSupabaseFestivalCheckinsByUserUrl(env, userId, limit = 500) {
+  const url = buildSupabaseTableUrl(env, "festival_checkins");
+  url.searchParams.set(
+    "select",
+    "id,user_id,festival_id,attendance_year,checked_in_at,distance_miles,validation_method,created_at",
+  );
+  url.searchParams.set("user_id", `eq.${userId}`);
+  url.searchParams.set("order", "attendance_year.desc,checked_in_at.desc");
+  url.searchParams.set("limit", String(limit));
+  return url.toString();
+}
+
+function buildSupabaseFestivalCheckinByUserFestivalYearUrl(
+  env,
+  userId,
+  festivalId,
+  attendanceYear,
+) {
+  const url = buildSupabaseTableUrl(env, "festival_checkins");
+  url.searchParams.set(
+    "select",
+    "id,user_id,festival_id,attendance_year,checked_in_at,distance_miles,validation_method,created_at",
+  );
+  url.searchParams.set("user_id", `eq.${userId}`);
+  url.searchParams.set("festival_id", `eq.${festivalId}`);
+  url.searchParams.set("attendance_year", `eq.${attendanceYear}`);
+  url.searchParams.set("limit", "1");
+  return url.toString();
+}
+
 function buildSupabaseFestivalByIdUrl(env, festivalId, select = "*") {
   const url = buildSupabaseTableUrl(env, "festivals");
   url.searchParams.set("select", select);
@@ -255,12 +294,27 @@ function buildSupabaseFestivalsByIdsUrl(env, festivalIds) {
 function buildSupabasePublicFestivalsByIdsUrl(
   env,
   festivalIds,
+  select = "id,name,city,state",
   fallbackView = DEFAULT_FESTIVALS_VIEW,
 ) {
   const url = getSupabaseRestBaseUrl(env);
   url.pathname = `${url.pathname.replace(/\/+$/, "")}/${getSupabaseFestivalsView(env, fallbackView)}`;
-  url.searchParams.set("select", "id,name,city,state");
+  url.searchParams.set("select", select);
   url.searchParams.set("id", `in.(${festivalIds.join(",")})`);
+  return url.toString();
+}
+
+function buildSupabasePublicFestivalByIdUrl(
+  env,
+  festivalId,
+  select = "*",
+  fallbackView = DEFAULT_FESTIVALS_VIEW,
+) {
+  const url = getSupabaseRestBaseUrl(env);
+  url.pathname = `${url.pathname.replace(/\/+$/, "")}/${getSupabaseFestivalsView(env, fallbackView)}`;
+  url.searchParams.set("select", select);
+  url.searchParams.set("id", `eq.${festivalId}`);
+  url.searchParams.set("limit", "1");
   return url.toString();
 }
 
@@ -324,6 +378,9 @@ async function fetchSupabaseSingle(
 export {
   buildSupabaseAdminHeaders,
   buildSupabaseAuthUserUrl,
+  buildSupabaseFestivalCheckinByUserFestivalYearUrl,
+  buildSupabaseFestivalCheckinsByUserUrl,
+  buildSupabaseFestivalCheckinsUrl,
   buildSupabaseFestivalByIdUrl,
   buildSupabaseFestivalCreateSubmissionByIdUrl,
   buildSupabaseFestivalCreateSubmissionUrl,
@@ -338,6 +395,7 @@ export {
   buildSupabasePublicFestivalsByIdsUrl,
   buildSupabaseFestivalsUrl,
   buildSupabaseProfileByIdUrl,
+  buildSupabasePublicFestivalByIdUrl,
   buildSupabaseRpcUrl,
   buildSupabaseProfilesByIdsUrl,
   buildSupabaseRequestHeaders,

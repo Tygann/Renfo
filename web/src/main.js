@@ -84,6 +84,18 @@ import {
   uploadSubmissionAsset as uploadSubmissionAssetRequest,
 } from "./features/submission-api.js";
 import {
+  buildFestivalCheckInPayload,
+  fetchFestivalBadges as fetchFestivalBadgesRequest,
+  submitFestivalCheckIn as submitFestivalCheckInRequest,
+} from "./features/badge-api.js";
+import {
+  findFestivalBadgeByFestivalId,
+  formatFestivalBadgeYears,
+  getFestivalBadgeLogoUrl,
+  getFestivalBadgeSubtitle,
+  sortFestivalBadges,
+} from "./features/badges.js";
+import {
   buildSubmissionAssetPublicUrl,
   formatSubmissionAssetBytes,
   formatSubmissionAssetStatusLabel,
@@ -471,10 +483,12 @@ const $detailDesc = document.getElementById("detailDesc");
 const $detailActions = document.getElementById("detailActions");
 const $detailActionCall = document.getElementById("detailActionCall");
 const $detailActionDirections = document.getElementById("detailActionDirections");
+const $detailActionCheckIn = document.getElementById("detailActionCheckIn");
 const $detailActionEmail = document.getElementById("detailActionEmail");
 const $detailActionWebsite = document.getElementById("detailActionWebsite");
 const $detailActionButtons = [
   $detailActionDirections,
+  $detailActionCheckIn,
   $detailActionCall,
   $detailActionEmail,
   $detailActionWebsite,
@@ -582,6 +596,20 @@ const $authHeroName = document.getElementById("authHeroName");
 const $authHeroSubtitle = document.getElementById("authHeroSubtitle");
 const $authUserEmail = document.getElementById("authUserEmail");
 const $authUserRole = document.getElementById("authUserRole");
+const $accountBadgesSection = document.getElementById("accountBadgesSection");
+const $accountBadgesRefreshBtn = document.getElementById("accountBadgesRefreshBtn");
+const $accountBadgesGrid = document.getElementById("accountBadgesGrid");
+const $accountBadgesEmpty = document.getElementById("accountBadgesEmpty");
+const $settingsBadgeDetailView = document.getElementById("settingsBadgeDetailView");
+const $badgeDetailBackBtn = document.getElementById("badgeDetailBackBtn");
+const $badgeDetailTitle = document.getElementById("badgeDetailTitle");
+const $badgeDetailHero = document.getElementById("badgeDetailHero");
+const $badgeDetailMedallion = document.getElementById("badgeDetailMedallion");
+const $badgeDetailLogo = document.getElementById("badgeDetailLogo");
+const $badgeDetailFestivalName = document.getElementById("badgeDetailFestivalName");
+const $badgeDetailYears = document.getElementById("badgeDetailYears");
+const $badgeDetailYearsCard = document.getElementById("badgeDetailYearsCard");
+const $badgeDetailYearsValue = document.getElementById("badgeDetailYearsValue");
 const $authAccountEditForm = document.getElementById("authAccountEditForm");
 const $authAccountUsername = document.getElementById("authAccountUsername");
 const $authAccountActions = document.getElementById("authAccountActions");
@@ -681,6 +709,14 @@ let newFestivalBusy = false;
 let newFestivalBusyLabel = "Submitting...";
 let newFestivalAdvancedExpanded = false;
 let submissionsBusy = false;
+let festivalBadgesBusy = false;
+let festivalCheckInBusy = false;
+let festivalBadges = [];
+let festivalBadgesLoaded = false;
+let selectedBadgeFestivalId = "";
+let badgeDetailDragState = null;
+let badgeDetailRotation = { x: 0, y: 0 };
+let loadedFestivalsById = new Map();
 let reviewBusy = false;
 let reviewPendingSubmissionsCache = [];
 let reviewPendingSubmissionsRequest = null;
@@ -700,6 +736,7 @@ let accountEntryMode = "settings";
 let accountReturnFocusTarget = null;
 let newFestivalEntryMode = "account";
 let newFestivalReturnFocusTarget = null;
+const festivalBadgeLogoFallback = "/assets/images/renfo-logo.png";
 const DETAIL_DISTANCE_RETRY_DELAY_MS = 2500;
 const REVIEW_PENDING_COUNT_REFRESH_MS = 60 * 1000;
 document.body.classList.toggle("standalone-app", isStandaloneApp());
@@ -1113,6 +1150,7 @@ function setSettingsRoute(nextRoute, options = {}) {
     nextRoute === "about" ||
     nextRoute === "submissions" ||
     nextRoute === "new-festival" ||
+    nextRoute === "badge-detail" ||
     nextRoute === "review"
       ? nextRoute
       : "settings";
@@ -1131,6 +1169,9 @@ function setSettingsRoute(nextRoute, options = {}) {
   if ($settingsAccountView) {
     $settingsAccountView.hidden = settingsRoute !== "account";
   }
+  if ($settingsBadgeDetailView) {
+    $settingsBadgeDetailView.hidden = settingsRoute !== "badge-detail";
+  }
   if ($settingsAboutView) {
     $settingsAboutView.hidden = settingsRoute !== "about";
   }
@@ -1142,6 +1183,15 @@ function setSettingsRoute(nextRoute, options = {}) {
   }
   if ($settingsReviewView) {
     $settingsReviewView.hidden = settingsRoute !== "review";
+  }
+
+  if (
+    settingsRoute === "account" &&
+    authSession?.user &&
+    !festivalBadgesLoaded &&
+    !festivalBadgesBusy
+  ) {
+    void loadFestivalBadges();
   }
 
   if (!$authModal || $authModal.hidden || !focus) return;
@@ -1162,6 +1212,11 @@ function setSettingsRoute(nextRoute, options = {}) {
       } else {
         $authEmail?.focus();
       }
+      return;
+    }
+
+    if (settingsRoute === "badge-detail") {
+      $badgeDetailBackBtn?.focus();
       return;
     }
 
@@ -1650,6 +1705,14 @@ async function fetchUserFestivalEdits(status = "") {
 
 async function fetchUserFestivalCreates(status = "") {
   return fetchUserFestivalCreatesRequest(getCurrentAccessToken, status);
+}
+
+async function fetchFestivalBadges() {
+  return fetchFestivalBadgesRequest(getCurrentAccessToken);
+}
+
+async function submitFestivalCheckIn(payload) {
+  return submitFestivalCheckInRequest(getCurrentAccessToken, payload);
 }
 
 async function submitFestivalEditReview(submissionId, decision, reviewNotes = "") {
@@ -2201,6 +2264,286 @@ function openSubmissionsView() {
   });
 }
 
+function setAccountBadgesEmpty(message = "", variant = "default") {
+  if (!$accountBadgesEmpty) return;
+  const text = String(message ?? "").trim();
+  $accountBadgesEmpty.textContent = text;
+  $accountBadgesEmpty.hidden = !text;
+  $accountBadgesEmpty.classList.toggle("is-error", variant === "error");
+}
+
+function renderAccountBadgesLoading() {
+  if (!$accountBadgesGrid) return;
+  $accountBadgesGrid.innerHTML = "";
+  for (let index = 0; index < 3; index += 1) {
+    const item = document.createElement("div");
+    item.className = "accountBadgeButton accountBadgeButton--loading";
+    item.setAttribute("aria-hidden", "true");
+    item.innerHTML = `
+      <span class="festivalBadgeMedallion festivalBadgeMedallion--mini">
+        <span class="festivalBadgeMedallionInner">
+          <span class="festivalBadgeBevel"></span>
+          <span class="festivalBadgeEnamel"></span>
+        </span>
+      </span>
+      <span class="accountBadgeName loadingSkeletonBlock"></span>
+      <span class="accountBadgeYears loadingSkeletonBlock"></span>
+    `;
+    $accountBadgesGrid.appendChild(item);
+  }
+}
+
+function createFestivalBadgeMedallion(badge, variant = "mini") {
+  const medallion = document.createElement("span");
+  medallion.className = `festivalBadgeMedallion festivalBadgeMedallion--${variant}`;
+  medallion.innerHTML = `
+    <span class="festivalBadgeMedallionInner" aria-hidden="true">
+      <span class="festivalBadgeBevel"></span>
+      <span class="festivalBadgeEnamel"></span>
+      <img class="festivalBadgeLogo" src="${festivalBadgeLogoFallback}" alt="" />
+    </span>
+  `;
+
+  const logo = medallion.querySelector(".festivalBadgeLogo");
+  if (logo instanceof HTMLImageElement) {
+    setImageWithFallback(
+      logo,
+      getFestivalBadgeLogoUrl(badge, loadedFestivalsById),
+      festivalBadgeLogoFallback,
+    );
+  }
+
+  return medallion;
+}
+
+function renderAccountBadges() {
+  if (!$accountBadgesGrid) return;
+  const sortedBadges = sortFestivalBadges(festivalBadges);
+  $accountBadgesGrid.innerHTML = "";
+
+  if (festivalBadgesBusy && !festivalBadgesLoaded) {
+    renderAccountBadgesLoading();
+    setAccountBadgesEmpty("Loading festival badges...");
+    return;
+  }
+
+  if (sortedBadges.length === 0) {
+    setAccountBadgesEmpty(
+      festivalBadgesLoaded ? "No festival badges yet." : "Festival badges unavailable.",
+    );
+    return;
+  }
+
+  setAccountBadgesEmpty("");
+  for (const badge of sortedBadges) {
+    const festivalName = String(badge?.festival?.name ?? "Festival").trim();
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "accountBadgeButton";
+    button.dataset.festivalId = String(badge.festivalId ?? "");
+    button.setAttribute("aria-label", `Open ${festivalName} badge`);
+
+    const medallion = createFestivalBadgeMedallion(badge, "mini");
+    const name = document.createElement("span");
+    name.className = "accountBadgeName";
+    name.textContent = festivalName;
+
+    const years = document.createElement("span");
+    years.className = "accountBadgeYears";
+    years.textContent = getFestivalBadgeSubtitle(badge);
+
+    button.append(medallion, name, years);
+    button.addEventListener("click", () => {
+      openBadgeDetailView(badge.festivalId);
+    });
+    $accountBadgesGrid.appendChild(button);
+  }
+}
+
+async function loadFestivalBadges(options = {}) {
+  const { force = false } = options;
+  if (!authSession?.user || !isAuthConfigured()) {
+    festivalBadges = [];
+    festivalBadgesLoaded = false;
+    renderAccountBadges();
+    return;
+  }
+  if (festivalBadgesBusy) return;
+  if (festivalBadgesLoaded && !force) {
+    renderAccountBadges();
+    return;
+  }
+
+  festivalBadgesBusy = true;
+  $accountBadgesRefreshBtn?.setAttribute("aria-busy", "true");
+  if (!festivalBadgesLoaded) {
+    renderAccountBadgesLoading();
+    setAccountBadgesEmpty("Loading festival badges...");
+  }
+
+  try {
+    festivalBadges = sortFestivalBadges(await fetchFestivalBadges());
+    festivalBadgesLoaded = true;
+    renderAccountBadges();
+    if (settingsRoute === "badge-detail") {
+      renderBadgeDetailView();
+    }
+    syncDetailCheckInUi();
+  } catch (error) {
+    setAccountBadgesEmpty(
+      String(error?.message ?? "Unable to load festival badges."),
+      "error",
+    );
+  } finally {
+    festivalBadgesBusy = false;
+    $accountBadgesRefreshBtn?.removeAttribute("aria-busy");
+  }
+}
+
+function getCurrentAttendanceYear() {
+  return new Date().getFullYear();
+}
+
+function hasCurrentYearBadge(festivalId) {
+  const badge = findFestivalBadgeByFestivalId(festivalBadges, festivalId);
+  if (!badge) return false;
+  return badge.attendanceYears.includes(getCurrentAttendanceYear());
+}
+
+function syncDetailCheckInUi() {
+  if (!$detailActionCheckIn) return;
+  const label = $detailActionCheckIn.querySelector(".detailActionLabel");
+  const icon = $detailActionCheckIn.querySelector(".detailActionIcon");
+  const hasFestival = Boolean(selectedFestival);
+  const festivalUnavailable =
+    !hasFestival ||
+    isFestivalDiscontinued(selectedFestival) ||
+    !hasFestivalDistanceCoordinates(selectedFestival);
+  const checkedInThisYear = hasFestival && hasCurrentYearBadge(selectedFestival.id);
+
+  $detailActionCheckIn.hidden = festivalUnavailable || !isAuthConfigured();
+  $detailActionCheckIn.disabled = festivalCheckInBusy || checkedInThisYear;
+  $detailActionCheckIn.classList.toggle("is-disabled", $detailActionCheckIn.disabled);
+  $detailActionCheckIn.classList.toggle("is-earned", checkedInThisYear);
+  $detailActionCheckIn.setAttribute(
+    "aria-label",
+    checkedInThisYear ? "Festival badge earned" : "Check in to festival",
+  );
+  if (label) {
+    label.textContent = festivalCheckInBusy
+      ? "Checking In"
+      : checkedInThisYear
+        ? "Checked In"
+        : "Check In";
+  }
+  if (icon) {
+    icon.innerHTML = getLucideIconMarkup(
+      checkedInThisYear ? "badge-check" : "map-pin-check",
+    );
+  }
+  syncDetailActionsVisibility();
+  refreshLucideIcons();
+}
+
+async function handleFestivalCheckIn() {
+  if (festivalCheckInBusy || !selectedFestival) return;
+  if (!isAuthConfigured()) {
+    showAppToast("Account sign-in is not configured yet.", "error");
+    return;
+  }
+
+  await ensureAuthInitialized();
+  if (!authSession?.user) {
+    openAuthModal({
+      route: "account",
+      accountEntryMode: "dismiss",
+      returnFocusTarget: $detailActionCheckIn,
+    });
+    return;
+  }
+
+  festivalCheckInBusy = true;
+  syncDetailCheckInUi();
+
+  try {
+    const userLocation = await getCurrentUserLocation({ allowPrompt: true });
+    if (!userLocation) {
+      throw new Error("Location unavailable. Allow location access and try again.");
+    }
+
+    const result = await submitFestivalCheckIn(
+      buildFestivalCheckInPayload(selectedFestival, userLocation),
+    );
+    festivalBadges = sortFestivalBadges(await fetchFestivalBadges());
+    festivalBadgesLoaded = true;
+    renderAccountBadges();
+    syncDetailCheckInUi();
+    showAppToast(
+      result?.created === false
+        ? "Festival badge already earned."
+        : "Festival badge earned.",
+      "success",
+    );
+  } catch (error) {
+    showAppToast(String(error?.message ?? "Unable to check in."), "error");
+  } finally {
+    festivalCheckInBusy = false;
+    syncDetailCheckInUi();
+  }
+}
+
+function setBadgeDetailRotation(rotateX = 0, rotateY = 0) {
+  const nextX = Math.max(-36, Math.min(36, rotateX));
+  const nextY = Math.max(-36, Math.min(36, rotateY));
+  badgeDetailRotation = { x: nextX, y: nextY };
+  if (!$badgeDetailMedallion) return;
+  $badgeDetailMedallion.style.setProperty("--badge-rotate-x", `${nextX}deg`);
+  $badgeDetailMedallion.style.setProperty("--badge-rotate-y", `${nextY}deg`);
+}
+
+function resetBadgeDetailRotation() {
+  setBadgeDetailRotation(0, 0);
+}
+
+function renderBadgeDetailView() {
+  const badge = findFestivalBadgeByFestivalId(festivalBadges, selectedBadgeFestivalId);
+  if (!$badgeDetailHero || !$badgeDetailTitle) return;
+
+  if (!badge) {
+    $badgeDetailTitle.textContent = "Festival Badge";
+    $badgeDetailHero.hidden = true;
+    $badgeDetailYearsCard.hidden = true;
+    return;
+  }
+
+  const festivalName = String(badge?.festival?.name ?? "Festival Badge").trim();
+  const yearsText = formatFestivalBadgeYears(badge.attendanceYears);
+  $badgeDetailTitle.textContent = "Festival Badge";
+  $badgeDetailFestivalName.textContent = festivalName;
+  $badgeDetailYears.textContent = yearsText;
+  $badgeDetailYearsValue.textContent = yearsText;
+  $badgeDetailHero.hidden = false;
+  $badgeDetailYearsCard.hidden = !yearsText;
+  $badgeDetailMedallion?.setAttribute(
+    "aria-label",
+    `Rotate ${festivalName} festival badge`,
+  );
+  if ($badgeDetailLogo) {
+    setImageWithFallback(
+      $badgeDetailLogo,
+      getFestivalBadgeLogoUrl(badge, loadedFestivalsById),
+      festivalBadgeLogoFallback,
+    );
+  }
+  resetBadgeDetailRotation();
+}
+
+function openBadgeDetailView(festivalId) {
+  selectedBadgeFestivalId = String(festivalId ?? "").trim();
+  renderBadgeDetailView();
+  setSettingsRoute("badge-detail");
+}
+
 async function openNewFestivalView(entryMode = "dismiss") {
   if (authBusy) return;
   const normalizedEntryMode = normalizeNewFestivalEntryMode(entryMode);
@@ -2416,7 +2759,9 @@ function syncAuthUi() {
 
   if (
     (!configured || !signedIn) &&
-    (settingsRoute === "submissions" || settingsRoute === "new-festival")
+    (settingsRoute === "submissions" ||
+      settingsRoute === "new-festival" ||
+      settingsRoute === "badge-detail")
   ) {
     setSettingsRoute("account", { focus: false });
   }
@@ -2484,6 +2829,12 @@ function syncAuthUi() {
     $settingsNewFestivalLabel.textContent = signedIn
       ? "Add New Festival"
       : "Sign In to Add Festival";
+  }
+  if ($accountBadgesSection) {
+    $accountBadgesSection.hidden = !signedIn || authAccountEditMode;
+  }
+  if ($accountBadgesRefreshBtn) {
+    $accountBadgesRefreshBtn.disabled = festivalBadgesBusy || !signedIn;
   }
   if (!reviewer || !signedIn) {
     reviewPendingSubmissionsCache = [];
@@ -2554,6 +2905,7 @@ function syncAuthUi() {
       setAuthStatus("", "default");
     }
     syncDetailEditUi();
+    syncDetailCheckInUi();
     return;
   }
 
@@ -2563,7 +2915,12 @@ function syncAuthUi() {
   delete $authUserRole.dataset.role;
   $authAccountEditForm.hidden = true;
   $authAccountActions.hidden = true;
+  festivalBadges = [];
+  festivalBadgesLoaded = false;
+  selectedBadgeFestivalId = "";
+  renderAccountBadges();
   syncDetailEditUi();
+  syncDetailCheckInUi();
 }
 
 function openAuthModal(options = {}) {
@@ -3037,6 +3394,14 @@ $settingsProfileBtn?.addEventListener("click", () => {
 $settingsAboutBtn?.addEventListener("click", () => {
   setSettingsRoute("about");
 });
+$accountBadgesRefreshBtn?.addEventListener("click", () => {
+  if (festivalBadgesBusy || !authSession?.user) return;
+  void loadFestivalBadges({ force: true });
+});
+$badgeDetailBackBtn?.addEventListener("click", () => {
+  selectedBadgeFestivalId = "";
+  setSettingsRoute("account");
+});
 $settingsReviewOpenBtn?.addEventListener("click", async () => {
   if (authBusy) return;
   await ensureAuthInitialized();
@@ -3156,6 +3521,59 @@ $detailAppleOpenBtn?.addEventListener("click", () => {
     return;
   }
   window.location.assign(href);
+});
+$detailActionCheckIn?.addEventListener("click", () => {
+  void handleFestivalCheckIn();
+});
+$badgeDetailMedallion?.addEventListener("pointerdown", (event) => {
+  if (!$badgeDetailMedallion) return;
+  badgeDetailDragState = {
+    pointerId: event.pointerId,
+    rect: $badgeDetailMedallion.getBoundingClientRect(),
+  };
+  $badgeDetailMedallion.setPointerCapture?.(event.pointerId);
+});
+$badgeDetailMedallion?.addEventListener("pointermove", (event) => {
+  if (!badgeDetailDragState || !$badgeDetailMedallion) return;
+  const rect = badgeDetailDragState.rect;
+  const centerX = rect.left + rect.width / 2;
+  const centerY = rect.top + rect.height / 2;
+  const rotateY = Math.max(
+    -32,
+    Math.min(32, ((event.clientX - centerX) / rect.width) * 56),
+  );
+  const rotateX = Math.max(
+    -32,
+    Math.min(32, ((centerY - event.clientY) / rect.height) * 56),
+  );
+  setBadgeDetailRotation(rotateX, rotateY);
+});
+$badgeDetailMedallion?.addEventListener("pointerup", (event) => {
+  if (!$badgeDetailMedallion) return;
+  $badgeDetailMedallion.releasePointerCapture?.(event.pointerId);
+  badgeDetailDragState = null;
+});
+$badgeDetailMedallion?.addEventListener("pointercancel", () => {
+  badgeDetailDragState = null;
+});
+$badgeDetailMedallion?.addEventListener("keydown", (event) => {
+  const step = event.shiftKey ? 10 : 5;
+  if (event.key === "ArrowLeft") {
+    event.preventDefault();
+    setBadgeDetailRotation(badgeDetailRotation.x, badgeDetailRotation.y - step);
+  } else if (event.key === "ArrowRight") {
+    event.preventDefault();
+    setBadgeDetailRotation(badgeDetailRotation.x, badgeDetailRotation.y + step);
+  } else if (event.key === "ArrowUp") {
+    event.preventDefault();
+    setBadgeDetailRotation(badgeDetailRotation.x + step, badgeDetailRotation.y);
+  } else if (event.key === "ArrowDown") {
+    event.preventDefault();
+    setBadgeDetailRotation(badgeDetailRotation.x - step, badgeDetailRotation.y);
+  } else if (event.key === "Home" || event.key === " ") {
+    event.preventDefault();
+    resetBadgeDetailRotation();
+  }
 });
 $detailOptionsEditBtn?.addEventListener("click", async () => {
   closeDetailOptionsMenu();
@@ -4518,6 +4936,7 @@ function updateDetailPanel(f, options = {}) {
     resetDetailEditForm();
     setDetailEditNotice("", "default");
     syncDetailEditUi();
+    syncDetailCheckInUi();
     syncMobileDetailSheetState(false, { animate });
     syncSharedLocationWatchLifecycle();
     return;
@@ -4652,6 +5071,7 @@ function updateDetailPanel(f, options = {}) {
     {},
     { hideWhenUnavailable: true },
   );
+  syncDetailCheckInUi();
   syncDetailActionsVisibility();
 
   const socials = getSocialEntries(f);
@@ -5380,6 +5800,9 @@ async function main() {
   festivalFeedMetadata = loadedFestivalFeed.metadata;
   syncFeedStatusNotice();
   allFestivals = loadedFestivalFeed.festivals;
+  loadedFestivalsById = new Map(
+    allFestivals.map((festival) => [String(festival?.id ?? ""), festival]),
+  );
   syncFestivalMarkerDisplayCoordinates();
   const initialFestival = findFestivalByRouteValue(
     allFestivals,

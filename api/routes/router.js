@@ -1,14 +1,7 @@
 import { jsonResponse } from "../lib/http.js";
 import { handleFestivalsRequest, handleWeatherRequest } from "./public.js";
 
-export function routeApiRequest({
-  request,
-  url,
-  env,
-  ctx,
-  corsHeaders,
-  handlers,
-}) {
+export function routeApiRequest({ request, url, env, ctx, corsHeaders, handlers }) {
   if (url.pathname === "/api/weather") {
     return handleWeatherRequest(request, env, corsHeaders);
   }
@@ -18,9 +11,20 @@ export function routeApiRequest({
   }
 
   if (
-    url.pathname === "/api/festival-edits" ||
-    url.pathname === "/api/festival-edits/"
+    url.pathname === "/api/festival-badges" ||
+    url.pathname === "/api/festival-badges/"
   ) {
+    return handlers.handleFestivalBadgesListRequest(request, env, corsHeaders);
+  }
+
+  if (
+    url.pathname === "/api/festival-check-ins" ||
+    url.pathname === "/api/festival-check-ins/"
+  ) {
+    return handlers.handleFestivalCheckInRequest(request, env, corsHeaders);
+  }
+
+  if (url.pathname === "/api/festival-edits" || url.pathname === "/api/festival-edits/") {
     if (request.method === "GET") {
       return handlers.handleUserFestivalEditsListRequest(request, env, corsHeaders);
     }

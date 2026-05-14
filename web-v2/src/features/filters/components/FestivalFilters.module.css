@@ -1,0 +1,197 @@
+.panel {
+  display: grid;
+  gap: calc(var(--space-md) + 0.25rem);
+}
+
+.section {
+  display: grid;
+  gap: calc(var(--space-md) + 0.25rem);
+  padding-top: 0.45rem;
+  border-top: 1px solid color-mix(in srgb, var(--surface-border-subtle) 88%, transparent);
+}
+
+.sectionHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-md);
+}
+
+.sectionHeaderCopy {
+  display: grid;
+  gap: 0.22rem;
+  min-width: 0;
+}
+
+.sectionTitle {
+  margin: 0;
+  color: var(--color-text-strong);
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
+.sectionMeta {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+
+.controls {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.controlsCompact {
+  gap: 0.75rem;
+}
+
+.field {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.label {
+  color: var(--color-text-subtle);
+  font-size: 0.74rem;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.selectRow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.selectRowCompact {
+  gap: 0.65rem;
+}
+
+.toggleCard {
+  display: grid;
+  min-height: 100%;
+  align-content: end;
+}
+
+.toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  width: 100%;
+  min-height: 100%;
+  padding: 0.15rem 0.1rem;
+  cursor: pointer;
+}
+
+.toggleCopy {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.toggleCopy strong {
+  color: var(--color-text-strong);
+  font-size: 0.9rem;
+}
+
+.toggleCopy small {
+  color: var(--color-text-muted);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.switchWrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.checkbox {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.switch {
+  position: relative;
+  width: 2.95rem;
+  height: 1.82rem;
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem;
+  border: 1px solid var(--surface-border-subtle);
+  border-radius: var(--radius-pill);
+  background: var(--surface-fill-elevated);
+  box-shadow:
+    inset 0 1px 0 var(--color-surface-highlight),
+    inset 0 -1px 0 var(--color-material-highlight-soft),
+    var(--shadow-xs);
+  backdrop-filter: blur(var(--material-blur-sm)) saturate(var(--material-saturate));
+  -webkit-backdrop-filter: blur(var(--material-blur-sm))
+    saturate(var(--material-saturate));
+  transition:
+    background-color var(--duration-fast) var(--easing-standard),
+    border-color var(--duration-fast) var(--easing-standard),
+    box-shadow var(--duration-fast) var(--easing-standard);
+}
+
+.switchThumb {
+  width: 1.28rem;
+  height: 1.28rem;
+  border-radius: 50%;
+  background: var(--surface-fill-floating);
+  box-shadow:
+    inset 0 1px 0 var(--color-surface-highlight),
+    0 8px 16px rgba(15, 23, 42, 0.1);
+  transition:
+    transform var(--duration-fast) var(--easing-standard),
+    background-color var(--duration-fast) var(--easing-standard);
+}
+
+.checkbox:focus-visible + .switch {
+  box-shadow: var(--shadow-focus);
+}
+
+.checkbox:checked + .switch {
+  border-color: rgba(10, 122, 255, 0.18);
+  background:
+    linear-gradient(180deg, var(--color-material-highlight), transparent 60%),
+    var(--color-accent);
+}
+
+.checkbox:checked + .switch .switchThumb {
+  transform: translateX(1.05rem);
+}
+
+.loadingHeader {
+  display: grid;
+  gap: 0.625rem;
+}
+
+.loadingSegmented {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.loadingToggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+@media (max-width: 640px) {
+  .selectRow {
+    grid-template-columns: 1fr;
+  }
+
+  .toggle {
+    align-items: flex-start;
+  }
+}

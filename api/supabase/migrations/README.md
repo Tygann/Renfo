@@ -17,5 +17,6 @@ Run these files in order:
 13. `20260317_013_stable_festival_slug_support.sql`
 14. `20260319_014_remove_festival_state_name_column.sql`
 15. `20260319_015_align_festival_slug_authority.sql`
+16. `20260514_016_festival_checkins.sql`
 
 These migrations are written to be idempotent (`if exists` / `if not exists`) for safer re-runs.

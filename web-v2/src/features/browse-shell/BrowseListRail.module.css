@@ -1,0 +1,266 @@
+.surface {
+  display: grid;
+  grid-template-rows: auto auto auto auto minmax(0, 1fr);
+  gap: 0.55rem;
+}
+
+.header {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.1rem 0;
+}
+
+.brandLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.72rem;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.brandMark {
+  width: 2rem;
+  height: 2rem;
+  filter: drop-shadow(
+    0 10px 24px color-mix(in srgb, var(--color-material-shadow) 88%, transparent)
+  );
+}
+
+.brandCopy {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.brandName {
+  color: var(--color-text-strong);
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
+.brandMeta {
+  color: var(--color-text-muted);
+  font-size: 0.76rem;
+  letter-spacing: 0.01em;
+}
+
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.toolbarButton,
+.accountButton {
+  width: 2.75rem;
+  height: 2.75rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 999px;
+  background:
+    linear-gradient(180deg, var(--color-material-highlight), transparent 58%),
+    var(--surface-fill-elevated);
+  color: var(--color-text);
+  text-decoration: none;
+  box-shadow:
+    inset 0 1px 0 var(--color-surface-highlight),
+    inset 0 -1px 0 var(--color-material-highlight-soft),
+    var(--shadow-xs);
+  transition:
+    transform var(--duration-fast) var(--easing-standard),
+    box-shadow var(--duration-fast) var(--easing-standard),
+    background-color var(--duration-fast) var(--easing-standard),
+    color var(--duration-fast) var(--easing-standard);
+}
+
+.toolbarButton:hover,
+.toolbarButton:focus-visible,
+.accountButton:hover,
+.accountButton:focus-visible {
+  outline: none;
+  color: var(--color-text-strong);
+  box-shadow:
+    inset 0 0 0 999px color-mix(in srgb, var(--color-material-highlight-soft) 92%, transparent),
+    var(--shadow-xs);
+}
+
+.toolbarButton:active,
+.accountButton:active {
+  transform: translateY(0.5px);
+}
+
+.accountButtonActive {
+  color: var(--color-text-strong);
+  box-shadow:
+    inset 0 1px 0 var(--color-surface-highlight),
+    inset 0 0 0 1px rgba(10, 122, 255, 0.08),
+    var(--shadow-xs);
+}
+
+.toolbarIcon {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+.optionsMenu {
+  position: absolute;
+  top: calc(100% + 0.45rem);
+  right: 0;
+  z-index: 10;
+  width: min(18.5rem, calc(100vw - 2rem));
+  padding: 0.75rem;
+  border: 1px solid var(--surface-border);
+  border-radius: calc(var(--radius-xl) + 0.125rem);
+  background: var(--surface-fill-floating);
+  box-shadow:
+    inset 0 1px 0 var(--color-surface-highlight),
+    inset 0 -1px 0 var(--color-material-highlight-soft),
+    var(--surface-shadow-elevated);
+  backdrop-filter: blur(var(--material-blur-lg)) saturate(var(--material-saturate));
+  -webkit-backdrop-filter: blur(var(--material-blur-lg))
+    saturate(var(--material-saturate));
+}
+
+.menuSection {
+  display: grid;
+  gap: 0.7rem;
+}
+
+.menuTitle {
+  margin: 0;
+  padding: 0 0.5rem;
+  color: var(--color-text-muted);
+  font-size: 0.82rem;
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+.menuFooter {
+  display: grid;
+  gap: 0.4rem;
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid color-mix(in srgb, var(--surface-border-subtle) 88%, transparent);
+}
+
+.menuButton,
+.menuLink {
+  display: flex;
+  align-items: center;
+  min-height: 2.7rem;
+  padding: 0 0.95rem;
+  border: 0;
+  border-radius: calc(var(--radius-lg) - 0.125rem);
+  background: var(--surface-fill-subtle);
+  color: var(--color-text);
+  font-size: 0.9rem;
+  font-weight: 500;
+  text-align: left;
+  text-decoration: none;
+  box-shadow: inset 0 1px 0
+    color-mix(in srgb, var(--color-surface-highlight) 58%, transparent);
+  transition:
+    background-color var(--duration-fast) var(--easing-standard),
+    box-shadow var(--duration-fast) var(--easing-standard);
+}
+
+.menuButton {
+  width: 100%;
+  cursor: pointer;
+  font: inherit;
+}
+
+.menuButton:hover,
+.menuButton:focus-visible,
+.menuLink:hover,
+.menuLink:focus-visible {
+  outline: none;
+  background: var(--surface-fill-elevated);
+  box-shadow: var(--shadow-focus);
+}
+
+.metaRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.65rem;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.76rem;
+  font-weight: 650;
+  letter-spacing: 0.035em;
+  text-transform: uppercase;
+}
+
+.summary span {
+  display: inline-flex;
+  align-items: center;
+}
+
+.summary span + span::before {
+  content: "\2022";
+  margin-right: 0.65rem;
+  color: var(--color-text-subtle);
+}
+
+.feedState {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.75rem;
+  padding: 0 0.65rem;
+  border: 1px solid var(--surface-border-subtle);
+  border-radius: var(--radius-pill);
+  font-size: 0.75rem;
+  font-weight: 650;
+  line-height: 1;
+  box-shadow: inset 0 1px 0
+    color-mix(in srgb, var(--color-surface-highlight) 72%, transparent);
+}
+
+.feedStateLive {
+  border-color: rgba(47, 157, 98, 0.16);
+  background:
+    linear-gradient(180deg, var(--color-material-highlight), transparent 62%),
+    color-mix(in srgb, var(--color-success-soft) 84%, var(--color-surface-elevated));
+  color: var(--color-success);
+}
+
+.feedStateWarning {
+  border-color: rgba(183, 121, 31, 0.16);
+  background:
+    linear-gradient(180deg, var(--color-material-highlight), transparent 62%),
+    color-mix(in srgb, var(--color-warning-soft) 84%, var(--color-surface-elevated));
+  color: var(--color-warning);
+}
+
+.metaText {
+  margin: -0.15rem 0 0;
+  color: var(--color-text-subtle);
+  font-size: 0.77rem;
+  line-height: 1.4;
+}
+
+.searchBlock {
+  padding-top: 0.25rem;
+}
+
+.listSection {
+  min-height: 0;
+  display: grid;
+  padding-top: 0.55rem;
+  border-top: 1px solid color-mix(in srgb, var(--surface-border-subtle) 88%, transparent);
+}

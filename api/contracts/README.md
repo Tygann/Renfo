@@ -13,6 +13,8 @@ This folder is the client-facing contract map for Renfo backend behavior.
 
 ## Authenticated user routes
 
+- `GET /api/festival-badges`
+- `POST /api/festival-check-ins`
 - `POST /api/festival-edits`
 - `GET /api/festival-edits`
 - `POST /api/festival-creates`
@@ -22,6 +24,11 @@ Requirements:
 
 - Supabase access token in `Authorization: Bearer <access_token>`
 - request bodies use JSON
+
+Festival check-ins are server-validated against the published festival feed,
+festival dates, festival coordinates, and the configured geofence. The API stores
+only the user, festival, attendance year, server check-in time, distance, and
+validation method; exact user latitude/longitude is not persisted.
 
 ## Reviewer/admin routes
 

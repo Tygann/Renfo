@@ -1,0 +1,80 @@
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-md);
+}
+
+.copy {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.eyebrow {
+  display: inline-block;
+  margin-bottom: 0;
+  color: var(--color-accent-strong);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.title {
+  margin: 0;
+  color: var(--color-text-strong);
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+.description {
+  margin: 0;
+  max-width: 44rem;
+  color: var(--color-text);
+  line-height: 1.64;
+  text-wrap: pretty;
+}
+
+.action {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: flex-start;
+  gap: var(--space-sm);
+  flex-shrink: 0;
+}
+
+.default .title {
+  font-size: clamp(1.15rem, 2vw, 1.35rem);
+  line-height: 1.16;
+}
+
+.default .description {
+  font-size: 0.95rem;
+}
+
+.hero .title {
+  max-width: 11ch;
+  font-size: clamp(2.75rem, 6vw, 4.85rem);
+  line-height: 0.96;
+  letter-spacing: -0.045em;
+}
+
+.hero .description {
+  max-width: 38rem;
+  font-size: 1.05rem;
+  line-height: 1.66;
+}
+
+@media (max-width: 720px) {
+  .header {
+    flex-direction: column;
+  }
+
+  .action {
+    justify-content: flex-start;
+  }
+}
