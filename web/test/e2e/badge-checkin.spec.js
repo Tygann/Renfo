@@ -174,10 +174,14 @@ const mapkitStubScript = `
   })();
 `;
 
-async function stubBadgeApp(page) {
+async function stubBadgeApp(page, options = {}) {
+  const { devBadges = false } = options;
   let badgeAwarded = false;
+  let checkInRequestCount = 0;
 
-  await page.addInitScript(() => {
+  await page.addInitScript((disableDevBadges) => {
+    globalThis.__RENFO_DISABLE_DEV_BADGES = disableDevBadges;
+
     try {
       Object.defineProperty(globalThis.Navigator.prototype, "serviceWorker", {
         configurable: true,
@@ -229,7 +233,7 @@ async function stubBadgeApp(page) {
         },
       });
     } catch (_) {}
-  });
+  }, !devBadges);
 
   await page.route("https://cdn.apple-mapkit.com/**", async (route) => {
     await route.fulfill({
@@ -323,6 +327,7 @@ async function stubBadgeApp(page) {
   });
 
   await page.route("**/api/festival-check-ins", async (route) => {
+    checkInRequestCount += 1;
     badgeAwarded = true;
     await route.fulfill({
       status: 201,
@@ -337,6 +342,12 @@ async function stubBadgeApp(page) {
       }),
     });
   });
+
+  return {
+    getCheckInRequestCount() {
+      return checkInRequestCount;
+    },
+  };
 }
 
 test("checks into a festival and opens the earned badge detail", async ({ page }) => {
@@ -356,6 +367,7 @@ test("checks into a festival and opens the earned badge detail", async ({ page }
 
   await page.locator("#accountOpenBtn").click();
   await page.locator("#settingsProfileBtn").click();
+  await expect(page.locator("#accountBadgesRefreshBtn")).toHaveCount(0);
 
   const badgeButton = page.locator('.accountBadgeButton[data-festival-id="1"]');
   await expect(badgeButton).toBeVisible();
@@ -369,4 +381,28 @@ test("checks into a festival and opens the earned badge detail", async ({ page }
   const medallion = page.locator("#badgeDetailMedallion");
   await medallion.press("ArrowRight");
   await expect(medallion).toHaveCSS("--badge-rotate-y", "5deg");
+});
+
+test("previews a dev-only festival badge on localhost", async ({ page }) => {
+  const badgeApp = await stubBadgeApp(page, { devBadges: true });
+  await page.goto("/");
+
+  await expect(page.locator('[data-id="1"]')).toBeVisible();
+  await page.locator('[data-id="1"]').click();
+  await expect(page.locator("#detailTitle")).toHaveText("Mock Festival One");
+
+  const checkInButton = page.locator("#detailActionCheckIn");
+  await expect(checkInButton).toContainText("Preview Check In");
+  await checkInButton.click();
+
+  await expect(page.locator("#appToast")).toHaveText("Preview badge earned.");
+  await expect(checkInButton).toContainText("Preview Earned");
+  expect(badgeApp.getCheckInRequestCount()).toBe(0);
+
+  await page.locator("#accountOpenBtn").click();
+  await page.locator("#settingsProfileBtn").click();
+
+  const badgeButton = page.locator('.accountBadgeButton[data-festival-id="1"]');
+  await expect(badgeButton).toBeVisible();
+  await expect(badgeButton).toContainText("Mock Festival One");
 });

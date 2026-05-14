@@ -1396,11 +1396,6 @@ body.auth-open {
   margin-bottom: 10px;
 }
 
-.accountBadgesHeader .toolbarButton {
-  --toolbar-button-height: 34px;
-  --toolbar-button-icon-size: 17px;
-}
-
 .accountBadgesGrid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
@@ -1479,11 +1474,12 @@ body.auth-open {
 }
 
 .accountBadgesEmpty {
-  margin: 10px 8px 0 8px;
-  font-size: 13px;
+  margin: 0 10px;
+  padding: 2px 0 0 0;
+  font-size: 12px;
   line-height: 1.4;
-  color: var(--subtext);
-  text-align: center;
+  color: color-mix(in srgb, var(--subtext) 82%, transparent);
+  text-align: left;
 }
 
 .accountBadgesEmpty.is-error {

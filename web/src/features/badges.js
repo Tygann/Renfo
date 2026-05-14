@@ -45,11 +45,124 @@ function normalizeFestivalBadge(rawBadge) {
   };
 }
 
+function normalizeBadgeCheckIns(checkIns) {
+  return (Array.isArray(checkIns) ? checkIns : [])
+    .map((checkIn) => ({
+      id: String(checkIn?.id ?? "").trim(),
+      attendanceYear: Number(checkIn?.attendanceYear),
+      checkedInAt: String(checkIn?.checkedInAt ?? "").trim(),
+      distanceMiles:
+        checkIn?.distanceMiles == null || checkIn?.distanceMiles === ""
+          ? null
+          : Number(checkIn.distanceMiles),
+      validationMethod: String(checkIn?.validationMethod ?? "").trim(),
+    }))
+    .filter(
+      (checkIn) =>
+        Number.isInteger(checkIn.attendanceYear) &&
+        checkIn.attendanceYear >= 1500 &&
+        checkIn.attendanceYear <= 2100 &&
+        checkIn.checkedInAt,
+    );
+}
+
 function normalizeFestivalBadges(payload) {
   const rawBadges = Array.isArray(payload) ? payload : [];
   return rawBadges
     .map(normalizeFestivalBadge)
     .filter((badge) => badge.festivalId && badge.attendanceYears.length > 0);
+}
+
+function createFestivalBadgePreview(festival, now = new Date()) {
+  const festivalId = String(festival?.id ?? "").trim();
+  const checkedInAt = now.toISOString();
+  const attendanceYear = now.getFullYear();
+  return normalizeFestivalBadge({
+    festivalId,
+    festival: {
+      id: festivalId,
+      slug: festival?.slug,
+      name: festival?.name,
+      city: festival?.city,
+      state: festival?.state,
+      abbreviation: festival?.abbreviation,
+      logoKey: festival?.logoKey ?? festival?.logo_key,
+    },
+    attendanceYears: [attendanceYear],
+    earnedCount: 1,
+    firstEarnedAt: checkedInAt,
+    lastEarnedAt: checkedInAt,
+    checkIns: [
+      {
+        id: `dev-${festivalId}-${attendanceYear}`,
+        attendanceYear,
+        checkedInAt,
+        distanceMiles: null,
+        validationMethod: "dev_preview",
+      },
+    ],
+  });
+}
+
+function getEarliestIsoDate(values) {
+  const times = values
+    .map((value) => Date.parse(String(value ?? "")))
+    .filter(Number.isFinite);
+  return times.length ? new Date(Math.min(...times)).toISOString() : "";
+}
+
+function getLatestIsoDate(values) {
+  const times = values
+    .map((value) => Date.parse(String(value ?? "")))
+    .filter(Number.isFinite);
+  return times.length ? new Date(Math.max(...times)).toISOString() : "";
+}
+
+function mergeFestivalBadgeCollections(...collections) {
+  const mergedByFestivalId = new Map();
+
+  for (const badge of normalizeFestivalBadges(collections.flat())) {
+    const existing = mergedByFestivalId.get(badge.festivalId);
+    if (!existing) {
+      mergedByFestivalId.set(badge.festivalId, {
+        ...badge,
+        checkIns: normalizeBadgeCheckIns(badge.checkIns),
+      });
+      continue;
+    }
+
+    const attendanceYears = normalizeAttendanceYears([
+      ...existing.attendanceYears,
+      ...badge.attendanceYears,
+    ]);
+    const checkIns = normalizeBadgeCheckIns([...existing.checkIns, ...badge.checkIns]);
+    const firstEarnedAt = getEarliestIsoDate([
+      existing.firstEarnedAt,
+      badge.firstEarnedAt,
+      ...checkIns.map((checkIn) => checkIn.checkedInAt),
+    ]);
+    const lastEarnedAt = getLatestIsoDate([
+      existing.lastEarnedAt,
+      badge.lastEarnedAt,
+      ...checkIns.map((checkIn) => checkIn.checkedInAt),
+    ]);
+
+    mergedByFestivalId.set(badge.festivalId, {
+      ...existing,
+      festival: {
+        ...existing.festival,
+        ...badge.festival,
+        id: existing.festival.id || badge.festival.id || badge.festivalId,
+      },
+      attendanceYears,
+      earnedCount: attendanceYears.length,
+      firstEarnedAt,
+      lastEarnedAt,
+      checkIns,
+    });
+  }
+
+  return sortFestivalBadges([...mergedByFestivalId.values()]);
 }
 
 function sortFestivalBadges(badges) {
@@ -104,10 +217,12 @@ function findFestivalBadgeByFestivalId(badges, festivalId) {
 }
 
 export {
+  createFestivalBadgePreview,
   findFestivalBadgeByFestivalId,
   formatFestivalBadgeYears,
   getFestivalBadgeLogoUrl,
   getFestivalBadgeSubtitle,
+  mergeFestivalBadgeCollections,
   normalizeFestivalBadge,
   normalizeFestivalBadges,
   sortFestivalBadges,

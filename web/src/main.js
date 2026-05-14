@@ -89,10 +89,12 @@ import {
   submitFestivalCheckIn as submitFestivalCheckInRequest,
 } from "./features/badge-api.js";
 import {
+  createFestivalBadgePreview,
   findFestivalBadgeByFestivalId,
   formatFestivalBadgeYears,
   getFestivalBadgeLogoUrl,
   getFestivalBadgeSubtitle,
+  mergeFestivalBadgeCollections,
   sortFestivalBadges,
 } from "./features/badges.js";
 import {
@@ -597,7 +599,6 @@ const $authHeroSubtitle = document.getElementById("authHeroSubtitle");
 const $authUserEmail = document.getElementById("authUserEmail");
 const $authUserRole = document.getElementById("authUserRole");
 const $accountBadgesSection = document.getElementById("accountBadgesSection");
-const $accountBadgesRefreshBtn = document.getElementById("accountBadgesRefreshBtn");
 const $accountBadgesGrid = document.getElementById("accountBadgesGrid");
 const $accountBadgesEmpty = document.getElementById("accountBadgesEmpty");
 const $settingsBadgeDetailView = document.getElementById("settingsBadgeDetailView");
@@ -737,6 +738,7 @@ let accountReturnFocusTarget = null;
 let newFestivalEntryMode = "account";
 let newFestivalReturnFocusTarget = null;
 const festivalBadgeLogoFallback = "/assets/images/renfo-logo.png";
+const DEV_FESTIVAL_BADGES_STORAGE_KEY = "renfo.devFestivalBadges.v1";
 const DETAIL_DISTANCE_RETRY_DELAY_MS = 2500;
 const REVIEW_PENDING_COUNT_REFRESH_MS = 60 * 1000;
 document.body.classList.toggle("standalone-app", isStandaloneApp());
@@ -1708,11 +1710,101 @@ async function fetchUserFestivalCreates(status = "") {
 }
 
 async function fetchFestivalBadges() {
-  return fetchFestivalBadgesRequest(getCurrentAccessToken);
+  const remoteBadges = await fetchFestivalBadgesRequest(getCurrentAccessToken);
+  if (!isDevFestivalBadgePreviewEnabled()) return remoteBadges;
+  return mergeFestivalBadgeCollections(
+    remoteBadges,
+    readDevFestivalBadgesForCurrentUser(),
+  );
 }
 
 async function submitFestivalCheckIn(payload) {
   return submitFestivalCheckInRequest(getCurrentAccessToken, payload);
+}
+
+function isDevPreviewHost() {
+  const hostname = String(window.location.hostname ?? "")
+    .trim()
+    .toLowerCase();
+  return (
+    hostname === "localhost" ||
+    hostname.endsWith(".localhost") ||
+    hostname === "127.0.0.1" ||
+    hostname === "::1" ||
+    hostname === "dev.renfo.app"
+  );
+}
+
+function isDevFestivalBadgePreviewEnabled() {
+  if (window.__RENFO_DISABLE_DEV_BADGES === true) return false;
+  const explicitValue = window.RENFO_CONFIG?.DEV_BADGES_ENABLED;
+  if (explicitValue === false) return false;
+  if (
+    String(explicitValue ?? "")
+      .trim()
+      .toLowerCase() === "false"
+  )
+    return false;
+  if (explicitValue === true) return true;
+  if (
+    String(explicitValue ?? "")
+      .trim()
+      .toLowerCase() === "true"
+  )
+    return true;
+  return isDevPreviewHost();
+}
+
+function getDevFestivalBadgesUserKey() {
+  return String(authSession?.user?.id ?? "").trim();
+}
+
+function readDevFestivalBadgesStore() {
+  if (!isDevFestivalBadgePreviewEnabled()) return {};
+
+  try {
+    const rawValue = window.localStorage?.getItem(DEV_FESTIVAL_BADGES_STORAGE_KEY);
+    const parsed = rawValue ? JSON.parse(rawValue) : {};
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+  } catch (_) {
+    return {};
+  }
+}
+
+function writeDevFestivalBadgesStore(store) {
+  if (!isDevFestivalBadgePreviewEnabled()) return;
+
+  try {
+    window.localStorage?.setItem(DEV_FESTIVAL_BADGES_STORAGE_KEY, JSON.stringify(store));
+  } catch (_) {}
+}
+
+function readDevFestivalBadgesForCurrentUser() {
+  const userKey = getDevFestivalBadgesUserKey();
+  if (!userKey) return [];
+  const store = readDevFestivalBadgesStore();
+  return Array.isArray(store[userKey]) ? store[userKey] : [];
+}
+
+function awardDevFestivalBadgeForCurrentUser(festival) {
+  const userKey = getDevFestivalBadgesUserKey();
+  if (!userKey) {
+    return { created: false, badges: readDevFestivalBadgesForCurrentUser() };
+  }
+
+  const existingBadges = readDevFestivalBadgesForCurrentUser();
+  const previewBadge = createFestivalBadgePreview(festival);
+  const previewYear = previewBadge.attendanceYears[0];
+  const existingBadge = findFestivalBadgeByFestivalId(
+    existingBadges,
+    previewBadge.festivalId,
+  );
+  const created = !existingBadge?.attendanceYears.includes(previewYear);
+  const nextBadges = mergeFestivalBadgeCollections(existingBadges, [previewBadge]);
+  const store = readDevFestivalBadgesStore();
+  store[userKey] = nextBadges;
+  writeDevFestivalBadgesStore(store);
+  return { created, badges: nextBadges };
 }
 
 async function submitFestivalEditReview(submissionId, decision, reviewNotes = "") {
@@ -2375,7 +2467,6 @@ async function loadFestivalBadges(options = {}) {
   }
 
   festivalBadgesBusy = true;
-  $accountBadgesRefreshBtn?.setAttribute("aria-busy", "true");
   if (!festivalBadgesLoaded) {
     renderAccountBadgesLoading();
     setAccountBadgesEmpty("Loading festival badges...");
@@ -2390,13 +2481,23 @@ async function loadFestivalBadges(options = {}) {
     }
     syncDetailCheckInUi();
   } catch (error) {
+    if (isDevFestivalBadgePreviewEnabled()) {
+      festivalBadges = sortFestivalBadges(readDevFestivalBadgesForCurrentUser());
+      festivalBadgesLoaded = true;
+      renderAccountBadges();
+      if (settingsRoute === "badge-detail") {
+        renderBadgeDetailView();
+      }
+      syncDetailCheckInUi();
+      return;
+    }
+
     setAccountBadgesEmpty(
       String(error?.message ?? "Unable to load festival badges."),
       "error",
     );
   } finally {
     festivalBadgesBusy = false;
-    $accountBadgesRefreshBtn?.removeAttribute("aria-busy");
   }
 }
 
@@ -2415,10 +2516,11 @@ function syncDetailCheckInUi() {
   const label = $detailActionCheckIn.querySelector(".detailActionLabel");
   const icon = $detailActionCheckIn.querySelector(".detailActionIcon");
   const hasFestival = Boolean(selectedFestival);
+  const devPreview = isDevFestivalBadgePreviewEnabled();
   const festivalUnavailable =
     !hasFestival ||
     isFestivalDiscontinued(selectedFestival) ||
-    !hasFestivalDistanceCoordinates(selectedFestival);
+    (!devPreview && !hasFestivalDistanceCoordinates(selectedFestival));
   const checkedInThisYear = hasFestival && hasCurrentYearBadge(selectedFestival.id);
 
   $detailActionCheckIn.hidden = festivalUnavailable || !isAuthConfigured();
@@ -2427,14 +2529,22 @@ function syncDetailCheckInUi() {
   $detailActionCheckIn.classList.toggle("is-earned", checkedInThisYear);
   $detailActionCheckIn.setAttribute(
     "aria-label",
-    checkedInThisYear ? "Festival badge earned" : "Check in to festival",
+    checkedInThisYear
+      ? "Festival badge earned"
+      : devPreview
+        ? "Preview festival badge check-in"
+        : "Check in to festival",
   );
   if (label) {
     label.textContent = festivalCheckInBusy
       ? "Checking In"
       : checkedInThisYear
-        ? "Checked In"
-        : "Check In";
+        ? devPreview
+          ? "Preview Earned"
+          : "Checked In"
+        : devPreview
+          ? "Preview Check In"
+          : "Check In";
   }
   if (icon) {
     icon.innerHTML = getLucideIconMarkup(
@@ -2466,6 +2576,21 @@ async function handleFestivalCheckIn() {
   syncDetailCheckInUi();
 
   try {
+    if (isDevFestivalBadgePreviewEnabled()) {
+      const result = awardDevFestivalBadgeForCurrentUser(selectedFestival);
+      festivalBadges = sortFestivalBadges(
+        mergeFestivalBadgeCollections(festivalBadges, result.badges),
+      );
+      festivalBadgesLoaded = true;
+      renderAccountBadges();
+      syncDetailCheckInUi();
+      showAppToast(
+        result.created ? "Preview badge earned." : "Preview badge already earned.",
+        "success",
+      );
+      return;
+    }
+
     const userLocation = await getCurrentUserLocation({ allowPrompt: true });
     if (!userLocation) {
       throw new Error("Location unavailable. Allow location access and try again.");
@@ -2832,9 +2957,6 @@ function syncAuthUi() {
   }
   if ($accountBadgesSection) {
     $accountBadgesSection.hidden = !signedIn || authAccountEditMode;
-  }
-  if ($accountBadgesRefreshBtn) {
-    $accountBadgesRefreshBtn.disabled = festivalBadgesBusy || !signedIn;
   }
   if (!reviewer || !signedIn) {
     reviewPendingSubmissionsCache = [];
@@ -3393,10 +3515,6 @@ $settingsProfileBtn?.addEventListener("click", () => {
 });
 $settingsAboutBtn?.addEventListener("click", () => {
   setSettingsRoute("about");
-});
-$accountBadgesRefreshBtn?.addEventListener("click", () => {
-  if (festivalBadgesBusy || !authSession?.user) return;
-  void loadFestivalBadges({ force: true });
 });
 $badgeDetailBackBtn?.addEventListener("click", () => {
   selectedBadgeFestivalId = "";

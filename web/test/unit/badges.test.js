@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  createFestivalBadgePreview,
   findFestivalBadgeByFestivalId,
   formatFestivalBadgeYears,
+  mergeFestivalBadgeCollections,
   normalizeFestivalBadges,
   sortFestivalBadges,
 } from "../../src/features/badges.js";
@@ -78,5 +80,60 @@ describe("festival badge helpers", () => {
   it("finds a badge by festival id", () => {
     const badge = findFestivalBadgeByFestivalId([{ festivalId: "42" }], 42);
     expect(badge).toEqual({ festivalId: "42" });
+  });
+
+  it("creates a dev preview badge from a festival", () => {
+    const badge = createFestivalBadgePreview(
+      {
+        id: 42,
+        name: "Mock Faire",
+        city: "Austin",
+        state: "TX",
+        logoKey: "festivals/42/logo.webp",
+      },
+      new Date("2026-05-14T18:00:00.000Z"),
+    );
+
+    expect(badge).toMatchObject({
+      festivalId: "42",
+      attendanceYears: [2026],
+      firstEarnedAt: "2026-05-14T18:00:00.000Z",
+      festival: {
+        name: "Mock Faire",
+        logoKey: "festivals/42/logo.webp",
+      },
+    });
+  });
+
+  it("merges local preview badges with API badge collections", () => {
+    const badges = mergeFestivalBadgeCollections(
+      [
+        {
+          festivalId: 42,
+          festival: { id: 42, name: "Mock Faire" },
+          attendanceYears: [2025],
+          firstEarnedAt: "2025-05-14T18:00:00.000Z",
+          lastEarnedAt: "2025-05-14T18:00:00.000Z",
+        },
+      ],
+      [
+        {
+          festivalId: 42,
+          festival: { id: 42, name: "Mock Faire" },
+          attendanceYears: [2026],
+          firstEarnedAt: "2026-05-14T18:00:00.000Z",
+          lastEarnedAt: "2026-05-14T18:00:00.000Z",
+        },
+      ],
+    );
+
+    expect(badges).toHaveLength(1);
+    expect(badges[0]).toMatchObject({
+      festivalId: "42",
+      attendanceYears: [2026, 2025],
+      earnedCount: 2,
+      firstEarnedAt: "2025-05-14T18:00:00.000Z",
+      lastEarnedAt: "2026-05-14T18:00:00.000Z",
+    });
   });
 });
