@@ -796,14 +796,14 @@ struct FestivalDetailView: View {
         .onTapGesture {
             showPopover = true
         }
-//        .popover(isPresented: $showPopover, arrowEdge: .bottom) {
-//          Text("Contributor: ")
-//            // TODO: Add last modified variable to festival struct
-////          Text("Contributor: \(festival.modifiedBy)")
-//            .presentationCompactAdaptation(.popover)
-////            .presentationBackground(.ultraThinMaterial)
-//            .padding(.horizontal)
-//        }
+        .popover(isPresented: $showPopover, arrowEdge: .bottom) {
+          Text("Contributor: ")
+            // TODO: Add last modified variable to festival struct
+//          Text("Contributor: \(festival.modifiedBy)")
+            .presentationCompactAdaptation(.popover)
+//            .presentationBackground(.ultraThinMaterial)
+            .padding(.horizontal)
+        }
     }
     
   // MARK: - Options Menu
@@ -811,11 +811,11 @@ struct FestivalDetailView: View {
     Menu {
       Section {
         // Share
-//        Button(action: {
-//          // TODO:
-//        }) {
-//          Label("Share", systemImage: "square.and.arrow.up")
-//        }
+        Button(action: {
+          // TODO:
+        }) {
+          Label("Share", systemImage: "square.and.arrow.up")
+        }
         
         // Favorite
         Button(action: {
@@ -831,11 +831,11 @@ struct FestivalDetailView: View {
         
         
         // Open in Apple Maps
-//        Button(action: {
-//          // TODO:
-//        }) {
-//          Label("Open in Apple Maps", systemImage: "mappin.and.ellipse")
-//        }
+        Button(action: {
+          // TODO:
+        }) {
+          Label("Open in Apple Maps", systemImage: "mappin.and.ellipse")
+        }
         
         // Festival Card
         Button(action: {

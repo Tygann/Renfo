@@ -17,6 +17,8 @@
 		2F11ABAB2BFFB95D000451A4 /* URLButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F11ABAA2BFFB95D000451A4 /* URLButton.swift */; };
 		2F11ABAD2BFFB968000451A4 /* ImageViewer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F11ABAC2BFFB968000451A4 /* ImageViewer.swift */; };
 		2F11ABB32BFFB988000451A4 /* SafariView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F11ABB22BFFB988000451A4 /* SafariView.swift */; };
+		2F1434812FB4D13A0027F921 /* FestivalBadgeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F1434802FB4D13A0027F921 /* FestivalBadgeView.swift */; };
+		2F1434832FB4F7770027F921 /* FestivalBadgeDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F1434822FB4F7700027F921 /* FestivalBadgeDetailView.swift */; };
 		2F17013F2F564A4300B88EBC /* AppColorManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F17013E2F564A4300B88EBC /* AppColorManager.swift */; };
 		2F248A9C2E052B72005D84F8 /* ContentView2.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F248A9B2E052B6D005D84F8 /* ContentView2.swift */; };
 		2F248A9E2E052F6B005D84F8 /* FestivalView2.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F248A9D2E052F64005D84F8 /* FestivalView2.swift */; };
@@ -44,6 +46,8 @@
 		2F612F5D2C74E14000E96B51 /* Festival.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F612F5C2C74E13D00E96B51 /* Festival.swift */; };
 		2F612F612C7533EC00E96B51 /* Merchant.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F612F602C7533EA00E96B51 /* Merchant.swift */; };
 		2F62C1D52CCC2BC500915080 /* WeatherManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F62C1D42CCC2BC000915080 /* WeatherManager.swift */; };
+		2F6F87922FAAEFF3003D55A7 /* Sticker in Frameworks */ = {isa = PBXBuildFile; productRef = 2F6F87912FAAEFF3003D55A7 /* Sticker */; };
+		2F6F87942FAE7E50003D55A7 /* FestivalBadge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F6F87932FAE7E49003D55A7 /* FestivalBadge.swift */; };
 		2F7576582C2F3922004BE1CA /* MapSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F7576572C2F3914004BE1CA /* MapSnapshot.swift */; };
 		2F7576632C32FF77004BE1CA /* WishKit in Frameworks */ = {isa = PBXBuildFile; productRef = 2F7576622C32FF77004BE1CA /* WishKit */; };
 		2F7576652C330383004BE1CA /* WishKitView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F7576642C330380004BE1CA /* WishKitView.swift */; };
@@ -136,6 +140,8 @@
 		2F11ABAA2BFFB95D000451A4 /* URLButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = URLButton.swift; sourceTree = "<group>"; };
 		2F11ABAC2BFFB968000451A4 /* ImageViewer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageViewer.swift; sourceTree = "<group>"; };
 		2F11ABB22BFFB988000451A4 /* SafariView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SafariView.swift; sourceTree = "<group>"; };
+		2F1434802FB4D13A0027F921 /* FestivalBadgeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalBadgeView.swift; sourceTree = "<group>"; };
+		2F1434822FB4F7700027F921 /* FestivalBadgeDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalBadgeDetailView.swift; sourceTree = "<group>"; };
 		2F17013E2F564A4300B88EBC /* AppColorManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppColorManager.swift; sourceTree = "<group>"; };
 		2F248A9B2E052B6D005D84F8 /* ContentView2.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView2.swift; sourceTree = "<group>"; };
 		2F248A9D2E052F64005D84F8 /* FestivalView2.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalView2.swift; sourceTree = "<group>"; };
@@ -158,6 +164,7 @@
 		2F612F5C2C74E13D00E96B51 /* Festival.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Festival.swift; sourceTree = "<group>"; };
 		2F612F602C7533EA00E96B51 /* Merchant.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Merchant.swift; sourceTree = "<group>"; };
 		2F62C1D42CCC2BC000915080 /* WeatherManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeatherManager.swift; sourceTree = "<group>"; };
+		2F6F87932FAE7E49003D55A7 /* FestivalBadge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalBadge.swift; sourceTree = "<group>"; };
 		2F7576572C2F3914004BE1CA /* MapSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapSnapshot.swift; sourceTree = "<group>"; };
 		2F7576642C330380004BE1CA /* WishKitView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WishKitView.swift; sourceTree = "<group>"; };
 		2F78CB912D8871E700C555E8 /* AnimatedMeshView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnimatedMeshView.swift; sourceTree = "<group>"; };
@@ -236,6 +243,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				2F6F87922FAAEFF3003D55A7 /* Sticker in Frameworks */,
 				2F78CB952D88B92F00C555E8 /* LazyPager in Frameworks */,
 				2F612F052C73A99700E96B51 /* Storage in Frameworks */,
 				2F612EFF2C73A99700E96B51 /* Functions in Frameworks */,
@@ -318,6 +326,7 @@
 		2F11ABA92BFFB945000451A4 /* Utilities */ = {
 			isa = PBXGroup;
 			children = (
+				2F6F87932FAE7E49003D55A7 /* FestivalBadge.swift */,
 				2F9564F32F6DDF0B002644E1 /* LaurelChip.swift */,
 				2FB9F8792EC51B7E00EEA226 /* ImageColors.swift */,
 				2F24FFF02E1F17200059B8E4 /* IfModifier.swift */,
@@ -351,6 +360,8 @@
 				2F26603D2D7627A300E8F56A /* TradingCardView.swift */,
 				2FB642B62BFBBCD4002E8292 /* MerchantView.swift */,
 				2FD3C10F2D3A130000BF5F51 /* MerchantDetailView.swift */,
+				2F1434802FB4D13A0027F921 /* FestivalBadgeView.swift */,
+				2F1434822FB4F7700027F921 /* FestivalBadgeDetailView.swift */,
 				2F0DA97D2BE1305A00979111 /* SettingsView.swift */,
 				2FCFDC082CA1E3E2000ADED7 /* AccountView.swift */,
 				2FDB04E02C935096003A4EFA /* AppThemeView.swift */,
@@ -491,6 +502,7 @@
 				2F612F062C73A99700E96B51 /* Supabase */,
 				2FD944962C7699B500A183EA /* SDWebImageSwiftUI */,
 				2F78CB942D88B92F00C555E8 /* LazyPager */,
+				2F6F87912FAAEFF3003D55A7 /* Sticker */,
 			);
 			productName = Renfo;
 			productReference = 2F0DA9612BE12EC800979111 /* Renfo.app */;
@@ -549,6 +561,7 @@
 				2F612EFB2C73A99700E96B51 /* XCRemoteSwiftPackageReference "supabase-swift" */,
 				2FD944952C7699B500A183EA /* XCRemoteSwiftPackageReference "SDWebImageSwiftUI" */,
 				2F78CB932D88B92F00C555E8 /* XCRemoteSwiftPackageReference "LazyPager" */,
+				2F6F87902FAAEFF3003D55A7 /* XCRemoteSwiftPackageReference "sticker" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 2F0DA9622BE12EC800979111 /* Products */;
@@ -599,6 +612,7 @@
 				2FE101032F60000100A10001 /* APIError.swift in Sources */,
 				2F9CC61A2D23417100EAAAA4 /* ColorCalculation.swift in Sources */,
 				2F2660402D765F1700E8F56A /* Tag.swift in Sources */,
+				2F1434832FB4F7770027F921 /* FestivalBadgeDetailView.swift in Sources */,
 				2FA631792E4262910018F30D /* MapView.swift in Sources */,
 				2F17013F2F564A4300B88EBC /* AppColorManager.swift in Sources */,
 				2FAA62992E133AE600665B87 /* FindMyCopy.swift in Sources */,
@@ -623,12 +637,14 @@
 				2FCFDC092CA1E3E5000ADED7 /* AccountView.swift in Sources */,
 				2FFD83042C7E6C7A00BE511C /* FavoritesManager.swift in Sources */,
 				2FE101082F60000100A10001 /* FestivalWeatherService.swift in Sources */,
+				2F1434812FB4D13A0027F921 /* FestivalBadgeView.swift in Sources */,
 				2F612F5D2C74E14000E96B51 /* Festival.swift in Sources */,
 				2FE101062F60000100A10001 /* FestivalRepository.swift in Sources */,
 				2FB9F8732EC512B600EEA226 /* ImageStore.swift in Sources */,
 				2FA631772E42628B0018F30D /* ContentView.swift in Sources */,
 				2F3FD1B62C2DDF1D002899A1 /* ActiveIndicator.swift in Sources */,
 				2F11ABAB2BFFB95D000451A4 /* URLButton.swift in Sources */,
+				2F6F87942FAE7E50003D55A7 /* FestivalBadge.swift in Sources */,
 				2FE101072F60000100A10001 /* FestivalAssetService.swift in Sources */,
 				2F24FFF12E1F173F0059B8E4 /* IfModifier.swift in Sources */,
 				2F9CC61C2D26F59E00EAAAA4 /* HeaderButton.swift in Sources */,
@@ -987,6 +1003,14 @@
 				minimumVersion = 2.5.1;
 			};
 		};
+		2F6F87902FAAEFF3003D55A7 /* XCRemoteSwiftPackageReference "sticker" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/bpisano/sticker";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 1.4.0;
+			};
+		};
 		2F7576612C32FF77004BE1CA /* XCRemoteSwiftPackageReference "wishkit-ios" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/wishkit/wishkit-ios.git";
@@ -1043,6 +1067,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 2F612EFB2C73A99700E96B51 /* XCRemoteSwiftPackageReference "supabase-swift" */;
 			productName = Supabase;
+		};
+		2F6F87912FAAEFF3003D55A7 /* Sticker */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 2F6F87902FAAEFF3003D55A7 /* XCRemoteSwiftPackageReference "sticker" */;
+			productName = Sticker;
 		};
 		2F7576622C32FF77004BE1CA /* WishKit */ = {
 			isa = XCSwiftPackageProductDependency;

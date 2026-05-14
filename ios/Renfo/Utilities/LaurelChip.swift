@@ -5,13 +5,13 @@ struct LaurelChip: View {
   
   var body: some View {
     HStack {
-      Spacer()
+//      Spacer()
       Image(systemName: "laurel.leading")
         .font(.system(size: 30))
       Text(label)
       Image(systemName: "laurel.trailing")
         .font(.system(size: 30))
-      Spacer()
+//      Spacer()
     }
     .foregroundStyle(.secondary)
     .fontWeight(.bold)
