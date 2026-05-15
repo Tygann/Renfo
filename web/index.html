@@ -805,6 +805,15 @@
     <div id="map"></div>
     <div id="mobileMapControls" class="glassOutline" aria-label="Map controls" hidden>
       <button
+        id="mapCheckInBtn"
+        class="mobileMapControlBtn"
+        type="button"
+        aria-label="Check in nearby"
+        title="Check in nearby"
+      >
+        <i data-lucide="map-pin-check" aria-hidden="true"></i>
+      </button>
+      <button
         id="mobileMapStyleBtn"
         class="mobileMapControlBtn"
         type="button"
@@ -822,6 +831,39 @@
       >
         <i data-lucide="navigation" aria-hidden="true"></i>
       </button>
+    </div>
+
+    <div id="nearbyCheckInModal" hidden>
+      <button
+        id="nearbyCheckInBackdrop"
+        type="button"
+        aria-label="Cancel nearby check-in"
+      ></button>
+      <section
+        id="nearbyCheckInDialog"
+        class="glassOutline"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="nearbyCheckInTitle"
+      >
+        <header class="nearbyCheckInHeader">
+          <div>
+            <p id="nearbyCheckInEyebrow">Nearby Check In</p>
+            <h2 id="nearbyCheckInTitle">Choose a Festival</h2>
+          </div>
+          <button
+            id="nearbyCheckInCloseBtn"
+            type="button"
+            class="toolbarButton toolbarButton--icon"
+            aria-label="Close nearby check-in"
+            title="Close"
+          >
+            <i data-lucide="x" aria-hidden="true"></i>
+          </button>
+        </header>
+        <p id="nearbyCheckInDescription"></p>
+        <div id="nearbyCheckInList"></div>
+      </section>
     </div>
 
     <div id="authModal" hidden>

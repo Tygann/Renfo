@@ -7,6 +7,7 @@ import {
   formatLastUpdated,
   getGroupKey,
   getListIndicatorData,
+  getDerivedFestivalStatus,
   sortFestivals,
   sortGroupKeys,
   formatDateRange,
@@ -543,8 +544,15 @@ const $detailEditSubmitBtn = document.getElementById("detailEditSubmitBtn");
 const $detailEditStatus = document.getElementById("detailEditStatus");
 const $map = document.getElementById("map");
 const $mobileMapControls = document.getElementById("mobileMapControls");
+const $mapCheckInBtn = document.getElementById("mapCheckInBtn");
 const $mobileMapStyleBtn = document.getElementById("mobileMapStyleBtn");
 const $mobileUserLocationBtn = document.getElementById("mobileUserLocationBtn");
+const $nearbyCheckInModal = document.getElementById("nearbyCheckInModal");
+const $nearbyCheckInBackdrop = document.getElementById("nearbyCheckInBackdrop");
+const $nearbyCheckInCloseBtn = document.getElementById("nearbyCheckInCloseBtn");
+const $nearbyCheckInTitle = document.getElementById("nearbyCheckInTitle");
+const $nearbyCheckInDescription = document.getElementById("nearbyCheckInDescription");
+const $nearbyCheckInList = document.getElementById("nearbyCheckInList");
 const $accountOpenBtn = document.getElementById("accountOpenBtn");
 const $authModal = document.getElementById("authModal");
 const $authDialog = document.getElementById("authDialog");
@@ -710,6 +718,7 @@ let newFestivalAdvancedExpanded = false;
 let submissionsBusy = false;
 let festivalBadgesBusy = false;
 let festivalCheckInBusy = false;
+let nearbyCheckInReturnFocusTarget = null;
 let festivalBadges = [];
 let festivalBadgesLoaded = false;
 let selectedBadgeFestivalId = "";
@@ -2534,11 +2543,21 @@ function syncDetailCheckInUi() {
   refreshLucideIcons();
 }
 
-async function handleFestivalCheckIn() {
-  if (festivalCheckInBusy || !selectedFestival) return;
+function syncMapCheckInUi() {
+  if (!$mapCheckInBtn) return;
+  $mapCheckInBtn.disabled = festivalCheckInBusy;
+  $mapCheckInBtn.classList.toggle("is-disabled", festivalCheckInBusy);
+  $mapCheckInBtn.setAttribute(
+    "aria-label",
+    festivalCheckInBusy ? "Checking in nearby" : "Check in nearby",
+  );
+  $mapCheckInBtn.title = festivalCheckInBusy ? "Checking in" : "Check in nearby";
+}
+
+async function ensureCheckInSession(returnFocusTarget) {
   if (!isAuthConfigured()) {
     showAppToast("Account sign-in is not configured yet.", "error");
-    return;
+    return false;
   }
 
   await ensureAuthInitialized();
@@ -2546,17 +2565,146 @@ async function handleFestivalCheckIn() {
     openAuthModal({
       route: "account",
       accountEntryMode: "dismiss",
-      returnFocusTarget: $detailMoreBtn,
+      returnFocusTarget,
     });
+    return false;
+  }
+
+  return true;
+}
+
+function getFestivalCoordinatePair(festival) {
+  const latitude = normalizeFestivalCoordinateValue(festival?.lat, -90, 90);
+  const longitude = normalizeFestivalCoordinateValue(festival?.lng, -180, 180);
+  if (latitude == null || longitude == null) return null;
+  return { latitude, longitude };
+}
+
+function getNearbyFestivalCandidates(festivals, userLocation) {
+  if (!userLocation) return [];
+  const userLatitude = normalizeFestivalCoordinateValue(userLocation.latitude, -90, 90);
+  const userLongitude = normalizeFestivalCoordinateValue(
+    userLocation.longitude,
+    -180,
+    180,
+  );
+  if (userLatitude == null || userLongitude == null) return [];
+
+  return festivals
+    .filter((festival) => {
+      if (!festival || isFestivalDiscontinued(festival)) return false;
+      return getDerivedFestivalStatus(festival) === "Active";
+    })
+    .map((festival) => {
+      const coordinates = getFestivalCoordinatePair(festival);
+      if (!coordinates) return null;
+      const distanceMiles = calculateDistanceMiles(
+        userLatitude,
+        userLongitude,
+        coordinates.latitude,
+        coordinates.longitude,
+      );
+      if (!Number.isFinite(distanceMiles) || distanceMiles > 1) return null;
+      return { festival, distanceMiles };
+    })
+    .filter(Boolean)
+    .sort((a, b) => a.distanceMiles - b.distanceMiles);
+}
+
+function isNearbyCheckInModalOpen() {
+  return Boolean($nearbyCheckInModal && !$nearbyCheckInModal.hidden);
+}
+
+function closeNearbyCheckInModal(options = {}) {
+  const { restoreFocus = true } = options;
+  if (!$nearbyCheckInModal) return;
+  $nearbyCheckInModal.hidden = true;
+  $nearbyCheckInList?.replaceChildren();
+  if (restoreFocus) {
+    nearbyCheckInReturnFocusTarget?.focus?.();
+  }
+  nearbyCheckInReturnFocusTarget = null;
+}
+
+function setNearbyCheckInOptionsBusy(isBusy) {
+  if (!$nearbyCheckInList) return;
+  for (const button of $nearbyCheckInList.querySelectorAll("button")) {
+    button.disabled = isBusy;
+  }
+}
+
+function renderNearbyCheckInModal(candidates, onSelect) {
+  if (
+    !$nearbyCheckInModal ||
+    !$nearbyCheckInTitle ||
+    !$nearbyCheckInDescription ||
+    !$nearbyCheckInList
+  ) {
     return;
   }
 
+  $nearbyCheckInTitle.textContent =
+    candidates.length === 1 ? "Confirm Festival" : "Choose a Festival";
+  $nearbyCheckInDescription.textContent =
+    candidates.length === 1
+      ? `You're near ${candidates[0].festival.name}. Check in and earn this season's badge?`
+      : "More than one active festival is nearby. Choose the festival you are attending.";
+  $nearbyCheckInList.replaceChildren();
+
+  for (const candidate of candidates) {
+    const festival = candidate.festival;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "nearbyCheckInOption";
+    button.dataset.festivalId = String(festival?.id ?? "");
+    button.setAttribute("aria-label", `Check in to ${festival?.name ?? "festival"}`);
+
+    const logo = document.createElement("img");
+    logo.className = "nearbyCheckInOptionLogo";
+    logo.src = getFestivalBadgeLogoUrl(festival);
+    logo.alt = "";
+    logo.loading = "lazy";
+
+    const text = document.createElement("span");
+    const title = document.createElement("span");
+    title.className = "nearbyCheckInOptionTitle";
+    title.textContent = festival?.name ?? "Festival";
+    const subtitle = document.createElement("span");
+    subtitle.className = "nearbyCheckInOptionSubtitle";
+    subtitle.textContent = `${formatDistanceMiles(candidate.distanceMiles) ?? "Nearby"} away`;
+    text.append(title, subtitle);
+
+    const icon = document.createElement("span");
+    icon.className = "nearbyCheckInOptionIcon";
+    icon.setAttribute("aria-hidden", "true");
+    icon.innerHTML = getLucideIconMarkup("map-pin-check");
+
+    button.append(logo, text, icon);
+    button.addEventListener("click", () => {
+      void onSelect(candidate);
+    });
+    $nearbyCheckInList.appendChild(button);
+  }
+
+  $nearbyCheckInModal.hidden = false;
+  refreshLucideIcons();
+  $nearbyCheckInList.querySelector("button")?.focus();
+}
+
+async function runFestivalCheckIn(festival, options = {}) {
+  const { userLocation = null, returnFocusTarget = null } = options;
+  if (festivalCheckInBusy || !festival) return;
+  const hasSession = await ensureCheckInSession(returnFocusTarget);
+  if (!hasSession) return;
+
   festivalCheckInBusy = true;
   syncDetailCheckInUi();
+  syncMapCheckInUi();
+  setNearbyCheckInOptionsBusy(true);
 
   try {
     if (isDevFestivalBadgePreviewEnabled()) {
-      const result = awardDevFestivalBadgeForCurrentUser(selectedFestival);
+      const result = awardDevFestivalBadgeForCurrentUser(festival);
       festivalBadges = sortFestivalBadges(
         mergeFestivalBadgeCollections(festivalBadges, result.badges),
       );
@@ -2572,13 +2720,14 @@ async function handleFestivalCheckIn() {
       return;
     }
 
-    const userLocation = await getCurrentUserLocation({ allowPrompt: true });
-    if (!userLocation) {
+    const checkInLocation =
+      userLocation ?? (await getCurrentUserLocation({ allowPrompt: true }));
+    if (!checkInLocation) {
       throw new Error("Location unavailable. Allow location access and try again.");
     }
 
     const result = await submitFestivalCheckIn(
-      buildFestivalCheckInPayload(selectedFestival, userLocation),
+      buildFestivalCheckInPayload(festival, checkInLocation),
     );
     festivalBadges = sortFestivalBadges(await fetchFestivalBadges());
     festivalBadgesLoaded = true;
@@ -2595,7 +2744,15 @@ async function handleFestivalCheckIn() {
   } finally {
     festivalCheckInBusy = false;
     syncDetailCheckInUi();
+    syncMapCheckInUi();
+    setNearbyCheckInOptionsBusy(false);
   }
+}
+
+async function handleFestivalCheckIn() {
+  await runFestivalCheckIn(selectedFestival, {
+    returnFocusTarget: $detailMoreBtn,
+  });
 }
 
 function setBadgeDetailRotation(rotateX = 0, rotateY = 0) {
@@ -3023,6 +3180,7 @@ function syncAuthUi() {
     }
     syncDetailEditUi();
     syncDetailCheckInUi();
+    syncMapCheckInUi();
     return;
   }
 
@@ -3038,6 +3196,7 @@ function syncAuthUi() {
   renderAccountBadges();
   syncDetailEditUi();
   syncDetailCheckInUi();
+  syncMapCheckInUi();
 }
 
 function openAuthModal(options = {}) {
@@ -3586,6 +3745,12 @@ $authBackdrop?.addEventListener("click", () => {
   closeAuthModal();
 });
 $authDialog?.addEventListener("click", (event) => event.stopPropagation());
+$nearbyCheckInBackdrop?.addEventListener("click", () => {
+  closeNearbyCheckInModal();
+});
+$nearbyCheckInCloseBtn?.addEventListener("click", () => {
+  closeNearbyCheckInModal();
+});
 $detailMoreBtn?.addEventListener("click", (event) => {
   event.stopPropagation();
   toggleDetailOptionsMenu();
@@ -3999,6 +4164,10 @@ $newFestivalForm?.addEventListener("submit", async (event) => {
 });
 document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape") return;
+  if (isNearbyCheckInModalOpen()) {
+    closeNearbyCheckInModal();
+    return;
+  }
   if (isAuthModalOpen()) {
     if (settingsRoute === "submissions") {
       setAuthStatus("", "default");
@@ -5805,6 +5974,47 @@ async function main() {
     selectFestival(f, { zoomToFestival: true });
   }
 
+  async function handleMapCheckIn() {
+    if (festivalCheckInBusy) return;
+    const hasSession = await ensureCheckInSession($mapCheckInBtn);
+    if (!hasSession) return;
+
+    festivalCheckInBusy = true;
+    syncDetailCheckInUi();
+    syncMapCheckInUi();
+
+    try {
+      const userLocation = await getCurrentUserLocation({ allowPrompt: true });
+      if (!userLocation) {
+        throw new Error("Location unavailable. Allow location access and try again.");
+      }
+
+      const candidates = getNearbyFestivalCandidates(allFestivals, userLocation);
+      if (candidates.length < 1) {
+        showAppToast("No active festivals nearby.", "info");
+        return;
+      }
+
+      closeOptionsMenu();
+      closeDetailOptionsMenu();
+      nearbyCheckInReturnFocusTarget = $mapCheckInBtn;
+      renderNearbyCheckInModal(candidates, async (candidate) => {
+        closeNearbyCheckInModal({ restoreFocus: false });
+        selectFestival(candidate.festival, { zoomToFestival: true });
+        await runFestivalCheckIn(candidate.festival, {
+          userLocation,
+          returnFocusTarget: $mapCheckInBtn,
+        });
+      });
+    } catch (error) {
+      showAppToast(String(error?.message ?? "Unable to check in nearby."), "error");
+    } finally {
+      festivalCheckInBusy = false;
+      syncDetailCheckInUi();
+      syncMapCheckInUi();
+    }
+  }
+
   window.addEventListener("popstate", () => {
     const historyHasDetail = isMobileDetailHistoryState();
     detailHistoryEntryActive = historyHasDetail;
@@ -6022,6 +6232,13 @@ async function main() {
   try {
     map.mapType = mapTypeByStyle[mapStylePreference] ?? mapTypeByStyle.standard;
   } catch (_) {}
+
+  if ($mapCheckInBtn) {
+    $mapCheckInBtn.addEventListener("click", () => {
+      void handleMapCheckIn();
+    });
+    syncMapCheckInUi();
+  }
 
   if ($mobileMapStyleBtn) {
     $mobileMapStyleBtn.addEventListener("click", () => {

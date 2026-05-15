@@ -175,65 +175,73 @@ const mapkitStubScript = `
 `;
 
 async function stubBadgeApp(page, options = {}) {
-  const { devBadges = false } = options;
+  const {
+    devBadges = false,
+    festivals = [festival],
+    location = { latitude: 30.2672, longitude: -97.7431, accuracy: 18 },
+  } = options;
   let badgeAwarded = false;
+  let badgeAwardedFestivalId = festival.id;
   let checkInRequestCount = 0;
 
-  await page.addInitScript((disableDevBadges) => {
-    globalThis.__RENFO_DISABLE_DEV_BADGES = disableDevBadges;
+  await page.addInitScript(
+    ({ disableDevBadges, currentLocation }) => {
+      globalThis.__RENFO_DISABLE_DEV_BADGES = disableDevBadges;
 
-    try {
-      Object.defineProperty(globalThis.Navigator.prototype, "serviceWorker", {
-        configurable: true,
-        get() {
-          return {
-            register: async () => ({ scope: "/" }),
-          };
-        },
-      });
-    } catch (_) {}
+      try {
+        Object.defineProperty(globalThis.Navigator.prototype, "serviceWorker", {
+          configurable: true,
+          get() {
+            return {
+              register: async () => ({ scope: "/" }),
+            };
+          },
+        });
+      } catch (_) {}
 
-    try {
-      Object.defineProperty(globalThis.Navigator.prototype, "geolocation", {
-        configurable: true,
-        get() {
-          return {
-            getCurrentPosition(success) {
-              success({
-                coords: {
-                  latitude: 30.2672,
-                  longitude: -97.7431,
-                  accuracy: 18,
-                },
-              });
-            },
-            watchPosition(success) {
-              success({
-                coords: {
-                  latitude: 30.2672,
-                  longitude: -97.7431,
-                  accuracy: 18,
-                },
-              });
-              return 1;
-            },
-            clearWatch() {},
-          };
-        },
-      });
-    } catch (_) {}
+      try {
+        Object.defineProperty(globalThis.Navigator.prototype, "geolocation", {
+          configurable: true,
+          get() {
+            return {
+              getCurrentPosition(success) {
+                success({
+                  coords: {
+                    latitude: currentLocation.latitude,
+                    longitude: currentLocation.longitude,
+                    accuracy: currentLocation.accuracy,
+                  },
+                });
+              },
+              watchPosition(success) {
+                success({
+                  coords: {
+                    latitude: currentLocation.latitude,
+                    longitude: currentLocation.longitude,
+                    accuracy: currentLocation.accuracy,
+                  },
+                });
+                return 1;
+              },
+              clearWatch() {},
+            };
+          },
+        });
+      } catch (_) {}
 
-    try {
-      Object.defineProperty(globalThis.Navigator.prototype, "permissions", {
-        configurable: true,
-        get() {
-          return {
-            query: async () => ({ state: "granted" }),
-          };
-        },
-      });
-    } catch (_) {}
-  }, !devBadges);
+      try {
+        Object.defineProperty(globalThis.Navigator.prototype, "permissions", {
+          configurable: true,
+          get() {
+            return {
+              query: async () => ({ state: "granted" }),
+            };
+          },
+        });
+      } catch (_) {}
+    },
+    { disableDevBadges: !devBadges, currentLocation: location },
+  );
 
   await page.route("https://cdn.apple-mapkit.com/**", async (route) => {
     await route.fulfill({
@@ -285,7 +293,7 @@ async function stubBadgeApp(page, options = {}) {
         "Last-Modified": "Thu, 14 May 2026 12:00:00 GMT",
         "X-Renfo-Data-State": "live",
       },
-      body: JSON.stringify([festival]),
+      body: JSON.stringify(festivals),
     });
   });
 
@@ -298,6 +306,9 @@ async function stubBadgeApp(page, options = {}) {
   });
 
   await page.route("**/api/festival-badges", async (route) => {
+    const awardedFestival =
+      festivals.find((item) => String(item.id) === String(badgeAwardedFestivalId)) ??
+      festival;
     await route.fulfill({
       status: 200,
       contentType: "application/json",
@@ -305,8 +316,8 @@ async function stubBadgeApp(page, options = {}) {
         badgeAwarded
           ? [
               {
-                festivalId: 1,
-                festival,
+                festivalId: awardedFestival.id,
+                festival: awardedFestival,
                 attendanceYears: [2026],
                 earnedCount: 1,
                 firstEarnedAt: "2026-05-14T18:00:00.000Z",
@@ -327,7 +338,9 @@ async function stubBadgeApp(page, options = {}) {
   });
 
   await page.route("**/api/festival-check-ins", async (route) => {
+    const payload = route.request().postDataJSON();
     checkInRequestCount += 1;
+    badgeAwardedFestivalId = payload.festivalId;
     badgeAwarded = true;
     const created = checkInRequestCount === 1;
     await route.fulfill({
@@ -336,7 +349,7 @@ async function stubBadgeApp(page, options = {}) {
       body: JSON.stringify({
         created,
         checkIn: {
-          festivalId: 1,
+          festivalId: payload.festivalId,
           attendanceYear: 2026,
           checkedInAt: "2026-05-14T18:00:00.000Z",
         },
@@ -422,4 +435,37 @@ test("previews a dev-only festival badge on localhost", async ({ page }) => {
   await expect(badgeButton).toBeVisible();
   await expect(badgeButton).not.toContainText("Mock Festival One");
   await expect(badgeButton).not.toContainText("2026");
+});
+
+test("checks into a nearby festival from the map floating control", async ({ page }) => {
+  const badgeApp = await stubBadgeApp(page);
+  await page.goto("/");
+
+  await expect(page.locator('[data-id="1"]')).toBeVisible();
+  await page.locator("#mapCheckInBtn").click();
+
+  await expect(page.locator("#nearbyCheckInModal")).toBeVisible();
+  await expect(page.locator("#nearbyCheckInTitle")).toHaveText("Confirm Festival");
+  await expect(page.locator("#nearbyCheckInDescription")).toContainText(
+    "Mock Festival One",
+  );
+
+  await page.locator('.nearbyCheckInOption[data-festival-id="1"]').click();
+  await expect(page.locator("#appToast")).toHaveText("Festival badge earned.");
+  await expect(page.locator("#detailTitle")).toHaveText("Mock Festival One");
+  expect(badgeApp.getCheckInRequestCount()).toBe(1);
+});
+
+test("shows a no nearby message from the map floating check-in", async ({ page }) => {
+  const badgeApp = await stubBadgeApp(page, {
+    location: { latitude: 40.7128, longitude: -74.006, accuracy: 18 },
+  });
+  await page.goto("/");
+
+  await expect(page.locator('[data-id="1"]')).toBeVisible();
+  await page.locator("#mapCheckInBtn").click();
+
+  await expect(page.locator("#appToast")).toHaveText("No active festivals nearby.");
+  await expect(page.locator("#nearbyCheckInModal")).toBeHidden();
+  expect(badgeApp.getCheckInRequestCount()).toBe(0);
 });
