@@ -64,4 +64,3 @@ struct FestivalBadgeView: View {
     }
     .environmentObject(DataManager())
 }
-
