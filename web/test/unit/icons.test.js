@@ -21,5 +21,6 @@ describe("social icons", () => {
 
     expect(markup).toContain("M18.9 1.2h3.7");
     expect(markup).not.toContain("M23.4 4.8");
+    expect(markup).toContain("scale(.82)");
   });
 });
