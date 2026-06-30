@@ -150,16 +150,19 @@ function getWeatherIconSvg(name) {
 }
 
 function getSocialIconSvg(platform) {
-  if (platform === "facebook") {
-    return getLucideIconMarkup("facebook");
-  }
-  if (platform === "instagram") {
-    return getLucideIconMarkup("instagram");
-  }
-  if (platform === "youtube") {
-    return getLucideIconMarkup("youtube");
-  }
-  return getLucideIconMarkup("twitter");
+  const paths = {
+    facebook:
+      '<path fill="currentColor" stroke="none" d="M13.7 21v-8h2.7l.4-3.1h-3.1v-2c0-.9.3-1.5 1.6-1.5H17V3.6c-.8-.1-1.6-.2-2.4-.2-2.4 0-4.1 1.5-4.1 4.2v2.3H7.8V13h2.7v8h3.2Z"></path>',
+    instagram:
+      '<rect x="3.5" y="3.5" width="17" height="17" rx="5"></rect><circle cx="12" cy="12" r="4"></circle><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"></circle>',
+    twitter:
+      '<path fill="currentColor" stroke="none" d="M23.4 4.8c-.8.4-1.7.6-2.6.7a4.5 4.5 0 0 0 2-2.5c-.9.5-1.9.9-2.9 1.1A4.5 4.5 0 0 0 12.1 7c0 .4 0 .7.1 1A12.8 12.8 0 0 1 3 3.3a4.5 4.5 0 0 0 1.4 6 4.4 4.4 0 0 1-2-.6v.1c0 2.2 1.6 4 3.6 4.4a4.6 4.6 0 0 1-2 .1 4.5 4.5 0 0 0 4.2 3.1A9 9 0 0 1 2.6 18c-.4 0-.7 0-1.1-.1A12.7 12.7 0 0 0 8.4 20c8.3 0 12.8-6.8 12.8-12.8v-.6c.9-.6 1.6-1.4 2.2-2.3v.5Z"></path>',
+    youtube:
+      '<path d="M21.6 7.2a2.7 2.7 0 0 0-1.9-1.9C18 4.8 12 4.8 12 4.8s-6 0-7.7.5a2.7 2.7 0 0 0-1.9 1.9A28 28 0 0 0 2 12a28 28 0 0 0 .4 4.8 2.7 2.7 0 0 0 1.9 1.9c1.7.5 7.7.5 7.7.5s6 0 7.7-.5a2.7 2.7 0 0 0 1.9-1.9A28 28 0 0 0 22 12a28 28 0 0 0-.4-4.8Z"></path><path d="m10 15 5-3-5-3v6Z"></path>',
+  };
+  const icon = paths[platform] ?? paths.twitter;
+
+  return `<svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg>`;
 }
 
 function getResourceIconSvg(type) {
