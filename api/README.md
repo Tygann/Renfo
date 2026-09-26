@@ -36,6 +36,9 @@ npm run migrate:festival-assets -- --help
 
 ## Notes
 
+- [Festival schedules and moderation](contracts/festival-schedules.md) documents
+  migrations 017–020, the versioned schedule API, and the recovery procedure.
+
 - Treat `/api/*` behavior here as the contract used by both `web/` and `ios/`.
 - Keep the route/auth summary in `contracts/` aligned with implementation changes.
 - Put migrations here, not in `web/` or `ios/`.

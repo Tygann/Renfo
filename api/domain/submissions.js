@@ -384,6 +384,8 @@ export function mapReviewWorkflowErrorResponse(error, corsHeaders) {
   if (!message) return null;
 
   const mappings = [
+    { token: "schedule_api_required", status: 409, error: "schedule_api_required",
+      message: "This festival uses reviewed seasons. Submit date and time changes through the schedule API with an explicit season ID." },
     { token: "submission_not_found", status: 404, error: "submission_not_found" },
     { token: "submission_not_pending", status: 409, error: "submission_not_pending" },
     { token: "festival_not_found", status: 404, error: "festival_not_found" },

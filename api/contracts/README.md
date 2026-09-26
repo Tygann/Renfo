@@ -1,5 +1,8 @@
 # API Contracts
 
+See [Festival schedules and moderation](festival-schedules.md) for the versioned
+season/opening-date API, submission bodies, validation, and migration behavior.
+
 This folder is the client-facing contract map for Renfo backend behavior.
 
 ## Public routes

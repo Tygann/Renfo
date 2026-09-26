@@ -4,6 +4,41 @@
 
 - `*.renfo.app/api/*` -> `renfo-api`
 
+## Deployments
+
+Cloudflare Workers Builds is connected to `Tygann/Renfo` (verified in the
+dashboard on 2026-09-26). Production branch: `main`; project root: `api`.
+GitHub's `.github/workflows/quality.yml` runs checks; Cloudflare owns deployment.
+Do not add a second push-to-production workflow alongside Workers Builds.
+
+Local deployments use Node 22 or later and a Cloudflare login:
+
+```powershell
+cd C:\Developer\Renfo\api
+npx --yes wrangler@4.141.0 login
+npm run deploy:dry-run
+npm run deploy
+```
+
+Both npm deployment commands run backend lint/tests first. Wrangler is pinned
+in the command to avoid silently changing deployment tooling. `keep_vars=true`
+retains dashboard runtime variables; existing Worker secrets are not stored in
+the repository. SQL migrations are applied separately, before dependent Worker
+code; they are not automatically run during a Git build.
+
+For Workers Builds use `npm run check` as the build command,
+`npx --yes wrangler@4.141.0 deploy` as the deploy command, and
+`npx --yes wrangler@4.141.0 versions upload` for non-production versions. Watch
+`api/**`, `package.json`, `package-lock.json`, and `eslint.shared.cjs` (the older
+`api/*` watch is also harmless). Keep the production root at `api`, not the
+monorepo root. Node must be 22+ for this Wrangler version.
+
+The schedule migration was applied and a matching Worker deployed directly
+through Wrangler on 2026-09-26. Local changes still need to be committed/pushed
+to make Git match that release; do not roll back the code by pushing an older
+checkout. Use `npx --yes wrangler@4.141.0 deployments list` for the current
+deployment/version IDs before a rollback.
+
 ## Worker vars
 
 Set in Cloudflare Worker settings for `api/worker.js`:

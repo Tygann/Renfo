@@ -18,5 +18,17 @@ Run these files in order:
 14. `20260319_014_remove_festival_state_name_column.sql`
 15. `20260319_015_align_festival_slug_authority.sql`
 16. `20260514_016_festival_checkins.sql`
+17. `20260926_017_festival_schedule_foundation.sql`
+18. `20260926_018_festival_schedule_review.sql`
+19. `20260926_019_festival_schedule_feed.sql`
+20. `20260926_020_distinct_tbd_seasons.sql`
 
-These migrations are written to be idempotent (`if exists` / `if not exists`) for safer re-runs.
+Migrations 017–020 are transactional, **one-time** migrations; do not re-run them
+after success. They were applied to production through Supabase MCP on
+2026-09-26. Earlier migrations were not present in the live Supabase migration
+history at inspection time even though their objects existed. Do not blindly
+run the entire directory or `supabase db push` against production: reconcile
+that baseline/history first. Preserve applied migration files; use a new file
+for subsequent changes.
+
+See [the schedule contract and recovery procedure](../../contracts/festival-schedules.md).

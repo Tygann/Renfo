@@ -19,6 +19,16 @@ const activeFestival = {
 };
 
 describe("festival badge check-in validation", () => {
+  it("uses the festival timezone and rejects a closed day in a complete schedule", () => {
+    const result = validateFestivalCheckInCandidate({
+      festival: { ...activeFestival, season_timezone: "America/Chicago", schedule_completeness: "complete",
+        opening_dates: [{ startDate: "2026-05-14", endDate: "2026-05-14" }, { startDate: "2026-05-16", endDate: "2026-05-16" }] },
+      latitude: 30.2672, longitude: -97.7431,
+      clientCheckedInAt: "2026-05-16T02:00:00Z", timezoneOffsetMinutes: 0,
+      now: new Date("2026-05-16T02:00:00Z"),
+    });
+    expect(result.error).toBe("festival_not_active");
+  });
   it("accepts a nearby check-in during the festival date window", () => {
     const result = validateFestivalCheckInCandidate({
       festival: activeFestival,

@@ -5,6 +5,8 @@
   "private": true,
   "scripts": {
     "check": "npm run lint && npm run test:run",
+    "deploy": "npm run check && npx --yes wrangler@4.141.0 deploy",
+    "deploy:dry-run": "npm run check && npx --yes wrangler@4.141.0 deploy --dry-run",
     "lint": "eslint .",
     "test": "vitest",
     "test:run": "vitest run",
@@ -20,6 +22,7 @@
   "homepage": "https://github.com/Tygann/Renfo#readme",
   "devDependencies": {
     "@aws-sdk/client-s3": "^3.1006.0",
+    "@electric-sql/pglite": "^0.5.8",
     "@eslint/js": "^10.0.1",
     "eslint": "^10.0.2",
     "globals": "^17.3.0",

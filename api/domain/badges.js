@@ -1,4 +1,5 @@
 import { normalizeFestivalBoolean } from "../lib/festival-submissions.js";
+import { festivalLocalDate } from "../lib/festival-schedules.js";
 import {
   buildSupabaseAdminHeaders,
   buildSupabaseFestivalCheckinByUserFestivalYearUrl,
@@ -208,8 +209,15 @@ function validateFestivalCheckInCandidate({
     return { value: null, error: "stale_client_checked_in_at" };
   }
 
-  const localDate = getClientLocalDateString(clientCheckedInAt, timezoneOffsetMinutes);
+  const localDate = festival.season_timezone
+    ? festivalLocalDate(new Date(nowMs), festival.season_timezone)
+    : getClientLocalDateString(clientCheckedInAt, timezoneOffsetMinutes);
   if (!isDateWithinRange(localDate, dateBegin, dateEnd)) {
+    return { value: null, error: "festival_not_active" };
+  }
+  if (festival.schedule_completeness === "complete" &&
+      (!Array.isArray(festival.opening_dates) || !festival.opening_dates.some((entry) =>
+        isDateWithinRange(localDate, entry.startDate, entry.endDate)))) {
     return { value: null, error: "festival_not_active" };
   }
 

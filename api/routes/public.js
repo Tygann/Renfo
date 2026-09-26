@@ -328,6 +328,8 @@ function buildFestivalsEtag(festivals, lastModified = null) {
     hash = updateHashWithString(hash, festival?.modified);
     hash = updateHashWithString(hash, ":");
     hash = updateHashWithString(hash, festival?.slug);
+    // A season can roll over at midnight without a row update.
+    hash = updateHashWithString(hash, JSON.stringify([festival?.dateBegin, festival?.dateEnd, festival?.timeBegin, festival?.timeEnd]));
   }
 
   return `W/"${(hash >>> 0).toString(16)}-${festivals.length}"`;

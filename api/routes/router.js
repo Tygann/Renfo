@@ -1,7 +1,11 @@
 import { jsonResponse } from "../lib/http.js";
 import { handleFestivalsRequest, handleWeatherRequest } from "./public.js";
+import { handleScheduleRequest } from "./schedules.js";
 
 export function routeApiRequest({ request, url, env, ctx, corsHeaders, handlers }) {
+  if (url.pathname.startsWith("/api/v1/")) {
+    return handleScheduleRequest(request, env, corsHeaders, ctx);
+  }
   if (url.pathname === "/api/weather") {
     return handleWeatherRequest(request, env, corsHeaders);
   }
