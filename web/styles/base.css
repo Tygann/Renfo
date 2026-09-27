@@ -426,11 +426,13 @@ body.auth-open {
   cursor: default;
 }
 
-.panelRow + .panelRow {
+.panelRow + .panelRow,
+#detailScheduleCard + .panelRow {
   border-top: 0;
 }
 
-.panelRow + .panelRow::before {
+.panelRow + .panelRow::before,
+#detailScheduleCard + .panelRow::before {
   content: "";
   position: absolute;
   top: 0;
