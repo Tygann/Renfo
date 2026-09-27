@@ -34,11 +34,6 @@ export function compactRangeLabel(start, end, showYear = false) {
     return `${format(start)}–${Number(end.slice(8))}`;
   return `${format(start)} – ${format(end)}`;
 }
-const timeLabel = (value) => {
-  const [hour, minute] = value.split(":").map(Number);
-  return `${hour % 12 || 12}${minute ? `:${String(minute).padStart(2, "0")}` : ""} ${hour >= 12 ? "PM" : "AM"}`;
-};
-
 export function hoursLabel(open, close) {
   const format = (value) => {
     if (!value) return null;
@@ -81,7 +76,6 @@ export function groupOpenings(items) {
     "theme_description",
     "opening_time",
     "closing_time",
-    "last_entry_time",
     "event_type",
     "event_status",
     "minimum_age",
@@ -152,7 +146,6 @@ export function hasUsefulSchedule(rows) {
 export function createScheduleDisplay(
   root,
   api = { readFestivalSeasons, readSeasonDates },
-  admissionNote = null,
   toggleRow = null,
 ) {
   let generation = 0;
@@ -188,10 +181,6 @@ export function createScheduleDisplay(
     root.replaceChildren();
     root.hidden = true;
     setAvailable(false);
-    if (admissionNote) {
-      admissionNote.textContent = "";
-      admissionNote.hidden = true;
-    }
     if (!festival) return;
     try {
       const collection = await api.readFestivalSeasons(festival.id);
@@ -202,19 +191,6 @@ export function createScheduleDisplay(
       if (current !== generation) return;
       const sameOverview =
         season.start_date === festival.dateBegin && season.end_date === festival.dateEnd;
-      const scheduled = items.filter((row) => row.event_status === "scheduled");
-      const sharedAdmission =
-        sameOverview &&
-        season.schedule_completeness === "complete" &&
-        scheduled.length &&
-        scheduled[0].last_entry_time &&
-        scheduled.every((row) => row.last_entry_time === scheduled[0].last_entry_time)
-          ? scheduled[0].last_entry_time
-          : null;
-      if (admissionNote && sharedAdmission) {
-        admissionNote.textContent = `Last admission ${timeLabel(sharedAdmission)}`;
-        admissionNote.hidden = false;
-      }
       if (!hasUsefulSchedule(items)) return;
       const card = element("div", null, "publicSchedule");
       if (season.schedule_completeness !== "complete")
@@ -264,14 +240,6 @@ export function createScheduleDisplay(
               "p",
               first.event_status === "cancelled" ? "Cancelled" : "Postponed",
               "publicScheduleException",
-            ),
-          );
-        if (first.last_entry_time && !(admissionNote && sharedAdmission))
-          item.append(
-            element(
-              "p",
-              `Last admission ${timeLabel(first.last_entry_time)}`,
-              "publicScheduleNote",
             ),
           );
         if (first.theme_description)

@@ -480,7 +480,6 @@ const $detailContentView = document.getElementById("detailContentView");
 const showPublicSchedule = createScheduleDisplay(
   document.getElementById("detailScheduleCard"),
   undefined,
-  document.getElementById("detailAdmissionNote"),
   document.getElementById("detailDateRow"),
 );
 const $detailEditView = document.getElementById("detailEditView");

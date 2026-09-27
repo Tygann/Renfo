@@ -14,11 +14,7 @@
     </main>
     <script type="module">
       import { createScheduleDisplay } from "/src/features/schedule-display.js";
-      const show = createScheduleDisplay(
-        document.getElementById("schedule"),
-        undefined,
-        document.getElementById("admission"),
-      );
+      const show = createScheduleDisplay(document.getElementById("schedule"));
       document.getElementById("first").onclick = () =>
         show({
           id: 1,

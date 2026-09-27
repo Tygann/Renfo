@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import trf from "./fixtures/trf-2026-schedule.json";
 
-test("TRF presents eight compact themes and one shared admission note", async ({
+test("TRF presents eight compact themes without admission cutoffs", async ({
   page,
 }, info) => {
   await page.route("**/api/v1/festivals/1/seasons?*", (r) =>
@@ -22,7 +22,7 @@ test("TRF presents eight compact themes and one shared admission note", async ({
   await expect(christmas).toContainText("Nov 27–29");
   await expect(page.locator("#schedule")).not.toContainText("Opens");
   await expect(page.locator("#schedule")).not.toContainText("Last admission");
-  await expect(page.locator("#admission")).toHaveText("Last admission 7 PM");
+  await expect(page.locator("#admission")).toHaveCount(0);
   expect(
     await page.evaluate(() => globalThis.document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(390);

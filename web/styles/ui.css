@@ -2196,15 +2196,6 @@ body.list-collapsed #detailPanel {
 .publicScheduleGroup {
   padding: 14px 0;
 }
-.detailAdmissionNote {
-  display: block;
-  color: var(--subtext);
-  font-size: 13px;
-  margin-top: 4px;
-}
-.detailAdmissionNote[hidden] {
-  display: none;
-}
 .publicScheduleGroup .publicScheduleNote {
   padding-bottom: 0;
 }

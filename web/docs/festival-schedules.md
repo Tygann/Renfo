@@ -12,9 +12,7 @@ differing hours and special events make a schedule useful; a plain continuous
 run with identical hours does not duplicate the overview. Consecutive themed
 days with matching details form compact, non-collapsible rows. Dates omit the
 year when the overview establishes it. Matching overview hours are not repeated;
-exceptions, cancellations and special admission details remain visible. A shared
-last-admission time appears once under overview hours only when the complete
-schedule confirms it applies throughout that same season.
+exceptions, cancellations and special admission details remain visible. Last-admission times remain in the database but are omitted from the visitor display.
 
 ## Editing
 
