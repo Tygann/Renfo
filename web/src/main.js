@@ -1,3 +1,12 @@
+import {
+  fetchScheduleSubmissions,
+  reviewSchedule,
+  readFestivalSeasons,
+  readSeasonDates,
+  seasonToForm,
+  openingToForm,
+} from "./features/schedule-api.js";
+import { openScheduleEditor, renderScheduleProposal } from "./features/schedule-ui.js";
 // @ts-check
 
 // Main browser entrypoint: wires UI state, MapKit interactions, and detail rendering.
@@ -1362,6 +1371,18 @@ function setDetailEditBusy(nextBusy, busyLabel = detailEditBusyLabel) {
     ? String(busyLabel ?? "Submitting...")
     : "Submitting...";
   setSubmissionFieldsBusy(DETAIL_EDIT_FIELDS, detailEditBusy);
+  // Schedule fields are now edited through the versioned season proposal flow.
+  for (const input of [
+    $detailEditDateBegin,
+    $detailEditDateEnd,
+    $detailEditTimeBegin,
+    $detailEditTimeEnd,
+  ]) {
+    if (input) {
+      input.disabled = true;
+      input.title = "Use Seasons & Dates in the festival actions menu.";
+    }
+  }
   setSubmissionAssetInputsBusy(DETAIL_EDIT_ASSET_INPUTS, detailEditBusy);
   $detailEditSubmissionNotes?.toggleAttribute("disabled", detailEditBusy);
   $detailMoreBtn?.toggleAttribute("disabled", detailEditBusy);
@@ -1632,11 +1653,13 @@ async function fetchPendingReviewSubmissions(options = {}) {
   reviewPendingSubmissionsRequest = Promise.all([
     fetchAdminFestivalEdits(),
     fetchAdminFestivalCreates(),
+    fetchScheduleSubmissions(getCurrentAccessToken, true),
   ])
-    .then(([editSubmissions, createSubmissions]) => {
+    .then(([editSubmissions, createSubmissions, scheduleSubmissions]) => {
       const submissions = sortReviewSubmissionsByCreatedAt([
         ...editSubmissions,
         ...createSubmissions,
+        ...scheduleSubmissions,
       ]);
 
       reviewPendingSubmissionsCache = submissions;
@@ -1684,11 +1707,16 @@ async function fetchReviewSubmissions(filter = reviewFilter, options = {}) {
     return fetchPendingReviewSubmissions({ force });
   }
 
-  const [editSubmissions, createSubmissions] = await Promise.all([
+  const [editSubmissions, createSubmissions, scheduleSubmissions] = await Promise.all([
     fetchAdminFestivalEdits("all"),
     fetchAdminFestivalCreates("all"),
+    fetchScheduleSubmissions(getCurrentAccessToken, true, "all"),
   ]);
-  return sortReviewSubmissionsByCreatedAt([...editSubmissions, ...createSubmissions]);
+  return sortReviewSubmissionsByCreatedAt([
+    ...editSubmissions,
+    ...createSubmissions,
+    ...scheduleSubmissions,
+  ]);
 }
 
 async function refreshAuthProfile() {
@@ -2066,6 +2094,104 @@ function bindSubmissionAssetRows(container, submission) {
   });
 }
 
+function renderScheduleCard(submission, container, canReview) {
+  const card = document.createElement("section");
+  card.className = "reviewCard submissionCard glassOutline scheduleReview";
+  card.innerHTML = renderScheduleProposal(submission);
+  const comparison = document.createElement("details");
+  comparison.innerHTML =
+    "<summary>Compare with current published schedule</summary><div>Loading current schedule…</div>";
+  card.append(comparison);
+  let comparisonReady = false;
+  readFestivalSeasons(submission.festival_id)
+    .then(async (collection) => {
+      const current = collection.items.find(
+        (row) => row.id === submission.proposal.seasonId,
+      );
+      const dates = current ? (await readSeasonDates(current.id)).items : [];
+      const content = comparison.querySelector("div");
+      if (current) {
+        content.innerHTML = renderScheduleProposal({
+          festival_id: submission.festival_id,
+          proposal: {
+            seasonId: current.id,
+            expectedVersion: collection.scheduleVersion,
+            season: seasonToForm(current),
+            dates: dates.map(openingToForm),
+            evidence: [],
+          },
+        });
+      } else {
+        content.textContent = `Published seasons: ${collection.items.map((row) => `${row.label}: ${row.start_date ?? "TBD"} – ${row.end_date ?? "TBD"}`).join("; ") || "None"}`;
+      }
+      comparisonReady =
+        collection.scheduleVersion === submission.proposal.expectedVersion &&
+        (!submission.proposal.seasonId || Boolean(current));
+      if (!comparisonReady && submission.status === "pending") {
+        const warning = document.createElement("p");
+        warning.textContent =
+          "This proposal is stale. Reject it and request a new proposal based on the current schedule.";
+        card.append(warning);
+      }
+    })
+    .catch(() => {
+      comparison.querySelector("div").textContent =
+        "Could not load the current schedule. Refresh before approving.";
+    });
+  const meta = document.createElement("p");
+  meta.textContent = `${submission.status} · ${formatReviewTimestamp(submission.createdAt)} · submitted by ${submission.submittedBy}`;
+  card.append(meta);
+  for (const note of [submission.submissionNotes, submission.reviewNotes]) {
+    if (!note) continue;
+    const paragraph = document.createElement("p");
+    paragraph.textContent = note;
+    card.append(paragraph);
+  }
+  if (canReview && submission.status === "pending") {
+    const notes = document.createElement("textarea");
+    notes.maxLength = 2000;
+    notes.setAttribute("aria-label", "Schedule review notes");
+    card.append(notes);
+    for (const decision of ["reject", "approve"]) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = decision === "approve" ? "reviewApproveBtn" : "reviewRejectBtn";
+      button.textContent =
+        decision === "approve" ? "Approve schedule" : "Reject schedule";
+      button.addEventListener("click", async () => {
+        if (reviewBusy) return;
+        if (decision === "approve" && !comparisonReady) {
+          setReviewStatus(
+            "Current schedule is loading, unavailable, or changed. Refresh and review the comparison before approving.",
+            "error",
+          );
+          return;
+        }
+        setReviewBusy(true);
+        try {
+          await reviewSchedule(
+            getCurrentAccessToken,
+            submission.id,
+            decision,
+            notes.value,
+          );
+          await loadReviewQueue();
+          showAppToast(
+            `Schedule ${decision === "approve" ? "approved" : "rejected"}.`,
+            "success",
+          );
+        } catch (error) {
+          setReviewStatus(error.message, "error");
+        } finally {
+          setReviewBusy(false);
+        }
+      });
+      card.append(button);
+    }
+  }
+  container.append(card);
+}
+
 function renderReviewList(submissions) {
   if (!$reviewList || !$reviewEmptyState) return;
   revokeSubmissionAssetObjectUrls();
@@ -2074,6 +2200,10 @@ function renderReviewList(submissions) {
   $reviewEmptyState.hidden = submissions.length > 0;
 
   for (const submission of submissions) {
+    if (submission.submissionType === "schedule") {
+      renderScheduleCard(submission, $reviewList, true);
+      continue;
+    }
     const card = document.createElement("section");
     card.className = "reviewCard reviewCard--queue submissionCard glassOutline";
     card.dataset.submissionId = String(submission.id ?? "");
@@ -2251,6 +2381,10 @@ function renderSubmissionsList(submissions) {
   $submissionsEmptyState.textContent = formatSubmissionEmptyState(submissionsFilter);
 
   for (const submission of submissions) {
+    if (submission.submissionType === "schedule") {
+      renderScheduleCard(submission, $submissionsList, false);
+      continue;
+    }
     const card = document.createElement("section");
     card.className = "reviewCard submissionCard glassOutline";
     card.dataset.submissionId = String(submission.id ?? "");
@@ -2323,11 +2457,16 @@ async function loadUserSubmissions() {
 
   try {
     const statusParam = submissionsFilter === "all" ? "" : submissionsFilter;
-    const [editSubmissions, createSubmissions] = await Promise.all([
+    const [editSubmissions, createSubmissions, scheduleSubmissions] = await Promise.all([
       fetchUserFestivalEdits(statusParam),
       fetchUserFestivalCreates(statusParam),
+      fetchScheduleSubmissions(getCurrentAccessToken, false, statusParam),
     ]);
-    const submissions = [...editSubmissions, ...createSubmissions].sort((a, b) => {
+    const submissions = [
+      ...editSubmissions,
+      ...createSubmissions,
+      ...scheduleSubmissions,
+    ].sort((a, b) => {
       const aTime = Date.parse(String(a?.createdAt ?? ""));
       const bTime = Date.parse(String(b?.createdAt ?? ""));
       if (!Number.isFinite(aTime) && !Number.isFinite(bTime)) return 0;
@@ -3853,6 +3992,23 @@ $badgeDetailMedallion?.addEventListener("keydown", (event) => {
     event.preventDefault();
     resetBadgeDetailRotation();
   }
+});
+document.getElementById("detailScheduleBtn")?.addEventListener("click", async () => {
+  closeDetailOptionsMenu();
+  if (!selectedFestival) return;
+  await ensureAuthInitialized();
+  if (!authSession?.user) {
+    openAuthModal({
+      route: "account",
+      accountEntryMode: "dismiss",
+      returnFocusTarget: $detailMoreBtn,
+    });
+    return;
+  }
+  await openScheduleEditor(selectedFestival, getCurrentAccessToken, () => {
+    reviewPendingCountSyncedAt = 0;
+    showAppToast("Schedule submitted for review.", "success");
+  });
 });
 $detailOptionsEditBtn?.addEventListener("click", async () => {
   closeDetailOptionsMenu();

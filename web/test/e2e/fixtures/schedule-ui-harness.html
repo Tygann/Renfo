@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Schedule editor test</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <button id="open">Edit schedule</button>
+    <p id="result"></p>
+    <script type="module">
+      import { openScheduleEditor } from "/src/features/schedule-ui.js";
+      document.getElementById("open").onclick = () =>
+        openScheduleEditor(
+          { id: 1, name: "Test Faire" },
+          async () => "fixture-token",
+          () => {
+            document.getElementById("result").textContent = "Submitted";
+          },
+        );
+    </script>
+  </body>
+</html>

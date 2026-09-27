@@ -50,12 +50,26 @@ beforeAll(async () => {
   await db.exec(migration("20260926_018_festival_schedule_review.sql"));
   await db.exec(migration("20260926_019_festival_schedule_feed.sql"));
   await db.exec(migration("20260926_020_distinct_tbd_seasons.sql"));
+  await db.exec(migration("20260926_021_festival_monitoring.sql"));
 }, 30000);
 afterAll(async () => { await db?.close(); });
 beforeEach(async () => { await db.exec("begin"); });
 afterEach(async () => { await db.exec("rollback"); });
 
 describe("schedule migration and transactional workflow", () => {
+  it("records monitoring once, rejects altered retries and protects another user's history", async () => {
+    const check = { festivalId: 1, outcome: "unchanged", sourceUrls: ["https://example.org"], nextCheckAt: new Date(Date.now()+86400000).toISOString(), announcementFingerprint: "2027-dates", submissionId: null, notes: null };
+    const record = async (payload) => (await db.query("select record_festival_monitoring_check($1,$2,$3) result", [actor,key,payload])).rows[0].result;
+    const first = await record(check);
+    expect((await record(check)).id).toBe(first.id);
+    expect((await db.query("select count(*)::int n from festival_monitoring_checks")).rows[0].n).toBe(1);
+    await db.exec("savepoint conflicting_retry");
+    await expect(record({ ...check, outcome: "error" })).rejects.toThrow("idempotency_conflict");
+    await db.exec("rollback to savepoint conflicting_retry");
+    await db.exec(`set local role authenticated; select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000099',true)`);
+    expect((await db.query("select * from festival_monitoring_checks")).rows).toHaveLength(0);
+    await expect(db.query("delete from festival_monitoring_state")).rejects.toThrow();
+  });
   it("allows separate spring/autumn TBD runs but rejects a duplicate named TBD run", async () => {
     const tbd = { ...proposal().season, label: "Spring 2027", startDate: null, endDate: null, dateStatus: "tbd", scheduleCompleteness: "unknown" };
     await approve((await submit(proposal({ season: tbd, dates: [] }))).id);

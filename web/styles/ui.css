@@ -2028,3 +2028,64 @@ body.list-collapsed #detailPanel {
 #expandPill.show {
   display: inline-flex;
 }
+
+/* Season proposals reuse the existing panel surfaces and controls. */
+.scheduleDialog {
+  box-sizing: border-box;
+  width: min(850px, 94vw);
+  max-height: 90dvh;
+  overflow: auto;
+  padding: 24px;
+  color: var(--text, #222);
+  background: var(--panel-bg, #f5f5f5);
+  border-radius: 18px;
+  border: 1px solid var(--panel-border);
+}
+.scheduleDialog fieldset {
+  min-width: 0;
+}
+.scheduleDialog [data-edit-fields] {
+  border: 0;
+  padding: 0;
+}
+.scheduleDialog::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+.scheduleGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+}
+.scheduleField {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-block: 10px;
+}
+.scheduleField input,
+.scheduleField select,
+.scheduleField textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px;
+  box-sizing: border-box;
+}
+.scheduleDialog button {
+  min-height: 44px;
+  margin: 8px 8px 8px 0;
+}
+.scheduleOpening {
+  margin-block: 16px;
+  border-radius: 12px;
+}
+.scheduleReview {
+  overflow-wrap: anywhere;
+}
+.scheduleReview dl {
+  display: grid;
+  grid-template-columns: minmax(100px, 1fr) 2fr;
+  gap: 8px;
+}
+.scheduleReview dd {
+  margin: 0;
+}

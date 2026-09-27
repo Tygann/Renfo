@@ -21,6 +21,7 @@ async function requestAuthenticated(options) {
     body = undefined,
     errorMessage,
     responseType = "json",
+    headers: extraHeaders = {},
   } = options;
 
   const accessToken = await getAccessToken();
@@ -29,6 +30,7 @@ async function requestAuthenticated(options) {
   }
 
   const headers = {
+    ...extraHeaders,
     Authorization: `Bearer ${accessToken}`,
   };
   const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
@@ -214,6 +216,7 @@ async function fetchSubmissionAssetBlob(getAccessToken, previewPath) {
 }
 
 export {
+  requestAuthenticatedJson,
   fetchSubmissionAssetBlob,
   fetchAdminFestivalCreates,
   fetchAdminFestivalEdits,

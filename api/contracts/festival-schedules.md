@@ -1,6 +1,7 @@
 # Festival schedules and moderation
 
 Production origin: `https://www.renfo.app`. All routes below are under `/api/v1`.
+Monitoring state and pilot setup are described in [festival-monitoring.md](festival-monitoring.md).
 These routes require the Worker changes accompanying migrations 017–020 to be
 deployed. Applying SQL alone does not publish Worker routes.
 

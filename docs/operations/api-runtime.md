@@ -34,9 +34,10 @@ For Workers Builds use `npm run check` as the build command,
 monorepo root. Node must be 22+ for this Wrangler version.
 
 The schedule migration was applied and a matching Worker deployed directly
-through Wrangler on 2026-09-26. Local changes still need to be committed/pushed
-to make Git match that release; do not roll back the code by pushing an older
-checkout. Use `npx --yes wrangler@4.141.0 deployments list` for the current
+through Wrangler on 2026-09-26; foundation commit `70b38db` was also pushed to
+`main`. Migration 021 adds private monitoring state; it does not start a runner.
+Do not roll back the code by pushing an older checkout.
+Use `npx --yes wrangler@4.141.0 deployments list` for the current
 deployment/version IDs before a rollback.
 
 ## Worker vars
