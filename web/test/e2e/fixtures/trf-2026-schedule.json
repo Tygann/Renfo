@@ -1,0 +1,223 @@
+{
+  "sources": [
+    "https://www.texrenfest.com/",
+    "https://www.texrenfest.com/p/the-kingdom/themed-weekends"
+  ],
+  "verifiedAt": "2026-09-26",
+  "season": {
+    "id": "trf-2026-fixture",
+    "label": "2026",
+    "start_date": "2026-10-10",
+    "end_date": "2026-11-29",
+    "event_status": "scheduled",
+    "schedule_completeness": "complete",
+    "timezone": "America/Chicago",
+    "needs_review": false
+  },
+  "openings": [
+    {
+      "id": 1,
+      "start_date": "2026-10-10",
+      "end_date": "2026-10-10",
+      "opening_time": "09:00:00",
+      "closing_time": "20:00:00",
+      "last_entry_time": "19:00:00",
+      "event_type": "general_admission",
+      "event_status": "scheduled",
+      "admission_type": "unknown",
+      "theme": "Oktoberfest"
+    },
+    {
+      "id": 2,
+      "start_date": "2026-10-11",
+      "end_date": "2026-10-11",
+      "opening_time": "09:00:00",
+      "closing_time": "20:00:00",
+      "last_entry_time": "19:00:00",
+      "event_type": "general_admission",
+      "event_status": "scheduled",
+      "admission_type": "unknown",
+      "theme": "Oktoberfest"
+    },
+    {
+      "id": 3,
+      "start_date": "2026-10-17",
+      "end_date": "2026-10-17",
+      "opening_time": "09:00:00",
+      "closing_time": "20:00:00",
+      "last_entry_time": "19:00:00",
+      "event_type": "general_admission",
+      "event_status": "scheduled",
+      "admission_type": "unknown",
+      "theme": "1001 Dreams"
+    },
+    {
+      "id": 4,
+      "start_date": "2026-10-18",
+      "end_date": "2026-10-18",
+      "opening_time": "09:00:00",
+      "closing_time": "20:00:00",
+      "last_entry_time": "19:00:00",
+      "event_type": "general_admission",
+      "event_status": "scheduled",
+      "admission_type": "unknown",
+      "theme": "1001 Dreams"
+    },
+    {
+      "id": 5,
+      "start_date": "2026-10-24",
+      "end_date": "2026-10-24",
+      "opening_time": "09:00:00",
+      "closing_time": "20:00:00",
+      "last_entry_time": "19:00:00",
+      "event_type": "general_admission",
+      "event_status": "scheduled",
+      "admission_type": "unknown",
+      "theme": "Pirate Adventure"
+    },
+    {
+      "id": 6,
+      "start_date": "2026-10-25",
+      "end_date": "2026-10-25",
+      "opening_time": "09:00:00",
+      "closing_time": "20:00:00",
+      "last_entry_time": "19:00:00",
+      "event_type": "general_admission",
+      "event_status": "scheduled",
+      "admission_type": "unknown",
+      "theme": "Pirate Adventure"
+    },
+    {
+      "id": 7,
+      "start_date": "2026-10-31",
+      "end_date": "2026-10-31",
+      "opening_time": "09:00:00",
+      "closing_time": "20:00:00",
+      "last_entry_time": "19:00:00",
+      "event_type": "general_admission",
+      "event_status": "scheduled",
+      "admission_type": "unknown",
+      "theme": "All Hallows Eve"
+    },
+    {
+      "id": 8,
+      "start_date": "2026-11-01",
+      "end_date": "2026-11-01",
+      "opening_time": "09:00:00",
+      "closing_time": "20:00:00",
+      "last_entry_time": "19:00:00",
+      "event_type": "general_admission",
+      "event_status": "scheduled",
+      "admission_type": "unknown",
+      "theme": "All Hallows Eve"
+    },
+    {
+      "id": 9,
+      "start_date": "2026-11-07",
+      "end_date": "2026-11-07",
+      "opening_time": "09:00:00",
+      "closing_time": "20:00:00",
+      "last_entry_time": "19:00:00",
+      "event_type": "general_admission",
+      "event_status": "scheduled",
+      "admission_type": "unknown",
+      "theme": "Heroes and Villains"
+    },
+    {
+      "id": 10,
+      "start_date": "2026-11-08",
+      "end_date": "2026-11-08",
+      "opening_time": "09:00:00",
+      "closing_time": "20:00:00",
+      "last_entry_time": "19:00:00",
+      "event_type": "general_admission",
+      "event_status": "scheduled",
+      "admission_type": "unknown",
+      "theme": "Heroes and Villains"
+    },
+    {
+      "id": 11,
+      "start_date": "2026-11-14",
+      "end_date": "2026-11-14",
+      "opening_time": "09:00:00",
+      "closing_time": "20:00:00",
+      "last_entry_time": "19:00:00",
+      "event_type": "general_admission",
+      "event_status": "scheduled",
+      "admission_type": "unknown",
+      "theme": "Barbarian Invasion"
+    },
+    {
+      "id": 12,
+      "start_date": "2026-11-15",
+      "end_date": "2026-11-15",
+      "opening_time": "09:00:00",
+      "closing_time": "20:00:00",
+      "last_entry_time": "19:00:00",
+      "event_type": "general_admission",
+      "event_status": "scheduled",
+      "admission_type": "unknown",
+      "theme": "Barbarian Invasion"
+    },
+    {
+      "id": 13,
+      "start_date": "2026-11-21",
+      "end_date": "2026-11-21",
+      "opening_time": "09:00:00",
+      "closing_time": "20:00:00",
+      "last_entry_time": "19:00:00",
+      "event_type": "general_admission",
+      "event_status": "scheduled",
+      "admission_type": "unknown",
+      "theme": "Highland Fling"
+    },
+    {
+      "id": 14,
+      "start_date": "2026-11-22",
+      "end_date": "2026-11-22",
+      "opening_time": "09:00:00",
+      "closing_time": "20:00:00",
+      "last_entry_time": "19:00:00",
+      "event_type": "general_admission",
+      "event_status": "scheduled",
+      "admission_type": "unknown",
+      "theme": "Highland Fling"
+    },
+    {
+      "id": 15,
+      "start_date": "2026-11-27",
+      "end_date": "2026-11-27",
+      "opening_time": "09:00:00",
+      "closing_time": "20:00:00",
+      "last_entry_time": "19:00:00",
+      "event_type": "general_admission",
+      "event_status": "scheduled",
+      "admission_type": "unknown",
+      "theme": "Celtic Christmas"
+    },
+    {
+      "id": 16,
+      "start_date": "2026-11-28",
+      "end_date": "2026-11-28",
+      "opening_time": "09:00:00",
+      "closing_time": "20:00:00",
+      "last_entry_time": "19:00:00",
+      "event_type": "general_admission",
+      "event_status": "scheduled",
+      "admission_type": "unknown",
+      "theme": "Celtic Christmas"
+    },
+    {
+      "id": 17,
+      "start_date": "2026-11-29",
+      "end_date": "2026-11-29",
+      "opening_time": "09:00:00",
+      "closing_time": "20:00:00",
+      "last_entry_time": "19:00:00",
+      "event_type": "general_admission",
+      "event_status": "scheduled",
+      "admission_type": "unknown",
+      "theme": "Celtic Christmas"
+    }
+  ]
+}

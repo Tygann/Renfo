@@ -1,4 +1,39 @@
 import { test, expect } from "@playwright/test";
+import trf from "./fixtures/trf-2026-schedule.json";
+
+test("TRF presents eight expandable themes with all 17 daily records", async ({
+  page,
+}, info) => {
+  await page.route("**/api/v1/festivals/1/seasons?*", (r) =>
+    r.fulfill({ json: { items: [trf.season], nextOffset: null } }),
+  );
+  await page.route("**/api/v1/seasons/*/dates?*", (r) =>
+    r.fulfill({ json: { items: trf.openings, nextOffset: null } }),
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/test/e2e/fixtures/schedule-display-harness.html");
+  await page.getByRole("button", { name: "First festival" }).click();
+  await expect(page.locator(".publicScheduleGroup")).toHaveCount(8);
+  await expect(page.getByLabel("Festival season")).toHaveCount(0);
+  await expect(page.locator(".publicScheduleOpening")).toHaveCount(17);
+  await page.getByText("Celtic Christmas", { exact: true }).click();
+  const christmas = page.locator("details").filter({ hasText: "Celtic Christmas" });
+  await expect(christmas.locator(".publicScheduleOpening")).toHaveCount(3);
+  await expect(christmas).toContainText("Nov 27, 2026");
+  await expect(christmas).toContainText("Opens 9:00 AM · Closes 8:00 PM");
+  expect(
+    await page.evaluate(() => globalThis.document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+  await page.screenshot({
+    path: info.outputPath("trf-schedule-mobile.png"),
+    fullPage: true,
+  });
+  await page.setViewportSize({ width: 1280, height: 1000 });
+  await page.screenshot({
+    path: info.outputPath("trf-schedule-desktop.png"),
+    fullPage: true,
+  });
+});
 
 const season = (id, extra = {}) => ({
   id,
@@ -69,9 +104,7 @@ test("shows varying hours, themes and cancellation without converting the range 
   ).toBeLessThanOrEqual(390);
   await page.screenshot({ path: info.outputPath("schedule-mobile.png"), fullPage: true });
   await page.getByLabel("Festival season").selectOption("future");
-  await expect(
-    page.getByText(/Individual opening days have not been listed/),
-  ).toBeVisible();
+  await expect(page.getByText(/Daily schedule coming soon/)).toBeVisible();
   await expect(page.getByText("Harvest weekend")).toHaveCount(0);
 });
 

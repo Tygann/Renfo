@@ -1,4 +1,28 @@
 import { expect, test } from "@playwright/test";
+import trf from "./fixtures/trf-2026-schedule.json";
+
+test("themed schedule matches the mobile detail card surfaces", async ({
+  page,
+}, info) => {
+  await page.route("**/api/v1/festivals/1/seasons?*", (route) =>
+    route.fulfill({ json: { items: [trf.season], nextOffset: null } }),
+  );
+  await page.route("**/api/v1/seasons/*/dates?*", (route) =>
+    route.fulfill({ json: { items: trf.openings, nextOffset: null } }),
+  );
+  await gotoMobileApp(page);
+  await page.locator('[data-id="1"]').dispatchEvent("click");
+  await expect(page.locator(".publicScheduleGroup")).toHaveCount(8);
+  await page.locator("#detailScheduleCard").scrollIntoViewIfNeeded();
+  await page.screenshot({ path: info.outputPath("schedule-in-detail.png") });
+  const surfaces = await page.evaluate(() =>
+    ["detailInfoCard", "detailScheduleCard"].map((id) => {
+      const style = globalThis.getComputedStyle(globalThis.document.getElementById(id));
+      return { background: style.backgroundColor, radius: style.borderRadius };
+    }),
+  );
+  expect(surfaces[0]).toEqual(surfaces[1]);
+});
 
 test.use({
   viewport: { width: 412, height: 915 },
@@ -567,10 +591,10 @@ test("loads the public season schedule inside festival details and clears it on 
   await gotoMobileApp(page);
   await page.locator('[data-id="1"]').dispatchEvent("click");
   await expect(page.locator("#detailScheduleCard")).toContainText(
-    "Previously listed dates; awaiting verification.",
+    "Dates awaiting confirmation.",
   );
   await expect(page.locator("#detailScheduleCard")).toContainText(
-    "Individual opening days have not been listed.",
+    "Daily schedule coming soon.",
   );
   await page.locator("#detailCloseBtn").click();
   await expect(page.locator("#detailScheduleCard")).toBeHidden();

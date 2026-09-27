@@ -2090,33 +2090,138 @@ body.list-collapsed #detailPanel {
   margin: 0;
 }
 .publicSchedule {
-  padding: 16px;
+  padding: 0 16px;
   overflow-wrap: anywhere;
 }
-.publicSchedule select {
-  width: 100%;
+.publicScheduleHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 58px;
+}
+.publicScheduleTitle {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--text);
+}
+.publicScheduleSeason,
+.publicScheduleNote,
+.publicScheduleSummary,
+.publicScheduleGroupDates {
+  color: var(--subtext);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.publicSchedulePicker {
   min-width: 0;
+  max-width: 65%;
+}
+.publicSchedulePicker select {
+  width: 100%;
   min-height: 44px;
+  border: 0;
+  border-radius: 12px;
+  padding: 8px 12px;
+  background: var(--control-surface-bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
 }
 .publicSchedule p {
-  margin: 8px 0;
+  margin: 6px 0;
+}
+.publicSchedule [role="status"]:empty {
+  display: none;
+}
+.publicSchedule > [role="status"] {
+  font-size: 14px;
+  color: var(--subtext);
+}
+.publicScheduleSummary:empty {
+  display: none;
+}
+.publicScheduleNote {
+  padding-bottom: 12px;
 }
 .publicScheduleList {
   list-style: none;
   padding: 0;
   margin: 0;
 }
-.publicScheduleOpening {
-  padding: 14px 0;
+.publicScheduleOpening,
+.publicScheduleGroup {
   border-top: 1px solid var(--row-sep);
 }
-.publicScheduleTheme {
+.publicScheduleOpening {
+  padding: 14px 0;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.publicScheduleOpening > strong {
+  font-size: 15px;
   font-weight: 600;
+}
+.publicScheduleOpening p {
+  color: var(--subtext);
+}
+.publicScheduleOpening .publicScheduleTheme {
+  color: var(--text);
+  font-weight: 600;
+}
+.publicScheduleGroup summary {
+  position: relative;
+  padding: 16px 26px 16px 0;
+  cursor: pointer;
+  list-style: none;
+}
+.publicScheduleGroup summary::-webkit-details-marker {
+  display: none;
+}
+.publicScheduleGroup summary::after {
+  content: "";
+  position: absolute;
+  right: 4px;
+  top: 24px;
+  width: 7px;
+  height: 7px;
+  border-right: 1.5px solid var(--subtext);
+  border-bottom: 1.5px solid var(--subtext);
+  transform: rotate(45deg);
+}
+.publicScheduleGroup details[open] > summary::after {
+  transform: rotate(225deg);
+}
+.publicScheduleGroupTitle {
+  display: block;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+.publicScheduleGroupDates {
+  display: block;
+  margin-top: 4px;
+}
+.publicScheduleDays {
+  padding-left: 14px;
 }
 .publicSchedule button,
 .publicSchedule a {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
   min-height: 44px;
-  padding: 10px 0;
-  box-sizing: border-box;
+  color: var(--text);
+  font-size: 14px;
+}
+.publicSchedule button {
+  border: 0;
+  border-radius: 12px;
+  background: var(--control-surface-bg);
+  padding: 0 14px;
+  margin: 8px 0 16px;
+}
+.publicSchedule :focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 3px;
 }
