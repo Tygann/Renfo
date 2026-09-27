@@ -1,6 +1,19 @@
 import { expect, test } from "@playwright/test";
 import trf from "./fixtures/trf-2026-schedule.json";
 
+test("schedule editing belongs to the edit form rather than the detail menu", async ({
+  page,
+}) => {
+  await gotoMobileApp(page);
+  await page.locator('[data-id="1"]').dispatchEvent("click");
+  await expect(page.locator("#detailOptionsMenu #detailScheduleBtn")).toHaveCount(0);
+  await expect(page.locator("#detailEditForm #detailScheduleBtn")).toHaveCount(1);
+  await expect(page.locator("#detailScheduleBtn")).toBeHidden();
+  await expect(page.locator("#detailScheduleBtn")).toHaveText(
+    "Edit dates, hours & themes",
+  );
+});
+
 test("themed schedule matches the mobile detail card surfaces", async ({
   page,
 }, info) => {

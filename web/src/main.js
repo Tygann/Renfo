@@ -1378,7 +1378,7 @@ function setDetailEditBusy(nextBusy, busyLabel = detailEditBusyLabel) {
   ]) {
     if (input) {
       input.disabled = true;
-      input.title = "Use Seasons & Dates in the festival actions menu.";
+      input.title = "Use Edit dates, hours & themes at the top of this form.";
     }
   }
   setSubmissionAssetInputsBusy(DETAIL_EDIT_ASSET_INPUTS, detailEditBusy);

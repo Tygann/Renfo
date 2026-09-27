@@ -2040,6 +2040,9 @@ body.list-collapsed #detailPanel {
   background: var(--panel-bg, #f5f5f5);
   border-radius: 18px;
   border: 1px solid var(--panel-border);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  font: inherit;
 }
 .scheduleDialog fieldset {
   min-width: 0;
@@ -2069,10 +2072,30 @@ body.list-collapsed #detailPanel {
   min-height: 44px;
   padding: 8px;
   box-sizing: border-box;
+  font: inherit;
+  color: var(--text);
+  background: var(--control-surface-bg);
+  border: 1px solid var(--row-sep);
+  border-radius: 12px;
 }
 .scheduleDialog button {
   min-height: 44px;
   margin: 8px 8px 8px 0;
+  font: inherit;
+  color: var(--text);
+  background: var(--control-surface-bg);
+  border: 0;
+  border-radius: 12px;
+  padding: 10px 14px;
+}
+#detailScheduleBtn {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 .scheduleOpening {
   margin-block: 16px;
