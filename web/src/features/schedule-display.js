@@ -203,11 +203,13 @@ export function createScheduleDisplay(
       for (const group of groupOpenings(items)) {
         const first = group[0],
           last = group.at(-1);
-        const item = element("li", null, "publicScheduleGroup");
+        const item = element("li", null, "publicScheduleGroup panelRow sectionRow");
         const icon = element("i", null, "publicScheduleIcon");
         icon.setAttribute("data-lucide", scheduleIconName(first.icon));
         icon.setAttribute("aria-hidden", "true");
-        item.append(icon);
+        const iconSlot = element("span", null, "panelRowIcon sectionRowIcon");
+        iconSlot.append(icon);
+        item.append(iconSlot);
         item.append(
           element(
             "span",

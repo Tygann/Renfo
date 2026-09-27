@@ -66,7 +66,10 @@ test("inline schedule edits share the main submit and retain successful steps on
   expect(metadata).toHaveLength(2);
   expect(metadata[0].proposedChanges).toEqual({ name: "Updated name" });
   expect(schedules[0].dates).toHaveLength(17);
-  expect(schedules[0].dates.slice(0, 2).map((row) => row.icon)).toEqual(["crown", "crown"]);
+  expect(schedules[0].dates.slice(0, 2).map((row) => row.icon)).toEqual([
+    "crown",
+    "crown",
+  ]);
   expect(schedules[0].dates[0].id).toBe(1);
   expect(schedules[0].dates[0].closingTime).toBe("18:00:00");
   expect(schedules[0].dates[1].closingTime).toBe("19:00");
