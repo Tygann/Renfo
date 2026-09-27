@@ -2388,3 +2388,18 @@ body.list-collapsed #detailPanel {
 .publicScheduleGroup > a {
   grid-column: 1 / -1;
 }
+
+.publicScheduleGroup {
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  align-items: center;
+}
+.publicScheduleIcon {
+  display: block;
+  width: 18px;
+  height: 18px;
+  color: var(--subtext);
+}
+.publicScheduleGroup > p,
+.publicScheduleGroup > a {
+  grid-column: 2 / -1;
+}

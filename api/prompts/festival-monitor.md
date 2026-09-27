@@ -236,3 +236,5 @@ For each finding link the source and distinguish proposal from publication.
 Include retryable operations and the next check plan without credentials.
 Notify the owner for new proposals, conflicts, authentication failures or other
 actionable errors; keep scheduled notifications quiet when nothing changes.
+
+Preserve each existing opening `icon` when preparing a proposal. New openings may omit it (calendar fallback). Do not infer or replace icons from title keywords during date monitoring; icon suggestions remain subject to normal human review.

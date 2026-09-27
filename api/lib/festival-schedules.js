@@ -108,13 +108,14 @@ export function normalizeSeason(raw) {
 
 function normalizeOpening(raw) {
   requireObject(raw, ["id", "startDate", "endDate", "openingTime", "closingTime", "lastEntryTime",
-    "eventType", "theme", "themeDescription", "status", "minimumAge", "admissionType", "ticketUrl"]);
+    "eventType", "theme", "themeDescription", "icon", "status", "minimumAge", "admissionType", "ticketUrl"]);
   const result = {
     id: raw.id == null ? null : normalizeFestivalId(raw.id),
     startDate: date(raw.startDate, true), endDate: date(raw.endDate, true),
     openingTime: time(raw.openingTime), closingTime: time(raw.closingTime),
     lastEntryTime: time(raw.lastEntryTime),
     eventType: choice(raw.eventType, ["general_admission", "after_hours", "school_day", "camping", "special_event"]),
+    ...(Object.hasOwn(raw, "icon") ? { icon: raw.icon == null ? null : choice(raw.icon, ["calendar-days", "beer", "anchor", "shield", "crown", "sparkles", "tree-pine", "music", "tent", "swords", "ghost", "flag"]) } : {}),
     theme: text(raw.theme, 200), themeDescription: text(raw.themeDescription, 2000),
     status: choice(raw.status, ["scheduled", "postponed", "cancelled"]),
     minimumAge: raw.minimumAge ?? null,

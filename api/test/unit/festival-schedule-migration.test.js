@@ -51,6 +51,7 @@ beforeAll(async () => {
   await db.exec(migration("20260926_019_festival_schedule_feed.sql"));
   await db.exec(migration("20260926_020_distinct_tbd_seasons.sql"));
   await db.exec(migration("20260926_021_festival_monitoring.sql"));
+  await db.exec(migration("20260927_022_schedule_icons.sql"));
 }, 30000);
 afterAll(async () => { await db?.close(); });
 beforeEach(async () => { await db.exec("begin"); });
@@ -148,4 +149,18 @@ describe("schedule migration and transactional workflow", () => {
       insert into festival_seasons(festival_id,label,start_date,end_date,date_status,timezone) values(1,'Next',current_date+10,current_date+20,'confirmed','UTC');`);
     expect((await db.query("select season_id=(select legacy_season_id from festivals where id=1) ongoing from public_festivals_feed where id=1")).rows[0].ongoing).toBe(true);
   });
+});
+
+it("reviews icon choices and preserves them for older proposals", async () => {
+  const body = proposal(); body.dates[0].icon = "anchor";
+  const first = await submit(body); const approved = await approve(first.id);
+  const date = (await db.query("select id,icon from festival_dates where season_id=$1 and record_kind='opening'", [approved.season_id])).rows[0];
+  expect(date.icon).toBe("anchor");
+  const legacy = proposal({seasonId:approved.season_id,expectedVersion:1}); legacy.dates[0].id=Number(date.id);
+  const second = await submit(legacy,"10000000-0000-4000-8000-000000000004"); await approve(second.id);
+  expect((await db.query("select icon from festival_dates where id=$1",[date.id])).rows[0].icon).toBe("anchor");
+});
+it("rejects arbitrary icon markup or URLs", () => {
+  const body=proposal(); body.dates[0].icon="https://example.com/icon.svg";
+  expect(()=>normalizeScheduleProposal(body)).toThrow();
 });

@@ -111,6 +111,7 @@ export function openingToForm(row) {
     closingTime: row.closing_time,
     lastEntryTime: row.last_entry_time,
     eventType: row.event_type,
+    icon: row.icon ?? null,
     theme: row.theme,
     themeDescription: row.theme_description,
     status: row.event_status,

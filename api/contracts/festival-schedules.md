@@ -203,3 +203,13 @@ new seasons/submissions/revisions first and reconcile changes before reverting;
 do not blindly restore the old snapshot over newer production data. Do not
 restore the anonymous write policy during rollback. Defer removal of old columns
 and legacy summary rows until all clients use explicit season IDs.
+
+## Optional event icons
+
+Opening rows expose nullable `icon`; proposals accept the same camel-case key `icon`.
+Allowed names: `calendar-days`, `beer`, `anchor`, `shield`, `crown`, `sparkles`,
+`tree-pine`, `music`, `tent`, `swords`, `ghost`, `flag`. Null uses the calendar
+fallback. Omission preserves an existing value during approval for older clients;
+explicit null clears it. Icons follow normal moderation, version checks, and audit
+history. No SVG markup or image URLs are accepted. Both web and older iOS clients
+remain API-compatible; the web editor exposes the picker.

@@ -1,3 +1,4 @@
+import { scheduleIcons } from "./schedule-icons.js";
 // @ts-check
 import { escapeHtml } from "./editing.js";
 import {
@@ -31,6 +32,7 @@ export const openingFields = [
     ["general_admission", "after_hours", "school_day", "camping", "special_event"],
   ],
   ["theme", "Theme (optional)", "text"],
+  ["icon", "Icon (optional)", ["", ...scheduleIcons]],
   ["themeDescription", "Theme description (optional)", "text"],
   ["status", "Status", ["scheduled", "postponed", "cancelled"]],
   ["minimumAge", "Minimum age (optional)", "number"],
@@ -42,7 +44,7 @@ export function fieldsMarkup(fields, values) {
     .map(([name, label, type, required]) => {
       const value = values[name] ?? "";
       const control = Array.isArray(type)
-        ? `<select data-field="${name}">${type.map((option) => `<option value="${option}" ${value === option ? "selected" : ""}>${option.replaceAll("_", " ")}</option>`).join("")}</select>`
+        ? `<select data-field="${name}">${type.map((option) => `<option value="${option}" ${value === option ? "selected" : ""}>${option ? option.replaceAll("_", " ").replaceAll("-", " ") : "Default (calendar)"}</option>`).join("")}</select>`
         : `<input data-field="${name}" type="${type}" value="${escapeHtml(String(value))}" ${required ? "required" : ""} ${type === "time" ? 'step="1"' : ""}>`;
       return `<label class="scheduleField"><span>${label}</span>${control}</label>`;
     })

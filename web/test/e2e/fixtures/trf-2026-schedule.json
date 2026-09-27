@@ -25,7 +25,8 @@
       "event_type": "general_admission",
       "event_status": "scheduled",
       "admission_type": "unknown",
-      "theme": "Oktoberfest"
+      "theme": "Oktoberfest",
+      "icon": "beer"
     },
     {
       "id": 2,
@@ -37,7 +38,8 @@
       "event_type": "general_admission",
       "event_status": "scheduled",
       "admission_type": "unknown",
-      "theme": "Oktoberfest"
+      "theme": "Oktoberfest",
+      "icon": "beer"
     },
     {
       "id": 3,
@@ -49,7 +51,8 @@
       "event_type": "general_admission",
       "event_status": "scheduled",
       "admission_type": "unknown",
-      "theme": "1001 Dreams"
+      "theme": "1001 Dreams",
+      "icon": "sparkles"
     },
     {
       "id": 4,
@@ -61,7 +64,8 @@
       "event_type": "general_admission",
       "event_status": "scheduled",
       "admission_type": "unknown",
-      "theme": "1001 Dreams"
+      "theme": "1001 Dreams",
+      "icon": "sparkles"
     },
     {
       "id": 5,
@@ -73,7 +77,8 @@
       "event_type": "general_admission",
       "event_status": "scheduled",
       "admission_type": "unknown",
-      "theme": "Pirate Adventure"
+      "theme": "Pirate Adventure",
+      "icon": "anchor"
     },
     {
       "id": 6,
@@ -85,7 +90,8 @@
       "event_type": "general_admission",
       "event_status": "scheduled",
       "admission_type": "unknown",
-      "theme": "Pirate Adventure"
+      "theme": "Pirate Adventure",
+      "icon": "anchor"
     },
     {
       "id": 7,
@@ -97,7 +103,8 @@
       "event_type": "general_admission",
       "event_status": "scheduled",
       "admission_type": "unknown",
-      "theme": "All Hallows Eve"
+      "theme": "All Hallows Eve",
+      "icon": "ghost"
     },
     {
       "id": 8,
@@ -109,7 +116,8 @@
       "event_type": "general_admission",
       "event_status": "scheduled",
       "admission_type": "unknown",
-      "theme": "All Hallows Eve"
+      "theme": "All Hallows Eve",
+      "icon": "ghost"
     },
     {
       "id": 9,
@@ -121,7 +129,8 @@
       "event_type": "general_admission",
       "event_status": "scheduled",
       "admission_type": "unknown",
-      "theme": "Heroes and Villains"
+      "theme": "Heroes and Villains",
+      "icon": "shield"
     },
     {
       "id": 10,
@@ -133,7 +142,8 @@
       "event_type": "general_admission",
       "event_status": "scheduled",
       "admission_type": "unknown",
-      "theme": "Heroes and Villains"
+      "theme": "Heroes and Villains",
+      "icon": "shield"
     },
     {
       "id": 11,
@@ -145,7 +155,8 @@
       "event_type": "general_admission",
       "event_status": "scheduled",
       "admission_type": "unknown",
-      "theme": "Barbarian Invasion"
+      "theme": "Barbarian Invasion",
+      "icon": "swords"
     },
     {
       "id": 12,
@@ -157,7 +168,8 @@
       "event_type": "general_admission",
       "event_status": "scheduled",
       "admission_type": "unknown",
-      "theme": "Barbarian Invasion"
+      "theme": "Barbarian Invasion",
+      "icon": "swords"
     },
     {
       "id": 13,
@@ -169,7 +181,8 @@
       "event_type": "general_admission",
       "event_status": "scheduled",
       "admission_type": "unknown",
-      "theme": "Highland Fling"
+      "theme": "Highland Fling",
+      "icon": "flag"
     },
     {
       "id": 14,
@@ -181,7 +194,8 @@
       "event_type": "general_admission",
       "event_status": "scheduled",
       "admission_type": "unknown",
-      "theme": "Highland Fling"
+      "theme": "Highland Fling",
+      "icon": "flag"
     },
     {
       "id": 15,
@@ -193,7 +207,8 @@
       "event_type": "general_admission",
       "event_status": "scheduled",
       "admission_type": "unknown",
-      "theme": "Celtic Christmas"
+      "theme": "Celtic Christmas",
+      "icon": "tree-pine"
     },
     {
       "id": 16,
@@ -205,7 +220,8 @@
       "event_type": "general_admission",
       "event_status": "scheduled",
       "admission_type": "unknown",
-      "theme": "Celtic Christmas"
+      "theme": "Celtic Christmas",
+      "icon": "tree-pine"
     },
     {
       "id": 17,
@@ -217,7 +233,8 @@
       "event_type": "general_admission",
       "event_status": "scheduled",
       "admission_type": "unknown",
-      "theme": "Celtic Christmas"
+      "theme": "Celtic Christmas",
+      "icon": "tree-pine"
     }
   ]
 }

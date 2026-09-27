@@ -1,3 +1,4 @@
+import { scheduleIconName } from "./schedule-icons.js";
 // @ts-check
 import { readFestivalSeasons, readSeasonDates } from "./schedule-api.js";
 
@@ -73,6 +74,7 @@ export function groupOpenings(items) {
   const groups = [];
   const keys = [
     "theme",
+    "icon",
     "theme_description",
     "opening_time",
     "closing_time",
@@ -202,6 +204,10 @@ export function createScheduleDisplay(
         const first = group[0],
           last = group.at(-1);
         const item = element("li", null, "publicScheduleGroup");
+        const icon = element("i", null, "publicScheduleIcon");
+        icon.setAttribute("data-lucide", scheduleIconName(first.icon));
+        icon.setAttribute("aria-hidden", "true");
+        item.append(icon);
         item.append(
           element(
             "span",
@@ -256,6 +262,7 @@ export function createScheduleDisplay(
       }
       card.append(list);
       root.append(card);
+      window.lucide?.createIcons({ attrs: { "stroke-width": "2.1" } });
       setAvailable(true);
       root.hidden = Boolean(toggleRow);
     } catch {

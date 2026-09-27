@@ -47,6 +47,9 @@ test("inline schedule edits share the main submit and retain successful steps on
   );
   await expect(page.locator("dialog")).toHaveCount(0);
   await expect(page.locator("#detailScheduleEditor #detailEditDateBegin")).toHaveCount(1);
+  await page.locator("#detailScheduleEditor [data-openings] button").first().click();
+  await page.locator('[data-composer] [data-field="icon"]').selectOption("crown");
+  await page.locator("[data-composer] [data-save]").click();
   await page.locator("#detailEditName").fill("Updated name");
   await page.locator("#detailEditTimeEnd").fill("19:00");
   await page
@@ -63,6 +66,7 @@ test("inline schedule edits share the main submit and retain successful steps on
   expect(metadata).toHaveLength(2);
   expect(metadata[0].proposedChanges).toEqual({ name: "Updated name" });
   expect(schedules[0].dates).toHaveLength(17);
+  expect(schedules[0].dates.slice(0, 2).map((row) => row.icon)).toEqual(["crown", "crown"]);
   expect(schedules[0].dates[0].id).toBe(1);
   expect(schedules[0].dates[0].closingTime).toBe("18:00:00");
   expect(schedules[0].dates[1].closingTime).toBe("19:00");

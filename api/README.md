@@ -49,3 +49,5 @@ npm run migrate:festival-assets -- --help
 - [../docs/operations/api-runtime.md](../docs/operations/api-runtime.md)
 - [../docs/operations/supabase-workflows.md](../docs/operations/supabase-workflows.md)
 - [../docs/operations/festival-assets.md](../docs/operations/festival-assets.md)
+
+Migration `20260927_022_schedule_icons.sql` adds optional curated opening icons to the existing reviewed schedule contract. Omitted icon fields preserve existing selections for older clients.

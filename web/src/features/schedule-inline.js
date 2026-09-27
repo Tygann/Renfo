@@ -220,6 +220,17 @@ export async function createInlineSchedule(
           "Select matching days; the maximum is 400 openings.";
         return;
       }
+      // One reviewed icon selection applies to matching days of this theme.
+      if (
+        index != null &&
+        value.theme &&
+        next.theme === value.theme &&
+        next.icon !== value.icon
+      ) {
+        dates = dates.map((row) =>
+          row.theme === value.theme ? { ...row, icon: next.icon } : row,
+        );
+      }
       if (index != null) dates.splice(index, 1, ...added);
       else dates.push(...added);
       composer.replaceChildren();

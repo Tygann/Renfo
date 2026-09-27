@@ -48,3 +48,5 @@ text is rendered as text, and ticket links allow only HTTP(S).
 Validation covers public rendering, mobile layout, missing schedules, differing
 hours, cancellations, navigation races, integrated editing, weekday expansion,
 ID preservation, partial submission failures and uncertain-response recovery.
+
+The optional Icon picker saves a curated symbol through the normal review flow. Editing an icon applies it to existing days with the same theme in the season; weekday expansion copies it to every new day. Missing icons use a calendar. Icons are decorative; titles remain the accessible meaning.
