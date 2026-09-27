@@ -22,15 +22,19 @@ test("themed schedule matches the mobile detail card surfaces", async ({
   await gotoMobileApp(page);
   await page.locator('[data-id="1"]').dispatchEvent("click");
   await expect(page.locator(".publicScheduleGroup")).toHaveCount(8);
-  await page.locator("#detailScheduleCard").scrollIntoViewIfNeeded();
+  const toggle = page.locator("#detailDateRow");
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(page.locator("#detailScheduleCard")).toBeHidden();
+  await expect(page.locator("#detailTimeValue")).toBeVisible();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator("#detailInfoCard #detailScheduleCard")).toBeVisible();
   await page.screenshot({ path: info.outputPath("schedule-in-detail.png") });
-  const surfaces = await page.evaluate(() =>
-    ["#detailInfoCard", "#detailScheduleCard .detailCard"].map((id) => {
-      const style = globalThis.getComputedStyle(globalThis.document.querySelector(id));
-      return { background: style.backgroundColor, radius: style.borderRadius };
-    }),
-  );
-  expect(surfaces[0]).toEqual(surfaces[1]);
+  await toggle.focus();
+  await page.keyboard.press("Space");
+  await expect(page.locator("#detailScheduleCard")).toBeHidden();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#detailScheduleCard")).toBeVisible();
 });
 
 test.use({

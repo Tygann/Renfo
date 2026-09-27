@@ -494,7 +494,7 @@
               </section>
 
               <section id="detailInfoCard" class="panelSurface detailCard sectionList">
-                <div class="detailInfoRow panelRow sectionRow">
+                <div id="detailDateRow" class="detailInfoRow panelRow sectionRow">
                   <span
                     class="detailInfoKey panelRowIcon sectionRowIcon"
                     aria-hidden="true"
@@ -506,7 +506,9 @@
                     id="detailDateValue"
                     class="detailInfoValue sectionRowTitle"
                   ></span>
+                  <span class="detailScheduleChevron" aria-hidden="true"></span>
                 </div>
+                <div id="detailScheduleCard" class="detailScheduleSection" hidden></div>
                 <div class="detailInfoRow panelRow sectionRow">
                   <span
                     class="detailInfoKey panelRowIcon sectionRowIcon"
@@ -525,12 +527,6 @@
                   </div>
                 </div>
               </section>
-
-              <section
-                id="detailScheduleCard"
-                class="detailScheduleSection"
-                hidden
-              ></section>
 
               <div id="detailWeatherCard" hidden>
                 <section class="panelSurface detailCard detailWeatherPanel sectionList">

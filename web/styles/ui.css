@@ -2346,3 +2346,54 @@ body.list-collapsed #detailPanel {
   overflow: visible;
   padding-inline: 12px;
 }
+
+/* The date row discloses the schedule inside the existing overview surface. */
+.detailScheduleChevron {
+  display: none;
+}
+.has-schedule .detailScheduleChevron {
+  display: block;
+  flex: 0 0 auto;
+  width: 7px;
+  height: 7px;
+  border-right: 1.5px solid var(--subtext);
+  border-bottom: 1.5px solid var(--subtext);
+  transform: rotate(-45deg);
+  margin-left: auto;
+  margin-right: 4px;
+}
+#detailDateRow[aria-expanded="true"] .detailScheduleChevron {
+  transform: rotate(45deg);
+}
+#detailDateRow.has-schedule {
+  cursor: pointer;
+}
+#detailDateRow:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: -3px;
+  border-radius: 12px;
+}
+#detailInfoCard .publicSchedule {
+  padding: 0 14px;
+}
+#detailInfoCard .detailScheduleSection {
+  border-top: 1px solid var(--row-sep);
+}
+.publicScheduleGroup {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 12px;
+  align-items: baseline;
+}
+.publicScheduleGroupTitle {
+  font-size: 14px;
+  font-weight: 400;
+}
+.publicScheduleGroupDates {
+  margin-top: 0;
+  text-align: right;
+}
+.publicScheduleGroup > p,
+.publicScheduleGroup > a {
+  grid-column: 1 / -1;
+}

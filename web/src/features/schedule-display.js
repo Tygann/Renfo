@@ -153,12 +153,41 @@ export function createScheduleDisplay(
   root,
   api = { readFestivalSeasons, readSeasonDates },
   admissionNote = null,
+  toggleRow = null,
 ) {
   let generation = 0;
+  let available = false;
+  function setAvailable(value) {
+    available = value;
+    if (!toggleRow) return;
+    toggleRow.classList.toggle("panelRow--interactive", value);
+    toggleRow.classList.toggle("has-schedule", value);
+    for (const [name, content] of Object.entries({
+      role: "button",
+      tabindex: "0",
+      "aria-controls": root.id,
+      "aria-expanded": "false",
+    })) {
+      if (value) toggleRow.setAttribute(name, content);
+      else toggleRow.removeAttribute(name);
+    }
+  }
+  function toggle() {
+    if (!available) return;
+    root.hidden = !root.hidden;
+    toggleRow.setAttribute("aria-expanded", String(!root.hidden));
+  }
+  toggleRow?.addEventListener("click", toggle);
+  toggleRow?.addEventListener("keydown", (event) => {
+    if (!available || !["Enter", " "].includes(event.key)) return;
+    event.preventDefault();
+    toggle();
+  });
   return async function show(festival) {
     const current = ++generation;
     root.replaceChildren();
     root.hidden = true;
+    setAvailable(false);
     if (admissionNote) {
       admissionNote.textContent = "";
       admissionNote.hidden = true;
@@ -187,12 +216,7 @@ export function createScheduleDisplay(
         admissionNote.hidden = false;
       }
       if (!hasUsefulSchedule(items)) return;
-      const title = element(
-        "p",
-        "Schedule",
-        "panelSectionTitle sectionHeader detailSectionHeader",
-      );
-      const card = element("section", null, "panelSurface detailCard publicSchedule");
+      const card = element("div", null, "publicSchedule");
       if (season.schedule_completeness !== "complete")
         card.append(
           element("p", "More opening days may be announced.", "publicScheduleNote"),
@@ -263,8 +287,9 @@ export function createScheduleDisplay(
         list.append(item);
       }
       card.append(list);
-      root.append(title, card);
-      root.hidden = false;
+      root.append(card);
+      setAvailable(true);
+      root.hidden = Boolean(toggleRow);
     } catch {
       // No empty schedule card or obsolete cached schedule on a failed read.
       if (current === generation) {
