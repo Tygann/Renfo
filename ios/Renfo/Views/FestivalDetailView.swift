@@ -138,6 +138,11 @@ struct FestivalDetailView: View {
                 // Information Tab
                 metaSection
                 detailsSection
+                Section {
+                    NavigationLink("Seasons & Opening Days") {
+                        FestivalScheduleView(festivalID: festival.id)
+                    }
+                }
                 weatherSection
                 addressSection
                 resourcesSection
@@ -515,17 +520,6 @@ struct FestivalDetailView: View {
 //                            .foregroundColor(.green)
 ////                            .font(.title)
 //                    )
-                }
-                
-                // New Dates Thingy
-                if let runs = festival.festival_dates {
-                  ForEach(runs) { run in
-                    HStack {
-                      Text(run.startDate, style: .date)
-                      Text("–")
-                      Text(run.endDate,   style: .date)
-                    }
-                  }
                 }
                 
                 // Active Times

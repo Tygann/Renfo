@@ -175,6 +175,8 @@ const mapkitStubScript = `
 `;
 
 async function stubBadgeApp(page, options = {}) {
+  // Keep availability checks aligned with the fixture's event dates.
+  await page.clock.setFixedTime(new Date("2026-05-14T18:00:00Z"));
   const {
     devBadges = false,
     festivals = [festival],

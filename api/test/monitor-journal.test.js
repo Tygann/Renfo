@@ -1,0 +1,75 @@
+import { afterEach, expect, test } from "vitest";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { spawnSync } from "node:child_process";
+import journalModule from "../scripts/monitor-journal.js";
+import monitorModule from "../scripts/renfo-monitor.js";
+
+const directories = [];
+afterEach(() => { for (const directory of directories.splice(0)) fs.rmSync(directory, { recursive: true, force: true }); });
+function fixture() {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "renfo-journal-test-"));
+  directories.push(directory);
+  const journal = new journalModule.MonitorJournal(directory);
+  return { directory, journal, run: journal.begin().id };
+}
+test("uncertain writes retain the exact key and payload across restarts", async () => {
+  const { journal, directory, run } = fixture();
+  const body = { festivalId: 1, notes: "evidence" };
+  const entry = journal.stage(run, "/api/v1/schedule-submissions", body);
+  await expect(journal.send(run, entry.key, async () => { throw new Error("timeout"); })).rejects.toThrow("timeout");
+  const reopened = new journalModule.MonitorJournal(directory);
+  expect(reopened.stage(run, entry.endpoint, body).key).toBe(entry.key);
+  expect(() => reopened.stage(run, entry.endpoint, { ...body, notes: "changed" })).toThrow("pending request");
+  let calls = 0;
+  const request = async (endpoint, sent, key) => {
+    calls++;
+    expect({ endpoint, sent, key }).toEqual({ endpoint: entry.endpoint, sent: body, key: entry.key });
+    return { status: 200, body: { id: "submission-id" } };
+  };
+  expect((await reopened.send(run, entry.key, request)).state).toBe("completed");
+  await reopened.send(run, entry.key, request);
+  expect(calls).toBe(1);
+});
+test("only one run and one write can hold the journal", async () => {
+  const { journal, run } = fixture();
+  expect(() => journal.begin()).toThrow("already active");
+  expect(() => journal.end("wrong-run")).toThrow("Invalid");
+  expect(() => journal.file("../session.dpapi")).toThrow("Invalid");
+  const entry = journal.stage(run, "/api/v1/monitoring/checks", { festivalId: 1 });
+  let release;
+  const pending = journal.send(run, entry.key, () => new Promise(resolve => { release = resolve; }));
+  await expect(journal.send(run, entry.key, async () => ({ status: 200 }))).rejects.toThrow();
+  release({ status: 409 });
+  expect((await pending).state).toBe("blocked");
+  let called = false;
+  await journal.send(run, entry.key, async () => { called = true; });
+  expect(called).toBe(false);
+  journal.end(run);
+  expect(journal.begin().id).not.toBe(run);
+});
+test("only approved read routes can receive credentials", () => {
+  for (const endpoint of ["https://evil.example/api/festivals", "//evil.example/api/festivals", "/api/v1/admin/schedule-submissions", "/api/v1/festivals/86/seasons", "/api/festivals/../admin"]) expect(monitorModule.permittedRead(endpoint)).toBe(false);
+  expect(monitorModule.permittedRead("/api/v1/festivals/77/seasons?limit=100&offset=0")).toBe(true);
+  expect(monitorModule.permittedRead("/api/v1/monitoring/state?festivalId=1")).toBe(true);
+});
+
+test.skipIf(process.platform !== "win32")("Windows vault encrypts and round-trips a fake session without plaintext on disk", () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "renfo-vault-test-"));
+  directories.push(directory);
+  const script = path.resolve("scripts/monitor-vault.ps1");
+  const fake = { access_token: "fake-access-not-a-credential", refresh_token: "fake-refresh-not-a-credential", expires_at: 1 };
+  const invoke = (action, input) => spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-File", script, "-Action", action], { env: { ...process.env, LOCALAPPDATA: directory }, input, encoding: "utf8", windowsHide: true });
+  const written = invoke("write", JSON.stringify(fake));
+  expect(written.status).toBe(0);
+  expect(written.stdout.trim()).toBe("");
+  const encrypted = fs.readFileSync(path.join(directory, "Renfo", "monitor", "session.dpapi"));
+  expect(encrypted.includes(Buffer.from(fake.refresh_token))).toBe(false);
+  const read = invoke("read");
+  expect(read.status).toBe(0);
+  expect(JSON.parse(read.stdout)).toEqual(fake);
+  const rotated = { ...fake, refresh_token: "rotated-fake-token" };
+  expect(invoke("write", JSON.stringify(rotated)).status).toBe(0);
+  expect(JSON.parse(invoke("read").stdout)).toEqual(rotated);
+}, 20000);

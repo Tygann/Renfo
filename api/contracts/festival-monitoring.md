@@ -61,12 +61,12 @@ alone do not prevent multiple schedulers from doing duplicate web searches.
   ambiguous historical, and recently ongoing events.
 - Start with one manual research run, then two scheduled runs per week; five
   searches maximum per run. Every proposed schedule requires human approval.
-- Suggested hosted deployment: a separate Cloudflare scheduled Worker or
-  equivalent job with an OpenAI API project key, bot credentials, a fixed
-  festival allowlist, overlapping-run prevention, request/tool/token limits,
-  and a kill switch. Do not give it Renfo's service-role key or deploy credentials.
-- No scheduled runner is enabled by this migration. Provider credentials,
-  billing limits, and authenticated bot runtime setup are a separate step.
+- Selected runner: the paused local Codex project automation, using the
+  [local helper and runbook](../../docs/operations/local-festival-monitor.md).
+  A separately billed model API is not configured. A hosted/Grok runner remains
+  an optional future alternative; never activate two runners for this bot.
+- No scheduled runner is enabled by this migration. Interactive bot sign-in
+  and an authenticated manual smoke test remain prerequisites to activation.
 - Use [the runner instructions](../prompts/festival-monitor.md) with the
   [schedule contract](festival-schedules.md) for implementation.
 

@@ -101,6 +101,9 @@
 		2FED452C2C8238B300972633 /* AppColorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FED452B2C8238B000972633 /* AppColorView.swift */; };
 		2FFD83012C7E133700BE511C /* FestivalViewSplitViewOnly.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FFD83002C7E133200BE511C /* FestivalViewSplitViewOnly.swift */; };
 		2FFD83042C7E6C7A00BE511C /* FavoritesManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FFD83032C7E6C7500BE511C /* FavoritesManager.swift */; };
+		2FE201012F60000100A10001 /* FestivalSchedule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE200012F60000100A10001 /* FestivalSchedule.swift */; };
+		2FE201022F60000100A10001 /* FestivalScheduleRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE200022F60000100A10001 /* FestivalScheduleRepository.swift */; };
+		2FE201032F60000100A10001 /* FestivalScheduleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE200032F60000100A10001 /* FestivalScheduleView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -215,6 +218,9 @@
 		2FED452B2C8238B000972633 /* AppColorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppColorView.swift; sourceTree = "<group>"; };
 		2FFD83002C7E133200BE511C /* FestivalViewSplitViewOnly.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalViewSplitViewOnly.swift; sourceTree = "<group>"; };
 		2FFD83032C7E6C7500BE511C /* FavoritesManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FavoritesManager.swift; sourceTree = "<group>"; };
+		2FE200012F60000100A10001 /* FestivalSchedule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalSchedule.swift; sourceTree = "<group>"; };
+		2FE200022F60000100A10001 /* FestivalScheduleRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalScheduleRepository.swift; sourceTree = "<group>"; };
+		2FE200032F60000100A10001 /* FestivalScheduleView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalScheduleView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -313,6 +319,7 @@
 			isa = PBXGroup;
 			children = (
 				2F612F5C2C74E13D00E96B51 /* Festival.swift */,
+				2FE200012F60000100A10001 /* FestivalSchedule.swift */,
 				2FE100042F60000100A10001 /* CachedFestivalFeed.swift */,
 				2FE100052F60000100A10001 /* WeatherForecast.swift */,
 				2F612F602C7533EA00E96B51 /* Merchant.swift */,
@@ -356,6 +363,7 @@
 				2FA631782E42628E0018F30D /* MapView.swift */,
 				2FA6317A2E4262950018F30D /* FestivalView.swift */,
 				2F55D3852D1A18850098411F /* FestivalDetailView.swift */,
+				2FE200032F60000100A10001 /* FestivalScheduleView.swift */,
 				2F9F924E2C9B45990038EF34 /* FestivalEditView.swift */,
 				2F26603D2D7627A300E8F56A /* TradingCardView.swift */,
 				2FB642B62BFBBCD4002E8292 /* MerchantView.swift */,
@@ -455,6 +463,7 @@
 				2FE100072F60000100A10001 /* FestivalAssetService.swift */,
 				2FE100092F60000100A10001 /* FestivalPlaceResolver.swift */,
 				2FE100062F60000100A10001 /* FestivalRepository.swift */,
+				2FE200022F60000100A10001 /* FestivalScheduleRepository.swift */,
 				2FE1000B2F60000100A10001 /* FestivalSubmissionService.swift */,
 				2FE100082F60000100A10001 /* FestivalWeatherService.swift */,
 			);
@@ -640,6 +649,9 @@
 				2F1434812FB4D13A0027F921 /* FestivalBadgeView.swift in Sources */,
 				2F612F5D2C74E14000E96B51 /* Festival.swift in Sources */,
 				2FE101062F60000100A10001 /* FestivalRepository.swift in Sources */,
+				2FE201032F60000100A10001 /* FestivalScheduleView.swift in Sources */,
+				2FE201022F60000100A10001 /* FestivalScheduleRepository.swift in Sources */,
+				2FE201012F60000100A10001 /* FestivalSchedule.swift in Sources */,
 				2FB9F8732EC512B600EEA226 /* ImageStore.swift in Sources */,
 				2FA631772E42628B0018F30D /* ContentView.swift in Sources */,
 				2F3FD1B62C2DDF1D002899A1 /* ActiveIndicator.swift in Sources */,

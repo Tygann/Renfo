@@ -13,7 +13,7 @@ enum RenfoAPIConfig {
     }
 
     static var apiBaseURL: URL {
-        urlValue(for: "APIBaseURL") ?? URL(string: "https://renfo.app")!
+        urlValue(for: "APIBaseURL") ?? URL(string: "https://www.renfo.app")!
     }
 
     static var festivalsURL: URL {

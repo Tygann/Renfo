@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Schedule review test</title>
+  </head>
+  <body>
+    <p id="status" role="status"></p>
+    <div id="queue"></div>
+    <script type="module">
+      import { renderScheduleCard } from "/src/features/schedule-review.js";
+      const submission = await fetch("/fixture-submission").then((r) => r.json());
+      let busy = false;
+      renderScheduleCard(submission, document.querySelector("#queue"), true, {
+        isBusy: () => busy,
+        setBusy: (value) => {
+          busy = value;
+        },
+        setStatus: (value) => {
+          document.querySelector("#status").textContent = value;
+        },
+        getAccessToken: async () => "fixture-token",
+        reload: async () => {
+          document.querySelector("#queue").replaceChildren();
+        },
+        toast: (value) => {
+          document.querySelector("#status").textContent = value;
+        },
+      });
+    </script>
+  </body>
+</html>
