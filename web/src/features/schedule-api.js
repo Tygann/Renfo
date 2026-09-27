@@ -2,7 +2,10 @@
 import { requestAuthenticatedJson } from "./submission-api.js";
 
 async function publicRequest(url) {
-  const response = await fetch(url, { cache: "no-store" });
+  const response = await fetch(url, {
+    cache: "no-store",
+    signal: AbortSignal.timeout(15000),
+  });
   const body = await response.json();
   if (!response.ok) throw new Error(body?.error || "Could not load festival schedule.");
   return body;

@@ -539,6 +539,44 @@ test("opens settings as a full-height mobile sheet", async ({ page }) => {
   expect(dialogBounds.height).toBeGreaterThan(viewport.height * 0.85);
 });
 
+test("loads the public season schedule inside festival details and clears it on close", async ({
+  page,
+}) => {
+  await page.route("**/api/v1/festivals/1/seasons?*", (route) =>
+    route.fulfill({
+      json: {
+        items: [
+          {
+            id: "season-one",
+            label: "2026 Summer",
+            start_date: "2026-06-06",
+            end_date: "2026-06-07",
+            event_status: "scheduled",
+            schedule_completeness: "unknown",
+            timezone: null,
+            needs_review: true,
+          },
+        ],
+        nextOffset: null,
+      },
+    }),
+  );
+  await page.route("**/api/v1/seasons/season-one/dates?*", (route) =>
+    route.fulfill({ json: { items: [], nextOffset: null } }),
+  );
+  await gotoMobileApp(page);
+  await page.locator('[data-id="1"]').dispatchEvent("click");
+  await expect(page.locator("#detailScheduleCard")).toContainText(
+    "Previously listed dates; awaiting verification.",
+  );
+  await expect(page.locator("#detailScheduleCard")).toContainText(
+    "Individual opening days have not been listed.",
+  );
+  await page.locator("#detailCloseBtn").click();
+  await expect(page.locator("#detailScheduleCard")).toBeHidden();
+  await expect(page.locator("#detailScheduleCard")).toBeEmpty();
+});
+
 test("opens detail mode in the shared shell without forcing modal semantics", async ({
   page,
 }) => {

@@ -2089,3 +2089,34 @@ body.list-collapsed #detailPanel {
 .scheduleReview dd {
   margin: 0;
 }
+.publicSchedule {
+  padding: 16px;
+  overflow-wrap: anywhere;
+}
+.publicSchedule select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+}
+.publicSchedule p {
+  margin: 8px 0;
+}
+.publicScheduleList {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.publicScheduleOpening {
+  padding: 14px 0;
+  border-top: 1px solid var(--row-sep);
+}
+.publicScheduleTheme {
+  font-weight: 600;
+}
+.publicSchedule button,
+.publicSchedule a {
+  display: inline-block;
+  min-height: 44px;
+  padding: 10px 0;
+  box-sizing: border-box;
+}

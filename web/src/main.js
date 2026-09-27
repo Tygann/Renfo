@@ -7,6 +7,7 @@ import {
   openingToForm,
 } from "./features/schedule-api.js";
 import { openScheduleEditor, renderScheduleProposal } from "./features/schedule-ui.js";
+import { createScheduleDisplay } from "./features/schedule-display.js";
 // @ts-check
 
 // Main browser entrypoint: wires UI state, MapKit interactions, and detail rendering.
@@ -474,6 +475,9 @@ const $detailOptionsCheckInBtn = document.getElementById("detailOptionsCheckInBt
 const $detailOptionsEditBtn = document.getElementById("detailOptionsEditBtn");
 const $detailBody = document.getElementById("detailBody");
 const $detailContentView = document.getElementById("detailContentView");
+const showPublicSchedule = createScheduleDisplay(
+  document.getElementById("detailScheduleCard"),
+);
 const $detailEditView = document.getElementById("detailEditView");
 const $detailHeroLogo = document.getElementById("detailHeroLogo");
 const $detailTitle = document.getElementById("detailTitle");
@@ -5345,6 +5349,7 @@ function updateDetailPanel(f, options = {}) {
   const renderVersion = ++detailRenderVersion;
   selectedFestival = f ?? null;
   if (!f) {
+    void showPublicSchedule(null);
     detailEditExpanded = false;
     closeOptionsMenu();
     closeDetailOptionsMenu();
@@ -5437,6 +5442,7 @@ function updateDetailPanel(f, options = {}) {
   const dateRange = formatDateRange(f);
   $detailDateValue.textContent = dateRange;
   $detailTimeValue.textContent = formatTimeRange(f);
+  void showPublicSchedule(f);
 
   clearLoadingSkeleton($detailWeatherRows);
   $detailWeatherRows.innerHTML = "";
