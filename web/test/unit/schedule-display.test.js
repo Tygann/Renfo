@@ -4,6 +4,8 @@ import {
   rangeLabel,
   hoursLabel,
   groupOpenings,
+  selectVisibleSeason,
+  hasUsefulSchedule,
 } from "../../src/features/schedule-display.js";
 describe("public schedule formatting", () => {
   it("groups consecutive themed days without hiding differing hours or cancellations", () => {
@@ -35,4 +37,34 @@ describe("public schedule formatting", () => {
     );
     expect(hoursLabel(null, null)).toBe("Hours not announced");
   });
+});
+
+it("prefers ongoing over future seasons and excludes history", () => {
+  const season = (start, end) => ({
+    start_date: start,
+    end_date: end,
+    event_status: "scheduled",
+    timezone: "America/Chicago",
+  });
+  const ongoing = season("2026-09-01", "2026-10-01");
+  expect(
+    selectVisibleSeason(
+      [season("2027-09-01", "2027-10-01"), season("2025-09-01", "2025-10-01"), ongoing],
+      new Date("2026-09-27T12:00:00Z"),
+    ),
+  ).toBe(ongoing);
+});
+it("hides plain continuous schedules but exposes themes and separated weekends", () => {
+  const day = (date) => ({
+    start_date: date,
+    end_date: date,
+    event_type: "general_admission",
+    event_status: "scheduled",
+    opening_time: "09:00",
+    closing_time: "20:00",
+  });
+  expect(hasUsefulSchedule([])).toBe(false);
+  expect(hasUsefulSchedule([day("2026-10-10"), day("2026-10-11")])).toBe(false);
+  expect(hasUsefulSchedule([day("2026-10-10"), day("2026-10-17")])).toBe(true);
+  expect(hasUsefulSchedule([{ ...day("2026-10-10"), theme: "Oktoberfest" }])).toBe(true);
 });

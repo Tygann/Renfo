@@ -46,9 +46,11 @@ async function requestAuthenticated(options) {
 
   if (!response.ok) {
     const { parsed } = await parseJsonResponse(response);
-    throw new Error(
+    const error = new Error(
       String(parsed?.message ?? parsed?.error ?? `${errorMessage} ${response.status}.`),
     );
+    error.status = response.status;
+    throw error;
   }
 
   if (responseType === "blob") {

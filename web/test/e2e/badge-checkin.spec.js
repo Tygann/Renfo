@@ -1,4 +1,92 @@
 import { expect, test } from "@playwright/test";
+import trf from "./fixtures/trf-2026-schedule.json";
+
+test("inline schedule edits share the main submit and retain successful steps on retry", async ({
+  page,
+}, info) => {
+  await stubBadgeApp(page, {
+    festivals: [
+      {
+        ...festival,
+        dateBegin: trf.season.start_date,
+        dateEnd: trf.season.end_date,
+        timeBegin: "09:00",
+        timeEnd: "20:00",
+      },
+    ],
+  });
+  await page.route("**/api/v1/festivals/1/seasons?*", (r) =>
+    r.fulfill({ json: { items: [trf.season], scheduleVersion: 1, nextOffset: null } }),
+  );
+  const days = structuredClone(trf.openings);
+  days[0].closing_time = "18:00:00";
+  await page.route("**/api/v1/seasons/*/dates?*", (r) =>
+    r.fulfill({ json: { items: days, nextOffset: null } }),
+  );
+  const schedules = [],
+    metadata = [];
+  await page.route("**/api/v1/schedule-submissions", (r) => {
+    schedules.push(r.request().postDataJSON());
+    return r.fulfill({ json: { id: "schedule-receipt" } });
+  });
+  await page.route("**/api/festival-edits", (r) => {
+    metadata.push(r.request().postDataJSON());
+    return r.fulfill({
+      status: metadata.length === 1 ? 400 : 200,
+      json:
+        metadata.length === 1
+          ? { error: "Please retry metadata" }
+          : { id: "edit-receipt" },
+    });
+  });
+  await page.goto("/");
+  await page.locator('[data-id="1"]').click();
+  await page.locator("#detailOptionsEditBtn").dispatchEvent("click");
+  await expect(page.locator("#detailScheduleEditor [data-openings] button")).toHaveCount(
+    17,
+  );
+  await expect(page.locator("dialog")).toHaveCount(0);
+  await expect(page.locator("#detailScheduleEditor #detailEditDateBegin")).toHaveCount(1);
+  await page.locator("#detailEditName").fill("Updated name");
+  await page.locator("#detailEditTimeEnd").fill("19:00");
+  await page
+    .locator("#detailScheduleEditor [data-source]")
+    .fill("https://www.texrenfest.com/");
+  await page
+    .locator("#detailScheduleEditor [data-excerpt]")
+    .fill("Fixture correction to usual closing hours.");
+  await page.locator("#detailEditSubmitBtn").click();
+  await expect(page.locator("#detailEditView")).toContainText("Please retry metadata");
+  await page.locator("#detailEditSubmitBtn").click();
+  await expect(page.locator("#detailEditView")).toBeHidden();
+  expect(schedules).toHaveLength(1);
+  expect(metadata).toHaveLength(2);
+  expect(metadata[0].proposedChanges).toEqual({ name: "Updated name" });
+  expect(schedules[0].dates).toHaveLength(17);
+  expect(schedules[0].dates[0].id).toBe(1);
+  expect(schedules[0].dates[0].closingTime).toBe("18:00:00");
+  expect(schedules[0].dates[1].closingTime).toBe("19:00");
+  await page.locator("#detailOptionsEditBtn").dispatchEvent("click");
+  await expect(page.locator("#detailScheduleEditor #detailEditDateBegin")).toHaveCount(1);
+  await page.locator("#detailScheduleEditor [data-add]").click();
+  await page.locator('[data-composer] [data-field="startDate"]').fill("2026-11-27");
+  await page.locator('[data-composer] [data-field="endDate"]').fill("2026-11-29");
+  await page.locator('[data-weekdays] input[value="5"]').check();
+  await page.locator('[data-weekdays] input[value="6"]').check();
+  await page.locator('[data-weekdays] input[value="0"]').check();
+  await page.locator('[data-composer] [data-field="theme"]').fill("A new draft event");
+  await page.locator("[data-composer] [data-save]").click();
+  await expect(page.locator("#detailScheduleEditor [data-openings] button")).toHaveCount(
+    20,
+  );
+  expect(schedules).toHaveLength(1);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page
+    .locator("#detailScheduleEditor .detailEditSectionTitle")
+    .first()
+    .scrollIntoViewIfNeeded();
+  await page.screenshot({ path: info.outputPath("inline-edit-mobile.png") });
+});
 
 const festival = {
   id: 1,

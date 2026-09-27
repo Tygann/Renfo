@@ -19,7 +19,7 @@ const seasonFields = [
   ["timezone", "Festival timezone (e.g. America/Chicago)", "text", true],
   ["ticketUrl", "Tickets URL (optional)", "url"],
 ];
-const openingFields = [
+export const openingFields = [
   ["startDate", "Opening date", "date", true],
   ["endDate", "Closing date", "date", true],
   ["openingTime", "Opens (optional)", "time"],
@@ -37,7 +37,7 @@ const openingFields = [
   ["admissionType", "Admission", ["unknown", "free", "included", "separate_ticket"]],
   ["ticketUrl", "Tickets URL (optional)", "url"],
 ];
-function fieldsMarkup(fields, values) {
+export function fieldsMarkup(fields, values) {
   return fields
     .map(([name, label, type, required]) => {
       const value = values[name] ?? "";
@@ -48,7 +48,7 @@ function fieldsMarkup(fields, values) {
     })
     .join("");
 }
-function readFields(container) {
+export function readFields(container) {
   return Object.fromEntries(
     [...container.querySelectorAll("[data-field]")].map((input) => [
       input.dataset.field,

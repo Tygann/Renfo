@@ -1,37 +1,46 @@
-# Public festival schedules
+# Festival schedules
 
-Festival details load a public **Schedule** panel from the versioned
-Renfo API. Visitors can select an existing season without signing in, including
-historical, postponed and cancelled seasons. The initial selection matches the
-overview's date range when possible, then uses the legacy season pointer or the
-API's first season. This is a display selection, not a new backend date rule.
+Festival details show the current or nearest upcoming season's published schedule.
+The Schedule heading uses the same external section-title style as Resources and
+About. There is no visitor year selector. Historical seasons remain in the API.
 
-The panel shows local dates/hours, themes, admission details, age restrictions,
-ticket links and explicit cancellation labels. It distinguishes missing opening
-data from a partial or complete schedule. Imported seasons retain their
-verification notice. No opening days, timezones or closing hours are inferred.
+The section is hidden when no useful openings exist. Themes, separated weekends,
+differing hours and special events make a schedule useful; a plain continuous
+run with identical hours does not duplicate the overview. Consecutive themed
+days with matching details are grouped into expandable rows. Individual dates,
+hours, cancellations and ticket links remain available inside each row.
 
-The compact header shows a season selector only when multiple seasons exist.
-The overview's date range is not repeated for the currently displayed season.
-Consecutive themed days with identical hours, status and admission details are
-grouped into expandable rows. Each daily record remains available inside; days
-with different hours or cancellation status stay separate. The section uses the
-same surface, radius, text colors and separators as adjacent detail cards.
+## Editing
 
-`test/e2e/fixtures/trf-2026-schedule.json` contains 17 opening days and eight themes
-verified against [TRF's official themed weekends](https://www.texrenfest.com/p/the-kingdom/themed-weekends)
-and [official hours](https://www.texrenfest.com/) on September 26, 2026.
-It is test data only, not a production import or an approved schedule proposal.
+Dates & Hours and Schedule are part of the existing Edit Festival form. The +
+control opens an inline entry composer. Selecting weekdays within a date range
+creates separate daily openings, without treating closed nights as continuous
+opening time. Existing opening IDs are retained; cancellation preserves history.
+Changing usual hours updates matching general-admission rows and preserves
+exceptional daily hours. Unknown opening days are never inferred.
 
-The existing overview remains the compatibility summary. Selecting another
-season only changes the schedule panel; it does not change check-in eligibility,
-the festival's main ticket link, or the map/list's current date projection.
+One Submit for Review action submits changed schedule data and metadata to their
+existing API endpoints. Schedule changes require source evidence and a timezone.
+Successful steps are retained if a later step fails. Schedule retries reuse the
+same idempotency key; uncertain metadata responses are reconciled against the
+user's own submissions before another write is attempted. Receipts are scoped to
+the signed-in user and festival in session storage. Unresolved requests fail
+closed rather than producing duplicates. Reopening offers schedule draft restore.
 
-Failed requests show retry controls, not an empty schedule. Public requests have
-a 15-second timeout. Generation checks discard outdated festival/season results;
-closing festival details clears the panel. HTTP(S) ticket links are allowed, and
-all source-provided text is rendered as text rather than HTML.
+## Texas Renaissance Festival
 
-Coverage includes date/hour formatting, missing daily data, varying hours,
-cancellation, escaped content, season switching, retries, navigation races,
-mobile width, and integration with the actual festival detail panel.
+The 2026 schedule has 17 daily openings and eight themes, verified against
+[official themed weekends](https://www.texrenfest.com/p/the-kingdom/themed-weekends)
+and [official hours](https://www.texrenfest.com/). The owner-authorized production
+import was applied September 27, 2026 using `api/scripts/import-trf-2026.sql`.
+It updates the existing 2026 season and preserves 2025 and legacy date records.
+The import's audit marker is `trf-2026-official-20260927`; rerunning is a no-op.
+`test/e2e/fixtures/trf-2026-schedule.json` provides the matching browser fixture.
+
+Public requests have a 15-second timeout. Failed or stale results never leave
+another festival's schedule visible. Closing/reopening retries loading. Source
+text is rendered as text, and ticket links allow only HTTP(S).
+
+Validation covers public rendering, mobile layout, missing schedules, differing
+hours, cancellations, navigation races, integrated editing, weekday expansion,
+ID preservation, partial submission failures and uncertain-response recovery.

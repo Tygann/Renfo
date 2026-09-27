@@ -90,7 +90,46 @@ export function groupOpenings(items) {
   return groups;
 }
 
-// Per-panel generation guards protect both festival and season navigation.
+// Ongoing season first, otherwise the nearest upcoming season. Historical
+// records remain available through the API but are not visitor navigation.
+export function selectVisibleSeason(items, now = new Date()) {
+  const eligible = items.filter((row) => {
+    if (row.event_status !== "scheduled" || !row.start_date || !row.end_date)
+      return false;
+    const today = new Intl.DateTimeFormat("en-CA", {
+      timeZone: row.timezone || "UTC",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(now);
+    return row.end_date >= today;
+  });
+  return eligible.sort((a, b) => a.start_date.localeCompare(b.start_date))[0] ?? null;
+}
+
+export function hasUsefulSchedule(rows) {
+  if (!rows.length) return false;
+  if (
+    rows.some(
+      (row) =>
+        row.theme ||
+        row.event_type !== "general_admission" ||
+        row.event_status !== "scheduled",
+    )
+  )
+    return true;
+  const sorted = [...rows].sort((a, b) => a.start_date.localeCompare(b.start_date));
+  return sorted.some(
+    (row, index) =>
+      index > 0 &&
+      (row.opening_time !== sorted[0].opening_time ||
+        row.closing_time !== sorted[0].closing_time ||
+        new Date(`${row.start_date}T12:00:00Z`) -
+          new Date(`${sorted[index - 1].end_date}T12:00:00Z`) >
+          86400000),
+  );
+}
+
 export function createScheduleDisplay(
   root,
   api = { readFestivalSeasons, readSeasonDates },
@@ -99,169 +138,88 @@ export function createScheduleDisplay(
   return async function show(festival) {
     const current = ++generation;
     root.replaceChildren();
-    root.hidden = !festival;
+    root.hidden = true;
     if (!festival) return;
-    const header = element("div", null, "publicScheduleHeader");
-    header.append(element("h3", "Schedule", "publicScheduleTitle"));
-    root.append(header);
-    const status = element("p", "Loading schedule…");
-    status.setAttribute("role", "status");
-    root.append(status);
     try {
       const collection = await api.readFestivalSeasons(festival.id);
       if (current !== generation) return;
-      if (!collection.items.length) {
-        status.textContent = "No season schedule is available yet.";
-        return;
-      }
-      const label = element("label", null, "publicSchedulePicker");
-      const select = element("select");
-      select.setAttribute("aria-label", "Festival season");
-      for (const row of collection.items) {
-        const option = element(
-          "option",
-          `${row.label}${row.event_status !== "scheduled" ? ` · ${row.event_status}` : ""}`,
-        );
-        option.value = row.id;
-        select.append(option);
-      }
-      const match = collection.items.find(
-        (row) =>
-          row.event_status === "scheduled" &&
-          row.start_date === festival.dateBegin &&
-          row.end_date === festival.dateEnd,
+      const season = selectVisibleSeason(collection.items);
+      if (!season) return;
+      const { items } = await api.readSeasonDates(season.id);
+      if (current !== generation || !hasUsefulSchedule(items)) return;
+      const title = element(
+        "p",
+        "Schedule",
+        "panelSectionTitle sectionHeader detailSectionHeader",
       );
-      select.value = match?.id ?? collection.legacySeasonId ?? collection.items[0].id;
-      if (!select.value) select.value = collection.items[0].id;
-      label.append(select);
-      if (collection.items.length > 1) header.append(label);
-      else
-        header.append(element("span", collection.items[0].label, "publicScheduleSeason"));
-      const content = element("div");
-      root.append(content);
-      let selection = 0;
-      async function load() {
-        const request = ++selection;
-        const row = collection.items.find((item) => item.id === select.value);
-        content.replaceChildren();
-        status.textContent = "Loading opening days…";
-        const summary = element("div", null, "publicScheduleSummary");
-        if (row.start_date !== festival.dateBegin || row.end_date !== festival.dateEnd)
-          summary.append(
-            element("p", rangeLabel(row.start_date, row.end_date), "publicScheduleRange"),
+      const card = element("section", null, "panelSurface detailCard publicSchedule");
+      if (season.schedule_completeness !== "complete")
+        card.append(
+          element("p", "More opening days may be announced.", "publicScheduleNote"),
+        );
+      const list = element("ul", null, "publicScheduleList");
+      for (const group of groupOpenings(items)) {
+        const first = group[0],
+          last = group.at(-1);
+        const item = element("li", null, "publicScheduleGroup");
+        const details = element("details");
+        const summary = element("summary");
+        summary.append(
+          element(
+            "span",
+            first.theme || first.event_type.replaceAll("_", " "),
+            "publicScheduleGroupTitle",
+          ),
+        );
+        summary.append(
+          element(
+            "span",
+            rangeLabel(first.start_date, last.end_date),
+            "publicScheduleGroupDates",
+          ),
+        );
+        details.append(summary);
+        const days = element("div", null, "publicScheduleDays");
+        for (const opening of group) {
+          const day = element("div", null, "publicScheduleOpening");
+          day.append(element("strong", rangeLabel(opening.start_date, opening.end_date)));
+          day.append(
+            element("p", hoursLabel(opening.opening_time, opening.closing_time)),
           );
-        if (row.event_status !== "scheduled")
-          summary.append(
-            element(
-              "strong",
-              row.event_status === "cancelled" ? "Season cancelled" : "Season postponed",
-            ),
-          );
-        if (row.needs_review)
-          summary.append(
-            element("p", "Dates awaiting confirmation.", "publicScheduleNote"),
-          );
-        const tickets = ticketLink(row.ticket_url);
-        if (tickets) summary.append(tickets);
-        content.append(summary);
-        try {
-          const dates = await api.readSeasonDates(row.id);
-          if (current !== generation || request !== selection) return;
-          status.textContent = "";
-          content.append(
-            element(
-              "p",
-              dates.items.length === 0
-                ? "Daily schedule coming soon. Check the festival website before planning your visit."
-                : row.schedule_completeness === "complete"
-                  ? "Opening days · Times local to the festival"
-                  : "More opening days may be announced.",
-              "publicScheduleNote",
-            ),
-          );
-          const list = element("ul", null, "publicScheduleList");
-          for (const group of groupOpenings(dates.items)) {
-            const grouped = group.length > 1;
-            const shell = element("li", null, "publicScheduleGroup");
-            const details = element("details");
-            const heading = element("summary");
-            const first = group[0],
-              last = group[group.length - 1];
-            const title = first.theme || rangeLabel(first.start_date, last.end_date);
-            heading.append(element("span", title, "publicScheduleGroupTitle"));
-            heading.append(
+          if (opening.event_status !== "scheduled")
+            day.append(
               element(
-                "span",
-                rangeLabel(first.start_date, last.end_date),
-                "publicScheduleGroupDates",
+                "strong",
+                opening.event_status === "cancelled" ? "Cancelled" : "Postponed",
               ),
             );
-            details.append(heading);
-            const rows = element("div", null, "publicScheduleDays");
-            for (const opening of group) {
-              const item = element("div", null, "publicScheduleOpening");
-              item.append(
-                element("strong", rangeLabel(opening.start_date, opening.end_date)),
-              );
-              if (opening.event_type !== "general_admission")
-                item.append(element("p", opening.event_type.replaceAll("_", " ")));
-              if (opening.event_status !== "scheduled")
-                item.append(
-                  element(
-                    "strong",
-                    opening.event_status === "cancelled" ? "Cancelled" : "Postponed",
-                  ),
-                );
-              item.append(
-                element("p", hoursLabel(opening.opening_time, opening.closing_time)),
-              );
-              if (opening.last_entry_time)
-                item.append(
-                  element("p", `Last entry: ${opening.last_entry_time.slice(0, 5)}`),
-                );
-              if (opening.theme && !grouped)
-                item.append(element("p", opening.theme, "publicScheduleTheme"));
-              if (opening.theme_description)
-                item.append(element("p", opening.theme_description));
-              if (opening.minimum_age != null)
-                item.append(element("p", `Ages ${opening.minimum_age}+`));
-              if (opening.admission_type !== "unknown")
-                item.append(element("p", opening.admission_type.replaceAll("_", " ")));
-              const link = ticketLink(opening.ticket_url);
-              if (link) item.append(link);
-              if (grouped) rows.append(item);
-              else {
-                const single = element("li");
-                single.append(item);
-                list.append(single);
-              }
-            }
-            if (grouped) {
-              details.append(rows);
-              shell.append(details);
-              list.append(shell);
-            }
-          }
-          content.append(list);
-        } catch {
-          if (current !== generation || request !== selection) return;
-          status.textContent = "Opening days could not be loaded. Try again.";
-          const retry = element("button", "Retry opening days");
-          retry.type = "button";
-          retry.onclick = load;
-          content.append(retry);
+          if (opening.last_entry_time)
+            day.append(
+              element("p", `Last entry: ${opening.last_entry_time.slice(0, 5)}`),
+            );
+          if (opening.theme_description)
+            day.append(element("p", opening.theme_description));
+          if (opening.minimum_age != null)
+            day.append(element("p", `Ages ${opening.minimum_age}+`));
+          if (opening.admission_type && opening.admission_type !== "unknown")
+            day.append(element("p", opening.admission_type.replaceAll("_", " ")));
+          const link = ticketLink(opening.ticket_url);
+          if (link) day.append(link);
+          days.append(day);
         }
+        details.append(days);
+        item.append(details);
+        list.append(item);
       }
-      select.onchange = load;
-      await load();
+      card.append(list);
+      root.append(title, card);
+      root.hidden = false;
     } catch {
-      if (current !== generation) return;
-      status.textContent =
-        "The season schedule is unavailable. The festival overview remains available.";
-      const retry = element("button", "Retry schedule");
-      retry.type = "button";
-      retry.onclick = () => show(festival);
-      root.append(retry);
+      // No empty schedule card or obsolete cached schedule on a failed read.
+      if (current === generation) {
+        root.replaceChildren();
+        root.hidden = true;
+      }
     }
   };
 }

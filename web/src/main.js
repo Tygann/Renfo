@@ -1,5 +1,13 @@
 import { fetchScheduleSubmissions } from "./features/schedule-api.js";
-import { openScheduleEditor } from "./features/schedule-ui.js";
+import { createInlineSchedule } from "./features/schedule-inline.js";
+import {
+  submitMetadataOnce,
+  clearMetadataReceipt,
+} from "./features/edit-submission-receipt.js";
+let inlineSchedule = null;
+let inlineScheduleLoading = false;
+let inlineScheduleLoadGeneration = 0;
+let editMetadataReceipt = null;
 import { renderScheduleCard as renderScheduleReviewCard } from "./features/schedule-review.js";
 import { createScheduleDisplay } from "./features/schedule-display.js";
 // @ts-check
@@ -1369,18 +1377,13 @@ function setDetailEditBusy(nextBusy, busyLabel = detailEditBusyLabel) {
     ? String(busyLabel ?? "Submitting...")
     : "Submitting...";
   setSubmissionFieldsBusy(DETAIL_EDIT_FIELDS, detailEditBusy);
-  // Schedule fields are now edited through the versioned season proposal flow.
-  for (const input of [
-    $detailEditDateBegin,
-    $detailEditDateEnd,
-    $detailEditTimeBegin,
-    $detailEditTimeEnd,
-  ]) {
-    if (input) {
-      input.disabled = true;
-      input.title = "Use Edit dates, hours & themes at the top of this form.";
-    }
-  }
+  document
+    .querySelectorAll(
+      "#detailScheduleEditor button, #detailScheduleEditor input, #detailScheduleEditor select, #detailScheduleEditor textarea",
+    )
+    .forEach((control) => {
+      control.disabled = detailEditBusy;
+    });
   setSubmissionAssetInputsBusy(DETAIL_EDIT_ASSET_INPUTS, detailEditBusy);
   $detailEditSubmissionNotes?.toggleAttribute("disabled", detailEditBusy);
   $detailMoreBtn?.toggleAttribute("disabled", detailEditBusy);
@@ -1484,7 +1487,9 @@ async function getCurrentAccessToken() {
 
 function buildFestivalEditPayload(options = {}) {
   return buildFestivalEditPayloadFromForm({
-    fields: DETAIL_EDIT_FIELDS,
+    fields: DETAIL_EDIT_FIELDS.filter(
+      (field) => !["dateBegin", "dateEnd", "timeBegin", "timeEnd"].includes(field.key),
+    ),
     originalValues: detailEditOriginalValues,
     selectedFestivalId: selectedFestival?.id,
     submissionNotes: $detailEditSubmissionNotes?.value,
@@ -3904,23 +3909,6 @@ $badgeDetailMedallion?.addEventListener("keydown", (event) => {
     resetBadgeDetailRotation();
   }
 });
-document.getElementById("detailScheduleBtn")?.addEventListener("click", async () => {
-  closeDetailOptionsMenu();
-  if (!selectedFestival) return;
-  await ensureAuthInitialized();
-  if (!authSession?.user) {
-    openAuthModal({
-      route: "account",
-      accountEntryMode: "dismiss",
-      returnFocusTarget: $detailMoreBtn,
-    });
-    return;
-  }
-  await openScheduleEditor(selectedFestival, getCurrentAccessToken, () => {
-    reviewPendingCountSyncedAt = 0;
-    showAppToast("Schedule submitted for review.", "success");
-  });
-});
 $detailOptionsEditBtn?.addEventListener("click", async () => {
   closeDetailOptionsMenu();
   if (detailEditBusy || !selectedFestival) return;
@@ -3940,6 +3928,40 @@ $detailOptionsEditBtn?.addEventListener("click", async () => {
 
   detailEditExpanded = true;
   resetDetailEditForm();
+  inlineSchedule = null;
+  editMetadataReceipt = null;
+  inlineScheduleLoading = true;
+  syncDetailEditUi();
+  const editingFestivalId = selectedFestival.id;
+  const loadGeneration = ++inlineScheduleLoadGeneration;
+  try {
+    const loadedSchedule = await createInlineSchedule(
+      document.getElementById("detailScheduleEditor"),
+      selectedFestival,
+      {
+        start: $detailEditDateBegin,
+        end: $detailEditDateEnd,
+        open: $detailEditTimeBegin,
+        close: $detailEditTimeEnd,
+      },
+      getCurrentAccessToken,
+      () =>
+        loadGeneration === inlineScheduleLoadGeneration &&
+        detailEditExpanded &&
+        selectedFestival?.id === editingFestivalId,
+      authSession.user.id,
+      $detailEditSubmissionNotes,
+    );
+    if (loadGeneration !== inlineScheduleLoadGeneration) return;
+    inlineSchedule = loadedSchedule;
+  } catch (_) {
+    if (loadGeneration !== inlineScheduleLoadGeneration) return;
+    document.getElementById("detailScheduleEditor").textContent =
+      "Schedule could not load. Close and reopen Edit Festival to retry.";
+  } finally {
+    if (loadGeneration === inlineScheduleLoadGeneration) inlineScheduleLoading = false;
+  }
+
   setDetailEditStatus("", "default");
   setDetailEditNotice("", "default");
   syncDetailEditUi();
@@ -4132,8 +4154,15 @@ $detailEditForm?.addEventListener("submit", async (event) => {
     setDetailEditStatus(assetValidationError, "error");
     return;
   }
+  if (inlineScheduleLoading || !inlineSchedule) {
+    setDetailEditStatus(
+      "Wait for the schedule to load, or reopen the editor to retry.",
+      "error",
+    );
+    return;
+  }
   const { payload, error } = buildFestivalEditPayload({
-    allowEmptyChanges: assetUploads.length > 0,
+    allowEmptyChanges: assetUploads.length > 0 || inlineSchedule.changed(),
     hasAssetUploads: assetUploads.length > 0,
   });
   if (error) {
@@ -4145,11 +4174,29 @@ $detailEditForm?.addEventListener("submit", async (event) => {
   setDetailEditBusy(true, "Submitting...");
 
   try {
-    const submission = await submitFestivalEdit(payload);
+    await inlineSchedule.submit($detailEditSubmissionNotes?.value);
+    let submission = editMetadataReceipt?.submission;
+    const metadataKey = JSON.stringify(payload);
+    if (editMetadataReceipt && editMetadataReceipt.key !== metadataKey)
+      throw new Error(
+        "Your metadata was already submitted. Retry the attachments unchanged before editing again.",
+      );
+    if (
+      !submission &&
+      (Object.keys(payload.proposedChanges).length || assetUploads.length)
+    ) {
+      submission = await submitMetadataOnce(payload, authSession.user.id, {
+        submit: submitFestivalEdit,
+        list: () => fetchUserFestivalEditsRequest(getCurrentAccessToken, ""),
+      });
+      editMetadataReceipt = { key: metadataKey, submission };
+    }
     if (assetUploads.length > 0) {
       setDetailEditBusy(true, "Uploading...");
       await uploadFestivalSubmissionAssets("edit", submission?.id, assetUploads);
     }
+    inlineSchedule.complete();
+    clearMetadataReceipt(selectedFestival.id, authSession.user.id);
     detailEditExpanded = false;
     resetDetailEditForm();
     setDetailEditStatus("", "default");
@@ -4161,17 +4208,10 @@ $detailEditForm?.addEventListener("submit", async (event) => {
     const message = String(
       submissionError?.message ?? "Unable to submit your edit suggestion right now.",
     );
-    if (/asset upload/i.test(message) || /submission asset/i.test(message)) {
-      detailEditExpanded = false;
-      resetDetailEditForm();
-      setDetailEditStatus("", "default");
-      showAppToast(
-        `Your update was sent for review, but one of the selected files could not be attached. ${message}`,
-        "error",
-      );
-    } else {
-      setDetailEditStatus(message, "error");
-    }
+    setDetailEditStatus(
+      `${message} Any successful schedule submission is retained; retry finishes the remaining changes.`,
+      "error",
+    );
   } finally {
     setDetailEditBusy(false);
     syncDetailEditUi();

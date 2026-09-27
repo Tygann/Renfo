@@ -2248,3 +2248,109 @@ body.list-collapsed #detailPanel {
   outline: 2px solid var(--text);
   outline-offset: 3px;
 }
+
+.detailScheduleSection[hidden],
+#detailScheduleEditor [hidden] {
+  display: none !important;
+}
+.detailScheduleSection .publicScheduleGroup:first-child {
+  border-top: 0;
+}
+#detailScheduleEditor {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.scheduleInlineHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#detailScheduleEditor button {
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.scheduleInlineHeading button {
+  border: 0;
+  background: var(--control-surface-bg);
+  border-radius: 50%;
+  width: 44px;
+  height: 44px;
+  font-size: 24px !important;
+}
+.scheduleInlineEntry {
+  padding: 14px;
+  min-height: 64px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  background: transparent;
+  border: 0;
+  text-align: left;
+  gap: 4px;
+}
+.scheduleInlineField {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+}
+.scheduleInlineField > span {
+  color: var(--subtext);
+  font-size: 14px;
+}
+.scheduleInlineField input,
+.scheduleInlineField select,
+.scheduleInlineField textarea {
+  min-width: 0;
+  width: 55%;
+  padding: 8px 0;
+  background: transparent;
+  border: 0;
+  color: var(--text);
+  font: inherit;
+  text-align: right;
+}
+.scheduleInlineComposer {
+  margin-top: 12px;
+  padding: 14px;
+}
+.scheduleInlineComposer .scheduleField {
+  font-size: 14px;
+}
+.scheduleInlineComposer button,
+.scheduleRestoreDraft {
+  min-height: 44px;
+  border: 0;
+  border-radius: 12px;
+  padding: 8px 12px;
+  margin: 8px 8px 0 0;
+  background: var(--control-surface-bg);
+}
+.scheduleInlineComposer [data-weekdays] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.scheduleInlineComposer [data-weekdays] label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+}
+.scheduleInlineComposer [data-weekdays] input {
+  width: 18px;
+  min-height: 18px;
+}
+
+.scheduleInlineEntry + .scheduleInlineEntry {
+  border-top: 1px solid var(--row-sep);
+}
+
+#detailScheduleEditor p.sectionRowMeta {
+  white-space: normal;
+  overflow: visible;
+  padding-inline: 12px;
+}

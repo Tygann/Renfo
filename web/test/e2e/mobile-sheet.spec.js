@@ -7,11 +7,7 @@ test("schedule editing belongs to the edit form rather than the detail menu", as
   await gotoMobileApp(page);
   await page.locator('[data-id="1"]').dispatchEvent("click");
   await expect(page.locator("#detailOptionsMenu #detailScheduleBtn")).toHaveCount(0);
-  await expect(page.locator("#detailEditForm #detailScheduleBtn")).toHaveCount(1);
-  await expect(page.locator("#detailScheduleBtn")).toBeHidden();
-  await expect(page.locator("#detailScheduleBtn")).toHaveText(
-    "Edit dates, hours & themes",
-  );
+  await expect(page.locator("#detailEditForm #detailScheduleBtn")).toHaveCount(0);
 });
 
 test("themed schedule matches the mobile detail card surfaces", async ({
@@ -29,8 +25,8 @@ test("themed schedule matches the mobile detail card surfaces", async ({
   await page.locator("#detailScheduleCard").scrollIntoViewIfNeeded();
   await page.screenshot({ path: info.outputPath("schedule-in-detail.png") });
   const surfaces = await page.evaluate(() =>
-    ["detailInfoCard", "detailScheduleCard"].map((id) => {
-      const style = globalThis.getComputedStyle(globalThis.document.getElementById(id));
+    ["#detailInfoCard", "#detailScheduleCard .detailCard"].map((id) => {
+      const style = globalThis.getComputedStyle(globalThis.document.querySelector(id));
       return { background: style.backgroundColor, radius: style.borderRadius };
     }),
   );
@@ -603,12 +599,7 @@ test("loads the public season schedule inside festival details and clears it on 
   );
   await gotoMobileApp(page);
   await page.locator('[data-id="1"]').dispatchEvent("click");
-  await expect(page.locator("#detailScheduleCard")).toContainText(
-    "Dates awaiting confirmation.",
-  );
-  await expect(page.locator("#detailScheduleCard")).toContainText(
-    "Daily schedule coming soon.",
-  );
+  await expect(page.locator("#detailScheduleCard")).toBeHidden();
   await page.locator("#detailCloseBtn").click();
   await expect(page.locator("#detailScheduleCard")).toBeHidden();
   await expect(page.locator("#detailScheduleCard")).toBeEmpty();

@@ -90,6 +90,8 @@ test("shows varying hours, themes and cancellation without converting the range 
   await page.goto(harness);
   await page.getByRole("button", { name: "First festival" }).click();
   await expect(page.getByText("Harvest weekend")).toBeVisible();
+  await page.locator("#schedule summary").first().click();
+  await page.locator("#schedule summary").last().click();
   await expect(page.getByText("Opens 10:00 AM · Closes 6:00 PM")).toBeVisible();
   await expect(page.getByText("Opens 10:00 AM · Closes 5:00 PM")).toBeVisible();
   await expect(page.getByText("Cancelled", { exact: true })).toBeVisible();
@@ -103,9 +105,7 @@ test("shows varying hours, themes and cancellation without converting the range 
     await page.evaluate(() => globalThis.document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(390);
   await page.screenshot({ path: info.outputPath("schedule-mobile.png"), fullPage: true });
-  await page.getByLabel("Festival season").selectOption("future");
-  await expect(page.getByText(/Daily schedule coming soon/)).toBeVisible();
-  await expect(page.getByText("Harvest weekend")).toHaveCount(0);
+  await expect(page.getByLabel("Festival season")).toHaveCount(0);
 });
 
 test("retries failed requests without displaying missing data as an empty schedule", async ({
@@ -124,7 +124,8 @@ test("retries failed requests without displaying missing data as an empty schedu
   );
   await page.goto(harness);
   await page.getByRole("button", { name: "First festival" }).click();
-  await page.getByRole("button", { name: "Retry opening days" }).click();
+  await expect(page.locator("#schedule")).toBeHidden();
+  await page.getByRole("button", { name: "First festival" }).click();
   await expect(page.getByText("Harvest weekend")).toBeVisible();
   await expect(page.getByRole("button", { name: "Retry opening days" })).toHaveCount(0);
 });
@@ -144,7 +145,7 @@ test("ignores an older festival response after navigation", async ({ page }) => 
   await page.goto(harness);
   await page.getByRole("button", { name: "First festival" }).click();
   await page.getByRole("button", { name: "Second festival" }).click();
-  await expect(page.getByText("No season schedule is available yet.")).toBeVisible();
+  await expect(page.locator("#schedule")).toBeHidden();
   const response = page.waitForResponse((r) => r.url().includes("/festivals/1/seasons"));
   release();
   await response;
