@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   calendarLabel,
+  compactRangeLabel,
   rangeLabel,
   hoursLabel,
   groupOpenings,
@@ -67,4 +68,12 @@ it("hides plain continuous schedules but exposes themes and separated weekends",
   expect(hasUsefulSchedule([day("2026-10-10"), day("2026-10-11")])).toBe(false);
   expect(hasUsefulSchedule([day("2026-10-10"), day("2026-10-17")])).toBe(true);
   expect(hasUsefulSchedule([{ ...day("2026-10-10"), theme: "Oktoberfest" }])).toBe(true);
+});
+
+it("compacts dates without losing month or year boundaries", () => {
+  expect(compactRangeLabel("2026-10-10", "2026-10-11")).toBe("Oct 10–11");
+  expect(compactRangeLabel("2026-10-31", "2026-11-01")).toBe("Oct 31 – Nov 1");
+  expect(compactRangeLabel("2026-12-31", "2027-01-01")).toBe(
+    "Dec 31, 2026 – Jan 1, 2027",
+  );
 });

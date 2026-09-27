@@ -9,14 +9,24 @@
   <body>
     <main style="max-width: 460px; margin: 16px auto">
       <button id="first">First festival</button
-      ><button id="second">Second festival</button>
+      ><button id="second">Second festival</button> <span id="admission" hidden></span>
       <section id="schedule" class="detailScheduleSection"></section>
     </main>
     <script type="module">
       import { createScheduleDisplay } from "/src/features/schedule-display.js";
-      const show = createScheduleDisplay(document.getElementById("schedule"));
+      const show = createScheduleDisplay(
+        document.getElementById("schedule"),
+        undefined,
+        document.getElementById("admission"),
+      );
       document.getElementById("first").onclick = () =>
-        show({ id: 1, dateBegin: "2027-10-02", dateEnd: "2027-10-03" });
+        show({
+          id: 1,
+          dateBegin: "2026-10-10",
+          dateEnd: "2026-11-29",
+          timeBegin: "09:00",
+          timeEnd: "20:00",
+        });
       document.getElementById("second").onclick = () => show({ id: 2 });
     </script>
   </body>

@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import trf from "./fixtures/trf-2026-schedule.json";
 
-test("TRF presents eight expandable themes with all 17 daily records", async ({
+test("TRF presents eight compact themes and one shared admission note", async ({
   page,
 }, info) => {
   await page.route("**/api/v1/festivals/1/seasons?*", (r) =>
@@ -15,12 +15,14 @@ test("TRF presents eight expandable themes with all 17 daily records", async ({
   await page.getByRole("button", { name: "First festival" }).click();
   await expect(page.locator(".publicScheduleGroup")).toHaveCount(8);
   await expect(page.getByLabel("Festival season")).toHaveCount(0);
-  await expect(page.locator(".publicScheduleOpening")).toHaveCount(17);
-  await page.getByText("Celtic Christmas", { exact: true }).click();
-  const christmas = page.locator("details").filter({ hasText: "Celtic Christmas" });
-  await expect(christmas.locator(".publicScheduleOpening")).toHaveCount(3);
-  await expect(christmas).toContainText("Nov 27, 2026");
-  await expect(christmas).toContainText("Opens 9:00 AM · Closes 8:00 PM");
+  await expect(page.locator("details, summary")).toHaveCount(0);
+  const christmas = page
+    .locator(".publicScheduleGroup")
+    .filter({ hasText: "Celtic Christmas" });
+  await expect(christmas).toContainText("Nov 27–29");
+  await expect(page.locator("#schedule")).not.toContainText("Opens");
+  await expect(page.locator("#schedule")).not.toContainText("Last admission");
+  await expect(page.locator("#admission")).toHaveText("Last admission 7 PM");
   expect(
     await page.evaluate(() => globalThis.document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(390);
@@ -90,8 +92,6 @@ test("shows varying hours, themes and cancellation without converting the range 
   await page.goto(harness);
   await page.getByRole("button", { name: "First festival" }).click();
   await expect(page.getByText("Harvest weekend")).toBeVisible();
-  await page.locator("#schedule summary").first().click();
-  await page.locator("#schedule summary").last().click();
   await expect(page.getByText("Opens 10:00 AM · Closes 6:00 PM")).toBeVisible();
   await expect(page.getByText("Opens 10:00 AM · Closes 5:00 PM")).toBeVisible();
   await expect(page.getByText("Cancelled", { exact: true })).toBeVisible();

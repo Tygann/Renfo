@@ -479,6 +479,8 @@ const $detailBody = document.getElementById("detailBody");
 const $detailContentView = document.getElementById("detailContentView");
 const showPublicSchedule = createScheduleDisplay(
   document.getElementById("detailScheduleCard"),
+  undefined,
+  document.getElementById("detailAdmissionNote"),
 );
 const $detailEditView = document.getElementById("detailEditView");
 const $detailHeroLogo = document.getElementById("detailHeroLogo");

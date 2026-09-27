@@ -2193,28 +2193,20 @@ body.list-collapsed #detailPanel {
   color: var(--text);
   font-weight: 600;
 }
-.publicScheduleGroup summary {
-  position: relative;
-  padding: 16px 26px 16px 0;
-  cursor: pointer;
-  list-style: none;
+.publicScheduleGroup {
+  padding: 14px 0;
 }
-.publicScheduleGroup summary::-webkit-details-marker {
+.detailAdmissionNote {
+  display: block;
+  color: var(--subtext);
+  font-size: 13px;
+  margin-top: 4px;
+}
+.detailAdmissionNote[hidden] {
   display: none;
 }
-.publicScheduleGroup summary::after {
-  content: "";
-  position: absolute;
-  right: 4px;
-  top: 24px;
-  width: 7px;
-  height: 7px;
-  border-right: 1.5px solid var(--subtext);
-  border-bottom: 1.5px solid var(--subtext);
-  transform: rotate(45deg);
-}
-.publicScheduleGroup details[open] > summary::after {
-  transform: rotate(225deg);
+.publicScheduleGroup .publicScheduleNote {
+  padding-bottom: 0;
 }
 .publicScheduleGroupTitle {
   display: block;

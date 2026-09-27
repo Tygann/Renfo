@@ -20,6 +20,25 @@ export function rangeLabel(start, end) {
     : `${calendarLabel(start)} – ${calendarLabel(end)}`;
 }
 
+export function compactRangeLabel(start, end, showYear = false) {
+  if (!start || !end) return rangeLabel(start, end);
+  const format = (value) =>
+    new Intl.DateTimeFormat("en-US", {
+      month: "short",
+      day: "numeric",
+      ...(showYear || start.slice(0, 4) !== end.slice(0, 4) ? { year: "numeric" } : {}),
+      timeZone: "UTC",
+    }).format(new Date(`${value}T12:00:00Z`));
+  if (start === end) return format(start);
+  if (!showYear && start.slice(0, 7) === end.slice(0, 7))
+    return `${format(start)}–${Number(end.slice(8))}`;
+  return `${format(start)} – ${format(end)}`;
+}
+const timeLabel = (value) => {
+  const [hour, minute] = value.split(":").map(Number);
+  return `${hour % 12 || 12}${minute ? `:${String(minute).padStart(2, "0")}` : ""} ${hour >= 12 ? "PM" : "AM"}`;
+};
+
 export function hoursLabel(open, close) {
   const format = (value) => {
     if (!value) return null;
@@ -133,12 +152,17 @@ export function hasUsefulSchedule(rows) {
 export function createScheduleDisplay(
   root,
   api = { readFestivalSeasons, readSeasonDates },
+  admissionNote = null,
 ) {
   let generation = 0;
   return async function show(festival) {
     const current = ++generation;
     root.replaceChildren();
     root.hidden = true;
+    if (admissionNote) {
+      admissionNote.textContent = "";
+      admissionNote.hidden = true;
+    }
     if (!festival) return;
     try {
       const collection = await api.readFestivalSeasons(festival.id);
@@ -146,7 +170,23 @@ export function createScheduleDisplay(
       const season = selectVisibleSeason(collection.items);
       if (!season) return;
       const { items } = await api.readSeasonDates(season.id);
-      if (current !== generation || !hasUsefulSchedule(items)) return;
+      if (current !== generation) return;
+      const sameOverview =
+        season.start_date === festival.dateBegin && season.end_date === festival.dateEnd;
+      const scheduled = items.filter((row) => row.event_status === "scheduled");
+      const sharedAdmission =
+        sameOverview &&
+        season.schedule_completeness === "complete" &&
+        scheduled.length &&
+        scheduled[0].last_entry_time &&
+        scheduled.every((row) => row.last_entry_time === scheduled[0].last_entry_time)
+          ? scheduled[0].last_entry_time
+          : null;
+      if (admissionNote && sharedAdmission) {
+        admissionNote.textContent = `Last admission ${timeLabel(sharedAdmission)}`;
+        admissionNote.hidden = false;
+      }
+      if (!hasUsefulSchedule(items)) return;
       const title = element(
         "p",
         "Schedule",
@@ -162,53 +202,64 @@ export function createScheduleDisplay(
         const first = group[0],
           last = group.at(-1);
         const item = element("li", null, "publicScheduleGroup");
-        const details = element("details");
-        const summary = element("summary");
-        summary.append(
+        item.append(
           element(
             "span",
             first.theme || first.event_type.replaceAll("_", " "),
             "publicScheduleGroupTitle",
           ),
         );
-        summary.append(
+        item.append(
           element(
             "span",
-            rangeLabel(first.start_date, last.end_date),
+            compactRangeLabel(
+              first.start_date,
+              last.end_date,
+              !sameOverview ||
+                season.start_date.slice(0, 4) !== season.end_date.slice(0, 4),
+            ),
             "publicScheduleGroupDates",
           ),
         );
-        details.append(summary);
-        const days = element("div", null, "publicScheduleDays");
-        for (const opening of group) {
-          const day = element("div", null, "publicScheduleOpening");
-          day.append(element("strong", rangeLabel(opening.start_date, opening.end_date)));
-          day.append(
-            element("p", hoursLabel(opening.opening_time, opening.closing_time)),
+        const normalTime = (value) => value?.slice(0, 5) || null;
+        if (
+          !sameOverview ||
+          normalTime(first.opening_time) !== normalTime(festival.timeBegin) ||
+          normalTime(first.closing_time) !== normalTime(festival.timeEnd)
+        )
+          item.append(
+            element(
+              "p",
+              hoursLabel(first.opening_time, first.closing_time),
+              "publicScheduleNote",
+            ),
           );
-          if (opening.event_status !== "scheduled")
-            day.append(
-              element(
-                "strong",
-                opening.event_status === "cancelled" ? "Cancelled" : "Postponed",
-              ),
-            );
-          if (opening.last_entry_time)
-            day.append(
-              element("p", `Last entry: ${opening.last_entry_time.slice(0, 5)}`),
-            );
-          if (opening.theme_description)
-            day.append(element("p", opening.theme_description));
-          if (opening.minimum_age != null)
-            day.append(element("p", `Ages ${opening.minimum_age}+`));
-          if (opening.admission_type && opening.admission_type !== "unknown")
-            day.append(element("p", opening.admission_type.replaceAll("_", " ")));
-          const link = ticketLink(opening.ticket_url);
-          if (link) day.append(link);
-          days.append(day);
-        }
-        details.append(days);
-        item.append(details);
+        if (first.event_status !== "scheduled")
+          item.append(
+            element(
+              "p",
+              first.event_status === "cancelled" ? "Cancelled" : "Postponed",
+              "publicScheduleException",
+            ),
+          );
+        if (first.last_entry_time && !(admissionNote && sharedAdmission))
+          item.append(
+            element(
+              "p",
+              `Last admission ${timeLabel(first.last_entry_time)}`,
+              "publicScheduleNote",
+            ),
+          );
+        if (first.theme_description)
+          item.append(element("p", first.theme_description, "publicScheduleNote"));
+        if (first.minimum_age != null)
+          item.append(element("p", `Ages ${first.minimum_age}+`, "publicScheduleNote"));
+        if (first.admission_type && first.admission_type !== "unknown")
+          item.append(
+            element("p", first.admission_type.replaceAll("_", " "), "publicScheduleNote"),
+          );
+        const link = ticketLink(first.ticket_url);
+        if (link) item.append(link);
         list.append(item);
       }
       card.append(list);

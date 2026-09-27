@@ -7,8 +7,11 @@ About. There is no visitor year selector. Historical seasons remain in the API.
 The section is hidden when no useful openings exist. Themes, separated weekends,
 differing hours and special events make a schedule useful; a plain continuous
 run with identical hours does not duplicate the overview. Consecutive themed
-days with matching details are grouped into expandable rows. Individual dates,
-hours, cancellations and ticket links remain available inside each row.
+days with matching details form compact, non-collapsible rows. Dates omit the
+year when the overview establishes it. Matching overview hours are not repeated;
+exceptions, cancellations and special admission details remain visible. A shared
+last-admission time appears once under overview hours only when the complete
+schedule confirms it applies throughout that same season.
 
 ## Editing
 
