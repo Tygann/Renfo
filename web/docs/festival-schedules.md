@@ -3,9 +3,9 @@
 ## To do
 
 - [ ] Still need to figure out the optimal way to display individual day start and
-  end times without confusing or redundant information. UI changes are deferred.
-  One option to evaluate: show summary hours while collapsed, then replace them
-  with specific hours beneath each event when the schedule is expanded.
+      end times without confusing or redundant information. UI changes are deferred.
+      One option to evaluate: show summary hours while collapsed, then replace them
+      with specific hours beneath each event when the schedule is expanded.
 
 Festival details show the current or nearest upcoming season's published schedule.
 The overview date row expands the schedule inside the same card, above hours.
