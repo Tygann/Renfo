@@ -61,12 +61,12 @@ alone do not prevent multiple schedulers from doing duplicate web searches.
   ambiguous historical, and recently ongoing events.
 - Start with one manual research run, then two scheduled runs per week; five
   searches maximum per run. Every proposed schedule requires human approval.
-- Selected runner: the paused local Codex project automation, using the
+- Selected runner: an on-demand Codex chat using the
   [local helper and runbook](../../docs/operations/local-festival-monitor.md).
-  A separately billed model API is not configured. A hosted/Grok runner remains
-  an optional future alternative; never activate two runners for this bot.
-- No scheduled runner is enabled by this migration. Interactive bot sign-in
-  and an authenticated manual smoke test remain prerequisites to activation.
+  The original PC's automation remains paused. A separately billed model API is
+  not configured; never activate two runners for this bot.
+- No scheduled runner is enabled by this migration. Interactive bot sign-in,
+  an authenticated manual pilot and human approval succeeded on 2026-09-28 UTC.
 - Use [the runner instructions](../prompts/festival-monitor.md) with the
   [schedule contract](festival-schedules.md) for implementation.
 

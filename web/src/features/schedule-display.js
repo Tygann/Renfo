@@ -105,21 +105,29 @@ export function groupOpenings(items) {
   return groups;
 }
 
-// Ongoing season first, otherwise the nearest upcoming season. Historical
-// records remain available through the API but are not visitor navigation.
+// Ongoing season first, otherwise the nearest upcoming season. A reviewed past
+// season can be shown when no current schedule exists, clearly marked as past.
 export function selectVisibleSeason(items, now = new Date()) {
-  const eligible = items.filter((row) => {
+  const dated = items.filter((row) => {
     if (row.event_status !== "scheduled" || !row.start_date || !row.end_date)
       return false;
-    const today = new Intl.DateTimeFormat("en-CA", {
+    return true;
+  });
+  const todayFor = (row) =>
+    new Intl.DateTimeFormat("en-CA", {
       timeZone: row.timezone || "UTC",
       year: "numeric",
       month: "2-digit",
       day: "2-digit",
     }).format(now);
-    return row.end_date >= today;
-  });
-  return eligible.sort((a, b) => a.start_date.localeCompare(b.start_date))[0] ?? null;
+  const eligible = dated.filter((row) => row.end_date >= todayFor(row));
+  if (eligible.length)
+    return eligible.sort((a, b) => a.start_date.localeCompare(b.start_date))[0];
+  return (
+    dated
+      .filter((row) => row.origin === "reviewed")
+      .sort((a, b) => b.end_date.localeCompare(a.end_date))[0] ?? null
+  );
 }
 
 export function hasUsefulSchedule(rows) {
@@ -195,6 +203,20 @@ export function createScheduleDisplay(
         season.start_date === festival.dateBegin && season.end_date === festival.dateEnd;
       if (!hasUsefulSchedule(items)) return;
       const card = element("div", null, "publicSchedule");
+      const seasonToday = new Intl.DateTimeFormat("en-CA", {
+        timeZone: season.timezone || "UTC",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }).format(new Date());
+      if (season.end_date < seasonToday)
+        card.append(
+          element(
+            "p",
+            `${season.label || "Past"} opening days · Past season`,
+            "publicScheduleNote",
+          ),
+        );
       if (season.schedule_completeness !== "complete")
         card.append(
           element("p", "More opening days may be announced.", "publicScheduleNote"),

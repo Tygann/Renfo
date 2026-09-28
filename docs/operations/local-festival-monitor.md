@@ -1,26 +1,27 @@
 # Local Codex festival monitor
 
-Chosen runner: a project-scoped Codex scheduled task using ChatGPT sign-in and
-included subscription usage. There is no separately billed OpenAI API runner.
+Chosen runner: an on-demand Codex chat in the Renfo project using ChatGPT sign-in
+and included subscription usage. There is no separately billed OpenAI API runner.
 The same Renfo contracts and provider-neutral prompt can support a later Grok
 trial; keep only one runner submitting proposals for a given pilot at a time.
 
-The reusable project skill is `.agents/skills/renfo-monitor/SKILL.md`. Invoke
-`$renfo-monitor` from the Renfo project for a manual run once authentication is
-configured. Scheduled runs should use this skill in the local project and start
-with only IDs 1, 2, 3, 70 and 77, at most five festivals per run.
+The reusable project skill is `.agents/skills/renfo-monitor/SKILL.md`. In a Codex
+chat opened in this repository, say: "Use $renfo-monitor to check due pilot
+festivals for updates and submit evidence-backed proposals for my review." The
+run uses only IDs 1, 2, 3, 70 and 77, researches at most five due festivals,
+and does not approve or publish. It reads saved checks, fingerprints and prior
+submissions before researching. There is no automatic wake-up in manual mode.
+Expanding beyond the pilot requires a separate reviewed allowlist and small
+batches; one chat request must not silently scan every Renfo festival.
 
-Proposed cadence: Monday and Thursday at 10:00 AM America/Chicago. The desktop
-computer must be awake, connected, and running Codex. This wake-up cadence does
-not override per-festival next-check dates. Keep the automation paused until a
-manual authenticated smoke test succeeds.
+The original PC's Monday/Thursday automation remains paused. This PC has no
+local automation configuration. Keep only one computer running the monitor at
+a time. A schedule is optional and should be activated only on explicit request.
 
-## Setup remaining before activation
+## Manual-run setup and safeguards
 
-1. Sign into the intended ChatGPT/Codex account. This is recommended for intended
-   usage ownership and predictable operation, not because Renfo's account or
-   project files depend on that OpenAI identity. Verify the schedule after an
-   account switch; do not assume it migrated or is isolated by account.
+1. Sign into the intended ChatGPT/Codex account for usage ownership. No API
+   billing or paid fallback is configured.
 2. Provision a refreshable session for `support@renfo.app` through the interactive
    `api/scripts/monitor-vault.ps1 -Action connect-email` command. This requests a
    fresh sign-in email without creating a new account. Copy the email's original
@@ -43,13 +44,13 @@ manual authenticated smoke test succeeds.
    rotates the refresh token before sending application requests and verifies
    the configured bot UUID and regular-user profile. Tokens stay in host memory
    and internal subprocess pipes, never in model output or command arguments.
-4. Test one authenticated manual run: live API reads, proposal submission if
-   supported by evidence, check recording, duplicate handling and human review.
-5. Activate the paused schedule and review its first results. Stay within included
-   usage; do not enable paid credits or API fallback automatically.
+4. The authenticated manual pilot verified live reads, proposal submission,
+   monitoring checks, local duplicate replay and human approval. Before each
+   further run, inspect `status`, resolve any pending journal request with its
+   original key, and read the remote proposals and saved monitoring state.
 
 The skill intentionally stops when credentials/storage are absent. Creating a
-paused automation is preparation, not evidence that unattended monitoring works.
+paused automation is unnecessary for on-demand monitoring.
 
 ## Helper commands (from the repository root)
 
@@ -62,7 +63,7 @@ powershell -NoProfile -File C:\Developer\Renfo\api\scripts\monitor-vault.ps1 -Ac
 After success, report only that setup completed. The agent can verify with
 `status` and `begin`. Setup holds the monitor run lock and releases it on exit;
 if the process is forcibly killed, confirm its recorded PID has stopped before
-recovering the lock. Scheduling remains paused until the pilot is reviewed.
+recovering the lock. Scheduling remains paused in manual mode.
 
 ```powershell
 node api/scripts/renfo-monitor.js status
@@ -105,9 +106,9 @@ ordinary research tools, never this authenticated helper.
 
 Tests use synthetic credentials in temporary directories to verify DPAPI
 encryption, atomic token replacement, and email-link identity checks. A live
-bot session and manual pilot subsequently succeeded on 2026-09-28 UTC; see the
+bot session and manual pilot succeeded on 2026-09-28 UTC; see the
 [pilot handoff](schedule-rollout-status.md#manual-pilot-and-work-pc-handoff--2026-09-28-utc).
-Scheduling remains paused pending human review and explicit activation.
+Both pilot proposals were approved on 2026-09-28 UTC. Scheduling remains inactive.
 
 References: [Codex scheduling](https://learn.chatgpt.com/docs/automations),
 [subscription usage](https://learn.chatgpt.com/docs/pricing),

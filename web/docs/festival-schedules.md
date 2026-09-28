@@ -11,8 +11,9 @@ Festival details show the current or nearest upcoming season's published schedul
 The overview date row expands the schedule inside the same card, above hours.
 It starts collapsed and supports click, Enter, and Space, matching Weather. No
 disclosure appears without useful openings. Event names lead each row and compact
-dates trail; long names wrap. There is no visitor year selector. Historical
-seasons remain in the API.
+dates trail; long names wrap. There is no visitor year selector. When no ongoing
+or future season exists, the most recent reviewed past season can expand to show
+its documented openings and is labeled as past. Imported history remains in the API.
 
 The section is hidden when no useful openings exist. Themes, separated weekends,
 differing hours and special events make a schedule useful; a plain continuous

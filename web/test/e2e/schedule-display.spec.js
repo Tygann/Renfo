@@ -135,6 +135,38 @@ test("retries failed requests without displaying missing data as an empty schedu
   await expect(page.getByRole("button", { name: "Retry opening days" })).toHaveCount(0);
 });
 
+test("shows approved historical opening days as a labeled past season", async ({
+  page,
+}) => {
+  await page.route("**/api/v1/festivals/1/seasons?*", (r) =>
+    r.fulfill({
+      json: pageResult([
+        season("2024", {
+          label: "2024",
+          start_date: "2024-10-05",
+          end_date: "2024-10-20",
+          origin: "reviewed",
+          timezone: "America/New_York",
+          schedule_completeness: "complete",
+        }),
+      ]),
+    }),
+  );
+  await page.route("**/api/v1/seasons/2024/dates?*", (r) =>
+    r.fulfill({
+      json: pageResult([
+        opening({ start_date: "2024-10-05", end_date: "2024-10-05", theme: null }),
+        opening({ start_date: "2024-10-12", end_date: "2024-10-12", theme: null }),
+      ]),
+    }),
+  );
+  await page.goto(harness);
+  await page.getByRole("button", { name: "First festival" }).click();
+  await expect(page.locator("#schedule")).toContainText("Past season");
+  await expect(page.locator(".publicScheduleGroup")).toHaveCount(2);
+  await expect(page.locator("#schedule")).toContainText("Oct 12, 2024");
+});
+
 test("ignores an older festival response after navigation", async ({ page }) => {
   let release;
   const pending = new Promise((resolve) => {

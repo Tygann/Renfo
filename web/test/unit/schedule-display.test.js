@@ -55,6 +55,21 @@ it("prefers ongoing over future seasons and excludes history", () => {
     ),
   ).toBe(ongoing);
 });
+it("shows only reviewed history when there is no current or future season", () => {
+  const past = (end_date, origin) => ({
+    start_date: "2024-10-05",
+    end_date,
+    event_status: "scheduled",
+    timezone: "America/New_York",
+    origin,
+  });
+  const imported = past("2025-10-20", "legacy");
+  const reviewed = past("2024-10-20", "reviewed");
+  expect(
+    selectVisibleSeason([imported, reviewed], new Date("2026-09-28T12:00:00Z")),
+  ).toBe(reviewed);
+  expect(selectVisibleSeason([imported], new Date("2026-09-28T12:00:00Z"))).toBeNull();
+});
 it("hides plain continuous schedules but exposes themes and separated weekends", () => {
   const day = (date) => ({
     start_date: date,

@@ -15,7 +15,8 @@
 - Local monitoring helper uses a dedicated regular-user account, DPAPI storage,
   request journaling, run locks, fixed routes and pilot festival allowlist. The
   email-link sign-in and authenticated manual pilot succeeded on 2026-09-28 UTC.
-  Automation remains paused pending human review and explicit activation.
+  Both pilot proposals were approved on 2026-09-28 UTC. On-demand chat runs are
+  the preferred next step; the old automation remains paused.
 
 ## Compatibility dependencies retained deliberately
 
@@ -36,12 +37,13 @@ The backend blocks legacy schedule writes once a reviewed season exists.
    retry, back navigation, historical/TBD/cancelled seasons, varying daily hours,
    themes, and timezone behavior. Windows source/project inspection is not an
    iOS compile or simulator test. No App Store release has been made.
-2. Review the two manual-pilot proposals below. Bot sign-in, submission, history,
-   and local duplicate replay succeeded; human approval/rejection remains pending.
+2. Run an on-demand pilot check when the next saved festival check is due. The
+   two initial proposals were approved; confirm new runs keep duplicate and
+   history checks intact before expanding the allowlist.
 3. Human decisions on the [data review queue](schedule-data-review-2026-09-26.md).
    Unavailable or conflicting evidence is preserved for review, not auto-corrected.
-4. Activate the local automation only after the manual test and explicit go-ahead.
-   No paid model API fallback is configured.
+4. If automatic scheduling is wanted later, choose one computer and activate
+   only after an explicit go-ahead. No paid model API fallback is configured.
 
 ## Manual pilot and work-PC handoff — 2026-09-28 UTC
 
@@ -81,3 +83,19 @@ The backend blocks legacy schedule writes once a reviewed season exists.
 - The full local report and completed journals remain outside Git under
   `%LOCALAPPDATA%\Renfo\monitor`; this note preserves the non-secret handoff.
   Individual-day hours presentation remains deferred; no UI changes were made.
+
+## Approval follow-up — 2026-09-28 UTC
+
+- Both pilot proposals were approved through the owner's reviewer account.
+  Festival 70 and 77 each advanced to schedule version 1. The live API contains
+  six 2024 Tennessee openings and two 2026 Clayshire openings, respectively.
+- The public feed reflects Tennessee's corrected October 20, 2024 end date and
+  Clayshire's shared 10:00 opening time. Clayshire has different daily closing
+  times, so the flat summary has no single closing time.
+- The web detail panel had excluded past seasons from its expandable opening-day
+  view. The client now offers the most recent reviewed past season when no
+  current or future season exists, clearly labeled as past. Individual-day
+  hours presentation in the collapsed overview remains deferred.
+- This PC has a separate verified DPAPI bot session and no automation. Use the
+  manual skill invocation in [the local runbook](local-festival-monitor.md);
+  keep the original PC's scheduler paused to avoid overlapping runners.
