@@ -10,8 +10,12 @@ its API, evidence, history-preservation and error-handling rules. The runner for
 this skill is Codex with ChatGPT sign-in, not a separately billed model API.
 Use Codex's available web search and browsing tools for research.
 
-Pilot configuration: festival IDs `1,2,3,70,77`; at most five festivals searched
-per run. Only check festivals due according to their saved monitoring state.
+Current configuration: use the live Renfo catalog, with at most ten festivals
+searched per run. After `begin`, call `queue` and research only its selected IDs.
+The queue prioritizes never-checked festivals, then overdue checks; within equal
+check priority, active and near-future festivals precede past and discontinued
+ones. It excludes festivals whose next-check time is in the future. Repeat runs to
+work through the initial backlog; do not research beyond the selected batch.
 Use the verified `Renfo Bot` user, never a reviewer, admin, Supabase service-role
 key, database MCP connection, or deployment credential for monitoring.
 
@@ -24,7 +28,7 @@ Do not send sign-in emails or create credentials during unattended runs.
 
 Use `node api/scripts/renfo-monitor.js` for Renfo API requests. Read
 `docs/operations/local-festival-monitor.md` for the exact helper commands.
-Start with `status`, then `begin`; keep the returned run ID throughout research.
+Start with `status`, then `begin` and `queue`; keep the returned run ID throughout research.
 Use `read` for API pages, `stage` then `send` for writes, and `end` in cleanup.
 Store proposal JSON outside the repository. Resolve any pending journal entry
 with its original key before staging another request. Do not call the vault's

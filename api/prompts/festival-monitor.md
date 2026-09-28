@@ -11,8 +11,9 @@ delete history, change roles, or use database/admin/deployment credentials.
 - `RENFO_ACCESS_TOKEN`: current Supabase USER access token for Renfo Bot, supplied
   and refreshed securely by the runner. The account is support@renfo.app with role
   user. Never include tokens in model output, source requests, or logs.
-- `RENFO_MONITOR_FESTIVAL_IDS`: explicit numeric allowlist. Pilot: `1,2,3,70,77`.
-- `RENFO_MAX_SEARCHES_PER_RUN=5`.
+- Festival scope: all positive numeric IDs in the current live `/api/festivals`
+  feed. The local `queue` command selects the batch; never choose IDs yourself.
+- `RENFO_MAX_SEARCHES_PER_RUN=10`. A run may research fewer when fewer are due.
 - UTC run timestamp and durable run storage for pending request bodies/UUIDs.
 - Provider search/model credentials belong to the runner's secret store.
   Never request or use Renfo's Supabase service-role key.
@@ -30,7 +31,13 @@ dates as a display compatibility projection, never as the complete history.
 If the feed is marked stale (`X-Renfo-Data-State: stale`), stop proposals and report
 the API problem. Do not substitute a local snapshot as current authoritative data.
 
-For each allowlisted candidate:
+Run `node api/scripts/renfo-monitor.js queue RUN_ID` after `begin`. It reads the
+entire live catalog and all pages of saved monitoring state, returns counts and
+up to ten selected festivals, and saves that selection for the run. Research only
+those IDs. Repeat separate manual runs to work through never-checked festivals;
+do not silently process more than one batch in one run.
+
+For each selected candidate:
 1. GET `/api/v1/festivals/{festivalId}/seasons`. Response:
    `{festivalId,scheduleVersion,legacySeasonId,items,nextOffset}`.
 2. GET `/api/v1/seasons/{seasonUUID}/dates` for relevant seasons. Response:
@@ -51,9 +58,13 @@ Opening rows include `id`, `season_id`, `start_date`, `end_date`, `opening_time`
 
 ## Prioritization
 
-Skip checks whose next_check_at is still in the future. Never checked festivals
-are eligible. Among eligible festivals prioritize missing future seasons, TBD or
-partial dates, events that just ended, and old checks. Only use historical
+The queue skips checks whose next_check_at is still in the future. It selects
+never-checked festivals first, then due festivals with the oldest saved next
+check time. Within equal check priority it favors active and near-future
+festivals, while retaining eventual coverage for past and discontinued entries.
+Research all selected festivals, prioritizing missing future
+seasons, TBD or partial dates, and events that just ended within the batch.
+Only use historical
 announcement timing when actual announcement timestamps support that pattern;
 event dates do not establish announcement timing.
 
@@ -61,7 +72,8 @@ Suggested next check: 7 days for missing future/TBD dates or recently ended
 events; 14–30 days when a confirmed future season is known; 3 days within 14 days
 of opening; 1–3 days after an unavailable source/error, increasing to 7 days for
 repeated failures. Never more frequently than hourly. Obey the per-run cap.
-The pilot wakes twice a week and processes only eligible allowlisted festivals.
+Manual runs have no automatic wake-up. Repeated runs are needed for the initial
+catalog backlog and later due batches; no scheduler is active.
 
 ## Evidence and identity
 
@@ -229,7 +241,7 @@ timezone or model mismatch: record needs_review with evidence and no proposal.
 
 ## Run report
 
-Report run time, allowlisted festivals considered, eligible/skipped counts,
+Report run time, catalog count, eligible/not-due counts, selected/searched counts,
 festivals actually searched, newly discovered dates, proposal IDs, published
 records updated (always zero), unchanged findings, review items and errors.
 For each finding link the source and distinguish proposal from publication.

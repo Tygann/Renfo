@@ -50,8 +50,9 @@ test("only one run and one write can hold the journal", async () => {
   expect(journal.begin().id).not.toBe(run);
 });
 test("only approved read routes can receive credentials", () => {
-  for (const endpoint of ["https://evil.example/api/festivals", "//evil.example/api/festivals", "/api/v1/admin/schedule-submissions", "/api/v1/festivals/86/seasons", "/api/festivals/../admin"]) expect(monitorModule.permittedRead(endpoint)).toBe(false);
+  for (const endpoint of ["https://evil.example/api/festivals", "//evil.example/api/festivals", "/api/v1/admin/schedule-submissions", "/api/v1/festivals/0/seasons", "/api/v1/festivals/86/admin", "/api/festivals/../admin"]) expect(monitorModule.permittedRead(endpoint)).toBe(false);
   expect(monitorModule.permittedRead("/api/v1/festivals/77/seasons?limit=100&offset=0")).toBe(true);
+  expect(monitorModule.permittedRead("/api/v1/festivals/86/seasons?limit=100&offset=0")).toBe(true);
   expect(monitorModule.permittedRead("/api/v1/monitoring/state?festivalId=1")).toBe(true);
 });
 

@@ -3,16 +3,17 @@
 Chosen runner: an on-demand Codex chat in the Renfo project using ChatGPT sign-in
 and included subscription usage. There is no separately billed OpenAI API runner.
 The same Renfo contracts and provider-neutral prompt can support a later Grok
-trial; keep only one runner submitting proposals for a given pilot at a time.
+trial; keep only one runner submitting proposals at a time.
 
 The reusable project skill is `.agents/skills/renfo-monitor/SKILL.md`. In a Codex
-chat opened in this repository, say: "Use $renfo-monitor to check due pilot
-festivals for updates and submit evidence-backed proposals for my review." The
-run uses only IDs 1, 2, 3, 70 and 77, researches at most five due festivals,
-and does not approve or publish. It reads saved checks, fingerprints and prior
-submissions before researching. There is no automatic wake-up in manual mode.
-Expanding beyond the pilot requires a separate reviewed allowlist and small
-batches; one chat request must not silently scan every Renfo festival.
+chat opened in this repository, say: "Use $renfo-monitor to check the next due
+batch of festivals and submit evidence-backed proposals for my review." The
+run reads the full live catalog and saved check state, then selects up to ten
+never-checked or due festivals, favoring active and near-future festivals within
+each priority level. It does not approve or publish. It reads saved
+checks, fingerprints and prior submissions before researching. There is no
+automatic wake-up in manual mode. Repeated manual runs advance through the
+initial never-checked backlog. One chat request researches only one batch.
 
 The original PC's Monday/Thursday automation remains paused. This PC has no
 local automation configuration. Keep only one computer running the monitor at
@@ -44,7 +45,7 @@ a time. A schedule is optional and should be activated only on explicit request.
    rotates the refresh token before sending application requests and verifies
    the configured bot UUID and regular-user profile. Tokens stay in host memory
    and internal subprocess pipes, never in model output or command arguments.
-4. The authenticated manual pilot verified live reads, proposal submission,
+4. The authenticated five-festival pilot verified live reads, proposal submission,
    monitoring checks, local duplicate replay and human approval. Before each
    further run, inspect `status`, resolve any pending journal request with its
    original key, and read the remote proposals and saved monitoring state.
@@ -68,13 +69,17 @@ recovering the lock. Scheduling remains paused in manual mode.
 ```powershell
 node api/scripts/renfo-monitor.js status
 node api/scripts/renfo-monitor.js begin
+node api/scripts/renfo-monitor.js queue RUN_ID
 node api/scripts/renfo-monitor.js read RUN_ID '/api/v1/festivals/1/seasons?limit=100&offset=0'
 node api/scripts/renfo-monitor.js stage RUN_ID '/api/v1/schedule-submissions' C:\path-outside-repo\proposal.json
 node api/scripts/renfo-monitor.js send RUN_ID REQUEST_KEY
 node api/scripts/renfo-monitor.js end RUN_ID
 ```
 
-`begin` verifies authentication and returns a non-secret run ID. Retain it through
+`begin` verifies authentication and returns a non-secret run ID. `queue` reads
+the live catalog and all saved monitoring state pages, saves one immutable
+selection of up to ten due festivals for that run, and returns coverage counts.
+Only selected festival IDs can be staged in that run. Retain the run ID through
 research and all requests, and end it in cleanup. Reads return one API page;
 follow `nextOffset` yourself. Stage validates using the backend's actual shared
 validators and writes the exact JSON plus a UUID to disk before any HTTP write.
@@ -82,7 +87,9 @@ validators and writes the exact JSON plus a UUID to disk before any HTTP write.
 uncertain outcome, and never resends completed or blocked requests. Persist a
 monitoring check separately after a proposal succeeds, using its returned ID.
 Only proposal/check POST routes and public/own read routes are allowed; the
-pilot write allowlist is fixed to 1, 2, 3, 70, 77. No admin route is supported.
+write targets must belong to that run's selected live-catalog batch. No admin
+route is supported. Existing pending journal requests can still be retried with
+their original keys before staging new work.
 
 Do not call the vault's internal `read` action directly: its stdout is a private
 pipe consumed by the Node helper. Do not print credentials, inspect unrelated

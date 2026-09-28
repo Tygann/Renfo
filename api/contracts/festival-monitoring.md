@@ -13,8 +13,9 @@ Use the same Supabase user bearer authentication as schedule submissions.
 Both GET routes accept `festivalId`, `limit=1..100`, and `offset`; responses are
 `{items,nextOffset}` with snake_case database rows. Follow every page. Missing
 state means never checked. Fetch `/api/festivals` and season records separately
-to prioritize candidates. Only a runner's configured festival allowlist is in
-scope; state is not an automatic subscription to every festival.
+to prioritize candidates. The on-demand local runner now uses the live catalog
+and saves a selected batch of at most ten due festivals per run. State by itself
+is not an automatic scheduler.
 
 POST requires `Idempotency-Key: <UUID>` and accepts:
 
@@ -69,6 +70,15 @@ alone do not prevent multiple schedulers from doing duplicate web searches.
   an authenticated manual pilot and human approval succeeded on 2026-09-28 UTC.
 - Use [the runner instructions](../prompts/festival-monitor.md) with the
   [schedule contract](festival-schedules.md) for implementation.
+
+## On-demand catalog coverage
+
+After the five-festival pilot, the local helper selects up to ten festivals per
+manual run from the full live feed. Never-checked festivals come first, then due
+festivals ordered by oldest next-check time. Active and near-future festivals
+break ties ahead of past and discontinued entries. Future-due checks are skipped.
+The selection is saved with the run and required for staging proposals or checks.
+Repeat manual runs to cover the initial backlog; no automatic schedule is active.
 
 ## Imported-data review, 2026-09-26
 

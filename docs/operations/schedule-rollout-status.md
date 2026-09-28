@@ -13,7 +13,7 @@
   calendar strings so device timezone changes cannot move an opening day. The
   public API fallback now matches the configured `https://www.renfo.app` origin.
 - Local monitoring helper uses a dedicated regular-user account, DPAPI storage,
-  request journaling, run locks, fixed routes and pilot festival allowlist. The
+  request journaling, run locks and fixed routes. The
   email-link sign-in and authenticated manual pilot succeeded on 2026-09-28 UTC.
   Both pilot proposals were approved on 2026-09-28 UTC. On-demand chat runs are
   the preferred next step; the old automation remains paused.
@@ -37,9 +37,10 @@ The backend blocks legacy schedule writes once a reviewed season exists.
    retry, back navigation, historical/TBD/cancelled seasons, varying daily hours,
    themes, and timezone behavior. Windows source/project inspection is not an
    iOS compile or simulator test. No App Store release has been made.
-2. Run an on-demand pilot check when the next saved festival check is due. The
-   two initial proposals were approved; confirm new runs keep duplicate and
-   history checks intact before expanding the allowlist.
+2. Use on-demand runs to work through the live-catalog backlog in batches of ten.
+   The five-festival pilot and its follow-up verified proposal submission,
+   approvals and unchanged checks. Confirm new batches keep duplicate and
+   history checks intact before considering automatic scheduling.
 3. Human decisions on the [data review queue](schedule-data-review-2026-09-26.md).
    Unavailable or conflicting evidence is preserved for review, not auto-corrected.
 4. If automatic scheduling is wanted later, choose one computer and activate
@@ -99,3 +100,16 @@ The backend blocks legacy schedule writes once a reviewed season exists.
 - This PC has a separate verified DPAPI bot session and no automation. Use the
   manual skill invocation in [the local runbook](local-festival-monitor.md);
   keep the original PC's scheduler paused to avoid overlapping runners.
+
+## Catalog queue follow-up — 2026-09-28 UTC
+
+- The five-festival pilot was expanded to a full-catalog on-demand queue. The
+  live feed contained 86 festivals at implementation time. Each run selects at
+  most ten, prioritizing never-checked festivals and then overdue checks, with
+  active and near-future festivals first within the initial backlog.
+- The helper saves the selected batch per run and only stages writes for those
+  IDs. Pending journal requests keep their original retry keys. Human approval,
+  evidence requirements and the single-computer rule remain in force.
+- The two follow-up proposals for Sherwood Forest Faire and Scarborough
+  Renaissance Festival were approved on 2026-09-28 UTC. The scheduler remains
+  inactive; repeated manual runs are needed to clear the initial backlog.
