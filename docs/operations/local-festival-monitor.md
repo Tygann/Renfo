@@ -7,19 +7,21 @@ trial; keep only one runner submitting proposals at a time.
 
 The reusable project skill is `.agents/skills/renfo-monitor/SKILL.md`. In a Codex
 chat opened in this repository, say: "Use $renfo-monitor to check the next due
-batch of festivals and submit evidence-backed proposals for my review." The
-run reads the full live catalog and saved check state, then selects up to ten
-never-checked or due festivals, favoring active and near-future festivals within
-each priority level. It does not approve or publish. It reads saved
-checks, fingerprints and prior submissions before researching. There is no
-automatic wake-up in manual mode. Repeated manual runs advance through the
-initial never-checked backlog. One chat request researches only one batch.
+batch of festivals for any updated or incorrect information, including schedules
+and listing details, and submit evidence-backed proposals for my review." The
+run reads the full live catalog and both saved check scopes. It calls `queue`
+and `queue-details` under one run ID, then researches at most ten **unique**
+festivals total. A festival due in both scopes is researched once and checked
+in both. Schedule and detail proposals remain separate because the API and
+review records have different models. The bot does not approve or publish.
+It reads saved checks, fingerprints, and prior submissions before proposing.
+There is no automatic wake-up in manual mode. Repeated manual runs advance
+through the never-checked backlog. One chat request researches one batch.
 
-For listing details, say: "Use $renfo-monitor to check the next due batch of
-festival listing details and submit evidence-backed edits for my review."
-This uses `queue-details` and `api/prompts/festival-details-monitor.md`;
-schedule and detail queues are independent. Review edit proposals in the
-existing Review Submissions screen. Asset changes are flagged, not uploaded.
+For a focused run, ask specifically for schedules or listing details. Those
+use `api/prompts/festival-monitor.md` or
+`api/prompts/festival-details-monitor.md`, respectively. Review proposals in
+the existing Review Submissions screen. Asset changes are flagged, not uploaded.
 
 The original PC's Monday/Thursday automation remains paused. This PC has no
 local automation configuration. Keep only one computer running the monitor at
@@ -84,9 +86,10 @@ node api/scripts/renfo-monitor.js send RUN_ID REQUEST_KEY
 node api/scripts/renfo-monitor.js end RUN_ID
 ```
 
-`begin` verifies authentication and returns a non-secret run ID. `queue` reads
-the live catalog and all saved monitoring state pages, saves one immutable
+`begin` verifies authentication and returns a non-secret run ID. Each queue reads
+the live catalog and its own saved monitoring state pages, saves one immutable
 selection of up to ten due festivals for that run, and returns coverage counts.
+An overall run uses both queues but researches no more than ten unique festivals.
 Only selected festival IDs can be staged in that run. Retain the run ID through
 research and all requests, and end it in cleanup. Reads return one API page;
 follow `nextOffset` yourself. Stage validates using the backend's actual shared
