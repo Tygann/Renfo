@@ -156,6 +156,7 @@ test("shows approved historical opening days as a labeled past season", async ({
     r.fulfill({
       json: pageResult([
         opening({ start_date: "2024-10-05", end_date: "2024-10-05", theme: null }),
+        opening({ start_date: "2024-10-06", end_date: "2024-10-06", theme: null }),
         opening({ start_date: "2024-10-12", end_date: "2024-10-12", theme: null }),
       ]),
     }),
@@ -166,10 +167,11 @@ test("shows approved historical opening days as a labeled past season", async ({
   await expect(page.locator(".publicScheduleContext")).toContainText("2024 opening days");
   await expect(page.locator(".publicScheduleGroup")).toHaveCount(2);
   await expect(page.locator(".publicScheduleGroupTitle")).toHaveText([
-    "Saturday",
+    "Opening days",
     "Saturday",
   ]);
   await expect(page.locator("#schedule")).not.toContainText("general admission");
+  await expect(page.locator("#schedule")).toContainText("Oct 5–6, 2024");
   await expect(page.locator("#schedule")).toContainText("Oct 12, 2024");
 });
 

@@ -31,6 +31,8 @@ export function compactRangeLabel(start, end, showYear = false) {
       timeZone: "UTC",
     }).format(new Date(`${value}T12:00:00Z`));
   if (start === end) return format(start);
+  if (showYear && start.slice(0, 7) === end.slice(0, 7))
+    return `${format(start).replace(`, ${start.slice(0, 4)}`, "")}–${Number(end.slice(8))}, ${start.slice(0, 4)}`;
   if (!showYear && start.slice(0, 7) === end.slice(0, 7))
     return `${format(start)}–${Number(end.slice(8))}`;
   return `${format(start)} – ${format(end)}`;
@@ -47,9 +49,10 @@ export function hoursLabel(open, close) {
   return `${start ? `Opens ${start}` : "Opening time not announced"} · ${end ? `Closes ${end}` : "Closing time not announced"}`;
 }
 
-function openingTitle(row) {
+function openingTitle(row, groupLength = 1) {
   if (row.theme) return row.theme;
   if (row.event_type !== "general_admission") return row.event_type.replaceAll("_", " ");
+  if (groupLength > 1) return "Opening days";
   if (row.start_date !== row.end_date) return "Opening days";
   const date = new Date(`${row.start_date}T12:00:00Z`);
   return Number.isNaN(date.getTime())
@@ -102,7 +105,6 @@ export function groupOpenings(items) {
         new Date(`${previous.end_date}T12:00:00Z`) ===
         86400000;
     if (
-      row.theme &&
       adjacent &&
       row.start_date === row.end_date &&
       previous.start_date === previous.end_date &&
@@ -242,7 +244,9 @@ export function createScheduleDisplay(
         const iconSlot = element("span", null, "panelRowIcon sectionRowIcon");
         iconSlot.append(icon);
         item.append(iconSlot);
-        item.append(element("span", openingTitle(first), "publicScheduleGroupTitle"));
+        item.append(
+          element("span", openingTitle(first, group.length), "publicScheduleGroupTitle"),
+        );
         item.append(
           element(
             "span",

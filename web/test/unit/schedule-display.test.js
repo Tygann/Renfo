@@ -28,6 +28,26 @@ describe("public schedule formatting", () => {
     expect(groupOpenings(rows).map((group) => group.length)).toEqual([2, 1, 1, 1]);
     expect(rows).toHaveLength(5);
   });
+  it("groups consecutive ordinary days only when their details match", () => {
+    const day = (date, extra = {}) => ({
+      start_date: date,
+      end_date: date,
+      theme: null,
+      event_type: "general_admission",
+      event_status: "scheduled",
+      opening_time: "11:00",
+      closing_time: "18:00",
+      ...extra,
+    });
+    expect(
+      groupOpenings([
+        day("2024-10-05"),
+        day("2024-10-06"),
+        day("2024-10-12"),
+        day("2024-10-13", { closing_time: "17:00" }),
+      ]).map((group) => group.length),
+    ).toEqual([2, 1, 1]);
+  });
   it("keeps calendar days stable and labels partial ranges", () => {
     expect(calendarLabel("2027-10-02")).toBe("Oct 2, 2027");
     expect(rangeLabel("2027-10-02", null)).toBe("Oct 2, 2027 – TBD");
