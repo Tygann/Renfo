@@ -14,7 +14,8 @@
   public API fallback now matches the configured `https://www.renfo.app` origin.
 - Local monitoring helper uses a dedicated regular-user account, DPAPI storage,
   request journaling, run locks, fixed routes and pilot festival allowlist. The
-  project skill and paused automation are preparation only.
+  email-link sign-in and authenticated manual pilot succeeded on 2026-09-28 UTC.
+  Automation remains paused pending human review and explicit activation.
 
 ## Compatibility dependencies retained deliberately
 
@@ -35,9 +36,48 @@ The backend blocks legacy schedule writes once a reviewed season exists.
    retry, back navigation, historical/TBD/cancelled seasons, varying daily hours,
    themes, and timezone behavior. Windows source/project inspection is not an
    iOS compile or simulator test. No App Store release has been made.
-2. Interactive sign-in for the dedicated bot, followed by one authenticated
-   manual smoke test and review. Account email confirmation alone is insufficient.
+2. Review the two manual-pilot proposals below. Bot sign-in, submission, history,
+   and local duplicate replay succeeded; human approval/rejection remains pending.
 3. Human decisions on the [data review queue](schedule-data-review-2026-09-26.md).
    Unavailable or conflicting evidence is preserved for review, not auto-corrected.
 4. Activate the local automation only after the manual test and explicit go-ahead.
    No paid model API fallback is configured.
+
+## Manual pilot and work-PC handoff — 2026-09-28 UTC
+
+- Verified dedicated `support@renfo.app` bot UUID and regular-user role using
+  the existing helper. Five allowlisted festivals considered, two researched,
+  three deferred for the small pilot. No published changes.
+- Clayshire Castle (77): proposal `8842ce6a-4c3a-439d-87a9-6afd90f9cc64`
+  retains September 26–27, 2026 bounds and adds two documented openings
+  (Saturday 10–18, Sunday 10–17) and verified timezone. Evidence:
+  https://www.clayshirecastle.com/medieval-faire.html.
+- Tennessee Medieval Faire (70): proposal `011ccf59-1149-4390-a5dc-a2543bccb70f`
+  corrects the existing 2024 season's imported end year from 2025 to 2024 and
+  adds six documented October opening days. Evidence:
+  https://darkhorsellc.ticketspice.com/tennessee-medieval-faire-2024.
+  Current/future operation remains unverified: official site unavailable,
+  Facebook throttled, third-party leads not accepted as authoritative.
+- Both proposals were pending and unreviewed at verification. Monitoring checks
+  `954f11fc-3bb9-49c3-8b21-e0b2eccc8e51` (77) and
+  `af67f083-81a2-4b6d-970b-efee0df72603` (70) were read back successfully.
+  Next-check times: October 5 and October 1 respectively, around 02:20 UTC.
+- Replaying all four completed local requests reused their original keys and
+  record IDs without another HTTP POST. Remote lists still contained exactly
+  two proposals and two checks. This verifies local replay prevention, not a
+  new live server retry test. Published versions and openings were unchanged.
+- Run ended cleanly; no pending journal requests or active run remained.
+  Authentication helper validation: 62 backend tests and lint passed.
+- Existing local automation ID: `renfo-festival-date-monitor`, paused; intended
+  cadence Monday/Thursday 10 AM America/Chicago. Do not activate or create a
+  second runner until the owner reviews the pilot and explicitly authorizes it.
+- On another Windows PC, pull the repository and follow
+  [email-link setup](local-festival-monitor.md) if bot API access is needed.
+  DPAPI credentials and local automation configuration are not carried by Git.
+  Do not copy credentials; provision a separate local session interactively.
+  Read the bot's remote proposals and monitoring history before further research.
+  Only one machine may run monitoring at a time. Human review uses the owner's
+  reviewer account in Renfo Settings → Review; the bot must never approve.
+- The full local report and completed journals remain outside Git under
+  `%LOCALAPPDATA%\Renfo\monitor`; this note preserves the non-secret handoff.
+  Individual-day hours presentation remains deferred; no UI changes were made.

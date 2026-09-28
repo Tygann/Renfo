@@ -22,9 +22,16 @@ manual authenticated smoke test succeeds.
    project files depend on that OpenAI identity. Verify the schedule after an
    account switch; do not assume it migrated or is isolated by account.
 2. Provision a refreshable session for `support@renfo.app` through the interactive
-   `api/scripts/monitor-vault.ps1 -Action connect` command. This prompts privately
-   for the dedicated bot's password; it must first be set through the bot's own
-   account recovery/sign-in flow if the account only has an email-link login.
+   `api/scripts/monitor-vault.ps1 -Action connect-email` command. This requests a
+   fresh sign-in email without creating a new account. Copy the email's original
+   sign-in link without opening it, then paste it only into the hidden local
+   PowerShell prompt. Do not paste it into chat, a command argument, or a file.
+   The helper accepts only the project's direct Supabase magic link, exchanges
+   it at the fixed verification endpoint, verifies bot UUID/email/user role,
+   and saves the session in the existing DPAPI vault. It never follows redirects.
+   Used, expired, or email-provider-wrapped links fail closed; request a fresh
+   link if needed. No password is required or assigned. If a password is already
+   known, `-Action connect` remains available with a private password prompt.
    Run interactive setup only while no monitor process is running. Its
    regular-user role has already been verified. A confirmed email alone does
    not supply a session to an unattended task. Never extract an administrator's
@@ -45,6 +52,17 @@ The skill intentionally stops when credentials/storage are absent. Creating a
 paused automation is preparation, not evidence that unattended monitoring works.
 
 ## Helper commands (from the repository root)
+
+Interactive setup in your own PowerShell window (not an agent tool terminal):
+
+```powershell
+powershell -NoProfile -File C:\Developer\Renfo\api\scripts\monitor-vault.ps1 -Action connect-email
+```
+
+After success, report only that setup completed. The agent can verify with
+`status` and `begin`. Setup holds the monitor run lock and releases it on exit;
+if the process is forcibly killed, confirm its recorded PID has stopped before
+recovering the lock. Scheduling remains paused until the pilot is reviewed.
 
 ```powershell
 node api/scripts/renfo-monitor.js status
@@ -86,7 +104,10 @@ tokens cannot be forwarded to a different origin. Website browsing must use the
 ordinary research tools, never this authenticated helper.
 
 Tests use synthetic credentials in temporary directories to verify DPAPI
-encryption and atomic token replacement; no live bot session was provisioned.
+encryption, atomic token replacement, and email-link identity checks. A live
+bot session and manual pilot subsequently succeeded on 2026-09-28 UTC; see the
+[pilot handoff](schedule-rollout-status.md#manual-pilot-and-work-pc-handoff--2026-09-28-utc).
+Scheduling remains paused pending human review and explicit activation.
 
 References: [Codex scheduling](https://learn.chatgpt.com/docs/automations),
 [subscription usage](https://learn.chatgpt.com/docs/pricing),

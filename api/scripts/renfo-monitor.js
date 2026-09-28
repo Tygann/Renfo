@@ -61,7 +61,7 @@ async function main() {
     usage: "node api/scripts/renfo-monitor.js status | begin | read RUN PATH | stage RUN PATH FILE | send RUN KEY | end RUN",
     environment: "Windows LOCALAPPDATA (normally set by Windows); no token environment variables or paid API keys.",
     effects: "status reads local state; begin verifies/refreshes bot auth and locks the run; read performs HTTP GET; stage validates and journals locally without submitting; send POSTs a saved request; end releases the run lock.",
-    setup: "Interactive only: powershell -File api/scripts/monitor-vault.ps1 -Action connect. See docs/operations/local-festival-monitor.md. Never invoke the internal vault read action directly.",
+    setup: "Interactive only: powershell -NoProfile -File api/scripts/monitor-vault.ps1 -Action connect-email (no password needed), or -Action connect with a known bot password. See docs/operations/local-festival-monitor.md. Never invoke the internal vault read action directly.",
   };
   if (process.platform !== "win32" || !process.env.LOCALAPPDATA) throw new Error("This credential helper requires Windows.");
   const journal = new MonitorJournal(path.join(process.env.LOCALAPPDATA, "Renfo", "monitor", "journal"));
