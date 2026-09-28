@@ -198,23 +198,3 @@ export async function openScheduleEditor(festival, getAccessToken, onSubmitted) 
     status.textContent = error.message;
   }
 }
-
-export function renderScheduleProposal(submission) {
-  const proposal = submission.proposal;
-  const fieldList = (fields, value) =>
-    `<dl>${fields.map(([key, label]) => `<dt>${escapeHtml(label)}</dt><dd>${escapeHtml(String(value?.[key] ?? "Unknown"))}</dd>`).join("")}</dl>`;
-  return `<h3>Schedule proposal · festival #${escapeHtml(String(submission.festival_id))}</h3>
-    <p>${proposal.seasonId ? "Update existing season" : "New season"} · based on schedule version ${escapeHtml(String(proposal.expectedVersion))}</p>
-    ${fieldList(seasonFields, proposal.season)}
-    <details><summary>Opening days (${proposal.dates.length})</summary>${proposal.dates.map((row) => `<h4>${row.id ? `Opening #${escapeHtml(String(row.id))}` : "New opening"}</h4>${fieldList(openingFields, row)}`).join("")}</details>
-    <h4>Evidence</h4>${proposal.evidence
-      .map((item) => {
-        let href = "";
-        try {
-          const url = new URL(item.url);
-          if (["https:", "http:"].includes(url.protocol)) href = url.href;
-        } catch (_) {}
-        return `<p>${escapeHtml(item.sourceType)}${item.publishedAt ? ` · ${escapeHtml(item.publishedAt)}` : ""}</p><p>${href ? `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(href)}</a>` : "Invalid source URL"}</p><blockquote>${escapeHtml(item.excerpt)}</blockquote>`;
-      })
-      .join("")}`;
-}

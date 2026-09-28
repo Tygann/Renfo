@@ -2104,12 +2104,93 @@ body.list-collapsed #detailPanel {
 .scheduleReview {
   overflow-wrap: anywhere;
 }
-.scheduleReview dl {
-  display: grid;
-  grid-template-columns: minmax(100px, 1fr) 2fr;
-  gap: 8px;
+.scheduleReviewSeason,
+.scheduleReviewOpenings,
+.scheduleReviewEvidence {
+  background: color-mix(in srgb, var(--row-hover) 72%, transparent);
 }
-.scheduleReview dd {
+.scheduleReviewSeason {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px;
+}
+.scheduleReviewSeason > strong {
+  font-size: 17px;
+}
+.scheduleReviewSeason > span,
+.scheduleReviewOpeningMain > span,
+.scheduleReviewOpeningDetail,
+.scheduleReviewEvidenceType,
+.scheduleReviewEmpty {
+  color: var(--subtext);
+}
+.scheduleReviewSeasonRows {
+  margin-top: 8px;
+}
+.scheduleReviewSeasonRows .fieldRow:last-child,
+.scheduleReviewOpeningExtra .fieldRow:last-child {
+  border-bottom: 0;
+}
+.scheduleReviewOpening,
+.scheduleReviewEvidenceItem {
+  padding: 14px 16px;
+}
+.scheduleReviewOpening + .scheduleReviewOpening,
+.scheduleReviewEvidenceItem + .scheduleReviewEvidenceItem {
+  border-top: 1px solid color-mix(in srgb, var(--row-sep) 88%, transparent);
+}
+.scheduleReviewOpeningMain {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 14px;
+}
+.scheduleReviewOpeningDetail,
+.scheduleReviewEvidenceType {
+  margin: 5px 0 0;
+  font-size: 12px;
+}
+.scheduleReviewEvidenceType {
+  margin: 0 0 5px;
+  text-transform: capitalize;
+}
+.scheduleReviewEvidenceItem a {
+  color: var(--link-color, #4ba9ff);
+}
+.scheduleReviewEvidenceExcerpt {
+  margin: 8px 0 0;
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
+.scheduleReviewEmpty {
+  margin: 0;
+  padding: 16px;
+}
+.scheduleReviewComparison {
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--row-hover) 72%, transparent);
+}
+.scheduleReviewComparison summary {
+  cursor: pointer;
+}
+.scheduleReviewComparisonBody {
+  padding-top: 10px;
+}
+.scheduleReviewWarning {
+  margin: 0;
+  color: var(--error, #ff8a80);
+}
+.scheduleReview .reviewActionRow {
+  flex: 1 1 100%;
+}
+.scheduleReview .submissionCardFooter {
+  flex-wrap: wrap;
+}
+.scheduleReview .submissionCardFooter > .badge {
   margin: 0;
 }
 .publicSchedule {

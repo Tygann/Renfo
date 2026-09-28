@@ -68,7 +68,7 @@ test("loads the published comparison and approves with review notes", async ({
     page
       .locator("details")
       .filter({ hasText: "Compare with current published schedule" }),
-  ).toContainText("2027-10-03");
+  ).toContainText("Oct 3, 2027");
   await page.getByLabel("Schedule review notes").fill("Verified official dates.");
   await page.getByRole("button", { name: "Approve schedule" }).click();
   await expect(page.getByRole("status")).toHaveText("Schedule approved.");
@@ -76,6 +76,46 @@ test("loads the published comparison and approves with review notes", async ({
   expect(writes[0].url).toContain(`/${submission.id}/approve`);
   expect(writes[0].body).toEqual({ reviewNotes: "Verified official dates." });
   expect(writes[0].auth).toBe("Bearer fixture-token");
+});
+
+test("summarizes opening days and evidence without empty form fields", async ({
+  page,
+}) => {
+  const denseSubmission = structuredClone(submission);
+  denseSubmission.submittedBy = "d1be6ffb-c3d6-47a9-b0aa-dcb9bd90798d";
+  denseSubmission.proposal.dates = Array.from({ length: 6 }, (_, index) => ({
+    startDate: `2024-10-${String(index + 5).padStart(2, "0")}`,
+    endDate: `2024-10-${String(index + 5).padStart(2, "0")}`,
+    openingTime: "11:00:00",
+    closingTime: "18:00:00",
+    eventType: "general_admission",
+    admissionType: "unknown",
+    lastEntryTime: null,
+  }));
+  denseSubmission.proposal.evidence = [
+    {
+      sourceType: "ticketing",
+      url: "https://example.com/2024-tickets",
+      excerpt: "Six documented opening days.",
+    },
+  ];
+  await page.route("**/fixture-submission", (r) => r.fulfill({ json: denseSubmission }));
+  await page.route("**/api/v1/festivals/1/seasons?*", (r) =>
+    r.fulfill({ json: { items: [season], scheduleVersion: 4, nextOffset: null } }),
+  );
+  await page.route("**/api/v1/seasons/*/dates?*", (r) =>
+    r.fulfill({ json: { items: [], nextOffset: null } }),
+  );
+  await page.goto("/test/e2e/fixtures/schedule-review-harness.html");
+  await expect(page.locator(".scheduleReviewOpening")).toHaveCount(6);
+  await expect(page.locator(".scheduleReviewOpening").first()).toContainText(
+    "11:00 AM – 6:00 PM",
+  );
+  await expect(page.locator(".scheduleReviewEvidenceItem")).toContainText(
+    "Six documented opening days.",
+  );
+  await expect(page.locator(".scheduleReview")).toContainText("Submitted by Renfo Bot");
+  await expect(page.locator(".scheduleReview")).not.toContainText("Unknown");
 });
 
 for (const variant of [{ version: 5 }, { unavailable: true }, { delay: 1500 }]) {

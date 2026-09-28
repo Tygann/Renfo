@@ -4,7 +4,7 @@ import {
   readAllPages,
   submitSchedule,
 } from "../../src/features/schedule-api.js";
-import { renderScheduleProposal } from "../../src/features/schedule-ui.js";
+import { renderScheduleProposal } from "../../src/features/schedule-review.js";
 afterEach(() => vi.unstubAllGlobals());
 describe("schedule client", () => {
   it("reads every page and refuses a looping cursor", async () => {
