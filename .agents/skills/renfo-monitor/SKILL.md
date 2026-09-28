@@ -55,6 +55,8 @@ record needs_review and do not propose when the venue remains uncertain. Routine
 sweeps focus on general admission, with documented school days allowed; leave
 separately ticketed optional events for a distinct pass. Include explicitly
 published last-entry times when the schema allows them.
+Verify who owns the saved festival website before treating it as official; tourism
+and directory listings alone cannot justify a proposal.
 
 Finish with considered/searched/skipped counts, proposal IDs, unchanged findings,
 review items and errors. Published changes must be zero. Notify only for new

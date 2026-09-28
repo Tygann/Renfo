@@ -83,6 +83,12 @@ announcements, including official Facebook, Instagram and X posts/events when
 accessible. Verify festival identity, venue, organizer, year and season; an
 organizer may run several different events. Third-party calendars can locate a
 lead but cannot alone justify a proposal. Search snippets are leads, not evidence.
+Do not assume Renfo's saved `website` is organizer-owned: it may point to a
+tourism board, venue calendar, or event directory. Identify who publishes and
+runs the event before classifying a source as `festival_website` or `organizer`.
+Treat third-party listings as `other` and use them only to find a direct
+organizer announcement or ticket page. If no such source confirms the season,
+record needs_review with the lead URL and submit no proposal.
 For a new or returning season, compare the announced venue with Renfo's saved
 address and check whether the organizer has announced a move or lost its old
 site. A site footer or old contact address alone does not resolve a relocation
