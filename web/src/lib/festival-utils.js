@@ -292,8 +292,8 @@ function formatTimeRange(f) {
   const start = formatTime(f.timeBegin);
   const end = formatTime(f.timeEnd);
   if (start && end) return `${start} - ${end}`;
-  if (start) return start;
-  if (end) return end;
+  if (start) return `Opens at ${start}`;
+  if (end) return `Closes at ${end}`;
   return "Not available";
 }
 

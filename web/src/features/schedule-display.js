@@ -49,10 +49,9 @@ export function hoursLabel(open, close) {
   return `${start ? `Opens ${start}` : "Opening time not announced"} · ${end ? `Closes ${end}` : "Closing time not announced"}`;
 }
 
-function openingTitle(row, groupLength = 1) {
+function openingTitle(row) {
   if (row.theme) return row.theme;
   if (row.event_type !== "general_admission") return row.event_type.replaceAll("_", " ");
-  if (groupLength > 1) return "Opening days";
   if (row.start_date !== row.end_date) return "Opening days";
   const date = new Date(`${row.start_date}T12:00:00Z`);
   return Number.isNaN(date.getTime())
@@ -237,6 +236,13 @@ export function createScheduleDisplay(
       for (const group of groupOpenings(items)) {
         const first = group[0],
           last = group.at(-1);
+        const dates = compactRangeLabel(
+          first.start_date,
+          last.end_date,
+          !sameOverview || season.start_date.slice(0, 4) !== season.end_date.slice(0, 4),
+        );
+        const ordinaryRange =
+          group.length > 1 && !first.theme && first.event_type === "general_admission";
         const item = element("li", null, "publicScheduleGroup panelRow sectionRow");
         const icon = element("i", null, "publicScheduleIcon");
         icon.setAttribute("data-lucide", scheduleIconName(first.icon));
@@ -245,20 +251,14 @@ export function createScheduleDisplay(
         iconSlot.append(icon);
         item.append(iconSlot);
         item.append(
-          element("span", openingTitle(first, group.length), "publicScheduleGroupTitle"),
-        );
-        item.append(
           element(
             "span",
-            compactRangeLabel(
-              first.start_date,
-              last.end_date,
-              !sameOverview ||
-                season.start_date.slice(0, 4) !== season.end_date.slice(0, 4),
-            ),
-            "publicScheduleGroupDates",
+            ordinaryRange ? dates : openingTitle(first),
+            "publicScheduleGroupTitle",
           ),
         );
+        if (!ordinaryRange)
+          item.append(element("span", dates, "publicScheduleGroupDates"));
         const normalTime = (value) => value?.slice(0, 5) || null;
         if (
           !sameOverview ||
