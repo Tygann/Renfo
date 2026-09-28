@@ -45,7 +45,9 @@ export async function handleScheduleRequest(request, env, corsHeaders, ctx) {
       const rawId = url.searchParams.get("festivalId");
       const festivalId = rawId == null ? null : normalizeFestivalId(rawId);
       if (rawId != null && !festivalId) throw new ScheduleError("invalid_festival_id");
-      return jsonResponse(200, await listMonitoring(env, auth.accessToken, { ...page(url), festivalId, userId: auth.user.id, history: monitoring[1] === "checks" }), corsHeaders);
+      const scope = url.searchParams.get("scope") ?? "schedule";
+      if (!["schedule", "details"].includes(scope)) throw new ScheduleError("invalid_monitoring_scope");
+      return jsonResponse(200, await listMonitoring(env, auth.accessToken, { ...page(url), festivalId, scope, userId: auth.user.id, history: monitoring[1] === "checks" }), corsHeaders);
     }
     if (collection && request.method === "GET") {
       const status = url.searchParams.get("status");

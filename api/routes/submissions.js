@@ -24,6 +24,22 @@ export function createSubmissionRouteHandlers(deps) {
     submissionService,
   } = deps;
 
+  async function findIdempotentEdit(env, accessToken, key, userId, festivalId, proposedChanges, submissionNotes) {
+    const url = new URL(buildSupabaseFestivalEditSubmissionUrl(env));
+    url.searchParams.set("id", `eq.${key}`);
+    url.searchParams.set("submitted_by", `eq.${userId}`);
+    const response = await fetch(url, { headers: buildSupabaseUserAuthHeaders(getSupabasePublicApiKey(env), accessToken) });
+    if (!response.ok) throw new Error("Festival edit retry lookup failed.");
+    const rows = await response.json();
+    const prior = Array.isArray(rows) ? rows[0] : null;
+    if (!prior) return null;
+    const changes = prior.proposed_changes ?? {};
+    const sameChanges = Object.keys(changes).length === Object.keys(proposedChanges).length &&
+      Object.entries(proposedChanges).every(([field, value]) => Object.hasOwn(changes, field) && changes[field] === value);
+    return prior.festival_id === festivalId && prior.submitted_by === userId &&
+      prior.submission_notes === submissionNotes && sameChanges ? prior : false;
+  }
+
   async function handleFestivalEditSubmissionRequest(request, env, corsHeaders) {
     if (request.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: corsHeaders });
@@ -60,11 +76,20 @@ export function createSubmissionRouteHandlers(deps) {
     }
 
     const submissionNotes = sanitizeSubmissionNotes(body.submissionNotes);
+    const rawKey = request.headers.get("Idempotency-Key");
+    const key = rawKey == null ? null : normalizeSubmissionId(rawKey);
+    if (rawKey != null && !key) return jsonResponse(400, { error: "invalid_idempotency_key" }, corsHeaders);
 
     try {
       const user = await authService.getAuthenticatedSupabaseUser(env, accessToken);
       if (!user?.id) {
         return jsonResponse(401, { error: "invalid_auth_token" }, corsHeaders);
+      }
+
+      if (key) {
+        const prior = await findIdempotentEdit(env, accessToken, key, user.id, festivalId, proposedChanges, submissionNotes);
+        if (prior === false) return jsonResponse(409, { error: "idempotency_conflict" }, corsHeaders);
+        if (prior) return jsonResponse(200, prior, corsHeaders);
       }
 
       const response = await fetch(buildSupabaseFestivalEditSubmissionUrl(env), {
@@ -80,6 +105,7 @@ export function createSubmissionRouteHandlers(deps) {
           Prefer: "return=representation",
         }),
         body: JSON.stringify({
+          ...(key ? { id: key } : {}),
           festival_id: festivalId,
           submitted_by: user.id,
           proposed_changes: proposedChanges,
@@ -96,6 +122,11 @@ export function createSubmissionRouteHandlers(deps) {
       }
 
       if (!response.ok) {
+        if (response.status === 409 && key) {
+          const prior = await findIdempotentEdit(env, accessToken, key, user.id, festivalId, proposedChanges, submissionNotes);
+          if (prior === false) return jsonResponse(409, { error: "idempotency_conflict" }, corsHeaders);
+          if (prior) return jsonResponse(200, prior, corsHeaders);
+        }
         const errorText = await response.text();
         return jsonResponse(
           response.status === 409 ? 409 : 400,
@@ -485,6 +516,12 @@ export function createSubmissionRouteHandlers(deps) {
       const limit = Number.isFinite(rawLimit)
         ? Math.max(1, Math.min(100, Math.floor(rawLimit)))
         : 50;
+      const rawFestivalId = url.searchParams.get("festivalId");
+      const festivalId = rawFestivalId == null ? null : normalizeFestivalId(rawFestivalId);
+      const rawOffset = Number(url.searchParams.get("offset") ?? "0");
+      if ((rawFestivalId != null && !festivalId) || !Number.isSafeInteger(rawOffset) || rawOffset < 0) {
+        return jsonResponse(400, { error: "invalid_pagination" }, corsHeaders);
+      }
 
       const submissions = await submissionService.fetchUserFestivalEditSubmissions(
         env,
@@ -492,6 +529,8 @@ export function createSubmissionRouteHandlers(deps) {
         user.id,
         status,
         limit,
+        festivalId,
+        rawOffset,
       );
       return jsonResponse(200, submissions, corsHeaders);
     } catch (error) {

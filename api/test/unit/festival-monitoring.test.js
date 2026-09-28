@@ -16,4 +16,10 @@ describe("monitoring boundary", () => {
       expect(response.status).toBe(401);
     }
   });
+  it("keeps detail checks and their edit submissions separate from schedule checks", () => {
+    const id = "10000000-0000-4000-8000-000000000003";
+    expect(normalizeMonitoringCheck({ ...check, scope: "details", outcome: "submitted", editSubmissionId: id }).editSubmissionId).toBe(id);
+    expect(() => normalizeMonitoringCheck({ ...check, scope: "details", outcome: "submitted", submissionId: id })).toThrow("invalid_submission_reference");
+    expect(() => normalizeMonitoringCheck({ ...check, scope: "schedule", editSubmissionId: id })).toThrow("invalid_submission_reference");
+  });
 });

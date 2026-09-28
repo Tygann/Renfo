@@ -1,6 +1,6 @@
 ---
 name: renfo-monitor
-description: Check official festival announcements against Renfo, submit evidence-backed schedule proposals for human review, and record monitoring history. Use for manual or scheduled Renfo monitoring runs.
+description: Check festival schedules or listing details against organizer evidence, submit proposals for human review, and record monitoring history.
 ---
 
 # Renfo monitor
@@ -12,6 +12,8 @@ Use Codex's available web search and browsing tools for research.
 
 Current configuration: use the live Renfo catalog, with at most ten festivals
 searched per run. After `begin`, call `queue` and research only its selected IDs.
+For listing details, read `api/prompts/festival-details-monitor.md` and use
+`queue-details` in a separate run. Its due state is independent of schedules.
 The queue prioritizes never-checked festivals, then overdue checks; within equal
 check priority, active and near-future festivals precede past and discontinued
 ones. It excludes festivals whose next-check time is in the future. Repeat runs to
@@ -29,7 +31,9 @@ Do not send sign-in emails or create credentials during unattended runs.
 Use `node api/scripts/renfo-monitor.js` for Renfo API requests. Read
 `docs/operations/local-festival-monitor.md` for the exact helper commands.
 Start with `status`, then `begin` and `queue`; keep the returned run ID throughout research.
+For a detail run, substitute `queue-details` and read existing festival edits.
 Use `read` for API pages, `stage` then `send` for writes, and `end` in cleanup.
+Detail runs may stage `/api/festival-edits` for the selected festivals only.
 Store proposal JSON outside the repository. Resolve any pending journal entry
 with its original key before staging another request. Do not call the vault's
 internal read command or put access tokens into shell commands. Do not release

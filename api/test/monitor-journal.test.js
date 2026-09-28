@@ -54,6 +54,7 @@ test("only approved read routes can receive credentials", () => {
   expect(monitorModule.permittedRead("/api/v1/festivals/77/seasons?limit=100&offset=0")).toBe(true);
   expect(monitorModule.permittedRead("/api/v1/festivals/86/seasons?limit=100&offset=0")).toBe(true);
   expect(monitorModule.permittedRead("/api/v1/monitoring/state?festivalId=1")).toBe(true);
+  expect(monitorModule.permittedRead("/api/festival-edits?festivalId=1&limit=100&offset=0")).toBe(true);
 });
 
 test.skipIf(process.platform !== "win32")("Windows vault encrypts and round-trips a fake session without plaintext on disk", () => {

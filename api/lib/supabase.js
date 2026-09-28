@@ -180,7 +180,7 @@ function buildSupabaseFestivalCreateSubmissionsListUrl(env, status, limit = 50) 
   return url.toString();
 }
 
-function buildSupabaseFestivalEditSubmissionsByUserUrl(env, userId, status, limit = 50) {
+function buildSupabaseFestivalEditSubmissionsByUserUrl(env, userId, status, limit = 50, festivalId = null, offset = 0) {
   const url = buildSupabaseTableUrl(env, "festival_edit_submissions");
   url.searchParams.set(
     "select",
@@ -190,8 +190,10 @@ function buildSupabaseFestivalEditSubmissionsByUserUrl(env, userId, status, limi
   if (status) {
     url.searchParams.set("status", `eq.${status}`);
   }
+  if (festivalId != null) url.searchParams.set("festival_id", `eq.${festivalId}`);
   url.searchParams.set("order", "created_at.desc");
   url.searchParams.set("limit", String(limit));
+  url.searchParams.set("offset", String(offset));
   return url.toString();
 }
 

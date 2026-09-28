@@ -22,6 +22,9 @@ Run these files in order:
 18. `20260926_018_festival_schedule_review.sql`
 19. `20260926_019_festival_schedule_feed.sql`
 20. `20260926_020_distinct_tbd_seasons.sql`
+21. `20260926_021_festival_monitoring.sql`
+22. `20260927_022_schedule_icons.sql`
+23. `20260928_023_detail_monitoring_scope.sql`
 
 Migrations 017–020 are transactional, **one-time** migrations; do not re-run them
 after success. They were applied to production through Supabase MCP on
@@ -30,5 +33,8 @@ history at inspection time even though their objects existed. Do not blindly
 run the entire directory or `supabase db push` against production: reconcile
 that baseline/history first. Preserve applied migration files; use a new file
 for subsequent changes.
+
+Migration 023 separates listing-detail checks from schedule checks and must be
+applied before deploying the Worker routes that query monitoring `scope`.
 
 See [the schedule contract and recovery procedure](../../contracts/festival-schedules.md).

@@ -28,6 +28,11 @@ Requirements:
 - Supabase access token in `Authorization: Bearer <access_token>`
 - request bodies use JSON
 
+Festival edit POST accepts optional `Idempotency-Key: <UUID>`. A retry with the
+same key and body returns the same submission; a changed body returns 409. The
+bot requires this key. GET accepts optional `festivalId`, `status`, `limit` (up
+to 100), and `offset` to inspect its own review history.
+
 Festival check-ins are server-validated against the published festival feed,
 festival dates, festival coordinates, and the configured geofence. The API stores
 only the user, festival, attendance year, server check-in time, distance, and

@@ -15,6 +15,12 @@ checks, fingerprints and prior submissions before researching. There is no
 automatic wake-up in manual mode. Repeated manual runs advance through the
 initial never-checked backlog. One chat request researches only one batch.
 
+For listing details, say: "Use $renfo-monitor to check the next due batch of
+festival listing details and submit evidence-backed edits for my review."
+This uses `queue-details` and `api/prompts/festival-details-monitor.md`;
+schedule and detail queues are independent. Review edit proposals in the
+existing Review Submissions screen. Asset changes are flagged, not uploaded.
+
 The original PC's Monday/Thursday automation remains paused. This PC has no
 local automation configuration. Keep only one computer running the monitor at
 a time. A schedule is optional and should be activated only on explicit request.
@@ -70,8 +76,10 @@ recovering the lock. Scheduling remains paused in manual mode.
 node api/scripts/renfo-monitor.js status
 node api/scripts/renfo-monitor.js begin
 node api/scripts/renfo-monitor.js queue RUN_ID
+node api/scripts/renfo-monitor.js queue-details RUN_ID
 node api/scripts/renfo-monitor.js read RUN_ID '/api/v1/festivals/1/seasons?limit=100&offset=0'
 node api/scripts/renfo-monitor.js stage RUN_ID '/api/v1/schedule-submissions' C:\path-outside-repo\proposal.json
+node api/scripts/renfo-monitor.js stage RUN_ID '/api/festival-edits' C:\path-outside-repo\edit.json
 node api/scripts/renfo-monitor.js send RUN_ID REQUEST_KEY
 node api/scripts/renfo-monitor.js end RUN_ID
 ```
@@ -86,7 +94,7 @@ validators and writes the exact JSON plus a UUID to disk before any HTTP write.
 `send` returns the completed submission/check, reuses the saved UUID after an
 uncertain outcome, and never resends completed or blocked requests. Persist a
 monitoring check separately after a proposal succeeds, using its returned ID.
-Only proposal/check POST routes and public/own read routes are allowed; the
+Only schedule proposal, festival edit and check POST routes and public/own read routes are allowed; the
 write targets must belong to that run's selected live-catalog batch. No admin
 route is supported. Existing pending journal requests can still be retried with
 their original keys before staging new work.
@@ -116,6 +124,16 @@ encryption, atomic token replacement, and email-link identity checks. A live
 bot session and manual pilot succeeded on 2026-09-28 UTC; see the
 [pilot handoff](schedule-rollout-status.md#manual-pilot-and-work-pc-handoff--2026-09-28-utc).
 Both pilot proposals were approved on 2026-09-28 UTC. Scheduling remains inactive.
+
+## Listing-detail rollout, 2026-09-28
+
+Migration 023 was applied to the Renfo Supabase project through its SQL Editor.
+It creates an independent `details` monitoring scope without changing existing
+schedule check records. The matching Worker was validated locally. This PC's
+Wrangler login belongs to a Cloudflare account without Renfo's configured KV
+namespace, so direct deployment failed; use the existing `main` Workers Build
+and verify the live endpoints before running `queue-details`. Do not create a
+replacement KV namespace or alter production bindings to bypass that mismatch.
 
 References: [Codex scheduling](https://learn.chatgpt.com/docs/automations),
 [subscription usage](https://learn.chatgpt.com/docs/pricing),

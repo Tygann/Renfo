@@ -54,12 +54,12 @@ function permittedRead(endpoint) {
   if (url.origin !== ORIGIN || !endpoint.startsWith("/api/") || url.hash || url.username || url.password) return false;
   return url.pathname === "/api/festivals" || /^\/api\/v1\/festivals\/[1-9]\d*\/seasons$/.test(url.pathname) ||
     /^\/api\/v1\/seasons\/[0-9a-f-]{36}(\/dates)?$/i.test(url.pathname) ||
-    ["/api/v1/schedule-submissions", "/api/v1/monitoring/state", "/api/v1/monitoring/checks"].includes(url.pathname);
+    ["/api/festival-edits", "/api/v1/schedule-submissions", "/api/v1/monitoring/state", "/api/v1/monitoring/checks"].includes(url.pathname);
 }
 async function main() {
   const [command, run, argument, file] = process.argv.slice(2);
   if (!command || command === "--help") return {
-    usage: "node api/scripts/renfo-monitor.js status | begin | queue RUN | read RUN PATH | stage RUN PATH FILE | send RUN KEY | end RUN",
+    usage: "node api/scripts/renfo-monitor.js status | begin | queue RUN | queue-details RUN | read RUN PATH | stage RUN PATH FILE | send RUN KEY | end RUN",
     environment: "Windows LOCALAPPDATA (normally set by Windows); no token environment variables or paid API keys.",
     effects: "status reads local state; begin verifies/refreshes bot auth and locks the run; queue saves up to ten due festivals from the live catalog; read performs HTTP GET; stage validates and journals locally without submitting; send POSTs a saved request; end releases the run lock.",
     setup: "Interactive only: powershell -NoProfile -File api/scripts/monitor-vault.ps1 -Action connect-email (no password needed), or -Action connect with a known bot password. See docs/operations/local-festival-monitor.md. Never invoke the internal vault read action directly.",
@@ -84,42 +84,58 @@ async function main() {
       return result.body;
     }
   }
-  const queueFile = path.join(journal.directory, `queue-${run}.json`);
-  if (command === "queue") {
+  const detailMode = command === "queue-details";
+  const queueFile = path.join(journal.directory, `${detailMode ? "queue-details" : "queue"}-${run}.json`);
+  if (command === "queue" || detailMode) {
     if (fs.existsSync(queueFile)) return JSON.parse(fs.readFileSync(queueFile, "utf8"));
     const festivals = await readEndpoint("/api/festivals");
     const states = [];
     let offset = 0;
     while (true) {
-      const page = await readEndpoint(`/api/v1/monitoring/state?limit=100&offset=${offset}`);
+      const page = await readEndpoint(`/api/v1/monitoring/state?scope=${detailMode ? "details" : "schedule"}&limit=100&offset=${offset}`);
       if (!Array.isArray(page.items)) throw new Error("Invalid monitoring state response.");
+      if (detailMode && page.items.some(item => item.scope !== "details")) throw new Error("Detail monitoring API is not deployed; stop before selecting a batch.");
       states.push(...page.items);
       if (page.nextOffset == null) break;
       if (!Number.isSafeInteger(page.nextOffset) || page.nextOffset <= offset) throw new Error("Invalid monitoring state pagination.");
       offset = page.nextOffset;
     }
-    const selection = buildQueue(festivals, states);
+    const selection = { ...buildQueue(festivals, states), scope: detailMode ? "details" : "schedule" };
     const fd = fs.openSync(queueFile, "wx", 0o600);
     try { fs.writeFileSync(fd, JSON.stringify(selection, null, 2)); fs.fsyncSync(fd); }
     finally { fs.closeSync(fd); }
     return selection;
   }
   if (command === "stage") {
-    if (!["/api/v1/schedule-submissions", "/api/v1/monitoring/checks"].includes(argument)) throw new Error("Write endpoint not allowed.");
+    if (!["/api/festival-edits", "/api/v1/schedule-submissions", "/api/v1/monitoring/checks"].includes(argument)) throw new Error("Write endpoint not allowed.");
     const raw = fs.readFileSync(file, "utf8");
     if (Buffer.byteLength(raw) > 256 * 1024) throw new Error("Payload too large.");
     const body = JSON.parse(raw);
-    if (!festivalId(body.festivalId) || !fs.existsSync(queueFile) ||
-        !JSON.parse(fs.readFileSync(queueFile, "utf8")).selected.some(item => item.id === body.festivalId)) {
+    const scope = argument === "/api/festival-edits" ? "details" : argument === "/api/v1/monitoring/checks" ? body.scope ?? "schedule" : "schedule";
+    if (!["schedule", "details"].includes(scope)) throw new Error("Invalid monitoring scope.");
+    const selectedFile = path.join(journal.directory, `${scope === "details" ? "queue-details" : "queue"}-${run}.json`);
+    if (!festivalId(body.festivalId) || !fs.existsSync(selectedFile) ||
+        !JSON.parse(fs.readFileSync(selectedFile, "utf8")).selected.some(item => item.id === body.festivalId)) {
       throw new Error("Festival was not selected for this run. Use queue first.");
     }
-    const validation = argument.endsWith("schedule-submissions") ? await import("../lib/festival-schedules.js") : await import("../lib/festival-monitoring.js");
-    if (validation.normalizeScheduleProposal) validation.normalizeScheduleProposal(body);
-    else validation.normalizeMonitoringCheck(body);
+    if (argument === "/api/festival-edits") {
+      if (Object.keys(body).some(key => !["festivalId", "proposedChanges", "submissionNotes"].includes(key))) throw new Error("Invalid festival edit fields.");
+      const { sanitizeProposedChanges } = await import("../lib/festival-submissions.js");
+      const { error } = sanitizeProposedChanges(body.proposedChanges);
+      if (error) throw new Error(error);
+      if (Object.keys(body.proposedChanges).some(key => ["dateBegin", "dateEnd", "timeBegin", "timeEnd"].includes(key))) throw new Error("Use schedule submissions for dates and hours.");
+      if (typeof body.submissionNotes !== "string" || !body.submissionNotes.trim() || body.submissionNotes.length > 2000 || !/https?:\/\//.test(body.submissionNotes)) throw new Error("Evidence URLs are required in submission notes.");
+    } else if (argument === "/api/v1/schedule-submissions") {
+      const { normalizeScheduleProposal } = await import("../lib/festival-schedules.js");
+      normalizeScheduleProposal(body);
+    } else {
+      const { normalizeMonitoringCheck } = await import("../lib/festival-monitoring.js");
+      normalizeMonitoringCheck(body);
+    }
     return journal.stage(run, argument, body);
   }
   if (command === "send") return journal.send(run, argument, async (endpoint, body, key) => {
-    if (!["/api/v1/schedule-submissions", "/api/v1/monitoring/checks"].includes(endpoint) || !festivalId(body.festivalId)) throw new Error("Journal target not allowed.");
+    if (!["/api/festival-edits", "/api/v1/schedule-submissions", "/api/v1/monitoring/checks"].includes(endpoint) || !festivalId(body.festivalId)) throw new Error("Journal target not allowed.");
     for (let attempt = 0; attempt < 2; attempt++) {
       const token = await accessToken(attempt > 0);
       const response = await json(ORIGIN + endpoint, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", "Idempotency-Key": key }, body: JSON.stringify(body) });
@@ -127,7 +143,7 @@ async function main() {
     }
   });
   if (command === "read") return readEndpoint(argument);
-  throw new Error("Use status, begin, queue RUN, read RUN PATH, stage RUN PATH FILE, send RUN KEY, or end RUN.");
+  throw new Error("Use status, begin, queue RUN, queue-details RUN, read RUN PATH, stage RUN PATH FILE, send RUN KEY, or end RUN.");
 }
 if (require.main === module) main().then(value => console.log(JSON.stringify(value, null, 2))).catch(error => {
   // Avoid dumping response objects, subprocess output, or stacks containing tokens.

@@ -17,11 +17,19 @@ to prioritize candidates. The on-demand local runner now uses the live catalog
 and saves a selected batch of at most ten due festivals per run. State by itself
 is not an automatic scheduler.
 
+Migration 023 adds `scope=schedule|details` to checks and state. Existing records
+remain `schedule`; GET defaults to `schedule` for backward compatibility. Use
+`scope=details` to read listing checks or run `queue-details`. Detail checks use
+`editSubmissionId` instead of `submissionId`; a submitted check must reference
+an edit owned by the bot for that same festival. The two scopes have independent
+next-check times, so a schedule pass cannot mark listing details complete.
+
 POST requires `Idempotency-Key: <UUID>` and accepts:
 
 ```json
 {
   "festivalId": 1,
+  "scope": "schedule",
   "outcome": "unchanged",
   "announcementFingerprint": "sha256-of-normalized-announcement",
   "sourceUrls": ["https://www.texrenfest.com/"],
@@ -31,9 +39,14 @@ POST requires `Idempotency-Key: <UUID>` and accepts:
 }
 ```
 
+For a detail submission, use `"scope":"details"`, set `submissionId:null`,
+and set `editSubmissionId` to the returned festival edit UUID. For an unchanged
+detail check both IDs are null. Older schedule clients may omit `scope` and
+`editSubmissionId`.
+
 Outcomes: `unchanged`, `submitted`, `needs_review`, `unavailable`, `error`.
-`submitted` requires an existing schedule submission belonging to this user and
-festival. Fingerprint is nullable, at most 200 characters. Notes are nullable,
+`submitted` requires an existing submission of the matching scope belonging to
+this user and festival. Fingerprint is nullable, at most 200 characters. Notes are nullable,
 at most 2,000 characters. Up to 20 HTTP(S) source URLs, each at most 2,000 chars.
 The server stamps `checked_at`; new checks must schedule the next check between
 one hour and 180 days from server time. Identical retries return the original

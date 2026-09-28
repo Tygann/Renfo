@@ -106,9 +106,11 @@ export async function fetchUserFestivalEditSubmissions(
   userId,
   status = "",
   limit = 50,
+  festivalId = null,
+  offset = 0,
 ) {
   const submissions = await fetchSupabaseJson(
-    buildSupabaseFestivalEditSubmissionsByUserUrl(env, userId, status, limit),
+    buildSupabaseFestivalEditSubmissionsByUserUrl(env, userId, status, limit, festivalId, offset),
     {
       headers: buildSupabaseUserAuthHeaders(getSupabasePublicApiKey(env), accessToken),
     },

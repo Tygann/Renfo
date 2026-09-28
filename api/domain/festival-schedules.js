@@ -64,10 +64,11 @@ export async function scheduleRpc(env, name, args) {
   return send(buildSupabaseRpcUrl(env, name), { method: "POST", headers, body: JSON.stringify(args) });
 }
 
-export async function listMonitoring(env, token, { userId, history, festivalId, offset, limit }) {
+export async function listMonitoring(env, token, { userId, history, festivalId, scope, offset, limit }) {
   const params = { select: "*", actor_id: `eq.${userId}`, offset, limit: limit + 1,
     order: history ? "checked_at.desc,id" : "next_check_at,festival_id" };
   if (festivalId) params.festival_id = `eq.${festivalId}`;
+  params.scope = `eq.${scope}`;
   const items = await table(env, history ? "festival_monitoring_checks" : "festival_monitoring_state", params, token);
   return { items: items.slice(0, limit), nextOffset: items.length > limit ? offset + limit : null };
 }
