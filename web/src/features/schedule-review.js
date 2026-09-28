@@ -65,19 +65,80 @@ function openingMarkup(row) {
 
 function evidenceMarkup(item) {
   let href = null;
+  let linkLabel = "Source link";
   try {
     const url = new URL(item.url);
-    if (["https:", "http:"].includes(url.protocol)) href = url.href;
+    if (["https:", "http:"].includes(url.protocol)) {
+      href = url.href;
+      const year = url.pathname.match(/(?:^|\D)(20\d{2})(?:\D|$)/)?.[1];
+      linkLabel = /timezone|coordinate/i.test(url.pathname)
+        ? "Timezone lookup"
+        : item.sourceType === "ticketing"
+          ? `${year ? `${year} ` : ""}Ticket page`
+          : item.sourceType === "festival_website"
+            ? "Festival announcement"
+            : item.sourceType === "official_social"
+              ? "Official social post"
+              : item.sourceType === "organizer"
+                ? "Organizer source"
+                : "Supporting source";
+    }
   } catch (_) {}
   const label = readable(item.sourceType || "Source");
   return `<div class="scheduleReviewEvidenceItem">
     <p class="scheduleReviewEvidenceType">${escapeHtml(label)}${item.publishedAt ? ` · ${escapeHtml(item.publishedAt)}` : ""}</p>
-    ${href ? `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(new URL(href).hostname)}</a>` : "<span>Source URL unavailable</span>"}
+    ${href ? `<a href="${escapeHtml(href)}" title="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(linkLabel)}</a><span class="scheduleReviewEvidenceHost">${escapeHtml(new URL(href).hostname)}</span>` : "<span>Source URL unavailable</span>"}
     <p class="scheduleReviewEvidenceExcerpt">${escapeHtml(item.excerpt || "No excerpt provided")}</p>
   </div>`;
 }
 
-export function renderScheduleProposal(submission, { comparison = false } = {}) {
+function changeSummaryMarkup(proposal, current, currentDates) {
+  const season = proposal.season || {};
+  const previous = current ? seasonToForm(current) : null;
+  const changes = [];
+  if (previous) {
+    for (const [key, label, format] of [
+      ["startDate", "First date", dateLabel],
+      ["endDate", "Last date", dateLabel],
+      ["timezone", "Timezone", (value) => value || "Not set"],
+      ["scheduleCompleteness", "Opening coverage", readable],
+      ["dateStatus", "Date status", readable],
+      ["eventStatus", "Event status", readable],
+      ["ticketUrl", "Tickets", (value) => value || "Not set"],
+    ]) {
+      if ((season[key] ?? null) === (previous[key] ?? null)) continue;
+      changes.push(
+        `<li><span>${escapeHtml(label)}</span><span><s>${escapeHtml(String(format(previous[key])))}</s><strong>${escapeHtml(String(format(season[key])))}</strong></span></li>`,
+      );
+    }
+  } else if (proposal.seasonId) {
+    changes.push(
+      "<li><span>Season</span><strong>Published season unavailable</strong></li>",
+    );
+  } else {
+    changes.push(
+      `<li><span>Season</span><strong>New ${escapeHtml(season.label || "season")}</strong></li>`,
+    );
+  }
+  const proposedDates = proposal.dates || [];
+  const added = proposedDates.filter((row) => !row.id).length;
+  if (added)
+    changes.push(`<li><span>Opening days</span><strong>${added} added</strong></li>`);
+  const updated = proposedDates.length - added;
+  if (updated && currentDates?.length) {
+    changes.push(
+      `<li><span>Opening days</span><strong>${updated} retained or updated</strong></li>`,
+    );
+  }
+  return changes.length
+    ? `<ul class="scheduleReviewChangeList">${changes.join("")}</ul>`
+    : '<p class="scheduleReviewEmpty">No visible schedule changes found.</p>';
+}
+
+export function renderScheduleProposal(
+  submission,
+  { comparison = false, festivalName = null } = {},
+) {
   const { proposal } = submission;
   const season = proposal.season || {};
   const dates = proposal.dates || [];
@@ -91,7 +152,7 @@ export function renderScheduleProposal(submission, { comparison = false } = {}) 
     ),
     detailRow("Tickets", season.ticketUrl),
   ].join("");
-  return `${comparison ? "" : `<div class="reviewCardHeader reviewCardHeader--queue submissionCardHeader"><div class="submissionCardIntro"><p class="reviewCardTitle">Festival #${escapeHtml(String(submission.festival_id))}</p><p class="reviewCardMeta">${proposal.seasonId ? "Schedule update" : "New season"} · version ${escapeHtml(String(proposal.expectedVersion))}</p></div><p class="reviewCardTimestamp">${escapeHtml(formatReviewTimestamp(submission.createdAt))}</p></div>`}
+  return `${comparison ? "" : `<div class="reviewCardHeader reviewCardHeader--queue submissionCardHeader"><div class="submissionCardIntro"><p class="reviewCardTitle">${escapeHtml(festivalName || `Festival #${submission.festival_id}`)}</p><p class="reviewCardMeta">${festivalName ? `Festival #${escapeHtml(String(submission.festival_id))} · ` : ""}${proposal.seasonId ? "Schedule update" : "New season"} · version ${escapeHtml(String(proposal.expectedVersion))}</p></div><p class="reviewCardTimestamp">${escapeHtml(formatReviewTimestamp(submission.createdAt))}</p></div>`}
     <section class="submissionCardSection"><p class="panelSectionTitle detailEditSectionTitle">${comparison ? "Published season" : "Proposed season"}</p>
       <div class="panelSurface detailCard scheduleReviewSeason"><strong>${escapeHtml(season.label || (season.year ? String(season.year) : "Season"))}</strong><span>${escapeHtml(dateRange(season.startDate, season.endDate))}</span>${seasonRows ? `<div class="scheduleReviewSeasonRows">${seasonRows}</div>` : ""}</div></section>
     <section class="submissionCardSection"><p class="panelSectionTitle detailEditSectionTitle">Opening days (${dates.length})</p>
@@ -103,11 +164,16 @@ export function renderScheduleCard(
   submission,
   container,
   canReview,
-  { isBusy, setBusy, setStatus, getAccessToken, reload, toast },
+  { festivalName, isBusy, setBusy, setStatus, getAccessToken, reload, toast },
 ) {
   const card = document.createElement("section");
   card.className = "reviewCard submissionCard glassOutline scheduleReview";
-  card.innerHTML = renderScheduleProposal(submission);
+  card.innerHTML = renderScheduleProposal(submission, { festivalName });
+  const changes = document.createElement("section");
+  changes.className = "submissionCardSection";
+  changes.innerHTML =
+    '<p class="panelSectionTitle detailEditSectionTitle">What changes</p><div class="panelSurface detailCard scheduleReviewChanges">Loading published schedule…</div>';
+  card.querySelector(".submissionCardSection").before(changes);
   const comparison = document.createElement("details");
   comparison.className = "scheduleReviewComparison";
   comparison.innerHTML =
@@ -120,6 +186,11 @@ export function renderScheduleCard(
         (row) => row.id === submission.proposal.seasonId,
       );
       const dates = current ? (await readSeasonDates(current.id)).items : [];
+      changes.querySelector(".scheduleReviewChanges").innerHTML = changeSummaryMarkup(
+        submission.proposal,
+        current,
+        dates,
+      );
       const content = comparison.querySelector(".scheduleReviewComparisonBody");
       if (current) {
         content.innerHTML = renderScheduleProposal(
@@ -150,6 +221,8 @@ export function renderScheduleCard(
       }
     })
     .catch(() => {
+      changes.querySelector(".scheduleReviewChanges").textContent =
+        "Changes unavailable until the published schedule loads.";
       comparison.querySelector(".scheduleReviewComparisonBody").textContent =
         "Could not load the current schedule. Refresh before approving.";
     });
@@ -160,7 +233,16 @@ export function renderScheduleCard(
     if (!note) continue;
     const section = document.createElement("section");
     section.className = "submissionCardSection";
-    section.innerHTML = `<p class="panelSectionTitle detailEditSectionTitle">${title}</p><div class="panelSurface detailCard sectionContent"><p class="sectionContentText">${escapeHtml(note)}</p></div>`;
+    const normalized = String(note).trim();
+    if (title === "Submission notes" && normalized.length > 180) {
+      const preview = normalized
+        .slice(0, 140)
+        .replace(/\s+\S*$/, "")
+        .trimEnd();
+      section.innerHTML = `<details class="scheduleReviewNotes"><summary>${title}</summary><p class="scheduleReviewNotesPreview">${escapeHtml(preview)}…</p><div class="panelSurface detailCard sectionContent"><p class="sectionContentText">${escapeHtml(normalized)}</p></div></details>`;
+    } else {
+      section.innerHTML = `<p class="panelSectionTitle detailEditSectionTitle">${title}</p><div class="panelSurface detailCard sectionContent"><p class="sectionContentText">${escapeHtml(normalized)}</p></div>`;
+    }
     comparison.before(section);
   }
   const footer = document.createElement("div");

@@ -69,6 +69,10 @@ test("loads the published comparison and approves with review notes", async ({
       .locator("details")
       .filter({ hasText: "Compare with current published schedule" }),
   ).toContainText("Oct 3, 2027");
+  await expect(page.locator(".reviewCardTitle")).toHaveText("Test Renaissance Faire");
+  await expect(page.locator(".scheduleReviewChanges")).toContainText("Last date");
+  await expect(page.locator(".scheduleReviewChanges")).toContainText("Oct 3, 2027");
+  await expect(page.locator(".scheduleReviewChanges")).toContainText("Oct 4, 2027");
   await page.getByLabel("Schedule review notes").fill("Verified official dates.");
   await page.getByRole("button", { name: "Approve schedule" }).click();
   await expect(page.getByRole("status")).toHaveText("Schedule approved.");
@@ -99,6 +103,9 @@ test("summarizes opening days and evidence without empty form fields", async ({
       excerpt: "Six documented opening days.",
     },
   ];
+  denseSubmission.submissionNotes = "Historical context and source limitations. ".repeat(
+    8,
+  );
   await page.route("**/fixture-submission", (r) => r.fulfill({ json: denseSubmission }));
   await page.route("**/api/v1/festivals/1/seasons?*", (r) =>
     r.fulfill({ json: { items: [season], scheduleVersion: 4, nextOffset: null } }),
@@ -113,6 +120,14 @@ test("summarizes opening days and evidence without empty form fields", async ({
   );
   await expect(page.locator(".scheduleReviewEvidenceItem")).toContainText(
     "Six documented opening days.",
+  );
+  await expect(page.locator(".scheduleReviewEvidenceItem a")).toHaveText(
+    "2024 Ticket page",
+  );
+  await expect(page.locator(".scheduleReviewNotes")).not.toHaveAttribute("open");
+  await page.locator(".scheduleReviewNotes summary").click();
+  await expect(page.locator(".scheduleReviewNotes .sectionContentText")).toContainText(
+    "source limitations",
   );
   await expect(page.locator(".scheduleReview")).toContainText("Submitted by Renfo Bot");
   await expect(page.locator(".scheduleReview")).not.toContainText("Unknown");

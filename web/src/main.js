@@ -2101,6 +2101,7 @@ function bindSubmissionAssetRows(container, submission) {
 
 function renderScheduleCard(submission, container, canReview) {
   return renderScheduleReviewCard(submission, container, canReview, {
+    festivalName: loadedFestivalsById.get(String(submission.festival_id))?.name,
     isBusy: () => reviewBusy,
     setBusy: setReviewBusy,
     setStatus: setReviewStatus,

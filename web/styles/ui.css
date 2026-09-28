@@ -2106,8 +2106,42 @@ body.list-collapsed #detailPanel {
 }
 .scheduleReviewSeason,
 .scheduleReviewOpenings,
-.scheduleReviewEvidence {
+.scheduleReviewEvidence,
+.scheduleReviewChanges {
   background: color-mix(in srgb, var(--row-hover) 72%, transparent);
+}
+.scheduleReviewChanges {
+  padding: 12px 16px;
+}
+.scheduleReviewChangeList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.scheduleReviewChangeList li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px 14px;
+  flex-wrap: wrap;
+  padding: 7px 0;
+  font-size: 14px;
+}
+.scheduleReviewChangeList li + li {
+  border-top: 1px solid color-mix(in srgb, var(--row-sep) 88%, transparent);
+}
+.scheduleReviewChangeList li > span:first-child,
+.scheduleReviewChangeList s {
+  color: var(--subtext);
+}
+.scheduleReviewChangeList li > span:last-child {
+  display: inline-flex;
+  gap: 8px;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+.scheduleReviewChangeList strong {
+  font-weight: 600;
 }
 .scheduleReviewSeason {
   display: flex;
@@ -2160,6 +2194,12 @@ body.list-collapsed #detailPanel {
 .scheduleReviewEvidenceItem a {
   color: var(--link-color, #4ba9ff);
 }
+.scheduleReviewEvidenceHost {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--subtext);
+}
 .scheduleReviewEvidenceExcerpt {
   margin: 8px 0 0;
   line-height: 1.45;
@@ -2176,6 +2216,27 @@ body.list-collapsed #detailPanel {
 }
 .scheduleReviewComparison summary {
   cursor: pointer;
+}
+.scheduleReviewNotes {
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--row-hover) 72%, transparent);
+}
+.scheduleReviewNotes summary {
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 13px;
+}
+.scheduleReviewNotesPreview {
+  margin: 8px 0 0;
+  color: var(--subtext);
+  line-height: 1.45;
+}
+.scheduleReviewNotes[open] .scheduleReviewNotesPreview {
+  display: none;
+}
+.scheduleReviewNotes .sectionContent {
+  margin-top: 10px;
 }
 .scheduleReviewComparisonBody {
   padding-top: 10px;
