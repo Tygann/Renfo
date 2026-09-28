@@ -129,10 +129,15 @@ Both pilot proposals were approved on 2026-09-28 UTC. Scheduling remains inactiv
 
 Migration 023 was applied to the Renfo Supabase project through its SQL Editor.
 It creates an independent `details` monitoring scope without changing existing
-schedule check records. The matching Worker was validated locally. This PC's
-Wrangler login belongs to a Cloudflare account without Renfo's configured KV
-namespace, so direct deployment failed; use the existing `main` Workers Build
-and verify the live endpoints before running `queue-details`. Do not create a
+schedule check records. Cloudflare Workers Builds deployed the matching Worker
+from `main` on 2026-09-28 after `api/.node-version` pinned the build to Node 22.
+The live `scope=details` state read returned its own empty queue, and a manual
+detail pilot submitted Maryland Renaissance Festival edit
+`15cf298e-6479-4efc-97ea-b140cc878125` for human review. Its submitted
+detail check is saved with the next check on 2026-10-12 UTC. No listing edit was
+published. The run ended with no active lock or pending journal requests.
+This PC's Wrangler login belongs to a different Cloudflare account, so future
+deployments should use the existing `main` Workers Build. Do not create a
 replacement KV namespace or alter production bindings to bypass that mismatch.
 
 References: [Codex scheduling](https://learn.chatgpt.com/docs/automations),
