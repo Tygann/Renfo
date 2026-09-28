@@ -163,7 +163,13 @@ test("shows approved historical opening days as a labeled past season", async ({
   await page.goto(harness);
   await page.getByRole("button", { name: "First festival" }).click();
   await expect(page.locator("#schedule")).toContainText("Past season");
+  await expect(page.locator(".publicScheduleContext")).toContainText("2024 opening days");
   await expect(page.locator(".publicScheduleGroup")).toHaveCount(2);
+  await expect(page.locator(".publicScheduleGroupTitle")).toHaveText([
+    "Saturday",
+    "Saturday",
+  ]);
+  await expect(page.locator("#schedule")).not.toContainText("general admission");
   await expect(page.locator("#schedule")).toContainText("Oct 12, 2024");
 });
 

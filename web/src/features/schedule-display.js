@@ -47,6 +47,16 @@ export function hoursLabel(open, close) {
   return `${start ? `Opens ${start}` : "Opening time not announced"} · ${end ? `Closes ${end}` : "Closing time not announced"}`;
 }
 
+function openingTitle(row) {
+  if (row.theme) return row.theme;
+  if (row.event_type !== "general_admission") return row.event_type.replaceAll("_", " ");
+  if (row.start_date !== row.end_date) return "Opening days";
+  const date = new Date(`${row.start_date}T12:00:00Z`);
+  return Number.isNaN(date.getTime())
+    ? "Opening day"
+    : new Intl.DateTimeFormat("en-US", { weekday: "long", timeZone: "UTC" }).format(date);
+}
+
 function element(tag, text, className) {
   const node = document.createElement(tag);
   if (text != null) node.textContent = text;
@@ -209,14 +219,14 @@ export function createScheduleDisplay(
         month: "2-digit",
         day: "2-digit",
       }).format(new Date());
-      if (season.end_date < seasonToday)
-        card.append(
-          element(
-            "p",
-            `${season.label || "Past"} opening days · Past season`,
-            "publicScheduleNote",
-          ),
+      if (season.end_date < seasonToday) {
+        const context = element("div", null, "publicScheduleContext");
+        context.append(
+          element("span", `${season.label || "Past"} opening days`, "panelSectionTitle"),
+          element("span", "Past season", "publicScheduleContextStatus"),
         );
+        card.append(context);
+      }
       if (season.schedule_completeness !== "complete")
         card.append(
           element("p", "More opening days may be announced.", "publicScheduleNote"),
@@ -232,13 +242,7 @@ export function createScheduleDisplay(
         const iconSlot = element("span", null, "panelRowIcon sectionRowIcon");
         iconSlot.append(icon);
         item.append(iconSlot);
-        item.append(
-          element(
-            "span",
-            first.theme || first.event_type.replaceAll("_", " "),
-            "publicScheduleGroupTitle",
-          ),
-        );
+        item.append(element("span", openingTitle(first), "publicScheduleGroupTitle"));
         item.append(
           element(
             "span",

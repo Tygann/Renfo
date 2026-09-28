@@ -2509,6 +2509,21 @@ body.list-collapsed #detailPanel {
 #detailInfoCard .publicSchedule {
   padding: 0;
 }
+.publicScheduleContext {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 16px 6px;
+}
+.publicScheduleContext .panelSectionTitle {
+  padding: 0;
+}
+.publicScheduleContextStatus {
+  color: var(--subtext);
+  font-size: 12px;
+  white-space: nowrap;
+}
 #detailInfoCard .detailScheduleSection {
   border-top: 1px solid var(--row-sep);
 }
@@ -2517,7 +2532,7 @@ body.list-collapsed #detailPanel {
   grid-template-columns: var(--panel-nav-row-icon-size, 24px) minmax(0, 1fr) auto;
   gap: var(--panel-nav-row-gap, 12px);
   align-items: center;
-  padding: var(--panel-nav-row-padding, 14px 16px);
+  padding: 11px 16px;
   border-top: 0;
 }
 .publicScheduleGroupTitle {
@@ -2531,6 +2546,10 @@ body.list-collapsed #detailPanel {
 .publicScheduleGroup > p,
 .publicScheduleGroup > a {
   grid-column: 2 / -1;
+}
+.publicScheduleGroup > p {
+  margin: 1px 0 0;
+  line-height: 1.35;
 }
 .publicScheduleIcon {
   display: block;
