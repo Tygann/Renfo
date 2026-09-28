@@ -96,6 +96,15 @@ Distinguish new season, changed existing season, already-known dates, historical
 dates, and unconfirmed speculation. A year in page navigation/copyright is not
 an event year. A multiweekend date range does not mean every intervening day opens.
 Do not invent hours, themes, holiday openings, ticket requirements or timezone.
+Apply each source claim only to the dates it covers. A weekend-hours statement
+does not establish hours for a separately announced Monday, holiday, preview,
+or special opening. Verify exceptions such as closures and shortened days against
+the newest authoritative notice. If a day is confirmed open but its hours are
+not, include that day with null opening/closing times and explain the gap in
+submissionNotes; do not copy adjacent days' hours or infer them from a season
+summary. Search for an applicable official hours source before leaving them
+unknown. If sources conflict without a clear superseding notice, record
+needs_review instead of selecting a convenient value.
 Do not bypass logins, CAPTCHAs or platform restrictions; unavailable social media
 is not evidence that no announcement exists.
 
@@ -178,7 +187,10 @@ Rules:
 - eventStatus/status: `scheduled`, `postponed`, `cancelled`.
 - scheduleCompleteness: `unknown` requires no openings; `partial` has only
   verified openings; `complete` requires every scheduled general-admission day,
-  matching the season bounds. Do not mark complete solely because bounds match.
+  matching the season bounds. Completeness describes the set of opening dates,
+  not whether every day's hours are known. Do not mark complete solely because
+  bounds match or a recurring weekend pattern seems likely; confirm the pattern,
+  its start/end dates, added holidays, and cancelled dates for that season.
 - One opening is one continuous session. Use two separate days for a weekend
   closed overnight; repeated theme strings are valid. Overnight sessions use the
   following closing date. Same-day known closing time must be after opening.
@@ -196,6 +208,13 @@ Rules:
   seasons in the same year are allowed; do not create a duplicate label/year.
 - Do not overwrite identity fields, assets, legacy dates, created timestamps,
   origin, needs_review, roles, review decisions or version fields directly.
+
+Before staging, check the exact proposed day set against the official calendar
+and any later closure notices. For each non-null time, identify the source claim
+that applies to that date, including exceptions. Check the proposed aggregate
+against current openings and pending/rejected proposals, and state unresolved
+gaps or conflicts plainly in submissionNotes. If the day set or identity is
+uncertain, record needs_review rather than proposing a complete schedule.
 
 Response HTTP 200 is a submitted proposal, NOT approval. Record its returned id.
 Before transmitting, persist exact payload and key durably. Retry uncertain
