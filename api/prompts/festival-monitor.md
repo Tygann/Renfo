@@ -83,6 +83,12 @@ announcements, including official Facebook, Instagram and X posts/events when
 accessible. Verify festival identity, venue, organizer, year and season; an
 organizer may run several different events. Third-party calendars can locate a
 lead but cannot alone justify a proposal. Search snippets are leads, not evidence.
+For a new or returning season, compare the announced venue with Renfo's saved
+address and check whether the organizer has announced a move or lost its old
+site. A site footer or old contact address alone does not resolve a relocation
+notice. If the venue is unresolved or conflicts with Renfo's map location,
+record needs_review with both source URLs and submit no schedule proposal.
+Location corrections require separate human review; never change location here.
 
 Read the announcement itself. Retain its direct URL, a short relevant excerpt,
 source type, publication timestamp only when actually available, and retrieval
@@ -195,10 +201,18 @@ Rules:
   closed overnight; repeated theme strings are valid. Overnight sessions use the
   following closing date. Same-day known closing time must be after opening.
 - eventType: `general_admission`, `after_hours`, `school_day`, `camping`, `special_event`.
+- The routine monitoring scope is general-admission opening days and season
+  dates/hours. Include a school day only when its date and access are explicitly
+  documented. Do not add separately ticketed after-hours, camping, or other
+  optional events during the routine sweep; mention them in notes if relevant.
+  Leave a distinct event pass for later human direction. Preserve any existing
+  such rows when updating a season aggregate.
 - admissionType: `free`, `included`, `separate_ticket`, `unknown`.
 - General-admission openings must fit season bounds. Special events can differ.
 - lastEntryTime is supported only for same-day openings with both hours known,
-  and must fall within those hours. minimumAge is null or integer 0–120.
+  and must fall within those hours. Include a last-entry time when the source
+  explicitly states it; otherwise leave it null. minimumAge is null or integer
+  0–120.
 - Maximum 400 openings, 20 evidence entries, 256 KiB request. At least one
   evidence entry is mandatory. Source type: `festival_website`, `official_social`,
   `organizer`, `ticketing`, `other`. Use HTTP(S) URLs only.

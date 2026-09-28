@@ -50,6 +50,11 @@ Before staging a proposal, apply the prompt's per-date evidence check: verify
 the full opening-day set and any closures, then verify that each non-null hour
 actually applies to that day. Weekend hours do not establish holiday hours.
 Confirmed days with unverified hours may use null times with an explanation.
+For new/returning seasons, resolve venue moves against Renfo's saved location;
+record needs_review and do not propose when the venue remains uncertain. Routine
+sweeps focus on general admission, with documented school days allowed; leave
+separately ticketed optional events for a distinct pass. Include explicitly
+published last-entry times when the schema allows them.
 
 Finish with considered/searched/skipped counts, proposal IDs, unchanged findings,
 review items and errors. Published changes must be zero. Notify only for new
