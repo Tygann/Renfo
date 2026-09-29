@@ -7,17 +7,51 @@
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
-    <div style="max-width: 700px; margin: 24px auto; padding: 16px">
-      <div id="reviewBulkActions" class="reviewBulkActions" hidden>
-        <label><input id="reviewSelectAll" type="checkbox" /> Select all pending</label>
-        <label><input id="reviewBotOnly" type="checkbox" /> Select bot submissions</label>
-        <button id="reviewApproveSelected" class="reviewApproveBtn" disabled>
+    <section
+      id="settingsReviewView"
+      class="settingsPage"
+      style="max-width: 700px; height: calc(100dvh - 32px); margin: 16px auto"
+    >
+      <header class="settingsPageHeader">
+        <p class="settingsPageTitle">Review Submissions</p>
+      </header>
+      <div class="settingsPageBody">
+        <div id="reviewBulkActions" class="reviewBulkActions">
+          <label class="reviewSourceLabel"
+            >Source
+            <select id="reviewSourceFilter" aria-label="Submission source">
+              <option value="everyone">Everyone</option>
+              <option value="bot">Renfo Bot</option>
+              <option value="community">Community</option>
+            </select>
+          </label>
+          <button id="reviewSelectMode" type="button" class="reviewModeBtn">
+            Select
+          </button>
+          <div id="reviewSelectionTools" class="reviewSelectionTools" hidden>
+            <label><input id="reviewSelectAll" type="checkbox" /> Select all</label>
+            <span id="reviewSelectedCount" role="status" aria-live="polite"
+              >0 selected</span
+            >
+            <button id="reviewCancelSelection" type="button" class="reviewModeBtn">
+              Cancel
+            </button>
+          </div>
+        </div>
+        <p id="status" role="status"></p>
+        <div id="queue"></div>
+      </div>
+      <div id="reviewApprovalBar" class="reviewApprovalBar" hidden>
+        <button
+          id="reviewApproveSelected"
+          type="button"
+          class="reviewApproveBtn"
+          disabled
+        >
           Approve selected (0)
         </button>
       </div>
-      <p id="status" role="status"></p>
-      <div id="queue"></div>
-    </div>
+    </section>
     <script type="module">
       import { createBulkReviewController } from "/src/features/bulk-review-ui.js";
       const submissions = await fetch("/fixture-submissions").then((r) => r.json());
@@ -25,7 +59,13 @@
       const controller = createBulkReviewController({
         $reviewBulkActions: document.querySelector("#reviewBulkActions"),
         $reviewSelectAll: document.querySelector("#reviewSelectAll"),
-        $reviewBotOnly: document.querySelector("#reviewBotOnly"),
+        $reviewSourceFilter: document.querySelector("#reviewSourceFilter"),
+        $reviewSelectMode: document.querySelector("#reviewSelectMode"),
+        $reviewSelectionTools: document.querySelector("#reviewSelectionTools"),
+        $reviewSelectedCount: document.querySelector("#reviewSelectedCount"),
+        $reviewCancelSelection: document.querySelector("#reviewCancelSelection"),
+        $reviewApprovalBar: document.querySelector("#reviewApprovalBar"),
+        $reviewList: document.querySelector("#queue"),
         $reviewApproveSelected: document.querySelector("#reviewApproveSelected"),
         isBusy: () => busy,
         setReviewBusy(value) {

@@ -4,7 +4,14 @@ import { approveReviewBatch } from "./submission-api.js";
 export function createBulkReviewController({
   $reviewBulkActions,
   $reviewSelectAll,
-  $reviewBotOnly,
+  $reviewSourceFilter,
+  $reviewSelectMode,
+  $reviewSelectionTools,
+  $reviewSelectedCount,
+  $reviewCancelSelection,
+  $reviewApprovalBar,
+  $reviewEmptyState,
+  $reviewList,
   $reviewApproveSelected,
   isBusy,
   setReviewBusy,
@@ -14,50 +21,80 @@ export function createBulkReviewController({
 }) {
   const reviewSelections = new Set();
   const reviewEntries = new Map();
-  let reviewQueue = [];
+  const reviewNoteDrafts = new Map();
+  let selectionMode = false;
+  function matchesSource(submission) {
+    const isBot = submission.submittedBy === BOT_USER_ID;
+    return (
+      $reviewSourceFilter.value === "everyone" ||
+      ($reviewSourceFilter.value === "bot" ? isBot : !isBot)
+    );
+  }
 
   function syncReviewSelection() {
-    const entries = [...reviewEntries.values()];
+    const all = [...reviewEntries.values()];
+    const entries = all.filter(
+      ({ submission }) => submission.status === "pending" && matchesSource(submission),
+    );
     const count = entries.filter(({ submission }) =>
       reviewSelections.has(reviewKey(submission)),
     ).length;
-    $reviewBulkActions.hidden = !reviewQueue.some((item) => item.status === "pending");
+    $reviewBulkActions.hidden = false;
+    $reviewList?.classList.toggle("is-selecting", selectionMode);
+    $reviewSelectMode.hidden = selectionMode;
+    $reviewSelectMode.disabled = isBusy() || entries.length === 0;
+    $reviewSelectionTools.hidden = !selectionMode;
+    $reviewApprovalBar.hidden = !selectionMode;
+    $reviewSelectedCount.textContent = `${count} selected`;
     $reviewSelectAll.checked = count > 0 && count === entries.length;
     $reviewSelectAll.indeterminate = count > 0 && count < entries.length;
     $reviewSelectAll.disabled = isBusy() || entries.length === 0;
-    const bots = entries.filter(
-      ({ submission }) => submission.submittedBy === BOT_USER_ID,
-    );
-    const selectedBots = bots.filter(({ submission }) =>
-      reviewSelections.has(reviewKey(submission)),
-    ).length;
-    $reviewBotOnly.checked =
-      bots.length > 0 && selectedBots === bots.length && count === selectedBots;
-    $reviewBotOnly.indeterminate = selectedBots > 0 && !$reviewBotOnly.checked;
-    $reviewBotOnly.disabled = isBusy() || bots.length === 0;
+    $reviewSourceFilter.disabled = isBusy();
+    $reviewCancelSelection.disabled = isBusy();
     $reviewApproveSelected.disabled = isBusy() || count === 0;
     $reviewApproveSelected.textContent = `Approve selected (${count})`;
-    for (const { submission, checkbox, card } of entries) {
+    for (const { submission, checkbox, card, label, header } of all) {
+      card.hidden = !matchesSource(submission);
+      card.classList.toggle("is-selecting", selectionMode);
+      if (!checkbox) continue;
+      label.hidden = !selectionMode;
+      header?.classList.toggle("reviewCardHeader--selectable", selectionMode);
       checkbox.checked = reviewSelections.has(reviewKey(submission));
       checkbox.disabled = isBusy();
       card.classList.toggle("is-selected", checkbox.checked);
     }
+    if ($reviewEmptyState && all.length) {
+      $reviewEmptyState.hidden = all.some(({ submission }) => matchesSource(submission));
+      $reviewEmptyState.textContent = "No submissions match this source filter.";
+    }
   }
 
   function registerReviewSelection(submission, card, ready = () => true) {
-    if (submission.status !== "pending") return;
+    const notes = card.querySelector("textarea");
+    if (notes && reviewNoteDrafts.has(reviewKey(submission))) {
+      notes.value = reviewNoteDrafts.get(reviewKey(submission));
+    }
+    const header = card.querySelector(".reviewCardHeader");
+    if (submission.status !== "pending") {
+      reviewEntries.set(reviewKey(submission), { submission, card });
+      return;
+    }
     const label = document.createElement("label");
     label.className = "reviewSelection";
     const checkbox = document.createElement("input");
     checkbox.type = "checkbox";
     checkbox.setAttribute("aria-label", "Select submission");
     label.append(checkbox);
-    const header = card.querySelector(".reviewCardHeader");
-    if (header) {
-      header.classList.add("reviewCardHeader--selectable");
-      header.prepend(label);
-    } else card.prepend(label);
-    reviewEntries.set(reviewKey(submission), { submission, checkbox, ready, card });
+    if (header) header.prepend(label);
+    else card.prepend(label);
+    reviewEntries.set(reviewKey(submission), {
+      submission,
+      checkbox,
+      ready,
+      card,
+      label,
+      header,
+    });
     checkbox.addEventListener("change", () => {
       const key = reviewKey(submission);
       if (checkbox.checked) reviewSelections.add(key);
@@ -66,28 +103,39 @@ export function createBulkReviewController({
     });
   }
 
-  $reviewSelectAll?.addEventListener("change", () => {
+  $reviewSelectMode.addEventListener("click", () => {
+    if (isBusy()) return;
+    selectionMode = true;
+    syncReviewSelection();
+    $reviewSelectAll.focus();
+  });
+  $reviewCancelSelection.addEventListener("click", () => {
+    if (isBusy()) return;
+    selectionMode = false;
+    reviewSelections.clear();
+    syncReviewSelection();
+    $reviewSelectMode.focus();
+  });
+  $reviewSelectAll.addEventListener("change", () => {
     for (const { submission } of reviewEntries.values()) {
+      if (submission.status !== "pending" || !matchesSource(submission)) continue;
       if ($reviewSelectAll.checked) reviewSelections.add(reviewKey(submission));
       else reviewSelections.delete(reviewKey(submission));
     }
     syncReviewSelection();
   });
-  $reviewBotOnly?.addEventListener("change", () => {
+  $reviewSourceFilter.addEventListener("change", () => {
     reviewSelections.clear();
-    if ($reviewBotOnly.checked) {
-      for (const { submission } of reviewEntries.values()) {
-        if (submission.submittedBy === BOT_USER_ID)
-          reviewSelections.add(reviewKey(submission));
-      }
-    }
     syncReviewSelection();
   });
 
   $reviewApproveSelected?.addEventListener("click", async () => {
-    if (isBusy()) return;
-    const entries = [...reviewEntries.values()].filter(({ submission }) =>
-      reviewSelections.has(reviewKey(submission)),
+    if (isBusy() || !selectionMode) return;
+    const entries = [...reviewEntries.values()].filter(
+      ({ submission }) =>
+        submission.status === "pending" &&
+        matchesSource(submission) &&
+        reviewSelections.has(reviewKey(submission)),
     );
     if (!entries.length) return;
     if (findOverlappingReviews(entries.map(({ submission }) => submission)).length) {
@@ -176,9 +224,13 @@ export function createBulkReviewController({
     sync: syncReviewSelection,
     register: registerReviewSelection,
     beginRender(submissions) {
-      reviewQueue = submissions;
+      for (const { submission, card } of reviewEntries.values()) {
+        const notes = card.querySelector("textarea");
+        if (notes) reviewNoteDrafts.set(reviewKey(submission), notes.value);
+      }
       reviewEntries.clear();
       reviewSelections.clear();
+      if ($reviewEmptyState) $reviewEmptyState.hidden = submissions.length > 0;
       return submissions;
     },
   };

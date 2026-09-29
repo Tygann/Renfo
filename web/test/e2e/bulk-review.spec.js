@@ -32,18 +32,23 @@ test("approves a frozen selection in batches, preserving notes and showing parti
     });
   });
   await setup(page);
+  await page.getByRole("button", { name: "Select", exact: true }).click();
   await page.getByLabel(`Review notes ${rows[1].id}`).fill("Checked organizer source");
-  await page.getByLabel("Select all pending").check();
-  await expect(page.getByRole("button")).toHaveText("Approve selected (7)");
+  await page.getByLabel("Select all", { exact: true }).check();
+  await expect(page.getByRole("button", { name: /Approve selected/ })).toHaveText(
+    "Approve selected (7)",
+  );
   page.once("dialog", (dialog) => dialog.accept());
-  await page.getByRole("button").click();
-  await expect(page.getByRole("status")).toHaveText("6 approved; 1 need attention.");
+  await page.getByRole("button", { name: /Approve selected/ }).click();
+  await expect(page.locator("#status")).toHaveText("6 approved; 1 need attention.");
   expect(writes.map((batch) => batch.length)).toEqual([5, 2]);
   expect(writes[0][1].reviewNotes).toBe("Checked organizer source");
   await expect(page.getByLabel(`Review notes ${rows[1].id}`)).toHaveValue(
     "Checked organizer source",
   );
-  await expect(page.getByRole("button")).toHaveText("Approve selected (1)");
+  await expect(page.getByRole("button", { name: /Approve selected/ })).toHaveText(
+    "Approve selected (1)",
+  );
   await expect(page.getByText("Schedule changed", { exact: true })).toBeVisible();
 });
 
@@ -54,30 +59,38 @@ test("canceling confirmation sends no approvals", async ({ page }) => {
     return r.fulfill({ json: {} });
   });
   await setup(page);
-  await page.getByLabel("Select all pending").check();
+  await page.getByRole("button", { name: "Select", exact: true }).click();
+  await page.getByLabel("Select all", { exact: true }).check();
   page.once("dialog", (dialog) => dialog.dismiss());
-  await page.getByRole("button").click();
+  await page.getByRole("button", { name: /Approve selected/ }).click();
   expect(writes).toBe(0);
-  await expect(page.getByRole("button")).toBeEnabled();
+  await expect(page.getByRole("button", { name: /Approve selected/ })).toBeEnabled();
 });
 
-test("selects only pending bot submissions without hiding cards or clearing notes", async ({
+test("filtering never selects, and Select all targets matching pending items", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await setup(page);
   await page.getByLabel(`Review notes ${rows[1].id}`).fill("Organizer verified");
-  await page.getByLabel("Select bot submissions").check();
-  await expect(page.getByRole("button")).toHaveText("Approve selected (6)");
-  await expect(page.locator(".reviewCard")).toHaveCount(7);
-  await expect(
-    page.locator(".reviewCard").first().getByRole("checkbox"),
-  ).not.toBeChecked();
+  await expect(page.getByLabel("Select submission").first()).toBeHidden();
+  await expect(page.locator("#reviewApprovalBar")).toBeHidden();
+  await page.getByLabel("Submission source").selectOption("bot");
+  await expect(page.locator(".reviewCard:visible")).toHaveCount(6);
+  await expect(page.locator("#reviewApprovalBar")).toBeHidden();
+  await page.getByRole("button", { name: "Select", exact: true }).click();
+  await expect(page.locator("#reviewSelectedCount")).toHaveText("0 selected");
+  await page.getByLabel("Select all", { exact: true }).check();
+  await expect(page.getByRole("button", { name: /Approve selected/ })).toHaveText(
+    "Approve selected (6)",
+  );
+  await page.getByLabel("Submission source").selectOption("community");
+  await expect(page.locator(".reviewCard:visible")).toHaveCount(1);
+  await expect(page.locator("#reviewSelectedCount")).toHaveText("0 selected");
+  await page.getByLabel("Submission source").selectOption("everyone");
   await expect(page.getByLabel(`Review notes ${rows[1].id}`)).toHaveValue(
     "Organizer verified",
   );
-  await page.getByLabel("Select bot submissions").uncheck();
-  await expect(page.getByRole("button")).toHaveText("Approve selected (0)");
   expect(
     await page.evaluate(
       () => globalThis.document.documentElement.scrollWidth <= globalThis.innerWidth,
@@ -85,19 +98,53 @@ test("selects only pending bot submissions without hiding cards or clearing note
   ).toBe(true);
 });
 
-test("selects every item when all pending submissions are from the bot", async ({
-  page,
-}) => {
-  await setup(page, rows.slice(1));
-  await page.getByLabel("Select bot submissions").check();
-  await expect(page.getByRole("button")).toHaveText("Approve selected (6)");
-  await expect(page.getByLabel("Select all pending")).toBeChecked();
+test("Cancel exits selection and preserves notes", async ({ page }) => {
+  await setup(page);
+  await page.getByLabel(`Review notes ${rows[1].id}`).fill("Keep this note");
+  await page.getByRole("button", { name: "Select", exact: true }).click();
+  await page.getByLabel("Select all", { exact: true }).check();
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(page.locator("#reviewApprovalBar")).toBeHidden();
+  await expect(page.getByLabel("Select submission").first()).toBeHidden();
+  await expect(page.getByLabel(`Review notes ${rows[1].id}`)).toHaveValue(
+    "Keep this note",
+  );
+  await page.getByRole("button", { name: "Select", exact: true }).click();
+  await expect(page.locator("#reviewSelectedCount")).toHaveText("0 selected");
 });
 
-test("disables bot selection when no pending bot submissions exist", async ({ page }) => {
-  await setup(page, [rows[0]]);
-  await expect(page.getByLabel("Select bot submissions")).toBeDisabled();
-  await expect(page.locator(".reviewCard")).toHaveCount(1);
+test("Select all excludes reviewed items and selects entries below the viewport", async ({
+  page,
+}) => {
+  await setup(page, [...rows, { ...rows[0], id: "reviewed", status: "approved" }]);
+  await page.getByRole("button", { name: "Select", exact: true }).click();
+  await page.getByLabel("Select all", { exact: true }).check();
+  await expect(page.getByRole("button", { name: /Approve selected/ })).toHaveText(
+    "Approve selected (7)",
+  );
+  await expect(page.getByLabel("Select submission")).toHaveCount(7);
+});
+
+test("approval stays inside the mobile panel while the queue scrolls", async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await setup(page);
+  await page.getByRole("button", { name: "Select", exact: true }).click();
+  await page.getByLabel("Select all", { exact: true }).check();
+  const bar = page.locator("#reviewApprovalBar");
+  const before = await bar.boundingBox();
+  await page.locator(".settingsPageBody").evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+  });
+  await expect(bar).toBeInViewport();
+  const after = await bar.boundingBox();
+  expect(after.y).toBeCloseTo(before.y, 1);
+  expect(after.y + after.height).toBeLessThanOrEqual(812);
+  await page.locator(".settingsPageBody").evaluate((element) => {
+    element.scrollTop = 0;
+  });
+  await page.screenshot({ path: testInfo.outputPath("selection-mobile.png") });
 });
 
 for (const [name, items, message] of [
@@ -110,8 +157,9 @@ for (const [name, items, message] of [
 ]) {
   test(`blocks ${name} before publishing`, async ({ page }) => {
     await setup(page, items);
-    await page.getByLabel("Select all pending").check();
-    await page.getByRole("button").click();
-    await expect(page.getByRole("status")).toContainText(message);
+    await page.getByRole("button", { name: "Select", exact: true }).click();
+    await page.getByLabel("Select all", { exact: true }).check();
+    await page.getByRole("button", { name: /Approve selected/ }).click();
+    await expect(page.locator("#status")).toContainText(message);
   });
 }

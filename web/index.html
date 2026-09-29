@@ -1739,26 +1739,40 @@
                   All
                 </button>
               </div>
-              <div id="reviewBulkActions" class="reviewBulkActions" hidden>
-                <label
-                  ><input id="reviewSelectAll" type="checkbox" /> Select all
-                  pending</label
-                >
-                <label
-                  ><input id="reviewBotOnly" type="checkbox" /> Select bot
-                  submissions</label
-                >
-                <button
-                  id="reviewApproveSelected"
-                  type="button"
-                  class="reviewApproveBtn"
-                  disabled
-                >
-                  Approve selected (0)
+              <div id="reviewBulkActions" class="reviewBulkActions">
+                <label class="reviewSourceLabel"
+                  >Source
+                  <select id="reviewSourceFilter" aria-label="Submission source">
+                    <option value="everyone">Everyone</option>
+                    <option value="bot">Renfo Bot</option>
+                    <option value="community">Community</option>
+                  </select>
+                </label>
+                <button id="reviewSelectMode" type="button" class="reviewModeBtn">
+                  Select
                 </button>
+                <div id="reviewSelectionTools" class="reviewSelectionTools" hidden>
+                  <label><input id="reviewSelectAll" type="checkbox" /> Select all</label>
+                  <span id="reviewSelectedCount" role="status" aria-live="polite"
+                    >0 selected</span
+                  >
+                  <button id="reviewCancelSelection" type="button" class="reviewModeBtn">
+                    Cancel
+                  </button>
+                </div>
               </div>
               <div id="reviewEmptyState" hidden>No submissions are awaiting review.</div>
               <div id="reviewList"></div>
+            </div>
+            <div id="reviewApprovalBar" class="reviewApprovalBar" hidden>
+              <button
+                id="reviewApproveSelected"
+                type="button"
+                class="reviewApproveBtn"
+                disabled
+              >
+                Approve selected (0)
+              </button>
             </div>
           </section>
         </div>

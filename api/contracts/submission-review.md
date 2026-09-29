@@ -30,6 +30,10 @@ The web client freezes selected IDs and notes before confirmation, processes
 batches sequentially, and refreshes once after processing. It blocks selections
 with multiple proposals for the same festival or an unavailable/stale schedule
 comparison. Failed pending items retain their notes and are reselected. New
-arrivals are never added to an approval already in progress. The Select bot submissions control selects pending proposals using the established
-Renfo Bot user ID without hiding cards or discarding reviewer notes. iOS keeps its existing individual review
+arrivals are never added to an approval already in progress. The source menu filters Everyone, Renfo Bot, or Community without selecting items.
+Select mode reveals pending-item selectors and a pinned approval bar. Select all
+selects pending items matching the source filter, including items below the viewport.
+Changing source filters or canceling selection clears the selected IDs and preserves
+reviewer notes. Individual decisions are shown during normal browsing. Bot identity
+uses the established Renfo Bot user ID. iOS keeps its existing individual review
 behavior and is unaffected by the additive endpoint and optional pagination.
