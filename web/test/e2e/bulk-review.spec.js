@@ -79,14 +79,18 @@ test("filtering never selects, and Select all targets matching pending items", a
   await expect(page.locator(".reviewCard:visible")).toHaveCount(6);
   await expect(page.locator("#reviewApprovalBar")).toBeHidden();
   await page.getByRole("button", { name: "Select", exact: true }).click();
-  await expect(page.locator("#reviewSelectedCount")).toHaveText("0 selected");
-  await page.getByLabel("Select all", { exact: true }).check();
+  await expect(page.getByLabel("Submission source")).toBeHidden();
+  await expect(page.getByRole("button", { name: /Approve selected/ })).toHaveText(
+    "Approve selected (0)",
+  );
+  await page.getByLabel("Select all bot submissions", { exact: true }).check();
   await expect(page.getByRole("button", { name: /Approve selected/ })).toHaveText(
     "Approve selected (6)",
   );
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await page.getByLabel("Submission source").selectOption("community");
   await expect(page.locator(".reviewCard:visible")).toHaveCount(1);
-  await expect(page.locator("#reviewSelectedCount")).toHaveText("0 selected");
+  await expect(page.locator("#reviewApprovalBar")).toBeHidden();
   await page.getByLabel("Submission source").selectOption("everyone");
   await expect(page.getByLabel(`Review notes ${rows[1].id}`)).toHaveValue(
     "Organizer verified",
@@ -110,7 +114,9 @@ test("Cancel exits selection and preserves notes", async ({ page }) => {
     "Keep this note",
   );
   await page.getByRole("button", { name: "Select", exact: true }).click();
-  await expect(page.locator("#reviewSelectedCount")).toHaveText("0 selected");
+  await expect(page.getByRole("button", { name: /Approve selected/ })).toHaveText(
+    "Approve selected (0)",
+  );
 });
 
 test("Select all excludes reviewed items and selects entries below the viewport", async ({

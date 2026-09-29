@@ -7,7 +7,6 @@ export function createBulkReviewController({
   $reviewSourceFilter,
   $reviewSelectMode,
   $reviewSelectionTools,
-  $reviewSelectedCount,
   $reviewCancelSelection,
   $reviewApprovalBar,
   $reviewEmptyState,
@@ -45,7 +44,13 @@ export function createBulkReviewController({
     $reviewSelectMode.disabled = isBusy() || entries.length === 0;
     $reviewSelectionTools.hidden = !selectionMode;
     $reviewApprovalBar.hidden = !selectionMode;
-    $reviewSelectedCount.textContent = `${count} selected`;
+    $reviewSourceFilter.closest("label").hidden = selectionMode;
+    $reviewSelectAll.closest("label").querySelector("span").textContent =
+      $reviewSourceFilter.value === "bot"
+        ? "Select all bot submissions"
+        : $reviewSourceFilter.value === "community"
+          ? "Select all community submissions"
+          : "Select all";
     $reviewSelectAll.checked = count > 0 && count === entries.length;
     $reviewSelectAll.indeterminate = count > 0 && count < entries.length;
     $reviewSelectAll.disabled = isBusy() || entries.length === 0;

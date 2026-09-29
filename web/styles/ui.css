@@ -2556,6 +2556,7 @@ body.list-collapsed #detailPanel {
 }
 
 .reviewBulkActions {
+  justify-content: space-between;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -2583,7 +2584,7 @@ body.list-collapsed #detailPanel {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
+  width: 28px;
   min-height: 36px;
   cursor: pointer;
 }
@@ -2633,7 +2634,7 @@ body.list-collapsed #detailPanel {
 
 .reviewCardHeader.reviewCardHeader--selectable {
   display: grid;
-  grid-template-columns: 36px minmax(0, 1fr) auto;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
 }
@@ -2645,7 +2646,7 @@ body.list-collapsed #detailPanel {
     grid-template-columns: minmax(0, 1fr);
   }
   .reviewCardHeader.reviewCardHeader--selectable {
-    grid-template-columns: 36px minmax(0, 1fr);
+    grid-template-columns: 28px minmax(0, 1fr);
   }
   .reviewCardHeader--selectable .submissionCardHeaderMeta {
     grid-column: 2;
@@ -2653,15 +2654,29 @@ body.list-collapsed #detailPanel {
 }
 
 .reviewSourceLabel {
-  flex: 1;
+  position: relative;
+  padding: 0;
+}
+.reviewSourceLabel::after {
+  content: "";
+  position: absolute;
+  right: 14px;
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+  pointer-events: none;
 }
 .reviewSourceLabel select {
   min-height: 44px;
   max-width: 100%;
-  padding: 0 12px;
+  appearance: none;
+  width: auto;
+  padding: 0 36px 0 14px;
   border: 0;
   border-radius: 14px;
-  background: var(--control-bg);
+  background: color-mix(in srgb, var(--row-hover) 74%, transparent);
   color: var(--text);
   font: inherit;
   cursor: pointer;
@@ -2688,6 +2703,7 @@ body.list-collapsed #detailPanel {
   gap: 8px;
   width: 100%;
 }
+.reviewSourceLabel[hidden],
 .reviewSelectionTools[hidden],
 .reviewSelection[hidden],
 .reviewModeBtn[hidden],
@@ -2695,10 +2711,7 @@ body.list-collapsed #detailPanel {
 .reviewCard[hidden] {
   display: none;
 }
-#reviewSelectedCount {
-  font-size: 13px;
-  color: var(--subtext);
-}
+
 #settingsReviewView:has(> .reviewApprovalBar:not([hidden])) {
   grid-template-rows: auto minmax(0, 1fr) auto;
 }
@@ -2711,4 +2724,16 @@ body.list-collapsed #detailPanel {
 }
 #reviewList.is-selecting .reviewActionRow {
   display: none;
+}
+
+#reviewStatus:not(.is-error):not(.is-success) {
+  background: transparent;
+  padding: 0 4px;
+  text-align: left;
+  color: var(--subtext);
+}
+.reviewSourceLabel select:focus-visible,
+.reviewModeBtn:focus-visible {
+  outline: 2px solid #4ba9ff;
+  outline-offset: 3px;
 }

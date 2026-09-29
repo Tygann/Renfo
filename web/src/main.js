@@ -1619,7 +1619,6 @@ const bulkReview = createBulkReviewController({
   $reviewSourceFilter: document.getElementById("reviewSourceFilter"),
   $reviewSelectMode: document.getElementById("reviewSelectMode"),
   $reviewSelectionTools: document.getElementById("reviewSelectionTools"),
-  $reviewSelectedCount: document.getElementById("reviewSelectedCount"),
   $reviewCancelSelection: document.getElementById("reviewCancelSelection"),
   $reviewApprovalBar: document.getElementById("reviewApprovalBar"),
   $reviewEmptyState,
