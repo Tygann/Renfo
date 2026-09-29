@@ -44,10 +44,16 @@ export function createAdminRouteHandlers(deps) {
         ? Math.max(1, Math.min(100, Math.floor(rawLimit)))
         : 50;
 
+      const offset = Number(url.searchParams.get("offset") ?? "0");
+      if (!Number.isSafeInteger(offset) || offset < 0) {
+        return jsonResponse(400, { error: "invalid_pagination" }, corsHeaders);
+      }
+
       const submissions = await submissionService.fetchAdminFestivalEditSubmissions(
         env,
         status,
         limit,
+        offset,
       );
       return jsonResponse(200, submissions, corsHeaders);
     } catch (error) {
@@ -85,10 +91,16 @@ export function createAdminRouteHandlers(deps) {
         ? Math.max(1, Math.min(100, Math.floor(rawLimit)))
         : 50;
 
+      const offset = Number(url.searchParams.get("offset") ?? "0");
+      if (!Number.isSafeInteger(offset) || offset < 0) {
+        return jsonResponse(400, { error: "invalid_pagination" }, corsHeaders);
+      }
+
       const submissions = await submissionService.fetchAdminFestivalCreateSubmissions(
         env,
         status,
         limit,
+        offset,
       );
       return jsonResponse(200, submissions, corsHeaders);
     } catch (error) {

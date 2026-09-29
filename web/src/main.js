@@ -1,4 +1,5 @@
 import { fetchScheduleSubmissions } from "./features/schedule-api.js";
+import { createBulkReviewController } from "./features/bulk-review-ui.js";
 import { createInlineSchedule } from "./features/schedule-inline.js";
 import {
   submitMetadataOnce,
@@ -1612,8 +1613,22 @@ function syncSubmissionsFilterUi() {
   }
 }
 
+const bulkReview = createBulkReviewController({
+  $reviewBulkActions: document.getElementById("reviewBulkActions"),
+  $reviewSelectAll: document.getElementById("reviewSelectAll"),
+  $reviewBotOnly: document.getElementById("reviewBotOnly"),
+  $reviewApproveSelected: document.getElementById("reviewApproveSelected"),
+  isBusy: () => reviewBusy,
+  setReviewBusy,
+  setReviewStatus,
+  getCurrentAccessToken,
+  loadReviewQueue,
+  renderReviewList,
+});
+
 function setReviewBusy(nextBusy) {
   reviewBusy = Boolean(nextBusy);
+  bulkReview.sync();
   $reviewRefreshBtn?.toggleAttribute("disabled", reviewBusy);
   $reviewFilterPendingBtn?.toggleAttribute("disabled", reviewBusy);
   $reviewFilterAllBtn?.toggleAttribute("disabled", reviewBusy);
@@ -2112,15 +2127,20 @@ function renderScheduleCard(submission, container, canReview) {
     getAccessToken: getCurrentAccessToken,
     reload: loadReviewQueue,
     toast: showAppToast,
+    registerSelection: bulkReview.register,
   });
 }
 
 function renderReviewList(submissions) {
   if (!$reviewList || !$reviewEmptyState) return;
+  submissions = bulkReview.beginRender(submissions);
   revokeSubmissionAssetObjectUrls();
   clearLoadingSkeleton($reviewList);
   $reviewList.innerHTML = "";
   $reviewEmptyState.hidden = submissions.length > 0;
+  $reviewEmptyState.textContent = bulkReview.botOnly()
+    ? "No bot submissions match this filter."
+    : formatReviewEmptyState(reviewFilter);
 
   for (const submission of submissions) {
     if (submission.submissionType === "schedule") {
@@ -2303,10 +2323,12 @@ function renderReviewList(submissions) {
       }
     });
 
+    bulkReview.register(submission, card, scheduleReady ?? (() => true));
     $reviewList.appendChild(card);
     bindSubmissionAssetRows(card, submission);
   }
 
+  bulkReview.sync();
   refreshLucideIcons();
 }
 
@@ -2991,12 +3013,14 @@ async function loadReviewQueue() {
     if (reviewFilter === "all") {
       void fetchPendingReviewSubmissions({ force: true }).catch(() => {});
     }
+    return true;
   } catch (error) {
     renderReviewList([]);
     setReviewStatus(
       String(error?.message ?? "Unable to load review submissions."),
       "error",
     );
+    return false;
   } finally {
     setReviewBusy(false);
   }

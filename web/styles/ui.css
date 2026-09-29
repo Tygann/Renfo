@@ -2554,3 +2554,39 @@ body.list-collapsed #detailPanel {
 .publicScheduleIcon {
   display: block;
 }
+
+.reviewBulkActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 16px 0;
+}
+.reviewBulkActions[hidden] {
+  display: none;
+}
+.reviewBulkActions label,
+.reviewSelection {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.reviewBulkActions input,
+.reviewSelection input {
+  width: 18px;
+  height: 18px;
+}
+.reviewSelection {
+  margin-bottom: 12px;
+}
+.reviewBulkActions .reviewApproveBtn {
+  margin-left: auto;
+}
+@media (max-width: 600px) {
+  .reviewBulkActions .reviewApproveBtn {
+    width: 100%;
+    margin-left: 0;
+  }
+}

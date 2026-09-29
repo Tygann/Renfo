@@ -1739,6 +1739,24 @@
                   All
                 </button>
               </div>
+              <div id="reviewBulkActions" class="reviewBulkActions" hidden>
+                <label
+                  ><input id="reviewSelectAll" type="checkbox" /> Select all
+                  pending</label
+                >
+                <label
+                  ><input id="reviewBotOnly" type="checkbox" /> Bot submissions
+                  only</label
+                >
+                <button
+                  id="reviewApproveSelected"
+                  type="button"
+                  class="reviewApproveBtn"
+                  disabled
+                >
+                  Approve selected (0)
+                </button>
+              </div>
               <div id="reviewEmptyState" hidden>No submissions are awaiting review.</div>
               <div id="reviewList"></div>
             </div>

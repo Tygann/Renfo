@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Bulk review test</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div style="max-width: 700px; margin: 24px auto; padding: 16px">
+      <div id="reviewBulkActions" class="reviewBulkActions" hidden>
+        <label><input id="reviewSelectAll" type="checkbox" /> Select all pending</label>
+        <label><input id="reviewBotOnly" type="checkbox" /> Bot submissions only</label>
+        <button id="reviewApproveSelected" class="reviewApproveBtn" disabled>
+          Approve selected (0)
+        </button>
+      </div>
+      <p id="status" role="status"></p>
+      <div id="queue"></div>
+    </div>
+    <script type="module">
+      import { createBulkReviewController } from "/src/features/bulk-review-ui.js";
+      const submissions = await fetch("/fixture-submissions").then((r) => r.json());
+      let busy = false;
+      const controller = createBulkReviewController({
+        $reviewBulkActions: document.querySelector("#reviewBulkActions"),
+        $reviewSelectAll: document.querySelector("#reviewSelectAll"),
+        $reviewBotOnly: document.querySelector("#reviewBotOnly"),
+        $reviewApproveSelected: document.querySelector("#reviewApproveSelected"),
+        isBusy: () => busy,
+        setReviewBusy(value) {
+          busy = value;
+          controller.sync();
+        },
+        setReviewStatus(value) {
+          document.querySelector("#status").textContent = value;
+        },
+        getCurrentAccessToken: async () => "fixture-token",
+        loadReviewQueue: async () => render(submissions),
+        renderReviewList: render,
+      });
+      function render(items) {
+        document.querySelector("#queue").replaceChildren();
+        for (const submission of controller.beginRender(items)) {
+          const card = document.createElement("section");
+          card.className = "reviewCard submissionCard glassOutline";
+          card.innerHTML = `<p>Festival ${submission.festivalId}</p><textarea aria-label="Review notes ${submission.id}"></textarea>`;
+          controller.register(submission, card, () => submission.ready !== false);
+          document.querySelector("#queue").append(card);
+        }
+        controller.sync();
+      }
+      render(submissions);
+    </script>
+  </body>
+</html>

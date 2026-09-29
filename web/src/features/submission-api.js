@@ -76,26 +76,41 @@ function buildStatusQuery(status = "") {
   return query.toString();
 }
 
-async function fetchAdminFestivalEdits(getAccessToken, status = "pending") {
-  const parsed = await requestAuthenticatedJson({
-    getAccessToken,
-    missingTokenMessage: "Sign in again before reviewing edit submissions.",
-    url: `/api/admin/festival-edits?${buildStatusQuery(status)}`,
-    errorMessage: "Review request failed with status",
-  });
+async function fetchAllAdminSubmissions(getAccessToken, type, status) {
+  const items = new Map();
+  const limit = 100;
+  for (let offset = 0; ; offset += limit) {
+    const query = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+    if (status) query.set("status", status);
+    const page = await requestAuthenticatedJson({
+      getAccessToken,
+      missingTokenMessage: "Sign in again before reviewing submissions.",
+      url: `/api/admin/festival-${type}?${query}`,
+      errorMessage: "Review request failed with status",
+    });
+    if (!Array.isArray(page)) throw new Error("Invalid review queue response.");
+    for (const item of page) items.set(item.id, item);
+    if (page.length < limit) return [...items.values()];
+  }
+}
 
-  return Array.isArray(parsed) ? parsed : [];
+async function fetchAdminFestivalEdits(getAccessToken, status = "pending") {
+  return fetchAllAdminSubmissions(getAccessToken, "edits", status);
 }
 
 async function fetchAdminFestivalCreates(getAccessToken, status = "pending") {
-  const parsed = await requestAuthenticatedJson({
-    getAccessToken,
-    missingTokenMessage: "Sign in again before reviewing create submissions.",
-    url: `/api/admin/festival-creates?${buildStatusQuery(status)}`,
-    errorMessage: "Review request failed with status",
-  });
+  return fetchAllAdminSubmissions(getAccessToken, "creates", status);
+}
 
-  return Array.isArray(parsed) ? parsed : [];
+export function approveReviewBatch(getAccessToken, items) {
+  return requestAuthenticatedJson({
+    getAccessToken,
+    missingTokenMessage: "Sign in again before reviewing submissions.",
+    url: "/api/admin/submissions/approve-batch",
+    method: "POST",
+    body: { items },
+    errorMessage: "Bulk approval failed with status",
+  });
 }
 
 async function fetchUserFestivalEdits(getAccessToken, status = "") {

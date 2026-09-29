@@ -73,9 +73,10 @@ export async function fetchAdminFestivalEditSubmissions(
   env,
   status = "pending",
   limit = 50,
+  offset = 0,
 ) {
   const submissions = await fetchSupabaseJson(
-    buildSupabaseFestivalEditSubmissionsListUrl(env, status, limit),
+    buildSupabaseFestivalEditSubmissionsListUrl(env, status, limit, offset),
     { headers: buildSupabaseAdminHeaders(env) },
     "Supabase festival edit submissions request failed",
   );
@@ -141,9 +142,10 @@ export async function fetchAdminFestivalCreateSubmissions(
   env,
   status = "pending",
   limit = 50,
+  offset = 0,
 ) {
   const submissions = await fetchSupabaseJson(
-    buildSupabaseFestivalCreateSubmissionsListUrl(env, status, limit),
+    buildSupabaseFestivalCreateSubmissionsListUrl(env, status, limit, offset),
     { headers: buildSupabaseAdminHeaders(env) },
     "Supabase festival create submissions request failed",
   );

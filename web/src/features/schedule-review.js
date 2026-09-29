@@ -233,7 +233,16 @@ export function renderScheduleCard(
   submission,
   container,
   canReview,
-  { festivalName, isBusy, setBusy, setStatus, getAccessToken, reload, toast },
+  {
+    festivalName,
+    isBusy,
+    setBusy,
+    setStatus,
+    getAccessToken,
+    reload,
+    toast,
+    registerSelection,
+  },
 ) {
   const card = document.createElement("section");
   card.className = "reviewCard submissionCard glassOutline scheduleReview";
@@ -318,5 +327,6 @@ export function renderScheduleCard(
     status.textContent = readable(submission.status);
     footer.append(status);
   }
+  if (canReview) registerSelection?.(submission, card, comparisonReady);
   container.append(card);
 }

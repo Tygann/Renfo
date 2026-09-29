@@ -1,8 +1,12 @@
 import { jsonResponse } from "../lib/http.js";
 import { handleFestivalsRequest, handleWeatherRequest } from "./public.js";
 import { handleScheduleRequest } from "./schedules.js";
+import { handleBulkApproval } from "./bulk-review.js";
 
 export function routeApiRequest({ request, url, env, ctx, corsHeaders, handlers }) {
+  if (url.pathname === "/api/admin/submissions/approve-batch") {
+    return handleBulkApproval(request, env, corsHeaders, ctx, handlers);
+  }
   if (url.pathname.startsWith("/api/v1/")) {
     return handleScheduleRequest(request, env, corsHeaders, ctx);
   }
