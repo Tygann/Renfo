@@ -87,6 +87,7 @@ import {
   formatSubmissionStatusLabel,
   getOrderedReviewEntries,
   normalizeReviewFilter,
+  getReviewedSubmissions,
   normalizeSubmissionsFilter,
 } from "./features/review.js";
 import {
@@ -698,6 +699,7 @@ const $reviewStatus = document.getElementById("reviewStatus");
 const $reviewEmptyState = document.getElementById("reviewEmptyState");
 const $reviewList = document.getElementById("reviewList");
 const $reviewFilterPendingBtn = document.getElementById("reviewFilterPendingBtn");
+const $reviewFilterReviewedBtn = document.getElementById("reviewFilterReviewedBtn");
 const $reviewFilterAllBtn = document.getElementById("reviewFilterAllBtn");
 
 // Shared UI/runtime state.
@@ -1637,6 +1639,7 @@ function setReviewBusy(nextBusy) {
   $reviewRefreshBtn?.toggleAttribute("disabled", reviewBusy);
   $reviewFilterPendingBtn?.toggleAttribute("disabled", reviewBusy);
   $reviewFilterAllBtn?.toggleAttribute("disabled", reviewBusy);
+  $reviewFilterReviewedBtn?.toggleAttribute("disabled", reviewBusy);
   const actionButtons = $reviewList?.querySelectorAll(
     ".reviewApproveBtn, .reviewRejectBtn, textarea",
   );
@@ -1718,6 +1721,7 @@ function syncReviewFilterUi() {
   const filters = [
     [$reviewFilterPendingBtn, "pending"],
     [$reviewFilterAllBtn, "all"],
+    [$reviewFilterReviewedBtn, "reviewed"],
   ];
 
   for (const [button, value] of filters) {
@@ -1741,11 +1745,14 @@ async function fetchReviewSubmissions(filter = reviewFilter, options = {}) {
     fetchAdminFestivalCreates("all"),
     fetchScheduleSubmissions(getCurrentAccessToken, true, "all"),
   ]);
-  return sortReviewSubmissionsByCreatedAt([
+  const submissions = sortReviewSubmissionsByCreatedAt([
     ...editSubmissions,
     ...createSubmissions,
     ...scheduleSubmissions,
   ]);
+  return normalizedFilter === "reviewed"
+    ? getReviewedSubmissions(submissions)
+    : submissions;
 }
 
 async function refreshAuthProfile() {
@@ -4033,6 +4040,11 @@ $reviewFilterPendingBtn?.addEventListener("click", async () => {
   if (reviewBusy) return;
   await setReviewFilter("pending");
 });
+$reviewFilterReviewedBtn?.addEventListener("click", async () => {
+  if (reviewBusy) return;
+  await setReviewFilter("reviewed");
+});
+
 $reviewFilterAllBtn?.addEventListener("click", async () => {
   if (reviewBusy) return;
   await setReviewFilter("all");

@@ -22,6 +22,7 @@ export function createBulkReviewController({
   const reviewEntries = new Map();
   const reviewNoteDrafts = new Map();
   let selectionMode = false;
+  let approvalProgress = "";
   function matchesSource(submission) {
     const isBot = submission.submittedBy === BOT_USER_ID;
     return (
@@ -56,8 +57,14 @@ export function createBulkReviewController({
     $reviewSelectAll.disabled = isBusy() || entries.length === 0;
     $reviewSourceFilter.disabled = isBusy();
     $reviewCancelSelection.disabled = isBusy();
-    $reviewApproveSelected.disabled = isBusy() || count === 0;
-    $reviewApproveSelected.textContent = `Approve selected (${count})`;
+    $reviewApproveSelected.disabled =
+      Boolean(approvalProgress) || isBusy() || count === 0;
+    $reviewApproveSelected.classList.toggle("is-approving", Boolean(approvalProgress));
+    $reviewApproveSelected.setAttribute("aria-busy", String(Boolean(approvalProgress)));
+    $reviewApprovalBar.setAttribute("aria-live", "polite");
+    $reviewApprovalBar.setAttribute("aria-atomic", "true");
+    $reviewApproveSelected.textContent =
+      approvalProgress || `Approve selected (${count})`;
     for (const { submission, checkbox, card, label, header } of all) {
       card.hidden = !matchesSource(submission);
       card.classList.toggle("is-selecting", selectionMode);
@@ -168,15 +175,16 @@ export function createBulkReviewController({
       type: submission.submissionType,
       reviewNotes: card.querySelector("textarea")?.value ?? "",
     }));
+    approvalProgress = `Approving… 0 of ${snapshot.length}`;
+    setReviewStatus("", "default");
     setReviewBusy(true);
     const failures = new Map();
     let approved = 0;
     try {
       for (let offset = 0; offset < snapshot.length; offset += 5) {
         const batch = snapshot.slice(offset, offset + 5);
-        setReviewStatus(
-          `Approving selected submissions: ${offset} of ${snapshot.length} processed…`,
-        );
+        approvalProgress = `Approving… ${offset} of ${snapshot.length}`;
+        syncReviewSelection();
         try {
           const { results } = await approveReviewBatch(getCurrentAccessToken, batch);
           if (
@@ -203,6 +211,8 @@ export function createBulkReviewController({
           break;
         }
       }
+      approvalProgress = "Refreshing submissions…";
+      syncReviewSelection();
       const refreshed = await loadReviewQueue();
       for (const item of snapshot) {
         const key = `${item.type}:${item.id}`;
@@ -221,6 +231,7 @@ export function createBulkReviewController({
         failures.size || refreshed === false ? "error" : "success",
       );
     } finally {
+      approvalProgress = "";
       setReviewBusy(false);
     }
   });

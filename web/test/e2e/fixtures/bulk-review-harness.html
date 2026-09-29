@@ -75,7 +75,10 @@
           document.querySelector("#status").textContent = value;
         },
         getCurrentAccessToken: async () => "fixture-token",
-        loadReviewQueue: async () => render(submissions),
+        loadReviewQueue: async () => {
+          await fetch("/fixture-refresh");
+          render(submissions);
+        },
         renderReviewList: render,
       });
       function render(items) {

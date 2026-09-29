@@ -2653,14 +2653,16 @@ body.list-collapsed #detailPanel {
   }
 }
 
-.reviewSourceLabel {
+.reviewBulkActions .reviewSourceLabel {
   position: relative;
   padding: 0;
+  gap: 0;
 }
 .reviewSourceLabel::after {
   content: "";
   position: absolute;
-  right: 14px;
+  right: 16px;
+  top: 50%;
   width: 6px;
   height: 6px;
   border-right: 1.5px solid currentColor;
@@ -2673,7 +2675,7 @@ body.list-collapsed #detailPanel {
   max-width: 100%;
   appearance: none;
   width: auto;
-  padding: 0 36px 0 14px;
+  padding: 0 42px 0 14px;
   border: 0;
   border-radius: 14px;
   background: color-mix(in srgb, var(--row-hover) 74%, transparent);
@@ -2736,4 +2738,27 @@ body.list-collapsed #detailPanel {
 .reviewModeBtn:focus-visible {
   outline: 2px solid #4ba9ff;
   outline-offset: 3px;
+}
+
+.reviewApproveBtn.is-approving::before {
+  content: "";
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 8px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  vertical-align: -2px;
+  animation: reviewApprovalSpin 800ms linear infinite;
+}
+@keyframes reviewApprovalSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reviewApproveBtn.is-approving::before {
+    animation: none;
+  }
 }

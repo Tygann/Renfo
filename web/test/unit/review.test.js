@@ -8,6 +8,7 @@ import {
   formatSubmissionSummary,
   getOrderedReviewEntries,
   normalizeReviewFilter,
+  getReviewedSubmissions,
   normalizeSubmissionsFilter,
 } from "../../src/features/review.js";
 import {
@@ -16,6 +17,18 @@ import {
 } from "../../src/lib/festival-utils.js";
 
 describe("review helpers", () => {
+  it("shows only approved and rejected submissions in Reviewed", () => {
+    const items = ["pending", "approved", "rejected", "withdrawn"].map((status) => ({
+      status,
+    }));
+    expect(getReviewedSubmissions(items).map((item) => item.status)).toEqual([
+      "approved",
+      "rejected",
+    ]);
+    expect(normalizeReviewFilter("reviewed")).toBe("reviewed");
+    expect(formatReviewSummary(2, "reviewed")).toBe("2 reviewed submissions.");
+    expect(formatReviewEmptyState("reviewed")).toBe("No reviewed submissions yet.");
+  });
   it("renders cleared values distinctly from missing values", () => {
     expect(formatReviewFieldValue(null)).toBe("Cleared");
     expect(formatReviewFieldValue("")).toBe("Not provided");

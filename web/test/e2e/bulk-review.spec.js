@@ -9,9 +9,59 @@ const rows = Array.from({ length: 7 }, (_, i) => ({
 }));
 
 async function setup(page, items = rows) {
+  await page.route("**/fixture-refresh", (r) => r.fulfill({ json: {} }));
   await page.route("**/fixture-submissions", (r) => r.fulfill({ json: items }));
   await page.goto("/test/e2e/fixtures/bulk-review-harness.html");
 }
+
+test("button announces batch progress and remains busy through refresh", async ({
+  page,
+}) => {
+  await setup(page);
+  let releaseBatch;
+  let releaseRefresh;
+  await page.route("**/api/admin/submissions/approve-batch", async (r) => {
+    await new Promise((resolve) => {
+      releaseBatch = resolve;
+    });
+    await r.fulfill({
+      json: {
+        results: r
+          .request()
+          .postDataJSON()
+          .items.map((item) => ({ ...item, approved: true, message: null })),
+      },
+    });
+  });
+  await page.route("**/fixture-refresh", async (r) => {
+    await new Promise((resolve) => {
+      releaseRefresh = resolve;
+    });
+    await r.fulfill({ json: {} });
+  });
+  await page.getByRole("button", { name: "Select", exact: true }).click();
+  await page.getByLabel("Select all", { exact: true }).check();
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: /Approve selected/ }).click();
+  const button = page.locator("#reviewApproveSelected");
+  await expect(button).toHaveText("Approving… 0 of 7");
+  await expect(button).toBeDisabled();
+  await expect(button).toHaveAttribute("aria-busy", "true");
+  await expect(page.locator("#status")).not.toContainText("Approving");
+  await expect.poll(() => typeof releaseBatch).toBe("function");
+  const firstRelease = releaseBatch;
+  firstRelease();
+  await expect(button).toHaveText("Approving… 5 of 7");
+  await expect.poll(() => releaseBatch !== firstRelease).toBe(true);
+  releaseBatch();
+  await expect(button).toHaveText("Refreshing submissions…");
+  await expect(button).toBeDisabled();
+  await expect.poll(() => typeof releaseRefresh).toBe("function");
+  releaseRefresh();
+  await expect(page.locator("#status")).toHaveText("7 approved; 0 need attention.");
+  await expect(button).toHaveAttribute("aria-busy", "false");
+  await expect(button).toHaveText("Approve selected (0)");
+});
 
 test("approves a frozen selection in batches, preserving notes and showing partial failures", async ({
   page,

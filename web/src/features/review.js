@@ -87,7 +87,7 @@ function getSubmissionFilterLabel(filterValue) {
 }
 
 function normalizeReviewFilter(value) {
-  return value === "all" ? "all" : "pending";
+  return value === "all" || value === "reviewed" ? value : "pending";
 }
 
 function normalizeSubmissionCount(count) {
@@ -107,8 +107,16 @@ function formatSubmissionEmptyState(filterValue) {
   return `No ${filterLabel ? `${filterLabel} ` : ""}submissions yet.`;
 }
 
+export function getReviewedSubmissions(submissions) {
+  return submissions.filter(
+    (item) => item.status === "approved" || item.status === "rejected",
+  );
+}
+
 function formatReviewSummary(count, filterValue) {
   const normalizedCount = normalizeSubmissionCount(count);
+  if (normalizeReviewFilter(filterValue) === "reviewed")
+    return `${normalizedCount} reviewed submission${normalizedCount === 1 ? "" : "s"}.`;
   if (normalizeReviewFilter(filterValue) === "all") {
     return `${normalizedCount} review submission${normalizedCount === 1 ? "" : "s"}.`;
   }
@@ -116,6 +124,8 @@ function formatReviewSummary(count, filterValue) {
 }
 
 function formatReviewEmptyState(filterValue) {
+  if (normalizeReviewFilter(filterValue) === "reviewed")
+    return "No reviewed submissions yet.";
   return normalizeReviewFilter(filterValue) === "all"
     ? "No review submissions yet."
     : "No submissions are awaiting review.";
