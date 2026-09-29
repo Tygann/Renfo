@@ -5,6 +5,7 @@ const MAX_SUBMISSION_NOTES_LENGTH = 2000;
 const MAX_REVIEW_NOTES_LENGTH = 2000;
 
 const EDITABLE_FESTIVAL_FIELDS = new Set([
+  "abbreviation",
   "address",
   "attendance",
   "city",

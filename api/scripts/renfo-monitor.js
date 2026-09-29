@@ -4,6 +4,8 @@ const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 const { MonitorJournal } = require("./monitor-journal.js");
 const { buildQueue } = require("./monitor-queue.js");
+const { sweepProgress } = require("./monitor-sweep.js");
+const { auditTemplate, validateAudit, auditPath, saveAudit } = require("./monitor-audit.js");
 const ORIGIN = "https://www.renfo.app";
 const AUTH = "https://wtfywbnkrfqnktljvfcj.supabase.co";
 const KEY = "sb_publishable_coQVz8AvMw3K9JYc8TvytQ_AUMCmOcl";
@@ -59,21 +61,69 @@ function permittedRead(endpoint) {
 async function main() {
   const [command, run, argument, file] = process.argv.slice(2);
   if (!command || command === "--help") return {
-    usage: "node api/scripts/renfo-monitor.js status | begin | queue RUN | queue-details RUN | read RUN PATH | stage RUN PATH FILE | send RUN KEY | end RUN",
+    usage: "node api/scripts/renfo-monitor.js status | begin | begin-full | queue RUN | queue-details RUN | progress RUN | audit-template RUN ID | audit RUN FILE | read RUN PATH | stage RUN PATH FILE | send RUN KEY | end RUN | abort RUN",
     environment: "Windows LOCALAPPDATA (normally set by Windows); no token environment variables or paid API keys.",
-    effects: "status reads local state; begin verifies/refreshes bot auth and locks the run; queue saves up to ten due festivals from the live catalog; read performs HTTP GET; stage validates and journals locally without submitting; send POSTs a saved request; end releases the run lock.",
+    effects: "status reads local state; begin locks a ten-festival due run; begin-full freezes the live catalog for a resumable full sweep; progress shows every unfinished festival; audit records field evidence locally; read performs HTTP GET; stage journals without submitting; send POSTs a saved request; end requires full-sweep completion, while abort explicitly stops an incomplete run.",
     setup: "Interactive only: powershell -NoProfile -File api/scripts/monitor-vault.ps1 -Action connect-email (no password needed), or -Action connect with a known bot password. See docs/operations/local-festival-monitor.md. Never invoke the internal vault read action directly.",
   };
   if (process.platform !== "win32" || !process.env.LOCALAPPDATA) throw new Error("This credential helper requires Windows.");
   const journal = new MonitorJournal(path.join(process.env.LOCALAPPDATA, "Renfo", "monitor", "journal"));
   if (command === "status") return { configured: fs.existsSync(path.join(process.env.LOCALAPPDATA, "Renfo", "monitor", "session.dpapi")), activeRun: fs.existsSync(journal.lockPath) ? JSON.parse(fs.readFileSync(journal.lockPath, "utf8")) : null, requests: journal.entries().map(({ key, state, endpoint }) => ({ key, state, endpoint })) };
-  if (command === "begin") {
-    const active = journal.begin();
+  if (command === "begin" || command === "begin-full") {
+    const active = journal.begin(command === "begin-full" ? "full" : "due");
     try { await accessToken(); return active; }
     catch (error) { journal.end(active.id); throw error; }
   }
-  journal.requireRun(run);
-  if (command === "end") { journal.end(run); return { ended: run }; }
+  const active = journal.requireRun(run);
+  if (command === "end" || command === "abort") {
+    if (command === "end" && active.mode === "full") {
+      const scheduleFile = path.join(journal.directory, `queue-${run}.json`);
+      const detailFile = path.join(journal.directory, `queue-details-${run}.json`);
+      const schedule = fs.existsSync(scheduleFile) ? JSON.parse(fs.readFileSync(scheduleFile, "utf8")) : null;
+      const details = fs.existsSync(detailFile) ? JSON.parse(fs.readFileSync(detailFile, "utf8")) : null;
+      if (sweepProgress(schedule, details, journal.entries(), run).remainingUnique > 0)
+        throw new Error("Full sweep is incomplete. Resume with progress, or explicitly abort the run.");
+      if (journal.entries().some(entry => entry.state === "pending"))
+        throw new Error("Resolve pending journal requests before ending the full sweep.");
+    }
+    journal.end(run);
+    return { ended: run, complete: command === "end" };
+  }
+  if (command === "progress") {
+    const scheduleFile = path.join(journal.directory, `queue-${run}.json`);
+    const detailFile = path.join(journal.directory, `queue-details-${run}.json`);
+    const schedule = fs.existsSync(scheduleFile) ? JSON.parse(fs.readFileSync(scheduleFile, "utf8")) : null;
+    const details = fs.existsSync(detailFile) ? JSON.parse(fs.readFileSync(detailFile, "utf8")) : null;
+    return { mode: active.mode ?? "due", ...sweepProgress(schedule, details, journal.entries(), run, journal.directory) };
+  }
+  if (command === "audit" || command === "audit-template") {
+    if (active.mode !== "full") throw new Error("Field audits are for full sweeps.");
+    const scheduleFile = path.join(journal.directory, `queue-${run}.json`);
+    const detailFile = path.join(journal.directory, `queue-details-${run}.json`);
+    if (!fs.existsSync(scheduleFile) || !fs.existsSync(detailFile)) throw new Error("Read both queues before recording an audit.");
+    const selected = [...JSON.parse(fs.readFileSync(scheduleFile, "utf8")).selected,
+      ...JSON.parse(fs.readFileSync(detailFile, "utf8")).selected];
+    const { EDITABLE_FESTIVAL_FIELDS } = await import("../lib/festival-submissions.js");
+    if (command === "audit-template") {
+      const id = Number(argument);
+      if (!festivalId(id) || !selected.some(item => item.id === id)) throw new Error("Festival was not selected.");
+      const festivals = await readEndpoint("/api/festivals");
+      const festival = festivals.find(item => item.id === id);
+      if (!festival) throw new Error("Festival disappeared from the live catalog; stop the sweep.");
+      return auditTemplate(festival, EDITABLE_FESTIVAL_FIELDS);
+    }
+    const raw = fs.readFileSync(argument, "utf8");
+    if (Buffer.byteLength(raw) > 256 * 1024) throw new Error("Audit payload too large.");
+    const audit = validateAudit(JSON.parse(raw), selected, EDITABLE_FESTIVAL_FIELDS);
+    const festivals = await readEndpoint("/api/festivals");
+    const festival = festivals.find(item => item.id === audit.festivalId);
+    if (!festival) throw new Error("Festival disappeared from the live catalog; stop the sweep.");
+    for (const [field, entry] of Object.entries(audit.fields)) {
+      if (JSON.stringify(entry.currentValue) !== JSON.stringify(festival[field] ?? null))
+        throw new Error(`Saved ${field} changed during research; refresh the audit template.`);
+    }
+    return saveAudit(journal.directory, run, audit);
+  }
   async function readEndpoint(endpoint) {
     if (!permittedRead(endpoint)) throw new Error("Read endpoint not allowed.");
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -100,7 +150,7 @@ async function main() {
       if (!Number.isSafeInteger(page.nextOffset) || page.nextOffset <= offset) throw new Error("Invalid monitoring state pagination.");
       offset = page.nextOffset;
     }
-    const selection = { ...buildQueue(festivals, states), scope: detailMode ? "details" : "schedule" };
+    const selection = { ...buildQueue(festivals, states, new Date(), { fullSweep: active.mode === "full" }), scope: detailMode ? "details" : "schedule" };
     const fd = fs.openSync(queueFile, "wx", 0o600);
     try { fs.writeFileSync(fd, JSON.stringify(selection, null, 2)); fs.fsyncSync(fd); }
     finally { fs.closeSync(fd); }
@@ -117,6 +167,29 @@ async function main() {
     if (!festivalId(body.festivalId) || !fs.existsSync(selectedFile) ||
         !JSON.parse(fs.readFileSync(selectedFile, "utf8")).selected.some(item => item.id === body.festivalId)) {
       throw new Error("Festival was not selected for this run. Use queue first.");
+    }
+    if (active.mode === "full" && argument === "/api/v1/monitoring/checks" &&
+        !fs.existsSync(auditPath(journal.directory, run, body.festivalId)))
+      throw new Error("Record the full field audit before a monitoring check.");
+    if (active.mode === "full" && argument === "/api/v1/monitoring/checks") {
+      const audit = JSON.parse(fs.readFileSync(auditPath(journal.directory, run, body.festivalId), "utf8"));
+      if (body.scope === "details" && body.outcome === "unchanged" &&
+          Object.values(audit.fields).some(entry => ["change", "conflict"].includes(entry.status)))
+        throw new Error("A listing change or conflict cannot be recorded as unchanged.");
+      if (body.scope === "schedule" && body.outcome === "unchanged" && audit.schedule.status === "conflict")
+        throw new Error("A schedule conflict cannot be recorded as unchanged.");
+    }
+    if (active.mode === "full" && argument === "/api/festival-edits") {
+      const auditFile = auditPath(journal.directory, run, body.festivalId);
+      if (!fs.existsSync(auditFile)) throw new Error("Record the full field audit before a festival edit.");
+      const audit = JSON.parse(fs.readFileSync(auditFile, "utf8"));
+      const proposed = body.proposedChanges ?? {};
+      const changed = Object.entries(audit.fields).filter(([, entry]) => entry.status === "change");
+      if (changed.length !== Object.keys(proposed).length || changed.some(([field, entry]) =>
+        !Object.hasOwn(proposed, field) || JSON.stringify(entry.proposedValue) !== JSON.stringify(proposed[field])))
+        throw new Error("Festival edit must match the field audit's proposed changes.");
+      if (body.scheduleProposal && audit.schedule.status !== "checked")
+        throw new Error("Verify the schedule in the full field audit before proposing it.");
     }
     if (argument === "/api/festival-edits") {
       if (Object.keys(body).some(key => !["festivalId", "proposedChanges", "scheduleProposal", "submissionNotes"].includes(key))) throw new Error("Invalid festival edit fields.");
@@ -153,7 +226,7 @@ async function main() {
     }
   });
   if (command === "read") return readEndpoint(argument);
-  throw new Error("Use status, begin, queue RUN, queue-details RUN, read RUN PATH, stage RUN PATH FILE, send RUN KEY, or end RUN.");
+  throw new Error("Use status, begin, begin-full, queue RUN, queue-details RUN, progress RUN, audit-template RUN ID, audit RUN FILE, read RUN PATH, stage RUN PATH FILE, send RUN KEY, end RUN, or abort RUN.");
 }
 if (require.main === module) main().then(value => console.log(JSON.stringify(value, null, 2))).catch(error => {
   // Avoid dumping response objects, subprocess output, or stacks containing tokens.

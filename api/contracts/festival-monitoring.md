@@ -93,6 +93,17 @@ break ties ahead of past and discontinued entries. Future-due checks are skipped
 The selection is saved with the run and required for staging proposals or checks.
 Repeat manual runs to cover the initial backlog; no automatic schedule is active.
 
+An explicit local `begin-full` mode freezes every current live catalog ID in
+both queues regardless of next-check time. `progress` reports all unfinished
+unique IDs at once while retaining the same run and write lock.
+Full-sweep checks require a durable per-festival field audit in the local
+journal. This changes no server route, monitoring schema, reviewer permission,
+or publication behavior.
+
+Migration 026 adds reviewed edit support for the public `abbreviation` field.
+Deploy the API validator after that migration before submitting abbreviation
+proposals.
+
 ## Imported-data review, 2026-09-26
 
 All 145 imported seasons still have unknown timezone and `needs_review=true`.

@@ -20,8 +20,9 @@ class MonitorJournal {
     fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
     this.lockPath = path.join(directory, "active-run.json");
   }
-  begin() {
-    const run = { id: randomUUID(), startedAt: new Date().toISOString() };
+  begin(mode = "due") {
+    if (!["due", "full"].includes(mode)) throw new Error("Invalid monitoring mode.");
+    const run = { id: randomUUID(), startedAt: new Date().toISOString(), mode };
     try { writeNew(this.lockPath, run); }
     catch (error) {
       if (error.code === "EEXIST") throw new Error("A monitoring run is already active. Resolve it before starting another.", { cause: error });
@@ -32,6 +33,7 @@ class MonitorJournal {
   requireRun(id) {
     const active = JSON.parse(fs.readFileSync(this.lockPath, "utf8"));
     if (!UUID.test(id || "") || active.id !== id) throw new Error("Invalid monitoring run ID.");
+    return active;
   }
   end(id) {
     this.requireRun(id);
@@ -52,9 +54,13 @@ class MonitorJournal {
     const fingerprint = createHash("sha256").update(endpoint + "\n" + serialized).digest("hex");
     const entries = this.entries();
     const prior = entries.find(entry => entry.fingerprint === fingerprint);
-    if (prior) return prior;
+    if (prior) {
+      if (endpoint === "/api/v1/monitoring/checks" && prior.run !== run)
+        throw new Error("This check matches an older run. Reassess its next check and notes before recording a new check.");
+      return prior;
+    }
     if (entries.some(entry => entry.state === "pending")) throw new Error("Resolve the pending request before staging another write.");
-    const entry = { key: randomUUID(), endpoint, body, fingerprint, state: "pending", stagedAt: new Date().toISOString() };
+    const entry = { key: randomUUID(), run, endpoint, body, fingerprint, state: "pending", stagedAt: new Date().toISOString() };
     writeNew(this.file(entry.key), entry);
     return entry;
   }

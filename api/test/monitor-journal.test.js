@@ -49,6 +49,20 @@ test("only one run and one write can hold the journal", async () => {
   journal.end(run);
   expect(journal.begin().id).not.toBe(run);
 });
+
+test("a full sweep stores its mode and does not reuse an older identical check", async () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "renfo-journal-test-"));
+  directories.push(directory);
+  const journal = new journalModule.MonitorJournal(directory);
+  const first = journal.begin("full");
+  expect(journal.requireRun(first.id).mode).toBe("full");
+  const body = { festivalId: 1, scope: "details", nextCheckAt: "2026-10-13T16:00:00Z" };
+  const entry = journal.stage(first.id, "/api/v1/monitoring/checks", body);
+  await journal.send(first.id, entry.key, async () => ({ status: 200, body: { id: entry.key } }));
+  journal.end(first.id);
+  const second = journal.begin("full");
+  expect(() => journal.stage(second.id, "/api/v1/monitoring/checks", body)).toThrow("older run");
+});
 test("only approved read routes can receive credentials", () => {
   for (const endpoint of ["https://evil.example/api/festivals", "//evil.example/api/festivals", "/api/v1/admin/schedule-submissions", "/api/v1/festivals/0/seasons", "/api/v1/festivals/86/admin", "/api/festivals/../admin"]) expect(monitorModule.permittedRead(endpoint)).toBe(false);
   expect(monitorModule.permittedRead("/api/v1/festivals/77/seasons?limit=100&offset=0")).toBe(true);

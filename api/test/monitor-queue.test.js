@@ -40,3 +40,11 @@ test("rejects invalid feed IDs and invalid saved check dates", () => {
   expect(() => queueModule.buildQueue([{ id: 1 }, { id: 1 }], [])).toThrow("duplicate ID");
   expect(() => queueModule.buildQueue(catalog, [{ festival_id: 1, next_check_at: "bad" }])).toThrow("invalid next check");
 });
+
+test("explicit full sweep selects the entire catalog regardless of next check", () => {
+  const now = new Date("2026-09-28T12:00:00Z");
+  const states = catalog.map(item => ({ festival_id: item.id, next_check_at: "2026-10-05T12:00:00Z" }));
+  const result = queueModule.buildQueue(catalog, states, now, { fullSweep: true });
+  expect(result).toMatchObject({ catalogCount: 13, eligibleCount: 13, notDueCount: 0, fullSweep: true, maxSearches: 13, batchSize: 10 });
+  expect(result.selected).toHaveLength(13);
+});

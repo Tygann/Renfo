@@ -21,6 +21,13 @@ The queue prioritizes never-checked festivals, then overdue checks; within equal
 check priority, active and near-future festivals precede past and discontinued
 ones. It excludes festivals whose next-check time is in the future. Repeat runs to
 work through the initial backlog; do not research beyond the selected batch.
+
+For an explicit full catalog sweep, use `begin-full` instead of `begin`. Both
+queues freeze all live festival IDs, including those not normally due.
+`progress RUN_ID` returns every unfinished ID in that one sweep. Work through
+the complete list and check both scopes for every festival.
+The run may span Codex turns; resume its active ID after confirming no old
+process remains. Do not start a second run or end an incomplete sweep.
 Use the verified `Renfo Bot` user, never a reviewer, admin, Supabase service-role
 key, database MCP connection, or deployment credential for monitoring.
 
@@ -44,6 +51,14 @@ Store proposal JSON outside the repository. Resolve any pending journal entry
 with its original key before staging another request. Do not call the vault's
 internal read command or put access tokens into shell commands. Do not release
 an abandoned lock unless the old process has been confirmed stopped.
+
+In full-sweep mode, use `audit-template RUN_ID FESTIVAL_ID` as the checklist
+for every editable listing field and the schedule. Mark each listing field
+confirmed, change, unverified, or conflict; record direct source URLs and
+gaps. Save the completed JSON outside the repository and call `audit RUN_ID
+FILE` before staging a proposal or recording either scope's check. The helper
+refuses full-sweep writes without the durable audit and checks proposed listing
+values against it. Report unverified fields as evidence gaps.
 
 The bot must use the Renfo HTTP API for all reads and proposals. It must not
 modify the repository, deploy code, run migrations, or approve its own work.

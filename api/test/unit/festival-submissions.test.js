@@ -79,6 +79,12 @@ describe("festival submission sanitization", () => {
     expect(result.value).not.toHaveProperty("status");
   });
 
+  it("accepts a reviewed abbreviation change", () => {
+    expect(sanitizeProposedChanges({ abbreviation: "  NEW  " })).toEqual({
+      value: { abbreviation: "NEW" }, error: null,
+    });
+  });
+
   it("normalizes valid states to codes and derived names", () => {
     const editResult = sanitizeProposedChanges({
       state: "new york",

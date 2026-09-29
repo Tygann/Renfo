@@ -10,7 +10,7 @@ function urgency(festival, today) {
   return 3;
 }
 
-function buildQueue(festivals, states, now = new Date()) {
+function buildQueue(festivals, states, now = new Date(), options = {}) {
   if (!Array.isArray(festivals) || !Array.isArray(states) || !Number.isFinite(now.getTime())) {
     throw new Error("A current festival feed and monitoring state are required.");
   }
@@ -32,9 +32,10 @@ function buildQueue(festivals, states, now = new Date()) {
     if (!Number.isFinite(next)) throw new Error("Monitoring state has an invalid next check time.");
     latest.set(state.festival_id, next);
   }
+  if (options.fullSweep !== undefined && typeof options.fullSweep !== "boolean") throw new Error("Invalid queue mode.");
   const eligible = [...catalog.values()].filter(festival => {
     const next = latest.get(festival.id);
-    return next === undefined || next <= now.getTime();
+    return options.fullSweep || next === undefined || next <= now.getTime();
   });
   const today = now.toISOString().slice(0, 10);
   eligible.sort((left, right) => {
@@ -48,8 +49,10 @@ function buildQueue(festivals, states, now = new Date()) {
     eligibleCount: eligible.length,
     notDueCount: catalog.size - eligible.length,
     neverCheckedCount: [...catalog.keys()].filter(id => !latest.has(id)).length,
-    maxSearches: MAX_SEARCHES,
-    selected: eligible.slice(0, MAX_SEARCHES).map(festival => ({
+    maxSearches: options.fullSweep ? catalog.size : MAX_SEARCHES,
+    batchSize: MAX_SEARCHES,
+    fullSweep: options.fullSweep === true,
+    selected: (options.fullSweep ? eligible : eligible.slice(0, MAX_SEARCHES)).map(festival => ({
       id: festival.id,
       name: festival.name,
       website: festival.website,

@@ -18,6 +18,15 @@ It reads saved checks, fingerprints, and prior submissions before proposing.
 There is no automatic wake-up in manual mode. Repeated manual runs advance
 through the never-checked backlog. One chat request researches one batch.
 
+An explicitly requested full catalog sweep uses `begin-full` once. It freezes
+all live catalog IDs in both queues, including festivals whose ordinary
+next-check time is in the future. `progress` presents every unfinished ID in
+one list, and the same run continues until every festival has both checks.
+This is an interactive Codex research workflow: the Node helper handles API
+access, journaling, and progress, while Codex researches organizer evidence.
+The sweep may span turns using the same active run ID after confirming no old
+process remains. Keep automatic scheduling paused.
+
 For a focused run, ask specifically for schedules or listing details. Those
 use `api/prompts/festival-monitor.md` or
 `api/prompts/festival-details-monitor.md`, respectively. Review proposals in
@@ -77,18 +86,41 @@ recovering the lock. Scheduling remains paused in manual mode.
 ```powershell
 node api/scripts/renfo-monitor.js status
 node api/scripts/renfo-monitor.js begin
+node api/scripts/renfo-monitor.js begin-full
 node api/scripts/renfo-monitor.js queue RUN_ID
 node api/scripts/renfo-monitor.js queue-details RUN_ID
+node api/scripts/renfo-monitor.js progress RUN_ID
+node api/scripts/renfo-monitor.js audit-template RUN_ID FESTIVAL_ID
+node api/scripts/renfo-monitor.js audit RUN_ID C:\path-outside-repo\festival-audit.json
 node api/scripts/renfo-monitor.js read RUN_ID '/api/v1/festivals/1/seasons?limit=100&offset=0'
 node api/scripts/renfo-monitor.js stage RUN_ID '/api/festival-edits' C:\path-outside-repo\edit.json
 node api/scripts/renfo-monitor.js send RUN_ID REQUEST_KEY
 node api/scripts/renfo-monitor.js end RUN_ID
+node api/scripts/renfo-monitor.js abort RUN_ID
 ```
 
 `begin` verifies authentication and returns a non-secret run ID. Each queue reads
 the live catalog and its own saved monitoring state pages, saves one immutable
 selection of up to ten due festivals for that run, and returns coverage counts.
 An overall run uses both queues but researches no more than ten unique festivals.
+Choose either `begin` or `begin-full` for one run; never call both.
+`begin-full` uses the same verified bot and lock but selects the complete live
+catalog in each queue. Queue files are immutable for that run; later catalog
+additions belong to a later sweep. `progress` counts completed checks from this
+run's durable journal and returns all unique unfinished IDs with their
+remaining scopes. It does not submit or publish anything.
+`audit-template` returns the editable-field checklist. For each field, fill
+the saved `currentValue`, intended `proposedValue`, `status` (`confirmed`,
+`change`, `unverified`, or `conflict`), direct `sourceUrls`, and notes. The
+template prepopulates current values from the live feed. Assess the schedule as
+`checked`, `unverified`, or `conflict`. `audit` validates the snapshot against
+the live feed and stores it in the local journal. Full-sweep proposals and checks
+require this audit; proposed listing values must match it. Report unavailable
+evidence as a gap; a blank or inaccessible
+source does not verify a field. Store prepared audit JSON outside Git.
+`end` refuses an incomplete full sweep. If a sweep must be abandoned, use
+`abort` after confirming no process or write still owns it; the audit and
+request journals remain available for inspection.
 Only selected festival IDs can be staged in that run. Retain the run ID through
 research and all requests, and end it in cleanup. Reads return one API page;
 follow `nextOffset` yourself. Stage validates using the backend's actual shared
@@ -154,6 +186,18 @@ Worker build failed because it read the repository root Node 20 setting;
 The bare `renfo.app` host redirects to `https://www.renfo.app/` with HTTP 301;
 `www.renfo.app` is the Pages site for the live client. Monitoring remains
 manual and paused.
+
+## Full-sweep preparation
+
+The local helper supports an explicit `begin-full` run, durable field audits,
+full-catalog progress, and `end` protection against incomplete sweeps.
+Migration `20260929_026_festival_abbreviation_edits.sql` and the matching Worker
+validator change must be deployed before submitting abbreviation edits. Apply
+the migration first, then deploy the Worker through the existing `main` Workers
+Build; this PC's Wrangler login is not the production Cloudflare account.
+Check existing pending edits before starting the sweep and do not duplicate
+them. The four detail proposals from the 2026-09-29 manual batch were pending
+at the time of this change.
 
 References: [Codex scheduling](https://learn.chatgpt.com/docs/automations),
 [subscription usage](https://learn.chatgpt.com/docs/pricing),

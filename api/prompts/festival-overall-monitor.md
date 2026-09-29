@@ -7,9 +7,19 @@ submission. Keep fingerprints and next-check state in their existing separate
 scopes. The bot submits proposals for human review and never approves or
 publishes them.
 
-## One run, one batch
+## Full sweep or due batch
 
-Use `node api/scripts/renfo-monitor.js` for every Renfo API operation. Check
+For an explicitly requested full catalog sweep, call `begin-full`, then both
+queues and `progress`. Research every returned unique ID in that same sweep,
+record each festival's complete field audit, and submit supported changes and
+both monitoring checks. Recheck `progress` as needed and continue until
+`remainingUnique=0` using the same run ID across turns. Full mode includes
+festivals with future next-check times. If interrupted, inspect `status`,
+pending request keys, and `progress` before resuming. The audit template must
+be assessed field by field; `unverified` is a reported evidence gap, not a
+verified unchanged claim. Do not call `end` after only the first group.
+
+For an ordinary due batch, use `node api/scripts/renfo-monitor.js` for every Renfo API operation. Check
 `status`, resolve pending journal requests with their original keys, then call
 `begin` once. Call both `queue RUN_ID` and `queue-details RUN_ID` with the same
 run ID. Each returns up to ten candidates, so their union can contain twenty.
@@ -27,7 +37,8 @@ compare the appropriate pending/rejected proposals and fingerprints separately.
 Record a check in **each scope actually researched**, even if unchanged. Never
 advance a scope merely because the other was checked.
 
-Submit one `/api/festival-edits` proposal per festival researched in a run.
+Submit at most one `/api/festival-edits` proposal per festival researched in a run,
+and only when direct evidence supports a change.
 Use `proposedChanges` for listing identity, contact, location, description,
 social, and listing ticket fields. When a schedule change is supported, include
 the full normalized schedule proposal in `scheduleProposal` in that same edit;
