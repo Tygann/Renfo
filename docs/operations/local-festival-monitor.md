@@ -151,8 +151,9 @@ Existing standalone schedule submissions remain reviewable. Commit `3d40f35`
 deployed to the `www.renfo.app` Pages site and the `renfo-api` Worker. The first
 Worker build failed because it read the repository root Node 20 setting;
 `NODE_VERSION=22` was saved as a Workers Builds variable and the retry succeeded.
-The bare `renfo.app` host serves a different site and was not changed in this
-rollout. Monitoring remains manual and paused.
+The bare `renfo.app` host redirects to `https://www.renfo.app/` with HTTP 301;
+`www.renfo.app` is the Pages site for the live client. Monitoring remains
+manual and paused.
 
 References: [Codex scheduling](https://learn.chatgpt.com/docs/automations),
 [subscription usage](https://learn.chatgpt.com/docs/pricing),
