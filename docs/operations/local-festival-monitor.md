@@ -147,8 +147,12 @@ replacement KV namespace or alter production bindings to bypass that mismatch.
 Migrations 024 and 025 were applied to the Renfo production database through
 the SQL Editor in order. The new edit schedule column, linked schedule column,
 approval RPC, and monitoring reference logic were verified in production.
-Existing standalone schedule submissions remain reviewable. The matching
-Worker and web code must be deployed from `main` before using unified edits.
+Existing standalone schedule submissions remain reviewable. Commit `3d40f35`
+deployed to the `www.renfo.app` Pages site and the `renfo-api` Worker. The first
+Worker build failed because it read the repository root Node 20 setting;
+`NODE_VERSION=22` was saved as a Workers Builds variable and the retry succeeded.
+The bare `renfo.app` host serves a different site and was not changed in this
+rollout. Monitoring remains manual and paused.
 
 References: [Codex scheduling](https://learn.chatgpt.com/docs/automations),
 [subscription usage](https://learn.chatgpt.com/docs/pricing),

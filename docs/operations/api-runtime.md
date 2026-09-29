@@ -10,8 +10,11 @@ Cloudflare Workers Builds is connected to `Tygann/Renfo` (verified in the
 dashboard on 2026-09-26). Production branch: `main`; project root: `api`.
 GitHub's `.github/workflows/quality.yml` runs checks; Cloudflare owns deployment.
 Do not add a second push-to-production workflow alongside Workers Builds.
-The Worker build root is `api/`, where `.node-version` pins Node 22 for the
-Wrangler 4 deploy step. The repository root `.nvmrc` is for the other packages.
+The Worker build root is `api/`, where `.node-version` requests Node 22 for the
+Wrangler 4 deploy step. Set the Workers Builds build variable `NODE_VERSION=22`
+as well: its runtime detection currently reads the repository root `.nvmrc`
+(Node 20) before it enters `api/`. The repository root `.nvmrc` is for the
+other packages.
 
 Local deployments use Node 22 or later and a Cloudflare login:
 
