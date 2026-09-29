@@ -14,28 +14,22 @@ const payload = {
   proposedChanges: { name: "Updated" },
   submissionNotes: "Evidence",
 };
-test("reconciles a lost metadata response without duplicating the write", async () => {
+test("retries an uncertain edit with the same server idempotency key", async () => {
   const storage = memory();
-  let calls = 0;
-  const submit = async () => {
-    calls++;
-    throw new Error("Lost connection");
+  const keys = [];
+  const submit = async (_payload, key) => {
+    keys.push(key);
+    if (keys.length === 1) throw new Error("Lost connection");
+    return { id: "saved" };
   };
   await expect(
     submitMetadataOnce(payload, "user", { storage, submit, list: async () => [] }),
   ).rejects.toThrow("Lost connection");
   await expect(
     submitMetadataOnce(payload, "user", { storage, submit, list: async () => [] }),
-  ).rejects.toThrow("No duplicate");
-  const receipt = { ...payload, id: "saved", createdAt: new Date().toISOString() };
-  expect(
-    await submitMetadataOnce(payload, "user", {
-      storage,
-      submit,
-      list: async () => [receipt],
-    }),
-  ).toEqual(receipt);
-  expect(calls).toBe(1);
+  ).resolves.toEqual({ id: "saved" });
+  expect(keys).toHaveLength(2);
+  expect(keys[0]).toBe(keys[1]);
 });
 test("known rejection can retry, but a changed uncertain request cannot", async () => {
   const storage = memory();

@@ -51,7 +51,7 @@ export async function readSeasonDates(env, seasonId, offset = 0, limit = 100) {
 }
 
 export async function listScheduleSubmissions(env, token, { offset, limit, status, userId }) {
-  const params = { select: "*", order: "created_at.desc,id", offset, limit: limit + 1 };
+  const params = { select: "*", parent_edit_submission_id: "is.null", order: "created_at.desc,id", offset, limit: limit + 1 };
   if (status) params.status = `eq.${status}`;
   if (userId) params.submitted_by = `eq.${userId}`;
   const items = await table(env, "festival_schedule_submissions", params, token);

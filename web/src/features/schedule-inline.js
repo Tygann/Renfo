@@ -3,7 +3,6 @@ import {
   readSeasonDates,
   seasonToForm,
   openingToForm,
-  submitSchedule,
 } from "./schedule-api.js";
 import { openingFields, fieldsMarkup, readFields } from "./schedule-ui.js";
 import { selectVisibleSeason, rangeLabel } from "./schedule-display.js";
@@ -21,7 +20,7 @@ export async function createInlineSchedule(
   root,
   festival,
   inputs,
-  getToken,
+  _getToken,
   isCurrent = () => true,
   userId = "",
   notesInput = null,
@@ -91,7 +90,6 @@ export async function createInlineSchedule(
   const rows = root.querySelector("[data-openings]");
   const composer = root.querySelector("[data-composer]");
   let dates = structuredClone(existing);
-  let applied = null;
   const storageKey = `renfo.inlineSchedule.${userId}.${festival.id}`;
   const baselineDates = JSON.stringify(existing);
   const initial = () => ({
@@ -282,7 +280,10 @@ export async function createInlineSchedule(
     complete() {
       sessionStorage.removeItem(storageKey);
     },
-    async submit(notes) {
+    forgetAttempt() {
+      sessionStorage.removeItem(storageKey);
+    },
+    prepare(notes) {
       if (!composer.hidden)
         throw new Error(
           "Add the open schedule entry to your draft or cancel it before submitting.",
@@ -375,11 +376,6 @@ export async function createInlineSchedule(
         submissionNotes: notes || null,
       };
       const serialized = JSON.stringify(proposal);
-      if (applied?.serialized === serialized) return applied.result;
-      if (applied)
-        throw new Error(
-          "The schedule was already submitted. Finish the remaining edit before starting another schedule change.",
-        );
       let pending = JSON.parse(sessionStorage.getItem(storageKey) || "null");
       if (pending && pending.serialized !== serialized)
         throw new Error(
@@ -387,26 +383,10 @@ export async function createInlineSchedule(
         );
       pending ??= {
         serialized,
-        key: crypto.randomUUID(),
         hours: { open: inputs.open.value, close: inputs.close.value },
       };
       sessionStorage.setItem(storageKey, JSON.stringify(pending));
-      let result;
-      try {
-        result =
-          pending.result ?? (await submitSchedule(getToken, proposal, pending.key));
-      } catch (error) {
-        if (
-          error.status >= 400 &&
-          error.status < 500 &&
-          ![408, 429].includes(error.status)
-        )
-          sessionStorage.removeItem(storageKey);
-        throw error;
-      }
-      applied = { serialized, result };
-      sessionStorage.setItem(storageKey, JSON.stringify({ ...pending, result }));
-      return result;
+      return proposal;
     },
   };
 }

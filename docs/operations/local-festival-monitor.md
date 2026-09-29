@@ -12,8 +12,8 @@ and listing details, and submit evidence-backed proposals for my review." The
 run reads the full live catalog and both saved check scopes. It calls `queue`
 and `queue-details` under one run ID, then researches at most ten **unique**
 festivals total. A festival due in both scopes is researched once and checked
-in both. Schedule and detail proposals remain separate because the API and
-review records have different models. The bot does not approve or publish.
+in both. It sends one festival edit proposal containing listing and schedule
+changes supported by that research. The bot does not approve or publish.
 It reads saved checks, fingerprints, and prior submissions before proposing.
 There is no automatic wake-up in manual mode. Repeated manual runs advance
 through the never-checked backlog. One chat request researches one batch.
@@ -80,7 +80,6 @@ node api/scripts/renfo-monitor.js begin
 node api/scripts/renfo-monitor.js queue RUN_ID
 node api/scripts/renfo-monitor.js queue-details RUN_ID
 node api/scripts/renfo-monitor.js read RUN_ID '/api/v1/festivals/1/seasons?limit=100&offset=0'
-node api/scripts/renfo-monitor.js stage RUN_ID '/api/v1/schedule-submissions' C:\path-outside-repo\proposal.json
 node api/scripts/renfo-monitor.js stage RUN_ID '/api/festival-edits' C:\path-outside-repo\edit.json
 node api/scripts/renfo-monitor.js send RUN_ID REQUEST_KEY
 node api/scripts/renfo-monitor.js end RUN_ID
@@ -97,7 +96,7 @@ validators and writes the exact JSON plus a UUID to disk before any HTTP write.
 `send` returns the completed submission/check, reuses the saved UUID after an
 uncertain outcome, and never resends completed or blocked requests. Persist a
 monitoring check separately after a proposal succeeds, using its returned ID.
-Only schedule proposal, festival edit and check POST routes and public/own read routes are allowed; the
+Only festival edit, legacy schedule proposal, and check POST routes and public/own read routes are allowed; the
 write targets must belong to that run's selected live-catalog batch. No admin
 route is supported. Existing pending journal requests can still be retried with
 their original keys before staging new work.
@@ -142,6 +141,14 @@ published. The run ended with no active lock or pending journal requests.
 This PC's Wrangler login belongs to a different Cloudflare account, so future
 deployments should use the existing `main` Workers Build. Do not create a
 replacement KV namespace or alter production bindings to bypass that mismatch.
+
+## Unified edit rollout, 2026-09-29
+
+Migrations 024 and 025 were applied to the Renfo production database through
+the SQL Editor in order. The new edit schedule column, linked schedule column,
+approval RPC, and monitoring reference logic were verified in production.
+Existing standalone schedule submissions remain reviewable. The matching
+Worker and web code must be deployed from `main` before using unified edits.
 
 References: [Codex scheduling](https://learn.chatgpt.com/docs/automations),
 [subscription usage](https://learn.chatgpt.com/docs/pricing),

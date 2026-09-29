@@ -138,7 +138,7 @@ function buildSupabaseFestivalEditSubmissionUrl(env) {
   const url = buildSupabaseTableUrl(env, "festival_edit_submissions");
   url.searchParams.set(
     "select",
-    "id,festival_id,submitted_by,status,proposed_changes,asset_uploads,submission_notes,created_at,updated_at",
+    "id,festival_id,submitted_by,status,proposed_changes,schedule_proposal,asset_uploads,submission_notes,created_at,updated_at",
   );
   return url.toString();
 }
@@ -156,7 +156,7 @@ function buildSupabaseFestivalEditSubmissionsListUrl(env, status, limit = 50) {
   const url = buildSupabaseTableUrl(env, "festival_edit_submissions");
   url.searchParams.set(
     "select",
-    "id,festival_id,submitted_by,status,proposed_changes,asset_uploads,submission_notes,review_notes,reviewed_by,reviewed_at,created_at,updated_at",
+    "id,festival_id,submitted_by,status,proposed_changes,schedule_proposal,asset_uploads,submission_notes,review_notes,reviewed_by,reviewed_at,created_at,updated_at",
   );
   if (status) {
     url.searchParams.set("status", `eq.${status}`);
@@ -184,7 +184,7 @@ function buildSupabaseFestivalEditSubmissionsByUserUrl(env, userId, status, limi
   const url = buildSupabaseTableUrl(env, "festival_edit_submissions");
   url.searchParams.set(
     "select",
-    "id,festival_id,submitted_by,status,proposed_changes,asset_uploads,submission_notes,review_notes,reviewed_by,reviewed_at,created_at,updated_at",
+    "id,festival_id,submitted_by,status,proposed_changes,schedule_proposal,asset_uploads,submission_notes,review_notes,reviewed_by,reviewed_at,created_at,updated_at",
   );
   url.searchParams.set("submitted_by", `eq.${userId}`);
   if (status) {
@@ -221,7 +221,7 @@ function buildSupabaseFestivalEditSubmissionByIdUrl(env, submissionId) {
   const url = buildSupabaseTableUrl(env, "festival_edit_submissions");
   url.searchParams.set(
     "select",
-    "id,festival_id,submitted_by,status,proposed_changes,asset_uploads,submission_notes,review_notes,reviewed_by,reviewed_at,created_at,updated_at",
+    "id,festival_id,submitted_by,status,proposed_changes,schedule_proposal,asset_uploads,submission_notes,review_notes,reviewed_by,reviewed_at,created_at,updated_at",
   );
   url.searchParams.set("id", `eq.${submissionId}`);
   url.searchParams.set("limit", "1");

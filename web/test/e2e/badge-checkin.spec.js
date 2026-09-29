@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import trf from "./fixtures/trf-2026-schedule.json";
 
-test("inline schedule edits share the main submit and retain successful steps on retry", async ({
+test("inline schedule and listing changes submit once and retain the draft on retry", async ({
   page,
 }, info) => {
   await stubBadgeApp(page, {
@@ -23,12 +23,7 @@ test("inline schedule edits share the main submit and retain successful steps on
   await page.route("**/api/v1/seasons/*/dates?*", (r) =>
     r.fulfill({ json: { items: days, nextOffset: null } }),
   );
-  const schedules = [],
-    metadata = [];
-  await page.route("**/api/v1/schedule-submissions", (r) => {
-    schedules.push(r.request().postDataJSON());
-    return r.fulfill({ json: { id: "schedule-receipt" } });
-  });
+  const metadata = [];
   await page.route("**/api/festival-edits", (r) => {
     metadata.push(r.request().postDataJSON());
     return r.fulfill({
@@ -62,17 +57,16 @@ test("inline schedule edits share the main submit and retain successful steps on
   await expect(page.locator("#detailEditView")).toContainText("Please retry metadata");
   await page.locator("#detailEditSubmitBtn").click();
   await expect(page.locator("#detailEditView")).toBeHidden();
-  expect(schedules).toHaveLength(1);
   expect(metadata).toHaveLength(2);
   expect(metadata[0].proposedChanges).toEqual({ name: "Updated name" });
-  expect(schedules[0].dates).toHaveLength(17);
-  expect(schedules[0].dates.slice(0, 2).map((row) => row.icon)).toEqual([
+  expect(metadata[0].scheduleProposal.dates).toHaveLength(17);
+  expect(metadata[0].scheduleProposal.dates.slice(0, 2).map((row) => row.icon)).toEqual([
     "crown",
     "crown",
   ]);
-  expect(schedules[0].dates[0].id).toBe(1);
-  expect(schedules[0].dates[0].closingTime).toBe("18:00:00");
-  expect(schedules[0].dates[1].closingTime).toBe("19:00");
+  expect(metadata[0].scheduleProposal.dates[0].id).toBe(1);
+  expect(metadata[0].scheduleProposal.dates[0].closingTime).toBe("18:00:00");
+  expect(metadata[0].scheduleProposal.dates[1].closingTime).toBe("19:00");
   await page.locator("#detailOptionsEditBtn").dispatchEvent("click");
   await expect(page.locator("#detailScheduleEditor #detailEditDateBegin")).toHaveCount(1);
   await page.locator("#detailScheduleEditor [data-add]").click();
@@ -86,7 +80,7 @@ test("inline schedule edits share the main submit and retain successful steps on
   await expect(page.locator("#detailScheduleEditor [data-openings] button")).toHaveCount(
     20,
   );
-  expect(schedules).toHaveLength(1);
+  expect(metadata).toHaveLength(2);
   await page.setViewportSize({ width: 390, height: 844 });
   await page
     .locator("#detailScheduleEditor .detailEditSectionTitle")

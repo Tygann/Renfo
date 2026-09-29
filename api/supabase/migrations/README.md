@@ -25,6 +25,8 @@ Run these files in order:
 21. `20260926_021_festival_monitoring.sql`
 22. `20260927_022_schedule_icons.sql`
 23. `20260928_023_detail_monitoring_scope.sql`
+24. `20260928_024_unified_festival_edit_review.sql`
+25. `20260928_025_unified_monitoring_reference.sql`
 
 Migrations 017–020 are transactional, **one-time** migrations; do not re-run them
 after success. They were applied to production through Supabase MCP on
@@ -36,5 +38,8 @@ for subsequent changes.
 
 Migration 023 separates listing-detail checks from schedule checks and must be
 applied before deploying the Worker routes that query monitoring `scope`.
+Migrations 024 and 025 must be applied in that order before deploying the
+unified edit and monitoring routes. They preserve existing standalone schedule
+submissions and add one review decision for new edits containing a schedule.
 
 See [the schedule contract and recovery procedure](../../contracts/festival-schedules.md).

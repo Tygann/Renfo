@@ -385,6 +385,7 @@ function buildSubmissionBase(submission, submissionType, festivalId, proposalKey
     festivalId,
     status: submission.status,
     proposedChanges: getSubmissionProposalValue(submission, proposalKey),
+    scheduleProposal: submissionType === "edit" ? (submission.schedule_proposal ?? null) : null,
     submissionNotes: submission.submission_notes ?? null,
     reviewNotes: submission.review_notes ?? null,
     reviewedAt: submission.reviewed_at ?? null,

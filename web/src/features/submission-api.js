@@ -158,12 +158,13 @@ async function submitFestivalCreateReview(
   });
 }
 
-async function submitFestivalEdit(getAccessToken, payload) {
+async function submitFestivalEdit(getAccessToken, payload, key = null) {
   return requestAuthenticatedJson({
     getAccessToken,
     missingTokenMessage: "Sign in again before submitting an edit suggestion.",
     url: "/api/festival-edits",
     method: "POST",
+    headers: key ? { "Idempotency-Key": key } : {},
     body: payload,
     errorMessage: "Festival edit submission failed with status",
   });

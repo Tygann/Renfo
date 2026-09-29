@@ -2,8 +2,8 @@
 
 This is the default manual monitoring request. Read `festival-monitor.md` and
 `festival-details-monitor.md` for the rules of their respective fields. Treat a
-festival's schedule and listing as one research task for the user, while keeping
-their proposals, fingerprints, and next-check state in their existing separate
+festival's schedule and listing as one research task and one festival edit
+submission. Keep fingerprints and next-check state in their existing separate
 scopes. The bot submits proposals for human review and never approves or
 publishes them.
 
@@ -27,13 +27,21 @@ compare the appropriate pending/rejected proposals and fingerprints separately.
 Record a check in **each scope actually researched**, even if unchanged. Never
 advance a scope merely because the other was checked.
 
-Submit season dates, opening days, hours, timezone, and season ticket URL via
-`/api/v1/schedule-submissions`; submit listing identity, contact, location,
-description, social, and listing ticket fields via `/api/festival-edits`. The
-legacy flat `dateBegin`, `dateEnd`, `timeBegin`, and `timeEnd` are display
-projections and must not be sent through a festival edit. A finding that spans
-both models may require two linked-by-notes proposals; do not force it into one
-API payload. Flag asset/logo/map changes and new festivals for human follow-up.
+Submit one `/api/festival-edits` proposal per festival researched in a run.
+Use `proposedChanges` for listing identity, contact, location, description,
+social, and listing ticket fields. When a schedule change is supported, include
+the full normalized schedule proposal in `scheduleProposal` in that same edit;
+use `{}` for `proposedChanges` if only the schedule changed. The legacy flat
+`dateBegin`, `dateEnd`, `timeBegin`, and `timeEnd` are display projections and
+must never appear in `proposedChanges`. The review screen and approval then
+handle the entire festival edit as one decision. Flag asset/logo/map changes
+and new festivals for human follow-up.
+
+For a submitted schedule check, set `scope=schedule`, `outcome=submitted`, and
+`editSubmissionId` to the returned edit UUID; leave `submissionId=null`.
+For a submitted detail check, use that same edit UUID in `editSubmissionId`.
+Record checks only for the scopes actually researched. Compare prior pending
+and rejected submissions in both the edit and legacy schedule collections.
 
 Stage and send each proposal and monitoring check with the helper's durable
 request key. End the run in cleanup. Report unique festivals selected and

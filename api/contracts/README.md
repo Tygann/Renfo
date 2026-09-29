@@ -19,6 +19,8 @@ This folder is the client-facing contract map for Renfo backend behavior.
 - `GET /api/festival-badges`
 - `POST /api/festival-check-ins`
 - `POST /api/festival-edits`
+  - An existing festival edit may include `scheduleProposal` with the full
+    season/opening aggregate. It remains one review submission and one decision.
 - `GET /api/festival-edits`
 - `POST /api/festival-creates`
 - `GET /api/festival-creates`

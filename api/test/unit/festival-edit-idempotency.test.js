@@ -37,3 +37,22 @@ it("uses the durable key as the new edit ID", async () => {
   expect(response.status).toBe(201);
   expect(JSON.parse(fetch.mock.calls[1][1].body).id).toBe(key);
 });
+
+it("stores a schedule and listing change in one edit submission", async () => {
+  const scheduleProposal = {
+    festivalId: 1, seasonId: null, expectedVersion: 0,
+    season: { label: "2027", year: 2027, startDate: "2027-10-02", endDate: "2027-10-03", dateStatus: "confirmed", eventStatus: "scheduled", scheduleCompleteness: "unknown", timezone: "America/Chicago" },
+    dates: [], evidence: [{ url: "https://organizer.example/schedule", sourceType: "festival_website", excerpt: "October 2–3, 2027" }],
+  };
+  const combined = { ...body, scheduleProposal };
+  const fetch = vi.fn()
+    .mockResolvedValueOnce(new Response("[]", { status: 200 }))
+    .mockResolvedValueOnce(new Response(JSON.stringify([{ ...row, schedule_proposal: scheduleProposal }]), { status: 201 }));
+  vi.stubGlobal("fetch", fetch);
+  const response = await handlers.handleFestivalEditSubmissionRequest(request(combined), env, {});
+  expect(response.status).toBe(201);
+  expect(fetch).toHaveBeenCalledTimes(2);
+  const saved = JSON.parse(fetch.mock.calls[1][1].body);
+  expect(saved.proposed_changes).toEqual(body.proposedChanges);
+  expect(saved.schedule_proposal.season.label).toBe("2027");
+});

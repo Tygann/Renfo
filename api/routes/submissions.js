@@ -1,4 +1,5 @@
 import { getBearerToken, jsonResponse, readJsonBody } from "../lib/http.js";
+import { normalizeScheduleProposal, ScheduleError } from "../lib/festival-schedules.js";
 import {
   normalizeFestivalId,
   normalizeSubmissionId,
@@ -17,6 +18,11 @@ import {
   getSupabasePublicApiKey,
 } from "../lib/supabase.js";
 
+const stableJson = (value) => JSON.stringify(value, (_key, item) =>
+  item && typeof item === "object" && !Array.isArray(item)
+    ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => a.localeCompare(b)))
+    : item);
+
 export function createSubmissionRouteHandlers(deps) {
   const {
     authService,
@@ -24,7 +30,7 @@ export function createSubmissionRouteHandlers(deps) {
     submissionService,
   } = deps;
 
-  async function findIdempotentEdit(env, accessToken, key, userId, festivalId, proposedChanges, submissionNotes) {
+  async function findIdempotentEdit(env, accessToken, key, userId, festivalId, proposedChanges, submissionNotes, scheduleProposal) {
     const url = new URL(buildSupabaseFestivalEditSubmissionUrl(env));
     url.searchParams.set("id", `eq.${key}`);
     url.searchParams.set("submitted_by", `eq.${userId}`);
@@ -37,7 +43,8 @@ export function createSubmissionRouteHandlers(deps) {
     const sameChanges = Object.keys(changes).length === Object.keys(proposedChanges).length &&
       Object.entries(proposedChanges).every(([field, value]) => Object.hasOwn(changes, field) && changes[field] === value);
     return prior.festival_id === festivalId && prior.submitted_by === userId &&
-      prior.submission_notes === submissionNotes && sameChanges ? prior : false;
+      prior.submission_notes === submissionNotes && sameChanges &&
+      stableJson(prior.schedule_proposal ?? null) === stableJson(scheduleProposal ?? null) ? prior : false;
   }
 
   async function handleFestivalEditSubmissionRequest(request, env, corsHeaders) {
@@ -64,9 +71,22 @@ export function createSubmissionRouteHandlers(deps) {
       return jsonResponse(400, { error: "invalid_festival_id" }, corsHeaders);
     }
 
+    let scheduleProposal = null;
+    if (body.scheduleProposal != null) {
+      try {
+        scheduleProposal = normalizeScheduleProposal(body.scheduleProposal);
+      } catch (error) {
+        if (error instanceof ScheduleError) return jsonResponse(error.status, { error: error.code }, corsHeaders);
+        throw error;
+      }
+      if (scheduleProposal.festivalId !== festivalId)
+        return jsonResponse(400, { error: "invalid_schedule_target" }, corsHeaders);
+      if (["dateBegin", "dateEnd", "timeBegin", "timeEnd"].some((field) => Object.hasOwn(body.proposedChanges ?? {}, field)))
+        return jsonResponse(400, { error: "schedule_fields_require_schedule_proposal" }, corsHeaders);
+    }
     const hasAssetUploads = body.hasAssetUploads === true;
     const { value: proposedChanges, error: proposedChangesError } =
-      sanitizeProposedChanges(body.proposedChanges, { allowEmpty: hasAssetUploads });
+      sanitizeProposedChanges(body.proposedChanges, { allowEmpty: hasAssetUploads || Boolean(scheduleProposal) });
     if (proposedChangesError) {
       return jsonResponse(
         400,
@@ -87,7 +107,7 @@ export function createSubmissionRouteHandlers(deps) {
       }
 
       if (key) {
-        const prior = await findIdempotentEdit(env, accessToken, key, user.id, festivalId, proposedChanges, submissionNotes);
+        const prior = await findIdempotentEdit(env, accessToken, key, user.id, festivalId, proposedChanges, submissionNotes, scheduleProposal);
         if (prior === false) return jsonResponse(409, { error: "idempotency_conflict" }, corsHeaders);
         if (prior) return jsonResponse(200, prior, corsHeaders);
       }
@@ -109,6 +129,7 @@ export function createSubmissionRouteHandlers(deps) {
           festival_id: festivalId,
           submitted_by: user.id,
           proposed_changes: proposedChanges,
+          schedule_proposal: scheduleProposal,
           submission_notes: submissionNotes,
         }),
       });
@@ -123,7 +144,7 @@ export function createSubmissionRouteHandlers(deps) {
 
       if (!response.ok) {
         if (response.status === 409 && key) {
-          const prior = await findIdempotentEdit(env, accessToken, key, user.id, festivalId, proposedChanges, submissionNotes);
+          const prior = await findIdempotentEdit(env, accessToken, key, user.id, festivalId, proposedChanges, submissionNotes, scheduleProposal);
           if (prior === false) return jsonResponse(409, { error: "idempotency_conflict" }, corsHeaders);
           if (prior) return jsonResponse(200, prior, corsHeaders);
         }

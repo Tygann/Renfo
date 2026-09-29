@@ -1,6 +1,7 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
 import { isCalendarDate, normalizeScheduleProposal, festivalLocalDate } from "../../lib/festival-schedules.js";
 import { handleScheduleRequest } from "../../routes/schedules.js";
+import { listScheduleSubmissions } from "../../domain/festival-schedules.js";
 import { mapReviewWorkflowErrorResponse } from "../../domain/submissions.js";
 
 const body = () => ({ festivalId: 1, expectedVersion: 0, season: { label: "2027", startDate: "2027-10-02", endDate: "2027-10-10", timezone: "America/Chicago", dateStatus: "confirmed", eventStatus: "scheduled", scheduleCompleteness: "unknown" }, dates: [], evidence: [{ url: "https://example.org", sourceType: "festival_website", excerpt: "Announced dates" }] });
@@ -39,5 +40,11 @@ describe("schedule contract", () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("secret internal details")));
     const result = await handleScheduleRequest(new Request("https://www.renfo.app/api/v1/festivals/1/seasons"), { SUPABASE_URL: "https://example.supabase.co", SUPABASE_API_KEY: "sb_publishable_test" }, {}, {});
     expect(result.status).toBe(503); expect(await result.json()).toEqual({ error: "schedule_service_unavailable" });
+  });
+  it("hides internal schedule rows linked to a unified edit", async () => {
+    const fetch = vi.fn().mockResolvedValue(new Response("[]", { status: 200 }));
+    vi.stubGlobal("fetch", fetch);
+    await listScheduleSubmissions({ SUPABASE_URL: "https://example.supabase.co", SUPABASE_API_KEY: "sb_publishable_test" }, "token", { offset: 0, limit: 50, status: "approved", userId: null });
+    expect(new URL(fetch.mock.calls[0][0]).searchParams.get("parent_edit_submission_id")).toBe("is.null");
   });
 });

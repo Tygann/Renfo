@@ -8,7 +8,11 @@ let inlineSchedule = null;
 let inlineScheduleLoading = false;
 let inlineScheduleLoadGeneration = 0;
 let editMetadataReceipt = null;
-import { renderScheduleCard as renderScheduleReviewCard } from "./features/schedule-review.js";
+import {
+  renderScheduleCard as renderScheduleReviewCard,
+  renderScheduleProposal,
+  mountScheduleComparison,
+} from "./features/schedule-review.js";
 import { createScheduleDisplay } from "./features/schedule-display.js";
 // @ts-check
 
@@ -1499,8 +1503,8 @@ function buildFestivalEditPayload(options = {}) {
   });
 }
 
-async function submitFestivalEdit(payload) {
-  return submitFestivalEditRequest(getCurrentAccessToken, payload);
+async function submitFestivalEdit(payload, key) {
+  return submitFestivalEditRequest(getCurrentAccessToken, payload, key);
 }
 
 function buildFestivalCreatePayload() {
@@ -2171,6 +2175,7 @@ function renderReviewList(submissions) {
         </div>
       </div>
       ${sectionMarkup}
+      ${submission?.scheduleProposal ? renderScheduleProposal({ festival_id: submission.festivalId, proposal: submission.scheduleProposal }, { embedded: true }) : ""}
       ${buildSubmissionAssetSectionMarkup(submission)}
       ${buildSubmissionContentSectionMarkup("Submission Notes", submission?.submissionNotes)}
       ${
@@ -2226,12 +2231,26 @@ function renderReviewList(submissions) {
       }
     `;
 
-    const notesField = card.querySelector("textarea");
+    const scheduleReady = submission?.scheduleProposal
+      ? mountScheduleComparison(card, {
+          festival_id: submission.festivalId,
+          proposal: submission.scheduleProposal,
+          status: submission.status,
+        })
+      : null;
+    const notesField = card.querySelector(".reviewComposerSurface textarea");
     const approveBtn = card.querySelector(".reviewApproveBtn");
     const rejectBtn = card.querySelector(".reviewRejectBtn");
 
     approveBtn?.addEventListener("click", async () => {
       if (reviewBusy) return;
+      if (scheduleReady && !scheduleReady()) {
+        setReviewStatus(
+          "Current schedule is loading, unavailable, or changed. Refresh and review the comparison before approving.",
+          "error",
+        );
+        return;
+      }
       setReviewStatus("", "default");
       setReviewBusy(true);
       try {
@@ -2344,6 +2363,7 @@ function renderSubmissionsList(submissions) {
         </div>
       </div>
       ${sectionMarkup}
+      ${submission?.scheduleProposal ? renderScheduleProposal({ festival_id: submission.festivalId, proposal: submission.scheduleProposal }, { embedded: true }) : ""}
       ${buildSubmissionAssetSectionMarkup(submission)}
       ${buildSubmissionContentSectionMarkup("Your Notes", submission?.submissionNotes)}
       ${buildSubmissionContentSectionMarkup(
@@ -2357,6 +2377,12 @@ function renderSubmissionsList(submissions) {
       </div>
     `;
 
+    if (submission?.scheduleProposal)
+      mountScheduleComparison(card, {
+        festival_id: submission.festivalId,
+        proposal: submission.scheduleProposal,
+        status: submission.status,
+      });
     $submissionsList.appendChild(card);
     bindSubmissionAssetRows(card, submission);
   }
@@ -4177,7 +4203,8 @@ $detailEditForm?.addEventListener("submit", async (event) => {
   setDetailEditBusy(true, "Submitting...");
 
   try {
-    await inlineSchedule.submit($detailEditSubmissionNotes?.value);
+    const scheduleProposal = inlineSchedule.prepare($detailEditSubmissionNotes?.value);
+    if (scheduleProposal) payload.scheduleProposal = scheduleProposal;
     let submission = editMetadataReceipt?.submission;
     const metadataKey = JSON.stringify(payload);
     if (editMetadataReceipt && editMetadataReceipt.key !== metadataKey)
@@ -4186,7 +4213,9 @@ $detailEditForm?.addEventListener("submit", async (event) => {
       );
     if (
       !submission &&
-      (Object.keys(payload.proposedChanges).length || assetUploads.length)
+      (Object.keys(payload.proposedChanges).length ||
+        assetUploads.length ||
+        scheduleProposal)
     ) {
       submission = await submitMetadataOnce(payload, authSession.user.id, {
         submit: submitFestivalEdit,
@@ -4208,11 +4237,17 @@ $detailEditForm?.addEventListener("submit", async (event) => {
       "success",
     );
   } catch (submissionError) {
+    if (
+      submissionError?.status >= 400 &&
+      submissionError?.status < 500 &&
+      ![408, 429].includes(submissionError.status)
+    )
+      inlineSchedule.forgetAttempt();
     const message = String(
       submissionError?.message ?? "Unable to submit your edit suggestion right now.",
     );
     setDetailEditStatus(
-      `${message} Any successful schedule submission is retained; retry finishes the remaining changes.`,
+      `${message} Your draft is retained. Retry the same submission or check My Submissions if the result is uncertain.`,
       "error",
     );
   } finally {

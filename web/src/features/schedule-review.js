@@ -137,7 +137,7 @@ function changeSummaryMarkup(proposal, current, currentDates) {
 
 export function renderScheduleProposal(
   submission,
-  { comparison = false, festivalName = null } = {},
+  { comparison = false, festivalName = null, embedded = false } = {},
 ) {
   const { proposal } = submission;
   const season = proposal.season || {};
@@ -152,7 +152,7 @@ export function renderScheduleProposal(
     ),
     detailRow("Tickets", season.ticketUrl),
   ].join("");
-  return `${comparison ? "" : `<div class="reviewCardHeader reviewCardHeader--queue submissionCardHeader"><div class="submissionCardIntro"><p class="reviewCardTitle">${escapeHtml(festivalName || `Festival #${submission.festival_id}`)}</p><p class="reviewCardMeta">${festivalName ? `Festival #${escapeHtml(String(submission.festival_id))} · ` : ""}${proposal.seasonId ? "Schedule update" : "New season"} · version ${escapeHtml(String(proposal.expectedVersion))}</p></div><p class="reviewCardTimestamp">${escapeHtml(formatReviewTimestamp(submission.createdAt))}</p></div>`}
+  return `${comparison || embedded ? "" : `<div class="reviewCardHeader reviewCardHeader--queue submissionCardHeader"><div class="submissionCardIntro"><p class="reviewCardTitle">${escapeHtml(festivalName || `Festival #${submission.festival_id}`)}</p><p class="reviewCardMeta">${festivalName ? `Festival #${escapeHtml(String(submission.festival_id))} · ` : ""}${proposal.seasonId ? "Schedule update" : "New season"} · version ${escapeHtml(String(proposal.expectedVersion))}</p></div><p class="reviewCardTimestamp">${escapeHtml(formatReviewTimestamp(submission.createdAt))}</p></div>`}
     <section class="submissionCardSection"><p class="panelSectionTitle detailEditSectionTitle">${comparison ? "Published season" : "Proposed season"}</p>
       <div class="panelSurface detailCard scheduleReviewSeason"><strong>${escapeHtml(season.label || (season.year ? String(season.year) : "Season"))}</strong><span>${escapeHtml(dateRange(season.startDate, season.endDate))}</span>${seasonRows ? `<div class="scheduleReviewSeasonRows">${seasonRows}</div>` : ""}</div></section>
     <section class="submissionCardSection"><p class="panelSectionTitle detailEditSectionTitle">Opening days (${dates.length})</p>
@@ -160,25 +160,25 @@ export function renderScheduleProposal(
     ${comparison || !proposal.evidence?.length ? "" : `<section class="submissionCardSection"><p class="panelSectionTitle detailEditSectionTitle">Evidence (${proposal.evidence.length})</p><div class="panelSurface detailCard scheduleReviewEvidence">${proposal.evidence.map(evidenceMarkup).join("")}</div></section>`}`;
 }
 
-export function renderScheduleCard(
-  submission,
-  container,
-  canReview,
-  { festivalName, isBusy, setBusy, setStatus, getAccessToken, reload, toast },
-) {
-  const card = document.createElement("section");
-  card.className = "reviewCard submissionCard glassOutline scheduleReview";
-  card.innerHTML = renderScheduleProposal(submission, { festivalName });
+export function mountScheduleComparison(card, submission) {
   const changes = document.createElement("section");
   changes.className = "submissionCardSection";
   changes.innerHTML =
     '<p class="panelSectionTitle detailEditSectionTitle">What changes</p><div class="panelSurface detailCard scheduleReviewChanges">Loading published schedule…</div>';
-  card.querySelector(".submissionCardSection").before(changes);
+  card
+    .querySelector(".scheduleReviewSeason")
+    .closest(".submissionCardSection")
+    .before(changes);
   const comparison = document.createElement("details");
   comparison.className = "scheduleReviewComparison";
   comparison.innerHTML =
     '<summary>Compare with current published schedule</summary><div class="scheduleReviewComparisonBody">Loading current schedule…</div>';
-  card.append(comparison);
+  (
+    card.querySelector(".scheduleReviewEvidence") ||
+    card.querySelector(".scheduleReviewOpenings")
+  )
+    .closest(".submissionCardSection")
+    .after(comparison);
   let comparisonReady = false;
   readFestivalSeasons(submission.festival_id)
     .then(async (collection) => {
@@ -226,6 +226,20 @@ export function renderScheduleCard(
       comparison.querySelector(".scheduleReviewComparisonBody").textContent =
         "Could not load the current schedule. Refresh before approving.";
     });
+  return () => comparisonReady;
+}
+
+export function renderScheduleCard(
+  submission,
+  container,
+  canReview,
+  { festivalName, isBusy, setBusy, setStatus, getAccessToken, reload, toast },
+) {
+  const card = document.createElement("section");
+  card.className = "reviewCard submissionCard glassOutline scheduleReview";
+  card.innerHTML = renderScheduleProposal(submission, { festivalName });
+  const comparisonReady = mountScheduleComparison(card, submission);
+  const comparison = card.querySelector(".scheduleReviewComparison");
   for (const [title, note] of [
     ["Submission notes", submission.submissionNotes],
     ["Review notes", submission.reviewNotes],
@@ -274,7 +288,7 @@ export function renderScheduleCard(
         decision === "approve" ? "Approve schedule" : "Reject schedule";
       button.addEventListener("click", async () => {
         if (isBusy()) return;
-        if (decision === "approve" && !comparisonReady) {
+        if (decision === "approve" && !comparisonReady()) {
           setStatus(
             "Current schedule is loading, unavailable, or changed. Refresh and review the comparison before approving.",
             "error",

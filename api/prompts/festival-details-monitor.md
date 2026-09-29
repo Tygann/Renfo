@@ -15,13 +15,17 @@ Verify the festival identity and organizer first. Inspect the organizer's curren
 
 Eligible edit fields: `name`, `address`, `city`, `state`, `zip`, `latitude`, `longitude`, `placeId`, `description`, `email`, `phone`, `website`, `tickets`, `lostAndFound`, `facebook`, `instagram`, `x`, `youtube`, `attendance`, `established`, `discontinued`. Submit only changed fields with direct evidence. Verify any new URL belongs to this exact festival. Location changes require the organizer's move notice and the complete venue address; include coordinates only when independently verified, with both latitude and longitude. Do not infer an Apple Place ID. `discontinued=true` requires an explicit organizer closure or no-return announcement. A quiet website, past event date, or closed season does not establish discontinuation; `discontinued=false` requires explicit current or future operation. Attendance/established must have an attributable source and matching definition/year. Description changes must be concise, factual paraphrases of the organizer's current description.
 
-Festival seasons, opening days, hours, timezone and ticket URL for a **season** belong to the schedule pass. Never submit legacy `dateBegin`, `dateEnd`, `timeBegin`, or `timeEnd` through `/api/festival-edits`; the helper rejects them. Listing-level `tickets` is allowed. Asset/logo/map changes and new festival creation require separate workflows; flag them for human review without altering or downloading assets. Do not clear a field merely because a source is silent. Clear a value only when an authoritative notice establishes that it is invalid and no replacement exists; explain why.
+Festival seasons, opening days, hours, timezone and ticket URL for a **season** belong to the schedule pass. Never put legacy `dateBegin`, `dateEnd`, `timeBegin`, or `timeEnd` in `proposedChanges`; the helper rejects them. Listing-level `tickets` is allowed. Asset/logo/map changes and new festival creation require separate workflows; flag them for human review without altering or downloading assets. Do not clear a field merely because a source is silent. Clear a value only when an authoritative notice establishes that it is invalid and no replacement exists; explain why.
 
 For an outdated annual description, prefer season-neutral wording and put the
 current-year evidence in the submission notes. This avoids a new listing edit
 solely because the organizer advances its story each season.
 
 ## Proposal and check
+
+When the same researched festival also has a supported schedule change, add
+the full `scheduleProposal` to this `/api/festival-edits` request so the user
+reviews one submission. The overall monitoring prompt defines that shape.
 
 Stage `POST /api/festival-edits` with JSON `{ "festivalId": ID, "proposedChanges": { ... }, "submissionNotes": "Field: old → new; organizer evidence URL and short claim; retrieval time; conflicts/gaps." }`. The existing edit review UI shows these notes. Keep them within 2,000 characters and include source URLs. Stage via `node api/scripts/renfo-monitor.js stage RUN_ID '/api/festival-edits' FILE`, then send the returned durable request key. The helper validates the body and uses the key as a server-side idempotent edit ID. Retry uncertain results with that same key; never stage another payload to work around a timeout.
 

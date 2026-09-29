@@ -52,8 +52,9 @@ beforeAll(async () => {
   await db.exec(migration("20260926_020_distinct_tbd_seasons.sql"));
   await db.exec(migration("20260926_021_festival_monitoring.sql"));
   await db.exec(migration("20260927_022_schedule_icons.sql"));
-  await db.exec(`create table public.festival_edit_submissions(id uuid primary key,festival_id bigint not null references public.festivals(id),submitted_by uuid not null references auth.users(id));`);
+  await db.exec(`create table public.festival_edit_submissions(id uuid primary key,festival_id bigint not null references public.festivals(id),submitted_by uuid not null references auth.users(id),schedule_proposal jsonb);`);
   await db.exec(migration("20260928_023_detail_monitoring_scope.sql"));
+  await db.exec(migration("20260928_025_unified_monitoring_reference.sql"));
 }, 30000);
 afterAll(async () => { await db?.close(); });
 beforeEach(async () => { await db.exec("begin"); });
@@ -75,7 +76,7 @@ describe("schedule migration and transactional workflow", () => {
   });
   it("tracks detail monitoring independently and links only the author's edit", async () => {
     const editId = "10000000-0000-4000-8000-000000000006";
-    await db.query("insert into festival_edit_submissions values($1,1,$2)", [editId, actor]);
+    await db.query("insert into festival_edit_submissions(id,festival_id,submitted_by) values($1,1,$2)", [editId, actor]);
     const details = { festivalId: 1, scope: "details", outcome: "submitted", sourceUrls: ["https://example.org/contact"], nextCheckAt: new Date(Date.now()+86400000).toISOString(), editSubmissionId: editId };
     const record = async (payload, token = key) => (await db.query("select record_festival_monitoring_check($1,$2,$3) result", [actor,token,payload])).rows[0].result;
     expect((await record(details)).scope).toBe("details");
@@ -85,6 +86,14 @@ describe("schedule migration and transactional workflow", () => {
     await db.exec("savepoint wrong_scope");
     await expect(record({ ...details, scope: "schedule" }, "10000000-0000-4000-8000-000000000007")).rejects.toThrow("invalid_submission_reference");
     await db.exec("rollback to savepoint wrong_scope");
+  });
+  it("lets a schedule check reference a unified edit with a schedule proposal", async () => {
+    const editId = "10000000-0000-4000-8000-000000000006";
+    await db.query("insert into festival_edit_submissions(id,festival_id,submitted_by,schedule_proposal) values($1,1,$2,$3)", [editId, actor, proposal()]);
+    const check = { festivalId: 1, scope: "schedule", outcome: "submitted", sourceUrls: ["https://example.org"], nextCheckAt: new Date(Date.now()+86400000).toISOString(), editSubmissionId: editId };
+    const result = (await db.query("select record_festival_monitoring_check($1,$2,$3) result", [actor,key,check])).rows[0].result;
+    expect(result.edit_submission_id).toBe(editId);
+    expect(result.submission_id).toBeNull();
   });
   it("allows separate spring/autumn TBD runs but rejects a duplicate named TBD run", async () => {
     const tbd = { ...proposal().season, label: "Spring 2027", startDate: null, endDate: null, dateStatus: "tbd", scheduleCompleteness: "unknown" };

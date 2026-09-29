@@ -261,7 +261,7 @@ export async function updateFestivalEditSubmissionReview(
   const url = buildSupabaseTableUrl(env, "festival_edit_submissions");
   url.searchParams.set(
     "select",
-    "id,festival_id,submitted_by,status,proposed_changes,asset_uploads,submission_notes,review_notes,reviewed_by,reviewed_at,created_at,updated_at",
+    "id,festival_id,submitted_by,status,proposed_changes,schedule_proposal,asset_uploads,submission_notes,review_notes,reviewed_by,reviewed_at,created_at,updated_at",
   );
   url.searchParams.set("id", `eq.${submissionId}`);
   if (expectedStatus) {
@@ -335,7 +335,7 @@ export async function approveFestivalEditSubmission(
   assetKeys = {},
 ) {
   return fetchSupabaseSingle(
-    buildSupabaseRpcUrl(env, "approve_festival_edit_submission"),
+    buildSupabaseRpcUrl(env, "approve_festival_edit_with_schedule"),
     {
       method: "POST",
       headers: new Headers({
@@ -386,6 +386,12 @@ export function mapReviewWorkflowErrorResponse(error, corsHeaders) {
   if (!message) return null;
 
   const mappings = [
+    { token: "invalid_schedule_target", status: 400, error: "invalid_schedule_target" },
+    { token: "stale_schedule_version", status: 409, error: "stale_schedule_version",
+      message: "The published schedule changed. Reject this submission and request a fresh proposal." },
+    { token: "duplicate_schedule_submission", status: 409, error: "duplicate_schedule_submission" },
+    { token: "duplicate_season", status: 409, error: "duplicate_season" },
+    { token: "existing_dates_must_be_retained", status: 409, error: "existing_dates_must_be_retained" },
     { token: "schedule_api_required", status: 409, error: "schedule_api_required",
       message: "This festival uses reviewed seasons. Submit date and time changes through the schedule API with an explicit season ID." },
     { token: "submission_not_found", status: 404, error: "submission_not_found" },

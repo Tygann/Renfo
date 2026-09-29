@@ -37,6 +37,15 @@ imported date is incorrect. New reviewed schedules require an IANA timezone.
 | `POST /admin/schedule-submissions/:id/approve` | Editor/admin | Approved submission row |
 | `POST /admin/schedule-submissions/:id/reject` | Editor/admin | Rejected submission row |
 
+The current Edit Festival flow submits one `POST /api/festival-edits` request.
+Its `proposedChanges` contains listing fields and its optional `scheduleProposal`
+contains the same full season aggregate accepted by `POST /schedule-submissions`.
+An edit may be schedule-only with `proposedChanges: {}`. Reviewers approve or
+reject the festival edit once; approval applies both parts in one database
+transaction. Existing standalone schedule submissions stay reviewable, and
+approved internal schedule records created by a unified edit are omitted from
+the public submission lists so they do not appear as duplicate reviews.
+
 Lists accept `limit=1..100` (default 100), `offset>=0` (default 0). Follow
 `nextOffset` until null; retain stable IDs. Submission lists also accept
 `status=pending|approved|rejected`. Responses containing database rows use

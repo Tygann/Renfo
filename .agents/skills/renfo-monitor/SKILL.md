@@ -37,7 +37,9 @@ Start with `status`, then `begin`, `queue`, and `queue-details` for an overall r
 keep the returned run ID throughout research. Read prior schedule submissions
 and festival edits for the respective scopes.
 Use `read` for API pages, `stage` then `send` for writes, and `end` in cleanup.
-Detail runs may stage `/api/festival-edits` for the selected festivals only.
+Stage one `/api/festival-edits` proposal for a festival, with an optional
+`scheduleProposal` for season/opening changes. Schedule-only edits use empty
+`proposedChanges`. Both checked scopes may reference the same edit UUID.
 Store proposal JSON outside the repository. Resolve any pending journal entry
 with its original key before staging another request. Do not call the vault's
 internal read command or put access tokens into shell commands. Do not release

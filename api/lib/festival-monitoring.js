@@ -11,7 +11,8 @@ export function normalizeMonitoringCheck(body) {
   if (!festivalId || (body.submissionId != null && !submissionId) || (body.editSubmissionId != null && !editSubmissionId)) throw new ScheduleError("invalid_monitoring_target");
   if (!["schedule", "details"].includes(scope)) throw new ScheduleError("invalid_monitoring_scope");
   if (!["unchanged", "submitted", "needs_review", "unavailable", "error"].includes(body.outcome)) throw new ScheduleError("invalid_monitoring_outcome");
-  if ((scope === "schedule" && editSubmissionId) || (scope === "details" && submissionId) || (body.outcome === "submitted" && !(scope === "schedule" ? submissionId : editSubmissionId))) throw new ScheduleError("invalid_submission_reference");
+  if ((submissionId && editSubmissionId) || (scope === "details" && submissionId) ||
+    (body.outcome === "submitted" && !(scope === "schedule" ? submissionId || editSubmissionId : editSubmissionId))) throw new ScheduleError("invalid_submission_reference");
   for (const [key, max] of [["announcementFingerprint", 200], ["notes", 2000]]) {
     if (body[key] != null && (typeof body[key] !== "string" || !body[key].trim() || body[key].length > max)) throw new ScheduleError("invalid_monitoring_text");
   }

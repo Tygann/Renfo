@@ -134,7 +134,7 @@ season by identity/year/name and announcement context, not only identical dates.
 Use its UUID for corrections. Use null only for a genuinely new season. Numeric
 festival/opening IDs and UUID season/submission IDs are intentionally different.
 
-POST `/api/v1/schedule-submissions`, with headers:
+POST `/api/festival-edits`, with headers:
 `Authorization: Bearer <RENFO_ACCESS_TOKEN>`, `Content-Type: application/json`,
 `Idempotency-Key: <persisted UUID>`.
 
@@ -143,27 +143,32 @@ Request shape (illustrative dates, never reuse as a real announcement):
 ```json
 {
   "festivalId": 1,
-  "seasonId": null,
-  "expectedVersion": 0,
-  "season": {
-    "label": "2027 Autumn",
-    "year": 2027,
-    "startDate": "2027-10-02",
-    "endDate": "2027-10-10",
-    "dateStatus": "confirmed",
-    "eventStatus": "scheduled",
-    "scheduleCompleteness": "unknown",
-    "timezone": "America/Chicago",
-    "ticketUrl": null
+  "proposedChanges": {},
+  "scheduleProposal": {
+    "festivalId": 1,
+    "seasonId": null,
+    "expectedVersion": 0,
+    "season": {
+      "label": "2027 Autumn",
+      "year": 2027,
+      "startDate": "2027-10-02",
+      "endDate": "2027-10-10",
+      "dateStatus": "confirmed",
+      "eventStatus": "scheduled",
+      "scheduleCompleteness": "unknown",
+      "timezone": "America/Chicago",
+      "ticketUrl": null
+    },
+    "dates": [],
+    "evidence": [{
+      "url": "https://example.org/official-announcement",
+      "sourceType": "festival_website",
+      "excerpt": "Exact short passage confirming this season's dates.",
+      "publishedAt": null
+    }],
+    "submissionNotes": "Explain new season versus correction and evidence."
   },
-  "dates": [],
-  "evidence": [{
-    "url": "https://example.org/official-announcement",
-    "sourceType": "festival_website",
-    "excerpt": "Exact short passage confirming this season's dates.",
-    "publishedAt": null
-  }],
-  "submissionNotes": "Explain new season versus correction and evidence."
+  "submissionNotes": "Explain the finding with authoritative source URLs."
 }
 ```
 
@@ -256,15 +261,18 @@ Idempotency-Key. Body:
   "outcome": "submitted",
   "announcementFingerprint": "sha256-of-normalized-festival-season-announcement",
   "sourceUrls": ["https://example.org/official-announcement"],
-  "submissionId": "RETURNED-SUBMISSION-UUID",
+  "submissionId": null,
+  "editSubmissionId": "RETURNED-EDIT-UUID",
   "notes": "New confirmed season submitted; human review pending.",
   "nextCheckAt": "2026-10-04T15:00:00Z"
 }
 ```
 
 Use actual timestamps/IDs, not those placeholders. Outcome is `unchanged`,
-`submitted`, `needs_review`, `unavailable`, or `error`. submissionId is null
-unless linking your proposal for this festival; submitted requires that link.
+`submitted`, `needs_review`, `unavailable`, or `error`. For a new unified edit,
+link its UUID with `editSubmissionId` and leave `submissionId` null. Historical
+standalone schedule proposals may still use `submissionId`. Submitted requires
+a link.
 Fingerprint is nullable (<=200 chars). Compute a stable SHA-256 over festival ID,
 season identity, discovered dates and normalized authoritative announcement URL;
 do not include retrieval time. Compare history, not only the latest check. A

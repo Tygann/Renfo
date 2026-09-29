@@ -111,7 +111,7 @@ async function main() {
     const raw = fs.readFileSync(file, "utf8");
     if (Buffer.byteLength(raw) > 256 * 1024) throw new Error("Payload too large.");
     const body = JSON.parse(raw);
-    const scope = argument === "/api/festival-edits" ? "details" : argument === "/api/v1/monitoring/checks" ? body.scope ?? "schedule" : "schedule";
+    const scope = argument === "/api/festival-edits" ? (body.scheduleProposal ? "schedule" : "details") : argument === "/api/v1/monitoring/checks" ? body.scope ?? "schedule" : "schedule";
     if (!["schedule", "details"].includes(scope)) throw new Error("Invalid monitoring scope.");
     const selectedFile = path.join(journal.directory, `${scope === "details" ? "queue-details" : "queue"}-${run}.json`);
     if (!festivalId(body.festivalId) || !fs.existsSync(selectedFile) ||
@@ -119,11 +119,21 @@ async function main() {
       throw new Error("Festival was not selected for this run. Use queue first.");
     }
     if (argument === "/api/festival-edits") {
-      if (Object.keys(body).some(key => !["festivalId", "proposedChanges", "submissionNotes"].includes(key))) throw new Error("Invalid festival edit fields.");
+      if (Object.keys(body).some(key => !["festivalId", "proposedChanges", "scheduleProposal", "submissionNotes"].includes(key))) throw new Error("Invalid festival edit fields.");
       const { sanitizeProposedChanges } = await import("../lib/festival-submissions.js");
-      const { error } = sanitizeProposedChanges(body.proposedChanges);
+      const { error } = sanitizeProposedChanges(body.proposedChanges, { allowEmpty: Boolean(body.scheduleProposal) });
       if (error) throw new Error(error);
       if (Object.keys(body.proposedChanges).some(key => ["dateBegin", "dateEnd", "timeBegin", "timeEnd"].includes(key))) throw new Error("Use schedule submissions for dates and hours.");
+      if (body.scheduleProposal) {
+        const { normalizeScheduleProposal } = await import("../lib/festival-schedules.js");
+        const proposal = normalizeScheduleProposal(body.scheduleProposal);
+        if (proposal.festivalId !== body.festivalId) throw new Error("Schedule festival does not match edit.");
+        if (Object.keys(body.proposedChanges).length) {
+          const detailFile = path.join(journal.directory, `queue-details-${run}.json`);
+          if (!fs.existsSync(detailFile) || !JSON.parse(fs.readFileSync(detailFile, "utf8")).selected.some(item => item.id === body.festivalId))
+            throw new Error("Festival details were not selected for this run.");
+        }
+      }
       if (typeof body.submissionNotes !== "string" || !body.submissionNotes.trim() || body.submissionNotes.length > 2000 || !/https?:\/\//.test(body.submissionNotes)) throw new Error("Evidence URLs are required in submission notes.");
     } else if (argument === "/api/v1/schedule-submissions") {
       const { normalizeScheduleProposal } = await import("../lib/festival-schedules.js");
