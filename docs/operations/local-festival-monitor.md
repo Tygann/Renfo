@@ -90,6 +90,7 @@ node api/scripts/renfo-monitor.js begin-full
 node api/scripts/renfo-monitor.js queue RUN_ID
 node api/scripts/renfo-monitor.js queue-details RUN_ID
 node api/scripts/renfo-monitor.js progress RUN_ID
+node api/scripts/renfo-monitor.js report RUN_ID
 node api/scripts/renfo-monitor.js audit-template RUN_ID FESTIVAL_ID
 node api/scripts/renfo-monitor.js audit RUN_ID C:\path-outside-repo\festival-audit.json
 node api/scripts/renfo-monitor.js read RUN_ID '/api/v1/festivals/1/seasons?limit=100&offset=0'
@@ -109,6 +110,11 @@ catalog in each queue. Queue files are immutable for that run; later catalog
 additions belong to a later sweep. `progress` counts completed checks from this
 run's durable journal and returns all unique unfinished IDs with their
 remaining scopes. It does not submit or publish anything.
+`report` works during or after a saved full sweep without authentication or a
+run lock. It summarizes confirmed, changed, conflicting, and unverified fields,
+schedule gaps, completed checks, proposal IDs, and a review-first list for
+identity, contact, location, ticket, closure, or conflicting claims. Its rows
+are a review aid; they do not certify unverified fields as correct.
 `audit-template` returns the editable-field checklist. For each field, fill
 the saved `currentValue`, intended `proposedValue`, `status` (`confirmed`,
 `change`, `unverified`, or `conflict`), direct `sourceUrls`, and notes. The

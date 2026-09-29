@@ -58,7 +58,11 @@ confirmed, change, unverified, or conflict; record direct source URLs and
 gaps. Save the completed JSON outside the repository and call `audit RUN_ID
 FILE` before staging a proposal or recording either scope's check. The helper
 refuses full-sweep writes without the durable audit and checks proposed listing
-values against it. Report unverified fields as evidence gaps.
+values against it. For every changed field, include a specific organizer claim
+in the audit note; generic evidence assertions are rejected. Apply the detail
+prompt's stale-ticket and material-description rules before proposing. After
+ending a full sweep, use `report RUN_ID` to summarize the saved run and surface
+unverified fields and review-first proposals without another API run.
 
 The bot must use the Renfo HTTP API for all reads and proposals. It must not
 modify the repository, deploy code, run migrations, or approve its own work.

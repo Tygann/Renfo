@@ -55,7 +55,10 @@ Record checks only for the scopes actually researched. Compare prior pending
 and rejected submissions in both the edit and legacy schedule collections.
 
 Stage and send each proposal and monitoring check with the helper's durable
-request key. End the run in cleanup. Report unique festivals selected and
-searched, scope-specific checks and proposals, unresolved findings, and the
-remaining due backlog. Published changes must remain zero. Do not activate an
-automation or start another computer's runner.
+request key. End the run in cleanup. For a full sweep, call `report RUN_ID`
+afterward; it reads the saved audits and request journal without starting a
+new run. Report unique festivals selected and searched, scope-specific checks
+and proposals, confirmed/changed/conflicting/unverified field totals, schedule
+gaps, review-first submissions, and the remaining due backlog. Never describe
+an unverified field as checked and correct. Published changes must remain zero.
+Do not activate an automation or start another computer's runner.

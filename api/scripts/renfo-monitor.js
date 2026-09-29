@@ -4,7 +4,7 @@ const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 const { MonitorJournal } = require("./monitor-journal.js");
 const { buildQueue } = require("./monitor-queue.js");
-const { sweepProgress } = require("./monitor-sweep.js");
+const { sweepProgress, sweepReport } = require("./monitor-sweep.js");
 const { auditTemplate, validateAudit, auditPath, saveAudit } = require("./monitor-audit.js");
 const ORIGIN = "https://www.renfo.app";
 const AUTH = "https://wtfywbnkrfqnktljvfcj.supabase.co";
@@ -61,14 +61,19 @@ function permittedRead(endpoint) {
 async function main() {
   const [command, run, argument, file] = process.argv.slice(2);
   if (!command || command === "--help") return {
-    usage: "node api/scripts/renfo-monitor.js status | begin | begin-full | queue RUN | queue-details RUN | progress RUN | audit-template RUN ID | audit RUN FILE | read RUN PATH | stage RUN PATH FILE | send RUN KEY | end RUN | abort RUN",
+    usage: "node api/scripts/renfo-monitor.js status | begin | begin-full | queue RUN | queue-details RUN | progress RUN | report RUN | audit-template RUN ID | audit RUN FILE | read RUN PATH | stage RUN PATH FILE | send RUN KEY | end RUN | abort RUN",
     environment: "Windows LOCALAPPDATA (normally set by Windows); no token environment variables or paid API keys.",
-    effects: "status reads local state; begin locks a ten-festival due run; begin-full freezes the live catalog for a resumable full sweep; progress shows every unfinished festival; audit records field evidence locally; read performs HTTP GET; stage journals without submitting; send POSTs a saved request; end requires full-sweep completion, while abort explicitly stops an incomplete run.",
+    effects: "status reads local state; begin locks a ten-festival due run; begin-full freezes the live catalog for a resumable full sweep; progress shows every unfinished festival; report summarizes a saved full sweep without a lock; audit records field evidence locally; read performs HTTP GET; stage journals without submitting; send POSTs a saved request; end requires full-sweep completion, while abort explicitly stops an incomplete run.",
     setup: "Interactive only: powershell -NoProfile -File api/scripts/monitor-vault.ps1 -Action connect-email (no password needed), or -Action connect with a known bot password. See docs/operations/local-festival-monitor.md. Never invoke the internal vault read action directly.",
   };
   if (process.platform !== "win32" || !process.env.LOCALAPPDATA) throw new Error("This credential helper requires Windows.");
   const journal = new MonitorJournal(path.join(process.env.LOCALAPPDATA, "Renfo", "monitor", "journal"));
   if (command === "status") return { configured: fs.existsSync(path.join(process.env.LOCALAPPDATA, "Renfo", "monitor", "session.dpapi")), activeRun: fs.existsSync(journal.lockPath) ? JSON.parse(fs.readFileSync(journal.lockPath, "utf8")) : null, requests: journal.entries().map(({ key, state, endpoint }) => ({ key, state, endpoint })) };
+  if (command === "report") {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(run ?? "")) throw new Error("Invalid run ID.");
+    const readQueue = name => JSON.parse(fs.readFileSync(path.join(journal.directory, `${name}-${run}.json`), "utf8"));
+    return sweepReport(readQueue("queue"), readQueue("queue-details"), journal.entries(), run, journal.directory);
+  }
   if (command === "begin" || command === "begin-full") {
     const active = journal.begin(command === "begin-full" ? "full" : "due");
     try { await accessToken(); return active; }
@@ -226,7 +231,7 @@ async function main() {
     }
   });
   if (command === "read") return readEndpoint(argument);
-  throw new Error("Use status, begin, begin-full, queue RUN, queue-details RUN, progress RUN, audit-template RUN ID, audit RUN FILE, read RUN PATH, stage RUN PATH FILE, send RUN KEY, end RUN, or abort RUN.");
+  throw new Error("Use status, begin, begin-full, queue RUN, queue-details RUN, progress RUN, report RUN, audit-template RUN ID, audit RUN FILE, read RUN PATH, stage RUN PATH FILE, send RUN KEY, end RUN, or abort RUN.");
 }
 if (require.main === module) main().then(value => console.log(JSON.stringify(value, null, 2))).catch(error => {
   // Avoid dumping response objects, subprocess output, or stacks containing tokens.

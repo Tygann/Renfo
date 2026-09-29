@@ -36,6 +36,9 @@ function validateAudit(audit, selected, editableFields) {
       throw new Error(`Current and proposed values required for ${field}.`);
     validateSources(entry.sourceUrls);
     if (entry.status !== "unverified" && entry.sourceUrls.length === 0) throw new Error(`Evidence URL required for ${field}.`);
+    if (entry.status === "change" && (!String(entry.notes ?? "").trim() ||
+        /^(direct )?organizer (page|site|source|evidence) supports (update|proposed value|change)\.?$/i.test(String(entry.notes).trim())))
+      throw new Error(`Specific evidence claim required for changed ${field}.`);
     if (entry.status === "conflict" && !String(entry.notes ?? "").trim()) throw new Error(`Conflict notes required for ${field}.`);
     if (entry.status === "change" && entry.proposedValue === null && !String(entry.notes ?? "").trim())
       throw new Error(`Explain clearing ${field}.`);

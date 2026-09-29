@@ -38,4 +38,29 @@ function sweepProgress(schedule, details, entries, runId, directory) {
   };
 }
 
-module.exports = { BATCH_SIZE, sweepProgress };
+function sweepReport(schedule, details, entries, runId, directory) {
+  if (!schedule?.fullSweep || !details?.fullSweep) throw new Error("Report requires a saved full sweep.");
+  const ids = [...new Set([...schedule.selected, ...details.selected].map(item => item.id))].sort((a, b) => a - b);
+  const runEntries = entries.filter(entry => entry.run === runId && entry.state === "completed");
+  const rows = ids.map(id => {
+    const file = path.join(directory, `audit-${runId}-${id}.json`);
+    const audit = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : null;
+    const counts = { confirmed: 0, change: 0, conflict: 0, unverified: 0 };
+    for (const entry of Object.values(audit?.fields ?? {})) counts[entry.status]++;
+    const edit = runEntries.find(entry => entry.endpoint === "/api/festival-edits" && entry.body.festivalId === id);
+    const checks = Object.fromEntries(runEntries.filter(entry => entry.endpoint === "/api/v1/monitoring/checks" && entry.body.festivalId === id)
+      .map(entry => [entry.body.scope ?? "schedule", entry.body.outcome]));
+    return { festivalId: id, festival: schedule.selected.find(item => item.id === id)?.name ?? details.selected.find(item => item.id === id)?.name,
+      fields: counts, changedFields: Object.entries(audit?.fields ?? {}).filter(([, entry]) => entry.status === "change").map(([field]) => field),
+      schedule: audit?.schedule.status ?? "missing", checks, proposalId: edit?.response?.id ?? null };
+  });
+  return { runId, festivals: rows.length, proposals: rows.filter(row => row.proposalId).length,
+    fieldCounts: rows.reduce((totals, row) => Object.fromEntries(Object.keys(totals).map(key => [key, totals[key] + row.fields[key]])),
+      { confirmed: 0, change: 0, conflict: 0, unverified: 0 }),
+    scheduleGaps: rows.filter(row => row.schedule !== "checked").length,
+    reviewFirst: rows.filter(row => row.fields.conflict || row.schedule === "conflict" ||
+      row.changedFields.some(field => ["name", "address", "city", "state", "zip", "latitude", "longitude", "phone", "email", "website", "tickets", "discontinued"].includes(field))),
+    rows };
+}
+
+module.exports = { BATCH_SIZE, sweepProgress, sweepReport };
