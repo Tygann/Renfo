@@ -61,21 +61,43 @@ test("canceling confirmation sends no approvals", async ({ page }) => {
   await expect(page.getByRole("button")).toBeEnabled();
 });
 
-test("bot-only filter keeps the controls accessible when no bot items match", async ({
+test("selects only pending bot submissions without hiding cards or clearing notes", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 375, height: 812 });
-  await setup(page, [rows[0]]);
-  await page.getByLabel("Bot submissions only").check();
-  await expect(page.locator(".reviewCard")).toHaveCount(0);
-  await expect(page.getByLabel("Bot submissions only")).toBeVisible();
-  await page.getByLabel("Bot submissions only").uncheck();
-  await expect(page.locator(".reviewCard")).toHaveCount(1);
+  await setup(page);
+  await page.getByLabel(`Review notes ${rows[1].id}`).fill("Organizer verified");
+  await page.getByLabel("Select bot submissions").check();
+  await expect(page.getByRole("button")).toHaveText("Approve selected (6)");
+  await expect(page.locator(".reviewCard")).toHaveCount(7);
+  await expect(
+    page.locator(".reviewCard").first().getByRole("checkbox"),
+  ).not.toBeChecked();
+  await expect(page.getByLabel(`Review notes ${rows[1].id}`)).toHaveValue(
+    "Organizer verified",
+  );
+  await page.getByLabel("Select bot submissions").uncheck();
+  await expect(page.getByRole("button")).toHaveText("Approve selected (0)");
   expect(
     await page.evaluate(
       () => globalThis.document.documentElement.scrollWidth <= globalThis.innerWidth,
     ),
   ).toBe(true);
+});
+
+test("selects every item when all pending submissions are from the bot", async ({
+  page,
+}) => {
+  await setup(page, rows.slice(1));
+  await page.getByLabel("Select bot submissions").check();
+  await expect(page.getByRole("button")).toHaveText("Approve selected (6)");
+  await expect(page.getByLabel("Select all pending")).toBeChecked();
+});
+
+test("disables bot selection when no pending bot submissions exist", async ({ page }) => {
+  await setup(page, [rows[0]]);
+  await expect(page.getByLabel("Select bot submissions")).toBeDisabled();
+  await expect(page.locator(".reviewCard")).toHaveCount(1);
 });
 
 for (const [name, items, message] of [

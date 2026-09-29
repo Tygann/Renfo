@@ -11,7 +11,6 @@ export function createBulkReviewController({
   setReviewStatus,
   getCurrentAccessToken,
   loadReviewQueue,
-  renderReviewList,
 }) {
   const reviewSelections = new Set();
   const reviewEntries = new Map();
@@ -26,12 +25,22 @@ export function createBulkReviewController({
     $reviewSelectAll.checked = count > 0 && count === entries.length;
     $reviewSelectAll.indeterminate = count > 0 && count < entries.length;
     $reviewSelectAll.disabled = isBusy() || entries.length === 0;
-    $reviewBotOnly.disabled = isBusy();
+    const bots = entries.filter(
+      ({ submission }) => submission.submittedBy === BOT_USER_ID,
+    );
+    const selectedBots = bots.filter(({ submission }) =>
+      reviewSelections.has(reviewKey(submission)),
+    ).length;
+    $reviewBotOnly.checked =
+      bots.length > 0 && selectedBots === bots.length && count === selectedBots;
+    $reviewBotOnly.indeterminate = selectedBots > 0 && !$reviewBotOnly.checked;
+    $reviewBotOnly.disabled = isBusy() || bots.length === 0;
     $reviewApproveSelected.disabled = isBusy() || count === 0;
     $reviewApproveSelected.textContent = `Approve selected (${count})`;
-    for (const { submission, checkbox } of entries) {
+    for (const { submission, checkbox, card } of entries) {
       checkbox.checked = reviewSelections.has(reviewKey(submission));
       checkbox.disabled = isBusy();
+      card.classList.toggle("is-selected", checkbox.checked);
     }
   }
 
@@ -41,8 +50,13 @@ export function createBulkReviewController({
     label.className = "reviewSelection";
     const checkbox = document.createElement("input");
     checkbox.type = "checkbox";
-    label.append(checkbox, document.createTextNode(" Select submission"));
-    card.prepend(label);
+    checkbox.setAttribute("aria-label", "Select submission");
+    label.append(checkbox);
+    const header = card.querySelector(".reviewCardHeader");
+    if (header) {
+      header.classList.add("reviewCardHeader--selectable");
+      header.prepend(label);
+    } else card.prepend(label);
     reviewEntries.set(reviewKey(submission), { submission, checkbox, ready, card });
     checkbox.addEventListener("change", () => {
       const key = reviewKey(submission);
@@ -61,7 +75,13 @@ export function createBulkReviewController({
   });
   $reviewBotOnly?.addEventListener("change", () => {
     reviewSelections.clear();
-    renderReviewList(reviewQueue);
+    if ($reviewBotOnly.checked) {
+      for (const { submission } of reviewEntries.values()) {
+        if (submission.submittedBy === BOT_USER_ID)
+          reviewSelections.add(reviewKey(submission));
+      }
+    }
+    syncReviewSelection();
   });
 
   $reviewApproveSelected?.addEventListener("click", async () => {
@@ -155,14 +175,11 @@ export function createBulkReviewController({
   return {
     sync: syncReviewSelection,
     register: registerReviewSelection,
-    botOnly: () => $reviewBotOnly.checked,
     beginRender(submissions) {
       reviewQueue = submissions;
       reviewEntries.clear();
       reviewSelections.clear();
-      return $reviewBotOnly.checked
-        ? submissions.filter((item) => item.submittedBy === BOT_USER_ID)
-        : submissions;
+      return submissions;
     },
   };
 }

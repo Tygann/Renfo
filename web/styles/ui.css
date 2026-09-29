@@ -2556,37 +2556,105 @@ body.list-collapsed #detailPanel {
 }
 
 .reviewBulkActions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin: 16px 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 14px 0;
+  padding: 10px;
+  border: 1px solid color-mix(in srgb, var(--text) 8%, transparent);
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--row-hover) 42%, transparent);
 }
 .reviewBulkActions[hidden] {
   display: none;
 }
-.reviewBulkActions label,
-.reviewSelection {
-  display: inline-flex;
+.reviewBulkActions label {
+  display: flex;
   align-items: center;
   gap: 8px;
   min-height: 44px;
+  padding: 0 8px;
+  border-radius: 14px;
+  font-size: 13px;
+  font-weight: 550;
+  cursor: pointer;
+}
+.reviewBulkActions label:has(input:checked) {
+  background: color-mix(in srgb, var(--row-hover) 74%, transparent);
+}
+.reviewSelection {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  min-height: 36px;
   cursor: pointer;
 }
 .reviewBulkActions input,
 .reviewSelection input {
-  width: 18px;
-  height: 18px;
+  appearance: none;
+  flex-shrink: 0;
+  margin: 0;
+  width: 20px;
+  height: 20px;
+  border: 1px solid color-mix(in srgb, var(--text) 28%, transparent);
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--row-hover) 60%, transparent);
+  display: grid;
+  place-content: center;
 }
-.reviewSelection {
-  margin-bottom: 12px;
+.reviewBulkActions input:checked,
+.reviewSelection input:checked,
+.reviewBulkActions input:indeterminate {
+  background: #4ba9ff;
+  border-color: #4ba9ff;
+}
+.reviewBulkActions input:checked::after,
+.reviewSelection input:checked::after {
+  content: "";
+  width: 8px;
+  height: 4px;
+  border-left: 2px solid #132b36;
+  border-bottom: 2px solid #132b36;
+  transform: translateY(-1px) rotate(-45deg);
+}
+.reviewBulkActions input:indeterminate::after {
+  content: "";
+  width: 9px;
+  height: 2px;
+  background: #132b36;
+}
+.reviewBulkActions input:focus-visible,
+.reviewSelection input:focus-visible {
+  outline: 2px solid #4ba9ff;
+  outline-offset: 3px;
+}
+.reviewBulkActions label:has(input:disabled) {
+  opacity: 0.55;
+  cursor: default;
 }
 .reviewBulkActions .reviewApproveBtn {
-  margin-left: auto;
+  grid-column: 1 / -1;
+  min-height: 44px;
+  border-radius: 14px;
 }
-@media (max-width: 600px) {
-  .reviewBulkActions .reviewApproveBtn {
-    width: 100%;
-    margin-left: 0;
+.reviewCardHeader.reviewCardHeader--selectable {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+.reviewCard.is-selected {
+  border-color: color-mix(in srgb, #4ba9ff 42%, transparent);
+}
+@media (max-width: 380px) {
+  .reviewBulkActions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .reviewCardHeader.reviewCardHeader--selectable {
+    grid-template-columns: 36px minmax(0, 1fr);
+  }
+  .reviewCardHeader--selectable .submissionCardHeaderMeta {
+    grid-column: 2;
   }
 }

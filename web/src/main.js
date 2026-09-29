@@ -1623,7 +1623,6 @@ const bulkReview = createBulkReviewController({
   setReviewStatus,
   getCurrentAccessToken,
   loadReviewQueue,
-  renderReviewList,
 });
 
 function setReviewBusy(nextBusy) {
@@ -2138,9 +2137,7 @@ function renderReviewList(submissions) {
   clearLoadingSkeleton($reviewList);
   $reviewList.innerHTML = "";
   $reviewEmptyState.hidden = submissions.length > 0;
-  $reviewEmptyState.textContent = bulkReview.botOnly()
-    ? "No bot submissions match this filter."
-    : formatReviewEmptyState(reviewFilter);
+  $reviewEmptyState.textContent = formatReviewEmptyState(reviewFilter);
 
   for (const submission of submissions) {
     if (submission.submissionType === "schedule") {
