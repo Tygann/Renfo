@@ -14,6 +14,25 @@ async function setup(page, items = rows) {
   await page.goto("/test/e2e/fixtures/bulk-review-harness.html");
 }
 
+test("filter labels count the active source across all statuses", async ({ page }) => {
+  await setup(page, [
+    ...rows,
+    { ...rows[0], id: "approved", status: "approved" },
+    { ...rows[1], id: "rejected", status: "rejected" },
+  ]);
+  await expect(page.getByRole("tab", { name: "Pending (7)", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("tab", { name: "Reviewed (2)", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole("tab", { name: "All (9)", exact: true })).toBeVisible();
+  await page.getByLabel("Submission source").selectOption("bot");
+  await expect(page.getByRole("tab", { name: "Pending (6)", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("tab", { name: "Reviewed (1)", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole("tab", { name: "All (7)", exact: true })).toBeVisible();
+});
+
 test("button announces batch progress and remains busy through refresh", async ({
   page,
 }) => {

@@ -107,6 +107,14 @@ function formatSubmissionEmptyState(filterValue) {
   return `No ${filterLabel ? `${filterLabel} ` : ""}submissions yet.`;
 }
 
+export function getReviewCounts(submissions) {
+  return {
+    pending: submissions.filter((item) => item.status === "pending").length,
+    reviewed: getReviewedSubmissions(submissions).length,
+    all: submissions.length,
+  };
+}
+
 export function getReviewedSubmissions(submissions) {
   return submissions.filter(
     (item) => item.status === "approved" || item.status === "rejected",

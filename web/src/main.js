@@ -81,7 +81,6 @@ import {
   formatReviewFieldValue,
   formatReviewTimestamp,
   formatReviewEmptyState,
-  formatReviewSummary,
   formatSubmissionEmptyState,
   formatSubmissionSummary,
   formatSubmissionStatusLabel,
@@ -1616,6 +1615,11 @@ function syncSubmissionsFilterUi() {
 }
 
 const bulkReview = createBulkReviewController({
+  $reviewFilterButtons: {
+    pending: $reviewFilterPendingBtn,
+    reviewed: $reviewFilterReviewedBtn,
+    all: $reviewFilterAllBtn,
+  },
   $reviewBulkActions: document.getElementById("reviewBulkActions"),
   $reviewSelectAll: document.getElementById("reviewSelectAll"),
   $reviewSourceFilter: document.getElementById("reviewSourceFilter"),
@@ -1732,14 +1736,8 @@ function syncReviewFilterUi() {
   }
 }
 
-async function fetchReviewSubmissions(filter = reviewFilter, options = {}) {
+async function fetchReviewSubmissions(filter = reviewFilter) {
   const normalizedFilter = normalizeReviewFilter(filter);
-  const { force = false } = options;
-
-  if (normalizedFilter === "pending") {
-    return fetchPendingReviewSubmissions({ force });
-  }
-
   const [editSubmissions, createSubmissions, scheduleSubmissions] = await Promise.all([
     fetchAdminFestivalEdits("all"),
     fetchAdminFestivalCreates("all"),
@@ -1750,9 +1748,16 @@ async function fetchReviewSubmissions(filter = reviewFilter, options = {}) {
     ...createSubmissions,
     ...scheduleSubmissions,
   ]);
+  const pending = submissions.filter((item) => item.status === "pending");
+  reviewPendingSubmissionsCache = pending;
+  reviewPendingCountSyncedAt = Date.now();
+  setSettingsReviewPendingCount(pending.length);
+  bulkReview.updateCounts(submissions);
   return normalizedFilter === "reviewed"
     ? getReviewedSubmissions(submissions)
-    : submissions;
+    : normalizedFilter === "pending"
+      ? pending
+      : submissions;
 }
 
 async function refreshAuthProfile() {
@@ -3003,26 +3008,19 @@ async function setReviewFilter(nextFilter) {
 async function loadReviewQueue() {
   if (!$reviewList || !$reviewEmptyState) return;
 
+  bulkReview.updateCounts(null);
+  setReviewStatus("", "default");
   setReviewBusy(true);
   syncReviewFilterUi();
   $reviewEmptyState.textContent = formatReviewEmptyState(reviewFilter);
   if (!hasLoadedContent($reviewList)) {
     renderReviewListLoading();
-    setReviewStatus(
-      reviewFilter === "all"
-        ? "Loading review submissions..."
-        : "Loading submissions awaiting review...",
-      "default",
-    );
   }
 
   try {
-    const submissions = await fetchReviewSubmissions(reviewFilter, { force: true });
+    const submissions = await fetchReviewSubmissions(reviewFilter);
     renderReviewList(submissions);
-    setReviewStatus(formatReviewSummary(submissions.length, reviewFilter), "default");
-    if (reviewFilter === "all") {
-      void fetchPendingReviewSubmissions({ force: true }).catch(() => {});
-    }
+    setReviewStatus("", "default");
     return true;
   } catch (error) {
     renderReviewList([]);

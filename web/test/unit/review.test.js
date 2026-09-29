@@ -9,6 +9,7 @@ import {
   getOrderedReviewEntries,
   normalizeReviewFilter,
   getReviewedSubmissions,
+  getReviewCounts,
   normalizeSubmissionsFilter,
 } from "../../src/features/review.js";
 import {
@@ -28,6 +29,8 @@ describe("review helpers", () => {
     expect(normalizeReviewFilter("reviewed")).toBe("reviewed");
     expect(formatReviewSummary(2, "reviewed")).toBe("2 reviewed submissions.");
     expect(formatReviewEmptyState("reviewed")).toBe("No reviewed submissions yet.");
+    expect(getReviewCounts(items)).toEqual({ pending: 1, reviewed: 2, all: 4 });
+    expect(getReviewCounts([])).toEqual({ pending: 0, reviewed: 0, all: 0 });
   });
   it("renders cleared values distinctly from missing values", () => {
     expect(formatReviewFieldValue(null)).toBe("Cleared");

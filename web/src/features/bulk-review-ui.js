@@ -1,7 +1,9 @@
 import { BOT_USER_ID, reviewKey, findOverlappingReviews } from "./bulk-review.js";
+import { getReviewCounts } from "./review.js";
 import { approveReviewBatch } from "./submission-api.js";
 
 export function createBulkReviewController({
+  $reviewFilterButtons = {},
   $reviewBulkActions,
   $reviewSelectAll,
   $reviewSourceFilter,
@@ -21,6 +23,7 @@ export function createBulkReviewController({
   const reviewSelections = new Set();
   const reviewEntries = new Map();
   const reviewNoteDrafts = new Map();
+  let countSubmissions = null;
   let selectionMode = false;
   let approvalProgress = "";
   function matchesSource(submission) {
@@ -31,7 +34,20 @@ export function createBulkReviewController({
     );
   }
 
+  function syncReviewCounts() {
+    const counts =
+      countSubmissions == null
+        ? null
+        : getReviewCounts(countSubmissions.filter(matchesSource));
+    for (const [filter, button] of Object.entries($reviewFilterButtons)) {
+      if (!button) continue;
+      const label = filter.charAt(0).toUpperCase() + filter.slice(1);
+      button.textContent = counts ? `${label} (${counts[filter]})` : label;
+    }
+  }
+
   function syncReviewSelection() {
+    syncReviewCounts();
     const all = [...reviewEntries.values()];
     const entries = all.filter(
       ({ submission }) => submission.status === "pending" && matchesSource(submission),
@@ -237,6 +253,10 @@ export function createBulkReviewController({
   });
 
   return {
+    updateCounts(submissions) {
+      countSubmissions = submissions;
+      syncReviewCounts();
+    },
     sync: syncReviewSelection,
     register: registerReviewSelection,
     beginRender(submissions) {

@@ -16,6 +16,21 @@
         <p class="settingsPageTitle">Review Submissions</p>
       </header>
       <div class="settingsPageBody">
+        <div
+          class="segmentedControl"
+          role="tablist"
+          aria-label="Review submission filter"
+        >
+          <button id="reviewFilterPendingBtn" class="segmentedControlOption" role="tab">
+            Pending
+          </button>
+          <button id="reviewFilterReviewedBtn" class="segmentedControlOption" role="tab">
+            Reviewed
+          </button>
+          <button id="reviewFilterAllBtn" class="segmentedControlOption" role="tab">
+            All
+          </button>
+        </div>
         <div id="reviewBulkActions" class="reviewBulkActions">
           <label class="reviewSourceLabel"
             ><select id="reviewSourceFilter" aria-label="Submission source">
@@ -57,6 +72,11 @@
       const submissions = await fetch("/fixture-submissions").then((r) => r.json());
       let busy = false;
       const controller = createBulkReviewController({
+        $reviewFilterButtons: {
+          pending: document.querySelector("#reviewFilterPendingBtn"),
+          reviewed: document.querySelector("#reviewFilterReviewedBtn"),
+          all: document.querySelector("#reviewFilterAllBtn"),
+        },
         $reviewBulkActions: document.querySelector("#reviewBulkActions"),
         $reviewSelectAll: document.querySelector("#reviewSelectAll"),
         $reviewSourceFilter: document.querySelector("#reviewSourceFilter"),
@@ -82,6 +102,7 @@
         renderReviewList: render,
       });
       function render(items) {
+        controller.updateCounts(items);
         document.querySelector("#queue").replaceChildren();
         for (const submission of controller.beginRender(items)) {
           const card = document.createElement("section");
