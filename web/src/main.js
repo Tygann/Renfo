@@ -1,6 +1,7 @@
 import { fetchScheduleSubmissions } from "./features/schedule-api.js";
 import { createReviewQueueCache, filterReviewQueue } from "./features/review-queue.js";
 import { createReviewMenu } from "./features/review-menu.js";
+import { initializeSearchBar } from "./features/search-bar.js";
 import { enhanceReviewCardDisplay } from "./features/review-card-display.js";
 import { createBulkReviewController } from "./features/bulk-review-ui.js";
 import { createInlineSchedule } from "./features/schedule-inline.js";
@@ -439,6 +440,7 @@ window.addEventListener("load", refreshLucideIcons);
 // ---------- UI elements ----------
 const $search = document.getElementById("search");
 const $searchClearBtn = document.getElementById("searchClearBtn");
+initializeSearchBar(document.getElementById("searchWrap"), $search, $searchClearBtn);
 const $list = document.getElementById("list");
 const $group = document.getElementById("groupSelect");
 const $sort = document.getElementById("sortSelect");
@@ -4405,12 +4407,6 @@ document.addEventListener("keydown", (event) => {
     return;
   }
   closeOptionsMenu();
-});
-$searchClearBtn.addEventListener("click", () => {
-  if (!$search.value) return;
-  $search.value = "";
-  $search.dispatchEvent(new Event("input", { bubbles: true }));
-  $search.focus();
 });
 $detailBody.addEventListener("scroll", queueDetailHeaderTitleSync, {
   passive: true,

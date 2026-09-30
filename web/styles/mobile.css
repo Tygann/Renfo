@@ -179,7 +179,7 @@
     transform-origin: bottom right;
   }
 
-  #search {
+  .searchBarInput {
     font-size: 16px;
     min-height: var(--mobile-sheet-search-height);
   }

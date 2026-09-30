@@ -2,6 +2,7 @@ import { reviewKey, findOverlappingReviews } from "./bulk-review.js";
 import { reviewSubmitters, submitterId } from "./review-submitters.js";
 import { getReviewCounts } from "./review.js";
 import { approveReviewBatch } from "./submission-api.js";
+import { initializeSearchBar } from "./search-bar.js";
 
 export function createBulkReviewController({
   $reviewFilterButtons = {},
@@ -33,6 +34,7 @@ export function createBulkReviewController({
   const searchToggle = panel.querySelector("#reviewSearchToggle");
   const searchCancel = panel.querySelector("#reviewSearchCancel");
   const searchClear = panel.querySelector("#reviewSearchClear");
+  initializeSearchBar(searchInput.parentElement, searchInput, searchClear);
   panel
     .querySelector(".reviewPinnedControls")
     .insertBefore(searchTools, panel.querySelector("#reviewActiveSubmitter"));
@@ -64,11 +66,6 @@ export function createBulkReviewController({
     reviewSelections.clear();
     syncReviewSelection();
     resetScroll();
-  });
-  searchClear.addEventListener("click", () => {
-    searchInput.value = "";
-    searchInput.dispatchEvent(new Event("input", { bubbles: true }));
-    searchInput.focus();
   });
   searchCancel.addEventListener("click", () => {
     searchInput.value = "";
