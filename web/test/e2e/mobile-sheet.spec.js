@@ -81,6 +81,10 @@ test("submission views share counted status tabs, search menus, and review sorti
   });
   expect(myMenuSurface.radius).toBe("24px");
   expect(myMenuSurface.background).not.toBe("rgba(0, 0, 0, 0)");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#settingsSubmissionsView")).toBeVisible();
+  await expect(page.locator("#submissionsMenuBtn")).toBeFocused();
+  await page.locator("#submissionsMenuBtn").click();
   await page.locator("#submissionsSearchToggle").click();
   await page.locator("#submissionsFestivalSearch").fill("Florida");
   await expect(page.locator("#submissionsEmptyState")).toContainText(
@@ -1008,5 +1012,32 @@ test.describe("keyboard accessibility", () => {
       "aria-label",
       "Description",
     );
+  });
+});
+
+test.describe("overlay focus and dismissal", () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+  test("settings contains focus and restores its trigger", async ({ page }) => {
+    await gotoApp(page);
+    await page.locator("#accountOpenBtn").click();
+    await page.locator("#settingsAboutBtn").click();
+    await page.getByRole("link", { name: "Apple Weather" }).focus();
+    await page.keyboard.press("Tab");
+    await expect(page.locator("#settingsAboutBackBtn")).toBeFocused();
+    await expect(page.locator("#mobileSheetHost")).toHaveAttribute("inert", "");
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#authModal")).toBeHidden();
+    await expect(page.locator("#accountOpenBtn")).toBeFocused();
+  });
+  test("festival menu consumes Escape and restores focus", async ({ page }) => {
+    await gotoApp(page);
+    await page.locator('[data-id="1"]').click();
+    await page.locator("#detailMoreBtn").press("ArrowDown");
+    await expect(page.locator("#detailMoreBtn")).toHaveAttribute("aria-expanded", "true");
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#detailOptionsMenu")).toBeHidden();
+    await expect(page.locator("#detailMoreBtn")).toBeFocused();
+    await expect(page.locator("#detailPanel")).toBeVisible();
   });
 });

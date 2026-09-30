@@ -1,3 +1,4 @@
+import { createModalController } from "./features/modal.js";
 import { fetchScheduleSubmissions } from "./features/schedule-api.js";
 import { createReviewQueueCache, filterReviewQueue } from "./features/review-queue.js";
 import {
@@ -1058,28 +1059,11 @@ function setChoicesOpen(type, open) {
 }
 
 function closeOptionsMenu() {
-  $optionsMenu.hidden = true;
-  $optionsBtn.classList.remove("is-menu-open");
-  $listPanel.classList.remove("options-open");
-  setChoicesOpen("group", false);
-  setChoicesOpen("sort", false);
-  syncMobileFloatingMenuState();
+  listMenu.close();
 }
 
 function toggleOptionsMenu() {
-  const opening = $optionsMenu.hidden;
-  if (!opening) {
-    closeOptionsMenu();
-    return;
-  }
-
-  syncOptionsMenuState();
-  syncOptionsMenuDirection();
-  positionOptionsMenu();
-  $optionsMenu.hidden = false;
-  $optionsBtn.classList.add("is-menu-open");
-  $listPanel.classList.add("options-open");
-  syncMobileFloatingMenuState();
+  listMenu.toggle();
 }
 
 function toggleChoices(type) {
@@ -1096,11 +1080,7 @@ function toggleChoices(type) {
 }
 
 function closeDetailOptionsMenu() {
-  if (!$detailOptionsMenu || !$detailMoreBtn) return;
-  $detailOptionsMenu.hidden = true;
-  $detailMoreBtn.classList.remove("is-menu-open");
-  $detailPanel.classList.remove("options-open");
-  syncMobileFloatingMenuState();
+  detailMenu.close();
 }
 
 function setDetailShareAction(url) {
@@ -1132,23 +1112,42 @@ function positionDetailOptionsMenu() {
 }
 
 function toggleDetailOptionsMenu() {
-  if (!$detailOptionsMenu || !$detailMoreBtn || !selectedFestival || detailEditExpanded) {
-    return;
-  }
-
-  const opening = $detailOptionsMenu.hidden;
-  if (!opening) {
-    closeDetailOptionsMenu();
-    return;
-  }
-
-  positionDetailOptionsMenu();
-  $detailOptionsMenu.hidden = false;
-  $detailMoreBtn.classList.add("is-menu-open");
-  $detailPanel.classList.add("options-open");
-  syncMobileFloatingMenuState();
-  refreshLucideIcons();
+  if (!selectedFestival || detailEditExpanded) return;
+  detailMenu.toggle();
 }
+const listMenu = createSubmissionsMenu($optionsBtn, $optionsMenu, {
+  bindTrigger: false,
+  sharedPresentation: false,
+  onOpen() {
+    syncOptionsMenuState();
+    syncOptionsMenuDirection();
+    positionOptionsMenu();
+    $listPanel.classList.add("options-open");
+    syncMobileFloatingMenuState();
+  },
+  onClose() {
+    $listPanel.classList.remove("options-open");
+    setChoicesOpen("group", false);
+    setChoicesOpen("sort", false);
+    syncMobileFloatingMenuState();
+  },
+});
+const detailMenu = createSubmissionsMenu($detailMoreBtn, $detailOptionsMenu, {
+  bindTrigger: false,
+  sharedPresentation: false,
+  onOpen() {
+    positionDetailOptionsMenu();
+    $detailPanel.classList.add("options-open");
+    syncMobileFloatingMenuState();
+    refreshLucideIcons();
+  },
+  onClose() {
+    $detailPanel.classList.remove("options-open");
+    syncMobileFloatingMenuState();
+  },
+});
+const authModalController = createModalController($authModal);
+const nearbyModalController = createModalController($nearbyCheckInModal);
 
 function getAuthDisplayName() {
   const explicit = String(authProfile?.username ?? "").trim();
@@ -2865,7 +2864,7 @@ function isNearbyCheckInModalOpen() {
 function closeNearbyCheckInModal(options = {}) {
   const { restoreFocus = true } = options;
   if (!$nearbyCheckInModal) return;
-  $nearbyCheckInModal.hidden = true;
+  nearbyModalController.close({ restoreFocus });
   $nearbyCheckInList?.replaceChildren();
   if (restoreFocus) {
     nearbyCheckInReturnFocusTarget?.focus?.();
@@ -2933,7 +2932,7 @@ function renderNearbyCheckInModal(candidates, onSelect) {
     $nearbyCheckInList.appendChild(button);
   }
 
-  $nearbyCheckInModal.hidden = false;
+  nearbyModalController.open(nearbyCheckInReturnFocusTarget || document.activeElement);
   refreshLucideIcons();
   $nearbyCheckInList.querySelector("button")?.focus();
 }
@@ -3481,7 +3480,7 @@ function openAuthModal(options = {}) {
     route === "account" ? returnFocusTarget : null,
   );
   syncAuthUi();
-  $authModal.hidden = false;
+  authModalController.open(returnFocusTarget || document.activeElement);
   document.body.classList.add("auth-open");
   setSettingsRoute(route, { focus: false });
   refreshLucideIcons();
@@ -3501,9 +3500,8 @@ function closeAuthModal(options = {}) {
   accountReturnFocusTarget = null;
   newFestivalEntryMode = "account";
   newFestivalReturnFocusTarget = null;
-  $authModal.hidden = true;
+  authModalController.close({ restoreFocus });
   document.body.classList.remove("auth-open");
-  if (restoreFocus) $accountOpenBtn?.focus();
 }
 
 async function initializeAuth() {
