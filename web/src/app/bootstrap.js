@@ -127,7 +127,10 @@ export async function registerServiceWorker() {
   }
 
   try {
-    await navigator.serviceWorker.register("/service-worker.js", { scope: "/" });
+    await navigator.serviceWorker.register("/service-worker.js", {
+      scope: "/",
+      updateViaCache: "none",
+    });
   } catch (error) {
     console.error("Failed to register service worker.", error);
   }

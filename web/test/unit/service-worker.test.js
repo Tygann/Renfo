@@ -13,6 +13,7 @@ it("warms every runtime module on installation and serves it on the first offlin
   const handlers = new Map();
   const stores = new Map();
   let offline = false;
+  const reloads = [];
   const origin = "https://renfo.test";
   runInNewContext(source, {
     Request,
@@ -36,7 +37,8 @@ it("warms every runtime module on installation and serves it on the first offlin
         };
       },
     },
-    fetch: async (request) => {
+    fetch: async (request, options) => {
+      if (options) reloads.push(options.cache);
       if (offline) throw new Error("offline");
       return new Response(request.url, {
         headers: { "Content-Type": "text/javascript" },
@@ -62,4 +64,6 @@ it("warms every runtime module on installation and serves it on the first offlin
     expect((await response).status, path).toBe(200);
     expect(await (await response).text()).toBe(`${origin}${path}`);
   }
+  expect(reloads).toHaveLength(modules.length + 1);
+  expect(new Set(reloads)).toEqual(new Set(["no-cache"]));
 });

@@ -57,7 +57,10 @@ describe("bootstrap service worker setup", () => {
 
     await registerServiceWorker();
 
-    expect(register).toHaveBeenCalledWith("/service-worker.js", { scope: "/" });
+    expect(register).toHaveBeenCalledWith("/service-worker.js", {
+      scope: "/",
+      updateViaCache: "none",
+    });
   });
 
   it("unregisters preview service workers instead of registering them", async () => {

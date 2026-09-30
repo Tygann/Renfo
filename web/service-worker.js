@@ -1,4 +1,4 @@
-const APP_SHELL_CACHE_NAME = "renfo-app-shell-v19";
+const APP_SHELL_CACHE_NAME = "renfo-app-shell-v20";
 const FESTIVAL_FEED_CACHE_NAME = "renfo-festival-feed-v1";
 const EXTERNAL_ASSET_CACHE_NAME = "renfo-external-assets-v1";
 const ACTIVE_CACHE_NAMES = [
@@ -167,7 +167,7 @@ async function handleNavigationRequest(request) {
   const cache = await caches.open(APP_SHELL_CACHE_NAME);
 
   try {
-    const response = await fetch(request);
+    const response = await fetch(request, { cache: "no-cache" });
     if (isCacheableResponse(response)) {
       await cache.put(request, response.clone());
     }
@@ -189,7 +189,7 @@ async function handleAppShellRequest(request) {
   const cache = await caches.open(APP_SHELL_CACHE_NAME);
 
   try {
-    const response = await fetch(request);
+    const response = await fetch(request, { cache: "no-cache" });
     if (isCacheableResponse(response)) {
       await cache.put(request, response.clone());
     }
