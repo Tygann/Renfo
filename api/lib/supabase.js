@@ -256,7 +256,7 @@ function buildSupabaseFestivalCheckinsByUserUrl(env, userId, limit = 500) {
   const url = buildSupabaseTableUrl(env, "festival_checkins");
   url.searchParams.set(
     "select",
-    "id,user_id,festival_id,attendance_year,checked_in_at,distance_miles,validation_method,created_at,festival:festivals(festival_seasons(year,timezone))",
+    "id,user_id,festival_id,attendance_year,checked_in_at,distance_miles,validation_method,created_at,festival:festivals(festival_seasons!festival_seasons_festival_id_fkey(year,timezone))",
   );
   url.searchParams.set("user_id", `eq.${userId}`);
   url.searchParams.set("order", "attendance_year.desc,checked_in_at.desc");
