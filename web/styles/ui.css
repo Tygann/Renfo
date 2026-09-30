@@ -2782,6 +2782,31 @@ body.list-collapsed #detailPanel {
 }
 .reviewPinnedControls {
   min-width: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--text) 8%, transparent);
+  padding-bottom: 12px;
+}
+.reviewResourceLink {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+}
+.reviewNotesDisclosure summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  font-size: 14px;
+  color: #4ba9ff;
+  list-style: none;
+}
+.reviewNotesDisclosure summary::-webkit-details-marker {
+  display: none;
+}
+.reviewNotesDisclosure:not([open]) .reviewNotesHide,
+.reviewNotesDisclosure[open] .reviewNotesShow {
+  display: none;
 }
 .reviewSubmitterChip {
   display: inline-flex;

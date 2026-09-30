@@ -9,6 +9,51 @@ async function chooseSource(page, value) {
 }
 import { expect, test } from "@playwright/test";
 const bot = "d1be6ffb-c3d6-47a9-b0aa-dcb9bd90798d";
+test("resource domains preserve destinations and reviewed notes expand on demand", async ({
+  page,
+}) => {
+  await setup(page);
+  await page.locator("#reviewList").evaluate(async (list) => {
+    const { enhanceReviewCardDisplay } =
+      await import("/src/features/review-card-display.js");
+    list.replaceChildren();
+    for (const status of ["pending", "approved", "rejected"]) {
+      const card = list.ownerDocument.createElement("section");
+      card.dataset.status = status;
+      card.className = "reviewCard submissionCard";
+      card.innerHTML =
+        '<div class="reviewField"><span class="reviewFieldLabel">Tickets</span><p class="reviewFieldValue">https://www.example.com/tickets?event=2027</p></div><div class="reviewField"><span class="reviewFieldLabel">Website</span><p class="reviewFieldValue">javascript:alert(1)</p></div><section class="submissionCardSection"><p class="detailEditSectionTitle">Submission Notes</p><section class="sectionContent">Organizer evidence &amp; notes</section></section>';
+      enhanceReviewCardDisplay(card, { status });
+      list.append(card);
+    }
+  });
+  const pending = page.locator('[data-status="pending"]');
+  await expect(pending.locator(".sectionContent")).toBeVisible();
+  await expect(pending.locator("details")).toHaveCount(0);
+  await expect(pending.getByRole("link")).toHaveText("example.com");
+  await expect(pending.getByRole("link")).toHaveAttribute(
+    "href",
+    "https://www.example.com/tickets?event=2027",
+  );
+  await expect(pending.getByRole("link")).toHaveAttribute(
+    "title",
+    "https://www.example.com/tickets?event=2027",
+  );
+  await expect(pending.getByRole("link")).toHaveCount(1);
+  for (const status of ["approved", "rejected"]) {
+    const card = page.locator(`[data-status="${status}"]`);
+    await expect(card.locator(".sectionContent")).toBeHidden();
+    await card.locator("summary").click();
+    await expect(card.locator("summary")).toHaveText("Hide Submission Notes", {
+      useInnerText: true,
+    });
+    await expect(card.locator(".sectionContent")).toHaveText(
+      "Organizer evidence & notes",
+    );
+    await card.locator("summary").press("Enter");
+    await expect(card.locator(".sectionContent")).toBeHidden();
+  }
+});
 const rows = Array.from({ length: 7 }, (_, i) => ({
   id: `20000000-0000-4000-8000-${String(i + 1).padStart(12, "0")}`,
   status: "pending",

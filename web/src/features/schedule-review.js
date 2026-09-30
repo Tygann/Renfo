@@ -7,6 +7,7 @@ import {
 } from "./schedule-api.js";
 import { formatReviewTimestamp } from "./review.js";
 import { escapeHtml } from "./editing.js";
+import { enhanceReviewCardDisplay } from "./review-card-display.js";
 
 const BOT_USER_ID = "d1be6ffb-c3d6-47a9-b0aa-dcb9bd90798d";
 const readable = (value) => String(value ?? "").replaceAll("_", " ");
@@ -266,6 +267,9 @@ export function renderScheduleCard(
     } else {
       section.innerHTML = `<p class="panelSectionTitle detailEditSectionTitle">${title}</p><div class="panelSurface detailCard sectionContent"><p class="sectionContentText">${escapeHtml(normalized)}</p></div>`;
     }
+    if (canReview && submission.status === "pending") {
+      section.querySelector("details")?.setAttribute("open", "");
+    }
     comparison.before(section);
   }
   const footer = document.createElement("div");
@@ -327,6 +331,7 @@ export function renderScheduleCard(
     status.textContent = readable(submission.status);
     footer.append(status);
   }
+  if (canReview) enhanceReviewCardDisplay(card, submission);
   if (canReview) registerSelection?.(submission, card, comparisonReady);
   container.append(card);
 }

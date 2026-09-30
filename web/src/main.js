@@ -1,6 +1,7 @@
 import { fetchScheduleSubmissions } from "./features/schedule-api.js";
 import { createReviewQueueCache, filterReviewQueue } from "./features/review-queue.js";
 import { createReviewMenu } from "./features/review-menu.js";
+import { enhanceReviewCardDisplay } from "./features/review-card-display.js";
 import { createBulkReviewController } from "./features/bulk-review-ui.js";
 import { createInlineSchedule } from "./features/schedule-inline.js";
 import {
@@ -2280,6 +2281,7 @@ function renderReviewList(submissions) {
           status: submission.status,
         })
       : null;
+    enhanceReviewCardDisplay(card, submission);
     const notesField = card.querySelector(".reviewComposerSurface textarea");
     const approveBtn = card.querySelector(".reviewApproveBtn");
     const rejectBtn = card.querySelector(".reviewRejectBtn");
