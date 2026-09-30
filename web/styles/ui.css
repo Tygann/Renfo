@@ -522,7 +522,8 @@
   appearance: none;
 }
 
-#searchClearBtn {
+#searchClearBtn,
+#reviewSearchClear {
   position: absolute;
   right: 10px;
   top: 50%;
@@ -540,16 +541,20 @@
   cursor: pointer;
 }
 
-#searchClearBtn[hidden] {
+#searchClearBtn[hidden],
+#reviewSearchClear[hidden] {
   display: none !important;
 }
 
 #searchClearBtn:hover,
-#searchClearBtn:focus-visible {
+#searchClearBtn:focus-visible,
+#reviewSearchClear:hover,
+#reviewSearchClear:focus-visible {
   filter: brightness(1.08);
 }
 
-#searchClearBtn svg {
+#searchClearBtn svg,
+#reviewSearchClear svg {
   width: 12px;
   height: 12px;
   display: block;
@@ -2834,19 +2839,12 @@ body.list-collapsed #detailPanel {
   height: 18px;
 }
 #reviewSearchClear {
-  position: absolute;
-  right: 0;
-  top: 0;
-  width: 44px;
-  height: 44px;
-  border: 0;
-  background: transparent;
-  color: var(--subtext);
-  font-size: 22px;
-  cursor: pointer;
+  right: 14px;
 }
-#reviewSearchClear[hidden] {
-  display: none;
+#reviewSearchClear::before {
+  content: "";
+  position: absolute;
+  inset: -13px;
 }
 .reviewSearchField input::-webkit-search-cancel-button {
   -webkit-appearance: none;
