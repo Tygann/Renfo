@@ -25,7 +25,12 @@ export function enhanceReviewCardDisplay(card, submission) {
   if (!["approved", "rejected"].includes(submission.status)) return;
   for (const section of card.querySelectorAll(".submissionCardSection")) {
     const heading = section.querySelector(".detailEditSectionTitle, summary");
-    if (!/^(submission|review) notes$/i.test(heading?.textContent.trim() ?? "")) continue;
+    if (
+      !/^(submission|review|your|reviewer) notes$/i.test(
+        heading?.textContent.trim() ?? "",
+      )
+    )
+      continue;
     const content = section.querySelector(".sectionContent");
     if (!content) continue;
     const details = document.createElement("details");

@@ -10,6 +10,7 @@ export function createReviewMenu({
   refresh,
   activeSubmitter,
 }) {
+  let optionSignature;
   function sync() {
     summary.textContent = source.selectedOptions[0].textContent;
     activeSubmitter.hidden = source.value === "all";
@@ -21,16 +22,22 @@ export function createReviewMenu({
       `Clear submitted by filter: ${summary.textContent}`,
     );
     filterRow.disabled = source.disabled;
-    choices.replaceChildren(
-      ...[...source.options].map((item) => {
-        const option = document.createElement("button");
-        option.type = "button";
-        option.className = "optionChoice";
-        option.dataset.source = item.value;
-        option.textContent = item.textContent;
-        return option;
-      }),
+    const signature = JSON.stringify(
+      [...source.options].map((item) => [item.value, item.textContent]),
     );
+    if (signature !== optionSignature) {
+      optionSignature = signature;
+      choices.replaceChildren(
+        ...[...source.options].map((item) => {
+          const option = document.createElement("button");
+          option.type = "button";
+          option.className = "optionChoice";
+          option.dataset.source = item.value;
+          option.textContent = item.textContent;
+          return option;
+        }),
+      );
+    }
     for (const option of choices.querySelectorAll("[data-source]")) {
       const active = option.dataset.source === source.value;
       option.classList.toggle("is-active", active);

@@ -1,3 +1,14 @@
+import {
+  getSubmissionCardSections,
+  buildSubmissionFieldSectionMarkup,
+  buildSubmissionContentSectionMarkup,
+  buildSubmissionAssetSectionMarkup,
+  getSubmissionStatusBadgeVariant,
+} from "./features/submission-card.js";
+import {
+  loadFestivalFeedWithRetry,
+  renderStartupError,
+} from "./features/startup-feedback.js";
 import { createModalController } from "./features/modal.js";
 import { fetchScheduleSubmissions } from "./features/schedule-api.js";
 import { createReviewQueueCache, filterReviewQueue } from "./features/review-queue.js";
@@ -29,6 +40,7 @@ import {
   renderScheduleCard as renderScheduleReviewCard,
   renderScheduleProposal,
   mountScheduleComparison,
+  createScheduleComparisonReader,
 } from "./features/schedule-review.js";
 import { createScheduleDisplay } from "./features/schedule-display.js";
 // @ts-check
@@ -93,13 +105,11 @@ import {
   readFestivalRouteValue,
 } from "./features/festival-route.js";
 import {
-  formatReviewFieldLabel,
   formatReviewFieldValue,
   formatReviewTimestamp,
   formatReviewEmptyState,
   formatSubmissionEmptyState,
   formatSubmissionStatusLabel,
-  getOrderedReviewEntries,
   normalizeReviewFilter,
   normalizeSubmissionsFilter,
 } from "./features/review.js";
@@ -130,9 +140,6 @@ import {
 } from "./features/badges.js";
 import {
   buildSubmissionAssetPublicUrl,
-  formatSubmissionAssetBytes,
-  formatSubmissionAssetStatusLabel,
-  getSubmissionAssetLabel,
   validateSubmissionAssetFile,
 } from "./features/submission-assets.js";
 import {
@@ -152,10 +159,7 @@ import {
   populateFestivalEditForm,
   setSubmissionFieldsBusy,
 } from "./features/submission-forms.js";
-import {
-  getSubmissionSections,
-  SUBMISSION_MODES,
-} from "./features/festival-submission-schema.js";
+import {} from "./features/festival-submission-schema.js";
 import {
   buildFestivalMarkerDisplayCoordinates,
   makeFestivalMarker,
@@ -323,7 +327,7 @@ function setMapStylePreference(nextStyle) {
 }
 
 function refreshLucideIcons() {
-  if (!window.lucide?.createIcons) return;
+  if (!window.lucide?.createIcons || !document.querySelector("i[data-lucide]")) return;
   window.lucide.createIcons({
     attrs: { "stroke-width": "2.1" },
   });
@@ -1646,6 +1650,7 @@ const myMenu = createSubmissionsMenu(
   document.getElementById("submissionsMenuBtn"),
   document.getElementById("submissionsOptionsMenu"),
 );
+let renderedUserSubmissions = null;
 function renderUserQueue() {
   if (userSubmissions === null) return;
   syncSubmissionsFilterUi();
@@ -1664,7 +1669,16 @@ function renderUserQueue() {
   );
   const body = $submissionsList.closest(".settingsPageBody");
   const scroll = body.scrollTop;
-  renderSubmissionsList(items);
+  if (renderedUserSubmissions !== userSubmissions) {
+    renderSubmissionsList(userSubmissions);
+    renderedUserSubmissions = userSubmissions;
+  }
+  const visible = new Set(items);
+  [...$submissionsList.children].forEach((card, index) => {
+    card.hidden = !visible.has(userSubmissions[index]);
+  });
+  $submissionsEmptyState.hidden = items.length > 0;
+  $submissionsEmptyState.textContent = formatSubmissionEmptyState(submissionsFilter);
   body.scrollTop = scroll;
   mySearchCount.hidden = mySearchTools.hidden || !query;
   mySearchCount.textContent =
@@ -2014,192 +2028,6 @@ async function submitFestivalCreateReview(submissionId, decision, reviewNotes = 
   );
 }
 
-const SUBMISSION_CARD_SECTION_DEFINITIONS = getSubmissionSections(
-  SUBMISSION_MODES.review,
-);
-
-const SUBMISSION_CARD_SECTION_BY_FIELD = new Map(
-  SUBMISSION_CARD_SECTION_DEFINITIONS.flatMap((section) =>
-    section.fields.map((fieldName) => [fieldName, section.id]),
-  ),
-);
-
-function formatSubmissionCardFieldLabel(fieldName) {
-  const labels = {
-    name: "Name",
-    abbreviation: "Abbreviation",
-    dateBegin: "Start Date",
-    dateEnd: "End Date",
-    timeBegin: "Start Time",
-    timeEnd: "End Time",
-    attendance: "Attendance",
-    established: "Established",
-    discontinued: "Discontinued",
-    address: "Street",
-    city: "City",
-    state: "State",
-    zip: "ZIP",
-    tickets: "Tickets",
-    lostAndFound: "Lost & Found",
-    placeId: "Apple Place ID",
-    latitude: "Latitude",
-    longitude: "Longitude",
-  };
-
-  return labels[fieldName] ?? formatReviewFieldLabel(fieldName);
-}
-
-function getSubmissionCardSections(proposedChanges) {
-  const sections = SUBMISSION_CARD_SECTION_DEFINITIONS.map((section) => ({
-    ...section,
-    entries: [],
-  }));
-  const sectionMap = new Map(sections.map((section) => [section.id, section]));
-  const additionalSection = {
-    id: "additional",
-    title: "Additional Details",
-    kind: "fields",
-    entries: [],
-  };
-
-  for (const [fieldName, value] of getOrderedReviewEntries(proposedChanges)) {
-    const sectionId = SUBMISSION_CARD_SECTION_BY_FIELD.get(fieldName);
-    if (!sectionId) {
-      additionalSection.entries.push([fieldName, value]);
-      continue;
-    }
-    sectionMap.get(sectionId)?.entries.push([fieldName, value]);
-  }
-
-  return [
-    ...sections.filter((section) => section.entries.length > 0),
-    ...(additionalSection.entries.length ? [additionalSection] : []),
-  ];
-}
-
-function buildSubmissionFieldSectionMarkup(title, entries) {
-  if (!Array.isArray(entries) || entries.length === 0) return "";
-
-  const rowsMarkup = entries
-    .map(
-      ([fieldName, value]) => `
-        <div class="reviewField fieldRow fieldRow--static">
-          <span class="reviewFieldLabel fieldRowLabel">${escapeHtml(formatSubmissionCardFieldLabel(fieldName))}</span>
-          <p class="reviewFieldValue fieldRowValue">${escapeHtml(formatReviewFieldValue(value))}</p>
-        </div>
-      `,
-    )
-    .join("");
-
-  return `
-    <section class="detailEditSection submissionCardSection">
-      <p class="panelSectionTitle detailEditSectionTitle">${escapeHtml(title)}</p>
-      <section class="panelSurface detailCard detailEditSectionCard sectionList">
-        ${rowsMarkup}
-      </section>
-    </section>
-  `;
-}
-
-function buildSubmissionContentSectionMarkup(title, text, extraClass = "") {
-  const normalizedText = String(text ?? "").trim();
-  if (!normalizedText) return "";
-
-  const className = ["detailEditSection", "submissionCardSection", extraClass]
-    .filter(Boolean)
-    .join(" ");
-
-  return `
-    <section class="${className}">
-      <p class="panelSectionTitle detailEditSectionTitle">${escapeHtml(title)}</p>
-      <section class="panelSurface detailCard sectionContent">
-        <p class="sectionContentText submissionCardTextBody">${escapeHtml(normalizedText)}</p>
-      </section>
-    </section>
-  `;
-}
-
-function formatSubmissionAssetPreviewKind(asset) {
-  const contentType = String(asset?.contentType ?? "")
-    .trim()
-    .toLowerCase();
-  if (contentType === "image/png") return "PNG";
-  if (contentType === "image/jpeg") return "JPG";
-  if (contentType === "image/webp") return "WEBP";
-
-  const filename = String(asset?.originalFilename ?? "")
-    .trim()
-    .toLowerCase();
-  const extensionMatch = filename.match(/\.([a-z0-9]+)$/);
-  if (!extensionMatch) return "";
-
-  const normalizedExtension = extensionMatch[1];
-  if (normalizedExtension === "jpeg") return "JPG";
-  return normalizedExtension.toUpperCase();
-}
-
-function formatSubmissionAssetPreviewMeta(asset) {
-  const parts = [
-    formatSubmissionAssetStatusLabel(asset?.status),
-    formatSubmissionAssetBytes(asset?.byteSize),
-    formatSubmissionAssetPreviewKind(asset),
-  ].filter(Boolean);
-
-  return parts.join(" - ") || "Preview";
-}
-
-function getSubmissionStatusBadgeVariant(status) {
-  switch (
-    String(status ?? "")
-      .trim()
-      .toLowerCase()
-  ) {
-    case "pending":
-      return "badge--warning";
-    case "approved":
-      return "badge--success";
-    case "rejected":
-      return "badge--danger";
-    case "withdrawn":
-      return "badge--info";
-    default:
-      return "badge--neutral";
-  }
-}
-
-function buildSubmissionAssetSectionMarkup(submission) {
-  const assets = Array.isArray(submission?.assets) ? submission.assets : [];
-  if (!assets.length) return "";
-
-  const rowsMarkup = assets
-    .map((asset, index) => {
-      const assetLabel = getSubmissionAssetLabel(asset?.assetType);
-      const assetMeta = formatSubmissionAssetPreviewMeta(asset);
-
-      return `
-        <button
-          type="button"
-          class="submissionAssetRow fieldRow fieldRow--static fieldRowButton"
-          data-asset-index="${escapeHtml(String(index))}"
-          aria-label="Open ${escapeHtml(assetLabel)}"
-        >
-          <span class="fieldRowLabel">${escapeHtml(assetLabel)}</span>
-          <span class="submissionAssetRowMeta fieldRowValue">${escapeHtml(assetMeta)}</span>
-        </button>
-      `;
-    })
-    .join("");
-
-  return `
-    <section class="detailEditSection submissionCardSection">
-      <p class="panelSectionTitle detailEditSectionTitle">Assets</p>
-      <section class="panelSurface detailCard detailEditSectionCard sectionList">
-        ${rowsMarkup}
-      </section>
-    </section>
-    `;
-}
-
 async function getSubmissionAssetPreviewUrl(asset) {
   const isPromoted =
     String(asset?.status ?? "")
@@ -2248,7 +2076,7 @@ function bindSubmissionAssetRows(container, submission) {
   });
 }
 
-function renderScheduleCard(submission, container, canReview) {
+function renderScheduleCard(submission, container, canReview, comparisonReader) {
   return renderScheduleReviewCard(submission, container, canReview, {
     festivalName: loadedFestivalsById.get(String(submission.festival_id))?.name,
     isBusy: () => reviewBusy,
@@ -2258,10 +2086,12 @@ function renderScheduleCard(submission, container, canReview) {
     reload: loadReviewQueue,
     toast: showAppToast,
     registerSelection: bulkReview.register,
+    comparisonReader,
   });
 }
 
 function renderReviewList(submissions) {
+  const comparisonReader = createScheduleComparisonReader();
   if (!$reviewList || !$reviewEmptyState) return;
   const scrollBody = $reviewList.closest(".settingsPageBody");
   const previousScroll = scrollBody.scrollTop;
@@ -2274,7 +2104,7 @@ function renderReviewList(submissions) {
 
   for (const submission of submissions) {
     if (submission.submissionType === "schedule") {
-      renderScheduleCard(submission, $reviewList, true);
+      renderScheduleCard(submission, $reviewList, true, comparisonReader);
       continue;
     }
     const card = document.createElement("section");
@@ -2382,11 +2212,15 @@ function renderReviewList(submissions) {
     `;
 
     const scheduleReady = submission?.scheduleProposal
-      ? mountScheduleComparison(card, {
-          festival_id: submission.festivalId,
-          proposal: submission.scheduleProposal,
-          status: submission.status,
-        })
+      ? mountScheduleComparison(
+          card,
+          {
+            festival_id: submission.festivalId,
+            proposal: submission.scheduleProposal,
+            status: submission.status,
+          },
+          comparisonReader,
+        )
       : null;
     enhanceReviewCardDisplay(card, submission);
     const notesField = card.querySelector(".reviewComposerSurface textarea");
@@ -2465,6 +2299,7 @@ function renderReviewList(submissions) {
 }
 
 function renderSubmissionsList(submissions) {
+  const comparisonReader = createScheduleComparisonReader();
   if (!$submissionsList || !$submissionsEmptyState) return;
   revokeSubmissionAssetObjectUrls();
   clearLoadingSkeleton($submissionsList);
@@ -2474,7 +2309,7 @@ function renderSubmissionsList(submissions) {
 
   for (const submission of submissions) {
     if (submission.submissionType === "schedule") {
-      renderScheduleCard(submission, $submissionsList, false);
+      renderScheduleCard(submission, $submissionsList, false, comparisonReader);
       continue;
     }
     const card = document.createElement("section");
@@ -2532,11 +2367,16 @@ function renderSubmissionsList(submissions) {
     `;
 
     if (submission?.scheduleProposal)
-      mountScheduleComparison(card, {
-        festival_id: submission.festivalId,
-        proposal: submission.scheduleProposal,
-        status: submission.status,
-      });
+      mountScheduleComparison(
+        card,
+        {
+          festival_id: submission.festivalId,
+          proposal: submission.scheduleProposal,
+          status: submission.status,
+        },
+        comparisonReader,
+      );
+    enhanceReviewCardDisplay(card, submission);
     $submissionsList.appendChild(card);
     bindSubmissionAssetRows(card, submission);
   }
@@ -4569,6 +4409,13 @@ function renderListGrouped(items, groupMode, onSelect) {
   clearLoadingSkeleton($list);
   $list.innerHTML = "";
 
+  if (!items.length) {
+    const empty = document.createElement("p");
+    empty.className = "reviewEmptyState";
+    empty.setAttribute("role", "status");
+    empty.textContent = "No festivals match your filters.";
+    $list.appendChild(empty);
+  }
   const grouped = new Map();
   for (const f of items) {
     const key = getGroupKey(f, groupMode);
@@ -5731,10 +5578,14 @@ async function main() {
   syncMobileModeClasses();
 
   const initialFestivalRouteValue = readFestivalRouteValue();
-  const festivalFeedPromise = loadFestivals();
-  const mapKitPromise = waitForMapKit();
+  const festivalFeedPromise = loadFestivalFeedWithRetry($list, loadFestivals);
+  const mapKitPromise = waitForMapKit().then(
+    () => null,
+    (error) => error,
+  );
   let map = null;
   let allFestivals = [];
+  let feedLoaded = false;
   let mapTypeByStyle = {
     standard: "standard",
     hybrid: "hybrid",
@@ -6427,6 +6278,7 @@ async function main() {
   }
 
   function rerender() {
+    if (!feedLoaded) return;
     if (syncVisibleMapAnnotations()) return;
     const { items, groupMode } = getFilteredAndSorted();
     renderListGrouped(items, groupMode, focusFestival);
@@ -6435,7 +6287,6 @@ async function main() {
       syncMobileSearchFocusState();
     }
   }
-  rerenderFestivalList = rerender;
 
   let searchRerenderTimer = null;
   function scheduleSearchRerender() {
@@ -6453,9 +6304,11 @@ async function main() {
   });
 
   const loadedFestivalFeed = await festivalFeedPromise;
+  rerenderFestivalList = rerender;
   festivalFeedMetadata = loadedFestivalFeed.metadata;
   syncFeedStatusNotice();
   allFestivals = loadedFestivalFeed.festivals;
+  feedLoaded = true;
   loadedFestivalsById = new Map(
     allFestivals.map((festival) => [String(festival?.id ?? ""), festival]),
   );
@@ -6537,7 +6390,8 @@ async function main() {
   syncMapChromeForViewport();
 
   try {
-    await mapKitPromise;
+    const mapKitError = await mapKitPromise;
+    if (mapKitError) throw mapKitError;
   } catch (error) {
     console.error("Failed to initialize MapKit.", error);
     showAppToast(
@@ -6670,15 +6524,5 @@ registerServiceWorker();
 
 main().catch((err) => {
   console.error(err);
-  document.body.replaceChildren();
-  const pre = document.createElement("pre");
-  pre.style.padding = "16px";
-  pre.style.whiteSpace = "pre-wrap";
-  if (navigator.onLine === false) {
-    pre.textContent =
-      "Offline and no saved festival data is available yet.\nOpen Renfo once while online to enable offline browsing.";
-  } else {
-    pre.textContent = `Error:\n${String(err?.message ?? err)}`;
-  }
-  document.body.appendChild(pre);
+  renderStartupError($list, err);
 });

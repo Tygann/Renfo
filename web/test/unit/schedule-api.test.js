@@ -5,8 +5,25 @@ import {
   submitSchedule,
 } from "../../src/features/schedule-api.js";
 import { renderScheduleProposal } from "../../src/features/schedule-review.js";
+import { createScheduleComparisonReader } from "../../src/features/schedule-review.js";
 afterEach(() => vi.unstubAllGlobals());
 describe("schedule client", () => {
+  it("shares comparison reads within a render and obtains fresh versions for the next render", async () => {
+    const fetch = vi
+      .fn()
+      .mockImplementation(
+        async () =>
+          new Response(
+            JSON.stringify({ items: [], nextOffset: null, scheduleVersion: 1 }),
+          ),
+      );
+    vi.stubGlobal("fetch", fetch);
+    const reader = createScheduleComparisonReader();
+    await Promise.all([reader.readFestivalSeasons(1), reader.readFestivalSeasons(1)]);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    await createScheduleComparisonReader().readFestivalSeasons(1);
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
   it("reads every page and refuses a looping cursor", async () => {
     const request = vi
       .fn()

@@ -161,7 +161,25 @@ export function renderScheduleProposal(
     ${comparison || !proposal.evidence?.length ? "" : `<section class="submissionCardSection"><p class="panelSectionTitle detailEditSectionTitle">Evidence (${proposal.evidence.length})</p><div class="panelSurface detailCard scheduleReviewEvidence">${proposal.evidence.map(evidenceMarkup).join("")}</div></section>`}`;
 }
 
-export function mountScheduleComparison(card, submission) {
+// A render-scoped snapshot shares reads without keeping approval versions across refreshes.
+export function createScheduleComparisonReader() {
+  const seasons = new Map();
+  const dates = new Map();
+  const read = (cache, key, request) => {
+    if (!cache.has(key)) cache.set(key, request(key));
+    return cache.get(key);
+  };
+  return {
+    readFestivalSeasons: (id) => read(seasons, id, readFestivalSeasons),
+    readSeasonDates: (id) => read(dates, id, readSeasonDates),
+  };
+}
+
+export function mountScheduleComparison(
+  card,
+  submission,
+  reader = { readFestivalSeasons, readSeasonDates },
+) {
   const changes = document.createElement("section");
   changes.className = "submissionCardSection";
   changes.innerHTML =
@@ -181,12 +199,13 @@ export function mountScheduleComparison(card, submission) {
     .closest(".submissionCardSection")
     .after(comparison);
   let comparisonReady = false;
-  readFestivalSeasons(submission.festival_id)
+  reader
+    .readFestivalSeasons(submission.festival_id)
     .then(async (collection) => {
       const current = collection.items.find(
         (row) => row.id === submission.proposal.seasonId,
       );
-      const dates = current ? (await readSeasonDates(current.id)).items : [];
+      const dates = current ? (await reader.readSeasonDates(current.id)).items : [];
       changes.querySelector(".scheduleReviewChanges").innerHTML = changeSummaryMarkup(
         submission.proposal,
         current,
@@ -243,12 +262,13 @@ export function renderScheduleCard(
     reload,
     toast,
     registerSelection,
+    comparisonReader,
   },
 ) {
   const card = document.createElement("section");
   card.className = "reviewCard submissionCard glassOutline scheduleReview";
   card.innerHTML = renderScheduleProposal(submission, { festivalName });
-  const comparisonReady = mountScheduleComparison(card, submission);
+  const comparisonReady = mountScheduleComparison(card, submission, comparisonReader);
   const comparison = card.querySelector(".scheduleReviewComparison");
   for (const [title, note] of [
     ["Submission notes", submission.submissionNotes],

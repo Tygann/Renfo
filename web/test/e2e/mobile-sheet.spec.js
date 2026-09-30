@@ -73,7 +73,7 @@ test("submission views share counted status tabs, search menus, and review sorti
     path: info.outputPath("my-submissions-status-picker.png"),
   });
   await page.locator("#submissionsFilterRejectedBtn").click();
-  await expect(page.locator("#submissionsList .reviewCard")).toHaveCount(1);
+  await expect(page.locator("#submissionsList .reviewCard:visible")).toHaveCount(1);
   await page.locator("#submissionsMenuBtn").click();
   const myMenuSurface = await page.locator("#submissionsOptionsMenu").evaluate((menu) => {
     const style = menu.ownerDocument.defaultView.getComputedStyle(menu);
@@ -1016,6 +1016,27 @@ test.describe("keyboard accessibility", () => {
 });
 
 test.describe("overlay focus and dismissal", () => {
+  test("festival loading failure preserves the shell and retry recovers", async ({
+    page,
+  }) => {
+    await stubMobileApp(page);
+    let fail = true;
+    await page.route("**/api/festivals", (route) =>
+      fail
+        ? route.fulfill({ status: 503, json: { error: "unavailable" } })
+        : route.fallback(),
+    );
+    await page.goto("/");
+    await expect(
+      page.getByText("Could not load festivals. Please try again."),
+    ).toBeVisible();
+    await page.locator("#accountOpenBtn").click();
+    await expect(page.locator("#authModal")).toBeVisible();
+    await page.keyboard.press("Escape");
+    fail = false;
+    await page.getByRole("button", { name: "Retry", exact: true }).click();
+    await expect(page.locator('[data-id="1"]')).toBeVisible();
+  });
   test.use({ viewport: { width: 1280, height: 900 } });
   test("settings contains focus and restores its trigger", async ({ page }) => {
     await gotoApp(page);
