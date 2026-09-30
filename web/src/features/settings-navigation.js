@@ -1,0 +1,29 @@
+// Routes and focus belong to Settings; account data and permissions belong to callers.
+export function createSettingsNavigation({
+  pages,
+  views,
+  isOpen,
+  onChange,
+  focusTarget,
+}) {
+  let route = "settings";
+  let generation = 0;
+  return {
+    get route() {
+      return route;
+    },
+    setRoute(nextRoute, { focus = true } = {}) {
+      route = Object.hasOwn(views, nextRoute) ? nextRoute : "settings";
+      const current = ++generation;
+      if (pages) pages.dataset.route = route;
+      for (const [name, view] of Object.entries(views)) {
+        if (view) view.hidden = name !== route;
+      }
+      onChange(route);
+      if (!focus || !isOpen()) return;
+      requestAnimationFrame(() => {
+        if (current === generation && isOpen()) focusTarget(route)?.focus();
+      });
+    },
+  };
+}

@@ -15,6 +15,7 @@
     "test": "vitest",
     "test:run": "vitest run",
     "test:browser": "playwright test",
+    "test:profile": "playwright test --config=playwright.profile.config.cjs",
     "test:browser:headed": "playwright test --headed"
   },
   "repository": {

@@ -1,3 +1,6 @@
+import { createSettingsNavigation } from "./features/settings-navigation.js";
+import { createAccountForm } from "./features/account-form.js";
+import { createSubmissionQueueView } from "./features/submission-queue-view.js";
 import {
   getSubmissionCardSections,
   buildSubmissionFieldSectionMarkup,
@@ -12,10 +15,6 @@ import {
 import { createModalController } from "./features/modal.js";
 import { fetchScheduleSubmissions } from "./features/schedule-api.js";
 import { createReviewQueueCache, filterReviewQueue } from "./features/review-queue.js";
-import {
-  submissionStatusCounts,
-  updateSubmissionStatusPicker,
-} from "./features/submission-status-picker.js";
 import { createSubmissionsMenu } from "./features/submissions-menu.js";
 import {
   sortReviewSubmissions,
@@ -23,7 +22,6 @@ import {
   saveReviewSort,
 } from "./features/review-sort.js";
 import { createReviewMenu } from "./features/review-menu.js";
-import { updateSegmentedSelection } from "./features/segmented-selection.js";
 import { initializeSearchBar } from "./features/search-bar.js";
 import { enhanceReviewCardDisplay } from "./features/review-card-display.js";
 import { createBulkReviewController } from "./features/bulk-review-ui.js";
@@ -747,7 +745,6 @@ let syncMobileDetailHistory = null;
 let detailHeaderTitleSyncRaf = null;
 let mobileSheetLockSyncRaf = null;
 let mobileSheetUiStateSignature = "";
-let authMode = "signIn";
 let authSession = null;
 let authProfile = null;
 let authBusy = false;
@@ -778,7 +775,6 @@ let reviewPendingSubmissionsRequest = null;
 let reviewPendingCountSyncedAt = 0;
 let reviewFilter = "pending";
 let reviewSort = readReviewSort();
-let settingsRoute = "settings";
 let pendingPostAuthRoute = "";
 let themePreference = "system";
 let mapStylePreference = "standard";
@@ -1198,100 +1194,48 @@ function syncAccountAvatars() {
   }
 }
 
-function setSettingsRoute(nextRoute, options = {}) {
-  const { focus = true } = options;
-  settingsRoute =
-    nextRoute === "account" ||
-    nextRoute === "about" ||
-    nextRoute === "submissions" ||
-    nextRoute === "new-festival" ||
-    nextRoute === "badge-detail" ||
-    nextRoute === "review"
-      ? nextRoute
-      : "settings";
-
-  if (settingsRoute !== "account") {
-    authAccountEditMode = false;
-  }
-
-  if ($settingsPages) {
-    $settingsPages.dataset.route = settingsRoute;
-  }
-
-  if ($settingsRootView) {
-    $settingsRootView.hidden = settingsRoute !== "settings";
-  }
-  if ($settingsAccountView) {
-    $settingsAccountView.hidden = settingsRoute !== "account";
-  }
-  if ($settingsBadgeDetailView) {
-    $settingsBadgeDetailView.hidden = settingsRoute !== "badge-detail";
-  }
-  if ($settingsAboutView) {
-    $settingsAboutView.hidden = settingsRoute !== "about";
-  }
-  if ($settingsSubmissionsView) {
-    $settingsSubmissionsView.hidden = settingsRoute !== "submissions";
-  }
-  if ($settingsNewFestivalView) {
-    $settingsNewFestivalView.hidden = settingsRoute !== "new-festival";
-  }
-  if ($settingsReviewView) {
-    $settingsReviewView.hidden = settingsRoute !== "review";
-  }
-
-  if (
-    settingsRoute === "account" &&
-    authSession?.user &&
-    !festivalBadgesLoaded &&
-    !festivalBadgesBusy
-  ) {
-    void loadFestivalBadges();
-  }
-
-  if (!$authModal || $authModal.hidden || !focus) return;
-
-  requestAnimationFrame(() => {
-    if (settingsRoute === "settings") {
-      $authCloseBtn?.focus();
-      return;
+const settingsNavigation = createSettingsNavigation({
+  pages: $settingsPages,
+  views: {
+    settings: $settingsRootView,
+    account: $settingsAccountView,
+    "badge-detail": $settingsBadgeDetailView,
+    about: $settingsAboutView,
+    submissions: $settingsSubmissionsView,
+    "new-festival": $settingsNewFestivalView,
+    review: $settingsReviewView,
+  },
+  isOpen: isAuthModalOpen,
+  onChange(route) {
+    if (route !== "account") authAccountEditMode = false;
+    if (
+      route === "account" &&
+      authSession?.user &&
+      !festivalBadgesLoaded &&
+      !festivalBadgesBusy
+    )
+      void loadFestivalBadges();
+  },
+  focusTarget(route) {
+    if (route === "account") {
+      if (authSession?.user)
+        return authAccountEditMode ? $authAccountUsername : $settingsAccountBackBtn;
+      return accountForm.mode === "signUp" && !$authDisplayNameRow.hidden
+        ? $authDisplayName
+        : $authEmail;
     }
-
-    if (settingsRoute === "account") {
-      if (authSession?.user && authAccountEditMode) {
-        $authAccountUsername?.focus();
-      } else if (authSession?.user) {
-        $settingsAccountBackBtn?.focus();
-      } else if (authMode === "signUp" && !$authDisplayNameRow.hidden) {
-        $authDisplayName?.focus();
-      } else {
-        $authEmail?.focus();
-      }
-      return;
-    }
-
-    if (settingsRoute === "badge-detail") {
-      $badgeDetailBackBtn?.focus();
-      return;
-    }
-
-    if (settingsRoute === "review") {
-      $settingsReviewBackBtn?.focus();
-      return;
-    }
-
-    if (settingsRoute === "submissions") {
-      $settingsSubmissionsBackBtn?.focus();
-      return;
-    }
-
-    if (settingsRoute === "new-festival") {
-      $settingsNewFestivalBackBtn?.focus();
-      return;
-    }
-
-    $settingsAboutBackBtn?.focus();
-  });
+    return {
+      settings: $authCloseBtn,
+      "badge-detail": $badgeDetailBackBtn,
+      review: $settingsReviewBackBtn,
+      submissions: $settingsSubmissionsBackBtn,
+      "new-festival": $settingsNewFestivalBackBtn,
+      about: $settingsAboutBackBtn,
+    }[route];
+  },
+});
+function setSettingsRoute(nextRoute, options) {
+  settingsNavigation.setRoute(nextRoute, options);
 }
 
 function populateAuthAccountEditForm() {
@@ -1310,7 +1254,12 @@ function setAuthAccountEditMode(nextMode, options = {}) {
 
   syncAuthUi();
 
-  if (!$authModal || $authModal.hidden || settingsRoute !== "account" || !focus) {
+  if (
+    !$authModal ||
+    $authModal.hidden ||
+    settingsNavigation.route !== "account" ||
+    !focus
+  ) {
     return;
   }
 
@@ -1587,7 +1536,7 @@ async function uploadFestivalSubmissionAssets(
 }
 
 function isReviewViewOpen() {
-  return Boolean(isAuthModalOpen() && settingsRoute === "review");
+  return Boolean(isAuthModalOpen() && settingsNavigation.route === "review");
 }
 
 function setReviewStatus(message = "", variant = "default") {
@@ -1626,86 +1575,42 @@ function setSubmissionsBusy(nextBusy) {
   }
 }
 
-function syncSubmissionsFilterUi() {
-  const filters = [
-    [$submissionsFilterAllBtn, "all"],
-    [$submissionsFilterPendingBtn, "pending"],
-    [$submissionsFilterApprovedBtn, "approved"],
-    [$submissionsFilterRejectedBtn, "rejected"],
-  ];
-
-  updateSubmissionStatusPicker(
-    Object.fromEntries(filters.map(([button, value]) => [value, button])),
-    submissionsFilter,
-    userSubmissions === null ? null : submissionStatusCounts(userSubmissions),
-  );
-}
-
 let userSubmissions = null;
 let userSubmissionsOwner;
-const mySearchTools = document.getElementById("submissionsSearchTools");
-const mySearch = document.getElementById("submissionsFestivalSearch");
-const mySearchClear = document.getElementById("submissionsSearchClear");
-const mySearchCount = document.getElementById("submissionsSearchCount");
-initializeSearchBar(mySearch.parentElement, mySearch, mySearchClear, {
-  onEscape: () => document.getElementById("submissionsSearchCancel").click(),
+const userQueue = createSubmissionQueueView({
+  list: $submissionsList,
+  emptyState: $submissionsEmptyState,
+  buttons: {
+    all: $submissionsFilterAllBtn,
+    pending: $submissionsFilterPendingBtn,
+    approved: $submissionsFilterApprovedBtn,
+    rejected: $submissionsFilterRejectedBtn,
+  },
+  search: document.getElementById("submissionsFestivalSearch"),
+  tools: document.getElementById("submissionsSearchTools"),
+  clear: document.getElementById("submissionsSearchClear"),
+  count: document.getElementById("submissionsSearchCount"),
+  menuButton: document.getElementById("submissionsMenuBtn"),
+  menu: document.getElementById("submissionsOptionsMenu"),
+  toggle: document.getElementById("submissionsSearchToggle"),
+  cancel: document.getElementById("submissionsSearchCancel"),
+  getItems: () => userSubmissions,
+  getFilter: () => submissionsFilter,
+  festivalName: (item) =>
+    item.festival?.name ||
+    item.proposedChanges?.name ||
+    loadedFestivalsById.get(String(item.festival_id))?.name ||
+    "",
+  renderCards: renderSubmissionsList,
+  emptyMessage: formatSubmissionEmptyState,
 });
-const myMenu = createSubmissionsMenu(
-  document.getElementById("submissionsMenuBtn"),
-  document.getElementById("submissionsOptionsMenu"),
-);
-let renderedUserSubmissions = null;
-function renderUserQueue() {
-  if (userSubmissions === null) return;
-  syncSubmissionsFilterUi();
-  const query = mySearch.value.trim().toLocaleLowerCase();
-  const items = userSubmissions.filter(
-    (item) =>
-      (submissionsFilter === "all" || item.status === submissionsFilter) &&
-      (
-        item.festival?.name ||
-        item.proposedChanges?.name ||
-        loadedFestivalsById.get(String(item.festival_id))?.name ||
-        ""
-      )
-        .toLocaleLowerCase()
-        .includes(query),
-  );
-  const body = $submissionsList.closest(".settingsPageBody");
-  const scroll = body.scrollTop;
-  if (renderedUserSubmissions !== userSubmissions) {
-    renderSubmissionsList(userSubmissions);
-    renderedUserSubmissions = userSubmissions;
-  }
-  const visible = new Set(items);
-  [...$submissionsList.children].forEach((card, index) => {
-    card.hidden = !visible.has(userSubmissions[index]);
-  });
-  $submissionsEmptyState.hidden = items.length > 0;
-  $submissionsEmptyState.textContent = formatSubmissionEmptyState(submissionsFilter);
-  body.scrollTop = scroll;
-  mySearchCount.hidden = mySearchTools.hidden || !query;
-  mySearchCount.textContent =
-    items.length + " matching submission" + (items.length === 1 ? "" : "s");
-  if (!items.length && query)
-    $submissionsEmptyState.textContent =
-      "No festivals match “" + mySearch.value.trim() + "”.";
+function syncSubmissionsFilterUi() {
+  userQueue.syncStatus();
 }
-document.getElementById("submissionsSearchToggle").addEventListener("click", () => {
-  myMenu.close();
-  mySearchTools.hidden = false;
-  mySearch.focus();
-});
-mySearch.addEventListener("input", () => {
-  renderUserQueue();
-  $submissionsList.closest(".settingsPageBody").scrollTop = 0;
-});
-document.getElementById("submissionsSearchCancel").addEventListener("click", () => {
-  mySearch.value = "";
-  mySearchTools.hidden = true;
-  mySearch.dispatchEvent(new Event("input", { bubbles: true }));
-  document.getElementById("submissionsMenuBtn").focus();
-});
+function renderUserQueue() {
+  userQueue.render();
+}
+
 const reviewQueueCache = createReviewQueueCache();
 let reviewRefreshing = false;
 const bulkReview = createBulkReviewController({
@@ -2439,10 +2344,7 @@ function openSubmissionsView() {
     userSubmissions = null;
     userSubmissionsOwner = authSession.user.id;
   }
-  myMenu.close();
-  mySearch.value = "";
-  mySearchTools.hidden = true;
-  mySearch.dispatchEvent(new Event("input", { bubbles: true }));
+  userQueue.resetSearch();
   setSettingsRoute("submissions");
   syncSubmissionsFilterUi();
   loadUserSubmissions().catch((error) => {
@@ -2565,7 +2467,7 @@ async function loadFestivalBadges(options = {}) {
     festivalBadges = sortFestivalBadges(await fetchFestivalBadges());
     festivalBadgesLoaded = true;
     renderAccountBadges();
-    if (settingsRoute === "badge-detail") {
+    if (settingsNavigation.route === "badge-detail") {
       renderBadgeDetailView();
     }
     syncDetailCheckInUi();
@@ -2574,7 +2476,7 @@ async function loadFestivalBadges(options = {}) {
       festivalBadges = sortFestivalBadges(readDevFestivalBadgesForCurrentUser());
       festivalBadgesLoaded = true;
       renderAccountBadges();
-      if (settingsRoute === "badge-detail") {
+      if (settingsNavigation.route === "badge-detail") {
         renderBadgeDetailView();
       }
       syncDetailCheckInUi();
@@ -3034,7 +2936,7 @@ function openReviewView() {
 function closeReviewView(options = {}) {
   reviewMenu.close();
   const { focus = true } = options;
-  if (settingsRoute !== "review") return;
+  if (settingsNavigation.route !== "review") return;
   setSettingsRoute("settings", { focus });
 }
 
@@ -3074,40 +2976,15 @@ function setAuthBusy(nextBusy) {
   setNewFestivalBusy(disabled);
 }
 
+const accountForm = createAccountForm({
+  buttons: { signIn: $authModeSignInBtn, signUp: $authModeSignUpBtn },
+  displayNameRow: $authDisplayNameRow,
+  password: $authPassword,
+  submit: $authSubmitBtn,
+  helper: $authHelperText,
+});
 function setAuthMode(nextMode) {
-  authMode = nextMode === "signUp" ? "signUp" : "signIn";
-  if ($authDisplayNameRow) {
-    $authDisplayNameRow.hidden = authMode !== "signUp";
-  }
-  if ($authPassword) {
-    $authPassword.autocomplete =
-      authMode === "signUp" ? "new-password" : "current-password";
-  }
-  if ($authSubmitBtn) {
-    $authSubmitBtn.textContent = authMode === "signUp" ? "Create Account" : "Sign In";
-  }
-  if ($authHelperText) {
-    $authHelperText.hidden = true;
-    $authHelperText.textContent = "";
-  }
-  updateSegmentedSelection(
-    { signIn: $authModeSignInBtn, signUp: $authModeSignUpBtn },
-    authMode,
-  );
-  if ($authModeSignInBtn) {
-    $authModeSignInBtn.classList.toggle("is-active", authMode === "signIn");
-    $authModeSignInBtn.setAttribute(
-      "aria-selected",
-      authMode === "signIn" ? "true" : "false",
-    );
-  }
-  if ($authModeSignUpBtn) {
-    $authModeSignUpBtn.classList.toggle("is-active", authMode === "signUp");
-    $authModeSignUpBtn.setAttribute(
-      "aria-selected",
-      authMode === "signUp" ? "true" : "false",
-    );
-  }
+  accountForm.setMode(nextMode);
 }
 
 function getCurrentAuthEmail() {
@@ -3145,14 +3022,14 @@ function syncAuthUi() {
 
   if (
     (!configured || !signedIn) &&
-    (settingsRoute === "submissions" ||
-      settingsRoute === "new-festival" ||
-      settingsRoute === "badge-detail")
+    (settingsNavigation.route === "submissions" ||
+      settingsNavigation.route === "new-festival" ||
+      settingsNavigation.route === "badge-detail")
   ) {
     setSettingsRoute("account", { focus: false });
   }
 
-  if (settingsRoute === "new-festival" && (!configured || !signedIn)) {
+  if (settingsNavigation.route === "new-festival" && (!configured || !signedIn)) {
     setSettingsRoute("account", { focus: false });
   }
 
@@ -4045,7 +3922,7 @@ $reviewFilterAllBtn?.addEventListener("click", async () => {
 });
 $submissionsRefreshBtn?.addEventListener("click", async () => {
   if (submissionsBusy) return;
-  myMenu.close(true);
+  userQueue.closeMenu(true);
   await loadUserSubmissions();
 });
 $submissionsFilterAllBtn?.addEventListener("click", async () => {
@@ -4089,7 +3966,7 @@ $authForm?.addEventListener("submit", async (event) => {
   try {
     const email = $authEmail.value;
     const password = $authPassword.value;
-    if (authMode === "signUp") {
+    if (accountForm.mode === "signUp") {
       const data = await signUpWithPassword({
         email,
         password,
@@ -4348,24 +4225,24 @@ document.addEventListener("keydown", (event) => {
     return;
   }
   if (isAuthModalOpen()) {
-    if (settingsRoute === "submissions") {
+    if (settingsNavigation.route === "submissions") {
       setAuthStatus("", "default");
       setSettingsRoute("settings");
-    } else if (settingsRoute === "new-festival") {
+    } else if (settingsNavigation.route === "new-festival") {
       setAuthStatus("", "default");
       if (newFestivalEntryMode === "dismiss") {
         dismissAuthModalToTarget(newFestivalReturnFocusTarget);
       } else {
         setSettingsRoute(newFestivalEntryMode === "settings" ? "settings" : "account");
       }
-    } else if (settingsRoute === "account") {
+    } else if (settingsNavigation.route === "account") {
       if (accountEntryMode === "dismiss" && !authSession?.user) {
         dismissAuthModalToTarget(accountReturnFocusTarget);
       } else {
         setAuthStatus("", "default");
         setSettingsRoute("settings");
       }
-    } else if (settingsRoute !== "settings") {
+    } else if (settingsNavigation.route !== "settings") {
       setAuthStatus("", "default");
       setSettingsRoute("settings");
     } else {
