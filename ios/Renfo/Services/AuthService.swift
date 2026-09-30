@@ -73,7 +73,9 @@ final class AuthService {
 
         _ = try await client
             .from("profiles")
-            .upsert(payload, onConflict: "id")
+            // Sign-in defaults only create a missing profile. Existing account
+            // settings must survive subsequent Apple sign-ins.
+            .upsert(payload, onConflict: "id", ignoreDuplicates: true)
             .execute()
     }
 
