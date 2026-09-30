@@ -29,15 +29,17 @@ export function enhanceReviewCardDisplay(card, submission) {
     const content = section.querySelector(".sectionContent");
     if (!content) continue;
     const details = document.createElement("details");
-    details.className = "reviewNotesDisclosure";
+    details.className = "reviewNotesDisclosure panelSurface detailCard";
     const summary = document.createElement("summary");
-    summary.className = "panelSurface detailCard";
+    summary.className = "fieldRow";
     const label = document.createElement("span");
     label.textContent = heading.textContent;
     const chevron = document.createElement("span");
     chevron.className = "reviewNotesChevron";
     chevron.setAttribute("aria-hidden", "true");
     summary.append(label, chevron);
+    content.classList.remove("panelSurface", "detailCard");
+    content.classList.add("reviewNotesBody");
     details.append(summary, content);
     section.replaceChildren(details);
   }

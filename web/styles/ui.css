@@ -2822,19 +2822,19 @@ body.list-collapsed #detailPanel {
   min-width: 0;
   overflow: hidden;
 }
+.reviewNotesDisclosure {
+  --panel-surface-radius: 22px;
+  --panel-surface-bg: color-mix(in srgb, var(--row-hover) 72%, transparent);
+}
 .reviewNotesDisclosure summary {
-  min-height: 44px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   margin: 0;
-  padding: 12px 14px;
   cursor: pointer;
   font-size: 14px;
   color: var(--text);
-  --panel-surface-radius: 22px;
-  --panel-surface-bg: color-mix(in srgb, var(--row-hover) 72%, transparent);
   list-style: none;
 }
 .reviewNotesDisclosure summary::-webkit-details-marker {
@@ -2851,8 +2851,10 @@ body.list-collapsed #detailPanel {
 .reviewNotesDisclosure[open] .reviewNotesChevron {
   transform: rotate(135deg);
 }
-.reviewNotesDisclosure[open] > .sectionContent {
-  margin-top: 8px;
+.reviewNotesDisclosure > .reviewNotesBody {
+  margin: 0 14px;
+  padding: 14px 0;
+  border-top: 1px solid var(--row-sep);
 }
 .reviewSubmitterChip {
   display: inline-flex;

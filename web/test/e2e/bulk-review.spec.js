@@ -22,7 +22,7 @@ test("resource domains preserve destinations and reviewed notes expand on demand
       card.dataset.status = status;
       card.className = "reviewCard submissionCard";
       card.innerHTML =
-        '<div class="reviewField"><span class="reviewFieldLabel">Tickets</span><p class="reviewFieldValue">https://www.example.com/tickets?event=2027</p></div><div class="reviewField"><span class="reviewFieldLabel">Website</span><p class="reviewFieldValue">javascript:alert(1)</p></div><section class="submissionCardSection"><p class="detailEditSectionTitle">Submission Notes</p><section class="sectionContent">Organizer evidence &amp; notes</section></section>';
+        '<div class="reviewField fieldRow"><span class="reviewFieldLabel">Tickets</span><p class="reviewFieldValue">https://www.example.com/tickets?event=2027</p></div><div class="reviewField"><span class="reviewFieldLabel">Website</span><p class="reviewFieldValue">javascript:alert(1)</p></div><section class="submissionCardSection"><p class="detailEditSectionTitle">Submission Notes</p><section class="sectionContent">Organizer evidence &amp; notes</section></section>';
       enhanceReviewCardDisplay(card, { status });
       list.append(card);
     }
@@ -42,6 +42,16 @@ test("resource domains preserve destinations and reviewed notes expand on demand
   await expect(pending.getByRole("link")).toHaveCount(1);
   for (const status of ["approved", "rejected"]) {
     const card = page.locator(`[data-status="${status}"]`);
+    const rowHeight = await card
+      .locator(".reviewField")
+      .first()
+      .evaluate((row) => row.getBoundingClientRect().height);
+    const notesHeight = await card
+      .locator("summary")
+      .evaluate((row) => row.getBoundingClientRect().height);
+    expect(notesHeight).toBe(rowHeight);
+    await expect(card.locator("details.panelSurface > .reviewNotesBody")).toHaveCount(1);
+    await expect(card.locator(".reviewNotesBody.panelSurface")).toHaveCount(0);
     await expect(card.locator(".sectionContent")).toBeHidden();
     await card.locator("summary").click();
     await expect(card.locator("summary")).toHaveText("Submission Notes", {
