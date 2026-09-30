@@ -2,8 +2,12 @@ import { jsonResponse } from "../lib/http.js";
 import { handleFestivalsRequest, handleWeatherRequest } from "./public.js";
 import { handleScheduleRequest } from "./schedules.js";
 import { handleBulkApproval } from "./bulk-review.js";
+import { handleProfileRequest } from "./profiles.js";
 
 export function routeApiRequest({ request, url, env, ctx, corsHeaders, handlers }) {
+  if (url.pathname === "/api/profile") {
+    return handleProfileRequest(request, env, corsHeaders);
+  }
   if (url.pathname === "/api/admin/submissions/approve-batch") {
     return handleBulkApproval(request, env, corsHeaders, ctx, handlers);
   }
