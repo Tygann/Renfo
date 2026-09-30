@@ -1,4 +1,4 @@
-const APP_SHELL_CACHE_NAME = "renfo-app-shell-v18";
+const APP_SHELL_CACHE_NAME = "renfo-app-shell-v19";
 const FESTIVAL_FEED_CACHE_NAME = "renfo-festival-feed-v1";
 const EXTERNAL_ASSET_CACHE_NAME = "renfo-external-assets-v1";
 const ACTIVE_CACHE_NAMES = [
@@ -63,6 +63,7 @@ const APP_SHELL_URLS = [
   "/src/features/submission-ui.js",
   "/src/features/submissions-menu.js",
   "/src/lib/auth.js",
+  "/src/lib/authenticated-request.js",
   "/src/lib/festival-utils.js",
   "/src/lib/location.js",
   "/src/lib/map-selection.js",

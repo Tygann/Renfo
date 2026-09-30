@@ -7,7 +7,12 @@ function syncBackground() {
   const top = modals.at(-1);
   if (!top) return;
   for (const element of document.body.children) {
-    if (element === top.root || element.contains(top.root)) continue;
+    if (
+      element === top.root ||
+      element.contains(top.root) ||
+      element.matches("[aria-live], [role=status]")
+    )
+      continue;
     background.set(element, element.inert);
     element.inert = true;
   }

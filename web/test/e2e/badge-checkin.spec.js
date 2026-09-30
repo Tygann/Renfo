@@ -264,6 +264,16 @@ const mapkitStubScript = `
 `;
 
 async function stubBadgeApp(page, options = {}) {
+  await page.route("**/api/profile", (route) =>
+    route.fulfill({
+      json: {
+        id: "user-1",
+        username: "Tester",
+        email: "tester@example.com",
+        role: "user",
+      },
+    }),
+  );
   // Keep availability checks aligned with the fixture's event dates.
   await page.clock.setFixedTime(new Date("2026-05-14T18:00:00Z"));
   const {
@@ -540,6 +550,14 @@ test("checks into a nearby festival from the map floating control", async ({ pag
   await expect(page.locator("#nearbyCheckInDescription")).toContainText(
     "Mock Festival One",
   );
+
+  await page.locator('.nearbyCheckInOption[data-festival-id="1"]').focus();
+  await page.keyboard.press("Tab");
+  await expect(page.locator("#nearbyCheckInCloseBtn")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#mapCheckInBtn")).toBeFocused();
+  await page.locator("#mapCheckInBtn").click();
+  await expect(page.locator("#nearbyCheckInModal")).toBeVisible();
 
   await page.locator('.nearbyCheckInOption[data-festival-id="1"]').click();
   await expect(page.locator("#appToast")).toHaveText("Festival badge earned.");

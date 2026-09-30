@@ -100,7 +100,7 @@ body.standalone-app #map {
 }
 
 #aboutWeather a {
-  color: #7dc2ff;
+  color: var(--accent-text);
   text-decoration: none;
 }
 
@@ -314,7 +314,7 @@ body.auth-open {
 }
 
 .toolbarButton--primary {
-  --toolbar-button-color: #4ba9ff;
+  --toolbar-button-color: var(--accent-text);
   --toolbar-button-font-weight: 650;
 }
 
@@ -1103,7 +1103,7 @@ body.auth-open {
 #settingsProfileSubtitle {
   font-size: 14px;
   line-height: 1.3;
-  color: #4ba9ff;
+  color: var(--accent-text);
 }
 
 .settingsProfileCard.is-authenticated #settingsProfileSubtitle {
@@ -1296,7 +1296,7 @@ body.auth-open {
 }
 
 #authSubmitBtn {
-  color: #4ba9ff;
+  color: var(--accent-text);
   background: color-mix(in srgb, var(--row-hover) 74%, transparent);
 }
 
@@ -1307,7 +1307,7 @@ body.auth-open {
 
 #authSubmitBtn,
 #authSignOutBtn {
-  color: #4ba9ff;
+  color: var(--accent-text);
 }
 
 #authSignOutBtn,
@@ -1370,7 +1370,7 @@ body.auth-open {
 }
 
 #authUserRole[data-role="admin"] {
-  color: color-mix(in srgb, #f4d57d 96%, white 4%);
+  color: var(--warning-text);
   background: color-mix(in srgb, #f4d57d 18%, transparent);
 }
 
@@ -1491,7 +1491,7 @@ body.auth-open {
 }
 
 .accountBadgesEmpty.is-error {
-  color: color-mix(in srgb, #ff6f61 88%, var(--text) 12%);
+  color: var(--danger-text);
 }
 
 .accountBadgesEmpty[hidden] {
@@ -2138,12 +2138,12 @@ body.auth-open {
 }
 
 .badge--warning {
-  --badge-color: color-mix(in srgb, #f4d57d 94%, white 6%);
+  --badge-color: var(--warning-text);
   --badge-bg: color-mix(in srgb, #f4d57d 18%, transparent);
 }
 
 .badge--success {
-  --badge-color: color-mix(in srgb, #8cf0a8 92%, white 8%);
+  --badge-color: var(--success-text);
   --badge-bg: color-mix(in srgb, #8cf0a8 16%, transparent);
 }
 
@@ -2153,7 +2153,7 @@ body.auth-open {
 }
 
 .badge--info {
-  --badge-color: color-mix(in srgb, #79d0ff 94%, white 6%);
+  --badge-color: var(--accent-text);
   --badge-bg: color-mix(in srgb, #79d0ff 18%, transparent);
 }
 
@@ -2354,11 +2354,11 @@ body.auth-open {
 }
 
 .reviewApproveBtn {
-  color: #4ba9ff;
+  color: var(--accent-text);
 }
 
 .reviewRejectBtn {
-  color: #ff5d52;
+  color: var(--danger-text);
 }
 
 .reviewApproveBtn:hover,
@@ -2598,6 +2598,12 @@ body.auth-open {
 }
 
 /* Focus belongs to the visible row when its native control is transparent. */
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
 .fieldRow:focus-within,
 .detailEditRow:focus-within,
 .detailEditStackedField:focus-within {

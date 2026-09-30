@@ -9,7 +9,7 @@ import { formatReviewTimestamp } from "./review.js";
 import { escapeHtml } from "./editing.js";
 import { enhanceReviewCardDisplay } from "./review-card-display.js";
 
-const BOT_USER_ID = "d1be6ffb-c3d6-47a9-b0aa-dcb9bd90798d";
+import { BOT_USER_ID } from "./bulk-review.js";
 const readable = (value) => String(value ?? "").replaceAll("_", " ");
 const dateLabel = (value) => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value ?? ""))) return value || "Date TBD";

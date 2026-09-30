@@ -1,5 +1,5 @@
 // @ts-check
-import { requestAuthenticatedJson } from "./submission-api.js";
+import { requestAuthenticatedJson } from "../lib/authenticated-request.js";
 
 async function publicRequest(url) {
   const response = await fetch(url, {

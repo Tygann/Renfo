@@ -1,3 +1,4 @@
+import { requestAuthenticatedJson } from "./authenticated-request.js";
 // @ts-check
 
 /** @typedef {import("@supabase/supabase-js").Session | null} Session */
@@ -40,70 +41,30 @@ function getAuthClient() {
   return authClient;
 }
 
-function getUserMetadataString(user, ...keys) {
-  for (const key of keys) {
-    const value = String(user?.user_metadata?.[key] ?? "").trim();
-    if (value) return value;
-  }
-  return "";
-}
-
-function deriveProfileUsername(user) {
-  const explicit = getUserMetadataString(user, "username", "display_name", "name");
-  if (explicit) return explicit;
-
-  const email = String(user?.email ?? "").trim();
-  if (!email.includes("@")) return "";
-  return email.split("@")[0].trim();
-}
-
-function isUniqueViolation(error) {
-  return String(error?.code ?? "").trim() === "23505";
-}
-
-function isUsernameConflictError(error) {
-  if (!isUniqueViolation(error)) return false;
-  const details = `${error?.message ?? ""} ${error?.details ?? ""}`.toLowerCase();
-  return details.includes("username");
-}
-
-async function ensureProfile(user) {
-  const client = getAuthClient();
-  if (!client || !user?.id) return;
-
-  const email = normalizeEmail(user.email);
-  const payload = {
-    id: user.id,
-    ...(email ? { email } : {}),
-  };
-
-  const { error: upsertError } = await client.from("profiles").upsert(payload, {
-    onConflict: "id",
+const profileInitializations = new Map();
+async function profileRequest(method = "GET", body, session) {
+  const currentSession = session ?? (await getCurrentSession());
+  return requestAuthenticatedJson({
+    getAccessToken: async () => currentSession?.access_token,
+    missingTokenMessage: "Sign in again before updating your account.",
+    url: "/api/profile",
+    method,
+    body,
+    errorMessage: "Profile request failed with status",
   });
-  if (upsertError) throw upsertError;
-
-  const username = deriveProfileUsername(user);
-  if (!username) return;
-
-  const { data: profile, error: profileError } = await client
-    .from("profiles")
-    .select("username")
-    .eq("id", user.id)
-    .maybeSingle();
-  if (profileError) throw profileError;
-
-  const currentUsername = String(profile?.username ?? "").trim();
-  if (currentUsername) return;
-
-  const { error: usernameError } = await client
-    .from("profiles")
-    .update({ username })
-    .eq("id", user.id);
-
-  // Do not block sign-in/signup when the auto-derived username is already taken.
-  if (usernameError && !isUsernameConflictError(usernameError)) {
-    throw usernameError;
+}
+async function ensureProfile(user, session) {
+  if (!user?.id) return;
+  const currentSession = session ?? (await getCurrentSession());
+  if (!currentSession?.access_token || currentSession.user?.id !== user.id) return;
+  const key = currentSession.access_token;
+  if (!profileInitializations.has(key)) {
+    const pending = profileRequest("POST", undefined, currentSession).finally(() =>
+      profileInitializations.delete(key),
+    );
+    profileInitializations.set(key, pending);
   }
+  return profileInitializations.get(key);
 }
 
 async function getCurrentSession() {
@@ -116,23 +77,12 @@ async function getCurrentSession() {
 }
 
 async function getCurrentProfile() {
-  const client = getAuthClient();
-  if (!client) return null;
-
-  const { data: sessionData, error: sessionError } = await client.auth.getSession();
-  if (sessionError) throw sessionError;
-
-  const userId = String(sessionData?.session?.user?.id ?? "").trim();
-  if (!userId) return null;
-
-  const { data, error } = await client
-    .from("profiles")
-    .select("id, username, email, role")
-    .eq("id", userId)
-    .maybeSingle();
-
-  if (error) throw error;
-  return data ?? null;
+  const session = await getCurrentSession();
+  if (!session?.user) return null;
+  const pending = profileInitializations.get(session.access_token);
+  if (pending) return pending;
+  const profile = await profileRequest("GET", undefined, session);
+  return profile ?? ensureProfile(session.user, session);
 }
 
 function onAuthStateChange(callback) {
@@ -148,7 +98,7 @@ function onAuthStateChange(callback) {
       .trim()
       .toUpperCase();
     if (session?.user && PROFILE_SYNC_EVENTS.has(normalizedEvent)) {
-      ensureProfile(session.user).catch((error) => {
+      ensureProfile(session.user, session).catch((error) => {
         console.error("Failed to ensure auth profile.", error);
       });
     }
@@ -188,7 +138,7 @@ async function signUpWithPassword({ email, password, displayName = "" }) {
   if (error) throw error;
 
   if (data.user && data.session) {
-    await ensureProfile(data.user);
+    await ensureProfile(data.user, data.session);
   }
 
   return data;
@@ -222,42 +172,7 @@ async function signOut() {
 }
 
 async function updateCurrentProfile(updates) {
-  const client = getAuthClient();
-  if (!client) {
-    throw new Error("Supabase Auth is not configured in config.js.");
-  }
-
-  const { data: sessionData, error: sessionError } = await client.auth.getSession();
-  if (sessionError) throw sessionError;
-
-  const userId = String(sessionData?.session?.user?.id ?? "").trim();
-  if (!userId) {
-    throw new Error("Sign in again before updating your account.");
-  }
-
-  const payload = {};
-  const username = String(updates?.username ?? "").trim();
-  if ("username" in Object(updates ?? {})) {
-    if (!username) {
-      throw new Error("Username cannot be empty.");
-    }
-    payload.username = username;
-  }
-
-  const { data, error } = await client
-    .from("profiles")
-    .update(payload)
-    .eq("id", userId)
-    .select("id, username, email, role")
-    .single();
-
-  if (error) {
-    if (isUsernameConflictError(error)) {
-      throw new Error("That username is already taken.");
-    }
-    throw error;
-  }
-  return data;
+  return profileRequest("PATCH", { username: updates?.username });
 }
 
 export {

@@ -639,7 +639,7 @@ select {
   padding: 0;
   margin: 0;
   background: transparent;
-  color: #0a84ff;
+  color: var(--accent-text);
   font: inherit;
   font-weight: 500;
   cursor: pointer;
@@ -932,11 +932,11 @@ body.list-collapsed #detailPanel {
 }
 
 .detailAction--checkIn {
-  color: color-mix(in srgb, #4ba9ff 88%, var(--text) 12%);
+  color: var(--accent-text);
 }
 
 .detailAction--checkIn.is-earned {
-  color: color-mix(in srgb, #30d158 86%, var(--text) 14%);
+  color: var(--success-text);
 }
 
 .detailActionIcon {
@@ -1023,11 +1023,11 @@ body.list-collapsed #detailPanel {
 }
 
 .detailMetaValue.is-active {
-  color: #30d158;
+  color: var(--success-text);
 }
 
 .detailMetaValue.is-discontinued {
-  color: #ff453a;
+  color: var(--danger-text);
 }
 
 .detailCard {
@@ -1971,7 +1971,7 @@ body.list-collapsed #detailPanel {
 
 .rowStatusIndicator--active {
   background: color-mix(in srgb, #30d158 28%, transparent);
-  color: #30d158;
+  color: var(--success-text);
 }
 
 .rowStatusIndicator--inactive {
@@ -1981,7 +1981,7 @@ body.list-collapsed #detailPanel {
 
 .rowStatusIndicator--discontinued {
   background: color-mix(in srgb, #ff453a 28%, transparent);
-  color: #ff453a;
+  color: var(--danger-text);
 }
 
 .rowStatusIndicatorIcon {
@@ -2206,7 +2206,7 @@ body.list-collapsed #detailPanel {
   text-transform: capitalize;
 }
 .scheduleReviewEvidenceItem a {
-  color: var(--link-color, #4ba9ff);
+  color: var(--link-color, var(--accent-text));
 }
 .scheduleReviewEvidenceHost {
   display: block;
@@ -2257,7 +2257,7 @@ body.list-collapsed #detailPanel {
 }
 .scheduleReviewWarning {
   margin: 0;
-  color: var(--error, #ff8a80);
+  color: var(--danger-text);
 }
 .scheduleReview .reviewActionRow {
   flex: 1 1 100%;
@@ -2619,7 +2619,7 @@ body.list-collapsed #detailPanel {
 .reviewSelection input:checked,
 .reviewBulkActions input:indeterminate {
   background: #4ba9ff;
-  border-color: #4ba9ff;
+  border-color: var(--accent-text);
 }
 .reviewBulkActions input:checked::after,
 .reviewSelection input:checked::after {
@@ -2638,7 +2638,7 @@ body.list-collapsed #detailPanel {
 }
 .reviewBulkActions input:focus-visible,
 .reviewSelection input:focus-visible {
-  outline: 2px solid #4ba9ff;
+  outline: 2px solid var(--focus-ring);
   outline-offset: 3px;
 }
 .reviewBulkActions label:has(input:disabled) {
@@ -2703,7 +2703,7 @@ body.list-collapsed #detailPanel {
   border: 0;
   border-radius: 14px;
   background: color-mix(in srgb, var(--row-hover) 74%, transparent);
-  color: #4ba9ff;
+  color: var(--accent-text);
   font: inherit;
   font-size: 14px;
   cursor: pointer;
@@ -2750,7 +2750,7 @@ body.list-collapsed #detailPanel {
 }
 .reviewSourceLabel select:focus-visible,
 .reviewModeBtn:focus-visible {
-  outline: 2px solid #4ba9ff;
+  outline: 2px solid var(--focus-ring);
   outline-offset: 3px;
 }
 

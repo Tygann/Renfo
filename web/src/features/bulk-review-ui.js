@@ -95,14 +95,10 @@ export function createBulkReviewController({
       countSubmissions == null
         ? null
         : submissionStatusCounts(countSubmissions.filter(matchesSource));
-    for (const [filter, button] of Object.entries($reviewFilterButtons)) {
-      if (!button) continue;
-      updateSubmissionStatusPicker(
-        { [filter]: button },
-        button.getAttribute("aria-selected") === "true" ? filter : "",
-        counts,
-      );
-    }
+    const active = Object.entries($reviewFilterButtons).find(
+      ([, button]) => button?.getAttribute("aria-selected") === "true",
+    )?.[0];
+    updateSubmissionStatusPicker($reviewFilterButtons, active, counts);
   }
 
   function syncReviewSelection() {

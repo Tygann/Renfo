@@ -37,6 +37,7 @@ describe("festival badge API helpers", () => {
         Authorization: "Bearer token-123",
       },
       body: undefined,
+      signal: expect.any(AbortSignal),
     });
     expect(badges).toHaveLength(1);
     expect(badges[0]).toMatchObject({ festivalId: "42" });

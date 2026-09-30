@@ -455,7 +455,11 @@ window.addEventListener("load", refreshLucideIcons);
 // ---------- UI elements ----------
 const $search = document.getElementById("search");
 const $searchClearBtn = document.getElementById("searchClearBtn");
-initializeSearchBar(document.getElementById("searchWrap"), $search, $searchClearBtn);
+const festivalSearch = initializeSearchBar(
+  document.getElementById("searchWrap"),
+  $search,
+  $searchClearBtn,
+);
 const $list = document.getElementById("list");
 const $group = document.getElementById("groupSelect");
 const $sort = document.getElementById("sortSelect");
@@ -3733,7 +3737,7 @@ function syncMobileDetailSheetState(isOpen, options = {}) {
 }
 
 function updateSearchClearVisibility() {
-  $searchClearBtn.hidden = !$search.value;
+  festivalSearch.sync();
 }
 
 function isPlainPrimaryActivation(event) {
@@ -5751,7 +5755,10 @@ async function main() {
     if (decision.type === "center") {
       const center = createMapKitCoordinate(decision.center);
       if (center != null && typeof map.setCenterAnimated === "function") {
-        map.setCenterAnimated(center, true);
+        map.setCenterAnimated(
+          center,
+          !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+        );
         return;
       }
     }
@@ -5759,7 +5766,10 @@ async function main() {
     if (decision.type === "region") {
       const region = createMapKitRegion(decision.region);
       if (region != null && typeof map.setRegionAnimated === "function") {
-        map.setRegionAnimated(region, true);
+        map.setRegionAnimated(
+          region,
+          !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+        );
         return;
       }
     }

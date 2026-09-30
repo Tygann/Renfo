@@ -43,6 +43,7 @@ test("submission views share counted status tabs, search menus, and review sorti
       festival: { name: "Texas Festival" },
       proposedChanges: { tickets: "https://example.com" },
       createdAt: "2026-03-01",
+      submissionNotes: "Keep this note",
     },
   ];
   await page.route("**/api/festival-edits?*", (route) => route.fulfill({ json: rows }));
@@ -72,7 +73,19 @@ test("submission views share counted status tabs, search menus, and review sorti
     animations: "disabled",
     path: info.outputPath("my-submissions-status-picker.png"),
   });
+  await page
+    .locator('#submissionsList [data-submission-id="c"] details')
+    .evaluate((element) => {
+      element.open = true;
+      element.dataset.preserved = "yes";
+    });
   await page.locator("#submissionsFilterRejectedBtn").click();
+  await expect(
+    page.locator('#submissionsList [data-submission-id="c"] details'),
+  ).toHaveAttribute("data-preserved", "yes");
+  await expect(
+    page.locator('#submissionsList [data-submission-id="c"] details'),
+  ).toHaveAttribute("open", "");
   await expect(page.locator("#submissionsList .reviewCard:visible")).toHaveCount(1);
   await page.locator("#submissionsMenuBtn").click();
   const myMenuSurface = await page.locator("#submissionsOptionsMenu").evaluate((menu) => {
@@ -333,6 +346,7 @@ const mapkitStubScript = `
         this.lastShowItems = {
           count: Array.isArray(items) ? items.length : 0,
           padding: options.padding || null,
+          animate: options.animate,
         };
         const firstItem = Array.isArray(items) ? items[0] : null;
         if (firstItem && firstItem.coordinate) {
@@ -349,14 +363,16 @@ const mapkitStubScript = `
         }
       }
 
-      setCenterAnimated(center) {
+      setCenterAnimated(center, animate) {
+        this.lastCameraAnimation = animate;
         this.region = {
           ...this.region,
           center,
         };
       }
 
-      setRegionAnimated(region) {
+      setRegionAnimated(region, animate) {
+        this.lastCameraAnimation = animate;
         this.region = region;
       }
     }
@@ -978,6 +994,48 @@ test.describe("desktop brand home link", () => {
 });
 
 test.describe("keyboard accessibility", () => {
+  test("festival camera changes respect reduced motion", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await gotoApp(page);
+    await page.locator('[data-id="1"]').click();
+    const animation = await page.evaluate(() => {
+      const map = globalThis.__mockMapInstances[0];
+      return map.lastCameraAnimation ?? map.lastShowItems?.animate;
+    });
+    expect(animation).toBe(false);
+  });
+  test("status foregrounds follow the selected theme", async ({ page }) => {
+    await gotoApp(page);
+    for (const theme of ["light", "dark"]) {
+      const colors = await page.evaluate((theme) => {
+        globalThis.document.documentElement.dataset.theme = theme;
+        return ["warning", "success", "danger", "info"].map((variant) => {
+          const badge = globalThis.document.createElement("span");
+          badge.className = `badge badge--${variant}`;
+          badge.textContent = variant;
+          globalThis.document.body.appendChild(badge);
+          const color = globalThis.getComputedStyle(badge).color;
+          badge.remove();
+          return color;
+        });
+      }, theme);
+      expect(colors).toEqual(
+        theme === "light"
+          ? [
+              "rgb(117, 84, 0)",
+              "rgb(33, 107, 53)",
+              "rgb(180, 35, 24)",
+              "rgb(8, 101, 184)",
+            ]
+          : [
+              "rgb(244, 213, 125)",
+              "rgb(140, 240, 168)",
+              "rgb(255, 170, 162)",
+              "rgb(154, 203, 255)",
+            ],
+      );
+    }
+  });
   test.use({ viewport: { width: 1280, height: 900 } });
   test("festival rows activate from the keyboard and search retains visible focus", async ({
     page,
@@ -1046,6 +1104,7 @@ test.describe("overlay focus and dismissal", () => {
     await page.keyboard.press("Tab");
     await expect(page.locator("#settingsAboutBackBtn")).toBeFocused();
     await expect(page.locator("#mobileSheetHost")).toHaveAttribute("inert", "");
+    await expect(page.locator("#appToast")).not.toHaveAttribute("inert", "");
     await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
     await expect(page.locator("#authModal")).toBeHidden();

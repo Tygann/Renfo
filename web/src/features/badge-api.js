@@ -2,54 +2,7 @@
 
 import { normalizeFestivalBadges } from "./badges.js";
 
-async function parseJsonResponse(response) {
-  const responseText = await response.text();
-  let parsed = null;
-  try {
-    parsed = responseText ? JSON.parse(responseText) : null;
-  } catch (_) {}
-
-  return { parsed, responseText };
-}
-
-async function requestAuthenticatedJson(options) {
-  const {
-    getAccessToken,
-    missingTokenMessage,
-    url,
-    method = "GET",
-    body = undefined,
-    errorMessage,
-  } = options;
-
-  const accessToken = await getAccessToken();
-  if (!accessToken) {
-    throw new Error(missingTokenMessage);
-  }
-
-  const headers = {
-    Authorization: `Bearer ${accessToken}`,
-  };
-  if (body !== undefined) {
-    headers["Content-Type"] = "application/json; charset=utf-8";
-  }
-
-  const response = await fetch(url, {
-    method,
-    headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-
-  if (!response.ok) {
-    const { parsed } = await parseJsonResponse(response);
-    throw new Error(
-      String(parsed?.message ?? parsed?.error ?? `${errorMessage} ${response.status}.`),
-    );
-  }
-
-  const { parsed } = await parseJsonResponse(response);
-  return parsed;
-}
+import { requestAuthenticatedJson } from "../lib/authenticated-request.js";
 
 async function fetchFestivalBadges(getAccessToken) {
   const parsed = await requestAuthenticatedJson({
