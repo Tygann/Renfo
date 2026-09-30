@@ -1,3 +1,4 @@
+import { createPendingReviewCache } from "./features/pending-review-cache.js";
 import { createSettingsNavigation } from "./features/settings-navigation.js";
 import { createAccountForm } from "./features/account-form.js";
 import { createSubmissionQueueView } from "./features/submission-queue-view.js";
@@ -770,9 +771,7 @@ let badgeDetailDragState = null;
 let badgeDetailRotation = { x: 0, y: 0 };
 let loadedFestivalsById = new Map();
 let reviewBusy = false;
-let reviewPendingSubmissionsCache = [];
-let reviewPendingSubmissionsRequest = null;
-let reviewPendingCountSyncedAt = 0;
+const pendingReviewCache = createPendingReviewCache(60 * 1000);
 let reviewFilter = "pending";
 let reviewSort = readReviewSort();
 let pendingPostAuthRoute = "";
@@ -791,7 +790,6 @@ let newFestivalReturnFocusTarget = null;
 const festivalBadgeLogoFallback = "/assets/images/renfo-logo.png";
 const DEV_FESTIVAL_BADGES_STORAGE_KEY = "renfo.devFestivalBadges.v1";
 const DETAIL_DISTANCE_RETRY_DELAY_MS = 2500;
-const REVIEW_PENDING_COUNT_REFRESH_MS = 60 * 1000;
 document.body.classList.toggle("standalone-app", isStandaloneApp());
 
 function renderLoadingSkeleton(container, markup) {
@@ -1707,52 +1705,29 @@ function setSettingsReviewPendingCount(count = 0) {
 }
 
 async function fetchPendingReviewSubmissions(options = {}) {
-  const { force = false } = options;
-  const reviewerSignedIn = Boolean(
-    authSession?.user && isReviewerRole(authProfile?.role),
-  );
-  if (!reviewerSignedIn) {
-    reviewPendingSubmissionsCache = [];
-    reviewPendingCountSyncedAt = 0;
+  const owner =
+    authSession?.user && isReviewerRole(authProfile?.role) ? authSession.user.id : null;
+  pendingReviewCache.setOwner(owner);
+  if (!owner) {
     setSettingsReviewPendingCount(0);
     return [];
   }
-
-  const cacheIsFresh =
-    !force &&
-    reviewPendingCountSyncedAt > 0 &&
-    Date.now() - reviewPendingCountSyncedAt < REVIEW_PENDING_COUNT_REFRESH_MS;
-  if (cacheIsFresh) {
-    setSettingsReviewPendingCount(reviewPendingSubmissionsCache.length);
-    return reviewPendingSubmissionsCache;
-  }
-
-  if (reviewPendingSubmissionsRequest) {
-    return reviewPendingSubmissionsRequest;
-  }
-
-  reviewPendingSubmissionsRequest = Promise.all([
-    fetchAdminFestivalEdits(),
-    fetchAdminFestivalCreates(),
-    fetchScheduleSubmissions(getCurrentAccessToken, true),
-  ])
-    .then(([editSubmissions, createSubmissions, scheduleSubmissions]) => {
-      const submissions = sortReviewSubmissionsByCreatedAt([
-        ...editSubmissions,
-        ...createSubmissions,
-        ...scheduleSubmissions,
-      ]);
-
-      reviewPendingSubmissionsCache = submissions;
-      reviewPendingCountSyncedAt = Date.now();
-      setSettingsReviewPendingCount(submissions.length);
-      return submissions;
-    })
-    .finally(() => {
-      reviewPendingSubmissionsRequest = null;
-    });
-
-  return reviewPendingSubmissionsRequest;
+  const submissions = await pendingReviewCache.load(async () => {
+    const groups = await Promise.all([
+      fetchAdminFestivalEdits(),
+      fetchAdminFestivalCreates(),
+      fetchScheduleSubmissions(getCurrentAccessToken, true),
+    ]);
+    return sortReviewSubmissionsByCreatedAt(groups.flat());
+  }, options);
+  if (
+    submissions !== null &&
+    pendingReviewCache.items === submissions &&
+    owner === authSession?.user?.id &&
+    isReviewerRole(authProfile?.role)
+  )
+    setSettingsReviewPendingCount(submissions.length);
+  return submissions;
 }
 
 function sortReviewSubmissionsByCreatedAt(submissions) {
@@ -2896,8 +2871,7 @@ async function loadReviewQueue() {
     const submissions = await reviewQueueCache.refresh(userId, fetchReviewSubmissions);
     if (userId !== authSession?.user?.id || submissions === null) return false;
     const pending = filterReviewQueue(submissions, "pending");
-    reviewPendingSubmissionsCache = pending;
-    reviewPendingCountSyncedAt = Date.now();
+    pendingReviewCache.replace(pending);
     setSettingsReviewPendingCount(pending.length);
     bulkReview.updateCounts(submissions);
     renderReviewList(filterReviewQueue(submissions, reviewFilter));
@@ -3011,6 +2985,7 @@ function syncAuthUi() {
   const configured = isAuthConfigured();
   const signedIn = Boolean(authSession?.user);
   const reviewer = isReviewerRole(authProfile?.role);
+  pendingReviewCache.setOwner(signedIn && reviewer ? authSession.user.id : null);
   const showListNewFestivalCta = shouldShowListNewFestivalCta();
   const displayName = getAuthDisplayName();
   const email = getCurrentAuthEmail();
@@ -3097,11 +3072,9 @@ function syncAuthUi() {
     $accountBadgesSection.hidden = !signedIn || authAccountEditMode;
   }
   if (!reviewer || !signedIn) {
-    reviewPendingSubmissionsCache = [];
-    reviewPendingCountSyncedAt = 0;
     setSettingsReviewPendingCount(0);
   } else {
-    setSettingsReviewPendingCount(reviewPendingSubmissionsCache.length);
+    setSettingsReviewPendingCount(pendingReviewCache.items.length);
     if (isAuthModalOpen()) {
       void fetchPendingReviewSubmissions().catch(() => {});
     }
@@ -3248,6 +3221,7 @@ async function initializeAuth() {
 
   onAuthStateChange(async (session) => {
     authSession = session;
+    pendingReviewCache.setOwner(session?.user?.id ?? null);
     try {
       await refreshAuthProfile();
     } catch (error) {

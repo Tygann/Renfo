@@ -17,3 +17,9 @@ The table records one illustrative Windows Chromium run, not latency budgets or 
 The largest fixture demonstrates a substantial DOM and render cost. A DocumentFragment batching experiment did not establish a consistent benefit and was removed. The controller extraction is a maintainability change; no speedup is claimed.
 
 Before further optimization, repeat on representative hardware with actual mixed metadata/schedule histories and collect multiple samples. Investigate a server-provided pending count and paginated history contract in `api/` only if real request costs justify it. Consider incremental rendering or virtualization only after preserving total status counts, offscreen Select all, note drafts, disclosure/preview state, focus and keyboard order. Do not silently truncate histories or equate fixture request counts with production traffic.
+
+## Pending-count endpoint decision
+
+Settings already coalesces in-flight pending reads, caches counts for 60 seconds, and accepts a fresh count from a full Review refresh. The September 30 follow-up makes that cache account-scoped and prevents older pending reads from overwriting a newer queue snapshot. Metadata pagination now detects responses that stop adding identifiers rather than polling indefinitely; overlapping pages with new identifiers remain valid.
+
+A new count endpoint remains deferred: production traffic, pending queue distributions and real-device latency are unavailable in this workspace. Collect Settings-only request count/bytes and latency separately from opening Review, including mixed proposal types. If that cost is material for representative queues, add one authenticated reviewer-only aggregate in `api/`, with no submission details, no shared caching, tests for all three proposal types and deployment compatibility for the existing web/iOS contracts. Do not infer production demand from the synthetic 2,000-item history alone.

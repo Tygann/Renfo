@@ -7,7 +7,7 @@ import {
   requestAuthenticatedJson,
 } from "../lib/authenticated-request.js";
 
-async function fetchAllAdminSubmissions(getAccessToken, type, status) {
+async function fetchAllSubmissions(getAccessToken, type, status, admin = false) {
   const items = new Map();
   const limit = 100;
   for (let offset = 0; ; offset += limit) {
@@ -15,22 +15,39 @@ async function fetchAllAdminSubmissions(getAccessToken, type, status) {
     if (status) query.set("status", status);
     const page = await requestAuthenticatedJson({
       getAccessToken,
-      missingTokenMessage: "Sign in again before reviewing submissions.",
-      url: `/api/admin/festival-${type}?${query}`,
-      errorMessage: "Review request failed with status",
+      missingTokenMessage: admin
+        ? "Sign in again before reviewing submissions."
+        : "Sign in again before viewing your submissions.",
+      url: "/api/" + (admin ? "admin/" : "") + "festival-" + type + "?" + query,
+      errorMessage: admin
+        ? "Review request failed with status"
+        : "Submission request failed with status",
     });
-    if (!Array.isArray(page)) throw new Error("Invalid review queue response.");
-    for (const item of page) items.set(item.id, item);
+    if (!Array.isArray(page)) throw new Error("Invalid submissions response.");
+    const previousSize = items.size;
+    for (const item of page) {
+      if (
+        !item ||
+        (!(typeof item.id === "string" && item.id.trim()) &&
+          !(typeof item.id === "number" && Number.isFinite(item.id)))
+      )
+        throw new Error("Invalid submission identifier.");
+      items.set(item.id, item);
+    }
+    if (page.length && items.size === previousSize)
+      throw new Error(
+        "Submission pagination stopped making progress. Try Refresh again.",
+      );
     if (page.length < limit) return [...items.values()];
   }
 }
 
 async function fetchAdminFestivalEdits(getAccessToken, status = "pending") {
-  return fetchAllAdminSubmissions(getAccessToken, "edits", status);
+  return fetchAllSubmissions(getAccessToken, "edits", status, true);
 }
 
 async function fetchAdminFestivalCreates(getAccessToken, status = "pending") {
-  return fetchAllAdminSubmissions(getAccessToken, "creates", status);
+  return fetchAllSubmissions(getAccessToken, "creates", status, true);
 }
 
 export function approveReviewBatch(getAccessToken, items) {
@@ -44,27 +61,11 @@ export function approveReviewBatch(getAccessToken, items) {
   });
 }
 
-async function fetchUserSubmissions(getAccessToken, type, status) {
-  const items = new Map();
-  for (let offset = 0; ; offset += 100) {
-    const query = new URLSearchParams({ limit: "100", offset: String(offset) });
-    if (status) query.set("status", status);
-    const page = await requestAuthenticatedJson({
-      getAccessToken,
-      missingTokenMessage: "Sign in again before viewing your submissions.",
-      url: "/api/festival-" + type + "?" + query,
-      errorMessage: "Submission request failed with status",
-    });
-    if (!Array.isArray(page)) throw new Error("Invalid submissions response.");
-    for (const item of page) items.set(item.id, item);
-    if (page.length < 100) return [...items.values()];
-  }
-}
 async function fetchUserFestivalEdits(getAccessToken, status = "") {
-  return fetchUserSubmissions(getAccessToken, "edits", status);
+  return fetchAllSubmissions(getAccessToken, "edits", status);
 }
 async function fetchUserFestivalCreates(getAccessToken, status = "") {
-  return fetchUserSubmissions(getAccessToken, "creates", status);
+  return fetchAllSubmissions(getAccessToken, "creates", status);
 }
 
 function buildReviewRequestBody(reviewNotes = "") {
