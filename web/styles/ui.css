@@ -2778,35 +2778,81 @@ body.list-collapsed #detailPanel {
 }
 
 #settingsReviewView {
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto auto minmax(0, 1fr);
+  row-gap: 0;
+}
+#settingsReviewView .settingsPageHeader {
+  margin-bottom: 14px;
+}
+#settingsReviewView .settingsPageBody {
+  padding-top: 12px;
 }
 .reviewPinnedControls {
+  position: relative;
   min-width: 0;
-  border-bottom: 1px solid color-mix(in srgb, var(--text) 8%, transparent);
   padding-bottom: 12px;
 }
+.reviewPinnedControls::after {
+  content: "";
+  position: absolute;
+  left: -16px;
+  right: -16px;
+  bottom: 0;
+  height: 1px;
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  pointer-events: none;
+}
+@media (max-width: 640px) {
+  .reviewPinnedControls::after {
+    left: -12px;
+    right: -12px;
+  }
+}
 .reviewResourceLink {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   color: inherit;
   text-decoration: underline;
   text-underline-offset: 3px;
-  overflow-wrap: anywhere;
+}
+.reviewFieldValue:has(.reviewResourceLink) {
+  min-width: 0;
+  overflow: hidden;
 }
 .reviewNotesDisclosure summary {
   min-height: 44px;
   display: flex;
   align-items: center;
-  gap: 4px;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  padding: 12px 14px;
   cursor: pointer;
   font-size: 14px;
-  color: #4ba9ff;
+  color: var(--text);
+  --panel-surface-radius: 22px;
+  --panel-surface-bg: color-mix(in srgb, var(--row-hover) 72%, transparent);
   list-style: none;
 }
 .reviewNotesDisclosure summary::-webkit-details-marker {
   display: none;
 }
-.reviewNotesDisclosure:not([open]) .reviewNotesHide,
-.reviewNotesDisclosure[open] .reviewNotesShow {
-  display: none;
+.reviewNotesChevron {
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  border-top: 1.5px solid var(--subtext);
+  border-right: 1.5px solid var(--subtext);
+  transform: rotate(45deg);
+}
+.reviewNotesDisclosure[open] .reviewNotesChevron {
+  transform: rotate(135deg);
+}
+.reviewNotesDisclosure[open] > .sectionContent {
+  margin-top: 8px;
 }
 .reviewSubmitterChip {
   display: inline-flex;

@@ -31,9 +31,13 @@ export function enhanceReviewCardDisplay(card, submission) {
     const details = document.createElement("details");
     details.className = "reviewNotesDisclosure";
     const summary = document.createElement("summary");
-    summary.innerHTML =
-      '<span class="reviewNotesShow">Show</span><span class="reviewNotesHide">Hide</span> ';
-    summary.append(heading.textContent);
+    summary.className = "panelSurface detailCard";
+    const label = document.createElement("span");
+    label.textContent = heading.textContent;
+    const chevron = document.createElement("span");
+    chevron.className = "reviewNotesChevron";
+    chevron.setAttribute("aria-hidden", "true");
+    summary.append(label, chevron);
     details.append(summary, content);
     section.replaceChildren(details);
   }

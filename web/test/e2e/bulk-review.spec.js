@@ -44,7 +44,7 @@ test("resource domains preserve destinations and reviewed notes expand on demand
     const card = page.locator(`[data-status="${status}"]`);
     await expect(card.locator(".sectionContent")).toBeHidden();
     await card.locator("summary").click();
-    await expect(card.locator("summary")).toHaveText("Hide Submission Notes", {
+    await expect(card.locator("summary")).toHaveText("Submission Notes", {
       useInnerText: true,
     });
     await expect(card.locator(".sectionContent")).toHaveText(
