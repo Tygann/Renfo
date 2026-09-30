@@ -51,6 +51,7 @@ function normalizeBadgeCheckIns(checkIns) {
       id: String(checkIn?.id ?? "").trim(),
       attendanceYear: Number(checkIn?.attendanceYear),
       checkedInAt: String(checkIn?.checkedInAt ?? "").trim(),
+      checkedInLocalDate: checkIn?.checkedInLocalDate ?? null,
       distanceMiles:
         checkIn?.distanceMiles == null || checkIn?.distanceMiles === ""
           ? null

@@ -127,6 +127,16 @@ describe("festival badge check-in validation", () => {
 });
 
 describe("festival badge response formatting", () => {
+  it("uses the attendance season timezone across midnight and handles missing timezone", () => {
+    const row = { festival_id: 42, attendance_year: 2025, checked_in_at: "2025-11-15T01:30:00Z",
+      festival: { festival_seasons: [{ year: 2025, timezone: "America/Chicago" }] } };
+    const [badge] = formatFestivalBadgeCollection([row], new Map());
+    expect(badge.checkIns[0].checkedInLocalDate).toBe("2025-11-14");
+    const [legacy] = formatFestivalBadgeCollection([{ ...row, festival: null }], new Map());
+    expect(legacy.checkIns[0].checkedInLocalDate).toBeNull();
+    const [historical] = formatFestivalBadgeCollection([{ ...row, attendance_year: 2020 }], new Map());
+    expect(historical.checkIns[0].checkedInLocalDate).toBe("2025-11-14");
+  });
   it("groups check-ins by festival and sorts earned years newest first", () => {
     const badges = formatFestivalBadgeCollection(
       [

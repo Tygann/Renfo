@@ -1401,7 +1401,7 @@ body.auth-open {
 
 .accountBadgesGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
   gap: 12px;
   margin-top: 12px;
 }
@@ -1580,7 +1580,7 @@ body.auth-open {
   top: 50%;
   width: 70%;
   height: 70%;
-  padding: 3%;
+  padding: 1%;
   box-sizing: border-box;
   border-radius: 50%;
   object-fit: contain;
@@ -1600,9 +1600,9 @@ body.auth-open {
 .festivalBadgeMedallion--detail .festivalBadgeMedallionInner::after {
   content: "";
   position: absolute;
-  bottom: 5%;
-  left: 42%;
-  width: 16%;
+  bottom: 7%;
+  left: 46%;
+  width: 8%;
   height: 2px;
   border-radius: 2px;
   background: var(--accent, #d9ba65);
@@ -1667,12 +1667,15 @@ body.auth-open {
   box-sizing: border-box;
   padding: 6px;
   margin: 0 auto;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 10px 14px;
 }
 
 .badgeDetailYearChip {
+  flex: 0 0 calc((100% - 28px) / 3);
+  min-width: 80px;
   min-height: 44px;
   display: inline-flex;
   align-items: center;
@@ -1698,7 +1701,7 @@ body.auth-open {
 }
 
 .badgeDetailCheckInDate {
-  grid-column: 1 / -1;
+  flex: 0 0 100%;
   min-height: 2.8em;
   margin: 4px 0 0;
   text-align: center;

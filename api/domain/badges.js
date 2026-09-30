@@ -253,12 +253,19 @@ function validateFestivalCheckInCandidate({
 function normalizeCheckInRow(row) {
   const festivalId = normalizePositiveInteger(getRecordValue(row, "festival_id"));
   const attendanceYear = normalizePositiveInteger(getRecordValue(row, "attendance_year"));
+  const seasons = row?.festival?.festival_seasons ?? [];
+  const yearTimezones = [...new Set(seasons.filter((season) => season.year === attendanceYear).map((season) => season.timezone))];
+  const allTimezones = [...new Set(seasons.map((season) => season.timezone))];
+  const timezone = yearTimezones.length === 1 ? yearTimezones[0] : allTimezones.length === 1 ? allTimezones[0] : null;
+  const checkedInAt = String(getRecordValue(row, "checked_in_at") ?? "").trim();
+  const timestamp = new Date(checkedInAt);
   return {
     id: String(getRecordValue(row, "id") ?? "").trim(),
     userId: String(getRecordValue(row, "user_id") ?? "").trim(),
     festivalId,
     attendanceYear,
-    checkedInAt: String(getRecordValue(row, "checked_in_at") ?? "").trim(),
+    checkedInAt,
+    checkedInLocalDate: Number.isFinite(timestamp.getTime()) && timezone ? festivalLocalDate(timestamp, timezone) : null,
     distanceMiles: Number(getRecordValue(row, "distance_miles")),
     validationMethod: String(getRecordValue(row, "validation_method") ?? "").trim(),
     createdAt: String(getRecordValue(row, "created_at") ?? "").trim(),
@@ -331,6 +338,7 @@ function formatFestivalBadgeCollection(checkIns, festivalsById) {
           id: checkIn.id,
           attendanceYear: checkIn.attendanceYear,
           checkedInAt: checkIn.checkedInAt,
+          checkedInLocalDate: checkIn.checkedInLocalDate,
           distanceMiles: Number.isFinite(checkIn.distanceMiles)
             ? checkIn.distanceMiles
             : null,

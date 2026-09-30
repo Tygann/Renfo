@@ -21,7 +21,7 @@ export function createFestivalBadgeMedallion(
 
 export function renderBadgeAttendance(container, summary, badge) {
   const years = badge.attendanceYears;
-  summary.textContent = `Attended in ${years.length} ${years.length === 1 ? "year" : "years"}`;
+  summary.textContent = `${years.length} ${years.length === 1 ? "year" : "years"} attended`;
   summary.hidden = false;
   container.replaceChildren();
   const date = document.createElement("p");
@@ -40,14 +40,18 @@ export function renderBadgeAttendance(container, summary, badge) {
       const checkIn = badge.checkIns?.find(
         (item) => Number(item.attendanceYear) === Number(year),
       );
-      const checkedInAt = new Date(checkIn?.checkedInAt ?? "");
+      const localDate = checkIn?.checkedInLocalDate;
+      const checkedInAt = new Date(
+        localDate ? `${localDate}T12:00:00Z` : (checkIn?.checkedInAt ?? ""),
+      );
       date.textContent = Number.isNaN(checkedInAt.getTime())
         ? `${year}: Check-in date unavailable.`
         : `Checked in ${new Intl.DateTimeFormat(undefined, {
             month: "long",
             day: "numeric",
             year: "numeric",
-          }).format(checkedInAt)}`;
+            timeZone: "UTC",
+          }).format(checkedInAt)}${localDate ? "" : " (UTC)"}`;
     });
     return button;
   });

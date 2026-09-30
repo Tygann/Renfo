@@ -503,7 +503,7 @@ test("checks into a festival and opens the earned badge detail", async ({ page }
 
   await expect(page.locator("#settingsBadgeDetailView")).toBeVisible();
   await expect(page.locator("#badgeDetailFestivalName")).toHaveText("Mock Festival One");
-  await expect(page.locator("#badgeDetailYears")).toHaveText("Attended in 1 year");
+  await expect(page.locator("#badgeDetailYears")).toHaveText("1 year attended");
   await expect(
     page.getByRole("button", { name: "View 2026 check-in date" }),
   ).toHaveAttribute("aria-pressed", "true");
@@ -538,7 +538,8 @@ for (const width of [320, 390, 1280]) {
       attendanceYears: years,
       checkIns: years.map((year) => ({
         attendanceYear: year,
-        checkedInAt: `${year}-03-10T18:00:00Z`,
+        checkedInAt: `${year}-03-11T01:30:00Z`,
+        checkedInLocalDate: `${year}-03-10`,
       })),
     }));
     await stubBadgeApp(page, {
@@ -567,7 +568,7 @@ for (const width of [320, 390, 1280]) {
       .locator("#settingsAccountView")
       .screenshot({ path: info.outputPath(`badge-collection-${width}.png`) });
     await sherwood.click();
-    await expect(page.locator("#badgeDetailYears")).toHaveText("Attended in 5 years");
+    await expect(page.locator("#badgeDetailYears")).toHaveText("5 years attended");
     const year = page.getByRole("button", { name: "View 2022 check-in date" });
     await year.focus();
     await year.press("Enter");
