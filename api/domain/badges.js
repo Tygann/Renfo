@@ -1,5 +1,5 @@
 import { normalizeFestivalBoolean } from "../lib/festival-submissions.js";
-import { festivalLocalDate } from "../lib/festival-schedules.js";
+import { festivalLocalDate, isTimezone } from "../lib/festival-schedules.js";
 import {
   buildSupabaseAdminHeaders,
   buildSupabaseFestivalCheckinByUserFestivalYearUrl,
@@ -253,7 +253,7 @@ function validateFestivalCheckInCandidate({
 function normalizeCheckInRow(row) {
   const festivalId = normalizePositiveInteger(getRecordValue(row, "festival_id"));
   const attendanceYear = normalizePositiveInteger(getRecordValue(row, "attendance_year"));
-  const seasons = row?.festival?.festival_seasons ?? [];
+  const seasons = (row?.festival?.festival_seasons ?? []).filter((season) => isTimezone(season.timezone));
   const yearTimezones = [...new Set(seasons.filter((season) => season.year === attendanceYear).map((season) => season.timezone))];
   const allTimezones = [...new Set(seasons.map((season) => season.timezone))];
   const timezone = yearTimezones.length === 1 ? yearTimezones[0] : allTimezones.length === 1 ? allTimezones[0] : null;

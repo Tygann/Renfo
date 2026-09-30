@@ -129,7 +129,7 @@ describe("festival badge check-in validation", () => {
 describe("festival badge response formatting", () => {
   it("uses the attendance season timezone across midnight and handles missing timezone", () => {
     const row = { festival_id: 42, attendance_year: 2025, checked_in_at: "2025-11-15T01:30:00Z",
-      festival: { festival_seasons: [{ year: 2025, timezone: "America/Chicago" }] } };
+      festival: { festival_seasons: [{ year: 2025, timezone: "America/Chicago" }, { year: 2020, timezone: null }] } };
     const [badge] = formatFestivalBadgeCollection([row], new Map());
     expect(badge.checkIns[0].checkedInLocalDate).toBe("2025-11-14");
     const [legacy] = formatFestivalBadgeCollection([{ ...row, festival: null }], new Map());
