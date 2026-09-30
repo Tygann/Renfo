@@ -351,7 +351,7 @@ test("filtering never selects, and Select all targets matching pending items", a
   await page.setViewportSize({ width: 375, height: 812 });
   await setup(page);
   await page.getByLabel(`Review notes ${rows[1].id}`).fill("Organizer verified");
-  await expect(page.getByLabel("Select submission").first()).toBeHidden();
+  await expect(page.getByLabel(/Select .* submission/).first()).toBeHidden();
   await expect(page.locator("#reviewApprovalBar")).toBeHidden();
   await chooseSource(page, bot);
   await expect(page.locator(".reviewCard:visible")).toHaveCount(6);
@@ -387,7 +387,7 @@ test("Cancel exits selection and preserves notes", async ({ page }) => {
   await page.getByLabel("Select all", { exact: true }).check();
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(page.locator("#reviewApprovalBar")).toBeHidden();
-  await expect(page.getByLabel("Select submission").first()).toBeHidden();
+  await expect(page.getByLabel(/Select .* submission/).first()).toBeHidden();
   await expect(page.getByLabel(`Review notes ${rows[1].id}`)).toHaveValue(
     "Keep this note",
   );
@@ -406,7 +406,7 @@ test("Select all excludes reviewed items and selects entries below the viewport"
   await expect(page.getByRole("button", { name: /Approve selected/ })).toHaveText(
     "Approve selected (7)",
   );
-  await expect(page.getByLabel("Select submission")).toHaveCount(7);
+  await expect(page.getByLabel(/Select .* submission/)).toHaveCount(7);
 });
 
 test("approval stays inside the mobile panel while the queue scrolls", async ({

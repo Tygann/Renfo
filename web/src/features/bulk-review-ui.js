@@ -186,7 +186,10 @@ export function createBulkReviewController({
     label.className = "reviewSelection";
     const checkbox = document.createElement("input");
     checkbox.type = "checkbox";
-    checkbox.setAttribute("aria-label", "Select submission");
+    checkbox.setAttribute(
+      "aria-label",
+      `Select ${card.querySelector(".reviewCardTitle")?.textContent || "festival"} ${submission.submissionType} submission`,
+    );
     label.append(checkbox);
     if (header) header.prepend(label);
     else card.prepend(label);

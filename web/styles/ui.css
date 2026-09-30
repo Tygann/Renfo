@@ -1620,17 +1620,17 @@ body.list-collapsed #detailPanel {
 
 #detailEditStatus.is-error {
   background: rgba(166, 44, 44, 0.28);
-  color: #ffe3e0;
+  color: var(--danger-text);
 }
 
 #detailEditStatus.is-success {
   background: rgba(49, 114, 66, 0.28);
-  color: #dffbe5;
+  color: var(--success-text);
 }
 
 #detailEditStatus.is-progress {
   background: rgba(58, 125, 255, 0.2);
-  color: #d7e8ff;
+  color: var(--accent-text);
 }
 
 @keyframes renfoSpin {
@@ -1766,7 +1766,7 @@ body.list-collapsed #detailPanel {
   font-size: 9px;
   line-height: 1;
   font-weight: 600;
-  color: #66d6ff;
+  color: var(--accent-text);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1788,12 +1788,12 @@ body.list-collapsed #detailPanel {
 }
 
 .detailWeatherDayDivider {
-  color: rgb(230 239 252 / 52%);
+  color: var(--subtext);
   transform: translateY(-0.2px);
 }
 
 .detailWeatherDate {
-  color: rgb(218 231 247 / 62%);
+  color: var(--subtext);
   letter-spacing: 0.01em;
 }
 
@@ -1808,11 +1808,11 @@ body.list-collapsed #detailPanel {
 }
 
 .detailWeatherTempDivider {
-  color: rgb(231 240 252 / 62%);
+  color: var(--subtext);
 }
 
 .detailWeatherTempLow {
-  color: rgb(218 231 247 / 62%);
+  color: var(--subtext);
   text-shadow: 0 0 8px rgb(200 220 245 / 20%);
 }
 
@@ -1839,7 +1839,7 @@ body.list-collapsed #detailPanel {
 
 .detailWeatherToggle {
   margin: 0;
-  color: rgb(218 231 247 / 66%);
+  color: var(--subtext);
   pointer-events: none;
 }
 
@@ -2959,4 +2959,14 @@ body.list-collapsed #detailPanel {
   #submissionsRefreshBtn.is-refreshing .optionsIcon {
     animation: none;
   }
+}
+
+.row.panelRow {
+  font: inherit;
+}
+.searchBarInput:focus-visible,
+.searchBarClear:focus-visible,
+.detailWeatherRow.is-expandable:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
 }

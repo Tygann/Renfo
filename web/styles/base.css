@@ -1365,7 +1365,7 @@ body.auth-open {
   text-transform: uppercase;
   letter-spacing: 0.6px;
   font-weight: 700;
-  color: color-mix(in srgb, #f4d57d 94%, white 6%);
+  color: var(--warning-text);
   background: color-mix(in srgb, #f4d57d 16%, transparent);
 }
 
@@ -1375,12 +1375,12 @@ body.auth-open {
 }
 
 #authUserRole[data-role="editor"] {
-  color: color-mix(in srgb, #79d0ff 94%, white 6%);
+  color: var(--accent-text);
   background: color-mix(in srgb, #79d0ff 18%, transparent);
 }
 
 #authUserRole[data-role="user"] {
-  color: color-mix(in srgb, #8cf0a8 92%, white 8%);
+  color: var(--success-text);
   background: color-mix(in srgb, #8cf0a8 16%, transparent);
 }
 
@@ -1806,12 +1806,12 @@ body.auth-open {
 
 #authStatus.is-error {
   background: color-mix(in srgb, #ff453a 18%, transparent);
-  color: #ffd8d3;
+  color: var(--danger-text);
 }
 
 #authStatus.is-success {
   background: color-mix(in srgb, #30d158 18%, transparent);
-  color: #d8ffdd;
+  color: var(--success-text);
 }
 
 #submissionsStatus {
@@ -1832,12 +1832,12 @@ body.auth-open {
 
 #submissionsStatus.is-error {
   background: color-mix(in srgb, #ff453a 18%, transparent);
-  color: #ffd8d3;
+  color: var(--danger-text);
 }
 
 #submissionsStatus.is-success {
   background: color-mix(in srgb, #30d158 18%, transparent);
-  color: #d8ffdd;
+  color: var(--success-text);
 }
 
 #submissionsEmptyState {
@@ -1945,17 +1945,17 @@ body.auth-open {
 
 #newFestivalStatus.is-error {
   background: color-mix(in srgb, #ff453a 18%, transparent);
-  color: #ffd8d3;
+  color: var(--danger-text);
 }
 
 #newFestivalStatus.is-success {
   background: color-mix(in srgb, #30d158 18%, transparent);
-  color: #d8ffdd;
+  color: var(--success-text);
 }
 
 #newFestivalStatus.is-progress {
   background: color-mix(in srgb, #2b7cff 18%, transparent);
-  color: #d9e8ff;
+  color: var(--accent-text);
 }
 
 #reviewStatus {
@@ -1976,12 +1976,12 @@ body.auth-open {
 
 #reviewStatus.is-error {
   background: color-mix(in srgb, #ff453a 18%, transparent);
-  color: #ffd8d3;
+  color: var(--danger-text);
 }
 
 #reviewStatus.is-success {
   background: color-mix(in srgb, #30d158 18%, transparent);
-  color: #d8ffdd;
+  color: var(--success-text);
 }
 
 #reviewEmptyState {
@@ -2133,7 +2133,7 @@ body.auth-open {
 }
 
 .badge--brand {
-  --badge-color: color-mix(in srgb, #cfe1ff 92%, white 8%);
+  --badge-color: var(--accent-text);
   --badge-bg: color-mix(in srgb, #3a7dff 18%, transparent);
 }
 
@@ -2148,7 +2148,7 @@ body.auth-open {
 }
 
 .badge--danger {
-  --badge-color: color-mix(in srgb, #ff8a80 94%, white 6%);
+  --badge-color: var(--danger-text);
   --badge-bg: color-mix(in srgb, #ff5d52 18%, transparent);
 }
 
@@ -2595,4 +2595,20 @@ body.auth-open {
 .nearbyCheckInOptionIcon svg {
   width: 18px;
   height: 18px;
+}
+
+/* Focus belongs to the visible row when its native control is transparent. */
+.fieldRow:focus-within,
+.detailEditRow:focus-within,
+.detailEditStackedField:focus-within {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+  border-radius: 8px;
+}
+.segmentedControlOption:focus-visible,
+.panelRow--interactive:focus-visible,
+.fieldRowToggleInput:focus-visible,
+.detailEditToggleInput:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -3px;
 }

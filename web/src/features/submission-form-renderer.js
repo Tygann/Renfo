@@ -231,6 +231,7 @@ const FORM_FIELD_DEFINITIONS = Object.freeze({
     },
   },
   description: {
+    label: "Description",
     kind: "textarea",
     attributesByMode: {
       [SUBMISSION_MODES.create]: {
@@ -316,7 +317,7 @@ function buildFieldMarkup(mode, fieldKey) {
         <label class="detailEditStackedField" for="${escapeHtml(fieldId)}">
           <textarea
             id="${escapeHtml(fieldId)}"
-            name="${escapeHtml(fieldKey)}"${formatAttributes(attributes)}
+            name="${escapeHtml(fieldKey)}" aria-label="${label}"${formatAttributes(attributes)}
           ></textarea>
         </label>
       </section>

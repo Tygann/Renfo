@@ -972,3 +972,41 @@ test.describe("desktop brand home link", () => {
     await expect(page).toHaveURL(/\/$/);
   });
 });
+
+test.describe("keyboard accessibility", () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+  test("festival rows activate from the keyboard and search retains visible focus", async ({
+    page,
+  }) => {
+    await gotoApp(page);
+    const row = page.locator('[data-id="1"]');
+    await expect(row).toHaveRole("button");
+    await row.focus();
+    await row.press("Enter");
+    await expect(page.locator("#detailPanel")).toBeVisible();
+    await page.locator("#search").focus();
+    expect(
+      await page
+        .locator("#search")
+        .evaluate((e) => globalThis.getComputedStyle(e).outlineStyle),
+    ).toBe("solid");
+  });
+  test("account modes use arrow keys and descriptions have explicit names", async ({
+    page,
+  }) => {
+    await gotoApp(page);
+    await page.locator("#accountOpenBtn").click();
+    await page.locator("#settingsProfileBtn").click();
+    await page.locator("#authModeSignInBtn").focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(page.locator("#authModeSignUpBtn")).toBeFocused();
+    await expect(page.locator("#authModeSignUpBtn")).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await expect(page.locator("#detailEditDescription")).toHaveAttribute(
+      "aria-label",
+      "Description",
+    );
+  });
+});

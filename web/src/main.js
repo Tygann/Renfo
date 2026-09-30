@@ -11,6 +11,7 @@ import {
   saveReviewSort,
 } from "./features/review-sort.js";
 import { createReviewMenu } from "./features/review-menu.js";
+import { updateSegmentedSelection } from "./features/segmented-selection.js";
 import { initializeSearchBar } from "./features/search-bar.js";
 import { enhanceReviewCardDisplay } from "./features/review-card-display.js";
 import { createBulkReviewController } from "./features/bulk-review-ui.js";
@@ -3246,6 +3247,10 @@ function setAuthMode(nextMode) {
     $authHelperText.hidden = true;
     $authHelperText.textContent = "";
   }
+  updateSegmentedSelection(
+    { signIn: $authModeSignInBtn, signUp: $authModeSignUpBtn },
+    authMode,
+  );
   if ($authModeSignInBtn) {
     $authModeSignInBtn.classList.toggle("is-active", authMode === "signIn");
     $authModeSignInBtn.setAttribute(
@@ -4595,7 +4600,8 @@ function renderListGrouped(items, groupMode, onSelect) {
     sectionGroup.className = "panelSurface sectionGroup sectionList";
 
     for (const f of groupItems) {
-      const row = document.createElement("div");
+      const row = document.createElement("button");
+      row.type = "button";
       row.className = "row panelRow panelRow--interactive sectionRow";
       row.dataset.id = String(f.id);
       if (selectedFestivalId != null && String(f.id) === String(selectedFestivalId)) {
@@ -5881,7 +5887,7 @@ async function main() {
 
     if (isMobileViewport()) {
       map.showItems([annotation], {
-        animate: true,
+        animate: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
         padding: getMapPadding(90, 90, 90, 90),
       });
       return;
@@ -5910,7 +5916,7 @@ async function main() {
     }
 
     map.showItems([annotation], {
-      animate: true,
+      animate: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
       padding: getMapPadding(90, 90, 90, 90),
     });
   }
@@ -6642,7 +6648,7 @@ async function main() {
 
     if (Array.isArray(a.memberAnnotations) && a.memberAnnotations.length > 1) {
       map.showItems(a.memberAnnotations, {
-        animate: true,
+        animate: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
         padding: getMapPadding(60, 60, 60, 60),
       });
       map.deselectAnnotation(a);
