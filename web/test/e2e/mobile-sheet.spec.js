@@ -67,6 +67,12 @@ test("submission views share counted status tabs, search menus, and review sorti
   await page.locator("#submissionsFilterRejectedBtn").click();
   await expect(page.locator("#submissionsList .reviewCard")).toHaveCount(1);
   await page.locator("#submissionsMenuBtn").click();
+  const myMenuSurface = await page.locator("#submissionsOptionsMenu").evaluate((menu) => {
+    const style = menu.ownerDocument.defaultView.getComputedStyle(menu);
+    return { background: style.backgroundColor, radius: style.borderRadius };
+  });
+  expect(myMenuSurface.radius).toBe("24px");
+  expect(myMenuSurface.background).not.toBe("rgba(0, 0, 0, 0)");
   await page.locator("#submissionsSearchToggle").click();
   await page.locator("#submissionsFestivalSearch").fill("Florida");
   await expect(page.locator("#submissionsEmptyState")).toContainText(
@@ -81,6 +87,12 @@ test("submission views share counted status tabs, search menus, and review sorti
   await page.locator("#reviewFilterAllBtn").click();
   await page.locator("#reviewMenuBtn").click();
   await page.locator("#reviewSortMenuRow").click();
+  await expect(page.locator('[data-sort="oldest"]')).toHaveText("Oldest Submitted");
+  const reviewMenuSurface = await page.locator("#reviewOptionsMenu").evaluate((menu) => {
+    const style = menu.ownerDocument.defaultView.getComputedStyle(menu);
+    return { background: style.backgroundColor, radius: style.borderRadius };
+  });
+  expect(reviewMenuSurface).toEqual(myMenuSurface);
   await page.locator('[data-sort="oldest"]').click();
   await expect(page.locator("#reviewList .reviewCard").first()).toHaveAttribute(
     "data-submission-id",

@@ -3,6 +3,7 @@ export function createSubmissionsMenu(
   menu,
   { onOpen = () => {}, onClose = () => {} } = {},
 ) {
+  menu.classList.add("submissionOptionsMenu");
   function close(focus = false) {
     menu.hidden = true;
     button.setAttribute("aria-expanded", "false");
