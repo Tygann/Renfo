@@ -2793,6 +2793,29 @@ body.list-collapsed #detailPanel {
   min-width: 0;
   padding-bottom: 12px;
 }
+.reviewSearchTools {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  margin-top: 10px;
+}
+.reviewSearchTools[hidden] {
+  display: none;
+}
+.reviewSearchTools input {
+  min-width: 0;
+  min-height: 44px;
+  border: 0;
+  border-radius: 14px;
+  padding: 0 14px;
+  background: var(--row-hover);
+  color: var(--text);
+  font: inherit;
+}
+.reviewSearchTools p {
+  grid-column: 1 / -1;
+  margin: 0;
+}
 .reviewPinnedControls::after {
   content: "";
   position: absolute;

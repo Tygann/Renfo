@@ -50,6 +50,11 @@
               ><i data-lucide="refresh-cw"></i></span
             ><span class="optionsText"><p class="optionsTitle">Refresh</p></span>
           </button>
+          <button id="reviewSearchToggle" type="button" class="optionsRow">
+            <span class="optionsIcon" aria-hidden="true"
+              ><i data-lucide="search"></i></span
+            ><span class="optionsText"><p class="optionsTitle">Search Festivals</p></span>
+          </button>
           <button id="reviewSelectMode" type="button" class="optionsRow">
             <span class="optionsIcon" aria-hidden="true"
               ><i data-lucide="circle-check"></i></span
@@ -143,6 +148,17 @@
         >
           <span class="reviewSubmitterName"></span><span aria-hidden="true">×</span>
         </button>
+        <div id="reviewSearchTools" class="reviewSearchTools" hidden>
+          <input
+            id="reviewFestivalSearch"
+            type="search"
+            aria-label="Search festival names"
+            placeholder="Search festival names…"
+          /><button id="reviewSearchCancel" type="button" class="reviewModeBtn">
+            Cancel
+          </button>
+          <p id="reviewSearchCount" class="submissionCardMetaNote" aria-live="polite"></p>
+        </div>
         <div id="reviewBulkActions" class="reviewBulkActions">
           <label class="reviewSourceState"
             ><select id="reviewSourceFilter" aria-label="Submission source">
@@ -180,6 +196,7 @@
     </section>
     <script type="module">
       import { createReviewMenu } from "/src/features/review-menu.js";
+      import { enhanceReviewCardDisplay } from "/src/features/review-card-display.js";
       import { createBulkReviewController } from "/src/features/bulk-review-ui.js";
       const submissions = await fetch("/fixture-submissions").then((r) => r.json());
       let busy = false;
@@ -197,6 +214,7 @@
         $reviewCancelSelection: document.querySelector("#reviewCancelSelection"),
         $reviewApprovalBar: document.querySelector("#reviewApprovalBar"),
         $reviewList: document.querySelector("#reviewList"),
+        $reviewEmptyState: document.querySelector("#reviewEmptyState"),
         $reviewApproveSelected: document.querySelector("#reviewApproveSelected"),
         isBusy: () => busy,
         setReviewBusy(value) {
@@ -226,16 +244,29 @@
         refresh: document.querySelector("#reviewRefreshBtn"),
       });
       function render(items) {
+        const scrollBody = document.querySelector(".settingsPageBody");
+        const previousScroll = scrollBody.scrollTop;
         controller.updateCounts(items);
         document.querySelector("#reviewList").replaceChildren();
         for (const submission of controller.beginRender(items)) {
           const card = document.createElement("section");
           card.className = "reviewCard submissionCard glassOutline";
           card.innerHTML = `<div class="reviewCardHeader"><div class="submissionCardIntro"><p class="reviewCardTitle">Festival ${submission.festivalId}</p></div><div class="submissionCardHeaderMeta"><p class="reviewCardTimestamp">Sep 29, 2026</p></div></div><textarea aria-label="Review notes ${submission.id}"></textarea>`;
+          if (submission.submissionNotes) {
+            const section = document.createElement("section");
+            section.className = "submissionCardSection";
+            section.innerHTML =
+              '<p class="detailEditSectionTitle">Submission Notes</p><div class="sectionContent"></div>';
+            section.querySelector(".sectionContent").textContent =
+              submission.submissionNotes;
+            card.append(section);
+            enhanceReviewCardDisplay(card, submission);
+          }
           controller.register(submission, card, () => submission.ready !== false);
           document.querySelector("#reviewList").append(card);
         }
         controller.sync();
+        scrollBody.scrollTop = previousScroll;
       }
       render(submissions);
     </script>

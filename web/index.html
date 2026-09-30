@@ -1724,6 +1724,13 @@
                     ><i data-lucide="refresh-cw"></i></span
                   ><span class="optionsText"><p class="optionsTitle">Refresh</p></span>
                 </button>
+                <button id="reviewSearchToggle" type="button" class="optionsRow">
+                  <span class="optionsIcon" aria-hidden="true"
+                    ><i data-lucide="search"></i></span
+                  ><span class="optionsText"
+                    ><p class="optionsTitle">Search Festivals</p></span
+                  >
+                </button>
                 <button id="reviewSelectMode" type="button" class="optionsRow">
                   <span class="optionsIcon" aria-hidden="true"
                     ><i data-lucide="circle-check"></i></span
@@ -1817,6 +1824,21 @@
               >
                 <span class="reviewSubmitterName"></span><span aria-hidden="true">×</span>
               </button>
+              <div id="reviewSearchTools" class="reviewSearchTools" hidden>
+                <input
+                  id="reviewFestivalSearch"
+                  type="search"
+                  aria-label="Search festival names"
+                  placeholder="Search festival names…"
+                /><button id="reviewSearchCancel" type="button" class="reviewModeBtn">
+                  Cancel
+                </button>
+                <p
+                  id="reviewSearchCount"
+                  class="submissionCardMetaNote"
+                  aria-live="polite"
+                ></p>
+              </div>
               <div id="reviewBulkActions" class="reviewBulkActions">
                 <label class="reviewSourceState"
                   ><select id="reviewSourceFilter" aria-label="Submission source">

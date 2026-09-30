@@ -25,6 +25,49 @@ export function createBulkReviewController({
   const reviewSelections = new Set();
   const reviewEntries = new Map();
   const reviewNoteDrafts = new Map();
+  const expandedNotes = new Map();
+  const panel = $reviewList.closest(".settingsPage");
+  const searchTools = panel.querySelector("#reviewSearchTools");
+  const searchInput = panel.querySelector("#reviewFestivalSearch");
+  const searchCount = panel.querySelector("#reviewSearchCount");
+  const searchToggle = panel.querySelector("#reviewSearchToggle");
+  const searchCancel = panel.querySelector("#reviewSearchCancel");
+  const scrollBody = $reviewList.closest(".settingsPageBody");
+  let previousSource = $reviewSourceFilter.value;
+  function matchesVisible(submission, card) {
+    const name =
+      submission.festival?.name ||
+      submission.proposedChanges?.name ||
+      card.querySelector(".reviewCardTitle")?.textContent ||
+      "";
+    return (
+      matchesSource(submission) &&
+      name.toLocaleLowerCase().includes(searchInput.value.trim().toLocaleLowerCase())
+    );
+  }
+  function resetScroll() {
+    if (scrollBody) scrollBody.scrollTop = 0;
+  }
+  searchToggle.addEventListener("click", () => {
+    if (isBusy() && !isRefreshing()) return;
+    panel.querySelector("#reviewMenuBtn").click();
+    searchTools.hidden = false;
+    syncReviewSelection();
+    searchInput.focus();
+  });
+  searchInput.addEventListener("input", () => {
+    reviewSelections.clear();
+    syncReviewSelection();
+    resetScroll();
+  });
+  searchCancel.addEventListener("click", () => {
+    searchInput.value = "";
+    searchTools.hidden = true;
+    reviewSelections.clear();
+    syncReviewSelection();
+    resetScroll();
+    panel.querySelector("#reviewMenuBtn").focus();
+  });
   let countSubmissions = null;
   let selectionMode = false;
   let approvalProgress = "";
@@ -51,7 +94,8 @@ export function createBulkReviewController({
     syncReviewCounts();
     const all = [...reviewEntries.values()];
     const entries = all.filter(
-      ({ submission }) => submission.status === "pending" && matchesSource(submission),
+      ({ submission, card }) =>
+        submission.status === "pending" && matchesVisible(submission, card),
     );
     const count = entries.filter(({ submission }) =>
       reviewSelections.has(reviewKey(submission)),
@@ -71,6 +115,13 @@ export function createBulkReviewController({
     $reviewSelectAll.indeterminate = count > 0 && count < entries.length;
     $reviewSelectAll.disabled = isBusy() || entries.length === 0;
     $reviewSourceFilter.disabled = isBusy() && !isRefreshing();
+    searchInput.disabled = $reviewSourceFilter.disabled;
+    searchCancel.disabled = $reviewSourceFilter.disabled;
+    searchToggle.disabled = $reviewSourceFilter.disabled;
+    const matching = all.filter(({ submission, card }) =>
+      matchesVisible(submission, card),
+    ).length;
+    searchCount.textContent = `${matching} matching submission${matching === 1 ? "" : "s"}`;
     $reviewCancelSelection.disabled = isBusy();
     $reviewApproveSelected.disabled =
       Boolean(approvalProgress) || isBusy() || count === 0;
@@ -81,7 +132,7 @@ export function createBulkReviewController({
     $reviewApproveSelected.textContent =
       approvalProgress || `Approve selected (${count})`;
     for (const { submission, checkbox, card, label, header } of all) {
-      card.hidden = !matchesSource(submission);
+      card.hidden = !matchesVisible(submission, card);
       card.classList.toggle("is-selecting", selectionMode);
       if (!checkbox) continue;
       label.hidden = !selectionMode;
@@ -90,13 +141,20 @@ export function createBulkReviewController({
       checkbox.disabled = isBusy();
       card.classList.toggle("is-selected", checkbox.checked);
     }
-    if ($reviewEmptyState && all.length) {
-      $reviewEmptyState.hidden = all.some(({ submission }) => matchesSource(submission));
-      $reviewEmptyState.textContent = "No submissions match this source filter.";
+    if ($reviewEmptyState && (all.length || searchInput.value.trim())) {
+      $reviewEmptyState.hidden = matching > 0;
+      $reviewEmptyState.textContent = searchInput.value.trim()
+        ? `No festivals match “${searchInput.value.trim()}”.`
+        : "No submissions match this source filter.";
     }
   }
 
   function registerReviewSelection(submission, card, ready = () => true) {
+    const opened = expandedNotes.get(reviewKey(submission));
+    for (const details of card.querySelectorAll(".reviewNotesDisclosure")) {
+      details.open =
+        opened?.has(details.querySelector("summary").textContent.trim()) ?? false;
+    }
     const notes = card.querySelector("textarea");
     if (notes && reviewNoteDrafts.has(reviewKey(submission))) {
       notes.value = reviewNoteDrafts.get(reviewKey(submission));
@@ -144,8 +202,8 @@ export function createBulkReviewController({
     $reviewSelectMode.focus();
   });
   $reviewSelectAll.addEventListener("change", () => {
-    for (const { submission } of reviewEntries.values()) {
-      if (submission.status !== "pending" || !matchesSource(submission)) continue;
+    for (const { submission, card } of reviewEntries.values()) {
+      if (submission.status !== "pending" || !matchesVisible(submission, card)) continue;
       if ($reviewSelectAll.checked) reviewSelections.add(reviewKey(submission));
       else reviewSelections.delete(reviewKey(submission));
     }
@@ -154,6 +212,8 @@ export function createBulkReviewController({
   $reviewSourceFilter.addEventListener("change", () => {
     reviewSelections.clear();
     syncReviewSelection();
+    if (previousSource !== $reviewSourceFilter.value) resetScroll();
+    previousSource = $reviewSourceFilter.value;
   });
 
   $reviewApproveSelected?.addEventListener("click", async () => {
@@ -274,6 +334,14 @@ export function createBulkReviewController({
     register: registerReviewSelection,
     beginRender(submissions) {
       for (const { submission, card } of reviewEntries.values()) {
+        expandedNotes.set(
+          reviewKey(submission),
+          new Set(
+            [...card.querySelectorAll(".reviewNotesDisclosure[open]")].map((details) =>
+              details.querySelector("summary").textContent.trim(),
+            ),
+          ),
+        );
         const notes = card.querySelector("textarea");
         if (notes) reviewNoteDrafts.set(reviewKey(submission), notes.value);
       }

@@ -2158,6 +2158,8 @@ function renderScheduleCard(submission, container, canReview) {
 
 function renderReviewList(submissions) {
   if (!$reviewList || !$reviewEmptyState) return;
+  const scrollBody = $reviewList.closest(".settingsPageBody");
+  const previousScroll = scrollBody.scrollTop;
   submissions = bulkReview.beginRender(submissions);
   revokeSubmissionAssetObjectUrls();
   clearLoadingSkeleton($reviewList);
@@ -2353,6 +2355,7 @@ function renderReviewList(submissions) {
   }
 
   bulkReview.sync();
+  scrollBody.scrollTop = previousScroll;
   refreshLucideIcons();
 }
 
@@ -3007,6 +3010,7 @@ async function setReviewFilter(nextFilter) {
   if (reviewBusy && !reviewRefreshing) return;
   if (reviewFilter === normalized) return;
   reviewFilter = normalized;
+  $reviewList.closest(".settingsPageBody").scrollTop = 0;
   syncReviewFilterUi();
   const cached = reviewQueueCache.read(authSession?.user?.id);
   if (cached !== null) {

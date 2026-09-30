@@ -78,6 +78,57 @@ async function setup(page, items = rows) {
   await page.goto("/test/e2e/fixtures/bulk-review-harness.html");
 }
 
+test("on-demand search combines with source and Select all targets matches", async ({
+  page,
+}) => {
+  await setup(page);
+  await expect(page.locator("#reviewSearchTools")).toBeHidden();
+  await chooseSource(page, bot);
+  await page.locator("#reviewMenuBtn").click();
+  await page.getByRole("button", { name: "Search Festivals", exact: true }).click();
+  const search = page.getByRole("searchbox", { name: "Search festival names" });
+  await expect(search).toBeFocused();
+  await search.fill("festival 2");
+  await expect(page.locator(".reviewCard:visible")).toHaveCount(1);
+  await expect(page.locator("#reviewSearchCount")).toHaveText("1 matching submission");
+  await expect(page.locator("#reviewFilterPendingBtn")).toHaveText("Pending (6)");
+  await enterSelection(page);
+  await page.getByLabel("Select all from Renfo Bot", { exact: true }).check();
+  await expect(page.locator("#reviewApproveSelected")).toHaveText("Approve selected (1)");
+  await search.fill("no such festival");
+  await expect(page.locator("#reviewEmptyState")).toHaveText(
+    "No festivals match “no such festival”.",
+  );
+  await page.locator("#reviewSearchCancel").click();
+  await expect(page.locator("#reviewSearchTools")).toBeHidden();
+  await expect(page.locator(".reviewCard:visible")).toHaveCount(6);
+  await expect(page.locator("#reviewApproveSelected")).toHaveText("Approve selected (0)");
+});
+
+test("changing submitter resets scroll but rebuilding the queue restores opened notes", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 500 });
+  await setup(
+    page,
+    rows.map((row) => ({ ...row, status: "approved", submissionNotes: "Evidence" })),
+  );
+  await page.locator(".settingsPageBody").evaluate((body) => {
+    body.scrollTop = 200;
+  });
+  await chooseSource(page, bot);
+  expect(await page.locator(".settingsPageBody").evaluate((body) => body.scrollTop)).toBe(
+    0,
+  );
+  await page.locator(".reviewCard").nth(1).locator("summary").click();
+  await page.locator("#reviewMenuBtn").click();
+  await page.locator("#reviewRefreshBtn").click();
+  await expect(page.locator(".reviewCard")).toHaveCount(7);
+  await expect(page.locator(".reviewCard").nth(1).locator("details")).toHaveAttribute(
+    "open",
+  );
+});
+
 test("review menu dismisses outside clicks even when the panel stops bubbling", async ({
   page,
 }) => {
