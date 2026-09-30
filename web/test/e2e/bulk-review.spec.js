@@ -23,6 +23,18 @@ async function setup(page, items = rows) {
   await page.goto("/test/e2e/fixtures/bulk-review-harness.html");
 }
 
+test("a bot-only queue offers All and Renfo Bot without empty categories", async ({
+  page,
+}) => {
+  await setup(page, rows.slice(1));
+  await page.getByRole("button", { name: "Review options", exact: true }).click();
+  await page.locator("#reviewSourceMenuRow").click();
+  await expect(page.locator("#reviewSourceChoices .optionChoice")).toHaveText([
+    "All",
+    "Renfo Bot",
+  ]);
+});
+
 test("filter labels count the active source across all statuses", async ({ page }) => {
   await setup(page, [
     ...rows,
@@ -34,7 +46,7 @@ test("filter labels count the active source across all statuses", async ({ page 
     page.getByRole("tab", { name: "Reviewed (2)", exact: true }),
   ).toBeVisible();
   await expect(page.getByRole("tab", { name: "All (9)", exact: true })).toBeVisible();
-  await chooseSource(page, "bot");
+  await chooseSource(page, bot);
   await expect(page.getByRole("tab", { name: "Pending (6)", exact: true })).toBeVisible();
   await expect(
     page.getByRole("tab", { name: "Reviewed (1)", exact: true }),
@@ -153,7 +165,7 @@ test("filtering never selects, and Select all targets matching pending items", a
   await page.getByLabel(`Review notes ${rows[1].id}`).fill("Organizer verified");
   await expect(page.getByLabel("Select submission").first()).toBeHidden();
   await expect(page.locator("#reviewApprovalBar")).toBeHidden();
-  await chooseSource(page, "bot");
+  await chooseSource(page, bot);
   await expect(page.locator(".reviewCard:visible")).toHaveCount(6);
   await expect(page.locator("#reviewApprovalBar")).toBeHidden();
   await enterSelection(page);
@@ -161,15 +173,15 @@ test("filtering never selects, and Select all targets matching pending items", a
   await expect(page.getByRole("button", { name: /Approve selected/ })).toHaveText(
     "Approve selected (0)",
   );
-  await page.getByLabel("Select all bot submissions", { exact: true }).check();
+  await page.getByLabel("Select all from Renfo Bot", { exact: true }).check();
   await expect(page.getByRole("button", { name: /Approve selected/ })).toHaveText(
     "Approve selected (6)",
   );
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
-  await chooseSource(page, "community");
+  await chooseSource(page, "human");
   await expect(page.locator(".reviewCard:visible")).toHaveCount(1);
   await expect(page.locator("#reviewApprovalBar")).toBeHidden();
-  await chooseSource(page, "everyone");
+  await chooseSource(page, "all");
   await expect(page.getByLabel(`Review notes ${rows[1].id}`)).toHaveValue(
     "Organizer verified",
   );
@@ -240,9 +252,10 @@ test("review menu expands filter choices and dismisses with Escape", async ({ pa
   await trigger.click();
   await expect(trigger).toHaveAttribute("aria-expanded", "true");
   await page.locator("#reviewSourceMenuRow").click();
-  await expect(
-    page.locator('#reviewSourceChoices [data-source="everyone"]'),
-  ).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator('#reviewSourceChoices [data-source="all"]')).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   await page.keyboard.press("Escape");
   await expect(page.locator("#reviewOptionsMenu")).toBeHidden();
   await expect(trigger).toBeFocused();

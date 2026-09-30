@@ -8,11 +8,20 @@ export function createReviewMenu({
   select,
   refresh,
 }) {
-  const options = [...choices.querySelectorAll("[data-source]")];
   function sync() {
     summary.textContent = source.selectedOptions[0].textContent;
     filterRow.disabled = source.disabled;
-    for (const option of options) {
+    choices.replaceChildren(
+      ...[...source.options].map((item) => {
+        const option = document.createElement("button");
+        option.type = "button";
+        option.className = "optionChoice";
+        option.dataset.source = item.value;
+        option.textContent = item.textContent;
+        return option;
+      }),
+    );
+    for (const option of choices.querySelectorAll("[data-source]")) {
       const active = option.dataset.source === source.value;
       option.classList.toggle("is-active", active);
       option.setAttribute("aria-pressed", String(active));
@@ -45,13 +54,13 @@ export function createReviewMenu({
     filterRow.classList.toggle("is-open", !choices.hidden);
     filterRow.setAttribute("aria-expanded", String(!choices.hidden));
   });
-  for (const option of options)
-    option.addEventListener("click", () => {
-      source.value = option.dataset.source;
-      source.dispatchEvent(new Event("change", { bubbles: true }));
-      sync();
-      close(true);
-    });
+  choices.addEventListener("click", (event) => {
+    const option = event.target.closest("[data-source]");
+    if (!option || option.disabled) return;
+    source.value = option.dataset.source;
+    source.dispatchEvent(new Event("change", { bubbles: true }));
+    close(true);
+  });
   source.addEventListener("change", sync);
   select.addEventListener("click", () => close());
   refresh.addEventListener("click", () => close(true));

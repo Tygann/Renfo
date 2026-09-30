@@ -1,4 +1,5 @@
-import { BOT_USER_ID, reviewKey, findOverlappingReviews } from "./bulk-review.js";
+import { reviewKey, findOverlappingReviews } from "./bulk-review.js";
+import { reviewSubmitters, submitterId } from "./review-submitters.js";
 import { getReviewCounts } from "./review.js";
 import { approveReviewBatch } from "./submission-api.js";
 
@@ -28,10 +29,9 @@ export function createBulkReviewController({
   let selectionMode = false;
   let approvalProgress = "";
   function matchesSource(submission) {
-    const isBot = submission.submittedBy === BOT_USER_ID;
     return (
-      $reviewSourceFilter.value === "everyone" ||
-      ($reviewSourceFilter.value === "bot" ? isBot : !isBot)
+      $reviewSourceFilter.value === "all" ||
+      submitterId(submission) === $reviewSourceFilter.value
     );
   }
 
@@ -64,11 +64,9 @@ export function createBulkReviewController({
     $reviewApprovalBar.hidden = !selectionMode;
     $reviewSourceFilter.closest("label").hidden = selectionMode;
     $reviewSelectAll.closest("label").querySelector("span").textContent =
-      $reviewSourceFilter.value === "bot"
-        ? "Select all bot submissions"
-        : $reviewSourceFilter.value === "community"
-          ? "Select all community submissions"
-          : "Select all";
+      $reviewSourceFilter.value === "all"
+        ? "Select all"
+        : `Select all from ${$reviewSourceFilter.selectedOptions[0].textContent}`;
     $reviewSelectAll.checked = count > 0 && count === entries.length;
     $reviewSelectAll.indeterminate = count > 0 && count < entries.length;
     $reviewSelectAll.disabled = isBusy() || entries.length === 0;
@@ -256,6 +254,20 @@ export function createBulkReviewController({
   return {
     updateCounts(submissions) {
       countSubmissions = submissions;
+      if (submissions !== null) {
+        const previous = $reviewSourceFilter.value;
+        $reviewSourceFilter.replaceChildren(
+          new Option("All", "all"),
+          ...reviewSubmitters(submissions).map(({ id, name }) => new Option(name, id)),
+        );
+        $reviewSourceFilter.value = [...$reviewSourceFilter.options].some(
+          (option) => option.value === previous,
+        )
+          ? previous
+          : "all";
+        if ($reviewSourceFilter.value !== previous) reviewSelections.clear();
+        $reviewSourceFilter.dispatchEvent(new Event("change", { bubbles: true }));
+      }
       syncReviewCounts();
     },
     sync: syncReviewSelection,
