@@ -1238,8 +1238,7 @@ body.auth-open {
   margin-top: 18px;
 }
 
-#authForm,
-#accountPasswordForm {
+#authForm {
   margin-top: 16px;
   display: flex;
   flex-direction: column;
@@ -1781,6 +1780,13 @@ body.auth-open {
   gap: 12px;
 }
 
+#authAccountEditForm .detailEditHelpText {
+  margin: 0 12px;
+  color: var(--subtext);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
 #authAccountEditForm[hidden],
 #authAccountActions[hidden] {
   display: none !important;
@@ -1790,18 +1796,7 @@ body.auth-open {
   margin-top: 0 !important;
 }
 
-#accountPasswordDetails {
-  padding: 0 14px 14px;
-}
-
-#accountPasswordDetails > summary {
-  min-height: 44px;
-  padding-top: 12px;
-  cursor: pointer;
-}
-
-#authStatus,
-#accountPasswordStatus {
+#authStatus {
   margin: 14px 0 0 0;
   padding: 12px 14px;
   border-radius: 16px;
@@ -1812,19 +1807,16 @@ body.auth-open {
   color: color-mix(in srgb, var(--text) 90%, transparent);
 }
 
-#authStatus[hidden],
-#accountPasswordStatus[hidden] {
+#authStatus[hidden][hidden] {
   display: none !important;
 }
 
-#authStatus.is-error,
-#accountPasswordStatus.is-error {
+#authStatus.is-error.is-error {
   background: color-mix(in srgb, #ff453a 18%, transparent);
   color: var(--danger-text);
 }
 
-#authStatus.is-success,
-#accountPasswordStatus.is-success {
+#authStatus.is-success.is-success {
   background: color-mix(in srgb, #30d158 18%, transparent);
   color: var(--success-text);
 }
@@ -2614,8 +2606,7 @@ body.auth-open {
 
 /* Focus belongs to the visible row when its native control is transparent. */
 button:focus-visible,
-a:focus-visible,
-#accountPasswordDetails > summary:focus-visible {
+a:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }

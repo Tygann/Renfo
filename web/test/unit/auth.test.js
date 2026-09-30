@@ -21,6 +21,24 @@ beforeEach(async () => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
+it("updates only the verified account's Auth email without writing a profile email", async () => {
+  const updateUser = vi
+    .fn()
+    .mockResolvedValue({ data: { user: session.user }, error: null });
+  const fetch = vi.fn();
+  vi.stubGlobal("fetch", fetch);
+  globalThis.window.supabase.createClient = () => ({
+    auth: { getSession: async () => ({ data: { session } }), updateUser },
+  });
+  await auth.updateCurrentEmail(" New@Example.com ", "owner");
+  expect(updateUser).toHaveBeenCalledWith({ email: "new@example.com" });
+  expect(fetch).not.toHaveBeenCalled();
+  await expect(auth.updateCurrentEmail("new@example.com", "other")).rejects.toThrow(
+    "Sign in again",
+  );
+  expect(updateUser).toHaveBeenCalledTimes(1);
+});
+
 it("reads profiles through the API without accessing Supabase tables", async () => {
   const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify(profile)));
   vi.stubGlobal("fetch", fetch);

@@ -1,7 +1,7 @@
 import { createPendingReviewCache } from "./features/pending-review-cache.js";
 import { createSettingsNavigation } from "./features/settings-navigation.js";
 import { createAccountForm } from "./features/account-form.js";
-import { createAccountPasswordForm } from "./features/account-password.js";
+import { createAccountSecurityFields } from "./features/account-password.js";
 import { createSubmissionQueueView } from "./features/submission-queue-view.js";
 import {
   getSubmissionCardSections,
@@ -74,6 +74,7 @@ import {
   signUpWithPassword,
   updateCurrentProfile,
   updateCurrentPassword,
+  updateCurrentEmail,
 } from "./lib/auth.js";
 import { getWeatherForecast } from "./lib/weather.js";
 import {
@@ -1250,6 +1251,9 @@ function setAuthAccountEditMode(nextMode, options = {}) {
 
   if (authAccountEditMode) {
     populateAuthAccountEditForm();
+    accountSecurityFields.populate();
+  } else {
+    accountSecurityFields.reset();
   }
 
   syncAuthUi();
@@ -2945,9 +2949,7 @@ function setAuthBusy(nextBusy) {
     $settingsNewFestivalOpenBtn,
     $settingsReviewOpenBtn,
     $authSignOutBtn,
-    ...document.querySelectorAll(
-      "#accountPasswordForm input, #accountPasswordForm button",
-    ),
+    ...document.querySelectorAll("#authAccountEditForm input"),
   ]) {
     if (!el) continue;
     el.disabled = disabled;
@@ -2962,16 +2964,13 @@ const accountForm = createAccountForm({
   submit: $authSubmitBtn,
   helper: $authHelperText,
 });
-const accountPasswordForm = createAccountPasswordForm({
-  details: document.getElementById("accountPasswordDetails"),
-  form: document.getElementById("accountPasswordForm"),
+const accountSecurityFields = createAccountSecurityFields({
   password: document.getElementById("accountNewPassword"),
   confirmation: document.getElementById("accountConfirmPassword"),
-  status: document.getElementById("accountPasswordStatus"),
-  getUserId: () => authSession?.user?.id ?? null,
+  email: document.getElementById("accountEmail"),
+  getEmail: getCurrentAuthEmail,
   updatePassword: updateCurrentPassword,
-  isBusy: () => authBusy,
-  setBusy: setAuthBusy,
+  updateEmail: updateCurrentEmail,
 });
 function setAuthMode(nextMode) {
   accountForm.setMode(nextMode);
@@ -2998,7 +2997,8 @@ function syncAccountButtonState() {
 }
 
 function syncAuthUi() {
-  accountPasswordForm.syncUser(authSession?.user?.id ?? null);
+  accountSecurityFields.syncUser(authSession?.user?.id ?? null);
+  if (!authAccountEditMode) accountSecurityFields.reset();
   const configured = isAuthConfigured();
   const signedIn = Boolean(authSession?.user);
   const reviewer = isReviewerRole(authProfile?.role);
@@ -3203,7 +3203,7 @@ function openAuthModal(options = {}) {
 function closeAuthModal(options = {}) {
   const { restoreFocus = true } = options;
   if (!$authModal || $authModal.hidden) return;
-  accountPasswordForm.reset();
+  accountSecurityFields.reset();
   authAccountEditMode = false;
   if (!authSession?.user) {
     pendingPostAuthRoute = "";
@@ -4035,6 +4035,13 @@ $settingsNewFestivalOpenBtn?.addEventListener("click", async () => {
 $authAccountEditForm?.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (authBusy || !authSession?.user) return;
+  if (!$authAccountEditForm.reportValidity()) return;
+  try {
+    accountSecurityFields.validate();
+  } catch (error) {
+    setAuthStatus(error.message, "error");
+    return;
+  }
 
   const username = normalizeEditTextInput($authAccountUsername?.value);
   if (!username) {
@@ -4045,12 +4052,29 @@ $authAccountEditForm?.addEventListener("submit", async (event) => {
 
   setAuthStatus("", "default");
   setAuthBusy(true);
+  const userId = authSession.user.id;
+  let usernameChanged = false;
   try {
-    authProfile = await updateCurrentProfile({ username });
+    if (username !== authProfile?.username) {
+      authProfile = await updateCurrentProfile({ username });
+      usernameChanged = true;
+    }
+    const security = await accountSecurityFields.save(userId);
+    if (authSession?.user?.id !== userId) return;
     setAuthAccountEditMode(false, { focus: false });
-    setAuthStatus("Account updated.", "success");
+    setAuthStatus(
+      security.emailChangeRequested
+        ? "Email change requested. Follow the confirmation links sent to your current and new inboxes."
+        : security.passwordChanged
+          ? "Password saved."
+          : "Account updated.",
+      "success",
+    );
   } catch (error) {
-    setAuthStatus(String(error?.message ?? "Unable to update account."), "error");
+    setAuthStatus(
+      `${usernameChanged ? "Username saved. " : ""}${String(error?.message ?? "Unable to update account.")}`,
+      "error",
+    );
   } finally {
     setAuthBusy(false);
   }

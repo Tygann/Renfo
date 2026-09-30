@@ -1238,44 +1238,55 @@
                       />
                     </label>
                   </section>
+                  <section
+                    class="panelSurface detailCard detailEditSectionCard sectionList"
+                  >
+                    <label class="detailEditRow" for="accountEmail">
+                      <span class="detailEditRowLabel">Email</span>
+                      <input
+                        id="accountEmail"
+                        name="email"
+                        type="email"
+                        autocomplete="email"
+                        required
+                        aria-describedby="accountEmailHelp"
+                      />
+                    </label>
+                  </section>
+                  <p id="accountEmailHelp" class="detailEditHelpText">
+                    Email changes require confirmation. Check your current and new inboxes
+                    after saving.
+                  </p>
+                  <section
+                    class="panelSurface detailCard detailEditSectionCard sectionList"
+                  >
+                    <label class="detailEditRow" for="accountNewPassword">
+                      <span class="detailEditRowLabel">New password</span>
+                      <input
+                        id="accountNewPassword"
+                        type="password"
+                        autocomplete="new-password"
+                        minlength="8"
+                        aria-describedby="accountPasswordHelp"
+                      />
+                    </label>
+                    <label class="detailEditRow" for="accountConfirmPassword">
+                      <span class="detailEditRowLabel">Confirm password</span>
+                      <input
+                        id="accountConfirmPassword"
+                        type="password"
+                        autocomplete="new-password"
+                        minlength="8"
+                        aria-describedby="accountPasswordHelp"
+                      />
+                    </label>
+                  </section>
+                  <p id="accountPasswordHelp" class="detailEditHelpText">
+                    Leave both password fields blank to keep your current password.
+                  </p>
                 </form>
 
                 <div id="authAccountActions" class="accountActionGroup">
-                  <details id="accountPasswordDetails" class="panelSurface">
-                    <summary>Set or Change Password</summary>
-                    <form id="accountPasswordForm">
-                      <div class="authField">
-                        <label for="accountNewPassword">New password</label>
-                        <input
-                          id="accountNewPassword"
-                          type="password"
-                          autocomplete="new-password"
-                          minlength="8"
-                          required
-                        />
-                      </div>
-                      <div class="authField">
-                        <label for="accountConfirmPassword">Confirm password</label>
-                        <input
-                          id="accountConfirmPassword"
-                          type="password"
-                          autocomplete="new-password"
-                          minlength="8"
-                          required
-                        />
-                      </div>
-                      <button type="submit" class="detailEditPrimaryBtn">
-                        Save Password
-                      </button>
-                      <p
-                        id="accountPasswordStatus"
-                        role="status"
-                        aria-live="polite"
-                        aria-atomic="true"
-                        hidden
-                      ></p>
-                    </form>
-                  </details>
                   <button id="authSignOutBtn" type="button">Sign Out</button>
                 </div>
               </div>

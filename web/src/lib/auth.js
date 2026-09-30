@@ -175,14 +175,23 @@ async function updateCurrentProfile(updates) {
   return profileRequest("PATCH", { username: updates?.username });
 }
 
-async function updateCurrentPassword(password, expectedUserId) {
+async function updateCurrentAuthAttributes(attributes, expectedUserId) {
   const client = getAuthClient();
   const session = await getCurrentSession();
   if (!client || !session?.user || session.user.id !== expectedUserId) {
-    throw new Error("Sign in again before setting your password.");
+    throw new Error("Sign in again before updating your account.");
   }
-  const { error } = await client.auth.updateUser({ password });
+  const { data, error } = await client.auth.updateUser(attributes);
   if (error) throw error;
+  return data?.user;
+}
+
+async function updateCurrentPassword(password, expectedUserId) {
+  return updateCurrentAuthAttributes({ password }, expectedUserId);
+}
+
+async function updateCurrentEmail(email, expectedUserId) {
+  return updateCurrentAuthAttributes({ email: normalizeEmail(email) }, expectedUserId);
 }
 
 export {
@@ -197,4 +206,5 @@ export {
   signUpWithPassword,
   updateCurrentProfile,
   updateCurrentPassword,
+  updateCurrentEmail,
 };
