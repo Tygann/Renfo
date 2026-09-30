@@ -1329,24 +1329,18 @@
                   class="festivalBadgeMedallion festivalBadgeMedallion--detail"
                   type="button"
                   aria-label="Rotate festival badge"
-                >
-                  <span class="festivalBadgeMedallionInner" aria-hidden="true">
-                    <span class="festivalBadgeBevel"></span>
-                    <span class="festivalBadgeEnamel"></span>
-                    <img
-                      id="badgeDetailLogo"
-                      class="festivalBadgeLogo"
-                      src="/assets/images/renfo-logo.png"
-                      alt=""
-                    />
-                  </span>
-                </button>
+                ></button>
                 <p id="badgeDetailFestivalName"></p>
                 <p id="badgeDetailYears"></p>
               </div>
 
               <section id="badgeDetailYearsCard" class="badgeDetailYears" hidden>
-                <div id="badgeDetailYearsValue" class="badgeDetailYearGrid"></div>
+                <div
+                  id="badgeDetailYearsValue"
+                  class="badgeDetailYearGrid"
+                  role="group"
+                  aria-label="Attendance years"
+                ></div>
               </section>
             </div>
           </section>

@@ -1401,15 +1401,15 @@ body.auth-open {
 
 .accountBadgesGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(96px, 104px));
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
   gap: 12px;
   margin-top: 12px;
 }
 
 .accountBadgeButton {
   box-sizing: border-box;
-  width: 104px;
-  height: 104px;
+  width: 100%;
+  min-height: 150px;
   min-width: 0;
   border: 0;
   border-radius: 24px;
@@ -1454,7 +1454,11 @@ body.auth-open {
   font-size: 12px;
   line-height: 1.2;
   font-weight: 650;
-  white-space: nowrap;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  min-height: 2.4em;
 }
 
 .accountBadgeYears {
@@ -1514,7 +1518,7 @@ body.auth-open {
   justify-content: center;
   flex: 0 0 auto;
   perspective: 720px;
-  touch-action: none;
+  touch-action: pan-y;
 }
 
 .festivalBadgeMedallion--mini {
@@ -1525,6 +1529,7 @@ body.auth-open {
   --badge-size: min(260px, 68vw);
   margin: 8px auto 0 auto;
   cursor: grab;
+  touch-action: none;
 }
 
 .festivalBadgeMedallion--detail:active {
@@ -1541,25 +1546,12 @@ body.auth-open {
   width: 100%;
   height: 100%;
   display: block;
-  transform-style: preserve-3d;
   transform: rotateX(var(--badge-rotate-x)) rotateY(var(--badge-rotate-y));
-  transition:
-    transform 170ms ease,
-    filter 160ms ease;
-  filter: drop-shadow(0 16px 18px rgba(0, 0, 0, 0.28));
-}
-
-.festivalBadgeMedallion--detail .festivalBadgeMedallionInner {
-  filter: drop-shadow(0 30px 34px rgba(0, 0, 0, 0.42))
-    drop-shadow(0 0 42px rgba(255, 255, 255, 0.035));
+  transition: transform 180ms ease;
 }
 
 .festivalBadgeBevel,
-.festivalBadgeEnamel,
-.festivalBadgeMedallionInner::before,
-.festivalBadgeMedallionInner::after,
-.festivalBadgeEnamel::before,
-.festivalBadgeEnamel::after {
+.festivalBadgeEnamel {
   position: absolute;
   inset: 0;
   mask: var(--badge-hex-mask) center / 100% 100% no-repeat;
@@ -1567,117 +1559,68 @@ body.auth-open {
 }
 
 .festivalBadgeBevel {
-  background:
-    conic-gradient(
-      from 24deg at 50% 50%,
-      #6e6f70 0deg,
-      #353638 48deg,
-      #1e2022 104deg,
-      #48494b 158deg,
-      #777879 216deg,
-      #2c2d30 276deg,
-      #17191c 320deg,
-      #646568 360deg
-    ),
-    radial-gradient(circle at 36% 18%, rgba(255, 255, 255, 0.24), transparent 34%);
-  box-shadow:
-    inset 0 1px 1px rgba(255, 255, 255, 0.2),
-    inset 0 -10px 18px rgba(0, 0, 0, 0.42),
-    inset 0 10px 14px rgba(255, 255, 255, 0.08);
+  background: linear-gradient(
+    145deg,
+    #ddd9d0 0%,
+    #92928f 24%,
+    #4c4e50 48%,
+    #292c30 72%,
+    #747573 100%
+  );
 }
 
 .festivalBadgeEnamel {
-  inset: 10%;
-  background:
-    linear-gradient(
-      150deg,
-      rgba(52, 54, 57, 0.98) 0%,
-      rgba(26, 27, 29, 0.98) 46%,
-      rgba(38, 40, 42, 0.98) 100%
-    ),
-    radial-gradient(circle at 34% 20%, rgba(255, 255, 255, 0.09), transparent 42%);
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.06),
-    inset 0 -14px 18px rgba(0, 0, 0, 0.28),
-    inset 0 10px 16px rgba(255, 255, 255, 0.05);
-  overflow: hidden;
-  transform: translateZ(10px);
-}
-
-.festivalBadgeEnamel::before,
-.festivalBadgeEnamel::after {
-  content: "";
-  pointer-events: none;
-}
-
-.festivalBadgeEnamel::before {
-  inset: 0;
-  background: linear-gradient(
-    118deg,
-    rgba(255, 255, 255, 0.16),
-    rgba(255, 255, 255, 0.04) 34%,
-    transparent 52%
-  );
-  opacity: 0.72;
-}
-
-.festivalBadgeEnamel::after {
-  inset: -12%;
-  background: repeating-linear-gradient(
-    104deg,
-    transparent 0 8px,
-    rgba(255, 255, 255, 0.024) 8px 9px
-  );
-  opacity: 0.5;
-}
-
-.festivalBadgeMedallionInner::before {
-  content: "";
-  inset: 3%;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.14), transparent 58%);
-  opacity: 0.72;
-  transform: translateZ(14px);
-  pointer-events: none;
-}
-
-.festivalBadgeMedallionInner::after {
-  content: "";
-  background:
-    linear-gradient(
-      125deg,
-      rgba(255, 255, 255, 0.18),
-      transparent 24% 62%,
-      rgba(255, 255, 255, 0.05)
-    ),
-    linear-gradient(to bottom, rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.26));
-  opacity: 0.68;
-  transform: translateZ(22px);
-  pointer-events: none;
+  inset: 6%;
+  background: linear-gradient(145deg, #353b3f, #202629 68%);
 }
 
 .festivalBadgeLogo {
   position: absolute;
-  z-index: 2;
   left: 50%;
   top: 50%;
-  width: 64%;
-  height: 64%;
-  border-radius: 0;
-  padding: 0;
+  width: 70%;
+  height: 70%;
+  padding: 3%;
   box-sizing: border-box;
+  border-radius: 50%;
   object-fit: contain;
-  background: transparent;
-  box-shadow: none;
-  filter: drop-shadow(0 9px 10px rgba(0, 0, 0, 0.42))
-    drop-shadow(0 0 1px rgba(255, 255, 255, 0.22));
-  transform: translate3d(-50%, -50%, 32px);
+  background: #e9e2d2;
+  filter: none;
+  transform: translate(-50%, -50%);
 }
 
-.festivalBadgeMedallion--detail .festivalBadgeLogo {
-  width: 62%;
-  height: 62%;
+.festivalBadgeMedallion--mini {
+  perspective: none;
 }
 
+.festivalBadgeMedallion--mini .festivalBadgeMedallionInner {
+  transform: none;
+}
+
+.festivalBadgeMedallion--detail .festivalBadgeMedallionInner::after {
+  content: "";
+  position: absolute;
+  bottom: 5%;
+  left: 42%;
+  width: 16%;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent, #d9ba65);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .festivalBadgeMedallionInner,
+  .accountBadgeButton {
+    transition: none;
+  }
+  .festivalBadgeMedallionInner {
+    transform: none;
+  }
+  .festivalBadgeMedallion--detail {
+    cursor: default;
+    touch-action: auto;
+  }
+}
 #badgeDetailHero {
   display: flex;
   flex-direction: column;
@@ -1688,7 +1631,7 @@ body.auth-open {
 #settingsBadgeDetailView .settingsPageBody {
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: safe center;
   padding-bottom: 44px;
 }
 
@@ -1706,7 +1649,9 @@ body.auth-open {
 }
 
 #badgeDetailYears {
-  display: none !important;
+  margin: 10px 0 0;
+  color: var(--subtext);
+  font-size: 14px;
 }
 
 #badgeDetailYearsCard {
@@ -1719,6 +1664,8 @@ body.auth-open {
 
 .badgeDetailYearGrid {
   width: min(100%, 360px);
+  box-sizing: border-box;
+  padding: 6px;
   margin: 0 auto;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
@@ -1726,54 +1673,39 @@ body.auth-open {
 }
 
 .badgeDetailYearChip {
-  min-height: 34px;
+  min-height: 44px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  color: color-mix(in srgb, var(--subtext) 76%, var(--text) 24%);
-  font-family: ui-rounded, "SF Pro Rounded", "Nunito Sans", system-ui, sans-serif;
-  font-size: 17px;
-  line-height: 1;
-  font-weight: 760;
+  border: 1px solid var(--row-sep);
+  border-radius: 14px;
+  background: var(--row-hover);
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 650;
+  cursor: pointer;
 }
 
-.badgeDetailLaurel {
-  position: relative;
-  width: 19px;
-  height: 28px;
-  flex: 0 0 auto;
-  opacity: 0.78;
-  background:
-    radial-gradient(ellipse at 74% 12%, currentColor 0 32%, transparent 34%),
-    radial-gradient(ellipse at 56% 28%, currentColor 0 32%, transparent 34%),
-    radial-gradient(ellipse at 43% 45%, currentColor 0 32%, transparent 34%),
-    radial-gradient(ellipse at 36% 62%, currentColor 0 32%, transparent 34%),
-    radial-gradient(ellipse at 39% 78%, currentColor 0 30%, transparent 32%);
-  background-size: 10px 8px;
-  background-repeat: no-repeat;
-  background-position:
-    5px 0,
-    3px 5px,
-    2px 11px,
-    3px 17px,
-    6px 23px;
+.badgeDetailYearChip[aria-pressed="true"] {
+  background: color-mix(in srgb, #d9ba65 16%, var(--row-hover));
+  border-color: color-mix(in srgb, #d9ba65 65%, var(--row-sep));
 }
 
-.badgeDetailLaurel::after {
-  content: "";
-  position: absolute;
-  inset: 3px 2px 2px 8px;
-  border-left: 1.5px solid currentColor;
-  border-radius: 50%;
-  transform: rotate(18deg);
-  opacity: 0.74;
+.badgeDetailYearChip:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 3px;
 }
 
-.badgeDetailLaurel--right {
-  transform: scaleX(-1);
+.badgeDetailCheckInDate {
+  grid-column: 1 / -1;
+  min-height: 2.8em;
+  margin: 4px 0 0;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--subtext);
 }
-
 #authAccountEditForm {
   display: flex;
   flex-direction: column;

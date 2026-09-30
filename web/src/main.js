@@ -141,6 +141,10 @@ import {
   sortFestivalBadges,
 } from "./features/badges.js";
 import {
+  createFestivalBadgeMedallion,
+  renderBadgeAttendance,
+} from "./features/badge-view.js";
+import {
   buildSubmissionAssetPublicUrl,
   validateSubmissionAssetFile,
 } from "./features/submission-assets.js";
@@ -659,7 +663,6 @@ const $badgeDetailBackBtn = document.getElementById("badgeDetailBackBtn");
 const $badgeDetailTitle = document.getElementById("badgeDetailTitle");
 const $badgeDetailHero = document.getElementById("badgeDetailHero");
 const $badgeDetailMedallion = document.getElementById("badgeDetailMedallion");
-const $badgeDetailLogo = document.getElementById("badgeDetailLogo");
 const $badgeDetailFestivalName = document.getElementById("badgeDetailFestivalName");
 const $badgeDetailYears = document.getElementById("badgeDetailYears");
 const $badgeDetailYearsCard = document.getElementById("badgeDetailYearsCard");
@@ -790,7 +793,6 @@ let accountEntryMode = "settings";
 let accountReturnFocusTarget = null;
 let newFestivalEntryMode = "account";
 let newFestivalReturnFocusTarget = null;
-const festivalBadgeLogoFallback = "/assets/images/renfo-logo.png";
 const DEV_FESTIVAL_BADGES_STORAGE_KEY = "renfo.devFestivalBadges.v1";
 const DETAIL_DISTANCE_RETRY_DELAY_MS = 2500;
 document.body.classList.toggle("standalone-app", isStandaloneApp());
@@ -2364,29 +2366,6 @@ function renderAccountBadgesLoading() {
   }
 }
 
-function createFestivalBadgeMedallion(badge, variant = "mini") {
-  const medallion = document.createElement("span");
-  medallion.className = `festivalBadgeMedallion festivalBadgeMedallion--${variant}`;
-  medallion.innerHTML = `
-    <span class="festivalBadgeMedallionInner" aria-hidden="true">
-      <span class="festivalBadgeBevel"></span>
-      <span class="festivalBadgeEnamel"></span>
-      <img class="festivalBadgeLogo" src="${festivalBadgeLogoFallback}" alt="" />
-    </span>
-  `;
-
-  const logo = medallion.querySelector(".festivalBadgeLogo");
-  if (logo instanceof HTMLImageElement) {
-    setImageWithFallback(
-      logo,
-      getFestivalBadgeLogoUrl(badge, loadedFestivalsById),
-      festivalBadgeLogoFallback,
-    );
-  }
-
-  return medallion;
-}
-
 function renderAccountBadges() {
   if (!$accountBadgesGrid) return;
   const sortedBadges = sortFestivalBadges(festivalBadges);
@@ -2413,11 +2392,19 @@ function renderAccountBadges() {
     button.className = "accountBadgeButton";
     button.dataset.festivalId = String(badge.festivalId ?? "");
     button.title = festivalName;
-    button.setAttribute("aria-label", `Open ${festivalName} badge`);
 
-    const medallion = createFestivalBadgeMedallion(badge, "mini");
-
-    button.append(medallion);
+    const medallion = createFestivalBadgeMedallion(badge, "mini", loadedFestivalsById);
+    const name = document.createElement("span");
+    name.className = "accountBadgeName";
+    name.textContent = festivalName
+      .replace(/\s+Renaissance Faire$/i, "")
+      .replace(/\s+(Festival|Faire)$/i, "");
+    const count = document.createElement("span");
+    count.className = "accountBadgeYears";
+    const years = badge.attendanceYears.length;
+    count.textContent = `${years} ${years === 1 ? "year" : "years"}`;
+    button.setAttribute("aria-label", `Open ${festivalName} badge, ${count.textContent}`);
+    button.append(medallion, name, count);
     button.addEventListener("click", () => {
       openBadgeDetailView(badge.festivalId);
     });
@@ -2730,8 +2717,9 @@ async function handleFestivalCheckIn() {
 }
 
 function setBadgeDetailRotation(rotateX = 0, rotateY = 0) {
-  const nextX = Math.max(-36, Math.min(36, rotateX));
-  const nextY = Math.max(-36, Math.min(36, rotateY));
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const nextX = reducedMotion ? 0 : Math.max(-12, Math.min(12, rotateX));
+  const nextY = reducedMotion ? 0 : Math.max(-12, Math.min(12, rotateY));
   badgeDetailRotation = { x: nextX, y: nextY };
   if (!$badgeDetailMedallion) return;
   $badgeDetailMedallion.style.setProperty("--badge-rotate-x", `${nextX}deg`);
@@ -2755,36 +2743,18 @@ function renderBadgeDetailView() {
 
   const festivalName = String(badge?.festival?.name ?? "Festival Badge").trim();
   const yearsText = formatFestivalBadgeYears(badge.attendanceYears);
-  const attendanceYears = Array.isArray(badge.attendanceYears)
-    ? badge.attendanceYears.filter((year) => Number.isInteger(Number(year)))
-    : [];
   $badgeDetailTitle.textContent = "Festival Badge";
   $badgeDetailFestivalName.textContent = festivalName;
-  $badgeDetailYears.textContent = "";
-  $badgeDetailYears.hidden = true;
-  $badgeDetailYearsValue.innerHTML = attendanceYears
-    .map(
-      (year) => `
-        <span class="badgeDetailYearChip">
-          <span class="badgeDetailLaurel badgeDetailLaurel--left" aria-hidden="true"></span>
-          <span>${escapeHtml(String(year))}</span>
-          <span class="badgeDetailLaurel badgeDetailLaurel--right" aria-hidden="true"></span>
-        </span>
-      `,
-    )
-    .join("");
+  renderBadgeAttendance($badgeDetailYearsValue, $badgeDetailYears, badge);
   $badgeDetailHero.hidden = false;
   $badgeDetailYearsCard.hidden = !yearsText;
   $badgeDetailMedallion?.setAttribute(
     "aria-label",
     `Rotate ${festivalName} festival badge`,
   );
-  if ($badgeDetailLogo) {
-    setImageWithFallback(
-      $badgeDetailLogo,
-      getFestivalBadgeLogoUrl(badge, loadedFestivalsById),
-      festivalBadgeLogoFallback,
-    );
+  if ($badgeDetailMedallion) {
+    const medallion = createFestivalBadgeMedallion(badge, "detail", loadedFestivalsById);
+    $badgeDetailMedallion.replaceChildren(...medallion.childNodes);
   }
   resetBadgeDetailRotation();
 }
@@ -3780,7 +3750,11 @@ $detailOptionsCheckInBtn?.addEventListener("click", () => {
   void handleFestivalCheckIn();
 });
 $badgeDetailMedallion?.addEventListener("pointerdown", (event) => {
-  if (!$badgeDetailMedallion) return;
+  if (
+    !$badgeDetailMedallion ||
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  )
+    return;
   badgeDetailDragState = {
     pointerId: event.pointerId,
     rect: $badgeDetailMedallion.getBoundingClientRect(),
@@ -3806,10 +3780,13 @@ $badgeDetailMedallion?.addEventListener("pointerup", (event) => {
   if (!$badgeDetailMedallion) return;
   $badgeDetailMedallion.releasePointerCapture?.(event.pointerId);
   badgeDetailDragState = null;
+  resetBadgeDetailRotation();
 });
 $badgeDetailMedallion?.addEventListener("pointercancel", () => {
   badgeDetailDragState = null;
+  resetBadgeDetailRotation();
 });
+$badgeDetailMedallion?.addEventListener("blur", resetBadgeDetailRotation);
 $badgeDetailMedallion?.addEventListener("keydown", (event) => {
   const step = event.shiftKey ? 10 : 5;
   if (event.key === "ArrowLeft") {

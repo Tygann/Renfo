@@ -1,0 +1,56 @@
+import { getFestivalBadgeLogoUrl } from "./badges.js";
+import { setImageWithFallback } from "../lib/festival-utils.js";
+
+export function createFestivalBadgeMedallion(
+  badge,
+  variant = "mini",
+  festivals = new Map(),
+) {
+  const medallion = document.createElement("span");
+  medallion.className = `festivalBadgeMedallion festivalBadgeMedallion--${variant}`;
+  medallion.innerHTML = `
+    <span class="festivalBadgeMedallionInner" aria-hidden="true">
+      <span class="festivalBadgeBevel"></span>
+      <span class="festivalBadgeEnamel"></span>
+      <img class="festivalBadgeLogo" alt="" decoding="async" />
+    </span>`;
+  const logo = medallion.querySelector("img");
+  setImageWithFallback(logo, getFestivalBadgeLogoUrl(badge, festivals));
+  return medallion;
+}
+
+export function renderBadgeAttendance(container, summary, badge) {
+  const years = badge.attendanceYears;
+  summary.textContent = `Attended in ${years.length} ${years.length === 1 ? "year" : "years"}`;
+  summary.hidden = false;
+  container.replaceChildren();
+  const date = document.createElement("p");
+  date.className = "badgeDetailCheckInDate";
+  date.setAttribute("aria-live", "polite");
+  const buttons = years.map((year) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "badgeDetailYearChip";
+    button.textContent = String(year);
+    button.setAttribute("aria-label", `View ${year} check-in date`);
+    button.setAttribute("aria-pressed", "false");
+    button.addEventListener("click", () => {
+      for (const item of buttons)
+        item.setAttribute("aria-pressed", String(item === button));
+      const checkIn = badge.checkIns?.find(
+        (item) => Number(item.attendanceYear) === Number(year),
+      );
+      const checkedInAt = new Date(checkIn?.checkedInAt ?? "");
+      date.textContent = Number.isNaN(checkedInAt.getTime())
+        ? `${year}: Check-in date unavailable.`
+        : `Checked in ${new Intl.DateTimeFormat(undefined, {
+            month: "long",
+            day: "numeric",
+            year: "numeric",
+          }).format(checkedInAt)}`;
+    });
+    return button;
+  });
+  container.append(...buttons, date);
+  buttons[0]?.click();
+}

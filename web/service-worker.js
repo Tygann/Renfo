@@ -1,4 +1,4 @@
-const APP_SHELL_CACHE_NAME = "renfo-app-shell-v26";
+const APP_SHELL_CACHE_NAME = "renfo-app-shell-v27";
 const FESTIVAL_FEED_CACHE_NAME = "renfo-festival-feed-v1";
 const EXTERNAL_ASSET_CACHE_NAME = "renfo-external-assets-v2";
 const ACTIVE_CACHE_NAMES = [
@@ -27,6 +27,7 @@ const APP_SHELL_URLS = [
   "/src/features/auth.js",
   "/src/features/badge-api.js",
   "/src/features/badges.js",
+  "/src/features/badge-view.js",
   "/src/features/bulk-review-ui.js",
   "/src/features/bulk-review.js",
   "/src/features/detail.js",

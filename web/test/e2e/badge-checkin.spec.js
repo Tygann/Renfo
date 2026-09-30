@@ -279,6 +279,7 @@ async function stubBadgeApp(page, options = {}) {
   const {
     devBadges = false,
     festivals = [festival],
+    initialBadges = [],
     location = { latitude: 30.2672, longitude: -97.7431, accuracy: 18 },
   } = options;
   let badgeAwarded = false;
@@ -414,26 +415,28 @@ async function stubBadgeApp(page, options = {}) {
       status: 200,
       contentType: "application/json",
       body: JSON.stringify(
-        badgeAwarded
-          ? [
-              {
-                festivalId: awardedFestival.id,
-                festival: awardedFestival,
-                attendanceYears: [2026],
-                earnedCount: 1,
-                firstEarnedAt: "2026-05-14T18:00:00.000Z",
-                lastEarnedAt: "2026-05-14T18:00:00.000Z",
-                checkIns: [
-                  {
-                    attendanceYear: 2026,
-                    checkedInAt: "2026-05-14T18:00:00.000Z",
-                    distanceMiles: 0,
-                    validationMethod: "date_location",
-                  },
-                ],
-              },
-            ]
-          : [],
+        initialBadges.length
+          ? initialBadges
+          : badgeAwarded
+            ? [
+                {
+                  festivalId: awardedFestival.id,
+                  festival: awardedFestival,
+                  attendanceYears: [2026],
+                  earnedCount: 1,
+                  firstEarnedAt: "2026-05-14T18:00:00.000Z",
+                  lastEarnedAt: "2026-05-14T18:00:00.000Z",
+                  checkIns: [
+                    {
+                      attendanceYear: 2026,
+                      checkedInAt: "2026-05-14T18:00:00.000Z",
+                      distanceMiles: 0,
+                      validationMethod: "date_location",
+                    },
+                  ],
+                },
+              ]
+            : [],
       ),
     });
   });
@@ -493,19 +496,99 @@ test("checks into a festival and opens the earned badge detail", async ({ page }
 
   const badgeButton = page.locator('.accountBadgeButton[data-festival-id="1"]');
   await expect(badgeButton).toBeVisible();
-  await expect(badgeButton).not.toContainText("Mock Festival One");
+  await expect(badgeButton).toContainText("Mock Festival One");
+  await expect(badgeButton).toContainText("1 year");
   await expect(badgeButton).not.toContainText("2026");
   await badgeButton.click();
 
   await expect(page.locator("#settingsBadgeDetailView")).toBeVisible();
   await expect(page.locator("#badgeDetailFestivalName")).toHaveText("Mock Festival One");
-  await expect(page.locator("#badgeDetailYears")).toBeHidden();
-  await expect(page.locator("#badgeDetailYearsValue")).toHaveText("2026");
+  await expect(page.locator("#badgeDetailYears")).toHaveText("Attended in 1 year");
+  await expect(
+    page.getByRole("button", { name: "View 2026 check-in date" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".badgeDetailCheckInDate")).toContainText("May 14, 2026");
 
   const medallion = page.locator("#badgeDetailMedallion");
   await medallion.press("ArrowRight");
   await expect(medallion).toHaveCSS("--badge-rotate-y", "5deg");
+  await medallion.press("Home");
+  await expect(medallion).toHaveCSS("--badge-rotate-y", "0deg");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await medallion.press("ArrowRight");
+  await expect(medallion).toHaveCSS("--badge-rotate-y", "0deg");
 });
+
+for (const width of [320, 390, 1280]) {
+  test(`historical badges expose attendance dates and fit the account at ${width}px`, async ({
+    page,
+  }, info) => {
+    await page.setViewportSize({ width, height: width === 320 ? 640 : 900 });
+    const initialBadges = [
+      {
+        id: 1,
+        name: "Texas Renaissance Festival",
+        years: [2025, 2024, 2023, 2022, 2021, 2020],
+      },
+      { id: 2, name: "Sherwood Forest Faire", years: [2026, 2025, 2024, 2023, 2022] },
+      { id: 6, name: "New Braunfels Renaissance Faire", years: [2024] },
+    ].map(({ id, name, years }) => ({
+      festivalId: id,
+      festival: { id, name, logoKey: `badge-fixture-${id}.svg` },
+      attendanceYears: years,
+      checkIns: years.map((year) => ({
+        attendanceYear: year,
+        checkedInAt: `${year}-03-10T18:00:00Z`,
+      })),
+    }));
+    await stubBadgeApp(page, {
+      initialBadges,
+      festivals: initialBadges.map((badge) => ({ ...festival, ...badge.festival })),
+    });
+    await page.route("**/badge-fixture-*.svg", (route) =>
+      route.fulfill({
+        contentType: "image/svg+xml",
+        body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500"><path fill="#d9ba65" d="M250 70 390 160 350 360 250 420 150 360 110 160Z"/><text x="250" y="270" text-anchor="middle" font-size="64" fill="#111">Renfo</text></svg>',
+      }),
+    );
+    await page.goto("/");
+    await page.locator("#accountOpenBtn").click();
+    await page.locator("#settingsProfileBtn").click();
+    await expect(page.locator(".accountBadgeButton")).toHaveCount(3);
+    const sherwood = page.getByRole("button", {
+      name: "Open Sherwood Forest Faire badge, 5 years",
+    });
+    await expect(sherwood).toContainText("Sherwood Forest");
+    const grid = page.locator("#accountBadgesGrid");
+    expect(
+      await grid.evaluate((element) => element.scrollWidth <= element.clientWidth),
+    ).toBe(true);
+    await page
+      .locator("#settingsAccountView")
+      .screenshot({ path: info.outputPath(`badge-collection-${width}.png`) });
+    await sherwood.click();
+    await expect(page.locator("#badgeDetailYears")).toHaveText("Attended in 5 years");
+    const year = page.getByRole("button", { name: "View 2022 check-in date" });
+    await year.focus();
+    await year.press("Enter");
+    await expect(year).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator(".badgeDetailCheckInDate")).toHaveText(
+      "Checked in March 10, 2022",
+    );
+    await expect(
+      page.getByRole("button", { name: "View 2026 check-in date" }),
+    ).toHaveAttribute("aria-pressed", "false");
+    await expect(page.locator("#badgeDetailMedallion .festivalBadgeLogo")).toHaveCSS(
+      "filter",
+      "none",
+    );
+    await page
+      .locator("#settingsBadgeDetailView")
+      .screenshot({ path: info.outputPath(`badge-detail-${width}.png`) });
+    await page.locator("#badgeDetailBackBtn").click();
+    await expect(sherwood).toBeVisible();
+  });
+}
 
 test("previews a dev-only festival badge on localhost", async ({ page }) => {
   const badgeApp = await stubBadgeApp(page, { devBadges: true });
@@ -534,7 +617,7 @@ test("previews a dev-only festival badge on localhost", async ({ page }) => {
 
   const badgeButton = page.locator('.accountBadgeButton[data-festival-id="1"]');
   await expect(badgeButton).toBeVisible();
-  await expect(badgeButton).not.toContainText("Mock Festival One");
+  await expect(badgeButton).toContainText("Mock Festival One");
   await expect(badgeButton).not.toContainText("2026");
 });
 
