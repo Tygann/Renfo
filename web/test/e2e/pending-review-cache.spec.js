@@ -18,6 +18,7 @@ test("a delayed pending-count response cannot repopulate Settings after sign-out
     export const signOut = async () => { session = null; };
     export const signUpWithPassword = async () => {};
     export const updateCurrentProfile = async () => {};
+    export const updateCurrentPassword = async () => {};
   `,
     }),
   );

@@ -175,6 +175,16 @@ async function updateCurrentProfile(updates) {
   return profileRequest("PATCH", { username: updates?.username });
 }
 
+async function updateCurrentPassword(password, expectedUserId) {
+  const client = getAuthClient();
+  const session = await getCurrentSession();
+  if (!client || !session?.user || session.user.id !== expectedUserId) {
+    throw new Error("Sign in again before setting your password.");
+  }
+  const { error } = await client.auth.updateUser({ password });
+  if (error) throw error;
+}
+
 export {
   ensureProfile,
   getAuthClient,
@@ -186,4 +196,5 @@ export {
   signOut,
   signUpWithPassword,
   updateCurrentProfile,
+  updateCurrentPassword,
 };

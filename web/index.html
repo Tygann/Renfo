@@ -1241,6 +1241,41 @@
                 </form>
 
                 <div id="authAccountActions" class="accountActionGroup">
+                  <details id="accountPasswordDetails" class="panelSurface">
+                    <summary>Set or Change Password</summary>
+                    <form id="accountPasswordForm">
+                      <div class="authField">
+                        <label for="accountNewPassword">New password</label>
+                        <input
+                          id="accountNewPassword"
+                          type="password"
+                          autocomplete="new-password"
+                          minlength="8"
+                          required
+                        />
+                      </div>
+                      <div class="authField">
+                        <label for="accountConfirmPassword">Confirm password</label>
+                        <input
+                          id="accountConfirmPassword"
+                          type="password"
+                          autocomplete="new-password"
+                          minlength="8"
+                          required
+                        />
+                      </div>
+                      <button type="submit" class="detailEditPrimaryBtn">
+                        Save Password
+                      </button>
+                      <p
+                        id="accountPasswordStatus"
+                        role="status"
+                        aria-live="polite"
+                        aria-atomic="true"
+                        hidden
+                      ></p>
+                    </form>
+                  </details>
                   <button id="authSignOutBtn" type="button">Sign Out</button>
                 </div>
               </div>

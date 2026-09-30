@@ -1,6 +1,7 @@
 import { createPendingReviewCache } from "./features/pending-review-cache.js";
 import { createSettingsNavigation } from "./features/settings-navigation.js";
 import { createAccountForm } from "./features/account-form.js";
+import { createAccountPasswordForm } from "./features/account-password.js";
 import { createSubmissionQueueView } from "./features/submission-queue-view.js";
 import {
   getSubmissionCardSections,
@@ -72,6 +73,7 @@ import {
   signOut,
   signUpWithPassword,
   updateCurrentProfile,
+  updateCurrentPassword,
 } from "./lib/auth.js";
 import { getWeatherForecast } from "./lib/weather.js";
 import {
@@ -2943,6 +2945,9 @@ function setAuthBusy(nextBusy) {
     $settingsNewFestivalOpenBtn,
     $settingsReviewOpenBtn,
     $authSignOutBtn,
+    ...document.querySelectorAll(
+      "#accountPasswordForm input, #accountPasswordForm button",
+    ),
   ]) {
     if (!el) continue;
     el.disabled = disabled;
@@ -2956,6 +2961,17 @@ const accountForm = createAccountForm({
   password: $authPassword,
   submit: $authSubmitBtn,
   helper: $authHelperText,
+});
+const accountPasswordForm = createAccountPasswordForm({
+  details: document.getElementById("accountPasswordDetails"),
+  form: document.getElementById("accountPasswordForm"),
+  password: document.getElementById("accountNewPassword"),
+  confirmation: document.getElementById("accountConfirmPassword"),
+  status: document.getElementById("accountPasswordStatus"),
+  getUserId: () => authSession?.user?.id ?? null,
+  updatePassword: updateCurrentPassword,
+  isBusy: () => authBusy,
+  setBusy: setAuthBusy,
 });
 function setAuthMode(nextMode) {
   accountForm.setMode(nextMode);
@@ -2982,6 +2998,7 @@ function syncAccountButtonState() {
 }
 
 function syncAuthUi() {
+  accountPasswordForm.syncUser(authSession?.user?.id ?? null);
   const configured = isAuthConfigured();
   const signedIn = Boolean(authSession?.user);
   const reviewer = isReviewerRole(authProfile?.role);
@@ -3186,6 +3203,7 @@ function openAuthModal(options = {}) {
 function closeAuthModal(options = {}) {
   const { restoreFocus = true } = options;
   if (!$authModal || $authModal.hidden) return;
+  accountPasswordForm.reset();
   authAccountEditMode = false;
   if (!authSession?.user) {
     pendingPostAuthRoute = "";

@@ -17,6 +17,7 @@ test("submission views share counted status tabs, search menus, and review sorti
     export const signOut = async () => {};
     export const signUpWithPassword = async () => {};
     export const updateCurrentProfile = async () => {};
+    export const updateCurrentPassword = async () => {};
   `,
     }),
   );

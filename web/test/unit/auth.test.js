@@ -35,6 +35,30 @@ it("reads profiles through the API without accessing Supabase tables", async () 
   );
 });
 
+it("refuses a password update after the signed-in account changes", async () => {
+  const updateUser = vi.fn();
+  globalThis.window.supabase.createClient = () => ({
+    auth: { getSession: async () => ({ data: { session } }), updateUser },
+  });
+  await expect(
+    auth.updateCurrentPassword("private-password", "another-owner"),
+  ).rejects.toThrow("Sign in again");
+  expect(updateUser).not.toHaveBeenCalled();
+});
+
+it("passes password updates to Supabase and surfaces its security errors", async () => {
+  const updateUser = vi
+    .fn()
+    .mockResolvedValue({ error: new Error("Reauthentication required") });
+  globalThis.window.supabase.createClient = () => ({
+    auth: { getSession: async () => ({ data: { session } }), updateUser },
+  });
+  await expect(auth.updateCurrentPassword("private-password", "owner")).rejects.toThrow(
+    "Reauthentication required",
+  );
+  expect(updateUser).toHaveBeenCalledWith({ password: "private-password" });
+});
+
 it("shares concurrent initialization and retries after a failed request", async () => {
   let reject;
   const fetch = vi
