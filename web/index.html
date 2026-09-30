@@ -1739,7 +1739,7 @@
                   <span class="optionsIcon" aria-hidden="true"
                     ><i data-lucide="list-filter"></i></span
                   ><span class="optionsText"
-                    ><p class="optionsTitle">Filter</p>
+                    ><p class="optionsTitle">Submitted By</p>
                     <p id="reviewSourceSummary" class="optionsValue">All</p></span
                   ><span class="optionsChevron" aria-hidden="true"
                     ><i data-lucide="chevron-right"></i
@@ -1809,6 +1809,14 @@
                   All
                 </button>
               </div>
+              <button
+                id="reviewActiveSubmitter"
+                type="button"
+                class="reviewModeBtn reviewSubmitterChip"
+                hidden
+              >
+                <span class="reviewSubmitterName"></span><span aria-hidden="true">×</span>
+              </button>
               <div id="reviewBulkActions" class="reviewBulkActions">
                 <label class="reviewSourceState"
                   ><select id="reviewSourceFilter" aria-label="Submission source">

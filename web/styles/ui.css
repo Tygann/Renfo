@@ -2783,6 +2783,27 @@ body.list-collapsed #detailPanel {
 .reviewPinnedControls {
   min-width: 0;
 }
+.reviewSubmitterChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+  margin-top: 10px;
+  color: var(--text);
+}
+.reviewSubmitterChip[hidden] {
+  display: none;
+}
+.reviewSubmitterName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.reviewSubmitterChip > span:last-child {
+  flex-shrink: 0;
+  font-size: 20px;
+  opacity: 0.7;
+}
 .reviewPinnedControls .reviewBulkActions {
   margin: 10px 0 0;
 }

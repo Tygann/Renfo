@@ -7,9 +7,18 @@ export function createReviewMenu({
   summary,
   select,
   refresh,
+  activeSubmitter,
 }) {
   function sync() {
     summary.textContent = source.selectedOptions[0].textContent;
+    activeSubmitter.hidden = source.value === "all";
+    activeSubmitter.disabled = source.disabled;
+    activeSubmitter.querySelector(".reviewSubmitterName").textContent =
+      summary.textContent;
+    activeSubmitter.setAttribute(
+      "aria-label",
+      `Clear submitted by filter: ${summary.textContent}`,
+    );
     filterRow.disabled = source.disabled;
     choices.replaceChildren(
       ...[...source.options].map((item) => {
@@ -62,6 +71,12 @@ export function createReviewMenu({
     close(true);
   });
   source.addEventListener("change", sync);
+  activeSubmitter.addEventListener("click", () => {
+    if (source.disabled) return;
+    source.value = "all";
+    source.dispatchEvent(new Event("change", { bubbles: true }));
+    button.focus();
+  });
   select.addEventListener("click", () => close());
   refresh.addEventListener("click", () => close(true));
   document.addEventListener(

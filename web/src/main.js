@@ -1642,6 +1642,7 @@ const bulkReview = createBulkReviewController({
 });
 
 const reviewMenu = createReviewMenu({
+  activeSubmitter: document.getElementById("reviewActiveSubmitter"),
   button: document.getElementById("reviewMenuBtn"),
   menu: document.getElementById("reviewOptionsMenu"),
   source: document.getElementById("reviewSourceFilter"),

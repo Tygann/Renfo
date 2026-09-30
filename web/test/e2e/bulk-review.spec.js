@@ -49,6 +49,32 @@ test("review menu dismisses outside clicks even when the panel stops bubbling", 
   await expect(trigger).toBeFocused();
 });
 
+test("active submitter stays visible across status tabs and clears back to All", async ({
+  page,
+}) => {
+  await setup(page);
+  const chip = page.locator("#reviewActiveSubmitter");
+  await expect(chip).toBeHidden();
+  await page.getByRole("button", { name: "Review options", exact: true }).click();
+  await expect(page.locator("#reviewSourceMenuRow")).toContainText("Submitted By");
+  await page.locator("#reviewSourceMenuRow").click();
+  await page.locator(`#reviewSourceChoices [data-source="${bot}"]`).click();
+  await expect(chip).toBeVisible();
+  await expect(chip).toHaveAccessibleName("Clear submitted by filter: Renfo Bot");
+  await expect(page.locator(".reviewCard:visible")).toHaveCount(6);
+  await page.getByRole("tab", { name: "Reviewed (0)", exact: true }).click();
+  await expect(chip).toBeVisible();
+  await page.getByRole("tab", { name: "Pending (6)", exact: true }).click();
+  await enterSelection(page);
+  await page.getByLabel("Select all from Renfo Bot", { exact: true }).check();
+  await chip.click();
+  await expect(chip).toBeHidden();
+  await expect(page.locator("#reviewSourceFilter")).toHaveValue("all");
+  await expect(page.locator(".reviewCard:visible")).toHaveCount(7);
+  await expect(page.locator("#reviewApproveSelected")).toHaveText("Approve selected (0)");
+  await expect(page.locator("#reviewMenuBtn")).toBeFocused();
+});
+
 test("a bot-only queue offers All and Renfo Bot without empty categories", async ({
   page,
 }) => {
