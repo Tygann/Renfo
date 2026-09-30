@@ -1,6 +1,6 @@
-const APP_SHELL_CACHE_NAME = "renfo-app-shell-v20";
+const APP_SHELL_CACHE_NAME = "renfo-app-shell-v21";
 const FESTIVAL_FEED_CACHE_NAME = "renfo-festival-feed-v1";
-const EXTERNAL_ASSET_CACHE_NAME = "renfo-external-assets-v1";
+const EXTERNAL_ASSET_CACHE_NAME = "renfo-external-assets-v2";
 const ACTIVE_CACHE_NAMES = [
   APP_SHELL_CACHE_NAME,
   FESTIVAL_FEED_CACHE_NAME,
@@ -81,9 +81,9 @@ const APP_SHELL_URLS = [
 ];
 
 const EXTERNAL_SCRIPT_URLS = [
-  "https://cdn.apple-mapkit.com/mk/5.x.x/mapkit.core.js",
-  "https://unpkg.com/lucide@latest/dist/umd/lucide.min.js",
-  "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2",
+  "https://cdn.apple-mapkit.com/mk/5.81.65/mapkit.core.js",
+  "https://unpkg.com/lucide@1.49.0/dist/umd/lucide.min.js",
+  "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2",
 ];
 
 function normalizeFestivalFeedDataState(value) {

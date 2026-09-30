@@ -353,7 +353,7 @@ async function stubBadgeApp(page, options = {}) {
   });
 
   await page.route(
-    "https://unpkg.com/lucide@latest/dist/umd/lucide.min.js",
+    "https://unpkg.com/lucide@1.49.0/dist/umd/lucide.min.js",
     async (route) => {
       await route.fulfill({
         status: 200,
@@ -364,7 +364,7 @@ async function stubBadgeApp(page, options = {}) {
   );
 
   await page.route(
-    "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2",
+    "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2",
     async (route) => {
       await route.fulfill({
         status: 200,

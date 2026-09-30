@@ -1,9 +1,19 @@
-async function parseJsonResponse(response) {
+async function parseJsonResponse(response, { strict = false, allowEmpty = false } = {}) {
   const responseText = await response.text();
+  if (strict && !responseText.trim()) {
+    if (allowEmpty || response.status === 204 || response.status === 205)
+      return { parsed: null, responseText };
+    throw new Error("The server returned an empty response. Please try again.");
+  }
   let parsed = null;
   try {
     parsed = responseText ? JSON.parse(responseText) : null;
-  } catch (_) {}
+  } catch (cause) {
+    if (strict)
+      throw new Error("The server returned an invalid response. Please try again.", {
+        cause,
+      });
+  }
 
   return { parsed, responseText };
 }
@@ -19,6 +29,7 @@ async function requestAuthenticated(options) {
     responseType = "json",
     headers: extraHeaders = {},
     signal,
+    allowEmpty = false,
   } = options;
 
   const accessToken = await getAccessToken();
@@ -55,7 +66,7 @@ async function requestAuthenticated(options) {
     return response.blob();
   }
 
-  const { parsed } = await parseJsonResponse(response);
+  const { parsed } = await parseJsonResponse(response, { strict: true, allowEmpty });
   return parsed;
 }
 
