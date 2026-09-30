@@ -1246,6 +1246,7 @@ function populateAuthAccountEditForm() {
 
 function setAuthAccountEditMode(nextMode, options = {}) {
   const { focus = true } = options;
+  setAuthStatus("", "default");
   authAccountEditMode =
     Boolean(nextMode) && Boolean(authSession?.user) && isAuthConfigured();
 
@@ -3151,9 +3152,6 @@ function syncAuthUi() {
     }
     $authAccountEditForm.hidden = !authAccountEditMode;
     $authAccountActions.hidden = authAccountEditMode;
-    if (!$authStatus.classList.contains("is-error")) {
-      setAuthStatus("", "default");
-    }
     syncDetailEditUi();
     syncDetailCheckInUi();
     syncMapCheckInUi();

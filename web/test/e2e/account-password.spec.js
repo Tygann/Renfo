@@ -14,7 +14,9 @@ test("email changes retry safely and retain the current email until confirmation
       export const isAuthConfigured = () => true;
       export const getCurrentSession = async () => session;
       export const getCurrentProfile = async () => ({ username: "Tester", role: "user" });
-      export const onAuthStateChange = () => {};
+      export const onAuthStateChange = (callback) => {
+        window.addEventListener("test-auth-update", () => callback(session));
+      };
       export const signInWithPassword = async () => {};
       export const signOut = async () => {};
       export const signUpWithPassword = async () => {};
@@ -39,6 +41,13 @@ test("email changes retry safely and retain the current email until confirmation
   await save.click();
   await expect(page.locator("#authStatus")).toContainText("Email change requested.");
   await expect(page.locator("#authUserEmail")).toHaveText("owner@example.com");
+  await page.evaluate(() => {
+    globalThis.dispatchEvent(new Event("test-auth-update"));
+    return new Promise((resolve) =>
+      globalThis.requestAnimationFrame(() => globalThis.requestAnimationFrame(resolve)),
+    );
+  });
+  await expect(page.locator("#authStatus")).toContainText("Email change requested.");
 });
 
 for (const viewport of [
