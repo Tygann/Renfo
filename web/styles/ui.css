@@ -2851,9 +2851,8 @@ body.list-collapsed #detailPanel {
 .reviewSearchField input::-webkit-search-cancel-button {
   -webkit-appearance: none;
 }
-.reviewSearchTools p {
-  grid-column: 1 / -1;
-  margin: 0;
+#reviewSearchCount {
+  margin: 8px 0 0;
 }
 .reviewPinnedControls::after {
   content: "";

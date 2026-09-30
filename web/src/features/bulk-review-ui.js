@@ -36,6 +36,7 @@ export function createBulkReviewController({
   panel
     .querySelector(".reviewPinnedControls")
     .insertBefore(searchTools, panel.querySelector("#reviewActiveSubmitter"));
+  panel.querySelector("#reviewActiveSubmitter").after(searchCount);
   const scrollBody = $reviewList.closest(".settingsPageBody");
   let previousSource = $reviewSourceFilter.value;
   function matchesVisible(submission, card) {
@@ -133,6 +134,7 @@ export function createBulkReviewController({
       matchesVisible(submission, card),
     ).length;
     searchCount.textContent = `${matching} matching submission${matching === 1 ? "" : "s"}`;
+    searchCount.hidden = searchTools.hidden || !searchInput.value.trim();
     $reviewCancelSelection.disabled = isBusy();
     $reviewApproveSelected.disabled =
       Boolean(approvalProgress) || isBusy() || count === 0;

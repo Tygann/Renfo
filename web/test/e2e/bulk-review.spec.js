@@ -88,11 +88,19 @@ test("on-demand search combines with source and Select all targets matches", asy
   await page.getByRole("button", { name: "Search Festivals", exact: true }).click();
   const search = page.getByRole("searchbox", { name: "Search festival names" });
   await expect(search).toBeFocused();
+  await expect(page.locator("#reviewSearchCount")).toBeHidden();
   await search.fill("festival 2");
   await expect(page.locator(".reviewCard:visible")).toHaveCount(1);
   await expect(page.locator("#reviewSearchCount")).toHaveText("1 matching submission");
+  await expect(page.locator("#reviewSearchCount")).toBeVisible();
+  expect(
+    await page
+      .locator("#reviewSearchCount")
+      .evaluate((count) => count.previousElementSibling.id),
+  ).toBe("reviewActiveSubmitter");
   await page.getByRole("button", { name: "Clear festival search", exact: true }).click();
   await expect(search).toHaveValue("");
+  await expect(page.locator("#reviewSearchCount")).toBeHidden();
   await expect(search).toBeFocused();
   await expect(page.locator("#reviewSearchTools")).toBeVisible();
   await expect(page.locator(".reviewCard:visible")).toHaveCount(6);
