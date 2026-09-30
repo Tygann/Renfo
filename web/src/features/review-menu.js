@@ -1,3 +1,4 @@
+import { createSubmissionsMenu } from "./submissions-menu.js";
 export function createReviewMenu({
   button,
   menu,
@@ -37,26 +38,23 @@ export function createReviewMenu({
       option.disabled = source.disabled;
     }
   }
-  function close(focus = false) {
-    menu.hidden = true;
+  function resetChoices() {
+    const sortChoices = menu.querySelector("#reviewSortChoices");
+    const sortRow = menu.querySelector("#reviewSortMenuRow");
+    if (sortChoices) sortChoices.hidden = true;
+    if (sortRow) {
+      sortRow.classList.remove("is-open");
+      sortRow.setAttribute("aria-expanded", "false");
+    }
     choices.hidden = true;
     filterRow.classList.remove("is-open");
     filterRow.setAttribute("aria-expanded", "false");
-    button.setAttribute("aria-expanded", "false");
-    button.classList.remove("is-menu-open");
-    if (focus) button.focus();
   }
-  button.addEventListener("click", (event) => {
-    event.stopPropagation();
-    if (!menu.hidden) {
-      close();
-      return;
-    }
-    sync();
-    menu.hidden = false;
-    button.setAttribute("aria-expanded", "true");
-    button.classList.add("is-menu-open");
+  const sharedMenu = createSubmissionsMenu(button, menu, {
+    onOpen: sync,
+    onClose: resetChoices,
   });
+  const close = sharedMenu.close;
   menu.addEventListener("click", (event) => event.stopPropagation());
   filterRow.addEventListener("click", () => {
     choices.hidden = !choices.hidden;
@@ -79,18 +77,5 @@ export function createReviewMenu({
   });
   select.addEventListener("click", () => close());
   refresh.addEventListener("click", () => close(true));
-  document.addEventListener(
-    "click",
-    (event) => {
-      if (!menu.contains(event.target) && !button.contains(event.target)) close();
-    },
-    { capture: true },
-  );
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !menu.hidden) {
-      event.preventDefault();
-      close(true);
-    }
-  });
   return { close, sync };
 }

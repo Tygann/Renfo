@@ -1,6 +1,9 @@
 import { reviewKey, findOverlappingReviews } from "./bulk-review.js";
 import { reviewSubmitters, submitterId } from "./review-submitters.js";
-import { getReviewCounts } from "./review.js";
+import {
+  submissionStatusCounts,
+  updateSubmissionStatusPicker,
+} from "./submission-status-picker.js";
 import { approveReviewBatch } from "./submission-api.js";
 import { initializeSearchBar } from "./search-bar.js";
 
@@ -89,11 +92,14 @@ export function createBulkReviewController({
     const counts =
       countSubmissions == null
         ? null
-        : getReviewCounts(countSubmissions.filter(matchesSource));
+        : submissionStatusCounts(countSubmissions.filter(matchesSource));
     for (const [filter, button] of Object.entries($reviewFilterButtons)) {
       if (!button) continue;
-      const label = filter.charAt(0).toUpperCase() + filter.slice(1);
-      button.textContent = counts ? `${label} (${counts[filter]})` : label;
+      updateSubmissionStatusPicker(
+        { [filter]: button },
+        button.getAttribute("aria-selected") === "true" ? filter : "",
+        counts,
+      );
     }
   }
 

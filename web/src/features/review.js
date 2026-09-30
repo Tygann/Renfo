@@ -87,7 +87,7 @@ function getSubmissionFilterLabel(filterValue) {
 }
 
 function normalizeReviewFilter(value) {
-  return value === "all" || value === "reviewed" ? value : "pending";
+  return ["all", "reviewed", "approved", "rejected"].includes(value) ? value : "pending";
 }
 
 function normalizeSubmissionCount(count) {
@@ -132,6 +132,8 @@ function formatReviewSummary(count, filterValue) {
 }
 
 function formatReviewEmptyState(filterValue) {
+  if (["approved", "rejected"].includes(filterValue))
+    return `No ${filterValue} submissions yet.`;
   if (normalizeReviewFilter(filterValue) === "reviewed")
     return "No reviewed submissions yet.";
   return normalizeReviewFilter(filterValue) === "all"

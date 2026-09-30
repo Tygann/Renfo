@@ -113,31 +113,37 @@
           aria-label="Review submission filter"
         >
           <button
-            id="reviewFilterPendingBtn"
-            type="button"
-            class="segmentedControlOption is-active"
-            role="tab"
-            aria-selected="true"
-          >
-            Pending
-          </button>
-          <button
-            id="reviewFilterReviewedBtn"
-            type="button"
-            class="segmentedControlOption"
-            role="tab"
-            aria-selected="false"
-          >
-            Reviewed
-          </button>
-          <button
             id="reviewFilterAllBtn"
             type="button"
             class="segmentedControlOption"
             role="tab"
             aria-selected="false"
           >
-            All
+            all</button
+          ><button
+            id="reviewFilterPendingBtn"
+            type="button"
+            class="segmentedControlOption is-active"
+            role="tab"
+            aria-selected="true"
+          >
+            pending</button
+          ><button
+            id="reviewFilterApprovedBtn"
+            type="button"
+            class="segmentedControlOption"
+            role="tab"
+            aria-selected="false"
+          >
+            approved</button
+          ><button
+            id="reviewFilterRejectedBtn"
+            type="button"
+            class="segmentedControlOption"
+            role="tab"
+            aria-selected="false"
+          >
+            rejected
           </button>
         </div>
         <button
@@ -217,7 +223,8 @@
       const controller = createBulkReviewController({
         $reviewFilterButtons: {
           pending: document.querySelector("#reviewFilterPendingBtn"),
-          reviewed: document.querySelector("#reviewFilterReviewedBtn"),
+          approved: document.querySelector("#reviewFilterApprovedBtn"),
+          rejected: document.querySelector("#reviewFilterRejectedBtn"),
           all: document.querySelector("#reviewFilterAllBtn"),
         },
         $reviewBulkActions: document.querySelector("#reviewBulkActions"),

@@ -180,9 +180,10 @@ export async function fetchUserFestivalCreateSubmissions(
   userId,
   status = "",
   limit = 50,
+  offset = 0,
 ) {
   const submissions = await fetchSupabaseJson(
-    buildSupabaseFestivalCreateSubmissionsByUserUrl(env, userId, status, limit),
+    buildSupabaseFestivalCreateSubmissionsByUserUrl(env, userId, status, limit, offset),
     {
       headers: buildSupabaseUserAuthHeaders(getSupabasePublicApiKey(env), accessToken),
     },

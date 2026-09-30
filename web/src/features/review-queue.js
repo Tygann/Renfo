@@ -6,7 +6,9 @@ export function filterReviewQueue(items, filter) {
     ? getReviewedSubmissions(items)
     : status === "pending"
       ? items.filter((item) => item.status === "pending")
-      : items;
+      : status === "approved" || status === "rejected"
+        ? items.filter((item) => item.status === status)
+        : items;
 }
 
 export function createReviewQueueCache() {

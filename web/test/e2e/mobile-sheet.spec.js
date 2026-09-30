@@ -1,6 +1,104 @@
 import { expect, test } from "@playwright/test";
 import trf from "./fixtures/trf-2026-schedule.json";
 
+test("submission views share counted status tabs, search menus, and review sorting", async ({
+  page,
+}, info) => {
+  await page.route("**/src/lib/auth.js", (route) =>
+    route.fulfill({
+      contentType: "text/javascript",
+      body: `
+    export const isAuthConfigured = () => true;
+    export const getCurrentSession = async () => ({ user: { id: "owner", email: "test@example.com" }, access_token: "token" });
+    export const getCurrentProfile = async () => ({ username: "Tester", role: "admin" });
+    export const onAuthStateChange = () => {};
+    export const signInWithPassword = async () => {};
+    export const signOut = async () => {};
+    export const signUpWithPassword = async () => {};
+    export const updateCurrentProfile = async () => {};
+  `,
+    }),
+  );
+  const rows = [
+    {
+      id: "a",
+      submissionType: "edit",
+      status: "pending",
+      festival: { name: "Texas Festival" },
+      proposedChanges: { tickets: "https://example.com" },
+      createdAt: "2026-01-01",
+    },
+    {
+      id: "b",
+      submissionType: "edit",
+      status: "approved",
+      festival: { name: "Florida Festival" },
+      proposedChanges: { tickets: "https://example.com" },
+      createdAt: "2026-02-01",
+    },
+    {
+      id: "c",
+      submissionType: "edit",
+      status: "rejected",
+      festival: { name: "Texas Festival" },
+      proposedChanges: { tickets: "https://example.com" },
+      createdAt: "2026-03-01",
+    },
+  ];
+  await page.route("**/api/festival-edits?*", (route) => route.fulfill({ json: rows }));
+  await page.route("**/api/festival-creates?*", (route) => route.fulfill({ json: [] }));
+  await page.route("**/api/admin/festival-edits?*", (route) =>
+    route.fulfill({ json: rows }),
+  );
+  await page.route("**/api/admin/festival-creates?*", (route) =>
+    route.fulfill({ json: [] }),
+  );
+  await page.route("**/api/v1/**schedule-submissions**", (route) =>
+    route.fulfill({ json: { items: [], nextOffset: null } }),
+  );
+  await gotoMobileApp(page);
+  await page.locator("#accountOpenBtn").click();
+  await page.locator("#settingsSubmissionsOpenBtn").click();
+  await expect(page.locator("#submissionsFilterAllBtn")).toHaveAccessibleName("All (3)");
+  await page.screenshot({
+    animations: "disabled",
+    path: info.outputPath("my-submissions-status-picker.png"),
+  });
+  await page.locator("#submissionsFilterRejectedBtn").click();
+  await expect(page.locator("#submissionsList .reviewCard")).toHaveCount(1);
+  await page.locator("#submissionsMenuBtn").click();
+  await page.locator("#submissionsSearchToggle").click();
+  await page.locator("#submissionsFestivalSearch").fill("Florida");
+  await expect(page.locator("#submissionsEmptyState")).toContainText(
+    "No festivals match",
+  );
+  await page.locator("#submissionsSearchCancel").click();
+  await page.locator("#settingsSubmissionsBackBtn").click();
+  await page.locator("#settingsReviewOpenBtn").click();
+  await expect(page.locator("#reviewFilterPendingBtn")).toHaveAccessibleName(
+    "Pending (1)",
+  );
+  await page.locator("#reviewFilterAllBtn").click();
+  await page.locator("#reviewMenuBtn").click();
+  await page.locator("#reviewSortMenuRow").click();
+  await page.locator('[data-sort="oldest"]').click();
+  await expect(page.locator("#reviewList .reviewCard").first()).toHaveAttribute(
+    "data-submission-id",
+    "a",
+  );
+  await page.screenshot({
+    animations: "disabled",
+    path: info.outputPath("review-status-picker.png"),
+  });
+  const tabBounds = await page.locator("#reviewFilterTabs").boundingBox();
+  const bodyBounds = await page
+    .locator("#settingsReviewView .settingsPageBody")
+    .boundingBox();
+  expect(tabBounds.y + tabBounds.height).toBeLessThanOrEqual(bodyBounds.y);
+  await page.locator("#reviewFilterRejectedBtn").click();
+  await expect(page.locator("#reviewList .reviewCard")).toHaveCount(1);
+});
+
 test("schedule editing belongs to the edit form rather than the detail menu", async ({
   page,
 }) => {

@@ -105,7 +105,9 @@ test("on-demand search combines with source and Select all targets matches", asy
   await expect(page.locator("#reviewSearchTools")).toBeVisible();
   await expect(page.locator(".reviewCard:visible")).toHaveCount(6);
   await search.fill("festival 2");
-  await expect(page.locator("#reviewFilterPendingBtn")).toHaveText("Pending (6)");
+  await expect(page.locator("#reviewFilterPendingBtn")).toHaveAccessibleName(
+    "Pending (6)",
+  );
   await enterSelection(page);
   await page.getByLabel("Select all from Renfo Bot", { exact: true }).check();
   await expect(page.locator("#reviewApproveSelected")).toHaveText("Approve selected (1)");
@@ -196,7 +198,7 @@ test("active submitter stays visible across status tabs and clears back to All",
   await expect(chip).toBeVisible();
   await expect(chip).toHaveAccessibleName("Clear submitted by filter: Renfo Bot");
   await expect(page.locator(".reviewCard:visible")).toHaveCount(6);
-  await page.getByRole("tab", { name: "Reviewed (0)", exact: true }).click();
+  await page.getByRole("tab", { name: "Approved (0)", exact: true }).click();
   await expect(chip).toBeVisible();
   await page.getByRole("tab", { name: "Pending (6)", exact: true }).click();
   await enterSelection(page);
@@ -229,13 +231,13 @@ test("filter labels count the active source across all statuses", async ({ page 
   ]);
   await expect(page.getByRole("tab", { name: "Pending (7)", exact: true })).toBeVisible();
   await expect(
-    page.getByRole("tab", { name: "Reviewed (2)", exact: true }),
+    page.getByRole("tab", { name: "Approved (1)", exact: true }),
   ).toBeVisible();
   await expect(page.getByRole("tab", { name: "All (9)", exact: true })).toBeVisible();
   await chooseSource(page, bot);
   await expect(page.getByRole("tab", { name: "Pending (6)", exact: true })).toBeVisible();
   await expect(
-    page.getByRole("tab", { name: "Reviewed (1)", exact: true }),
+    page.getByRole("tab", { name: "Approved (0)", exact: true }),
   ).toBeVisible();
   await expect(page.getByRole("tab", { name: "All (7)", exact: true })).toBeVisible();
 });

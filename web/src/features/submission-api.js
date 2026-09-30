@@ -68,14 +68,6 @@ async function requestAuthenticatedJson(options) {
   });
 }
 
-function buildStatusQuery(status = "") {
-  const query = new URLSearchParams({ limit: "50" });
-  if (status) {
-    query.set("status", status);
-  }
-  return query.toString();
-}
-
 async function fetchAllAdminSubmissions(getAccessToken, type, status) {
   const items = new Map();
   const limit = 100;
@@ -113,26 +105,27 @@ export function approveReviewBatch(getAccessToken, items) {
   });
 }
 
-async function fetchUserFestivalEdits(getAccessToken, status = "") {
-  const parsed = await requestAuthenticatedJson({
-    getAccessToken,
-    missingTokenMessage: "Sign in again before viewing your submissions.",
-    url: `/api/festival-edits?${buildStatusQuery(status)}`,
-    errorMessage: "Submission request failed with status",
-  });
-
-  return Array.isArray(parsed) ? parsed : [];
+async function fetchUserSubmissions(getAccessToken, type, status) {
+  const items = new Map();
+  for (let offset = 0; ; offset += 100) {
+    const query = new URLSearchParams({ limit: "100", offset: String(offset) });
+    if (status) query.set("status", status);
+    const page = await requestAuthenticatedJson({
+      getAccessToken,
+      missingTokenMessage: "Sign in again before viewing your submissions.",
+      url: "/api/festival-" + type + "?" + query,
+      errorMessage: "Submission request failed with status",
+    });
+    if (!Array.isArray(page)) throw new Error("Invalid submissions response.");
+    for (const item of page) items.set(item.id, item);
+    if (page.length < 100) return [...items.values()];
+  }
 }
-
+async function fetchUserFestivalEdits(getAccessToken, status = "") {
+  return fetchUserSubmissions(getAccessToken, "edits", status);
+}
 async function fetchUserFestivalCreates(getAccessToken, status = "") {
-  const parsed = await requestAuthenticatedJson({
-    getAccessToken,
-    missingTokenMessage: "Sign in again before viewing your submissions.",
-    url: `/api/festival-creates?${buildStatusQuery(status)}`,
-    errorMessage: "Submission request failed with status",
-  });
-
-  return Array.isArray(parsed) ? parsed : [];
+  return fetchUserSubmissions(getAccessToken, "creates", status);
 }
 
 function buildReviewRequestBody(reviewNotes = "") {

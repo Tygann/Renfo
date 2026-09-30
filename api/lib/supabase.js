@@ -204,6 +204,7 @@ function buildSupabaseFestivalCreateSubmissionsByUserUrl(
   userId,
   status,
   limit = 50,
+  offset = 0,
 ) {
   const url = buildSupabaseTableUrl(env, "festival_create_submissions");
   url.searchParams.set(
@@ -214,8 +215,9 @@ function buildSupabaseFestivalCreateSubmissionsByUserUrl(
   if (status) {
     url.searchParams.set("status", `eq.${status}`);
   }
-  url.searchParams.set("order", "created_at.desc");
+  url.searchParams.set("order", "created_at.desc,id.desc");
   url.searchParams.set("limit", String(limit));
+  url.searchParams.set("offset", String(offset));
   return url.toString();
 }
 

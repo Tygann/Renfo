@@ -7,6 +7,13 @@ arrays for compatibility with existing clients. Results use descending
 receives a short page, displaying the complete queue rather than limiting the
 screen to 50 submissions. Schedule review lists already support full pagination.
 
+The authenticated user edit/create list routes also accept `limit` and `offset`.
+User create results use descending `created_at,id` ordering and validate offsets
+as nonnegative safe integers. Responses remain arrays; the authenticated user
+continues to scope every query. My Submissions loads all pages for status counts
+and local festival-name search. Existing clients that omit offset still receive
+the first page.
+
 `POST /api/admin/submissions/approve-batch` requires an authenticated editor or
 admin. Send `{ "items": [{ "type": "edit", "id": "<uuid>", "reviewNotes": "..." }] }`.
 Types are `edit`, `create`, or `schedule`; IDs must be canonical lowercase UUIDs.
@@ -30,7 +37,7 @@ The web client freezes selected IDs and notes before confirmation, processes
 batches sequentially, and refreshes once after processing. It blocks selections
 with multiple proposals for the same festival or an unavailable/stale schedule
 comparison. Failed pending items retain their notes and are reselected. New
-arrivals are never added to an approval already in progress. The source menu filters Everyone, Renfo Bot, or Community without selecting items.
+arrivals are never added to an approval already in progress. The source menu filters All or an actual submitter without selecting items.
 Select mode reveals pending-item selectors and a pinned approval bar. Select all
 selects pending items matching the source filter, including items below the viewport.
 Changing source filters or canceling selection clears the selected IDs and preserves

@@ -279,7 +279,13 @@
               <span id="searchIcon" aria-hidden="true">
                 <i data-lucide="search"></i>
               </span>
-              <input id="search" type="search" placeholder="Search" autocomplete="off" />
+              <input
+                id="search"
+                aria-label="Search festivals"
+                type="search"
+                placeholder="Search"
+                autocomplete="off"
+              />
               <button
                 id="searchClearBtn"
                 type="button"
@@ -1359,20 +1365,30 @@
                 My Submissions
               </p>
               <button
-                id="submissionsRefreshBtn"
+                id="submissionsMenuBtn"
                 type="button"
                 class="settingsHeaderActionBtn toolbarButton toolbarButton--icon"
-                aria-label="Refresh submissions"
-                title="Refresh"
+                aria-label="Submission options"
+                aria-expanded="false"
               >
-                <span class="icon" aria-hidden="true">
-                  <i data-lucide="refresh-cw"></i>
-                </span>
+                <i data-lucide="ellipsis"></i>
               </button>
+              <div id="submissionsOptionsMenu" class="glassOutline" hidden>
+                <button id="submissionsRefreshBtn" type="button" class="optionsRow">
+                  <span class="optionsIcon"><i data-lucide="refresh-cw"></i></span
+                  ><span class="optionsText"
+                    ><p class="optionsTitle">Refresh</p></span
+                  ></button
+                ><button id="submissionsSearchToggle" type="button" class="optionsRow">
+                  <span class="optionsIcon"><i data-lucide="search"></i></span
+                  ><span class="optionsText"
+                    ><p class="optionsTitle">Search Festivals</p></span
+                  >
+                </button>
+              </div>
             </header>
 
-            <div class="settingsPageBody">
-              <p id="submissionsStatus" hidden></p>
+            <div class="reviewPinnedControls">
               <div
                 id="submissionsFilterTabs"
                 class="segmentedControl"
@@ -1416,6 +1432,28 @@
                   Rejected
                 </button>
               </div>
+              <div id="submissionsSearchTools" class="reviewSearchTools" hidden>
+                <div class="searchBar">
+                  <input
+                    id="submissionsFestivalSearch"
+                    type="search"
+                    aria-label="Search festival names"
+                    placeholder="Search festival names…"
+                  /><button
+                    id="submissionsSearchClear"
+                    type="button"
+                    aria-label="Clear festival search"
+                    hidden
+                  ></button>
+                </div>
+                <button id="submissionsSearchCancel" class="reviewModeBtn" type="button">
+                  Cancel
+                </button>
+              </div>
+              <p id="submissionsSearchCount" class="submissionCardMetaNote" hidden></p>
+            </div>
+            <div class="settingsPageBody">
+              <p id="submissionsStatus" hidden></p>
               <div id="submissionsEmptyState" hidden>No submissions yet.</div>
               <div id="submissionsList"></div>
             </div>
@@ -1778,6 +1816,29 @@
                     Community
                   </button>
                 </div>
+                <button
+                  id="reviewSortMenuRow"
+                  type="button"
+                  class="optionsRow"
+                  aria-expanded="false"
+                >
+                  <span class="optionsIcon"><i data-lucide="arrow-down-up"></i></span
+                  ><span class="optionsText"
+                    ><p class="optionsTitle">Sort By</p>
+                    <p id="reviewSortSummary" class="optionsValue">
+                      Newest submitted
+                    </p></span
+                  ><span class="optionsChevron"><i data-lucide="chevron-right"></i></span>
+                </button>
+                <div id="reviewSortChoices" class="optionsChoices" hidden>
+                  <button type="button" class="optionChoice" data-sort="newest">
+                    Newest submitted</button
+                  ><button type="button" class="optionChoice" data-sort="oldest">
+                    Oldest submitted</button
+                  ><button type="button" class="optionChoice" data-sort="reviewed">
+                    Recently reviewed
+                  </button>
+                </div>
               </div>
             </header>
 
@@ -1789,31 +1850,37 @@
                 aria-label="Review submission filter"
               >
                 <button
-                  id="reviewFilterPendingBtn"
-                  type="button"
-                  class="segmentedControlOption is-active"
-                  role="tab"
-                  aria-selected="true"
-                >
-                  Pending
-                </button>
-                <button
-                  id="reviewFilterReviewedBtn"
-                  type="button"
-                  class="segmentedControlOption"
-                  role="tab"
-                  aria-selected="false"
-                >
-                  Reviewed
-                </button>
-                <button
                   id="reviewFilterAllBtn"
                   type="button"
                   class="segmentedControlOption"
                   role="tab"
                   aria-selected="false"
                 >
-                  All
+                  all</button
+                ><button
+                  id="reviewFilterPendingBtn"
+                  type="button"
+                  class="segmentedControlOption is-active"
+                  role="tab"
+                  aria-selected="true"
+                >
+                  pending</button
+                ><button
+                  id="reviewFilterApprovedBtn"
+                  type="button"
+                  class="segmentedControlOption"
+                  role="tab"
+                  aria-selected="false"
+                >
+                  approved</button
+                ><button
+                  id="reviewFilterRejectedBtn"
+                  type="button"
+                  class="segmentedControlOption"
+                  role="tab"
+                  aria-selected="false"
+                >
+                  rejected
                 </button>
               </div>
               <button

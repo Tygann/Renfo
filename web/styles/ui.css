@@ -2787,19 +2787,44 @@ body.list-collapsed #detailPanel {
   }
 }
 
-#settingsReviewView {
+#settingsReviewView,
+#settingsSubmissionsView {
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto auto minmax(0, 1fr);
   row-gap: 0;
 }
-#settingsReviewView .settingsPageHeader {
+#settingsReviewView .settingsPageHeader,
+#settingsSubmissionsView .settingsPageHeader {
   margin-bottom: 14px;
 }
-#settingsReviewView .settingsPageBody {
+#settingsReviewView .settingsPageBody,
+#settingsSubmissionsView .settingsPageBody {
   padding-top: 12px;
 }
 #settingsReviewView #reviewList {
   margin-top: 0;
+}
+#settingsSubmissionsView #submissionsList {
+  margin-top: 0;
+}
+.submissionStatusOption {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 52px;
+  padding: 6px 4px;
+  font-size: 13px;
+}
+.submissionStatusCount {
+  font-size: 11px;
+  font-weight: 400;
+  opacity: 0.7;
+}
+#submissionsSearchCount {
+  margin: 8px 0 0;
 }
 .reviewPinnedControls {
   position: relative;
@@ -2911,7 +2936,8 @@ body.list-collapsed #detailPanel {
 .reviewSourceState {
   display: none !important;
 }
-#reviewOptionsMenu {
+#reviewOptionsMenu,
+#submissionsOptionsMenu {
   position: absolute;
   right: 0;
   top: 54px;

@@ -1,5 +1,11 @@
 import { fetchScheduleSubmissions } from "./features/schedule-api.js";
 import { createReviewQueueCache, filterReviewQueue } from "./features/review-queue.js";
+import {
+  submissionStatusCounts,
+  updateSubmissionStatusPicker,
+} from "./features/submission-status-picker.js";
+import { createSubmissionsMenu } from "./features/submissions-menu.js";
+import { sortReviewSubmissions } from "./features/review-sort.js";
 import { createReviewMenu } from "./features/review-menu.js";
 import { initializeSearchBar } from "./features/search-bar.js";
 import { enhanceReviewCardDisplay } from "./features/review-card-display.js";
@@ -86,7 +92,6 @@ import {
   formatReviewTimestamp,
   formatReviewEmptyState,
   formatSubmissionEmptyState,
-  formatSubmissionSummary,
   formatSubmissionStatusLabel,
   getOrderedReviewEntries,
   normalizeReviewFilter,
@@ -702,7 +707,8 @@ const $reviewStatus = document.getElementById("reviewStatus");
 const $reviewEmptyState = document.getElementById("reviewEmptyState");
 const $reviewList = document.getElementById("reviewList");
 const $reviewFilterPendingBtn = document.getElementById("reviewFilterPendingBtn");
-const $reviewFilterReviewedBtn = document.getElementById("reviewFilterReviewedBtn");
+const $reviewFilterApprovedBtn = document.getElementById("reviewFilterApprovedBtn");
+const $reviewFilterRejectedBtn = document.getElementById("reviewFilterRejectedBtn");
 const $reviewFilterAllBtn = document.getElementById("reviewFilterAllBtn");
 
 // Shared UI/runtime state.
@@ -757,6 +763,7 @@ let reviewPendingSubmissionsCache = [];
 let reviewPendingSubmissionsRequest = null;
 let reviewPendingCountSyncedAt = 0;
 let reviewFilter = "pending";
+let reviewSort = "newest";
 let settingsRoute = "settings";
 let pendingPostAuthRoute = "";
 let themePreference = "system";
@@ -1598,7 +1605,7 @@ function setSubmissionsBusy(nextBusy) {
     $submissionsFilterApprovedBtn,
     $submissionsFilterRejectedBtn,
   ]) {
-    button?.toggleAttribute("disabled", submissionsBusy);
+    button?.toggleAttribute("disabled", submissionsBusy && userSubmissions === null);
   }
 }
 
@@ -1610,20 +1617,73 @@ function syncSubmissionsFilterUi() {
     [$submissionsFilterRejectedBtn, "rejected"],
   ];
 
-  for (const [button, value] of filters) {
-    if (!button) continue;
-    const isActive = submissionsFilter === value;
-    button.classList.toggle("is-active", isActive);
-    button.setAttribute("aria-selected", isActive ? "true" : "false");
-  }
+  updateSubmissionStatusPicker(
+    Object.fromEntries(filters.map(([button, value]) => [value, button])),
+    submissionsFilter,
+    userSubmissions === null ? null : submissionStatusCounts(userSubmissions),
+  );
 }
 
+let userSubmissions = null;
+let userSubmissionsOwner;
+const mySearchTools = document.getElementById("submissionsSearchTools");
+const mySearch = document.getElementById("submissionsFestivalSearch");
+const mySearchClear = document.getElementById("submissionsSearchClear");
+const mySearchCount = document.getElementById("submissionsSearchCount");
+initializeSearchBar(mySearch.parentElement, mySearch, mySearchClear);
+const myMenu = createSubmissionsMenu(
+  document.getElementById("submissionsMenuBtn"),
+  document.getElementById("submissionsOptionsMenu"),
+);
+function renderUserQueue() {
+  if (userSubmissions === null) return;
+  syncSubmissionsFilterUi();
+  const query = mySearch.value.trim().toLocaleLowerCase();
+  const items = userSubmissions.filter(
+    (item) =>
+      (submissionsFilter === "all" || item.status === submissionsFilter) &&
+      (
+        item.festival?.name ||
+        item.proposedChanges?.name ||
+        loadedFestivalsById.get(String(item.festival_id))?.name ||
+        ""
+      )
+        .toLocaleLowerCase()
+        .includes(query),
+  );
+  const body = $submissionsList.closest(".settingsPageBody");
+  const scroll = body.scrollTop;
+  renderSubmissionsList(items);
+  body.scrollTop = scroll;
+  mySearchCount.hidden = mySearchTools.hidden || !query;
+  mySearchCount.textContent =
+    items.length + " matching submission" + (items.length === 1 ? "" : "s");
+  if (!items.length && query)
+    $submissionsEmptyState.textContent =
+      "No festivals match “" + mySearch.value.trim() + "”.";
+}
+document.getElementById("submissionsSearchToggle").addEventListener("click", () => {
+  myMenu.close();
+  mySearchTools.hidden = false;
+  mySearch.focus();
+});
+mySearch.addEventListener("input", () => {
+  renderUserQueue();
+  $submissionsList.closest(".settingsPageBody").scrollTop = 0;
+});
+document.getElementById("submissionsSearchCancel").addEventListener("click", () => {
+  mySearch.value = "";
+  mySearchTools.hidden = true;
+  mySearch.dispatchEvent(new Event("input", { bubbles: true }));
+  document.getElementById("submissionsMenuBtn").focus();
+});
 const reviewQueueCache = createReviewQueueCache();
 let reviewRefreshing = false;
 const bulkReview = createBulkReviewController({
   $reviewFilterButtons: {
     pending: $reviewFilterPendingBtn,
-    reviewed: $reviewFilterReviewedBtn,
+    approved: $reviewFilterApprovedBtn,
+    rejected: $reviewFilterRejectedBtn,
     all: $reviewFilterAllBtn,
   },
   $reviewBulkActions: document.getElementById("reviewBulkActions"),
@@ -1644,6 +1704,35 @@ const bulkReview = createBulkReviewController({
   loadReviewQueue,
 });
 
+const sortRow = document.getElementById("reviewSortMenuRow");
+const sortChoices = document.getElementById("reviewSortChoices");
+function syncReviewSort() {
+  document.getElementById("reviewSortSummary").textContent = sortChoices.querySelector(
+    '[data-sort="' + reviewSort + '"]',
+  ).textContent;
+  for (const option of sortChoices.querySelectorAll("[data-sort]")) {
+    option.classList.toggle("is-active", option.dataset.sort === reviewSort);
+    option.setAttribute("aria-pressed", String(option.dataset.sort === reviewSort));
+  }
+}
+sortRow.addEventListener("click", () => {
+  sortChoices.hidden = !sortChoices.hidden;
+  sortRow.classList.toggle("is-open", !sortChoices.hidden);
+  sortRow.setAttribute("aria-expanded", String(!sortChoices.hidden));
+});
+sortChoices.addEventListener("click", (event) => {
+  const choice = event.target.closest("[data-sort]");
+  if (!choice || (reviewBusy && !reviewRefreshing)) return;
+  reviewSort = choice.dataset.sort;
+  syncReviewSort();
+  reviewMenu.close(true);
+  const cached = reviewQueueCache.read(authSession?.user?.id);
+  if (cached) {
+    renderReviewList(filterReviewQueue(cached, reviewFilter));
+    $reviewList.closest(".settingsPageBody").scrollTop = 0;
+  }
+});
+syncReviewSort();
 const reviewMenu = createReviewMenu({
   activeSubmitter: document.getElementById("reviewActiveSubmitter"),
   button: document.getElementById("reviewMenuBtn"),
@@ -1663,7 +1752,8 @@ function setReviewBusy(nextBusy) {
   $reviewRefreshBtn?.toggleAttribute("disabled", reviewBusy);
   $reviewFilterPendingBtn?.toggleAttribute("disabled", reviewBusy && !reviewRefreshing);
   $reviewFilterAllBtn?.toggleAttribute("disabled", reviewBusy && !reviewRefreshing);
-  $reviewFilterReviewedBtn?.toggleAttribute("disabled", reviewBusy && !reviewRefreshing);
+  $reviewFilterApprovedBtn?.toggleAttribute("disabled", reviewBusy && !reviewRefreshing);
+  $reviewFilterRejectedBtn?.toggleAttribute("disabled", reviewBusy && !reviewRefreshing);
   const actionButtons = $reviewList?.querySelectorAll(
     ".reviewApproveBtn, .reviewRejectBtn, textarea",
   );
@@ -1745,7 +1835,8 @@ function syncReviewFilterUi() {
   const filters = [
     [$reviewFilterPendingBtn, "pending"],
     [$reviewFilterAllBtn, "all"],
-    [$reviewFilterReviewedBtn, "reviewed"],
+    [$reviewFilterApprovedBtn, "approved"],
+    [$reviewFilterRejectedBtn, "rejected"],
   ];
 
   for (const [button, value] of filters) {
@@ -2162,7 +2253,7 @@ function renderReviewList(submissions) {
   if (!$reviewList || !$reviewEmptyState) return;
   const scrollBody = $reviewList.closest(".settingsPageBody");
   const previousScroll = scrollBody.scrollTop;
-  submissions = bulkReview.beginRender(submissions);
+  submissions = bulkReview.beginRender(sortReviewSubmissions(submissions, reviewSort));
   revokeSubmissionAssetObjectUrls();
   clearLoadingSkeleton($reviewList);
   $reviewList.innerHTML = "";
@@ -2443,6 +2534,7 @@ function renderSubmissionsList(submissions) {
 
 async function loadUserSubmissions() {
   if (!$submissionsList || !$submissionsEmptyState) return;
+  const owner = authSession?.user?.id;
 
   setSubmissionsBusy(true);
   syncSubmissionsFilterUi();
@@ -2452,7 +2544,7 @@ async function loadUserSubmissions() {
   }
 
   try {
-    const statusParam = submissionsFilter === "all" ? "" : submissionsFilter;
+    const statusParam = "";
     const [editSubmissions, createSubmissions, scheduleSubmissions] = await Promise.all([
       fetchUserFestivalEdits(statusParam),
       fetchUserFestivalCreates(statusParam),
@@ -2470,13 +2562,12 @@ async function loadUserSubmissions() {
       if (!Number.isFinite(bTime)) return -1;
       return bTime - aTime;
     });
-    renderSubmissionsList(submissions);
-    setSubmissionsStatus(
-      formatSubmissionSummary(submissions.length, submissionsFilter),
-      "default",
-    );
+    if (owner !== authSession?.user?.id) return;
+    userSubmissions = submissions;
+    renderUserQueue();
+    setSubmissionsStatus("", "default");
   } catch (error) {
-    renderSubmissionsList([]);
+    if (userSubmissions === null) renderSubmissionsList([]);
     setSubmissionsStatus(
       String(error?.message ?? "Unable to load your submissions."),
       "error",
@@ -2488,6 +2579,14 @@ async function loadUserSubmissions() {
 
 function openSubmissionsView() {
   if (!authSession?.user) return;
+  if (userSubmissionsOwner !== authSession.user.id) {
+    userSubmissions = null;
+    userSubmissionsOwner = authSession.user.id;
+  }
+  myMenu.close();
+  mySearch.value = "";
+  mySearchTools.hidden = true;
+  mySearch.dispatchEvent(new Event("input", { bubbles: true }));
   setSettingsRoute("submissions");
   syncSubmissionsFilterUi();
   loadUserSubmissions().catch((error) => {
@@ -3004,7 +3103,8 @@ async function setSubmissionsFilter(nextFilter) {
 
   submissionsFilter = normalized;
   syncSubmissionsFilterUi();
-  await loadUserSubmissions();
+  renderUserQueue();
+  $submissionsList.closest(".settingsPageBody").scrollTop = 0;
 }
 
 async function setReviewFilter(nextFilter) {
@@ -3065,6 +3165,8 @@ function openReviewView() {
   reviewMenu.close();
   if (!isReviewerRole(authProfile?.role)) return;
   bulkReview.resetFilters();
+  reviewSort = "newest";
+  syncReviewSort();
   setSettingsRoute("review");
   syncReviewFilterUi();
   loadReviewQueue().catch((error) => {
@@ -4068,33 +4170,38 @@ $reviewFilterPendingBtn?.addEventListener("click", async () => {
   if (reviewBusy && !reviewRefreshing) return;
   await setReviewFilter("pending");
 });
-$reviewFilterReviewedBtn?.addEventListener("click", async () => {
+$reviewFilterApprovedBtn?.addEventListener("click", async () => {
   if (reviewBusy && !reviewRefreshing) return;
-  await setReviewFilter("reviewed");
+  await setReviewFilter("approved");
 });
 
+$reviewFilterRejectedBtn?.addEventListener("click", async () => {
+  if (reviewBusy && !reviewRefreshing) return;
+  await setReviewFilter("rejected");
+});
 $reviewFilterAllBtn?.addEventListener("click", async () => {
   if (reviewBusy && !reviewRefreshing) return;
   await setReviewFilter("all");
 });
 $submissionsRefreshBtn?.addEventListener("click", async () => {
   if (submissionsBusy) return;
+  myMenu.close(true);
   await loadUserSubmissions();
 });
 $submissionsFilterAllBtn?.addEventListener("click", async () => {
-  if (submissionsBusy) return;
+  if (submissionsBusy && userSubmissions === null) return;
   await setSubmissionsFilter("all");
 });
 $submissionsFilterPendingBtn?.addEventListener("click", async () => {
-  if (submissionsBusy) return;
+  if (submissionsBusy && userSubmissions === null) return;
   await setSubmissionsFilter("pending");
 });
 $submissionsFilterApprovedBtn?.addEventListener("click", async () => {
-  if (submissionsBusy) return;
+  if (submissionsBusy && userSubmissions === null) return;
   await setSubmissionsFilter("approved");
 });
 $submissionsFilterRejectedBtn?.addEventListener("click", async () => {
-  if (submissionsBusy) return;
+  if (submissionsBusy && userSubmissions === null) return;
   await setSubmissionsFilter("rejected");
 });
 $authModeSignInBtn?.addEventListener("click", () => {
