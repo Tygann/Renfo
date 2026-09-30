@@ -1,4 +1,5 @@
 import { fetchScheduleSubmissions } from "./features/schedule-api.js";
+import { createReviewQueueCache, filterReviewQueue } from "./features/review-queue.js";
 import { createBulkReviewController } from "./features/bulk-review-ui.js";
 import { createInlineSchedule } from "./features/schedule-inline.js";
 import {
@@ -86,7 +87,6 @@ import {
   formatSubmissionStatusLabel,
   getOrderedReviewEntries,
   normalizeReviewFilter,
-  getReviewedSubmissions,
   normalizeSubmissionsFilter,
 } from "./features/review.js";
 import {
@@ -1614,6 +1614,8 @@ function syncSubmissionsFilterUi() {
   }
 }
 
+const reviewQueueCache = createReviewQueueCache();
+let reviewRefreshing = false;
 const bulkReview = createBulkReviewController({
   $reviewFilterButtons: {
     pending: $reviewFilterPendingBtn,
@@ -1631,6 +1633,7 @@ const bulkReview = createBulkReviewController({
   $reviewList,
   $reviewApproveSelected: document.getElementById("reviewApproveSelected"),
   isBusy: () => reviewBusy,
+  isRefreshing: () => reviewRefreshing,
   setReviewBusy,
   setReviewStatus,
   getCurrentAccessToken,
@@ -1641,9 +1644,9 @@ function setReviewBusy(nextBusy) {
   reviewBusy = Boolean(nextBusy);
   bulkReview.sync();
   $reviewRefreshBtn?.toggleAttribute("disabled", reviewBusy);
-  $reviewFilterPendingBtn?.toggleAttribute("disabled", reviewBusy);
-  $reviewFilterAllBtn?.toggleAttribute("disabled", reviewBusy);
-  $reviewFilterReviewedBtn?.toggleAttribute("disabled", reviewBusy);
+  $reviewFilterPendingBtn?.toggleAttribute("disabled", reviewBusy && !reviewRefreshing);
+  $reviewFilterAllBtn?.toggleAttribute("disabled", reviewBusy && !reviewRefreshing);
+  $reviewFilterReviewedBtn?.toggleAttribute("disabled", reviewBusy && !reviewRefreshing);
   const actionButtons = $reviewList?.querySelectorAll(
     ".reviewApproveBtn, .reviewRejectBtn, textarea",
   );
@@ -1736,8 +1739,7 @@ function syncReviewFilterUi() {
   }
 }
 
-async function fetchReviewSubmissions(filter = reviewFilter) {
-  const normalizedFilter = normalizeReviewFilter(filter);
+async function fetchReviewSubmissions() {
   const [editSubmissions, createSubmissions, scheduleSubmissions] = await Promise.all([
     fetchAdminFestivalEdits("all"),
     fetchAdminFestivalCreates("all"),
@@ -1748,16 +1750,7 @@ async function fetchReviewSubmissions(filter = reviewFilter) {
     ...createSubmissions,
     ...scheduleSubmissions,
   ]);
-  const pending = submissions.filter((item) => item.status === "pending");
-  reviewPendingSubmissionsCache = pending;
-  reviewPendingCountSyncedAt = Date.now();
-  setSettingsReviewPendingCount(pending.length);
-  bulkReview.updateCounts(submissions);
-  return normalizedFilter === "reviewed"
-    ? getReviewedSubmissions(submissions)
-    : normalizedFilter === "pending"
-      ? pending
-      : submissions;
+  return submissions;
 }
 
 async function refreshAuthProfile() {
@@ -2995,41 +2988,53 @@ async function setSubmissionsFilter(nextFilter) {
 
 async function setReviewFilter(nextFilter) {
   const normalized = normalizeReviewFilter(nextFilter);
-  if (reviewFilter === normalized && hasLoadedContent($reviewList)) {
-    syncReviewFilterUi();
-    return;
-  }
-
+  if (reviewBusy && !reviewRefreshing) return;
+  if (reviewFilter === normalized) return;
   reviewFilter = normalized;
   syncReviewFilterUi();
-  await loadReviewQueue();
+  const cached = reviewQueueCache.read(authSession?.user?.id);
+  if (cached !== null) {
+    renderReviewList(filterReviewQueue(cached, reviewFilter));
+    setReviewBusy(reviewBusy);
+  } else if (!reviewRefreshing) await loadReviewQueue();
 }
 
 async function loadReviewQueue() {
-  if (!$reviewList || !$reviewEmptyState) return;
-
-  bulkReview.updateCounts(null);
+  if (!$reviewList || !$reviewEmptyState || reviewRefreshing) return false;
+  const userId = authSession?.user?.id;
+  const cached = reviewQueueCache.read(userId);
+  reviewRefreshing = true;
+  if (cached === null) bulkReview.updateCounts(null);
   setReviewStatus("", "default");
   setReviewBusy(true);
+  $reviewRefreshBtn?.classList.add("is-refreshing");
+  $reviewRefreshBtn?.setAttribute("aria-busy", "true");
   syncReviewFilterUi();
-  $reviewEmptyState.textContent = formatReviewEmptyState(reviewFilter);
-  if (!hasLoadedContent($reviewList)) {
-    renderReviewListLoading();
-  }
-
+  if (cached === null) renderReviewListLoading();
   try {
-    const submissions = await fetchReviewSubmissions(reviewFilter);
-    renderReviewList(submissions);
+    const submissions = await reviewQueueCache.refresh(userId, fetchReviewSubmissions);
+    if (userId !== authSession?.user?.id || submissions === null) return false;
+    const pending = filterReviewQueue(submissions, "pending");
+    reviewPendingSubmissionsCache = pending;
+    reviewPendingCountSyncedAt = Date.now();
+    setSettingsReviewPendingCount(pending.length);
+    bulkReview.updateCounts(submissions);
+    renderReviewList(filterReviewQueue(submissions, reviewFilter));
     setReviewStatus("", "default");
     return true;
   } catch (error) {
-    renderReviewList([]);
+    if (cached === null) renderReviewList([]);
     setReviewStatus(
-      String(error?.message ?? "Unable to load review submissions."),
+      String(
+        error?.message ?? "Unable to refresh review submissions. Try Refresh again.",
+      ),
       "error",
     );
     return false;
   } finally {
+    reviewRefreshing = false;
+    $reviewRefreshBtn?.classList.remove("is-refreshing");
+    $reviewRefreshBtn?.setAttribute("aria-busy", "false");
     setReviewBusy(false);
   }
 }
@@ -4035,16 +4040,16 @@ $reviewRefreshBtn?.addEventListener("click", async () => {
   await loadReviewQueue();
 });
 $reviewFilterPendingBtn?.addEventListener("click", async () => {
-  if (reviewBusy) return;
+  if (reviewBusy && !reviewRefreshing) return;
   await setReviewFilter("pending");
 });
 $reviewFilterReviewedBtn?.addEventListener("click", async () => {
-  if (reviewBusy) return;
+  if (reviewBusy && !reviewRefreshing) return;
   await setReviewFilter("reviewed");
 });
 
 $reviewFilterAllBtn?.addEventListener("click", async () => {
-  if (reviewBusy) return;
+  if (reviewBusy && !reviewRefreshing) return;
   await setReviewFilter("all");
 });
 $submissionsRefreshBtn?.addEventListener("click", async () => {

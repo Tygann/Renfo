@@ -2762,3 +2762,13 @@ body.list-collapsed #detailPanel {
     animation: none;
   }
 }
+
+#reviewRefreshBtn.is-refreshing .icon {
+  display: inline-flex;
+  animation: reviewApprovalSpin 800ms linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  #reviewRefreshBtn.is-refreshing .icon {
+    animation: none;
+  }
+}

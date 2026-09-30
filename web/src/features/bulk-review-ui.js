@@ -15,6 +15,7 @@ export function createBulkReviewController({
   $reviewList,
   $reviewApproveSelected,
   isBusy,
+  isRefreshing = () => false,
   setReviewBusy,
   setReviewStatus,
   getCurrentAccessToken,
@@ -71,7 +72,7 @@ export function createBulkReviewController({
     $reviewSelectAll.checked = count > 0 && count === entries.length;
     $reviewSelectAll.indeterminate = count > 0 && count < entries.length;
     $reviewSelectAll.disabled = isBusy() || entries.length === 0;
-    $reviewSourceFilter.disabled = isBusy();
+    $reviewSourceFilter.disabled = isBusy() && !isRefreshing();
     $reviewCancelSelection.disabled = isBusy();
     $reviewApproveSelected.disabled =
       Boolean(approvalProgress) || isBusy() || count === 0;
