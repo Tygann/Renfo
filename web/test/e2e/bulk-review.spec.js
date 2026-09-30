@@ -23,6 +23,32 @@ async function setup(page, items = rows) {
   await page.goto("/test/e2e/fixtures/bulk-review-harness.html");
 }
 
+test("review menu dismisses outside clicks even when the panel stops bubbling", async ({
+  page,
+}) => {
+  await setup(page);
+  await page.locator("#settingsReviewView").evaluate((panel) => {
+    panel.addEventListener("click", (event) => {
+      event.stopPropagation();
+    });
+  });
+  const trigger = page.getByRole("button", { name: "Review options", exact: true });
+  const menu = page.locator("#reviewOptionsMenu");
+  await trigger.click();
+  await page.locator("#reviewSourceMenuRow").click();
+  await expect(menu).toBeVisible();
+  await expect(page.locator("#reviewSourceChoices")).toBeVisible();
+  await page.locator(".reviewCardTitle").first().click();
+  await expect(menu).toBeHidden();
+  await expect(trigger).toHaveAttribute("aria-expanded", "false");
+  await trigger.click();
+  await expect(menu).toBeVisible();
+  await expect(page.locator("#reviewSourceChoices")).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(trigger).toBeFocused();
+});
+
 test("a bot-only queue offers All and Renfo Bot without empty categories", async ({
   page,
 }) => {

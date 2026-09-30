@@ -64,7 +64,13 @@ export function createReviewMenu({
   source.addEventListener("change", sync);
   select.addEventListener("click", () => close());
   refresh.addEventListener("click", () => close(true));
-  document.addEventListener("click", () => close());
+  document.addEventListener(
+    "click",
+    (event) => {
+      if (!menu.contains(event.target) && !button.contains(event.target)) close();
+    },
+    { capture: true },
+  );
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && !menu.hidden) {
       event.preventDefault();
