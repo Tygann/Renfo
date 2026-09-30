@@ -124,8 +124,7 @@ test("summarizes opening days and evidence without empty form fields", async ({
   await expect(page.locator(".scheduleReviewEvidenceItem a")).toHaveText(
     "2024 Ticket page",
   );
-  await expect(page.locator(".scheduleReviewNotes")).not.toHaveAttribute("open");
-  await page.locator(".scheduleReviewNotes summary").click();
+  await expect(page.locator(".scheduleReviewNotes")).toHaveAttribute("open");
   await expect(page.locator(".scheduleReviewNotes .sectionContentText")).toContainText(
     "source limitations",
   );
