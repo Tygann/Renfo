@@ -1825,12 +1825,25 @@
                 <span class="reviewSubmitterName"></span><span aria-hidden="true">×</span>
               </button>
               <div id="reviewSearchTools" class="reviewSearchTools" hidden>
-                <input
-                  id="reviewFestivalSearch"
-                  type="search"
-                  aria-label="Search festival names"
-                  placeholder="Search festival names…"
-                /><button id="reviewSearchCancel" type="button" class="reviewModeBtn">
+                <div class="reviewSearchField">
+                  <span class="reviewSearchIcon" aria-hidden="true"
+                    ><i data-lucide="search"></i
+                  ></span>
+                  <input
+                    id="reviewFestivalSearch"
+                    type="search"
+                    aria-label="Search festival names"
+                    placeholder="Search festival names…"
+                  /><button
+                    id="reviewSearchClear"
+                    type="button"
+                    aria-label="Clear festival search"
+                    hidden
+                  >
+                    ×
+                  </button>
+                </div>
+                <button id="reviewSearchCancel" type="button" class="reviewModeBtn">
                   Cancel
                 </button>
                 <p

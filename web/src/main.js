@@ -3062,6 +3062,7 @@ async function loadReviewQueue() {
 function openReviewView() {
   reviewMenu.close();
   if (!isReviewerRole(authProfile?.role)) return;
+  bulkReview.resetFilters();
   setSettingsRoute("review");
   syncReviewFilterUi();
   loadReviewQueue().catch((error) => {

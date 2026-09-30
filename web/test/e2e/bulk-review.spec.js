@@ -91,6 +91,12 @@ test("on-demand search combines with source and Select all targets matches", asy
   await search.fill("festival 2");
   await expect(page.locator(".reviewCard:visible")).toHaveCount(1);
   await expect(page.locator("#reviewSearchCount")).toHaveText("1 matching submission");
+  await page.getByRole("button", { name: "Clear festival search", exact: true }).click();
+  await expect(search).toHaveValue("");
+  await expect(search).toBeFocused();
+  await expect(page.locator("#reviewSearchTools")).toBeVisible();
+  await expect(page.locator(".reviewCard:visible")).toHaveCount(6);
+  await search.fill("festival 2");
   await expect(page.locator("#reviewFilterPendingBtn")).toHaveText("Pending (6)");
   await enterSelection(page);
   await page.getByLabel("Select all from Renfo Bot", { exact: true }).check();
@@ -103,6 +109,20 @@ test("on-demand search combines with source and Select all targets matches", asy
   await expect(page.locator("#reviewSearchTools")).toBeHidden();
   await expect(page.locator(".reviewCard:visible")).toHaveCount(6);
   await expect(page.locator("#reviewApproveSelected")).toHaveText("Approve selected (0)");
+});
+
+test("fresh-visit reset removes submitter and search filters", async ({ page }) => {
+  await setup(page);
+  await chooseSource(page, bot);
+  await page.locator("#reviewMenuBtn").click();
+  await page.locator("#reviewSearchToggle").click();
+  await page.locator("#reviewFestivalSearch").fill("festival 2");
+  await page.locator("#settingsReviewBackBtn").click();
+  await expect(page.locator("#reviewSearchTools")).toBeHidden();
+  await expect(page.locator("#reviewFestivalSearch")).toHaveValue("");
+  await expect(page.locator("#reviewSourceFilter")).toHaveValue("all");
+  await expect(page.locator("#reviewActiveSubmitter")).toBeHidden();
+  await expect(page.locator(".reviewCard:visible")).toHaveCount(7);
 });
 
 test("changing submitter resets scroll but rebuilding the queue restores opened notes", async ({

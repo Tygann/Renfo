@@ -2788,6 +2788,9 @@ body.list-collapsed #detailPanel {
 #settingsReviewView .settingsPageBody {
   padding-top: 12px;
 }
+#settingsReviewView #reviewList {
+  margin-top: 0;
+}
 .reviewPinnedControls {
   position: relative;
   min-width: 0;
@@ -2803,14 +2806,50 @@ body.list-collapsed #detailPanel {
   display: none;
 }
 .reviewSearchTools input {
+  width: 100%;
+  box-sizing: border-box;
   min-width: 0;
   min-height: 44px;
   border: 0;
   border-radius: 14px;
-  padding: 0 14px;
+  padding: 0 44px;
   background: var(--row-hover);
   color: var(--text);
   font: inherit;
+}
+.reviewSearchField {
+  position: relative;
+  min-width: 0;
+}
+.reviewSearchIcon {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: var(--subtext);
+}
+.reviewSearchIcon svg {
+  width: 18px;
+  height: 18px;
+}
+#reviewSearchClear {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--subtext);
+  font-size: 22px;
+  cursor: pointer;
+}
+#reviewSearchClear[hidden] {
+  display: none;
+}
+.reviewSearchField input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
 }
 .reviewSearchTools p {
   grid-column: 1 / -1;

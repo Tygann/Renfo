@@ -32,6 +32,10 @@ export function createBulkReviewController({
   const searchCount = panel.querySelector("#reviewSearchCount");
   const searchToggle = panel.querySelector("#reviewSearchToggle");
   const searchCancel = panel.querySelector("#reviewSearchCancel");
+  const searchClear = panel.querySelector("#reviewSearchClear");
+  panel
+    .querySelector(".reviewPinnedControls")
+    .insertBefore(searchTools, panel.querySelector("#reviewActiveSubmitter"));
   const scrollBody = $reviewList.closest(".settingsPageBody");
   let previousSource = $reviewSourceFilter.value;
   function matchesVisible(submission, card) {
@@ -59,6 +63,11 @@ export function createBulkReviewController({
     reviewSelections.clear();
     syncReviewSelection();
     resetScroll();
+  });
+  searchClear.addEventListener("click", () => {
+    searchInput.value = "";
+    searchInput.dispatchEvent(new Event("input", { bubbles: true }));
+    searchInput.focus();
   });
   searchCancel.addEventListener("click", () => {
     searchInput.value = "";
@@ -118,6 +127,8 @@ export function createBulkReviewController({
     searchInput.disabled = $reviewSourceFilter.disabled;
     searchCancel.disabled = $reviewSourceFilter.disabled;
     searchToggle.disabled = $reviewSourceFilter.disabled;
+    searchClear.disabled = $reviewSourceFilter.disabled;
+    searchClear.hidden = !searchInput.value;
     const matching = all.filter(({ submission, card }) =>
       matchesVisible(submission, card),
     ).length;
@@ -312,6 +323,16 @@ export function createBulkReviewController({
   });
 
   return {
+    resetFilters() {
+      if (isBusy() && !isRefreshing()) return;
+      searchInput.value = "";
+      searchTools.hidden = true;
+      selectionMode = false;
+      reviewSelections.clear();
+      $reviewSourceFilter.value = "all";
+      $reviewSourceFilter.dispatchEvent(new Event("change", { bubbles: true }));
+      resetScroll();
+    },
     updateCounts(submissions) {
       countSubmissions = submissions;
       if (submissions !== null) {
