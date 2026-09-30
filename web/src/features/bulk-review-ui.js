@@ -37,7 +37,9 @@ export function createBulkReviewController({
   const searchToggle = panel.querySelector("#reviewSearchToggle");
   const searchCancel = panel.querySelector("#reviewSearchCancel");
   const searchClear = panel.querySelector("#reviewSearchClear");
-  initializeSearchBar(searchInput.parentElement, searchInput, searchClear);
+  initializeSearchBar(searchInput.parentElement, searchInput, searchClear, {
+    onEscape: () => searchCancel.click(),
+  });
   panel
     .querySelector(".reviewPinnedControls")
     .insertBefore(searchTools, panel.querySelector("#reviewActiveSubmitter"));

@@ -1,6 +1,31 @@
 import { expect, it } from "vitest";
 import { submissionStatusCounts } from "../../src/features/submission-status-picker.js";
-import { sortReviewSubmissions } from "../../src/features/review-sort.js";
+import {
+  sortReviewSubmissions,
+  readReviewSort,
+  saveReviewSort,
+} from "../../src/features/review-sort.js";
+it("remembers valid sort choices and tolerates unavailable storage", () => {
+  const values = new Map();
+  const storage = {
+    getItem: (key) => values.get(key),
+    setItem: (key, value) => values.set(key, value),
+  };
+  saveReviewSort("oldest", storage);
+  expect(readReviewSort(storage)).toBe("oldest");
+  saveReviewSort("invalid", storage);
+  expect(readReviewSort(storage)).toBe("newest");
+  const blocked = {
+    getItem() {
+      throw new Error("blocked");
+    },
+    setItem() {
+      throw new Error("blocked");
+    },
+  };
+  expect(readReviewSort(blocked)).toBe("newest");
+  expect(() => saveReviewSort("oldest", blocked)).not.toThrow();
+});
 it("counts all statuses without losing withdrawn submissions from All", () => {
   expect(
     submissionStatusCounts(

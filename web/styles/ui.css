@@ -2947,14 +2947,16 @@ body.list-collapsed #detailPanel {
 #settingsReviewView .settingsPageHeader {
   z-index: 10;
 }
-#reviewRefreshBtn.is-refreshing .optionsIcon {
+#reviewRefreshBtn.is-refreshing .optionsIcon,
+#submissionsRefreshBtn.is-refreshing .optionsIcon {
   animation: reviewApprovalSpin 800ms linear infinite;
 }
 @media (prefers-reduced-motion: reduce) {
   .submissionOptionsMenu {
     animation: none;
   }
-  #reviewRefreshBtn.is-refreshing .optionsIcon {
+  #reviewRefreshBtn.is-refreshing .optionsIcon,
+  #submissionsRefreshBtn.is-refreshing .optionsIcon {
     animation: none;
   }
 }

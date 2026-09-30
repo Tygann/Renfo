@@ -60,6 +60,14 @@ test("submission views share counted status tabs, search menus, and review sorti
   await page.locator("#accountOpenBtn").click();
   await page.locator("#settingsSubmissionsOpenBtn").click();
   await expect(page.locator("#submissionsFilterAllBtn")).toHaveAccessibleName("All (3)");
+  await page.locator("#submissionsFilterAllBtn").focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator("#submissionsFilterPendingBtn")).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await page.keyboard.press("Home");
+  await expect(page.locator("#submissionsFilterAllBtn")).toBeFocused();
   await page.screenshot({
     animations: "disabled",
     path: info.outputPath("my-submissions-status-picker.png"),
@@ -78,7 +86,29 @@ test("submission views share counted status tabs, search menus, and review sorti
   await expect(page.locator("#submissionsEmptyState")).toContainText(
     "No festivals match",
   );
-  await page.locator("#submissionsSearchCancel").click();
+  await page.locator("#submissionsFestivalSearch").press("Escape");
+  await expect(page.locator("#submissionsSearchTools")).toBeHidden();
+  await expect(page.locator("#submissionsMenuBtn")).toBeFocused();
+  let releaseRefresh;
+  await page.route("**/api/festival-edits?*", async (route) => {
+    await new Promise((resolve) => {
+      releaseRefresh = resolve;
+    });
+    await route.fulfill({ json: rows });
+  });
+  await page.locator("#submissionsMenuBtn").click();
+  await page.locator("#submissionsRefreshBtn").click();
+  await expect(page.locator("#submissionsRefreshBtn")).toHaveAttribute(
+    "aria-busy",
+    "true",
+  );
+  await expect(page.locator("#submissionsFilterAllBtn")).toHaveAccessibleName("All (3)");
+  await expect.poll(() => typeof releaseRefresh).toBe("function");
+  releaseRefresh();
+  await expect(page.locator("#submissionsRefreshBtn")).toHaveAttribute(
+    "aria-busy",
+    "false",
+  );
   await page.locator("#settingsSubmissionsBackBtn").click();
   await page.locator("#settingsReviewOpenBtn").click();
   await expect(page.locator("#reviewFilterPendingBtn")).toHaveAccessibleName(
@@ -109,6 +139,16 @@ test("submission views share counted status tabs, search menus, and review sorti
   expect(tabBounds.y + tabBounds.height).toBeLessThanOrEqual(bodyBounds.y);
   await page.locator("#reviewFilterRejectedBtn").click();
   await expect(page.locator("#reviewList .reviewCard")).toHaveCount(1);
+  await page.locator("#reviewFilterRejectedBtn").press("ArrowRight");
+  await expect(page.locator("#reviewFilterAllBtn")).toBeFocused();
+  await page.locator("#settingsReviewBackBtn").click();
+  await page.locator("#settingsReviewOpenBtn").click();
+  await page.locator("#reviewMenuBtn").click();
+  await expect(page.locator("#reviewSortSummary")).toHaveText("Oldest Submitted");
+  await page.locator("#reviewSearchToggle").click();
+  await page.locator("#reviewFestivalSearch").press("Escape");
+  await expect(page.locator("#reviewSearchTools")).toBeHidden();
+  await expect(page.locator("#reviewMenuBtn")).toBeFocused();
 });
 
 test("schedule editing belongs to the edit form rather than the detail menu", async ({

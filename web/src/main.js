@@ -5,7 +5,11 @@ import {
   updateSubmissionStatusPicker,
 } from "./features/submission-status-picker.js";
 import { createSubmissionsMenu } from "./features/submissions-menu.js";
-import { sortReviewSubmissions } from "./features/review-sort.js";
+import {
+  sortReviewSubmissions,
+  readReviewSort,
+  saveReviewSort,
+} from "./features/review-sort.js";
 import { createReviewMenu } from "./features/review-menu.js";
 import { initializeSearchBar } from "./features/search-bar.js";
 import { enhanceReviewCardDisplay } from "./features/review-card-display.js";
@@ -763,7 +767,7 @@ let reviewPendingSubmissionsCache = [];
 let reviewPendingSubmissionsRequest = null;
 let reviewPendingCountSyncedAt = 0;
 let reviewFilter = "pending";
-let reviewSort = "newest";
+let reviewSort = readReviewSort();
 let settingsRoute = "settings";
 let pendingPostAuthRoute = "";
 let themePreference = "system";
@@ -1599,6 +1603,11 @@ function setSubmissionsStatus(message = "", variant = "default") {
 function setSubmissionsBusy(nextBusy) {
   submissionsBusy = Boolean(nextBusy);
   $submissionsRefreshBtn?.toggleAttribute("disabled", submissionsBusy);
+  $submissionsRefreshBtn.classList.toggle("is-refreshing", submissionsBusy);
+  $submissionsRefreshBtn.setAttribute("aria-busy", String(submissionsBusy));
+  $submissionsRefreshBtn.querySelector(".optionsTitle").textContent = submissionsBusy
+    ? "Refreshing…"
+    : "Refresh";
   for (const button of [
     $submissionsFilterAllBtn,
     $submissionsFilterPendingBtn,
@@ -1630,7 +1639,9 @@ const mySearchTools = document.getElementById("submissionsSearchTools");
 const mySearch = document.getElementById("submissionsFestivalSearch");
 const mySearchClear = document.getElementById("submissionsSearchClear");
 const mySearchCount = document.getElementById("submissionsSearchCount");
-initializeSearchBar(mySearch.parentElement, mySearch, mySearchClear);
+initializeSearchBar(mySearch.parentElement, mySearch, mySearchClear, {
+  onEscape: () => document.getElementById("submissionsSearchCancel").click(),
+});
 const myMenu = createSubmissionsMenu(
   document.getElementById("submissionsMenuBtn"),
   document.getElementById("submissionsOptionsMenu"),
@@ -1724,6 +1735,7 @@ sortChoices.addEventListener("click", (event) => {
   const choice = event.target.closest("[data-sort]");
   if (!choice || (reviewBusy && !reviewRefreshing)) return;
   reviewSort = choice.dataset.sort;
+  saveReviewSort(reviewSort);
   syncReviewSort();
   reviewMenu.close(true);
   const cached = reviewQueueCache.read(authSession?.user?.id);
@@ -3130,6 +3142,7 @@ async function loadReviewQueue() {
   setReviewStatus("", "default");
   setReviewBusy(true);
   $reviewRefreshBtn?.classList.add("is-refreshing");
+  $reviewRefreshBtn.querySelector(".optionsTitle").textContent = "Refreshing…";
   $reviewRefreshBtn?.setAttribute("aria-busy", "true");
   syncReviewFilterUi();
   if (cached === null) renderReviewListLoading();
@@ -3156,6 +3169,7 @@ async function loadReviewQueue() {
   } finally {
     reviewRefreshing = false;
     $reviewRefreshBtn?.classList.remove("is-refreshing");
+    $reviewRefreshBtn.querySelector(".optionsTitle").textContent = "Refresh";
     $reviewRefreshBtn?.setAttribute("aria-busy", "false");
     setReviewBusy(false);
   }
@@ -3165,7 +3179,6 @@ function openReviewView() {
   reviewMenu.close();
   if (!isReviewerRole(authProfile?.role)) return;
   bulkReview.resetFilters();
-  reviewSort = "newest";
   syncReviewSort();
   setSettingsRoute("review");
   syncReviewFilterUi();

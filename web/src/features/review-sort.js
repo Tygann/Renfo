@@ -11,3 +11,19 @@ export function sortReviewSubmissions(items, sort = "newest") {
       String(a.id).localeCompare(String(b.id)),
   );
 }
+const sortKey = "renfo.reviewSort";
+export function readReviewSort(storage) {
+  try {
+    const value = (storage ?? window.localStorage).getItem(sortKey);
+    return ["newest", "oldest", "reviewed"].includes(value) ? value : "newest";
+  } catch {
+    return "newest";
+  }
+}
+export function saveReviewSort(value, storage) {
+  try {
+    (storage ?? window.localStorage).setItem(sortKey, value);
+  } catch {
+    /* Storage may be unavailable. */
+  }
+}
