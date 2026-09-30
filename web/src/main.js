@@ -3768,7 +3768,7 @@ document.addEventListener("click", closeOptionsMenu);
 document.addEventListener("click", closeDetailOptionsMenu);
 $accountOpenBtn?.addEventListener("click", (event) => {
   event.stopPropagation();
-  openAuthModal({ route: "settings" });
+  openAuthModal({ route: "settings", returnFocusTarget: event.currentTarget });
 });
 $settingsProfileBtn?.addEventListener("click", () => {
   if ($settingsProfileBtn.disabled) return;

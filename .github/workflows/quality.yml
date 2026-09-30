@@ -26,3 +26,28 @@ jobs:
 
       - name: Run checks
         run: npm run ci:check
+
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Install browser engines
+        run: npm exec --workspace web -- playwright install --with-deps chromium webkit
+      - name: Test desktop and mobile browser flows
+        run: npm run test:browser --workspace web -- --workers=2
+      - name: Save failure traces and screenshots
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-browser-failures
+          path: web/test-results/
+          retention-days: 7
