@@ -1,5 +1,6 @@
 import { fetchScheduleSubmissions } from "./features/schedule-api.js";
 import { createReviewQueueCache, filterReviewQueue } from "./features/review-queue.js";
+import { createReviewMenu } from "./features/review-menu.js";
 import { createBulkReviewController } from "./features/bulk-review-ui.js";
 import { createInlineSchedule } from "./features/schedule-inline.js";
 import {
@@ -1640,9 +1641,21 @@ const bulkReview = createBulkReviewController({
   loadReviewQueue,
 });
 
+const reviewMenu = createReviewMenu({
+  button: document.getElementById("reviewMenuBtn"),
+  menu: document.getElementById("reviewOptionsMenu"),
+  source: document.getElementById("reviewSourceFilter"),
+  filterRow: document.getElementById("reviewSourceMenuRow"),
+  choices: document.getElementById("reviewSourceChoices"),
+  summary: document.getElementById("reviewSourceSummary"),
+  select: document.getElementById("reviewSelectMode"),
+  refresh: $reviewRefreshBtn,
+});
+
 function setReviewBusy(nextBusy) {
   reviewBusy = Boolean(nextBusy);
   bulkReview.sync();
+  reviewMenu.sync();
   $reviewRefreshBtn?.toggleAttribute("disabled", reviewBusy);
   $reviewFilterPendingBtn?.toggleAttribute("disabled", reviewBusy && !reviewRefreshing);
   $reviewFilterAllBtn?.toggleAttribute("disabled", reviewBusy && !reviewRefreshing);
@@ -3040,6 +3053,7 @@ async function loadReviewQueue() {
 }
 
 function openReviewView() {
+  reviewMenu.close();
   if (!isReviewerRole(authProfile?.role)) return;
   setSettingsRoute("review");
   syncReviewFilterUi();
@@ -3049,6 +3063,7 @@ function openReviewView() {
 }
 
 function closeReviewView(options = {}) {
+  reviewMenu.close();
   const { focus = true } = options;
   if (settingsRoute !== "review") return;
   setSettingsRoute("settings", { focus });

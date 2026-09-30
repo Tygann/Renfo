@@ -10,38 +10,140 @@
     <section
       id="settingsReviewView"
       class="settingsPage"
-      style="max-width: 700px; height: calc(100dvh - 32px); margin: 16px auto"
+      style="height: calc(100dvh - 32px); max-width: 700px; margin: 16px auto"
+      data-route="review"
+      aria-labelledby="settingsReviewTitle"
     >
       <header class="settingsPageHeader">
-        <p class="settingsPageTitle">Review Submissions</p>
-      </header>
-      <div class="settingsPageBody">
+        <button
+          id="settingsReviewBackBtn"
+          type="button"
+          class="settingsHeaderBackBtn toolbarButton toolbarButton--icon"
+          aria-label="Back to settings"
+          title="Back"
+        >
+          <i data-lucide="chevron-left" aria-hidden="true"></i>
+        </button>
+        <p id="settingsReviewTitle" class="settingsPageTitle">Review Submissions</p>
+        <button
+          id="reviewMenuBtn"
+          type="button"
+          class="settingsHeaderActionBtn toolbarButton toolbarButton--icon"
+          aria-label="Review options"
+          aria-expanded="false"
+          aria-controls="reviewOptionsMenu"
+          title="Review options"
+        >
+          <span class="icon" aria-hidden="true">
+            <i data-lucide="ellipsis"></i>
+          </span>
+        </button>
+
         <div
+          id="reviewOptionsMenu"
+          class="glassOutline"
+          hidden
+          aria-label="Review options"
+        >
+          <button id="reviewRefreshBtn" type="button" class="optionsRow">
+            <span class="optionsIcon" aria-hidden="true"
+              ><i data-lucide="refresh-cw"></i></span
+            ><span class="optionsText"><p class="optionsTitle">Refresh</p></span>
+          </button>
+          <button id="reviewSelectMode" type="button" class="optionsRow">
+            <span class="optionsIcon" aria-hidden="true"
+              ><i data-lucide="circle-check"></i></span
+            ><span class="optionsText"><p class="optionsTitle">Select</p></span>
+          </button>
+          <button
+            id="reviewSourceMenuRow"
+            type="button"
+            class="optionsRow"
+            aria-expanded="false"
+            aria-controls="reviewSourceChoices"
+          >
+            <span class="optionsIcon" aria-hidden="true"
+              ><i data-lucide="list-filter"></i></span
+            ><span class="optionsText"
+              ><p class="optionsTitle">Filter</p>
+              <p id="reviewSourceSummary" class="optionsValue">Everyone</p></span
+            ><span class="optionsChevron" aria-hidden="true"
+              ><i data-lucide="chevron-right"></i
+            ></span>
+          </button>
+          <div id="reviewSourceChoices" class="optionsChoices" hidden>
+            <button
+              type="button"
+              class="optionChoice is-active"
+              data-source="everyone"
+              aria-pressed="true"
+            >
+              Everyone
+            </button>
+            <button
+              type="button"
+              class="optionChoice"
+              data-source="bot"
+              aria-pressed="false"
+            >
+              Renfo Bot
+            </button>
+            <button
+              type="button"
+              class="optionChoice"
+              data-source="community"
+              aria-pressed="false"
+            >
+              Community
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <div class="reviewPinnedControls">
+        <div
+          id="reviewFilterTabs"
           class="segmentedControl"
           role="tablist"
           aria-label="Review submission filter"
         >
-          <button id="reviewFilterPendingBtn" class="segmentedControlOption" role="tab">
+          <button
+            id="reviewFilterPendingBtn"
+            type="button"
+            class="segmentedControlOption is-active"
+            role="tab"
+            aria-selected="true"
+          >
             Pending
           </button>
-          <button id="reviewFilterReviewedBtn" class="segmentedControlOption" role="tab">
+          <button
+            id="reviewFilterReviewedBtn"
+            type="button"
+            class="segmentedControlOption"
+            role="tab"
+            aria-selected="false"
+          >
             Reviewed
           </button>
-          <button id="reviewFilterAllBtn" class="segmentedControlOption" role="tab">
+          <button
+            id="reviewFilterAllBtn"
+            type="button"
+            class="segmentedControlOption"
+            role="tab"
+            aria-selected="false"
+          >
             All
           </button>
         </div>
         <div id="reviewBulkActions" class="reviewBulkActions">
-          <label class="reviewSourceLabel"
+          <label class="reviewSourceState"
             ><select id="reviewSourceFilter" aria-label="Submission source">
               <option value="everyone">Everyone</option>
               <option value="bot">Renfo Bot</option>
               <option value="community">Community</option>
             </select>
           </label>
-          <button id="reviewSelectMode" type="button" class="reviewModeBtn">
-            Select
-          </button>
+
           <div id="reviewSelectionTools" class="reviewSelectionTools" hidden>
             <label
               ><input id="reviewSelectAll" type="checkbox" /><span
@@ -53,8 +155,11 @@
             </button>
           </div>
         </div>
-        <p id="status" role="status"></p>
-        <div id="queue"></div>
+      </div>
+      <div class="settingsPageBody">
+        <p id="reviewStatus" hidden></p>
+        <div id="reviewEmptyState" hidden>No submissions are awaiting review.</div>
+        <div id="reviewList"></div>
       </div>
       <div id="reviewApprovalBar" class="reviewApprovalBar" hidden>
         <button
@@ -68,6 +173,7 @@
       </div>
     </section>
     <script type="module">
+      import { createReviewMenu } from "/src/features/review-menu.js";
       import { createBulkReviewController } from "/src/features/bulk-review-ui.js";
       const submissions = await fetch("/fixture-submissions").then((r) => r.json());
       let busy = false;
@@ -84,15 +190,16 @@
         $reviewSelectionTools: document.querySelector("#reviewSelectionTools"),
         $reviewCancelSelection: document.querySelector("#reviewCancelSelection"),
         $reviewApprovalBar: document.querySelector("#reviewApprovalBar"),
-        $reviewList: document.querySelector("#queue"),
+        $reviewList: document.querySelector("#reviewList"),
         $reviewApproveSelected: document.querySelector("#reviewApproveSelected"),
         isBusy: () => busy,
         setReviewBusy(value) {
           busy = value;
           controller.sync();
+          menu.sync();
         },
         setReviewStatus(value) {
-          document.querySelector("#status").textContent = value;
+          document.querySelector("#reviewStatus").textContent = value;
         },
         getCurrentAccessToken: async () => "fixture-token",
         loadReviewQueue: async () => {
@@ -101,15 +208,25 @@
         },
         renderReviewList: render,
       });
+      const menu = createReviewMenu({
+        button: document.querySelector("#reviewMenuBtn"),
+        menu: document.querySelector("#reviewOptionsMenu"),
+        source: document.querySelector("#reviewSourceFilter"),
+        filterRow: document.querySelector("#reviewSourceMenuRow"),
+        choices: document.querySelector("#reviewSourceChoices"),
+        summary: document.querySelector("#reviewSourceSummary"),
+        select: document.querySelector("#reviewSelectMode"),
+        refresh: document.querySelector("#reviewRefreshBtn"),
+      });
       function render(items) {
         controller.updateCounts(items);
-        document.querySelector("#queue").replaceChildren();
+        document.querySelector("#reviewList").replaceChildren();
         for (const submission of controller.beginRender(items)) {
           const card = document.createElement("section");
           card.className = "reviewCard submissionCard glassOutline";
           card.innerHTML = `<div class="reviewCardHeader"><div class="submissionCardIntro"><p class="reviewCardTitle">Festival ${submission.festivalId}</p></div><div class="submissionCardHeaderMeta"><p class="reviewCardTimestamp">Sep 29, 2026</p></div></div><textarea aria-label="Review notes ${submission.id}"></textarea>`;
           controller.register(submission, card, () => submission.ready !== false);
-          document.querySelector("#queue").append(card);
+          document.querySelector("#reviewList").append(card);
         }
         controller.sync();
       }

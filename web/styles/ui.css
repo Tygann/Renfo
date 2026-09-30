@@ -255,7 +255,8 @@
 }
 
 #optionsMenu,
-#detailOptionsMenu {
+#detailOptionsMenu,
+#reviewOptionsMenu {
   padding: 8px 8px 10px 8px;
   border-radius: 24px;
   border: 0;
@@ -276,7 +277,8 @@
 }
 
 #optionsMenu[hidden],
-#detailOptionsMenu[hidden] {
+#detailOptionsMenu[hidden],
+#reviewOptionsMenu[hidden] {
   display: none !important;
 }
 
@@ -341,7 +343,8 @@
 }
 
 #optionsMenu .optionsIcon svg,
-#detailOptionsMenu .optionsIcon svg {
+#detailOptionsMenu .optionsIcon svg,
+#reviewOptionsMenu .optionsIcon svg {
   stroke-width: 1.8;
 }
 
@@ -359,7 +362,8 @@
 
 #optionsMenu > .optionsRow .optionsTitle,
 #optionsMenu > .optionsChoices > .optionsRow .optionsTitle,
-#detailOptionsMenu > .optionsRow .optionsTitle {
+#detailOptionsMenu > .optionsRow .optionsTitle,
+#reviewOptionsMenu > .optionsRow .optionsTitle {
   font-weight: 500;
 }
 
@@ -2715,7 +2719,7 @@ body.list-collapsed #detailPanel {
 }
 
 #settingsReviewView:has(> .reviewApprovalBar:not([hidden])) {
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
 }
 .reviewApprovalBar {
   padding: 0 0 max(14px, env(safe-area-inset-bottom, 0px));
@@ -2769,6 +2773,44 @@ body.list-collapsed #detailPanel {
 }
 @media (prefers-reduced-motion: reduce) {
   #reviewRefreshBtn.is-refreshing .icon {
+    animation: none;
+  }
+}
+
+#settingsReviewView {
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+.reviewPinnedControls {
+  min-width: 0;
+}
+.reviewPinnedControls .reviewBulkActions {
+  margin: 10px 0 0;
+}
+.reviewPinnedControls .reviewBulkActions:has(.reviewSelectionTools[hidden]) {
+  display: none;
+}
+.reviewSourceState {
+  display: none !important;
+}
+#reviewOptionsMenu {
+  position: absolute;
+  right: 0;
+  top: 54px;
+  z-index: 60;
+  width: min(228px, calc(100vw - 64px));
+  animation: optionsMenuInDown 170ms ease;
+}
+#settingsReviewView .settingsPageHeader {
+  z-index: 10;
+}
+#reviewRefreshBtn.is-refreshing .optionsIcon {
+  animation: reviewApprovalSpin 800ms linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  #reviewOptionsMenu {
+    animation: none;
+  }
+  #reviewRefreshBtn.is-refreshing .optionsIcon {
     animation: none;
   }
 }

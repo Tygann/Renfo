@@ -1700,20 +1700,81 @@
               </button>
               <p id="settingsReviewTitle" class="settingsPageTitle">Review Submissions</p>
               <button
-                id="reviewRefreshBtn"
+                id="reviewMenuBtn"
                 type="button"
                 class="settingsHeaderActionBtn toolbarButton toolbarButton--icon"
-                aria-label="Refresh review submissions"
-                title="Refresh"
+                aria-label="Review options"
+                aria-expanded="false"
+                aria-controls="reviewOptionsMenu"
+                title="Review options"
               >
                 <span class="icon" aria-hidden="true">
-                  <i data-lucide="refresh-cw"></i>
+                  <i data-lucide="ellipsis"></i>
                 </span>
               </button>
+
+              <div
+                id="reviewOptionsMenu"
+                class="glassOutline"
+                hidden
+                aria-label="Review options"
+              >
+                <button id="reviewRefreshBtn" type="button" class="optionsRow">
+                  <span class="optionsIcon" aria-hidden="true"
+                    ><i data-lucide="refresh-cw"></i></span
+                  ><span class="optionsText"><p class="optionsTitle">Refresh</p></span>
+                </button>
+                <button id="reviewSelectMode" type="button" class="optionsRow">
+                  <span class="optionsIcon" aria-hidden="true"
+                    ><i data-lucide="circle-check"></i></span
+                  ><span class="optionsText"><p class="optionsTitle">Select</p></span>
+                </button>
+                <button
+                  id="reviewSourceMenuRow"
+                  type="button"
+                  class="optionsRow"
+                  aria-expanded="false"
+                  aria-controls="reviewSourceChoices"
+                >
+                  <span class="optionsIcon" aria-hidden="true"
+                    ><i data-lucide="list-filter"></i></span
+                  ><span class="optionsText"
+                    ><p class="optionsTitle">Filter</p>
+                    <p id="reviewSourceSummary" class="optionsValue">Everyone</p></span
+                  ><span class="optionsChevron" aria-hidden="true"
+                    ><i data-lucide="chevron-right"></i
+                  ></span>
+                </button>
+                <div id="reviewSourceChoices" class="optionsChoices" hidden>
+                  <button
+                    type="button"
+                    class="optionChoice is-active"
+                    data-source="everyone"
+                    aria-pressed="true"
+                  >
+                    Everyone
+                  </button>
+                  <button
+                    type="button"
+                    class="optionChoice"
+                    data-source="bot"
+                    aria-pressed="false"
+                  >
+                    Renfo Bot
+                  </button>
+                  <button
+                    type="button"
+                    class="optionChoice"
+                    data-source="community"
+                    aria-pressed="false"
+                  >
+                    Community
+                  </button>
+                </div>
+              </div>
             </header>
 
-            <div class="settingsPageBody">
-              <p id="reviewStatus" hidden></p>
+            <div class="reviewPinnedControls">
               <div
                 id="reviewFilterTabs"
                 class="segmentedControl"
@@ -1749,16 +1810,14 @@
                 </button>
               </div>
               <div id="reviewBulkActions" class="reviewBulkActions">
-                <label class="reviewSourceLabel"
+                <label class="reviewSourceState"
                   ><select id="reviewSourceFilter" aria-label="Submission source">
                     <option value="everyone">Everyone</option>
                     <option value="bot">Renfo Bot</option>
                     <option value="community">Community</option>
                   </select>
                 </label>
-                <button id="reviewSelectMode" type="button" class="reviewModeBtn">
-                  Select
-                </button>
+
                 <div id="reviewSelectionTools" class="reviewSelectionTools" hidden>
                   <label
                     ><input id="reviewSelectAll" type="checkbox" /><span
@@ -1770,6 +1829,9 @@
                   </button>
                 </div>
               </div>
+            </div>
+            <div class="settingsPageBody">
+              <p id="reviewStatus" hidden></p>
               <div id="reviewEmptyState" hidden>No submissions are awaiting review.</div>
               <div id="reviewList"></div>
             </div>
