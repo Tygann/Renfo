@@ -46,6 +46,7 @@ for (const size of [100, 500, 2000]) {
       export const signInWithPassword = async () => {};
       export const signOut = async () => {};
       export const signUpWithPassword = async () => {};
+      export const updateCurrentAvatar = async () => {};
       export const updateCurrentProfile = async () => {};
     export const updateCurrentEmail = async () => {};
     export const updateCurrentPassword = async () => {};

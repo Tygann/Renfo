@@ -1246,6 +1246,34 @@
               </div>
 
               <div id="authSignedInView" hidden>
+                <section id="avatarEditor" class="panelSurface detailCard">
+                  <label for="avatarFile">Profile photo</label>
+                  <input
+                    id="avatarFile"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                  />
+                  <button type="button" data-avatar-remove>Remove photo</button>
+                  <div data-avatar-crop hidden>
+                    <canvas
+                      width="256"
+                      height="256"
+                      aria-label="Avatar crop preview"
+                    ></canvas>
+                    <label
+                      >Zoom <input type="range" min="1" max="4" step="0.05" value="1"
+                    /></label>
+                    <label
+                      >Horizontal position
+                      <input type="range" min="0" max="100" value="50"
+                    /></label>
+                    <label
+                      >Vertical position <input type="range" min="0" max="100" value="50"
+                    /></label>
+                    <button type="button" data-avatar-save>Save photo</button>
+                    <button type="button" data-avatar-cancel>Cancel</button>
+                  </div>
+                </section>
                 <section id="accountBadgesSection" class="settingsSection" hidden>
                   <div class="panelSectionHeader accountBadgesHeader">
                     <p class="panelSectionHeading">Festival Badges</p>

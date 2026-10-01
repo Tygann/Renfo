@@ -20,6 +20,7 @@ test("email changes retry safely and retain the current email until confirmation
       export const signInWithPassword = async () => {};
       export const signOut = async () => {};
       export const signUpWithPassword = async () => {};
+      export const updateCurrentAvatar = async () => {};
       export const updateCurrentProfile = async () => {};
       export const updateCurrentPassword = async () => { throw new Error("Password should remain unchanged"); };
       export const updateCurrentEmail = async (email, owner) => {
@@ -72,7 +73,8 @@ for (const viewport of [
           export const signInWithPassword = async () => {};
           export const signOut = async () => { session = null; };
           export const signUpWithPassword = async () => {};
-          export const updateCurrentProfile = async () => {};
+          export const updateCurrentAvatar = async () => {};
+      export const updateCurrentProfile = async () => {};
     export const updateCurrentEmail = async () => {};
           export const updateCurrentPassword = async () => {
             updates++;

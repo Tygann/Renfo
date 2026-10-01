@@ -2974,3 +2974,38 @@ body.list-collapsed #detailPanel {
   outline: 2px solid var(--focus-ring);
   outline-offset: -2px;
 }
+
+[data-avatar-host] {
+  position: relative;
+}
+.avatarPhoto {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+}
+#avatarEditor {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+#avatarEditor [data-avatar-crop]:not([hidden]) {
+  display: grid;
+  gap: 12px;
+}
+#avatarEditor canvas {
+  width: 160px;
+  height: 160px;
+  border-radius: 50%;
+  justify-self: center;
+}
+#avatarEditor label {
+  display: grid;
+  gap: 6px;
+}
+#avatarEditor input {
+  max-width: 100%;
+}

@@ -1,6 +1,7 @@
 import { createPendingReviewCache } from "./features/pending-review-cache.js";
 import { createSettingsNavigation } from "./features/settings-navigation.js";
 import { createAccountForm } from "./features/account-form.js";
+import { createAvatarEditor } from "./features/avatar-editor.js";
 import { createAccountSecurityFields } from "./features/account-password.js";
 import { createSubmissionQueueView } from "./features/submission-queue-view.js";
 import {
@@ -75,6 +76,7 @@ import {
   updateCurrentProfile,
   updateCurrentPassword,
   updateCurrentEmail,
+  updateCurrentAvatar,
 } from "./lib/auth.js";
 import { getWeatherForecast } from "./lib/weather.js";
 import {
@@ -1197,10 +1199,37 @@ function syncAvatarHost(host, options = {}) {
   if ($initial) {
     $initial.textContent = initial;
   }
+  let photo = host.querySelector(".avatarPhoto");
+  const url = signedIn ? authProfile?.avatar_url : null;
+  if (!url) {
+    photo?.remove();
+    return;
+  }
+  if (!photo) {
+    photo = document.createElement("img");
+    photo.className = "avatarPhoto";
+    photo.alt = "";
+    photo.addEventListener("error", () => photo.remove());
+    host.append(photo);
+  }
+  if (photo.getAttribute("src") !== url) photo.src = url;
 }
+
+const avatarEditor = createAvatarEditor({
+  root: document.getElementById("avatarEditor"),
+  status: setAuthStatus,
+  async save(file) {
+    const userId = authSession?.user?.id;
+    const profile = await updateCurrentAvatar(file);
+    if (authSession?.user?.id !== userId) return;
+    authProfile = profile;
+    syncAccountAvatars();
+  },
+});
 
 function syncAccountAvatars() {
   const signedIn = Boolean(authSession?.user);
+  if (!signedIn) avatarEditor.reset();
   const displayName = getAuthDisplayName();
 
   for (const host of [$accountAvatar, $settingsAvatar, $authHeroAvatar]) {

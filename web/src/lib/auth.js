@@ -175,6 +175,20 @@ async function updateCurrentProfile(updates) {
   return profileRequest("PATCH", { username: updates?.username });
 }
 
+export async function updateCurrentAvatar(file) {
+  const session = await getCurrentSession();
+  const body = file ? new FormData() : undefined;
+  if (body) body.set("avatar", file, "avatar.png");
+  return requestAuthenticatedJson({
+    getAccessToken: async () => session?.access_token,
+    missingTokenMessage: "Sign in again before updating your avatar.",
+    url: "/api/profile/avatar",
+    method: file ? "POST" : "DELETE",
+    body,
+    errorMessage: "Could not update your avatar",
+  });
+}
+
 async function updateCurrentAuthAttributes(attributes, expectedUserId) {
   const client = getAuthClient();
   const session = await getCurrentSession();
