@@ -24,7 +24,7 @@ inside the rim. Check all inscriptions against the source and review collection
 and detail sizes before publishing. Keep attendance years outside the artwork.
 
 The Images Free plan includes 5,000 unique transformations per month. Repeated
-requests with the same parameters count once per month; each of these six
+requests with the same parameters count once per month; each of these seven
 badges uses at most two parameter combinations. R2 storage is billed separately.
 See https://developers.cloudflare.com/images/pricing/.
 
@@ -65,3 +65,11 @@ Sherwood's frontal silver hexagonal rim, with green recessed enamel, raised gold
 contours, upper-left lighting, and exact inscriptions `Arkansas` and
 `Renaissance Festival`. Keep transparent margins and no attendance years,
 ivory circle, or external floor shadow.
+
+Scarborough's source identity is `festivals/3/logo.ffd47641bbb8.png` in R2.
+Its original is `badges/scarborough-enamel-v1.png`. The built-in imagegen brief
+preserves the gold rampant lion on a purple shield, jeweled crown and crossed
+swords, with exact `Scarborough`, `Renaissance Festival`, and `EST. 1980`
+inscriptions. Match Sherwood's frontal silver hexagonal bevel, upper-left lighting,
+and raised enamel relief, using royal purple behind the heraldry. Keep transparent
+margins and no attendance years, ivory circle, or external floor shadow.
