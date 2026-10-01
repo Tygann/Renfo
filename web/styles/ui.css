@@ -3198,18 +3198,47 @@ body.list-collapsed #detailPanel {
 }
 .avatarPositionControls {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 4px;
   width: 100%;
-  max-width: 340px;
 }
 .avatarPositionControls .avatarPhotoActions {
   flex-wrap: nowrap;
-  gap: 4px;
+  gap: 0;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--control-surface-bg);
 }
-.avatarPositionControls .toolbarButton {
+.avatarPositionControls [data-avatar-pan] {
+  --toolbar-button-bg: transparent;
+  --toolbar-button-icon-size: 18px;
+  width: 48px;
   min-height: 44px;
+}
+.avatarPositionControls [data-avatar-pan] + [data-avatar-pan] {
+  position: relative;
+}
+.avatarPositionControls [data-avatar-pan] + [data-avatar-pan]::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 12px;
+  bottom: 12px;
+  width: 1px;
+  background: var(--row-sep);
+}
+.avatarPositionControls .avatarCropReset {
+  --toolbar-button-bg: transparent;
+  --toolbar-button-color: var(--accent-text);
+  --toolbar-button-font-size: 14px;
+  --toolbar-button-font-weight: 500;
+  --toolbar-button-padding: 0 16px;
+  min-height: 44px;
+}
+.avatarCropPanel .toolbarButton:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 .avatarKeyboardHelp {
   position: absolute;

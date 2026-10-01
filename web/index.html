@@ -1292,7 +1292,7 @@
                               data-avatar-pan="left"
                               aria-label="Move photo left"
                             >
-                              ←
+                              <i data-lucide="arrow-left" aria-hidden="true"></i>
                             </button>
                             <button
                               type="button"
@@ -1300,7 +1300,7 @@
                               data-avatar-pan="up"
                               aria-label="Move photo up"
                             >
-                              ↑
+                              <i data-lucide="arrow-up" aria-hidden="true"></i>
                             </button>
                             <button
                               type="button"
@@ -1308,7 +1308,7 @@
                               data-avatar-pan="down"
                               aria-label="Move photo down"
                             >
-                              ↓
+                              <i data-lucide="arrow-down" aria-hidden="true"></i>
                             </button>
                             <button
                               type="button"
@@ -1316,11 +1316,16 @@
                               data-avatar-pan="right"
                               aria-label="Move photo right"
                             >
-                              →
+                              <i data-lucide="arrow-right" aria-hidden="true"></i>
                             </button>
                           </div>
-                          <button type="button" class="toolbarButton" data-avatar-reset>
-                            Reset crop
+                          <button
+                            type="button"
+                            class="toolbarButton avatarCropReset"
+                            data-avatar-reset
+                            aria-label="Reset crop"
+                          >
+                            Reset
                           </button>
                         </div>
                         <p
@@ -1339,7 +1344,7 @@
                           class="toolbarButton toolbarButton--primary"
                           data-avatar-save
                         >
-                          Save photo
+                          Save
                         </button>
                       </footer>
                     </section>

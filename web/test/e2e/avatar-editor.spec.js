@@ -115,7 +115,7 @@ for (const width of [390, 1280]) {
       );
       await page.mouse.up();
       await expect(page.locator("[data-avatar-zoom-value]")).not.toHaveText("200%");
-      await page.getByRole("button", { name: "Save photo", exact: true }).focus();
+      await page.getByRole("button", { name: "Save", exact: true }).focus();
       await page.keyboard.press("Tab");
       await expect(
         page.getByRole("button", { name: "Close photo editor", exact: true }),
@@ -134,13 +134,13 @@ for (const width of [390, 1280]) {
         await page.evaluate(() => {
           globalThis.failAvatarUpload = true;
         });
-        await page.getByRole("button", { name: "Save photo", exact: true }).click();
+        await page.getByRole("button", { name: "Save", exact: true }).click();
         await expect(page.locator("[data-avatar-error]")).toHaveText(
           "Upload unavailable. Try again.",
         );
         await expect(page.locator("[data-avatar-crop]")).toBeVisible();
       }
-      await page.getByRole("button", { name: "Save photo", exact: true }).click();
+      await page.getByRole("button", { name: "Save", exact: true }).click();
       await expect(page.locator("[data-avatar-crop]")).toBeHidden();
       expect(await page.evaluate(() => globalThis.savedAvatarSize)).toEqual([256, 256]);
       if (index) expect(await page.evaluate(() => globalThis.savedAvatarAlpha)).toBe(0);
@@ -163,6 +163,9 @@ for (const width of [390, 1280]) {
     await expect(page.locator("[data-avatar-crop]")).toBeVisible();
     const cropPreview = page.locator("#avatarCropModal canvas");
     const initialCrop = await cropPreview.evaluate((canvas) => canvas.toDataURL());
+    await expect(
+      page.getByRole("button", { name: "Reset crop", exact: true }),
+    ).toBeDisabled();
     const panel = page.getByRole("dialog", { name: "Adjust Photo", exact: true });
     const initialBounds = await panel.boundingBox();
     await expect(panel.locator("details")).toHaveCount(0);
@@ -179,6 +182,9 @@ for (const width of [390, 1280]) {
     await page.getByRole("button", { name: "Reset crop", exact: true }).click();
     await expect(page.locator("[data-avatar-zoom-value]")).toHaveText("100%");
     expect(await cropPreview.evaluate((canvas) => canvas.toDataURL())).toBe(initialCrop);
+    await expect(
+      page.getByRole("button", { name: "Reset crop", exact: true }),
+    ).toBeDisabled();
     expect(await panel.boundingBox()).toEqual(initialBounds);
     expect(await page.evaluate(() => globalThis.avatarSaves)).toHaveLength(3);
     await page.getByRole("button", { name: "Cancel", exact: true }).click();

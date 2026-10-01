@@ -54,6 +54,11 @@ export function createAvatarEditor({
     );
     crop.querySelector("[data-avatar-zoom-value]").textContent =
       `${Math.round(zoom * 100)}%`;
+    crop.querySelector("[data-avatar-reset]").disabled =
+      busy ||
+      (zoom === 1 &&
+        Math.abs(center.x - 0.5) < 0.0001 &&
+        Math.abs(center.y - 0.5) < 0.0001);
     crop.querySelector('[data-avatar-zoom="out"]').disabled = busy || zoom <= 1;
     crop.querySelector('[data-avatar-zoom="in"]').disabled = busy || zoom >= 4;
   }
@@ -248,7 +253,7 @@ export function createAvatarEditor({
       setBusy(false);
       disableControls(false);
       render();
-      saveButton.textContent = "Save photo";
+      saveButton.textContent = "Save";
       crop.removeAttribute("aria-busy");
       onCropChange(!crop.hidden);
       if (crop.hidden && editing) trigger.focus();
