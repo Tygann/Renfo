@@ -1,0 +1,28 @@
+# Festival badge artwork
+
+Store one transparent original per festival in the public `renfo-assets` R2 bucket,
+under `badges/`. Use versioned filenames; a replacement gets a new version rather
+than overwriting a cached original.
+
+Image Transformations is enabled for `renfo.app`, with sources restricted to this
+zone. The renderer requests two fixed widths: 276 pixels for the 92-pixel collection
+badge and 780 pixels for the 260-pixel detail badge. These support displays up to
+3x density without generating a different request for every device. `format=auto`
+negotiates the delivery format. `onerror=redirect` falls back to the original on
+transformation errors; unavailable artwork falls back to the festival logo.
+
+Keep the polished silver hexagonal rim, frontal framing, upper-left lighting,
+transparent margins, and enamel depth consistent. Adapt each festival's identity
+inside the rim. Check all inscriptions against the source and review collection
+and detail sizes before publishing. Keep attendance years outside the artwork.
+
+The Images Free plan includes 5,000 unique transformations per month. Repeated
+requests with the same parameters count once per month; each of these three
+badges uses at most two parameter combinations. R2 storage is billed separately.
+See https://developers.cloudflare.com/images/pricing/.
+
+Current assignments remain in `src/features/badge-view.js`. Moving assignment to
+festival data is a separate backend contract/schema change; retain the current
+mapping until that migration is deployed and verified. The committed originals
+serve as reproducible source assets and browser-test fixtures, not pre-cached app
+shell downloads. Do not add separate resized source files.

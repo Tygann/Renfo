@@ -1,10 +1,10 @@
 import { getFestivalBadgeLogoUrl } from "./badges.js";
-import { setImageWithFallback } from "../lib/festival-utils.js";
+import { getFestivalAssetUrl, setImageWithFallback } from "../lib/festival-utils.js";
 
 const MEDAL_ASSETS = new Map([
-  ["1", "/assets/images/badges/texas-enamel-v1.png"],
-  ["2", "/assets/images/badges/sherwood-enamel-v1.png"],
-  ["6", "/assets/images/badges/new-braunfels-enamel-v1.png"],
+  ["1", "badges/texas-enamel-v1.png"],
+  ["2", "badges/sherwood-enamel-v1.png"],
+  ["6", "badges/new-braunfels-enamel-v1.png"],
 ]);
 
 export function createFestivalBadgeMedallion(
@@ -23,13 +23,17 @@ export function createFestivalBadgeMedallion(
   const logo = medallion.querySelector("img");
   const artwork = MEDAL_ASSETS.get(String(badge.festivalId));
   if (artwork) {
+    const original = getFestivalAssetUrl({ badgeKey: artwork }, "badge");
+    const source = new URL(original);
+    const width = variant === "mini" ? 276 : 780;
+    source.pathname = `/cdn-cgi/image/width=${width},format=auto,onerror=redirect${source.pathname}`;
     const inner = medallion.firstElementChild;
     inner.classList.add("festivalBadgeMedallionInner--artwork");
     logo.onerror = () => {
       inner.classList.remove("festivalBadgeMedallionInner--artwork");
       setImageWithFallback(logo, getFestivalBadgeLogoUrl(badge, festivals));
     };
-    logo.src = artwork;
+    logo.src = source.href;
   } else {
     setImageWithFallback(logo, getFestivalBadgeLogoUrl(badge, festivals));
   }

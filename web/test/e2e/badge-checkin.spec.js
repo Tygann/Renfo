@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { resolve } from "node:path";
 import trf from "./fixtures/trf-2026-schedule.json";
 
 test("inline schedule and listing changes submit once and retain the draft on retry", async ({
@@ -264,6 +265,15 @@ const mapkitStubScript = `
 `;
 
 async function stubBadgeApp(page, options = {}) {
+  await page.route("https://assets.renfo.app/**/badges/*-enamel-v1.png", (route) =>
+    route.fulfill({
+      contentType: "image/png",
+      path: resolve(
+        "assets/images/badges",
+        new URL(route.request().url()).pathname.split("/").pop(),
+      ),
+    }),
+  );
   await page.route("**/api/profile", (route) =>
     route.fulfill({
       json: {
@@ -576,7 +586,7 @@ for (const width of [320, 390, 1280]) {
     const artwork = sherwood.locator("img");
     await expect(artwork).toHaveAttribute(
       "src",
-      "/assets/images/badges/sherwood-enamel-v1.png",
+      "https://assets.renfo.app/cdn-cgi/image/width=276,format=auto,onerror=redirect/badges/sherwood-enamel-v1.png",
     );
     await expect
       .poll(() => artwork.evaluate((image) => image.naturalWidth))
@@ -612,7 +622,7 @@ for (const width of [320, 390, 1280]) {
     const texas = page.locator('#accountBadgesGrid button[data-festival-id="1"]');
     await expect(texas.locator("img")).toHaveAttribute(
       "src",
-      "/assets/images/badges/texas-enamel-v1.png",
+      "https://assets.renfo.app/cdn-cgi/image/width=276,format=auto,onerror=redirect/badges/texas-enamel-v1.png",
     );
     await expect
       .poll(() => texas.locator("img").evaluate((image) => image.naturalWidth))
@@ -621,7 +631,7 @@ for (const width of [320, 390, 1280]) {
     await expect(page.locator("#badgeDetailYears")).toHaveText("6 years attended");
     await expect(page.locator("#badgeDetailMedallion img")).toHaveAttribute(
       "src",
-      "/assets/images/badges/texas-enamel-v1.png",
+      "https://assets.renfo.app/cdn-cgi/image/width=780,format=auto,onerror=redirect/badges/texas-enamel-v1.png",
     );
     await page.locator("#settingsBadgeDetailView").screenshot({
       path: info.outputPath(`texas-badge-detail-${width}.png`),
@@ -630,7 +640,7 @@ for (const width of [320, 390, 1280]) {
     const newBraunfels = page.locator('#accountBadgesGrid button[data-festival-id="6"]');
     await expect(newBraunfels.locator("img")).toHaveAttribute(
       "src",
-      "/assets/images/badges/new-braunfels-enamel-v1.png",
+      "https://assets.renfo.app/cdn-cgi/image/width=276,format=auto,onerror=redirect/badges/new-braunfels-enamel-v1.png",
     );
     await expect
       .poll(() => newBraunfels.locator("img").evaluate((image) => image.naturalWidth))
@@ -639,7 +649,7 @@ for (const width of [320, 390, 1280]) {
     await expect(page.locator("#badgeDetailYears")).toHaveText("1 year attended");
     await expect(page.locator("#badgeDetailMedallion img")).toHaveAttribute(
       "src",
-      "/assets/images/badges/new-braunfels-enamel-v1.png",
+      "https://assets.renfo.app/cdn-cgi/image/width=780,format=auto,onerror=redirect/badges/new-braunfels-enamel-v1.png",
     );
     await page.locator("#settingsBadgeDetailView").screenshot({
       path: info.outputPath(`new-braunfels-badge-detail-${width}.png`),
@@ -664,9 +674,7 @@ test("custom medal falls back to the festival logo when artwork is unavailable",
       },
     ],
   });
-  await page.route("**/assets/images/badges/sherwood-enamel-v1.png", (route) =>
-    route.abort(),
-  );
+  await page.route("**/badges/sherwood-enamel-v1.png", (route) => route.abort());
   await page.route("**/sherwood-fallback.svg", (route) =>
     route.fulfill({
       contentType: "image/svg+xml",
