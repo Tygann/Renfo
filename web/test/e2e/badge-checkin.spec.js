@@ -586,6 +586,12 @@ for (const width of [320, 390, 1280]) {
         badgeKey: "badges/new-braunfels-enamel-v1.png",
         years: [2024],
       },
+      {
+        id: 7,
+        name: "Maryland Renaissance Festival",
+        badgeKey: "badges/maryland-enamel-v1.png",
+        years: [2026],
+      },
     ].map(({ id, name, badgeKey, years }) => ({
       festivalId: id,
       festival: { id, name, badgeKey, logoKey: `badge-fixture-${id}.svg` },
@@ -609,7 +615,7 @@ for (const width of [320, 390, 1280]) {
     await page.goto("/");
     await page.locator("#accountOpenBtn").click();
     await page.locator("#settingsProfileBtn").click();
-    await expect(page.locator(".accountBadgeButton")).toHaveCount(3);
+    await expect(page.locator(".accountBadgeButton")).toHaveCount(4);
     const sherwood = page.getByRole("button", {
       name: "Open Sherwood Forest Faire badge, 5 years",
     });
@@ -684,6 +690,23 @@ for (const width of [320, 390, 1280]) {
     );
     await page.locator("#settingsBadgeDetailView").screenshot({
       path: info.outputPath(`new-braunfels-badge-detail-${width}.png`),
+    });
+    await page.locator("#badgeDetailBackBtn").click();
+    const maryland = page.locator('#accountBadgesGrid button[data-festival-id="7"]');
+    await expect(maryland.locator("img")).toHaveAttribute(
+      "src",
+      "https://assets.renfo.app/cdn-cgi/image/width=276,format=auto,onerror=redirect/badges/maryland-enamel-v1.png",
+    );
+    await expect
+      .poll(() => maryland.locator("img").evaluate((image) => image.naturalWidth))
+      .toBeGreaterThan(0);
+    await maryland.click();
+    await expect(page.locator("#badgeDetailMedallion img")).toHaveAttribute(
+      "src",
+      "https://assets.renfo.app/cdn-cgi/image/width=780,format=auto,onerror=redirect/badges/maryland-enamel-v1.png",
+    );
+    await page.locator("#settingsBadgeDetailView").screenshot({
+      path: info.outputPath(`maryland-badge-detail-${width}.png`),
     });
   });
 }

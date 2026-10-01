@@ -17,7 +17,7 @@ inside the rim. Check all inscriptions against the source and review collection
 and detail sizes before publishing. Keep attendance years outside the artwork.
 
 The Images Free plan includes 5,000 unique transformations per month. Repeated
-requests with the same parameters count once per month; each of these three
+requests with the same parameters count once per month; each of these four
 badges uses at most two parameter combinations. R2 storage is billed separately.
 See https://developers.cloudflare.com/images/pricing/.
 
@@ -30,3 +30,15 @@ without an assignment use the logo fallback. Existing iOS clients can ignore the
 optional field. The committed originals
 serve as reproducible source assets and browser-test fixtures, not pre-cached app
 shell downloads. Do not add separate resized source files.
+
+Maryland's source identity is the festival logo at `festivals/7/logo.2d24b4553056.png`
+in R2. Preserve the goblet, jeweled crown, heart, oak leaves, and exact motto
+`LET MERRIMENT ABOUND` when revising its medal. Its original is
+`badges/maryland-enamel-v1.png`.
+
+Maryland generation brief (built-in imagegen): adapt the source identity into the
+Sherwood medal's frontal silver hexagonal silhouette, polished bevel, upper-left
+lighting, recessed burgundy/navy enamel, and raised metallic outlines. Preserve
+the goblet, crown with ermine trim, red heart, oak leaves, and exact festival name
+and motto. Use transparent margins, no attendance years, no ivory disk, and no
+external floor shadow.
