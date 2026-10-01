@@ -20,6 +20,7 @@
  * @property {number=} longitude
  * @property {string=} subtitle
  * @property {string=} logoKey
+ * @property {string=} badgeKey
  * @property {string=} mapKey
  * @property {string=} campKey
  * @property {string=} logoAssetUrl

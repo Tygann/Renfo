@@ -551,13 +551,24 @@ for (const width of [320, 390, 1280]) {
       {
         id: 1,
         name: "Texas Renaissance Festival",
+        badgeKey: "badges/texas-enamel-v1.png",
         years: [2025, 2024, 2023, 2022, 2021, 2020],
       },
-      { id: 2, name: "Sherwood Forest Faire", years: [2026, 2025, 2024, 2023, 2022] },
-      { id: 6, name: "New Braunfels Renaissance Faire", years: [2024] },
-    ].map(({ id, name, years }) => ({
+      {
+        id: 2,
+        name: "Sherwood Forest Faire",
+        badgeKey: "badges/sherwood-enamel-v1.png",
+        years: [2026, 2025, 2024, 2023, 2022],
+      },
+      {
+        id: 6,
+        name: "New Braunfels Renaissance Faire",
+        badgeKey: "badges/new-braunfels-enamel-v1.png",
+        years: [2024],
+      },
+    ].map(({ id, name, badgeKey, years }) => ({
       festivalId: id,
-      festival: { id, name, logoKey: `badge-fixture-${id}.svg` },
+      festival: { id, name, badgeKey, logoKey: `badge-fixture-${id}.svg` },
       attendanceYears: years,
       checkIns: years.map((year) => ({
         attendanceYear: year,
@@ -668,6 +679,7 @@ test("custom medal falls back to the festival logo when artwork is unavailable",
           id: 2,
           name: "Sherwood Forest Faire",
           logoKey: "sherwood-fallback.svg",
+          badgeKey: "badges/sherwood-enamel-v1.png",
         },
         attendanceYears: [2026],
         checkIns: [],

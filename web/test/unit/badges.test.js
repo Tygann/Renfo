@@ -18,6 +18,7 @@ describe("festival badge helpers", () => {
           id: 42,
           name: "Mock Faire",
           logoKey: "festivals/42/logo.webp",
+          badgeKey: "badges/mock-enamel-v1.png",
         },
         attendanceYears: ["2026", 2025, "nope"],
         lastEarnedAt: "2026-05-14T18:00:00.000Z",
@@ -40,6 +41,7 @@ describe("festival badge helpers", () => {
       festival: {
         id: "42",
         name: "Mock Faire",
+        badgeKey: "badges/mock-enamel-v1.png",
       },
     });
   });

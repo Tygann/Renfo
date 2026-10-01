@@ -13,6 +13,72 @@ function createHandlers({ authResult, badgeService }) {
 }
 
 describe("festival badge routes", () => {
+  it("adds artwork metadata without changing attendance or unknown festivals", async () => {
+    const badges = [
+      {
+        festivalId: 1,
+        festival: { id: 1, name: "Texas Renaissance Festival" },
+        attendanceYears: [2025, 2024],
+      },
+      {
+        festivalId: 42,
+        festival: { id: 42, name: "Other Faire" },
+        attendanceYears: [2026],
+      },
+    ];
+    const handlers = createHandlers({
+      authResult: { user: { id: "user-1" }, errorResponse: null },
+      badgeService: { fetchUserFestivalBadges: vi.fn().mockResolvedValue(badges) },
+    });
+    const response = await handlers.handleFestivalBadgesListRequest(
+      new Request("https://api.example.com/api/festival-badges"),
+      {},
+      {},
+    );
+    expect(await response.json()).toEqual([
+      {
+        ...badges[0],
+        festival: { ...badges[0].festival, badgeKey: "badges/texas-enamel-v1.png" },
+      },
+      badges[1],
+    ]);
+    expect(badges[0].festival).not.toHaveProperty("badgeKey");
+  });
+
+  it.each([true, false])(
+    "includes artwork for successful check-ins (created=%s)",
+    async (created) => {
+      const handlers = createHandlers({
+        authResult: { user: { id: "user-1" }, errorResponse: null },
+        badgeService: {
+          createFestivalCheckIn: vi.fn().mockResolvedValue({
+            error: null,
+            value: {
+              created,
+              badge: { festivalId: 2, festival: { id: 2 }, attendanceYears: [2026] },
+            },
+          }),
+        },
+      });
+      const response = await handlers.handleFestivalCheckInRequest(
+        new Request("https://api.example.com/api/festival-check-ins", {
+          method: "POST",
+          body: JSON.stringify({ festivalId: 2 }),
+        }),
+        {},
+        {},
+      );
+      expect(response.status).toBe(created ? 201 : 200);
+      expect(await response.json()).toMatchObject({
+        created,
+        badge: {
+          festival: { badgeKey: "badges/sherwood-enamel-v1.png" },
+          attendanceYears: [2026],
+        },
+      });
+    },
+  );
+
   it("requires authentication before listing private festival badges", async () => {
     const handlers = createHandlers({
       authResult: {

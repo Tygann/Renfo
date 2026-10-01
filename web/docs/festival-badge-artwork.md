@@ -21,8 +21,12 @@ requests with the same parameters count once per month; each of these three
 badges uses at most two parameter combinations. R2 storage is billed separately.
 See https://developers.cloudflare.com/images/pricing/.
 
-Current assignments remain in `src/features/badge-view.js`. Moving assignment to
-festival data is a separate backend contract/schema change; retain the current
-mapping until that migration is deployed and verified. The committed originals
+Assignments belong to the API catalog in `api/lib/badge-artwork.js`. The badge
+collection and successful check-in responses include an optional `festival.badgeKey`;
+the web renderer consumes it without knowing festival IDs. To add artwork, upload
+one versioned original to R2, add its festival ID and key to the API catalog, and
+deploy the API. No frontend change or database migration is required. Festivals
+without an assignment use the logo fallback. Existing iOS clients can ignore the
+optional field. The committed originals
 serve as reproducible source assets and browser-test fixtures, not pre-cached app
 shell downloads. Do not add separate resized source files.

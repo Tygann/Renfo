@@ -1,0 +1,12 @@
+// Artwork assignments are presentation metadata, independent of attendance records.
+const BADGE_ARTWORK = new Map([
+  ["1", "badges/texas-enamel-v1.png"],
+  ["2", "badges/sherwood-enamel-v1.png"],
+  ["6", "badges/new-braunfels-enamel-v1.png"],
+]);
+
+export function withBadgeArtwork(badge) {
+  const badgeKey = BADGE_ARTWORK.get(String(badge?.festivalId));
+  if (!badgeKey || !badge?.festival) return badge;
+  return { ...badge, festival: { ...badge.festival, badgeKey } };
+}

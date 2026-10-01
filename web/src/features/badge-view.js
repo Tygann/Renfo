@@ -1,12 +1,6 @@
 import { getFestivalBadgeLogoUrl } from "./badges.js";
 import { getFestivalAssetUrl, setImageWithFallback } from "../lib/festival-utils.js";
 
-const MEDAL_ASSETS = new Map([
-  ["1", "badges/texas-enamel-v1.png"],
-  ["2", "badges/sherwood-enamel-v1.png"],
-  ["6", "badges/new-braunfels-enamel-v1.png"],
-]);
-
 export function createFestivalBadgeMedallion(
   badge,
   variant = "mini",
@@ -21,7 +15,7 @@ export function createFestivalBadgeMedallion(
       <img class="festivalBadgeLogo" alt="" decoding="async" draggable="false" />
     </span>`;
   const logo = medallion.querySelector("img");
-  const artwork = MEDAL_ASSETS.get(String(badge.festivalId));
+  const artwork = badge.festival?.badgeKey;
   if (artwork) {
     const original = getFestivalAssetUrl({ badgeKey: artwork }, "badge");
     const source = new URL(original);

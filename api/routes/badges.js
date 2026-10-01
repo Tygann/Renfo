@@ -1,4 +1,5 @@
 import { jsonResponse, readJsonBody } from "../lib/http.js";
+import { withBadgeArtwork } from "../lib/badge-artwork.js";
 
 const CHECK_IN_ERROR_STATUS = {
   invalid_user: 401,
@@ -65,7 +66,7 @@ export function createBadgeRouteHandlers(deps) {
       if (errorResponse) return errorResponse;
 
       const badges = await badgeService.fetchUserFestivalBadges(env, user.id);
-      return jsonResponse(200, badges, corsHeaders);
+      return jsonResponse(200, badges.map(withBadgeArtwork), corsHeaders);
     } catch (error) {
       return jsonResponse(
         500,
@@ -109,7 +110,11 @@ export function createBadgeRouteHandlers(deps) {
         return buildCheckInErrorResponse(error, corsHeaders, value);
       }
 
-      return jsonResponse(value.created ? 201 : 200, value, corsHeaders);
+      return jsonResponse(
+        value.created ? 201 : 200,
+        value.badge ? { ...value, badge: withBadgeArtwork(value.badge) } : value,
+        corsHeaders,
+      );
     } catch (error) {
       return jsonResponse(
         500,

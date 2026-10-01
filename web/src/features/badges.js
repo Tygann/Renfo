@@ -12,6 +12,7 @@ function normalizeBadgeFestival(festival) {
     state: String(festival?.state ?? "").trim(),
     abbreviation: String(festival?.abbreviation ?? "").trim(),
     logoKey: String(festival?.logoKey ?? festival?.logo_key ?? "").trim(),
+    badgeKey: String(festival?.badgeKey ?? "").trim(),
   };
 }
 
@@ -88,6 +89,7 @@ function createFestivalBadgePreview(festival, now = new Date()) {
       state: festival?.state,
       abbreviation: festival?.abbreviation,
       logoKey: festival?.logoKey ?? festival?.logo_key,
+      badgeKey: festival?.badgeKey,
     },
     attendanceYears: [attendanceYear],
     earnedCount: 1,
