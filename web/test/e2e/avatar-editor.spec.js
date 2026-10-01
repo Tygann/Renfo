@@ -196,6 +196,8 @@ for (const width of [390, 1280]) {
         exact: true,
       });
       const png = await createPhoto(page);
+      await expect(editPhoto).toBeVisible();
+      await expect(page.locator("#authAccountUsername")).toBeFocused();
       await page
         .locator("#avatarFile")
         .setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: png });
