@@ -3278,3 +3278,36 @@ body.list-collapsed #detailPanel {
   grid-row: 1;
   justify-self: end;
 }
+
+#accountOpenBtn:has(.avatarPhoto) .settingsProfileAvatar--button {
+  width: 100%;
+  height: var(--toolbar-button-height);
+}
+#accountOpenBtn:has(.avatarPhoto) {
+  overflow: hidden;
+}
+#avatarEditor .avatarRemovePhoto {
+  --toolbar-button-bg: transparent;
+  --toolbar-button-color: var(--danger-text);
+  --toolbar-button-padding: 0 16px;
+  --toolbar-button-font-size: 14px;
+  min-height: 44px;
+}
+#avatarEditor .avatarRemovePhoto:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+#authAccountEditForm .accountEditSectionTitle {
+  margin: 8px 14px 0;
+  color: var(--subtext);
+  font-size: 13px;
+  font-weight: 500;
+}
+#authAccountEditForm .detailEditRowLabel {
+  flex-basis: 138px;
+}
+#authAccountEditForm .detailEditHelpText {
+  margin-left: 14px;
+  margin-right: 14px;
+  line-height: 1.45;
+}

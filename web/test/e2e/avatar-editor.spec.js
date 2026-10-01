@@ -146,6 +146,11 @@ for (const width of [390, 1280]) {
       if (index) expect(await page.evaluate(() => globalThis.savedAvatarAlpha)).toBe(0);
       await expect(page.locator('[data-avatar-host="hero"] .avatarPhoto')).toBeVisible();
     }
+    const toolbarPhoto = await page.locator("#accountOpenBtn .avatarPhoto").boundingBox();
+    const toolbarButton = await page.locator("#accountOpenBtn").boundingBox();
+    expect(toolbarPhoto.width).toBeCloseTo(toolbarButton.width, 0);
+    expect(toolbarPhoto.height).toBeCloseTo(toolbarButton.height, 0);
+    await page.screenshot({ path: testInfo.outputPath("account-edit.png") });
     await page.getByRole("button", { name: "Remove photo", exact: true }).click();
     await expect(page.locator('[data-avatar-host="hero"] .avatarPhoto')).toHaveCount(0);
     await expect(page.locator('[data-avatar-host="hero"] .avatarInitial')).toHaveText(

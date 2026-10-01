@@ -1191,7 +1191,12 @@
                     aria-label="Choose profile photo"
                     hidden
                   />
-                  <button type="button" class="toolbarButton" data-avatar-remove hidden>
+                  <button
+                    type="button"
+                    class="toolbarButton avatarRemovePhoto"
+                    data-avatar-remove
+                    hidden
+                  >
                     Remove photo
                   </button>
                   <div id="avatarCropModal" data-avatar-crop hidden>
@@ -1433,6 +1438,7 @@
                 </section>
 
                 <form id="authAccountEditForm" hidden>
+                  <p class="accountEditSectionTitle">Account details</p>
                   <section
                     class="panelSurface detailCard detailEditSectionCard sectionList"
                   >
@@ -1447,10 +1453,6 @@
                         required
                       />
                     </label>
-                  </section>
-                  <section
-                    class="panelSurface detailCard detailEditSectionCard sectionList"
-                  >
                     <label class="detailEditRow" for="accountEmail">
                       <span class="detailEditRowLabel">Email</span>
                       <input
@@ -1467,6 +1469,7 @@
                     Email changes require confirmation. Check your current and new inboxes
                     after saving.
                   </p>
+                  <p class="accountEditSectionTitle">Password</p>
                   <section
                     class="panelSurface detailCard detailEditSectionCard sectionList"
                   >
