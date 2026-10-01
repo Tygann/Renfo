@@ -1,16 +1,28 @@
 import { expect, test } from "@playwright/test";
 import { stubMobileApp } from "./fixtures/app-fixture.js";
 
+async function createPhoto(page, transparent = false) {
+  const encoded = await page.evaluate((transparent) => {
+    const canvas = globalThis.document.createElement("canvas");
+    canvas.width = 400;
+    canvas.height = 300;
+    if (!transparent) canvas.getContext("2d").fillRect(0, 0, 400, 300);
+    canvas.getContext("2d").fillStyle = "#d9ba65";
+    canvas.getContext("2d").fillRect(200, 0, 200, 300);
+    return canvas.toDataURL("image/png").split(",")[1];
+  }, transparent);
+  return Buffer.from(encoded, "base64");
+}
+
 for (const width of [390, 1280]) {
-  test(`avatar editing follows account Edit Mode at ${width}px`, async ({
-    page,
-  }, testInfo) => {
-    await page.setViewportSize({ width, height: 900 });
-    await stubMobileApp(page);
-    await page.route("**/src/lib/auth.js", (route) =>
-      route.fulfill({
-        contentType: "text/javascript",
-        body: `
+  test.describe(`avatar editor at ${width}px`, () => {
+    test.beforeEach(async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await stubMobileApp(page);
+      await page.route("**/src/lib/auth.js", (route) =>
+        route.fulfill({
+          contentType: "text/javascript",
+          body: `
       let profile = { username: "Tester", role: "user", avatar_url: null };
       export const isAuthConfigured = () => true;
       export const getCurrentSession = async () => ({ user: { id: "owner", email: "owner@example.com" }, access_token: "token" });
@@ -30,196 +42,208 @@ for (const width of [390, 1280]) {
         return profile;
       };
     `,
-      }),
-    );
-    await page.goto("/");
-    await page.getByRole("button", { name: "Open settings", exact: true }).click();
-    await page.getByRole("button", { name: "Open account", exact: true }).click();
-    const editPhoto = page.getByRole("button", {
-      name: "Edit profile photo",
-      exact: true,
+        }),
+      );
+      await page.goto("/");
+      await page.getByRole("button", { name: "Open settings", exact: true }).click();
+      await page.getByRole("button", { name: "Open account", exact: true }).click();
     });
-    await expect(editPhoto).toBeHidden();
-    await expect(page.locator("#avatarFile")).toBeHidden();
-    const hero = page.locator('[data-avatar-host="hero"]');
-    const heroBeforeEdit = await hero.boundingBox();
-    const title = await page.locator("#settingsAccountTitle").boundingBox();
-    expect(
-      Math.abs(heroBeforeEdit.x + heroBeforeEdit.width / 2 - title.x - title.width / 2),
-    ).toBeLessThan(2);
-    await page.getByRole("button", { name: "Edit account", exact: true }).click();
-    const heroInEdit = await hero.boundingBox();
-    expect(heroInEdit.y).toBeCloseTo(heroBeforeEdit.y, 0);
-    await expect(page.locator("#settingsAccountView #authUserRole")).toHaveCount(0);
-    await page.getByRole("button", { name: "Save account changes", exact: true }).click();
-    await expect(page.locator("#authStatus")).toBeHidden();
-    expect(await page.evaluate(() => globalThis.profileSaves || 0)).toBe(0);
-    await page.getByRole("button", { name: "Edit account", exact: true }).click();
-    await expect(editPhoto).toBeVisible();
-    await expect(page.locator("#authAccountUsername")).toBeFocused();
-    await page.keyboard.press("Shift+Tab");
-    await expect(editPhoto).toBeFocused();
-    await expect(editPhoto).toHaveCSS("opacity", "1");
-    await expect(
-      page.getByRole("button", { name: "Choose photo", exact: true }),
-    ).toHaveCount(0);
-    await expect(page.locator("[data-avatar-remove]")).toBeHidden();
-    const encoded = await page.evaluate(() => {
-      const canvas = globalThis.document.createElement("canvas");
-      canvas.width = 400;
-      canvas.height = 300;
-      canvas.getContext("2d").fillRect(0, 0, 400, 300);
-      canvas.getContext("2d").fillStyle = "#d9ba65";
-      canvas.getContext("2d").fillRect(200, 0, 200, 300);
-      return canvas.toDataURL("image/png").split(",")[1];
-    });
-    const png = Buffer.from(encoded, "base64");
-    const transparent = Buffer.from(
-      await page.evaluate(() => {
-        const canvas = globalThis.document.createElement("canvas");
-        canvas.width = 400;
-        canvas.height = 300;
-        canvas.getContext("2d").fillStyle = "#d9ba65";
-        canvas.getContext("2d").fillRect(200, 0, 200, 300);
-        return canvas.toDataURL("image/png").split(",")[1];
-      }),
-      "base64",
-    );
-    for (let index = 0; index < 2; index++) {
-      const picker = page.waitForEvent("filechooser");
-      await editPhoto.click();
-      await (
-        await picker
-      ).setFiles({
-        name: "photo.png",
-        mimeType: "image/png",
-        buffer: index ? transparent : png,
-      });
-      await expect(page.locator("[data-avatar-crop]")).toBeVisible();
-      await expect(page.locator("#authModal")).toHaveAttribute("inert", "");
-      await expect(page.locator("#settingsAccountEditBtn")).toBeDisabled();
-      for (let step = 0; step < 4; step++)
-        await page.getByRole("button", { name: "Zoom in", exact: true }).click();
-      await expect(page.locator("[data-avatar-zoom-value]")).toHaveText("200%");
-      const preview = page.locator("#avatarCropModal canvas");
-      const before = await page
-        .locator("#avatarCropModal canvas")
-        .evaluate((canvas) => canvas.toDataURL());
-      await page.locator("#avatarCropModal canvas").focus();
-      await page.keyboard.press("ArrowRight");
-      expect(
-        await page
-          .locator("#avatarCropModal canvas")
-          .evaluate((canvas) => canvas.toDataURL()),
-      ).not.toBe(before);
-      const corner = page.getByRole("button", {
-        name: "Adjust crop from bottom right",
+
+    test("avatar editing follows account Edit Mode", async ({ page }) => {
+      const editPhoto = page.getByRole("button", {
+        name: "Edit profile photo",
         exact: true,
       });
-      const cornerBounds = await corner.boundingBox();
-      await page.mouse.move(
-        cornerBounds.x + cornerBounds.width / 2,
-        cornerBounds.y + cornerBounds.height / 2,
-      );
-      await page.mouse.down();
-      await page.mouse.move(
-        cornerBounds.x + cornerBounds.width / 2 - 20,
-        cornerBounds.y + cornerBounds.height / 2 - 20,
-      );
-      await page.mouse.up();
-      await expect(page.locator("[data-avatar-zoom-value]")).not.toHaveText("200%");
-      await page.getByRole("button", { name: "Save", exact: true }).focus();
-      await page.keyboard.press("Tab");
+      await expect(editPhoto).toBeHidden();
+      await expect(page.locator("#avatarFile")).toBeHidden();
+      const hero = page.locator('[data-avatar-host="hero"]');
+      const heroBeforeEdit = await hero.boundingBox();
+      const title = await page.locator("#settingsAccountTitle").boundingBox();
+      expect(
+        Math.abs(heroBeforeEdit.x + heroBeforeEdit.width / 2 - title.x - title.width / 2),
+      ).toBeLessThan(2);
+      await page.getByRole("button", { name: "Edit account", exact: true }).click();
+      const heroInEdit = await hero.boundingBox();
+      expect(heroInEdit.y).toBeCloseTo(heroBeforeEdit.y, 0);
+      await expect(page.locator("#settingsAccountView #authUserRole")).toHaveCount(0);
+      await page
+        .getByRole("button", { name: "Save account changes", exact: true })
+        .click();
+      await expect(page.locator("#authStatus")).toBeHidden();
+      expect(await page.evaluate(() => globalThis.profileSaves || 0)).toBe(0);
+      await page.getByRole("button", { name: "Edit account", exact: true }).click();
+      await expect(editPhoto).toBeVisible();
+      await expect(page.locator("#authAccountUsername")).toBeFocused();
+      await page.keyboard.press("Shift+Tab");
+      await expect(editPhoto).toBeFocused();
+      await expect(editPhoto).toHaveCSS("opacity", "1");
       await expect(
-        page.getByRole("button", { name: "Close photo editor", exact: true }),
-      ).toBeFocused();
-      const bounds = await preview.boundingBox();
-      await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
-      await page.mouse.down();
-      await page.mouse.move(
-        bounds.x + bounds.width / 2 - 30,
-        bounds.y + bounds.height / 2,
-      );
-      await page.mouse.up();
-      if (index === 0)
-        await page.screenshot({ path: testInfo.outputPath("avatar-crop.png") });
-      if (index === 0) {
-        await page.evaluate(() => {
-          globalThis.failAvatarUpload = true;
+        page.getByRole("button", { name: "Choose photo", exact: true }),
+      ).toHaveCount(0);
+      await expect(page.locator("[data-avatar-remove]")).toBeHidden();
+    });
+
+    test("crops, retries, uploads and removes photos", async ({ page }, testInfo) => {
+      await page.getByRole("button", { name: "Edit account", exact: true }).click();
+      const editPhoto = page.getByRole("button", {
+        name: "Edit profile photo",
+        exact: true,
+      });
+      const png = await createPhoto(page);
+      const transparent = await createPhoto(page, true);
+      for (let index = 0; index < 2; index++) {
+        const picker = page.waitForEvent("filechooser");
+        await editPhoto.click();
+        await (
+          await picker
+        ).setFiles({
+          name: "photo.png",
+          mimeType: "image/png",
+          buffer: index ? transparent : png,
         });
-        await page.getByRole("button", { name: "Save", exact: true }).click();
-        await expect(page.locator("[data-avatar-error]")).toHaveText(
-          "Upload unavailable. Try again.",
-        );
         await expect(page.locator("[data-avatar-crop]")).toBeVisible();
+        await expect(page.locator("#authModal")).toHaveAttribute("inert", "");
+        await expect(page.locator("#settingsAccountEditBtn")).toBeDisabled();
+        for (let step = 0; step < 4; step++)
+          await page.getByRole("button", { name: "Zoom in", exact: true }).click();
+        await expect(page.locator("[data-avatar-zoom-value]")).toHaveText("200%");
+        const preview = page.locator("#avatarCropModal canvas");
+        const before = await page
+          .locator("#avatarCropModal canvas")
+          .evaluate((canvas) => canvas.toDataURL());
+        await page.locator("#avatarCropModal canvas").focus();
+        await page.keyboard.press("ArrowRight");
+        expect(
+          await page
+            .locator("#avatarCropModal canvas")
+            .evaluate((canvas) => canvas.toDataURL()),
+        ).not.toBe(before);
+        const corner = page.getByRole("button", {
+          name: "Adjust crop from bottom right",
+          exact: true,
+        });
+        const cornerBounds = await corner.boundingBox();
+        await page.mouse.move(
+          cornerBounds.x + cornerBounds.width / 2,
+          cornerBounds.y + cornerBounds.height / 2,
+        );
+        await page.mouse.down();
+        await page.mouse.move(
+          cornerBounds.x + cornerBounds.width / 2 - 20,
+          cornerBounds.y + cornerBounds.height / 2 - 20,
+        );
+        await page.mouse.up();
+        await expect(page.locator("[data-avatar-zoom-value]")).not.toHaveText("200%");
+        await page.getByRole("button", { name: "Save", exact: true }).focus();
+        await page.keyboard.press("Tab");
+        await expect(
+          page.getByRole("button", { name: "Close photo editor", exact: true }),
+        ).toBeFocused();
+        const bounds = await preview.boundingBox();
+        await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(
+          bounds.x + bounds.width / 2 - 30,
+          bounds.y + bounds.height / 2,
+        );
+        await page.mouse.up();
+        if (index === 0)
+          await page.screenshot({ path: testInfo.outputPath("avatar-crop.png") });
+        if (index === 0) {
+          await page.evaluate(() => {
+            globalThis.failAvatarUpload = true;
+          });
+          await page.getByRole("button", { name: "Save", exact: true }).click();
+          await expect(page.locator("[data-avatar-error]")).toHaveText(
+            "Upload unavailable. Try again.",
+          );
+          await expect(page.locator("[data-avatar-crop]")).toBeVisible();
+        }
+        await page.getByRole("button", { name: "Save", exact: true }).click();
+        await expect(page.locator("[data-avatar-crop]")).toBeHidden();
+        expect(await page.evaluate(() => globalThis.savedAvatarSize)).toEqual([256, 256]);
+        if (index) expect(await page.evaluate(() => globalThis.savedAvatarAlpha)).toBe(0);
+        await expect(
+          page.locator('[data-avatar-host="hero"] .avatarPhoto'),
+        ).toBeVisible();
       }
-      await page.getByRole("button", { name: "Save", exact: true }).click();
-      await expect(page.locator("[data-avatar-crop]")).toBeHidden();
-      expect(await page.evaluate(() => globalThis.savedAvatarSize)).toEqual([256, 256]);
-      if (index) expect(await page.evaluate(() => globalThis.savedAvatarAlpha)).toBe(0);
-      await expect(page.locator('[data-avatar-host="hero"] .avatarPhoto')).toBeVisible();
-    }
-    const toolbarPhoto = await page.locator("#accountOpenBtn .avatarPhoto").boundingBox();
-    const toolbarButton = await page.locator("#accountOpenBtn").boundingBox();
-    expect(toolbarPhoto.width).toBeCloseTo(toolbarButton.width, 0);
-    expect(toolbarPhoto.height).toBeCloseTo(toolbarButton.height, 0);
-    await page.screenshot({ path: testInfo.outputPath("account-edit.png") });
-    await page.getByRole("button", { name: "Remove photo", exact: true }).click();
-    await expect(page.locator('[data-avatar-host="hero"] .avatarPhoto')).toHaveCount(0);
-    await expect(page.locator('[data-avatar-host="hero"] .avatarInitial')).toHaveText(
-      "T",
-    );
-    await expect(page.locator('[data-avatar-host="hero"] .avatarInitial')).toBeVisible();
-    expect(await page.evaluate(() => globalThis.avatarSaves)).toEqual([
-      "image/png",
-      "image/png",
-      null,
-    ]);
-    await page
-      .locator("#avatarFile")
-      .setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: png });
-    await expect(page.locator("[data-avatar-crop]")).toBeVisible();
-    const cropPreview = page.locator("#avatarCropModal canvas");
-    const initialCrop = await cropPreview.evaluate((canvas) => canvas.toDataURL());
-    await expect(
-      page.getByRole("button", { name: "Reset crop", exact: true }),
-    ).toBeDisabled();
-    const panel = page.getByRole("dialog", { name: "Adjust Photo", exact: true });
-    const initialBounds = await panel.boundingBox();
-    await expect(panel.locator("details")).toHaveCount(0);
-    for (const direction of ["left", "up", "down", "right"]) {
+      const toolbarPhoto = await page
+        .locator("#accountOpenBtn .avatarPhoto")
+        .boundingBox();
+      const toolbarButton = await page.locator("#accountOpenBtn").boundingBox();
+      expect(toolbarPhoto.width).toBeCloseTo(toolbarButton.width, 0);
+      expect(toolbarPhoto.height).toBeCloseTo(toolbarButton.height, 0);
+      await page.screenshot({ path: testInfo.outputPath("account-edit.png") });
+      await page.getByRole("button", { name: "Remove photo", exact: true }).click();
+      await expect(page.locator('[data-avatar-host="hero"] .avatarPhoto')).toHaveCount(0);
+      await expect(page.locator('[data-avatar-host="hero"] .avatarInitial')).toHaveText(
+        "T",
+      );
       await expect(
-        page.getByRole("button", { name: "Move photo " + direction, exact: true }),
+        page.locator('[data-avatar-host="hero"] .avatarInitial'),
       ).toBeVisible();
-    }
-    await page.getByRole("button", { name: "Zoom in", exact: true }).click();
-    await page.getByRole("button", { name: "Move photo right", exact: true }).click();
-    expect(await cropPreview.evaluate((canvas) => canvas.toDataURL())).not.toBe(
-      initialCrop,
-    );
-    await page.getByRole("button", { name: "Reset crop", exact: true }).click();
-    await expect(page.locator("[data-avatar-zoom-value]")).toHaveText("100%");
-    expect(await cropPreview.evaluate((canvas) => canvas.toDataURL())).toBe(initialCrop);
-    await expect(
-      page.getByRole("button", { name: "Reset crop", exact: true }),
-    ).toBeDisabled();
-    expect(await panel.boundingBox()).toEqual(initialBounds);
-    expect(await page.evaluate(() => globalThis.avatarSaves)).toHaveLength(3);
-    await page.getByRole("button", { name: "Cancel", exact: true }).click();
-    await expect(editPhoto).toBeFocused();
-    await page
-      .locator("#avatarFile")
-      .setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: png });
-    await expect(page.locator("[data-avatar-crop]")).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(page.locator("[data-avatar-crop]")).toBeHidden();
-    await expect(editPhoto).toBeFocused();
-    await expect(page.locator("#authAccountUsername")).toBeVisible();
-    await page.getByRole("button", { name: "Cancel editing", exact: true }).click();
-    await expect(editPhoto).toBeHidden();
-    await expect(page.locator("[data-avatar-crop]")).toBeHidden();
-    await page.getByRole("button", { name: "Edit account", exact: true }).click();
-    await expect(page.locator("[data-avatar-crop]")).toBeHidden();
-    expect(await page.locator("#avatarFile").inputValue()).toBe("");
+      expect(await page.evaluate(() => globalThis.avatarSaves)).toEqual([
+        "image/png",
+        "image/png",
+        null,
+      ]);
+    });
+
+    test("resets and cancels crops without saving", async ({ page }) => {
+      await page.getByRole("button", { name: "Edit account", exact: true }).click();
+      const editPhoto = page.getByRole("button", {
+        name: "Edit profile photo",
+        exact: true,
+      });
+      const png = await createPhoto(page);
+      await page
+        .locator("#avatarFile")
+        .setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: png });
+      await expect(page.locator("[data-avatar-crop]")).toBeVisible();
+      const cropPreview = page.locator("#avatarCropModal canvas");
+      const initialCrop = await cropPreview.evaluate((canvas) => canvas.toDataURL());
+      await expect(
+        page.getByRole("button", { name: "Reset crop", exact: true }),
+      ).toBeDisabled();
+      const panel = page.getByRole("dialog", { name: "Adjust Photo", exact: true });
+      const initialBounds = await panel.boundingBox();
+      await expect(panel.locator("details")).toHaveCount(0);
+      for (const direction of ["left", "up", "down", "right"]) {
+        await expect(
+          page.getByRole("button", { name: "Move photo " + direction, exact: true }),
+        ).toBeVisible();
+      }
+      await page.getByRole("button", { name: "Zoom in", exact: true }).click();
+      await page.getByRole("button", { name: "Move photo right", exact: true }).click();
+      expect(await cropPreview.evaluate((canvas) => canvas.toDataURL())).not.toBe(
+        initialCrop,
+      );
+      await page.getByRole("button", { name: "Reset crop", exact: true }).click();
+      await expect(page.locator("[data-avatar-zoom-value]")).toHaveText("100%");
+      expect(await cropPreview.evaluate((canvas) => canvas.toDataURL())).toBe(
+        initialCrop,
+      );
+      await expect(
+        page.getByRole("button", { name: "Reset crop", exact: true }),
+      ).toBeDisabled();
+      expect(await panel.boundingBox()).toEqual(initialBounds);
+      expect(await page.evaluate(() => globalThis.avatarSaves || [])).toHaveLength(0);
+      await page.getByRole("button", { name: "Cancel", exact: true }).click();
+      await expect(editPhoto).toBeFocused();
+      await page
+        .locator("#avatarFile")
+        .setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: png });
+      await expect(page.locator("[data-avatar-crop]")).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(page.locator("[data-avatar-crop]")).toBeHidden();
+      await expect(editPhoto).toBeFocused();
+      await expect(page.locator("#authAccountUsername")).toBeVisible();
+      await page.getByRole("button", { name: "Cancel editing", exact: true }).click();
+      await expect(editPhoto).toBeHidden();
+      await expect(page.locator("[data-avatar-crop]")).toBeHidden();
+      await page.getByRole("button", { name: "Edit account", exact: true }).click();
+      await expect(page.locator("[data-avatar-crop]")).toBeHidden();
+      expect(await page.locator("#avatarFile").inputValue()).toBe("");
+    });
   });
 }
