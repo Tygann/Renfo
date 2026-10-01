@@ -10,6 +10,11 @@ export function createAvatarEditor({
   const file = root.querySelector('input[type="file"]');
   const crop = root.querySelector("[data-avatar-crop]");
   const canvas = crop.querySelector("canvas");
+  const cropInset = 0.1;
+  const cropFraction = 1 - cropInset * 2;
+  crop
+    .querySelector(".avatarCropStage")
+    .style.setProperty("--avatar-crop-inset", `${cropInset * 100}%`);
   const cropError = crop.querySelector("[data-avatar-error]");
   const saveButton = crop.querySelector("[data-avatar-save]");
   const trigger = root.querySelector("[data-avatar-edit]");
@@ -36,14 +41,14 @@ export function createAvatarEditor({
   function render() {
     if (!image) return;
     const { x, y, side } = selection();
-    // The fixed crop occupies 70% of the stage; keep the surrounding image visible.
-    const scale = (canvas.width * 0.7) / side;
+    // The fixed crop occupies 80% of the stage; keep the surrounding image visible.
+    const scale = (canvas.width * cropFraction) / side;
     const context = canvas.getContext("2d");
     context.clearRect(0, 0, canvas.width, canvas.height);
     context.drawImage(
       image,
-      canvas.width * 0.15 - x * scale,
-      canvas.height * 0.15 - y * scale,
+      canvas.width * cropInset - x * scale,
+      canvas.height * cropInset - y * scale,
       image.width * scale,
       image.height * scale,
     );
@@ -60,7 +65,7 @@ export function createAvatarEditor({
   function move(dx, dy) {
     if (!image || busy) return;
     const { side } = selection();
-    const width = canvas.getBoundingClientRect().width * 0.7;
+    const width = canvas.getBoundingClientRect().width * cropFraction;
     center.x -= (dx * side) / width / image.width;
     center.y -= (dy * side) / width / image.height;
     render();

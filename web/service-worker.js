@@ -1,4 +1,4 @@
-const APP_SHELL_CACHE_NAME = "renfo-app-shell-v41";
+const APP_SHELL_CACHE_NAME = "renfo-app-shell-v42";
 const FESTIVAL_FEED_CACHE_NAME = "renfo-festival-feed-v1";
 const EXTERNAL_ASSET_CACHE_NAME = "renfo-external-assets-v2";
 const ACTIVE_CACHE_NAMES = [
