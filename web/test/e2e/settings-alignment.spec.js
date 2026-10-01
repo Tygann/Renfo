@@ -10,6 +10,12 @@ for (const width of [390, 1280]) {
     await page.goto("/");
     await page.getByRole("button", { name: "Open settings", exact: true }).click();
     async function checkCenter(view) {
+      const pageBounds = await page.locator(view).boundingBox();
+      const bodyBounds = await page.locator(`${view} .settingsPageBody`).boundingBox();
+      expect(bodyBounds.x + bodyBounds.width).toBeCloseTo(
+        pageBounds.x + pageBounds.width,
+        0,
+      );
       const centers = await page.locator(view).evaluate((element) => {
         const header = element
           .querySelector(".settingsPageHeader")
