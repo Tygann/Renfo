@@ -1179,8 +1179,6 @@
                       class="avatarEditOverlay"
                       data-avatar-edit
                       aria-label="Edit profile photo"
-                      aria-expanded="false"
-                      aria-controls="avatarPhotoActions"
                       hidden
                     >
                       <i data-lucide="camera" aria-hidden="true"></i>
@@ -1193,14 +1191,9 @@
                     aria-label="Choose profile photo"
                     hidden
                   />
-                  <div id="avatarPhotoActions" class="avatarPhotoActions" hidden>
-                    <button type="button" class="toolbarButton" data-avatar-choose>
-                      Choose photo
-                    </button>
-                    <button type="button" class="toolbarButton" data-avatar-remove hidden>
-                      Remove photo
-                    </button>
-                  </div>
+                  <button type="button" class="toolbarButton" data-avatar-remove hidden>
+                    Remove photo
+                  </button>
                   <section
                     class="panelSurface detailCard avatarCropCard"
                     data-avatar-crop

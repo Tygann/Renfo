@@ -3016,8 +3016,7 @@ body.list-collapsed #detailPanel {
   height: 28px;
 }
 .avatarEditTarget:hover .avatarEditOverlay,
-.avatarEditOverlay:focus-visible,
-.avatarEditOverlay[aria-expanded="true"] {
+.avatarEditOverlay:focus-visible {
   opacity: 1;
 }
 .avatarEditOverlay:focus-visible {

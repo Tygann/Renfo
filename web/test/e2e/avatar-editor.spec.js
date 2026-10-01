@@ -43,10 +43,9 @@ for (const width of [390, 1280]) {
     await page.keyboard.press("Shift+Tab");
     await expect(editPhoto).toBeFocused();
     await expect(editPhoto).toHaveCSS("opacity", "1");
-    await editPhoto.click();
     await expect(
       page.getByRole("button", { name: "Choose photo", exact: true }),
-    ).toBeVisible();
+    ).toHaveCount(0);
     await expect(page.locator("[data-avatar-remove]")).toBeHidden();
     const encoded = await page.evaluate(() => {
       const canvas = globalThis.document.createElement("canvas");
@@ -57,16 +56,17 @@ for (const width of [390, 1280]) {
     });
     const png = Buffer.from(encoded, "base64");
     for (let index = 0; index < 2; index++) {
-      await page
-        .locator("#avatarFile")
-        .setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: png });
+      const picker = page.waitForEvent("filechooser");
+      await editPhoto.click();
+      await (
+        await picker
+      ).setFiles({ name: "photo.png", mimeType: "image/png", buffer: png });
       await expect(page.locator("[data-avatar-crop]")).toBeVisible();
       await page.getByLabel("Zoom", { exact: true }).fill("2");
       await page.getByRole("button", { name: "Save photo", exact: true }).click();
       await expect(page.locator("[data-avatar-crop]")).toBeHidden();
       await expect(page.locator('[data-avatar-host="hero"] .avatarPhoto')).toBeVisible();
     }
-    await editPhoto.click();
     await page.getByRole("button", { name: "Remove photo", exact: true }).click();
     await expect(page.locator('[data-avatar-host="hero"] .avatarPhoto')).toHaveCount(0);
     await expect(page.locator('[data-avatar-host="hero"] .avatarInitial')).toHaveText(

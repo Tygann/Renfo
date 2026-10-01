@@ -8,18 +8,13 @@ export function createAvatarEditor({ root, save, status, setBusy = () => {} }) {
   let busy = false;
   let editing = false;
   const trigger = root.querySelector("[data-avatar-edit]");
-  const actions = root.querySelector("#avatarPhotoActions");
   const removeButton = root.querySelector("[data-avatar-remove]");
   trigger.addEventListener("click", () => {
     if (!editing || busy) return;
-    actions.hidden = !actions.hidden;
-    trigger.setAttribute("aria-expanded", String(!actions.hidden));
-  });
-  root.querySelector("[data-avatar-choose]").addEventListener("click", () => {
-    if (editing && !busy) file.click();
+    file.click();
   });
   root.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !busy && (!crop.hidden || !actions.hidden)) {
+    if (event.key === "Escape" && !busy && !crop.hidden) {
       event.stopPropagation();
       reset();
       trigger.focus();
@@ -51,8 +46,6 @@ export function createAvatarEditor({ root, save, status, setBusy = () => {} }) {
     image = null;
     file.value = "";
     crop.hidden = true;
-    actions.hidden = true;
-    trigger.setAttribute("aria-expanded", "false");
   }
   file.addEventListener("change", async () => {
     if (!editing || busy) return;
@@ -118,7 +111,7 @@ export function createAvatarEditor({ root, save, status, setBusy = () => {} }) {
     sync({ editable, hasPhoto }) {
       editing = editable;
       trigger.hidden = !editable;
-      removeButton.hidden = !hasPhoto;
+      removeButton.hidden = !editable || !hasPhoto;
       if (!editable) reset();
     },
   };
