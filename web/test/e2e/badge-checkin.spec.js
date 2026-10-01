@@ -536,6 +536,7 @@ for (const width of [320, 390, 1280]) {
     page,
   }, info) => {
     await page.setViewportSize({ width, height: width === 320 ? 640 : 900 });
+    await page.emulateMedia({ colorScheme: width === 390 ? "dark" : "light" });
     const initialBadges = [
       {
         id: 1,
@@ -572,6 +573,14 @@ for (const width of [320, 390, 1280]) {
       name: "Open Sherwood Forest Faire badge, 5 years",
     });
     await expect(sherwood).toContainText("Sherwood Forest");
+    const artwork = sherwood.locator("img");
+    await expect(artwork).toHaveAttribute(
+      "src",
+      "/assets/images/badges/sherwood-enamel-v1.png",
+    );
+    await expect
+      .poll(() => artwork.evaluate((image) => image.naturalWidth))
+      .toBeGreaterThan(0);
     const grid = page.locator("#accountBadgesGrid");
     expect(
       await grid.evaluate((element) => element.scrollWidth <= element.clientWidth),
@@ -602,6 +611,45 @@ for (const width of [320, 390, 1280]) {
     await expect(sherwood).toBeVisible();
   });
 }
+
+test("custom medal falls back to the festival logo when artwork is unavailable", async ({
+  page,
+}) => {
+  await stubBadgeApp(page, {
+    initialBadges: [
+      {
+        festivalId: 2,
+        festival: {
+          id: 2,
+          name: "Sherwood Forest Faire",
+          logoKey: "sherwood-fallback.svg",
+        },
+        attendanceYears: [2026],
+        checkIns: [],
+      },
+    ],
+  });
+  await page.route("**/assets/images/badges/sherwood-enamel-v1.png", (route) =>
+    route.abort(),
+  );
+  await page.route("**/sherwood-fallback.svg", (route) =>
+    route.fulfill({
+      contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><circle cx="50" cy="50" r="40" fill="green"/></svg>',
+    }),
+  );
+  await page.goto("/");
+  await page.locator("#accountOpenBtn").click();
+  await page.locator("#settingsProfileBtn").click();
+  const badge = page.locator('.accountBadgeButton[data-festival-id="2"]');
+  await expect(badge.locator("img")).toHaveAttribute(
+    "src",
+    "https://assets.renfo.app/sherwood-fallback.svg",
+  );
+  await expect(badge.locator(".festivalBadgeMedallionInner")).not.toHaveClass(
+    /--artwork/,
+  );
+});
 
 test("previews a dev-only festival badge on localhost", async ({ page }) => {
   const badgeApp = await stubBadgeApp(page, { devBadges: true });

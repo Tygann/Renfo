@@ -1,6 +1,8 @@
 import { getFestivalBadgeLogoUrl } from "./badges.js";
 import { setImageWithFallback } from "../lib/festival-utils.js";
 
+const MEDAL_ASSETS = new Map([["2", "/assets/images/badges/sherwood-enamel-v1.png"]]);
+
 export function createFestivalBadgeMedallion(
   badge,
   variant = "mini",
@@ -15,7 +17,18 @@ export function createFestivalBadgeMedallion(
       <img class="festivalBadgeLogo" alt="" decoding="async" draggable="false" />
     </span>`;
   const logo = medallion.querySelector("img");
-  setImageWithFallback(logo, getFestivalBadgeLogoUrl(badge, festivals));
+  const artwork = MEDAL_ASSETS.get(String(badge.festivalId));
+  if (artwork) {
+    const inner = medallion.firstElementChild;
+    inner.classList.add("festivalBadgeMedallionInner--artwork");
+    logo.onerror = () => {
+      inner.classList.remove("festivalBadgeMedallionInner--artwork");
+      setImageWithFallback(logo, getFestivalBadgeLogoUrl(badge, festivals));
+    };
+    logo.src = artwork;
+  } else {
+    setImageWithFallback(logo, getFestivalBadgeLogoUrl(badge, festivals));
+  }
   return medallion;
 }
 
