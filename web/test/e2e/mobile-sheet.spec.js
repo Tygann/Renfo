@@ -378,7 +378,21 @@ test("keeps the same floating width at peek and mid before expanding at full", a
   await page.locator('[data-id="1"]').dispatchEvent("click");
   await expect(shell).toHaveAttribute("data-mode", "detail");
   await expect(shell).toHaveAttribute("data-snap", "mid");
-  await page.waitForTimeout(350);
+  await expect
+    .poll(async () => {
+      const metrics = await getShellStyleMetrics(page);
+      return Math.max(
+        ...[
+          "left",
+          "right",
+          "bottom",
+          "renderedBottomGap",
+          "borderBottomLeftRadius",
+          "borderBottomRightRadius",
+        ].map((key) => Math.abs(metrics[key] - floatingMetrics[key])),
+      );
+    })
+    .toBeLessThanOrEqual(1);
   const midMetrics = await getShellStyleMetrics(page);
   expect(Math.abs(midMetrics.left - floatingMetrics.left)).toBeLessThanOrEqual(1);
   expect(Math.abs(midMetrics.right - floatingMetrics.right)).toBeLessThanOrEqual(1);
@@ -397,7 +411,17 @@ test("keeps the same floating width at peek and mid before expanding at full", a
 
   await dragDetailSheet(page, -280);
   await expect(shell).toHaveAttribute("data-snap", "full");
-  await page.waitForTimeout(350);
+  await expect
+    .poll(async () => {
+      const metrics = await getShellStyleMetrics(page);
+      return Math.max(
+        metrics.left,
+        metrics.right,
+        metrics.bottom,
+        metrics.renderedBottomGap,
+      );
+    })
+    .toBeLessThanOrEqual(1);
   const expandedMetrics = await getShellStyleMetrics(page);
   expect(expandedMetrics.left).toBeLessThanOrEqual(1);
   expect(expandedMetrics.right).toBeLessThanOrEqual(1);
