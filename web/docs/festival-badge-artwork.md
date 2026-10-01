@@ -24,7 +24,7 @@ inside the rim. Check all inscriptions against the source and review collection
 and detail sizes before publishing. Keep attendance years outside the artwork.
 
 The Images Free plan includes 5,000 unique transformations per month. Repeated
-requests with the same parameters count once per month; each of these five
+requests with the same parameters count once per month; each of these six
 badges uses at most two parameter combinations. R2 storage is billed separately.
 See https://developers.cloudflare.com/images/pricing/.
 
@@ -57,3 +57,11 @@ uses that logo as the identity reference and Sherwood as the style reference:
 frontal silver hexagonal rim, upper-left lighting, raised gold insignia over
 burgundy enamel, exact inscriptions `Pennsylvania` and `Renaissance Faire`,
 transparent margins, no attendance years, ivory circle, or external floor shadow.
+
+Arkansas's source identity is `festivals/34/logo.3d70ecbf02c5.png` in R2.
+Its original is `badges/arkansas-enamel-v1.png`. The built-in imagegen brief
+adapts the logo's two burgundy dragons and mounted knight with `AR` shield into
+Sherwood's frontal silver hexagonal rim, with green recessed enamel, raised gold
+contours, upper-left lighting, and exact inscriptions `Arkansas` and
+`Renaissance Festival`. Keep transparent margins and no attendance years,
+ivory circle, or external floor shadow.
