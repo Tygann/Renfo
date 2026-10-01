@@ -24,7 +24,7 @@ inside the rim. Check all inscriptions against the source and review collection
 and detail sizes before publishing. Keep attendance years outside the artwork.
 
 The Images Free plan includes 5,000 unique transformations per month. Repeated
-requests with the same parameters count once per month; each of these seven
+requests with the same parameters count once per month; each of these eight
 badges uses at most two parameter combinations. R2 storage is billed separately.
 See https://developers.cloudflare.com/images/pricing/.
 
@@ -72,4 +72,12 @@ preserves the gold rampant lion on a purple shield, jeweled crown and crossed
 swords, with exact `Scarborough`, `Renaissance Festival`, and `EST. 1980`
 inscriptions. Match Sherwood's frontal silver hexagonal bevel, upper-left lighting,
 and raised enamel relief, using royal purple behind the heraldry. Keep transparent
+margins and no attendance years, ivory circle, or external floor shadow.
+
+Louisiana's source identity is `festivals/17/logo.d8cfe9c05108.png` in R2.
+Its original is `badges/louisiana-enamel-v1.png`. The built-in imagegen brief
+preserves the gold fleur-de-lis crown, crossed silver swords, crenellated shield,
+and green/purple/red/gold quartered harlequin panels with exact `Louisiana` and
+`RenFest` lettering. Match Sherwood's frontal silver hexagonal bevel, upper-left
+lighting, and raised enamel relief over a deep blue interior. Keep transparent
 margins and no attendance years, ivory circle, or external floor shadow.

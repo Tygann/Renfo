@@ -5,6 +5,7 @@ const BADGE_ARTWORK = new Map([
   ["3", "badges/scarborough-enamel-v1.png"],
   ["6", "badges/new-braunfels-enamel-v1.png"],
   ["7", "badges/maryland-enamel-v1.png"],
+  ["17", "badges/louisiana-enamel-v1.png"],
   ["30", "badges/pennsylvania-enamel-v1.png"],
   ["34", "badges/arkansas-enamel-v1.png"],
 ]);
