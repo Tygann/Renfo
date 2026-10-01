@@ -1198,6 +1198,7 @@ function syncAvatarHost(host, options = {}) {
 
   if ($initial) {
     $initial.textContent = initial;
+    $initial.hidden = !initial;
   }
   let photo = host.querySelector(".avatarPhoto");
   const url = signedIn ? authProfile?.avatar_url : null;

@@ -72,6 +72,7 @@ for (const width of [390, 1280]) {
     await expect(page.locator('[data-avatar-host="hero"] .avatarInitial')).toHaveText(
       "T",
     );
+    await expect(page.locator('[data-avatar-host="hero"] .avatarInitial')).toBeVisible();
     expect(await page.evaluate(() => globalThis.avatarSaves)).toEqual([
       "image/png",
       "image/png",
