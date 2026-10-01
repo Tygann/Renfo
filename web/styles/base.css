@@ -1275,7 +1275,7 @@ body.auth-open {
 }
 
 .authField input:focus {
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, #7dc2ff 72%, transparent);
+  box-shadow: inset 0 -2px 0 var(--focus-ring);
 }
 
 #authSubmitBtn,
@@ -2187,7 +2187,7 @@ body.auth-open {
 }
 
 .reviewComposerSurface:focus-within {
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, #7dc2ff 72%, transparent);
+  box-shadow: inset 0 -2px 0 var(--focus-ring);
 }
 
 .reviewActionRow {
@@ -2551,9 +2551,16 @@ a:focus-visible {
 .fieldRow:focus-within,
 .detailEditRow:focus-within,
 .detailEditStackedField:focus-within {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: -2px;
-  border-radius: 8px;
+  background: var(--interactive-highlight);
+}
+.fieldRow input:not([type="checkbox"]):focus,
+.fieldRow select:focus,
+.detailEditRow input:not([type="checkbox"]):focus,
+.detailEditRow select:focus,
+.detailEditStackedField input:focus,
+.detailEditStackedField textarea:focus {
+  outline: none;
+  box-shadow: 0 2px 0 var(--focus-ring);
 }
 .segmentedControlOption:focus-visible,
 .panelRow--interactive:focus-visible,

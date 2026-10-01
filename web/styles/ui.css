@@ -3311,3 +3311,13 @@ body.list-collapsed #detailPanel {
   margin-right: 14px;
   line-height: 1.45;
 }
+
+.settingsProfileAvatar:has(.avatarPhoto) {
+  background: transparent;
+}
+#settingsAccountEditBtn[aria-label="Save account changes"] {
+  --toolbar-button-color: var(--accent-text);
+}
+#settingsAccountEditBtn[aria-label="Save account changes"] svg {
+  stroke-width: 2.8;
+}
