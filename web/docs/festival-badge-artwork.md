@@ -24,7 +24,7 @@ inside the rim. Check all inscriptions against the source and review collection
 and detail sizes before publishing. Keep attendance years outside the artwork.
 
 The Images Free plan includes 5,000 unique transformations per month. Repeated
-requests with the same parameters count once per month; each of these four
+requests with the same parameters count once per month; each of these five
 badges uses at most two parameter combinations. R2 storage is billed separately.
 See https://developers.cloudflare.com/images/pricing/.
 
@@ -49,3 +49,11 @@ lighting, recessed burgundy/navy enamel, and raised metallic outlines. Preserve
 the goblet, crown with ermine trim, red heart, oak leaves, and exact festival name
 and motto. Use transparent margins, no attendance years, no ivory disk, and no
 external floor shadow.
+
+Pennsylvania's source identity is `festivals/30/logo.15396ffc61bb.png` in R2.
+Its original is `badges/pennsylvania-enamel-v1.png`. Preserve the gold `PRF`
+lettering and amber fleur-de-lis/sunburst ornament. The built-in imagegen brief
+uses that logo as the identity reference and Sherwood as the style reference:
+frontal silver hexagonal rim, upper-left lighting, raised gold insignia over
+burgundy enamel, exact inscriptions `Pennsylvania` and `Renaissance Faire`,
+transparent margins, no attendance years, ivory circle, or external floor shadow.
