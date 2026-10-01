@@ -280,7 +280,7 @@ async function stubBadgeApp(page, options = {}) {
         id: "user-1",
         username: "Tester",
         email: "tester@example.com",
-        role: "user",
+        role: options.role ?? "user",
       },
     }),
   );
@@ -380,7 +380,9 @@ async function stubBadgeApp(page, options = {}) {
       await route.fulfill({
         status: 200,
         contentType: "application/javascript",
-        body: supabaseStubScript,
+        body: options.guest
+          ? supabaseStubScript.replace("data: { session }", "data: { session: null }")
+          : supabaseStubScript,
       });
     },
   );
@@ -710,6 +712,77 @@ for (const width of [320, 390, 1280]) {
     });
   });
 }
+
+test("guest previews artwork without earning a badge and returns to the festival", async ({
+  page,
+}, info) => {
+  await stubBadgeApp(page, {
+    guest: true,
+    festivals: [{ ...festival, badgeKey: "badges/texas-enamel-v1.png" }],
+  });
+  let writes = 0;
+  page.on("request", (request) => {
+    if (request.url().includes("festival-check-ins") && request.method() === "POST")
+      writes++;
+  });
+  await page.goto("/");
+  await page.locator('[data-id="1"]').click();
+  await page.locator("#detailMoreBtn").click();
+  await page.getByRole("button", { name: "View Festival Badge", exact: true }).click();
+  await expect(page.locator("#badgeDetailTitle")).toHaveText("Badge Preview");
+  await expect(page.locator("#badgeDetailYearsCard")).toBeHidden();
+  await expect(page.locator("#badgeDetailYears")).toHaveText(
+    "Check in at this festival to earn this badge.",
+  );
+  await page
+    .locator("#settingsBadgeDetailView")
+    .screenshot({ path: info.outputPath("public-badge-preview.png") });
+  await page.getByRole("button", { name: "Back to festival", exact: true }).click();
+  await expect(page.locator("#authModal")).toBeHidden();
+  expect(writes).toBe(0);
+});
+
+test("admin gallery previews unearned artwork without adding account badges", async ({
+  page,
+}, info) => {
+  await stubBadgeApp(page, {
+    role: "admin",
+    festivals: [{ ...festival, badgeKey: "badges/texas-enamel-v1.png" }],
+  });
+  await page.goto("/");
+  await page.locator("#accountOpenBtn").click();
+  await page.getByRole("button", { name: "Badge Gallery", exact: true }).click();
+  await expect(page.locator("#badgeGalleryGrid button")).toHaveCount(1);
+  await page
+    .locator("#settingsBadgeGalleryView")
+    .screenshot({ path: info.outputPath("admin-badge-gallery.png") });
+  await page
+    .getByRole("button", { name: `Preview ${festival.name} badge`, exact: true })
+    .click();
+  await expect(page.locator("#badgeDetailYearsCard")).toBeHidden();
+  await page.getByRole("button", { name: "Back to badge gallery", exact: true }).click();
+  await expect(page.locator("#settingsBadgeGalleryView")).toBeVisible();
+  await page
+    .getByRole("button", { name: `Preview ${festival.name} badge`, exact: true })
+    .click();
+  await page.locator("#badgeDetailBackBtn").press("Escape");
+  await expect(page.locator("#settingsBadgeGalleryView")).toBeVisible();
+  await page.getByRole("button", { name: "Back to settings", exact: true }).click();
+  await page.locator("#settingsProfileBtn").click();
+  await expect(page.locator("#accountBadgesGrid .accountBadgeButton")).toHaveCount(0);
+  await expect(page.locator("#accountBadgesEmpty")).toHaveText("No badges yet.");
+});
+
+test("normal users cannot open the admin badge gallery", async ({ page }) => {
+  await stubBadgeApp(page);
+  await page.goto("/");
+  await page.locator("#accountOpenBtn").click();
+  await expect(page.locator("#settingsBadgeGallerySection")).toBeHidden();
+  await page.locator("#authCloseBtn").click();
+  await page.locator('[data-id="1"]').click();
+  await page.locator("#detailMoreBtn").click();
+  await expect(page.locator("#detailOptionsBadgeBtn")).toBeHidden();
+});
 
 test("custom medal falls back to the festival logo when artwork is unavailable", async ({
   page,

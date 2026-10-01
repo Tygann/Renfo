@@ -1,8 +1,4 @@
-import {
-  cloneResponseWithHeaders,
-  jsonResponse,
-  parseCoordinate,
-} from "../lib/http.js";
+import { cloneResponseWithHeaders, jsonResponse, parseCoordinate } from "../lib/http.js";
 import {
   buildSupabaseFestivalsUrl,
   buildSupabaseRequestHeaders,
@@ -11,6 +7,7 @@ import {
 import { normalizeFestivalBoolean } from "../lib/festival-submissions.js";
 import { getUsStateDisplayName, normalizeUsStateCode } from "../lib/us-states.js";
 import { buildWeatherKitUrl, getWeatherKitToken } from "../lib/weatherkit.js";
+import { getBadgeArtworkKey } from "../lib/badge-artwork.js";
 
 const DEFAULT_FESTIVALS_CACHE_TTL_SECONDS = 900;
 const DEFAULT_FESTIVAL_SNAPSHOT_TTL_SECONDS = 60 * 60 * 24 * 30;
@@ -264,6 +261,7 @@ function sanitizeFestivalRow(row) {
   setFestivalField(festival, "established", getRecordValue(row, "established"));
   setFestivalField(festival, "abbreviation", getRecordValue(row, "abbreviation"));
   setFestivalField(festival, "logoKey", getRecordValue(row, "logoKey", "logo_key"));
+  setFestivalField(festival, "badgeKey", getBadgeArtworkKey(festival.id));
   setFestivalField(festival, "mapKey", getRecordValue(row, "mapKey", "map_key"));
   setFestivalField(festival, "campKey", getRecordValue(row, "campKey", "camp_key"));
   setFestivalField(
@@ -328,8 +326,17 @@ function buildFestivalsEtag(festivals, lastModified = null) {
     hash = updateHashWithString(hash, festival?.modified);
     hash = updateHashWithString(hash, ":");
     hash = updateHashWithString(hash, festival?.slug);
+    hash = updateHashWithString(hash, festival?.badgeKey);
     // A season can roll over at midnight without a row update.
-    hash = updateHashWithString(hash, JSON.stringify([festival?.dateBegin, festival?.dateEnd, festival?.timeBegin, festival?.timeEnd]));
+    hash = updateHashWithString(
+      hash,
+      JSON.stringify([
+        festival?.dateBegin,
+        festival?.dateEnd,
+        festival?.timeBegin,
+        festival?.timeEnd,
+      ]),
+    );
   }
 
   return `W/"${(hash >>> 0).toString(16)}-${festivals.length}"`;

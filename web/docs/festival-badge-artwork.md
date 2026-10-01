@@ -1,5 +1,12 @@
 # Festival badge artwork
 
+Admins can open **Badge Gallery** from Settings to review every custom medal,
+including unearned artwork. Each festival with a `badgeKey` also exposes
+**View Festival Badge** in its menu, available to signed-out visitors. Both use
+the existing detail renderer in preview mode and hide attendance years/dates.
+Previewing never awards a badge or submits a check-in. Back and Escape return to
+the gallery or festival where the preview opened.
+
 Store one transparent original per festival in the public `renfo-assets` R2 bucket,
 under `badges/`. Use versioned filenames; a replacement gets a new version rather
 than overwriting a cached original.

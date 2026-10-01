@@ -404,6 +404,12 @@
                   <p class="optionsTitle">Open in Apple Maps</p>
                 </span>
               </button>
+              <button id="detailOptionsBadgeBtn" type="button" class="optionsRow" hidden>
+                <span class="optionsIcon" aria-hidden="true"
+                  ><i data-lucide="award"></i
+                ></span>
+                <span class="optionsTitle">View Festival Badge</span>
+              </button>
               <button
                 id="detailOptionsEditBtn"
                 type="button"
@@ -987,6 +993,32 @@
                 </div>
               </section>
 
+              <section id="settingsBadgeGallerySection" class="settingsSection" hidden>
+                <p class="panelSectionTitle settingsSectionTitle">Development</p>
+                <div class="panelSurface settingsGroup sectionList">
+                  <button
+                    id="settingsBadgeGalleryBtn"
+                    type="button"
+                    class="settingsRow panelRow panelRow--interactive sectionRow"
+                  >
+                    <span
+                      class="settingsRowIcon panelRowIcon sectionRowIcon"
+                      aria-hidden="true"
+                      ><i data-lucide="award"></i
+                    ></span>
+                    <span class="settingsRowCopy panelRowCopy sectionRowBody"
+                      ><span class="settingsRowLabel panelRowLabel sectionRowTitle"
+                        >Badge Gallery</span
+                      ></span
+                    >
+                    <span
+                      class="settingsChevron panelRowTrailing sectionRowTrailing"
+                      aria-hidden="true"
+                      ><i data-lucide="chevron-right"></i
+                    ></span>
+                  </button>
+                </div>
+              </section>
               <section id="settingsReviewSection" class="settingsSection" hidden>
                 <p class="panelSectionTitle settingsSectionTitle">Moderation</p>
                 <div class="panelSurface settingsGroup sectionList">
@@ -1301,6 +1333,31 @@
             </div>
           </section>
 
+          <section
+            id="settingsBadgeGalleryView"
+            class="settingsPage"
+            data-route="badge-gallery"
+            aria-labelledby="badgeGalleryTitle"
+            hidden
+          >
+            <header class="settingsPageHeader">
+              <button
+                id="badgeGalleryBackBtn"
+                type="button"
+                class="settingsHeaderBackBtn toolbarButton toolbarButton--icon"
+                aria-label="Back to settings"
+              >
+                <i data-lucide="chevron-left" aria-hidden="true"></i>
+              </button>
+              <p id="badgeGalleryTitle" class="settingsPageTitle">Badge Gallery</p>
+              <span class="settingsHeaderSpacer" aria-hidden="true"></span>
+            </header>
+            <div class="settingsPageBody">
+              <p>Preview available festival artwork. Viewing a badge does not earn it.</p>
+              <div id="badgeGalleryGrid" class="accountBadgesGrid"></div>
+              <p id="badgeGalleryEmpty" role="status" hidden></p>
+            </div>
+          </section>
           <section
             id="settingsBadgeDetailView"
             class="settingsPage"

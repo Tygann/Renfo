@@ -11,3 +11,7 @@ export function withBadgeArtwork(badge) {
   if (!badgeKey || !badge?.festival) return badge;
   return { ...badge, festival: { ...badge.festival, badgeKey } };
 }
+
+export function getBadgeArtworkKey(festivalId) {
+  return BADGE_ARTWORK.get(String(festivalId));
+}

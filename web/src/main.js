@@ -660,6 +660,17 @@ const $accountBadgesGrid = document.getElementById("accountBadgesGrid");
 const $accountBadgesEmpty = document.getElementById("accountBadgesEmpty");
 const $settingsBadgeDetailView = document.getElementById("settingsBadgeDetailView");
 const $badgeDetailBackBtn = document.getElementById("badgeDetailBackBtn");
+const $settingsBadgeGallerySection = document.getElementById(
+  "settingsBadgeGallerySection",
+);
+const $settingsBadgeGalleryBtn = document.getElementById("settingsBadgeGalleryBtn");
+const $settingsBadgeGalleryView = document.getElementById("settingsBadgeGalleryView");
+const $badgeGalleryBackBtn = document.getElementById("badgeGalleryBackBtn");
+const $badgeGalleryGrid = document.getElementById("badgeGalleryGrid");
+const $badgeGalleryEmpty = document.getElementById("badgeGalleryEmpty");
+const $detailOptionsBadgeBtn = document.getElementById("detailOptionsBadgeBtn");
+let badgePreviewFestival = null;
+let badgePreviewReturnRoute = "account";
 const $badgeDetailTitle = document.getElementById("badgeDetailTitle");
 const $badgeDetailHero = document.getElementById("badgeDetailHero");
 const $badgeDetailMedallion = document.getElementById("badgeDetailMedallion");
@@ -1203,6 +1214,7 @@ const settingsNavigation = createSettingsNavigation({
     settings: $settingsRootView,
     account: $settingsAccountView,
     "badge-detail": $settingsBadgeDetailView,
+    "badge-gallery": $settingsBadgeGalleryView,
     about: $settingsAboutView,
     submissions: $settingsSubmissionsView,
     "new-festival": $settingsNewFestivalView,
@@ -1230,6 +1242,7 @@ const settingsNavigation = createSettingsNavigation({
     return {
       settings: $authCloseBtn,
       "badge-detail": $badgeDetailBackBtn,
+      "badge-gallery": $badgeGalleryBackBtn,
       review: $settingsReviewBackBtn,
       submissions: $settingsSubmissionsBackBtn,
       "new-festival": $settingsNewFestivalBackBtn,
@@ -1452,6 +1465,7 @@ function syncDetailEditUi() {
       $detailOptionsEditTitle.textContent = canEdit ? "Edit Festival" : "Sign In to Edit";
     }
   }
+  if ($detailOptionsBadgeBtn) $detailOptionsBadgeBtn.hidden = !selectedFestival?.badgeKey;
 
   if (!detailEditBusy) {
     setDetailEditBusy(false);
@@ -2731,7 +2745,14 @@ function resetBadgeDetailRotation() {
 }
 
 function renderBadgeDetailView() {
-  const badge = findFestivalBadgeByFestivalId(festivalBadges, selectedBadgeFestivalId);
+  const badge = badgePreviewFestival
+    ? {
+        festivalId: badgePreviewFestival.id,
+        festival: badgePreviewFestival,
+        attendanceYears: [],
+        checkIns: [],
+      }
+    : findFestivalBadgeByFestivalId(festivalBadges, selectedBadgeFestivalId);
   if (!$badgeDetailHero || !$badgeDetailTitle) return;
 
   if (!badge) {
@@ -2746,6 +2767,11 @@ function renderBadgeDetailView() {
   $badgeDetailTitle.textContent = "Festival Badge";
   $badgeDetailFestivalName.textContent = festivalName;
   renderBadgeAttendance($badgeDetailYearsValue, $badgeDetailYears, badge);
+  if (badgePreviewFestival) {
+    $badgeDetailTitle.textContent = "Badge Preview";
+    $badgeDetailYears.textContent = "Check in at this festival to earn this badge.";
+    $badgeDetailYearsValue.replaceChildren();
+  }
   $badgeDetailHero.hidden = false;
   $badgeDetailYearsCard.hidden = !yearsText;
   $badgeDetailMedallion?.setAttribute(
@@ -2760,9 +2786,52 @@ function renderBadgeDetailView() {
 }
 
 function openBadgeDetailView(festivalId) {
+  badgePreviewFestival = null;
+  $badgeDetailBackBtn.setAttribute("aria-label", "Back to account");
   selectedBadgeFestivalId = String(festivalId ?? "").trim();
   renderBadgeDetailView();
   setSettingsRoute("badge-detail");
+}
+
+function openFestivalBadgePreview(festival, returnRoute) {
+  if (!festival?.badgeKey) return;
+  badgePreviewFestival = festival;
+  badgePreviewReturnRoute = returnRoute;
+  $badgeDetailBackBtn.setAttribute(
+    "aria-label",
+    returnRoute === "badge-gallery" ? "Back to badge gallery" : "Back to festival",
+  );
+  renderBadgeDetailView();
+  if (isAuthModalOpen()) setSettingsRoute("badge-detail");
+  else openAuthModal({ route: "badge-detail", returnFocusTarget: $detailMoreBtn });
+}
+
+function renderBadgeGallery() {
+  $badgeGalleryGrid.replaceChildren();
+  const festivals = [...loadedFestivalsById.values()]
+    .filter((festival) => festival.badgeKey)
+    .sort((a, b) => a.name.localeCompare(b.name));
+  $badgeGalleryEmpty.hidden = festivals.length > 0;
+  $badgeGalleryEmpty.textContent = loadedFestivalsById.size
+    ? "No custom badge artwork available yet."
+    : "Festival data is still loading. Reopen the gallery shortly.";
+  for (const festival of festivals) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "accountBadgeButton";
+    button.setAttribute("aria-label", `Preview ${festival.name} badge`);
+    const name = document.createElement("span");
+    name.className = "accountBadgeName";
+    name.textContent = festival.name;
+    button.append(
+      createFestivalBadgeMedallion({ festivalId: festival.id, festival }, "mini"),
+      name,
+    );
+    button.addEventListener("click", () =>
+      openFestivalBadgePreview(festival, "badge-gallery"),
+    );
+    $badgeGalleryGrid.append(button);
+  }
 }
 
 async function openNewFestivalView(entryMode = "dismiss") {
@@ -2973,6 +3042,10 @@ function syncAuthUi() {
   const configured = isAuthConfigured();
   const signedIn = Boolean(authSession?.user);
   const reviewer = isReviewerRole(authProfile?.role);
+  const badgeAdmin = signedIn && authProfile?.role === "admin";
+  $settingsBadgeGallerySection.hidden = !badgeAdmin;
+  if (!badgeAdmin && settingsNavigation.route === "badge-gallery")
+    setSettingsRoute("settings", { focus: false });
   pendingReviewCache.setOwner(signedIn && reviewer ? authSession.user.id : null);
   const showListNewFestivalCta = shouldShowListNewFestivalCta();
   const displayName = getAuthDisplayName();
@@ -2987,7 +3060,7 @@ function syncAuthUi() {
     (!configured || !signedIn) &&
     (settingsNavigation.route === "submissions" ||
       settingsNavigation.route === "new-festival" ||
-      settingsNavigation.route === "badge-detail")
+      (settingsNavigation.route === "badge-detail" && !badgePreviewFestival))
   ) {
     setSettingsRoute("account", { focus: false });
   }
@@ -3617,7 +3690,23 @@ $settingsAboutBtn?.addEventListener("click", () => {
 });
 $badgeDetailBackBtn?.addEventListener("click", () => {
   selectedBadgeFestivalId = "";
+  if (badgePreviewFestival) {
+    badgePreviewFestival = null;
+    if (badgePreviewReturnRoute === "badge-gallery") setSettingsRoute("badge-gallery");
+    else dismissAuthModalToTarget($detailMoreBtn);
+    return;
+  }
   setSettingsRoute("account");
+});
+$settingsBadgeGalleryBtn?.addEventListener("click", () => {
+  if (!authSession?.user || authProfile?.role !== "admin") return;
+  renderBadgeGallery();
+  setSettingsRoute("badge-gallery");
+});
+$badgeGalleryBackBtn?.addEventListener("click", () => setSettingsRoute("settings"));
+$detailOptionsBadgeBtn?.addEventListener("click", () => {
+  closeDetailOptionsMenu();
+  openFestivalBadgePreview(selectedFestival, "festival");
 });
 $settingsReviewOpenBtn?.addEventListener("click", async () => {
   if (authBusy) return;
@@ -4226,6 +4315,10 @@ document.addEventListener("keydown", (event) => {
       } else {
         setSettingsRoute(newFestivalEntryMode === "settings" ? "settings" : "account");
       }
+    } else if (settingsNavigation.route === "badge-detail") {
+      $badgeDetailBackBtn.click();
+    } else if (settingsNavigation.route === "badge-gallery") {
+      setSettingsRoute("settings");
     } else if (settingsNavigation.route === "account") {
       if (accountEntryMode === "dismiss" && !authSession?.user) {
         dismissAuthModalToTarget(accountReturnFocusTarget);
@@ -6190,6 +6283,7 @@ async function main() {
   loadedFestivalsById = new Map(
     allFestivals.map((festival) => [String(festival?.id ?? ""), festival]),
   );
+  if (settingsNavigation.route === "badge-gallery") renderBadgeGallery();
   syncFestivalMarkerDisplayCoordinates();
   const initialFestival = findFestivalByRouteValue(
     allFestivals,

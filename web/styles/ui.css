@@ -298,6 +298,10 @@
   cursor: pointer;
 }
 
+.optionsRow[hidden] {
+  display: none;
+}
+
 .optionsRow:active,
 .optionsRow:focus-visible {
   background: var(--row-hover);
