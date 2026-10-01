@@ -1276,13 +1276,16 @@
                             <i data-lucide="plus" aria-hidden="true"></i>
                           </button>
                         </div>
-                        <details class="avatarPositionControls">
-                          <summary>Position controls</summary>
-                          <p id="avatarKeyboardHelp" class="avatarCropHint">
+                        <div class="avatarPositionControls">
+                          <p id="avatarKeyboardHelp" class="avatarKeyboardHelp">
                             Arrow keys move the photo. + and − adjust zoom.
                           </p>
 
-                          <div class="avatarPhotoActions">
+                          <div
+                            class="avatarPhotoActions"
+                            role="group"
+                            aria-label="Photo position controls"
+                          >
                             <button
                               type="button"
                               class="toolbarButton toolbarButton--icon"
@@ -1316,7 +1319,10 @@
                               →
                             </button>
                           </div>
-                        </details>
+                          <button type="button" class="toolbarButton" data-avatar-reset>
+                            Reset crop
+                          </button>
+                        </div>
                         <p
                           class="avatarCropError"
                           data-avatar-error

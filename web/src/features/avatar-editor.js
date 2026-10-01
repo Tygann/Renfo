@@ -157,6 +157,13 @@ export function createAvatarEditor({
         changeZoom(zoom + (button.dataset.avatarZoom === "in" ? 0.25 : -0.25)),
       ),
     );
+  crop.querySelector("[data-avatar-reset]").addEventListener("click", () => {
+    if (!image || busy) return;
+    endDrag();
+    center = { x: 0.5, y: 0.5 };
+    zoom = 1;
+    render();
+  });
   function reset() {
     generation++;
     endDrag();
