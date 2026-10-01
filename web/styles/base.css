@@ -1548,6 +1548,7 @@ body.auth-open {
   display: block;
   transform: rotateX(var(--badge-rotate-x)) rotateY(var(--badge-rotate-y));
   transition: transform 180ms ease;
+  user-select: none;
 }
 
 .festivalBadgeBevel,
@@ -1561,32 +1562,34 @@ body.auth-open {
 .festivalBadgeBevel {
   background: linear-gradient(
     145deg,
-    #ddd9d0 0%,
-    #92928f 24%,
-    #4c4e50 48%,
-    #292c30 72%,
-    #747573 100%
+    #edf0f1 0%,
+    #a9b0b4 24%,
+    #555e64 48%,
+    #30383d 72%,
+    #899298 100%
   );
 }
 
 .festivalBadgeEnamel {
-  inset: 6%;
-  background: linear-gradient(145deg, #353b3f, #202629 68%);
+  inset: 7%;
+  background: linear-gradient(145deg, #adb4b7 0%, #899296 45%, #657176 100%);
 }
 
 .festivalBadgeLogo {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 70%;
-  height: 70%;
-  padding: 1%;
+  width: 62%;
+  height: 62%;
+  padding: 0;
   box-sizing: border-box;
-  border-radius: 50%;
+  border-radius: 0;
   object-fit: contain;
-  background: #e9e2d2;
+  background: transparent;
   filter: none;
   transform: translate(-50%, -50%);
+  pointer-events: none;
+  -webkit-user-drag: none;
 }
 
 .festivalBadgeMedallion--mini {
@@ -1595,17 +1598,6 @@ body.auth-open {
 
 .festivalBadgeMedallion--mini .festivalBadgeMedallionInner {
   transform: none;
-}
-
-.festivalBadgeMedallion--detail .festivalBadgeMedallionInner::after {
-  content: "";
-  position: absolute;
-  bottom: 7%;
-  left: 46%;
-  width: 8%;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--accent, #d9ba65);
 }
 
 @media (prefers-reduced-motion: reduce) {

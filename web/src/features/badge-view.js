@@ -12,7 +12,7 @@ export function createFestivalBadgeMedallion(
     <span class="festivalBadgeMedallionInner" aria-hidden="true">
       <span class="festivalBadgeBevel"></span>
       <span class="festivalBadgeEnamel"></span>
-      <img class="festivalBadgeLogo" alt="" decoding="async" />
+      <img class="festivalBadgeLogo" alt="" decoding="async" draggable="false" />
     </span>`;
   const logo = medallion.querySelector("img");
   setImageWithFallback(logo, getFestivalBadgeLogoUrl(badge, festivals));

@@ -510,6 +510,18 @@ test("checks into a festival and opens the earned badge detail", async ({ page }
   await expect(page.locator(".badgeDetailCheckInDate")).toContainText("May 14, 2026");
 
   const medallion = page.locator("#badgeDetailMedallion");
+  const logo = medallion.locator("img");
+  await expect(logo).toHaveAttribute("draggable", "false");
+  await expect(logo).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  const logoBox = await logo.boundingBox();
+  const startX = logoBox.x + logoBox.width / 2;
+  const startY = logoBox.y + logoBox.height / 2;
+  await page.mouse.move(startX, startY);
+  await page.mouse.down();
+  await page.mouse.move(startX + 35, startY + 15, { steps: 5 });
+  await expect(medallion).not.toHaveCSS("--badge-rotate-y", "0deg");
+  await page.mouse.up();
+  await expect(medallion).toHaveCSS("--badge-rotate-y", "0deg");
   await medallion.press("ArrowRight");
   await expect(medallion).toHaveCSS("--badge-rotate-y", "5deg");
   await medallion.press("Home");
