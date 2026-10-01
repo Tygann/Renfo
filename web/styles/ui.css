@@ -3321,3 +3321,10 @@ body.list-collapsed #detailPanel {
 #settingsAccountEditBtn[aria-label="Save account changes"] svg {
   stroke-width: 2.8;
 }
+
+#settingsAccountView .settingsPageBody {
+  scrollbar-gutter: stable both-edges;
+}
+#authUserRole {
+  margin: 12px 0 0;
+}

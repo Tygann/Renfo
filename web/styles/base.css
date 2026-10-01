@@ -1275,7 +1275,7 @@ body.auth-open {
 }
 
 .authField input:focus {
-  box-shadow: inset 0 -2px 0 var(--focus-ring);
+  background: var(--interactive-highlight);
 }
 
 #authSubmitBtn,
@@ -2187,7 +2187,7 @@ body.auth-open {
 }
 
 .reviewComposerSurface:focus-within {
-  box-shadow: inset 0 -2px 0 var(--focus-ring);
+  background: var(--interactive-highlight);
 }
 
 .reviewActionRow {
@@ -2560,7 +2560,6 @@ a:focus-visible {
 .detailEditStackedField input:focus,
 .detailEditStackedField textarea:focus {
   outline: none;
-  box-shadow: 0 2px 0 var(--focus-ring);
 }
 .segmentedControlOption:focus-visible,
 .panelRow--interactive:focus-visible,

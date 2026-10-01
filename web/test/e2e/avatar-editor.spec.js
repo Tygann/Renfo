@@ -19,7 +19,7 @@ for (const width of [390, 1280]) {
       export const signInWithPassword = async () => {};
       export const signOut = async () => {};
       export const signUpWithPassword = async () => {};
-      export const updateCurrentProfile = async () => profile;
+      export const updateCurrentProfile = async () => { window.profileSaves = (window.profileSaves || 0) + 1; return profile; };
       export const updateCurrentPassword = async () => {};
       export const updateCurrentEmail = async () => {};
       export const updateCurrentAvatar = async file => {
@@ -41,6 +41,19 @@ for (const width of [390, 1280]) {
     });
     await expect(editPhoto).toBeHidden();
     await expect(page.locator("#avatarFile")).toBeHidden();
+    const hero = page.locator('[data-avatar-host="hero"]');
+    const heroBeforeEdit = await hero.boundingBox();
+    const title = await page.locator("#settingsAccountTitle").boundingBox();
+    expect(
+      Math.abs(heroBeforeEdit.x + heroBeforeEdit.width / 2 - title.x - title.width / 2),
+    ).toBeLessThan(2);
+    await page.getByRole("button", { name: "Edit account", exact: true }).click();
+    const heroInEdit = await hero.boundingBox();
+    expect(heroInEdit.y).toBeCloseTo(heroBeforeEdit.y, 0);
+    await expect(page.locator("#authUserRole")).toBeVisible();
+    await page.getByRole("button", { name: "Save account changes", exact: true }).click();
+    await expect(page.locator("#authStatus")).toBeHidden();
+    expect(await page.evaluate(() => globalThis.profileSaves || 0)).toBe(0);
     await page.getByRole("button", { name: "Edit account", exact: true }).click();
     await expect(editPhoto).toBeVisible();
     await expect(page.locator("#authAccountUsername")).toBeFocused();

@@ -3228,7 +3228,7 @@ function syncAuthUi() {
   if (signedIn) {
     $authSignedOutView.hidden = true;
     $authSignedInView.hidden = false;
-    $authUserRole.hidden = !authProfile?.role || authAccountEditMode;
+    $authUserRole.hidden = !authProfile?.role;
     $authUserRole.textContent = authProfile?.role
       ? normalizeRole(authProfile.role).toUpperCase()
       : "";
@@ -4173,7 +4173,9 @@ $authAccountEditForm?.addEventListener("submit", async (event) => {
         ? "Email change requested. Follow the confirmation links sent to your current and new inboxes."
         : security.passwordChanged
           ? "Password saved."
-          : "Account updated.",
+          : usernameChanged
+            ? "Account updated."
+            : "",
       "success",
     );
   } catch (error) {
