@@ -518,6 +518,26 @@ test("checks into a festival and opens the earned badge detail", async ({ page }
     page.getByRole("button", { name: "View 2026 check-in date" }),
   ).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".badgeDetailCheckInDate")).toContainText("May 14, 2026");
+});
+
+test("earned badge rotation supports dragging, keyboard reset, and reduced motion", async ({
+  page,
+}) => {
+  await stubBadgeApp(page, {
+    initialBadges: [
+      {
+        festivalId: festival.id,
+        festival,
+        attendanceYears: [2026],
+        checkIns: [{ attendanceYear: 2026, checkedInAt: "2026-05-14T18:00:00Z" }],
+      },
+    ],
+  });
+  await page.goto("/");
+  await page.locator("#accountOpenBtn").click();
+  await page.locator("#settingsProfileBtn").click();
+  await page.locator('.accountBadgeButton[data-festival-id="1"]').click();
+  await expect(page.locator("#settingsBadgeDetailView")).toBeVisible();
 
   const medallion = page.locator("#badgeDetailMedallion");
   const logo = medallion.locator("img");
