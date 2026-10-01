@@ -24,6 +24,7 @@ for (const width of [390, 1280]) {
       export const updateCurrentEmail = async () => {};
       export const updateCurrentAvatar = async file => {
         if (window.failAvatarUpload) { window.failAvatarUpload = false; throw new Error("Upload unavailable. Try again."); }
+        if (file) { const image = await createImageBitmap(file); window.savedAvatarSize = [image.width, image.height]; image.close(); }
         window.avatarSaves = [...(window.avatarSaves || []), file ? file.type : null];
         profile = { ...profile, avatar_url: file ? URL.createObjectURL(file) : null };
         return profile;
@@ -67,22 +68,43 @@ for (const width of [390, 1280]) {
         await picker
       ).setFiles({ name: "photo.png", mimeType: "image/png", buffer: png });
       await expect(page.locator("[data-avatar-crop]")).toBeVisible();
-      await expect(page.locator("#authAccountUsername")).toBeHidden();
-      await expect(
-        page.getByRole("button", { name: "Save account changes", exact: true }),
-      ).toBeDisabled();
-      await page.getByLabel("Zoom", { exact: true }).fill("2");
-      const preview = page.locator("#avatarEditor canvas");
+      await expect(page.locator("#authModal")).toHaveAttribute("inert", "");
+      await expect(page.locator("#settingsAccountEditBtn")).toBeDisabled();
+      for (let step = 0; step < 4; step++)
+        await page.getByRole("button", { name: "Zoom in", exact: true }).click();
+      await expect(page.locator("[data-avatar-zoom-value]")).toHaveText("200%");
+      const preview = page.locator("#avatarCropModal canvas");
       const before = await page
-        .locator("#avatarEditor canvas")
+        .locator("#avatarCropModal canvas")
         .evaluate((canvas) => canvas.toDataURL());
-      await page.locator("#avatarEditor canvas").focus();
+      await page.locator("#avatarCropModal canvas").focus();
       await page.keyboard.press("ArrowRight");
       expect(
         await page
-          .locator("#avatarEditor canvas")
+          .locator("#avatarCropModal canvas")
           .evaluate((canvas) => canvas.toDataURL()),
       ).not.toBe(before);
+      const corner = page.getByRole("button", {
+        name: "Adjust crop from bottom right",
+        exact: true,
+      });
+      const cornerBounds = await corner.boundingBox();
+      await page.mouse.move(
+        cornerBounds.x + cornerBounds.width / 2,
+        cornerBounds.y + cornerBounds.height / 2,
+      );
+      await page.mouse.down();
+      await page.mouse.move(
+        cornerBounds.x + cornerBounds.width / 2 - 20,
+        cornerBounds.y + cornerBounds.height / 2 - 20,
+      );
+      await page.mouse.up();
+      await expect(page.locator("[data-avatar-zoom-value]")).not.toHaveText("200%");
+      await page.getByRole("button", { name: "Save photo", exact: true }).focus();
+      await page.keyboard.press("Tab");
+      await expect(
+        page.getByRole("button", { name: "Close photo editor", exact: true }),
+      ).toBeFocused();
       const bounds = await preview.boundingBox();
       await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
       await page.mouse.down();
@@ -105,6 +127,7 @@ for (const width of [390, 1280]) {
       }
       await page.getByRole("button", { name: "Save photo", exact: true }).click();
       await expect(page.locator("[data-avatar-crop]")).toBeHidden();
+      expect(await page.evaluate(() => globalThis.savedAvatarSize)).toEqual([256, 256]);
       await expect(page.locator('[data-avatar-host="hero"] .avatarPhoto')).toBeVisible();
     }
     await page.getByRole("button", { name: "Remove photo", exact: true }).click();
@@ -122,6 +145,16 @@ for (const width of [390, 1280]) {
       .locator("#avatarFile")
       .setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: png });
     await expect(page.locator("[data-avatar-crop]")).toBeVisible();
+    await page.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(editPhoto).toBeFocused();
+    await page
+      .locator("#avatarFile")
+      .setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: png });
+    await expect(page.locator("[data-avatar-crop]")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("[data-avatar-crop]")).toBeHidden();
+    await expect(editPhoto).toBeFocused();
+    await expect(page.locator("#authAccountUsername")).toBeVisible();
     await page.getByRole("button", { name: "Cancel editing", exact: true }).click();
     await expect(editPhoto).toBeHidden();
     await expect(page.locator("[data-avatar-crop]")).toBeHidden();

@@ -1194,79 +1194,149 @@
                   <button type="button" class="toolbarButton" data-avatar-remove hidden>
                     Remove photo
                   </button>
-                  <section
-                    class="avatarCropCard"
-                    data-avatar-crop
-                    hidden
-                    aria-label="Crop profile photo"
-                  >
-                    <p id="avatarCropHelp" class="avatarCropHint">
-                      Drag your photo to position it.
-                    </p>
-                    <canvas
-                      width="256"
-                      height="256"
-                      tabindex="0"
-                      aria-label="Position photo"
-                      aria-describedby="avatarCropHelp avatarKeyboardHelp"
-                    ></canvas>
-                    <p id="avatarKeyboardHelp" class="avatarKeyboardHelp">
-                      Use arrow keys to move the photo.
-                    </p>
-                    <label class="avatarZoomControl"
-                      >Zoom <input type="range" min="1" max="4" step="0.05" value="1"
-                    /></label>
-                    <details class="avatarPositionControls">
-                      <summary>Position controls</summary>
-                      <div class="avatarPhotoActions">
+                  <div id="avatarCropModal" data-avatar-crop hidden>
+                    <button
+                      type="button"
+                      class="avatarCropBackdrop"
+                      data-avatar-cancel
+                      aria-label="Cancel photo crop"
+                    ></button>
+                    <section
+                      class="avatarCropPanel glassOutline"
+                      role="dialog"
+                      aria-modal="true"
+                      aria-labelledby="avatarCropTitle"
+                    >
+                      <header class="settingsPageHeader">
+                        <p id="avatarCropTitle" class="settingsPageTitle">Adjust Photo</p>
                         <button
                           type="button"
                           class="toolbarButton toolbarButton--icon"
-                          data-avatar-pan="left"
-                          aria-label="Move photo left"
+                          data-avatar-cancel
+                          aria-label="Close photo editor"
                         >
-                          ←
+                          <i data-lucide="x" aria-hidden="true"></i>
                         </button>
-                        <button
-                          type="button"
-                          class="toolbarButton toolbarButton--icon"
-                          data-avatar-pan="up"
-                          aria-label="Move photo up"
-                        >
-                          ↑
-                        </button>
-                        <button
-                          type="button"
-                          class="toolbarButton toolbarButton--icon"
-                          data-avatar-pan="down"
-                          aria-label="Move photo down"
-                        >
-                          ↓
-                        </button>
-                        <button
-                          type="button"
-                          class="toolbarButton toolbarButton--icon"
-                          data-avatar-pan="right"
-                          aria-label="Move photo right"
-                        >
-                          →
-                        </button>
+                      </header>
+                      <div class="avatarCropBody">
+                        <p id="avatarCropHelp" class="avatarCropHint">
+                          Drag to position. Use the corners or zoom buttons to adjust.
+                        </p>
+                        <div class="avatarCropStage">
+                          <canvas
+                            width="512"
+                            height="512"
+                            tabindex="0"
+                            aria-label="Position photo"
+                            aria-describedby="avatarCropHelp avatarKeyboardHelp"
+                          ></canvas>
+                          <div class="avatarCropMask" aria-hidden="true"></div>
+                          <div class="avatarCropBounds" aria-hidden="true"></div>
+                          <button
+                            type="button"
+                            class="avatarCropHandle"
+                            data-avatar-corner="nw"
+                            aria-label="Adjust crop from top left"
+                          ></button>
+                          <button
+                            type="button"
+                            class="avatarCropHandle"
+                            data-avatar-corner="ne"
+                            aria-label="Adjust crop from top right"
+                          ></button>
+                          <button
+                            type="button"
+                            class="avatarCropHandle"
+                            data-avatar-corner="sw"
+                            aria-label="Adjust crop from bottom left"
+                          ></button>
+                          <button
+                            type="button"
+                            class="avatarCropHandle"
+                            data-avatar-corner="se"
+                            aria-label="Adjust crop from bottom right"
+                          ></button>
+                        </div>
+                        <div class="avatarZoomButtons" aria-label="Photo zoom controls">
+                          <button
+                            type="button"
+                            class="toolbarButton toolbarButton--icon"
+                            data-avatar-zoom="out"
+                            aria-label="Zoom out"
+                          >
+                            <i data-lucide="minus" aria-hidden="true"></i>
+                          </button>
+                          <output data-avatar-zoom-value aria-live="polite">100%</output>
+                          <button
+                            type="button"
+                            class="toolbarButton toolbarButton--icon"
+                            data-avatar-zoom="in"
+                            aria-label="Zoom in"
+                          >
+                            <i data-lucide="plus" aria-hidden="true"></i>
+                          </button>
+                        </div>
+                        <p id="avatarKeyboardHelp" class="avatarCropHint">
+                          Arrow keys move the photo. + and − adjust zoom.
+                        </p>
+                        <details class="avatarPositionControls">
+                          <summary>Position controls</summary>
+                          <div class="avatarPhotoActions">
+                            <button
+                              type="button"
+                              class="toolbarButton toolbarButton--icon"
+                              data-avatar-pan="left"
+                              aria-label="Move photo left"
+                            >
+                              ←
+                            </button>
+                            <button
+                              type="button"
+                              class="toolbarButton toolbarButton--icon"
+                              data-avatar-pan="up"
+                              aria-label="Move photo up"
+                            >
+                              ↑
+                            </button>
+                            <button
+                              type="button"
+                              class="toolbarButton toolbarButton--icon"
+                              data-avatar-pan="down"
+                              aria-label="Move photo down"
+                            >
+                              ↓
+                            </button>
+                            <button
+                              type="button"
+                              class="toolbarButton toolbarButton--icon"
+                              data-avatar-pan="right"
+                              aria-label="Move photo right"
+                            >
+                              →
+                            </button>
+                          </div>
+                        </details>
+                        <p
+                          class="avatarCropError"
+                          data-avatar-error
+                          role="alert"
+                          hidden
+                        ></p>
                       </div>
-                    </details>
-                    <p class="avatarCropError" data-avatar-error role="alert" hidden></p>
-                    <div class="avatarPhotoActions avatarCropActions">
-                      <button type="button" class="toolbarButton" data-avatar-cancel>
-                        Cancel
-                      </button>
-                      <button
-                        type="button"
-                        class="toolbarButton toolbarButton--primary"
-                        data-avatar-save
-                      >
-                        Save photo
-                      </button>
-                    </div>
-                  </section>
+                      <footer class="avatarPhotoActions avatarCropActions">
+                        <button type="button" class="toolbarButton" data-avatar-cancel>
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          class="toolbarButton toolbarButton--primary"
+                          data-avatar-save
+                        >
+                          Save photo
+                        </button>
+                      </footer>
+                    </section>
+                  </div>
                 </div>
                 <p id="authHeroName">Guest</p>
                 <p id="authUserEmail" hidden></p>

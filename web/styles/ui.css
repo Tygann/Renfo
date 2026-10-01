@@ -3035,36 +3035,6 @@ body.list-collapsed #detailPanel {
   flex-wrap: wrap;
   gap: 8px;
 }
-.avatarCropCard {
-  box-sizing: border-box;
-  width: 100%;
-  display: grid;
-  gap: 14px;
-  padding: 16px;
-  text-align: left;
-}
-#avatarEditor canvas {
-  width: 160px;
-  height: 160px;
-  border-radius: 50%;
-  justify-self: center;
-}
-.avatarCropCard label {
-  display: grid;
-  gap: 8px;
-  font-size: 13px;
-  color: var(--subtext);
-}
-.avatarCropCard input {
-  width: 100%;
-  accent-color: var(--accent-text);
-}
-.avatarCropCard .detailEditHelpText {
-  margin: 0;
-  text-align: center;
-  color: var(--subtext);
-  font-size: 13px;
-}
 @media (hover: none) {
   .avatarEditOverlay {
     opacity: 1;
@@ -3084,91 +3054,168 @@ body.list-collapsed #detailPanel {
     transition: none;
   }
 }
-.is-avatar-cropping .avatarEditTarget,
-.is-avatar-cropping [data-avatar-remove],
-.is-avatar-cropping #authSignedInView,
-.is-avatar-cropping #authHeroName,
-.is-avatar-cropping #authUserEmail,
-.is-avatar-cropping #authUserRole {
+
+#avatarCropModal[hidden],
+#avatarCropModal [hidden] {
   display: none !important;
 }
-.avatarCropCard {
-  padding: 12px 0;
-  gap: 20px;
-  text-align: center;
+#avatarCropModal {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 12px;
 }
-#avatarEditor canvas {
-  width: min(240px, 70vw);
-  height: auto;
-  aspect-ratio: 1;
-  border: 2px solid var(--row-sep);
-  background: var(--row-hover);
-  cursor: grab;
-  touch-action: none;
+.avatarCropBackdrop {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: rgb(4 8 16 / 56%);
+  backdrop-filter: blur(6px);
+  cursor: pointer;
 }
-#avatarEditor canvas.is-dragging {
-  cursor: grabbing;
+.avatarCropPanel {
+  position: relative;
+  box-sizing: border-box;
+  width: min(460px, 100%);
+  max-height: calc(100svh - 24px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 32px;
+  padding: 16px;
+  gap: 16px;
+  background: color-mix(in srgb, var(--control-bg) 82%, transparent);
+  box-shadow: 0 10px 22px #0004;
+  backdrop-filter: blur(18px) saturate(1.2);
+  color: var(--text);
 }
-#avatarEditor canvas:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 4px;
+.avatarCropBody {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  min-height: 0;
+  overflow: auto;
 }
 .avatarCropHint {
   margin: 0;
-  font-size: 14px;
+  text-align: center;
   color: var(--subtext);
+  font-size: 13px;
+  line-height: 1.45;
 }
-.avatarKeyboardHelp {
-  display: block;
-  margin: -12px 0 0;
-  font-size: 12px;
-  color: var(--subtext);
-}
-.avatarCropCard .avatarZoomControl {
-  width: min(100%, 300px);
-  justify-self: center;
-  text-align: left;
-}
-.avatarZoomControl input {
-  appearance: none;
-  height: 6px;
-  margin: 12px 0;
-  border-radius: 99px;
+.avatarCropStage {
+  position: relative;
+  width: min(100%, 340px);
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 16px;
   background: var(--row-hover);
-  cursor: pointer;
+  touch-action: none;
+  flex-shrink: 0;
 }
-.avatarZoomControl input::-webkit-slider-thumb {
-  appearance: none;
-  width: 22px;
-  height: 22px;
+.avatarCropStage canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+.avatarCropStage canvas.is-dragging {
+  cursor: grabbing;
+}
+.avatarCropStage canvas:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.avatarCropMask {
+  position: absolute;
+  inset: 15%;
   border-radius: 50%;
-  background: var(--accent-text);
-  box-shadow: 0 1px 4px #0003;
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 999px rgb(4 8 16 / 58%);
+  pointer-events: none;
 }
-.avatarZoomControl input::-moz-range-thumb {
-  width: 22px;
-  height: 22px;
+.avatarCropBounds {
+  position: absolute;
+  inset: 15%;
+  border: 1px solid #ffffff70;
+  pointer-events: none;
+}
+.avatarCropHandle {
+  position: absolute;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  background: transparent;
   border: 0;
-  border-radius: 50%;
-  background: var(--accent-text);
+  touch-action: none;
+}
+.avatarCropHandle::after {
+  content: "";
+  position: absolute;
+  inset: 9px;
+  background: #fff;
+  border-radius: 3px;
+  box-shadow: 0 1px 4px #0008;
+}
+.avatarCropHandle:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  border-radius: 8px;
+}
+.avatarCropHandle[data-avatar-corner="nw"] {
+  left: calc(15% - 16px);
+  top: calc(15% - 16px);
+  cursor: nwse-resize;
+}
+.avatarCropHandle[data-avatar-corner="ne"] {
+  right: calc(15% - 16px);
+  top: calc(15% - 16px);
+  cursor: nesw-resize;
+}
+.avatarCropHandle[data-avatar-corner="sw"] {
+  left: calc(15% - 16px);
+  bottom: calc(15% - 16px);
+  cursor: nesw-resize;
+}
+.avatarCropHandle[data-avatar-corner="se"] {
+  right: calc(15% - 16px);
+  bottom: calc(15% - 16px);
+  cursor: nwse-resize;
+}
+.avatarZoomButtons {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  justify-content: center;
+}
+.avatarZoomButtons output {
+  min-width: 48px;
+  text-align: center;
+  color: var(--subtext);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
 }
 .avatarPositionControls {
-  color: var(--subtext);
   font-size: 12px;
+  color: var(--subtext);
 }
 .avatarPositionControls summary {
   cursor: pointer;
-  padding: 8px;
+  padding: 6px;
 }
 .avatarCropActions {
+  flex-shrink: 0;
   justify-content: space-between;
+  padding-top: 12px;
+  border-top: 1px solid var(--row-sep);
 }
 .avatarCropActions .toolbarButton {
   flex: 1;
   min-height: 44px;
 }
 .avatarCropError {
-  color: var(--text);
   margin: 0;
   font-size: 13px;
+  color: var(--text);
 }
