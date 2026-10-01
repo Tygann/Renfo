@@ -3110,7 +3110,7 @@ body.list-collapsed #detailPanel {
   aspect-ratio: 1;
   overflow: hidden;
   border-radius: 16px;
-  background: var(--row-hover);
+  background: var(--grouped-surface-bg);
   touch-action: none;
   flex-shrink: 0;
 }
