@@ -1,6 +1,7 @@
 import { requireAuthenticatedUser } from "../domain/auth.js";
 import { initializeProfile, readProfile, updateProfile } from "../domain/profiles.js";
 import { jsonResponse } from "../lib/http.js";
+import { avatarProfile } from "../domain/avatars.js";
 
 export async function handleProfileRequest(request, env, corsHeaders) {
   if (request.method === "OPTIONS")
@@ -28,7 +29,7 @@ export async function handleProfileRequest(request, env, corsHeaders) {
         auth.user,
       );
     }
-    return jsonResponse(200, profile, corsHeaders);
+    return jsonResponse(200, await avatarProfile(env, profile), corsHeaders);
   } catch (error) {
     return jsonResponse(
       error.status === 400 || error.status === 409 ? error.status : 502,

@@ -3,8 +3,13 @@ import { handleFestivalsRequest, handleWeatherRequest } from "./public.js";
 import { handleScheduleRequest } from "./schedules.js";
 import { handleBulkApproval } from "./bulk-review.js";
 import { handleProfileRequest } from "./profiles.js";
+import { handleAvatarRequest } from "./avatars.js";
+import { readAvatar } from "../domain/avatars.js";
 
 export function routeApiRequest({ request, url, env, ctx, corsHeaders, handlers }) {
+  if (url.pathname === "/api/profile/avatar") return handleAvatarRequest(request, env, corsHeaders);
+  const avatarMatch = url.pathname.match(/^\/api\/avatars\/([0-9a-f-]{36})$/i);
+  if (avatarMatch && request.method === "GET") return readAvatar(env, avatarMatch[1].toLowerCase(), corsHeaders);
   if (url.pathname === "/api/profile") {
     return handleProfileRequest(request, env, corsHeaders);
   }
