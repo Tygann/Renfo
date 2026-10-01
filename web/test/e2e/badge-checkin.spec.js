@@ -626,6 +626,24 @@ for (const width of [320, 390, 1280]) {
     await page.locator("#settingsBadgeDetailView").screenshot({
       path: info.outputPath(`texas-badge-detail-${width}.png`),
     });
+    await page.locator("#badgeDetailBackBtn").click();
+    const newBraunfels = page.locator('#accountBadgesGrid button[data-festival-id="6"]');
+    await expect(newBraunfels.locator("img")).toHaveAttribute(
+      "src",
+      "/assets/images/badges/new-braunfels-enamel-v1.png",
+    );
+    await expect
+      .poll(() => newBraunfels.locator("img").evaluate((image) => image.naturalWidth))
+      .toBeGreaterThan(0);
+    await newBraunfels.click();
+    await expect(page.locator("#badgeDetailYears")).toHaveText("1 year attended");
+    await expect(page.locator("#badgeDetailMedallion img")).toHaveAttribute(
+      "src",
+      "/assets/images/badges/new-braunfels-enamel-v1.png",
+    );
+    await page.locator("#settingsBadgeDetailView").screenshot({
+      path: info.outputPath(`new-braunfels-badge-detail-${width}.png`),
+    });
   });
 }
 

@@ -4,6 +4,7 @@ import { setImageWithFallback } from "../lib/festival-utils.js";
 const MEDAL_ASSETS = new Map([
   ["1", "/assets/images/badges/texas-enamel-v1.png"],
   ["2", "/assets/images/badges/sherwood-enamel-v1.png"],
+  ["6", "/assets/images/badges/new-braunfels-enamel-v1.png"],
 ]);
 
 export function createFestivalBadgeMedallion(
