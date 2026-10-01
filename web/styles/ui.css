@@ -3084,3 +3084,91 @@ body.list-collapsed #detailPanel {
     transition: none;
   }
 }
+.is-avatar-cropping .avatarEditTarget,
+.is-avatar-cropping [data-avatar-remove],
+.is-avatar-cropping #authSignedInView,
+.is-avatar-cropping #authHeroName,
+.is-avatar-cropping #authUserEmail,
+.is-avatar-cropping #authUserRole {
+  display: none !important;
+}
+.avatarCropCard {
+  padding: 12px 0;
+  gap: 20px;
+  text-align: center;
+}
+#avatarEditor canvas {
+  width: min(240px, 70vw);
+  height: auto;
+  aspect-ratio: 1;
+  border: 2px solid var(--row-sep);
+  background: var(--row-hover);
+  cursor: grab;
+  touch-action: none;
+}
+#avatarEditor canvas.is-dragging {
+  cursor: grabbing;
+}
+#avatarEditor canvas:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 4px;
+}
+.avatarCropHint {
+  margin: 0;
+  font-size: 14px;
+  color: var(--subtext);
+}
+.avatarKeyboardHelp {
+  display: block;
+  margin: -12px 0 0;
+  font-size: 12px;
+  color: var(--subtext);
+}
+.avatarCropCard .avatarZoomControl {
+  width: min(100%, 300px);
+  justify-self: center;
+  text-align: left;
+}
+.avatarZoomControl input {
+  appearance: none;
+  height: 6px;
+  margin: 12px 0;
+  border-radius: 99px;
+  background: var(--row-hover);
+  cursor: pointer;
+}
+.avatarZoomControl input::-webkit-slider-thumb {
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--accent-text);
+  box-shadow: 0 1px 4px #0003;
+}
+.avatarZoomControl input::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent-text);
+}
+.avatarPositionControls {
+  color: var(--subtext);
+  font-size: 12px;
+}
+.avatarPositionControls summary {
+  cursor: pointer;
+  padding: 8px;
+}
+.avatarCropActions {
+  justify-content: space-between;
+}
+.avatarCropActions .toolbarButton {
+  flex: 1;
+  min-height: 44px;
+}
+.avatarCropError {
+  color: var(--text);
+  margin: 0;
+  font-size: 13px;
+}

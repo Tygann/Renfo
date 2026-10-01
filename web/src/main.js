@@ -1220,6 +1220,14 @@ const avatarEditor = createAvatarEditor({
   root: document.getElementById("avatarEditor"),
   status: setAuthStatus,
   setBusy: setAuthBusy,
+  onCropChange(active) {
+    $settingsAccountEditBtn.disabled = active || authBusy;
+    $settingsAccountTitle.textContent = active
+      ? "Adjust Photo"
+      : authAccountEditMode
+        ? "Edit Account"
+        : "Account";
+  },
   async save(file) {
     const userId = authSession?.user?.id;
     const profile = await updateCurrentAvatar(file);

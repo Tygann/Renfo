@@ -2,7 +2,9 @@ import { expect, test } from "@playwright/test";
 import { stubMobileApp } from "./fixtures/app-fixture.js";
 
 for (const width of [390, 1280]) {
-  test(`avatar editing follows account Edit Mode at ${width}px`, async ({ page }) => {
+  test(`avatar editing follows account Edit Mode at ${width}px`, async ({
+    page,
+  }, testInfo) => {
     await page.setViewportSize({ width, height: 900 });
     await stubMobileApp(page);
     await page.route("**/src/lib/auth.js", (route) =>
@@ -21,6 +23,7 @@ for (const width of [390, 1280]) {
       export const updateCurrentPassword = async () => {};
       export const updateCurrentEmail = async () => {};
       export const updateCurrentAvatar = async file => {
+        if (window.failAvatarUpload) { window.failAvatarUpload = false; throw new Error("Upload unavailable. Try again."); }
         window.avatarSaves = [...(window.avatarSaves || []), file ? file.type : null];
         profile = { ...profile, avatar_url: file ? URL.createObjectURL(file) : null };
         return profile;
@@ -52,6 +55,8 @@ for (const width of [390, 1280]) {
       canvas.width = 400;
       canvas.height = 300;
       canvas.getContext("2d").fillRect(0, 0, 400, 300);
+      canvas.getContext("2d").fillStyle = "#d9ba65";
+      canvas.getContext("2d").fillRect(200, 0, 200, 300);
       return canvas.toDataURL("image/png").split(",")[1];
     });
     const png = Buffer.from(encoded, "base64");
@@ -62,7 +67,42 @@ for (const width of [390, 1280]) {
         await picker
       ).setFiles({ name: "photo.png", mimeType: "image/png", buffer: png });
       await expect(page.locator("[data-avatar-crop]")).toBeVisible();
+      await expect(page.locator("#authAccountUsername")).toBeHidden();
+      await expect(
+        page.getByRole("button", { name: "Save account changes", exact: true }),
+      ).toBeDisabled();
       await page.getByLabel("Zoom", { exact: true }).fill("2");
+      const preview = page.locator("#avatarEditor canvas");
+      const before = await page
+        .locator("#avatarEditor canvas")
+        .evaluate((canvas) => canvas.toDataURL());
+      await page.locator("#avatarEditor canvas").focus();
+      await page.keyboard.press("ArrowRight");
+      expect(
+        await page
+          .locator("#avatarEditor canvas")
+          .evaluate((canvas) => canvas.toDataURL()),
+      ).not.toBe(before);
+      const bounds = await preview.boundingBox();
+      await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(
+        bounds.x + bounds.width / 2 - 30,
+        bounds.y + bounds.height / 2,
+      );
+      await page.mouse.up();
+      if (index === 0)
+        await page.screenshot({ path: testInfo.outputPath("avatar-crop.png") });
+      if (index === 0) {
+        await page.evaluate(() => {
+          globalThis.failAvatarUpload = true;
+        });
+        await page.getByRole("button", { name: "Save photo", exact: true }).click();
+        await expect(page.locator("[data-avatar-error]")).toHaveText(
+          "Upload unavailable. Try again.",
+        );
+        await expect(page.locator("[data-avatar-crop]")).toBeVisible();
+      }
       await page.getByRole("button", { name: "Save photo", exact: true }).click();
       await expect(page.locator("[data-avatar-crop]")).toBeHidden();
       await expect(page.locator('[data-avatar-host="hero"] .avatarPhoto')).toBeVisible();

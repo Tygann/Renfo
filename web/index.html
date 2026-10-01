@@ -1195,28 +1195,69 @@
                     Remove photo
                   </button>
                   <section
-                    class="panelSurface detailCard avatarCropCard"
+                    class="avatarCropCard"
                     data-avatar-crop
                     hidden
                     aria-label="Crop profile photo"
                   >
-                    <p class="panelSectionHeading">Crop photo</p>
+                    <p id="avatarCropHelp" class="avatarCropHint">
+                      Drag your photo to position it.
+                    </p>
                     <canvas
                       width="256"
                       height="256"
-                      aria-label="Avatar crop preview"
+                      tabindex="0"
+                      aria-label="Position photo"
+                      aria-describedby="avatarCropHelp avatarKeyboardHelp"
                     ></canvas>
-                    <label
+                    <p id="avatarKeyboardHelp" class="avatarKeyboardHelp">
+                      Use arrow keys to move the photo.
+                    </p>
+                    <label class="avatarZoomControl"
                       >Zoom <input type="range" min="1" max="4" step="0.05" value="1"
                     /></label>
-                    <label
-                      >Horizontal position
-                      <input type="range" min="0" max="100" value="50"
-                    /></label>
-                    <label
-                      >Vertical position <input type="range" min="0" max="100" value="50"
-                    /></label>
-                    <div class="avatarPhotoActions">
+                    <details class="avatarPositionControls">
+                      <summary>Position controls</summary>
+                      <div class="avatarPhotoActions">
+                        <button
+                          type="button"
+                          class="toolbarButton toolbarButton--icon"
+                          data-avatar-pan="left"
+                          aria-label="Move photo left"
+                        >
+                          ←
+                        </button>
+                        <button
+                          type="button"
+                          class="toolbarButton toolbarButton--icon"
+                          data-avatar-pan="up"
+                          aria-label="Move photo up"
+                        >
+                          ↑
+                        </button>
+                        <button
+                          type="button"
+                          class="toolbarButton toolbarButton--icon"
+                          data-avatar-pan="down"
+                          aria-label="Move photo down"
+                        >
+                          ↓
+                        </button>
+                        <button
+                          type="button"
+                          class="toolbarButton toolbarButton--icon"
+                          data-avatar-pan="right"
+                          aria-label="Move photo right"
+                        >
+                          →
+                        </button>
+                      </div>
+                    </details>
+                    <p class="avatarCropError" data-avatar-error role="alert" hidden></p>
+                    <div class="avatarPhotoActions avatarCropActions">
+                      <button type="button" class="toolbarButton" data-avatar-cancel>
+                        Cancel
+                      </button>
                       <button
                         type="button"
                         class="toolbarButton toolbarButton--primary"
@@ -1224,13 +1265,7 @@
                       >
                         Save photo
                       </button>
-                      <button type="button" class="toolbarButton" data-avatar-cancel>
-                        Cancel
-                      </button>
                     </div>
-                    <p class="detailEditHelpText">
-                      Saving a photo updates it immediately.
-                    </p>
                   </section>
                 </div>
                 <p id="authHeroName">Guest</p>
