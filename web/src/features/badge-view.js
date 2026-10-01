@@ -1,7 +1,10 @@
 import { getFestivalBadgeLogoUrl } from "./badges.js";
 import { setImageWithFallback } from "../lib/festival-utils.js";
 
-const MEDAL_ASSETS = new Map([["2", "/assets/images/badges/sherwood-enamel-v1.png"]]);
+const MEDAL_ASSETS = new Map([
+  ["1", "/assets/images/badges/texas-enamel-v1.png"],
+  ["2", "/assets/images/badges/sherwood-enamel-v1.png"],
+]);
 
 export function createFestivalBadgeMedallion(
   badge,

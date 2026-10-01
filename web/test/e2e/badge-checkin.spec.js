@@ -609,6 +609,23 @@ for (const width of [320, 390, 1280]) {
       .screenshot({ path: info.outputPath(`badge-detail-${width}.png`) });
     await page.locator("#badgeDetailBackBtn").click();
     await expect(sherwood).toBeVisible();
+    const texas = page.locator('#accountBadgesGrid button[data-festival-id="1"]');
+    await expect(texas.locator("img")).toHaveAttribute(
+      "src",
+      "/assets/images/badges/texas-enamel-v1.png",
+    );
+    await expect
+      .poll(() => texas.locator("img").evaluate((image) => image.naturalWidth))
+      .toBeGreaterThan(0);
+    await texas.click();
+    await expect(page.locator("#badgeDetailYears")).toHaveText("6 years attended");
+    await expect(page.locator("#badgeDetailMedallion img")).toHaveAttribute(
+      "src",
+      "/assets/images/badges/texas-enamel-v1.png",
+    );
+    await page.locator("#settingsBadgeDetailView").screenshot({
+      path: info.outputPath(`texas-badge-detail-${width}.png`),
+    });
   });
 }
 

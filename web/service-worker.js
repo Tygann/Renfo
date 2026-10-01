@@ -1,4 +1,4 @@
-const APP_SHELL_CACHE_NAME = "renfo-app-shell-v30";
+const APP_SHELL_CACHE_NAME = "renfo-app-shell-v31";
 const FESTIVAL_FEED_CACHE_NAME = "renfo-festival-feed-v1";
 const EXTERNAL_ASSET_CACHE_NAME = "renfo-external-assets-v2";
 const ACTIVE_CACHE_NAMES = [
@@ -13,6 +13,7 @@ const FESTIVAL_FEED_STALE_AS_OF_HEADER = "X-Renfo-Stale-As-Of";
 const FESTIVAL_FEED_URL = "/api/festivals";
 
 const APP_SHELL_URLS = [
+  "/assets/images/badges/texas-enamel-v1.png",
   "/assets/images/badges/sherwood-enamel-v1.png",
   "/",
   "/index.html",
