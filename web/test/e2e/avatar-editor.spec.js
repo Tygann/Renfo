@@ -24,7 +24,7 @@ for (const width of [390, 1280]) {
       export const updateCurrentEmail = async () => {};
       export const updateCurrentAvatar = async file => {
         if (window.failAvatarUpload) { window.failAvatarUpload = false; throw new Error("Upload unavailable. Try again."); }
-        if (file) { const image = await createImageBitmap(file); window.savedAvatarSize = [image.width, image.height]; image.close(); }
+        if (file) { const image = await createImageBitmap(file); window.savedAvatarSize = [image.width, image.height]; const canvas = globalThis.document.createElement("canvas"); canvas.width = canvas.height = 256; canvas.getContext("2d").drawImage(image, 0, 0); window.savedAvatarAlpha = canvas.getContext("2d").getImageData(0, 0, 1, 1).data[3]; image.close(); }
         window.avatarSaves = [...(window.avatarSaves || []), file ? file.type : null];
         profile = { ...profile, avatar_url: file ? URL.createObjectURL(file) : null };
         return profile;
@@ -61,12 +61,27 @@ for (const width of [390, 1280]) {
       return canvas.toDataURL("image/png").split(",")[1];
     });
     const png = Buffer.from(encoded, "base64");
+    const transparent = Buffer.from(
+      await page.evaluate(() => {
+        const canvas = globalThis.document.createElement("canvas");
+        canvas.width = 400;
+        canvas.height = 300;
+        canvas.getContext("2d").fillStyle = "#d9ba65";
+        canvas.getContext("2d").fillRect(200, 0, 200, 300);
+        return canvas.toDataURL("image/png").split(",")[1];
+      }),
+      "base64",
+    );
     for (let index = 0; index < 2; index++) {
       const picker = page.waitForEvent("filechooser");
       await editPhoto.click();
       await (
         await picker
-      ).setFiles({ name: "photo.png", mimeType: "image/png", buffer: png });
+      ).setFiles({
+        name: "photo.png",
+        mimeType: "image/png",
+        buffer: index ? transparent : png,
+      });
       await expect(page.locator("[data-avatar-crop]")).toBeVisible();
       await expect(page.locator("#authModal")).toHaveAttribute("inert", "");
       await expect(page.locator("#settingsAccountEditBtn")).toBeDisabled();
@@ -128,6 +143,7 @@ for (const width of [390, 1280]) {
       await page.getByRole("button", { name: "Save photo", exact: true }).click();
       await expect(page.locator("[data-avatar-crop]")).toBeHidden();
       expect(await page.evaluate(() => globalThis.savedAvatarSize)).toEqual([256, 256]);
+      if (index) expect(await page.evaluate(() => globalThis.savedAvatarAlpha)).toBe(0);
       await expect(page.locator('[data-avatar-host="hero"] .avatarPhoto')).toBeVisible();
     }
     await page.getByRole("button", { name: "Remove photo", exact: true }).click();

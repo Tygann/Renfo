@@ -217,6 +217,7 @@ export function createAvatarEditor({
       let blob = null;
       if (!remove) {
         const { x, y, side } = selection();
+        output.getContext("2d").clearRect(0, 0, 256, 256);
         output.getContext("2d").drawImage(image, x, y, side, side, 0, 0, 256, 256);
         blob = await new Promise((resolve) => output.toBlob(resolve, "image/png"));
         if (!blob) throw new Error("Could not crop that image.");
