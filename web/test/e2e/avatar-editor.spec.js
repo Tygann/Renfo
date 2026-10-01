@@ -1,47 +1,91 @@
 import { expect, test } from "@playwright/test";
+import { stubMobileApp } from "./fixtures/app-fixture.js";
 
-test("previews and exports the crop, replaces and removes a photo", async ({ page }) => {
-  await page.goto("/");
-  await page.evaluate(async () => {
-    const { createAvatarEditor } = await import("/src/features/avatar-editor.js");
-    const original = globalThis.document.getElementById("avatarEditor");
-    const root = original.cloneNode(true);
-    original.remove();
-    root.style.cssText =
-      "position: fixed; inset: 0; z-index: 99999; background: white; overflow: auto";
-    globalThis.document.body.append(root);
-    globalThis.avatarSaves = [];
-    createAvatarEditor({
-      root,
-      status: (message) => {
-        globalThis.avatarStatus = message;
-      },
-      save: async (blob) => {
-        globalThis.avatarSaves.push(blob ? { type: blob.type, size: blob.size } : null);
-      },
+for (const width of [390, 1280]) {
+  test(`avatar editing follows account Edit Mode at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await stubMobileApp(page);
+    await page.route("**/src/lib/auth.js", (route) =>
+      route.fulfill({
+        contentType: "text/javascript",
+        body: `
+      let profile = { username: "Tester", role: "user", avatar_url: null };
+      export const isAuthConfigured = () => true;
+      export const getCurrentSession = async () => ({ user: { id: "owner", email: "owner@example.com" }, access_token: "token" });
+      export const getCurrentProfile = async () => profile;
+      export const onAuthStateChange = () => {};
+      export const signInWithPassword = async () => {};
+      export const signOut = async () => {};
+      export const signUpWithPassword = async () => {};
+      export const updateCurrentProfile = async () => profile;
+      export const updateCurrentPassword = async () => {};
+      export const updateCurrentEmail = async () => {};
+      export const updateCurrentAvatar = async file => {
+        window.avatarSaves = [...(window.avatarSaves || []), file ? file.type : null];
+        profile = { ...profile, avatar_url: file ? URL.createObjectURL(file) : null };
+        return profile;
+      };
+    `,
+      }),
+    );
+    await page.goto("/");
+    await page.getByRole("button", { name: "Open settings", exact: true }).click();
+    await page.getByRole("button", { name: "Open account", exact: true }).click();
+    const editPhoto = page.getByRole("button", {
+      name: "Edit profile photo",
+      exact: true,
     });
-  });
-  const encoded = await page.evaluate(() => {
-    const canvas = globalThis.document.createElement("canvas");
-    canvas.width = 400;
-    canvas.height = 300;
-    canvas.getContext("2d").fillRect(0, 0, 400, 300);
-    return canvas.toDataURL("image/png").split(",")[1];
-  });
-  const png = Buffer.from(encoded, "base64");
-  for (let index = 0; index < 2; index++) {
+    await expect(editPhoto).toBeHidden();
+    await expect(page.locator("#avatarFile")).toBeHidden();
+    await page.getByRole("button", { name: "Edit account", exact: true }).click();
+    await expect(editPhoto).toBeVisible();
+    await expect(page.locator("#authAccountUsername")).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(editPhoto).toBeFocused();
+    await expect(editPhoto).toHaveCSS("opacity", "1");
+    await editPhoto.click();
+    await expect(
+      page.getByRole("button", { name: "Choose photo", exact: true }),
+    ).toBeVisible();
+    await expect(page.locator("[data-avatar-remove]")).toBeHidden();
+    const encoded = await page.evaluate(() => {
+      const canvas = globalThis.document.createElement("canvas");
+      canvas.width = 400;
+      canvas.height = 300;
+      canvas.getContext("2d").fillRect(0, 0, 400, 300);
+      return canvas.toDataURL("image/png").split(",")[1];
+    });
+    const png = Buffer.from(encoded, "base64");
+    for (let index = 0; index < 2; index++) {
+      await page
+        .locator("#avatarFile")
+        .setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: png });
+      await expect(page.locator("[data-avatar-crop]")).toBeVisible();
+      await page.getByLabel("Zoom", { exact: true }).fill("2");
+      await page.getByRole("button", { name: "Save photo", exact: true }).click();
+      await expect(page.locator("[data-avatar-crop]")).toBeHidden();
+      await expect(page.locator('[data-avatar-host="hero"] .avatarPhoto')).toBeVisible();
+    }
+    await editPhoto.click();
+    await page.getByRole("button", { name: "Remove photo", exact: true }).click();
+    await expect(page.locator('[data-avatar-host="hero"] .avatarPhoto')).toHaveCount(0);
+    await expect(page.locator('[data-avatar-host="hero"] .avatarInitial')).toHaveText(
+      "T",
+    );
+    expect(await page.evaluate(() => globalThis.avatarSaves)).toEqual([
+      "image/png",
+      "image/png",
+      null,
+    ]);
     await page
       .locator("#avatarFile")
       .setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: png });
     await expect(page.locator("[data-avatar-crop]")).toBeVisible();
-    await page.locator('#avatarEditor input[type="range"]').first().fill("2");
-    await page.locator("[data-avatar-save]").click();
+    await page.getByRole("button", { name: "Cancel editing", exact: true }).click();
+    await expect(editPhoto).toBeHidden();
     await expect(page.locator("[data-avatar-crop]")).toBeHidden();
-  }
-  await page.locator("[data-avatar-remove]").click();
-  await expect.poll(() => page.evaluate(() => globalThis.avatarSaves.length)).toBe(3);
-  const saves = await page.evaluate(() => globalThis.avatarSaves);
-  expect(saves[0].type).toBe("image/png");
-  expect(saves[0].size).toBeGreaterThan(0);
-  expect(saves[2]).toBeNull();
-});
+    await page.getByRole("button", { name: "Edit account", exact: true }).click();
+    await expect(page.locator("[data-avatar-crop]")).toBeHidden();
+    expect(await page.locator("#avatarFile").inputValue()).toBe("");
+  });
+}

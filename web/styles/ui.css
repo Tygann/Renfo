@@ -2988,13 +2988,61 @@ body.list-collapsed #detailPanel {
 }
 #avatarEditor {
   display: grid;
+  justify-items: center;
   gap: 12px;
-  padding: 16px;
-  margin-bottom: 16px;
+  width: 100%;
 }
-#avatarEditor [data-avatar-crop]:not([hidden]) {
+.avatarEditTarget {
+  position: relative;
+  width: 132px;
+  height: 132px;
+}
+.avatarEditOverlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
   display: grid;
-  gap: 12px;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--panel-bg) 65%, transparent);
+  color: var(--text);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+.avatarEditOverlay svg {
+  width: 28px;
+  height: 28px;
+}
+.avatarEditTarget:hover .avatarEditOverlay,
+.avatarEditOverlay:focus-visible,
+.avatarEditOverlay[aria-expanded="true"] {
+  opacity: 1;
+}
+.avatarEditOverlay:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 3px;
+}
+.avatarEditOverlay:disabled {
+  cursor: wait;
+}
+#avatarEditor [hidden] {
+  display: none !important;
+}
+.avatarPhotoActions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.avatarCropCard {
+  box-sizing: border-box;
+  width: 100%;
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  text-align: left;
 }
 #avatarEditor canvas {
   width: 160px;
@@ -3002,10 +3050,38 @@ body.list-collapsed #detailPanel {
   border-radius: 50%;
   justify-self: center;
 }
-#avatarEditor label {
+.avatarCropCard label {
   display: grid;
-  gap: 6px;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--subtext);
 }
-#avatarEditor input {
-  max-width: 100%;
+.avatarCropCard input {
+  width: 100%;
+  accent-color: var(--accent-text);
+}
+.avatarCropCard .detailEditHelpText {
+  margin: 0;
+  text-align: center;
+  color: var(--subtext);
+  font-size: 13px;
+}
+@media (hover: none) {
+  .avatarEditOverlay {
+    opacity: 1;
+    inset: auto 0 0 auto;
+    width: 44px;
+    height: 44px;
+    background: var(--panel-bg);
+    box-shadow: 0 0 0 2px var(--row-sep);
+  }
+  .avatarEditOverlay svg {
+    width: 20px;
+    height: 20px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .avatarEditOverlay {
+    transition: none;
+  }
 }

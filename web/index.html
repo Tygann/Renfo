@@ -1164,14 +1164,82 @@
             <div class="settingsPageBody">
               <div id="authAccountHero">
                 <p id="authUserRole" hidden></p>
-                <span
-                  class="settingsProfileAvatar settingsProfileAvatar--hero"
-                  data-avatar-host="hero"
-                  aria-hidden="true"
-                >
-                  <span class="avatarInitial" hidden></span>
-                  <i class="avatarIcon" data-lucide="user-round"></i>
-                </span>
+                <div id="avatarEditor">
+                  <div class="avatarEditTarget">
+                    <span
+                      class="settingsProfileAvatar settingsProfileAvatar--hero"
+                      data-avatar-host="hero"
+                      aria-hidden="true"
+                    >
+                      <span class="avatarInitial" hidden></span>
+                      <i class="avatarIcon" data-lucide="user-round"></i>
+                    </span>
+                    <button
+                      type="button"
+                      class="avatarEditOverlay"
+                      data-avatar-edit
+                      aria-label="Edit profile photo"
+                      aria-expanded="false"
+                      aria-controls="avatarPhotoActions"
+                      hidden
+                    >
+                      <i data-lucide="camera" aria-hidden="true"></i>
+                    </button>
+                  </div>
+                  <input
+                    id="avatarFile"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    aria-label="Choose profile photo"
+                    hidden
+                  />
+                  <div id="avatarPhotoActions" class="avatarPhotoActions" hidden>
+                    <button type="button" class="toolbarButton" data-avatar-choose>
+                      Choose photo
+                    </button>
+                    <button type="button" class="toolbarButton" data-avatar-remove hidden>
+                      Remove photo
+                    </button>
+                  </div>
+                  <section
+                    class="panelSurface detailCard avatarCropCard"
+                    data-avatar-crop
+                    hidden
+                    aria-label="Crop profile photo"
+                  >
+                    <p class="panelSectionHeading">Crop photo</p>
+                    <canvas
+                      width="256"
+                      height="256"
+                      aria-label="Avatar crop preview"
+                    ></canvas>
+                    <label
+                      >Zoom <input type="range" min="1" max="4" step="0.05" value="1"
+                    /></label>
+                    <label
+                      >Horizontal position
+                      <input type="range" min="0" max="100" value="50"
+                    /></label>
+                    <label
+                      >Vertical position <input type="range" min="0" max="100" value="50"
+                    /></label>
+                    <div class="avatarPhotoActions">
+                      <button
+                        type="button"
+                        class="toolbarButton toolbarButton--primary"
+                        data-avatar-save
+                      >
+                        Save photo
+                      </button>
+                      <button type="button" class="toolbarButton" data-avatar-cancel>
+                        Cancel
+                      </button>
+                    </div>
+                    <p class="detailEditHelpText">
+                      Saving a photo updates it immediately.
+                    </p>
+                  </section>
+                </div>
                 <p id="authHeroName">Guest</p>
                 <p id="authUserEmail" hidden></p>
                 <p id="authHeroSubtitle" hidden></p>
@@ -1246,34 +1314,6 @@
               </div>
 
               <div id="authSignedInView" hidden>
-                <section id="avatarEditor" class="panelSurface detailCard">
-                  <label for="avatarFile">Profile photo</label>
-                  <input
-                    id="avatarFile"
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                  />
-                  <button type="button" data-avatar-remove>Remove photo</button>
-                  <div data-avatar-crop hidden>
-                    <canvas
-                      width="256"
-                      height="256"
-                      aria-label="Avatar crop preview"
-                    ></canvas>
-                    <label
-                      >Zoom <input type="range" min="1" max="4" step="0.05" value="1"
-                    /></label>
-                    <label
-                      >Horizontal position
-                      <input type="range" min="0" max="100" value="50"
-                    /></label>
-                    <label
-                      >Vertical position <input type="range" min="0" max="100" value="50"
-                    /></label>
-                    <button type="button" data-avatar-save>Save photo</button>
-                    <button type="button" data-avatar-cancel>Cancel</button>
-                  </div>
-                </section>
                 <section id="accountBadgesSection" class="settingsSection" hidden>
                   <div class="panelSectionHeader accountBadgesHeader">
                     <p class="panelSectionHeading">Festival Badges</p>

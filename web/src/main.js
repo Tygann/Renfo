@@ -1218,12 +1218,17 @@ function syncAvatarHost(host, options = {}) {
 const avatarEditor = createAvatarEditor({
   root: document.getElementById("avatarEditor"),
   status: setAuthStatus,
+  setBusy: setAuthBusy,
   async save(file) {
     const userId = authSession?.user?.id;
     const profile = await updateCurrentAvatar(file);
     if (authSession?.user?.id !== userId) return;
     authProfile = profile;
     syncAccountAvatars();
+    avatarEditor.sync({
+      editable: authAccountEditMode,
+      hasPhoto: Boolean(profile?.avatar_url),
+    });
   },
 });
 
@@ -3084,6 +3089,10 @@ function syncAuthUi() {
   if ((!configured || !signedIn) && authAccountEditMode) {
     authAccountEditMode = false;
   }
+  avatarEditor.sync({
+    editable: configured && signedIn && authAccountEditMode,
+    hasPhoto: Boolean(authProfile?.avatar_url),
+  });
 
   if (
     (!configured || !signedIn) &&

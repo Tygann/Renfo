@@ -1,4 +1,4 @@
-export function createAvatarEditor({ root, save, status }) {
+export function createAvatarEditor({ root, save, status, setBusy = () => {} }) {
   const file = root.querySelector('input[type="file"]');
   const crop = root.querySelector("[data-avatar-crop]");
   const canvas = root.querySelector("canvas");
@@ -6,6 +6,25 @@ export function createAvatarEditor({ root, save, status }) {
   let image = null;
   let generation = 0;
   let busy = false;
+  let editing = false;
+  const trigger = root.querySelector("[data-avatar-edit]");
+  const actions = root.querySelector("#avatarPhotoActions");
+  const removeButton = root.querySelector("[data-avatar-remove]");
+  trigger.addEventListener("click", () => {
+    if (!editing || busy) return;
+    actions.hidden = !actions.hidden;
+    trigger.setAttribute("aria-expanded", String(!actions.hidden));
+  });
+  root.querySelector("[data-avatar-choose]").addEventListener("click", () => {
+    if (editing && !busy) file.click();
+  });
+  root.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !busy && (!crop.hidden || !actions.hidden)) {
+      event.stopPropagation();
+      reset();
+      trigger.focus();
+    }
+  });
   // Keep the crop math shared with export: the preview is the exact uploaded square.
   function render() {
     if (!image) return;
@@ -32,8 +51,11 @@ export function createAvatarEditor({ root, save, status }) {
     image = null;
     file.value = "";
     crop.hidden = true;
+    actions.hidden = true;
+    trigger.setAttribute("aria-expanded", "false");
   }
   file.addEventListener("change", async () => {
+    if (!editing || busy) return;
     const selected = file.files?.[0];
     reset();
     if (!selected) return;
@@ -63,8 +85,9 @@ export function createAvatarEditor({ root, save, status }) {
   sliders.forEach((slider) => slider.addEventListener("input", render));
   root.querySelector("[data-avatar-cancel]").addEventListener("click", reset);
   async function update(remove) {
-    if (busy || (!remove && !image)) return;
+    if (!editing || busy || (!remove && !image)) return;
     busy = true;
+    setBusy(true);
     root.querySelectorAll("button,input").forEach((control) => {
       control.disabled = true;
     });
@@ -80,6 +103,7 @@ export function createAvatarEditor({ root, save, status }) {
       status(error.message, "error");
     } finally {
       busy = false;
+      setBusy(false);
       root.querySelectorAll("button,input").forEach((control) => {
         control.disabled = false;
       });
@@ -89,5 +113,13 @@ export function createAvatarEditor({ root, save, status }) {
   root
     .querySelector("[data-avatar-remove]")
     .addEventListener("click", () => update(true));
-  return { reset };
+  return {
+    reset,
+    sync({ editable, hasPhoto }) {
+      editing = editable;
+      trigger.hidden = !editable;
+      removeButton.hidden = !hasPhoto;
+      if (!editable) reset();
+    },
+  };
 }
