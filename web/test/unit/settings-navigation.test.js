@@ -10,7 +10,7 @@ function setup() {
     account: { hidden: true },
     about: { hidden: true },
   };
-  const pages = { dataset: {} };
+  const pages = { dataset: {}, ownerDocument: { activeElement: {} } };
   const focus = vi.fn();
   const onChange = vi.fn();
   let open = true;
@@ -48,6 +48,13 @@ it("falls back to Settings for unknown routes", () => {
   const state = setup();
   state.controller.setRoute("unknown", { focus: false });
   expect(state.controller.route).toBe("settings");
+  state.flush();
+  expect(state.focus).not.toHaveBeenCalled();
+});
+it("preserves focus moved by the user before the navigation frame runs", () => {
+  const state = setup();
+  state.controller.setRoute("account");
+  state.pages.ownerDocument.activeElement = {};
   state.flush();
   expect(state.focus).not.toHaveBeenCalled();
 });

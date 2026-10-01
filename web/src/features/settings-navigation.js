@@ -21,8 +21,15 @@ export function createSettingsNavigation({
       }
       onChange(route);
       if (!focus || !isOpen()) return;
+      const document = pages?.ownerDocument;
+      const activeElement = document?.activeElement;
       requestAnimationFrame(() => {
-        if (current === generation && isOpen()) focusTarget(route)?.focus();
+        if (
+          current === generation &&
+          isOpen() &&
+          document?.activeElement === activeElement
+        )
+          focusTarget(route)?.focus();
       });
     },
   };
