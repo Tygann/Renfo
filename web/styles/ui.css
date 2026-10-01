@@ -3323,5 +3323,20 @@ body.list-collapsed #detailPanel {
 }
 
 #authUserRole {
-  margin: 24px 0 0;
+  margin: 0;
+  flex: 0 0 auto;
+  padding: 4px 8px;
+  font-size: 10px;
+}
+.settingsProfileIdentity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.settingsProfileIdentity #settingsProfileName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

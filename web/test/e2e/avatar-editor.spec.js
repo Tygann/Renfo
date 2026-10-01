@@ -50,7 +50,7 @@ for (const width of [390, 1280]) {
     await page.getByRole("button", { name: "Edit account", exact: true }).click();
     const heroInEdit = await hero.boundingBox();
     expect(heroInEdit.y).toBeCloseTo(heroBeforeEdit.y, 0);
-    await expect(page.locator("#authUserRole")).toBeVisible();
+    await expect(page.locator("#settingsAccountView #authUserRole")).toHaveCount(0);
     await page.getByRole("button", { name: "Save account changes", exact: true }).click();
     await expect(page.locator("#authStatus")).toBeHidden();
     expect(await page.evaluate(() => globalThis.profileSaves || 0)).toBe(0);
