@@ -83,15 +83,32 @@ for (const width of [390, 1280]) {
       await expect(page.locator("[data-avatar-remove]")).toBeHidden();
     });
 
-    test("crops, retries, uploads and removes photos", async ({ page }, testInfo) => {
-      await page.getByRole("button", { name: "Edit account", exact: true }).click();
-      const editPhoto = page.getByRole("button", {
-        name: "Edit profile photo",
-        exact: true,
-      });
-      const png = await createPhoto(page);
-      const transparent = await createPhoto(page, true);
-      for (let index = 0; index < 2; index++) {
+    for (const transparent of [false, true]) {
+      test(`crops, uploads and removes ${transparent ? "transparent" : "opaque"} photos`, async ({
+        page,
+      }, testInfo) => {
+        await page.getByRole("button", { name: "Edit account", exact: true }).click();
+        const editPhoto = page.getByRole("button", {
+          name: "Edit profile photo",
+          exact: true,
+        });
+        await expect(editPhoto).toBeVisible();
+        await expect(page.locator("#authAccountUsername")).toBeFocused();
+        const png = await createPhoto(page, transparent);
+        if (transparent) {
+          // Replace an existing uploaded photo, without repeating its crop-control flow.
+          await page.locator("#avatarFile").setInputFiles({
+            name: "original.png",
+            mimeType: "image/png",
+            buffer: await createPhoto(page),
+          });
+          await expect(page.locator("[data-avatar-crop]")).toBeVisible();
+          await page.getByRole("button", { name: "Save", exact: true }).click();
+          await expect(page.locator("[data-avatar-crop]")).toBeHidden();
+          await expect(
+            page.locator('[data-avatar-host="hero"] .avatarPhoto'),
+          ).toBeVisible();
+        }
         const picker = page.waitForEvent("filechooser");
         await editPhoto.click();
         await (
@@ -99,7 +116,7 @@ for (const width of [390, 1280]) {
         ).setFiles({
           name: "photo.png",
           mimeType: "image/png",
-          buffer: index ? transparent : png,
+          buffer: png,
         });
         await expect(page.locator("[data-avatar-crop]")).toBeVisible();
         await expect(page.locator("#authModal")).toHaveAttribute("inert", "");
@@ -147,9 +164,9 @@ for (const width of [390, 1280]) {
           bounds.y + bounds.height / 2,
         );
         await page.mouse.up();
-        if (index === 0)
+        if (!transparent)
           await page.screenshot({ path: testInfo.outputPath("avatar-crop.png") });
-        if (index === 0) {
+        if (!transparent) {
           await page.evaluate(() => {
             globalThis.failAvatarUpload = true;
           });
@@ -162,32 +179,33 @@ for (const width of [390, 1280]) {
         await page.getByRole("button", { name: "Save", exact: true }).click();
         await expect(page.locator("[data-avatar-crop]")).toBeHidden();
         expect(await page.evaluate(() => globalThis.savedAvatarSize)).toEqual([256, 256]);
-        if (index) expect(await page.evaluate(() => globalThis.savedAvatarAlpha)).toBe(0);
+        if (transparent)
+          expect(await page.evaluate(() => globalThis.savedAvatarAlpha)).toBe(0);
         await expect(
           page.locator('[data-avatar-host="hero"] .avatarPhoto'),
         ).toBeVisible();
-      }
-      const toolbarPhoto = await page
-        .locator("#accountOpenBtn .avatarPhoto")
-        .boundingBox();
-      const toolbarButton = await page.locator("#accountOpenBtn").boundingBox();
-      expect(toolbarPhoto.width).toBeCloseTo(toolbarButton.width, 0);
-      expect(toolbarPhoto.height).toBeCloseTo(toolbarButton.height, 0);
-      await page.screenshot({ path: testInfo.outputPath("account-edit.png") });
-      await page.getByRole("button", { name: "Remove photo", exact: true }).click();
-      await expect(page.locator('[data-avatar-host="hero"] .avatarPhoto')).toHaveCount(0);
-      await expect(page.locator('[data-avatar-host="hero"] .avatarInitial')).toHaveText(
-        "T",
-      );
-      await expect(
-        page.locator('[data-avatar-host="hero"] .avatarInitial'),
-      ).toBeVisible();
-      expect(await page.evaluate(() => globalThis.avatarSaves)).toEqual([
-        "image/png",
-        "image/png",
-        null,
-      ]);
-    });
+        const toolbarPhoto = await page
+          .locator("#accountOpenBtn .avatarPhoto")
+          .boundingBox();
+        const toolbarButton = await page.locator("#accountOpenBtn").boundingBox();
+        expect(toolbarPhoto.width).toBeCloseTo(toolbarButton.width, 0);
+        expect(toolbarPhoto.height).toBeCloseTo(toolbarButton.height, 0);
+        await page.screenshot({ path: testInfo.outputPath("account-edit.png") });
+        await page.getByRole("button", { name: "Remove photo", exact: true }).click();
+        await expect(page.locator('[data-avatar-host="hero"] .avatarPhoto')).toHaveCount(
+          0,
+        );
+        await expect(page.locator('[data-avatar-host="hero"] .avatarInitial')).toHaveText(
+          "T",
+        );
+        await expect(
+          page.locator('[data-avatar-host="hero"] .avatarInitial'),
+        ).toBeVisible();
+        expect(await page.evaluate(() => globalThis.avatarSaves)).toEqual(
+          transparent ? ["image/png", "image/png", null] : ["image/png", null],
+        );
+      });
+    }
 
     test("resets and cancels crops without saving", async ({ page }) => {
       await page.getByRole("button", { name: "Edit account", exact: true }).click();
