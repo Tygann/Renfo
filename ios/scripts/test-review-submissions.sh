@@ -10,6 +10,7 @@ swiftc -swift-version 5 -parse-as-library \
   "$app_root/Renfo/Models/ReviewQueue.swift" \
   "$app_root/Renfo/Models/SubmissionComparison.swift" \
   "$app_root/Renfo/Models/FestivalSubmission.swift" \
+  "$app_root/Renfo/Models/PendingReviewCountStore.swift" \
   "$app_root/Renfo/Models/MySubmissionsStore.swift" \
   "$app_root/Renfo/Services/MySubmissionsService.swift" \
   "$app_root/Tests/AccountStubProtocol.swift" \

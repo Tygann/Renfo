@@ -59,15 +59,19 @@ import SwiftUI
         catch APIError.invalidResponse {}
         print("PASS: malformed successful review cannot report approval")
 
-        let store = MySubmissionsStore(reviewer: true, service: service, tokenProvider: { _ in "token" })
+        let countCache = PendingReviewCountStore(load: { _ in throw APIError.invalidResponse })
+        countCache.setAccount("account-a", reviewer: true)
+        let store = MySubmissionsStore(reviewer: true, pendingCountStore: countCache, service: service, tokenProvider: { _ in "token" })
         SubmissionStubProtocol.reset { req in req.url!.path == "/api/admin/festival-edits" ? (200, "[\(row())]", 0) : empty(req) }
         await store.load(userID: "account-a")
+        try expect(countCache.count == 1, "Reviewer queue did not update Settings count")
         SubmissionStubProtocol.reset { _ in (200, response(.edit, .approve), 0.05) }
         let first = Task { try await store.review(submission(), decision: .approve, notes: "", userID: "account-a") }
         while SubmissionStubProtocol.captured().isEmpty { try await Task.sleep(nanoseconds: 1_000_000) }
         do { try await store.review(submission(), decision: .reject, notes: "", userID: "account-a"); throw ContractFailure(message: "Accepted duplicate tap") }
         catch APIError.invalidResponse {}
         try await first.value
+        try expect(countCache.count == nil, "Review retained stale Settings count")
         try expect(SubmissionStubProtocol.captured().count == 1 && store.items.first?.status == "approved" && store.needsReviewRefresh, "Double POST or stale pending after confirmed review")
         print("PASS: duplicate actions blocked; confirmed success updates status")
 

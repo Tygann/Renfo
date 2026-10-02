@@ -18,15 +18,17 @@ final class MySubmissionsStore: ObservableObject {
     private var preparedBulk: [FestivalSubmission] = []
     private var revision = 0
     private var accountGeneration = 0
+    private let pendingCountStore: PendingReviewCountStore?
     private let service: MySubmissionsService
     private let tokenProvider: @Sendable (String) async throws -> String
-    init(reviewer: Bool = false, service: MySubmissionsService = .shared,
+    init(reviewer: Bool = false, pendingCountStore: PendingReviewCountStore? = nil, service: MySubmissionsService = .shared,
          tokenProvider: @escaping @Sendable (String) async throws -> String = { expectedID in
              guard let session = await AuthService.shared.currentSession(), session.user.id.uuidString == expectedID,
                    session.expiresAt > Date().timeIntervalSince1970 else { throw APIError.missingAuthToken }
              return session.accessToken
          }) {
         self.reviewer = reviewer
+        self.pendingCountStore = pendingCountStore
         self.service = service; self.tokenProvider = tokenProvider
     }
     func clear() {
@@ -48,12 +50,14 @@ final class MySubmissionsStore: ObservableObject {
             _ = try await tokenProvider(userID)
             guard request == revision, !Task.isCancelled else { return }
             items = loaded
+            if reviewer { pendingCountStore?.replace(loaded, userID: userID) }
             needsReviewRefresh = false
             reviewAccessDenied = false
         } catch {
             guard request == revision, !Task.isCancelled else { return }
             if reviewer, let failure = error as? APIError, case .http(let status, _) = failure, [401, 403].contains(status) {
                 items = []; reviewAccessDenied = true
+                pendingCountStore?.invalidate()
                 self.error = status == 403 ? "Editor or administrator access is required to review submissions." : "Sign in again to review submissions."
             } else { self.error = error.localizedDescription }
         }
@@ -72,6 +76,7 @@ final class MySubmissionsStore: ObservableObject {
         let token = try await tokenProvider(userID)
         try Task.checkCancellation()
         guard generation == accountGeneration else { throw APIError.missingAuthToken }
+        pendingCountStore?.invalidate()
         do {
             try await service.review(submission, decision: decision, notes: notes, accessToken: token)
             _ = try await tokenProvider(userID)
@@ -134,6 +139,7 @@ final class MySubmissionsStore: ObservableObject {
               preparedBulk.allSatisfy({ selected in items.contains { $0.id == selected.id && $0.status == "pending" && $0.changes == selected.changes && $0.schedule == selected.schedule } }) else { throw APIError.invalidResponse }
         let plan = preparedBulk
         preparedBulk = []; bulkOutcomes = []; bulkError = nil; bulkProgress = 0; bulkTotal = plan.count
+        pendingCountStore?.invalidate()
         isReviewing = true; needsReviewRefresh = true
         revision += 1
         let generation = accountGeneration

@@ -129,6 +129,7 @@
 		2FE401172F60000100A10001 /* BulkSubmissionReviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE400172F60000100A10001 /* BulkSubmissionReviewView.swift */; };
 		2FE401182F60000100A10001 /* FestivalLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE400182F60000100A10001 /* FestivalLink.swift */; };
 		2FE401192F60000100A10001 /* FestivalLinkView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE400192F60000100A10001 /* FestivalLinkView.swift */; };
+		2FE401202F60000100A10001 /* PendingReviewCountStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE400202F60000100A10001 /* PendingReviewCountStore.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -271,6 +272,7 @@
 		2FE400172F60000100A10001 /* BulkSubmissionReviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BulkSubmissionReviewView.swift; sourceTree = "<group>"; };
 		2FE400182F60000100A10001 /* FestivalLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalLink.swift; sourceTree = "<group>"; };
 		2FE400192F60000100A10001 /* FestivalLinkView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalLinkView.swift; sourceTree = "<group>"; };
+		2FE400202F60000100A10001 /* PendingReviewCountStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PendingReviewCountStore.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -369,6 +371,7 @@
 			isa = PBXGroup;
 			children = (
 				2FE400112F60000100A10001 /* SubmissionComparison.swift */,
+				2FE400202F60000100A10001 /* PendingReviewCountStore.swift */,
 				2FE400182F60000100A10001 /* FestivalLink.swift */,
 				2FE400162F60000100A10001 /* ReviewQueue.swift */,
 				2FE400152F60000100A10001 /* FestivalContributionStore.swift */,
@@ -687,6 +690,7 @@
 				2FE4010F2F60000100A10001 /* MySubmissionsView.swift in Sources */,
 				2FE401112F60000100A10001 /* SubmissionComparison.swift in Sources */,
 				2FE401172F60000100A10001 /* BulkSubmissionReviewView.swift in Sources */,
+				2FE401202F60000100A10001 /* PendingReviewCountStore.swift in Sources */,
 				2FE401182F60000100A10001 /* FestivalLink.swift in Sources */,
 				2FE401192F60000100A10001 /* FestivalLinkView.swift in Sources */,
 				2FE401162F60000100A10001 /* ReviewQueue.swift in Sources */,

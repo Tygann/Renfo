@@ -8,7 +8,7 @@ struct MySubmissionsView: View {
     let reviewer: Bool
     init(reviewer: Bool = false) {
         self.reviewer = reviewer
-        _store = StateObject(wrappedValue: MySubmissionsStore(reviewer: reviewer))
+        _store = StateObject(wrappedValue: MySubmissionsStore(reviewer: reviewer, pendingCountStore: reviewer ? .shared : nil))
         _filter = State(initialValue: reviewer ? "pending" : "all")
     }
     @State private var filter = "all"

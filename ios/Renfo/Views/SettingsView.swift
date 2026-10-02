@@ -6,6 +6,8 @@ import StoreKit
 struct SettingsView: View {
     @EnvironmentObject var sessionStore: SessionStore
     @EnvironmentObject var appColorManager: AppColorManager
+    @ObservedObject private var pendingCount = PendingReviewCountStore.shared
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var scheme
     @Environment(\.requestReview) private var requestReview
     
@@ -24,8 +26,17 @@ struct SettingsView: View {
                     MySubmissionsView().id(sessionStore.userID ?? "guest")
                 }
                 if ["editor", "admin"].contains(sessionStore.userRole ?? "") {
-                    NavigationLink("Review Submissions") {
+                    NavigationLink {
                         MySubmissionsView(reviewer: true).id("\(sessionStore.userID ?? "guest"):\(sessionStore.userRole ?? "")")
+                    } label: {
+                        HStack {
+                            Text("Review Submissions")
+                            Spacer()
+                            if let count = pendingCount.count {
+                                Text(count, format: .number).foregroundStyle(.secondary)
+                                    .accessibilityLabel("\(count) pending submissions")
+                            }
+                        }
                     }
                 }
             }
@@ -33,6 +44,13 @@ struct SettingsView: View {
 //            discontinuedSection
             otherSettingsSection
             aboutSection
+        }
+        .task(id: "\(sessionStore.userID ?? "guest"):\(sessionStore.userRole ?? "")") {
+            pendingCount.setAccount(sessionStore.userID, reviewer: ["editor", "admin"].contains(sessionStore.userRole ?? ""))
+            await pendingCount.refresh()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { Task { await pendingCount.refresh() } }
         }
         .navigationTitle("Settings")
         .toolbarTitleDisplayMode(.inline)

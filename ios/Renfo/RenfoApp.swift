@@ -35,6 +35,9 @@ struct RenfoApp: App {
                 .environmentObject(sessionStore) // Provide sessionStore to the views
                 .environmentObject(badgeStore)
                 .task(id: sessionStore.userID) { await badgeStore.setAccount(sessionStore.userID) }
+                .task(id: "\(sessionStore.userID ?? "guest"):\(sessionStore.userRole ?? "")") {
+                    PendingReviewCountStore.shared.setAccount(sessionStore.userID, reviewer: ["editor", "admin"].contains(sessionStore.userRole ?? ""))
+                }
                 .environmentObject(dataManager) // Provide dataManager to the views
                 .environmentObject(themeManager) // Provide ThemeManager to the entire app
                 .environmentObject(appColorManager) // Provide AppColorManager to the entire app
