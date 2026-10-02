@@ -104,6 +104,9 @@
 		2FE201012F60000100A10001 /* FestivalSchedule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE200012F60000100A10001 /* FestivalSchedule.swift */; };
 		2FE201022F60000100A10001 /* FestivalScheduleRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE200022F60000100A10001 /* FestivalScheduleRepository.swift */; };
 		2FE201032F60000100A10001 /* FestivalScheduleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE200032F60000100A10001 /* FestivalScheduleView.swift */; };
+		2FE301012F60000100A10001 /* ProfileService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE300012F60000100A10001 /* ProfileService.swift */; };
+		2FE301022F60000100A10001 /* AvatarImageService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE300022F60000100A10001 /* AvatarImageService.swift */; };
+		2FE301032F60000100A10001 /* AvatarCropView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE300032F60000100A10001 /* AvatarCropView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -221,6 +224,9 @@
 		2FE200012F60000100A10001 /* FestivalSchedule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalSchedule.swift; sourceTree = "<group>"; };
 		2FE200022F60000100A10001 /* FestivalScheduleRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalScheduleRepository.swift; sourceTree = "<group>"; };
 		2FE200032F60000100A10001 /* FestivalScheduleView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalScheduleView.swift; sourceTree = "<group>"; };
+		2FE300012F60000100A10001 /* ProfileService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileService.swift; sourceTree = "<group>"; };
+		2FE300022F60000100A10001 /* AvatarImageService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AvatarImageService.swift; sourceTree = "<group>"; };
+		2FE300032F60000100A10001 /* AvatarCropView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AvatarCropView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -359,6 +365,7 @@
 		2F11ABBC2BFFBB95000451A4 /* Views */ = {
 			isa = PBXGroup;
 			children = (
+				2FE300032F60000100A10001 /* AvatarCropView.swift */,
 				2FA631762E4262830018F30D /* ContentView.swift */,
 				2FA631782E42628E0018F30D /* MapView.swift */,
 				2FA6317A2E4262950018F30D /* FestivalView.swift */,
@@ -459,6 +466,8 @@
 		2FE102022F60000100A10001 /* Services */ = {
 			isa = PBXGroup;
 			children = (
+				2FE300022F60000100A10001 /* AvatarImageService.swift */,
+				2FE300012F60000100A10001 /* ProfileService.swift */,
 				2FE1000A2F60000100A10001 /* AuthService.swift */,
 				2FE100072F60000100A10001 /* FestivalAssetService.swift */,
 				2FE100092F60000100A10001 /* FestivalPlaceResolver.swift */,
@@ -608,6 +617,9 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				2FE301032F60000100A10001 /* AvatarCropView.swift in Sources */,
+				2FE301022F60000100A10001 /* AvatarImageService.swift in Sources */,
+				2FE301012F60000100A10001 /* ProfileService.swift in Sources */,
 				2F11ABAD2BFFB968000451A4 /* ImageViewer.swift in Sources */,
 				2FB9F87A2EC51B7E00EEA226 /* ImageColors.swift in Sources */,
 				2FE101042F60000100A10001 /* CachedFestivalFeed.swift in Sources */,

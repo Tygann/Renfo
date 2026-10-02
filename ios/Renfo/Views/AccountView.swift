@@ -1,233 +1,334 @@
-import SwiftUI
 import AuthenticationServices
+import PhotosUI
+import SwiftUI
 
-// MARK: - Account View
 struct AccountView: View {
-    @EnvironmentObject var sessionStore: SessionStore
-    @Environment(\.colorScheme) var currentScheme
-    
+    @EnvironmentObject private var sessionStore: SessionStore
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.scenePhase) private var scenePhase
     @State private var showDeleteAlert = false
     @State private var isEditing = false
     @State private var newUsername = ""
-    @State private var accountErrorMessage: String?
-    
-    // State to track which card is selected
-    @State private var selectedFestival: Festival? = nil
-    @State private var isShowingDetail = false
+    @State private var newEmail = ""
+    @State private var newPassword = ""
+    @State private var confirmPassword = ""
+    @State private var signInEmail = ""
+    @State private var signInPassword = ""
+    @State private var selectedPhoto: PhotosPickerItem?
+    @State private var cropSelection: AvatarCropSelection?
+    @State private var loadingPhoto = false
+    @State private var bannerMessage: String?
+    @FocusState private var signInFocus: SignInField?
+
+    private enum SignInField: Hashable { case email, password }
+    private var canSignIn: Bool {
+        !busy && !signInEmail.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !signInPassword.isEmpty
+    }
+
+    private var busy: Bool { sessionStore.isLoading || loadingPhoto }
 
     var body: some View {
         Form {
             headerSection
-//            cardSection
-            
+            if let email = sessionStore.pendingEmail, !email.isEmpty {
+                Section { Text("Email change pending: \(email). Follow the confirmation links in your inboxes.").foregroundStyle(.secondary) }
+            }
+            if sessionStore.isSignedIn && !sessionStore.profileReady && !sessionStore.isLoading {
+                Section {
+                    Text("Your account profile is unavailable.")
+                    Button("Retry") { Task { await sessionStore.refreshSession() } }
+                        .disabled(busy)
+                }
+            }
             if isEditing {
                 editSection
             } else {
-                signInButton
-                deleteAccountButton
+                authenticationSection
+                if sessionStore.isSignedIn {
+                    Section {
+                        Button("Delete Account", role: .destructive) { showDeleteAlert = true }
+                            .frame(maxWidth: .infinity).disabled(busy)
+                    }
+                }
             }
+        }
+        .overlay {
+            if let bannerMessage {
+                AlertOverlay(message: bannerMessage)
+                    .allowsHitTesting(false)
+            }
+        }
+        .onChange(of: sessionStore.accountNotice, initial: true) { _, notice in
+            guard let notice else { return }
+            withAnimation { bannerMessage = notice }
+            sessionStore.dismissAccountNotice()
+        }
+        .task(id: bannerMessage) {
+            guard bannerMessage != nil else { return }
+            do { try await Task.sleep(for: .seconds(1.5)) }
+            catch { return }
+            withAnimation { bannerMessage = nil }
         }
         .navigationTitle(isEditing ? "Edit Account" : "Account")
         .navigationBarTitleDisplayMode(.inline)
-        .alert("Account Error", isPresented: Binding(
-            get: { accountErrorMessage != nil },
-            set: { if !$0 { accountErrorMessage = nil } }
-        )) {
-            Button("OK", role: .cancel) {
-                accountErrorMessage = nil
-            }
-        } message: {
-            Text(accountErrorMessage ?? "Something went wrong.")
-        }
         .toolbar {
-            // Show the Edit button only if the user is signed in
             if sessionStore.isSignedIn {
-                Button(action: {
-                    isEditing.toggle()
-                    if isEditing {
+                Button(isEditing ? "Cancel" : "Edit") {
+                    if isEditing { endEditing() }
+                    else {
                         newUsername = sessionStore.userName ?? ""
+                        newEmail = sessionStore.userEmail ?? ""
+                        clearPasswords()
+                        isEditing = true
                     }
-                }) {
-                    Text(isEditing ? "Cancel" : "Edit")
                 }
+                .disabled(busy || !sessionStore.profileReady)
             }
         }
-        .actionSheet(isPresented: $showDeleteAlert) {
-            ActionSheet(
-                title: Text("Delete Account"),
-                message: Text("Deleting this account will remove its data from Renfo."),
-//                message: Text("Are you sure you want to delete your account? This action cannot be undone."),
-                buttons: [
-                    .destructive(Text("Delete Account")) {
-                        Task {
-                            await sessionStore.deleteUserAccount()
-                        }
-                    },
-                    .cancel()
-                ]
-            )
+        .alert("Account Error", isPresented: Binding(
+            get: { sessionStore.accountErrorMessage != nil },
+            set: { if !$0 { sessionStore.accountErrorMessage = nil } }
+        )) {
+            Button("OK", role: .cancel) { sessionStore.accountErrorMessage = nil }
+        } message: { Text(sessionStore.accountErrorMessage ?? "Please try again.") }
+        .confirmationDialog("Delete Account", isPresented: $showDeleteAlert, titleVisibility: .visible) {
+            Button("Delete Account", role: .destructive) { Task { await sessionStore.deleteUserAccount() } }
+        } message: { Text("Deleting this account will remove its data from Renfo.") }
+        .sheet(item: $cropSelection) { selection in
+            AvatarCropView(selection: selection).environmentObject(sessionStore)
         }
+        .task(id: selectedPhoto) { await loadSelectedPhoto() }
+        .refreshable { await sessionStore.reloadAccount() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { Task { await sessionStore.reloadAccount() } }
+        }
+        .onChange(of: sessionStore.userID) { _, _ in
+            endEditing()
+            signInEmail = ""
+            selectedPhoto = nil
+            cropSelection = nil
+            showDeleteAlert = false
+            bannerMessage = nil
+            signInFocus = nil
+        }
+        .onDisappear { clearPasswords(); bannerMessage = nil }
     }
-    
-    // MARK: - Header Section
+
     private var headerSection: some View {
-        Section {
-            VStack(alignment: .center, spacing: 10) {
-                Image(systemName: "person.crop.circle.fill")
-                    .resizable()
+        let photoTitle = sessionStore.avatarURL == nil ? "Add Photo" : "Change Photo"
+        return Section {
+            VStack(spacing: 12) {
+                avatar
                     .frame(width: 100, height: 100)
                     .clipShape(Circle())
-                    .foregroundColor(.gray)
-                
-                if !isEditing {
-                    Text(sessionStore.isSignedIn ? sessionStore.userName ?? "User" : "Guest")
-                        .font(.title)
-                        .fontWeight(.bold)
-                        .fontDesign(.rounded)
-//                        .frame(maxWidth: .infinity, alignment: .center)
-                    
-                    Text(sessionStore.isSignedIn ? sessionStore.userEmail ?? "Not Provided" : "")
-                        .foregroundColor(.gray)
-                        .fontDesign(.rounded)
-//                        .frame(maxWidth: .infinity, alignment: .center)
+                    .accessibilityLabel("Account photo")
+                    .overlay(alignment: .bottomTrailing) {
+                        if isEditing {
+                            PhotosPicker(selection: $selectedPhoto, matching: .images) {
+                                Image(systemName: "camera.fill")
+                                    .font(.body.weight(.semibold))
+                                    .foregroundStyle(.primary)
+                                    .frame(width: 44, height: 44)
+                                    .background(.regularMaterial, in: Circle())
+                                    .overlay { Circle().strokeBorder(.background, lineWidth: 2) }
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(photoTitle)
+                            .disabled(busy)
+                        }
+                    }
+                if isEditing {
+                    if sessionStore.avatarURL != nil {
+                        Button("Remove Photo", role: .destructive) {
+                            Task {
+                                do { try await sessionStore.updateAvatar(nil) }
+                                catch { sessionStore.accountErrorMessage = error.localizedDescription }
+                            }
+                        }
+                        .buttonStyle(.borderless)
+                        .disabled(busy)
+                    }
+                } else {
+                    HStack {
+                        Text(sessionStore.isSignedIn ? sessionStore.userName ?? "User" : "Guest")
+                            .font(.title.bold()).fontDesign(.rounded)
+                        if let role = sessionStore.userRole, ["editor", "admin"].contains(role) {
+                            Text(role.capitalized).font(.caption.bold())
+                                .padding(.horizontal, 8).padding(.vertical, 4)
+                                .background(.quaternary, in: Capsule())
+                        }
+                    }
+                    if let email = sessionStore.userEmail { Text(email).foregroundStyle(.secondary) }
                 }
+                if busy { ProgressView() }
             }
-            .frame(maxWidth: .infinity, alignment: .center)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 8)
         }
         .listRowBackground(Color.clear)
     }
-    
-    // MARK: - Edit Section
+
+    @ViewBuilder private var avatar: some View {
+        if let url = sessionStore.avatarURL {
+            AsyncImage(url: url) { phase in
+                if let image = phase.image { image.resizable().scaledToFill() }
+                else { avatarPlaceholder }
+            }
+        } else { avatarPlaceholder }
+    }
+
+    private var avatarPlaceholder: some View {
+        Circle().fill(.quaternary).overlay {
+            if let name = sessionStore.userName, !name.isEmpty {
+                Text(name.split(separator: " ").prefix(2).compactMap { $0.first }.map(String.init).joined().uppercased())
+                    .font(.largeTitle.bold()).foregroundStyle(.secondary)
+            } else {
+                Image(systemName: "person.fill").font(.system(size: 48)).foregroundStyle(.secondary)
+            }
+        }
+    }
+
     private var editSection: some View {
         Group {
-            // Edit Account Details
-            Section {
-                HStack {
-                    Text("Username")
-                        .foregroundColor(.gray)
-                    Spacer()
-                    TextField("enter username", text: $newUsername)
-                        .multilineTextAlignment(.trailing)
+            Section("Account") {
+                accountFieldRow("Username") {
+                    TextField("Username", text: $newUsername)
+                        .textContentType(.username).autocorrectionDisabled()
+                }
+                accountFieldRow("Email") {
+                    TextField("Email address", text: $newEmail).textContentType(.emailAddress)
+                        .keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
                 }
             }
-            
-            // Update Account Button
             Section {
-                if isEditing {
-                    Button("Save") {
-                        updateAccount()
-                    }
-                    .disabled(sessionStore.isLoading || newUsername.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    .foregroundColor(.blue)
+                accountFieldRow("New Password") {
+                    SecureField("Optional", text: $newPassword).textContentType(.newPassword)
+                }
+                accountFieldRow("Confirm Password") {
+                    SecureField("Re-enter password", text: $confirmPassword).textContentType(.newPassword)
+                }
+            } header: { Text("Password") }
+              footer: { Text("Leave blank to keep your current password. A password also lets you sign in on the web.") }
+            Section {
+                Button("Save") { Task { await saveAccount() } }
                     .frame(maxWidth: .infinity)
-                }
+                    .disabled(busy || newUsername.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || newEmail.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
         }
+        .disabled(busy)
     }
-    
-    // MARK: - Card Section
-    private var cardSection: some View {
-        Section(header: Text("Collection")) {
-            // Create an array with 5 sample festivals for testing
-            let sampleFestivals = Array(repeating: Festival.sample, count: 5)
-            
-            // Define how many columns and spacing
-            let columns = [
-                GridItem(.flexible(), spacing: 10),
-                GridItem(.flexible(), spacing: 10),
-                GridItem(.flexible(), spacing: 10)
-            ]
-            
-            ScrollView {
-                // Use LazyVGrid to create a grid
-                LazyVGrid(columns: columns, spacing: 10) {
-                    ForEach(sampleFestivals.indices, id: \.self) { index in
-                        Button {
-                              // Set the selected festival and show the sheet
-                              selectedFestival = sampleFestivals[index]
-                              isShowingDetail = true
-                        } label: {
-                            TradingCardView(festival: sampleFestivals[index])
-    //                            .scaledToFit()
-    //                            .aspectRatio(2/3, contentMode: .fit)
-                                .aspectRatio(750 / 1050, contentMode: .fit)
-    //                            .padding()
-                        }
+
+    private func accountFieldRow<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+        HStack {
+            Text(title).foregroundStyle(.secondary)
+            Spacer()
+            content()
+                .multilineTextAlignment(.trailing)
+                .accessibilityLabel(title)
+        }
+    }
+
+    private var authenticationSection: some View {
+        Group {
+            if sessionStore.isSignedIn {
+                Section {
+                    Button("Sign Out") { sessionStore.signOut() }
+                        .frame(maxWidth: .infinity).disabled(busy)
+                }
+            } else {
+                Section("Sign In") {
+                    accountFieldRow("Email") {
+                        TextField("Email address", text: $signInEmail)
+                            .textContentType(.username)
+                            .keyboardType(.emailAddress)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .multilineTextAlignment(.trailing)
+                            .focused($signInFocus, equals: .email)
+                            .submitLabel(.next)
+                            .onSubmit { signInFocus = .password }
+                    }
+                    accountFieldRow("Password") {
+                        SecureField("Required", text: $signInPassword)
+                            .textContentType(.password)
+                            .multilineTextAlignment(.trailing)
+                            .focused($signInFocus, equals: .password)
+                            .submitLabel(.go)
+                            .onSubmit {
+                                if canSignIn { Task { await signIn() } }
+                            }
                     }
                 }
-                .padding() // Outer padding around the grid
-            }
-            .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets())
-            // Show the sheet when a card is tapped
-             .sheet(item: $selectedFestival) { festival in
-                 TradingCardView(festival: .sample)
-             }
-        }
-    }
-    
-    // MARK: - Sign In/Out Button
-    private var signInButton: some View {
-        Section {
-            if sessionStore.isSignedIn {
-                // Show sign-out button if the user is signed in
-                Button("Sign Out") {
-                    sessionStore.signOut()
+                .disabled(busy)
+                Section {
+                    Button("Sign In") { Task { await signIn() } }
+                        .frame(maxWidth: .infinity)
+                        .disabled(!canSignIn)
                 }
-                .disabled(sessionStore.isLoading)
-                .foregroundColor(.blue)
-                .frame(maxWidth: .infinity)
-            } else {
-                // Apple Sign In Button
-                SignInWithAppleButton { request in
-                    request.requestedScopes = [.fullName, .email]
-                } onCompletion: { result in
-                    sessionStore.signInWithApple(result: result)
+                Section {
+                    SignInWithAppleButton { request in
+                        request.requestedScopes = [.fullName, .email]
+                    } onCompletion: { result in sessionStore.signInWithApple(result: result) }
+                    .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
+                    .frame(height: 45).disabled(busy)
                 }
-                .frame(height: 45)
-                .disabled(sessionStore.isLoading)
-                .signInWithAppleButtonStyle(currentScheme == .dark ? .white : .black)
                 .listRowBackground(Color.clear)
             }
         }
     }
-    
-    // MARK: - Delete Account Button
-    private var deleteAccountButton: some View {
-        Section {
-            if sessionStore.isSignedIn {
-                // Show delete account button if the user is signed in
-                Button("Delete Account") {
-                    showDeleteAlert = true
-                }
-                .disabled(sessionStore.isLoading)
-                .foregroundColor(.red)
-                .frame(maxWidth: .infinity)
+
+    private func saveAccount() async {
+        guard newPassword == confirmPassword else {
+            sessionStore.accountErrorMessage = "Passwords do not match."
+            return
+        }
+        let owner = sessionStore.userID
+        // Snapshot fields: auth refreshes and account switches may update this view.
+        let username = newUsername.trimmingCharacters(in: .whitespacesAndNewlines)
+        let email = newEmail.trimmingCharacters(in: .whitespacesAndNewlines)
+        let password = newPassword
+        do {
+            try await sessionStore.saveAccount(username: username, email: email, password: password)
+            if sessionStore.userID == owner { endEditing() }
+        } catch {
+            if sessionStore.userID == owner {
+                clearPasswords()
+                sessionStore.accountErrorMessage = error.localizedDescription
             }
         }
     }
-    
-    // MARK: - Update Account Function
-    private func updateAccount() {
-        Task {
-            do {
-                try await sessionStore.updateUserName(newUsername.trimmingCharacters(in: .whitespacesAndNewlines))
-                await MainActor.run {
-                    isEditing = false
-                }
-            } catch {
-                await MainActor.run {
-                    accountErrorMessage = error.localizedDescription
-                }
-            }
+
+    private func signIn() async {
+        guard canSignIn else { return }
+        signInFocus = nil
+        let email = signInEmail
+        let password = signInPassword
+        defer { signInPassword = "" }
+        do { try await sessionStore.signIn(email: email, password: password) }
+        catch { sessionStore.accountErrorMessage = error.localizedDescription }
+    }
+
+    private func loadSelectedPhoto() async {
+        guard let selectedPhoto, let owner = sessionStore.userID else { return }
+        loadingPhoto = true
+        defer { loadingPhoto = false }
+        do {
+            guard let data = try await selectedPhoto.loadTransferable(type: Data.self) else { throw APIError.invalidResponse }
+            let image = try AvatarImageService.image(from: data)
+            guard !Task.isCancelled, sessionStore.userID == owner else { return }
+            cropSelection = AvatarCropSelection(image: image, ownerID: owner)
+            self.selectedPhoto = nil
+        } catch {
+            guard !Task.isCancelled, sessionStore.userID == owner else { return }
+            sessionStore.accountErrorMessage = error.localizedDescription
+            self.selectedPhoto = nil
         }
     }
+
+    private func clearPasswords() { newPassword = ""; confirmPassword = ""; signInPassword = "" }
+    private func endEditing() { isEditing = false; newUsername = ""; newEmail = ""; clearPasswords() }
 }
 
-// MARK: - Preview
 #Preview {
-    NavigationStack {
-        AccountView()
-            .environmentObject(SessionStore())
-    }
+    NavigationStack { AccountView().environmentObject(SessionStore()) }
 }

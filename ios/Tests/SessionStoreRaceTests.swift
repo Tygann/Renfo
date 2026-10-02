@@ -1,0 +1,45 @@
+import Foundation
+
+@main
+struct SessionStoreRaceTests {
+    @MainActor static func main() async {
+        do { try await run() }
+        catch { print("FAIL: \(error)"); exit(1) }
+    }
+
+    @MainActor static func run() async throws {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [AccountStubProtocol.self]
+        let service = ProfileService(client: APIClient(session: URLSession(configuration: configuration)), baseURL: URL(string: "https://example.test")!)
+        let profile = """
+        {"id":"11111111-1111-4111-8111-111111111111","username":"Test User","role":"admin","avatar_url":"/api/avatars/11111111-1111-4111-8111-111111111111?v=test"}
+        """
+        let auth = AuthService()
+        let store = SessionStore(authService: auth, profileService: service)
+        // Drain the initial signed-out restoration before starting a sign-in.
+        try await Task.sleep(for: .milliseconds(30))
+        AccountStubProtocol.reset(body: profile)
+        AccountStubProtocol.onRequest = {
+            Task { @MainActor in await auth.emitCurrentSession() }
+        }
+        try await store.signIn(email: "test@example.com", password: "test-password")
+        try expect(store.isSignedIn && store.profileReady, "Same-user auth event discarded the successful sign-in profile")
+        try expect(store.userName == "Test User" && store.userRole == "admin" && store.avatarURL != nil, "Profile fields were not restored")
+        try expect(!store.isLoading && store.accountErrorMessage == nil, "Sign-in left a false error/loading state")
+        try expect(AccountStubProtocol.captured().count == 1, "Sign-in needed a replacement profile request")
+        print("PASS: same-user auth event during sign-in preserves the profile response")
+
+        let signOutAuth = AuthService()
+        let signOutStore = SessionStore(authService: signOutAuth, profileService: service)
+        try await Task.sleep(for: .milliseconds(30))
+        AccountStubProtocol.reset(body: profile)
+        AccountStubProtocol.onRequest = {
+            Task { @MainActor in try? await signOutAuth.signOut() }
+        }
+        try await signOutStore.signIn(email: "test@example.com", password: "test-password")
+        try expect(!signOutStore.isSignedIn && !signOutStore.profileReady, "Late profile response undid sign-out")
+        try expect(signOutStore.userID == nil && signOutStore.userName == nil && signOutStore.avatarURL == nil, "Late profile response exposed signed-out account data")
+        print("PASS: sign-out still invalidates an in-flight profile response")
+        print("2 session race checks passed")
+    }
+}
