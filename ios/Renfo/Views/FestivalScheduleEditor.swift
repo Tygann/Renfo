@@ -44,7 +44,7 @@ struct FestivalScheduleEditor: View {
                     }
                 }
             }
-            .navigationTitle("Season & Opening Days")
+            .navigationTitle("Schedule")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

@@ -47,11 +47,16 @@ struct SettingsView: View {
     // MARK: - User Profile View
     private func userProfileView(userName: String) -> some View {
         HStack(spacing: 15) {
-            Image(systemName: "person.crop.circle.fill")
-                .resizable()
-                .frame(width: 60, height: 60)
-                .clipShape(Circle())
-                .foregroundColor(.gray)
+            Group {
+                if let url = sessionStore.avatarURL {
+                    AsyncImage(url: url) { phase in
+                        if let image = phase.image { image.resizable().scaledToFill() }
+                        else { profilePlaceholder }
+                    }
+                } else { profilePlaceholder }
+            }
+            .frame(width: 60, height: 60)
+            .clipShape(Circle())
             VStack(alignment: .leading) {
                 Text(userName)
                     .font(.headline)
@@ -64,6 +69,11 @@ struct SettingsView: View {
         }
     }
     
+    private var profilePlaceholder: some View {
+        Image(systemName: "person.crop.circle.fill")
+            .resizable().scaledToFit().foregroundStyle(.gray)
+    }
+
     // MARK: - Appearance Settings Section
     private var appearanceSection: some View {
         Section(header: Text("Appearance")) {

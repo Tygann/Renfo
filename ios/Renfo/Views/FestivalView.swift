@@ -72,13 +72,14 @@ struct FestivalView: View {
                     Image(systemName: "person.crop.circle.fill").resizable().scaledToFit()
                 }
             }
-            .frame(width: 28, height: 28)
+            .frame(width: 44, height: 44)
             .clipShape(Circle())
         } else {
             Image(systemName: "person.crop.circle.fill")
                 .symbolRenderingMode(.palette)
                 .foregroundStyle(.primary, .clear)
-                .scaleEffect(1.5)
+                .font(.system(size: 26))
+                .frame(width: 44, height: 44)
         }
     }
 
@@ -150,9 +151,12 @@ struct FestivalView: View {
                     }) {
                         accountToolbarImage
                     }
+                    .buttonStyle(.plain)
+                    .glassEffect(.regular.interactive(), in: .circle)
                     .accessibilityLabel("Account")
                     .accessibilityHint("Open account and settings")
                 }
+                .sharedBackgroundVisibility(.hidden)
             }
         
 //            .searchable(text: $searchText)
