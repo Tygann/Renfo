@@ -110,6 +110,11 @@
 		2FE301042F60000100A10001 /* FestivalSchedulePresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE300042F60000100A10001 /* FestivalSchedulePresentation.swift */; };
 		2FE301052F60000100A10001 /* FestivalScheduleProposal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE300052F60000100A10001 /* FestivalScheduleProposal.swift */; };
 		2FE301062F60000100A10001 /* FestivalScheduleEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE300062F60000100A10001 /* FestivalScheduleEditor.swift */; };
+		2FE401072F60000100A10001 /* EarnedFestivalBadge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE400072F60000100A10001 /* EarnedFestivalBadge.swift */; };
+		2FE401082F60000100A10001 /* FestivalBadgeStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE400082F60000100A10001 /* FestivalBadgeStore.swift */; };
+		2FE401092F60000100A10001 /* FestivalBadgeService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE400092F60000100A10001 /* FestivalBadgeService.swift */; };
+		2FE4010A2F60000100A10001 /* CheckInLocationProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE4000A2F60000100A10001 /* CheckInLocationProvider.swift */; };
+		2FE4010B2F60000100A10001 /* FestivalCheckInView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE4000B2F60000100A10001 /* FestivalCheckInView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -233,6 +238,11 @@
 		2FE300042F60000100A10001 /* FestivalSchedulePresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalSchedulePresentation.swift; sourceTree = "<group>"; };
 		2FE300052F60000100A10001 /* FestivalScheduleProposal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalScheduleProposal.swift; sourceTree = "<group>"; };
 		2FE300062F60000100A10001 /* FestivalScheduleEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalScheduleEditor.swift; sourceTree = "<group>"; };
+		2FE400072F60000100A10001 /* EarnedFestivalBadge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EarnedFestivalBadge.swift; sourceTree = "<group>"; };
+		2FE400082F60000100A10001 /* FestivalBadgeStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalBadgeStore.swift; sourceTree = "<group>"; };
+		2FE400092F60000100A10001 /* FestivalBadgeService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalBadgeService.swift; sourceTree = "<group>"; };
+		2FE4000A2F60000100A10001 /* CheckInLocationProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CheckInLocationProvider.swift; sourceTree = "<group>"; };
+		2FE4000B2F60000100A10001 /* FestivalCheckInView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalCheckInView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -332,6 +342,8 @@
 			children = (
 				2F612F5C2C74E13D00E96B51 /* Festival.swift */,
 				2FE200012F60000100A10001 /* FestivalSchedule.swift */,
+				2FE400082F60000100A10001 /* FestivalBadgeStore.swift */,
+				2FE400072F60000100A10001 /* EarnedFestivalBadge.swift */,
 				2FE300052F60000100A10001 /* FestivalScheduleProposal.swift */,
 				2FE100042F60000100A10001 /* CachedFestivalFeed.swift */,
 				2FE100052F60000100A10001 /* WeatherForecast.swift */,
@@ -378,6 +390,7 @@
 				2FA6317A2E4262950018F30D /* FestivalView.swift */,
 				2F55D3852D1A18850098411F /* FestivalDetailView.swift */,
 				2FE200032F60000100A10001 /* FestivalScheduleView.swift */,
+				2FE4000B2F60000100A10001 /* FestivalCheckInView.swift */,
 				2FE300062F60000100A10001 /* FestivalScheduleEditor.swift */,
 				2F9F924E2C9B45990038EF34 /* FestivalEditView.swift */,
 				2F26603D2D7627A300E8F56A /* TradingCardView.swift */,
@@ -482,6 +495,8 @@
 				2FE100092F60000100A10001 /* FestivalPlaceResolver.swift */,
 				2FE100062F60000100A10001 /* FestivalRepository.swift */,
 				2FE200022F60000100A10001 /* FestivalScheduleRepository.swift */,
+				2FE4000A2F60000100A10001 /* CheckInLocationProvider.swift */,
+				2FE400092F60000100A10001 /* FestivalBadgeService.swift */,
 				2FE1000B2F60000100A10001 /* FestivalSubmissionService.swift */,
 				2FE100082F60000100A10001 /* FestivalWeatherService.swift */,
 			);
@@ -627,6 +642,11 @@
 			buildActionMask = 2147483647;
 			files = (
 				2FE301042F60000100A10001 /* FestivalSchedulePresentation.swift in Sources */,
+				2FE4010B2F60000100A10001 /* FestivalCheckInView.swift in Sources */,
+				2FE4010A2F60000100A10001 /* CheckInLocationProvider.swift in Sources */,
+				2FE401092F60000100A10001 /* FestivalBadgeService.swift in Sources */,
+				2FE401082F60000100A10001 /* FestivalBadgeStore.swift in Sources */,
+				2FE401072F60000100A10001 /* EarnedFestivalBadge.swift in Sources */,
 				2FE301062F60000100A10001 /* FestivalScheduleEditor.swift in Sources */,
 				2FE301052F60000100A10001 /* FestivalScheduleProposal.swift in Sources */,
 				2FE301032F60000100A10001 /* AvatarCropView.swift in Sources */,

@@ -15,6 +15,7 @@ struct MapView: View {
     
     // Local UI State
     @StateObject private var locationManager = LocationManager()
+    @State private var showCheckIn = false
     @State private var mapPosition = MapCameraPosition.automatic
     @State private var isCenteredOnUser = false
     @State private var isHybridStyle = false
@@ -95,31 +96,43 @@ struct MapView: View {
                 MapPitchToggle()
             }
             .overlay(alignment: .topTrailing) {
-                VStack(spacing: 8) {
-                    Button {
-                        isHybridStyle.toggle()
-                    } label: {
-                        Image(systemName: isHybridStyle ? "globe.americas.fill" : "square.2.layers.3d.fill")
-                            .frame(width: 44, height: 44)
-                    }
-                    
-                    Button {
-                        withAnimation {
-                            if isCenteredOnUser {
-                                mapPosition = .automatic
-                            } else {
-                                centerOnUser()
-                            }
-                            selectedFestival = nil
+                VStack(spacing: 12) {
+                    VStack(spacing: 8) {
+                        Button {
+                            isHybridStyle.toggle()
+                        } label: {
+                            Image(systemName: isHybridStyle ? "globe.americas.fill" : "square.2.layers.3d.fill")
+                                .frame(width: 44, height: 44)
                         }
-                    } label: {
-                        Image(systemName: isCenteredOnUser ? "location.fill" : "location")
+                    
+                        Button {
+                            withAnimation {
+                                if isCenteredOnUser {
+                                    mapPosition = .automatic
+                                } else {
+                                    centerOnUser()
+                                }
+                                selectedFestival = nil
+                            }
+                        } label: {
+                            Image(systemName: isCenteredOnUser ? "location.fill" : "location")
+                                .frame(width: 44, height: 44)
+                        }
+                    }
+                    .glassEffect()
+                    Button { showCheckIn = true } label: {
+                        Image(systemName: "checkmark.seal")
                             .frame(width: 44, height: 44)
                     }
+                    .glassEffect()
+                    .accessibilityLabel("Festival check-in")
+                    .accessibilityHint("Check in at a festival to earn a badge")
                 }
-                .glassEffect()
                 .padding(.top, 15)
                 .padding(.trailing, 10)
+            }
+            .sheet(isPresented: $showCheckIn) {
+                FestivalCheckInView(festivals: dataManager.festivals, selectedFestivalID: selectedFestival?.id)
             }
             .onChange(of: mapPosition) { _, newMapPosition in
                 //            withAnimation {
@@ -195,6 +208,7 @@ struct MapView: View {
     )
     .environmentObject(DataManager())
     .environmentObject(SessionStore())
+    .environmentObject(FestivalBadgeStore())
     .environmentObject(ThemeManager())
     .environmentObject(AppColorManager())
 }

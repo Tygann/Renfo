@@ -12,6 +12,7 @@ import SwiftUI
 struct RenfoApp: App {
     // State Objects
     @StateObject private var sessionStore = SessionStore()
+    @StateObject private var badgeStore = FestivalBadgeStore()
     @StateObject private var dataManager = DataManager()
     @StateObject private var themeManager = ThemeManager()
     @StateObject private var appColorManager = AppColorManager()
@@ -32,6 +33,8 @@ struct RenfoApp: App {
 ////                    selectedFestival: $selectedFestival
 //                )
                 .environmentObject(sessionStore) // Provide sessionStore to the views
+                .environmentObject(badgeStore)
+                .task(id: sessionStore.userID) { await badgeStore.setAccount(sessionStore.userID) }
                 .environmentObject(dataManager) // Provide dataManager to the views
                 .environmentObject(themeManager) // Provide ThemeManager to the entire app
                 .environmentObject(appColorManager) // Provide AppColorManager to the entire app

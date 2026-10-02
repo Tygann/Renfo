@@ -59,6 +59,7 @@ struct ContentView: View {
     ContentView()
     .environmentObject(DataManager())
     .environmentObject(SessionStore())
+    .environmentObject(FestivalBadgeStore())
     .environmentObject(ThemeManager())
     .environmentObject(AppColorManager())
 }

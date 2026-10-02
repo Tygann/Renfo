@@ -498,6 +498,7 @@ private struct FestivalSection: Identifiable {
     )
     .environmentObject(DataManager())
     .environmentObject(SessionStore())
+    .environmentObject(FestivalBadgeStore())
     .environmentObject(ThemeManager())
     .environmentObject(AppColorManager())
 }

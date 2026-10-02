@@ -19,6 +19,7 @@ struct SettingsView: View {
     var body: some View {
         List {
             profileHeaderSection
+            Section { NavigationLink("Festival Badges", destination: FestivalBadgeView()) }
             appearanceSection
 //            discontinuedSection
             otherSettingsSection
@@ -202,6 +203,7 @@ struct SettingsView: View {
     NavigationStack {
         SettingsView()
             .environmentObject(SessionStore())
+            .environmentObject(FestivalBadgeStore())
             .environmentObject(ThemeManager())
             .environmentObject(AppColorManager())
     }

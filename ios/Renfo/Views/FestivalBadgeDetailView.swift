@@ -1,56 +1,50 @@
 import SwiftUI
 
-// MARK: - Festival Badge Detail View
 struct FestivalBadgeDetailView: View {
-  let festival: Festival
-  private let attendanceYears: [Int]
-  private let cols = [GridItem(.adaptive(minimum: 110), spacing: 12)]
-  
-  init(festival: Festival, attendanceYears: [Int]? = nil) {
-    self.festival = festival
-    self.attendanceYears = attendanceYears ?? Self.mockAttendanceYears(for: festival)
-  }
-  
-  var body: some View {
-//    ScrollView {
-    VStack(spacing: 24) {
-      FestivalBadge(festival: festival)
-        .frame(width: 280, height: 280)
-        .tilt3D()
-      
-      Text(festival.name)
-        .font(.title3)
-        .fontWeight(.semibold)
-        .fontDesign(.rounded)
-        .multilineTextAlignment(.center)
-        .padding(.horizontal)
-      
-      LazyVGrid(columns: cols, spacing: 12) {
-        ForEach(attendanceYears, id: \.self) { year in
-          LaurelChip(label: String(year))
-          LaurelChip(label: String(year))
-          LaurelChip(label: String(year))
-        }
-      }
-      
-    }
-    .padding()
-//    }
-  }
-  
-  private static func mockAttendanceYears(for festival: Festival) -> [Int] {
-    let possibleYears = Array(2018...2026)
-    let count = festival.id % 4 + 1
-    let startIndex = festival.id % max(possibleYears.count - count, 1)
-    
-    return Array(possibleYears[startIndex..<(startIndex + count)])
-  }
-}
+    let festival: Festival
+    let badge: EarnedFestivalBadge
+    @State private var selectedYear: Int?
+    private let columns = [GridItem(.adaptive(minimum: 110), spacing: 12)]
 
-// MARK: - Preview
-#Preview {
-  NavigationStack {
-    FestivalBadgeDetailView(festival: Festival.sample)
-  }
-  .environmentObject(DataManager())
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 24) {
+                EarnedFestivalBadgeImage(festival: festival, badgeKey: badge.festival.badgeKey)
+                    .frame(width: 280, height: 280).tilt3D()
+                Text(festival.name).font(.title3.weight(.semibold)).fontDesign(.rounded).multilineTextAlignment(.center)
+                Text("\(badge.years.count) \(badge.years.count == 1 ? "year" : "years") attended")
+                    .foregroundStyle(.secondary)
+                LazyVGrid(columns: columns, spacing: 12) {
+                    ForEach(badge.years, id: \.self) { year in
+                        Button { selectedYear = year } label: {
+                            LaurelChip(label: String(year))
+                                .padding(.vertical, 4)
+                                .background((selectedYear ?? badge.years.first) == year ? Color.primary.opacity(0.08) : .clear, in: Capsule())
+                        }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("View \(String(year)) check-in date")
+                            .accessibilityAddTraits((selectedYear ?? badge.years.first) == year ? .isSelected : [])
+                    }
+                }
+                if let year = selectedYear ?? badge.years.first {
+                    Text(checkInDate(year: year)).font(.subheadline).foregroundStyle(.secondary)
+                }
+            }.padding()
+        }
+        .navigationTitle("Festival Badge").navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func checkInDate(year: Int) -> String {
+        guard let record = badge.checkIns.first(where: { $0.attendanceYear == year }) else { return "\(year): Check-in date unavailable." }
+        if let local = record.checkedInLocalDate {
+            return "Checked in \(FestivalSchedulePresentation.rangeLabel(local, local))"
+        }
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let date = formatter.date(from: record.checkedInAt) ?? ISO8601DateFormatter().date(from: record.checkedInAt)
+        guard let date else { return "\(year): Check-in date unavailable." }
+        let dateFormatter = FestivalSchedulePresentation.dateFormatter("yyyy-MM-dd")
+        let day = dateFormatter.string(from: date)
+        return "Checked in \(FestivalSchedulePresentation.rangeLabel(day, day)) (UTC)"
+    }
 }
