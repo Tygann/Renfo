@@ -322,22 +322,6 @@ struct FestivalView: View {
     // MARK: - Options Menu
     private var optionsMenu: some View {
         Menu {
-//            ControlGroup {
-//                Button {
-//                    viewMode = .list
-//                    viewMode.saveToUserDefaults() // Save the new view mode
-//                } label: {
-//                    Label("List View", systemImage: "list.bullet")
-//                }
-//                
-//                Button {
-//                    viewMode = .grid
-//                    viewMode.saveToUserDefaults() // Save the new view mode
-//                } label: {
-//                    Label("Grid View", systemImage: "square.grid.2x2")
-//                }
-//            }
-            
             Section {
                 Button { if sessionStore.isSignedIn { showCreateView = true } else { showAccountView = true } } label: {
                     Label(sessionStore.isSignedIn ? "Add New Festival" : "Sign In to Add Festival", systemImage: "plus")
