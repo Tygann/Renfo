@@ -27,7 +27,12 @@ enum CodableValue: Encodable {
 }
 
 final class FestivalSubmissionService {
-    static let shared = FestivalSubmissionService()
+    static let shared: FestivalSubmissionService = {
+        #if DEBUG && targetEnvironment(simulator)
+        if UITestFixtures.enabled { return FestivalSubmissionService(defaults: UITestFixtures.contributionDefaults) }
+        #endif
+        return FestivalSubmissionService()
+    }()
 
     private let apiClient: APIClient
     private let defaults: UserDefaults

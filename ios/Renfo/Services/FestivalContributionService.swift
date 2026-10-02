@@ -35,7 +35,12 @@ struct FestivalCreateSubmissionPayload: Encodable {
 // A journal contains no credentials. Files stay local until attached to the confirmed
 // submission, and successful attachments are removed immediately from the journal.
 actor FestivalContributionService {
-    static let shared = FestivalContributionService()
+    static let shared: FestivalContributionService = {
+        #if DEBUG && targetEnvironment(simulator)
+        if UITestFixtures.enabled { return FestivalContributionService(directory: UITestFixtures.contributionDirectory) }
+        #endif
+        return FestivalContributionService()
+    }()
     enum Kind: String, Codable, Sendable { case edit, create }
     struct Pending: Codable, Sendable {
         let key: UUID

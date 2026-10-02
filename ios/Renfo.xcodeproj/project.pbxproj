@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		2FE601012F60000100A10001 /* KeyboardDismissBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE600012F60000100A10001 /* KeyboardDismissBar.swift */; };
 		2FE501012F60000100A10001 /* UITestFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE500012F60000100A10001 /* UITestFixtures.swift */; };
 		2FE501022F60000100A10001 /* RenfoUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE500022F60000100A10001 /* RenfoUITests.swift */; };
 		2FE401212F60000100A10001 /* LabeledInputRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE400212F60000100A10001 /* LabeledInputRow.swift */; };
@@ -161,6 +162,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		2FE600012F60000100A10001 /* KeyboardDismissBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardDismissBar.swift; sourceTree = "<group>"; };
 		2FE500012F60000100A10001 /* UITestFixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UITestFixtures.swift; sourceTree = "<group>"; };
 		2FE500022F60000100A10001 /* RenfoUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RenfoUITests.swift; sourceTree = "<group>"; };
 		2FE500032F60000100A10001 /* RenfoUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = RenfoUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -455,6 +457,7 @@
 				2FE400142F60000100A10001 /* FestivalCreateView.swift */,
 				2FE400132F60000100A10001 /* FestivalContributionControls.swift */,
 				2FE400212F60000100A10001 /* LabeledInputRow.swift */,
+				2FE600012F60000100A10001 /* KeyboardDismissBar.swift */,
 				2F26603D2D7627A300E8F56A /* TradingCardView.swift */,
 				2FB642B62BFBBCD4002E8292 /* MerchantView.swift */,
 				2FD3C10F2D3A130000BF5F51 /* MerchantDetailView.swift */,
@@ -731,6 +734,7 @@
 				2FE401142F60000100A10001 /* FestivalCreateView.swift in Sources */,
 				2FE401132F60000100A10001 /* FestivalContributionControls.swift in Sources */,
 				2FE401212F60000100A10001 /* LabeledInputRow.swift in Sources */,
+				2FE601012F60000100A10001 /* KeyboardDismissBar.swift in Sources */,
 				2FE401122F60000100A10001 /* FestivalContributionService.swift in Sources */,
 				2FE4010E2F60000100A10001 /* MySubmissionsStore.swift in Sources */,
 				2FE4010D2F60000100A10001 /* MySubmissionsService.swift in Sources */,

@@ -8,6 +8,18 @@ import Supabase
 enum UITestFixtures {
     static let enabled = ProcessInfo.processInfo.arguments.contains("--renfo-ui-tests")
     static let scenario = ProcessInfo.processInfo.environment["RENFO_UI_TEST_SCENARIO"] ?? "guest"
+    static let contributionDirectory: URL = {
+        let raw = ProcessInfo.processInfo.environment["RENFO_UI_TEST_RUN_ID"] ?? ""
+        let id = UUID(uuidString: raw) ?? UUID()
+        return FileManager.default.temporaryDirectory.appending(path: "RenfoUITests/\(id.uuidString)")
+    }()
+    static let contributionDefaults = UserDefaults(suiteName: "RenfoUITests.\(contributionDirectory.lastPathComponent)")!
+    static var savedContribution: FestivalContributionService.Pending? {
+        let file = contributionDirectory.appending(path: "\(userID).edit.901.plist")
+        guard let data = try? Data(contentsOf: file) else { return nil }
+        return try? PropertyListDecoder().decode(FestivalContributionService.Pending.self, from: data)
+    }
+    static let resumingContribution = savedContribution != nil
     static let userID = "11111111-1111-4111-8111-111111111111"
     static let festivalName = "Fixture Renaissance Festival with a Long Name"
     static let session: URLSession = {
@@ -21,6 +33,41 @@ enum UITestFixtures {
     }
     static var festival: Festival {
         Festival(id: 901, name: festivalName, abbreviation: "", state: "TX", stateName: "Texas", modified: .distantPast)
+    }
+    static func prepareUploads() async throws {
+        guard savedContribution == nil else { return }
+        let png = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a/wAAAABJRU5ErkJggg==")!
+        let body = try JSONEncoder().encode(FestivalEditSubmissionPayload(festivalId: 901,
+            proposedChanges: ["website": .string("https://organizer.example.invalid")], submissionNotes: "", hasAssetUploads: true))
+        do {
+            try await FestivalContributionService.shared.submit(body: body,
+                uploads: [.init(kind: .logo, filename: "Fixture.png", contentType: "image/png", data: png),
+                          .init(kind: .map, filename: "Fixture-map.png", contentType: "image/png", data: png)],
+                userID: userID, kind: .edit, festivalID: 901, tokenProvider: { _ in "ui-fixture-token" })
+        } catch APIError.http(503, _) {
+            guard let saved = savedContribution, saved.submissionID != nil,
+                  saved.uploads.map(\.kind) == [.map] else { throw APIError.invalidResponse }
+            return
+        }
+        throw APIError.invalidResponse
+    }
+    static func validScheduleBody(_ data: Data) -> Bool {
+        guard let payload = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              payload["festivalId"] as? Int == 901,
+              let schedule = payload["scheduleProposal"] as? [String: Any],
+              schedule["expectedVersion"] as? Int == 14,
+              let season = schedule["season"] as? [String: Any],
+              season["label"] as? String == "Fixture 2027 Season", season["year"] as? Int == 2027,
+              season["timezone"] as? String == "America/Chicago",
+              let dates = schedule["dates"] as? [[String: Any]], dates.count == 1,
+              let first = dates[0]["startDate"] as? String, first.range(of: #"^\d{4}-\d{2}-\d{2}$"#, options: .regularExpression) != nil,
+              dates[0]["endDate"] as? String == first,
+              let time = dates[0]["openingTime"] as? String, time.range(of: #"^\d{2}:\d{2}:\d{2}$"#, options: .regularExpression) != nil,
+              dates[0]["closingTime"] is NSNull,
+              let evidence = schedule["evidence"] as? [[String: Any]], evidence.count == 1,
+              evidence[0]["url"] as? String == "https://organizer.example.invalid/dates",
+              evidence[0]["excerpt"] as? String == "Fixture announcement." else { return false }
+        return true
     }
     static var sessionJSON: String {
         """
@@ -55,11 +102,20 @@ private final class UITestMemoryStorage: AuthLocalStorage, @unchecked Sendable {
 @MainActor private final class UITestNetworkMonitor: ObservableObject {
     static let shared = UITestNetworkMonitor()
     @Published var unexpectedRequests = 0
+    @Published var requests = "0:0:0:0"
+    @Published var journalPending = UITestFixtures.savedContribution != nil
+    @Published var contributionKey = UITestFixtures.savedContribution?.key.uuidString ?? "none"
 }
 
 private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
     private static let lock = NSLock()
     private static var profileReads = 0
+    private static var proposalKey = UITestFixtures.savedContribution?.key.uuidString
+    private static var proposalBody = UITestFixtures.savedContribution?.body
+    private static var proposalPosts = 0
+    private static var logoPosts = 0
+    private static var mapPosts = 0
+    private static var scheduleVerified = false
     private var work: DispatchWorkItem?
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -78,12 +134,51 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
             if UITestFixtures.scenario == "profile-retry" && read == 1 {
                 status = 503; body = "{\"message\":\"Fixture profile unavailable\"}"
             } else { body = UITestFixtures.profileJSON }
+        } else if method == "POST", url.host == RenfoAPIConfig.apiBaseURL.host,
+                  ["contribution-schedule", "contribution-edit-retry", "contribution-upload-retry"].contains(UITestFixtures.scenario),
+                  request.value(forHTTPHeaderField: "Authorization") == "Bearer ui-fixture-token" {
+            Self.lock.lock()
+            if path == "/api/festival-edits", let key = request.value(forHTTPHeaderField: "Idempotency-Key"), UUID(uuidString: key) != nil {
+                let data = requestData()
+                if let prior = Self.proposalKey, (prior != key || Self.proposalBody != data) {
+                    status = 599; body = "{\"message\":\"Retry changed the original proposal\"}"
+                } else {
+                    Self.proposalKey = key; Self.proposalBody = data; Self.proposalPosts += 1
+                    if UITestFixtures.scenario == "contribution-schedule" {
+                        Self.scheduleVerified = UITestFixtures.validScheduleBody(data)
+                        if !Self.scheduleVerified { status = 599 }
+                    }
+                    if UITestFixtures.scenario == "contribution-edit-retry", !UITestFixtures.resumingContribution, Self.proposalPosts == 1 {
+                        status = 503; body = "{\"message\":\"Fixture response interrupted\"}"
+                    } else { body = "{\"id\":\"\(key)\",\"status\":\"pending\"}" }
+                }
+            } else if let key = Self.proposalKey, path.lowercased() == "/api/festival-edits/\(key.lowercased())/assets",
+                      UITestFixtures.scenario == "contribution-upload-retry" {
+                let multipart = String(decoding: requestData(), as: UTF8.self)
+                let kind: String
+                if multipart.contains("\r\n\r\nlogo\r\n") { kind = "logo"; Self.logoPosts += 1 }
+                else if multipart.contains("\r\n\r\nmap\r\n") { kind = "map"; Self.mapPosts += 1 }
+                else { kind = "unexpected"; status = 599 }
+                if kind == "map", !UITestFixtures.resumingContribution, Self.mapPosts == 1 {
+                    status = 503; body = "{\"message\":\"Fixture map upload interrupted\"}"
+                } else {
+                    body = "{\"assetType\":\"\(kind)\",\"status\":\"uploaded\",\"previewPath\":\"/api/submission-assets/edit/\(key.lowercased())/\(kind)\"}"
+                }
+            } else { status = 599; body = "{\"message\":\"Unexpected fixture write\"}" }
+            let counts = "\(Self.proposalPosts):\(Self.logoPosts):\(Self.mapPosts):\(Self.scheduleVerified ? 1 : 0)"
+            let key = Self.proposalKey ?? "none"
+            Self.lock.unlock()
+            Task { @MainActor in
+                UITestNetworkMonitor.shared.requests = counts
+                UITestNetworkMonitor.shared.contributionKey = key
+            }
         } else if method == "GET", url.host == RenfoAPIConfig.apiBaseURL.host {
             switch path {
             case "/api/festival-badges": body = UITestFixtures.badgesJSON
             case "/api/festival-edits", "/api/admin/festival-edits": body = UITestFixtures.submissionsJSON
             case "/api/festival-creates", "/api/admin/festival-creates": body = "[]"
             case "/api/v1/schedule-submissions", "/api/v1/admin/schedule-submissions": body = "{\"items\":[],\"nextOffset\":null}"
+            case "/api/v1/festivals/901/seasons": body = "{\"items\":[],\"nextOffset\":null,\"scheduleVersion\":14}"
             case "/api/festivals": body = "[{\"id\":901,\"website\":\"https://published.example.invalid\"}]"
             default: status = 599; body = "{\"message\":\"Unexpected UI fixture request\"}"
             }
@@ -103,27 +198,70 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
         work = item
         DispatchQueue.global().asyncAfter(deadline: .now() + delay, execute: item)
     }
+    private func requestData() -> Data {
+        if let body = request.httpBody { return body }
+        guard let stream = request.httpBodyStream else { return Data() }
+        stream.open(); defer { stream.close() }
+        var body = Data(), buffer = [UInt8](repeating: 0, count: 4096)
+        while stream.hasBytesAvailable {
+            let count = stream.read(&buffer, maxLength: buffer.count)
+            guard count > 0 else { break }
+            body.append(contentsOf: buffer.prefix(count))
+        }
+        return body
+    }
     override func stopLoading() { work?.cancel(); work = nil }
 }
 
 struct UITestRootView: View {
     @EnvironmentObject private var sessionStore: SessionStore
     @ObservedObject private var monitor = UITestNetworkMonitor.shared
+    @State private var ready = false
+    @State private var showEditor = false
+    private var contributions: Bool { UITestFixtures.scenario.hasPrefix("contribution-") }
     var body: some View {
-        NavigationStack { SettingsView() }
-            .safeAreaInset(edge: .bottom) {
-                Text("UI fixture transport").font(.caption2)
-                    .accessibilityIdentifier("ui.fixture-transport")
-                    .accessibilityValue(String(monitor.unexpectedRequests))
-            }
-            .dynamicTypeSize(ProcessInfo.processInfo.arguments.contains("--renfo-ui-large-text") ? .accessibility5 : .large)
-            .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("--renfo-ui-light") ? .light : .dark)
-            .task {
+        NavigationStack {
+            if contributions {
+                List {
+                    Button("Edit Fixture Festival") { showEditor = true }
+                        .accessibilityIdentifier("ui.edit-festival").disabled(!ready)
+                    if ready { Text("Fixture ready").accessibilityIdentifier("ui.fixture-ready") }
+                }.navigationTitle("Festival UI Tests")
+            } else { SettingsView() }
+        }
+        .sheet(isPresented: $showEditor) {
+            FestivalEditView(festival: UITestFixtures.festival)
+                .safeAreaInset(edge: .bottom) { footer(editor: true) }
+        }
+        .safeAreaInset(edge: .bottom) { footer(editor: false) }
+        .onChange(of: showEditor) { _, _ in monitor.journalPending = UITestFixtures.savedContribution != nil }
+        .dynamicTypeSize(ProcessInfo.processInfo.arguments.contains("--renfo-ui-large-text") ? .accessibility5 : .large)
+        .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("--renfo-ui-light") ? .light : .dark)
+        .task {
+            _ = UITestFixtures.resumingContribution
+            do {
                 if !["guest", "profile-retry"].contains(UITestFixtures.scenario) {
-                    do { try await sessionStore.signIn(email: "fixture@example.invalid", password: "fixture-password") }
-                    catch { sessionStore.accountErrorMessage = "UI fixture startup failed." }
+                    try await sessionStore.signIn(email: "fixture@example.invalid", password: "fixture-password")
+                }
+                if UITestFixtures.scenario == "contribution-upload-retry" { try await UITestFixtures.prepareUploads() }
+                monitor.journalPending = UITestFixtures.savedContribution != nil
+                ready = true
+            } catch { monitor.unexpectedRequests += 1 }
+        }
+    }
+    private func footer(editor: Bool) -> some View {
+        VStack(spacing: 0) {
+            Text("UI fixture transport").accessibilityIdentifier(editor ? "ui.editor-transport" : "ui.fixture-transport")
+                .accessibilityValue(String(monitor.unexpectedRequests))
+            if contributions {
+                HStack {
+                    Text("Requests").accessibilityIdentifier("ui.contribution-requests").accessibilityValue(monitor.requests)
+                    Text("Receipt").accessibilityIdentifier("ui.contribution-key").accessibilityValue(monitor.contributionKey)
+                    Text("Journal").accessibilityIdentifier("ui.journal-state")
+                        .accessibilityValue(monitor.journalPending ? "1" : "0")
                 }
             }
+        }.font(.caption2)
     }
 }
 #endif

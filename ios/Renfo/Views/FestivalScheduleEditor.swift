@@ -48,10 +48,6 @@ struct FestivalScheduleEditor: View {
             .navigationTitle("Schedule")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItemGroup(placement: .keyboard) {
-                    Spacer()
-                    Button("Done") { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
-                }
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") {
                         if draft != nil && draft != proposal { discard = true } else { dismiss() }
@@ -68,6 +64,7 @@ struct FestivalScheduleEditor: View {
             .interactiveDismissDisabled(draft != nil && draft != proposal)
             .task(id: "\(selection):\(attempt)") { await load() }
         }
+        .keyboardDismissBar()
     }
 
     @MainActor private func load() async {
@@ -129,6 +126,7 @@ private struct ScheduleProposalFields: View {
                         if opening.status != "scheduled" { Text(SchedulePicker.label(opening.status)).font(.caption).foregroundStyle(.red) }
                     }
                 }
+                .accessibilityIdentifier("schedule.opening.\(opening.id)")
                 .swipeActions {
                     if opening.recordID == nil {
                         Button("Remove", role: .destructive) { proposal.dates.removeAll { $0.id == opening.id } }
@@ -148,7 +146,7 @@ private struct ScheduleProposalFields: View {
                         .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                     SchedulePicker("Source", value: $evidence.sourceType,
                         options: ["festival_website", "official_social", "organizer", "ticketing", "other"])
-                    TextField("Announcement excerpt", text: $evidence.excerpt, axis: .vertical).lineLimit(3...6)
+                    TextField("Announcement excerpt", text: $evidence.excerpt, axis: .vertical).lineLimit(3...6).keyboardDismissInput().accessibilityIdentifier("schedule.evidence-excerpt")
                     ScheduleOptionalTextRow("Published at", value: $evidence.publishedAt)
                 }
                 .swipeActions {
@@ -160,7 +158,7 @@ private struct ScheduleProposalFields: View {
         }
         Section("Notes for Reviewer") {
             TextField("Optional notes", text: Binding(get: { proposal.submissionNotes ?? "" }, set: { proposal.submissionNotes = $0.isEmpty ? nil : $0 }), axis: .vertical)
-                .lineLimit(3...6)
+                .lineLimit(3...6).keyboardDismissInput()
         }
     }
 }
@@ -186,7 +184,7 @@ private struct ScheduleOpeningEditor: View {
                         Label(SchedulePicker.label(icon), systemImage: FestivalSchedulePresentation.symbol(icon)).tag(icon)
                     }
                 }.foregroundStyle(.secondary)
-                TextField("Theme description", text: Binding(get: { opening.themeDescription ?? "" }, set: { opening.themeDescription = $0.isEmpty ? nil : $0 }), axis: .vertical)
+                TextField("Theme description", text: Binding(get: { opening.themeDescription ?? "" }, set: { opening.themeDescription = $0.isEmpty ? nil : $0 }), axis: .vertical).keyboardDismissInput()
             }
             Section("Admission") {
                 ScheduleNumberRow("Minimum age", value: $opening.minimumAge)
@@ -204,7 +202,7 @@ private struct ScheduleTextRow: View {
     init(_ title: String, text: Binding<String>) { self.title = title; _text = text }
     var body: some View {
         LabeledInputRow(title) {
-            TextField(title, text: $text)
+            TextField(title, text: $text).keyboardDismissInput().accessibilityIdentifier("schedule.input.\(title)")
         }
     }
 }

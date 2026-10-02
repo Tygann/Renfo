@@ -63,7 +63,7 @@ struct FestivalEditView: View {
                 FestivalAssetUploadSection(uploads: $uploads, isLoading: $loadingImage)
                     .disabled(isSubmitting || pendingRetry || contribution.pending != nil || contribution.isWorking)
                 Section("Notes for Reviewer") {
-                    TextField("Optional notes", text: $notes, axis: .vertical).lineLimit(3...6)
+                    TextField("Optional notes", text: $notes, axis: .vertical).lineLimit(3...6).keyboardDismissInput()
                         .disabled(isSubmitting || pendingRetry || contribution.pending != nil || contribution.isWorking || loadingImage)
                 }
             }
@@ -86,15 +86,6 @@ struct FestivalEditView: View {
                         submitEdit()
                     }
                     .disabled(hasChanges == false || isSubmitting || contribution.isWorking || contribution.pending != nil || loadingImage || notes.utf16.count > 2000 || contribution.journalUnavailable)
-                }
-
-                ToolbarItemGroup(placement: .keyboard) {
-                    Spacer()
-                    Button {
-                        dismissKeyboard()
-                    } label: {
-                        Label("Dismiss", systemImage: "keyboard.chevron.compact.down")
-                    }
                 }
             }
             .actionSheet(isPresented: $showUnsavedChangesSheet) {
@@ -142,6 +133,7 @@ struct FestivalEditView: View {
             .onChange(of: sessionStore.userID) { _, userID in if userID != editingUserID { dismiss() } }
             .scrollDismissesKeyboard(.interactively)
         }
+        .keyboardDismissBar("Dismiss", symbol: "keyboard.chevron.compact.down")
     }
 
     private var fieldsView: some View {
@@ -159,7 +151,7 @@ struct FestivalEditView: View {
                     showScheduleEditor = true
                 } label: {
                     LabeledContent("Season & Opening Days", value: scheduleProposal == nil ? "Edit" : "Changes ready")
-                }
+                }.accessibilityIdentifier("festival.edit-schedule")
                 if scheduleProposal != nil {
                     Button("Discard Schedule Changes", role: .destructive) { scheduleProposal = nil }
                 }
@@ -419,6 +411,7 @@ struct FestivalEditTextFieldRow: View {
     var body: some View {
         LabeledInputRow(title) {
             TextField(prompt, text: $text)
+                .keyboardDismissInput()
                 .keyboardType(keyboardType)
                 .textInputAutocapitalization(keyboardType == .emailAddress || keyboardType == .URL ? .never : .sentences)
                 .autocorrectionDisabled(keyboardType == .emailAddress || keyboardType == .URL)

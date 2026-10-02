@@ -19,8 +19,9 @@ production Account, submission, review, and badge screens and stores. It bypasse
 the map shell to keep navigation tests deterministic. A separate Supabase client
 uses `AuthLocalStorage` backed by locked memory, an `.invalid` auth host, a dummy
 key, and an ephemeral URLSession with a catch-all URLProtocol. The API client uses
-the same intercepted transport. Unknown requests and writes are rejected locally,
-never forwarded to a server, and increment a test-visible failure counter. Tests
+the same intercepted transport. Explicit fake proposal and asset requests are
+handled locally; every other unknown request or write is rejected and increments
+a test-visible failure counter. Nothing is forwarded to a server. Tests
 assert the counter remains zero before terminating each launch.
 
 The data manager loads a synthetic festival directly instead of reading/writing
@@ -29,6 +30,17 @@ no remote artwork or legacy logo key. No personal credentials, Keychain resets,
 uninstalls, or simulator resets are needed. Fake session tokens exist only in
 memory. Large text and light/dark overrides are scoped to the fixture view and do
 not change simulator settings or saved app preferences.
+
+Contribution scenarios present the real festival editor and schedule screens.
+`RENFO_UI_TEST_RUN_ID` identifies a fresh UUID directory under the app's temporary
+`RenfoUITests` folder and a separate legacy-retry preferences suite. The directory
+survives app termination so recovery tests read real binary journals after relaunch,
+without opening the production contribution directory or personal retry receipts.
+Each test gets a new run ID. Remaining temporary journals are fixture-only debug
+artifacts; successful proposals remove their journals through the normal service.
+The upload scenario prepares tiny synthetic PNGs through that service: the logo
+succeeds, the map fails, and only the map remains on disk. Photo/file chooser
+permissions and image selection themselves are outside this coverage.
 
 ## Coverage
 
@@ -44,6 +56,15 @@ not change simulator settings or saved app preferences.
   dismissal. Tests do not approve or reject proposals.
 - Largest accessibility text size: full-width inputs, a single-column badge
   gallery, year-button touch height, and navigation to a historical check-in date.
+
+- Festival editing: disabled unchanged submission, preserving a draft when
+  dismissing the discard popover, and explicitly discarding it without a write.
+- New schedule proposals: name/year/timezone, opening dates, setting hours and
+  clearing unknown closing hours, required evidence, and the final API payload.
+- Interrupted edit recovery after app termination: exact original request body
+  and idempotency key, locked fields, successful retry, and journal removal.
+- Partial upload recovery after app termination: no duplicate proposal or
+  already-acknowledged logo; only the remaining map is sent and the journal clears.
 
 These are interaction and layout invariants, not pixel snapshots. Request-contract
 and account-race scripts remain separate; UI tests do not replace them or verify
@@ -81,3 +102,21 @@ screenshots confirmed the trailing controls in light and dark mode. The normal
 app retained its personal session and avatar after the fixture runs.
 
 Layout reference: Apple's [safeAreaBar](https://developer.apple.com/documentation/swiftui/view/safeareabar(edge:alignment:spacing:content:)).
+
+## Contribution coverage verified October 2, 2026
+
+The expanded suite has ten UI tests. Nine passed in the combined run; the
+large-text badge test passed on a focused rerun after restoring its read-only
+label visibility check. Buttons and inputs still require full visibility before
+tapping. These runs emitted no runtime warnings or unexpected fixture requests.
+The contribution, festival-schedule, and schedule-submission scripts passed all
+34 grouped checks; Node reported existing module-type advisories in the backend
+imports.
+
+Signed Debug and Release simulator builds passed without compiler warnings. The
+Release executable excludes the fixture launch flag, run ID, fake token, upload
+failure text, and root view. The normal app retained its session and avatar; the
+festival list/map, detail artwork, weather, and location map rendered correctly.
+The retained upload-recovery screenshot shows locked fields and a single remaining
+file. No live submissions or uploads were made. Physical-device and chooser
+testing remain deferred.
