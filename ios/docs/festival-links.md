@@ -10,7 +10,7 @@ ContentView owns the incoming link. FestivalView presents a native full-screen n
 
 Deploy the original `web/` site with its `.well-known` directory included. Both HTTPS hosts must serve the association file directly with status 200, JSON content type and no redirect; a redirected apex host needs separate hosting configuration for this path. Confirm the release provisioning profile includes Associated Domains. Apple caches association files, so end-to-end checks must use a properly signed device build after deployment and CDN propagation. Do not erase simulator data to test link routing.
 
-At implementation time, the production www association path returned HTML. The file was prepared locally, not deployed; website-to-app Universal Link handoff is not yet verified. `swcutil verify` could not run without root access. App routing was verified through the custom scheme, which does not verify Apple's domain association.
+Deployment follow-up on 2026-10-02: pushed `be8bf0a` to `main` through the existing Git-connected release. The www association endpoint now returns HTTP 200, `application/json`, no redirect, and the exact committed JSON. The apex association path still redirects to the www root and requires a Cloudflare redirect exception plus direct JSON hosting. Apple's www association CDN still returned 404 during the first post-deployment check. Website-to-app Universal Link handoff is not yet verified; the iPhone is unavailable in Xcode. `swcutil verify` could not run without root access. App routing was verified through the custom scheme, which does not verify Apple's domain association.
 
 ## Verification
 
