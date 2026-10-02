@@ -5,6 +5,7 @@ struct FestivalSubmissionDetailView: View {
     let festivalName: String
     let userID: String
     @ObservedObject var store: MySubmissionsStore
+    var allowsReview = true
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var sessionStore: SessionStore
     @State private var comparison: SubmissionComparison?
@@ -64,7 +65,7 @@ struct FestivalSubmissionDetailView: View {
             if let notes = current.reviewerNotes, !notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 Section("Reviewer Notes") { Text(notes).textSelection(.enabled) }
             }
-            if store.reviewer && current.status == "pending" { reviewActions }
+            if store.reviewer && allowsReview && current.status == "pending" { reviewActions }
         }
         .scrollDismissesKeyboard(.interactively)
         .task(id: comparisonAttempt) {
@@ -99,8 +100,8 @@ struct FestivalSubmissionDetailView: View {
         }
     }
     private var canReview: Bool {
-        sessionStore.userID == userID && ["editor", "admin"].contains(sessionStore.userRole ?? "")
-            && !store.reviewAccessDenied && !store.isReviewing && !store.isLoading && !store.needsReviewRefresh
+        allowsReview && sessionStore.userID == userID && ["editor", "admin"].contains(sessionStore.userRole ?? "")
+            && !store.reviewAccessDenied && !store.isReviewing && !store.isPreparingBulk && !store.isLoading && !store.needsReviewRefresh
             && current.status == "pending"
     }
     @ViewBuilder private var reviewComparison: some View {

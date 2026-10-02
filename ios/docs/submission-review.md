@@ -18,14 +18,22 @@ Approve & Publish and Reject open a native confirmation before sending a request
 - `/api/admin/festival-creates/{uuid}/{approve|reject}`
 - `/api/v1/admin/schedule-submissions/{uuid}/{approve|reject}`
 
-A successful response must identify the selected submission and resulting status. The store blocks overlapping actions, updates status after confirmed success, and reloads the queue. Human-readable API conflict messages are retained. After an uncertain/error response, another POST is blocked until a successful queue read confirms current status; notes remain available while the reviewer refreshes and rechecks the comparison. There is no automatic POST retry or bulk approval.
+A successful response must identify the selected submission and resulting status. The store blocks overlapping actions, updates status after confirmed success, and reloads the queue. Human-readable API conflict messages are retained. After an uncertain/error response, another POST is blocked until a successful queue read confirms current status; notes remain available while the reviewer refreshes and rechecks the comparison. There is no automatic POST retry.
 
 Tokens are account-scoped and revalidated after requests. Account changes invalidate old results. Role revocation clears the reviewer list and closes reviewer details; API authorization applies even if a cached client role is stale.
 
+## Queue filters and bulk approval
+
+The reviewer queue has native status/type/contributor pickers, pending and status counts, festival-name search, and newest/oldest/recently-reviewed sorting. Contributors are keyed by API user ID; duplicate display names remain separate. Counts reflect type and contributor filters, while search only narrows visible results.
+
+Select enters native multi-selection for pending proposals. Select All Matching includes only the visible filtered pending proposals. Review & Approve opens a separate sheet with read-only proposal details, optional shared reviewer notes, fresh published comparison checks, and a publication confirmation. Multiple edits or schedules for the same festival cannot be approved together; approve one, refresh, then reassess the others.
+
+The client sends sequential batches of at most five items to `/api/admin/submissions/approve-batch`, each containing the original proposal type/id and `reviewNotes`. The backend applies publication rules. Each response must contain matching results for every requested item. Confirmed approvals update local statuses; individual failures retain their API messages. A failed or malformed batch response marks its results uncertain and leaves later batches unattempted. No POST is automatically retried. Results show confirmed approvals, attention items, and current statuses after a queue refresh. Failed refreshes keep approval locked.
+
+Dismissing or canceling preparation invalidates its readiness. Account changes discard delayed results and stop subsequent requests; revoked access clears the private queue. Active publication disables dismissal and overlapping review actions.
+
 ## Verification
 
-`./ios/scripts/test-review-submissions.sh` runs 13 grouped checks against intercepted requests: queue routes/status scope, all six action contracts, conflict/permission errors, malformed success, duplicate-action blocking, uncertain outcomes, account races, published calendar/constraint fidelity, stale/missing seasons, comparison pagination version drift, listing/new-festival baselines stale feed rejection and revoked-access cache clearing.
+Run `./ios/scripts/test-bulk-review.sh` for 11 grouped intercepted-request checks covering contributor/filter identity, overlapping targets, dismissal/task cancellation, stale comparisons, batch sizes/routes/auth, mixed results, repeat-action blocking, uncertainty, failed refresh, malformed success, account races, permission loss and UTF-16 note limits. No live approvals are sent by these tests.
 
-The existing personal-history, account, schedule, proposal and badge/check-in suites also pass. A normally signed simulator build is warning-free. Live read-only checks covered the reviewer Settings entry, pending queue/contributor names, listing comparison expansion and native approval confirmation (canceled). Real review requests were not sent; successful/rejected/conflicting mutations and rich schedule cases were verified with fixtures.
-
-The final regression pass confirmed festival list/detail loading, logo and map images, live weather, unchanged map controls and retained sign-in. All 60 grouped contract/regression checks passed.
+The seven existing contract/regression suites also passed, for 84 grouped checks in total. The normally signed simulator build passed without warnings. Read-only simulator checks confirmed retained sign-in, contributor filtering, pending counts, native selection and Select All, the review sheet, and disabled approval for overlapping festival proposals. Festival list/detail loading, logo/map images, live weather and existing map controls also passed the regression check. Successful publication and partial-result behavior were verified through store/service fixtures; the bulk results screen was not visually exercised with live writes. Real proposals were not published during QA.

@@ -72,6 +72,20 @@ actor MySubmissionsService {
         guard row["id"]?.nonemptyString?.lowercased() == submission.key.lowercased(), row["status"]?.nonemptyString == decision.status else { throw APIError.invalidResponse }
     }
 
+    func approveBatch(_ submissions: [FestivalSubmission], notes: String, accessToken: String) async throws -> [BulkApprovalResponse.Result] {
+        guard (1...5).contains(submissions.count), notes.utf16.count <= 2000,
+              Set(submissions.map(\.id)).count == submissions.count,
+              submissions.allSatisfy({ UUID(uuidString: $0.key) != nil && $0.status == "pending" }) else { throw APIError.invalidResponse }
+        struct Item: Encodable { let type: String; let id: String; let reviewNotes: String }
+        struct Body: Encodable { let items: [Item] }
+        let items = submissions.map { Item(type: $0.kind.rawValue, id: $0.key.lowercased(), reviewNotes: notes) }
+        let response = try await client.request(url: baseURL.appending(path: "api/admin/submissions/approve-batch"), method: "POST",
+            headers: ["Authorization": "Bearer \(accessToken)"], body: JSONEncoder().encode(Body(items: items)))
+        let results = try client.decode(BulkApprovalResponse.self, from: response).results
+        guard results.count == items.count, zip(results, items).allSatisfy({ $0.type == $1.type && $0.id == $1.id }) else { throw APIError.invalidResponse }
+        return results
+    }
+
     private struct ComparisonPage: Decodable {
         let items: [[String: SubmissionValue]]
         let nextOffset: Int?

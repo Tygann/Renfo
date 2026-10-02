@@ -13,20 +13,50 @@ struct MySubmissionsView: View {
     }
     @State private var filter = "all"
     @State private var showSignIn = false
+    @State private var queueFilter = ReviewQueueFilter()
+    @State private var selection: Set<String> = []
+    @State private var editMode: EditMode = .inactive
+    @State private var showBulk = false
+    private var selecting: Bool { reviewer && editMode.isEditing }
+    private var busy: Bool { store.isReviewing || store.isPreparingBulk }
+    private var scoped: [FestivalSubmission] { reviewer ? queueFilter.scoped(store.items) : store.items }
+    private var sources: [ReviewQueueFilter.Source] { ReviewQueueFilter.sources(store.items) }
 
-    private var visible: [FestivalSubmission] { store.items.filter { filter == "all" || $0.status == filter } }
+    private var visible: [FestivalSubmission] {
+        reviewer ? queueFilter.visible(store.items, status: selecting ? "pending" : filter, name: name) : store.items.filter { filter == "all" || $0.status == filter }
+    }
+    private var eligibleIDs: Set<String> { Set(visible.filter { $0.status == "pending" }.map(\.id)) }
     var body: some View {
-        List {
+        List(selection: selecting ? $selection : nil) {
             if let userID = sessionStore.userID, !reviewer || canReview {
                 Section {
                     Picker("Status", selection: $filter) {
-                        Text("All").tag("all")
-                        Text("Pending").tag("pending")
-                        Text("Approved").tag("approved")
-                        Text("Rejected").tag("rejected")
-                        Text("Withdrawn").tag("withdrawn")
+                        ForEach(["all", "pending", "approved", "rejected", "withdrawn"], id: \.self) { status in
+                            let count = scoped.filter { status == "all" || $0.status == status }.count
+                            Text(reviewer ? "\(status.capitalized) (\(count))" : status.capitalized).tag(status)
+                        }
+                    }.disabled(selecting || busy)
+                    if reviewer {
+                        Picker("Type", selection: $queueFilter.type) {
+                            Text("All").tag("all")
+                            Text("Festival Edits").tag("edit")
+                            Text("New Festivals").tag("create")
+                            Text("Schedules").tag("schedule")
+                        }
+                        Picker("Submitted By", selection: $queueFilter.source) {
+                            Text("All").tag("all")
+                            ForEach(sources) { Text($0.name).tag($0.id) }
+                        }
+                        if selecting {
+                            Button(selection == eligibleIDs ? "Deselect All" : "Select All Matching") {
+                                selection = selection == eligibleIDs ? [] : eligibleIDs
+                            }.disabled(eligibleIDs.isEmpty || busy)
+                        }
                     }
+                } footer: {
+                    if reviewer { Text("\(scoped.filter { $0.status == "pending" }.count) pending · \(visible.count) matching submissions") }
                 }
+                .disabled(busy)
                 if let error = store.error {
                     Section {
                         Text(error).foregroundStyle(.secondary)
@@ -36,8 +66,8 @@ struct MySubmissionsView: View {
                 if store.isLoading && store.items.isEmpty {
                     ProgressView("Loading submissions…")
                 } else if visible.isEmpty && store.error == nil {
-                    ContentUnavailableView(filter == "all" ? "No Submissions Yet" : "No \(filter.capitalized) Submissions",
-                        systemImage: "tray", description: Text("Festival and schedule suggestions you submit will appear here."))
+                    ContentUnavailableView(reviewer ? "No Matching Submissions" : filter == "all" ? "No Submissions Yet" : "No \(filter.capitalized) Submissions",
+                        systemImage: "tray", description: Text(reviewer ? "Try another status, type, contributor, or search." : "Festival and schedule suggestions you submit will appear here."))
                 }
                 ForEach(visible) { submission in
                     NavigationLink {
@@ -57,6 +87,7 @@ struct MySubmissionsView: View {
                             }
                         }.padding(.vertical, 4)
                     }
+                    .tag(submission.id)
                     .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
                 }
             } else {
@@ -65,6 +96,49 @@ struct MySubmissionsView: View {
                 if !sessionStore.isSignedIn { Button("Sign In") { showSignIn = true } }
             }
         }
+        .environment(\.editMode, $editMode)
+        .modifier(ReviewQueueSearch(enabled: reviewer, text: $queueFilter.search))
+        .toolbar {
+            if reviewer && canReview {
+                ToolbarItem(placement: .primaryAction) {
+                    Button(selecting ? "Done" : "Select") {
+                        selection = []
+                        if selecting { editMode = .inactive }
+                        else { filter = "pending"; editMode = .active }
+                    }.disabled(busy || store.isLoading || store.needsReviewRefresh || store.reviewAccessDenied || (!selecting && eligibleIDs.isEmpty))
+                }
+                ToolbarItem(placement: .primaryAction) {
+                    Menu {
+                        Picker("Sort", selection: $queueFilter.order) {
+                            ForEach(ReviewQueueFilter.Order.allCases) { Text($0.title).tag($0) }
+                        }
+                        Button("Refresh", systemImage: "arrow.clockwise") {
+                            if let id = sessionStore.userID { Task { await store.load(userID: id) } }
+                        }
+                    } label: { Label("Review Options", systemImage: "ellipsis") }
+                    .disabled(busy)
+                }
+            }
+        }
+        .safeAreaInset(edge: .bottom) {
+            if selecting {
+                Button("Review & Approve (\(selection.count))") { showBulk = true }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(selection.isEmpty || busy || store.isLoading || store.needsReviewRefresh || store.reviewAccessDenied)
+                    .frame(maxWidth: .infinity).padding().background(.bar)
+            }
+        }
+        .sheet(isPresented: $showBulk, onDismiss: { store.cancelBulkPreparation(); selection = []; editMode = .inactive }) {
+            if let id = sessionStore.userID {
+                BulkSubmissionReviewView(store: store, selectedIDs: selection, userID: id, name: name)
+            }
+        }
+        .onChange(of: queueFilter) { _, _ in selection = [] }
+        .onChange(of: filter) { _, _ in selection = [] }
+        .onChange(of: store.items.map { "\($0.id):\($0.status)" }) { _, _ in
+            if !showBulk { selection.formIntersection(eligibleIDs) }
+            if queueFilter.source != "all" && !sources.contains(where: { $0.id == queueFilter.source }) { queueFilter.source = "all" }
+        }
         .navigationTitle(reviewer ? "Review Submissions" : "My Submissions")
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { if let id = sessionStore.userID, !reviewer || canReview { await store.load(userID: id) } }
@@ -72,8 +146,8 @@ struct MySubmissionsView: View {
             store.clear()
             if let id = sessionStore.userID, !reviewer || canReview { await store.load(userID: id) }
         }
-        .onChange(of: sessionStore.userID) { _, _ in store.clear() }
-        .onChange(of: sessionStore.userRole) { _, _ in if reviewer && !canReview { store.clear() } }
+        .onChange(of: sessionStore.userID) { _, _ in store.clear(); selection = []; editMode = .inactive; showBulk = false }
+        .onChange(of: sessionStore.userRole) { _, _ in if reviewer && !canReview { store.clear(); selection = []; editMode = .inactive; showBulk = false } }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active, let id = sessionStore.userID, !reviewer || canReview { Task { await store.load(userID: id) } }
         }
@@ -97,4 +171,13 @@ struct SubmissionStatusLabel: View {
         switch status { case "approved": return "checkmark.circle"; case "rejected": return "xmark.circle"; case "pending": return "clock"; default: return "minus.circle" }
     }
     var body: some View { Label(status.capitalized, systemImage: symbol).foregroundStyle(color) }
+}
+
+private struct ReviewQueueSearch: ViewModifier {
+    let enabled: Bool
+    @Binding var text: String
+    @ViewBuilder func body(content: Content) -> some View {
+        if enabled { content.searchable(text: $text, prompt: "Search festivals") }
+        else { content }
+    }
 }

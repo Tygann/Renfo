@@ -48,6 +48,7 @@ struct FestivalSubmission: Identifiable, Sendable {
     let schedule: [String: SubmissionValue]
     let assets: [SubmissionAsset]
     var submitter: String? = nil
+    var submitterID: String? = nil
     var createdDate: Date? { Self.date(createdAt) }
     static func date(_ raw: String?) -> Date? {
         guard let raw else { return nil }
@@ -84,7 +85,7 @@ struct FestivalSubmissionRow: Decodable {
         FestivalSubmission(key: id, kind: kind, festivalID: festivalId,
             festivalName: festival?["name"]?.nonemptyString, status: status, createdAt: createdAt,
             reviewedAt: reviewedAt, notes: submissionNotes, reviewerNotes: reviewNotes,
-            changes: proposedChanges ?? [:], schedule: scheduleProposal ?? [:], assets: assets ?? [], submitter: submitter?["username"]?.nonemptyString ?? submitter?["email"]?.nonemptyString ?? submittedBy)
+            changes: proposedChanges ?? [:], schedule: scheduleProposal ?? [:], assets: assets ?? [], submitter: submitter?["username"]?.nonemptyString ?? submitter?["email"]?.nonemptyString ?? submittedBy, submitterID: submittedBy ?? submitter?["id"]?.nonemptyString)
     }
 }
 
@@ -101,7 +102,7 @@ struct ScheduleSubmissionRow: Decodable {
         FestivalSubmission(key: id, kind: .schedule, festivalID: festival_id, festivalName: nil,
             status: status, createdAt: created_at, reviewedAt: reviewed_at,
             notes: proposal["submissionNotes"]?.nonemptyString, reviewerNotes: review_notes,
-            changes: [:], schedule: proposal, assets: [], submitter: submitted_by)
+            changes: [:], schedule: proposal, assets: [], submitter: submitted_by, submitterID: submitted_by)
     }
 }
 

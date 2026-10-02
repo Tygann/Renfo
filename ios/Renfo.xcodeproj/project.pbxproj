@@ -125,6 +125,8 @@
 		2FE401132F60000100A10001 /* FestivalContributionControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE400132F60000100A10001 /* FestivalContributionControls.swift */; };
 		2FE401142F60000100A10001 /* FestivalCreateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE400142F60000100A10001 /* FestivalCreateView.swift */; };
 		2FE401152F60000100A10001 /* FestivalContributionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE400152F60000100A10001 /* FestivalContributionStore.swift */; };
+		2FE401162F60000100A10001 /* ReviewQueue.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE400162F60000100A10001 /* ReviewQueue.swift */; };
+		2FE401172F60000100A10001 /* BulkSubmissionReviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE400172F60000100A10001 /* BulkSubmissionReviewView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -263,6 +265,8 @@
 		2FE400132F60000100A10001 /* FestivalContributionControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalContributionControls.swift; sourceTree = "<group>"; };
 		2FE400142F60000100A10001 /* FestivalCreateView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalCreateView.swift; sourceTree = "<group>"; };
 		2FE400152F60000100A10001 /* FestivalContributionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalContributionStore.swift; sourceTree = "<group>"; };
+		2FE400162F60000100A10001 /* ReviewQueue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewQueue.swift; sourceTree = "<group>"; };
+		2FE400172F60000100A10001 /* BulkSubmissionReviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BulkSubmissionReviewView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -361,6 +365,7 @@
 			isa = PBXGroup;
 			children = (
 				2FE400112F60000100A10001 /* SubmissionComparison.swift */,
+				2FE400162F60000100A10001 /* ReviewQueue.swift */,
 				2FE400152F60000100A10001 /* FestivalContributionStore.swift */,
 				2FE4000E2F60000100A10001 /* MySubmissionsStore.swift */,
 				2FE4000C2F60000100A10001 /* FestivalSubmission.swift */,
@@ -410,6 +415,7 @@
 			children = (
 				2FE400102F60000100A10001 /* FestivalSubmissionDetailView.swift */,
 				2FE4000F2F60000100A10001 /* MySubmissionsView.swift */,
+				2FE400172F60000100A10001 /* BulkSubmissionReviewView.swift */,
 				2FE300032F60000100A10001 /* AvatarCropView.swift */,
 				2FA631762E4262830018F30D /* ContentView.swift */,
 				2FA631782E42628E0018F30D /* MapView.swift */,
@@ -674,6 +680,8 @@
 				2FE401102F60000100A10001 /* FestivalSubmissionDetailView.swift in Sources */,
 				2FE4010F2F60000100A10001 /* MySubmissionsView.swift in Sources */,
 				2FE401112F60000100A10001 /* SubmissionComparison.swift in Sources */,
+				2FE401172F60000100A10001 /* BulkSubmissionReviewView.swift in Sources */,
+				2FE401162F60000100A10001 /* ReviewQueue.swift in Sources */,
 				2FE401152F60000100A10001 /* FestivalContributionStore.swift in Sources */,
 				2FE401142F60000100A10001 /* FestivalCreateView.swift in Sources */,
 				2FE401132F60000100A10001 /* FestivalContributionControls.swift in Sources */,
