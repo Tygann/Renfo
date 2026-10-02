@@ -32,12 +32,20 @@ struct FestivalEditView: View {
     @State private var dismissAfterAlert = false
 
     let festival: Festival
+    @StateObject private var contribution: FestivalContributionStore
+    @State private var uploads: [FestivalUpload] = []
+    @State private var loadingImage = false
+
+    init(festival: Festival) {
+        self.festival = festival
+        _contribution = StateObject(wrappedValue: FestivalContributionStore(kind: .edit, festivalID: festival.id))
+    }
 
     private let submissionService = FestivalSubmissionService.shared
-    private let states = ["AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "FL", "GA", "HI", "ID", "IL", "IN", "IA", "KS", "KY", "LA", "ME", "MD", "MA", "MI", "MN", "MS", "MO", "MT", "NE", "NV", "NH", "NJ", "NM", "NY", "NC", "ND", "OH", "OK", "OR", "PA", "RI", "SC", "SD", "TN", "TX", "UT", "VT", "VA", "WA", "WV", "WI", "WY"]
+    private let states = FestivalFormStates.codes
 
     private var hasChanges: Bool {
-        draftChanges().isEmpty == false || scheduleProposal != nil || pendingRetry
+        draftChanges().isEmpty == false || scheduleProposal != nil || pendingRetry || !uploads.isEmpty || contribution.pending != nil
     }
 
     var body: some View {
@@ -48,10 +56,15 @@ struct FestivalEditView: View {
                         Text("A previous submission has an uncertain result. Retry sends that original edit, including its schedule, without creating a duplicate.")
                     }
                 }
-                fieldsView.disabled(isSubmitting || pendingRetry)
+                if let userID = editingUserID, sessionStore.userID == userID {
+                    FestivalContributionRecoverySection(store: contribution, userID: userID) { submissionSucceeded() }
+                }
+                fieldsView.disabled(isSubmitting || pendingRetry || contribution.pending != nil || contribution.isWorking || loadingImage)
+                FestivalAssetUploadSection(uploads: $uploads, isLoading: $loadingImage)
+                    .disabled(isSubmitting || pendingRetry || contribution.pending != nil || contribution.isWorking)
                 Section("Notes for Reviewer") {
                     TextField("Optional notes", text: $notes, axis: .vertical).lineLimit(3...6)
-                        .disabled(isSubmitting || pendingRetry)
+                        .disabled(isSubmitting || pendingRetry || contribution.pending != nil || contribution.isWorking || loadingImage)
                 }
             }
             .navigationTitle("Edit Festival")
@@ -65,13 +78,14 @@ struct FestivalEditView: View {
                             dismiss()
                         }
                     }
+                    .disabled(isSubmitting || contribution.isWorking || loadingImage)
                 }
 
                 ToolbarItem(placement: .confirmationAction) {
                     Button(pendingRetry ? "Retry Original" : "Submit") {
                         submitEdit()
                     }
-                    .disabled(hasChanges == false || isSubmitting)
+                    .disabled(hasChanges == false || isSubmitting || contribution.isWorking || contribution.pending != nil || loadingImage || notes.utf16.count > 2000 || contribution.journalUnavailable)
                 }
 
                 ToolbarItemGroup(placement: .keyboard) {
@@ -116,7 +130,7 @@ struct FestivalEditView: View {
             .sheet(isPresented: $showScheduleEditor) {
                 FestivalScheduleEditor(festivalID: festival.id, proposal: $scheduleProposal)
             }
-            .interactiveDismissDisabled(hasChanges || isSubmitting)
+            .interactiveDismissDisabled(hasChanges || isSubmitting || contribution.isWorking || loadingImage)
             .onAppear {
                 guard !initialized else { return }
                 initialized = true
@@ -124,6 +138,8 @@ struct FestivalEditView: View {
                 initializeFields()
                 refreshPending()
             }
+            .task { if let userID = editingUserID { await contribution.load(userID: userID) } }
+            .onChange(of: sessionStore.userID) { _, userID in if userID != editingUserID { dismiss() } }
             .scrollDismissesKeyboard(.interactively)
         }
     }
@@ -134,8 +150,8 @@ struct FestivalEditView: View {
 
             Section(header: Text("Contact")) {
                 textFieldRow("Phone", text: $editedPhone, keyboardType: .phonePad)
-                textFieldRow("Email", text: $editedEmail)
-                textFieldRow("Website", text: $editedWebsite)
+                textFieldRow("Email", text: $editedEmail, keyboardType: .emailAddress)
+                textFieldRow("Website", text: $editedWebsite, keyboardType: .URL)
             }
 
             Section(header: Text("Details")) {
@@ -288,7 +304,7 @@ struct FestivalEditView: View {
         }
 
         let changes = draftChanges()
-        guard !changes.isEmpty || scheduleProposal != nil || pendingRetry else {
+        guard !changes.isEmpty || scheduleProposal != nil || pendingRetry || !uploads.isEmpty else {
             return
         }
 
@@ -306,9 +322,16 @@ struct FestivalEditView: View {
                     festivalId: festival.id,
                     proposedChanges: changes,
                     submissionNotes: notes,
-                    scheduleProposal: scheduleProposal
+                    scheduleProposal: scheduleProposal,
+                    hasAssetUploads: !uploads.isEmpty
                 )
-                try await submissionService.submitEdit(payload, userID: userID)
+                if pendingRetry {
+                    try await submissionService.submitEdit(payload, userID: userID)
+                } else {
+                    let succeeded = await contribution.submit(body: try JSONEncoder().encode(payload), uploads: uploads, userID: userID)
+                    guard succeeded else { isSubmitting = false; return }
+                }
+                guard sessionStore.userID == userID else { isSubmitting = false; return }
                 await MainActor.run {
                     isSubmitting = false
                     dismissAfterAlert = true
@@ -325,6 +348,11 @@ struct FestivalEditView: View {
                 }
             }
         }
+    }
+
+    private func submissionSucceeded() {
+        dismissAfterAlert = true
+        statusMessage = "Your edit and selected files were submitted for review."
     }
 
     private func refreshPending() {
@@ -382,7 +410,7 @@ struct FestivalEditView: View {
     }
 }
 
-private struct FestivalEditTextFieldRow: View {
+struct FestivalEditTextFieldRow: View {
     let title: String
     @Binding var text: String
     let prompt: String
@@ -391,11 +419,14 @@ private struct FestivalEditTextFieldRow: View {
     var body: some View {
         HStack {
             Text(title)
-                .foregroundColor(.gray)
+                .foregroundStyle(.secondary)
             Spacer()
             TextField(prompt, text: $text)
+                .accessibilityLabel(title)
                 .multilineTextAlignment(.trailing)
                 .keyboardType(keyboardType)
+                .textInputAutocapitalization(keyboardType == .emailAddress || keyboardType == .URL ? .never : .sentences)
+                .autocorrectionDisabled(keyboardType == .emailAddress || keyboardType == .URL)
         }
     }
 }

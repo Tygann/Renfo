@@ -5,6 +5,7 @@ struct FestivalEditSubmissionPayload: Encodable {
     let proposedChanges: [String: CodableValue]
     let submissionNotes: String
     var scheduleProposal: FestivalScheduleProposal? = nil
+    var hasAssetUploads: Bool = false
 }
 
 enum CodableValue: Encodable {

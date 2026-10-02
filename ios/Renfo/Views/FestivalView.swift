@@ -27,7 +27,8 @@ struct FestivalView: View {
     }
 //    @State private var showActiveIndicator = UserDefaults.standard.bool(forKey: "showActiveIndicator")
     @AppStorage("showActiveIndicator") private var showActiveIndicator = false
-    @State private var showMailView = false
+    @State private var showCreateView = false
+    @State private var showAccountView = false
     @State private var showSettingsView = false
 
     @Namespace var animation
@@ -191,9 +192,10 @@ struct FestivalView: View {
                     }
             }
         }
-        .sheet(isPresented: $showMailView) {
-            mailMessage
+        .sheet(isPresented: $showCreateView) {
+            FestivalCreateView().id(sessionStore.userID ?? "guest")
         }
+        .sheet(isPresented: $showAccountView) { NavigationStack { AccountView() } }
     }
 
     // MARK: – List Mode
@@ -310,7 +312,7 @@ struct FestivalView: View {
     private var footer: some View {
         HStack {
             Text("Don't see a festival?")
-            Button("Let's add it!") { showMailView = true }
+            Button("Let's add it!") { if sessionStore.isSignedIn { showCreateView = true } else { showAccountView = true } }
                 .foregroundColor(.blue)
         }
         .frame(maxWidth: .infinity)
@@ -336,6 +338,11 @@ struct FestivalView: View {
 //                }
 //            }
             
+            Section {
+                Button { if sessionStore.isSignedIn { showCreateView = true } else { showAccountView = true } } label: {
+                    Label(sessionStore.isSignedIn ? "Add New Festival" : "Sign In to Add Festival", systemImage: "plus")
+                }
+            }
             Section {
                 // Grouping Options
                 Picker(selection: $groupOptionRaw) {
@@ -378,17 +385,6 @@ struct FestivalView: View {
             Image(systemName: "ellipsis")
                 .bold()
         }
-    }
-
-    // MARK: – Mail Compose
-    private var mailMessage: some View {
-        MailView(
-            recipients: ["support@renfo.app"],
-            subject: "Festival Request - Add",
-            body: """
-            Please fill out as many details as possible…
-            """
-        )
     }
 
     // MARK: – ViewMode / Group / Sort enums
