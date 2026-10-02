@@ -1,0 +1,197 @@
+import SwiftUI
+
+struct FestivalSubmissionDetailView: View {
+    let submission: FestivalSubmission
+    let festivalName: String
+    let userID: String
+    @ObservedObject var store: MySubmissionsStore
+    @State private var selectedAsset: SubmissionAsset?
+    private var current: FestivalSubmission { store.items.first { $0.id == submission.id } ?? submission }
+    private var additionalFields: [SubmissionField] {
+        let known = Set(SubmissionField.groups.flatMap { $0.1 })
+        return SubmissionField.fields(current.changes.filter { !known.contains($0.key) })
+    }
+    var body: some View {
+        List {
+            Section {
+                Text(festivalName).font(.headline)
+                LabeledContent { Text(current.kind.title) } label: { Text("Type").foregroundStyle(.secondary) }
+                HStack { Text("Status").foregroundStyle(.secondary); Spacer(); SubmissionStatusLabel(status: current.status) }
+                if let date = current.createdDate { LabeledContent { Text(date.formatted(date: .abbreviated, time: .shortened)) } label: { Text("Submitted").foregroundStyle(.secondary) } }
+                if let date = FestivalSubmission.date(current.reviewedAt) { LabeledContent { Text(date.formatted(date: .abbreviated, time: .shortened)) } label: { Text("Reviewed").foregroundStyle(.secondary) } }
+            }
+            ForEach(SubmissionField.groups, id: \.0) { title, keys in
+                let fields = keys.compactMap { key in current.changes[key].map { SubmissionField(id: key, value: $0) } }
+                if !fields.isEmpty {
+                    Section(title) { ForEach(fields) { SubmissionFieldRow(field: $0) } }
+                }
+            }
+            if !additionalFields.isEmpty {
+                Section("Additional Details") { ForEach(additionalFields) { SubmissionFieldRow(field: $0) } }
+            }
+            if !current.schedule.isEmpty { SubmissionScheduleSections(proposal: current.schedule) }
+            if !current.assets.isEmpty {
+                Section("Attachments") {
+                    ForEach(current.assets) { asset in
+                        Button { selectedAsset = asset } label: {
+                            HStack {
+                                Label(asset.title, systemImage: "photo")
+                                Spacer()
+                                Text(asset.status.capitalized).foregroundStyle(.secondary)
+                                Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+            }
+            if let notes = current.notes, !notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                Section("Your Notes") { Text(notes).textSelection(.enabled) }
+            }
+            if let notes = current.reviewerNotes, !notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                Section("Reviewer Notes") { Text(notes).textSelection(.enabled) }
+            }
+        }
+        .navigationTitle("Submission")
+        .navigationBarTitleDisplayMode(.inline)
+        .sheet(item: $selectedAsset) { asset in
+            SubmissionAssetPreview(asset: asset, submission: current, userID: userID, store: store)
+        }
+    }
+}
+
+private struct SubmissionFieldRow: View {
+    let field: SubmissionField
+    private var link: URL? {
+        let linkFields = ["url", "website", "tickets", "ticketUrl", "lostAndFound", "facebook", "instagram", "x", "youtube"]
+        guard linkFields.contains(field.id), let url = URL(string: field.value.text),
+              ["http", "https"].contains(url.scheme?.lowercased() ?? ""), url.host != nil else { return nil }
+        return url
+    }
+    private var displayValue: String {
+        if ["dateBegin", "dateEnd", "startDate", "endDate"].contains(field.id),
+           FestivalSchedulePresentation.calendarDate(field.value.nonemptyString) != nil {
+            return FestivalSchedulePresentation.rangeLabel(field.value.nonemptyString, field.value.nonemptyString)
+        }
+        if ["timeBegin", "timeEnd", "openingTime", "closingTime", "lastEntryTime"].contains(field.id),
+           let date = FestivalSchedulePresentation.localTime(field.value.nonemptyString) {
+            let formatter = FestivalSchedulePresentation.dateFormatter("HH:mm:ss")
+            formatter.locale = .autoupdatingCurrent
+            formatter.dateStyle = .none; formatter.timeStyle = .short
+            return formatter.string(from: date)
+        }
+        let categorical = ["dateStatus", "eventStatus", "scheduleCompleteness", "eventType", "admissionType", "sourceType", "status"]
+        return categorical.contains(field.id) && field.value != .null
+            ? field.value.text.replacingOccurrences(of: "_", with: " ").capitalized : field.value.text
+    }
+    var body: some View {
+        if ["description", "excerpt", "themeDescription"].contains(field.id) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(field.label).font(.subheadline).foregroundStyle(.secondary)
+                Text(field.value.text).textSelection(.enabled)
+            }
+        } else {
+            LabeledContent {
+                if let link { Link(field.value.text, destination: link).multilineTextAlignment(.trailing) }
+                else { Text(displayValue).foregroundStyle(.primary).multilineTextAlignment(.trailing).textSelection(.enabled) }
+            } label: { Text(field.label).foregroundStyle(.secondary) }
+        }
+    }
+}
+
+private struct SubmissionScheduleSections: View {
+    let proposal: [String: SubmissionValue]
+    var body: some View {
+        let season = proposal["season"]?.object ?? [:]
+        let openings = proposal["dates"]?.array ?? []
+        let evidence = proposal["evidence"]?.array ?? []
+        Section("Season") {
+            ForEach(SubmissionField.fields(season, order: ["label", "year", "startDate", "endDate", "dateStatus", "eventStatus", "scheduleCompleteness", "timezone", "ticketUrl"])) {
+                SubmissionFieldRow(field: $0)
+            }
+        }
+        Section("Opening Days") {
+            if openings.isEmpty { Text("No opening days proposed.").foregroundStyle(.secondary) }
+            ForEach(Array(openings.enumerated()), id: \.offset) { index, opening in
+                let fields = opening.object.filter { $0.key != "id" }
+                DisclosureGroup {
+                    ForEach(SubmissionField.fields(fields, order: ["startDate", "endDate", "openingTime", "closingTime", "lastEntryTime", "theme", "themeDescription", "status", "eventType", "minimumAge", "admissionType", "ticketUrl", "icon"])) {
+                        SubmissionFieldRow(field: $0)
+                    }
+                } label: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(opening.object["theme"]?.nonemptyString ?? "Opening \(index + 1)")
+                        Text(FestivalSchedulePresentation.rangeLabel(opening.object["startDate"]?.nonemptyString, opening.object["endDate"]?.nonemptyString))
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
+        if !evidence.isEmpty {
+            Section("Sources") {
+                ForEach(Array(evidence.enumerated()), id: \.offset) { index, source in
+                    DisclosureGroup("Source \(index + 1)") {
+                        ForEach(SubmissionField.fields(source.object, order: ["url", "sourceType", "publishedAt", "excerpt"])) {
+                            SubmissionFieldRow(field: $0)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private struct SubmissionAssetPreview: View {
+    let asset: SubmissionAsset
+    let submission: FestivalSubmission
+    let userID: String
+    @ObservedObject var store: MySubmissionsStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var image: UIImage?
+    @State private var error: String?
+    @State private var attempt = 0
+    var body: some View {
+        NavigationStack {
+            Group {
+                if let image { Image(uiImage: image).resizable().scaledToFit().padding() }
+                else if let error {
+                    VStack { ContentUnavailableView("Preview Unavailable", systemImage: "photo", description: Text(error))
+                        Button("Retry") { attempt += 1 }
+                    }
+                } else { ProgressView("Loading preview…") }
+            }
+            .navigationTitle(asset.title).navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .task(id: attempt) {
+                error = nil
+                do {
+                    let data = try await store.asset(asset, submission: submission, userID: userID)
+                    guard let decoded = UIImage(data: data) else { throw APIError.invalidResponse }
+                    image = decoded
+                } catch { if !Task.isCancelled { self.error = error.localizedDescription } }
+            }
+        }
+    }
+}
+
+
+#Preview("Schedule Submission") {
+    let proposal: [String: SubmissionValue] = [
+        "season": .object(["label": .string("2026 Season"), "year": .number(2026),
+            "startDate": .string("2026-10-10"), "endDate": .string("2026-11-29"),
+            "dateStatus": .string("announced"), "timezone": .string("America/Chicago")]),
+        "dates": .array([.object(["startDate": .string("2026-10-10"), "endDate": .string("2026-10-11"),
+            "theme": .string("Pirate Weekend"), "openingTime": .string("09:00"), "closingTime": .string("19:00"),
+            "status": .string("scheduled"), "eventType": .string("general_admission")])]),
+        "evidence": .array([.object(["url": .string("https://example.com/schedule"),
+            "excerpt": .string("Join us for Pirate Weekend, October 10–11.")])])
+    ]
+    let submission = FestivalSubmission(key: "preview", kind: .edit, festivalID: 1,
+        festivalName: "Texas Renaissance Festival", status: "approved", createdAt: "2026-10-01T12:00:00Z",
+        reviewedAt: "2026-10-02T12:00:00Z", notes: "Schedule announced by the organizer.",
+        reviewerNotes: "Approved after checking the official schedule.", changes: ["website": .string("https://example.com")],
+        schedule: proposal, assets: [])
+    NavigationStack {
+        FestivalSubmissionDetailView(submission: submission, festivalName: "Texas Renaissance Festival",
+            userID: "preview", store: MySubmissionsStore())
+    }
+}

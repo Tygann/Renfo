@@ -19,7 +19,12 @@ struct SettingsView: View {
     var body: some View {
         List {
             profileHeaderSection
-            Section { NavigationLink("Festival Badges", destination: FestivalBadgeView()) }
+            Section {
+                NavigationLink("Festival Badges", destination: FestivalBadgeView())
+                NavigationLink("My Submissions") {
+                    MySubmissionsView().id(sessionStore.userID ?? "guest")
+                }
+            }
             appearanceSection
 //            discontinuedSection
             otherSettingsSection

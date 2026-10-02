@@ -115,6 +115,11 @@
 		2FE401092F60000100A10001 /* FestivalBadgeService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE400092F60000100A10001 /* FestivalBadgeService.swift */; };
 		2FE4010A2F60000100A10001 /* CheckInLocationProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE4000A2F60000100A10001 /* CheckInLocationProvider.swift */; };
 		2FE4010B2F60000100A10001 /* FestivalCheckInView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE4000B2F60000100A10001 /* FestivalCheckInView.swift */; };
+		2FE4010C2F60000100A10001 /* FestivalSubmission.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE4000C2F60000100A10001 /* FestivalSubmission.swift */; };
+		2FE4010D2F60000100A10001 /* MySubmissionsService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE4000D2F60000100A10001 /* MySubmissionsService.swift */; };
+		2FE4010E2F60000100A10001 /* MySubmissionsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE4000E2F60000100A10001 /* MySubmissionsStore.swift */; };
+		2FE4010F2F60000100A10001 /* MySubmissionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE4000F2F60000100A10001 /* MySubmissionsView.swift */; };
+		2FE401102F60000100A10001 /* FestivalSubmissionDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE400102F60000100A10001 /* FestivalSubmissionDetailView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -243,6 +248,11 @@
 		2FE400092F60000100A10001 /* FestivalBadgeService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalBadgeService.swift; sourceTree = "<group>"; };
 		2FE4000A2F60000100A10001 /* CheckInLocationProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CheckInLocationProvider.swift; sourceTree = "<group>"; };
 		2FE4000B2F60000100A10001 /* FestivalCheckInView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalCheckInView.swift; sourceTree = "<group>"; };
+		2FE4000C2F60000100A10001 /* FestivalSubmission.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalSubmission.swift; sourceTree = "<group>"; };
+		2FE4000D2F60000100A10001 /* MySubmissionsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MySubmissionsService.swift; sourceTree = "<group>"; };
+		2FE4000E2F60000100A10001 /* MySubmissionsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MySubmissionsStore.swift; sourceTree = "<group>"; };
+		2FE4000F2F60000100A10001 /* MySubmissionsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MySubmissionsView.swift; sourceTree = "<group>"; };
+		2FE400102F60000100A10001 /* FestivalSubmissionDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalSubmissionDetailView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -340,6 +350,8 @@
 		2F0DA9742BE12F0300979111 /* Models */ = {
 			isa = PBXGroup;
 			children = (
+				2FE4000E2F60000100A10001 /* MySubmissionsStore.swift */,
+				2FE4000C2F60000100A10001 /* FestivalSubmission.swift */,
 				2F612F5C2C74E13D00E96B51 /* Festival.swift */,
 				2FE200012F60000100A10001 /* FestivalSchedule.swift */,
 				2FE400082F60000100A10001 /* FestivalBadgeStore.swift */,
@@ -384,6 +396,8 @@
 		2F11ABBC2BFFBB95000451A4 /* Views */ = {
 			isa = PBXGroup;
 			children = (
+				2FE400102F60000100A10001 /* FestivalSubmissionDetailView.swift */,
+				2FE4000F2F60000100A10001 /* MySubmissionsView.swift */,
 				2FE300032F60000100A10001 /* AvatarCropView.swift */,
 				2FA631762E4262830018F30D /* ContentView.swift */,
 				2FA631782E42628E0018F30D /* MapView.swift */,
@@ -487,6 +501,7 @@
 		2FE102022F60000100A10001 /* Services */ = {
 			isa = PBXGroup;
 			children = (
+				2FE4000D2F60000100A10001 /* MySubmissionsService.swift */,
 				2FE300042F60000100A10001 /* FestivalSchedulePresentation.swift */,
 				2FE300022F60000100A10001 /* AvatarImageService.swift */,
 				2FE300012F60000100A10001 /* ProfileService.swift */,
@@ -641,6 +656,11 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				2FE401102F60000100A10001 /* FestivalSubmissionDetailView.swift in Sources */,
+				2FE4010F2F60000100A10001 /* MySubmissionsView.swift in Sources */,
+				2FE4010E2F60000100A10001 /* MySubmissionsStore.swift in Sources */,
+				2FE4010D2F60000100A10001 /* MySubmissionsService.swift in Sources */,
+				2FE4010C2F60000100A10001 /* FestivalSubmission.swift in Sources */,
 				2FE301042F60000100A10001 /* FestivalSchedulePresentation.swift in Sources */,
 				2FE4010B2F60000100A10001 /* FestivalCheckInView.swift in Sources */,
 				2FE4010A2F60000100A10001 /* CheckInLocationProvider.swift in Sources */,
