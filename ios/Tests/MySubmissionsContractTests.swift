@@ -1,54 +1,6 @@
 import Foundation
 import SwiftUI
 
-final class AuthService {
-    static let shared = AuthService()
-    func currentSession() async -> FixtureSession? { nil }
-}
-struct FixtureSession {
-    struct User { let id: UUID }
-    let user: User
-    let expiresAt: Double
-    let accessToken: String
-}
-
-final class SubmissionStubProtocol: URLProtocol, @unchecked Sendable {
-    static let lock = NSLock()
-    static var requests: [URLRequest] = []
-    static var responder: (URLRequest) -> (Int, String, Double) = { _ in (200, "[]", 0) }
-    static func reset(_ response: @escaping (URLRequest) -> (Int, String, Double)) {
-        lock.lock(); defer { lock.unlock() }
-        requests = []; responder = response
-    }
-    static func captured() -> [URLRequest] {
-        lock.lock(); defer { lock.unlock() }; return requests
-    }
-    override class func canInit(with request: URLRequest) -> Bool { true }
-    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
-    override func startLoading() {
-        Self.lock.lock()
-        Self.requests.append(request)
-        let respond = Self.responder
-        Self.lock.unlock()
-        let (status, body, delay) = respond(request)
-        DispatchQueue.global().asyncAfter(deadline: .now() + delay) { [self] in
-            client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!, cacheStoragePolicy: .notAllowed)
-            client?.urlProtocol(self, didLoad: Data(body.utf8))
-            client?.urlProtocolDidFinishLoading(self)
-        }
-    }
-    override func stopLoading() {}
-}
-
-actor SubmissionFixtureIdentity {
-    private var userID = "account-a"
-    func switchAccount() { userID = "account-b" }
-    func token(_ expected: String) throws -> String {
-        guard expected == userID else { throw APIError.missingAuthToken }
-        return "fixture-token"
-    }
-}
-
 @main struct MySubmissionsContractTests {
     static let key = "aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa"
     static func row(_ index: Int, created: String = "2026-01-01T00:00:00Z") -> String {

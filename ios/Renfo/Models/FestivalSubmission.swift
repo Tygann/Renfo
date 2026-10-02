@@ -39,7 +39,7 @@ struct FestivalSubmission: Identifiable, Sendable {
     var id: String { "\(kind.rawValue):\(key)" }
     let festivalID: Int?
     let festivalName: String?
-    let status: String
+    var status: String
     let createdAt: String?
     let reviewedAt: String?
     let notes: String?
@@ -47,6 +47,7 @@ struct FestivalSubmission: Identifiable, Sendable {
     let changes: [String: SubmissionValue]
     let schedule: [String: SubmissionValue]
     let assets: [SubmissionAsset]
+    var submitter: String? = nil
     var createdDate: Date? { Self.date(createdAt) }
     static func date(_ raw: String?) -> Date? {
         guard let raw else { return nil }
@@ -77,11 +78,13 @@ struct FestivalSubmissionRow: Decodable {
     let proposedChanges: [String: SubmissionValue]?
     let scheduleProposal: [String: SubmissionValue]?
     let assets: [SubmissionAsset]?
+    let submitter: [String: SubmissionValue]?
+    let submittedBy: String?
     func submission(_ kind: FestivalSubmission.Kind) -> FestivalSubmission {
         FestivalSubmission(key: id, kind: kind, festivalID: festivalId,
             festivalName: festival?["name"]?.nonemptyString, status: status, createdAt: createdAt,
             reviewedAt: reviewedAt, notes: submissionNotes, reviewerNotes: reviewNotes,
-            changes: proposedChanges ?? [:], schedule: scheduleProposal ?? [:], assets: assets ?? [])
+            changes: proposedChanges ?? [:], schedule: scheduleProposal ?? [:], assets: assets ?? [], submitter: submitter?["username"]?.nonemptyString ?? submitter?["email"]?.nonemptyString ?? submittedBy)
     }
 }
 
@@ -93,11 +96,12 @@ struct ScheduleSubmissionRow: Decodable {
     let reviewed_at: String?
     let review_notes: String?
     let proposal: [String: SubmissionValue]
+    let submitted_by: String?
     var submission: FestivalSubmission {
         FestivalSubmission(key: id, kind: .schedule, festivalID: festival_id, festivalName: nil,
             status: status, createdAt: created_at, reviewedAt: reviewed_at,
             notes: proposal["submissionNotes"]?.nonemptyString, reviewerNotes: review_notes,
-            changes: [:], schedule: proposal, assets: [])
+            changes: [:], schedule: proposal, assets: [], submitter: submitted_by)
     }
 }
 

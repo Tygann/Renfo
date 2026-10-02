@@ -120,6 +120,7 @@
 		2FE4010E2F60000100A10001 /* MySubmissionsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE4000E2F60000100A10001 /* MySubmissionsStore.swift */; };
 		2FE4010F2F60000100A10001 /* MySubmissionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE4000F2F60000100A10001 /* MySubmissionsView.swift */; };
 		2FE401102F60000100A10001 /* FestivalSubmissionDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE400102F60000100A10001 /* FestivalSubmissionDetailView.swift */; };
+		2FE401112F60000100A10001 /* SubmissionComparison.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE400112F60000100A10001 /* SubmissionComparison.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -253,6 +254,7 @@
 		2FE4000E2F60000100A10001 /* MySubmissionsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MySubmissionsStore.swift; sourceTree = "<group>"; };
 		2FE4000F2F60000100A10001 /* MySubmissionsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MySubmissionsView.swift; sourceTree = "<group>"; };
 		2FE400102F60000100A10001 /* FestivalSubmissionDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalSubmissionDetailView.swift; sourceTree = "<group>"; };
+		2FE400112F60000100A10001 /* SubmissionComparison.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubmissionComparison.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -350,6 +352,7 @@
 		2F0DA9742BE12F0300979111 /* Models */ = {
 			isa = PBXGroup;
 			children = (
+				2FE400112F60000100A10001 /* SubmissionComparison.swift */,
 				2FE4000E2F60000100A10001 /* MySubmissionsStore.swift */,
 				2FE4000C2F60000100A10001 /* FestivalSubmission.swift */,
 				2F612F5C2C74E13D00E96B51 /* Festival.swift */,
@@ -658,6 +661,7 @@
 			files = (
 				2FE401102F60000100A10001 /* FestivalSubmissionDetailView.swift in Sources */,
 				2FE4010F2F60000100A10001 /* MySubmissionsView.swift in Sources */,
+				2FE401112F60000100A10001 /* SubmissionComparison.swift in Sources */,
 				2FE4010E2F60000100A10001 /* MySubmissionsStore.swift in Sources */,
 				2FE4010D2F60000100A10001 /* MySubmissionsService.swift in Sources */,
 				2FE4010C2F60000100A10001 /* FestivalSubmission.swift in Sources */,

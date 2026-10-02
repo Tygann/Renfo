@@ -4,14 +4,20 @@ struct MySubmissionsView: View {
     @EnvironmentObject private var sessionStore: SessionStore
     @EnvironmentObject private var dataManager: DataManager
     @Environment(\.scenePhase) private var scenePhase
-    @StateObject private var store = MySubmissionsStore()
+    @StateObject private var store: MySubmissionsStore
+    let reviewer: Bool
+    init(reviewer: Bool = false) {
+        self.reviewer = reviewer
+        _store = StateObject(wrappedValue: MySubmissionsStore(reviewer: reviewer))
+        _filter = State(initialValue: reviewer ? "pending" : "all")
+    }
     @State private var filter = "all"
     @State private var showSignIn = false
 
     private var visible: [FestivalSubmission] { store.items.filter { filter == "all" || $0.status == filter } }
     var body: some View {
         List {
-            if let userID = sessionStore.userID {
+            if let userID = sessionStore.userID, !reviewer || canReview {
                 Section {
                     Picker("Status", selection: $filter) {
                         Text("All").tag("all")
@@ -45,6 +51,7 @@ struct MySubmissionsView: View {
                                 Spacer()
                                 SubmissionStatusLabel(status: submission.status)
                             }.font(.subheadline)
+                            if reviewer, let submitter = submission.submitter { Text("By \(submitter)").font(.caption).foregroundStyle(.secondary) }
                             if let date = submission.createdDate {
                                 Text(date, format: .dateTime.month(.abbreviated).day().year()).font(.caption).foregroundStyle(.secondary)
                             }
@@ -53,24 +60,26 @@ struct MySubmissionsView: View {
                     .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
                 }
             } else {
-                ContentUnavailableView("Sign In to View Submissions", systemImage: "person.crop.circle",
-                    description: Text("Track your festival and schedule suggestions and read reviewer feedback."))
-                Button("Sign In") { showSignIn = true }
+                ContentUnavailableView(reviewer ? "Reviewer Access Required" : "Sign In to View Submissions", systemImage: "person.crop.circle",
+                    description: Text(reviewer ? "Sign in with an editor or administrator account to review proposals." : "Track your festival and schedule suggestions and read reviewer feedback."))
+                if !sessionStore.isSignedIn { Button("Sign In") { showSignIn = true } }
             }
         }
-        .navigationTitle("My Submissions")
+        .navigationTitle(reviewer ? "Review Submissions" : "My Submissions")
         .navigationBarTitleDisplayMode(.inline)
-        .refreshable { if let id = sessionStore.userID { await store.load(userID: id) } }
+        .refreshable { if let id = sessionStore.userID, !reviewer || canReview { await store.load(userID: id) } }
         .task(id: sessionStore.userID) {
             store.clear()
-            if let id = sessionStore.userID { await store.load(userID: id) }
+            if let id = sessionStore.userID, !reviewer || canReview { await store.load(userID: id) }
         }
         .onChange(of: sessionStore.userID) { _, _ in store.clear() }
+        .onChange(of: sessionStore.userRole) { _, _ in if reviewer && !canReview { store.clear() } }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active, let id = sessionStore.userID { Task { await store.load(userID: id) } }
+            if phase == .active, let id = sessionStore.userID, !reviewer || canReview { Task { await store.load(userID: id) } }
         }
         .sheet(isPresented: $showSignIn) { NavigationStack { AccountView() } }
     }
+    private var canReview: Bool { ["editor", "admin"].contains(sessionStore.userRole ?? "") }
     private func name(_ submission: FestivalSubmission) -> String {
         if submission.kind == .create, let value = submission.changes["name"]?.nonemptyString { return value }
         if let name = submission.festivalName { return name }

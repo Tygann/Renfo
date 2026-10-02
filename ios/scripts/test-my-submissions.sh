@@ -7,10 +7,12 @@ swiftc -swift-version 5 -parse-as-library \
   "$app_root/Renfo/Networking/APIClient.swift" \
   "$app_root/Renfo/Networking/APIError.swift" \
   "$app_root/Renfo/Networking/RenfoAPIConfig.swift" \
+  "$app_root/Renfo/Models/SubmissionComparison.swift" \
   "$app_root/Renfo/Models/FestivalSubmission.swift" \
   "$app_root/Renfo/Models/MySubmissionsStore.swift" \
   "$app_root/Renfo/Services/MySubmissionsService.swift" \
   "$app_root/Tests/AccountStubProtocol.swift" \
+  "$app_root/Tests/SubmissionContractFixtures.swift" \
   "$app_root/Tests/MySubmissionsContractTests.swift" \
   -o "$task_tmp/my-submissions-tests"
 "$task_tmp/my-submissions-tests"

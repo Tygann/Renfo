@@ -23,6 +23,11 @@ struct SettingsView: View {
                 NavigationLink("My Submissions") {
                     MySubmissionsView().id(sessionStore.userID ?? "guest")
                 }
+                if ["editor", "admin"].contains(sessionStore.userRole ?? "") {
+                    NavigationLink("Review Submissions") {
+                        MySubmissionsView(reviewer: true).id("\(sessionStore.userID ?? "guest"):\(sessionStore.userRole ?? "")")
+                    }
+                }
             }
             appearanceSection
 //            discontinuedSection

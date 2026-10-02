@@ -5,6 +5,15 @@ struct FestivalSubmissionDetailView: View {
     let festivalName: String
     let userID: String
     @ObservedObject var store: MySubmissionsStore
+    @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var sessionStore: SessionStore
+    @State private var comparison: SubmissionComparison?
+    @State private var comparisonError: String?
+    @State private var comparisonAttempt = 0
+    @State private var reviewNotes = ""
+    @State private var decision: MySubmissionsService.Decision?
+    @State private var reviewError: String?
+    @State private var notice: String?
     @State private var selectedAsset: SubmissionAsset?
     private var current: FestivalSubmission { store.items.first { $0.id == submission.id } ?? submission }
     private var additionalFields: [SubmissionField] {
@@ -20,6 +29,10 @@ struct FestivalSubmissionDetailView: View {
                     .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
                 if let date = current.createdDate { LabeledContent { Text(date.formatted(date: .abbreviated, time: .shortened)) } label: { Text("Submitted").foregroundStyle(.secondary) } }
                 if let date = FestivalSubmission.date(current.reviewedAt) { LabeledContent { Text(date.formatted(date: .abbreviated, time: .shortened)) } label: { Text("Reviewed").foregroundStyle(.secondary) } }
+            }
+            if store.reviewer {
+                if let submitter = current.submitter { Section("Submitted By") { Text(submitter).textSelection(.enabled) } }
+                reviewComparison
             }
             ForEach(SubmissionField.groups, id: \.0) { title, keys in
                 let fields = keys.compactMap { key in current.changes[key].map { SubmissionField(id: key, value: $0) } }
@@ -46,22 +59,133 @@ struct FestivalSubmissionDetailView: View {
                 }
             }
             if let notes = current.notes, !notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                Section("Your Notes") { Text(notes).textSelection(.enabled) }
+                Section(store.reviewer ? "Submission Notes" : "Your Notes") { Text(notes).textSelection(.enabled) }
             }
             if let notes = current.reviewerNotes, !notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 Section("Reviewer Notes") { Text(notes).textSelection(.enabled) }
             }
+            if store.reviewer && current.status == "pending" { reviewActions }
         }
-        .navigationTitle("Submission")
+        .scrollDismissesKeyboard(.interactively)
+        .task(id: comparisonAttempt) {
+            guard store.reviewer else { return }
+            comparison = nil; comparisonError = nil
+            do { comparison = try await store.comparison(current) }
+            catch { if !Task.isCancelled { comparisonError = error.localizedDescription } }
+        }
+        .alert("Confirm Review", isPresented: Binding(get: { decision != nil }, set: { if !$0 { decision = nil } }), presenting: decision) { choice in
+            Button(choice == .approve ? "Approve & Publish" : "Reject", role: choice == .reject ? .destructive : nil) {
+                Task { await performReview(choice) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { choice in
+            Text(choice == .approve ? "Publish this proposal for \(festivalName)?" : "Reject this proposal for \(festivalName)?")
+        }
+        .overlay { if let notice { AlertOverlay(message: notice).allowsHitTesting(false) } }
+        .task(id: notice) {
+            guard notice != nil else { return }
+            do { try await Task.sleep(for: .seconds(1.5)) } catch { return }
+            withAnimation { notice = nil }
+        }
+        .onChange(of: store.reviewAccessDenied) { _, denied in if denied { dismiss() } }
+        .onChange(of: sessionStore.userID) { _, id in if id != userID { dismiss() } }
+        .onChange(of: sessionStore.userRole) { _, role in
+            if store.reviewer && !["editor", "admin"].contains(role ?? "") { store.clear(); dismiss() }
+        }
+        .navigationTitle(store.reviewer ? "Review Submission" : "Submission")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $selectedAsset) { asset in
             SubmissionAssetPreview(asset: asset, submission: current, userID: userID, store: store)
         }
     }
+    private var canReview: Bool {
+        sessionStore.userID == userID && ["editor", "admin"].contains(sessionStore.userRole ?? "")
+            && !store.reviewAccessDenied && !store.isReviewing && !store.isLoading && !store.needsReviewRefresh
+            && current.status == "pending"
+    }
+    @ViewBuilder private var reviewComparison: some View {
+        if current.kind == .create {
+            Section { Text("New festival proposal. Approval adds it to the published listings.").foregroundStyle(.secondary) }
+        } else if let comparison {
+            if !current.changes.isEmpty {
+                Section("Listing Comparison") {
+                    ForEach(SubmissionField.fields(current.changes)) { field in
+                        DisclosureGroup(field.label) {
+                            SubmissionFieldRow(field: SubmissionField(id: field.id, value: comparison.listing[field.id] ?? .null), title: "Published")
+                            SubmissionFieldRow(field: field, title: "Proposed")
+                        }
+                        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+                    }
+                }
+            }
+            if !current.schedule.isEmpty {
+                if let warning = comparison.warning { Section { Label(warning, systemImage: "exclamationmark.triangle").foregroundStyle(.orange) } }
+                if comparison.schedule.isEmpty {
+                    Section("Published Seasons") {
+                        if comparison.seasons.isEmpty { Text("No published seasons.").foregroundStyle(.secondary) }
+                        ForEach(Array(comparison.seasons.enumerated()), id: \.offset) { _, season in
+                            VStack(alignment: .leading) {
+                                Text(season["label"]?.text ?? "Season")
+                                Text(FestivalSchedulePresentation.rangeLabel(season["start_date"]?.nonemptyString, season["end_date"]?.nonemptyString))
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                } else {
+                    Section("Published Schedule") {
+                        NavigationLink("View Published Season & Opening Days") {
+                            List { SubmissionScheduleSections(proposal: comparison.schedule) }
+                                .navigationTitle("Published Schedule").navigationBarTitleDisplayMode(.inline)
+                        }
+                    }
+                }
+            }
+        } else {
+            Section("Published Comparison") {
+                if let comparisonError { Text(comparisonError).foregroundStyle(.secondary) }
+                else { ProgressView("Loading published data…") }
+                if comparisonError != nil { Button("Retry Comparison") { comparisonAttempt += 1 } }
+            }
+        }
+    }
+    private var reviewActions: some View {
+        Section {
+            TextField("Reviewer notes (optional)", text: $reviewNotes, axis: .vertical)
+                .lineLimit(3...6).disabled(store.isReviewing).accessibilityLabel("Reviewer notes")
+            Text("\(reviewNotes.utf16.count)/2000").font(.caption).foregroundStyle(.secondary)
+            if let reviewError { Text(reviewError).foregroundStyle(.secondary) }
+            if store.isReviewing { ProgressView("Submitting review…") }
+            Button("Approve & Publish") { decision = .approve }
+                .disabled(!canReview || reviewNotes.utf16.count > 2000 || comparison?.approvalReady != true)
+            Button("Reject", role: .destructive) { decision = .reject }
+                .disabled(!canReview || reviewNotes.utf16.count > 2000)
+            if store.needsReviewRefresh {
+                Button("Refresh Review Status") {
+                    Task { await store.load(userID: userID); comparisonAttempt += 1 }
+                }.disabled(store.isReviewing)
+            }
+        } header: { Text("Review") }
+          footer: { Text("Approval publishes the complete proposal, including its schedule and attachments.") }
+    }
+    private func performReview(_ choice: MySubmissionsService.Decision) async {
+        guard canReview, reviewNotes.utf16.count <= 2000, choice != .approve || comparison?.approvalReady == true else { return }
+        reviewError = nil
+        do {
+            try await store.review(current, decision: choice, notes: reviewNotes.trimmingCharacters(in: .whitespacesAndNewlines), userID: userID)
+            guard sessionStore.userID == userID else { return }
+            withAnimation { notice = choice == .approve ? "Submission approved." : "Submission rejected." }
+            await store.load(userID: userID)
+        } catch {
+            guard sessionStore.userID == userID else { return }
+            reviewError = "\(error.localizedDescription) Refresh the review status before trying again; the request may have completed."
+        }
+    }
+
 }
 
 private struct SubmissionFieldRow: View {
     let field: SubmissionField
+    var title: String? = nil
     private var link: URL? {
         let linkFields = ["url", "website", "tickets", "ticketUrl", "lostAndFound", "facebook", "instagram", "x", "youtube"]
         guard linkFields.contains(field.id), let url = URL(string: field.value.text),
@@ -87,14 +211,14 @@ private struct SubmissionFieldRow: View {
     var body: some View {
         if ["description", "excerpt", "themeDescription"].contains(field.id) {
             VStack(alignment: .leading, spacing: 6) {
-                Text(field.label).font(.subheadline).foregroundStyle(.secondary)
+                Text(title ?? field.label).font(.subheadline).foregroundStyle(.secondary)
                 Text(field.value.text).textSelection(.enabled)
             }
         } else {
             LabeledContent {
                 if let link { Link(field.value.text, destination: link).multilineTextAlignment(.trailing) }
                 else { Text(displayValue).foregroundStyle(.primary).multilineTextAlignment(.trailing).textSelection(.enabled) }
-            } label: { Text(field.label).foregroundStyle(.secondary) }
+            } label: { Text(title ?? field.label).foregroundStyle(.secondary) }
         }
     }
 }
@@ -193,6 +317,6 @@ private struct SubmissionAssetPreview: View {
         schedule: proposal, assets: [])
     NavigationStack {
         FestivalSubmissionDetailView(submission: submission, festivalName: "Texas Renaissance Festival",
-            userID: "preview", store: MySubmissionsStore())
+            userID: "preview", store: MySubmissionsStore()).environmentObject(SessionStore())
     }
 }
