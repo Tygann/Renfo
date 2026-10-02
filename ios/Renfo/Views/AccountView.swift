@@ -74,6 +74,7 @@ struct AccountView: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.borderless)
+                    .accessibilityIdentifier("account.keyboard-done")
                 }
                 .padding(.horizontal)
             }
@@ -149,6 +150,26 @@ struct AccountView: View {
         .onDisappear { clearPasswords(); bannerMessage = nil }
     }
 
+    @ViewBuilder private func avatarPicker(photoTitle: String) -> some View {
+        #if DEBUG && targetEnvironment(simulator)
+        if UITestFixtures.enabled, UITestFixtures.scenario == "account-avatar" {
+            Button { cropSelection = AvatarCropSelection(image: UIImage(data: UITestFixtures.png)!, ownerID: sessionStore.userID!) } label: { avatarCamera }
+                .buttonStyle(.plain).accessibilityLabel(photoTitle).disabled(busy)
+        } else { nativeAvatarPicker(photoTitle: photoTitle) }
+        #else
+        nativeAvatarPicker(photoTitle: photoTitle)
+        #endif
+    }
+    private var avatarCamera: some View {
+        Image(systemName: "camera.fill").font(.system(size: 18, weight: .semibold)).foregroundStyle(.primary)
+            .frame(width: 44, height: 44).background(.regularMaterial, in: Circle())
+            .overlay { Circle().strokeBorder(.background, lineWidth: 2) }
+    }
+    private func nativeAvatarPicker(photoTitle: String) -> some View {
+        PhotosPicker(selection: $selectedPhoto, matching: .images) { avatarCamera }
+            .buttonStyle(.plain).accessibilityLabel(photoTitle).disabled(busy)
+    }
+
     private var headerSection: some View {
         let photoTitle = sessionStore.avatarURL == nil ? "Add Photo" : "Change Photo"
         return Section {
@@ -159,17 +180,7 @@ struct AccountView: View {
                     .accessibilityLabel("Account photo")
                     .overlay(alignment: .bottomTrailing) {
                         if isEditing {
-                            PhotosPicker(selection: $selectedPhoto, matching: .images) {
-                                Image(systemName: "camera.fill")
-                                    .font(.system(size: 18, weight: .semibold))
-                                    .foregroundStyle(.primary)
-                                    .frame(width: 44, height: 44)
-                                    .background(.regularMaterial, in: Circle())
-                                    .overlay { Circle().strokeBorder(.background, lineWidth: 2) }
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(photoTitle)
-                            .disabled(busy)
+                            avatarPicker(photoTitle: photoTitle)
                         }
                     }
                 if isEditing {

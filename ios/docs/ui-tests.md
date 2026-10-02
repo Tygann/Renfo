@@ -19,13 +19,15 @@ production Account, submission, review, and badge screens and stores. It bypasse
 the map shell to keep navigation tests deterministic. A separate Supabase client
 uses `AuthLocalStorage` backed by locked memory, an `.invalid` auth host, a dummy
 key, and an ephemeral URLSession with a catch-all URLProtocol. The API client uses
-the same intercepted transport. Explicit fake proposal and asset requests are
-handled locally; every other unknown request or write is rejected and increments
+the same intercepted transport. Explicit fixture launches also register the
+catch-all protocol for default URLSessions, including native AsyncImage. Explicit
+fake proposal and asset requests are handled locally; every other unknown request or write is rejected and increments
 a test-visible failure counter. Nothing is forwarded to a server. Tests
 assert the counter remains zero before terminating each launch.
 
 The data manager loads a synthetic festival directly instead of reading/writing
-the festival cache. Fake profiles have no avatar URL, and the fixture badge has
+the festival cache. Most fake profiles have no avatar URL; the avatar scenario
+uses an `.invalid` image host intercepted with a synthetic PNG. The fixture badge has
 no remote artwork or legacy logo key. No personal credentials, Keychain resets,
 uninstalls, or simulator resets are needed. Fake session tokens exist only in
 memory. Large text and light/dark overrides are scoped to the fixture view and do
@@ -39,8 +41,10 @@ without opening the production contribution directory or personal retry receipts
 Each test gets a new run ID. Remaining temporary journals are fixture-only debug
 artifacts; successful proposals remove their journals through the normal service.
 The upload scenario prepares tiny synthetic PNGs through that service: the logo
-succeeds, the map fails, and only the map remains on disk. Photo/file chooser
-permissions and image selection themselves are outside this coverage.
+succeeds, the map fails, and only the map remains on disk. Native photo/file
+chooser cancellation is exercised without selecting personal items. Fixture menu actions supply synthetic photo data or a temporary file to
+the production image-validation/replacement path; actual library selection and
+permission dialogs remain outside this coverage.
 
 ## Coverage
 
@@ -53,7 +57,7 @@ permissions and image selection themselves are outside this coverage.
 - Delayed submission loading, history-to-detail navigation, and hidden review
   access for a member.
 - Editor queue access, published/proposed comparison, and reviewer-notes keyboard
-  dismissal. Tests do not approve or reject proposals.
+  dismissal. Review decisions use fixture proposals only.
 - Largest accessibility text size: full-width inputs, a single-column badge
   gallery, year-button touch height, and navigation to a historical check-in date.
 
@@ -65,6 +69,29 @@ permissions and image selection themselves are outside this coverage.
   and idempotency key, locked fields, successful retry, and journal removal.
 - Partial upload recovery after app termination: no duplicate proposal or
   already-acknowledged logo; only the remaining map is sent and the journal clears.
+
+- Creation required fields, cancellation, successful submission, and uncertain
+  creation recovery across relaunch. Selecting a matching proposal requires
+  confirmation; cancelling it sends nothing and confirming sends only saved files.
+  No-match recovery keeps the journal until an explicit local discard.
+- Attachment photo/file replacement, corrupt-image rejection without losing the
+  prior selection, removal, and native chooser cancellation.
+- Check-in sign-in gating, injected location denial/timeout without any POST, API
+  rejection and retry, duplicate attendance, and earned-badge navigation. Fixtures
+  return location outcomes before Core Location requests permission or samples.
+- Account failed username save and retry, automatic banner dismissal, password
+  mismatch and successful password save with cleared fields, and crop cancellation,
+  upload failure/retry and avatar removal. Avatar selection bypasses the library
+  but uses the real crop view, image processing, profile service and session store.
+- Approval/rejection confirmation cancellation, final decisions, refreshed review
+  feedback/counts, bulk selection and a mixed-success batch. All decisions stay
+  within the intercepted transport; no live proposal is reviewed.
+- History failure/retry, status filtering and reviewer feedback; existing-season
+  loading retry, opening cancellation/discard, and visitor schedule disclosure.
+  Published dates load once; an empty season response leaves no empty Form card.
+- Festival search/selection and back navigation, incoming custom-scheme link
+  replacement, failed/unavailable listings, retry and return navigation. Missing
+  link refreshes are fixture-only and never open the personal festival cache.
 
 These are interaction and layout invariants, not pixel snapshots. Request-contract
 and account-race scripts remain separate; UI tests do not replace them or verify
@@ -120,3 +147,34 @@ festival list/map, detail artwork, weather, and location map rendered correctly.
 The retained upload-recovery screenshot shows locked fields and a single remaining
 file. No live submissions or uploads were made. Physical-device and chooser
 testing remain deferred.
+
+## Expanded workflow coverage verified October 2, 2026
+
+All 31 UI tests passed across the combined run and focused groups on iPhone 17 /
+iOS 26.5, with zero unexpected fixture requests or frame warnings. The combined
+run was interrupted after a nested-sheet scroll loop; focused groups completed
+the remaining tests. Harness fixes select the Website input rather than its
+separate label, measure the frontmost navigation bar and visible footer, and use
+short drags to avoid overshooting tall accessibility rows. The affected tests
+passed on rerun. All ten request-contract/session scripts passed 90 grouped
+checks; existing Node module-type advisories remain.
+
+Coverage exposed two production presentation issues. Creation recovery is now
+presented by the owning creation screen rather than a transient Form section.
+Visitor schedules use an owned store so conditional rows cannot suppress loading
+or repeatedly restart the request. Tests verify one season fetch, cancelled
+openings and unknown closing hours, and no empty card after an empty response.
+The existing native Form row layout is retained. Creation and bulk-review inputs
+also use focused native keyboard dismissal bars.
+
+Normally signed Debug and Release simulator builds succeeded with no Swift
+compiler warnings. The Release executable excludes the fixture launch flag,
+run ID, fake token, root view, image host and fixture menu/error text. The normal
+app retained its personal session and avatar; the map, festival detail artwork,
+schedule rows, weather and location map rendered correctly after fixture testing.
+No live writes were made.
+
+Remaining manual coverage is live Apple sign-in, actual photo-library selection
+and permission dialogs, real location accuracy/permissions, system Universal
+Link handoff, spoken VoiceOver and map gestures. Physical-device testing remains
+deferred at the user's request.

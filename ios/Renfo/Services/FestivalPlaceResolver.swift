@@ -7,6 +7,9 @@ actor FestivalPlaceResolver {
     private var coordinateCache: [String: CLLocationCoordinate2D] = [:]
 
     func resolveCoordinate(for festival: Festival) async -> CLLocationCoordinate2D? {
+        #if DEBUG && targetEnvironment(simulator)
+        if UITestFixtures.enabled { return nil }
+        #endif
         if let coordinate = festival.coordinate {
             return coordinate
         }

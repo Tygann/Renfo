@@ -481,6 +481,7 @@ struct FestivalDetailView: View {
         Section {
             if festival.discontinued == false {
                 FestivalScheduleView(festival: festival)
+                    .id("\(festival.id):\(festival.modified.timeIntervalSince1970)")
 
                 // Weather
 //                weatherSection

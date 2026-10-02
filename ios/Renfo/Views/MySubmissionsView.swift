@@ -36,7 +36,7 @@ struct MySubmissionsView: View {
                             let count = scoped.filter { status == "all" || $0.status == status }.count
                             Text(reviewer ? "\(status.capitalized) (\(count))" : status.capitalized).tag(status)
                         }
-                    }.disabled(selecting || busy)
+                    }.accessibilityIdentifier("submission.status-filter").disabled(selecting || busy)
                     if reviewer {
                         Picker("Type", selection: $queueFilter.type) {
                             Text("All").tag("all")

@@ -6,8 +6,7 @@ struct FestivalContributionRecoverySection: View {
     @ObservedObject var store: FestivalContributionStore
     let userID: String
     let onSuccess: () -> Void
-    @State private var showCandidates = false
-    @State private var selected: FestivalSubmission?
+    var showCandidates: Binding<Bool>? = nil
     @State private var confirmDiscard = false
     var body: some View {
         if let pending = store.pending {
@@ -16,8 +15,7 @@ struct FestivalContributionRecoverySection: View {
                     .foregroundStyle(.secondary)
                 if pending.uncertainCreate {
                     Button("Find My Submission") {
-                        showCandidates = true
-                        Task { await store.findCandidates(userID: userID) }
+                        showCandidates?.wrappedValue = true
                     }
                     NavigationLink("View My Submissions") { MySubmissionsView() }
                 } else {
@@ -33,39 +31,6 @@ struct FestivalContributionRecoverySection: View {
             } message: {
                 Text("This removes saved files and retry information from this device. It does not withdraw any proposal already sent. Check My Submissions first to avoid submitting a duplicate.")
             }
-            .sheet(isPresented: $showCandidates) {
-                NavigationStack {
-                    List {
-                        if store.isWorking { ProgressView("Checking submissions…") }
-                        if let error = store.error { Text(error).foregroundStyle(.red) }
-                        if !store.isWorking && store.candidates.isEmpty {
-                            Text("No matching pending proposal was found. Check My Submissions before starting over.").foregroundStyle(.secondary)
-                        }
-                        ForEach(store.candidates) { candidate in
-                            Button {
-                                selected = candidate
-                            } label: {
-                                VStack(alignment: .leading) {
-                                    Text(candidate.changes["name"]?.text ?? "New Festival")
-                                    if let date = candidate.createdDate { Text(date, format: .dateTime).font(.caption).foregroundStyle(.secondary) }
-                                    Text(candidate.changes["address"]?.text ?? "").font(.caption).foregroundStyle(.secondary)
-                                }
-                            }
-                        }
-                    }
-                    .navigationTitle("Find My Submission")
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { showCandidates = false } } }
-                    .alert("Use this proposal?", isPresented: Binding(get: { selected != nil }, set: { if !$0 { selected = nil } })) {
-                        Button("Attach Remaining Files") {
-                            guard let candidate = selected else { return }
-                            selected = nil; showCandidates = false
-                            Task { if await store.recover(candidate, userID: userID) { onSuccess() } }
-                        }
-                        Button("Cancel", role: .cancel) { selected = nil }
-                    } message: { Text("Continue with this existing proposal without creating a new festival submission.") }
-                }
-            }
         }
         if store.isWorking { Section { ProgressView("Sending proposal and files…") } }
         if let error = store.error {
@@ -74,6 +39,49 @@ struct FestivalContributionRecoverySection: View {
                 if store.journalUnavailable { Button("Retry Loading Saved Submission") { Task { await store.load(userID: userID) } } }
             }
         }
+    }
+}
+
+// The sheet is presented by FestivalCreateView, not a transient Form section.
+struct FestivalCreationRecoveryView: View {
+    @ObservedObject var store: FestivalContributionStore
+    let userID: String
+    let onSuccess: () -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var selected: FestivalSubmission?
+    var body: some View {
+        NavigationStack {
+            List {
+                if store.isWorking { ProgressView("Checking submissions…") }
+                if let error = store.error { Text(error).foregroundStyle(.red) }
+                if !store.isWorking && store.candidates.isEmpty {
+                    Text("No matching pending proposal was found. Check My Submissions before starting over.").foregroundStyle(.secondary)
+                }
+                ForEach(store.candidates) { candidate in
+                    Button {
+                        selected = candidate
+                    } label: {
+                        VStack(alignment: .leading) {
+                            Text(candidate.changes["name"]?.text ?? "New Festival")
+                            if let date = candidate.createdDate { Text(date, format: .dateTime).font(.caption).foregroundStyle(.secondary) }
+                            Text(candidate.changes["address"]?.text ?? "").font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+            .navigationTitle("Find My Submission")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } } }
+            .alert("Use this proposal?", isPresented: Binding(get: { selected != nil }, set: { if !$0 { selected = nil } })) {
+                Button("Attach Remaining Files") {
+                    guard let candidate = selected else { return }
+                    selected = nil; dismiss()
+                    Task { if await store.recover(candidate, userID: userID) { onSuccess() } }
+                }
+                Button("Cancel", role: .cancel) { selected = nil }
+            } message: { Text("Continue with this existing proposal without creating a new festival submission.") }
+        }
+        .task { await store.findCandidates(userID: userID) }
     }
 }
 
@@ -106,6 +114,13 @@ private struct FestivalAssetUploadRow: View {
             Text(kind.title).foregroundStyle(.secondary)
             Spacer()
             Menu {
+                #if DEBUG && targetEnvironment(simulator)
+                if UITestFixtures.enabled, ["attachments", "creation-recovery"].contains(UITestFixtures.scenario) {
+                    Button("Fixture Photo") { fixtureImage("Photo.png") }
+                    Button("Fixture File") { fixtureFile() }
+                    Button("Fixture Invalid File") { fixtureImage("Invalid.png", invalid: true) }
+                }
+                #endif
                 Button("Choose Photo", systemImage: "photo") { showPhotos = true }
                 Button("Choose File", systemImage: "folder") { showFiles = true }
                 if selected != nil { Button("Remove", role: .destructive) { uploads.removeAll { $0.kind == kind } } }
@@ -119,19 +134,15 @@ private struct FestivalAssetUploadRow: View {
                     }
                 } else { Label("Choose", systemImage: "photo.badge.plus") }
             }
+            .accessibilityIdentifier("asset.\(kind.rawValue)")
+            .accessibilityValue(selected?.filename ?? "none")
             .accessibilityLabel("\(kind.title), \(selected == nil ? "choose image" : "image selected")")
         }
         .photosPicker(isPresented: $showPhotos, selection: $photo, matching: .images)
         .fileImporter(isPresented: $showFiles, allowedContentTypes: [.png, .jpeg, UTType("org.webmproject.webp") ?? .image]) { result in
             do {
                 let url = try result.get()
-                let scoped = url.startAccessingSecurityScopedResource()
-                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-                let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
-                guard size <= kind.maxBytes else { throw ContributionError.message("\(kind.title) must be \(kind.maxBytes / 1024 / 1024) MB or smaller.") }
-                let type: String
-                switch url.pathExtension.lowercased() { case "png": type = "image/png"; case "jpg", "jpeg": type = "image/jpeg"; case "webp": type = "image/webp"; default: throw ContributionError.message("Choose a PNG, JPEG, or WebP image.") }
-                try replace(FestivalUpload(kind: kind, filename: url.lastPathComponent, contentType: type, data: Data(contentsOf: url)))
+                try importFile(url)
             } catch { self.error = error.localizedDescription }
         }
         .onChange(of: photo) { _, item in
@@ -158,6 +169,29 @@ private struct FestivalAssetUploadRow: View {
         }
         .alert("Image Error", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) { Button("OK") { error = nil } } message: { Text(error ?? "") }
     }
+    private func importFile(_ url: URL) throws {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+        guard size <= kind.maxBytes else { throw ContributionError.message("\(kind.title) must be \(kind.maxBytes / 1024 / 1024) MB or smaller.") }
+        let type: String
+        switch url.pathExtension.lowercased() { case "png": type = "image/png"; case "jpg", "jpeg": type = "image/jpeg"; case "webp": type = "image/webp"; default: throw ContributionError.message("Choose a PNG, JPEG, or WebP image.") }
+        try replace(FestivalUpload(kind: kind, filename: url.lastPathComponent, contentType: type, data: Data(contentsOf: url)))
+    }
+    #if DEBUG && targetEnvironment(simulator)
+    private func fixtureFile() {
+        do {
+            let url = UITestFixtures.contributionDirectory.appending(path: "File.png")
+            try FileManager.default.createDirectory(at: UITestFixtures.contributionDirectory, withIntermediateDirectories: true)
+            try UITestFixtures.png.write(to: url)
+            try importFile(url)
+        } catch { self.error = error.localizedDescription }
+    }
+    private func fixtureImage(_ filename: String, invalid: Bool = false) {
+        do { try replace(FestivalUpload(kind: kind, filename: filename, contentType: "image/png", data: invalid ? Data("invalid".utf8) : UITestFixtures.png)) }
+        catch { self.error = error.localizedDescription }
+    }
+    #endif
     private func replace(_ upload: FestivalUpload) throws {
         try upload.validate()
         guard UIImage(data: upload.data) != nil else { throw ContributionError.message("This file could not be opened as an image.") }

@@ -25,6 +25,7 @@ struct FestivalScheduleEditor: View {
                                 Text(season.label + (season.needsReview ? " · Needs review" : "")).tag(season.id.uuidString)
                             }
                         }
+                        .accessibilityIdentifier("schedule.season-picker")
                         .disabled(loading || proposal != nil)
                     } footer: {
                         Text("Use a separate opening for each day when the gates close overnight. Leave unknown hours unset.")

@@ -3,12 +3,16 @@ import SwiftUI
 // Inline overview disclosure, matching the original web client's visitor flow.
 struct FestivalScheduleView: View {
     let festival: Festival
-    @State private var season: FestivalSeason?
-    @State private var openings: [FestivalOpening] = []
+    @StateObject private var store: FestivalScheduleStore
     @State private var expanded = false
-    @State private var loading = false
-    @State private var failed = false
-    @State private var attempt = 0
+    init(festival: Festival) {
+        self.festival = festival
+        _store = StateObject(wrappedValue: FestivalScheduleStore(festivalID: festival.id))
+    }
+    private var season: FestivalSeason? { store.season }
+    private var openings: [FestivalOpening] { store.openings }
+    private var loading: Bool { store.loading }
+    private var failed: Bool { store.failed }
 
     private var start: String? { festival.dateBegin ?? season?.startDate }
     private var end: String? { festival.dateEnd ?? season?.endDate }
@@ -20,11 +24,15 @@ struct FestivalScheduleView: View {
 
     var body: some View {
         Group {
+            if loading && start == nil && end == nil {
+                ProgressView("Loading schedule…")
+            }
             if start != nil || end != nil {
                 if useful {
                     DisclosureGroup(isExpanded: $expanded) {
                         scheduleContent
                     } label: { dateLabel }
+                    .accessibilityIdentifier("schedule.disclosure")
                 } else { dateLabel }
             }
             if festival.timeBegin != nil || festival.timeEnd != nil {
@@ -32,32 +40,10 @@ struct FestivalScheduleView: View {
                     .foregroundStyle(.primary)
             }
             if failed {
-                Button { attempt += 1 } label: {
+                Button { expanded = false; store.reload() } label: {
                     Label("Retry schedule", systemImage: "arrow.clockwise")
                 }
                 .accessibilityHint("The opening schedule could not be loaded.")
-            }
-        }
-        .task(id: "\(festival.id):\(festival.modified.timeIntervalSince1970):\(attempt)") {
-            loading = true
-            failed = false
-            expanded = false
-            season = nil
-            openings = []
-            do {
-                let seasons = try await FestivalScheduleRepository.shared.seasons(festivalID: festival.id)
-                guard !Task.isCancelled else { return }
-                if let visible = FestivalSchedulePresentation.visibleSeason(seasons) {
-                    let dates = try await FestivalScheduleRepository.shared.openings(seasonID: visible.id)
-                    guard !Task.isCancelled else { return }
-                    season = visible
-                    openings = dates
-                }
-                loading = false
-            } catch {
-                guard !Task.isCancelled else { return }
-                failed = true
-                loading = false
             }
         }
     }

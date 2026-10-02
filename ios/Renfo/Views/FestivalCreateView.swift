@@ -11,6 +11,7 @@ struct FestivalCreateView: View {
     @State private var editingUserID: String?
     @State private var initialized = false
     @State private var showAccount = false
+    @State private var showCandidates = false
     @State private var confirmDiscard = false
     @State private var submitted = false
     @State private var validationError: String?
@@ -31,7 +32,7 @@ struct FestivalCreateView: View {
         NavigationStack {
             Form {
                 if let userID = editingUserID, sessionStore.userID == userID {
-                    FestivalContributionRecoverySection(store: contribution, userID: userID) { submitted = true }
+                    FestivalContributionRecoverySection(store: contribution, userID: userID, onSuccess: { submitted = true }, showCandidates: $showCandidates)
                 }
                 if !sessionStore.isSignedIn {
                     Section { Button("Sign In to Add a Festival") { showAccount = true } }
@@ -65,7 +66,7 @@ struct FestivalCreateView: View {
                         Picker(selection: binding("state")) {
                             Text("Choose").tag("")
                             ForEach(FestivalFormStates.codes, id: \.self) { Text($0).tag($0) }
-                        } label: { Text("State").foregroundStyle(.secondary) }
+                        } label: { Text("State").foregroundStyle(.secondary) }.accessibilityIdentifier("create.state")
                         row("ZIP", "zip", prompt: "Required", keyboard: .numbersAndPunctuation)
                     }
                     Section {
@@ -83,10 +84,10 @@ struct FestivalCreateView: View {
                         row("X", "x")
                         row("YouTube", "youtube")
                     }
-                    Section("About") { TextField("Description", text: binding("description"), axis: .vertical).lineLimit(3...8) }
+                    Section("About") { TextField("Description", text: binding("description"), axis: .vertical).lineLimit(3...8).keyboardDismissInput() }
                     FestivalAssetUploadSection(uploads: $uploads, isLoading: $loadingImage)
                     Section {
-                        TextField("Optional notes and sources", text: $notes, axis: .vertical).lineLimit(3...6)
+                        TextField("Optional notes and sources", text: $notes, axis: .vertical).lineLimit(3...6).keyboardDismissInput()
                     } header: { Text("Notes for Reviewer") } footer: {
                         if notes.utf16.count > 2000 { Text("Keep notes to 2,000 characters or fewer.").foregroundStyle(.red) }
                     }
@@ -101,13 +102,17 @@ struct FestivalCreateView: View {
                     Button("Cancel") { if hasDraft { confirmDiscard = true } else { dismiss() } }.disabled(contribution.isWorking || loadingImage)
                 }
                 ToolbarItem(placement: .confirmationAction) { Button("Submit") { submit() }.disabled(!canSubmit || !sessionStore.isSignedIn) }
-                ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("Done") { dismissKeyboard() } }
             }
             .confirmationDialog("Leave this form?", isPresented: $confirmDiscard, titleVisibility: .visible) {
                 Button("Leave Form", role: .destructive) { dismiss() }
             } message: { Text(contribution.pending == nil ? "Your unsent changes will be discarded." : "Saved submission retries and remaining files will be available when you reopen this form.") }
             .alert("Festival Submitted", isPresented: $submitted) { Button("OK") { dismiss() } } message: { Text("Your festival and selected files were submitted for review. You can follow its progress in My Submissions.") }
             .alert("Check Festival Details", isPresented: Binding(get: { validationError != nil }, set: { if !$0 { validationError = nil } })) { Button("OK") { validationError = nil } } message: { Text(validationError ?? "") }
+            .sheet(isPresented: $showCandidates) {
+                if let userID = editingUserID {
+                    FestivalCreationRecoveryView(store: contribution, userID: userID) { submitted = true }
+                }
+            }
             .sheet(isPresented: $showAccount) { NavigationStack { AccountView() } }
             .interactiveDismissDisabled(hasDraft || contribution.isWorking || loadingImage)
             .task {
@@ -121,11 +126,11 @@ struct FestivalCreateView: View {
                 if editingUserID == nil, let userID { editingUserID = userID; Task { await contribution.load(userID: userID) } }
                 else if userID != editingUserID { dismiss() }
             }
-        }
+        }.keyboardDismissBar()
     }
     private func binding(_ key: String) -> Binding<String> { Binding(get: { fields[key] ?? "" }, set: { fields[key] = $0 }) }
     private func row(_ title: String, _ key: String, prompt: String = "", keyboard: UIKeyboardType = .default) -> some View {
-        FestivalEditTextFieldRow(title: title, text: binding(key), prompt: prompt, keyboardType: keyboard)
+        FestivalEditTextFieldRow(title: title, text: binding(key), prompt: prompt, keyboardType: keyboard).accessibilityIdentifier("create.input.\(key)")
     }
     private func submit() {
         guard let userID = sessionStore.userID, userID == editingUserID, canSubmit else { return }

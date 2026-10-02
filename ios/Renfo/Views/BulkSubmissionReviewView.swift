@@ -84,10 +84,6 @@ struct BulkSubmissionReviewView: View {
             .scrollDismissesKeyboard(.interactively)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(submitted ? "Done" : "Cancel") { dismiss() }.disabled(store.isReviewing) }
-                ToolbarItemGroup(placement: .keyboard) {
-                    Spacer()
-                    Button("Done") { notesFocused = false }
-                }
             }
             .task { await prepare() }
             .onChange(of: sessionStore.userID) { _, id in if id != userID { dismiss() } }
@@ -97,6 +93,11 @@ struct BulkSubmissionReviewView: View {
                 Button("Cancel", role: .cancel) {}
             } message: { Text("This publishes the changes from \(selectedIDs.count) selected proposals immediately.") }
             .interactiveDismissDisabled(store.isReviewing)
+        }
+        .safeAreaBar(edge: .bottom, spacing: 0) {
+            if notesFocused {
+                HStack { Spacer(); Button("Done") { notesFocused = false }.accessibilityIdentifier("bulk.keyboard-done").frame(minWidth: 44, minHeight: 44) }.padding(.horizontal)
+            }
         }
     }
     private func prepare() async {

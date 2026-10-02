@@ -46,16 +46,21 @@ final class RenfoUITests: XCTestCase {
         func fullyVisible() -> Bool {
             guard element.exists, element.isHittable else { return false }
             if !requiresFullVisibility { return true }
-            let top = app.navigationBars.firstMatch.frame.maxY
+            let top = app.navigationBars.allElementsBoundByIndex.last?.frame.maxY ?? 0
             let editorMarker = app.staticTexts["ui.editor-transport"]
             let rootMarker = app.staticTexts["ui.fixture-transport"]
-            let bottom = editorMarker.exists ? editorMarker.frame.minY : rootMarker.exists ? rootMarker.frame.minY : app.frame.maxY - 34
+            let bottom = editorMarker.exists && editorMarker.isHittable ? editorMarker.frame.minY : rootMarker.exists && rootMarker.isHittable ? rootMarker.frame.minY : app.frame.maxY - 34
             return element.frame.minY >= top && element.frame.maxY <= bottom
         }
         for _ in 0..<10 {
             if fullyVisible() { return }
-            if element.exists && element.frame.minY < app.navigationBars.firstMatch.frame.maxY {
-                app.swipeDown()
+            if element.exists {
+                // Short drags keep tall accessibility rows from oscillating
+                // between the navigation bar and the fixture footer.
+                let belowTop = element.frame.minY >= (app.navigationBars.allElementsBoundByIndex.last?.frame.maxY ?? 0)
+                let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: belowTop ? 0.70 : 0.45))
+                let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: belowTop ? 0.45 : 0.70))
+                start.press(forDuration: 0.01, thenDragTo: end)
             } else { app.swipeUp() }
         }
         XCTAssertTrue(fullyVisible(), "Could not bring \(element.identifier) fully into view")
@@ -204,7 +209,9 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Edit Festival"].waitForExistence(timeout: 10))
     }
     private func input(_ id: String) -> XCUIElement {
-        app.textFields[id].exists ? app.textFields[id] : app.textViews[id]
+        // The legacy Website row shares its label with a separate StaticText.
+        if id == "Website" { return app.textFields[id] }
+        return app.descendants(matching: .any).matching(identifier: id).firstMatch
     }
     private func enter(_ id: String, _ text: String, dismiss: String = "Done") {
         let field = input(id)
@@ -339,4 +346,341 @@ final class RenfoUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts["ui.contribution-requests"].value as? String, "0:0:1:0")
     }
 
+
+    private func waitValue(_ id: String, _ value: String, timeout: TimeInterval = 10) {
+        let element = app.staticTexts[id].firstMatch
+        XCTAssertTrue(element.waitForExistence(timeout: timeout))
+        XCTAssertTrue(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", value), object: element)], timeout: timeout) == .completed, "Expected \(id) = \(value); got \(String(describing: element.value))")
+    }
+    private func tapVisible(_ title: String) {
+        let button = app.buttons[title]
+        scrollTo(button)
+        button.tap()
+    }
+    private func replaceText(_ field: XCUIElement, with text: String, done: String = "Done") {
+        scrollTo(field)
+        let old = field.value as? String ?? ""
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: field.elementType == .secureTextField ? 256 : old.count) + text)
+        let dismiss = app.buttons["account.keyboard-done"].exists ? app.buttons["account.keyboard-done"] : app.buttons[done]
+        dismiss.tap()
+    }
+    private func openCreate() {
+        XCTAssertTrue(app.staticTexts["ui.fixture-ready"].waitForExistence(timeout: 10))
+        app.buttons["ui.create-festival"].tap()
+        XCTAssertTrue(app.navigationBars["Add New Festival"].waitForExistence(timeout: 10))
+    }
+    private func openCheckIn(_ scenario: String) {
+        launch(scenario)
+        XCTAssertTrue(app.staticTexts["ui.fixture-ready"].waitForExistence(timeout: 10))
+        app.buttons["Open Check-In"].tap()
+        XCTAssertTrue(app.navigationBars["Festival Check-In"].waitForExistence(timeout: 10))
+    }
+    func testCreateRequiredFieldsCancellationAndSubmission() {
+        launch("creation-form")
+        openCreate()
+        XCTAssertFalse(app.buttons["Submit"].isEnabled)
+        let name = app.textFields["Name"]
+        scrollTo(name); name.tap(); name.typeText("Unsent fixture"); app.buttons["Done"].tap()
+        app.navigationBars["Add New Festival"].buttons["Cancel"].tap()
+        app.buttons["Leave Form"].tap()
+        waitValue("ui.action-count", "0")
+        openCreate()
+        XCTAssertFalse(app.buttons["Submit"].isEnabled)
+        for (label, text) in [("Name", "Fixture New Festival"), ("Street", "123 Fixture Lane"), ("City", "Austin"), ("ZIP", "78701")] {
+            let field = app.textFields[label]
+            scrollTo(field); field.tap(); field.typeText(text); app.buttons["Done"].tap()
+        }
+        XCTAssertFalse(app.buttons["Submit"].isEnabled)
+        tapVisible("create.state")
+        tapVisible("TX")
+        XCTAssertTrue(app.buttons["Submit"].isEnabled)
+        app.buttons["Submit"].tap()
+        XCTAssertTrue(app.alerts["Festival Submitted"].waitForExistence(timeout: 10))
+        app.alerts["Festival Submitted"].buttons["OK"].tap()
+        waitValue("ui.action-count", "1")
+        waitValue("ui.journal-state", "0")
+    }
+    func testUncertainCreationRelaunchConfirmsExistingProposalBeforeUpload() {
+        launch("creation-recovery")
+        XCTAssertTrue(app.staticTexts["ui.fixture-ready"].waitForExistence(timeout: 10))
+        waitValue("ui.action-count", "1")
+        app.terminate(); app.launch()
+        openCreate()
+        XCTAssertFalse(app.buttons["Submit"].isEnabled)
+        XCTAssertFalse(app.buttons["Retry Original Submission"].exists)
+        tapVisible("Find My Submission")
+        let recoveryScreen = XCTAttachment(screenshot: app.screenshot())
+        recoveryScreen.name = "Creation recovery candidates"; recoveryScreen.lifetime = .keepAlways; add(recoveryScreen)
+        XCTAssertTrue(app.navigationBars["Find My Submission"].waitForExistence(timeout: 5))
+        let candidate = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Fixture New Festival'")).firstMatch
+        XCTAssertTrue(candidate.waitForExistence(timeout: 10)); candidate.tap()
+        XCTAssertTrue(app.alerts["Use this proposal?"].exists)
+        app.alerts["Use this proposal?"].buttons["Cancel"].tap()
+        waitValue("ui.action-count", "0")
+        candidate.tap()
+        app.alerts["Use this proposal?"].buttons["Attach Remaining Files"].tap()
+        XCTAssertTrue(app.alerts["Festival Submitted"].waitForExistence(timeout: 10))
+        app.alerts["Festival Submitted"].buttons["OK"].tap()
+        waitValue("ui.action-count", "1") // Map upload only; never another create POST.
+        waitValue("ui.journal-state", "0")
+    }
+    func testAttachmentReplacementRemovalAndInvalidImage() {
+        launch("attachments"); openFestivalEditor()
+        tapVisible("asset.logo"); app.buttons["Fixture Photo"].tap()
+        XCTAssertTrue(app.buttons["Logo, image selected"].exists)
+        tapVisible("asset.logo"); app.buttons["Fixture File"].tap()
+        XCTAssertTrue(app.buttons["asset.logo"].value as? String == "File.png")
+        tapVisible("asset.logo"); app.buttons["Fixture Invalid File"].tap()
+        XCTAssertTrue(app.alerts["Image Error"].waitForExistence(timeout: 5))
+        app.alerts["Image Error"].buttons["OK"].tap()
+        XCTAssertTrue(app.buttons["asset.logo"].value as? String == "File.png")
+        for chooser in ["Choose Photo", "Choose File"] {
+            tapVisible("asset.logo"); app.buttons[chooser].tap()
+            let pickerBar = app.navigationBars.matching(NSPredicate(format: "identifier != 'Festival UI Tests' AND identifier != 'Edit Festival'")).firstMatch
+            XCTAssertTrue(pickerBar.waitForExistence(timeout: 5))
+            let cancel = pickerBar.buttons["Cancel"]
+            XCTAssertTrue(cancel.waitForExistence(timeout: 5))
+            // System picker AX can report non-hittable during remote presentation.
+            let frame = cancel.frame
+            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: frame.midX, dy: frame.midY)).tap()
+            XCTAssertTrue(app.buttons["asset.logo"].waitForExistence(timeout: 5))
+            XCTAssertEqual(app.buttons["asset.logo"].value as? String, "File.png")
+        }
+        tapVisible("asset.logo"); app.buttons["Remove"].tap()
+        XCTAssertTrue(app.buttons["Logo, choose image"].exists)
+        XCTAssertFalse(app.buttons["Submit"].isEnabled)
+        app.navigationBars["Edit Festival"].buttons["Cancel"].tap()
+        waitValue("ui.action-count", "0")
+    }
+    func testCheckInGuestRequiresSignIn() {
+        openCheckIn("checkin-guest")
+        XCTAssertFalse(app.buttons["Check In"].exists)
+        XCTAssertTrue(app.buttons["Sign In"].exists)
+        app.buttons["Sign In"].tap()
+        XCTAssertTrue(app.buttons["account.sign-in"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["account.sign-in"].isEnabled)
+        waitValue("ui.action-count", "0")
+    }
+    func testCheckInLocationDeniedAndTimeoutDoNotSubmit() {
+        for (scenario, message) in [("checkin-denied", "Allow location access for Renfo in Settings to check in."), ("checkin-timeout", "Location took too long. Try again outdoors with Location Services enabled.")] {
+            openCheckIn(scenario)
+            app.buttons["Check In"].tap()
+            XCTAssertTrue(app.staticTexts[message].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.buttons["Check In"].isEnabled)
+            waitValue("ui.action-count", "0")
+            app.terminate()
+        }
+    }
+    func testCheckInRejectionRetryAndEarnedBadgeNavigation() {
+        openCheckIn("checkin-retry")
+        app.buttons["Check In"].tap()
+        XCTAssertTrue(app.staticTexts["Fixture festival is not open"].waitForExistence(timeout: 5))
+        app.buttons["Check In"].tap()
+        XCTAssertTrue(app.staticTexts["Your festival visit was saved."].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Check In"].isEnabled)
+        let badge = app.buttons.matching(NSPredicate(format: "label CONTAINS 'attendance saved'")).firstMatch
+        scrollTo(badge); badge.tap()
+        XCTAssertTrue(app.navigationBars["Festival Badge"].waitForExistence(timeout: 5))
+        waitValue("ui.action-count", "2")
+    }
+    func testDuplicateCheckInDoesNotOfferAnotherSubmission() {
+        openCheckIn("checkin-duplicate")
+        app.buttons["Check In"].tap()
+        XCTAssertTrue(app.staticTexts["You have already earned this festival's badge for this year."].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Check In"].isEnabled)
+        waitValue("ui.action-count", "1")
+    }
+    func testAccountFailedSaveRetryAndTransientBanner() {
+        launch("account-save"); openAccount(); app.buttons["Edit"].tap()
+        replaceText(app.textFields["Username"], with: "")
+        XCTAssertFalse(app.buttons["Save"].isEnabled)
+        replaceText(app.textFields["Username"], with: "Fixture Updated")
+        tapVisible("Save")
+        XCTAssertTrue(app.alerts["Account Error"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Fixture save unavailable"].exists)
+        app.alerts["Account Error"].buttons["OK"].tap()
+        XCTAssertEqual(app.textFields["Username"].value as? String, "Fixture Updated")
+        tapVisible("Save")
+        XCTAssertTrue(app.staticTexts["Username saved."].waitForExistence(timeout: 5))
+        XCTAssertTrue(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: app.staticTexts["Username saved."])], timeout: 5) == .completed)
+        waitValue("ui.account-state", "Fixture Updated:0")
+        app.navigationBars["Account"].buttons.firstMatch.tap()
+        XCTAssertTrue(app.buttons["settings.account"].label.contains("Fixture Updated"))
+        waitValue("ui.action-count", "2")
+    }
+    func testPasswordMismatchThenSuccessfulSaveClearsInputs() {
+        launch("account-password"); openAccount(); app.buttons["Edit"].tap()
+        let password = app.secureTextFields["New Password"]
+        scrollTo(password); password.tap(); password.typeText("fixture-new-password\n")
+        app.typeText("different\n")
+        tapVisible("Save")
+        XCTAssertTrue(app.alerts["Account Error"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Passwords do not match."].exists)
+        app.alerts["Account Error"].buttons["OK"].tap()
+        waitValue("ui.action-count", "0")
+        replaceText(app.secureTextFields["New Password"], with: "fixture-new-password")
+        replaceText(app.secureTextFields["Confirm Password"], with: "fixture-new-password")
+        tapVisible("Save")
+        XCTAssertTrue(app.staticTexts["Password saved."].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Account"].exists)
+        app.buttons["Edit"].tap()
+        XCTAssertEqual(app.secureTextFields["New Password"].value as? String, "Optional")
+        waitValue("ui.action-count", "1")
+    }
+    func testAvatarCropCancelFailureRetryAndRemoval() {
+        launch("account-avatar"); openAccount(); app.buttons["Edit"].tap()
+        app.buttons["Add Photo"].tap()
+        XCTAssertTrue(app.navigationBars["Adjust Photo"].waitForExistence(timeout: 5))
+        app.navigationBars["Adjust Photo"].buttons["Cancel"].tap(); waitValue("ui.action-count", "0")
+        app.buttons["Add Photo"].tap(); app.buttons["Use Photo"].tap()
+        waitValue("ui.action-count", "1")
+        scrollTo(app.staticTexts["Fixture photo unavailable"], requiresFullVisibility: false)
+        XCTAssertTrue(app.staticTexts["Fixture photo unavailable"].exists)
+        XCTAssertTrue(app.buttons["Use Photo"].isEnabled)
+        app.buttons["Use Photo"].tap()
+        XCTAssertTrue(app.buttons["Change Photo"].waitForExistence(timeout: 5))
+        waitValue("ui.account-state", "Fixture User:1")
+        app.navigationBars["Edit Account"].buttons["Cancel"].tap()
+        app.navigationBars["Account"].buttons.firstMatch.tap()
+        waitValue("ui.account-state", "Fixture User:1")
+        openAccount(); app.buttons["Edit"].tap(); app.buttons["Remove Photo"].tap()
+        XCTAssertTrue(app.buttons["Add Photo"].waitForExistence(timeout: 5))
+        waitValue("ui.account-state", "Fixture User:0")
+        waitValue("ui.action-count", "3")
+    }
+    func testHistoryFailureRetryAndStatusFilter() {
+        launch("history-retry")
+        XCTAssertTrue(app.buttons["settings.my-submissions"].waitForExistence(timeout: 10)); app.buttons["settings.my-submissions"].tap()
+        XCTAssertTrue(app.staticTexts["Fixture history unavailable"].waitForExistence(timeout: 5))
+        app.buttons["Retry"].tap()
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", festival)).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        app.buttons["submission.status-filter"].tap(); app.buttons["Approved"].tap()
+        XCTAssertTrue(app.staticTexts["No Approved Submissions"].waitForExistence(timeout: 5))
+        app.buttons["submission.status-filter"].tap(); app.buttons["Pending"].tap()
+        XCTAssertTrue(row.exists)
+    }
+    func testHistoryShowsReviewFeedback() {
+        launch("history-feedback")
+        XCTAssertTrue(app.buttons["settings.my-submissions"].waitForExistence(timeout: 10)); app.buttons["settings.my-submissions"].tap()
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", festival)).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10)); row.tap()
+        XCTAssertTrue(app.staticTexts["Fixture reviewer feedback"].exists)
+        XCTAssertFalse(app.buttons["Reject"].exists)
+    }
+    private func reviewDecision(_ title: String, scenario: String) {
+        launch(scenario)
+        let queue = app.buttons["settings.review-submissions"]
+        XCTAssertTrue(queue.waitForExistence(timeout: 10)); queue.tap()
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", festival)).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10)); row.tap()
+        let notes = input("Reviewer notes")
+        scrollTo(notes); notes.tap(); notes.typeText("Fixture review decision"); app.buttons["Done"].tap()
+        tapVisible(title)
+        XCTAssertTrue(app.alerts["Confirm Review"].exists)
+        app.alerts["Confirm Review"].buttons["Cancel"].tap(); waitValue("ui.action-count", "0")
+        tapVisible(title); app.alerts["Confirm Review"].buttons[title].tap()
+        waitValue("ui.action-count", "1")
+        scrollTo(app.staticTexts["Fixture reviewer feedback"], requiresFullVisibility: false)
+        XCTAssertTrue(app.staticTexts["Fixture reviewer feedback"].exists)
+        XCTAssertFalse(app.buttons["Reject"].exists)
+        app.navigationBars["Review Submission"].buttons.firstMatch.tap()
+        app.navigationBars["Review Submissions"].buttons.firstMatch.tap()
+        XCTAssertTrue(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS '0 pending submissions'"), object: app.buttons["settings.review-submissions"])], timeout: 5) == .completed, "Pending count should refresh after review")
+    }
+    func testApproveConfirmationAndQueueCountRefresh() { reviewDecision("Approve & Publish", scenario: "review-approve") }
+    func testRejectConfirmationAndQueueCountRefresh() { reviewDecision("Reject", scenario: "review-reject") }
+    func testBulkSelectionPartialFailureAndQueueRefresh() {
+        launch("review-bulk")
+        XCTAssertTrue(app.buttons["settings.review-submissions"].waitForExistence(timeout: 10)); app.buttons["settings.review-submissions"].tap()
+        XCTAssertTrue(app.buttons["Select"].waitForExistence(timeout: 10))
+        XCTAssertTrue(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: app.buttons["Select"])], timeout: 10) == .completed)
+        app.buttons["Select"].tap(); app.buttons["Select All Matching"].tap()
+        app.buttons["Review & Approve (2)"].tap()
+        let publish = app.buttons["Approve & Publish 2"]
+        XCTAssertTrue(publish.waitForExistence(timeout: 10))
+        XCTAssertTrue(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: publish)], timeout: 10) == .completed)
+        let notes = input("Reviewer notes")
+        scrollTo(notes); notes.tap(); notes.typeText("Fixture bulk notes"); app.buttons["bulk.keyboard-done"].tap()
+        tapVisible("Approve & Publish 2")
+        app.alerts["Approve & Publish?"].buttons["Cancel"].tap(); waitValue("ui.action-count", "0")
+        tapVisible("Approve & Publish 2"); app.alerts["Approve & Publish?"].buttons["Publish 2 Proposals"].tap()
+        XCTAssertTrue(app.navigationBars["Approval Results"].waitForExistence(timeout: 10))
+        waitValue("ui.action-count", "1")
+        scrollTo(app.staticTexts["Fixture version conflict"], requiresFullVisibility: false)
+        XCTAssertTrue(app.staticTexts["Fixture version conflict"].exists)
+        app.navigationBars["Approval Results"].buttons["Done"].tap()
+        XCTAssertTrue(app.buttons["Select"].waitForExistence(timeout: 5))
+        app.navigationBars["Review Submissions"].buttons.firstMatch.tap()
+        XCTAssertTrue(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS '1 pending submissions'"), object: app.buttons["settings.review-submissions"])], timeout: 5) == .completed)
+    }
+    func testExistingScheduleRetryCancelOpeningAndDiscard() {
+        launch("schedule-existing"); openFestivalEditor(); tapVisible("festival.edit-schedule")
+        XCTAssertTrue(app.staticTexts["Fixture schedule unavailable"].waitForExistence(timeout: 5)); app.buttons["Retry"].tap()
+        XCTAssertTrue(app.buttons["schedule.season-picker"].waitForExistence(timeout: 10)); app.buttons["schedule.season-picker"].tap(); app.buttons["Fixture existing season"].tap()
+        let opening = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'schedule.opening.'")).firstMatch
+        XCTAssertTrue(opening.waitForExistence(timeout: 10)); scrollTo(opening); opening.swipeLeft()
+        app.buttons["Cancel opening"].tap()
+        XCTAssertTrue(app.staticTexts["Cancelled"].exists)
+        XCTAssertFalse(app.buttons["Use Changes"].isEnabled)
+        app.navigationBars["Schedule"].buttons["Cancel"].tap(); app.buttons["Discard Changes"].tap()
+        XCTAssertFalse(app.staticTexts["Changes ready"].exists)
+        waitValue("ui.action-count", "0")
+    }
+    func testIncomingLinksReplacementFailureRetryAndReturn() {
+        launch("links")
+        app.open(URL(string: "renfo://f/901")!)
+        XCTAssertTrue(app.staticTexts[festival].waitForExistence(timeout: 10))
+        app.open(URL(string: "renfo://f/missing-fixture")!)
+        XCTAssertTrue(app.staticTexts["Unable to Load Festival"].waitForExistence(timeout: 10))
+        app.buttons["Try Again"].tap()
+        XCTAssertTrue(app.staticTexts["Festival Unavailable"].waitForExistence(timeout: 5))
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.buttons["Open Fixture Link"].waitForExistence(timeout: 5))
+    }
+    func testFestivalSearchSelectionAndReturn() {
+        launch("festival-search")
+        let search = app.searchFields.firstMatch
+        if !search.exists { app.swipeDown() }
+        XCTAssertTrue(search.waitForExistence(timeout: 5)); search.tap(); search.typeText("NoFixtureMatch")
+        XCTAssertFalse(app.buttons[festival].exists)
+        search.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: "NoFixtureMatch".count) + "Fixture")
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", festival)).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5)); row.tap()
+        XCTAssertTrue(app.staticTexts[festival].waitForExistence(timeout: 5))
+        app.navigationBars.firstMatch.buttons.firstMatch.tap()
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+    }
+    func testPublishedScheduleShowsCancelledOpeningAndUnknownHours() {
+        launch("schedule-display")
+        let disclosure = app.buttons["schedule.disclosure"]
+        XCTAssertTrue(disclosure.waitForExistence(timeout: 10)); disclosure.tap()
+        XCTAssertTrue(app.staticTexts["Cancelled"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Closing time not announced'")).firstMatch.exists)
+        waitValue("ui.schedule-reads", "1")
+    }
+    func testUncertainCreationWithNoMatchKeepsRetryUntilExplicitDiscard() {
+        launch("creation-recovery-empty"); openCreate()
+        tapVisible("Find My Submission")
+        XCTAssertTrue(app.navigationBars["Find My Submission"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["No matching pending proposal was found. Check My Submissions before starting over."].waitForExistence(timeout: 10))
+        app.navigationBars["Find My Submission"].buttons["Done"].tap()
+        XCTAssertFalse(app.buttons["Submit"].isEnabled)
+        tapVisible("Start Over…")
+        XCTAssertTrue(app.buttons["Discard Local Retry"].waitForExistence(timeout: 5))
+        app.otherElements["PopoverDismissRegion"].tap()
+        XCTAssertTrue(app.buttons["Find My Submission"].exists)
+        tapVisible("Start Over…"); app.buttons["Discard Local Retry"].tap()
+        XCTAssertTrue(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: app.buttons["Find My Submission"])], timeout: 5) == .completed)
+        app.navigationBars["Add New Festival"].buttons["Cancel"].tap()
+        waitValue("ui.journal-state", "0")
+        waitValue("ui.action-count", "1")
+    }
+    func testEmptyScheduleFinishesLoadingWithoutAnEmptyCard() {
+        launch("schedule-empty")
+        waitValue("ui.schedule-reads", "1")
+        XCTAssertTrue(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: app.activityIndicators["Loading schedule…"])], timeout: 5) == .completed)
+        for cell in app.cells.allElementsBoundByIndex { XCTAssertLessThanOrEqual(cell.frame.height, 1) }
+    }
 }

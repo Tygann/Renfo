@@ -13,7 +13,10 @@ final class CheckInLocationProvider: NSObject, @preconcurrency CLLocationManager
     }
 
     func currentLocation() async throws -> CLLocation {
-        try await withTaskCancellationHandler {
+        #if DEBUG && targetEnvironment(simulator)
+        if UITestFixtures.enabled { return try UITestFixtures.location() }
+        #endif
+        return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
                 guard self.continuation == nil else {
                     continuation.resume(throwing: LocationFailure("A location request is already running.")); return

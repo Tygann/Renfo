@@ -7,6 +7,9 @@ final class DataManager: ObservableObject {
     @Published var isLoading = true
     @Published var loadErrorMessage: String?
 
+    #if DEBUG && targetEnvironment(simulator)
+    private var fixtureRefreshes = 0
+    #endif
     private let festivalStore: FestivalStore
     private let festivalRepository: FestivalRepository
     private let prefetchImages: ([Festival]) async -> Void
@@ -48,6 +51,14 @@ final class DataManager: ObservableObject {
     }
 
     private func refresh(forceRefresh: Bool) async {
+        #if DEBUG && targetEnvironment(simulator)
+        if UITestFixtures.enabled {
+            fixtureRefreshes += 1
+            isLoading = false
+            loadErrorMessage = UITestFixtures.scenario == "links" && fixtureRefreshes == 1 ? "Fixture festival feed unavailable" : nil
+            return
+        }
+        #endif
         isLoading = true
         do {
             let feed = try await festivalRepository.loadFestivalFeed(forceRefresh: forceRefresh)

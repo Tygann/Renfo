@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		2FE602012F60000100A10001 /* FestivalScheduleStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE603012F60000100A10001 /* FestivalScheduleStore.swift */; };
 		2FE601012F60000100A10001 /* KeyboardDismissBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE600012F60000100A10001 /* KeyboardDismissBar.swift */; };
 		2FE501012F60000100A10001 /* UITestFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE500012F60000100A10001 /* UITestFixtures.swift */; };
 		2FE501022F60000100A10001 /* RenfoUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE500022F60000100A10001 /* RenfoUITests.swift */; };
@@ -162,6 +163,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		2FE603012F60000100A10001 /* FestivalScheduleStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalScheduleStore.swift; sourceTree = "<group>"; };
 		2FE600012F60000100A10001 /* KeyboardDismissBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardDismissBar.swift; sourceTree = "<group>"; };
 		2FE500012F60000100A10001 /* UITestFixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UITestFixtures.swift; sourceTree = "<group>"; };
 		2FE500022F60000100A10001 /* RenfoUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RenfoUITests.swift; sourceTree = "<group>"; };
@@ -394,6 +396,7 @@
 				2FE400202F60000100A10001 /* PendingReviewCountStore.swift */,
 				2FE400182F60000100A10001 /* FestivalLink.swift */,
 				2FE400162F60000100A10001 /* ReviewQueue.swift */,
+				2FE603012F60000100A10001 /* FestivalScheduleStore.swift */,
 				2FE400152F60000100A10001 /* FestivalContributionStore.swift */,
 				2FE4000E2F60000100A10001 /* MySubmissionsStore.swift */,
 				2FE4000C2F60000100A10001 /* FestivalSubmission.swift */,
@@ -730,6 +733,7 @@
 				2FE401182F60000100A10001 /* FestivalLink.swift in Sources */,
 				2FE401192F60000100A10001 /* FestivalLinkView.swift in Sources */,
 				2FE401162F60000100A10001 /* ReviewQueue.swift in Sources */,
+				2FE602012F60000100A10001 /* FestivalScheduleStore.swift in Sources */,
 				2FE401152F60000100A10001 /* FestivalContributionStore.swift in Sources */,
 				2FE401142F60000100A10001 /* FestivalCreateView.swift in Sources */,
 				2FE401132F60000100A10001 /* FestivalContributionControls.swift in Sources */,
