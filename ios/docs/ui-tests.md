@@ -37,6 +37,7 @@ not change simulator settings or saved app preferences.
 - A failed profile read retaining the signed-in session; Retry restoring the
   profile and enabling Edit.
 - Account Next, keyboard dismissal, and Cancel preserving the saved profile.
+  Dismissal controls appear only while focused and have a 44-point touch height.
 - Delayed submission loading, history-to-detail navigation, and hidden review
   access for a member.
 - Editor queue access, published/proposed comparison, and reviewer-notes keyboard
@@ -62,6 +63,21 @@ fake auth data or root view. Relaunching the normal app retained the personal
 session, and the festival list/map, avatar, detail artwork, weather, and location
 map rendered successfully.
 
-Five UI tests emitted the runtime warning `Invalid frame dimension (negative or
-non-finite)` during navigation. Their assertions passed; the warning's source is
-unresolved and is not suppressed. Physical-device testing remains deferred.
+The initial run emitted `Invalid frame dimension (negative or non-finite)` in
+five tests. Follow-up checks isolated it to the account and individual-review
+`.keyboard` toolbar path on iOS 26.5: delaying toolbar creation until focus moved
+the warning from navigation to keyboard opening. Those screens now use a native
+SwiftUI `safeAreaBar` shown while an input is focused, retaining trailing Done
+controls with 44-point touch targets and no submission behavior. No warnings are
+suppressed. The test scroll helper brings controls fully into view before tapping
+so tall accessibility-size cards cannot be tapped beneath the fixture marker.
+
+The suite retains light-mode account and dark-mode reviewer keyboard screenshots
+for visual inspection. Physical-device testing remains deferred.
+
+After the fix, all six UI tests passed with zero runtime warnings or unexpected
+fixture requests. The normally signed simulator build passed, and the keyboard
+screenshots confirmed the trailing controls in light and dark mode. The normal
+app retained its personal session and avatar after the fixture runs.
+
+Layout reference: Apple's [safeAreaBar](https://developer.apple.com/documentation/swiftui/view/safeareabar(edge:alignment:spacing:content:)).

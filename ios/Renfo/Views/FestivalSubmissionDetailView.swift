@@ -68,13 +68,20 @@ struct FestivalSubmissionDetailView: View {
             }
             if store.reviewer && allowsReview && current.status == "pending" { reviewActions }
         }
-        .toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                Spacer()
-                Button("Done") { notesFocused = false }
+        .scrollDismissesKeyboard(.interactively)
+        .safeAreaBar(edge: .bottom, spacing: 0) {
+            if notesFocused {
+                HStack {
+                    Spacer()
+                    Button { notesFocused = false } label: {
+                        Text("Done").frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.borderless)
+                }
+                .padding(.horizontal)
             }
         }
-        .scrollDismissesKeyboard(.interactively)
         .task(id: comparisonAttempt) {
             guard store.reviewer else { return }
             comparison = nil; comparisonError = nil

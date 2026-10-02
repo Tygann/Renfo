@@ -65,6 +65,19 @@ struct AccountView: View {
             }
         }
         .scrollDismissesKeyboard(.interactively)
+        .safeAreaBar(edge: .bottom, spacing: 0) {
+            if signInFocus != nil || editFocus != nil {
+                HStack {
+                    Spacer()
+                    Button { signInFocus = nil; editFocus = nil } label: {
+                        Text("Done").frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.borderless)
+                }
+                .padding(.horizontal)
+            }
+        }
         .overlay {
             if let bannerMessage {
                 AlertOverlay(message: bannerMessage)
@@ -85,10 +98,6 @@ struct AccountView: View {
         .navigationTitle(isEditing ? "Edit Account" : "Account")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                Spacer()
-                Button("Done") { signInFocus = nil; editFocus = nil }
-            }
             if sessionStore.isSignedIn {
                 ToolbarItem(placement: .primaryAction) {
                     Button(isEditing ? "Cancel" : "Edit") {

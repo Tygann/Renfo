@@ -43,7 +43,13 @@ final class RenfoUITests: XCTestCase {
     }
     private func scrollTo(_ element: XCUIElement) {
         for _ in 0..<8 {
-            if element.exists && element.isHittable { return }
+            if element.exists && element.isHittable {
+                let top = app.navigationBars.firstMatch.frame.maxY
+                let bottom = app.staticTexts["ui.fixture-transport"].frame.minY
+                // A partly visible card can be hittable while its tap center is
+                // covered by the fixture marker. Bring the whole control into view.
+                if element.frame.minY >= top && element.frame.maxY <= bottom { return }
+            }
             app.swipeUp()
         }
         XCTAssertTrue(element.exists && element.isHittable, "Could not reach \(element.identifier)")
@@ -97,11 +103,18 @@ final class RenfoUITests: XCTestCase {
         openAccount()
         app.buttons["Edit"].tap()
         let username = app.textFields["Username"]
+        XCTAssertFalse(app.buttons["Done"].exists)
         username.tap()
         app.typeText("\nkeyboard-probe")
         XCTAssertTrue((app.textFields["Email"].value as? String)?.contains("keyboard-probe") == true)
+        XCTAssertGreaterThanOrEqual(app.buttons["Done"].frame.height, 44)
+        let accountKeyboard = XCTAttachment(screenshot: app.screenshot())
+        accountKeyboard.name = "Account keyboard dismissal bar"
+        accountKeyboard.lifetime = .keepAlways
+        add(accountKeyboard)
         app.buttons["Done"].tap()
         XCTAssertFalse(app.keyboards.firstMatch.exists)
+        XCTAssertFalse(app.buttons["Done"].exists)
         app.buttons["Cancel"].tap()
         XCTAssertTrue(app.staticTexts["fixture@example.invalid"].exists)
         XCTAssertFalse(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'keyboard-probe'")).firstMatch.exists)
@@ -139,10 +152,17 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Proposed"].exists)
         let notes = app.textViews["Reviewer notes"].exists ? app.textViews["Reviewer notes"] : app.textFields["Reviewer notes"]
         scrollTo(notes)
+        XCTAssertFalse(app.buttons["Done"].exists)
         notes.tap()
         app.typeText("Fixture reviewer draft")
+        XCTAssertGreaterThanOrEqual(app.buttons["Done"].frame.height, 44)
+        let reviewerKeyboard = XCTAttachment(screenshot: app.screenshot())
+        reviewerKeyboard.name = "Reviewer keyboard dismissal bar"
+        reviewerKeyboard.lifetime = .keepAlways
+        add(reviewerKeyboard)
         app.buttons["Done"].tap()
         XCTAssertFalse(app.keyboards.firstMatch.exists)
+        XCTAssertFalse(app.buttons["Done"].exists)
         XCTAssertTrue(app.buttons["Approve & Publish"].exists)
         // Never tap review actions. Unexpected POSTs fail the transport assertion.
     }
@@ -160,7 +180,7 @@ final class RenfoUITests: XCTestCase {
         scrollTo(badge)
         XCTAssertGreaterThan(badge.frame.width, app.frame.width * 0.7, "Badge names should have a single full-width column")
         badge.tap()
-        XCTAssertTrue(app.navigationBars["Festival Badge"].exists)
+        XCTAssertTrue(app.navigationBars["Festival Badge"].waitForExistence(timeout: 5))
         let year = app.buttons["View 2025 check-in date"]
         scrollTo(year)
         XCTAssertGreaterThanOrEqual(year.frame.height, 44)
