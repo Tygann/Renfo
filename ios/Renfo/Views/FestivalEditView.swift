@@ -417,13 +417,8 @@ struct FestivalEditTextFieldRow: View {
     let keyboardType: UIKeyboardType
 
     var body: some View {
-        HStack {
-            Text(title)
-                .foregroundStyle(.secondary)
-            Spacer()
+        LabeledInputRow(title) {
             TextField(prompt, text: $text)
-                .accessibilityLabel(title)
-                .multilineTextAlignment(.trailing)
                 .keyboardType(keyboardType)
                 .textInputAutocapitalization(keyboardType == .emailAddress || keyboardType == .URL ? .never : .sentences)
                 .autocorrectionDisabled(keyboardType == .emailAddress || keyboardType == .URL)

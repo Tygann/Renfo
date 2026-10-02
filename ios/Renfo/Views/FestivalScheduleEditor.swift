@@ -44,9 +44,14 @@ struct FestivalScheduleEditor: View {
                     }
                 }
             }
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Schedule")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Done") { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
+                }
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") {
                         if draft != nil && draft != proposal { discard = true } else { dismiss() }
@@ -198,10 +203,8 @@ private struct ScheduleTextRow: View {
     @Binding var text: String
     init(_ title: String, text: Binding<String>) { self.title = title; _text = text }
     var body: some View {
-        HStack {
-            Text(title).foregroundStyle(.secondary)
-            Spacer()
-            TextField(title, text: $text).multilineTextAlignment(.trailing)
+        LabeledInputRow(title) {
+            TextField(title, text: $text)
         }
     }
 }

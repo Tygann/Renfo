@@ -22,7 +22,10 @@ struct AccountView: View {
     @State private var loadingPhoto = false
     @State private var bannerMessage: String?
     @FocusState private var signInFocus: SignInField?
+    @FocusState private var editFocus: EditField?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
+    private enum EditField: Hashable { case username, email, password, confirmation }
     private enum SignInField: Hashable { case email, password }
     private var canSignIn: Bool {
         !busy && !signInEmail.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !signInPassword.isEmpty
@@ -61,6 +64,7 @@ struct AccountView: View {
                 }
             }
         }
+        .scrollDismissesKeyboard(.interactively)
         .overlay {
             if let bannerMessage {
                 AlertOverlay(message: bannerMessage)
@@ -81,17 +85,23 @@ struct AccountView: View {
         .navigationTitle(isEditing ? "Edit Account" : "Account")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Done") { signInFocus = nil; editFocus = nil }
+            }
             if sessionStore.isSignedIn {
-                Button(isEditing ? "Cancel" : "Edit") {
-                    if isEditing { endEditing() }
-                    else {
-                        newUsername = sessionStore.userName ?? ""
-                        newEmail = sessionStore.userEmail ?? ""
-                        clearPasswords()
-                        isEditing = true
+                ToolbarItem(placement: .primaryAction) {
+                    Button(isEditing ? "Cancel" : "Edit") {
+                        if isEditing { endEditing() }
+                        else {
+                            newUsername = sessionStore.userName ?? ""
+                            newEmail = sessionStore.userEmail ?? ""
+                            clearPasswords()
+                            isEditing = true
+                        }
                     }
+                    .disabled(busy || !sessionStore.profileReady)
                 }
-                .disabled(busy || !sessionStore.profileReady)
             }
         }
         .alert("Account Error", isPresented: Binding(
@@ -142,7 +152,7 @@ struct AccountView: View {
                         if isEditing {
                             PhotosPicker(selection: $selectedPhoto, matching: .images) {
                                 Image(systemName: "camera.fill")
-                                    .font(.body.weight(.semibold))
+                                    .font(.system(size: 18, weight: .semibold))
                                     .foregroundStyle(.primary)
                                     .frame(width: 44, height: 44)
                                     .background(.regularMaterial, in: Circle())
@@ -165,7 +175,9 @@ struct AccountView: View {
                         .disabled(busy)
                     }
                 } else {
-                    HStack {
+                    let layout = typeSize.isAccessibilitySize
+                        ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout())
+                    layout {
                         Text(sessionStore.isSignedIn ? sessionStore.userName ?? "User" : "Guest")
                             .font(.title.bold()).fontDesign(.rounded)
                         if let role = sessionStore.userRole, ["editor", "admin"].contains(role) {
@@ -174,7 +186,7 @@ struct AccountView: View {
                                 .background(.quaternary, in: Capsule())
                         }
                     }
-                    if let email = sessionStore.userEmail { Text(email).foregroundStyle(.secondary) }
+                    if let email = sessionStore.userEmail { Text(email).foregroundStyle(.secondary).multilineTextAlignment(.center) }
                 }
                 if busy { ProgressView() }
             }
@@ -207,21 +219,30 @@ struct AccountView: View {
     private var editSection: some View {
         Group {
             Section("Account") {
-                accountFieldRow("Username") {
+                LabeledInputRow("Username") {
                     TextField("Username", text: $newUsername)
-                        .textContentType(.username).autocorrectionDisabled()
+                        .textContentType(.username).textInputAutocapitalization(.never).autocorrectionDisabled()
+                        .focused($editFocus, equals: .username).submitLabel(.next)
+                        .onSubmit { editFocus = .email }
                 }
-                accountFieldRow("Email") {
-                    TextField("Email address", text: $newEmail).textContentType(.emailAddress)
+                LabeledInputRow("Email") {
+                    TextField("Email address", text: $newEmail, axis: typeSize.isAccessibilitySize ? .vertical : .horizontal)
+                        .lineLimit(1...3).textContentType(.emailAddress)
                         .keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
+                        .focused($editFocus, equals: .email).submitLabel(.next)
+                        .onSubmit { editFocus = .password }
                 }
             }
             Section {
-                accountFieldRow("New Password") {
+                LabeledInputRow("New Password") {
                     SecureField("Optional", text: $newPassword).textContentType(.newPassword)
+                        .focused($editFocus, equals: .password).submitLabel(.next)
+                        .onSubmit { editFocus = .confirmation }
                 }
-                accountFieldRow("Confirm Password") {
+                LabeledInputRow("Confirm Password") {
                     SecureField("Re-enter password", text: $confirmPassword).textContentType(.newPassword)
+                        .focused($editFocus, equals: .confirmation).submitLabel(.done)
+                        .onSubmit { editFocus = nil }
                 }
             } header: { Text("Password") }
               footer: { Text("Leave blank to keep your current password. A password also lets you sign in on the web.") }
@@ -234,16 +255,6 @@ struct AccountView: View {
         .disabled(busy)
     }
 
-    private func accountFieldRow<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
-        HStack {
-            Text(title).foregroundStyle(.secondary)
-            Spacer()
-            content()
-                .multilineTextAlignment(.trailing)
-                .accessibilityLabel(title)
-        }
-    }
-
     private var authenticationSection: some View {
         Group {
             if sessionStore.isSignedIn {
@@ -253,21 +264,20 @@ struct AccountView: View {
                 }
             } else {
                 Section("Sign In") {
-                    accountFieldRow("Email") {
-                        TextField("Email address", text: $signInEmail)
+                    LabeledInputRow("Email") {
+                        TextField("Email address", text: $signInEmail, axis: typeSize.isAccessibilitySize ? .vertical : .horizontal)
+                            .lineLimit(1...3)
                             .textContentType(.username)
                             .keyboardType(.emailAddress)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
-                            .multilineTextAlignment(.trailing)
                             .focused($signInFocus, equals: .email)
                             .submitLabel(.next)
                             .onSubmit { signInFocus = .password }
                     }
-                    accountFieldRow("Password") {
+                    LabeledInputRow("Password") {
                         SecureField("Required", text: $signInPassword)
                             .textContentType(.password)
-                            .multilineTextAlignment(.trailing)
                             .focused($signInFocus, equals: .password)
                             .submitLabel(.go)
                             .onSubmit {
@@ -294,6 +304,7 @@ struct AccountView: View {
     }
 
     private func saveAccount() async {
+        editFocus = nil
         guard newPassword == confirmPassword else {
             sessionStore.accountErrorMessage = "Passwords do not match."
             return
@@ -342,7 +353,7 @@ struct AccountView: View {
     }
 
     private func clearPasswords() { newPassword = ""; confirmPassword = ""; signInPassword = "" }
-    private func endEditing() { isEditing = false; newUsername = ""; newEmail = ""; clearPasswords() }
+    private func endEditing() { editFocus = nil; isEditing = false; newUsername = ""; newEmail = ""; clearPasswords() }
 }
 
 #Preview {

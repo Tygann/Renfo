@@ -3,6 +3,7 @@ import SwiftUI
 struct MySubmissionsView: View {
     @EnvironmentObject private var sessionStore: SessionStore
     @EnvironmentObject private var dataManager: DataManager
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var store: MySubmissionsStore
     let reviewer: Bool
@@ -76,10 +77,12 @@ struct MySubmissionsView: View {
                     } label: {
                         VStack(alignment: .leading, spacing: 6) {
                             Text(name(submission)).font(.headline)
-                            HStack {
+                            let layout = typeSize.isAccessibilitySize
+                                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout())
+                            layout {
                                 Text(submission.kind.title).foregroundStyle(.secondary)
-                                Spacer()
                                 SubmissionStatusLabel(status: submission.status)
+                                    .frame(maxWidth: .infinity, alignment: typeSize.isAccessibilitySize ? .leading : .trailing)
                             }.font(.subheadline)
                             if reviewer, let submitter = submission.submitter { Text("By \(submitter)").font(.caption).foregroundStyle(.secondary) }
                             if let date = submission.createdDate {
@@ -159,6 +162,22 @@ struct MySubmissionsView: View {
         if let name = submission.festivalName { return name }
         if let festival = dataManager.festivals.first(where: { $0.id == submission.festivalID }) { return festival.name }
         return submission.festivalID.map { "Festival \($0)" } ?? "Proposed Festival"
+    }
+}
+
+struct SubmissionStatusRow: View {
+    let title: String
+    let status: String
+    @Environment(\.dynamicTypeSize) private var typeSize
+    var body: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout())
+        layout {
+            Text(title).foregroundStyle(.secondary)
+            SubmissionStatusLabel(status: status)
+                .frame(maxWidth: .infinity, alignment: typeSize.isAccessibilitySize ? .leading : .trailing)
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 

@@ -12,6 +12,7 @@ struct FestivalSubmissionDetailView: View {
     @State private var comparisonError: String?
     @State private var comparisonAttempt = 0
     @State private var reviewNotes = ""
+    @FocusState private var notesFocused: Bool
     @State private var decision: MySubmissionsService.Decision?
     @State private var reviewError: String?
     @State private var notice: String?
@@ -26,7 +27,7 @@ struct FestivalSubmissionDetailView: View {
             Section {
                 Text(festivalName).font(.headline)
                 LabeledContent { Text(current.kind.title) } label: { Text("Type").foregroundStyle(.secondary) }
-                HStack { Text("Status").foregroundStyle(.secondary); Spacer(); SubmissionStatusLabel(status: current.status) }
+                SubmissionStatusRow(title: "Status", status: current.status)
                     .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
                 if let date = current.createdDate { LabeledContent { Text(date.formatted(date: .abbreviated, time: .shortened)) } label: { Text("Submitted").foregroundStyle(.secondary) } }
                 if let date = FestivalSubmission.date(current.reviewedAt) { LabeledContent { Text(date.formatted(date: .abbreviated, time: .shortened)) } label: { Text("Reviewed").foregroundStyle(.secondary) } }
@@ -66,6 +67,12 @@ struct FestivalSubmissionDetailView: View {
                 Section("Reviewer Notes") { Text(notes).textSelection(.enabled) }
             }
             if store.reviewer && allowsReview && current.status == "pending" { reviewActions }
+        }
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Done") { notesFocused = false }
+            }
         }
         .scrollDismissesKeyboard(.interactively)
         .task(id: comparisonAttempt) {
@@ -152,8 +159,9 @@ struct FestivalSubmissionDetailView: View {
     private var reviewActions: some View {
         Section {
             TextField("Reviewer notes (optional)", text: $reviewNotes, axis: .vertical)
-                .lineLimit(3...6).disabled(store.isReviewing).accessibilityLabel("Reviewer notes")
+                .lineLimit(3...6).focused($notesFocused).disabled(store.isReviewing).accessibilityLabel("Reviewer notes")
             Text("\(reviewNotes.utf16.count)/2000").font(.caption).foregroundStyle(.secondary)
+                .accessibilityLabel("\(reviewNotes.utf16.count) of 2,000 characters")
             if let reviewError { Text(reviewError).foregroundStyle(.secondary) }
             if store.isReviewing { ProgressView("Submitting review…") }
             Button("Approve & Publish") { decision = .approve }
@@ -170,6 +178,7 @@ struct FestivalSubmissionDetailView: View {
     }
     private func performReview(_ choice: MySubmissionsService.Decision) async {
         guard canReview, reviewNotes.utf16.count <= 2000, choice != .approve || comparison?.approvalReady == true else { return }
+        notesFocused = false
         reviewError = nil
         do {
             try await store.review(current, decision: choice, notes: reviewNotes.trimmingCharacters(in: .whitespacesAndNewlines), userID: userID)

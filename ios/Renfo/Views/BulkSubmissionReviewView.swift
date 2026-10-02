@@ -8,6 +8,7 @@ struct BulkSubmissionReviewView: View {
     @EnvironmentObject private var sessionStore: SessionStore
     @Environment(\.dismiss) private var dismiss
     @State private var notes = ""
+    @FocusState private var notesFocused: Bool
     @State private var preparationError: String?
     @State private var showConfirmation = false
     @State private var submitted = false
@@ -36,7 +37,7 @@ struct BulkSubmissionReviewView: View {
                                 .foregroundStyle(outcome.state == .approved ? Color.green : Color.orange)
                             if let message = outcome.message { Text(message).foregroundStyle(.secondary).textSelection(.enabled) }
                             if let current = store.items.first(where: { $0.id == outcome.id }) {
-                                HStack { Text("Current Status").foregroundStyle(.secondary); Spacer(); SubmissionStatusLabel(status: current.status) }
+                                SubmissionStatusRow(title: "Current Status", status: current.status)
                                     .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
                             }
                         }
@@ -58,6 +59,7 @@ struct BulkSubmissionReviewView: View {
                     } header: { Text("\(selectedIDs.count) Selected") }
                     Section {
                         TextField("Optional notes for all selected proposals", text: $notes, axis: .vertical).lineLimit(3...6)
+                            .focused($notesFocused).accessibilityLabel("Reviewer notes")
                     } header: { Text("Reviewer Notes") } footer: {
                         if notes.utf16.count > 2000 { Text("Keep notes to 2,000 characters or fewer.").foregroundStyle(.red) }
                     }
@@ -80,7 +82,13 @@ struct BulkSubmissionReviewView: View {
             .navigationTitle(submitted ? "Approval Results" : "Review Selected")
             .navigationBarTitleDisplayMode(.inline)
             .scrollDismissesKeyboard(.interactively)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(submitted ? "Done" : "Cancel") { dismiss() }.disabled(store.isReviewing) } }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button(submitted ? "Done" : "Cancel") { dismiss() }.disabled(store.isReviewing) }
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Done") { notesFocused = false }
+                }
+            }
             .task { await prepare() }
             .onChange(of: sessionStore.userID) { _, id in if id != userID { dismiss() } }
             .onChange(of: sessionStore.userRole) { _, _ in if !canReview { store.clear(); dismiss() } }
@@ -99,6 +107,7 @@ struct BulkSubmissionReviewView: View {
     }
     private func approve() async {
         guard canReview, !submitted, store.bulkReady(selectedIDs) else { return }
+        notesFocused = false
         submitted = true
         do {
             try await store.approveBulk(selectedIDs, notes: notes.trimmingCharacters(in: .whitespacesAndNewlines), userID: userID)

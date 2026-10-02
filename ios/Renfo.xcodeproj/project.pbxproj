@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		2FE401212F60000100A10001 /* LabeledInputRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE400212F60000100A10001 /* LabeledInputRow.swift */; };
 		2F0DA9652BE12EC800979111 /* RenfoApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F0DA9642BE12EC800979111 /* RenfoApp.swift */; };
 		2F0DA9672BE12EC800979111 /* ContentViewTabs.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F0DA9662BE12EC800979111 /* ContentViewTabs.swift */; };
 		2F0DA96B2BE12EC900979111 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 2F0DA96A2BE12EC900979111 /* Assets.xcassets */; };
@@ -157,6 +158,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		2FE400212F60000100A10001 /* LabeledInputRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LabeledInputRow.swift; sourceTree = "<group>"; };
 		2F0BCCBA2C9A0EE10050FADC /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		2F0DA9612BE12EC800979111 /* Renfo.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Renfo.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		2F0DA9642BE12EC800979111 /* RenfoApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RenfoApp.swift; sourceTree = "<group>"; };
@@ -436,6 +438,7 @@
 				2F9F924E2C9B45990038EF34 /* FestivalEditView.swift */,
 				2FE400142F60000100A10001 /* FestivalCreateView.swift */,
 				2FE400132F60000100A10001 /* FestivalContributionControls.swift */,
+				2FE400212F60000100A10001 /* LabeledInputRow.swift */,
 				2F26603D2D7627A300E8F56A /* TradingCardView.swift */,
 				2FB642B62BFBBCD4002E8292 /* MerchantView.swift */,
 				2FD3C10F2D3A130000BF5F51 /* MerchantDetailView.swift */,
@@ -697,6 +700,7 @@
 				2FE401152F60000100A10001 /* FestivalContributionStore.swift in Sources */,
 				2FE401142F60000100A10001 /* FestivalCreateView.swift in Sources */,
 				2FE401132F60000100A10001 /* FestivalContributionControls.swift in Sources */,
+				2FE401212F60000100A10001 /* LabeledInputRow.swift in Sources */,
 				2FE401122F60000100A10001 /* FestivalContributionService.swift in Sources */,
 				2FE4010E2F60000100A10001 /* MySubmissionsStore.swift in Sources */,
 				2FE4010D2F60000100A10001 /* MySubmissionsService.swift in Sources */,

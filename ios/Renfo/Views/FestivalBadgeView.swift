@@ -23,7 +23,10 @@ struct EarnedFestivalBadgeGallery: View {
     @EnvironmentObject private var badgeStore: FestivalBadgeStore
     @Environment(\.scenePhase) private var scenePhase
     let onSelect: (EarnedFestivalBadge) -> Void
-    private let columns = [GridItem(.adaptive(minimum: 92, maximum: 120), spacing: 16)]
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private var columns: [GridItem] {
+        typeSize.isAccessibilitySize ? [GridItem(.flexible())] : [GridItem(.adaptive(minimum: 92, maximum: 120), spacing: 16)]
+    }
     var body: some View {
         VStack(spacing: 16) {
             if !sessionStore.isSignedIn {
@@ -47,11 +50,12 @@ struct EarnedFestivalBadgeGallery: View {
                         Button { onSelect(badge) } label: {
                             VStack(spacing: 8) {
                                 EarnedFestivalBadgeImage(festival: festival, badgeKey: badge.festival.badgeKey, width: 276)
-                                    .frame(width: 84, height: 84)
-                                Text(festival.name).font(.caption).lineLimit(2)
+                                    .frame(width: 84, height: 84).accessibilityHidden(true)
+                                Text(festival.name).font(.caption).lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+                                    .fixedSize(horizontal: false, vertical: true)
                                 Text(badge.years.map(String.init).joined(separator: ", "))
                                     .font(.caption2).foregroundStyle(.secondary)
-                            }
+                            }.frame(maxWidth: .infinity).multilineTextAlignment(.center)
                         }.buttonStyle(.plain).accessibilityLabel("\(festival.name), attended \(badge.years.map(String.init).joined(separator: ", "))")
                     }
                 }

@@ -4,13 +4,16 @@ struct FestivalBadgeDetailView: View {
     let festival: Festival
     let badge: EarnedFestivalBadge
     @State private var selectedYear: Int?
-    private let columns = [GridItem(.adaptive(minimum: 110), spacing: 12)]
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private var columns: [GridItem] {
+        typeSize.isAccessibilitySize ? [GridItem(.flexible())] : [GridItem(.adaptive(minimum: 110), spacing: 12)]
+    }
 
     var body: some View {
         ScrollView {
             VStack(spacing: 24) {
                 EarnedFestivalBadgeImage(festival: festival, badgeKey: badge.festival.badgeKey)
-                    .frame(width: 280, height: 280).tilt3D()
+                    .frame(maxWidth: 280).tilt3D().accessibilityHidden(true)
                 Text(festival.name).font(.title3.weight(.semibold)).fontDesign(.rounded).multilineTextAlignment(.center)
                 Text("\(badge.years.count) \(badge.years.count == 1 ? "year" : "years") attended")
                     .foregroundStyle(.secondary)
@@ -18,7 +21,7 @@ struct FestivalBadgeDetailView: View {
                     ForEach(badge.years, id: \.self) { year in
                         Button { selectedYear = year } label: {
                             LaurelChip(label: String(year))
-                                .padding(.vertical, 4)
+                                .padding(.vertical, 4).frame(minHeight: 44)
                                 .background((selectedYear ?? badge.years.first) == year ? Color.primary.opacity(0.08) : .clear, in: Capsule())
                         }
                             .buttonStyle(.plain)
