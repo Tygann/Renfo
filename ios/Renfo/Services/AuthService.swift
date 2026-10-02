@@ -3,7 +3,12 @@ import Foundation
 import Supabase
 
 final class AuthService {
-    static let shared = AuthService()
+    static let shared: AuthService = {
+        #if DEBUG && targetEnvironment(simulator)
+        if UITestFixtures.enabled { return AuthService(client: UITestFixtures.authClient()) }
+        #endif
+        return AuthService()
+    }()
 
     let client: SupabaseClient
     private var authStateTask: Task<Void, Never>?

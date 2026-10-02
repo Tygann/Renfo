@@ -6,7 +6,12 @@ struct APIResponse {
 }
 
 actor APIClient {
-    static let shared = APIClient()
+    static let shared: APIClient = {
+        #if DEBUG && targetEnvironment(simulator)
+        if UITestFixtures.enabled { return APIClient(session: UITestFixtures.session) }
+        #endif
+        return APIClient()
+    }()
 
     private let session: URLSession
     private var authTokenProvider: (@Sendable () async -> String?)?

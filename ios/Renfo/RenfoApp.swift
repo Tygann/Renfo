@@ -25,7 +25,7 @@ struct RenfoApp: App {
     var body: some Scene {
         WindowGroup {
 //            ContentViewTabs()
-            ContentView()
+            appContent
 //            ContentView(
 //                        searchText: .constant(""),
 //                                 selectedFestival: .constant(nil)
@@ -48,4 +48,13 @@ struct RenfoApp: App {
                 }
         }
     }
+    @ViewBuilder private var appContent: some View {
+        #if DEBUG && targetEnvironment(simulator)
+        if UITestFixtures.enabled { UITestRootView() }
+        else { ContentView() }
+        #else
+        ContentView()
+        #endif
+    }
+
 }

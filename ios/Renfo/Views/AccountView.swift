@@ -266,7 +266,7 @@ struct AccountView: View {
                 Section("Sign In") {
                     LabeledInputRow("Email") {
                         TextField("Email address", text: $signInEmail, axis: typeSize.isAccessibilitySize ? .vertical : .horizontal)
-                            .lineLimit(1...3)
+                            .lineLimit(1...3).accessibilityIdentifier("account.sign-in-email")
                             .textContentType(.username)
                             .keyboardType(.emailAddress)
                             .textInputAutocapitalization(.never)
@@ -277,6 +277,7 @@ struct AccountView: View {
                     }
                     LabeledInputRow("Password") {
                         SecureField("Required", text: $signInPassword)
+                            .accessibilityIdentifier("account.sign-in-password")
                             .textContentType(.password)
                             .focused($signInFocus, equals: .password)
                             .submitLabel(.go)
@@ -288,6 +289,7 @@ struct AccountView: View {
                 .disabled(busy)
                 Section {
                     Button("Sign In") { Task { await signIn() } }
+                        .accessibilityIdentifier("account.sign-in")
                         .frame(maxWidth: .infinity)
                         .disabled(!canSignIn)
                 }

@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		2FE501012F60000100A10001 /* UITestFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE500012F60000100A10001 /* UITestFixtures.swift */; };
+		2FE501022F60000100A10001 /* RenfoUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE500022F60000100A10001 /* RenfoUITests.swift */; };
 		2FE401212F60000100A10001 /* LabeledInputRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE400212F60000100A10001 /* LabeledInputRow.swift */; };
 		2F0DA9652BE12EC800979111 /* RenfoApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F0DA9642BE12EC800979111 /* RenfoApp.swift */; };
 		2F0DA9672BE12EC800979111 /* ContentViewTabs.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F0DA9662BE12EC800979111 /* ContentViewTabs.swift */; };
@@ -134,6 +136,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		2FE507012F60000100A10001 = {isa = PBXContainerItemProxy; containerPortal = 2F0DA9592BE12EC800979111; proxyType = 1; remoteGlobalIDString = 2F0DA9602BE12EC800979111; remoteInfo = Renfo; };
 		2F78CBB02D88D1FE00C555E8 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 2F0DA9592BE12EC800979111 /* Project object */;
@@ -158,6 +161,9 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		2FE500012F60000100A10001 /* UITestFixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UITestFixtures.swift; sourceTree = "<group>"; };
+		2FE500022F60000100A10001 /* RenfoUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RenfoUITests.swift; sourceTree = "<group>"; };
+		2FE500032F60000100A10001 /* RenfoUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = RenfoUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		2FE400212F60000100A10001 /* LabeledInputRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LabeledInputRow.swift; sourceTree = "<group>"; };
 		2F0BCCBA2C9A0EE10050FADC /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		2F0DA9612BE12EC800979111 /* Renfo.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Renfo.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -299,6 +305,7 @@
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		2FE504022F60000100A10001 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 		2F0DA95E2BE12EC800979111 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -328,10 +335,17 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		2FE502012F60000100A10001 /* UITestSupport */ = {
+			isa = PBXGroup; children = (2FE500012F60000100A10001 /* UITestFixtures.swift */,); path = UITestSupport; sourceTree = "<group>";
+		};
+		2FE502022F60000100A10001 /* UITests */ = {
+			isa = PBXGroup; children = (2FE500022F60000100A10001 /* RenfoUITests.swift */,); path = UITests; sourceTree = "<group>";
+		};
 		2F0DA9582BE12EC800979111 = {
 			isa = PBXGroup;
 			children = (
 				2F0DA9632BE12EC800979111 /* Renfo */,
+				2FE502022F60000100A10001 /* UITests */,
 				2F78CBA22D88D1FC00C555E8 /* RenfoWidget */,
 				2F78CB9D2D88D1FC00C555E8 /* Frameworks */,
 				2F0DA9622BE12EC800979111 /* Products */,
@@ -342,6 +356,7 @@
 			isa = PBXGroup;
 			children = (
 				2F0DA9612BE12EC800979111 /* Renfo.app */,
+				2FE500032F60000100A10001 /* RenfoUITests.xctest */,
 				2F78CB9C2D88D1FC00C555E8 /* RenfoWidgetExtension.appex */,
 			);
 			name = Products;
@@ -355,6 +370,7 @@
 				2F0DA96A2BE12EC900979111 /* Assets.xcassets */,
 				2FB9F87B2EC5254900EEA226 /* AppIcon.icon */,
 				2F0DA9642BE12EC800979111 /* RenfoApp.swift */,
+				2FE502012F60000100A10001 /* UITestSupport */,
 				2F11ABBC2BFFBB95000451A4 /* Views */,
 				2F0DA9742BE12F0300979111 /* Models */,
 				2FE102012F60000100A10001 /* Networking */,
@@ -567,6 +583,17 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		2FE503012F60000100A10001 /* RenfoUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 2FE506012F60000100A10001;
+			buildPhases = (2FE504012F60000100A10001, 2FE504022F60000100A10001, 2FE504032F60000100A10001,);
+			buildRules = ();
+			dependencies = (2FE507022F60000100A10001,);
+			name = RenfoUITests;
+			productName = RenfoUITests;
+			productReference = 2FE500032F60000100A10001;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 		2F0DA9602BE12EC800979111 /* Renfo */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 2F0DA9712BE12EC900979111 /* Build configuration list for PBXNativeTarget "Renfo" */;
@@ -630,6 +657,7 @@
 				LastSwiftUpdateCheck = 1620;
 				LastUpgradeCheck = 2600;
 				TargetAttributes = {
+					2FE503012F60000100A10001 = { CreatedOnToolsVersion = 26.0; TestTargetID = 2F0DA9602BE12EC800979111; };
 					2F0DA9602BE12EC800979111 = {
 						CreatedOnToolsVersion = 15.3;
 					};
@@ -658,13 +686,14 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				2F0DA9602BE12EC800979111 /* Renfo */,
+				2FE503012F60000100A10001 /* RenfoUITests */,				2F0DA9602BE12EC800979111 /* Renfo */,
 				2F78CB9B2D88D1FC00C555E8 /* RenfoWidgetExtension */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		2FE504032F60000100A10001 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 		2F0DA95F2BE12EC800979111 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -685,6 +714,7 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		2FE504012F60000100A10001 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (2FE501022F60000100A10001 /* RenfoUITests.swift in Sources */,); runOnlyForDeploymentPostprocessing = 0; };
 		2F0DA95D2BE12EC800979111 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -792,6 +822,7 @@
 				2F248AA02E052FD1005D84F8 /* MapView2.swift in Sources */,
 				2F55D3862D1A18850098411F /* FestivalDetailView.swift in Sources */,
 				2F0DA9652BE12EC800979111 /* RenfoApp.swift in Sources */,
+				2FE501012F60000100A10001 /* UITestFixtures.swift in Sources */,
 				2F8F7F672C94A9E500E3F58F /* ThemeManager.swift in Sources */,
 				2FE101052F60000100A10001 /* WeatherForecast.swift in Sources */,
 				2FB9F8752EC5136E00EEA226 /* LogoImage.swift in Sources */,
@@ -810,6 +841,7 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		2FE507022F60000100A10001 = {isa = PBXTargetDependency; target = 2F0DA9602BE12EC800979111; targetProxy = 2FE507012F60000100A10001; };
 		2F78CBB12D88D1FE00C555E8 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = 2F78CB9B2D88D1FC00C555E8 /* RenfoWidgetExtension */;
@@ -818,6 +850,8 @@
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
+		2FE505012F60000100A10001 = {isa = XCBuildConfiguration; buildSettings = {CODE_SIGN_STYLE = Automatic; DEVELOPMENT_TEAM = XKQ424HQ33; GENERATE_INFOPLIST_FILE = YES; IPHONEOS_DEPLOYMENT_TARGET = 26.0; PRODUCT_BUNDLE_IDENTIFIER = com.tyler.RenfoUITests; PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2"; TEST_TARGET_NAME = Renfo; ENABLE_TESTING_SEARCH_PATHS = YES; SUPPORTED_PLATFORMS = iphonesimulator;}; name = Debug; };
+		2FE505022F60000100A10001 = {isa = XCBuildConfiguration; buildSettings = {CODE_SIGN_STYLE = Automatic; DEVELOPMENT_TEAM = XKQ424HQ33; GENERATE_INFOPLIST_FILE = YES; IPHONEOS_DEPLOYMENT_TARGET = 26.0; PRODUCT_BUNDLE_IDENTIFIER = com.tyler.RenfoUITests; PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2"; TEST_TARGET_NAME = Renfo; ENABLE_TESTING_SEARCH_PATHS = YES; SUPPORTED_PLATFORMS = iphonesimulator;}; name = Release; };
 		2F0DA96F2BE12EC900979111 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -1085,6 +1119,7 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		2FE506012F60000100A10001 = {isa = XCConfigurationList; buildConfigurations = (2FE505012F60000100A10001, 2FE505022F60000100A10001,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
 		2F0DA95C2BE12EC800979111 /* Build configuration list for PBXProject "Renfo" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (

@@ -24,7 +24,7 @@ struct SettingsView: View {
             Section {
                 NavigationLink("My Submissions") {
                     MySubmissionsView().id(sessionStore.userID ?? "guest")
-                }
+                }.accessibilityIdentifier("settings.my-submissions")
                 if ["editor", "admin"].contains(sessionStore.userRole ?? "") {
                     NavigationLink {
                         MySubmissionsView(reviewer: true).id("\(sessionStore.userID ?? "guest"):\(sessionStore.userRole ?? "")")
@@ -37,7 +37,7 @@ struct SettingsView: View {
                                     .accessibilityLabel("\(count) pending submissions")
                             }
                         }
-                    }
+                    }.accessibilityIdentifier("settings.review-submissions")
                 }
             }
             appearanceSection
@@ -68,7 +68,7 @@ struct SettingsView: View {
             NavigationLink(destination: AccountView()
                             .environmentObject(sessionStore)) {
                 userProfileView(userName: sessionStore.isSignedIn ? sessionStore.userName ?? "User" : "Guest")
-            }
+            }.accessibilityIdentifier("settings.account")
         }
     }
 

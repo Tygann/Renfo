@@ -20,6 +20,13 @@ final class DataManager: ObservableObject {
         self.festivalRepository = festivalRepository
         self.prefetchImages = prefetchImages
 
+        #if DEBUG && targetEnvironment(simulator)
+        if UITestFixtures.enabled {
+            festivals = [UITestFixtures.festival]
+            isLoading = false
+            return
+        }
+        #endif
         loadLocal()
         Task { await loadFestivals() }
     }
