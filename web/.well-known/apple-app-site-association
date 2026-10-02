@@ -1,0 +1,13 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["XKQ424HQ33.com.tyler.Renfo"],
+        "components": [
+          { "/": "/f/*", "comment": "Published festival links" },
+          { "/": "/", "?": { "festival": "?*" }, "comment": "Legacy festival links" }
+        ]
+      }
+    ]
+  }
+}

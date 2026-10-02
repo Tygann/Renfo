@@ -751,13 +751,11 @@ struct FestivalDetailView: View {
   private var optionsMenu: some View {
     Menu {
       Section {
-        // Share
-        Button(action: {
-          // TODO:
-        }) {
+        ShareLink(item: FestivalLink.shareURL(id: festival.id, slug: festival.slug),
+                  subject: Text(festival.name), message: Text("Explore \(festival.name) on Renfo")) {
           Label("Share", systemImage: "square.and.arrow.up")
         }
-        
+
         // Favorite
         Button(action: {
           favoritesManager.toggleFavorite(for: festival.id)

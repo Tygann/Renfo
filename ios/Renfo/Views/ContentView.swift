@@ -12,6 +12,7 @@ struct ContentView: View {
     @State private var selectedFestival: Festival?
     @State private var isSheetPresented = true
     @State private var selectedTab = 0
+    @State private var festivalLink: FestivalLink?
 
     // MARK: - Body
     var body: some View {
@@ -24,7 +25,8 @@ struct ContentView: View {
                 .sheet(isPresented: $isSheetPresented) {
                     FestivalView(
                         searchText: $searchText,
-                        selectedFestival: $selectedFestival
+                        selectedFestival: $selectedFestival,
+                        festivalLink: $festivalLink
                     )
                     .presentationDetents([.height(101), .height(285), .large])
                     .presentationBackgroundInteraction(.enabled)
@@ -35,7 +37,8 @@ struct ContentView: View {
                     Tab("Festivals", systemImage: "crown.fill", value: 0){
                         FestivalView(
                             searchText: $searchText,
-                            selectedFestival: $selectedFestival
+                            selectedFestival: $selectedFestival,
+                            festivalLink: $festivalLink
                         )
                     }
                     
@@ -50,7 +53,16 @@ struct ContentView: View {
                 .tabViewStyle(.tabBarOnly)
             }
         }
+        .onOpenURL { handle($0) }
+        .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
+            if let url = activity.webpageURL { handle(url) }
+        }
         .accentColor(appColorManager.appColor.color)
+    }
+    private func handle(_ url: URL) {
+        guard let link = FestivalLink(url: url) else { return }
+        selectedTab = 0
+        festivalLink = link
     }
 }
 

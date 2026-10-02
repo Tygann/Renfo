@@ -7,6 +7,10 @@ struct FestivalView: View {
     // Bindings from ContentView
     @Binding var searchText: String
     @Binding var selectedFestival: Festival?
+    @Binding var festivalLink: FestivalLink?
+    init(searchText: Binding<String>, selectedFestival: Binding<Festival?>, festivalLink: Binding<FestivalLink?> = .constant(nil)) {
+        _searchText = searchText; _selectedFestival = selectedFestival; _festivalLink = festivalLink
+    }
 
     // Environment & Managers
     @EnvironmentObject var dataManager: DataManager
@@ -175,6 +179,8 @@ struct FestivalView: View {
             }
             .scrollContentBackground(.hidden)
         }
+
+        .fullScreenCover(item: $festivalLink) { link in FestivalLinkView(link: link) }
 
         // Settings & Mail sheets
         .sheet(isPresented: $showSettingsView) {
