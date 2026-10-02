@@ -8,10 +8,12 @@ struct FestivalEditView: View {
     @State private var editedPhone = ""
     @State private var editedEmail = ""
     @State private var editedWebsite = ""
-    @State private var editedStartDate = Date()
-    @State private var editedEndDate = Date()
-    @State private var editedStartTime = Date()
-    @State private var editedEndTime = Date()
+    @State private var scheduleProposal: FestivalScheduleProposal?
+    @State private var showScheduleEditor = false
+    @State private var initialized = false
+    @State private var pendingRetry = false
+    @State private var editingUserID: String?
+    @State private var notes = ""
     @State private var editedAttendance = ""
     @State private var editedAddress = ""
     @State private var editedCity = ""
@@ -35,13 +37,22 @@ struct FestivalEditView: View {
     private let states = ["AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "FL", "GA", "HI", "ID", "IL", "IN", "IA", "KS", "KY", "LA", "ME", "MD", "MA", "MI", "MN", "MS", "MO", "MT", "NE", "NV", "NH", "NJ", "NM", "NY", "NC", "ND", "OH", "OK", "OR", "PA", "RI", "SC", "SD", "TN", "TX", "UT", "VT", "VA", "WA", "WV", "WI", "WY"]
 
     private var hasChanges: Bool {
-        draftChanges().isEmpty == false
+        draftChanges().isEmpty == false || scheduleProposal != nil || pendingRetry
     }
 
     var body: some View {
         NavigationStack {
             Form {
-                fieldsView
+                if pendingRetry {
+                    Section {
+                        Text("A previous submission has an uncertain result. Retry sends that original edit, including its schedule, without creating a duplicate.")
+                    }
+                }
+                fieldsView.disabled(isSubmitting || pendingRetry)
+                Section("Notes for Reviewer") {
+                    TextField("Optional notes", text: $notes, axis: .vertical).lineLimit(3...6)
+                        .disabled(isSubmitting || pendingRetry)
+                }
             }
             .navigationTitle("Edit Festival")
             .navigationBarTitleDisplayMode(.inline)
@@ -57,7 +68,7 @@ struct FestivalEditView: View {
                 }
 
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") {
+                    Button(pendingRetry ? "Retry Original" : "Submit") {
                         submitEdit()
                     }
                     .disabled(hasChanges == false || isSubmitting)
@@ -102,10 +113,18 @@ struct FestivalEditView: View {
             } message: {
                 Text(statusMessage ?? "")
             }
-            .onAppear {
-                initializeFields()
+            .sheet(isPresented: $showScheduleEditor) {
+                FestivalScheduleEditor(festivalID: festival.id, proposal: $scheduleProposal)
             }
-            .hideKeyboardWhenTappedAround()
+            .interactiveDismissDisabled(hasChanges || isSubmitting)
+            .onAppear {
+                guard !initialized else { return }
+                initialized = true
+                editingUserID = sessionStore.userID
+                initializeFields()
+                refreshPending()
+            }
+            .scrollDismissesKeyboard(.interactively)
         }
     }
 
@@ -120,10 +139,14 @@ struct FestivalEditView: View {
             }
 
             Section(header: Text("Details")) {
-                datePickerRow("Start Date", selection: $editedStartDate, displayedComponents: .date)
-                datePickerRow("End Date", selection: $editedEndDate, displayedComponents: .date)
-                datePickerRow("Start Time", selection: $editedStartTime, displayedComponents: .hourAndMinute)
-                datePickerRow("End Time", selection: $editedEndTime, displayedComponents: .hourAndMinute)
+                Button {
+                    showScheduleEditor = true
+                } label: {
+                    LabeledContent("Season & Opening Days", value: scheduleProposal == nil ? "Edit" : "Changes ready")
+                }
+                if scheduleProposal != nil {
+                    Button("Discard Schedule Changes", role: .destructive) { scheduleProposal = nil }
+                }
                 textFieldRow("Attendance", text: $editedAttendance, keyboardType: .numberPad)
             }
 
@@ -162,18 +185,6 @@ struct FestivalEditView: View {
         )
     }
 
-    private func datePickerRow(
-        _ title: String,
-        selection: Binding<Date>,
-        displayedComponents: DatePickerComponents
-    ) -> some View {
-        FestivalEditDatePickerRow(
-            title: title,
-            selection: selection,
-            displayedComponents: displayedComponents
-        )
-    }
-
     private var statePickerRow: some View {
         FestivalEditPickerRow(
             title: "State",
@@ -187,10 +198,6 @@ struct FestivalEditView: View {
         editedPhone = festival.phone ?? ""
         editedEmail = festival.email ?? ""
         editedWebsite = festival.website ?? ""
-        editedStartDate = festival.dateBeginDate ?? Date()
-        editedEndDate = festival.dateEndDate ?? Date()
-        editedStartTime = festival.timeBeginDate ?? Date()
-        editedEndTime = festival.timeEndDate ?? Date()
         editedAttendance = festival.attendance.map(String.init) ?? ""
         editedAddress = festival.address ?? ""
         editedCity = festival.city ?? ""
@@ -222,26 +229,6 @@ struct FestivalEditView: View {
         compareClearableStringField("instagram", original: festival.instagram, edited: editedInstagram, changes: &changes)
         compareClearableStringField("x", original: festival.x, edited: editedX, changes: &changes)
         compareClearableStringField("youtube", original: festival.youtube, edited: editedYouTube, changes: &changes)
-
-        let formattedStartDate = Self.dateFormatter.string(from: editedStartDate)
-        if formattedStartDate != (festival.dateBegin ?? "") {
-            changes["dateBegin"] = .string(formattedStartDate)
-        }
-
-        let formattedEndDate = Self.dateFormatter.string(from: editedEndDate)
-        if formattedEndDate != (festival.dateEnd ?? "") {
-            changes["dateEnd"] = .string(formattedEndDate)
-        }
-
-        let formattedStartTime = Self.timeFormatter.string(from: editedStartTime)
-        if formattedStartTime != (festival.timeBegin ?? "") {
-            changes["timeBegin"] = .string(formattedStartTime)
-        }
-
-        let formattedEndTime = Self.timeFormatter.string(from: editedEndTime)
-        if formattedEndTime != (festival.timeEnd ?? "") {
-            changes["timeEnd"] = .string(formattedEndTime)
-        }
 
         return changes
     }
@@ -294,18 +281,18 @@ struct FestivalEditView: View {
     }
 
     private func submitEdit() {
-        guard sessionStore.isSignedIn else {
+        guard sessionStore.isSignedIn, let userID = sessionStore.userID, userID == editingUserID else {
             dismissAfterAlert = false
             statusMessage = "Sign in before submitting festival edits."
             return
         }
 
         let changes = draftChanges()
-        guard changes.isEmpty == false else {
+        guard !changes.isEmpty || scheduleProposal != nil || pendingRetry else {
             return
         }
 
-        if let validationError = validateChanges(changes) {
+        if !pendingRetry, let validationError = validateChanges(changes) {
             dismissAfterAlert = false
             statusMessage = validationError
             return
@@ -318,9 +305,10 @@ struct FestivalEditView: View {
                 let payload = FestivalEditSubmissionPayload(
                     festivalId: festival.id,
                     proposedChanges: changes,
-                    submissionNotes: ""
+                    submissionNotes: notes,
+                    scheduleProposal: scheduleProposal
                 )
-                try await submissionService.submitEdit(payload)
+                try await submissionService.submitEdit(payload, userID: userID)
                 await MainActor.run {
                     isSubmitting = false
                     dismissAfterAlert = true
@@ -330,9 +318,18 @@ struct FestivalEditView: View {
                 await MainActor.run {
                     isSubmitting = false
                     dismissAfterAlert = false
-                    statusMessage = error.localizedDescription
+                    refreshPending()
+                    if case APIError.http(409, _) = error {
+                        statusMessage = "The schedule changed or this proposal conflicts with current data. Discard schedule changes, then reopen the schedule editor and choose the season to reload current data and reassess your changes. " + error.localizedDescription
+                    } else { statusMessage = error.localizedDescription }
                 }
             }
+        }
+    }
+
+    private func refreshPending() {
+        if let userID = editingUserID {
+            pendingRetry = submissionService.pending(userID: userID, festivalID: festival.id) != nil
         }
     }
 
@@ -373,23 +370,7 @@ struct FestivalEditView: View {
         String(value ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    private static let dateFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = Calendar.current.timeZone
-        formatter.dateFormat = "yyyy-MM-dd"
-        return formatter
-    }()
 
-    private static let timeFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone(secondsFromGMT: 0)
-        formatter.dateFormat = "HH:mm:ss"
-        return formatter
-    }()
 }
 
 #Preview {
@@ -416,17 +397,6 @@ private struct FestivalEditTextFieldRow: View {
                 .multilineTextAlignment(.trailing)
                 .keyboardType(keyboardType)
         }
-    }
-}
-
-private struct FestivalEditDatePickerRow: View {
-    let title: String
-    @Binding var selection: Date
-    let displayedComponents: DatePickerComponents
-
-    var body: some View {
-        DatePicker(title, selection: $selection, displayedComponents: displayedComponents)
-            .foregroundColor(.gray)
     }
 }
 

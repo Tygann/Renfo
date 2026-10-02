@@ -1,115 +1,123 @@
 import SwiftUI
 
+// Inline overview disclosure, matching the original web client's visitor flow.
 struct FestivalScheduleView: View {
-    let festivalID: Int
-    @State private var seasons: [FestivalSeason] = []
-    @State private var errorMessage: String?
-    @State private var loading = true
-    @State private var attempt = 0
-
-    var body: some View {
-        List {
-            if loading { ProgressView("Loading seasons…") }
-            if let errorMessage {
-                Text(errorMessage)
-                Button("Retry") { attempt += 1 }
-            }
-            if !loading && errorMessage == nil && seasons.isEmpty {
-                Text("No seasons have been published yet.")
-            }
-            ForEach(seasons) { season in
-                NavigationLink {
-                    FestivalSeasonView(season: season)
-                } label: {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(season.label).font(.headline)
-                        Text("\(season.startDate ?? "TBD") – \(season.endDate ?? "TBD")")
-                        if season.eventStatus != "scheduled" {
-                            Text(season.eventStatus.capitalized).foregroundStyle(.secondary)
-                        }
-                    }
-                }
-            }
-        }
-        .navigationTitle("Seasons & Opening Days")
-        .task(id: "\(festivalID):\(attempt)") {
-            loading = true
-            errorMessage = nil
-            seasons = []
-            do {
-                let rows = try await FestivalScheduleRepository.shared.seasons(festivalID: festivalID)
-                guard !Task.isCancelled else { return }
-                seasons = rows
-                loading = false
-            } catch {
-                guard !Task.isCancelled else { return }
-                errorMessage = "Could not load the schedule. Please try again."
-                loading = false
-            }
-        }
-    }
-}
-
-private struct FestivalSeasonView: View {
-    let season: FestivalSeason
+    let festival: Festival
+    @State private var season: FestivalSeason?
     @State private var openings: [FestivalOpening] = []
-    @State private var loading = true
+    @State private var expanded = false
+    @State private var loading = false
     @State private var failed = false
     @State private var attempt = 0
 
+    private var start: String? { festival.dateBegin ?? season?.startDate }
+    private var end: String? { festival.dateEnd ?? season?.endDate }
+    private var useful: Bool { FestivalSchedulePresentation.hasUsefulSchedule(openings) }
+    private var sameOverview: Bool { season?.startDate == festival.dateBegin && season?.endDate == festival.dateEnd }
+    private var showYear: Bool {
+        !sameOverview || season?.startDate?.prefix(4) != season?.endDate?.prefix(4)
+    }
+
     var body: some View {
-        List {
-            Section("Season") {
-                Text("\(season.startDate ?? "TBD") – \(season.endDate ?? "TBD")")
-                Text("Status: \(season.eventStatus.capitalized)")
-                Text(season.timezone.map { "Times are local to \($0)." } ?? "Timezone has not been verified.")
-                if season.needsReview {
-                    Text("Imported schedule awaiting verification.").foregroundStyle(.secondary)
-                }
-                if season.scheduleCompleteness != "complete" {
-                    Text("The opening-day schedule is not complete. A season range does not mean the festival opens every day.").foregroundStyle(.secondary)
-                }
+        Group {
+            if start != nil || end != nil {
+                if useful {
+                    DisclosureGroup(isExpanded: $expanded) {
+                        scheduleContent
+                    } label: { dateLabel }
+                } else { dateLabel }
             }
-            Section("Opening Days") {
-                if loading { ProgressView() }
-                if failed {
-                    Text("Could not load opening days.")
-                    Button("Retry") { attempt += 1 }
-                } else if !loading && openings.isEmpty {
-                    Text("No individual opening days have been published.")
+            if festival.timeBegin != nil || festival.timeEnd != nil {
+                Label(FestivalSchedulePresentation.hoursLabel(festival.timeBegin, festival.timeEnd), systemImage: "clock")
+                    .foregroundStyle(.primary)
+            }
+            if failed {
+                Button { attempt += 1 } label: {
+                    Label("Retry schedule", systemImage: "arrow.clockwise")
                 }
-                ForEach(openings) { opening in
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(opening.startDate == opening.endDate ? opening.startDate : "\(opening.startDate) – \(opening.endDate)").font(.headline)
-                        Text("\(opening.openingTime ?? "TBD") – \(opening.closingTime ?? "TBD")")
-                        if let theme = opening.theme { Text(theme).font(.subheadline.bold()) }
-                        if let description = opening.themeDescription { Text(description) }
-                        Text(opening.eventType.replacingOccurrences(of: "_", with: " ").capitalized)
-                        if opening.eventStatus != "scheduled" { Text(opening.eventStatus.capitalized).foregroundStyle(.red) }
-                        if let lastEntry = opening.lastEntryTime { Text("Last entry: \(lastEntry)") }
-                        Text("Admission: \(opening.admissionType.replacingOccurrences(of: "_", with: " "))")
-                        if let age = opening.minimumAge { Text("Ages \(age)+") }
-                        if let raw = opening.ticketURL, let url = URL(string: raw), ["https", "http"].contains(url.scheme?.lowercased() ?? "") {
-                            Link("Tickets", destination: url)
-                        }
-                    }
-                }
+                .accessibilityHint("The opening schedule could not be loaded.")
             }
         }
-        .navigationTitle(season.label)
-        .task(id: "\(season.id):\(attempt)") {
+        .task(id: "\(festival.id):\(festival.modified.timeIntervalSince1970):\(attempt)") {
             loading = true
             failed = false
+            expanded = false
+            season = nil
             openings = []
             do {
-                let rows = try await FestivalScheduleRepository.shared.openings(seasonID: season.id)
+                let seasons = try await FestivalScheduleRepository.shared.seasons(festivalID: festival.id)
                 guard !Task.isCancelled else { return }
-                openings = rows
+                if let visible = FestivalSchedulePresentation.visibleSeason(seasons) {
+                    let dates = try await FestivalScheduleRepository.shared.openings(seasonID: visible.id)
+                    guard !Task.isCancelled else { return }
+                    season = visible
+                    openings = dates
+                }
                 loading = false
             } catch {
                 guard !Task.isCancelled else { return }
                 failed = true
                 loading = false
+            }
+        }
+    }
+
+    private var dateLabel: some View {
+        HStack {
+            Label(FestivalSchedulePresentation.rangeLabel(start, end), systemImage: "calendar")
+                .foregroundStyle(.primary)
+            if loading { Spacer(); ProgressView().controlSize(.small) }
+        }
+    }
+
+    private var scheduleContent: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            if let season {
+                if let end = season.endDate, end < FestivalSchedulePresentation.today(in: season.timezone) {
+                    Text("\(season.label) · Past season").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                }
+                if season.scheduleCompleteness != "complete" {
+                    Text("More opening days may be announced.").font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+            ForEach(FestivalSchedulePresentation.groups(openings)) { group in
+                openingRow(group)
+            }
+        }
+        .padding(.vertical, 8)
+    }
+
+    private func openingRow(_ group: FestivalSchedulePresentation.OpeningGroup) -> some View {
+        let row = group.first
+        let differentHours = row.openingTime?.prefix(5) != festival.timeBegin?.prefix(5) || row.closingTime?.prefix(5) != festival.timeEnd?.prefix(5)
+        return HStack(alignment: .top, spacing: 12) {
+            Image(systemName: FestivalSchedulePresentation.symbol(row.icon))
+                .frame(width: 24).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(FestivalSchedulePresentation.title(group)).font(.subheadline.weight(.semibold))
+                    Spacer(minLength: 8)
+                    Text(FestivalSchedulePresentation.rangeLabel(group.first.startDate, group.last.endDate, showYear: showYear))
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                if !sameOverview || differentHours {
+                    Text(FestivalSchedulePresentation.hoursLabel(row.openingTime, row.closingTime))
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+                if row.eventStatus != "scheduled" {
+                    Text(row.eventStatus.capitalized).font(.footnote.weight(.semibold)).foregroundStyle(.red)
+                }
+                if let description = row.themeDescription, !description.isEmpty {
+                    Text(description).font(.footnote).foregroundStyle(.secondary)
+                }
+                if let age = row.minimumAge { Text("Ages \(age)+").font(.footnote) }
+                if row.admissionType != "unknown" {
+                    Text(row.admissionType.replacingOccurrences(of: "_", with: " ").capitalized)
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+                if let raw = row.ticketURL, let url = URL(string: raw), ["http", "https"].contains(url.scheme?.lowercased() ?? "") {
+                    Link("Tickets", destination: url).font(.footnote)
+                }
             }
         }
     }

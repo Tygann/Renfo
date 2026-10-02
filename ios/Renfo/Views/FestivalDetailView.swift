@@ -138,11 +138,6 @@ struct FestivalDetailView: View {
                 // Information Tab
                 metaSection
                 detailsSection
-                Section {
-                    NavigationLink("Seasons & Opening Days") {
-                        FestivalScheduleView(festivalID: festival.id)
-                    }
-                }
                 weatherSection
                 addressSection
                 resourcesSection
@@ -485,56 +480,8 @@ struct FestivalDetailView: View {
 //        Section(header: Text("Details")) {
         Section {
             if festival.discontinued == false {
-                // Active Dates
-                if let startDate = festival.dateBeginDate?.formatted(date: .abbreviated, time: .omitted),
-                   let endDate = festival.dateEndDate?.formatted(date: .abbreviated, time: .omitted) {
-                    Label {
-//                        HStack {
-                            Text("\(startDate) - \(endDate)")
-                                .font(.body)
-                                .foregroundColor(.primary)
-//                            Spacer()
-//                            ActiveIndicator(festival: festival)
-//                                .onTapGesture {
-//                                    showPopover = true
-//                                }
-//                                .popover(isPresented: $showPopover, arrowEdge: .bottom) {
-//                                    Text("Days until Huzzah!")
-//                                        .presentationCompactAdaptation(.popover)
-////                                        .presentationBackground(.ultraThinMaterial)
-//                                        .padding(.horizontal)
-//                                }
-//                        }
-                    } icon: {
-                        Image(systemName: "calendar")
-                            .foregroundColor(nil)
-                    }
-//                    .badge(
-//                        Text(festival.daysUntilStart)
-//                            .font(.footnote)
-//                            .fontWeight(.heavy)
-//                            .fontDesign(.rounded)
-//                    )
-//                    .badge(
-//                        Text("\(Image(systemName: "hand.thumbsup.fill"))")
-//                            .foregroundColor(.green)
-////                            .font(.title)
-//                    )
-                }
-                
-                // Active Times
-                if let startTime = festival.timeBeginDate?.formatted(date: .omitted, time: .shortened),
-                   let endTime = festival.timeEndDate?.formatted(date: .omitted, time: .shortened) {
-                    Label {
-                        Text("\(startTime) - \(endTime)")
-                            .font(.body)
-                            .foregroundColor(.primary)
-                    } icon: {
-                        Image(systemName: "clock")
-                            .foregroundColor(nil)
-                    }
-                }
-                
+                FestivalScheduleView(festival: festival)
+
                 // Weather
 //                weatherSection
                 

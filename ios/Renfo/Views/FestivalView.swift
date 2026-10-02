@@ -10,6 +10,7 @@ struct FestivalView: View {
 
     // Environment & Managers
     @EnvironmentObject var dataManager: DataManager
+    @EnvironmentObject private var sessionStore: SessionStore
     @ObservedObject private var favoritesManager = FavoritesManager.shared
 
     // Local UI State
@@ -62,6 +63,25 @@ struct FestivalView: View {
     }
 
     // MARK: - Body
+    @ViewBuilder private var accountToolbarImage: some View {
+        if let url = sessionStore.avatarURL {
+            AsyncImage(url: url) { phase in
+                if let image = phase.image {
+                    image.resizable().scaledToFill()
+                } else {
+                    Image(systemName: "person.crop.circle.fill").resizable().scaledToFit()
+                }
+            }
+            .frame(width: 28, height: 28)
+            .clipShape(Circle())
+        } else {
+            Image(systemName: "person.crop.circle.fill")
+                .symbolRenderingMode(.palette)
+                .foregroundStyle(.primary, .clear)
+                .scaleEffect(1.5)
+        }
+    }
+
     var body: some View {
         NavigationStack {
             List {
@@ -128,11 +148,10 @@ struct FestivalView: View {
                     Button(action: {
                         showSettingsView.toggle()
                     }) {
-                        Image(systemName: "person.crop.circle.fill")
-                            .symbolRenderingMode(.palette)
-                            .foregroundStyle(.primary, .clear)
-                            .scaleEffect(1.5)
+                        accountToolbarImage
                     }
+                    .accessibilityLabel("Account")
+                    .accessibilityHint("Open account and settings")
                 }
             }
         

@@ -8,6 +8,33 @@ actor FestivalScheduleRepository {
         self.client = client
     }
 
+    struct Collection: Decodable, Sendable {
+        let scheduleVersion: Int
+        var items: [FestivalSeason]
+        let nextOffset: Int?
+    }
+
+    func collection(festivalID: Int) async throws -> Collection {
+        var result: Collection?
+        var offset = 0
+        while true {
+            try Task.checkCancellation()
+            let url = RenfoAPIConfig.apiBaseURL.appending(path: "api/v1/festivals/\(festivalID)/seasons")
+            var components = URLComponents(url: url, resolvingAgainstBaseURL: false)!
+            components.queryItems = [URLQueryItem(name: "limit", value: "100"), URLQueryItem(name: "offset", value: String(offset))]
+            let response = try await client.request(url: components.url!, headers: ["Cache-Control": "no-cache"])
+            let page = try client.decode(Collection.self, from: response)
+            if var prior = result {
+                guard prior.scheduleVersion == page.scheduleVersion else { throw APIError.invalidResponse }
+                prior.items.append(contentsOf: page.items)
+                result = prior
+            } else { result = page }
+            guard let next = page.nextOffset else { return result! }
+            guard next > offset else { throw APIError.invalidResponse }
+            offset = next
+        }
+    }
+
     func seasons(festivalID: Int) async throws -> [FestivalSeason] {
         try await readAll(path: "api/v1/festivals/\(festivalID)/seasons")
     }

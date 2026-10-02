@@ -12,9 +12,13 @@ struct FestivalSeason: Decodable, Identifiable, Sendable {
     let scheduleCompleteness: String
     let timezone: String?
     let needsReview: Bool
+    let origin: String?
+    var year: Int? = nil
+    var ticketURL: String? = nil
 
     enum CodingKeys: String, CodingKey {
-        case id, label, timezone
+        case id, label, timezone, origin, year
+        case ticketURL = "ticket_url"
         case startDate = "start_date", endDate = "end_date"
         case dateStatus = "date_status", eventStatus = "event_status"
         case scheduleCompleteness = "schedule_completeness", needsReview = "needs_review"
@@ -35,9 +39,10 @@ struct FestivalOpening: Decodable, Identifiable, Sendable {
     let admissionType: String
     let minimumAge: Int?
     let ticketURL: String?
+    let icon: String?
 
     enum CodingKeys: String, CodingKey {
-        case id, theme
+        case id, theme, icon
         case startDate = "start_date", endDate = "end_date"
         case openingTime = "opening_time", closingTime = "closing_time"
         case lastEntryTime = "last_entry_time", eventType = "event_type"
