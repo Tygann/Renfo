@@ -29,3 +29,9 @@
 - `Models/SessionStore.swift`
 - `Views/AccountView.swift`
 - `Views/FestivalEditView.swift`
+
+## Simulator authentication checks
+
+- Use normal Xcode signing for builds installed/launched in Simulator; do not pass `CODE_SIGNING_ALLOWED=NO` for runtime or auth checks.
+- Prefer stop/launch of the installed app when only a relaunch is needed. Preserve the simulator, bundle identifier and app data during session-persistence checks.
+- Never log tokens/session bodies or store personal login credentials in repository configuration.

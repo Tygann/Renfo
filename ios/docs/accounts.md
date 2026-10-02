@@ -83,3 +83,22 @@ Before release, validate with an authorized test account on Simulator or device:
 
 A successful build and request harness do not verify live credential operations,
 photo rendering, or the deployed confirmation configuration.
+
+## Simulator session persistence
+
+Use the normal Xcode signing configuration when building an app that will be
+installed and launched in Simulator. Do not pass `CODE_SIGNING_ALLOWED=NO` to
+runtime/auth verification builds. Keep the same bundle identifier and simulator,
+and update the installed app without uninstalling it or erasing simulator data.
+For a simple relaunch, stop and launch the existing app without rebuilding.
+
+On 2026-10-02, a signed-in session survived both a controlled stop/launch and a
+normal Xcode build/install/launch on the iPhone 17 iOS 26.5 simulator. Earlier
+sign-outs coincided with installs built with signing disabled; signing/Keychain
+identity is the leading explanation, but no specific Keychain error was captured.
+No production auth-storage change was needed. Supabase's default Keychain storage
+remains in use; personal passwords are not stored in repository configuration.
+
+If this recurs under normal signing, record the reproduction step and inspect
+storage/refresh errors. Diagnostics must report error categories or status codes
+only, never session data, tokens, passwords or full SDK request logs.
