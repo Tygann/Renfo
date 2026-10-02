@@ -16,7 +16,7 @@ location/request task; authorization denial and location timeout have recovery
 messages. Location acquisition uses a separate one-shot manager and does not
 change the map's existing location behavior.
 
-Settings → Festival Badges reads `/api/festival-badges` and shows only earned
+Settings → Account shows earned badges inline and reads `/api/festival-badges` and shows only earned
 badges. The collection is account-scoped and clears on account changes. Delayed
 reads/check-in responses cannot populate a replacement account's collection.
 A check-in response updates this year's badge immediately while preserving older
@@ -38,3 +38,5 @@ timezone sign, historical-year merging, duplicates, API rejections, artwork URL
 fallback, sign-out races and malformed responses. Runtime verification may read
 an existing account's earned badges, but must not fabricate location/date data or
 create attendance records merely to demonstrate success.
+
+Earned badges share the existing gallery content in a native Account Form section, above the account actions, and are hidden while editing. Tapping a badge opens the existing badge detail. There is no separate earned-badges Settings row. Simulator verification confirmed all three earned artwork images and Account-to-badge-detail navigation.

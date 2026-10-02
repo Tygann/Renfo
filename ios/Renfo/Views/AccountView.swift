@@ -4,8 +4,11 @@ import SwiftUI
 
 struct AccountView: View {
     @EnvironmentObject private var sessionStore: SessionStore
+    @EnvironmentObject private var badgeStore: FestivalBadgeStore
+    @EnvironmentObject private var dataManager: DataManager
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.scenePhase) private var scenePhase
+    @State private var selectedBadge: EarnedFestivalBadge?
     @State private var showDeleteAlert = false
     @State private var isEditing = false
     @State private var newUsername = ""
@@ -43,6 +46,12 @@ struct AccountView: View {
             if isEditing {
                 editSection
             } else {
+                if sessionStore.isSignedIn {
+                    Section("Earned Badges") {
+                        EarnedFestivalBadgeGallery { selectedBadge = $0 }
+                            .listRowSeparator(.hidden)
+                    }
+                }
                 authenticationSection
                 if sessionStore.isSignedIn {
                     Section {
@@ -98,11 +107,18 @@ struct AccountView: View {
             AvatarCropView(selection: selection).environmentObject(sessionStore)
         }
         .task(id: selectedPhoto) { await loadSelectedPhoto() }
-        .refreshable { await sessionStore.reloadAccount() }
+        .navigationDestination(item: $selectedBadge) { badge in
+            FestivalBadgeDetailView(festival: EarnedFestivalBadgeGallery.festival(badge, festivals: dataManager.festivals), badge: badge)
+        }
+        .refreshable {
+            await sessionStore.reloadAccount()
+            await badgeStore.load()
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await sessionStore.reloadAccount() } }
         }
         .onChange(of: sessionStore.userID) { _, _ in
+            selectedBadge = nil
             endEditing()
             signInEmail = ""
             selectedPhoto = nil
@@ -330,5 +346,5 @@ struct AccountView: View {
 }
 
 #Preview {
-    NavigationStack { AccountView().environmentObject(SessionStore()) }
+    NavigationStack { AccountView().environmentObject(SessionStore()).environmentObject(FestivalBadgeStore()).environmentObject(DataManager()) }
 }

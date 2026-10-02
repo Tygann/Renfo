@@ -17,6 +17,7 @@ struct FestivalSubmissionDetailView: View {
                 Text(festivalName).font(.headline)
                 LabeledContent { Text(current.kind.title) } label: { Text("Type").foregroundStyle(.secondary) }
                 HStack { Text("Status").foregroundStyle(.secondary); Spacer(); SubmissionStatusLabel(status: current.status) }
+                    .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
                 if let date = current.createdDate { LabeledContent { Text(date.formatted(date: .abbreviated, time: .shortened)) } label: { Text("Submitted").foregroundStyle(.secondary) } }
                 if let date = FestivalSubmission.date(current.reviewedAt) { LabeledContent { Text(date.formatted(date: .abbreviated, time: .shortened)) } label: { Text("Reviewed").foregroundStyle(.secondary) } }
             }

@@ -20,7 +20,6 @@ struct SettingsView: View {
         List {
             profileHeaderSection
             Section {
-                NavigationLink("Festival Badges", destination: FestivalBadgeView())
                 NavigationLink("My Submissions") {
                     MySubmissionsView().id(sessionStore.userID ?? "guest")
                 }
@@ -208,6 +207,7 @@ struct SettingsView: View {
     NavigationStack {
         SettingsView()
             .environmentObject(SessionStore())
+            .environmentObject(DataManager())
             .environmentObject(FestivalBadgeStore())
             .environmentObject(ThemeManager())
             .environmentObject(AppColorManager())

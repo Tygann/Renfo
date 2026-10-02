@@ -27,3 +27,5 @@ Run `./ios/scripts/test-my-submissions.sh` from the repo root. Nine grouped chec
 A normally signed simulator build passed without warnings. Live checks covered Settings entry, signed-in history, approved/rejected filters, empty filtered state, and pending/approved metadata details. Rich embedded schedules, reviewer notes and attachment contracts were fixture-tested; a schedule-rich detail also has a SwiftUI preview. No live submissions or review decisions were created during verification.
 
 The regression pass also confirmed festival list/detail loading, logo/map images, visible weather, map controls and retained sign-in. Existing account, schedule, proposal and badge/check-in contract suites passed.
+
+Submission list rows and the detail status row explicitly align native separators to the leading content edge, preventing nested status labels from shortening them. Both separator layouts were visually verified in Simulator.

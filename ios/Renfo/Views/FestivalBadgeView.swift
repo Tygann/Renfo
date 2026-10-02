@@ -5,11 +5,27 @@ struct FestivalBadgeView: View {
     @EnvironmentObject private var sessionStore: SessionStore
     @EnvironmentObject private var badgeStore: FestivalBadgeStore
     @State private var selectedBadge: EarnedFestivalBadge?
-    @Environment(\.scenePhase) private var scenePhase
-    private let columns = [GridItem(.adaptive(minimum: 92, maximum: 120), spacing: 16)]
-
     var body: some View {
-        ScrollView {
+        ScrollView { EarnedFestivalBadgeGallery { selectedBadge = $0 }.padding() }
+            .navigationTitle("Festival Badges").navigationBarTitleDisplayMode(.inline)
+            .refreshable { await badgeStore.load() }
+            .onChange(of: sessionStore.userID) { _, _ in selectedBadge = nil }
+            .navigationDestination(item: $selectedBadge) { badge in
+                FestivalBadgeDetailView(festival: EarnedFestivalBadgeGallery.festival(badge, festivals: dataManager.festivals), badge: badge)
+            }
+    }
+}
+
+// Shared content fits either a native account Form section or a standalone gallery.
+struct EarnedFestivalBadgeGallery: View {
+    @EnvironmentObject private var dataManager: DataManager
+    @EnvironmentObject private var sessionStore: SessionStore
+    @EnvironmentObject private var badgeStore: FestivalBadgeStore
+    @Environment(\.scenePhase) private var scenePhase
+    let onSelect: (EarnedFestivalBadge) -> Void
+    private let columns = [GridItem(.adaptive(minimum: 92, maximum: 120), spacing: 16)]
+    var body: some View {
+        VStack(spacing: 16) {
             if !sessionStore.isSignedIn {
                 ContentUnavailableView("Sign In to View Badges", systemImage: "person.crop.circle",
                     description: Text("Festival check-ins and earned badges are saved to your account."))
@@ -27,8 +43,8 @@ struct FestivalBadgeView: View {
                 }
                 LazyVGrid(columns: columns, spacing: 20) {
                     ForEach(badgeStore.badges.sorted { $0.lastEarnedAt > $1.lastEarnedAt }) { badge in
-                        let festival = badgeFestival(badge)
-                        Button { selectedBadge = badge } label: {
+                        let festival = Self.festival(badge, festivals: dataManager.festivals)
+                        Button { onSelect(badge) } label: {
                             VStack(spacing: 8) {
                                 EarnedFestivalBadgeImage(festival: festival, badgeKey: badge.festival.badgeKey, width: 276)
                                     .frame(width: 84, height: 84)
@@ -38,21 +54,15 @@ struct FestivalBadgeView: View {
                             }
                         }.buttonStyle(.plain).accessibilityLabel("\(festival.name), attended \(badge.years.map(String.init).joined(separator: ", "))")
                     }
-                }.padding()
+                }
             }
         }
-        .navigationTitle("Festival Badges").navigationBarTitleDisplayMode(.inline)
-        .refreshable { await badgeStore.load() }
         .task { await badgeStore.load() }
         .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await badgeStore.load() } } }
-        .onChange(of: sessionStore.userID) { _, _ in selectedBadge = nil }
-        .navigationDestination(item: $selectedBadge) { badge in
-            FestivalBadgeDetailView(festival: badgeFestival(badge), badge: badge)
-        }
     }
 
-    private func badgeFestival(_ badge: EarnedFestivalBadge) -> Festival {
-        dataManager.festivals.first { $0.id == badge.festivalId } ?? Festival(
+    static func festival(_ badge: EarnedFestivalBadge, festivals: [Festival]) -> Festival {
+        festivals.first { $0.id == badge.festivalId } ?? Festival(
             id: badge.festivalId, slug: badge.festival.slug, name: badge.festival.name,
             abbreviation: badge.festival.abbreviation, city: badge.festival.city,
             state: badge.festival.state, stateName: badge.festival.state,

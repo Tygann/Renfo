@@ -50,6 +50,7 @@ struct MySubmissionsView: View {
                             }
                         }.padding(.vertical, 4)
                     }
+                    .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
                 }
             } else {
                 ContentUnavailableView("Sign In to View Submissions", systemImage: "person.crop.circle",
