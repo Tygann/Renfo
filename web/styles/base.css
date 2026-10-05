@@ -2334,7 +2334,16 @@ body.auth-open {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 0;
+  gap: 10px;
+}
+
+.mobileMapControlGroup {
+  display: flex;
+  flex-direction: column;
+}
+
+.mobileMapControlGroup,
+#mapCheckInBtn {
   border-radius: 16px;
   overflow: hidden;
   background: color-mix(in srgb, var(--control-bg) 82%, transparent);
@@ -2366,15 +2375,9 @@ body.auth-open {
     box-shadow 120ms ease;
 }
 
-#mapCheckInBtn {
+#mobileMapStyleBtn {
   border-top-left-radius: 16px;
   border-top-right-radius: 16px;
-  border-bottom-left-radius: 0;
-  border-bottom-right-radius: 0;
-}
-
-#mobileMapStyleBtn {
-  border-radius: 0;
 }
 
 #mobileUserLocationBtn {

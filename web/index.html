@@ -824,33 +824,35 @@
     </div>
 
     <div id="map"></div>
-    <div id="mobileMapControls" class="glassOutline" aria-label="Map controls" hidden>
+    <div id="mobileMapControls" aria-label="Map controls" hidden>
+      <div class="mobileMapControlGroup glassOutline">
+        <button
+          id="mobileMapStyleBtn"
+          class="mobileMapControlBtn"
+          type="button"
+          aria-label="Toggle standard and hybrid map style"
+          title="Map style"
+        >
+          <i data-lucide="map" aria-hidden="true"></i>
+        </button>
+        <button
+          id="mobileUserLocationBtn"
+          class="mobileMapControlBtn"
+          type="button"
+          aria-label="Toggle user location tracking"
+          title="Location"
+        >
+          <i data-lucide="navigation" aria-hidden="true"></i>
+        </button>
+      </div>
       <button
         id="mapCheckInBtn"
-        class="mobileMapControlBtn"
+        class="mobileMapControlBtn glassOutline"
         type="button"
         aria-label="Check in nearby"
         title="Check in nearby"
       >
         <i data-lucide="map-pin-check" aria-hidden="true"></i>
-      </button>
-      <button
-        id="mobileMapStyleBtn"
-        class="mobileMapControlBtn"
-        type="button"
-        aria-label="Toggle standard and hybrid map style"
-        title="Map style"
-      >
-        <i data-lucide="map" aria-hidden="true"></i>
-      </button>
-      <button
-        id="mobileUserLocationBtn"
-        class="mobileMapControlBtn"
-        type="button"
-        aria-label="Toggle user location tracking"
-        title="Location"
-      >
-        <i data-lucide="navigation" aria-hidden="true"></i>
       </button>
     </div>
 
