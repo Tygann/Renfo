@@ -154,21 +154,20 @@ struct AccountView: View {
         #if DEBUG && targetEnvironment(simulator)
         if UITestFixtures.enabled, UITestFixtures.scenario == "account-avatar" {
             Button { cropSelection = AvatarCropSelection(image: UIImage(data: UITestFixtures.png)!, ownerID: sessionStore.userID!) } label: { avatarEditIcon }
-                .buttonStyle(.glass).buttonBorderShape(.circle)
-                .frame(width: 44, height: 44).accessibilityLabel(photoTitle).disabled(busy)
+                .buttonStyle(.glass).buttonBorderShape(.circle).controlSize(.mini)
+            .frame(minWidth: 44, minHeight: 44).accessibilityLabel(photoTitle).disabled(busy)
         } else { nativeAvatarPicker(photoTitle: photoTitle) }
         #else
         nativeAvatarPicker(photoTitle: photoTitle)
         #endif
     }
     private var avatarEditIcon: some View {
-        Image(systemName: "pencil").font(.system(size: 18, weight: .semibold)).foregroundStyle(.primary)
-            .frame(width: 28, height: 28)
+        Image(systemName: "pencil").font(.system(size: 16, weight: .regular)).foregroundStyle(.primary)
     }
     private func nativeAvatarPicker(photoTitle: String) -> some View {
         PhotosPicker(selection: $selectedPhoto, matching: .images) { avatarEditIcon }
-            .buttonStyle(.glass).buttonBorderShape(.circle)
-                .frame(width: 44, height: 44).accessibilityLabel(photoTitle).disabled(busy)
+            .buttonStyle(.glass).buttonBorderShape(.circle).controlSize(.mini)
+            .frame(minWidth: 44, minHeight: 44).accessibilityLabel(photoTitle).disabled(busy)
     }
 
     private var headerSection: some View {
