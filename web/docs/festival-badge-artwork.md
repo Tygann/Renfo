@@ -239,3 +239,13 @@ Hynafol's identity was checked against its [official header logo](https://hynafo
 | North Dakota Renaissance Faire   | 53  | `badges/north-dakota-enamel-v1.png` | `festivals/53/logo.01e5c66c7cd2.png`; mirrored mounted knights, ND shield and crossed swords; monochrome identity retained |
 | Great Lakes Medieval Faire       | 27  | `badges/great-lakes-enamel-v1.png`  | `festivals/27/logo.3887cb62a041.png`; purple swallowtail pennant with gold inset border and fleur-de-lis                   |
 | Oregon Renaissance Faire         | 54  | `badges/oregon-enamel-v1.png`       | `festivals/54/logo.c5c3a3e4f23f.png`; green dragon curled around black O, spreading wing and coiling tail                  |
+
+## Batch 15
+
+| Festival                           | ID  | Original                                        | Source identity                                                                                                                       |
+| ---------------------------------- | --- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Avalon Faire                       | 31  | `badges/avalon-enamel-v1.png`                   | `festivals/31/logo.081200a51152.png`; intersecting Celtic loops and flower tracery; silver relief over emerald enamel                 |
+| Virginia Renaissance Faire         | 38  | `badges/virginia-enamel-v1.png`                 | `festivals/38/logo.4ee42f3d38de.png`; red phoenix, sunrise and green hills; long slogan omitted                                       |
+| West Virginia Renaissance Festival | 62  | `badges/west-virginia-enamel-v1.png`            | `festivals/62/logo.fe2a28fcb72c.png`; riveted shield with WV RF initials and crossed swords with green/red grips                      |
+| Tournament of Knights              | 63  | `badges/tournament-of-knights-enamel-v1.png`    | `festivals/63/logo.ec38000af847.png`; gold mounted jousting knight, shield and purple ribbon; seasonal 7th annual text omitted        |
+| Alabama Medieval Fantasy Festival  | 37  | `badges/alabama-medieval-fantasy-enamel-v1.png` | `festivals/37/logo.e93badd6244d.png`; dragon crest, blue helmet, green mantling and Virtute et Labore motto; Kingdom subtitle omitted |
