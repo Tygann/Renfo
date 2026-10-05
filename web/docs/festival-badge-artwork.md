@@ -197,3 +197,15 @@ Carolina keeps the primary wordmark and Huzzah ribbon; the small artisan-marketp
 | Thornshire Renaissance Faire     | 71  | `badges/thornshire-enamel-v1.png`                    | `festivals/71/logo.56b7cf04f7a5.png`; red calligraphy and yellow rose on blue                                                                 |
 | Mid Michigan Enchanted Forest    | 65  | `badges/mid-michigan-enchanted-forest-enamel-v1.png` | `festivals/65/logo.8037ce3a78b8.png`; white unicorn, blue dragon, forest/tree-root shield, ferns and Est. 2008; social icons omitted          |
 | Cavern City Renaissance Festival | 64  | `badges/cavern-city-enamel-v1.png`                   | `festivals/64/logo.3b21c797740b.png`; plumed explorer with amber lantern inside brown/blue stalactite cavern                                  |
+
+## Batch 11
+
+| Festival                            | ID  | Original                                  | Source identity                                                                                                                                          |
+| ----------------------------------- | --- | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tennessee Medieval Faire            | 70  | `badges/tennessee-medieval-enamel-v1.png` | `festivals/70/logo.369928dc9333.png`; gold/red mounted knight, blue rearing horse, orange field and navy lettering band                                  |
+| Enchanted Village Renaissance Faire | 76  | `badges/enchanted-village-enamel-v1.png`  | `festivals/76/logo.38523f15d2e5.png`; burgundy medieval wordmark, floral scrolls and sword dividers; Faire and Feast subtitle                            |
+| Hynafol                             | 74  | `badges/hynafol-enamel-v1.png`            | `festivals/74/logo.f4ca1c27a26a.png`; three-crown shield and blackletter name; readable official header reference replaces white-on-white stored preview |
+| Kerrville Renaissance Festival      | 69  | `badges/kerrville-enamel-v1.png`          | `festivals/69/logo.7cbeac39e3bd.png`; spread-wing eagle, orange stag shield, red-roof castle and crossed weapons; 2025 season omitted                    |
+| Piney Woods Faire                   | 72  | `badges/piney-woods-enamel-v1.png`        | `festivals/72/logo.88ba225d650e.png`; three evergreen trees, leafy branches, sword, two lanterns and name scrolls                                        |
+
+Hynafol's identity was checked against its [official header logo](https://hynafol.com/wp-content/uploads/2026/05/HYN-logo-white-hz-1.png). Its three crowns and wordmark are retained; the source festival logo record is unchanged.
