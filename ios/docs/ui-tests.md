@@ -190,3 +190,11 @@ image. Retained screenshots show the circular crop boundary and dimmed exterior,
 tinted selected laurels, per-festival year counts, Settings profile presentation,
 and full-width native image-row separators. Fixture requests stay intercepted;
 no live profile updates or uploads are performed by these tests.
+
+## Badge Gallery verified October 5, 2026
+
+The simulator build and two focused UI tests passed for the admin-only Settings
+gallery and existing account badge presentation. The gallery previews published
+festival artwork without attendance years; member and editor accounts have no
+gallery entry. A read-only check using the existing simulator session confirmed
+that real artwork loads in the grid and detail preview. No live writes were made.

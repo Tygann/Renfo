@@ -34,6 +34,7 @@ struct Festival: Codable, Identifiable, Hashable {
     var modified: Date
     var placeId: String?
     var logoKey: String?
+    var badgeKey: String?
     var mapKey: String?
     var campKey: String?
     var festival_dates: [FestivalDate]?

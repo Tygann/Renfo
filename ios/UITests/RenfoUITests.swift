@@ -726,4 +726,24 @@ final class RenfoUITests: XCTestCase {
         yearShot.name = "Tinted selected badge year"; yearShot.lifetime = .keepAlways; add(yearShot)
     }
 
+    func testBadgeArtworkGalleryIsAdminOnly() {
+        for scenario in ["member", "reviewer"] {
+            launch(scenario)
+            XCTAssertTrue(app.buttons["settings.account"].waitForExistence(timeout: 10))
+            XCTAssertFalse(app.buttons["settings.badge-gallery"].exists)
+            waitValue("ui.fixture-transport", "0")
+            app.terminate()
+        }
+        launch("badge-gallery")
+        let gallery = app.buttons["settings.badge-gallery"]
+        XCTAssertTrue(gallery.waitForExistence(timeout: 10))
+        scrollTo(gallery); gallery.tap()
+        XCTAssertTrue(app.navigationBars["Badge Gallery"].waitForExistence(timeout: 5))
+        app.buttons["Preview \(festival) badge"].tap()
+        XCTAssertTrue(app.navigationBars["Festival Badge"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["View 2026 check-in date"].exists)
+        app.navigationBars["Festival Badge"].buttons.firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Badge Gallery"].waitForExistence(timeout: 5))
+    }
+
 }

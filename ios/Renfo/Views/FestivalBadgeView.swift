@@ -95,3 +95,47 @@ struct EarnedFestivalBadgeImage: View {
     NavigationStack { FestivalBadgeView() }
         .environmentObject(DataManager()).environmentObject(SessionStore()).environmentObject(FestivalBadgeStore())
 }
+
+// Administrative artwork previews use the published festival catalog, not attendance.
+struct FestivalArtworkGalleryView: View {
+    @EnvironmentObject private var dataManager: DataManager
+    @EnvironmentObject private var sessionStore: SessionStore
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.dismiss) private var dismiss
+    private var festivals: [Festival] {
+        dataManager.festivals.filter { FestivalBadgeService.artworkURL(key: $0.badgeKey) != nil }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+    var body: some View {
+        ScrollView {
+            if dataManager.isLoading && festivals.isEmpty {
+                ProgressView("Loading festival artwork…").padding()
+            } else if festivals.isEmpty {
+                ContentUnavailableView("No Badge Artwork", systemImage: "seal",
+                    description: Text("No custom badge artwork is available yet."))
+            } else {
+                LazyVGrid(columns: typeSize.isAccessibilitySize ? [GridItem(.flexible())] : [GridItem(.adaptive(minimum: 110), spacing: 16)], spacing: 24) {
+                    ForEach(festivals) { festival in
+                        NavigationLink {
+                            VStack(spacing: 24) {
+                                EarnedFestivalBadgeImage(festival: festival, badgeKey: festival.badgeKey)
+                                    .frame(maxWidth: 280).tilt3D().accessibilityHidden(true)
+                                Text(festival.name).font(.title3.weight(.semibold)).multilineTextAlignment(.center)
+                            }.padding().frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                                .navigationTitle("Festival Badge").navigationBarTitleDisplayMode(.inline)
+                        } label: {
+                            VStack(spacing: 8) {
+                                EarnedFestivalBadgeImage(festival: festival, badgeKey: festival.badgeKey, width: 276)
+                                    .frame(width: 84, height: 84).accessibilityHidden(true)
+                                Text(festival.name).font(.caption).multilineTextAlignment(.center)
+                            }.frame(maxWidth: .infinity)
+                        }.buttonStyle(.plain).accessibilityLabel("Preview \(festival.name) badge")
+                    }
+                }.padding()
+            }
+        }
+        .navigationTitle("Badge Gallery").navigationBarTitleDisplayMode(.inline)
+        .onChange(of: sessionStore.userRole) { _, role in if role != "admin" { dismiss() } }
+        .onChange(of: sessionStore.userID) { _, _ in dismiss() }
+    }
+}

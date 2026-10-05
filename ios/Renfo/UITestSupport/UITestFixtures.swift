@@ -35,7 +35,7 @@ enum UITestFixtures {
             options: .init(auth: .init(storage: UITestMemoryStorage(), autoRefreshToken: false, emitLocalSessionAsInitialSession: true), global: .init(session: session)))
     }
     static var festival: Festival {
-        Festival(id: 901, name: festivalName, abbreviation: "", state: "TX", stateName: "Texas", modified: .distantPast)
+        Festival(id: 901, name: festivalName, abbreviation: "", state: "TX", stateName: "Texas", modified: .distantPast, badgeKey: scenario == "badge-gallery" ? "badges/fixture-artwork.png" : nil)
     }
     static func prepareUploads() async throws {
         guard savedContribution == nil else { return }
@@ -119,7 +119,7 @@ enum UITestFixtures {
     }
     static var profileJSON: String {
         """
-        {"id":"\(userID)","username":"Fixture User","email":"fixture@example.invalid","role":"\(scenario.hasPrefix("review") ? "editor" : "user")","avatar_url":null}
+        {"id":"\(userID)","username":"Fixture User","email":"fixture@example.invalid","role":"\(scenario == "badge-gallery" ? "admin" : scenario.hasPrefix("review") ? "editor" : "user")","avatar_url":null}
         """
     }
     static var submissionsJSON: String {
@@ -204,7 +204,7 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
     override func startLoading() {
         guard let url = request.url else { return }
         let method = request.httpMethod ?? "GET"
-        if url.host == "assets.renfo.invalid", url.path == "/avatar.png", method == "GET" {
+        if method == "GET", (url.host == "assets.renfo.invalid" && url.path == "/avatar.png") || (UITestFixtures.scenario == "badge-gallery" && url.host == RenfoAPIConfig.assetsBaseURL.host && url.lastPathComponent == "fixture-artwork.png") {
             client?.urlProtocol(self, didReceive: HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": "image/png"])!, cacheStoragePolicy: .notAllowed)
             client?.urlProtocol(self, didLoad: UITestFixtures.png)
             client?.urlProtocolDidFinishLoading(self)

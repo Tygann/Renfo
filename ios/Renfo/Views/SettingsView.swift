@@ -43,6 +43,12 @@ struct SettingsView: View {
             appearanceSection
 //            discontinuedSection
             otherSettingsSection
+            if sessionStore.isSignedIn, sessionStore.userRole == "admin" {
+                Section("Development") {
+                    NavigationLink("Badge Gallery") { FestivalArtworkGalleryView() }
+                        .accessibilityIdentifier("settings.badge-gallery")
+                }
+            }
             aboutSection
         }
         .task(id: "\(sessionStore.userID ?? "guest"):\(sessionStore.userRole ?? "")") {

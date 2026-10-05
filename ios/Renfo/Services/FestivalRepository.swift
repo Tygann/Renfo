@@ -36,6 +36,7 @@ actor FestivalRepository {
         let modified: String?
         let placeId: String?
         let logoKey: String?
+        let badgeKey: String?
         let mapKey: String?
         let campKey: String?
     }
@@ -190,6 +191,7 @@ actor FestivalRepository {
             modified: parseModifiedDate(dto.modified),
             placeId: trim(dto.placeId),
             logoKey: trim(dto.logoKey),
+            badgeKey: trim(dto.badgeKey),
             mapKey: trim(dto.mapKey),
             campKey: trim(dto.campKey),
             festival_dates: nil,
