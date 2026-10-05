@@ -104,3 +104,17 @@ margins and no attendance years, ivory circle, or external floor shadow.
 | Sparta NJ Rennaisance Festival           | 78  | `badges/sparta-enamel-v1.png`              | `festivals/78/logo.86d003a77675.jpg`; quartered shield, gold lions/fleur-de-lis/bird, ivy and Sparta RenFaire scroll |
 | NY Capital District Rennaisance Festival | 80  | `badges/ny-capital-district-enamel-v1.png` | `festivals/80/logo.93815d464f42.png`; red lettering and apple pierced by an arrow                                    |
 | Sterling Renaissance Festival            | 25  | `badges/sterling-enamel-v1.png`            | `festivals/25/logo.64235bb6565b.png`; red Tudor rose, pale inner petals, green leaves; no lettering added            |
+
+## Batch 3
+
+| Festival                               | ID  | Original                                    | Source identity                                                                                                          |
+| -------------------------------------- | --- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Ocean State Rennaisance Faire          | 79  | `badges/ocean-state-enamel-v1.png`          | `festivals/79/logo.7b77eb50d86b.png`; gold R/flagstaff, teal Ocean State banner, Renaissance Faire lettering             |
+| Washington Midsummer Renaissance Faire | 61  | `badges/washington-midsummer-enamel-v1.png` | `festivals/61/logo.4605820f5e1e.png`; curled red and white Tudor rose, olive leaves and gold seed disk                   |
+| Bristol Renaissance Faire              | 39  | `badges/bristol-enamel-v1.png`              | `festivals/39/logo.85460ff921b3.png`; burgundy sun face, alternating rays and circular festival name                     |
+| Arizona Renaissance Festival           | 19  | `badges/arizona-enamel-v1.png`              | `festivals/19/logo.569e7b48162c.png`; mounted armored knight with red/green tunic and upright lance, purple/gold palette |
+| Northern California Renaissance Faire  | 36  | `badges/northern-california-enamel-v1.png`  | `festivals/36/logo.cfee3d839630.png`; monochrome ornate lettering, crown, crossed spears and curled ribbons              |
+
+Arizona's stored logo is seasonal anniversary art. Its permanent medal retains
+the knight and palette, replaces the temporary season lettering with the festival
+name, and omits the anniversary number.
