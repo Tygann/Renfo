@@ -219,3 +219,13 @@ Hynafol's identity was checked against its [official header logo](https://hynafo
 | Two Rivers Renaissance Faire    | 32  | `badges/two-rivers-enamel-v1.png`           | `festivals/32/logo.00f3ec45ef89.png`; gold griffins with blue wings pouring water, geometric shield and plumed helmet            |
 | Koroneburg Renaissance Festival | 33  | `badges/koroneburg-enamel-v1.png`           | `festivals/33/logo.e9f28297ce4f.png`; red blackletter K and flourish on gold shield with green edging                            |
 | Renaissance Pleasure Faire      | 8   | `badges/renaissance-pleasure-enamel-v1.png` | `festivals/8/logo.10230d653069.png`; golden sun face and wavy purple rays; adapted New York medal composition with distinct name |
+
+## Batch 13
+
+| Festival                            | ID  | Original                                 | Source identity                                                                                                                   |
+| ----------------------------------- | --- | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Colorado Renaissance Festival       | 9   | `badges/colorado-enamel-v1.png`          | `festivals/9/logo.d35cc65dde58.png`; silver mounted knight, purple/gold caparison/lance, red plume, crown and checkerboard shield |
+| Midsummer Fantasy Renaissance Faire | 11  | `badges/midsummer-fantasy-enamel-v1.png` | `festivals/11/logo.fa1a40a374c2.png`; orange/red phoenix wings and flame curls, upright sword and MFRF initials                   |
+| Camelot Days Medieval Festival      | 13  | `badges/camelot-days-enamel-v1.png`      | `festivals/13/logo.e1a5d1cc35f8.png`; stained-glass crowned king, blue/yellow panels and chalice                                  |
+| Honokaʻa Renaissance Faire          | 40  | `badges/honokaa-enamel-v1.png`           | `festivals/40/logo.70b7c7f54eb2.png`; red/gold HRF shield, castle, sword and flags; name punctuation retained                     |
+| Maine Renaissance Faire             | 18  | `badges/maine-enamel-v1.png`             | `festivals/18/logo.2e5d61f7d78b.png`; black dragon silhouette on yellow shield with purple edge                                   |
