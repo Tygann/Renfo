@@ -128,3 +128,17 @@ name, and omits the anniversary number.
 | Florida Renaissance Festival  | 14  | `badges/florida-enamel-v1.png`     | `festivals/14/logo.1f6f0c246e97.png`; illuminated red R/vines, green state name, blue F/Festival and colored diamonds |
 | Georgia Renaissance Festival  | 15  | `badges/georgia-enamel-v1.png`     | `festivals/15/logo.b670f7e7dbbf.png`; friendly green dragon mascot, yellow eyes, white horns, purple spikes           |
 | Idaho Renaissance Faire       | 41  | `badges/idaho-enamel-v1.png`       | `festivals/41/logo.3070beb396dd.png`; green shield, tree and swirling roots, pale-blue sky and Idaho Ren Fair script  |
+
+## Batch 5
+
+| Festival                               | ID  | Original                                 | Source identity                                                                                                             |
+| -------------------------------------- | --- | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Olde English Faire                     | 42  | `badges/olde-english-enamel-v1.png`      | `festivals/42/logo.57a01dc4b61c.png`; Stronghold castle courtyard and green blackletter venue name                          |
+| Southern Indiana Renaissance Faire     | 43  | `badges/southern-indiana-enamel-v1.png`  | `festivals/43/logo.06ba08aa5ebd.png`; red rampant lion with blue claws/tongue, gold field and red heraldic bands            |
+| The Renaissance Faire at Sleepy Hollow | 16  | `badges/sleepy-hollow-enamel-v1.png`     | `festivals/16/logo.9111a14c2dd6.png`; mounted armored jouster, striped lance, amber palette and Renaissance Faire lettering |
+| Kansas City Renaissance Festival       | 44  | `badges/kansas-city-enamel-v1.png`       | `festivals/44/logo.c665b7cdc670.png`; monochrome castle/flags and ornate festival/venue lettering                           |
+| Kentucky Highland Renaissance Festival | 45  | `badges/kentucky-highland-enamel-v1.png` | `festivals/45/logo.e9abe27cad99.png`; armored mounted knight, exact festival name and Since 2006 founding inscription       |
+
+Sleepy Hollow's permanent artwork omits the temporary 17th Annual text and adds
+its venue name. Southern Indiana's cropped source is reinterpreted as intact
+heraldry. Kentucky's founding year is retained; attendance years remain separate.

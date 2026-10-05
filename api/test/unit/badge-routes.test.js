@@ -21,8 +21,8 @@ describe("festival badge routes", () => {
         attendanceYears: [2025, 2024],
       },
       {
-        festivalId: 42,
-        festival: { id: 42, name: "Other Faire" },
+        festivalId: 999999,
+        festival: { id: 999999, name: "Other Faire" },
         attendanceYears: [2026],
       },
     ];
