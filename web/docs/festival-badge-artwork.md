@@ -24,7 +24,7 @@ inside the rim. Check all inscriptions against the source and review collection
 and detail sizes before publishing. Keep attendance years outside the artwork.
 
 The Images Free plan includes 5,000 unique transformations per month. Repeated
-requests with the same parameters count once per month; each of these eight
+requests with the same parameters count once per month; each custom
 badges uses at most two parameter combinations. R2 storage is billed separately.
 See https://developers.cloudflare.com/images/pricing/.
 
@@ -49,6 +49,19 @@ lighting, recessed burgundy/navy enamel, and raised metallic outlines. Preserve
 the goblet, crown with ermine trim, red heart, oak leaves, and exact festival name
 and motto. Use transparent margins, no attendance years, no ivory disk, and no
 external floor shadow.
+
+## Batch 1
+
+| Festival                        | ID  | Original                             | Source identity                                                                                                         |
+| ------------------------------- | --- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| Alabama Renaissance Faire       | 84  | `badges/alabama-enamel-v1.png`       | `festivals/84/logo.d8f7e197abdc.png`; crimson fleur-de-lis, crossed floral staffs, exact festival name                  |
+| Selma Renaissance Faire         | 82  | `badges/selma-enamel-v1.png`         | `festivals/82/logo.9f2571d755e8.png`; mounted jouster, red horse, shield, `The Selma` and `Renaissance Faire` lettering |
+| Winds of Time                   | 85  | `badges/winds-of-time-enamel-v1.png` | `festivals/85/logo.9534f5c469e7.png`; monochrome Roman-numeral clock, radial swords, gothic lettering and `Foundation`  |
+| Clayshire Castle Medieval Faire | 77  | `badges/clayshire-enamel-v1.png`     | `festivals/77/logo.abe139ece16c.png`; navy-and-white castle crest, three fleur-de-lis, `Clayshire Castle` scroll        |
+| Topeka Renaissance Festival     | 81  | `badges/topeka-enamel-v1.png`        | `festivals/81/logo.e85072aef8b4.png`; parchment, crossed axes, circular knotwork and radial emblem, exact festival name |
+
+These originals use the Sherwood medal as the craftsmanship reference, with
+the common silver rim and each festival's existing palette and insignia.
 
 Pennsylvania's source identity is `festivals/30/logo.15396ffc61bb.png` in R2.
 Its original is `badges/pennsylvania-enamel-v1.png`. Preserve the gold `PRF`

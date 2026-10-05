@@ -8,6 +8,11 @@ const BADGE_ARTWORK = new Map([
   ["17", "badges/louisiana-enamel-v1.png"],
   ["30", "badges/pennsylvania-enamel-v1.png"],
   ["34", "badges/arkansas-enamel-v1.png"],
+  ["77", "badges/clayshire-enamel-v1.png"],
+  ["81", "badges/topeka-enamel-v1.png"],
+  ["82", "badges/selma-enamel-v1.png"],
+  ["84", "badges/alabama-enamel-v1.png"],
+  ["85", "badges/winds-of-time-enamel-v1.png"],
 ]);
 
 export function withBadgeArtwork(badge) {
