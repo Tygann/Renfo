@@ -2,6 +2,7 @@ import SwiftUI
 
 struct LaurelChip: View {
   let label: String
+  var isSelected = false
   
   var body: some View {
     HStack {
@@ -13,7 +14,7 @@ struct LaurelChip: View {
         .font(.system(size: 30))
 //      Spacer()
     }
-    .foregroundStyle(.secondary)
+    .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
     .fontWeight(.bold)
   }
 }

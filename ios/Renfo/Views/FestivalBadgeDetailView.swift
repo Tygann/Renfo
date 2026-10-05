@@ -20,9 +20,8 @@ struct FestivalBadgeDetailView: View {
                 LazyVGrid(columns: columns, spacing: 12) {
                     ForEach(badge.years, id: \.self) { year in
                         Button { selectedYear = year } label: {
-                            LaurelChip(label: String(year))
+                            LaurelChip(label: String(year), isSelected: (selectedYear ?? badge.years.first) == year)
                                 .padding(.vertical, 4).frame(minHeight: 44)
-                                .background((selectedYear ?? badge.years.first) == year ? Color.primary.opacity(0.08) : .clear, in: Capsule())
                         }
                             .buttonStyle(.plain)
                             .accessibilityLabel("View \(String(year)) check-in date")

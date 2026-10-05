@@ -86,9 +86,17 @@ struct SettingsView: View {
             .frame(width: 60, height: 60)
             .clipShape(Circle())
             VStack(alignment: .leading) {
-                Text(userName)
-                    .font(.headline)
-                    .fontDesign(.rounded)
+                HStack {
+                    Text(userName).font(.headline).fontDesign(.rounded)
+                    if let role = sessionStore.userRole, ["editor", "admin"].contains(role) {
+                        Text(role.capitalized).font(.caption.bold())
+                            .padding(.horizontal, 8).padding(.vertical, 4)
+                            .background(.quaternary, in: Capsule())
+                    }
+                }
+                if sessionStore.isSignedIn, let email = sessionStore.userEmail {
+                    Text(email).font(.subheadline).foregroundStyle(.secondary)
+                }
                 if !sessionStore.isSignedIn {
                     Text("Sign in")
                         .foregroundColor(.blue)

@@ -138,6 +138,8 @@ private struct FestivalAssetUploadRow: View {
             .accessibilityValue(selected?.filename ?? "none")
             .accessibilityLabel("\(kind.title), \(selected == nil ? "choose image" : "image selected")")
         }
+        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+        .alignmentGuide(.listRowSeparatorTrailing) { dimensions in dimensions.width }
         .photosPicker(isPresented: $showPhotos, selection: $photo, matching: .images)
         .fileImporter(isPresented: $showFiles, allowedContentTypes: [.png, .jpeg, UTType("org.webmproject.webp") ?? .image]) { result in
             do {

@@ -72,6 +72,13 @@ enum UITestFixtures {
               evidence[0]["excerpt"] as? String == "Fixture announcement." else { return false }
         return true
     }
+    static var cropImage: UIImage {
+        UIGraphicsImageRenderer(size: CGSize(width: 900, height: 600)).image { context in
+            UIColor.systemGreen.setFill(); context.fill(CGRect(x: 0, y: 0, width: 900, height: 600))
+            UIColor.systemYellow.setFill(); context.fill(CGRect(x: 300, y: 0, width: 300, height: 600))
+            UIColor.systemBlue.setFill(); context.fill(CGRect(x: 600, y: 0, width: 300, height: 600))
+        }
+    }
     static let png = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a/wAAAABJRU5ErkJggg==")!
     static let seasonID = "33333333-3333-4333-8333-333333333333"
     static let createID = "44444444-4444-4444-8444-444444444444"

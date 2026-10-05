@@ -178,3 +178,15 @@ Remaining manual coverage is live Apple sign-in, actual photo-library selection
 and permission dialogs, real location accuracy/permissions, system Universal
 Link handoff, spoken VoiceOver and map gestures. Physical-device testing remains
 deferred at the user's request.
+
+## Account and crop presentation verified October 5, 2026
+
+Five focused UI tests passed for account role/email placement, badge attendance
+counts and selected-year accessibility, large-text badge navigation, attachment
+replacement/native chooser cancellation, festival navigation, and avatar crop
+cancellation/retry/removal. The crop test now exercises actual pinch and drag,
+zoom buttons, directional positioning and reset using a non-square synthetic
+image. Retained screenshots show the circular crop boundary and dimmed exterior,
+tinted selected laurels, per-festival year counts, Settings profile presentation,
+and full-width native image-row separators. Fixture requests stay intercepted;
+no live profile updates or uploads are performed by these tests.

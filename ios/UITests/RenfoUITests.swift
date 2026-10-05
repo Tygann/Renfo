@@ -449,6 +449,8 @@ final class RenfoUITests: XCTestCase {
         }
         tapVisible("asset.logo"); app.buttons["Remove"].tap()
         XCTAssertTrue(app.buttons["Logo, choose image"].exists)
+        let assetsShot = XCTAttachment(screenshot: app.screenshot())
+        assetsShot.name = "Native image chooser rows"; assetsShot.lifetime = .keepAlways; add(assetsShot)
         XCTAssertFalse(app.buttons["Submit"].isEnabled)
         app.navigationBars["Edit Festival"].buttons["Cancel"].tap()
         waitValue("ui.action-count", "0")
@@ -532,6 +534,22 @@ final class RenfoUITests: XCTestCase {
         launch("account-avatar"); openAccount(); app.buttons["Edit"].tap()
         app.buttons["Add Photo"].tap()
         XCTAssertTrue(app.navigationBars["Adjust Photo"].waitForExistence(timeout: 5))
+        let preview = app.descendants(matching: .any).matching(identifier: "avatar.crop-preview").firstMatch
+        XCTAssertTrue(preview.exists)
+        preview.pinch(withScale: 1.5, velocity: 1)
+        XCTAssertTrue(app.buttons["Zoom out"].isEnabled)
+        app.buttons["Reset"].tap()
+        preview.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.01, thenDragTo: preview.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 0.5)))
+        XCTAssertTrue(app.buttons["Reset"].isEnabled)
+        app.buttons["Reset"].tap()
+        app.buttons["Zoom in"].tap()
+        XCTAssertTrue(app.staticTexts["110%"].exists)
+        app.buttons["Move right"].tap()
+        app.buttons["Reset"].tap()
+        XCTAssertTrue(app.staticTexts["100%"].exists)
+        let cropShot = XCTAttachment(screenshot: app.screenshot())
+        cropShot.name = "Native crop workspace and controls"; cropShot.lifetime = .keepAlways; add(cropShot)
         app.navigationBars["Adjust Photo"].buttons["Cancel"].tap(); waitValue("ui.action-count", "0")
         app.buttons["Add Photo"].tap(); app.buttons["Use Photo"].tap()
         waitValue("ui.action-count", "1")
@@ -683,4 +701,29 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: app.activityIndicators["Loading schedule…"])], timeout: 5) == .completed)
         for cell in app.cells.allElementsBoundByIndex { XCTAssertLessThanOrEqual(cell.frame.height, 1) }
     }
+    func testAccountBadgeAndRolePresentation() {
+        launch("reviewer")
+        XCTAssertTrue(app.staticTexts["Editor"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["fixture@example.invalid"].exists)
+        let settingsShot = XCTAttachment(screenshot: app.screenshot())
+        settingsShot.name = "Settings role and email"; settingsShot.lifetime = .keepAlways; add(settingsShot)
+        openAccount()
+        XCTAssertFalse(app.staticTexts["Editor"].isHittable)
+        XCTAssertTrue(app.staticTexts["Festival Badges"].exists)
+        app.buttons["Edit"].tap()
+        XCTAssertFalse(app.staticTexts["Account"].isHittable)
+        app.buttons["Cancel"].tap()
+        let badge = app.buttons["\(festival), attended 2026, 2025"]
+        scrollTo(badge)
+        XCTAssertTrue(app.staticTexts["2 years"].exists)
+        let galleryShot = XCTAttachment(screenshot: app.screenshot())
+        galleryShot.name = "Festival badge attendance count"; galleryShot.lifetime = .keepAlways; add(galleryShot)
+        badge.tap()
+        app.buttons["View 2025 check-in date"].tap()
+        XCTAssertTrue(app.buttons["View 2025 check-in date"].isSelected)
+        XCTAssertFalse(app.buttons["View 2026 check-in date"].isSelected)
+        let yearShot = XCTAttachment(screenshot: app.screenshot())
+        yearShot.name = "Tinted selected badge year"; yearShot.lifetime = .keepAlways; add(yearShot)
+    }
+
 }

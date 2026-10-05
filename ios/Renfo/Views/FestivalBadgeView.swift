@@ -53,7 +53,7 @@ struct EarnedFestivalBadgeGallery: View {
                                     .frame(width: 84, height: 84).accessibilityHidden(true)
                                 Text(festival.name).font(.caption).lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                                     .fixedSize(horizontal: false, vertical: true)
-                                Text(badge.years.map(String.init).joined(separator: ", "))
+                                Text("\(badge.years.count) \(badge.years.count == 1 ? "year" : "years")")
                                     .font(.caption2).foregroundStyle(.secondary)
                             }.frame(maxWidth: .infinity).multilineTextAlignment(.center)
                         }.buttonStyle(.plain).accessibilityLabel("\(festival.name), attended \(badge.years.map(String.init).joined(separator: ", "))")

@@ -329,11 +329,6 @@ struct FestivalView: View {
     private var optionsMenu: some View {
         Menu {
             Section {
-                Button { if sessionStore.isSignedIn { showCreateView = true } else { showAccountView = true } } label: {
-                    Label(sessionStore.isSignedIn ? "Add New Festival" : "Sign In to Add Festival", systemImage: "plus")
-                }
-            }
-            Section {
                 // Grouping Options
                 Picker(selection: $groupOptionRaw) {
                     ForEach(GroupOption.allCases) { option in

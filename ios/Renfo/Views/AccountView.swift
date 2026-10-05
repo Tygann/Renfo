@@ -50,7 +50,7 @@ struct AccountView: View {
                 editSection
             } else {
                 if sessionStore.isSignedIn {
-                    Section("Earned Badges") {
+                    Section("Festival Badges") {
                         EarnedFestivalBadgeGallery { selectedBadge = $0 }
                             .listRowSeparator(.hidden)
                     }
@@ -153,7 +153,7 @@ struct AccountView: View {
     @ViewBuilder private func avatarPicker(photoTitle: String) -> some View {
         #if DEBUG && targetEnvironment(simulator)
         if UITestFixtures.enabled, UITestFixtures.scenario == "account-avatar" {
-            Button { cropSelection = AvatarCropSelection(image: UIImage(data: UITestFixtures.png)!, ownerID: sessionStore.userID!) } label: { avatarEditIcon }
+            Button { cropSelection = AvatarCropSelection(image: UITestFixtures.cropImage, ownerID: sessionStore.userID!) } label: { avatarEditIcon }
                 .buttonStyle(.glass).buttonBorderShape(.circle).controlSize(.mini)
                 .frame(minWidth: 44, minHeight: 44, alignment: .bottomTrailing)
                 .offset(x: 5, y: -1).accessibilityLabel(photoTitle).disabled(busy)
@@ -203,11 +203,7 @@ struct AccountView: View {
                     layout {
                         Text(sessionStore.isSignedIn ? sessionStore.userName ?? "User" : "Guest")
                             .font(.title.bold()).fontDesign(.rounded)
-                        if let role = sessionStore.userRole, ["editor", "admin"].contains(role) {
-                            Text(role.capitalized).font(.caption.bold())
-                                .padding(.horizontal, 8).padding(.vertical, 4)
-                                .background(.quaternary, in: Capsule())
-                        }
+
                     }
                     if let email = sessionStore.userEmail { Text(email).foregroundStyle(.secondary).multilineTextAlignment(.center) }
                 }
@@ -241,7 +237,7 @@ struct AccountView: View {
 
     private var editSection: some View {
         Group {
-            Section("Account") {
+            Section {
                 LabeledInputRow("Username") {
                     TextField("Username", text: $newUsername)
                         .textContentType(.username).textInputAutocapitalization(.never).autocorrectionDisabled()
