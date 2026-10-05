@@ -155,3 +155,15 @@ heraldry. Kentucky's founding year is retained; attendance years remain separate
 
 Minnesota adapts the Michigan medal composition because their source identities
 share the same unicorn crest; its state inscription remains distinct.
+
+## Batch 7
+
+| Festival                        | ID  | Original                             | Source identity                                                                                           |
+| ------------------------------- | --- | ------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| New Hampshire Renaissance Faire | 50  | `badges/new-hampshire-enamel-v1.png` | `festivals/50/logo.0701deb694c9.png`; blue/yellow tent, maple-leaf pennant, N.H.R.F. ribbon and Est. 2005 |
+| New Jersey Renaissance Faire    | 51  | `badges/new-jersey-enamel-v1.png`    | `festivals/51/logo.bd03729a4859.png`; blue lion supporters, yellow NJ shield and sunburst                 |
+| Santa Fe Renaissance Faire      | 52  | `badges/santa-fe-enamel-v1.png`      | `festivals/52/logo.255fd9a1ccaa.png`; red bird silhouette and circular outline                            |
+| New York Renaissance Faire      | 24  | `badges/new-york-enamel-v1.png`      | `festivals/24/logo.67de6a9fada3.png`; human-faced golden sun, wavy rays and purple lettering              |
+| Carolina Renaissance Festival   | 26  | `badges/carolina-enamel-v1.png`      | `festivals/26/logo.520d0d912bf8.png`; magenta illuminated R, teal/navy field and Huzzah ribbon            |
+
+Carolina keeps the primary wordmark and Huzzah ribbon; the small artisan-marketplace subtitle is omitted for badge-size legibility.
