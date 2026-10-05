@@ -249,3 +249,11 @@ Hynafol's identity was checked against its [official header logo](https://hynafo
 | West Virginia Renaissance Festival | 62  | `badges/west-virginia-enamel-v1.png`            | `festivals/62/logo.fe2a28fcb72c.png`; riveted shield with WV RF initials and crossed swords with green/red grips                      |
 | Tournament of Knights              | 63  | `badges/tournament-of-knights-enamel-v1.png`    | `festivals/63/logo.ec38000af847.png`; gold mounted jousting knight, shield and purple ribbon; seasonal 7th annual text omitted        |
 | Alabama Medieval Fantasy Festival  | 37  | `badges/alabama-medieval-fantasy-enamel-v1.png` | `festivals/37/logo.e93badd6244d.png`; dragon crest, blue helmet, green mantling and Virtute et Labore motto; Kingdom subtitle omitted |
+
+## Batch 16
+
+| Festival                          | ID  | Original                               | Source identity                                                                                                          |
+| --------------------------------- | --- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Mississippi Renaissance Festival  | 46  | `badges/mississippi-enamel-v1.png`     | `festivals/46/logo.e1fc30c4a27f.png`; navy rampant dragon on white shield, crown and crossed swords; slogan omitted      |
+| Rhode Island Renaissance Faire    | 55  | `badges/rhode-island-enamel-v1.png`    | `festivals/55/logo.73263c941f8d.png`; gold medieval wordmark and divider on brown enamel; no invented festival emblem    |
+| Southeast Texas Renaissance Faire | 5   | `badges/southeast-texas-enamel-v1.png` | `festivals/5/logo.63069e4789aa.png`; three silver armored knights, central shield, red field and gold scroll/interlacing |
