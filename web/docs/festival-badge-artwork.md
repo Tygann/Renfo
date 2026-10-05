@@ -94,3 +94,13 @@ and green/purple/red/gold quartered harlequin panels with exact `Louisiana` and
 `RenFest` lettering. Match Sherwood's frontal silver hexagonal bevel, upper-left
 lighting, and raised enamel relief over a deep blue interior. Keep transparent
 margins and no attendance years, ivory circle, or external floor shadow.
+
+## Batch 2
+
+| Festival                                 | ID  | Original                                   | Source identity                                                                                                      |
+| ---------------------------------------- | --- | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| Forest of Fae                            | 83  | `badges/forest-of-fae-enamel-v1.png`       | `festivals/83/logo.29a005495f36.jpg`; interlaced tree of life, leafy wreath, festival name                           |
+| North Mississippi Renaissance Festival   | 86  | `badges/north-mississippi-enamel-v1.png`   | `festivals/86/logo.b6a5b12124e6.png`; sword, heraldic supporters, green/gold scrolls and original Faire lettering    |
+| Sparta NJ Rennaisance Festival           | 78  | `badges/sparta-enamel-v1.png`              | `festivals/78/logo.86d003a77675.jpg`; quartered shield, gold lions/fleur-de-lis/bird, ivy and Sparta RenFaire scroll |
+| NY Capital District Rennaisance Festival | 80  | `badges/ny-capital-district-enamel-v1.png` | `festivals/80/logo.93815d464f42.png`; red lettering and apple pierced by an arrow                                    |
+| Sterling Renaissance Festival            | 25  | `badges/sterling-enamel-v1.png`            | `festivals/25/logo.64235bb6565b.png`; red Tudor rose, pale inner petals, green leaves; no lettering added            |

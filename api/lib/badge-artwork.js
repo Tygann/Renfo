@@ -6,13 +6,18 @@ const BADGE_ARTWORK = new Map([
   ["6", "badges/new-braunfels-enamel-v1.png"],
   ["7", "badges/maryland-enamel-v1.png"],
   ["17", "badges/louisiana-enamel-v1.png"],
+  ["25", "badges/sterling-enamel-v1.png"],
   ["30", "badges/pennsylvania-enamel-v1.png"],
   ["34", "badges/arkansas-enamel-v1.png"],
   ["77", "badges/clayshire-enamel-v1.png"],
+  ["78", "badges/sparta-enamel-v1.png"],
+  ["80", "badges/ny-capital-district-enamel-v1.png"],
   ["81", "badges/topeka-enamel-v1.png"],
   ["82", "badges/selma-enamel-v1.png"],
+  ["83", "badges/forest-of-fae-enamel-v1.png"],
   ["84", "badges/alabama-enamel-v1.png"],
   ["85", "badges/winds-of-time-enamel-v1.png"],
+  ["86", "badges/north-mississippi-enamel-v1.png"],
 ]);
 
 export function withBadgeArtwork(badge) {
