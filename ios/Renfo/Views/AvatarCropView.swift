@@ -64,12 +64,18 @@ struct AvatarCropView: View {
                         Button { zoom = min(3, zoom + 0.1) } label: { Image(systemName: "plus").frame(width: 28, height: 28) }
                             .disabled(zoom >= 3).accessibilityLabel("Zoom in")
                     }.buttonStyle(.glass).buttonBorderShape(.circle)
-                    HStack(spacing: 16) {
+                    HStack(spacing: 0) {
                         positionButton("Move left", symbol: "arrow.left", x: -0.1, y: 0)
+                        Divider().frame(height: 24)
                         positionButton("Move up", symbol: "arrow.up", x: 0, y: -0.1)
+                        Divider().frame(height: 24)
                         positionButton("Move down", symbol: "arrow.down", x: 0, y: 0.1)
+                        Divider().frame(height: 24)
                         positionButton("Move right", symbol: "arrow.right", x: 0.1, y: 0)
-                    }.buttonStyle(.glass).buttonBorderShape(.circle)
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.horizontal, 8).padding(.vertical, 4)
+                    .glassEffect(.regular, in: Capsule())
                     Button("Reset") { zoom = 1; horizontal = 0; vertical = 0 }
                         .disabled(zoom == 1 && horizontal == 0 && vertical == 0)
                     if let errorMessage { Text(errorMessage).foregroundStyle(.red).accessibilityAddTraits(.updatesFrequently) }
@@ -98,7 +104,7 @@ struct AvatarCropView: View {
     private func clamp(_ value: Double) -> Double { min(1, max(-1, value)) }
     private func positionButton(_ title: String, symbol: String, x: Double, y: Double) -> some View {
         Button { horizontal = clamp(horizontal + x); vertical = clamp(vertical + y) } label: {
-            Image(systemName: symbol).frame(width: 28, height: 28)
+            Image(systemName: symbol).frame(width: 48, height: 44).contentShape(Rectangle())
         }.accessibilityLabel(title)
     }
 
