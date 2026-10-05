@@ -187,3 +187,13 @@ Carolina keeps the primary wordmark and Huzzah ribbon; the small artisan-marketp
 | Vermont Renaissance Faire | 60  | `badges/vermont-enamel-v1.png`            | `festivals/60/logo.183fb24e291e.png`; notched shield with green mountain peaks and three white stars on blue sky      |
 | Brevard Renaissance Fair  | 68  | `badges/brevard-enamel-v1.png`            | `festivals/68/logo.3a0d7584116d.png`; yellow royal crown and purple field                                             |
 | Renaissance Cruise        | 67  | `badges/renaissance-cruise-enamel-v1.png` | `festivals/67/logo.f03eea63a646.png`; teal/cream cruise ship, palms, amber sunset and stylized waves                  |
+
+## Batch 10
+
+| Festival                         | ID  | Original                                             | Source identity                                                                                                                               |
+| -------------------------------- | --- | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sarasota Medieval Fair           | 75  | `badges/sarasota-enamel-v1.png`                      | `festivals/75/logo.d2205ab7c2ea.png`; wood-grain shield, riveted silver edges, crossed swords and gold wordmark; seasonal anniversary omitted |
+| St. Petersburg Renaissance Faire | 66  | `badges/st-petersburg-enamel-v1.png`                 | `festivals/66/logo.eb6d6845ed8f.png`; angular amber lion head and dark spiked mane                                                            |
+| Thornshire Renaissance Faire     | 71  | `badges/thornshire-enamel-v1.png`                    | `festivals/71/logo.56b7cf04f7a5.png`; red calligraphy and yellow rose on blue                                                                 |
+| Mid Michigan Enchanted Forest    | 65  | `badges/mid-michigan-enchanted-forest-enamel-v1.png` | `festivals/65/logo.8037ce3a78b8.png`; white unicorn, blue dragon, forest/tree-root shield, ferns and Est. 2008; social icons omitted          |
+| Cavern City Renaissance Festival | 64  | `badges/cavern-city-enamel-v1.png`                   | `festivals/64/logo.3b21c797740b.png`; plumed explorer with amber lantern inside brown/blue stalactite cavern                                  |
