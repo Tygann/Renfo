@@ -156,7 +156,7 @@ struct AccountView: View {
             Button { cropSelection = AvatarCropSelection(image: UIImage(data: UITestFixtures.png)!, ownerID: sessionStore.userID!) } label: { avatarEditIcon }
                 .buttonStyle(.glass).buttonBorderShape(.circle).controlSize(.mini)
                 .frame(minWidth: 44, minHeight: 44, alignment: .bottomTrailing)
-                .offset(x: 3, y: -3).accessibilityLabel(photoTitle).disabled(busy)
+                .offset(x: 5, y: -1).accessibilityLabel(photoTitle).disabled(busy)
         } else { nativeAvatarPicker(photoTitle: photoTitle) }
         #else
         nativeAvatarPicker(photoTitle: photoTitle)
@@ -164,12 +164,13 @@ struct AccountView: View {
     }
     private var avatarEditIcon: some View {
         Image(systemName: "pencil").font(.system(size: 16, weight: .regular)).foregroundStyle(.primary)
+            .frame(width: 20, height: 20)
     }
     private func nativeAvatarPicker(photoTitle: String) -> some View {
         PhotosPicker(selection: $selectedPhoto, matching: .images) { avatarEditIcon }
             .buttonStyle(.glass).buttonBorderShape(.circle).controlSize(.mini)
             .frame(minWidth: 44, minHeight: 44, alignment: .bottomTrailing)
-            .offset(x: 3, y: -3).accessibilityLabel(photoTitle).disabled(busy)
+            .offset(x: 5, y: -1).accessibilityLabel(photoTitle).disabled(busy)
     }
 
     private var headerSection: some View {
