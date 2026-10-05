@@ -229,3 +229,13 @@ Hynafol's identity was checked against its [official header logo](https://hynafo
 | Camelot Days Medieval Festival      | 13  | `badges/camelot-days-enamel-v1.png`      | `festivals/13/logo.e1a5d1cc35f8.png`; stained-glass crowned king, blue/yellow panels and chalice                                  |
 | Honokaʻa Renaissance Faire          | 40  | `badges/honokaa-enamel-v1.png`           | `festivals/40/logo.70b7c7f54eb2.png`; red/gold HRF shield, castle, sword and flags; name punctuation retained                     |
 | Maine Renaissance Faire             | 18  | `badges/maine-enamel-v1.png`             | `festivals/18/logo.2e5d61f7d78b.png`; black dragon silhouette on yellow shield with purple edge                                   |
+
+## Batch 14
+
+| Festival                         | ID  | Original                            | Source identity                                                                                                            |
+| -------------------------------- | --- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Montana Renaissance Festival     | 48  | `badges/montana-enamel-v1.png`      | `festivals/48/logo.4e0cde899ce6.png`; silver visor helmet, burgundy medieval lettering and olive/gold flourish             |
+| Renaissance Festival of Nebraska | 49  | `badges/nebraska-enamel-v1.png`     | `festivals/49/logo.279a4abdf513.png`; battlement crown, red shield/silver cross, crossed swords and Nebraska ribbon        |
+| North Dakota Renaissance Faire   | 53  | `badges/north-dakota-enamel-v1.png` | `festivals/53/logo.01e5c66c7cd2.png`; mirrored mounted knights, ND shield and crossed swords; monochrome identity retained |
+| Great Lakes Medieval Faire       | 27  | `badges/great-lakes-enamel-v1.png`  | `festivals/27/logo.3887cb62a041.png`; purple swallowtail pennant with gold inset border and fleur-de-lis                   |
+| Oregon Renaissance Faire         | 54  | `badges/oregon-enamel-v1.png`       | `festivals/54/logo.c5c3a3e4f23f.png`; green dragon curled around black O, spreading wing and coiling tail                  |
