@@ -167,3 +167,13 @@ share the same unicorn crest; its state inscription remains distinct.
 | Carolina Renaissance Festival   | 26  | `badges/carolina-enamel-v1.png`      | `festivals/26/logo.520d0d912bf8.png`; magenta illuminated R, teal/navy field and Huzzah ribbon            |
 
 Carolina keeps the primary wordmark and Huzzah ribbon; the small artisan-marketplace subtitle is omitted for badge-size legibility.
+
+## Batch 8
+
+| Festival                       | ID  | Original                                    | Source identity                                                                                                                     |
+| ------------------------------ | --- | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Ohio Renaissance Festival      | 28  | `badges/ohio-enamel-v1.png`                 | `festivals/28/logo.2711a68fc4d6.png`; amber mounted jouster silhouette and left-pointing lance                                      |
+| Medieval Fair of Norman        | 29  | `badges/medieval-fair-norman-enamel-v1.png` | `festivals/29/logo.fb12cd4b7bf9.png`; white unicorns, gold castle gate, crown and flowers on green/blue heraldry                    |
+| Upstate Renaissance Faire      | 56  | `badges/upstate-enamel-v1.png`              | `festivals/56/logo.a683a51c8406.png`; pink blossom, pale stars, plumed knight and green/gold lettering                              |
+| Siouxland Renaissance Festival | 57  | `badges/siouxland-enamel-v1.png`            | `festivals/57/logo.cb7c40a5a604.png`; quartered yellow/black shield, jester hat, swords, masks, griffin and Play in the Past ribbon |
+| Tennessee Renaissance Festival | 58  | `badges/tennessee-enamel-v1.png`            | `festivals/58/logo.bfe490b8a99b.png`; black mounted knight, turquoise castles, red three-star shield and pennant                    |
