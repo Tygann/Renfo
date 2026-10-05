@@ -177,3 +177,13 @@ Carolina keeps the primary wordmark and Huzzah ribbon; the small artisan-marketp
 | Upstate Renaissance Faire      | 56  | `badges/upstate-enamel-v1.png`              | `festivals/56/logo.a683a51c8406.png`; pink blossom, pale stars, plumed knight and green/gold lettering                              |
 | Siouxland Renaissance Festival | 57  | `badges/siouxland-enamel-v1.png`            | `festivals/57/logo.cb7c40a5a604.png`; quartered yellow/black shield, jester hat, swords, masks, griffin and Play in the Past ribbon |
 | Tennessee Renaissance Festival | 58  | `badges/tennessee-enamel-v1.png`            | `festivals/58/logo.bfe490b8a99b.png`; black mounted knight, turquoise castles, red three-star shield and pennant                    |
+
+## Batch 9
+
+| Festival                  | ID  | Original                                  | Source identity                                                                                                       |
+| ------------------------- | --- | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Faire of Champions        | 4   | `badges/faire-of-champions-enamel-v1.png` | `festivals/4/logo.20d2a6c28e5b.png`; jeweled crown, black shield, riveted silver Y and three gold clovers             |
+| Utah Renaissance Faire    | 59  | `badges/utah-enamel-v1.png`               | `festivals/59/logo.7eeed9ce1915.png`; illuminated black R, red/blue flourishes, gold panel and green Utah inscription |
+| Vermont Renaissance Faire | 60  | `badges/vermont-enamel-v1.png`            | `festivals/60/logo.183fb24e291e.png`; notched shield with green mountain peaks and three white stars on blue sky      |
+| Brevard Renaissance Fair  | 68  | `badges/brevard-enamel-v1.png`            | `festivals/68/logo.3a0d7584116d.png`; yellow royal crown and purple field                                             |
+| Renaissance Cruise        | 67  | `badges/renaissance-cruise-enamel-v1.png` | `festivals/67/logo.f03eea63a646.png`; teal/cream cruise ship, palms, amber sunset and stylized waves                  |
