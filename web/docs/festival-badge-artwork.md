@@ -118,3 +118,13 @@ margins and no attendance years, ivory circle, or external floor shadow.
 Arizona's stored logo is seasonal anniversary art. Its permanent medal retains
 the knight and palette, replaces the temporary season lettering with the festival
 name, and omits the anniversary number.
+
+## Batch 4
+
+| Festival                      | ID  | Original                           | Source identity                                                                                                       |
+| ----------------------------- | --- | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Connecticut Renaissance Faire | 10  | `badges/connecticut-enamel-v1.png` | `festivals/10/logo.40394343c2b0.png`; black unicorn C silhouette, diamond eye, segmented circular ring                |
+| Delaware Renaissance Faire    | 12  | `badges/delaware-enamel-v1.png`    | `festivals/12/logo.7af7ec3fd919.png`; sage Celtic knotwork and central peach flower, exact festival name              |
+| Florida Renaissance Festival  | 14  | `badges/florida-enamel-v1.png`     | `festivals/14/logo.1f6f0c246e97.png`; illuminated red R/vines, green state name, blue F/Festival and colored diamonds |
+| Georgia Renaissance Festival  | 15  | `badges/georgia-enamel-v1.png`     | `festivals/15/logo.b670f7e7dbbf.png`; friendly green dragon mascot, yellow eyes, white horns, purple spikes           |
+| Idaho Renaissance Faire       | 41  | `badges/idaho-enamel-v1.png`       | `festivals/41/logo.3070beb396dd.png`; green shield, tree and swirling roots, pale-blue sky and Idaho Ren Fair script  |
