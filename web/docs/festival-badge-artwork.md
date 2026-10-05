@@ -142,3 +142,16 @@ name, and omits the anniversary number.
 Sleepy Hollow's permanent artwork omits the temporary 17th Annual text and adds
 its venue name. Southern Indiana's cropped source is reinterpreted as intact
 heraldry. Kentucky's founding year is retained; attendance years remain separate.
+
+## Batch 6
+
+| Festival                              | ID  | Original                                | Source identity                                                                                                             |
+| ------------------------------------- | --- | --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| King Richard's Faire                  | 20  | `badges/king-richards-enamel-v1.png`    | `festivals/20/logo.c90812825584.png`; golden crowned king head and red stacked festival name                                |
+| Michigan Renaissance Festival         | 21  | `badges/michigan-enamel-v1.png`         | `festivals/21/logo.32166f8fd6f1.png`; white rearing unicorn on black shield, oak/flower ornament and state/festival scrolls |
+| Minnesota Renaissance Festival        | 22  | `badges/minnesota-enamel-v1.png`        | `festivals/22/logo.79a5c22c2f63.png`; same heraldic identity as Michigan with Minnesota state scroll                        |
+| Central Missouri Renaissance Festival | 47  | `badges/central-missouri-enamel-v1.png` | `festivals/47/logo.ac64bbce096b.png`; lion/griffin supporters, helmet, red/blue shield, gold fleur-de-lis and CMRF banner   |
+| Age of Chivalry                       | 23  | `badges/age-of-chivalry-enamel-v1.png`  | `festivals/23/logo.ae3c6577cbd5.png`; calligraphic title and Renaissance Festival ribbon                                    |
+
+Minnesota adapts the Michigan medal composition because their source identities
+share the same unicorn crest; its state inscription remains distinct.
