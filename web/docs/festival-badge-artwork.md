@@ -209,3 +209,13 @@ Carolina keeps the primary wordmark and Huzzah ribbon; the small artisan-marketp
 | Piney Woods Faire                   | 72  | `badges/piney-woods-enamel-v1.png`        | `festivals/72/logo.88ba225d650e.png`; three evergreen trees, leafy branches, sword, two lanterns and name scrolls                                        |
 
 Hynafol's identity was checked against its [official header logo](https://hynafol.com/wp-content/uploads/2026/05/HYN-logo-white-hz-1.png). Its three crowns and wordmark are retained; the source festival logo record is unchanged.
+
+## Batch 12
+
+| Festival                        | ID  | Original                                    | Source identity                                                                                                                  |
+| ------------------------------- | --- | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Whispering Grove Faire          | 73  | `badges/whispering-grove-enamel-v1.png`     | `festivals/73/logo.a8cfdde0cc88.png`; ancient tree with leafy green canopy, braided roots and Celtic knotwork                    |
+| Three Barons Renaissance Fair   | 35  | `badges/three-barons-enamel-v1.png`         | `festivals/35/logo.20e9b4477932.png`; green faceted star over sun/moon disk, three pennants and 3 Barons Fair wordmark           |
+| Two Rivers Renaissance Faire    | 32  | `badges/two-rivers-enamel-v1.png`           | `festivals/32/logo.00f3ec45ef89.png`; gold griffins with blue wings pouring water, geometric shield and plumed helmet            |
+| Koroneburg Renaissance Festival | 33  | `badges/koroneburg-enamel-v1.png`           | `festivals/33/logo.e9f28297ce4f.png`; red blackletter K and flourish on gold shield with green edging                            |
+| Renaissance Pleasure Faire      | 8   | `badges/renaissance-pleasure-enamel-v1.png` | `festivals/8/logo.10230d653069.png`; golden sun face and wavy purple rays; adapted New York medal composition with distinct name |
