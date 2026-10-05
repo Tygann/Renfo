@@ -2356,6 +2356,10 @@ body.auth-open {
   display: none !important;
 }
 
+#mapCheckInBtn {
+  border-radius: 50%;
+}
+
 .mobileMapControlBtn {
   width: 44px;
   height: 44px;
