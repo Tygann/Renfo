@@ -2,7 +2,18 @@
 
 ## Worker route pattern
 
-- `*.renfo.app/api/*` -> `renfo-api`
+- `renfo.app/api/*`, `www.renfo.app/api/*`, and `web.renfo.app/api/*` -> `renfo-api`
+- `dev.renfo.app/api/*` explicitly uses the production API for the existing local preview.
+- Other subdomains do not inherit production API routing. A future staging service
+  must use its own routes, secrets, and storage bindings.
+
+## Web deployment
+
+Cloudflare Pages project: `renfo-web` (formerly `renfo`). Its hostname remains
+`renfo.pages.dev`; its custom domain remains `web.renfo.app`.
+Production branch: `main`; root directory: `web`; no build command; static output
+is the root directory. Build watch paths: `web/**`. Backend and iOS-only changes
+therefore do not publish the web client.
 
 ## Deployments
 

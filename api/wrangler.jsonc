@@ -8,9 +8,12 @@
   "workers_dev": false,
   "routes": [
     {
-      "pattern": "*.renfo.app/api/*",
+      "pattern": "web.renfo.app/api/*",
       "zone_name": "renfo.app",
     },
+    { "pattern": "renfo.app/api/*", "zone_name": "renfo.app" },
+    { "pattern": "www.renfo.app/api/*", "zone_name": "renfo.app" },
+    { "pattern": "dev.renfo.app/api/*", "zone_name": "renfo.app" },
   ],
   "kv_namespaces": [
     {
