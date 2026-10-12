@@ -5,35 +5,27 @@
   "description": "Renfo monorepo orchestration scripts.",
   "workspaces": [
     "api",
-    "web",
-    "web-v2"
+    "web"
   ],
   "scripts": {
     "prepare": "node scripts/setup-git-hooks.cjs",
     "install:api": "npm install --workspace api",
     "install:web": "npm install --workspace web",
-    "install:web-v2": "npm install --workspace web-v2",
     "install:all": "npm install",
     "setup:githooks": "node scripts/setup-git-hooks.cjs",
     "dev:web": "npm run -w web serve",
-    "dev:web-v2": "npm run -w web-v2 dev",
     "check:api": "npm run -w api check",
     "check:web": "npm run -w web check",
-    "check:web-v2": "npm run -w web-v2 check",
-    "check": "npm run check:api && npm run check:web && npm run check:web-v2",
-    "ci:check": "npm run check && npm run format:check:web && npm run format:check:web-v2",
+    "check": "npm run check:api && npm run check:web",
+    "ci:check": "npm run check && npm run format:check:web",
     "lint:api": "npm run -w api lint",
     "lint:web": "npm run -w web lint",
-    "lint:web-v2": "npm run -w web-v2 lint",
-    "lint": "npm run lint:api && npm run lint:web && npm run lint:web-v2",
+    "lint": "npm run lint:api && npm run lint:web",
     "test:api": "npm run -w api test:run",
     "test:web": "npm run -w web test:run",
-    "test:web-v2": "npm run -w web-v2 test:run",
-    "test": "npm run test:api && npm run test:web && npm run test:web-v2",
+    "test": "npm run test:api && npm run test:web",
     "format:web": "npm run -w web format",
-    "format:web-v2": "npm run -w web-v2 format",
-    "format:check:web": "npm run -w web format:check",
-    "format:check:web-v2": "npm run -w web-v2 format:check"
+    "format:check:web": "npm run -w web format:check"
   },
   "engines": {
     "node": ">=20"
