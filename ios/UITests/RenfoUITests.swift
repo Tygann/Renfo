@@ -23,6 +23,7 @@ final class RenfoUITests: XCTestCase {
         super.tearDown()
     }
     private func launch(_ scenario: String, largeText: Bool = false, light: Bool = false) {
+        XCUIDevice.shared.orientation = .portrait
         app = XCUIApplication()
         app.launchArguments = ["--renfo-ui-tests", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         if largeText { app.launchArguments.append("--renfo-ui-large-text") }
@@ -78,6 +79,53 @@ final class RenfoUITests: XCTestCase {
         XCTAssertEqual(email.value as? String, "fixture@example.invalid")
         XCTAssertTrue(submit.isEnabled)
         submit.tap()
+    }
+
+    func testFloatingFestivalSheetResizesAndKeepsSelectionAfterRotation() {
+        defer { XCUIDevice.shared.orientation = .portrait }
+        launch("adaptive-browser")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let grabber = app.buttons["Sheet Grabber"]
+        XCTAssertTrue(grabber.waitForExistence(timeout: 10))
+        XCTAssertLessThan(grabber.frame.midX, app.frame.midX)
+        let browserBar = app.navigationBars["Festivals"]
+        XCTAssertTrue(browserBar.waitForExistence(timeout: 10))
+        XCTAssertGreaterThanOrEqual(browserBar.frame.width, 320, "The floating list must retain a readable width")
+        let mediumScreenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        mediumScreenshot.name = "Festival list at medium height"
+        mediumScreenshot.lifetime = .keepAlways
+        add(mediumScreenshot)
+        let initialY = grabber.frame.midY
+        let top = app.coordinate(withNormalizedOffset: CGVector(dx: grabber.frame.midX / app.frame.width, dy: 0.05))
+        grabber.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.1, thenDragTo: top)
+        expectation(for: NSPredicate { _, _ in grabber.frame.midY < initialY - 30 }, evaluatedWith: grabber)
+        waitForExpectations(timeout: 5)
+        let expandedY = grabber.frame.midY
+        let bottom = app.coordinate(withNormalizedOffset: CGVector(dx: grabber.frame.midX / app.frame.width, dy: 0.9))
+        grabber.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.1, thenDragTo: bottom)
+        expectation(for: NSPredicate { _, _ in grabber.frame.midY > expandedY + 70 }, evaluatedWith: grabber)
+        waitForExpectations(timeout: 5)
+        grabber.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.1, thenDragTo: top)
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", festival)).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        XCTAssertGreaterThanOrEqual(browserBar.frame.width, 320)
+        let listScreenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        listScreenshot.name = "Festival list at expanded height"
+        listScreenshot.lifetime = .keepAlways
+        add(listScreenshot)
+        row.tap()
+        XCTAssertTrue(app.navigationBars.buttons["Festivals"].waitForExistence(timeout: 10))
+        // Verify a direct touch on the uncovered map rather than relying on
+        // the modal sheet's accessibility hit-test result.
+        let layers = app.buttons["square.2.layers.3d.fill"]
+        layers.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(app.buttons["globe.americas.fill"].waitForExistence(timeout: 5))
+        let screenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        screenshot.name = "Floating festival sheet over the map"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+        XCUIDevice.shared.orientation = .portrait
+        XCTAssertTrue(app.navigationBars.buttons["Festivals"].waitForExistence(timeout: 10))
     }
 
     func testEmailSignInAndSignOut() {

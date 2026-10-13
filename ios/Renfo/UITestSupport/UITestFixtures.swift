@@ -397,27 +397,33 @@ struct UITestRootView: View {
     @EnvironmentObject private var dataManager: DataManager
     private var contributions: Bool { UITestFixtures.scenario.hasPrefix("contribution-") || UITestFixtures.scenario.hasPrefix("creation-") || UITestFixtures.scenario == "attachments" || UITestFixtures.scenario == "schedule-existing" }
     var body: some View {
-        NavigationStack {
-            if contributions {
-                List {
-                    Button("Add Fixture Festival") { showCreate = true }.accessibilityIdentifier("ui.create-festival").disabled(!ready)
-                    Button("Edit Fixture Festival") { showEditor = true }
-                        .accessibilityIdentifier("ui.edit-festival").disabled(!ready)
-                    if ready { Text("Fixture ready").accessibilityIdentifier("ui.fixture-ready") }
-                }.navigationTitle("Festival UI Tests")
-            } else if UITestFixtures.scenario.hasPrefix("checkin-") {
-                Button("Open Check-In") { showCheckIn = true }.disabled(!ready)
-                if ready { Text("Fixture ready").accessibilityIdentifier("ui.fixture-ready") }
-            } else if ["schedule-display", "schedule-empty"].contains(UITestFixtures.scenario) {
-                Form { Section { FestivalScheduleView(festival: UITestFixtures.festival) } }
-            } else if UITestFixtures.scenario == "links" {
-                List {
-                    Button("Open Fixture Link") { link = FestivalLink(url: URL(string: "renfo://f/901")!) }
-                    Button("Open Missing Link") { link = FestivalLink(url: URL(string: "renfo://f/missing-fixture")!) }
+        Group {
+            if UITestFixtures.scenario == "adaptive-browser" {
+                ContentView().defaultAppStorage(UITestFixtures.contributionDefaults)
+            } else {
+                NavigationStack {
+                    if contributions {
+                        List {
+                            Button("Add Fixture Festival") { showCreate = true }.accessibilityIdentifier("ui.create-festival").disabled(!ready)
+                            Button("Edit Fixture Festival") { showEditor = true }
+                                .accessibilityIdentifier("ui.edit-festival").disabled(!ready)
+                            if ready { Text("Fixture ready").accessibilityIdentifier("ui.fixture-ready") }
+                        }.navigationTitle("Festival UI Tests")
+                    } else if UITestFixtures.scenario.hasPrefix("checkin-") {
+                        Button("Open Check-In") { showCheckIn = true }.disabled(!ready)
+                        if ready { Text("Fixture ready").accessibilityIdentifier("ui.fixture-ready") }
+                    } else if ["schedule-display", "schedule-empty"].contains(UITestFixtures.scenario) {
+                        Form { Section { FestivalScheduleView(festival: UITestFixtures.festival) } }
+                    } else if UITestFixtures.scenario == "links" {
+                        List {
+                            Button("Open Fixture Link") { link = FestivalLink(url: URL(string: "renfo://f/901")!) }
+                            Button("Open Missing Link") { link = FestivalLink(url: URL(string: "renfo://f/missing-fixture")!) }
+                        }
+                    } else if UITestFixtures.scenario == "festival-search" {
+                        FestivalView(searchText: $search, selectedFestival: $selectedFestival, festivalLink: $link)
+                    } else { SettingsView() }
                 }
-            } else if UITestFixtures.scenario == "festival-search" {
-                FestivalView(searchText: $search, selectedFestival: $selectedFestival, festivalLink: $link)
-            } else { SettingsView() }
+            }
         }
         .sheet(isPresented: $showEditor) {
             FestivalEditView(festival: UITestFixtures.festival)
@@ -427,7 +433,17 @@ struct UITestRootView: View {
         .sheet(isPresented: $showCheckIn) { FestivalCheckInView(festivals: [UITestFixtures.festival], selectedFestivalID: 901).safeAreaInset(edge: .bottom) { footer(editor: true) } }
         .fullScreenCover(item: $link) { FestivalLinkView(link: $0).safeAreaInset(edge: .bottom) { footer(editor: true) } }
         .onOpenURL { if let incoming = FestivalLink(url: $0) { link = incoming } }
-        .safeAreaInset(edge: .bottom) { footer(editor: false) }
+        .safeAreaInset(edge: .bottom) {
+            if UITestFixtures.scenario != "adaptive-browser" { footer(editor: false) }
+        }
+        .overlay(alignment: .bottom) {
+            if UITestFixtures.scenario == "adaptive-browser" {
+                Text("UI fixture transport")
+                    .font(.caption2)
+                    .accessibilityIdentifier("ui.fixture-transport")
+                    .accessibilityValue(String(monitor.unexpectedRequests))
+            }
+        }
         .onChange(of: showCreate) { _, _ in monitor.journalPending = UITestFixtures.savedContribution != nil }
         .onChange(of: showEditor) { _, _ in monitor.journalPending = UITestFixtures.savedContribution != nil }
         .dynamicTypeSize(ProcessInfo.processInfo.arguments.contains("--renfo-ui-large-text") ? .accessibility5 : .large)

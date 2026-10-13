@@ -16,7 +16,8 @@ struct MapView: View {
     // Local UI State
     @StateObject private var locationManager = LocationManager()
     @State private var showCheckIn = false
-    @State private var mapPosition = MapCameraPosition.automatic
+    @Binding var mapPosition: MapCameraPosition
+    var showsSearch = true
     @State private var isCenteredOnUser = false
     @State private var isHybridStyle = false
     @State private var resolvedCoordinates: [Int: CLLocationCoordinate2D] = [:]
@@ -33,6 +34,12 @@ struct MapView: View {
     
     // MARK: - Body
     var body: some View {
+        GeometryReader { geometry in
+            mapContent(viewportSize: geometry.size)
+        }
+    }
+
+    private func mapContent(viewportSize: CGSize) -> some View {
         Map(position: $mapPosition, selection: $selectedFestival) {
                 ForEach(filteredFestivals) { fest in
                     if let coordinate = coordinate(for: fest) {
@@ -84,11 +91,16 @@ struct MapView: View {
             //            }
             //        }
             
+        // Recreate MapKit's canvas when its viewport changes. The camera lives
+        // in ContentView, so rotation preserves the user's map position.
+        .id(viewportSize)
         .task(id: filteredFestivals.map(\.id)) {
             await resolveMissingCoordinates()
         }
-        .searchable(text: $searchText)
-            .searchToolbarBehavior(.minimize)
+        .if(showsSearch) { view in
+            view.searchable(text: $searchText)
+                .searchToolbarBehavior(.minimize)
+        }
           
             .mapStyle(isHybridStyle ? .hybrid(elevation: .realistic) : .standard)
             .mapControls {
@@ -202,9 +214,12 @@ struct MapView: View {
     @Previewable @State var searchText = ""
     @Previewable @State var selectedFestival: Festival? = nil
 
+    @Previewable @State var mapPosition = MapCameraPosition.automatic
+
     MapView(
         searchText: $searchText,
-        selectedFestival: $selectedFestival
+        selectedFestival: $selectedFestival,
+        mapPosition: $mapPosition
     )
     .environmentObject(DataManager())
     .environmentObject(SessionStore())

@@ -33,6 +33,10 @@ class LocationManager: NSObject, ObservableObject, CLLocationManagerDelegate {
     // Initializer
     override init() {
         super.init()
+        #if DEBUG && targetEnvironment(simulator)
+        // Fixture-driven map tests must not request real location permission.
+        if UITestFixtures.enabled { return }
+        #endif
         locationManager.delegate = self
         locationManager.requestWhenInUseAuthorization()
         locationManager.startUpdatingLocation()

@@ -1,6 +1,7 @@
 // ContentView.swift
 
 import SwiftUI
+import MapKit
 
 struct ContentView: View {
     @EnvironmentObject var dataManager: DataManager
@@ -10,7 +11,8 @@ struct ContentView: View {
 
     @State private var searchText = ""
     @State private var selectedFestival: Festival?
-    @State private var isSheetPresented = true
+    @State private var sheetDetent = PresentationDetent.height(285)
+    @State private var mapPosition = MapCameraPosition.automatic
     @State private var selectedTab = 0
     @State private var festivalLink: FestivalLink?
 
@@ -18,20 +20,18 @@ struct ContentView: View {
     var body: some View {
         Group {
             if defaultView == 0 {
-                MapView(
-                    searchText: $searchText,
-                    selectedFestival: $selectedFestival
-                )
-                .sheet(isPresented: $isSheetPresented) {
-                    FestivalView(
-                        searchText: $searchText,
-                        selectedFestival: $selectedFestival,
-                        festivalLink: $festivalLink
-                    )
-                    .presentationDetents([.height(101), .height(285), .large])
-                    .presentationBackgroundInteraction(.enabled)
-                    .interactiveDismissDisabled(true)
-                }
+                map
+                    .sheet(isPresented: .constant(true)) {
+                        festivalSheet
+                            .presentationDetents([.height(101), .height(285), .large], selection: $sheetDetent)
+                            .presentationDragIndicator(.visible)
+                            .presentationBackgroundInteraction(.enabled(upThrough: .large))
+                            .presentationCompactAdaptation(.none)
+                            .interactiveDismissDisabled(true)
+                    }
+                    .onChange(of: selectedFestival) { _, festival in
+                        if festival != nil { sheetDetent = .large }
+                    }
             } else {
                 TabView(selection: $selectedTab) {
                     Tab("Festivals", systemImage: "crown.fill", value: 0){
@@ -45,7 +45,8 @@ struct ContentView: View {
                     Tab("Map", systemImage: "map.fill", value: 1) {
                         MapView(
                             searchText: $searchText,
-                            selectedFestival: $selectedFestival
+                            selectedFestival: $selectedFestival,
+                            mapPosition: $mapPosition
                         )
                     }
                 }
@@ -59,10 +60,46 @@ struct ContentView: View {
         }
         .accentColor(appColorManager.appColor.color)
     }
+    private var festivalBrowser: some View {
+        FestivalView(
+            searchText: $searchText,
+            selectedFestival: $selectedFestival,
+            festivalLink: $festivalLink
+        )
+    }
+
+    @ViewBuilder private var festivalSheet: some View {
+        if #available(iOS 27.0, *) {
+            festivalBrowser
+                .presentationPlacement(.leading)
+                // Keep the proposed width: fitting a NavigationStack/List can
+                // collapse the sheet to its minimum content width.
+                .presentationSizing(FestivalSheetSizing())
+        } else {
+            festivalBrowser
+        }
+    }
+
+    private var map: some View {
+        MapView(
+            searchText: $searchText,
+            selectedFestival: $selectedFestival,
+            mapPosition: $mapPosition,
+            showsSearch: false
+        )
+    }
+
     private func handle(_ url: URL) {
         guard let link = FestivalLink(url: url) else { return }
         selectedTab = 0
         festivalLink = link
+    }
+}
+
+// The system still controls compact-width presentation and detent heights.
+private struct FestivalSheetSizing: PresentationSizing {
+    func proposedSize(for root: PresentationSizingRoot, context: PresentationSizingContext) -> ProposedViewSize {
+        ProposedViewSize(width: 360, height: nil)
     }
 }
 
