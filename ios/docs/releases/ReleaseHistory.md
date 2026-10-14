@@ -3,8 +3,10 @@
 This document records user-facing notes for Renfo iOS builds prepared for or
 uploaded to TestFlight or App Store Connect. It is not a full development changelog.
 
-Keep entries newest first. The latest confirmed uploaded-build entry is the
-comparison boundary for future notes. Draft entries do not advance that boundary.
+Keep entries newest first. The latest confirmed uploaded-build entry for the
+target channel is the comparison boundary for future notes. App Store notes
+cover changes since the previous App Store build, including changes already
+described in intervening TestFlight notes. Draft entries do not advance that boundary.
 An upload, review submission, and public release are distinct events; record only
 what the user confirms. This workflow runs when requested, without automatic
 App Store Connect monitoring or publishing.
@@ -13,7 +15,7 @@ App Store Connect monitoring or publishing.
 
 1. Identify the target version, build, and channel. Check Xcode settings as a
    local reference, but use the actual uploaded build's metadata when supplied.
-2. Read the latest confirmed uploaded-build entry and compare its source commit
+2. Read the latest confirmed uploaded-build entry for the target channel and compare its source commit
    with the target build's source. If the baseline or target source is missing,
    ask for it or clearly describe the uncertain range before finalizing notes.
    Do not treat all repository history as new or assume current HEAD was uploaded.
@@ -78,6 +80,31 @@ Major source changes covered, comparison range, and any known uncertainty.
 
 ## Entries
 
-No builds have been recorded yet. This does not mean Renfo has never shipped.
-Before preparing the first entry, establish the previous uploaded version/build
-and source commit with the user, or explicitly document an uncertain baseline.
+## Version 2.2 (Build 94)
+
+- Status: Uploaded
+- Channel: App Store
+- Upload Date: Unknown
+- Source Commit: Unknown
+- Compared From: Unknown
+
+### User-Facing Release Notes
+
+Renfo now runs on a new API-powered backend, improving performance and reliability.
+
+### Internal Summary
+
+The user confirmed this was the last build uploaded to App Store Connect for
+App Store distribution, rather than TestFlight. Submission and public release
+dates/status have not been confirmed.
+
+The supplied notes are a reference, not an exhaustive inventory of this build
+or earlier builds. Do not assume a feature is new merely because it is absent
+from these notes. The API-powered backend transition is already covered here
+and should not be announced again as new without a distinct subsequent change.
+
+Git history includes version bumps from 2.2 to 2.3, but no verified build-94
+source boundary was identified. Those version bumps alone do not establish the
+uploaded source commit. Until that boundary is confirmed, inspect history and
+flag uncertain inclusion when drafting the next App Store notes; do not present
+the comparison as an exact code diff from build 94.
