@@ -80,6 +80,47 @@ Major source changes covered, comparison range, and any known uncertainty.
 
 ## Entries
 
+## Version 2.3 (Build 104)
+
+- Status: Draft
+- Channel: App Store
+- Source Commit: Unknown (build 104 source not independently verified)
+- Compared From: Version 2.2 (Build 94); source commit unknown
+
+### User-Facing Release Notes
+
+This update adds more ways to celebrate your festival visits and help keep Renfo up to date.
+
+- Check in at festivals and collect badges that remember your visits year after year.
+- Personalize your profile with a photo and adjust its crop and position.
+- Suggest new festivals, update listing details and opening schedules, and submit festival logos and maps.
+- Track your suggestions and see their review status and feedback in My Submissions.
+- Share festival pages directly from the app, with improvements to accessibility and festival browsing layouts.
+
+### Internal Summary
+
+Prepared for the user's stated target of version 2.3, build 104. Upload,
+submission, and release status have not been confirmed for this entry.
+
+Reviewed iOS history after the 2.2-to-2.3 version bump at
+`97d158313047e9866e143065d90ae697be0bfd84`, through the latest product change at
+`1433b77b55843c09516973a8a2af4808193b898a`, and the accounts, festival badges,
+contributions, schedules, and sharing documentation. This is a provisional
+review range, not a verified diff between the uploaded builds. Confirm that
+build 104 contains these features before finalizing the entry. Neither build's
+exact source commit is known; the version bump does not establish build 94's
+source boundary.
+
+The notes prioritize API-backed check-ins and attendance history (`f99b911`),
+profile photo editing (`bf850d3` and later polish), schedule proposals
+(`00a897d`), festival creation and image uploads (`65c1c4b`), submission history
+(`c4c0b78`), sharing (`be8bf0a`), accessible forms (`bad7cd1`), and adaptive
+browsing (`1433b77`). Initial badge views existed before the version bump;
+the notes describe functioning check-ins and collections rather than claiming
+that all badge UI is new. Sharing copy does not promise verified website-to-app
+Universal Link handoff. Admin/reviewer-only tools, web-only work, and the
+previously announced API migration are omitted from the public copy.
+
 ## Version 2.2 (Build 94)
 
 - Status: Uploaded
