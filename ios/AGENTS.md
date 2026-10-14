@@ -23,6 +23,14 @@
 - After non-trivial changes, validate festival list loading, detail loading, image loading, weather behavior, map behavior, and auth.
 - If iOS behavior must change because of an API contract update, call that out explicitly.
 
+## Release notes
+
+- When asked to prepare TestFlight or App Store update notes, follow `docs/releases/ReleaseHistory.md` relative to `ios/` for the workflow, note style, and entry template.
+- Put pasteable user-facing copy in a fenced `text` code block.
+- Use the latest confirmed uploaded-build entry as the comparison boundary. Review iOS changes and any API changes that affect that build's user experience; exclude web-only work and backend changes not available to that build.
+- Save prepared notes as a draft; record an upload or submission only when the user confirms it. Drafts do not advance the uploaded-build boundary.
+- Log the version, build, channel, confirmed dates/status, source commit, and finalized notes. Do not infer an upload from Xcode version settings or invent historical releases.
+
 ## Files to treat carefully
 
 - `Renfo.entitlements`

@@ -24,6 +24,13 @@
 - Prefer thin views and centralized services/managers inside the app target.
 - Be deliberate with `project.pbxproj`; many files under `Archive/` and `Testing/` are still referenced by the project.
 
+## Release notes and history
+
+For TestFlight or App Store updates, ask Codex to prepare notes for the version
+and build being uploaded. The [release workflow and history](docs/releases/ReleaseHistory.md)
+defines how to compare changes, generate copyable notes, and log confirmed uploads
+and submissions. This is an on-request workflow; it does not monitor App Store Connect.
+
 ## Adaptive festival browser
 
 The combined map/list view presents one persistent, draggable festival sheet over
