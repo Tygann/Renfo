@@ -1,0 +1,76 @@
+# Next Festival widget
+
+The widget supports small and medium Home Screen sizes. Touch and hold an added
+Renfo widget, choose **Edit Widget**, then search for and select a festival. New
+widgets also request the system configuration prompt when added.
+Each widget can track a different festival. No account or location permission is
+required. Existing placeholder widgets use the same widget kind and will prompt
+for festival selection.
+
+The widget reads the public festival catalog and versioned seasons/opening dates
+API. The app and extension compile the same schedule models, date formatting,
+and API configuration sources. The medium size adds published hours and theme information. Both sizes show the festival location, next date, and
+calendar-day countdown. Tapping a configured widget uses `renfo://f/<id>` to open
+the festival in the existing app navigation.
+
+Only confirmed seasons and scheduled general-admission opening records produce
+countdowns. Restricted school days, camping, and separate special events are not
+treated as ordinary festival openings.
+Cancelled and postponed records are excluded. Partial schedules identify the next
+*published* opening. Season date ranges are not treated as daily opening schedules.
+Dates and transitions use the festival timezone. Missing hours never imply that a
+festival is currently open; multi-day ranges say "Scheduled today" rather than
+claiming continuous opening. Past seasons do not recur automatically.
+
+WidgetKit receives a day of timeline entries, with hourly updates and exact
+opening, closing, and next-midnight transitions. A network refresh is requested
+three hours later; iOS controls when refreshes actually run. The extension stores
+its own last good public API responses. Failed requests can use schedules fetched
+within the last 24 hours, visibly labeled as saved and potentially changed. Older
+schedules produce an unavailable state. The configuration catalog can fall back
+to a saved copy for seven days. No credentials or App Group entitlements are added.
+
+The unused example timer control and template Live Activity have been removed.
+
+## Verification
+
+From the repository root:
+
+```sh
+./ios/scripts/test-next-festival-widget.sh
+# Optional read-only production API smoke check:
+./ios/scripts/test-next-festival-widget.sh --live
+xcodebuild -project ios/Renfo.xcodeproj -scheme Renfo \
+  -destination 'generic/platform=iOS Simulator' build
+```
+
+Before submitting, verify on an iPhone:
+
+1. Add each widget size and select Texas Renaissance Festival (or another festival
+   with published upcoming opening dates). Confirm the selected festival persists.
+2. Compare the countdown, next opening, location, and medium-size hours with the
+   festival detail schedule. Inspect light, dark, and tinted Home Screen appearances.
+3. Tap each widget with Renfo closed and already open. Confirm its festival detail
+   appears in both map-sheet and tab navigation modes.
+4. Check a festival without dates, then edit the widget to a different festival.
+5. Confirm the widget gallery and Control Center no longer offer the example timer.
+
+## Suggested App Review notes
+
+Use after verifying the uploaded build:
+
+```text
+We replaced the unfinished widget with a configurable Next Festival widget and
+removed the example timer control and template Live Activity.
+
+To test: add Renfo's Next Festival widget to the Home Screen, touch and hold it,
+choose Edit Widget, and select Texas Renaissance Festival. No sign-in is needed.
+The widget displays the next published opening date, countdown, and festival
+location. The medium size also shows published hours and theme information.
+Tapping the widget opens the selected festival in Renfo. Choose another festival
+in Edit Widget to personalize it. Widgets refresh their schedule through the
+public API and distinguish saved offline data from a fresh schedule.
+```
+
+Choose a festival with upcoming published dates at the actual review date; do not
+rely on a past season remaining an appropriate review example.

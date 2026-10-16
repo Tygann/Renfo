@@ -7,6 +7,9 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		2FFE71032F60000100A10001 /* RenfoAPIConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE100012F60000100A10001 /* RenfoAPIConfig.swift */; };
+		2FFE71022F60000100A10001 /* FestivalSchedulePresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE300042F60000100A10001 /* FestivalSchedulePresentation.swift */; };
+		2FFE71012F60000100A10001 /* FestivalSchedule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE200012F60000100A10001 /* FestivalSchedule.swift */; };
 		2FE602012F60000100A10001 /* FestivalScheduleStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE603012F60000100A10001 /* FestivalScheduleStore.swift */; };
 		2FE601012F60000100A10001 /* KeyboardDismissBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE600012F60000100A10001 /* KeyboardDismissBar.swift */; };
 		2FE501012F60000100A10001 /* UITestFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE500012F60000100A10001 /* UITestFixtures.swift */; };
@@ -843,6 +846,9 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				2FFE71032F60000100A10001 /* RenfoAPIConfig.swift in Sources */,
+				2FFE71022F60000100A10001 /* FestivalSchedulePresentation.swift in Sources */,
+				2FFE71012F60000100A10001 /* FestivalSchedule.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

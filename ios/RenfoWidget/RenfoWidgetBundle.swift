@@ -12,7 +12,5 @@ import SwiftUI
 struct RenfoWidgetBundle: WidgetBundle {
     var body: some Widget {
         RenfoWidget()
-        RenfoWidgetControl()
-        RenfoWidgetLiveActivity()
     }
 }
