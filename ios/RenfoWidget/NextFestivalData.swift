@@ -105,6 +105,8 @@ struct NextFestivalDisplay {
     let dateLabel: String?
     let detail: String
     let days: Int?
+    var theme: String? = nil
+    var hours: String? = nil
 
     static func make(schedule: WidgetSchedule, now: Date) -> Self {
         struct Candidate {
@@ -134,7 +136,7 @@ struct NextFestivalDisplay {
             let detail = [next.opening.theme, hours + " (" + zoneLabel + ")"].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
             return Self(headline: headline,
                         dateLabel: FestivalSchedulePresentation.rangeLabel(next.opening.startDate, next.opening.endDate, showYear: true),
-                        detail: detail, days: max(0, days))
+                        detail: detail, days: max(0, days), theme: next.opening.theme, hours: hours + " (" + zoneLabel + ")")
         }
         let future = schedule.seasons.filter {
             $0.eventStatus == "scheduled" && ($0.endDate ?? "9999") >= FestivalSchedulePresentation.today(in: $0.timezone, now: now)

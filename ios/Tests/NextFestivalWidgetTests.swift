@@ -40,6 +40,7 @@ struct NextFestivalWidgetTests {
         let saturday = row(1, "2026-10-17")
         let sunday = row(2, "2026-10-18")
         let next = display("2026-10-16T18:00:00Z", rows: [sunday, saturday])
+        check(next.theme == "1001 Dreams" && next.hours?.contains("CDT") == true, "Theme and local hours remain separate display fields")
         check(next.days == 1 && next.headline == "Next opening", "Sort published opening days and count down in festival timezone")
         check(display("2026-10-17T02:00:00Z", rows: [saturday]).days == 1, "UTC midnight does not advance Chicago's calendar day")
         check(display("2026-10-17T12:00:00Z", rows: [saturday]).headline == "Opens today", "Before opening is not shown as open")

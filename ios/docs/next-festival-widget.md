@@ -109,15 +109,17 @@ ratio. Valid thumbnails are reused for seven days, with up to 30 days of offline
 fallback and at most 256 cached files. Missing or invalid artwork leaves the
 schedule usable. Artwork caching is separate from the shorter schedule cache.
 
-Small widgets place the logo and countdown above a festival name of up to three
-lines and its next opening date. A compact fallback layout accommodates less
-vertical room. Location and published theme/hours are reserved for medium widgets,
-which separate identity from schedule details. Neither size repeats an app-brand
-header that would crowd out useful content.
+Both sizes use a left-aligned hierarchy: festival identity, a prominent temporal
+label ("Tomorrow", "In 5 days", or the current schedule status), then the opening
+date. Small widgets use a compact logo/status header and a two-line festival name.
+Medium widgets add location and separate theme and hours lines, so timezones stay
+with the hours rather than wrapping under a long combined sentence. The countdown
+stays with its date instead of floating in a separate corner.
 
-Logos use a neutral backing in full-color mode and desaturated rendering in tinted
-or clear appearances. The system owns the widget background, margins, and corner
-treatment. Countdown numerals participate in the system accent group. VoiceOver
+Logos preserve their source transparency, with no backing tile, fill, border, or
+forced crop. Tinted or clear appearances use desaturated logo rendering.
+The system owns the widget background, margins, and corner
+treatment. The primary temporal label participates in the system accent group. VoiceOver
 reads the festival name and countdown while ignoring decorative duplicate logos.
 The widget kind, festival IDs, selection, and tap-through route remain compatible
 with existing widgets.
