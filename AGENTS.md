@@ -35,6 +35,14 @@
 - The canonical local web preview command from the repo root is `npm run dev:web`.
 - The expected local preview origin for `dev.renfo.app` is `http://127.0.0.1:4173` unless the repo docs are intentionally changed.
 
+## Commits
+
+- Automatically commit completed changes that the user has confirmed and that logically belong together; do not wait for a separate request to commit.
+- Use judgment to group changes into focused commits, run appropriate checks, and inspect the staged diff before committing. Report any remaining validation gaps.
+- Stage only files belonging to the confirmed work. Leave unrelated or unconfirmed changes untouched.
+- Keep commits on the current branch unless the user requests otherwise. Committing does not authorize pushing, merging, deploying, or submitting a release.
+- Honor any explicit request to leave changes uncommitted.
+
 ## Safety
 
 - Do not modify unrelated folders unless the task explicitly requires cross-app work.
@@ -49,5 +57,5 @@
   1. files inspected
   2. files planned to change
   3. risks or assumptions
-- When you make code or documentation changes, include a suggested commit message in the final response.
+- When you make code or documentation changes, report the commit hash and message in the final response if committed; otherwise include a suggested commit message.
 - Call out scope creep before making unrelated edits.
