@@ -8,6 +8,10 @@ struct WidgetFestival: Codable, Identifiable, Sendable {
     let city: String?
     let state: String?
     let discontinued: Bool?
+    var logoKey: String? = nil
+    var abbreviation: String? = nil
+
+    var logoURL: URL? { FestivalLogoSource.url(key: logoKey, state: state, abbreviation: abbreviation) }
 
     var location: String {
         [city, state].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")

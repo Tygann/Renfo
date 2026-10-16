@@ -9,8 +9,8 @@ for festival selection.
 
 The widget reads the public festival catalog and versioned seasons/opening dates
 API. The app and extension compile the same schedule models, date formatting,
-and API configuration sources. The medium size adds published hours and theme information. Both sizes show the festival location, next date, and
-calendar-day countdown. Tapping a configured widget uses `renfo://f/<id>` to open
+and API configuration sources. The medium size adds location, published hours, and theme information. Both sizes
+show the festival logo, name, next date, and calendar-day countdown. Tapping a configured widget uses `renfo://f/<id>` to open
 the festival in the existing app navigation.
 
 Only confirmed seasons and scheduled general-admission opening records produce
@@ -91,3 +91,38 @@ After rebuilding, run the app on the iPhone again and open Renfo once, then retu
 to the Home Screen widget gallery. This replaces the existing app without deleting
 its data. If the verified extension is still absent from the gallery, inspect
 on-device WidgetKit/extension registration logs before trying a reinstall.
+
+## Artwork and layout
+
+The system festival picker supplies a leading image through the App Entity's
+`DisplayRepresentation`. Logo URLs follow the same shared `FestivalLogoSource`
+resolver as the app: explicit logo keys/URLs first, then legacy state/abbreviation
+keys. The picker receives local PNG thumbnail data, not remote image URLs.
+Artwork never determines whether a festival is selectable.
+
+The picker makes at most four concurrent artwork requests with a short best-effort
+budget. Rows without available artwork use a crown symbol; searching or reopening
+the picker can fill in more thumbnails. The selected widget fetches its logo before
+creating the timeline, rather than loading network images in its SwiftUI body.
+Logos are downsampled to at most 128 pixels on their longest edge, preserving aspect
+ratio. Valid thumbnails are reused for seven days, with up to 30 days of offline
+fallback and at most 256 cached files. Missing or invalid artwork leaves the
+schedule usable. Artwork caching is separate from the shorter schedule cache.
+
+Small widgets place the logo and countdown above a festival name of up to three
+lines and its next opening date. A compact fallback layout accommodates less
+vertical room. Location and published theme/hours are reserved for medium widgets,
+which separate identity from schedule details. Neither size repeats an app-brand
+header that would crowd out useful content.
+
+Logos use a neutral backing in full-color mode and desaturated rendering in tinted
+or clear appearances. The system owns the widget background, margins, and corner
+treatment. Countdown numerals participate in the system accent group. VoiceOver
+reads the festival name and countdown while ignoring decorative duplicate logos.
+The widget kind, festival IDs, selection, and tap-through route remain compatible
+with existing widgets.
+
+On-device visual checks should include both sizes, a long festival name, a missing
+logo, an offline schedule, and light/dark/tinted Home Screen appearances. Check that
+picker thumbnail loading remains bounded, and that logos do not
+crop or obscure the next opening information.

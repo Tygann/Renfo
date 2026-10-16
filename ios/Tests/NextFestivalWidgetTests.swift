@@ -1,4 +1,7 @@
 import Foundation
+import ImageIO
+import CoreGraphics
+import UniformTypeIdentifiers
 
 final class WidgetStubProtocol: URLProtocol {
     static var handler: (URLRequest) throws -> (Int, Data) = { _ in throw URLError(.notConnectedToInternet) }
@@ -93,10 +96,52 @@ struct NextFestivalWidgetTests {
             _ = try await repository.schedule(for: festival)
             preconditionFailure("Expired schedule must not be presented as current")
         } catch { check(true, "Expired offline schedules fail explicitly") }
+        check(FestivalLogoSource.url(key: " festivals/1/logo.png ", state: "TX", abbreviation: "TRF")?.absoluteString == "https://assets.renfo.app/festivals/1/logo.png", "Explicit logo keys use the canonical asset origin")
+        check(FestivalLogoSource.url(key: "https://example.test/logo.png", state: nil, abbreviation: nil)?.host == "example.test", "Explicit absolute logo URLs are preserved")
+        check(FestivalLogoSource.url(key: nil, state: " TX ", abbreviation: "T.R.F.")?.lastPathComponent == "tx-trf-logo.png", "Legacy logos use the same sanitized state and abbreviation as the app")
+        check(FestivalLogoSource.url(key: nil, state: nil, abbreviation: nil) == nil, "Missing artwork metadata uses a symbol fallback")
+        let context = CGContext(data: nil, width: 512, height: 256, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        context.setFillColor(CGColor(red: 1, green: 0, blue: 0, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: 512, height: 256))
+        let png = NSMutableData()
+        let destination = CGImageDestinationCreateWithData(png, UTType.png.identifier as CFString, 1, nil)!
+        CGImageDestinationAddImage(destination, context.makeImage()!, nil)
+        CGImageDestinationFinalize(destination)
+        let thumbnail = WidgetLogoStore.thumbnail(png as Data)!
+        let source = CGImageSourceCreateWithData(thumbnail as CFData, nil)!
+        let image = CGImageSourceCreateImageAtIndex(source, 0, nil)!
+        check(image.width == 128 && image.height == 64, "Logo thumbnails preserve aspect ratio within a 128-pixel bound")
+        check(WidgetLogoStore.thumbnail(Data("not an image".utf8)) == nil, "Malformed artwork cannot enter the thumbnail cache")
+        check(WidgetLogoStore.thumbnail(Data(repeating: 0, count: 4 * 1024 * 1024 + 1)) == nil, "Oversized artwork is rejected")
+        var artwork = festival
+        artwork.logoKey = "festivals/1/logo.png"
+        let logoStore = WidgetLogoStore(session: URLSession(configuration: config), directory: directory.appending(path: "logos"))
+        var logoRequests = 0
+        WidgetStubProtocol.handler = { _ in logoRequests += 1; return (200, png as Data) }
+        let firstLogo = await logoStore.image(for: artwork)
+        let secondLogo = await logoStore.image(for: artwork)
+        check(firstLogo != nil && secondLogo == firstLogo && logoRequests == 1, "Picker and widget reuse cached thumbnails instead of re-downloading artwork")
+        WidgetStubProtocol.handler = { _ in throw URLError(.notConnectedToInternet) }
+        let offlineLogo = await logoStore.image(for: artwork)
+        check(offlineLogo != nil, "Cached logos remain available offline")
+        let logoDirectory = directory.appending(path: "logos")
+        let logoFile = try FileManager.default.contentsOfDirectory(at: logoDirectory, includingPropertiesForKeys: nil).first!
+        try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(-8 * 86400)], ofItemAtPath: logoFile.path)
+        WidgetStubProtocol.handler = { _ in (200, Data("broken image response".utf8)) }
+        let savedLogo = await logoStore.image(for: artwork)
+        check(savedLogo == firstLogo, "Invalid artwork refresh preserves a bounded-age last good thumbnail")
+        try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(-31 * 86400)], ofItemAtPath: logoFile.path)
+        let expiredLogo = await logoStore.image(for: artwork)
+        check(expiredLogo == nil, "Expired offline artwork falls back instead of living in cache indefinitely")
+        var missing = festival; missing.logoKey = "missing.png"
+        let missingLogo = await logoStore.image(for: missing)
+        check(missingLogo == nil, "Unavailable artwork does not prevent a festival from being selected")
         if CommandLine.arguments.contains("--live") {
             let live = NextFestivalRepository(directory: directory.appending(path: "live"))
             let catalog = try await live.festivals()
             let selected = catalog.first { $0.id == 1 }!
+            let liveLogo = await WidgetLogoStore.shared.image(for: selected)
+            check(liveLogo != nil, "Live festival artwork resolves and decodes as a thumbnail")
             let schedule = try await live.schedule(for: selected)
             check(!schedule.seasons.isEmpty && !schedule.isStale, "Live public API supports the widget without credentials")
             let result = NextFestivalDisplay.make(schedule: schedule, now: date("2026-10-16T18:00:00Z"))

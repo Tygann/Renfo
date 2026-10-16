@@ -6,6 +6,9 @@ final class FestivalAssetService {
     private init() {}
 
     func url(for festival: Festival, type: ImageType) -> URL? {
+        if type == .logo {
+            return FestivalLogoSource.url(key: festival.logoKey, state: festival.state, abbreviation: festival.abbreviation)
+        }
         if let explicit = normalizeAssetKey(assetKey(for: festival, type: type)) {
             return buildAssetURL(for: explicit)
         }

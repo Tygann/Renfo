@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		2FFE72022F60000100A10001 /* FestivalLogoSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FFE72012F60000100A10001; };
+		2FFE72032F60000100A10001 /* FestivalLogoSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FFE72012F60000100A10001; };
 		2FFE71032F60000100A10001 /* RenfoAPIConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE100012F60000100A10001 /* RenfoAPIConfig.swift */; };
 		2FFE71022F60000100A10001 /* FestivalSchedulePresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE300042F60000100A10001 /* FestivalSchedulePresentation.swift */; };
 		2FFE71012F60000100A10001 /* FestivalSchedule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE200012F60000100A10001 /* FestivalSchedule.swift */; };
@@ -166,6 +168,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		2FFE72012F60000100A10001 /* FestivalLogoSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalLogoSource.swift; sourceTree = "<group>"; };
 		2FE603012F60000100A10001 /* FestivalScheduleStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalScheduleStore.swift; sourceTree = "<group>"; };
 		2FE600012F60000100A10001 /* KeyboardDismissBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardDismissBar.swift; sourceTree = "<group>"; };
 		2FE500012F60000100A10001 /* UITestFixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UITestFixtures.swift; sourceTree = "<group>"; };
@@ -560,6 +563,7 @@
 			children = (
 				2FE4000D2F60000100A10001 /* MySubmissionsService.swift */,
 				2FE300042F60000100A10001 /* FestivalSchedulePresentation.swift */,
+				2FFE72012F60000100A10001 /* FestivalLogoSource.swift */,
 				2FE300022F60000100A10001 /* AvatarImageService.swift */,
 				2FE300012F60000100A10001 /* ProfileService.swift */,
 				2FE1000A2F60000100A10001 /* AuthService.swift */,
@@ -747,6 +751,7 @@
 				2FE4010D2F60000100A10001 /* MySubmissionsService.swift in Sources */,
 				2FE4010C2F60000100A10001 /* FestivalSubmission.swift in Sources */,
 				2FE301042F60000100A10001 /* FestivalSchedulePresentation.swift in Sources */,
+				2FFE72022F60000100A10001 /* FestivalLogoSource.swift in Sources */,
 				2FE4010B2F60000100A10001 /* FestivalCheckInView.swift in Sources */,
 				2FE4010A2F60000100A10001 /* CheckInLocationProvider.swift in Sources */,
 				2FE401092F60000100A10001 /* FestivalBadgeService.swift in Sources */,
@@ -848,6 +853,7 @@
 			files = (
 				2FFE71032F60000100A10001 /* RenfoAPIConfig.swift in Sources */,
 				2FFE71022F60000100A10001 /* FestivalSchedulePresentation.swift in Sources */,
+				2FFE72032F60000100A10001 /* FestivalLogoSource.swift in Sources */,
 				2FFE71012F60000100A10001 /* FestivalSchedule.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

@@ -8,6 +8,8 @@ swiftc -swift-version 5 -parse-as-library \
   "$app_root/Renfo/Models/FestivalLink.swift" \
   "$app_root/Renfo/Services/FestivalSchedulePresentation.swift" \
   "$app_root/Renfo/Networking/RenfoAPIConfig.swift" \
+  "$app_root/Renfo/Services/FestivalLogoSource.swift" \
+  "$app_root/RenfoWidget/WidgetLogoStore.swift" \
   "$app_root/RenfoWidget/NextFestivalData.swift" \
   "$app_root/Tests/NextFestivalWidgetTests.swift" \
   -o "$task_tmp/next-festival-widget-tests"

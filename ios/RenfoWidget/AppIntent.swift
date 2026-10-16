@@ -7,23 +7,32 @@ struct FestivalEntity: AppEntity {
     let id: Int
     let name: String
     let location: String
+    var logoData: Data? = nil
 
     var displayRepresentation: DisplayRepresentation {
-        DisplayRepresentation(title: "\(name)", subtitle: "\(location)")
+        DisplayRepresentation(title: "\(name)", subtitle: "\(location)",
+            image: logoData.map { .init(data: $0, isTemplate: false) } ?? .init(systemName: "crown.fill"))
     }
 }
 
 struct FestivalQuery: EntityStringQuery {
     func entities(for identifiers: [Int]) async throws -> [FestivalEntity] {
-        try await suggestedEntities().filter { identifiers.contains($0.id) }
+        let festivals = try await NextFestivalRepository.shared.festivals().filter { identifiers.contains($0.id) }
+        return await entities(festivals)
     }
     func entities(matching string: String) async throws -> [FestivalEntity] {
-        try await suggestedEntities().filter { $0.name.localizedStandardContains(string) || $0.location.localizedStandardContains(string) }
+        let festivals = try await NextFestivalRepository.shared.festivals().filter {
+            $0.name.localizedStandardContains(string) || $0.location.localizedStandardContains(string)
+        }
+        return await entities(festivals)
     }
     func suggestedEntities() async throws -> [FestivalEntity] {
-        try await NextFestivalRepository.shared.festivals().map {
-            FestivalEntity(id: $0.id, name: $0.name, location: $0.location)
-        }
+        let festivals = try await NextFestivalRepository.shared.festivals()
+        return await entities(festivals)
+    }
+    private func entities(_ festivals: [WidgetFestival]) async -> [FestivalEntity] {
+        let images = await WidgetLogoStore.shared.images(for: festivals)
+        return festivals.map { FestivalEntity(id: $0.id, name: $0.name, location: $0.location, logoData: images[$0.id]) }
     }
 }
 
