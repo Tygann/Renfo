@@ -41,7 +41,10 @@ From the repository root:
 # Optional read-only production API smoke check:
 ./ios/scripts/test-next-festival-widget.sh --live
 xcodebuild -project ios/Renfo.xcodeproj -scheme Renfo \
-  -destination 'generic/platform=iOS Simulator' build
+  -destination 'generic/platform=iOS Simulator' \
+  -derivedDataPath /tmp/renfo-widget-build build
+./ios/scripts/check-widget-bundle.sh \
+  /tmp/renfo-widget-build/Build/Products/Debug-iphonesimulator/Renfo.app
 ```
 
 Before submitting, verify on an iPhone:
@@ -74,3 +77,17 @@ public API and distinguish saved offline data from a fresh schedule.
 
 Choose a festival with upcoming published dates at the actual review date; do not
 rely on a past season remaining an appropriate review example.
+
+## Widget missing from the gallery during development
+
+The app's Embed Foundation Extensions phase must run for ordinary builds as well
+as archives (`buildActionMask = 2147483647`,
+`runOnlyForDeploymentPostprocessing = 0`). An archive-only copy phase builds the
+extension but leaves it out of the app installed by Xcode Run, so Renfo cannot
+appear in the widget gallery. A successful compile alone does not verify embedding;
+run the bundle check above against the app you plan to install.
+
+After rebuilding, run the app on the iPhone again and open Renfo once, then return
+to the Home Screen widget gallery. This replaces the existing app without deleting
+its data. If the verified extension is still absent from the gallery, inspect
+on-device WidgetKit/extension registration logs before trying a reinstall.
