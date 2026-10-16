@@ -10,6 +10,7 @@ struct Session {
     }
     let user: User
     let accessToken: String
+    var isExpired = false
 }
 
 final class AuthService: @unchecked Sendable {
@@ -18,7 +19,7 @@ final class AuthService: @unchecked Sendable {
     var handler: (@MainActor (Session?) async -> Void)?
     func observeAuthState(_ handler: @escaping @MainActor (Session?) async -> Void) { self.handler = handler }
     func currentSession() async -> Session? { session }
-    func currentAccessToken() async -> String? { session?.accessToken }
+    func currentAccessToken() async -> String? { session?.isExpired == false ? session?.accessToken : nil }
     func refreshSession() async throws -> Session { session! }
     func signIn(email: String, password: String) async throws -> Session {
         session = Session(user: .init(id: UUID(uuidString: "11111111-1111-4111-8111-111111111111")!, email: email), accessToken: "test-token")

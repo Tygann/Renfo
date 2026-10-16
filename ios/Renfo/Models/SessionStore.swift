@@ -174,7 +174,7 @@ final class SessionStore: ObservableObject {
         isLoading = true
         sessionRevision += 1 // Invalidate any older profile read.
         let generation = accountGeneration
-        guard let session = await authService.currentSession(),
+        guard let session = await authService.currentSession(), !session.isExpired,
               session.user.id.uuidString == id, userID == id, accountGeneration == generation else {
             operationBusy = false
             isLoading = false
@@ -208,6 +208,13 @@ final class SessionStore: ObservableObject {
         // started by sign-in. Only a replacement load (or sign-out) supersedes it.
         sessionRevision += 1
         let revision = sessionRevision
+        // Supabase can emit an expired stored session before refreshing it.
+        // Preserve the account display offline, but wait for a valid session
+        // before initializing the profile with an authenticated API request.
+        guard !session.isExpired else {
+            if !operationBusy { isLoading = false }
+            return
+        }
         isLoading = true
         do {
             let profile = try await profileService.initialize(accessToken: session.accessToken)

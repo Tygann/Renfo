@@ -16,7 +16,8 @@ final class AuthService {
     init(client: SupabaseClient? = nil) {
         self.client = client ?? SupabaseClient(
             supabaseURL: RenfoAPIConfig.supabaseURL,
-            supabaseKey: RenfoAPIConfig.supabasePublishableKey
+            supabaseKey: RenfoAPIConfig.supabasePublishableKey,
+            options: .init(auth: .init(emitLocalSessionAsInitialSession: true))
         )
 
         Task { [weak self] in
@@ -33,7 +34,8 @@ final class AuthService {
     }
 
     func currentAccessToken() async -> String? {
-        try? await client.auth.session.accessToken
+        guard let session = try? await client.auth.session, !session.isExpired else { return nil }
+        return session.accessToken
     }
 
     func refreshSession() async throws -> Session {

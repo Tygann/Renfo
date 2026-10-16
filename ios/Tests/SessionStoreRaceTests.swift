@@ -40,6 +40,34 @@ struct SessionStoreRaceTests {
         try expect(!signOutStore.isSignedIn && !signOutStore.profileReady, "Late profile response undid sign-out")
         try expect(signOutStore.userID == nil && signOutStore.userName == nil && signOutStore.avatarURL == nil, "Late profile response exposed signed-out account data")
         print("PASS: sign-out still invalidates an in-flight profile response")
-        print("2 session race checks passed")
+        AccountStubProtocol.reset(body: profile)
+        let expiredAuth = AuthService()
+        expiredAuth.session = Session(user: .init(id: UUID(uuidString: "11111111-1111-4111-8111-111111111111")!, email: "test@example.com"), accessToken: "expired-test-token", isExpired: true)
+        let expiredStore = SessionStore(authService: expiredAuth, profileService: service)
+        try await Task.sleep(for: .milliseconds(30))
+        await expiredAuth.emitCurrentSession()
+        try expect(expiredStore.isSignedIn && !expiredStore.profileReady && !expiredStore.isLoading, "Expired initial session lost the offline account display or initialized its profile")
+        try expect(AccountStubProtocol.captured().isEmpty, "Expired initial session sent an authenticated profile request")
+        do {
+            try await expiredStore.updateAvatar(nil)
+            throw APIError.invalidResponse
+        } catch APIError.missingAuthToken {} catch { throw error }
+        try expect(AccountStubProtocol.captured().isEmpty, "Expired session allowed an account mutation")
+        print("PASS: expired stored session preserves account display without profile requests or account writes")
+        expiredAuth.session = Session(user: expiredAuth.session!.user, accessToken: "refreshed-test-token")
+        await expiredAuth.emitCurrentSession()
+        try expect(expiredStore.profileReady && expiredStore.userName == "Test User", "Refreshed session failed to initialize the profile")
+        try expect(AccountStubProtocol.captured().count == 1, "Token refresh should initialize the profile once")
+        print("PASS: refreshed session restores the account profile")
+        AccountStubProtocol.reset(body: profile)
+        expiredAuth.session!.isExpired = true
+        await expiredAuth.emitCurrentSession()
+        do {
+            try await expiredStore.updateAvatar(nil)
+            throw APIError.invalidResponse
+        } catch APIError.missingAuthToken {} catch { throw error }
+        try expect(AccountStubProtocol.captured().isEmpty && !expiredStore.isLoading, "Previously loaded profile allowed an account write with an expired token")
+        print("PASS: cached profile does not authorize account writes after token expiry")
+        print("5 session race checks passed")
     }
 }
