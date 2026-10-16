@@ -17,21 +17,21 @@ struct FestivalEntity: AppEntity {
 
 struct FestivalQuery: EntityStringQuery {
     func entities(for identifiers: [Int]) async throws -> [FestivalEntity] {
-        let festivals = try await NextFestivalRepository.shared.festivals().filter { identifiers.contains($0.id) }
+        let festivals = try await NextFestivalRepository.shared.festivals(preferCache: true).filter { identifiers.contains($0.id) }
         return await entities(festivals)
     }
     func entities(matching string: String) async throws -> [FestivalEntity] {
-        let festivals = try await NextFestivalRepository.shared.festivals().filter {
+        let festivals = try await NextFestivalRepository.shared.festivals(preferCache: true).filter {
             $0.name.localizedStandardContains(string) || $0.location.localizedStandardContains(string)
         }
         return await entities(festivals)
     }
     func suggestedEntities() async throws -> [FestivalEntity] {
-        let festivals = try await NextFestivalRepository.shared.festivals()
+        let festivals = try await NextFestivalRepository.shared.festivals(preferCache: true)
         return await entities(festivals)
     }
     private func entities(_ festivals: [WidgetFestival]) async -> [FestivalEntity] {
-        let images = await WidgetLogoStore.shared.images(for: festivals)
+        let images = await WidgetLogoStore.shared.images(for: festivals, allowNetwork: false)
         return festivals.map { FestivalEntity(id: $0.id, name: $0.name, location: $0.location, logoData: images[$0.id]) }
     }
 }

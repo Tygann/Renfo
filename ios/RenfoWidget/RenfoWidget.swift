@@ -45,7 +45,11 @@ struct Provider: AppIntentTimelineProvider {
                     detail: "Edit this widget to choose another festival.", days: nil))]
             }
             logoData = await WidgetLogoStore.shared.image(for: festival)
+            // Warm picker thumbnails alongside background schedule loading;
+            // configuration queries only read images that are already cached.
+            async let pickerThumbnails = WidgetLogoStore.shared.images(for: festivals)
             let schedule = try await NextFestivalRepository.shared.schedule(for: festival)
+            _ = await pickerThumbnails
             var dates = Set((0...24).map { now.addingTimeInterval(Double($0) * 3600) })
             for season in schedule.seasons {
                 guard let zone = season.timezone.flatMap(TimeZone.init(identifier:)) else { continue }
@@ -108,50 +112,64 @@ struct NextFestivalContent: View {
     }
 
     private var small: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
-                FestivalWidgetLogo(data: entry.logoData, size: 24)
-                Text(entry.display.headline == "Next published opening" ? "Published opening" : "Next opening")
-                    .font(.caption.weight(.medium)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.85)
-                Spacer(minLength: 0)
-                if entry.isStale { offlineSymbol }
-            }
-            Text(entry.festival?.name ?? "")
-                .font(.subheadline.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.85)
-                .fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: 8) {
+            identity(logoSize: 28, showsLocation: false)
             Spacer(minLength: 2)
             openingSummary
         }
     }
 
     private var medium: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .center, spacing: 8) {
-                FestivalWidgetLogo(data: entry.logoData, size: 32)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(entry.festival?.name ?? "").font(.subheadline.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.85)
-                    Text(entry.festival?.location ?? "").font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                }
-                Spacer(minLength: 0)
-                if entry.isStale { offlineSymbol }
-            }
+        VStack(alignment: .leading, spacing: 4) {
+            identity(logoSize: 48, showsLocation: true)
             Spacer(minLength: 2)
-            openingSummary
-            if let theme = entry.display.theme, !theme.isEmpty {
-                Text(theme).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            HStack(alignment: .bottom, spacing: 16) {
+                openingSummary.layoutPriority(1)
+                Spacer(minLength: 0)
+                if let theme = entry.display.theme, !theme.isEmpty {
+                    Text(theme).font(.caption.weight(.medium)).lineLimit(2)
+                        .multilineTextAlignment(.trailing)
+                        .frame(maxWidth: 140, alignment: .trailing)
+                }
             }
             if let hours = entry.display.hours {
-                Text(hours).font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.85)
-            } else if entry.display.days == nil {
-                Text(entry.display.detail).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                Text(hours).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            } else if entry.display.days == nil && entry.display.dateLabel == nil {
+                Text(entry.display.detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+        }
+    }
+
+    private func identity(logoSize: CGFloat, showsLocation: Bool) -> some View {
+        HStack(alignment: .top, spacing: 8) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(entry.festival?.name ?? "")
+                    .font(showsLocation ? .headline : .subheadline.weight(.semibold))
+                    .lineLimit(showsLocation ? 2 : 3).minimumScaleFactor(0.9)
+                    .fixedSize(horizontal: false, vertical: true)
+                if showsLocation {
+                    HStack(spacing: 4) {
+                        Text(entry.festival?.location ?? "").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        if entry.isStale { offlineSymbol }
+                    }
+                }
+            }
+            Spacer(minLength: 0)
+            VStack(alignment: .trailing, spacing: 4) {
+                FestivalWidgetLogo(data: entry.logoData, size: logoSize)
+                if entry.isStale && !showsLocation { offlineSymbol }
             }
         }
     }
 
     private var openingSummary: some View {
         VStack(alignment: .leading, spacing: 2) {
+            if entry.display.headline == "Next published opening" && family == .systemSmall {
+                Text("Published opening").font(.caption2).foregroundStyle(.secondary)
+            }
             Text(primaryLabel)
-                .font(entry.display.days == nil ? .headline : .title2.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.8)
+                .font(entry.display.days == nil ? .headline : .system(size: family == .systemSmall ? 26 : 30, weight: .semibold))
+                .lineLimit(2).minimumScaleFactor(0.8)
                 .widgetAccentable()
             if let date = entry.display.dateLabel {
                 Text(family == .systemMedium && entry.display.headline == "Next published opening" ? "Published · " + date : date)

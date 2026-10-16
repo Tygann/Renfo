@@ -100,10 +100,14 @@ resolver as the app: explicit logo keys/URLs first, then legacy state/abbreviati
 keys. The picker receives local PNG thumbnail data, not remote image URLs.
 Artwork never determines whether a festival is selectable.
 
-The picker makes at most four concurrent artwork requests with a short best-effort
-budget. Rows without available artwork use a crown symbol; searching or reopening
-the picker can fill in more thumbnails. The selected widget fetches its logo before
-creating the timeline, rather than loading network images in its SwiftUI body.
+The picker reads a saved catalog immediately when it is less than seven days old;
+only a cold or expired catalog needs a network request. Picker queries read cached
+thumbnails only, so slow or missing artwork cannot delay returning festival rows.
+Normal widget timeline updates refresh the catalog and warm thumbnails with at
+most four concurrent requests and a short best-effort budget. Uncached artwork
+uses a crown symbol until a subsequent picker query finds a warmed thumbnail.
+The selected widget fetches its logo before creating the timeline, rather than
+loading network images in its SwiftUI body.
 Logos are downsampled to at most 128 pixels on their longest edge, preserving aspect
 ratio. Valid thumbnails are reused for seven days, with up to 30 days of offline
 fallback and at most 256 cached files. Missing or invalid artwork leaves the
@@ -111,10 +115,12 @@ schedule usable. Artwork caching is separate from the shorter schedule cache.
 
 Both sizes use a left-aligned hierarchy: festival identity, a prominent temporal
 label ("Tomorrow", "In 5 days", or the current schedule status), then the opening
-date. Small widgets use a compact logo/status header and a two-line festival name.
-Medium widgets add location and separate theme and hours lines, so timezones stay
-with the hours rather than wrapping under a long combined sentence. The countdown
-stays with its date instead of floating in a separate corner.
+date. Both sizes put festival identity first and the transparent logo on the
+trailing edge, with no redundant "Next opening" header. The small name allows up
+to three lines. Medium widgets use a larger logo and temporal label, add location,
+and balance the opening summary against the theme in a second column. Hours
+remain on a full-width footer line to keep the timezone readable.
+The countdown stays with its date instead of floating in a separate corner.
 
 Logos preserve their source transparency, with no backing tile, fill, border, or
 forced crop. Tinted or clear appearances use desaturated logo rendering.

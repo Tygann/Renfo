@@ -34,9 +34,9 @@ actor WidgetLogoStore {
         } catch { return age < 30 * 86400 ? cached : nil }
     }
 
-    // Bound picker work: four downloads at once, with a short best-effort budget.
-    // Every row remains selectable even if its artwork isn't available yet.
-    func images(for festivals: [WidgetFestival]) async -> [Int: Data] {
+    // Background prefetch uses four downloads with a short best-effort budget.
+    // Picker queries pass allowNetwork: false and only read existing thumbnails.
+    func images(for festivals: [WidgetFestival], allowNetwork: Bool = true) async -> [Int: Data] {
         let deadline = Date().addingTimeInterval(3)
         return await withTaskGroup(of: [Int: Data].self) { group in
             for worker in 0..<min(4, festivals.count) {
@@ -44,7 +44,7 @@ actor WidgetLogoStore {
                     var images: [Int: Data] = [:]
                     for index in stride(from: worker, to: festivals.count, by: 4) {
                         let festival = festivals[index]
-                        if let data = await self.image(for: festival, allowNetwork: Date() < deadline) { images[festival.id] = data }
+                        if let data = await self.image(for: festival, allowNetwork: allowNetwork && Date() < deadline) { images[festival.id] = data }
                     }
                     return images
                 }

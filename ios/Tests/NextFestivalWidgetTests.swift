@@ -88,6 +88,14 @@ struct NextFestivalWidgetTests {
         WidgetStubProtocol.handler = { _ in (200, Data("{\"invalid\":true}".utf8)) }
         let malformed = try await repository.schedule(for: festival)
         check(malformed.isStale, "Malformed success responses cannot overwrite the last good cache")
+        var pickerRequests = 0
+        WidgetStubProtocol.handler = { _ in pickerRequests += 1; throw URLError(.timedOut) }
+        let pickerStart = ContinuousClock.now
+        let cachedCatalog = try await repository.festivals(preferCache: true)
+        let pickerDuration = pickerStart.duration(to: .now)
+        check(cachedCatalog.first?.id == 1 && pickerRequests == 0, "Warm picker catalog returns without any network request, even on a slow connection")
+        print("Cached picker catalog lookup: \(pickerDuration)")
+        WidgetStubProtocol.handler = { _ in (200, Data("{\"invalid\":true}".utf8)) }
         for file in try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) {
             var value = try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as! [String: Any]
             value["fetchedAt"] = Date().addingTimeInterval(-8 * 86400).timeIntervalSinceReferenceDate
@@ -134,12 +142,22 @@ struct NextFestivalWidgetTests {
         try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(-31 * 86400)], ofItemAtPath: logoFile.path)
         let expiredLogo = await logoStore.image(for: artwork)
         check(expiredLogo == nil, "Expired offline artwork falls back instead of living in cache indefinitely")
-        var missing = festival; missing.logoKey = "missing.png"
+        var missing = WidgetFestival(id: 2, name: "Missing artwork", city: nil, state: nil, discontinued: false); missing.logoKey = "missing.png"
+        try FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: logoFile.path)
+        var pickerLogoRequests = 0
+        WidgetStubProtocol.handler = { _ in pickerLogoRequests += 1; throw URLError(.timedOut) }
+        let cachedPickerImages = await logoStore.images(for: [artwork, missing], allowNetwork: false)
+        check(pickerLogoRequests == 0 && cachedPickerImages[artwork.id] == firstLogo && cachedPickerImages[missing.id] == nil, "Picker thumbnail lookup never downloads missing or expired artwork")
         let missingLogo = await logoStore.image(for: missing)
         check(missingLogo == nil, "Unavailable artwork does not prevent a festival from being selected")
         if CommandLine.arguments.contains("--live") {
             let live = NextFestivalRepository(directory: directory.appending(path: "live"))
             let catalog = try await live.festivals()
+            let catalogStart = ContinuousClock.now
+            let pickerCatalog = try await live.festivals(preferCache: true)
+            let catalogDuration = catalogStart.duration(to: .now)
+            check(pickerCatalog.count == catalog.count, "Cached picker lookup preserves the complete live festival catalog")
+            print("Cached full catalog (\(pickerCatalog.count) festivals): \(catalogDuration)")
             let selected = catalog.first { $0.id == 1 }!
             let liveLogo = await WidgetLogoStore.shared.image(for: selected)
             check(liveLogo != nil, "Live festival artwork resolves and decodes as a thumbnail")

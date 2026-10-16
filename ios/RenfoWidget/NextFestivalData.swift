@@ -40,8 +40,8 @@ actor NextFestivalRepository {
         self.directory = directory
     }
 
-    func festivals() async throws -> [WidgetFestival] {
-        let (items, _): ([WidgetFestival], Bool) = try await response(path: "api/festivals", maximumAge: 7 * 86400)
+    func festivals(preferCache: Bool = false) async throws -> [WidgetFestival] {
+        let (items, _): ([WidgetFestival], Bool) = try await response(path: "api/festivals", maximumAge: 7 * 86400, preferCache: preferCache)
         return items
             .filter { $0.discontinued != true }
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
@@ -74,10 +74,17 @@ actor NextFestivalRepository {
         }
     }
 
-    private func response<T: Decodable>(path: String, offset: Int? = nil, maximumAge: TimeInterval = 86400) async throws -> (T, Bool) {
+    private func response<T: Decodable>(path: String, offset: Int? = nil, maximumAge: TimeInterval = 86400, preferCache: Bool = false) async throws -> (T, Bool) {
         var components = URLComponents(url: RenfoAPIConfig.apiBaseURL.appending(path: path), resolvingAgainstBaseURL: false)!
         if let offset { components.queryItems = [.init(name: "limit", value: "100"), .init(name: "offset", value: String(offset))] }
         let file = directory.appending(path: path.replacingOccurrences(of: "/", with: "_") + "_\(offset ?? 0).json")
+        if preferCache,
+           let data = try? Data(contentsOf: file),
+           let cached = try? JSONDecoder().decode(CachedResponse.self, from: data),
+           Date().timeIntervalSince(cached.fetchedAt) < maximumAge,
+           let value = try? JSONDecoder().decode(T.self, from: cached.data) {
+            return (value, true)
+        }
         do {
             var request = URLRequest(url: components.url!, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 5)
             request.setValue("application/json", forHTTPHeaderField: "Accept")
