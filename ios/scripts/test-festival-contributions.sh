@@ -4,20 +4,20 @@ app_root="$(cd "$(dirname "$0")/.." && pwd)"
 task_tmp="$(mktemp -d "${TMPDIR:-/tmp}/renfo-submissions-tests.XXXXXX")"
 trap 'rm -rf "$task_tmp"' EXIT
 swiftc -swift-version 5 -parse-as-library \
-  "$app_root/Renfo/Networking/APIClient.swift" \
-  "$app_root/Renfo/Networking/APIError.swift" \
-  "$app_root/Renfo/Networking/RenfoAPIConfig.swift" \
-  "$app_root/Renfo/Models/ReviewQueue.swift" \
-  "$app_root/Renfo/Models/SubmissionComparison.swift" \
-  "$app_root/Renfo/Models/FestivalSubmission.swift" \
-  "$app_root/Renfo/Services/MySubmissionsService.swift" \
+  "$app_root/Renfo/Core/Networking/APIClient.swift" \
+  "$app_root/Renfo/Core/Networking/APIError.swift" \
+  "$app_root/Renfo/Core/Networking/RenfoAPIConfig.swift" \
+  "$app_root/Renfo/Features/Submissions/ReviewQueue.swift" \
+  "$app_root/Renfo/Features/Submissions/SubmissionComparison.swift" \
+  "$app_root/Renfo/Features/Submissions/FestivalSubmission.swift" \
+  "$app_root/Renfo/Features/Submissions/MySubmissionsService.swift" \
   "$app_root/Tests/AccountStubProtocol.swift" \
   "$app_root/Tests/SubmissionContractFixtures.swift" \
-  "$app_root/Renfo/Models/FestivalScheduleProposal.swift" \
-  "$app_root/Renfo/Models/FestivalSchedule.swift" \
-  "$app_root/Renfo/Services/FestivalSubmissionService.swift" \
-  "$app_root/Renfo/Services/FestivalContributionService.swift" \
-  "$app_root/Renfo/Models/FestivalContributionStore.swift" \
+  "$app_root/Renfo/Features/Contributions/FestivalScheduleProposal.swift" \
+  "$app_root/Renfo/Core/Festivals/FestivalSchedule.swift" \
+  "$app_root/Renfo/Features/Contributions/FestivalSubmissionService.swift" \
+  "$app_root/Renfo/Features/Contributions/FestivalContributionService.swift" \
+  "$app_root/Renfo/Features/Contributions/FestivalContributionStore.swift" \
   "$app_root/Tests/FestivalContributionContractTests.swift" \
   -o "$task_tmp/festival-contribution-tests"
 "$task_tmp/festival-contribution-tests" "$task_tmp/create.json"

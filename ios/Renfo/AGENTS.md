@@ -6,9 +6,9 @@
 
 ## Rules
 
-- Keep views thin and move durable behavior into `Services/`, `Managers/`, `Stores/`, or `Networking/`.
+- Keep views thin and keep durable behavior in feature-owned services/state or shared `Core/` infrastructure.
 - Treat `api/` as the source of truth for backend contracts.
-- Avoid using `Archive/` or `Testing/` files as places for new production code unless the task explicitly says to revive or clean them up.
+- Avoid using `Development/Archive/` or `Development/Experiments/` files as places for new production code unless the task explicitly says to revive or clean them up.
 - Be careful with changes that require `project.pbxproj` updates.
 
 ## Validation

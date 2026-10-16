@@ -3,7 +3,7 @@ set -euo pipefail
 app_root="$(cd "$(dirname "$0")/.." && pwd)"
 task_tmp="$(mktemp -d "${TMPDIR:-/tmp}/renfo-links-tests.XXXXXX")"
 trap 'rm -rf "$task_tmp"' EXIT
-swiftc -parse-as-library "$app_root/Renfo/Models/FestivalLink.swift" "$app_root/Tests/FestivalLinkTests.swift" -o "$task_tmp/links"
+swiftc -parse-as-library "$app_root/Renfo/Core/Festivals/FestivalLink.swift" "$app_root/Tests/FestivalLinkTests.swift" -o "$task_tmp/links"
 "$task_tmp/links"
 python3 - "$app_root" <<'PY'
 import json, plistlib, pathlib, sys

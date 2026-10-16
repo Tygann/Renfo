@@ -34,9 +34,9 @@
 ## Files to treat carefully
 
 - `Renfo.entitlements`
-- `Models/SessionStore.swift`
-- `Views/AccountView.swift`
-- `Views/FestivalEditView.swift`
+- `Renfo/Features/Account/SessionStore.swift`
+- `Renfo/Features/Account/AccountView.swift`
+- `Renfo/Features/Contributions/FestivalEditView.swift`
 
 ## Simulator authentication checks
 

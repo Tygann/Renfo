@@ -4,13 +4,13 @@ app_root="$(cd "$(dirname "$0")/.." && pwd)"
 task_tmp="$(mktemp -d "${TMPDIR:-/tmp}/renfo-schedule-submissions.XXXXXX")"
 trap 'rm -rf "$task_tmp"' EXIT
 swiftc -swift-version 5 -parse-as-library \
-  "$app_root/Renfo/Networking/APIClient.swift" \
-  "$app_root/Renfo/Networking/APIError.swift" \
-  "$app_root/Renfo/Networking/RenfoAPIConfig.swift" \
-  "$app_root/Renfo/Models/FestivalSchedule.swift" \
-  "$app_root/Renfo/Models/FestivalScheduleProposal.swift" \
-  "$app_root/Renfo/Services/FestivalScheduleRepository.swift" \
-  "$app_root/Renfo/Services/FestivalSubmissionService.swift" \
+  "$app_root/Renfo/Core/Networking/APIClient.swift" \
+  "$app_root/Renfo/Core/Networking/APIError.swift" \
+  "$app_root/Renfo/Core/Networking/RenfoAPIConfig.swift" \
+  "$app_root/Renfo/Core/Festivals/FestivalSchedule.swift" \
+  "$app_root/Renfo/Features/Contributions/FestivalScheduleProposal.swift" \
+  "$app_root/Renfo/Core/Festivals/FestivalScheduleRepository.swift" \
+  "$app_root/Renfo/Features/Contributions/FestivalSubmissionService.swift" \
   "$app_root/Tests/AccountStubProtocol.swift" \
   "$app_root/Tests/ScheduleSubmissionTests.swift" \
   -o "$task_tmp/schedule-submission-tests"

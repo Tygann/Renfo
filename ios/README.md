@@ -9,20 +9,34 @@
 - app assets and Xcode project configuration
 - widget targets
 
-## Key files
+## Source organization
 
-- `Renfo.xcodeproj`
-- `Renfo/RenfoApp.swift`
-- `Renfo/Views/`
-- `Renfo/Services/`
-- `Renfo/Networking/`
-- `Renfo/Managers/`
+- `Renfo/App/`: app entry point and root composition.
+- `Renfo/Features/`: FestivalBrowser, FestivalDetail, Contributions, Submissions,
+  Account, Badges, Merchants, and Settings. Keep feature-specific views, state,
+  models, and services together.
+- `Renfo/Core/`: shared networking, festival models/repositories, images,
+  location, and persistence. Shared widget source files remain here with explicit
+  membership in both targets.
+- `Renfo/SharedUI/`: reusable components, modifiers, styling, and extensions.
+- `Renfo/Resources/`: assets, app icon, and preview assets.
+- `Renfo/UITestSupport/`: Debug simulator fixtures.
+- `Renfo/Development/`: historical screens in `Archive/` and prototypes in
+  `Experiments/`. Existing target membership is preserved; these folders are not
+  evidence that a file is unused. Audit callers before removing code.
+- `RenfoWidget/`: widget target.
+- `Tests/`: script-driven contract/unit tests and fixtures, visible in Xcode
+  without app target membership.
+- `UITests/`: XCTest UI test target.
 
-## Notes
+Keep Xcode groups aligned with disk folders. Put feature-owned code beside its
+feature and move only broadly reused code into Core or SharedUI. Backend contracts
+and business rules remain owned by `api/`.
 
-- Keep backend contracts and server-side rules in `api/`.
-- Prefer thin views and centralized services/managers inside the app target.
-- Be deliberate with `project.pbxproj`; many files under `Archive/` and `Testing/` are still referenced by the project.
+`Renfo/Info.plist` and `Renfo/Renfo.entitlements` retain their existing paths.
+The root `Renfo.icon` is retained separately from the app's referenced icon bundle.
+Run the focused checks in `scripts/test-*.sh`; `test-ui.sh` requires a simulator
+UDID and `check-widget-bundle.sh` requires a built app path.
 
 ## Release notes and history
 
