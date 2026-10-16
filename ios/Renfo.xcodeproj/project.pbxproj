@@ -56,13 +56,9 @@
 		2F612F5D2C74E14000E96B51 /* Festival.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F612F5C2C74E13D00E96B51 /* Festival.swift */; };
 		2F612F612C7533EC00E96B51 /* Merchant.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F612F602C7533EA00E96B51 /* Merchant.swift */; };
 		2F62C1D52CCC2BC500915080 /* WeatherManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F62C1D42CCC2BC000915080 /* WeatherManager.swift */; };
-		2F6F87922FAAEFF3003D55A7 /* Sticker in Frameworks */ = {isa = PBXBuildFile; productRef = 2F6F87912FAAEFF3003D55A7 /* Sticker */; };
 		2F6F87942FAE7E50003D55A7 /* FestivalBadge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F6F87932FAE7E49003D55A7 /* FestivalBadge.swift */; };
 		2F7576582C2F3922004BE1CA /* MapSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F7576572C2F3914004BE1CA /* MapSnapshot.swift */; };
-		2F7576632C32FF77004BE1CA /* WishKit in Frameworks */ = {isa = PBXBuildFile; productRef = 2F7576622C32FF77004BE1CA /* WishKit */; };
-		2F7576652C330383004BE1CA /* WishKitView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F7576642C330380004BE1CA /* WishKitView.swift */; };
 		2F78CB922D8871EF00C555E8 /* AnimatedMeshView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F78CB912D8871E700C555E8 /* AnimatedMeshView.swift */; };
-		2F78CB952D88B92F00C555E8 /* LazyPager in Frameworks */ = {isa = PBXBuildFile; productRef = 2F78CB942D88B92F00C555E8 /* LazyPager */; };
 		2F78CB9F2D88D1FC00C555E8 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 2F78CB9E2D88D1FC00C555E8 /* WidgetKit.framework */; };
 		2F78CBA12D88D1FC00C555E8 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 2F78CBA02D88D1FC00C555E8 /* SwiftUI.framework */; };
 		2F78CBB22D88D1FE00C555E8 /* RenfoWidgetExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 2F78CB9C2D88D1FC00C555E8 /* RenfoWidgetExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -213,7 +209,6 @@
 		2F62C1D42CCC2BC000915080 /* WeatherManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeatherManager.swift; sourceTree = "<group>"; };
 		2F6F87932FAE7E49003D55A7 /* FestivalBadge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalBadge.swift; sourceTree = "<group>"; };
 		2F7576572C2F3914004BE1CA /* MapSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapSnapshot.swift; sourceTree = "<group>"; };
-		2F7576642C330380004BE1CA /* WishKitView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WishKitView.swift; sourceTree = "<group>"; };
 		2F78CB912D8871E700C555E8 /* AnimatedMeshView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnimatedMeshView.swift; sourceTree = "<group>"; };
 		2F78CB9C2D88D1FC00C555E8 /* RenfoWidgetExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = RenfoWidgetExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		2F78CB9E2D88D1FC00C555E8 /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
@@ -320,12 +315,9 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				2F6F87922FAAEFF3003D55A7 /* Sticker in Frameworks */,
-				2F78CB952D88B92F00C555E8 /* LazyPager in Frameworks */,
 				2F612F052C73A99700E96B51 /* Storage in Frameworks */,
 				2F612EFF2C73A99700E96B51 /* Functions in Frameworks */,
 				2F612F012C73A99700E96B51 /* PostgREST in Frameworks */,
-				2F7576632C32FF77004BE1CA /* WishKit in Frameworks */,
 				2FD944972C7699B500A183EA /* SDWebImageSwiftUI in Frameworks */,
 				2F612EFD2C73A99700E96B51 /* Auth in Frameworks */,
 				2F612F032C73A99700E96B51 /* Realtime in Frameworks */,
@@ -478,7 +470,6 @@
 				2FED452B2C8238B000972633 /* AppColorView.swift */,
 				2F2845DC2CA5A5BE008012CF /* AppIconView.swift */,
 				2F306BFC2BF1CA11000DD792 /* AboutView.swift */,
-				2F7576642C330380004BE1CA /* WishKitView.swift */,
 				2F3494262C8F61FD005A4690 /* ComingSoonView.swift */,
 				2FB9F8762EC5137500EEA226 /* Shared */,
 			);
@@ -623,7 +614,6 @@
 			);
 			name = Renfo;
 			packageProductDependencies = (
-				2F7576622C32FF77004BE1CA /* WishKit */,
 				2F612EFC2C73A99700E96B51 /* Auth */,
 				2F612EFE2C73A99700E96B51 /* Functions */,
 				2F612F002C73A99700E96B51 /* PostgREST */,
@@ -631,8 +621,6 @@
 				2F612F042C73A99700E96B51 /* Storage */,
 				2F612F062C73A99700E96B51 /* Supabase */,
 				2FD944962C7699B500A183EA /* SDWebImageSwiftUI */,
-				2F78CB942D88B92F00C555E8 /* LazyPager */,
-				2F6F87912FAAEFF3003D55A7 /* Sticker */,
 			);
 			productName = Renfo;
 			productReference = 2F0DA9612BE12EC800979111 /* Renfo.app */;
@@ -691,8 +679,6 @@
 				2F7576612C32FF77004BE1CA /* XCRemoteSwiftPackageReference "wishkit-ios" */,
 				2F612EFB2C73A99700E96B51 /* XCRemoteSwiftPackageReference "supabase-swift" */,
 				2FD944952C7699B500A183EA /* XCRemoteSwiftPackageReference "SDWebImageSwiftUI" */,
-				2F78CB932D88B92F00C555E8 /* XCRemoteSwiftPackageReference "LazyPager" */,
-				2F6F87902FAAEFF3003D55A7 /* XCRemoteSwiftPackageReference "sticker" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 2F0DA9622BE12EC800979111 /* Products */;
@@ -791,7 +777,6 @@
 				2FA6317B2E4262990018F30D /* FestivalView.swift in Sources */,
 				2FE1010B2F60000100A10001 /* FestivalSubmissionService.swift in Sources */,
 				2FE101012F60000100A10001 /* RenfoAPIConfig.swift in Sources */,
-				2F7576652C330383004BE1CA /* WishKitView.swift in Sources */,
 				2F306BFD2BF1CA11000DD792 /* AboutView.swift in Sources */,
 				2FB3A7652C099049005C9397 /* MapViewTabs.swift in Sources */,
 				2FED452C2C8238B300972633 /* AppColorView.swift in Sources */,
@@ -1176,30 +1161,6 @@
 				minimumVersion = 2.5.1;
 			};
 		};
-		2F6F87902FAAEFF3003D55A7 /* XCRemoteSwiftPackageReference "sticker" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/bpisano/sticker";
-			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 1.4.0;
-			};
-		};
-		2F7576612C32FF77004BE1CA /* XCRemoteSwiftPackageReference "wishkit-ios" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/wishkit/wishkit-ios.git";
-			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 4.1.1;
-			};
-		};
-		2F78CB932D88B92F00C555E8 /* XCRemoteSwiftPackageReference "LazyPager" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/gh123man/LazyPager";
-			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 1.1.7;
-			};
-		};
 		2FD944952C7699B500A183EA /* XCRemoteSwiftPackageReference "SDWebImageSwiftUI" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/SDWebImage/SDWebImageSwiftUI.git";
@@ -1240,21 +1201,6 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 2F612EFB2C73A99700E96B51 /* XCRemoteSwiftPackageReference "supabase-swift" */;
 			productName = Supabase;
-		};
-		2F6F87912FAAEFF3003D55A7 /* Sticker */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 2F6F87902FAAEFF3003D55A7 /* XCRemoteSwiftPackageReference "sticker" */;
-			productName = Sticker;
-		};
-		2F7576622C32FF77004BE1CA /* WishKit */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 2F7576612C32FF77004BE1CA /* XCRemoteSwiftPackageReference "wishkit-ios" */;
-			productName = WishKit;
-		};
-		2F78CB942D88B92F00C555E8 /* LazyPager */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 2F78CB932D88B92F00C555E8 /* XCRemoteSwiftPackageReference "LazyPager" */;
-			productName = LazyPager;
 		};
 		2FD944962C7699B500A183EA /* SDWebImageSwiftUI */ = {
 			isa = XCSwiftPackageProductDependency;

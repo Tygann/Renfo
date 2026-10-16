@@ -1,15 +1,6 @@
 {
-  "originHash" : "24b89024aa90c407896c39f708a0121518fc2c9d2a105f0921f334a7f029e9db",
+  "originHash" : "024ec3d0ae96f5a26cca34d1161fd818ee8dcf9a08eda0be9fdd77bd70b48126",
   "pins" : [
-    {
-      "identity" : "lazypager",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/gh123man/LazyPager",
-      "state" : {
-        "revision" : "be4b1952c1054e8b7802863005184eefd42104bd",
-        "version" : "1.2.1"
-      }
-    },
     {
       "identity" : "sdwebimage",
       "kind" : "remoteSourceControl",
@@ -26,15 +17,6 @@
       "state" : {
         "revision" : "0e331457ca9af2f0b08bcaa138a91ffb907b004f",
         "version" : "3.1.4"
-      }
-    },
-    {
-      "identity" : "sticker",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/bpisano/sticker",
-      "state" : {
-        "revision" : "301b9e0fb802c01edb2ed25695b3ba62e9c61da3",
-        "version" : "1.4.0"
       }
     },
     {
@@ -89,24 +71,6 @@
       "state" : {
         "revision" : "45eb0224913ea070ec4fba17291b9e7ecf4749ca",
         "version" : "1.5.1"
-      }
-    },
-    {
-      "identity" : "wishkit-ios",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/wishkit/wishkit-ios.git",
-      "state" : {
-        "revision" : "843e98b4517729212f62963eb7d250c9cb10bf33",
-        "version" : "4.9.0"
-      }
-    },
-    {
-      "identity" : "wishkit-ios-shared",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/wishkit/wishkit-ios-shared.git",
-      "state" : {
-        "revision" : "cd184932bcdbdc8766137ef8ecac63c424be93a7",
-        "version" : "1.5.0"
       }
     },
     {

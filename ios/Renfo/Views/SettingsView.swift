@@ -161,10 +161,6 @@ struct SettingsView: View {
     private var otherSettingsSection: some View {
 //        Section(header: Text("Other")) {
         Section {
-            NavigationLink(destination: WishKitView()) {
-                Label("Feature Requests", systemImage: "lightbulb.max")
-            }
-            
             // Clear Image Cache Button
             Button(action: {
                 clearImageCache()
