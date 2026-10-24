@@ -7,16 +7,6 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		2FFE72022F60000100A10001 /* FestivalLogoSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FFE72012F60000100A10001; };
-		2FFE72032F60000100A10001 /* FestivalLogoSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FFE72012F60000100A10001; };
-		2FFE71032F60000100A10001 /* RenfoAPIConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE100012F60000100A10001 /* RenfoAPIConfig.swift */; };
-		2FFE71022F60000100A10001 /* FestivalSchedulePresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE300042F60000100A10001 /* FestivalSchedulePresentation.swift */; };
-		2FFE71012F60000100A10001 /* FestivalSchedule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE200012F60000100A10001 /* FestivalSchedule.swift */; };
-		2FE602012F60000100A10001 /* FestivalScheduleStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE603012F60000100A10001 /* FestivalScheduleStore.swift */; };
-		2FE601012F60000100A10001 /* KeyboardDismissBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE600012F60000100A10001 /* KeyboardDismissBar.swift */; };
-		2FE501012F60000100A10001 /* UITestFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE500012F60000100A10001 /* UITestFixtures.swift */; };
-		2FE501022F60000100A10001 /* RenfoUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE500022F60000100A10001 /* RenfoUITests.swift */; };
-		2FE401212F60000100A10001 /* LabeledInputRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE400212F60000100A10001 /* LabeledInputRow.swift */; };
 		2F0DA9652BE12EC800979111 /* RenfoApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F0DA9642BE12EC800979111 /* RenfoApp.swift */; };
 		2F0DA9672BE12EC800979111 /* ContentViewTabs.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F0DA9662BE12EC800979111 /* ContentViewTabs.swift */; };
 		2F0DA96B2BE12EC900979111 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 2F0DA96A2BE12EC900979111 /* Assets.xcassets */; };
@@ -104,9 +94,6 @@
 		2FE101092F60000100A10001 /* FestivalPlaceResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE100092F60000100A10001 /* FestivalPlaceResolver.swift */; };
 		2FE1010A2F60000100A10001 /* AuthService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE1000A2F60000100A10001 /* AuthService.swift */; };
 		2FE1010B2F60000100A10001 /* FestivalSubmissionService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE1000B2F60000100A10001 /* FestivalSubmissionService.swift */; };
-		2FED452C2C8238B300972633 /* AppColorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FED452B2C8238B000972633 /* AppColorView.swift */; };
-		2FFD83012C7E133700BE511C /* FestivalViewSplitViewOnly.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FFD83002C7E133200BE511C /* FestivalViewSplitViewOnly.swift */; };
-		2FFD83042C7E6C7A00BE511C /* FavoritesManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FFD83032C7E6C7500BE511C /* FavoritesManager.swift */; };
 		2FE201012F60000100A10001 /* FestivalSchedule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE200012F60000100A10001 /* FestivalSchedule.swift */; };
 		2FE201022F60000100A10001 /* FestivalScheduleRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE200022F60000100A10001 /* FestivalScheduleRepository.swift */; };
 		2FE201032F60000100A10001 /* FestivalScheduleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE200032F60000100A10001 /* FestivalScheduleView.swift */; };
@@ -136,16 +123,35 @@
 		2FE401182F60000100A10001 /* FestivalLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE400182F60000100A10001 /* FestivalLink.swift */; };
 		2FE401192F60000100A10001 /* FestivalLinkView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE400192F60000100A10001 /* FestivalLinkView.swift */; };
 		2FE401202F60000100A10001 /* PendingReviewCountStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE400202F60000100A10001 /* PendingReviewCountStore.swift */; };
+		2FE401212F60000100A10001 /* LabeledInputRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE400212F60000100A10001 /* LabeledInputRow.swift */; };
+		2FE501012F60000100A10001 /* UITestFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE500012F60000100A10001 /* UITestFixtures.swift */; };
+		2FE501022F60000100A10001 /* RenfoUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE500022F60000100A10001 /* RenfoUITests.swift */; };
+		2FE601012F60000100A10001 /* KeyboardDismissBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE600012F60000100A10001 /* KeyboardDismissBar.swift */; };
+		2FE602012F60000100A10001 /* FestivalScheduleStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE603012F60000100A10001 /* FestivalScheduleStore.swift */; };
+		2FED452C2C8238B300972633 /* AppColorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FED452B2C8238B000972633 /* AppColorView.swift */; };
+		2FFD83012C7E133700BE511C /* FestivalViewSplitViewOnly.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FFD83002C7E133200BE511C /* FestivalViewSplitViewOnly.swift */; };
+		2FFD83042C7E6C7A00BE511C /* FavoritesManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FFD83032C7E6C7500BE511C /* FavoritesManager.swift */; };
+		2FFE71012F60000100A10001 /* FestivalSchedule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE200012F60000100A10001 /* FestivalSchedule.swift */; };
+		2FFE71022F60000100A10001 /* FestivalSchedulePresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE300042F60000100A10001 /* FestivalSchedulePresentation.swift */; };
+		2FFE71032F60000100A10001 /* RenfoAPIConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FE100012F60000100A10001 /* RenfoAPIConfig.swift */; };
+		2FFE72022F60000100A10001 /* FestivalLogoSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FFE72012F60000100A10001 /* FestivalLogoSource.swift */; };
+		2FFE72032F60000100A10001 /* FestivalLogoSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FFE72012F60000100A10001 /* FestivalLogoSource.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
-		2FE507012F60000100A10001 = {isa = PBXContainerItemProxy; containerPortal = 2F0DA9592BE12EC800979111; proxyType = 1; remoteGlobalIDString = 2F0DA9602BE12EC800979111; remoteInfo = Renfo; };
 		2F78CBB02D88D1FE00C555E8 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 2F0DA9592BE12EC800979111 /* Project object */;
 			proxyType = 1;
 			remoteGlobalIDString = 2F78CB9B2D88D1FC00C555E8;
 			remoteInfo = RenfoWidgetExtension;
+		};
+		2FE507012F60000100A10001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 2F0DA9592BE12EC800979111 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 2F0DA9602BE12EC800979111;
+			remoteInfo = Renfo;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -164,144 +170,144 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
-		2FFE72012F60000100A10001 /* FestivalLogoSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FestivalLogoSource.swift"; sourceTree = "<group>"; };
-		2FE603012F60000100A10001 /* FestivalScheduleStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FestivalScheduleStore.swift"; sourceTree = "<group>"; };
-		2FE600012F60000100A10001 /* KeyboardDismissBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "KeyboardDismissBar.swift"; sourceTree = "<group>"; };
-		2FE500012F60000100A10001 /* UITestFixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "UITestFixtures.swift"; sourceTree = "<group>"; };
-		2FE500022F60000100A10001 /* RenfoUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RenfoUITests.swift; sourceTree = "<group>"; };
-		2FE500032F60000100A10001 /* RenfoUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = RenfoUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
-		2FE400212F60000100A10001 /* LabeledInputRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LabeledInputRow.swift"; sourceTree = "<group>"; };
-		2F0BCCBA2C9A0EE10050FADC /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = "Info.plist"; sourceTree = "<group>"; };
+		02760E95B6C6F6A5756472E0 /* ReviewSubmissionContractTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewSubmissionContractTests.swift; sourceTree = "<group>"; };
+		0B9099B685C9261DCB2F417F /* PendingReviewCountTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PendingReviewCountTests.swift; sourceTree = "<group>"; };
+		160402BA4E50E04D8FA426F9 /* MySubmissionsContractTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MySubmissionsContractTests.swift; sourceTree = "<group>"; };
+		178670925DF46B0DD9549DD8 /* FestivalContributionContractTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalContributionContractTests.swift; sourceTree = "<group>"; };
+		2F0BCCBA2C9A0EE10050FADC /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		2F0DA9612BE12EC800979111 /* Renfo.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Renfo.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		2F0DA9642BE12EC800979111 /* RenfoApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RenfoApp.swift"; sourceTree = "<group>"; };
-		2F0DA9662BE12EC800979111 /* ContentViewTabs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ContentViewTabs.swift"; sourceTree = "<group>"; };
-		2F0DA96A2BE12EC900979111 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "Assets.xcassets"; sourceTree = "<group>"; };
+		2F0DA9642BE12EC800979111 /* RenfoApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RenfoApp.swift; sourceTree = "<group>"; };
+		2F0DA9662BE12EC800979111 /* ContentViewTabs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentViewTabs.swift; sourceTree = "<group>"; };
+		2F0DA96A2BE12EC900979111 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		2F0DA96D2BE12EC900979111 /* Preview Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "Preview Assets.xcassets"; sourceTree = "<group>"; };
-		2F0DA97D2BE1305A00979111 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SettingsView.swift"; sourceTree = "<group>"; };
-		2F10F1762DCD4D730089CAAC /* SessionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SessionStore.swift"; sourceTree = "<group>"; };
-		2F11ABA52BFF9ED0000451A4 /* MailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MailView.swift"; sourceTree = "<group>"; };
-		2F11ABAA2BFFB95D000451A4 /* URLButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "URLButton.swift"; sourceTree = "<group>"; };
-		2F11ABAC2BFFB968000451A4 /* ImageViewer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ImageViewer.swift"; sourceTree = "<group>"; };
-		2F11ABB22BFFB988000451A4 /* SafariView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SafariView.swift"; sourceTree = "<group>"; };
-		2F1434802FB4D13A0027F921 /* FestivalBadgeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FestivalBadgeView.swift"; sourceTree = "<group>"; };
-		2F1434822FB4F7700027F921 /* FestivalBadgeDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FestivalBadgeDetailView.swift"; sourceTree = "<group>"; };
-		2F17013E2F564A4300B88EBC /* AppColorManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppColorManager.swift"; sourceTree = "<group>"; };
-		2F248A9B2E052B6D005D84F8 /* ContentView2.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ContentView2.swift"; sourceTree = "<group>"; };
-		2F248A9D2E052F64005D84F8 /* FestivalView2.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FestivalView2.swift"; sourceTree = "<group>"; };
-		2F248A9F2E052FCD005D84F8 /* MapView2.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MapView2.swift"; sourceTree = "<group>"; };
-		2F24FFF02E1F17200059B8E4 /* IfModifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "IfModifier.swift"; sourceTree = "<group>"; };
-		2F26602D2D71064600E8F56A /* AnimatedButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AnimatedButton.swift"; sourceTree = "<group>"; };
-		2F26603D2D7627A300E8F56A /* TradingCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "TradingCardView.swift"; sourceTree = "<group>"; };
-		2F26603F2D765F1400E8F56A /* Tag.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Tag.swift"; sourceTree = "<group>"; };
-		2F2845DC2CA5A5BE008012CF /* AppIconView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppIconView.swift"; sourceTree = "<group>"; };
-		2F2CAE9C2C827013005C8E66 /* SwiftUIImageViewer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SwiftUIImageViewer.swift"; sourceTree = "<group>"; };
-		2F2CAE9E2C874A1D005C8E66 /* LoadingCrown.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LoadingCrown.swift"; sourceTree = "<group>"; };
-		2F2CAEA02C87804D005C8E66 /* AlertOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AlertOverlay.swift"; sourceTree = "<group>"; };
-		2F306BFC2BF1CA11000DD792 /* AboutView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AboutView.swift"; sourceTree = "<group>"; };
-		2F3494242C8F3A96005A4690 /* DataManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DataManager.swift"; sourceTree = "<group>"; };
-		2F3494262C8F61FD005A4690 /* ComingSoonView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ComingSoonView.swift"; sourceTree = "<group>"; };
-		2F3FD1B52C2DDF15002899A1 /* ActiveIndicator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ActiveIndicator.swift"; sourceTree = "<group>"; };
-		2F481E502C3598AE009BE519 /* ColoredButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ColoredButton.swift"; sourceTree = "<group>"; };
-		2F4E68352BEC15B400F86888 /* Renfo.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "Renfo.entitlements"; sourceTree = "<group>"; };
-		2F55D3852D1A18850098411F /* FestivalDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FestivalDetailView.swift"; sourceTree = "<group>"; };
-		2F612F5C2C74E13D00E96B51 /* Festival.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Festival.swift"; sourceTree = "<group>"; };
-		2F612F602C7533EA00E96B51 /* Merchant.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Merchant.swift"; sourceTree = "<group>"; };
-		2F62C1D42CCC2BC000915080 /* WeatherManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WeatherManager.swift"; sourceTree = "<group>"; };
-		2F6F87932FAE7E49003D55A7 /* FestivalBadge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FestivalBadge.swift"; sourceTree = "<group>"; };
-		2F7576572C2F3914004BE1CA /* MapSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MapSnapshot.swift"; sourceTree = "<group>"; };
-		2F78CB912D8871E700C555E8 /* AnimatedMeshView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AnimatedMeshView.swift"; sourceTree = "<group>"; };
+		2F0DA97D2BE1305A00979111 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		2F10F1762DCD4D730089CAAC /* SessionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionStore.swift; sourceTree = "<group>"; };
+		2F11ABA52BFF9ED0000451A4 /* MailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MailView.swift; sourceTree = "<group>"; };
+		2F11ABAA2BFFB95D000451A4 /* URLButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = URLButton.swift; sourceTree = "<group>"; };
+		2F11ABAC2BFFB968000451A4 /* ImageViewer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageViewer.swift; sourceTree = "<group>"; };
+		2F11ABB22BFFB988000451A4 /* SafariView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SafariView.swift; sourceTree = "<group>"; };
+		2F1434802FB4D13A0027F921 /* FestivalBadgeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalBadgeView.swift; sourceTree = "<group>"; };
+		2F1434822FB4F7700027F921 /* FestivalBadgeDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalBadgeDetailView.swift; sourceTree = "<group>"; };
+		2F17013E2F564A4300B88EBC /* AppColorManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppColorManager.swift; sourceTree = "<group>"; };
+		2F248A9B2E052B6D005D84F8 /* ContentView2.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView2.swift; sourceTree = "<group>"; };
+		2F248A9D2E052F64005D84F8 /* FestivalView2.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalView2.swift; sourceTree = "<group>"; };
+		2F248A9F2E052FCD005D84F8 /* MapView2.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapView2.swift; sourceTree = "<group>"; };
+		2F24FFF02E1F17200059B8E4 /* IfModifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IfModifier.swift; sourceTree = "<group>"; };
+		2F26602D2D71064600E8F56A /* AnimatedButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnimatedButton.swift; sourceTree = "<group>"; };
+		2F26603D2D7627A300E8F56A /* TradingCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TradingCardView.swift; sourceTree = "<group>"; };
+		2F26603F2D765F1400E8F56A /* Tag.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tag.swift; sourceTree = "<group>"; };
+		2F2845DC2CA5A5BE008012CF /* AppIconView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppIconView.swift; sourceTree = "<group>"; };
+		2F2CAE9C2C827013005C8E66 /* SwiftUIImageViewer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftUIImageViewer.swift; sourceTree = "<group>"; };
+		2F2CAE9E2C874A1D005C8E66 /* LoadingCrown.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoadingCrown.swift; sourceTree = "<group>"; };
+		2F2CAEA02C87804D005C8E66 /* AlertOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlertOverlay.swift; sourceTree = "<group>"; };
+		2F306BFC2BF1CA11000DD792 /* AboutView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutView.swift; sourceTree = "<group>"; };
+		2F3494242C8F3A96005A4690 /* DataManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DataManager.swift; sourceTree = "<group>"; };
+		2F3494262C8F61FD005A4690 /* ComingSoonView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComingSoonView.swift; sourceTree = "<group>"; };
+		2F3FD1B52C2DDF15002899A1 /* ActiveIndicator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActiveIndicator.swift; sourceTree = "<group>"; };
+		2F481E502C3598AE009BE519 /* ColoredButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ColoredButton.swift; sourceTree = "<group>"; };
+		2F4E68352BEC15B400F86888 /* Renfo.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Renfo.entitlements; sourceTree = "<group>"; };
+		2F55D3852D1A18850098411F /* FestivalDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalDetailView.swift; sourceTree = "<group>"; };
+		2F612F5C2C74E13D00E96B51 /* Festival.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Festival.swift; sourceTree = "<group>"; };
+		2F612F602C7533EA00E96B51 /* Merchant.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Merchant.swift; sourceTree = "<group>"; };
+		2F62C1D42CCC2BC000915080 /* WeatherManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeatherManager.swift; sourceTree = "<group>"; };
+		2F6F87932FAE7E49003D55A7 /* FestivalBadge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalBadge.swift; sourceTree = "<group>"; };
+		2F7576572C2F3914004BE1CA /* MapSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapSnapshot.swift; sourceTree = "<group>"; };
+		2F78CB912D8871E700C555E8 /* AnimatedMeshView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnimatedMeshView.swift; sourceTree = "<group>"; };
 		2F78CB9C2D88D1FC00C555E8 /* RenfoWidgetExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = RenfoWidgetExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		2F78CB9E2D88D1FC00C555E8 /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
 		2F78CBA02D88D1FC00C555E8 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
-		2F78CBC92D97445800C555E8 /* MapViewTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MapViewTest.swift"; sourceTree = "<group>"; };
-		2F8F7F662C94A9DD00E3F58F /* ThemeManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ThemeManager.swift"; sourceTree = "<group>"; };
-		2F939E712E04B1CE0046C0A1 /* FestivalViewTabs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FestivalViewTabs.swift"; sourceTree = "<group>"; };
-		2F9564F32F6DDF0B002644E1 /* LaurelChip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LaurelChip.swift"; sourceTree = "<group>"; };
-		2F9A49412CA7117D006FE6AE /* UserData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "UserData.swift"; sourceTree = "<group>"; };
-		2F9CC6192D23416E00EAAAA4 /* ColorCalculation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ColorCalculation.swift"; sourceTree = "<group>"; };
-		2F9CC61B2D26F59900EAAAA4 /* HeaderButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "HeaderButton.swift"; sourceTree = "<group>"; };
-		2F9F924E2C9B45990038EF34 /* FestivalEditView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FestivalEditView.swift"; sourceTree = "<group>"; };
-		2FA631762E4262830018F30D /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ContentView.swift"; sourceTree = "<group>"; };
-		2FA631782E42628E0018F30D /* MapView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MapView.swift"; sourceTree = "<group>"; };
-		2FA6317A2E4262950018F30D /* FestivalView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FestivalView.swift"; sourceTree = "<group>"; };
-		2FAA62982E133AE200665B87 /* FindMyCopy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FindMyCopy.swift"; sourceTree = "<group>"; };
-		2FB3A7642C099049005C9397 /* MapViewTabs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MapViewTabs.swift"; sourceTree = "<group>"; };
-		2FB3A7662C0A3695005C9397 /* LocationManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LocationManager.swift"; sourceTree = "<group>"; };
-		2FB533EB2C24BACB0003FDA7 /* MeshgradientAnimation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MeshgradientAnimation.swift"; sourceTree = "<group>"; };
-		2FB642B62BFBBCD4002E8292 /* MerchantView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MerchantView.swift"; sourceTree = "<group>"; };
-		2FB9F86C2EC512A100EEA226 /* FileStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FileStore.swift"; sourceTree = "<group>"; };
-		2FB9F86E2EC512A600EEA226 /* FestivalStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FestivalStore.swift"; sourceTree = "<group>"; };
-		2FB9F8722EC512B400EEA226 /* ImageStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ImageStore.swift"; sourceTree = "<group>"; };
-		2FB9F8742EC5136A00EEA226 /* LogoImage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LogoImage.swift"; sourceTree = "<group>"; };
-		2FB9F8772EC5139D00EEA226 /* ImageButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ImageButton.swift"; sourceTree = "<group>"; };
-		2FB9F8792EC51B7E00EEA226 /* ImageColors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ImageColors.swift"; sourceTree = "<group>"; };
-		2FB9F87B2EC5254900EEA226 /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = "AppIcon.icon"; sourceTree = "<group>"; };
-		2FB9F87D2EC52A0700EEA226 /* ImageLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ImageLoader.swift"; sourceTree = "<group>"; };
-		2FCFDC062CA1B466000ADED7 /* ViewExtensions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ViewExtensions.swift"; sourceTree = "<group>"; };
-		2FCFDC082CA1E3E2000ADED7 /* AccountView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AccountView.swift"; sourceTree = "<group>"; };
-		2FD3C1092D3A0C8800BF5F51 /* AppleMusicProfile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppleMusicProfile.swift"; sourceTree = "<group>"; };
-		2FD3C10F2D3A130000BF5F51 /* MerchantDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MerchantDetailView.swift"; sourceTree = "<group>"; };
-		2FD944982C77B41C00A183EA /* ImageManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ImageManager.swift"; sourceTree = "<group>"; };
-		2FDB04E02C935096003A4EFA /* AppThemeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppThemeView.swift"; sourceTree = "<group>"; };
-		2FE100012F60000100A10001 /* RenfoAPIConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RenfoAPIConfig.swift"; sourceTree = "<group>"; };
-		2FE100022F60000100A10001 /* APIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "APIClient.swift"; sourceTree = "<group>"; };
-		2FE100032F60000100A10001 /* APIError.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "APIError.swift"; sourceTree = "<group>"; };
-		2FE100042F60000100A10001 /* CachedFestivalFeed.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CachedFestivalFeed.swift"; sourceTree = "<group>"; };
-		2FE100052F60000100A10001 /* WeatherForecast.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WeatherForecast.swift"; sourceTree = "<group>"; };
-		2FE100062F60000100A10001 /* FestivalRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FestivalRepository.swift"; sourceTree = "<group>"; };
-		2FE100072F60000100A10001 /* FestivalAssetService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FestivalAssetService.swift"; sourceTree = "<group>"; };
-		2FE100082F60000100A10001 /* FestivalWeatherService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FestivalWeatherService.swift"; sourceTree = "<group>"; };
-		2FE100092F60000100A10001 /* FestivalPlaceResolver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FestivalPlaceResolver.swift"; sourceTree = "<group>"; };
-		2FE1000A2F60000100A10001 /* AuthService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AuthService.swift"; sourceTree = "<group>"; };
-		2FE1000B2F60000100A10001 /* FestivalSubmissionService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FestivalSubmissionService.swift"; sourceTree = "<group>"; };
-		2FED452B2C8238B000972633 /* AppColorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppColorView.swift"; sourceTree = "<group>"; };
-		2FFD83002C7E133200BE511C /* FestivalViewSplitViewOnly.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FestivalViewSplitViewOnly.swift"; sourceTree = "<group>"; };
-		2FFD83032C7E6C7500BE511C /* FavoritesManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FavoritesManager.swift"; sourceTree = "<group>"; };
-		2FE200012F60000100A10001 /* FestivalSchedule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FestivalSchedule.swift"; sourceTree = "<group>"; };
-		2FE200022F60000100A10001 /* FestivalScheduleRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FestivalScheduleRepository.swift"; sourceTree = "<group>"; };
-		2FE200032F60000100A10001 /* FestivalScheduleView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FestivalScheduleView.swift"; sourceTree = "<group>"; };
-		2FE300012F60000100A10001 /* ProfileService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ProfileService.swift"; sourceTree = "<group>"; };
-		2FE300022F60000100A10001 /* AvatarImageService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AvatarImageService.swift"; sourceTree = "<group>"; };
-		2FE300032F60000100A10001 /* AvatarCropView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AvatarCropView.swift"; sourceTree = "<group>"; };
-		2FE300042F60000100A10001 /* FestivalSchedulePresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FestivalSchedulePresentation.swift"; sourceTree = "<group>"; };
-		2FE300052F60000100A10001 /* FestivalScheduleProposal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FestivalScheduleProposal.swift"; sourceTree = "<group>"; };
-		2FE300062F60000100A10001 /* FestivalScheduleEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FestivalScheduleEditor.swift"; sourceTree = "<group>"; };
-		2FE400072F60000100A10001 /* EarnedFestivalBadge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "EarnedFestivalBadge.swift"; sourceTree = "<group>"; };
-		2FE400082F60000100A10001 /* FestivalBadgeStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FestivalBadgeStore.swift"; sourceTree = "<group>"; };
-		2FE400092F60000100A10001 /* FestivalBadgeService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FestivalBadgeService.swift"; sourceTree = "<group>"; };
-		2FE4000A2F60000100A10001 /* CheckInLocationProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CheckInLocationProvider.swift"; sourceTree = "<group>"; };
-		2FE4000B2F60000100A10001 /* FestivalCheckInView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FestivalCheckInView.swift"; sourceTree = "<group>"; };
-		2FE4000C2F60000100A10001 /* FestivalSubmission.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FestivalSubmission.swift"; sourceTree = "<group>"; };
-		2FE4000D2F60000100A10001 /* MySubmissionsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MySubmissionsService.swift"; sourceTree = "<group>"; };
-		2FE4000E2F60000100A10001 /* MySubmissionsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MySubmissionsStore.swift"; sourceTree = "<group>"; };
-		2FE4000F2F60000100A10001 /* MySubmissionsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MySubmissionsView.swift"; sourceTree = "<group>"; };
-		2FE400102F60000100A10001 /* FestivalSubmissionDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FestivalSubmissionDetailView.swift"; sourceTree = "<group>"; };
-		2FE400112F60000100A10001 /* SubmissionComparison.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SubmissionComparison.swift"; sourceTree = "<group>"; };
-		2FE400122F60000100A10001 /* FestivalContributionService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FestivalContributionService.swift"; sourceTree = "<group>"; };
-		2FE400132F60000100A10001 /* FestivalContributionControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FestivalContributionControls.swift"; sourceTree = "<group>"; };
-		2FE400142F60000100A10001 /* FestivalCreateView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FestivalCreateView.swift"; sourceTree = "<group>"; };
-		2FE400152F60000100A10001 /* FestivalContributionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FestivalContributionStore.swift"; sourceTree = "<group>"; };
-		2FE400162F60000100A10001 /* ReviewQueue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ReviewQueue.swift"; sourceTree = "<group>"; };
-		2FE400172F60000100A10001 /* BulkSubmissionReviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BulkSubmissionReviewView.swift"; sourceTree = "<group>"; };
-		2FE400182F60000100A10001 /* FestivalLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FestivalLink.swift"; sourceTree = "<group>"; };
-		2FE400192F60000100A10001 /* FestivalLinkView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FestivalLinkView.swift"; sourceTree = "<group>"; };
-		2FE400202F60000100A10001 /* PendingReviewCountStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PendingReviewCountStore.swift"; sourceTree = "<group>"; };
-		E4D5A4317E4B0A57AFC784FD /* AccountContractTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AccountContractTests.swift"; sourceTree = "<group>"; };
-		E522658EBD3D148FB5FDA01A /* AccountStubProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AccountStubProtocol.swift"; sourceTree = "<group>"; };
-		8AA044B5CEB83D6FD8C290A8 /* BulkReviewContractTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BulkReviewContractTests.swift"; sourceTree = "<group>"; };
-		51CECDB4619198301120CC6F /* FestivalBadgeContractTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FestivalBadgeContractTests.swift"; sourceTree = "<group>"; };
-		178670925DF46B0DD9549DD8 /* FestivalContributionContractTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FestivalContributionContractTests.swift"; sourceTree = "<group>"; };
-		A4B296512B29301098A609CF /* FestivalLinkTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FestivalLinkTests.swift"; sourceTree = "<group>"; };
-		37A66525F559619440F49E8C /* FestivalScheduleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FestivalScheduleTests.swift"; sourceTree = "<group>"; };
+		2F78CBC92D97445800C555E8 /* MapViewTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapViewTest.swift; sourceTree = "<group>"; };
+		2F8F7F662C94A9DD00E3F58F /* ThemeManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThemeManager.swift; sourceTree = "<group>"; };
+		2F939E712E04B1CE0046C0A1 /* FestivalViewTabs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalViewTabs.swift; sourceTree = "<group>"; };
+		2F9564F32F6DDF0B002644E1 /* LaurelChip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaurelChip.swift; sourceTree = "<group>"; };
+		2F9A49412CA7117D006FE6AE /* UserData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserData.swift; sourceTree = "<group>"; };
+		2F9CC6192D23416E00EAAAA4 /* ColorCalculation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ColorCalculation.swift; sourceTree = "<group>"; };
+		2F9CC61B2D26F59900EAAAA4 /* HeaderButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeaderButton.swift; sourceTree = "<group>"; };
+		2F9F924E2C9B45990038EF34 /* FestivalEditView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalEditView.swift; sourceTree = "<group>"; };
+		2FA631762E4262830018F30D /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		2FA631782E42628E0018F30D /* MapView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapView.swift; sourceTree = "<group>"; };
+		2FA6317A2E4262950018F30D /* FestivalView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalView.swift; sourceTree = "<group>"; };
+		2FAA62982E133AE200665B87 /* FindMyCopy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FindMyCopy.swift; sourceTree = "<group>"; };
+		2FB3A7642C099049005C9397 /* MapViewTabs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapViewTabs.swift; sourceTree = "<group>"; };
+		2FB3A7662C0A3695005C9397 /* LocationManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationManager.swift; sourceTree = "<group>"; };
+		2FB533EB2C24BACB0003FDA7 /* MeshgradientAnimation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeshgradientAnimation.swift; sourceTree = "<group>"; };
+		2FB642B62BFBBCD4002E8292 /* MerchantView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MerchantView.swift; sourceTree = "<group>"; };
+		2FB9F86C2EC512A100EEA226 /* FileStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileStore.swift; sourceTree = "<group>"; };
+		2FB9F86E2EC512A600EEA226 /* FestivalStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalStore.swift; sourceTree = "<group>"; };
+		2FB9F8722EC512B400EEA226 /* ImageStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageStore.swift; sourceTree = "<group>"; };
+		2FB9F8742EC5136A00EEA226 /* LogoImage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogoImage.swift; sourceTree = "<group>"; };
+		2FB9F8772EC5139D00EEA226 /* ImageButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageButton.swift; sourceTree = "<group>"; };
+		2FB9F8792EC51B7E00EEA226 /* ImageColors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageColors.swift; sourceTree = "<group>"; };
+		2FB9F87B2EC5254900EEA226 /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIcon.icon; sourceTree = "<group>"; };
+		2FB9F87D2EC52A0700EEA226 /* ImageLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageLoader.swift; sourceTree = "<group>"; };
+		2FCFDC062CA1B466000ADED7 /* ViewExtensions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewExtensions.swift; sourceTree = "<group>"; };
+		2FCFDC082CA1E3E2000ADED7 /* AccountView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountView.swift; sourceTree = "<group>"; };
+		2FD3C1092D3A0C8800BF5F51 /* AppleMusicProfile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleMusicProfile.swift; sourceTree = "<group>"; };
+		2FD3C10F2D3A130000BF5F51 /* MerchantDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MerchantDetailView.swift; sourceTree = "<group>"; };
+		2FD944982C77B41C00A183EA /* ImageManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageManager.swift; sourceTree = "<group>"; };
+		2FDB04E02C935096003A4EFA /* AppThemeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppThemeView.swift; sourceTree = "<group>"; };
+		2FE100012F60000100A10001 /* RenfoAPIConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RenfoAPIConfig.swift; sourceTree = "<group>"; };
+		2FE100022F60000100A10001 /* APIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIClient.swift; sourceTree = "<group>"; };
+		2FE100032F60000100A10001 /* APIError.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIError.swift; sourceTree = "<group>"; };
+		2FE100042F60000100A10001 /* CachedFestivalFeed.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CachedFestivalFeed.swift; sourceTree = "<group>"; };
+		2FE100052F60000100A10001 /* WeatherForecast.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeatherForecast.swift; sourceTree = "<group>"; };
+		2FE100062F60000100A10001 /* FestivalRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalRepository.swift; sourceTree = "<group>"; };
+		2FE100072F60000100A10001 /* FestivalAssetService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalAssetService.swift; sourceTree = "<group>"; };
+		2FE100082F60000100A10001 /* FestivalWeatherService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalWeatherService.swift; sourceTree = "<group>"; };
+		2FE100092F60000100A10001 /* FestivalPlaceResolver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalPlaceResolver.swift; sourceTree = "<group>"; };
+		2FE1000A2F60000100A10001 /* AuthService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthService.swift; sourceTree = "<group>"; };
+		2FE1000B2F60000100A10001 /* FestivalSubmissionService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalSubmissionService.swift; sourceTree = "<group>"; };
+		2FE200012F60000100A10001 /* FestivalSchedule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalSchedule.swift; sourceTree = "<group>"; };
+		2FE200022F60000100A10001 /* FestivalScheduleRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalScheduleRepository.swift; sourceTree = "<group>"; };
+		2FE200032F60000100A10001 /* FestivalScheduleView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalScheduleView.swift; sourceTree = "<group>"; };
+		2FE300012F60000100A10001 /* ProfileService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileService.swift; sourceTree = "<group>"; };
+		2FE300022F60000100A10001 /* AvatarImageService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AvatarImageService.swift; sourceTree = "<group>"; };
+		2FE300032F60000100A10001 /* AvatarCropView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AvatarCropView.swift; sourceTree = "<group>"; };
+		2FE300042F60000100A10001 /* FestivalSchedulePresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalSchedulePresentation.swift; sourceTree = "<group>"; };
+		2FE300052F60000100A10001 /* FestivalScheduleProposal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalScheduleProposal.swift; sourceTree = "<group>"; };
+		2FE300062F60000100A10001 /* FestivalScheduleEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalScheduleEditor.swift; sourceTree = "<group>"; };
+		2FE400072F60000100A10001 /* EarnedFestivalBadge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EarnedFestivalBadge.swift; sourceTree = "<group>"; };
+		2FE400082F60000100A10001 /* FestivalBadgeStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalBadgeStore.swift; sourceTree = "<group>"; };
+		2FE400092F60000100A10001 /* FestivalBadgeService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalBadgeService.swift; sourceTree = "<group>"; };
+		2FE4000A2F60000100A10001 /* CheckInLocationProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CheckInLocationProvider.swift; sourceTree = "<group>"; };
+		2FE4000B2F60000100A10001 /* FestivalCheckInView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalCheckInView.swift; sourceTree = "<group>"; };
+		2FE4000C2F60000100A10001 /* FestivalSubmission.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalSubmission.swift; sourceTree = "<group>"; };
+		2FE4000D2F60000100A10001 /* MySubmissionsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MySubmissionsService.swift; sourceTree = "<group>"; };
+		2FE4000E2F60000100A10001 /* MySubmissionsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MySubmissionsStore.swift; sourceTree = "<group>"; };
+		2FE4000F2F60000100A10001 /* MySubmissionsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MySubmissionsView.swift; sourceTree = "<group>"; };
+		2FE400102F60000100A10001 /* FestivalSubmissionDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalSubmissionDetailView.swift; sourceTree = "<group>"; };
+		2FE400112F60000100A10001 /* SubmissionComparison.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubmissionComparison.swift; sourceTree = "<group>"; };
+		2FE400122F60000100A10001 /* FestivalContributionService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalContributionService.swift; sourceTree = "<group>"; };
+		2FE400132F60000100A10001 /* FestivalContributionControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalContributionControls.swift; sourceTree = "<group>"; };
+		2FE400142F60000100A10001 /* FestivalCreateView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalCreateView.swift; sourceTree = "<group>"; };
+		2FE400152F60000100A10001 /* FestivalContributionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalContributionStore.swift; sourceTree = "<group>"; };
+		2FE400162F60000100A10001 /* ReviewQueue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewQueue.swift; sourceTree = "<group>"; };
+		2FE400172F60000100A10001 /* BulkSubmissionReviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BulkSubmissionReviewView.swift; sourceTree = "<group>"; };
+		2FE400182F60000100A10001 /* FestivalLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalLink.swift; sourceTree = "<group>"; };
+		2FE400192F60000100A10001 /* FestivalLinkView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalLinkView.swift; sourceTree = "<group>"; };
+		2FE400202F60000100A10001 /* PendingReviewCountStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PendingReviewCountStore.swift; sourceTree = "<group>"; };
+		2FE400212F60000100A10001 /* LabeledInputRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LabeledInputRow.swift; sourceTree = "<group>"; };
+		2FE500012F60000100A10001 /* UITestFixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UITestFixtures.swift; sourceTree = "<group>"; };
+		2FE500022F60000100A10001 /* RenfoUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RenfoUITests.swift; sourceTree = "<group>"; };
+		2FE500032F60000100A10001 /* RenfoUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = RenfoUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		2FE600012F60000100A10001 /* KeyboardDismissBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardDismissBar.swift; sourceTree = "<group>"; };
+		2FE603012F60000100A10001 /* FestivalScheduleStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalScheduleStore.swift; sourceTree = "<group>"; };
+		2FED452B2C8238B000972633 /* AppColorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppColorView.swift; sourceTree = "<group>"; };
+		2FFD83002C7E133200BE511C /* FestivalViewSplitViewOnly.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalViewSplitViewOnly.swift; sourceTree = "<group>"; };
+		2FFD83032C7E6C7500BE511C /* FavoritesManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FavoritesManager.swift; sourceTree = "<group>"; };
+		2FFE72012F60000100A10001 /* FestivalLogoSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalLogoSource.swift; sourceTree = "<group>"; };
+		37A66525F559619440F49E8C /* FestivalScheduleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalScheduleTests.swift; sourceTree = "<group>"; };
+		444C70ECCE4B55610161EE33 /* SessionStoreAuthStub.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionStoreAuthStub.swift; sourceTree = "<group>"; };
+		51CECDB4619198301120CC6F /* FestivalBadgeContractTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalBadgeContractTests.swift; sourceTree = "<group>"; };
+		57DE803AD64B76D1ADEB6ABF /* SessionStoreRaceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionStoreRaceTests.swift; sourceTree = "<group>"; };
+		6E885F23E2639C00BAFB848F /* ScheduleSubmissionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScheduleSubmissionTests.swift; sourceTree = "<group>"; };
+		8AA044B5CEB83D6FD8C290A8 /* BulkReviewContractTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BulkReviewContractTests.swift; sourceTree = "<group>"; };
+		8C0FF8B7BB9A83A5394CC921 /* NextFestivalWidgetTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NextFestivalWidgetTests.swift; sourceTree = "<group>"; };
 		9EC94A2A91164E1D5B15338D /* trf-2026-schedule.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "trf-2026-schedule.json"; sourceTree = "<group>"; };
-		160402BA4E50E04D8FA426F9 /* MySubmissionsContractTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MySubmissionsContractTests.swift"; sourceTree = "<group>"; };
-		8C0FF8B7BB9A83A5394CC921 /* NextFestivalWidgetTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NextFestivalWidgetTests.swift"; sourceTree = "<group>"; };
-		0B9099B685C9261DCB2F417F /* PendingReviewCountTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PendingReviewCountTests.swift"; sourceTree = "<group>"; };
-		02760E95B6C6F6A5756472E0 /* ReviewSubmissionContractTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ReviewSubmissionContractTests.swift"; sourceTree = "<group>"; };
-		6E885F23E2639C00BAFB848F /* ScheduleSubmissionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ScheduleSubmissionTests.swift"; sourceTree = "<group>"; };
-		444C70ECCE4B55610161EE33 /* SessionStoreAuthStub.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SessionStoreAuthStub.swift"; sourceTree = "<group>"; };
-		57DE803AD64B76D1ADEB6ABF /* SessionStoreRaceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SessionStoreRaceTests.swift"; sourceTree = "<group>"; };
-		E961FAD2A7250A65ADB4E6BB /* SubmissionContractFixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SubmissionContractFixtures.swift"; sourceTree = "<group>"; };
+		A4B296512B29301098A609CF /* FestivalLinkTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FestivalLinkTests.swift; sourceTree = "<group>"; };
+		E4D5A4317E4B0A57AFC784FD /* AccountContractTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountContractTests.swift; sourceTree = "<group>"; };
+		E522658EBD3D148FB5FDA01A /* AccountStubProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountStubProtocol.swift; sourceTree = "<group>"; };
+		E961FAD2A7250A65ADB4E6BB /* SubmissionContractFixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubmissionContractFixtures.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -326,7 +332,6 @@
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
-		2FE504022F60000100A10001 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 		2F0DA95E2BE12EC800979111 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -350,11 +355,64 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		2FE504022F60000100A10001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
-		2FE502022F60000100A10001 /* UITests */ = {
-			isa = PBXGroup; children = (2FE500022F60000100A10001 /* RenfoUITests.swift */,); path = UITests; sourceTree = "<group>";
+		0D8F8EA1943D5466CD79731B /* Images */ = {
+			isa = PBXGroup;
+			children = (
+				2FFE72012F60000100A10001 /* FestivalLogoSource.swift */,
+				2FB9F8792EC51B7E00EEA226 /* ImageColors.swift */,
+				2FB9F8722EC512B400EEA226 /* ImageStore.swift */,
+			);
+			path = Images;
+			sourceTree = "<group>";
+		};
+		13CB46BAD0B0EFFBD9A97688 /* Fixtures */ = {
+			isa = PBXGroup;
+			children = (
+				9EC94A2A91164E1D5B15338D /* trf-2026-schedule.json */,
+			);
+			path = Fixtures;
+			sourceTree = "<group>";
+		};
+		230A4FAB51C286140894DC76 /* UITestSupport */ = {
+			isa = PBXGroup;
+			children = (
+				2FE500012F60000100A10001 /* UITestFixtures.swift */,
+			);
+			path = UITestSupport;
+			sourceTree = "<group>";
+		};
+		23853B01EEF176C4561DEE98 /* Archive */ = {
+			isa = PBXGroup;
+			children = (
+				2F248A9B2E052B6D005D84F8 /* ContentView2.swift */,
+				2F248A9D2E052F64005D84F8 /* FestivalView2.swift */,
+				2FFD83002C7E133200BE511C /* FestivalViewSplitViewOnly.swift */,
+				2FD944982C77B41C00A183EA /* ImageManager.swift */,
+				2F248A9F2E052FCD005D84F8 /* MapView2.swift */,
+				2F78CBC92D97445800C555E8 /* MapViewTest.swift */,
+			);
+			path = Archive;
+			sourceTree = "<group>";
+		};
+		2B7581E58266ECD71895ABA8 /* Merchants */ = {
+			isa = PBXGroup;
+			children = (
+				2F612F602C7533EA00E96B51 /* Merchant.swift */,
+				2FD3C10F2D3A130000BF5F51 /* MerchantDetailView.swift */,
+				2FB642B62BFBBCD4002E8292 /* MerchantView.swift */,
+			);
+			path = Merchants;
+			sourceTree = "<group>";
 		};
 		2F0DA9582BE12EC800979111 = {
 			isa = PBXGroup;
@@ -378,203 +436,20 @@
 			name = Products;
 			sourceTree = "<group>";
 		};
-		2F78CB9D2D88D1FC00C555E8 /* Frameworks */ = {
+		2F0DA9632BE12EC800979111 /* Renfo */ = {
 			isa = PBXGroup;
 			children = (
-				2F78CB9E2D88D1FC00C555E8 /* WidgetKit.framework */,
-				2F78CBA02D88D1FC00C555E8 /* SwiftUI.framework */,
+				A33C57D055B63DED31083D4D /* App */,
+				ECBC17EDAD1CD3F7A7B07612 /* Core */,
+				F84BA95FBD4D5488F51066D2 /* Development */,
+				555EA6C80AF1F2DE178763E6 /* Features */,
+				996CA9A71737DE3E26DAB548 /* Resources */,
+				78249955A4DDA53729138EB4 /* SharedUI */,
+				230A4FAB51C286140894DC76 /* UITestSupport */,
+				2F0BCCBA2C9A0EE10050FADC /* Info.plist */,
+				2F4E68352BEC15B400F86888 /* Renfo.entitlements */,
 			);
-			name = Frameworks;
-			sourceTree = "<group>";
-		};
-		A33C57D055B63DED31083D4D /* App */ = {
-			isa = PBXGroup;
-			children = (
-				2FA631762E4262830018F30D /* ContentView.swift */,
-				2F0DA9642BE12EC800979111 /* RenfoApp.swift */,
-			);
-			path = "App";
-			sourceTree = "<group>";
-		};
-		B273510F383FD942B7626277 /* Festivals */ = {
-			isa = PBXGroup;
-			children = (
-				2FE100042F60000100A10001 /* CachedFestivalFeed.swift */,
-				2F612F5C2C74E13D00E96B51 /* Festival.swift */,
-				2FE400182F60000100A10001 /* FestivalLink.swift */,
-				2FE100062F60000100A10001 /* FestivalRepository.swift */,
-				2FE200012F60000100A10001 /* FestivalSchedule.swift */,
-				2FE300042F60000100A10001 /* FestivalSchedulePresentation.swift */,
-				2FE200022F60000100A10001 /* FestivalScheduleRepository.swift */,
-				2FB9F86E2EC512A600EEA226 /* FestivalStore.swift */,
-				2F26603F2D765F1400E8F56A /* Tag.swift */,
-			);
-			path = "Festivals";
-			sourceTree = "<group>";
-		};
-		0D8F8EA1943D5466CD79731B /* Images */ = {
-			isa = PBXGroup;
-			children = (
-				2FFE72012F60000100A10001 /* FestivalLogoSource.swift */,
-				2FB9F8792EC51B7E00EEA226 /* ImageColors.swift */,
-				2FB9F8722EC512B400EEA226 /* ImageStore.swift */,
-			);
-			path = "Images";
-			sourceTree = "<group>";
-		};
-		3E6333973D03EE0F2ABCDCE3 /* Location */ = {
-			isa = PBXGroup;
-			children = (
-				2FB3A7662C0A3695005C9397 /* LocationManager.swift */,
-			);
-			path = "Location";
-			sourceTree = "<group>";
-		};
-		CA2B768E998FC39B3ADDBF64 /* Networking */ = {
-			isa = PBXGroup;
-			children = (
-				2FE100022F60000100A10001 /* APIClient.swift */,
-				2FE100032F60000100A10001 /* APIError.swift */,
-				2FE100012F60000100A10001 /* RenfoAPIConfig.swift */,
-			);
-			path = "Networking";
-			sourceTree = "<group>";
-		};
-		E0AD2607EC74B77831276945 /* Persistence */ = {
-			isa = PBXGroup;
-			children = (
-				2FB9F86C2EC512A100EEA226 /* FileStore.swift */,
-			);
-			path = "Persistence";
-			sourceTree = "<group>";
-		};
-		ECBC17EDAD1CD3F7A7B07612 /* Core */ = {
-			isa = PBXGroup;
-			children = (
-				B273510F383FD942B7626277 /* Festivals */,
-				0D8F8EA1943D5466CD79731B /* Images */,
-				3E6333973D03EE0F2ABCDCE3 /* Location */,
-				CA2B768E998FC39B3ADDBF64 /* Networking */,
-				E0AD2607EC74B77831276945 /* Persistence */,
-			);
-			path = "Core";
-			sourceTree = "<group>";
-		};
-		23853B01EEF176C4561DEE98 /* Archive */ = {
-			isa = PBXGroup;
-			children = (
-				2F248A9B2E052B6D005D84F8 /* ContentView2.swift */,
-				2F248A9D2E052F64005D84F8 /* FestivalView2.swift */,
-				2FFD83002C7E133200BE511C /* FestivalViewSplitViewOnly.swift */,
-				2FD944982C77B41C00A183EA /* ImageManager.swift */,
-				2F248A9F2E052FCD005D84F8 /* MapView2.swift */,
-				2F78CBC92D97445800C555E8 /* MapViewTest.swift */,
-			);
-			path = "Archive";
-			sourceTree = "<group>";
-		};
-		2FA9378E104B15C9528C712C /* Experiments */ = {
-			isa = PBXGroup;
-			children = (
-				2F78CB912D8871E700C555E8 /* AnimatedMeshView.swift */,
-				2FD3C1092D3A0C8800BF5F51 /* AppleMusicProfile.swift */,
-				2F0DA9662BE12EC800979111 /* ContentViewTabs.swift */,
-				2F939E712E04B1CE0046C0A1 /* FestivalViewTabs.swift */,
-				2FAA62982E133AE200665B87 /* FindMyCopy.swift */,
-				2FB3A7642C099049005C9397 /* MapViewTabs.swift */,
-			);
-			path = "Experiments";
-			sourceTree = "<group>";
-		};
-		F84BA95FBD4D5488F51066D2 /* Development */ = {
-			isa = PBXGroup;
-			children = (
-				23853B01EEF176C4561DEE98 /* Archive */,
-				2FA9378E104B15C9528C712C /* Experiments */,
-			);
-			path = "Development";
-			sourceTree = "<group>";
-		};
-		B3DE38FA0CA2CA51AF5E0AC9 /* Account */ = {
-			isa = PBXGroup;
-			children = (
-				2FCFDC082CA1E3E2000ADED7 /* AccountView.swift */,
-				2FE1000A2F60000100A10001 /* AuthService.swift */,
-				2FE300032F60000100A10001 /* AvatarCropView.swift */,
-				2FE300022F60000100A10001 /* AvatarImageService.swift */,
-				2FE300012F60000100A10001 /* ProfileService.swift */,
-				2F10F1762DCD4D730089CAAC /* SessionStore.swift */,
-				2F9A49412CA7117D006FE6AE /* UserData.swift */,
-			);
-			path = "Account";
-			sourceTree = "<group>";
-		};
-		93582817663532823F1E087E /* Badges */ = {
-			isa = PBXGroup;
-			children = (
-				2FE4000A2F60000100A10001 /* CheckInLocationProvider.swift */,
-				2FE400072F60000100A10001 /* EarnedFestivalBadge.swift */,
-				2F6F87932FAE7E49003D55A7 /* FestivalBadge.swift */,
-				2F1434822FB4F7700027F921 /* FestivalBadgeDetailView.swift */,
-				2FE400092F60000100A10001 /* FestivalBadgeService.swift */,
-				2FE400082F60000100A10001 /* FestivalBadgeStore.swift */,
-				2F1434802FB4D13A0027F921 /* FestivalBadgeView.swift */,
-				2FE4000B2F60000100A10001 /* FestivalCheckInView.swift */,
-				2F26603D2D7627A300E8F56A /* TradingCardView.swift */,
-			);
-			path = "Badges";
-			sourceTree = "<group>";
-		};
-		A3897532CC902DBAD19D0BFC /* Contributions */ = {
-			isa = PBXGroup;
-			children = (
-				2FE100072F60000100A10001 /* FestivalAssetService.swift */,
-				2FE400132F60000100A10001 /* FestivalContributionControls.swift */,
-				2FE400122F60000100A10001 /* FestivalContributionService.swift */,
-				2FE400152F60000100A10001 /* FestivalContributionStore.swift */,
-				2FE400142F60000100A10001 /* FestivalCreateView.swift */,
-				2F9F924E2C9B45990038EF34 /* FestivalEditView.swift */,
-				2FE100092F60000100A10001 /* FestivalPlaceResolver.swift */,
-				2FE300062F60000100A10001 /* FestivalScheduleEditor.swift */,
-				2FE300052F60000100A10001 /* FestivalScheduleProposal.swift */,
-				2FE1000B2F60000100A10001 /* FestivalSubmissionService.swift */,
-			);
-			path = "Contributions";
-			sourceTree = "<group>";
-		};
-		5F03D3BA4494BCE6F2E40BF7 /* FestivalBrowser */ = {
-			isa = PBXGroup;
-			children = (
-				2F3494242C8F3A96005A4690 /* DataManager.swift */,
-				2FFD83032C7E6C7500BE511C /* FavoritesManager.swift */,
-				2FA6317A2E4262950018F30D /* FestivalView.swift */,
-				2FA631782E42628E0018F30D /* MapView.swift */,
-			);
-			path = "FestivalBrowser";
-			sourceTree = "<group>";
-		};
-		51A8D12DDB7AA59BCC12AA02 /* FestivalDetail */ = {
-			isa = PBXGroup;
-			children = (
-				2FE400192F60000100A10001 /* FestivalLinkView.swift */,
-				2FE100052F60000100A10001 /* WeatherForecast.swift */,
-				2F55D3852D1A18850098411F /* FestivalDetailView.swift */,
-				2FE603012F60000100A10001 /* FestivalScheduleStore.swift */,
-				2FE200032F60000100A10001 /* FestivalScheduleView.swift */,
-				2FE100082F60000100A10001 /* FestivalWeatherService.swift */,
-				2F62C1D42CCC2BC000915080 /* WeatherManager.swift */,
-			);
-			path = "FestivalDetail";
-			sourceTree = "<group>";
-		};
-		2B7581E58266ECD71895ABA8 /* Merchants */ = {
-			isa = PBXGroup;
-			children = (
-				2F612F602C7533EA00E96B51 /* Merchant.swift */,
-				2FD3C10F2D3A130000BF5F51 /* MerchantDetailView.swift */,
-				2FB642B62BFBBCD4002E8292 /* MerchantView.swift */,
-			);
-			path = "Merchants";
+			path = Renfo;
 			sourceTree = "<group>";
 		};
 		2F69ABC50A9502E862DCD158 /* Settings */ = {
@@ -589,38 +464,37 @@
 				2F0DA97D2BE1305A00979111 /* SettingsView.swift */,
 				2F8F7F662C94A9DD00E3F58F /* ThemeManager.swift */,
 			);
-			path = "Settings";
+			path = Settings;
 			sourceTree = "<group>";
 		};
-		72DDCCCC4B7292067D3D149F /* Submissions */ = {
+		2F78CB9D2D88D1FC00C555E8 /* Frameworks */ = {
 			isa = PBXGroup;
 			children = (
-				2FE400172F60000100A10001 /* BulkSubmissionReviewView.swift */,
-				2FE4000C2F60000100A10001 /* FestivalSubmission.swift */,
-				2FE400102F60000100A10001 /* FestivalSubmissionDetailView.swift */,
-				2FE4000D2F60000100A10001 /* MySubmissionsService.swift */,
-				2FE4000E2F60000100A10001 /* MySubmissionsStore.swift */,
-				2FE4000F2F60000100A10001 /* MySubmissionsView.swift */,
-				2FE400202F60000100A10001 /* PendingReviewCountStore.swift */,
-				2FE400162F60000100A10001 /* ReviewQueue.swift */,
-				2FE400112F60000100A10001 /* SubmissionComparison.swift */,
+				2F78CB9E2D88D1FC00C555E8 /* WidgetKit.framework */,
+				2F78CBA02D88D1FC00C555E8 /* SwiftUI.framework */,
 			);
-			path = "Submissions";
+			name = Frameworks;
 			sourceTree = "<group>";
 		};
-		555EA6C80AF1F2DE178763E6 /* Features */ = {
+		2FA9378E104B15C9528C712C /* Experiments */ = {
 			isa = PBXGroup;
 			children = (
-				B3DE38FA0CA2CA51AF5E0AC9 /* Account */,
-				93582817663532823F1E087E /* Badges */,
-				A3897532CC902DBAD19D0BFC /* Contributions */,
-				5F03D3BA4494BCE6F2E40BF7 /* FestivalBrowser */,
-				51A8D12DDB7AA59BCC12AA02 /* FestivalDetail */,
-				2B7581E58266ECD71895ABA8 /* Merchants */,
-				2F69ABC50A9502E862DCD158 /* Settings */,
-				72DDCCCC4B7292067D3D149F /* Submissions */,
+				2F78CB912D8871E700C555E8 /* AnimatedMeshView.swift */,
+				2FD3C1092D3A0C8800BF5F51 /* AppleMusicProfile.swift */,
+				2F0DA9662BE12EC800979111 /* ContentViewTabs.swift */,
+				2F939E712E04B1CE0046C0A1 /* FestivalViewTabs.swift */,
+				2FAA62982E133AE200665B87 /* FindMyCopy.swift */,
+				2FB3A7642C099049005C9397 /* MapViewTabs.swift */,
 			);
-			path = "Features";
+			path = Experiments;
+			sourceTree = "<group>";
+		};
+		2FE502022F60000100A10001 /* UITests */ = {
+			isa = PBXGroup;
+			children = (
+				2FE500022F60000100A10001 /* RenfoUITests.swift */,
+			);
+			path = UITests;
 			sourceTree = "<group>";
 		};
 		362014DCBAA27339303EBB71 /* Preview Content */ = {
@@ -631,14 +505,26 @@
 			path = "Preview Content";
 			sourceTree = "<group>";
 		};
-		996CA9A71737DE3E26DAB548 /* Resources */ = {
+		3E6333973D03EE0F2ABCDCE3 /* Location */ = {
 			isa = PBXGroup;
 			children = (
-				362014DCBAA27339303EBB71 /* Preview Content */,
-				2FB9F87B2EC5254900EEA226 /* AppIcon.icon */,
-				2F0DA96A2BE12EC900979111 /* Assets.xcassets */,
+				2FB3A7662C0A3695005C9397 /* LocationManager.swift */,
 			);
-			path = "Resources";
+			path = Location;
+			sourceTree = "<group>";
+		};
+		51A8D12DDB7AA59BCC12AA02 /* FestivalDetail */ = {
+			isa = PBXGroup;
+			children = (
+				2FE400192F60000100A10001 /* FestivalLinkView.swift */,
+				2FE100052F60000100A10001 /* WeatherForecast.swift */,
+				2F55D3852D1A18850098411F /* FestivalDetailView.swift */,
+				2FE603012F60000100A10001 /* FestivalScheduleStore.swift */,
+				2FE200032F60000100A10001 /* FestivalScheduleView.swift */,
+				2FE100082F60000100A10001 /* FestivalWeatherService.swift */,
+				2F62C1D42CCC2BC000915080 /* WeatherManager.swift */,
+			);
+			path = FestivalDetail;
 			sourceTree = "<group>";
 		};
 		543A6091C7C40E651903FEFC /* Components */ = {
@@ -663,7 +549,33 @@
 				2F2CAE9C2C827013005C8E66 /* SwiftUIImageViewer.swift */,
 				2F11ABAA2BFFB95D000451A4 /* URLButton.swift */,
 			);
-			path = "Components";
+			path = Components;
+			sourceTree = "<group>";
+		};
+		555EA6C80AF1F2DE178763E6 /* Features */ = {
+			isa = PBXGroup;
+			children = (
+				B3DE38FA0CA2CA51AF5E0AC9 /* Account */,
+				93582817663532823F1E087E /* Badges */,
+				A3897532CC902DBAD19D0BFC /* Contributions */,
+				5F03D3BA4494BCE6F2E40BF7 /* FestivalBrowser */,
+				51A8D12DDB7AA59BCC12AA02 /* FestivalDetail */,
+				2B7581E58266ECD71895ABA8 /* Merchants */,
+				2F69ABC50A9502E862DCD158 /* Settings */,
+				72DDCCCC4B7292067D3D149F /* Submissions */,
+			);
+			path = Features;
+			sourceTree = "<group>";
+		};
+		5F03D3BA4494BCE6F2E40BF7 /* FestivalBrowser */ = {
+			isa = PBXGroup;
+			children = (
+				2F3494242C8F3A96005A4690 /* DataManager.swift */,
+				2FFD83032C7E6C7500BE511C /* FavoritesManager.swift */,
+				2FA6317A2E4262950018F30D /* FestivalView.swift */,
+				2FA631782E42628E0018F30D /* MapView.swift */,
+			);
+			path = FestivalBrowser;
 			sourceTree = "<group>";
 		};
 		70A70710A9B46E24833FFCBD /* Modifiers */ = {
@@ -672,16 +584,23 @@
 				2F24FFF02E1F17200059B8E4 /* IfModifier.swift */,
 				2FCFDC062CA1B466000ADED7 /* ViewExtensions.swift */,
 			);
-			path = "Modifiers";
+			path = Modifiers;
 			sourceTree = "<group>";
 		};
-		D180F7C38B62BDEE0CF66F33 /* Styling */ = {
+		72DDCCCC4B7292067D3D149F /* Submissions */ = {
 			isa = PBXGroup;
 			children = (
-				2F9CC6192D23416E00EAAAA4 /* ColorCalculation.swift */,
-				2FB533EB2C24BACB0003FDA7 /* MeshgradientAnimation.swift */,
+				2FE400172F60000100A10001 /* BulkSubmissionReviewView.swift */,
+				2FE4000C2F60000100A10001 /* FestivalSubmission.swift */,
+				2FE400102F60000100A10001 /* FestivalSubmissionDetailView.swift */,
+				2FE4000D2F60000100A10001 /* MySubmissionsService.swift */,
+				2FE4000E2F60000100A10001 /* MySubmissionsStore.swift */,
+				2FE4000F2F60000100A10001 /* MySubmissionsView.swift */,
+				2FE400202F60000100A10001 /* PendingReviewCountStore.swift */,
+				2FE400162F60000100A10001 /* ReviewQueue.swift */,
+				2FE400112F60000100A10001 /* SubmissionComparison.swift */,
 			);
-			path = "Styling";
+			path = Submissions;
 			sourceTree = "<group>";
 		};
 		78249955A4DDA53729138EB4 /* SharedUI */ = {
@@ -691,39 +610,89 @@
 				70A70710A9B46E24833FFCBD /* Modifiers */,
 				D180F7C38B62BDEE0CF66F33 /* Styling */,
 			);
-			path = "SharedUI";
+			path = SharedUI;
 			sourceTree = "<group>";
 		};
-		230A4FAB51C286140894DC76 /* UITestSupport */ = {
+		93582817663532823F1E087E /* Badges */ = {
 			isa = PBXGroup;
 			children = (
-				2FE500012F60000100A10001 /* UITestFixtures.swift */,
+				2FE4000A2F60000100A10001 /* CheckInLocationProvider.swift */,
+				2FE400072F60000100A10001 /* EarnedFestivalBadge.swift */,
+				2F6F87932FAE7E49003D55A7 /* FestivalBadge.swift */,
+				2F1434822FB4F7700027F921 /* FestivalBadgeDetailView.swift */,
+				2FE400092F60000100A10001 /* FestivalBadgeService.swift */,
+				2FE400082F60000100A10001 /* FestivalBadgeStore.swift */,
+				2F1434802FB4D13A0027F921 /* FestivalBadgeView.swift */,
+				2FE4000B2F60000100A10001 /* FestivalCheckInView.swift */,
+				2F26603D2D7627A300E8F56A /* TradingCardView.swift */,
 			);
-			path = "UITestSupport";
+			path = Badges;
 			sourceTree = "<group>";
 		};
-		2F0DA9632BE12EC800979111 /* Renfo */ = {
+		996CA9A71737DE3E26DAB548 /* Resources */ = {
 			isa = PBXGroup;
 			children = (
-				A33C57D055B63DED31083D4D /* App */,
-				ECBC17EDAD1CD3F7A7B07612 /* Core */,
-				F84BA95FBD4D5488F51066D2 /* Development */,
-				555EA6C80AF1F2DE178763E6 /* Features */,
-				996CA9A71737DE3E26DAB548 /* Resources */,
-				78249955A4DDA53729138EB4 /* SharedUI */,
-				230A4FAB51C286140894DC76 /* UITestSupport */,
-				2F0BCCBA2C9A0EE10050FADC /* Info.plist */,
-				2F4E68352BEC15B400F86888 /* Renfo.entitlements */,
+				362014DCBAA27339303EBB71 /* Preview Content */,
+				2FB9F87B2EC5254900EEA226 /* AppIcon.icon */,
+				2F0DA96A2BE12EC900979111 /* Assets.xcassets */,
 			);
-			path = "Renfo";
+			path = Resources;
 			sourceTree = "<group>";
 		};
-		13CB46BAD0B0EFFBD9A97688 /* Fixtures */ = {
+		A33C57D055B63DED31083D4D /* App */ = {
 			isa = PBXGroup;
 			children = (
-				9EC94A2A91164E1D5B15338D /* trf-2026-schedule.json */,
+				2FA631762E4262830018F30D /* ContentView.swift */,
+				2F0DA9642BE12EC800979111 /* RenfoApp.swift */,
 			);
-			path = Fixtures;
+			path = App;
+			sourceTree = "<group>";
+		};
+		A3897532CC902DBAD19D0BFC /* Contributions */ = {
+			isa = PBXGroup;
+			children = (
+				2FE100072F60000100A10001 /* FestivalAssetService.swift */,
+				2FE400132F60000100A10001 /* FestivalContributionControls.swift */,
+				2FE400122F60000100A10001 /* FestivalContributionService.swift */,
+				2FE400152F60000100A10001 /* FestivalContributionStore.swift */,
+				2FE400142F60000100A10001 /* FestivalCreateView.swift */,
+				2F9F924E2C9B45990038EF34 /* FestivalEditView.swift */,
+				2FE100092F60000100A10001 /* FestivalPlaceResolver.swift */,
+				2FE300062F60000100A10001 /* FestivalScheduleEditor.swift */,
+				2FE300052F60000100A10001 /* FestivalScheduleProposal.swift */,
+				2FE1000B2F60000100A10001 /* FestivalSubmissionService.swift */,
+			);
+			path = Contributions;
+			sourceTree = "<group>";
+		};
+		B273510F383FD942B7626277 /* Festivals */ = {
+			isa = PBXGroup;
+			children = (
+				2FE100042F60000100A10001 /* CachedFestivalFeed.swift */,
+				2F612F5C2C74E13D00E96B51 /* Festival.swift */,
+				2FE400182F60000100A10001 /* FestivalLink.swift */,
+				2FE100062F60000100A10001 /* FestivalRepository.swift */,
+				2FE200012F60000100A10001 /* FestivalSchedule.swift */,
+				2FE300042F60000100A10001 /* FestivalSchedulePresentation.swift */,
+				2FE200022F60000100A10001 /* FestivalScheduleRepository.swift */,
+				2FB9F86E2EC512A600EEA226 /* FestivalStore.swift */,
+				2F26603F2D765F1400E8F56A /* Tag.swift */,
+			);
+			path = Festivals;
+			sourceTree = "<group>";
+		};
+		B3DE38FA0CA2CA51AF5E0AC9 /* Account */ = {
+			isa = PBXGroup;
+			children = (
+				2FCFDC082CA1E3E2000ADED7 /* AccountView.swift */,
+				2FE1000A2F60000100A10001 /* AuthService.swift */,
+				2FE300032F60000100A10001 /* AvatarCropView.swift */,
+				2FE300022F60000100A10001 /* AvatarImageService.swift */,
+				2FE300012F60000100A10001 /* ProfileService.swift */,
+				2F10F1762DCD4D730089CAAC /* SessionStore.swift */,
+				2F9A49412CA7117D006FE6AE /* UserData.swift */,
+			);
+			path = Account;
 			sourceTree = "<group>";
 		};
 		C8D93CBC6E7E443E843BE0D0 /* Tests */ = {
@@ -749,20 +718,57 @@
 			path = Tests;
 			sourceTree = "<group>";
 		};
+		CA2B768E998FC39B3ADDBF64 /* Networking */ = {
+			isa = PBXGroup;
+			children = (
+				2FE100022F60000100A10001 /* APIClient.swift */,
+				2FE100032F60000100A10001 /* APIError.swift */,
+				2FE100012F60000100A10001 /* RenfoAPIConfig.swift */,
+			);
+			path = Networking;
+			sourceTree = "<group>";
+		};
+		D180F7C38B62BDEE0CF66F33 /* Styling */ = {
+			isa = PBXGroup;
+			children = (
+				2F9CC6192D23416E00EAAAA4 /* ColorCalculation.swift */,
+				2FB533EB2C24BACB0003FDA7 /* MeshgradientAnimation.swift */,
+			);
+			path = Styling;
+			sourceTree = "<group>";
+		};
+		E0AD2607EC74B77831276945 /* Persistence */ = {
+			isa = PBXGroup;
+			children = (
+				2FB9F86C2EC512A100EEA226 /* FileStore.swift */,
+			);
+			path = Persistence;
+			sourceTree = "<group>";
+		};
+		ECBC17EDAD1CD3F7A7B07612 /* Core */ = {
+			isa = PBXGroup;
+			children = (
+				B273510F383FD942B7626277 /* Festivals */,
+				0D8F8EA1943D5466CD79731B /* Images */,
+				3E6333973D03EE0F2ABCDCE3 /* Location */,
+				CA2B768E998FC39B3ADDBF64 /* Networking */,
+				E0AD2607EC74B77831276945 /* Persistence */,
+			);
+			path = Core;
+			sourceTree = "<group>";
+		};
+		F84BA95FBD4D5488F51066D2 /* Development */ = {
+			isa = PBXGroup;
+			children = (
+				23853B01EEF176C4561DEE98 /* Archive */,
+				2FA9378E104B15C9528C712C /* Experiments */,
+			);
+			path = Development;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		2FE503012F60000100A10001 /* RenfoUITests */ = {
-			isa = PBXNativeTarget;
-			buildConfigurationList = 2FE506012F60000100A10001;
-			buildPhases = (2FE504012F60000100A10001, 2FE504022F60000100A10001, 2FE504032F60000100A10001,);
-			buildRules = ();
-			dependencies = (2FE507022F60000100A10001,);
-			name = RenfoUITests;
-			productName = RenfoUITests;
-			productReference = 2FE500032F60000100A10001;
-			productType = "com.apple.product-type.bundle.ui-testing";
-		};
 		2F0DA9602BE12EC800979111 /* Renfo */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 2F0DA9712BE12EC900979111 /* Build configuration list for PBXNativeTarget "Renfo" */;
@@ -813,6 +819,24 @@
 			productReference = 2F78CB9C2D88D1FC00C555E8 /* RenfoWidgetExtension.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		2FE503012F60000100A10001 /* RenfoUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 2FE506012F60000100A10001 /* Build configuration list for PBXNativeTarget "RenfoUITests" */;
+			buildPhases = (
+				2FE504012F60000100A10001 /* Sources */,
+				2FE504022F60000100A10001 /* Frameworks */,
+				2FE504032F60000100A10001 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				2FE507022F60000100A10001 /* PBXTargetDependency */,
+			);
+			name = RenfoUITests;
+			productName = RenfoUITests;
+			productReference = 2FE500032F60000100A10001 /* RenfoUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -823,12 +847,15 @@
 				LastSwiftUpdateCheck = 1620;
 				LastUpgradeCheck = 2600;
 				TargetAttributes = {
-					2FE503012F60000100A10001 = { CreatedOnToolsVersion = 26.0; TestTargetID = 2F0DA9602BE12EC800979111; };
 					2F0DA9602BE12EC800979111 = {
 						CreatedOnToolsVersion = 15.3;
 					};
 					2F78CB9B2D88D1FC00C555E8 = {
 						CreatedOnToolsVersion = 16.2;
+					};
+					2FE503012F60000100A10001 = {
+						CreatedOnToolsVersion = 26.0;
+						TestTargetID = 2F0DA9602BE12EC800979111;
 					};
 				};
 			};
@@ -841,7 +868,6 @@
 			);
 			mainGroup = 2F0DA9582BE12EC800979111;
 			packageReferences = (
-				2F7576612C32FF77004BE1CA /* XCRemoteSwiftPackageReference "wishkit-ios" */,
 				2F612EFB2C73A99700E96B51 /* XCRemoteSwiftPackageReference "supabase-swift" */,
 				2FD944952C7699B500A183EA /* XCRemoteSwiftPackageReference "SDWebImageSwiftUI" */,
 			);
@@ -850,14 +876,14 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				2FE503012F60000100A10001 /* RenfoUITests */,				2F0DA9602BE12EC800979111 /* Renfo */,
+				2FE503012F60000100A10001 /* RenfoUITests */,
+				2F0DA9602BE12EC800979111 /* Renfo */,
 				2F78CB9B2D88D1FC00C555E8 /* RenfoWidgetExtension */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
-		2FE504032F60000100A10001 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 		2F0DA95F2BE12EC800979111 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -875,10 +901,16 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		2FE504032F60000100A10001 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
-		2FE504012F60000100A10001 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (2FE501022F60000100A10001 /* RenfoUITests.swift in Sources */,); runOnlyForDeploymentPostprocessing = 0; };
 		2F0DA95D2BE12EC800979111 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -1008,20 +1040,30 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		2FE504012F60000100A10001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				2FE501022F60000100A10001 /* RenfoUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
-		2FE507022F60000100A10001 = {isa = PBXTargetDependency; target = 2F0DA9602BE12EC800979111; targetProxy = 2FE507012F60000100A10001; };
 		2F78CBB12D88D1FE00C555E8 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = 2F78CB9B2D88D1FC00C555E8 /* RenfoWidgetExtension */;
 			targetProxy = 2F78CBB02D88D1FE00C555E8 /* PBXContainerItemProxy */;
 		};
+		2FE507022F60000100A10001 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 2F0DA9602BE12EC800979111 /* Renfo */;
+			targetProxy = 2FE507012F60000100A10001 /* PBXContainerItemProxy */;
+		};
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
-		2FE505012F60000100A10001 = {isa = XCBuildConfiguration; buildSettings = {CODE_SIGN_STYLE = Automatic; DEVELOPMENT_TEAM = XKQ424HQ33; GENERATE_INFOPLIST_FILE = YES; IPHONEOS_DEPLOYMENT_TARGET = 26.0; PRODUCT_BUNDLE_IDENTIFIER = com.tyler.RenfoUITests; PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2"; TEST_TARGET_NAME = Renfo; ENABLE_TESTING_SEARCH_PATHS = YES; SUPPORTED_PLATFORMS = iphonesimulator;}; name = Debug; };
-		2FE505022F60000100A10001 = {isa = XCBuildConfiguration; buildSettings = {CODE_SIGN_STYLE = Automatic; DEVELOPMENT_TEAM = XKQ424HQ33; GENERATE_INFOPLIST_FILE = YES; IPHONEOS_DEPLOYMENT_TARGET = 26.0; PRODUCT_BUNDLE_IDENTIFIER = com.tyler.RenfoUITests; PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2"; TEST_TARGET_NAME = Renfo; ENABLE_TESTING_SEARCH_PATHS = YES; SUPPORTED_PLATFORMS = iphonesimulator;}; name = Release; };
 		2F0DA96F2BE12EC900979111 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -1167,8 +1209,10 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Renfo/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Renfo;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.reference";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "We need your location to show you nearby festivals.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "\"Granting access allows you to save a picture to your library.\"";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -1183,8 +1227,8 @@
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
-				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
-				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = YES;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -1207,8 +1251,10 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Renfo/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Renfo;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.reference";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "We need your location to show you nearby festivals.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "\"Granting access allows you to save a picture to your library.\"";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -1223,8 +1269,8 @@
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
-				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
-				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = YES;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -1284,10 +1330,43 @@
 			};
 			name = Release;
 		};
+		2FE505012F60000100A10001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = XKQ424HQ33;
+				ENABLE_TESTING_SEARCH_PATHS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.tyler.RenfoUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = iphonesimulator;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Renfo;
+			};
+			name = Debug;
+		};
+		2FE505022F60000100A10001 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = XKQ424HQ33;
+				ENABLE_TESTING_SEARCH_PATHS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.tyler.RenfoUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = iphonesimulator;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Renfo;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		2FE506012F60000100A10001 = {isa = XCConfigurationList; buildConfigurations = (2FE505012F60000100A10001, 2FE505022F60000100A10001,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
 		2F0DA95C2BE12EC800979111 /* Build configuration list for PBXProject "Renfo" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
@@ -1311,6 +1390,15 @@
 			buildConfigurations = (
 				2F78CBB52D88D1FE00C555E8 /* Debug */,
 				2F78CBB62D88D1FE00C555E8 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		2FE506012F60000100A10001 /* Build configuration list for PBXNativeTarget "RenfoUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				2FE505012F60000100A10001 /* Debug */,
+				2FE505022F60000100A10001 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

@@ -2,23 +2,21 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>APIBaseURL</key>
+	<string>https://www.renfo.app</string>
+	<key>AssetBaseURL</key>
+	<string>https://assets.renfo.app</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
 			<key>CFBundleURLName</key>
 			<string>com.tyler.Renfo.festival</string>
 			<key>CFBundleURLSchemes</key>
-			<array><string>renfo</string></array>
+			<array>
+				<string>renfo</string>
+			</array>
 		</dict>
 	</array>
-	<key>APIBaseURL</key>
-	<string>https://www.renfo.app</string>
-	<key>AssetBaseURL</key>
-	<string>https://assets.renfo.app</string>
-	<key>ITSAppUsesNonExemptEncryption</key>
-	<false/>
-	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>&quot;Granting access allows you to save a picture to your library.&quot;</string>
 	<key>SupabasePublishableKey</key>
 	<string>sb_publishable_coQVz8AvMw3K9JYc8TvytQ_AUMCmOcl</string>
 	<key>SupabaseURL</key>
