@@ -40,6 +40,11 @@ UDID and `check-widget-bundle.sh` requires a built app path.
 
 ## Release notes and history
 
+Set the release version in Xcode under **PROJECT → Renfo → Build Settings →
+Marketing Version**, for both Debug and Release. The app and widget inherit this
+shared setting. Editing Version under the app target's General tab creates a
+target override and can leave the widget on the previous version.
+
 For TestFlight or App Store updates, ask Codex to prepare notes for the version
 and build being uploaded. The [release workflow and history](docs/releases/ReleaseHistory.md)
 defines how to compare changes, generate copyable notes, and log confirmed uploads
