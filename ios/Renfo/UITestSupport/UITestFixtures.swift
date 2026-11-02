@@ -420,7 +420,7 @@ struct UITestRootView: View {
                             Button("Open Missing Link") { link = FestivalLink(url: URL(string: "renfo://f/missing-fixture")!) }
                         }
                     } else if UITestFixtures.scenario == "festival-search" {
-                        FestivalView(searchText: $search, selectedFestival: $selectedFestival, festivalLink: $link)
+                        FestivalView(searchText: $search, detailFestival: $selectedFestival, festivalLink: $link)
                     } else { SettingsView() }
                 }
             }

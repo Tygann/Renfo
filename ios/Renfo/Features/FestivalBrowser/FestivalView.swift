@@ -6,10 +6,10 @@ import SDWebImageSwiftUI
 struct FestivalView: View {
     // Bindings from ContentView
     @Binding var searchText: String
-    @Binding var selectedFestival: Festival?
+    @Binding var detailFestival: Festival?
     @Binding var festivalLink: FestivalLink?
-    init(searchText: Binding<String>, selectedFestival: Binding<Festival?>, festivalLink: Binding<FestivalLink?> = .constant(nil)) {
-        _searchText = searchText; _selectedFestival = selectedFestival; _festivalLink = festivalLink
+    init(searchText: Binding<String>, detailFestival: Binding<Festival?>, festivalLink: Binding<FestivalLink?> = .constant(nil)) {
+        _searchText = searchText; _detailFestival = detailFestival; _festivalLink = festivalLink
     }
 
     // Environment & Managers
@@ -36,7 +36,6 @@ struct FestivalView: View {
     @State private var showSettingsView = false
 
     @Namespace var animation
-    @Namespace var navigation
     
     // Computed Data
     private var festivals: [Festival] { dataManager.festivals }
@@ -173,9 +172,8 @@ struct FestivalView: View {
             .refreshable {
                 await dataManager.fullRefresh()
             }
-            .navigationDestination(item: $selectedFestival) { festival in
+            .navigationDestination(item: $detailFestival) { festival in
                 FestivalDetailView(festival: festival)
-                    .navigationTransition(.zoom(sourceID: festival.id, in: navigation))
             }
             .scrollContentBackground(.hidden)
         }
@@ -209,36 +207,13 @@ struct FestivalView: View {
         ForEach(displayedSections) { section in
             Section(header: Text(section.title)) {
                 ForEach(section.festivals) { festival in
-//                    NavigationLink(destination: FestivalDetailView(festival: festival)
-//                        .navigationTransition(.zoom(sourceID: festival.id, in: navigation))
-//                        .onTapGesture {
-//                            selectedFestival = festival
-//                        }
-//                    
-//                    ) {
-//                        listItem(for: festival)
-////                            .matchedTransitionSource(id: festival.id, in: navigation)
-//                    }
                     Button {
-                        selectedFestival = festival
+                        detailFestival = festival
                     } label: {
                         listItem(for: festival)
                     }
                     .buttonStyle(.plain)
-//                    .simultaneousGesture(TapGesture().onEnded {
-//                        selectedFestival = festival
-//                    })
-                    .navigationLinkIndicatorVisibility(.hidden)
                     .navigationLinkIndicatorVisibility(showActiveIndicator ? .hidden : .visible)
-                    
-//                    Button {
-//                      selectedFestival = festival
-//                      showingDetail = true
-//                    } label: {
-//                        listItem(for: festival)
-//                            .contentShape(Rectangle()) // makes the whole row tappable
-//                    }
-//                    .buttonStyle(.plain) // remove default button styling
 
                     .swipeActions(edge: .trailing) {
                         Button {
@@ -263,7 +238,6 @@ struct FestivalView: View {
                 .frame(width: 40, height: 40)
 //                .clipShape(Circle())
                 .shadow(radius: 3)
-                .matchedTransitionSource(id: festival.id, in: navigation)
             
             Text(festival.name)
                 .fontDesign(.rounded)
@@ -288,7 +262,7 @@ struct FestivalView: View {
                     HStack(spacing: 12) {
                         ForEach(section.festivals) { fest in
                             Button {
-                                selectedFestival = fest
+                                detailFestival = fest
                             } label: {
                                 VStack(spacing: 4) {
                                     WebImage(url: imageURL(for: fest, type: .banner))
@@ -471,11 +445,11 @@ private struct FestivalSection: Identifiable {
 // MARK: – Preview
 #Preview {
     @Previewable @State var searchText = ""
-    @Previewable @State var selectedFestival: Festival? = nil
+    @Previewable @State var detailFestival: Festival? = nil
 
     FestivalView(
         searchText: $searchText,
-        selectedFestival: $selectedFestival
+        detailFestival: $detailFestival
     )
     .environmentObject(DataManager())
     .environmentObject(SessionStore())

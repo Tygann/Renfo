@@ -56,7 +56,10 @@ The combined map/list view presents one persistent, draggable festival sheet ove
 an interactive map. On iOS 27 and later, `presentationPlacement(.leading)` anchors
 the floating sheet at the leading edge in wide layouts. Compact layouts retain
 the bottom sheet. The native grabber moves between the short, medium, and large
-height detents, and festival details remain inside the sheet's navigation stack.
+height detents, and festival details use standard push/back navigation inside the
+sheet. Opening details expands the sheet; going back preserves the map selection
+and camera position. The map accepts background interaction only at the short and
+medium detents.
 
 The deployment target remains iOS 26; that version retains the original system
 sheet placement. Build with Xcode 27 or later to include leading placement support.

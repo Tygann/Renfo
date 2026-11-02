@@ -106,6 +106,13 @@ final class RenfoUITests: XCTestCase {
         expectation(for: NSPredicate { _, _ in grabber.frame.midY > expandedY + 70 }, evaluatedWith: grabber)
         waitForExpectations(timeout: 5)
         grabber.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.1, thenDragTo: top)
+        // A drag can settle on the intermediate detent on iOS 27. Wait for
+        // expansion and finish the gesture before querying offscreen rows.
+        if grabber.frame.midY > expandedY + 10 {
+            grabber.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.1, thenDragTo: top)
+        }
+        expectation(for: NSPredicate { _, _ in grabber.frame.midY <= expandedY + 10 }, evaluatedWith: grabber)
+        waitForExpectations(timeout: 5)
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", festival)).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         XCTAssertGreaterThanOrEqual(browserBar.frame.width, 320)
@@ -115,17 +122,39 @@ final class RenfoUITests: XCTestCase {
         add(listScreenshot)
         row.tap()
         XCTAssertTrue(app.navigationBars.buttons["Festivals"].waitForExistence(timeout: 10))
-        // Verify a direct touch on the uncovered map rather than relying on
-        // the modal sheet's accessibility hit-test result.
+        // Expanded details should not pass touches through to the map.
         let layers = app.buttons["square.2.layers.3d.fill"]
         layers.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        XCTAssertTrue(app.buttons["globe.americas.fill"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["globe.americas.fill"].exists)
+        // Smaller detents still allow exploring the map alongside details.
+        grabber.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.1, thenDragTo: bottom)
+        expectation(for: NSPredicate { _, _ in grabber.frame.midY > expandedY + 70 }, evaluatedWith: grabber)
+        waitForExpectations(timeout: 5)
+        layers.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        let globe = app.buttons["globe.americas.fill"]
+        XCTAssertTrue(globe.waitForExistence(timeout: 5))
+        globe.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        grabber.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.1, thenDragTo: top)
         let screenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         screenshot.name = "Floating festival sheet over the map"
         screenshot.lifetime = .keepAlways
         add(screenshot)
         XCUIDevice.shared.orientation = .portrait
         XCTAssertTrue(app.navigationBars.buttons["Festivals"].waitForExistence(timeout: 10))
+    }
+
+    func testFestivalDetailsCanBeReopenedAfterGoingBack() {
+        launch("adaptive-browser")
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", festival)).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        for _ in 0..<3 {
+            row.tap()
+            let back = app.navigationBars.buttons["Festivals"]
+            XCTAssertTrue(back.waitForExistence(timeout: 10))
+            back.tap()
+            XCTAssertTrue(app.navigationBars["Festivals"].waitForExistence(timeout: 10))
+            XCTAssertTrue(row.isHittable, "Back must restore the list even while the map selection remains set")
+        }
     }
 
     func testEmailSignInAndSignOut() {

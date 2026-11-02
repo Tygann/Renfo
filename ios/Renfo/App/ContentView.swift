@@ -10,7 +10,9 @@ struct ContentView: View {
     @AppStorage("defaultView") private var defaultView: Int = 0
 
     @State private var searchText = ""
+    // Map selection survives popping the independent detail route.
     @State private var selectedFestival: Festival?
+    @State private var detailFestival: Festival?
     @State private var sheetDetent = PresentationDetent.height(285)
     @State private var mapPosition = MapCameraPosition.automatic
     @State private var selectedTab = 0
@@ -25,19 +27,16 @@ struct ContentView: View {
                         festivalSheet
                             .presentationDetents([.height(101), .height(285), .large], selection: $sheetDetent)
                             .presentationDragIndicator(.visible)
-                            .presentationBackgroundInteraction(.enabled(upThrough: .large))
+                            .presentationBackgroundInteraction(.enabled(upThrough: .height(285)))
                             .presentationCompactAdaptation(.none)
                             .interactiveDismissDisabled(true)
-                    }
-                    .onChange(of: selectedFestival) { _, festival in
-                        if festival != nil { sheetDetent = .large }
                     }
             } else {
                 TabView(selection: $selectedTab) {
                     Tab("Festivals", systemImage: "crown.fill", value: 0){
                         FestivalView(
                             searchText: $searchText,
-                            selectedFestival: $selectedFestival,
+                            detailFestival: $detailFestival,
                             festivalLink: $festivalLink
                         )
                     }
@@ -54,6 +53,15 @@ struct ContentView: View {
                 .tabViewStyle(.tabBarOnly)
             }
         }
+        .onChange(of: selectedFestival) { _, festival in
+            // A marker opens details; clearing the marker does not pop navigation.
+            if let festival { detailFestival = festival }
+        }
+        .onChange(of: detailFestival) { _, festival in
+            guard let festival else { return }
+            selectedFestival = festival
+            if defaultView == 0 { sheetDetent = .large }
+        }
         .onOpenURL { handle($0) }
         .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
             if let url = activity.webpageURL { handle(url) }
@@ -63,7 +71,7 @@ struct ContentView: View {
     private var festivalBrowser: some View {
         FestivalView(
             searchText: $searchText,
-            selectedFestival: $selectedFestival,
+            detailFestival: $detailFestival,
             festivalLink: $festivalLink
         )
     }
