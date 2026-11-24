@@ -1,6 +1,6 @@
-import { getReviewerProfile } from "../domain/auth.js";
 import { jsonResponse } from "../lib/http.js";
-import { buildSupabaseAuthUserUrl, getSupabasePublicApiKey } from "../lib/supabase.js";
+import { buildSupabaseAuthUserUrl, buildSupabaseProfileByIdUrl, buildSupabaseUserAuthHeaders,
+  fetchSupabaseSingle, getSupabasePublicApiKey } from "../lib/supabase.js";
 import { isMonitorCredential } from "./monitor-journal.js";
 
 const BOT_ID = "d1be6ffb-c3d6-47a9-b0aa-dcb9bd90798d";
@@ -40,7 +40,7 @@ async function botSession(env) {
 export async function forwardMonitorRequest(request, env, corsHeaders, route) {
   const fail = (status, error) => jsonResponse(status, { error }, corsHeaders);
   if (!(await isMonitorCredential(request, env))) return fail(401, "invalid_monitor_credential");
-  if (!env.RENFO_MONITOR_BOT_PASSWORD) return fail(503, "monitor_bot_unavailable");
+  if (!env.RENFO_MONITOR_BOT_PASSWORD) return fail(503, "monitor_bot_password_missing");
 
   const url = new URL(request.url);
   url.pathname = url.pathname.slice("/api/monitor-bot".length);
@@ -52,20 +52,23 @@ export async function forwardMonitorRequest(request, env, corsHeaders, route) {
     return fail(400, "missing_idempotency_key");
 
   let session;
-  let step = "profile";
+  let step = "password_grant";
   try {
-    const profile = await getReviewerProfile(env, BOT_ID);
+    session = await botSession(env);
+    if (!session) return fail(503, "monitor_bot_sign_in_rejected");
+    step = "profile";
+    const profile = await fetchSupabaseSingle(buildSupabaseProfileByIdUrl(env, BOT_ID), {
+      headers: buildSupabaseUserAuthHeaders(getSupabasePublicApiKey(env), session.accessToken),
+      signal: AbortSignal.timeout(10000),
+    });
     if (profile?.role !== "user") {
       console.warn("Renfo Bot profile verification failed");
-      return fail(503, "monitor_bot_unavailable");
+      return fail(503, "monitor_bot_role_unverified");
     }
-    step = "password_grant";
-    session = await botSession(env);
   } catch {
     console.warn("Renfo Bot authentication request failed", { step });
-    return fail(503, "monitor_bot_unavailable");
+    return fail(503, step === "profile" ? "monitor_bot_profile_unavailable" : "monitor_bot_sign_in_unavailable");
   }
-  if (!session) return fail(503, "monitor_bot_unavailable");
 
   const forwarded = new Request(url, request);
   forwarded.headers.set("Authorization", `Bearer ${session.accessToken}`);
