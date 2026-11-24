@@ -18,19 +18,28 @@ async function botSession(env) {
   if (cachedSession?.origin === userUrl.origin && cachedSession.password === password &&
       cachedSession.publicKey === publicKey && cachedSession.expiresAt > Date.now()) return cachedSession.session;
 
-  if (!publicKey) throw new Error("missing_public_key");
+  if (!publicKey) return { error: "monitor_bot_public_key_missing" };
   const tokenUrl = new URL("./token?grant_type=password", userUrl).href;
-  const response = await fetch(tokenUrl, {
-    method: "POST", redirect: "error", signal: AbortSignal.timeout(10000),
+  const tokenRequest = new Request(tokenUrl, {
+    method: "POST", redirect: "manual", signal: AbortSignal.timeout(10000),
     headers: { apikey: publicKey, "Content-Type": "application/json" },
     body: JSON.stringify({ email: "support@renfo.app", password }),
   });
+  let response;
+  try {
+    response = await fetch(tokenRequest);
+  } catch {
+    return { error: tokenRequest.signal.aborted ? "monitor_bot_token_timeout" : "monitor_bot_token_network_error" };
+  }
   if (!response.ok) {
     console.warn("Renfo Bot token request rejected", { status: response.status });
-    return null;
+    return { error: "monitor_bot_token_http_error", upstreamStatus: response.status };
   }
-  const { user, access_token: accessToken, expires_in: expiresIn } = await response.json();
-  if (user?.id !== BOT_ID || typeof accessToken !== "string" || !accessToken) return null;
+  const body = await response.json().catch(() => null);
+  if (!body || typeof body !== "object") return { error: "monitor_bot_token_invalid_response" };
+  const { user, access_token: accessToken, expires_in: expiresIn } = body;
+  if (user?.id !== BOT_ID || typeof accessToken !== "string" || !accessToken)
+    return { error: "monitor_bot_token_identity_unverified" };
   const session = { accessToken };
   cachedSession = { origin: userUrl.origin, password, publicKey, session,
     expiresAt: Date.now() + Math.max(0, Math.min(300, Number(expiresIn) - 60)) * 1000 };
@@ -55,7 +64,7 @@ export async function forwardMonitorRequest(request, env, corsHeaders, route) {
   let step = "password_grant";
   try {
     session = await botSession(env);
-    if (!session) return fail(503, "monitor_bot_sign_in_rejected");
+    if (session.error) return jsonResponse(503, session, corsHeaders);
     step = "profile";
     const profile = await fetchSupabaseSingle(buildSupabaseProfileByIdUrl(env, BOT_ID), {
       headers: buildSupabaseUserAuthHeaders(getSupabasePublicApiKey(env), session.accessToken),
