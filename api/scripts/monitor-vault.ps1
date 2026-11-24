@@ -1,4 +1,4 @@
-param([ValidateSet('connect','connect-email','read','write')][string]$Action = 'connect')
+param([ValidateSet('connect','connect-email','set-password','read','write')][string]$Action = 'connect')
 $ErrorActionPreference = 'Stop'
 $vaultDir = Join-Path $env:LOCALAPPDATA 'Renfo\monitor'
 $vaultFile = Join-Path $vaultDir 'session.dpapi'
@@ -10,7 +10,7 @@ try {
         [Console]::Out.Write([Text.Encoding]::UTF8.GetString($plain))
         exit 0
     }
-    if ($Action -in @('connect','connect-email')) {
+    if ($Action -in @('connect','connect-email','set-password')) {
         # Hold the monitor run lock throughout interactive authentication.
         $journalDir = Join-Path $vaultDir 'journal'
         [IO.Directory]::CreateDirectory($journalDir) | Out-Null
@@ -20,6 +20,33 @@ try {
         $setupLock.Write($lockBytes, 0, $lockBytes.Length)
         $setupLock.Flush($true)
         $headers = @{ apikey = 'sb_publishable_coQVz8AvMw3K9JYc8TvytQ_AUMCmOcl' }
+        if ($Action -eq 'set-password') {
+            $bytes = [IO.File]::ReadAllBytes($vaultFile)
+            $plain = [Security.Cryptography.ProtectedData]::Unprotect($bytes, $null, [Security.Cryptography.DataProtectionScope]::CurrentUser)
+            $stored = [Text.Encoding]::UTF8.GetString($plain) | ConvertFrom-Json
+            if (!$stored.access_token -or $stored.expires_at -le [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()) {
+                Write-Host 'The saved session expired. Run connect-email again, then retry set-password.'
+                exit 1
+            }
+            $headers.Authorization = 'Bearer ' + $stored.access_token
+            $userUri = 'https://wtfywbnkrfqnktljvfcj.supabase.co/auth/v1/user'
+            $user = Invoke-RestMethod -Uri $userUri -Headers $headers -MaximumRedirection 0 -TimeoutSec 30
+            if ($user.id -ne 'd1be6ffb-c3d6-47a9-b0aa-dcb9bd90798d' -or $user.email -ne 'support@renfo.app') { throw 'Wrong identity' }
+            $profile = @(Invoke-RestMethod -Uri 'https://wtfywbnkrfqnktljvfcj.supabase.co/rest/v1/profiles?select=role&id=eq.d1be6ffb-c3d6-47a9-b0aa-dcb9bd90798d' -Headers $headers -MaximumRedirection 0 -TimeoutSec 30)
+            if ($profile.Count -ne 1 -or $profile[0].role -ne 'user') { throw 'Bot must be a regular user' }
+            $secret = Read-Host 'New Renfo Bot password (support@renfo.app)' -AsSecureString
+            $confirm = Read-Host 'Confirm new Renfo Bot password' -AsSecureString
+            $password = [PSCredential]::new('bot', $secret).GetNetworkCredential().Password
+            if (!$password -or $password -cne [PSCredential]::new('bot', $confirm).GetNetworkCredential().Password) {
+                Write-Host 'Enter the same non-empty password twice.'
+                exit 1
+            }
+            $body = @{ password = $password } | ConvertTo-Json -Compress
+            $updated = Invoke-RestMethod -Method Put -Uri $userUri -Headers $headers -ContentType 'application/json' -Body $body -MaximumRedirection 0 -TimeoutSec 30
+            if ($updated.id -ne $user.id) { throw 'Unexpected account response' }
+            Write-Output 'Renfo Bot password set.'
+            exit 0
+        }
         if ($Action -eq 'connect-email') {
             $body = @{ email = 'support@renfo.app'; create_user = $false } | ConvertTo-Json -Compress
             Invoke-RestMethod -Method Post -Uri 'https://wtfywbnkrfqnktljvfcj.supabase.co/auth/v1/otp' -Headers $headers -ContentType 'application/json' -Body $body -MaximumRedirection 0 -TimeoutSec 30 | Out-Null
