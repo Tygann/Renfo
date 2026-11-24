@@ -10,7 +10,8 @@ async function withCloudJournal(origin, credential, execute, fetcher = fetch) {
   const headers = { Authorization: `Bearer ${credential}` };
   const options = { redirect: "error" };
   const current = await fetcher(url, { ...options, headers, signal: AbortSignal.timeout(30000) });
-  const etag = current.headers.get("ETag");
+  // The HTTP ETag can be rewritten by the edge when compressing the response.
+  const etag = current.headers.get("X-Renfo-Journal-ETag") ?? current.headers.get("ETag");
   let files;
   if (current.ok && etag) files = await current.json();
   else if (current.status === 404 && (await current.json()).error === "journal_not_initialized") files = {};

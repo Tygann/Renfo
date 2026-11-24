@@ -30,6 +30,7 @@ export async function handleMonitorJournal(request, env, corsHeaders) {
     if (!object) return fail(404, "journal_not_initialized");
     headers.set("Content-Type", "application/json");
     headers.set("ETag", object.httpEtag);
+    headers.set("X-Renfo-Journal-ETag", object.httpEtag);
     return new Response(object.body, { headers });
   }
   if (request.method !== "PUT") return fail(405, "method_not_allowed");
@@ -46,5 +47,6 @@ export async function handleMonitorJournal(request, env, corsHeaders) {
   const object = await bucket.put(JOURNAL_KEY, request.body, { onlyIf: condition });
   if (!object) return fail(412, "journal_changed");
   headers.set("ETag", object.httpEtag);
+  headers.set("X-Renfo-Journal-ETag", object.httpEtag);
   return new Response(null, { status: 204, headers });
 }

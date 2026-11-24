@@ -28,6 +28,7 @@ test("journal reads return the stored revision without caching", async () => {
   };
   const response = await handleMonitorJournal(request(), env);
   expect(response.headers.get("ETag")).toBe(etag);
+  expect(response.headers.get("X-Renfo-Journal-ETag")).toBe(etag);
   expect(response.headers.get("Cache-Control")).toBe("no-store");
   expect(await response.json()).toEqual({});
 });

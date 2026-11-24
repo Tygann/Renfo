@@ -8,7 +8,7 @@ test("a fresh command retries an interrupted send using its durable request ID",
   let revision = 0;
   const fetcher = async (_url, options) => {
     if (!options.method) return snapshot
-      ? Response.json(snapshot, { headers: { ETag: `"${revision}"` } })
+      ? Response.json(snapshot, { headers: { ETag: `W/"${revision}"`, "X-Renfo-Journal-ETag": `"${revision}"` } })
       : Response.json({ error: "journal_not_initialized" }, { status: 404 });
     expect(options.headers[revision ? "If-Match" : "If-None-Match"]).toBe(revision ? `"${revision}"` : "*");
     snapshot = JSON.parse(options.body);
