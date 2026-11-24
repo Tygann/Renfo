@@ -8,6 +8,7 @@ import { createAdminRouteHandlers } from "./routes/admin.js";
 import { createBadgeRouteHandlers } from "./routes/badges.js";
 import { routeApiRequest } from "./routes/router.js";
 import { createSubmissionRouteHandlers } from "./routes/submissions.js";
+import { forwardMonitorRequest } from "./routes/monitor-bot.js";
 
 const badgeRouteHandlers = createBadgeRouteHandlers({
   authService,
@@ -35,9 +36,9 @@ export default {
     }
 
     const url = new URL(request.url);
-    return routeApiRequest({
-      request,
-      url,
+    const route = (target, targetUrl) => routeApiRequest({
+      request: target,
+      url: targetUrl,
       env,
       ctx,
       corsHeaders,
@@ -47,5 +48,8 @@ export default {
         ...adminRouteHandlers,
       },
     });
+    if (url.pathname.startsWith("/api/monitor-bot/"))
+      return forwardMonitorRequest(request, env, corsHeaders, route);
+    return route(request, url);
   },
 };

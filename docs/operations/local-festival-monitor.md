@@ -70,6 +70,23 @@ a time. A schedule is optional and should be activated only on explicit request.
 The skill intentionally stops when credentials/storage are absent. Creating a
 paused automation is unnecessary for on-demand monitoring.
 
+## Codex Cloud provisioning
+
+The Cloud runner uses the same CLI and audit commands as Windows. The Worker
+requires `RENFO_MONITOR_JOURNAL_SECRET` (a random 32-byte base64url credential)
+and `RENFO_MONITOR_BOT_PASSWORD` (the dedicated regular-user bot's password).
+Enter the password directly in the Worker secret settings. Use the same random
+journal credential in the Worker and the private Codex Cloud HTTP secret.
+Scope that HTTP secret to `www.renfo.app` and the monitoring journal and bot
+gateway routes. Expose the HTTP secret's placeholder to the CLI as
+`RENFO_MONITOR_CLOUD_CREDENTIAL`. Use a Node runtime configured to honor the
+environment's HTTP proxy. Never put real values in scripts or tracked files.
+
+Before live monitoring, check `status`, verify bot authentication with `begin`,
+and verify that a separate Cloud task can read the same run ID. Close the test
+run with `end` before starting a full sweep. The private journal stores exact
+request IDs before `send`. Do not run the Windows and Cloud monitors together.
+
 ## Helper commands (from the repository root)
 
 Interactive setup in your own PowerShell window (not an agent tool terminal):

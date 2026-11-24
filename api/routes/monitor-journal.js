@@ -3,17 +3,10 @@ import { jsonResponse } from "../lib/http.js";
 const JOURNAL_KEY = "ops/festival-monitor/journal-v1.json";
 const MAX_BYTES = 32 * 1024 * 1024;
 
-export async function handleMonitorJournal(request, env, corsHeaders) {
-  const headers = new Headers(corsHeaders);
-  headers.set("Cache-Control", "no-store");
-  const fail = (status, error) => jsonResponse(status, { error }, headers);
-  const bucket = env.SUBMISSION_ASSETS_PRIVATE;
+export async function isMonitorCredential(request, env) {
   const secret = env.RENFO_MONITOR_JOURNAL_SECRET;
-  if (!bucket || typeof secret !== "string" || secret.length < 43)
-    return fail(404, "not_found");
-
   const token = request.headers.get("Authorization")?.match(/^Bearer ([A-Za-z0-9_-]{43,128})$/)?.[1];
-  if (!token) return fail(401, "invalid_monitor_credential");
+  if (!token || typeof secret !== "string" || secret.length < 43) return false;
   const encoder = new TextEncoder();
   const [provided, expected] = await Promise.all([token, secret].map(value =>
     crypto.subtle.digest("SHA-256", encoder.encode(value))));
@@ -21,7 +14,16 @@ export async function handleMonitorJournal(request, env, corsHeaders) {
   const right = new Uint8Array(expected);
   let difference = 0;
   for (let index = 0; index < left.length; index++) difference |= left[index] ^ right[index];
-  if (difference !== 0) return fail(401, "invalid_monitor_credential");
+  return difference === 0;
+}
+
+export async function handleMonitorJournal(request, env, corsHeaders) {
+  const headers = new Headers(corsHeaders);
+  headers.set("Cache-Control", "no-store");
+  const fail = (status, error) => jsonResponse(status, { error }, headers);
+  const bucket = env.SUBMISSION_ASSETS_PRIVATE;
+  if (!bucket || !env.RENFO_MONITOR_JOURNAL_SECRET) return fail(404, "not_found");
+  if (!(await isMonitorCredential(request, env))) return fail(401, "invalid_monitor_credential");
 
   if (request.method === "GET") {
     const object = await bucket.get(JOURNAL_KEY);

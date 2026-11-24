@@ -3,6 +3,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 const { MonitorJournal } = require("./monitor-journal.js");
+const { withCloudJournal } = require("./monitor-cloud-journal.js");
 const { buildQueue } = require("./monitor-queue.js");
 const { sweepProgress, sweepReport } = require("./monitor-sweep.js");
 const { auditTemplate, validateAudit, auditPath, saveAudit } = require("./monitor-audit.js");
@@ -58,17 +59,24 @@ function permittedRead(endpoint) {
     /^\/api\/v1\/seasons\/[0-9a-f-]{36}(\/dates)?$/i.test(url.pathname) ||
     ["/api/festival-edits", "/api/v1/schedule-submissions", "/api/v1/monitoring/state", "/api/v1/monitoring/checks"].includes(url.pathname);
 }
-async function main() {
+async function main(directory, cloudCredential) {
   const [command, run, argument, file] = process.argv.slice(2);
   if (!command || command === "--help") return {
     usage: "node api/scripts/renfo-monitor.js status | begin | begin-full | queue RUN | queue-details RUN | progress RUN | report RUN | audit-template RUN ID | audit RUN FILE | read RUN PATH | stage RUN PATH FILE | send RUN KEY | end RUN | abort RUN",
-    environment: "Windows LOCALAPPDATA (normally set by Windows); no token environment variables or paid API keys.",
+    environment: "Windows LOCALAPPDATA for local runs. Set RENFO_MONITOR_CLOUD_CREDENTIAL to the configured private HTTP secret placeholder for Cloud runs.",
     effects: "status reads local state; begin locks a ten-festival due run; begin-full freezes the live catalog for a resumable full sweep; progress shows every unfinished festival; report summarizes a saved full sweep without a lock; audit records field evidence locally; read performs HTTP GET; stage journals without submitting; send POSTs a saved request; end requires full-sweep completion, while abort explicitly stops an incomplete run.",
     setup: "Interactive only: powershell -NoProfile -File api/scripts/monitor-vault.ps1 -Action connect-email (no password needed), or -Action connect with a known bot password. See docs/operations/local-festival-monitor.md. Never invoke the internal vault read action directly.",
   };
-  if (process.platform !== "win32" || !process.env.LOCALAPPDATA) throw new Error("This credential helper requires Windows.");
-  const journal = new MonitorJournal(path.join(process.env.LOCALAPPDATA, "Renfo", "monitor", "journal"));
-  if (command === "status") return { configured: fs.existsSync(path.join(process.env.LOCALAPPDATA, "Renfo", "monitor", "session.dpapi")), activeRun: fs.existsSync(journal.lockPath) ? JSON.parse(fs.readFileSync(journal.lockPath, "utf8")) : null, requests: journal.entries().map(({ key, state, endpoint }) => ({ key, state, endpoint })) };
+  if (!directory) {
+    const credential = process.env.RENFO_MONITOR_CLOUD_CREDENTIAL;
+    if (credential) return withCloudJournal(ORIGIN, credential, temporary => main(temporary, credential));
+    if (process.platform !== "win32" || !process.env.LOCALAPPDATA) throw new Error("Cloud monitor credentials are missing.");
+    directory = path.join(process.env.LOCALAPPDATA, "Renfo", "monitor", "journal");
+  }
+  const journal = new MonitorJournal(directory);
+  if (command === "status") return { configured: Boolean(cloudCredential) || fs.existsSync(path.join(process.env.LOCALAPPDATA, "Renfo", "monitor", "session.dpapi")), activeRun: fs.existsSync(journal.lockPath) ? JSON.parse(fs.readFileSync(journal.lockPath, "utf8")) : null, requests: journal.entries().map(({ key, state, endpoint }) => ({ key, state, endpoint })) };
+  const apiBase = ORIGIN + (cloudCredential ? "/api/monitor-bot" : "");
+  const requestToken = cloudCredential ? async () => cloudCredential : accessToken;
   if (command === "report") {
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(run ?? "")) throw new Error("Invalid run ID.");
     const readQueue = name => JSON.parse(fs.readFileSync(path.join(journal.directory, `${name}-${run}.json`), "utf8"));
@@ -76,11 +84,17 @@ async function main() {
   }
   if (command === "begin" || command === "begin-full") {
     const active = journal.begin(command === "begin-full" ? "full" : "due");
-    try { await accessToken(); return active; }
+    try {
+      if (cloudCredential) await readEndpoint("/api/v1/monitoring/state?limit=1");
+      else await accessToken();
+      return active;
+    }
     catch (error) { journal.end(active.id); throw error; }
   }
   const active = journal.requireRun(run);
   if (command === "end" || command === "abort") {
+    if (cloudCredential && journal.entries().some(entry => entry.state === "pending"))
+      throw new Error("Resolve pending journal requests before closing the Cloud run.");
     if (command === "end" && active.mode === "full") {
       const scheduleFile = path.join(journal.directory, `queue-${run}.json`);
       const detailFile = path.join(journal.directory, `queue-details-${run}.json`);
@@ -132,8 +146,8 @@ async function main() {
   async function readEndpoint(endpoint) {
     if (!permittedRead(endpoint)) throw new Error("Read endpoint not allowed.");
     for (let attempt = 0; attempt < 2; attempt++) {
-      const token = await accessToken(attempt > 0);
-      const result = await json(ORIGIN + endpoint, { headers: { Authorization: `Bearer ${token}`, "Cache-Control": "no-cache" } });
+      const token = await requestToken(attempt > 0);
+      const result = await json(apiBase + endpoint, { headers: { Authorization: `Bearer ${token}`, "Cache-Control": "no-cache" } });
       if (result.status === 401 && attempt === 0) continue;
       if (result.status !== 200) throw new Error(`Renfo read failed (HTTP ${result.status}).`);
       return result.body;
@@ -225,8 +239,8 @@ async function main() {
   if (command === "send") return journal.send(run, argument, async (endpoint, body, key) => {
     if (!["/api/festival-edits", "/api/v1/schedule-submissions", "/api/v1/monitoring/checks"].includes(endpoint) || !festivalId(body.festivalId)) throw new Error("Journal target not allowed.");
     for (let attempt = 0; attempt < 2; attempt++) {
-      const token = await accessToken(attempt > 0);
-      const response = await json(ORIGIN + endpoint, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", "Idempotency-Key": key }, body: JSON.stringify(body) });
+      const token = await requestToken(attempt > 0);
+      const response = await json(apiBase + endpoint, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", "Idempotency-Key": key }, body: JSON.stringify(body) });
       if (response.status !== 401 || attempt === 1) return response;
     }
   });

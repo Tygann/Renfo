@@ -32,7 +32,10 @@ Use the verified `Renfo Bot` user, never a reviewer, admin, Supabase service-rol
 key, database MCP connection, or deployment credential for monitoring.
 
 Before researching, verify that securely provisioned bot authentication and
-durable pending-request storage are available. Never inspect arbitrary credential
+durable pending-request storage are available. Cloud runs use the Renfo Worker
+gateway and its private journal. Windows runs use the existing local vault and
+journal. See the operational guide for provisioning and use only one runner.
+Never inspect arbitrary credential
 files, browser storage or other users' sessions to obtain access. Never print
 tokens or put them in prompts, command arguments, tracked files or reports.
 If authentication or storage is missing, stop and report the setup requirement.
