@@ -18,12 +18,17 @@ async function botSession(env) {
   if (cachedSession?.origin === userUrl.origin && cachedSession.password === password &&
       cachedSession.publicKey === publicKey && cachedSession.expiresAt > Date.now()) return cachedSession.session;
 
-  const response = await fetch(new URL("./token?grant_type=password", userUrl), {
+  if (!publicKey) throw new Error("missing_public_key");
+  const tokenUrl = new URL("./token?grant_type=password", userUrl).href;
+  const response = await fetch(tokenUrl, {
     method: "POST", redirect: "error", signal: AbortSignal.timeout(10000),
     headers: { apikey: publicKey, "Content-Type": "application/json" },
     body: JSON.stringify({ email: "support@renfo.app", password }),
   });
-  if (!response.ok) return null;
+  if (!response.ok) {
+    console.warn("Renfo Bot token request rejected", { status: response.status });
+    return null;
+  }
   const { user, access_token: accessToken, expires_in: expiresIn } = await response.json();
   if (user?.id !== BOT_ID || typeof accessToken !== "string" || !accessToken) return null;
   const session = { accessToken };
@@ -47,11 +52,17 @@ export async function forwardMonitorRequest(request, env, corsHeaders, route) {
     return fail(400, "missing_idempotency_key");
 
   let session;
+  let step = "profile";
   try {
     const profile = await getReviewerProfile(env, BOT_ID);
-    if (profile?.role !== "user") return fail(503, "monitor_bot_unavailable");
+    if (profile?.role !== "user") {
+      console.warn("Renfo Bot profile verification failed");
+      return fail(503, "monitor_bot_unavailable");
+    }
+    step = "password_grant";
     session = await botSession(env);
   } catch {
+    console.warn("Renfo Bot authentication request failed", { step });
     return fail(503, "monitor_bot_unavailable");
   }
   if (!session) return fail(503, "monitor_bot_unavailable");
