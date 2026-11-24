@@ -5,8 +5,10 @@ import { handleBulkApproval } from "./bulk-review.js";
 import { handleProfileRequest } from "./profiles.js";
 import { handleAvatarRequest } from "./avatars.js";
 import { readAvatar } from "../domain/avatars.js";
+import { handleMonitorJournal } from "./monitor-journal.js";
 
 export function routeApiRequest({ request, url, env, ctx, corsHeaders, handlers }) {
+  if (url.pathname === "/api/v1/monitoring/journal") return handleMonitorJournal(request, env, corsHeaders);
   if (url.pathname === "/api/profile/avatar") return handleAvatarRequest(request, env, corsHeaders);
   const avatarMatch = url.pathname.match(/^\/api\/avatars\/([0-9a-f-]{36})$/i);
   if (avatarMatch && request.method === "GET") return readAvatar(env, avatarMatch[1].toLowerCase(), corsHeaders);
