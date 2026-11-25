@@ -26,6 +26,14 @@ test("conditional results reuse the baseline and redirects never become evidence
   expect(await inspectMonitorSource(source, baseline, fetcher)).toMatchObject({ outcome: "source_http_error", httpStatus: 302 });
 });
 
+test("fingerprints stay compatible and oversized assets are not saved", async () => {
+  const baseline = await inspectMonitorSource(source, null, async () => asset("abc"));
+  expect(baseline.snapshot.hash).toBe("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+  const oversized = await inspectMonitorSource(source, baseline.snapshot,
+    async () => asset(new Uint8Array(4 * 1024 * 1024 + 1)));
+  expect(oversized).toEqual({ outcome: "source_empty_or_too_large" });
+});
+
 test("disabled scheduling makes no database requests", async () => {
   const fetcher = vi.spyOn(globalThis, "fetch");
   try {

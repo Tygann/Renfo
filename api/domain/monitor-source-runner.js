@@ -40,6 +40,22 @@ function groupSources(sources) {
 
 async function fingerprint(response) {
   if (!response.body) return null;
+  if (typeof crypto.DigestStream === "function") {
+    let size = 0;
+    const limit = new TransformStream({ transform(chunk, controller) {
+      size += chunk.byteLength;
+      if (size > MAX_BYTES) controller.error(new RangeError("Source exceeds byte limit."));
+      else controller.enqueue(chunk);
+    } });
+    const digest = new crypto.DigestStream("SHA-256");
+    try {
+      const [hash] = await Promise.all([digest.digest, response.body.pipeThrough(limit).pipeTo(digest)]);
+      return size ? new Uint8Array(hash).toHex() : null;
+    } catch (error) {
+      if (size > MAX_BYTES) return null;
+      throw error;
+    }
+  }
   const chunks = [];
   let size = 0;
   for await (const chunk of response.body) {
