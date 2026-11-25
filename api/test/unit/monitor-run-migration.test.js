@@ -13,6 +13,7 @@ test("monitor jobs survive an expired lease and close the run after all jobs set
       insert into public.festivals values (1, true), (2, false);
     `);
     await db.exec(readFileSync(new URL("../../supabase/migrations/20261125212718_unattended_festival_monitor_runs.sql", import.meta.url), "utf8"));
+    await db.exec(readFileSync(new URL("../../supabase/migrations/20261125214904_claim_due_festival_monitor_job.sql", import.meta.url), "utf8"));
     const jobs = JSON.stringify([{ festival_id: 1, scope: "details" }, { festival_id: 1, scope: "assets" }, { festival_id: 2, scope: "assets" }]);
     const { rows: [run] } = await db.query("select start_festival_monitor_run('full', $1) as id", [jobs]);
     await expect(db.query("select start_festival_monitor_run('due', $1)", [jobs])).rejects.toThrow("festival_monitor_one_active_run");
@@ -34,8 +35,19 @@ test("monitor jobs survive an expired lease and close the run after all jobs set
     expect(completed.finished_at).toBeInstanceOf(Date);
     const { rows: [summary] } = await db.query("select read_festival_monitor_progress() as run");
     expect(summary.run).toMatchObject({ id: run.id, total: 2, complete: 1, blocked: 1, running: 0, queued: 0 });
+    const config = JSON.stringify([{ festival_id: 1, scope: "schedule", urls: ["https://example.com"], interval_hours: 24 }]);
+    const claimDue = async () => (await db.query("select claim_due_festival_monitor_job($1) as job", [config])).rows[0].job;
+    const due = await claimDue();
+    expect(due).toMatchObject({ festival_id: 1, attempts: 1, snapshots: [] });
+    expect(await claimDue()).toBeNull();
+    const result = JSON.stringify({ sourceUrls: ["https://example.com"], snapshots: [{ hash: "baseline" }] });
+    await db.query("select finish_festival_monitor_job($1,1,'schedule',$2,'complete',$3)", [due.run_id, due.lease_token, result]);
+    expect(await claimDue()).toBeNull();
+    await db.query("update festival_monitor_jobs set available_at = now() - interval '25 hours' where run_id = $1", [due.run_id]);
+    expect(await claimDue()).toMatchObject({ attempts: 1, snapshots: [{ hash: "baseline" }] });
     await db.exec("set role authenticated");
     await expect(db.query("select * from claim_festival_monitor_job($1)", [run.id])).rejects.toThrow("permission denied");
+    await expect(claimDue()).rejects.toThrow("permission denied");
   } finally {
     await db.close();
   }

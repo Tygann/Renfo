@@ -67,10 +67,8 @@ test("one tick checks one source group and a later tick retries the leased job",
       return attempts === 1 ? new Response(null, { status: 503 }) : asset(new Uint8Array(3 * 1024 * 1024));
     }
     switch (url.pathname.split("/").at(-1)) {
-      case "read_festival_monitor_progress": return Response.json(attempts ? { id: "pilot" } : null);
-      case "read_festival_monitor_source_state": return Response.json([]);
-      case "start_festival_monitor_run": return Response.json("pilot");
-      case "claim_festival_monitor_job": return Response.json([{ festival_id: 1, scope: "assets", lease_token: `lease-${++attempts}`, attempts }]);
+      case "claim_due_festival_monitor_job": return Response.json({ run_id: "pilot", festival_id: 1, scope: "assets",
+        lease_token: `lease-${++attempts}`, attempts, snapshots: [] });
       case "finish_festival_monitor_job": results.push(JSON.parse(options.body)); return Response.json(true);
       default: throw new Error(`Unexpected pilot request to ${url.href}`);
     }
@@ -80,11 +78,11 @@ test("one tick checks one source group and a later tick retries the leased job",
       RENFO_SOURCE_MONITOR_ENABLED: "true",
       RENFO_MONITOR_SOURCES: JSON.stringify([{ ...source, festivalId: 1, intervalHours: 24 }]) };
     await runScheduledSourceChecks(env);
-    expect(fetcher).toHaveBeenCalledTimes(6);
+    expect(fetcher).toHaveBeenCalledTimes(3);
     expect(results).toMatchObject([{ p_lease: "lease-1", p_status: "queued" }]);
     fetcher.mockClear();
     await runScheduledSourceChecks(env);
-    expect(fetcher).toHaveBeenCalledTimes(5);
+    expect(fetcher).toHaveBeenCalledTimes(3);
     expect(results[1]).toMatchObject({ p_lease: "lease-2", p_status: "complete",
       p_result: { findings: [{ outcome: "source_baseline_captured" }] } });
   } finally {

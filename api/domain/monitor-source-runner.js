@@ -108,29 +108,16 @@ export async function runScheduledSourceChecks(env) {
   const sources = loadSources(env.RENFO_MONITOR_SOURCES);
   if (!sources.length) return;
   const groups = groupSources(sources);
-  const progress = await scheduleRpc(env, "read_festival_monitor_progress", {});
-  const previous = await scheduleRpc(env, "read_festival_monitor_source_state", {});
-  const priorBySource = new Map(previous.map(row => [sourceKey({ festivalId: row.festival_id, scope: row.scope }), row]));
-  let runId = progress && !progress.finishedAt ? progress.id : null;
-  if (!runId) {
-    const due = [];
-    for (const group of groups.values()) {
-      const [source] = group;
-      const saved = priorBySource.get(sourceKey(source));
-      const urls = saved?.source_urls ?? [];
-      if (!saved || urls.length !== group.length || group.some(item => !urls.includes(item.url)) ||
-        Date.now() - Date.parse(saved.checked_at) >= Math.min(...group.map(item => item.intervalHours)) * 3600000)
-        due.push({ festival_id: source.festivalId, scope: source.scope });
-    }
-    if (!due.length) return;
-    runId = await scheduleRpc(env, "start_festival_monitor_run", { p_mode: "due", p_jobs: due });
-  }
-  // Give each job and retry its own bounded invocation.
-  const [job] = await scheduleRpc(env, "claim_festival_monitor_job", { p_run: runId });
+  const config = Array.from(groups.values(), group => ({
+    festival_id: group[0].festivalId, scope: group[0].scope,
+    urls: group.map(source => source.url),
+    interval_hours: Math.min(...group.map(source => source.intervalHours)),
+  }));
+  const job = await scheduleRpc(env, "claim_due_festival_monitor_job", { p_sources: config });
   if (!job) return;
   const key = sourceKey({ festivalId: job.festival_id, scope: job.scope });
   const group = groups.get(key) ?? [];
-  const snapshots = priorBySource.get(key)?.snapshots ?? [];
+  const snapshots = job.snapshots;
   const findings = await Promise.all(group.map(async source => {
     const baseline = snapshots.find(item => item.url === source.url);
     const { snapshot, ...finding } = await inspectMonitorSource(source, baseline);
@@ -140,7 +127,7 @@ export async function runScheduledSourceChecks(env) {
   const status = findings.some(result => result.retryable) && job.attempts < 3 ? "queued" :
     findings.length && findings.every(result => result.currentHash) ? "complete" : "blocked";
   await scheduleRpc(env, "finish_festival_monitor_job", {
-    p_run: runId, p_festival: job.festival_id, p_scope: job.scope, p_lease: job.lease_token,
+    p_run: job.run_id, p_festival: job.festival_id, p_scope: job.scope, p_lease: job.lease_token,
     p_status: status, p_result: { findings: findings.length ? findings.map(({ snapshot: _snapshot, ...finding }) => finding) : [{ outcome: "source_not_configured" }],
       sourceUrls: group.map(source => source.url), snapshots: findings.map(finding => finding.snapshot).filter(Boolean) },
   });
