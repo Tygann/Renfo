@@ -63,9 +63,10 @@ A run closes when all its jobs have completed or reached a blocked outcome.
 The reviewer-only `GET /api/admin/monitoring/progress` endpoint returns aggregate
 counts for the latest run.
 
-The Worker checks for due source jobs every 15 minutes when deployed. The
-handler is gated by `RENFO_SOURCE_MONITOR_ENABLED=true` and makes no requests
-until enabled. Apply the monitor migration before enabling it.
+The production configuration leaves the monitor cron disabled. Scheduled
+source checks require a cron and `RENFO_SOURCE_MONITOR_ENABLED=true`. Apply
+the monitor migration before enabling the runner and verify the CPU time of
+a representative hosted invocation against the account's plan limit.
 For source polling, configure `RENFO_MONITOR_SOURCES` as a JSON array of
 operator-verified sources with `festivalId`, `scope`, `url`, and `intervalHours`.
 Each festival and scope can have multiple sources. The runner records byte-level changes

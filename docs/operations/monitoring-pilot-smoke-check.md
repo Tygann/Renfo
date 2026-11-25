@@ -1,5 +1,20 @@
 # Monitoring pilot: first-source smoke check
 
+## Integrated production pilot
+
+On November 25, 2026, the production Worker checked the Maryland Renaissance
+Festival organizer homepage and stored one completed baseline in the Supabase
+journal on its first attempt. The Cloudflare analytics window for that minute
+contained one successful cron invocation with 12.555 ms of CPU time. That
+exceeded the currently documented Workers Free cron budget of 10 ms.
+
+The temporary one-minute cron was removed and the source runner was disabled
+after the pilot. The public festival endpoint returned HTTP 200 afterward.
+The pilot submitted no proposals. Keep the cron off until representative
+hosted checks reliably fit the CPU budget.
+
+## Earlier organizer source check
+
 Checked 2026-09-26 (America/Chicago). This was a read-only check of the five
 proposed pilot festivals' official websites against live Renfo seasons, not a
 complete search across all social accounts. No bot-authenticated proposals or
