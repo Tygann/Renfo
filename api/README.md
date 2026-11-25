@@ -53,3 +53,12 @@ npm run migrate:festival-assets -- --help
 Migration `20260927_022_schedule_icons.sql` adds optional curated opening icons to the existing reviewed schedule contract. Omitted icon fields preserve existing selections for older clients.
 
 Profile avatars: POST /api/profile/avatar accepts multipart field avatar (JPEG/PNG/WebP, max 5 MB); DELETE removes the signed-in user's avatar. GET /api/profile includes avatar_url when R2 is bound. GET /api/avatars/{user UUID} serves the public 256px WebP with no-store so replacement/removal takes effect immediately. Originals are discarded. Objects use profile-avatars/{user UUID}.webp in the existing renfo-assets bucket. Deploy the IMAGES binding in wrangler.jsonc and enable Cloudflare Images transformations for the account. Existing web and iOS profile fields remain compatible; iOS may opt into avatar_url later.
+
+## Unattended monitor job storage
+
+The `unattended_festival_monitor_runs` migration defines service-only run and job
+storage. It freezes selected published festivals and scopes, leases one job at
+a time to each worker, and rejects results from expired or superseded leases.
+A run closes when all its jobs have completed or reached a blocked outcome.
+The reviewer-only `GET /api/admin/monitoring/progress` endpoint returns aggregate
+counts for the latest run.

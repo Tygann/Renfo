@@ -61,6 +61,15 @@ export function approveReviewBatch(getAccessToken, items) {
   });
 }
 
+export function fetchFestivalMonitorProgress(getAccessToken) {
+  return requestAuthenticatedJson({
+    getAccessToken,
+    missingTokenMessage: "Sign in again to view monitor progress.",
+    url: "/api/admin/monitoring/progress",
+    errorMessage: "Monitor progress request failed with status",
+  });
+}
+
 async function fetchUserFestivalEdits(getAccessToken, status = "") {
   return fetchAllSubmissions(getAccessToken, "edits", status);
 }

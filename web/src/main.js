@@ -17,6 +17,7 @@ import {
 } from "./features/startup-feedback.js";
 import { createModalController } from "./features/modal.js";
 import { fetchScheduleSubmissions } from "./features/schedule-api.js";
+import { fetchFestivalMonitorProgress } from "./features/submission-api.js";
 import { createReviewQueueCache, filterReviewQueue } from "./features/review-queue.js";
 import { createSubmissionsMenu } from "./features/submissions-menu.js";
 import {
@@ -736,6 +737,7 @@ const $submissionsFilterRejectedBtn = document.getElementById(
 );
 const $reviewRefreshBtn = document.getElementById("reviewRefreshBtn");
 const $reviewStatus = document.getElementById("reviewStatus");
+const $reviewMonitorProgress = document.getElementById("reviewMonitorProgress");
 const $reviewEmptyState = document.getElementById("reviewEmptyState");
 const $reviewList = document.getElementById("reviewList");
 const $reviewFilterPendingBtn = document.getElementById("reviewFilterPendingBtn");
@@ -2941,6 +2943,23 @@ async function setReviewFilter(nextFilter) {
 async function loadReviewQueue() {
   if (!$reviewList || !$reviewEmptyState || reviewRefreshing) return false;
   const userId = authSession?.user?.id;
+  if ($reviewMonitorProgress) {
+    $reviewMonitorProgress.hidden = true;
+    fetchFestivalMonitorProgress(getCurrentAccessToken)
+      .then(({ run }) => {
+        if (userId !== authSession?.user?.id || !run) return;
+        const status = run.finishedAt
+          ? run.blocked
+            ? "Finished with blocked checks"
+            : "Complete"
+          : run.running
+            ? "Running"
+            : "Queued";
+        $reviewMonitorProgress.textContent = `Festival monitor · ${status} · ${run.complete} of ${run.total} checks complete · ${run.blocked} blocked`;
+        $reviewMonitorProgress.hidden = false;
+      })
+      .catch(() => {});
+  }
   const cached = reviewQueueCache.read(userId);
   reviewRefreshing = true;
   if (cached === null) bulkReview.updateCounts(null);
