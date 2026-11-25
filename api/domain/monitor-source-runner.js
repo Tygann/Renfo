@@ -1,6 +1,7 @@
 import { scheduleRpc } from "./festival-schedules.js";
 
 const MAX_BYTES = 4 * 1024 * 1024;
+const MAX_SOURCES_PER_JOB = 3;
 const SCOPES = new Set(["schedule", "details", "assets"]);
 const RETRYABLE = new Set([408, 425, 429]);
 
@@ -30,7 +31,9 @@ function groupSources(sources) {
   for (const source of sources) {
     const key = sourceKey(source);
     if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(source);
+    const group = groups.get(key);
+    if (group.length >= MAX_SOURCES_PER_JOB) throw new Error("Too many sources for one monitor job.");
+    group.push(source);
   }
   return groups;
 }
@@ -106,24 +109,23 @@ export async function runScheduledSourceChecks(env) {
     if (!due.length) return;
     runId = await scheduleRpc(env, "start_festival_monitor_run", { p_mode: "due", p_jobs: due });
   }
-  for (let index = 0; index < 10; index++) {
-    const [job] = await scheduleRpc(env, "claim_festival_monitor_job", { p_run: runId });
-    if (!job) return;
-    const key = sourceKey({ festivalId: job.festival_id, scope: job.scope });
-    const group = groups.get(key) ?? [];
-    const snapshots = priorBySource.get(key)?.snapshots ?? [];
-    const findings = await Promise.all(group.map(async source => {
-      const baseline = snapshots.find(item => item.url === source.url);
-      const { snapshot, ...finding } = await inspectMonitorSource(source, baseline);
-      return { ...finding, sourceUrl: source.url, previousHash: baseline?.hash ?? null,
-        currentHash: snapshot?.hash ?? null, snapshot: snapshot ?? baseline ?? null };
-    }));
-    const status = findings.some(result => result.retryable) && job.attempts < 3 ? "queued" :
-      findings.length && findings.every(result => result.currentHash) ? "complete" : "blocked";
-    await scheduleRpc(env, "finish_festival_monitor_job", {
-      p_run: runId, p_festival: job.festival_id, p_scope: job.scope, p_lease: job.lease_token,
-      p_status: status, p_result: { findings: findings.length ? findings.map(({ snapshot: _snapshot, ...finding }) => finding) : [{ outcome: "source_not_configured" }],
-        sourceUrls: group.map(source => source.url), snapshots: findings.map(finding => finding.snapshot).filter(Boolean) },
-    });
-  }
+  // Give each job and retry its own bounded invocation.
+  const [job] = await scheduleRpc(env, "claim_festival_monitor_job", { p_run: runId });
+  if (!job) return;
+  const key = sourceKey({ festivalId: job.festival_id, scope: job.scope });
+  const group = groups.get(key) ?? [];
+  const snapshots = priorBySource.get(key)?.snapshots ?? [];
+  const findings = await Promise.all(group.map(async source => {
+    const baseline = snapshots.find(item => item.url === source.url);
+    const { snapshot, ...finding } = await inspectMonitorSource(source, baseline);
+    return { ...finding, sourceUrl: source.url, previousHash: baseline?.hash ?? null,
+      currentHash: snapshot?.hash ?? null, snapshot: snapshot ?? baseline ?? null };
+  }));
+  const status = findings.some(result => result.retryable) && job.attempts < 3 ? "queued" :
+    findings.length && findings.every(result => result.currentHash) ? "complete" : "blocked";
+  await scheduleRpc(env, "finish_festival_monitor_job", {
+    p_run: runId, p_festival: job.festival_id, p_scope: job.scope, p_lease: job.lease_token,
+    p_status: status, p_result: { findings: findings.length ? findings.map(({ snapshot: _snapshot, ...finding }) => finding) : [{ outcome: "source_not_configured" }],
+      sourceUrls: group.map(source => source.url), snapshots: findings.map(finding => finding.snapshot).filter(Boolean) },
+  });
 }

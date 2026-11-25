@@ -35,3 +35,51 @@ test("disabled scheduling makes no database requests", async () => {
     fetcher.mockRestore();
   }
 });
+
+test("oversized source groups stop before database work", async () => {
+  const fetcher = vi.spyOn(globalThis, "fetch");
+  try {
+    const sources = Array.from({ length: 4 }, (_, index) => ({
+      festivalId: 1, scope: "assets", intervalHours: 24, url: `https://organizer.example/map${index}.png`,
+    }));
+    await expect(runScheduledSourceChecks({ RENFO_SOURCE_MONITOR_ENABLED: "true",
+      RENFO_MONITOR_SOURCES: JSON.stringify(sources) })).rejects.toThrow("Too many sources");
+    expect(fetcher).not.toHaveBeenCalled();
+  } finally {
+    fetcher.mockRestore();
+  }
+});
+
+test("one tick checks one source group and a later tick retries the leased job", async () => {
+  const results = [];
+  let attempts = 0;
+  const fetcher = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, options) => {
+    const url = new URL(input);
+    if (url.hostname === "organizer.example") {
+      return attempts === 1 ? new Response(null, { status: 503 }) : asset(new Uint8Array(3 * 1024 * 1024));
+    }
+    switch (url.pathname.split("/").at(-1)) {
+      case "read_festival_monitor_progress": return Response.json(attempts ? { id: "pilot" } : null);
+      case "read_festival_monitor_source_state": return Response.json([]);
+      case "start_festival_monitor_run": return Response.json("pilot");
+      case "claim_festival_monitor_job": return Response.json([{ festival_id: 1, scope: "assets", lease_token: `lease-${++attempts}`, attempts }]);
+      case "finish_festival_monitor_job": results.push(JSON.parse(options.body)); return Response.json(true);
+      default: throw new Error(`Unexpected pilot request to ${url.href}`);
+    }
+  });
+  try {
+    const env = { SUPABASE_URL: "https://database.example", SUPABASE_SERVICE_ROLE_KEY: "test-key",
+      RENFO_SOURCE_MONITOR_ENABLED: "true",
+      RENFO_MONITOR_SOURCES: JSON.stringify([{ ...source, festivalId: 1, intervalHours: 24 }]) };
+    await runScheduledSourceChecks(env);
+    expect(fetcher).toHaveBeenCalledTimes(6);
+    expect(results).toMatchObject([{ p_lease: "lease-1", p_status: "queued" }]);
+    fetcher.mockClear();
+    await runScheduledSourceChecks(env);
+    expect(fetcher).toHaveBeenCalledTimes(5);
+    expect(results[1]).toMatchObject({ p_lease: "lease-2", p_status: "complete",
+      p_result: { findings: [{ outcome: "source_baseline_captured" }] } });
+  } finally {
+    fetcher.mockRestore();
+  }
+});
