@@ -8,6 +8,7 @@ const { CREATE_ENDPOINT, prepareDiscoveryProposal } = require("./monitor-discove
 const { buildQueue } = require("./monitor-queue.js");
 const { sweepProgress, sweepReport } = require("./monitor-sweep.js");
 const { auditTemplate, validateAudit, auditPath, saveAudit } = require("./monitor-audit.js");
+const { reviseSchedule } = require("./monitor-schedule-revision.js");
 const ORIGIN = "https://www.renfo.app";
 const AUTH = "https://wtfywbnkrfqnktljvfcj.supabase.co";
 const KEY = "sb_publishable_coQVz8AvMw3K9JYc8TvytQ_AUMCmOcl";
@@ -64,10 +65,20 @@ async function main(directory, cloudCredential) {
   const [command, run, argument, file] = process.argv.slice(2);
   if (!command || command === "--help") return {
     usage: "node api/scripts/renfo-monitor.js status | begin | begin-full | begin-discovery | begin-assets | queue RUN | queue-details RUN | progress RUN | report RUN | audit-template RUN ID | audit RUN FILE | read RUN PATH | stage RUN PATH FILE | stage-discovery RUN FILE | stage-asset-edit RUN FILE | stage-asset-upload RUN EDIT_ID FILE | send RUN KEY | end RUN | abort RUN",
+    preview: "node api/scripts/renfo-monitor.js preview-schedule FILE reads { edit, recurring?, expiredTicketUrls? }, validates a revised edit and prints JSON without contacting Renfo.",
+    revisions: "For a due run reviewing explicit pending edits, queue RUN ID,ID,... freezes only those festival IDs, including festivals that are not due.",
     environment: "Windows LOCALAPPDATA for local runs. Set RENFO_MONITOR_CLOUD_CREDENTIAL to the configured private HTTP secret placeholder for Cloud runs.",
     effects: "status reads local state; begin locks a ten-festival due run; begin-full freezes the live catalog for a resumable full sweep; progress shows every unfinished festival; report summarizes a saved full sweep without a lock; audit records field evidence locally; read performs HTTP GET; stage journals without submitting; send POSTs a saved request; end requires full-sweep completion, while abort explicitly stops an incomplete run.",
     setup: "Interactive only: powershell -NoProfile -File api/scripts/monitor-vault.ps1 -Action connect-email (no password needed), or -Action connect with a known bot password. See docs/operations/local-festival-monitor.md. Never invoke the internal vault read action directly.",
   };
+  if (command === "preview-schedule") {
+    const { edit, recurring, expiredTicketUrls } = JSON.parse(fs.readFileSync(run, "utf8"));
+    const scheduleProposal = reviseSchedule(edit.scheduleProposal, { recurring, expiredTicketUrls });
+    const { normalizeScheduleProposal } = await import("../lib/festival-schedules.js");
+    if (normalizeScheduleProposal(scheduleProposal).festivalId !== edit.festivalId)
+      throw new Error("Schedule festival does not match edit.");
+    return { ...edit, scheduleProposal };
+  }
   if (!directory) {
     const credential = process.env.RENFO_MONITOR_CLOUD_CREDENTIAL;
     if (credential) return withCloudJournal(ORIGIN, credential, temporary => main(temporary, credential));
@@ -182,7 +193,16 @@ async function main(directory, cloudCredential) {
   const detailMode = command === "queue-details";
   const queueFile = path.join(journal.directory, `${detailMode ? "queue-details" : "queue"}-${run}.json`);
   if (command === "queue" || detailMode) {
-    if (fs.existsSync(queueFile)) return JSON.parse(fs.readFileSync(queueFile, "utf8"));
+    const targeted = argument === undefined ? [] : argument.split(",").map(Number);
+    if (targeted.length && (detailMode || active.mode !== "due" || targeted.length > 10 ||
+        targeted.some(id => !festivalId(id)) || new Set(targeted).size !== targeted.length))
+      throw new Error("Targeted schedule review requires a due run and up to ten unique festival IDs.");
+    if (fs.existsSync(queueFile)) {
+      const frozen = JSON.parse(fs.readFileSync(queueFile, "utf8"));
+      if (targeted.length && JSON.stringify(frozen.targeted) !== JSON.stringify(targeted))
+        throw new Error("This run already has a frozen schedule queue.");
+      return frozen;
+    }
     const festivals = await readEndpoint("/api/festivals");
     const states = [];
     let offset = 0;
@@ -195,7 +215,10 @@ async function main(directory, cloudCredential) {
       if (!Number.isSafeInteger(page.nextOffset) || page.nextOffset <= offset) throw new Error("Invalid monitoring state pagination.");
       offset = page.nextOffset;
     }
-    const selection = { ...buildQueue(festivals, states, new Date(), { fullSweep: active.mode === "full" }), scope: detailMode ? "details" : "schedule" };
+    const catalog = targeted.length ? festivals.filter(festival => targeted.includes(festival.id)) : festivals;
+    if (targeted.length && catalog.length !== targeted.length) throw new Error("A targeted festival is absent from the live catalog.");
+    const selection = { ...buildQueue(catalog, states, new Date(), { fullSweep: active.mode === "full" || targeted.length > 0 }),
+      scope: detailMode ? "details" : "schedule", ...(targeted.length ? { targeted, fullSweep: false } : {}) };
     const fd = fs.openSync(queueFile, "wx", 0o600);
     try { fs.writeFileSync(fd, JSON.stringify(selection, null, 2)); fs.fsyncSync(fd); }
     finally { fs.closeSync(fd); }

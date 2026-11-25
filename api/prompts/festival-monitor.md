@@ -128,6 +128,10 @@ or send credentials. Never send Renfo authorization to any source website.
 
 ## Construct a proposal only when evidence fits the model
 
+For confirmed recurring schedules, use `node api/scripts/renfo-monitor.js preview-schedule FILE` before staging. The JSON input is `{ edit, recurring, expiredTicketUrls }`. In `recurring.weekdays`, use keys 0 (Sunday) through 6 (Saturday), with verified `openingTime` and `closingTime` or null for unknown hours. Use `recurring.extraDates` for date-specific additions and hours, and `recurring.excludedDates` for exclusions. Review the generated days before marking coverage complete. For historical corrections, explicitly pass expired checkout URLs to remove from the schedule while keeping them as evidence.
+
+When revising explicitly selected pending schedule proposals, use a due run with `queue RUN ID,ID,...` to freeze only the requested festival IDs. Compare the generated edit with the published schedule and pending edits. Reuse an identical pending correction. Reference the original submission ID in the replacement notes.
+
 Festival identity remains in `festivals`. Each named run is a `festival_seasons`
 row; a festival can have spring/autumn seasons in one year. Match an existing
 season by identity/year/name and announcement context, not only identical dates.
