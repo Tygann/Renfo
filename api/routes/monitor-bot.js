@@ -7,8 +7,9 @@ const BOT_ID = "d1be6ffb-c3d6-47a9-b0aa-dcb9bd90798d";
 const EDITS = "/api/festival-edits";
 const CHECKS = "/api/v1/monitoring/checks";
 const SCHEDULES = "/api/v1/schedule-submissions";
-const READ = new Set([EDITS, CHECKS, SCHEDULES, "/api/v1/monitoring/state", "/api/festivals"]);
-const WRITE = new Set([EDITS, CHECKS, SCHEDULES]);
+const CREATES = "/api/festival-creates";
+const READ = new Set([EDITS, CHECKS, SCHEDULES, CREATES, "/api/v1/monitoring/state", "/api/festivals"]);
+const WRITE = new Set([EDITS, CHECKS, SCHEDULES, CREATES]);
 let cachedSession;
 
 async function botSession(env) {

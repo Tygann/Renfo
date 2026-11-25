@@ -21,7 +21,7 @@ class MonitorJournal {
     this.lockPath = path.join(directory, "active-run.json");
   }
   begin(mode = "due") {
-    if (!["due", "full"].includes(mode)) throw new Error("Invalid monitoring mode.");
+    if (!["due", "full", "discovery"].includes(mode)) throw new Error("Invalid monitoring mode.");
     const run = { id: randomUUID(), startedAt: new Date().toISOString(), mode };
     try { writeNew(this.lockPath, run); }
     catch (error) {

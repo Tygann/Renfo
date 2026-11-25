@@ -4,6 +4,7 @@ const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 const { MonitorJournal } = require("./monitor-journal.js");
 const { withCloudJournal } = require("./monitor-cloud-journal.js");
+const { CREATE_ENDPOINT, prepareDiscoveryProposal } = require("./monitor-discovery.js");
 const { buildQueue } = require("./monitor-queue.js");
 const { sweepProgress, sweepReport } = require("./monitor-sweep.js");
 const { auditTemplate, validateAudit, auditPath, saveAudit } = require("./monitor-audit.js");
@@ -57,12 +58,12 @@ function permittedRead(endpoint) {
   if (url.origin !== ORIGIN || !endpoint.startsWith("/api/") || url.hash || url.username || url.password) return false;
   return url.pathname === "/api/festivals" || /^\/api\/v1\/festivals\/[1-9]\d*\/seasons$/.test(url.pathname) ||
     /^\/api\/v1\/seasons\/[0-9a-f-]{36}(\/dates)?$/i.test(url.pathname) ||
-    ["/api/festival-edits", "/api/v1/schedule-submissions", "/api/v1/monitoring/state", "/api/v1/monitoring/checks"].includes(url.pathname);
+    [CREATE_ENDPOINT, "/api/festival-edits", "/api/v1/schedule-submissions", "/api/v1/monitoring/state", "/api/v1/monitoring/checks"].includes(url.pathname);
 }
 async function main(directory, cloudCredential) {
   const [command, run, argument, file] = process.argv.slice(2);
   if (!command || command === "--help") return {
-    usage: "node api/scripts/renfo-monitor.js status | begin | begin-full | queue RUN | queue-details RUN | progress RUN | report RUN | audit-template RUN ID | audit RUN FILE | read RUN PATH | stage RUN PATH FILE | send RUN KEY | end RUN | abort RUN",
+    usage: "node api/scripts/renfo-monitor.js status | begin | begin-full | begin-discovery | queue RUN | queue-details RUN | progress RUN | report RUN | audit-template RUN ID | audit RUN FILE | read RUN PATH | stage RUN PATH FILE | stage-discovery RUN FILE | send RUN KEY | end RUN | abort RUN",
     environment: "Windows LOCALAPPDATA for local runs. Set RENFO_MONITOR_CLOUD_CREDENTIAL to the configured private HTTP secret placeholder for Cloud runs.",
     effects: "status reads local state; begin locks a ten-festival due run; begin-full freezes the live catalog for a resumable full sweep; progress shows every unfinished festival; report summarizes a saved full sweep without a lock; audit records field evidence locally; read performs HTTP GET; stage journals without submitting; send POSTs a saved request; end requires full-sweep completion, while abort explicitly stops an incomplete run.",
     setup: "Interactive only: powershell -NoProfile -File api/scripts/monitor-vault.ps1 -Action connect-email (no password needed), or -Action connect with a known bot password. See docs/operations/local-festival-monitor.md. Never invoke the internal vault read action directly.",
@@ -82,8 +83,8 @@ async function main(directory, cloudCredential) {
     const readQueue = name => JSON.parse(fs.readFileSync(path.join(journal.directory, `${name}-${run}.json`), "utf8"));
     return sweepReport(readQueue("queue"), readQueue("queue-details"), journal.entries(), run, journal.directory);
   }
-  if (command === "begin" || command === "begin-full") {
-    const active = journal.begin(command === "begin-full" ? "full" : "due");
+  if (["begin", "begin-full", "begin-discovery"].includes(command)) {
+    const active = journal.begin(command === "begin-full" ? "full" : command === "begin-discovery" ? "discovery" : "due");
     try {
       if (cloudCredential) await readEndpoint("/api/v1/monitoring/state?limit=1");
       else await accessToken();
@@ -93,7 +94,7 @@ async function main(directory, cloudCredential) {
   }
   const active = journal.requireRun(run);
   if (command === "end" || command === "abort") {
-    if (cloudCredential && journal.entries().some(entry => entry.state === "pending"))
+    if ((cloudCredential || active.mode === "discovery") && journal.entries().some(entry => entry.state === "pending"))
       throw new Error("Resolve pending journal requests before closing the Cloud run.");
     if (command === "end" && active.mode === "full") {
       const scheduleFile = path.join(journal.directory, `queue-${run}.json`);
@@ -108,6 +109,14 @@ async function main(directory, cloudCredential) {
     journal.end(run);
     return { ended: run, complete: command === "end" };
   }
+  if (command === "stage-discovery") {
+    if (active.mode !== "discovery") throw new Error("Use a separate discovery run for new festivals.");
+    const raw = fs.readFileSync(argument, "utf8");
+    if (Buffer.byteLength(raw) > 256 * 1024) throw new Error("Payload too large.");
+    return journal.stage(run, CREATE_ENDPOINT, await prepareDiscoveryProposal(JSON.parse(raw), readEndpoint));
+  }
+  if (active.mode === "discovery" && !["read", "send"].includes(command))
+    throw new Error("Discovery runs accept only read, stage-discovery, send, and end commands.");
   if (command === "progress") {
     const scheduleFile = path.join(journal.directory, `queue-${run}.json`);
     const detailFile = path.join(journal.directory, `queue-details-${run}.json`);
@@ -237,7 +246,9 @@ async function main(directory, cloudCredential) {
     return journal.stage(run, argument, body);
   }
   if (command === "send") return journal.send(run, argument, async (endpoint, body, key) => {
-    if (!["/api/festival-edits", "/api/v1/schedule-submissions", "/api/v1/monitoring/checks"].includes(endpoint) || !festivalId(body.festivalId)) throw new Error("Journal target not allowed.");
+    const isDiscovery = endpoint === CREATE_ENDPOINT && active.mode === "discovery" && body.proposedFestival;
+    const isCatalogWrite = active.mode !== "discovery" && ["/api/festival-edits", "/api/v1/schedule-submissions", "/api/v1/monitoring/checks"].includes(endpoint) && festivalId(body.festivalId);
+    if (!isDiscovery && !isCatalogWrite) throw new Error("Journal target not allowed.");
     for (let attempt = 0; attempt < 2; attempt++) {
       const token = await requestToken(attempt > 0);
       const response = await json(apiBase + endpoint, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", "Idempotency-Key": key }, body: JSON.stringify(body) });
