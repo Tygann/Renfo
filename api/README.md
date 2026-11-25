@@ -62,3 +62,10 @@ a time to each worker, and rejects results from expired or superseded leases.
 A run closes when all its jobs have completed or reached a blocked outcome.
 The reviewer-only `GET /api/admin/monitoring/progress` endpoint returns aggregate
 counts for the latest run.
+
+The scheduled Worker handler is gated by `RENFO_SOURCE_MONITOR_ENABLED=true`.
+For source polling, configure `RENFO_MONITOR_SOURCES` as a JSON array of
+operator-verified sources with `festivalId`, `scope`, `url`, and `intervalHours`.
+Each festival and scope can have multiple sources. The runner records byte-level changes
+and retry outcomes. A changed fingerprint is a research lead and does not
+publish or submit a festival change.

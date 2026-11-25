@@ -4,6 +4,7 @@ import { badgeService } from "./domain/badges.js";
 import { festivalFeedCacheService } from "./domain/festival-feed-cache.js";
 import { submissionAssetService } from "./domain/submission-assets.js";
 import { submissionService } from "./domain/submissions.js";
+import { runScheduledSourceChecks } from "./domain/monitor-source-runner.js";
 import { createAdminRouteHandlers } from "./routes/admin.js";
 import { createBadgeRouteHandlers } from "./routes/badges.js";
 import { routeApiRequest } from "./routes/router.js";
@@ -29,6 +30,9 @@ const adminRouteHandlers = createAdminRouteHandlers({
 });
 
 export default {
+  async scheduled(_controller, env, ctx) {
+    ctx.waitUntil(runScheduledSourceChecks(env));
+  },
   async fetch(request, env, ctx) {
     const corsHeaders = buildCorsHeaders(request, env);
     if (corsHeaders === null) {

@@ -118,3 +118,20 @@ $$;
 
 revoke all on function public.read_festival_monitor_progress() from public, anon, authenticated;
 grant execute on function public.read_festival_monitor_progress() to service_role;
+
+create index festival_monitor_latest_source_results
+  on public.festival_monitor_jobs (festival_id, scope, available_at desc)
+  where status in ('complete', 'blocked');
+
+create function public.read_festival_monitor_source_state()
+returns table(festival_id integer, scope text, checked_at timestamptz, source_urls jsonb, snapshots jsonb)
+language sql stable security definer set search_path = '' as $$
+  select distinct on (job.festival_id, job.scope)
+    job.festival_id, job.scope, job.available_at, job.result -> 'sourceUrls', job.result -> 'snapshots'
+  from public.festival_monitor_jobs as job
+  where job.status in ('complete', 'blocked')
+  order by job.festival_id, job.scope, job.available_at desc, job.run_id desc;
+$$;
+
+revoke all on function public.read_festival_monitor_source_state() from public, anon, authenticated;
+grant execute on function public.read_festival_monitor_source_state() to service_role;
