@@ -13,6 +13,7 @@ import {
 } from "../lib/submission-assets.js";
 import {
   buildSupabaseFestivalCreateSubmissionUrl,
+  buildSupabaseFestivalCreateSubmissionByIdUrl,
   buildSupabaseFestivalEditSubmissionUrl,
   buildSupabaseUserAuthHeaders,
   getSupabasePublicApiKey,
@@ -29,6 +30,20 @@ export function createSubmissionRouteHandlers(deps) {
     submissionAssetService,
     submissionService,
   } = deps;
+
+  async function findIdempotentCreate(env, accessToken, key, userId, proposedFestival, submissionNotes) {
+    const url = new URL(buildSupabaseFestivalCreateSubmissionByIdUrl(env, key));
+    url.searchParams.set("submitted_by", `eq.${userId}`);
+    const response = await fetch(url, {
+      headers: buildSupabaseUserAuthHeaders(getSupabasePublicApiKey(env), accessToken),
+    });
+    if (!response.ok) throw new Error("Festival create retry lookup failed.");
+    const rows = await response.json();
+    const prior = Array.isArray(rows) ? rows[0] : null;
+    if (!prior) return null;
+    return prior.submitted_by === userId && prior.submission_notes === submissionNotes &&
+      stableJson(prior.proposed_festival) === stableJson(proposedFestival) ? prior : false;
+  }
 
   async function findIdempotentEdit(env, accessToken, key, userId, festivalId, proposedChanges, submissionNotes, scheduleProposal) {
     const url = new URL(buildSupabaseFestivalEditSubmissionUrl(env));
@@ -207,11 +222,20 @@ export function createSubmissionRouteHandlers(deps) {
     }
 
     const submissionNotes = sanitizeSubmissionNotes(body.submissionNotes);
+    const rawKey = request.headers.get("Idempotency-Key");
+    const key = rawKey == null ? null : normalizeSubmissionId(rawKey);
+    if (rawKey != null && !key) return jsonResponse(400, { error: "invalid_idempotency_key" }, corsHeaders);
 
     try {
       const user = await authService.getAuthenticatedSupabaseUser(env, accessToken);
       if (!user?.id) {
         return jsonResponse(401, { error: "invalid_auth_token" }, corsHeaders);
+      }
+
+      if (key) {
+        const prior = await findIdempotentCreate(env, accessToken, key, user.id, proposedFestival, submissionNotes);
+        if (prior === false) return jsonResponse(409, { error: "idempotency_conflict" }, corsHeaders);
+        if (prior) return jsonResponse(200, prior, corsHeaders);
       }
 
       const response = await fetch(buildSupabaseFestivalCreateSubmissionUrl(env), {
@@ -227,6 +251,7 @@ export function createSubmissionRouteHandlers(deps) {
           Prefer: "return=representation",
         }),
         body: JSON.stringify({
+          ...(key ? { id: key } : {}),
           submitted_by: user.id,
           proposed_festival: proposedFestival,
           submission_notes: submissionNotes,
@@ -242,6 +267,11 @@ export function createSubmissionRouteHandlers(deps) {
       }
 
       if (!response.ok) {
+        if (response.status === 409 && key) {
+          const prior = await findIdempotentCreate(env, accessToken, key, user.id, proposedFestival, submissionNotes);
+          if (prior === false) return jsonResponse(409, { error: "idempotency_conflict" }, corsHeaders);
+          if (prior) return jsonResponse(200, prior, corsHeaders);
+        }
         const errorText = await response.text();
         return jsonResponse(
           response.status === 409 ? 409 : 400,
