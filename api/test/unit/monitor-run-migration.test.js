@@ -12,7 +12,7 @@ test("monitor jobs survive an expired lease and close the run after all jobs set
       create table public.festivals (id integer primary key, is_published boolean);
       insert into public.festivals values (1, true), (2, false);
     `);
-    await db.exec(readFileSync(new URL("../../supabase/migrations/20261125191038_unattended_festival_monitor_runs.sql", import.meta.url), "utf8"));
+    await db.exec(readFileSync(new URL("../../supabase/migrations/20261125212718_unattended_festival_monitor_runs.sql", import.meta.url), "utf8"));
     const jobs = JSON.stringify([{ festival_id: 1, scope: "details" }, { festival_id: 1, scope: "assets" }, { festival_id: 2, scope: "assets" }]);
     const { rows: [run] } = await db.query("select start_festival_monitor_run('full', $1) as id", [jobs]);
     await expect(db.query("select start_festival_monitor_run('due', $1)", [jobs])).rejects.toThrow("festival_monitor_one_active_run");
