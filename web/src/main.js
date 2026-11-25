@@ -2158,17 +2158,18 @@ function renderReviewList(submissions) {
       }
     `;
 
-    const scheduleReady = submission?.scheduleProposal && submission.festivalId
-      ? mountScheduleComparison(
-          card,
-          {
-            festival_id: submission.festivalId,
-            proposal: submission.scheduleProposal,
-            status: submission.status,
-          },
-          comparisonReader,
-        )
-      : null;
+    const scheduleReady =
+      submission?.scheduleProposal && submission.festivalId
+        ? mountScheduleComparison(
+            card,
+            {
+              festival_id: submission.festivalId,
+              proposal: submission.scheduleProposal,
+              status: submission.status,
+            },
+            comparisonReader,
+          )
+        : null;
     enhanceReviewCardDisplay(card, submission);
     const notesField = card.querySelector(".reviewComposerSurface textarea");
     const approveBtn = card.querySelector(".reviewApproveBtn");
