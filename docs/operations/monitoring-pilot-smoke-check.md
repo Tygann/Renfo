@@ -2,6 +2,12 @@
 
 ## Integrated production pilot
 
+The Renaissance Pleasure Faire organizer map image (about 443 KB) and its
+source page both captured baselines on their first hosted attempts. They used
+8.588 ms and 3.639 ms of CPU respectively and joined the recurring schedule.
+Watching the page flags a changed map link. Watching the image flags changes
+at the existing URL. Neither check writes an asset to R2.
+
 The next four sources passed the hosted pilot and joined the daily schedule.
 Renaissance Pleasure Faire used 6.556 ms CPU, New York 4.777 ms, Bristol
 8.119 ms, and Clayshire Castle 3.110 ms. Each recorded its baseline on the first
