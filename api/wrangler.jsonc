@@ -37,7 +37,7 @@
     "SUPABASE_URL": "https://wtfywbnkrfqnktljvfcj.supabase.co",
     "SUPABASE_FESTIVALS_VIEW": "public_festivals_feed",
     "RENFO_SOURCE_MONITOR_ENABLED": "true",
-    "RENFO_MONITOR_SOURCES": "[{\"festivalId\":7,\"scope\":\"schedule\",\"url\":\"https://rennfest.com/\",\"intervalHours\":24},{\"festivalId\":28,\"scope\":\"schedule\",\"url\":\"https://renfestival.com/\",\"intervalHours\":24},{\"festivalId\":49,\"scope\":\"schedule\",\"url\":\"https://renfestnebraska.com/\",\"intervalHours\":24},{\"festivalId\":50,\"scope\":\"schedule\",\"url\":\"https://nhrenfaire.com/\",\"intervalHours\":24}]",
+    "RENFO_MONITOR_SOURCES": "[{\"festivalId\":7,\"scope\":\"schedule\",\"url\":\"https://rennfest.com/\",\"intervalHours\":24},{\"festivalId\":28,\"scope\":\"schedule\",\"url\":\"https://renfestival.com/\",\"intervalHours\":24},{\"festivalId\":49,\"scope\":\"schedule\",\"url\":\"https://renfestnebraska.com/\",\"intervalHours\":24},{\"festivalId\":50,\"scope\":\"schedule\",\"url\":\"https://nhrenfaire.com/\",\"intervalHours\":24},{\"festivalId\":8,\"url\":\"https://renfair.com/socal/\",\"intervalHours\":24,\"scope\":\"schedule\"},{\"festivalId\":24,\"url\":\"https://renfair.com/ny/\",\"intervalHours\":24,\"scope\":\"schedule\"},{\"festivalId\":39,\"url\":\"https://renfair.com/bristol/\",\"intervalHours\":24,\"scope\":\"schedule\"},{\"festivalId\":77,\"url\":\"https://www.clayshirecastle.com/medieval-faire.html\",\"intervalHours\":24,\"scope\":\"schedule\"}]",
     "FESTIVALS_CACHE_TTL_SECONDS": "900",
     "WEATHERKIT_TOKEN_TTL_SECONDS": "1800",
   },

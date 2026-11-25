@@ -2,6 +2,11 @@
 
 ## Integrated production pilot
 
+The next four sources passed the hosted pilot and joined the daily schedule.
+Renaissance Pleasure Faire used 6.556 ms CPU, New York 4.777 ms, Bristol
+8.119 ms, and Clayshire Castle 3.110 ms. Each recorded its baseline on the first
+attempt. This brought production to eight organizer schedule sources.
+
 After streaming fingerprints and combining due selection with the job claim,
 the hosted follow-up captured all three baselines on the first attempt. Ohio
 used 7.060 ms CPU, Nebraska 8.051 ms, and New Hampshire 6.251 ms. The initial

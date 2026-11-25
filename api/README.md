@@ -63,7 +63,7 @@ A run closes when all its jobs have completed or reached a blocked outcome.
 The reviewer-only `GET /api/admin/monitoring/progress` endpoint returns aggregate
 counts for the latest run.
 
-Production checks for due jobs every 15 minutes and polls the four configured
+Production checks for due jobs every 15 minutes and polls the eight configured
 organizer homepages at most once per 24 hours after a completed check. The
 Worker processes one job per invocation. Scheduled source checks require a
 cron and `RENFO_SOURCE_MONITOR_ENABLED=true`. Apply both monitor migrations
