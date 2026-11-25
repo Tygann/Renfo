@@ -87,6 +87,14 @@ and verify that a separate Cloud task can read the same run ID. Close the test
 run with `end` before starting a full sweep. The private journal stores exact
 request IDs before `send`. Do not run the Windows and Cloud monitors together.
 
+After updating the saved Cloud environment, verify `status` in a fresh Renfo
+Cloud chat. If it reports the Windows-only helper, check the clean checkout
+against GitHub `main` and refresh the saved snapshot before using that chat for
+monitoring. The journal can keep a run open while the chat is idle. Use
+`progress RUN_ID` for the verified completed and total counts, and resume the
+same ID in an idle chat. Reserve full sweeps for explicit audits and use due
+batches for routine upkeep.
+
 ## Helper commands (from the repository root)
 
 Interactive setup in your own PowerShell window (not an agent tool terminal):

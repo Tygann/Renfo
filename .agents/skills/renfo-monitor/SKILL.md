@@ -26,8 +26,14 @@ For an explicit full catalog sweep, use `begin-full` instead of `begin`. Both
 queues freeze all live festival IDs, including those not normally due.
 `progress RUN_ID` returns every unfinished ID in that one sweep. Work through
 the complete list and check both scopes for every festival.
-The run may span Codex turns; resume its active ID after confirming no old
-process remains. Do not start a second run or end an incomplete sweep.
+The run may span Codex turns if execution is interrupted. Resume its active ID
+after confirming no old process remains. Keep working while runnable. Use
+commentary for milestones and never end a turn just to report an intermediate
+batch. Do not start a second run or end an incomplete sweep.
+Use `progress` for completed and total festival counts. Report `Running` only
+while a process or chat is working, `Paused and resumable` when an open run has
+no active execution, `Blocked` with the specific obstacle, or `Complete` after
+both scopes are recorded for every festival and `end` succeeds.
 Use the verified `Renfo Bot` user, never a reviewer, admin, Supabase service-role
 key, database MCP connection, or deployment credential for monitoring.
 
@@ -46,6 +52,12 @@ Use `node api/scripts/renfo-monitor.js` for Renfo API requests. Read
 Start with `status`, then `begin`, `queue`, and `queue-details` for an overall run;
 keep the returned run ID throughout research. Read prior schedule submissions
 and festival edits for the respective scopes.
+For each festival, read the latest saved checks in the scopes being researched
+and reopen relevant organizer, ticket, and venue URLs from `sourceUrls` first.
+Search more broadly if those pages are stale, unavailable, incomplete, or
+conflicting. Prior URLs are leads until their current contents are verified.
+Save the exact usable pages in each new check's `sourceUrls` so future runs can
+reuse them. Keep the existing evidence and duplicate-check requirements.
 Use `read` for API pages, `stage` then `send` for writes, and `end` in cleanup.
 Stage one `/api/festival-edits` proposal for a festival, with an optional
 `scheduleProposal` for season/opening changes. Schedule-only edits use empty
