@@ -25,11 +25,18 @@ function sameCandidate(candidate, festival) {
 
 async function prepareDiscoveryProposal(body, readEndpoint) {
   if (!body || typeof body !== "object" || Array.isArray(body) ||
-      Object.keys(body).some(key => !["proposedFestival", "sourceUrl", "organizerClaim"].includes(key)))
+      Object.keys(body).some(key => !["proposedFestival", "scheduleProposal", "sourceUrl", "organizerClaim"].includes(key)))
     throw new Error("Discovery requires a festival, organizer source URL, and organizer claim.");
   const { sanitizeProposedFestivalForCreate } = await import("../lib/festival-submissions.js");
   const { value: proposedFestival, error } = sanitizeProposedFestivalForCreate(body.proposedFestival);
   if (error) throw new Error(error);
+  let scheduleProposal;
+  if (body.scheduleProposal != null) {
+    if (["dateBegin", "dateEnd", "timeBegin", "timeEnd"].some(field => Object.hasOwn(proposedFestival, field)))
+      throw new Error("Use only the structured schedule for dates and hours.");
+    const { normalizeNewFestivalSchedule } = await import("../lib/festival-schedules.js");
+    scheduleProposal = normalizeNewFestivalSchedule(body.scheduleProposal);
+  }
   let source;
   try { source = new URL(body.sourceUrl); } catch { throw new Error("A direct organizer source URL is required."); }
   if (source.protocol !== "https:" || source.username || source.password || source.hash)
@@ -54,7 +61,7 @@ async function prepareDiscoveryProposal(body, readEndpoint) {
     for (const proposal of proposals) seen.add(proposal.id);
     if (seen.size === before) throw new Error("New-festival history pagination stopped making progress.");
   }
-  return { proposedFestival, submissionNotes };
+  return { proposedFestival, submissionNotes, ...(scheduleProposal ? { scheduleProposal } : {}) };
 }
 
 module.exports = { CREATE_ENDPOINT, prepareDiscoveryProposal };

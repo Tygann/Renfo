@@ -295,7 +295,7 @@ export async function updateFestivalCreateSubmissionReview(
   const url = buildSupabaseTableUrl(env, "festival_create_submissions");
   url.searchParams.set(
     "select",
-    "id,submitted_by,status,proposed_festival,asset_uploads,submission_notes,review_notes,reviewed_by,reviewed_at,created_festival_id,created_at,updated_at",
+    "id,submitted_by,status,proposed_festival,schedule_proposal,asset_uploads,submission_notes,review_notes,reviewed_by,reviewed_at,created_festival_id,created_at,updated_at",
   );
   url.searchParams.set("id", `eq.${submissionId}`);
   if (expectedStatus) {
@@ -365,7 +365,7 @@ export async function approveFestivalCreateSubmission(
   assetKeys = {},
 ) {
   return fetchSupabaseSingle(
-    buildSupabaseRpcUrl(env, "approve_festival_create_submission"),
+    buildSupabaseRpcUrl(env, "approve_festival_create_with_schedule"),
     {
       method: "POST",
       headers: new Headers({

@@ -2158,7 +2158,7 @@ function renderReviewList(submissions) {
       }
     `;
 
-    const scheduleReady = submission?.scheduleProposal
+    const scheduleReady = submission?.scheduleProposal && submission.festivalId
       ? mountScheduleComparison(
           card,
           {
@@ -2313,7 +2313,7 @@ function renderSubmissionsList(submissions) {
       </div>
     `;
 
-    if (submission?.scheduleProposal)
+    if (submission?.scheduleProposal && submission.festivalId)
       mountScheduleComparison(
         card,
         {

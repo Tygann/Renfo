@@ -17,7 +17,12 @@ it intact. For discovery, start `begin-discovery` once and keep the same run ID.
 
 For each verified candidate, save JSON outside the repository with
 `proposedFestival`, `sourceUrl` (a direct organizer HTTPS page), and
-`organizerClaim` (the specific facts the organizer confirms). Use
+`organizerClaim` (the specific facts the organizer confirms). If the organizer
+has published a schedule, include `scheduleProposal` with `season`, `dates`,
+`evidence`, and optional `submissionNotes`. Omit festival and season IDs and
+the expected version. Leave legacy date and time fields out of
+`proposedFestival` when including a structured schedule. Record only supported
+opening days and hours. Use
 `stage-discovery RUN_ID FILE`, then `send RUN_ID REQUEST_KEY`. Close the discovery
 run with `end RUN_ID` after processing all candidates. Report proposed IDs,
 possible duplicates, evidence gaps, and any unresolved errors. All proposals

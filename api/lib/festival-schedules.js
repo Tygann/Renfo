@@ -188,3 +188,10 @@ export function normalizeScheduleProposal(body) {
   return { festivalId, seasonId, expectedVersion: body.expectedVersion, season, dates, evidence,
     submissionNotes: text(body.submissionNotes, 2000) };
 }
+
+export function normalizeNewFestivalSchedule(body) {
+  requireObject(body, ["season", "dates", "evidence", "submissionNotes"]);
+  const { season, dates, evidence, submissionNotes } =
+    normalizeScheduleProposal({ ...body, festivalId: 1, seasonId: null, expectedVersion: 0 });
+  return { season, dates, evidence, submissionNotes };
+}
