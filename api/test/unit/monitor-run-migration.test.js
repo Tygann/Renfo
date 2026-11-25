@@ -14,6 +14,7 @@ test("monitor jobs survive an expired lease and close the run after all jobs set
     `);
     await db.exec(readFileSync(new URL("../../supabase/migrations/20261125212718_unattended_festival_monitor_runs.sql", import.meta.url), "utf8"));
     await db.exec(readFileSync(new URL("../../supabase/migrations/20261125214904_claim_due_festival_monitor_job.sql", import.meta.url), "utf8"));
+    await db.exec(readFileSync(new URL("../../supabase/migrations/20261125224255_bound_monitor_expired_leases.sql", import.meta.url), "utf8"));
     const jobs = JSON.stringify([{ festival_id: 1, scope: "details" }, { festival_id: 1, scope: "assets" }, { festival_id: 2, scope: "assets" }]);
     const { rows: [run] } = await db.query("select start_festival_monitor_run('full', $1) as id", [jobs]);
     await expect(db.query("select start_festival_monitor_run('due', $1)", [jobs])).rejects.toThrow("festival_monitor_one_active_run");
@@ -44,7 +45,14 @@ test("monitor jobs survive an expired lease and close the run after all jobs set
     await db.query("select finish_festival_monitor_job($1,1,'schedule',$2,'complete',$3)", [due.run_id, due.lease_token, result]);
     expect(await claimDue()).toBeNull();
     await db.query("update festival_monitor_jobs set available_at = now() - interval '25 hours' where run_id = $1", [due.run_id]);
-    expect(await claimDue()).toMatchObject({ attempts: 1, snapshots: [{ hash: "baseline" }] });
+    const refreshed = await claimDue();
+    expect(refreshed).toMatchObject({ attempts: 1, snapshots: [{ hash: "baseline" }] });
+    await db.query("update festival_monitor_jobs set attempts=3, lease_expires_at=now() where run_id=$1", [refreshed.run_id]);
+    expect(await claimDue()).toBeNull();
+    const exhausted = (await db.query("select status,result from festival_monitor_jobs where run_id=$1", [refreshed.run_id])).rows[0];
+    expect(exhausted).toMatchObject({ status: "blocked", result: { sourceUrls: ["https://example.com"],
+      snapshots: [{ hash: "baseline" }], findings: [{ outcome: "source_invocation_attempts_exhausted" }] } });
+    expect(await claimDue()).toBeNull();
     await db.exec("set role authenticated");
     await expect(db.query("select * from claim_festival_monitor_job($1)", [run.id])).rejects.toThrow("permission denied");
     await expect(claimDue()).rejects.toThrow("permission denied");

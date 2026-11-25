@@ -68,9 +68,9 @@ opening days, and evidence. Its approval creates the listing and publishes
 the schedule in one transaction. Apply the new-festival schedule migration
 before deploying the Worker that reads these proposals.
 
-Production checks for due jobs every 15 minutes and polls eight organizer
-schedule pages, one organizer map page, and its image at most once per 24
-hours after a completed check. The
+Production checks for due jobs every 15 minutes. It polls eight organizer
+schedule pages and an organizer map page and image daily, plus ten additional
+schedule sources weekly. Each interval starts after the previous result. The
 Worker processes one job per invocation. Scheduled source checks require a
 cron and `RENFO_SOURCE_MONITOR_ENABLED=true`. Apply both monitor migrations
 before enabling the runner and measure hosted CPU before expanding coverage.
