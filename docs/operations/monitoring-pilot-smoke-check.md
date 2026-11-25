@@ -2,6 +2,12 @@
 
 ## Integrated production pilot
 
+After streaming fingerprints and combining due selection with the job claim,
+the hosted follow-up captured all three baselines on the first attempt. Ohio
+used 7.060 ms CPU, Nebraska 8.051 ms, and New Hampshire 6.251 ms. The initial
+recurring configuration includes those organizer homepages and Maryland.
+It records source fingerprints without submitting catalog changes.
+
 On November 25, 2026, the production Worker checked the Maryland Renaissance
 Festival organizer homepage and stored one completed baseline in the Supabase
 journal on its first attempt. The Cloudflare analytics window for that minute

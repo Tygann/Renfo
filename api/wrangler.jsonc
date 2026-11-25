@@ -6,7 +6,7 @@
   "keep_vars": true,
   "images": { "binding": "IMAGES" },
   "workers_dev": false,
-  "triggers": { "crons": [] },
+  "triggers": { "crons": ["*/15 * * * *"] },
   "routes": [
     {
       "pattern": "web.renfo.app/api/*",
@@ -36,6 +36,8 @@
     "ALLOWED_ORIGINS": "https://*.renfo.app",
     "SUPABASE_URL": "https://wtfywbnkrfqnktljvfcj.supabase.co",
     "SUPABASE_FESTIVALS_VIEW": "public_festivals_feed",
+    "RENFO_SOURCE_MONITOR_ENABLED": "true",
+    "RENFO_MONITOR_SOURCES": "[{\"festivalId\":7,\"scope\":\"schedule\",\"url\":\"https://rennfest.com/\",\"intervalHours\":24},{\"festivalId\":28,\"scope\":\"schedule\",\"url\":\"https://renfestival.com/\",\"intervalHours\":24},{\"festivalId\":49,\"scope\":\"schedule\",\"url\":\"https://renfestnebraska.com/\",\"intervalHours\":24},{\"festivalId\":50,\"scope\":\"schedule\",\"url\":\"https://nhrenfaire.com/\",\"intervalHours\":24}]",
     "FESTIVALS_CACHE_TTL_SECONDS": "900",
     "WEATHERKIT_TOKEN_TTL_SECONDS": "1800",
   },
