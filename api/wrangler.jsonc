@@ -6,6 +6,7 @@
   "keep_vars": true,
   "images": { "binding": "IMAGES" },
   "workers_dev": false,
+  "triggers": { "crons": ["*/15 * * * *"] },
   "routes": [
     {
       "pattern": "web.renfo.app/api/*",
