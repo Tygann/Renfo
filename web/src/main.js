@@ -2955,7 +2955,10 @@ async function loadReviewQueue() {
           : run.running
             ? "Running"
             : "Queued";
-        $reviewMonitorProgress.textContent = `Festival monitor · ${status} · ${run.complete} of ${run.total} checks complete · ${run.blocked} blocked`;
+        const changes = run.changedSources
+          ? ` · ${run.changedSources} changed sources`
+          : "";
+        $reviewMonitorProgress.textContent = `Festival monitor · ${status} · ${run.complete} of ${run.total} checks complete · ${run.blocked} blocked${changes}`;
         $reviewMonitorProgress.hidden = false;
       })
       .catch(() => {});

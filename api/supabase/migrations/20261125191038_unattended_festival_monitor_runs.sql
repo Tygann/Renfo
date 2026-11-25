@@ -106,7 +106,8 @@ returns jsonb language sql stable security definer set search_path = '' as $$
     'queued', count(*) filter (where job.status = 'queued' or (job.status = 'running' and job.lease_expires_at <= now())),
     'running', count(*) filter (where job.status = 'running' and job.lease_expires_at > now()),
     'complete', count(*) filter (where job.status = 'complete'),
-    'blocked', count(*) filter (where job.status = 'blocked')
+    'blocked', count(*) filter (where job.status = 'blocked'),
+    'changedSources', coalesce(sum(jsonb_array_length(jsonb_path_query_array(job.result, '$.findings[*] ? (@.outcome == "source_changed")'))), 0)
   )
   from (
     select * from public.festival_monitor_runs
