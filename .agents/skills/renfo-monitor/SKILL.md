@@ -95,6 +95,10 @@ For an explicitly requested missing-festival discovery pass, read
 the current monitor run has finished. Discovery proposals go to the existing
 New Festival review queue.
 
+For an explicitly requested asset replacement pass, read
+`api/prompts/festival-asset-monitor.md`. Use a separate asset run when no
+other monitor run is open. Replacements enter the normal festival edit review.
+
 Before staging a schedule proposal, apply the prompt's per-date evidence check: verify
 the full opening-day set and any closures, then verify that each non-null hour
 actually applies to that day. Weekend hours do not establish holiday hours.

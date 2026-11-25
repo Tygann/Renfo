@@ -21,7 +21,7 @@ class MonitorJournal {
     this.lockPath = path.join(directory, "active-run.json");
   }
   begin(mode = "due") {
-    if (!["due", "full", "discovery"].includes(mode)) throw new Error("Invalid monitoring mode.");
+    if (!["due", "full", "discovery", "assets"].includes(mode)) throw new Error("Invalid monitoring mode.");
     const run = { id: randomUUID(), startedAt: new Date().toISOString(), mode };
     try { writeNew(this.lockPath, run); }
     catch (error) {
@@ -82,6 +82,7 @@ class MonitorJournal {
       } else {
         throw new Error(`Request outcome uncertain (HTTP ${result.status}); retry the same key.`);
       }
+      if (entry.endpoint.endsWith("/assets")) delete entry.body.contentBase64;
       replace(this.file(key), entry);
       return entry;
     } finally { fs.closeSync(fd); fs.unlinkSync(sendLock); }

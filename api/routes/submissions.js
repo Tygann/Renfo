@@ -362,6 +362,10 @@ export function createSubmissionRouteHandlers(deps) {
         submission,
         uploaded.value.assetType,
       );
+      if (existingAsset?.privateObjectKey && existingAsset.contentHash === uploaded.value.contentHash &&
+          existingAsset.contentType === uploaded.value.contentType && existingAsset.originalFilename === uploaded.value.originalFilename) {
+        return jsonResponse(200, formatSubmissionAssetForResponse(existingAsset, submissionType, normalizedSubmissionId), corsHeaders);
+      }
 
       const privateObjectKey = await submissionAssetService.uploadSubmissionAssetToPrivateBucket(
         env,

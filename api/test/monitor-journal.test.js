@@ -5,6 +5,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import journalModule from "../scripts/monitor-journal.js";
 import monitorModule from "../scripts/renfo-monitor.js";
+import { prepareAssetUpload } from "../scripts/monitor-assets.js";
 
 const directories = [];
 afterEach(() => { for (const directory of directories.splice(0)) fs.rmSync(directory, { recursive: true, force: true }); });
@@ -14,6 +15,27 @@ function fixture() {
   const journal = new journalModule.MonitorJournal(directory);
   return { directory, journal, run: journal.begin().id };
 }
+
+test("asset retries retain the exact upload and discard bytes once acknowledged", async () => {
+  const { journal, directory, run } = fixture();
+  const candidateFile = path.join(directory, "candidate.png");
+  const manifest = path.join(directory, "manifest.json");
+  fs.writeFileSync(candidateFile, Buffer.from("89504e470d0a1a0a0001", "hex"));
+  fs.writeFileSync(manifest, JSON.stringify({ assetType: "map", candidateFile }));
+  const body = prepareAssetUpload(manifest);
+  const entry = journal.stage(run, "/api/festival-edits/10000000-0000-4000-8000-000000000003/assets", body);
+  await expect(journal.send(run, entry.key, async () => { throw new Error("timeout"); })).rejects.toThrow("timeout");
+  expect(journal.entries()[0].body).toEqual(body);
+  const completed = await journal.send(run, entry.key, async (_endpoint, staged, key) => {
+    expect(staged).toEqual(body);
+    expect(key).toBe(entry.key);
+    return { status: 201, body: { assetType: "map" } };
+  });
+  expect(completed.body).not.toHaveProperty("contentBase64");
+  expect(journal.stage(run, entry.endpoint, body).key).toBe(entry.key);
+  fs.writeFileSync(manifest, JSON.stringify({ assetType: "map", candidateFile, currentFile: candidateFile }));
+  expect(() => prepareAssetUpload(manifest)).toThrow("identical");
+});
 test("uncertain writes retain the exact key and payload across restarts", async () => {
   const { journal, directory, run } = fixture();
   const body = { festivalId: 1, notes: "evidence" };

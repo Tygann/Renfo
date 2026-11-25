@@ -56,7 +56,7 @@ export async function forwardMonitorRequest(request, env, corsHeaders, route) {
   url.pathname = url.pathname.slice("/api/monitor-bot".length);
   const allowed = request.method === "GET" ? READ.has(url.pathname) ||
     /^\/api\/v1\/(?:festivals\/[1-9]\d*\/seasons|seasons\/[a-f0-9-]{36}(?:\/dates)?)$/i.test(url.pathname) :
-    request.method === "POST" && WRITE.has(url.pathname);
+    request.method === "POST" && (WRITE.has(url.pathname) || /^\/api\/festival-edits\/[a-f0-9-]{36}\/assets$/i.test(url.pathname));
   if (!allowed) return fail(404, "not_found");
   if (request.method === "POST" && !request.headers.get("Idempotency-Key"))
     return fail(400, "missing_idempotency_key");

@@ -63,7 +63,7 @@ function permittedRead(endpoint) {
 async function main(directory, cloudCredential) {
   const [command, run, argument, file] = process.argv.slice(2);
   if (!command || command === "--help") return {
-    usage: "node api/scripts/renfo-monitor.js status | begin | begin-full | begin-discovery | queue RUN | queue-details RUN | progress RUN | report RUN | audit-template RUN ID | audit RUN FILE | read RUN PATH | stage RUN PATH FILE | stage-discovery RUN FILE | send RUN KEY | end RUN | abort RUN",
+    usage: "node api/scripts/renfo-monitor.js status | begin | begin-full | begin-discovery | begin-assets | queue RUN | queue-details RUN | progress RUN | report RUN | audit-template RUN ID | audit RUN FILE | read RUN PATH | stage RUN PATH FILE | stage-discovery RUN FILE | stage-asset-edit RUN FILE | stage-asset-upload RUN EDIT_ID FILE | send RUN KEY | end RUN | abort RUN",
     environment: "Windows LOCALAPPDATA for local runs. Set RENFO_MONITOR_CLOUD_CREDENTIAL to the configured private HTTP secret placeholder for Cloud runs.",
     effects: "status reads local state; begin locks a ten-festival due run; begin-full freezes the live catalog for a resumable full sweep; progress shows every unfinished festival; report summarizes a saved full sweep without a lock; audit records field evidence locally; read performs HTTP GET; stage journals without submitting; send POSTs a saved request; end requires full-sweep completion, while abort explicitly stops an incomplete run.",
     setup: "Interactive only: powershell -NoProfile -File api/scripts/monitor-vault.ps1 -Action connect-email (no password needed), or -Action connect with a known bot password. See docs/operations/local-festival-monitor.md. Never invoke the internal vault read action directly.",
@@ -83,8 +83,9 @@ async function main(directory, cloudCredential) {
     const readQueue = name => JSON.parse(fs.readFileSync(path.join(journal.directory, `${name}-${run}.json`), "utf8"));
     return sweepReport(readQueue("queue"), readQueue("queue-details"), journal.entries(), run, journal.directory);
   }
-  if (["begin", "begin-full", "begin-discovery"].includes(command)) {
-    const active = journal.begin(command === "begin-full" ? "full" : command === "begin-discovery" ? "discovery" : "due");
+  const modes = { begin: "due", "begin-full": "full", "begin-discovery": "discovery", "begin-assets": "assets" };
+  if (Object.hasOwn(modes, command)) {
+    const active = journal.begin(modes[command]);
     try {
       if (cloudCredential) await readEndpoint("/api/v1/monitoring/state?limit=1");
       else await accessToken();
@@ -94,7 +95,7 @@ async function main(directory, cloudCredential) {
   }
   const active = journal.requireRun(run);
   if (command === "end" || command === "abort") {
-    if ((cloudCredential || active.mode === "discovery") && journal.entries().some(entry => entry.state === "pending"))
+    if ((cloudCredential || ["discovery", "assets"].includes(active.mode)) && journal.entries().some(entry => entry.state === "pending"))
       throw new Error("Resolve pending journal requests before closing the Cloud run.");
     if (command === "end" && active.mode === "full") {
       const scheduleFile = path.join(journal.directory, `queue-${run}.json`);
@@ -117,6 +118,22 @@ async function main(directory, cloudCredential) {
   }
   if (active.mode === "discovery" && !["read", "send"].includes(command))
     throw new Error("Discovery runs accept only read, stage-discovery, send, and end commands.");
+  if (command === "stage-asset-edit" || command === "stage-asset-upload") {
+    if (active.mode !== "assets") throw new Error("Use a separate asset run for asset replacements.");
+    const { prepareAssetEdit, prepareAssetUpload } = require("./monitor-assets.js");
+    if (command === "stage-asset-edit") {
+      const edit = await prepareAssetEdit(argument, readEndpoint);
+      const prior = journal.entries().find(entry => entry.run === run && entry.endpoint === "/api/festival-edits" && entry.body.festivalId === edit.festivalId);
+      if (prior && prior.body.submissionNotes !== edit.submissionNotes) throw new Error("An asset proposal already exists for this festival in this run.");
+      return journal.stage(run, "/api/festival-edits", edit);
+    }
+    const proposal = journal.entries().find(entry => entry.run === run && entry.endpoint === "/api/festival-edits" && entry.state === "completed" && entry.response?.id === argument);
+    if (!proposal) throw new Error("Stage and send the asset edit before attaching its file.");
+    const entry = journal.stage(run, `/api/festival-edits/${proposal.response.id}/assets`, prepareAssetUpload(file));
+    return { key: entry.key, endpoint: entry.endpoint, state: entry.state };
+  }
+  if (active.mode === "assets" && !["read", "send"].includes(command))
+    throw new Error("Asset runs accept only read, stage-asset-edit, stage-asset-upload, send, and end commands.");
   if (command === "progress") {
     const scheduleFile = path.join(journal.directory, `queue-${run}.json`);
     const detailFile = path.join(journal.directory, `queue-details-${run}.json`);
@@ -247,11 +264,23 @@ async function main(directory, cloudCredential) {
   }
   if (command === "send") return journal.send(run, argument, async (endpoint, body, key) => {
     const isDiscovery = endpoint === CREATE_ENDPOINT && active.mode === "discovery" && body.proposedFestival;
-    const isCatalogWrite = active.mode !== "discovery" && ["/api/festival-edits", "/api/v1/schedule-submissions", "/api/v1/monitoring/checks"].includes(endpoint) && festivalId(body.festivalId);
-    if (!isDiscovery && !isCatalogWrite) throw new Error("Journal target not allowed.");
+    const isCatalogWrite = ["due", "full", undefined].includes(active.mode) && ["/api/festival-edits", "/api/v1/schedule-submissions", "/api/v1/monitoring/checks"].includes(endpoint) && festivalId(body.festivalId);
+    const isAssetEdit = active.mode === "assets" && endpoint === "/api/festival-edits" && body.hasAssetUploads === true && festivalId(body.festivalId);
+    const isAssetUpload = active.mode === "assets" && /^\/api\/festival-edits\/[a-f0-9-]{36}\/assets$/i.test(endpoint) && typeof body.contentBase64 === "string";
+    if (!isDiscovery && !isCatalogWrite && !isAssetEdit && !isAssetUpload) throw new Error("Journal target not allowed.");
     for (let attempt = 0; attempt < 2; attempt++) {
       const token = await requestToken(attempt > 0);
-      const response = await json(apiBase + endpoint, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", "Idempotency-Key": key }, body: JSON.stringify(body) });
+      const headers = { Authorization: `Bearer ${token}`, "Idempotency-Key": key };
+      let payload;
+      if (isAssetUpload) {
+        payload = new FormData();
+        payload.set("assetType", body.assetType);
+        payload.set("file", new Blob([Buffer.from(body.contentBase64, "base64")], { type: body.contentType }), body.filename);
+      } else {
+        headers["Content-Type"] = "application/json";
+        payload = JSON.stringify(body);
+      }
+      const response = await json(apiBase + endpoint, { method: "POST", headers, body: payload });
       if (response.status !== 401 || attempt === 1) return response;
     }
   });
