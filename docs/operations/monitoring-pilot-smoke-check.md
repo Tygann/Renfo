@@ -1,5 +1,26 @@
 # Monitoring pilot: first-source smoke check
 
+## Catalog source inventory
+
+On November 25, 2026, a local probe checked the saved website of all 88 live
+festivals. The check followed at most two redirects on the same host (with or
+without `www`) and applied the monitor's 4 MiB body limit. It found 79 reachable
+pages suitable for initial fingerprinting. This verifies retrieval from the
+probe environment. Organizer ownership, supported fields, and Cloudflare CPU
+headroom still require source-specific verification.
+
+| Renfo festival | Source gap |
+| --- | --- |
+| Southeast Texas Renaissance Faire | Saved site returned a redirect outside the probe's allowed target. |
+| Age of Chivalry | Saved site returned HTTP 403. Clark County has published prior event notices. |
+| Mississippi Renaissance Festival | Saved site could not be reached. |
+| North Dakota Renaissance Faire | Saved site redirected outside the allowed target. Confirm the relationship to Red River Valley Renaissance Faire before replacing it. |
+| Rhode Island Renaissance Faire | No saved website. Resolve the listing's identity before mapping it to another faire's source. |
+| Brevard Renaissance Fair | Saved site could not be reached. Space Coast Renaissance Fair is a separate event. |
+| Tennessee Medieval Faire | Saved site could not be reached. Cloudflare previously received HTTP 525. |
+| Piney Woods Faire | No saved website. |
+| North Mississippi Renaissance Festival | No saved website. Historical social links require current organizer verification. |
+
 ## Integrated production pilot
 
 The Renaissance Pleasure Faire organizer map image (about 443 KB) and its

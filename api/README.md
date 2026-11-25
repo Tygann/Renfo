@@ -68,14 +68,16 @@ opening days, and evidence. Its approval creates the listing and publishes
 the schedule in one transaction. Apply the new-festival schedule migration
 before deploying the Worker that reads these proposals.
 
-Production checks for due jobs every 15 minutes. It polls eight organizer
-schedule pages and an organizer map page and image daily, plus ten additional
-schedule sources weekly. Each interval starts after the previous result. The
+Production checks for due jobs every 15 minutes. The bundled source list covers
+79 schedule-source candidates, eight daily and the remainder weekly. It also
+includes one organizer map page and image on a daily cadence. Each interval
+starts after the previous result. The
 Worker processes one job per invocation. Scheduled source checks require a
 cron and `RENFO_SOURCE_MONITOR_ENABLED=true`. Apply both monitor migrations
 before enabling the runner and measure hosted CPU before expanding coverage.
-For source polling, configure `RENFO_MONITOR_SOURCES` as a JSON array of
-operator-verified sources with `festivalId`, `scope`, `url`, and `intervalHours`.
+Production uses `RENFO_MONITOR_SOURCES=bundled` to load
+`domain/monitor-sources.json`. For a bounded pilot, use a JSON array with
+`festivalId`, `scope`, `url`, and `intervalHours` to override the bundled list.
 Each festival and scope can have multiple sources. The runner records byte-level changes
 and retry outcomes. A changed fingerprint is a research lead and does not
 publish or submit a festival change.

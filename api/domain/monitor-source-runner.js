@@ -1,4 +1,5 @@
 import { scheduleRpc } from "./festival-schedules.js";
+import bundledSources from "./monitor-sources.json" with { type: "json" };
 
 const MAX_BYTES = 4 * 1024 * 1024;
 const MAX_SOURCES_PER_JOB = 3;
@@ -10,7 +11,7 @@ function sourceKey(source) {
 }
 
 function loadSources(config) {
-  const sources = JSON.parse(config ?? "[]");
+  const sources = config === "bundled" ? bundledSources : JSON.parse(config ?? "[]");
   if (!Array.isArray(sources)) throw new Error("Monitor source configuration must be an array.");
   const keys = new Set();
   return sources.map(source => {
@@ -25,6 +26,8 @@ function loadSources(config) {
     return { ...source, url: url.href };
   });
 }
+
+let bundledConfiguration;
 
 function groupSources(sources) {
   const groups = new Map();
@@ -105,14 +108,20 @@ export async function inspectMonitorSource(source, baseline, fetcher = fetch) {
 
 export async function runScheduledSourceChecks(env) {
   if (env.RENFO_SOURCE_MONITOR_ENABLED !== "true") return;
-  const sources = loadSources(env.RENFO_MONITOR_SOURCES);
-  if (!sources.length) return;
-  const groups = groupSources(sources);
-  const config = Array.from(groups.values(), group => ({
-    festival_id: group[0].festivalId, scope: group[0].scope,
-    urls: group.map(source => source.url),
-    interval_hours: Math.min(...group.map(source => source.intervalHours)),
-  }));
+  const sourceConfig = env.RENFO_MONITOR_SOURCES;
+  let configuration = sourceConfig === "bundled" ? bundledConfiguration : null;
+  if (!configuration) {
+    const groups = groupSources(loadSources(sourceConfig));
+    const config = Array.from(groups.values(), group => ({
+      festival_id: group[0].festivalId, scope: group[0].scope,
+      urls: group.map(source => source.url),
+      interval_hours: Math.min(...group.map(source => source.intervalHours)),
+    }));
+    configuration = { groups, config };
+    if (sourceConfig === "bundled") bundledConfiguration = configuration;
+  }
+  const { groups, config } = configuration;
+  if (!config.length) return;
   const job = await scheduleRpc(env, "claim_due_festival_monitor_job", { p_sources: config });
   if (!job) return;
   const key = sourceKey({ festivalId: job.festival_id, scope: job.scope });
