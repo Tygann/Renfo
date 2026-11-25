@@ -70,7 +70,7 @@ beforeAll(async () => {
       end $$;
   `);
   await db.exec(readFileSync(new URL("../../supabase/migrations/20260928_024_unified_festival_edit_review.sql", import.meta.url), "utf8"));
-  await db.exec(readFileSync(new URL("../../supabase/migrations/20261125223000_new_festival_schedule.sql", import.meta.url), "utf8"));
+  await db.exec(readFileSync(new URL("../../supabase/migrations/20261125223027_new_festival_schedule.sql", import.meta.url), "utf8"));
 }, 30000);
 afterAll(async () => { await db?.close(); });
 beforeEach(async () => { await db.exec("begin"); });
