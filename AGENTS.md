@@ -35,6 +35,8 @@
 - The canonical local web preview command from the repo root is `npm run dev:web`.
 - The expected local preview origin for `dev.renfo.app` is `http://127.0.0.1:4173` unless the repo docs are intentionally changed.
 
+- When a change in any directory affects what iOS testers see or can test, follow the TestFlight notes workflow in `ios/AGENTS.md` and update `ios/TestFlight/WhatToTest.en-US.txt` in the same change.
+
 ## Commits
 
 - Automatically commit completed changes that the user has confirmed and that logically belong together; do not wait for a separate request to commit.
