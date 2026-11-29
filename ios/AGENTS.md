@@ -25,6 +25,9 @@
 
 ## Release notes
 
+- For each tester-visible iOS change, including API changes that affect the app, update `ios/TestFlight/WhatToTest.en-US.txt` in the same change. Keep concise tester-facing changes and focused checks for the upcoming build. Compare against the newest confirmed TestFlight build's source and retain other changes still pending for that build.
+- Xcode Cloud reads this file when distributing the build to TestFlight. For an authorized upload outside Xcode Cloud, use the same text in that exact build's What to Test field in App Store Connect. Verify it was saved before calling notes published.
+
 - When asked to prepare TestFlight or App Store update notes, follow `docs/releases/ReleaseHistory.md` relative to `ios/` for the workflow, note style, and entry template.
 - Put pasteable user-facing copy in a fenced `text` code block.
 - Use the latest confirmed uploaded-build entry for the target channel as the comparison boundary. App Store notes must cover changes since the previous App Store build, including intervening TestFlight changes. Review iOS changes and any API changes that affect that build's user experience; exclude web-only work and backend changes not available to that build.
