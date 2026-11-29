@@ -42,7 +42,8 @@
 - Automatically commit completed changes that the user has confirmed and that logically belong together; do not wait for a separate request to commit.
 - Use judgment to group changes into focused commits, run appropriate checks, and inspect the staged diff before committing. Report any remaining validation gaps.
 - Stage only files belonging to the confirmed work. Leave unrelated or unconfirmed changes untouched.
-- Keep commits on the current branch unless the user requests otherwise. Committing does not authorize pushing, merging, deploying, or submitting a release.
+- For routine authorized implementation, commit and push the scoped change through the approved route without asking again. Push to `main` when the base is current, required verification passes, and repository rules allow it. A `main` push can trigger the configured iOS TestFlight workflow.
+- If required iOS build or Simulator verification is unavailable, push the scoped commit to a task branch and open a draft PR. Record the remaining checks and resume there. Honor requests to keep work local and obtain approval for separate production deployment or App Store submission.
 - When continuing work from another device or environment, verify the task’s handoff branch or pull request in GitHub. Check the working tree before switching and preserve existing edits. When task changes are published through an authorized route, record the branch or pull request, verification, and next step.
 - Honor any explicit request to leave changes uncommitted.
 
