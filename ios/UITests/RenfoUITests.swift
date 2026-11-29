@@ -778,6 +778,20 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: app.activityIndicators["Loading schedule…"])], timeout: 5) == .completed)
         for cell in app.cells.allElementsBoundByIndex { XCTAssertLessThanOrEqual(cell.frame.height, 1) }
     }
+    func testSettingsRowsInLightAndDark() {
+        for light in [true, false] {
+            launch("reviewer", light: light)
+            let themeRow = app.staticTexts["App Theme"]
+            scrollTo(themeRow)
+            XCTAssertTrue(themeRow.isHittable)
+            let screenshot = XCTAttachment(screenshot: app.screenshot())
+            screenshot.name = light ? "Renfo Settings - Light" : "Renfo Settings - Dark"
+            screenshot.lifetime = .keepAlways
+            add(screenshot)
+            app.terminate()
+        }
+    }
+
     func testAccountBadgeAndRolePresentation() {
         launch("reviewer")
         XCTAssertTrue(app.staticTexts["Editor"].waitForExistence(timeout: 10))

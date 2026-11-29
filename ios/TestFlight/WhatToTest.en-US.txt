@@ -2,7 +2,9 @@ This update improves the festival map and puts upcoming festival information on 
 
 - Open festival details directly from the map without losing your place.
 - Add the festival widget and choose the schedule you want to see.
+- See updated icons in Settings.
 
 Please test:
 - Open a festival from the map sheet, then return to the map.
 - Add or edit a festival widget and confirm the selected festival artwork and schedule are displayed.
+- Open Settings in light and dark mode. Check that the icons fit inside their tiles and that Default View still changes the selected layout.
