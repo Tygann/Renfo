@@ -41,6 +41,7 @@
 - Use judgment to group changes into focused commits, run appropriate checks, and inspect the staged diff before committing. Report any remaining validation gaps.
 - Stage only files belonging to the confirmed work. Leave unrelated or unconfirmed changes untouched.
 - Keep commits on the current branch unless the user requests otherwise. Committing does not authorize pushing, merging, deploying, or submitting a release.
+- When continuing work from another device or environment, verify the task’s handoff branch or pull request in GitHub. Check the working tree before switching and preserve existing edits. When task changes are published through an authorized route, record the branch or pull request, verification, and next step.
 - Honor any explicit request to leave changes uncommitted.
 
 ## Safety
