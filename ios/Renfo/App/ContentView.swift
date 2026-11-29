@@ -77,6 +77,7 @@ struct ContentView: View {
     }
 
     @ViewBuilder private var festivalSheet: some View {
+#if compiler(>=6.4)
         if #available(iOS 27.0, *) {
             festivalBrowser
                 .presentationPlacement(.leading)
@@ -86,6 +87,9 @@ struct ContentView: View {
         } else {
             festivalBrowser
         }
+#else
+        festivalBrowser
+#endif
     }
 
     private var map: some View {
