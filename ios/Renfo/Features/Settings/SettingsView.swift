@@ -1,6 +1,7 @@
 import SwiftUI
 import AuthenticationServices
 import StoreKit
+import UIKit
 
 // MARK: - Settings View
 struct SettingsView: View {
@@ -22,20 +23,26 @@ struct SettingsView: View {
         List {
             profileHeaderSection
             Section {
-                NavigationLink("My Submissions") {
+                NavigationLink {
                     MySubmissionsView().id(sessionStore.userID ?? "guest")
+                } label: {
+                    settingsLabel("My Submissions", systemImage: "tray", tint: .blue)
                 }.accessibilityIdentifier("settings.my-submissions")
                 if ["editor", "admin"].contains(sessionStore.userRole ?? "") {
                     NavigationLink {
                         MySubmissionsView(reviewer: true).id("\(sessionStore.userID ?? "guest"):\(sessionStore.userRole ?? "")")
                     } label: {
-                        HStack {
-                            Text("Review Submissions")
-                            Spacer()
-                            if let count = pendingCount.count {
-                                Text(count, format: .number).foregroundStyle(.secondary)
-                                    .accessibilityLabel("\(count) pending submissions")
+                        Label {
+                            HStack {
+                                Text("Review Submissions")
+                                Spacer()
+                                if let count = pendingCount.count {
+                                    Text(count, format: .number).foregroundStyle(.secondary)
+                                        .accessibilityLabel("\(count) pending submissions")
+                                }
                             }
+                        } icon: {
+                            SettingsRowIcon(systemImage: "checkmark.circle", tint: .green)
                         }
                     }.accessibilityIdentifier("settings.review-submissions")
                 }
@@ -45,8 +52,12 @@ struct SettingsView: View {
             otherSettingsSection
             if sessionStore.isSignedIn, sessionStore.userRole == "admin" {
                 Section("Development") {
-                    NavigationLink("Badge Gallery") { FestivalArtworkGalleryView() }
-                        .accessibilityIdentifier("settings.badge-gallery")
+                    NavigationLink {
+                        FestivalArtworkGalleryView()
+                    } label: {
+                        settingsLabel("Badge Gallery", systemImage: "photo.on.rectangle", tint: .gray)
+                    }
+                    .accessibilityIdentifier("settings.badge-gallery")
                 }
             }
             aboutSection
@@ -120,11 +131,11 @@ struct SettingsView: View {
     private var appearanceSection: some View {
         Section(header: Text("Appearance")) {
             NavigationLink(destination: ThemeChangeView()) {
-                Label("App Theme", systemImage: "paintbrush")
+                settingsLabel("App Theme", systemImage: "paintbrush", tint: .purple)
             }
 
             NavigationLink(destination: AppColorView()) {
-                Label("App Color", systemImage: "paintpalette")
+                settingsLabel("App Color", systemImage: "paintpalette", tint: .pink)
             }
             
 //            NavigationLink(destination: AppIconView()) {
@@ -138,7 +149,7 @@ struct SettingsView: View {
                     Text("Tabs").tag(1)
                 }
             } icon: {
-                Image(systemName: "platter.2.filled.iphone.landscape")
+                SettingsRowIcon(systemImage: "platter.2.filled.iphone.landscape", tint: .blue)
             }
         }
     }
@@ -184,7 +195,7 @@ struct SettingsView: View {
                     Text("Clear Image Cache")
                         .foregroundColor(.primary)
                 } icon: {
-                    Image(systemName: "exclamationmark.arrow.trianglehead.2.clockwise.rotate.90")
+                    SettingsRowIcon(systemImage: "trash", tint: .orange)
                 }
             }
         }
@@ -194,7 +205,7 @@ struct SettingsView: View {
     private var aboutSection: some View {
         Section {
             NavigationLink(destination: AboutView()) {
-                Label("About", systemImage: "info.circle")
+                settingsLabel("About", systemImage: "info.circle", tint: .gray)
             }
             
             // Rate App Button
@@ -211,7 +222,7 @@ struct SettingsView: View {
                     Text("Rate App")
                         .foregroundColor(.primary)
                 } icon: {
-                    Image(systemName: "star")
+                    SettingsRowIcon(systemImage: "star", tint: .purple)
                 }
             }
             
@@ -228,10 +239,40 @@ struct SettingsView: View {
                     Text("Share App")
                         .foregroundColor(.primary)
                 } icon: {
-                    Image(systemName: "square.and.arrow.up")
+                    SettingsRowIcon(systemImage: "square.and.arrow.up", tint: .blue)
                 }
             }
         }
+    }
+
+    private func settingsLabel(_ title: LocalizedStringKey, systemImage: String, tint: Color) -> some View {
+        Label {
+            Text(title)
+        } icon: {
+            SettingsRowIcon(systemImage: systemImage, tint: tint)
+        }
+    }
+}
+
+private struct SettingsRowIcon: View {
+    let systemImage: String
+    let tint: Color
+
+    var body: some View {
+        Image(systemName: filledSystemImage)
+            .resizable()
+            .symbolRenderingMode(.monochrome)
+            .scaledToFit()
+            .foregroundStyle(.white)
+            .frame(width: 18, height: 16)
+            .frame(width: 28, height: 28)
+            .background(tint.gradient, in: RoundedRectangle(cornerRadius: 8))
+            .accessibilityHidden(true)
+    }
+
+    private var filledSystemImage: String {
+        let filledName = "\(systemImage).fill"
+        return UIImage(systemName: filledName) == nil ? systemImage : filledName
     }
 }
 
