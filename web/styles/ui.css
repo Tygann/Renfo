@@ -2716,6 +2716,71 @@ body.list-collapsed #detailPanel {
   opacity: 0.55;
   cursor: default;
 }
+.reviewMonitor {
+  margin-block: 0 12px;
+  padding: 8px 12px;
+  border-radius: 15px;
+  background: color-mix(in srgb, var(--row-hover) 55%, transparent);
+}
+.reviewMonitor summary {
+  padding-block: 6px;
+  cursor: pointer;
+}
+.reviewMonitor > summary {
+  font-weight: 650;
+}
+.reviewMonitorBody {
+  display: grid;
+  gap: 4px;
+}
+.reviewMonitorActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.reviewMonitor p {
+  margin: 3px 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.reviewMonitorLink,
+.reviewMonitorBody summary {
+  color: var(--accent-text);
+  font-size: 14px;
+}
+.reviewMonitorLink {
+  justify-self: start;
+  padding: 6px 0;
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+#reviewMonitorLeadList {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#reviewMonitorLeadList a {
+  display: grid;
+  align-content: center;
+  gap: 1px;
+  min-height: 44px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  color: var(--accent-text);
+  overflow-wrap: anywhere;
+}
+#reviewMonitorLeadList a:hover,
+#reviewMonitorLeadList a:focus-visible {
+  background: var(--row-hover);
+}
+#reviewMonitorLeadList small {
+  color: var(--subtext);
+}
 .reviewSelectionTools {
   display: flex;
   align-items: center;
