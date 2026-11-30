@@ -3,6 +3,7 @@ import { sanitizeProposedFestivalForCreate } from "./festival-submissions.js";
 export const sourceUrl = "https://spacecoastrenaissancefair.com/vendor-registration";
 export const treasureCoastUrl = "https://treasurecoastrenaissancefestival.com/";
 export const discoveryDirectoryUrl = "https://www.renfairedirectory.com/";
+export const orlandoUrl = "https://www.orlandorenaissancefestival.com/";
 
 const MAX_BYTES = 512 * 1024;
 const months = "January February March April May June July August September October November December".split(" ");
@@ -43,6 +44,26 @@ export function readDiscoveryDirectory(html) {
     if (leads.length === 10) break;
   }
   return leads;
+}
+
+export function readOrlandoAnnouncement(html) {
+  const text = announcementText(html);
+  const season = text.match(/vendor applications are now closed for our (20\d{2}) season/i);
+  const venue = text.match(/Festival Location\s+Southport Community Park\s+(\d+ E Landstreet(?: Road| Rd\.?)?),\s*Orlando,\s*FL,?\s*(\d{5})/i);
+  const hours = text.match(/Dates & Times\s+Dec 5, 6, 12, 13, 19, & 20\s+10:00\s*AM to 5:30\s*PM/i);
+  if (!season || !venue || !hours || !/The Orlando Renaissance Festival/i.test(text)) return null;
+  const year = season[1];
+  const dates = ["05", "06", "12", "13", "19", "20"].map(day => `${year}-12-${day}`);
+  if (dates.some((date, index) => new Date(date).getUTCDay() !== (index % 2 ? 0 : 6))) return null;
+  const proposedFestival = { name: "Orlando Renaissance Festival", address: venue[1], city: "Orlando", state: "FL",
+    zip: venue[2], website: orlandoUrl };
+  const organizerClaim = `The organizer lists Southport Community Park at ${venue[1]}, Orlando, FL ${venue[2]}, and six public openings in December ${year} from 10 a.m. to 5:30 p.m.`;
+  return { proposedFestival, organizerClaim, sourceUrl: orlandoUrl,
+    scheduleProposal: { season: { label: year, year: Number(year), startDate: dates[0], endDate: dates.at(-1),
+      timezone: "America/New_York", dateStatus: "confirmed", eventStatus: "scheduled", scheduleCompleteness: "complete" },
+    dates: dates.map(date => ({ startDate: date, endDate: date, openingTime: "10:00", closingTime: "17:30",
+      eventType: "general_admission", status: "scheduled", admissionType: "unknown" })),
+    evidence: [{ url: orlandoUrl, sourceType: "organizer", excerpt: `${hours[0]}. ${venue[0]}.` }] } };
 }
 
 export function readStructuredFestival(html, url, identity, timezone) {

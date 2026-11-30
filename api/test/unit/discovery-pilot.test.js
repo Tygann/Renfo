@@ -2,7 +2,7 @@ import { expect, test, vi } from "vitest";
 import { readSpaceCoastAnnouncement } from "../../scripts/discovery-pilot.mjs";
 import { runDiscoveryCheck, spaceCoastSource } from "../../domain/monitor-discovery-runner.js";
 import { normalizeSubmissionId } from "../../lib/festival-submissions.js";
-import { readDiscoveryDirectory, readStructuredFestival, readTreasureCoastAnnouncement } from "../../lib/monitor-discovery-source.js";
+import { readDiscoveryDirectory, readOrlandoAnnouncement, readStructuredFestival, readTreasureCoastAnnouncement } from "../../lib/monitor-discovery-source.js";
 
 const announcement = `<h1>Space Coast Renaissance Fair Vendor Application</h1>
 <p>Event Location: Space Coast Daily Park, 5775 Stadium Parkway, Viera, FL 32940</p>
@@ -97,4 +97,27 @@ test("structured discovery requires explicit openings and preserves different cl
   );
   expect(read(saturday, sunday).scheduleProposal.dates.map(day => day.closingTime)).toEqual(["20:00:00", "18:00:00"]);
   expect(read(saturday)).toBeNull();
+});
+
+test("Orlando verification requires explicit public dates, hours and venue", () => {
+  const page = "<h1>The Orlando Renaissance Festival</h1><p>Vendor applications are now closed for our 2026 season.</p>"
+    + "<p>Dates &amp; Times Dec 5, 6, 12, 13, 19, &amp; 20 10:00AM to 5:30PM</p>"
+    + "<p>Festival Location Southport Community Park 3505 E Landstreet, Orlando, FL, 32827</p>";
+  expect(readOrlandoAnnouncement(page)?.scheduleProposal.dates).toHaveLength(6);
+  expect(readOrlandoAnnouncement(page.replace("19, &amp; 20", "19"))).toBeNull();
+  expect(readOrlandoAnnouncement(page.replace("Southport Community Park", "Other Park"))).toBeNull();
+});
+
+test("directory discovery can submit a verified lead using its organizer URL", async () => {
+  const year = String(new Date().getUTCFullYear() + 1);
+  const candidate = readSpaceCoastAnnouncement(announcement.replace("2027", year));
+  const { name, city, state } = candidate.proposedFestival;
+  const lead = { name, city, state, url: "https://www.renfairedirectory.com/event/1" };
+  const read = vi.fn().mockResolvedValue(candidate);
+  const callRenfo = vi.fn().mockResolvedValueOnce(Response.json([])).mockResolvedValueOnce(Response.json([]))
+    .mockResolvedValueOnce(Response.json({ id: "verified" }));
+  expect(await runDiscoveryCheck(callRenfo, [], async () => [lead], [{ name, city, state, read }]))
+    .toEqual({ outcome: "submitted_for_review", proposalId: "verified" });
+  expect(read).toHaveBeenCalledWith();
+  expect(callRenfo.mock.calls[2][1].proposal.submissionNotes).toContain(candidate.sourceUrl);
 });

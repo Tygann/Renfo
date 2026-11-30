@@ -1,5 +1,5 @@
 import discovery from "../scripts/monitor-discovery.js";
-import { discoveryDirectoryUrl, readBounded, readDiscoveryDirectory, readSpaceCoastAnnouncement,
+import { discoveryDirectoryUrl, orlandoUrl, readBounded, readDiscoveryDirectory, readOrlandoAnnouncement, readSpaceCoastAnnouncement,
   readStructuredFestival, readTreasureCoastAnnouncement, sourceUrl, treasureCoastUrl } from "../lib/monitor-discovery-source.js";
 import { inspectMonitorSource } from "./monitor-source-runner.js";
 
@@ -43,8 +43,15 @@ const yuletideSource = {
   },
 };
 
+// A directory card can select a trusted adapter, but cannot choose a fetch URL.
+const directoryVerifiers = [{
+  name: "Orlando Renaissance Festival", city: "Orlando", state: "FL",
+  read: () => readBounded(orlandoUrl).then(readOrlandoAnnouncement),
+}];
+
 export async function runDiscoveryCheck(callRenfo, sources = [spaceCoastSource, santeeSource, treasureCoastSource, yuletideSource],
-  readLeads = () => readBounded(discoveryDirectoryUrl).then(readDiscoveryDirectory)) {
+  readLeads = () => readBounded(discoveryDirectoryUrl).then(readDiscoveryDirectory),
+  verifiers = directoryVerifiers) {
   const load = async endpoint => {
     const response = await callRenfo(endpoint);
     if (!response.ok || response.headers.get("X-Renfo-Data-State") === "stale")
@@ -56,9 +63,9 @@ export async function runDiscoveryCheck(callRenfo, sources = [spaceCoastSource, 
     if (!reads.has(endpoint)) reads.set(endpoint, load(endpoint));
     return reads.get(endpoint);
   };
-  let source;
   let candidate;
   let outcome;
+  const today = new Date().toISOString().slice(0, 10);
   for (const entry of sources) {
     const match = await discovery.findDiscoveryMatch(entry.identity, read);
     if (match) {
@@ -75,14 +82,14 @@ export async function runDiscoveryCheck(callRenfo, sources = [spaceCoastSource, 
       outcome = "source_needs_review";
       continue;
     }
-    if (candidate.scheduleProposal.season.endDate < new Date().toISOString().slice(0, 10)) {
+    if (candidate.scheduleProposal.season.endDate < today) {
       outcome = "no_upcoming_event";
+      candidate = null;
       continue;
     }
-    source = entry;
     break;
   }
-  if (!source) {
+  if (!candidate) {
     const leads = [];
     let entries;
     try {
@@ -91,9 +98,22 @@ export async function runDiscoveryCheck(callRenfo, sources = [spaceCoastSource, 
       return { outcome, directoryUnavailable: true };
     }
     for (const entry of entries) {
-      if (!await discovery.findDiscoveryMatch(entry, read)) leads.push(entry);
+      if (await discovery.findDiscoveryMatch(entry, read)) continue;
+      const verifier = verifiers.find(item => item.name === entry.name && item.city === entry.city && item.state === entry.state);
+      if (verifier) {
+        try {
+          const verified = await verifier.read();
+          if (verified?.scheduleProposal.season.endDate >= today) {
+            candidate = verified;
+            break;
+          }
+        } catch {
+          // Keep the directory lead visible when the organizer is unavailable.
+        }
+      }
+      leads.push(entry);
     }
-    return leads.length ? { outcome: "leads_need_verification", leads } : { outcome };
+    if (!candidate) return leads.length ? { outcome: "leads_need_verification", leads } : { outcome };
   }
   let proposal;
   try {
@@ -103,7 +123,7 @@ export async function runDiscoveryCheck(callRenfo, sources = [spaceCoastSource, 
     if (["catalog_match", "prior_proposal"].includes(error.code)) return { outcome: error.code };
     throw error;
   }
-  const name = new TextEncoder().encode(source.url);
+  const name = new TextEncoder().encode(candidate.sourceUrl);
   const input = new Uint8Array(urlNamespace.length + name.length);
   input.set(urlNamespace);
   input.set(name, urlNamespace.length);
