@@ -53,6 +53,15 @@ const directoryVerifiers = [{
   ...capeMayIdentity, read: () => readBounded(capeMayUrl).then(readCapeMayAnnouncement),
 }];
 
+// Public directory leads reviewed on 2026-11-30. Store only identity and
+// provenance so these entries cannot serve as schedule or venue evidence.
+const renfestLeadSnapshot = [
+  ["Grand Lake Renaissance Festival", "Vinita", "OK", "grand-lake-renaissance-festival"],
+  ["Canterbury Village Medieval Faire", "Lake Orion", "MI", "canterbury-village-medieval-faire"],
+  ["Colorado Medieval Festival", "Loveland", "CO", "colorado-medieval-festival"],
+  ["Lavonia Renaissance Festival", "Lavonia", "GA", "lavonia-renaissance-festival"],
+].map(([name, city, state, slug]) => ({ name, city, state, url: `${renfestUrl}/${slug}` }));
+
 async function readDirectoryLeads() {
   const names = ["Ren Faire Directory", "The Renlist", "RenFest.org"];
   const results = await Promise.allSettled([
@@ -60,23 +69,27 @@ async function readDirectoryLeads() {
     readBounded(renlistUrl).then(readRenlistLeads).then(entries => entries.filter(entry => /renaissance|medieval/i.test(entry.name))),
     readBounded(renfestUrl).then(readRenfestLeads).then(entries => entries.filter(entry => /renaissance|medieval/i.test(entry.name))),
   ]);
-  let renfestFallback = false;
+  let renfestFallback;
   if (results[2].status === "rejected" || !results[2].value.length) {
     try {
       const home = await readBounded(new URL("/", renfestUrl).href);
       const entries = readRenfestHighlights(home).filter(entry => /renaissance|medieval/i.test(entry.name));
       if (entries.length) {
         results[2] = { status: "fulfilled", value: entries };
-        renfestFallback = true;
+        renfestFallback = "checked_highlights";
       }
     } catch {
       // Keep the original directory status if the homepage is also unavailable.
+    }
+    if (!renfestFallback) {
+      results[2] = { status: "fulfilled", value: renfestLeadSnapshot };
+      renfestFallback = "saved_leads";
     }
   }
   const available = results.filter(result => result.status === "fulfilled");
   const directories = results.map((result, index) => ({
     name: names[index],
-    status: index === 2 && renfestFallback ? "checked_highlights" :
+    status: index === 2 && renfestFallback ? renfestFallback :
       result.status === "rejected" ? "unavailable" : result.value.length ? "checked" : "no_entries",
   }));
   const entries = new Map();
