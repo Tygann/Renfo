@@ -66,16 +66,18 @@ const renfestLeadSnapshot = [
 
 async function readDirectoryLeads() {
   const names = ["Ren Faire Directory", "The Renlist", "RenFest.org"];
+  // CloudFront serves its 404 page to Cloudflare's default Worker user agent.
+  const renfestHeaders = { "User-Agent": "Renfo Festival Directory" };
   const results = await Promise.allSettled([
     readBounded(discoveryDirectoryUrl).then(readDiscoveryDirectory),
     readBounded(renlistUrl).then(readRenlistLeads).then(entries => entries.filter(entry => /renaissance|medieval/i.test(entry.name))),
-    readBounded(renfestUrl).then(readRenfestLeads).then(entries => entries.filter(entry => /renaissance|medieval/i.test(entry.name))),
+    readBounded(renfestUrl, fetch, renfestHeaders).then(readRenfestLeads).then(entries => entries.filter(entry => /renaissance|medieval/i.test(entry.name))),
   ]);
   let renfestFallback;
   if (results[2].status === "rejected" || !results[2].value.length) {
     const [index, highlights] = await Promise.allSettled([
-      readBounded(`${renfestUrl}/index.html`).then(readRenfestLeads),
-      readBounded(new URL("/", renfestUrl).href).then(readRenfestHighlights),
+      readBounded(`${renfestUrl}/index.html`, fetch, renfestHeaders).then(readRenfestLeads),
+      readBounded(new URL("/", renfestUrl).href, fetch, renfestHeaders).then(readRenfestHighlights),
     ]);
     for (const result of [index, highlights]) {
       const entries = result.status === "fulfilled" ? result.value.filter(entry => /renaissance|medieval/i.test(entry.name)) : [];

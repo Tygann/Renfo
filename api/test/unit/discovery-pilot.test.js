@@ -158,6 +158,9 @@ test("manual discovery falls back to current RenFest homepage highlights", async
     const result = await runDiscoveryCheck(async () => Response.json([]), []);
     expect(result.outcome).toBe("leads_need_verification");
     expect(result.directories.at(-1)).toEqual({ name: "RenFest.org", status: "checked_highlights" });
+    expect(fetcher).toHaveBeenCalledWith("https://www.renfest.org/festivals", expect.objectContaining({
+      headers: { "User-Agent": "Renfo Festival Directory" },
+    }));
     expect(result.leads[0].url).toBe("https://www.renfest.org/festivals/example-fair");
   } finally {
     fetcher.mockRestore();
