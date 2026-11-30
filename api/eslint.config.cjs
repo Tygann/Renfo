@@ -32,6 +32,11 @@ module.exports = [
     rules: commonRules,
   },
   {
+    files: ["scripts/**/*.mjs"],
+    languageOptions: { globals: globals.node },
+    rules: commonRules,
+  },
+  {
     files: ["test/**/*.js"],
     languageOptions: {
       sourceType: "module",

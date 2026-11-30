@@ -1,0 +1,29 @@
+name: Renfo discovery pilot
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/renfo-discovery-pilot.yml
+      - api/scripts/discovery-pilot.mjs
+
+permissions:
+  contents: read
+
+concurrency:
+  group: renfo-discovery-pilot
+  cancel-in-progress: true
+
+jobs:
+  dry-run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: node api/scripts/discovery-pilot.mjs
