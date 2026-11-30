@@ -4061,6 +4061,18 @@ async function runReviewMonitor(discoveryMode = false) {
     if (discovery?.directoryUnavailable) {
       $reviewMonitorResult.append(" The discovery directory was unavailable.");
     }
+    if (discovery?.directories?.length) {
+      const summary = document.createElement("div");
+      const statuses = {
+        checked: "checked",
+        no_entries: "no readable listings",
+        unavailable: "unavailable",
+      };
+      summary.textContent = discovery.directories
+        .map(({ name, status }) => `${name} · ${statuses[status] ?? status}`)
+        .join(" • ");
+      $reviewMonitorResult.append(summary);
+    }
     if (discovery?.leads?.length) {
       const list = document.createElement("ul");
       for (const lead of discovery.leads) {
