@@ -7,6 +7,8 @@ const MAX_BYTES = 4 * 1024 * 1024;
 const MAX_SOURCES_PER_JOB = 3;
 const SCOPES = new Set(["schedule", "details", "assets"]);
 const RETRYABLE = new Set([408, 425, 429]);
+const assetFields = { logo: "logoKey", map: "mapKey", camp: "campKey" };
+const uploadFormats = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
 
 function sourceKey(source) {
   return `${source.festivalId}:${source.scope}`;
@@ -21,6 +23,7 @@ function loadSources(config) {
     const key = `${sourceKey(source)}:${url.href}`;
     if (!Number.isSafeInteger(source.festivalId) || source.festivalId <= 0 || !SCOPES.has(source.scope) ||
       url.protocol !== "https:" || url.port || url.username || url.password || url.hash || keys.has(key) ||
+      (source.assetType != null && (source.scope !== "assets" || !Object.hasOwn(assetFields, source.assetType))) ||
       !Number.isSafeInteger(source.intervalHours) || source.intervalHours < 1) {
       throw new Error("Invalid or duplicate monitor source configuration.");
     }
@@ -113,6 +116,81 @@ export async function runScheduledSourceChecks(env, submit) {
   await runSourceCheck(env, submit);
 }
 
+export async function comparePublishedAsset(source, snapshot, callRenfo, fetcher = fetch) {
+  if (!source.assetType || !callRenfo) return null;
+  const catalog = await callRenfo("/api/festivals");
+  if (!catalog.ok || catalog.headers.get("X-Renfo-Data-State") === "stale")
+    throw new Error("Current Renfo catalog unavailable.");
+  const festival = (await catalog.json()).find(item => item.id === source.festivalId);
+  if (!festival) return { outcome: "asset_festival_missing" };
+  const key = festival[assetFields[source.assetType]];
+  if (!key) return { outcome: "asset_missing_needs_review", assetType: source.assetType };
+  const currentUrl = new URL("https://assets.renfo.app/");
+  currentUrl.pathname = key.split("/").map(encodeURIComponent).join("/");
+  const { snapshot: current } = await inspectMonitorSource({ scope: "assets", url: currentUrl.href }, null, fetcher);
+  return {
+    outcome: current?.hash === snapshot.hash ? "asset_matches_catalog" :
+      current ? "asset_difference_needs_review" : "current_asset_unavailable",
+    assetType: source.assetType,
+    publishedUrl: currentUrl.href,
+    publishedHash: current?.hash ?? null,
+  };
+}
+
+export async function proposeVerifiedAsset(source, snapshot, comparison, callRenfo, fetcher = fetch) {
+  const rights = source.replacementEvidence;
+  if (!rights || !["asset_difference_needs_review", "asset_missing_needs_review"].includes(comparison?.outcome))
+    return comparison;
+  const format = uploadFormats[snapshot.contentType];
+  // Configuration records reviewer-verified artwork and the exact published
+  // file (or its absence). New artwork and edits made since review need fresh evidence.
+  if (!format || rights.candidateHash !== snapshot.hash ||
+      rights.publishedHash !== (comparison.publishedHash ?? null)) return comparison;
+  const permissionUrl = new URL(rights.permissionUrl);
+  if (permissionUrl.protocol !== "https:" || permissionUrl.username || permissionUrl.password ||
+      !rights.permissionClaim?.trim() || !rights.organizerClaim?.trim()) return comparison;
+  const permission = await fetcher(permissionUrl, { redirect: "manual", signal: AbortSignal.timeout(12000) });
+  if (!permission.ok || await fingerprint(permission) !== rights.permissionPageHash) return comparison;
+
+  const response = await fetcher(source.url, { redirect: "manual", signal: AbortSignal.timeout(12000) });
+  if (!response.ok || !response.body || response.headers.get("Content-Type")?.split(";")[0] !== snapshot.contentType)
+    return comparison;
+  const chunks = [];
+  let length = 0;
+  for await (const chunk of response.body) {
+    length += chunk.byteLength;
+    if (length > MAX_BYTES) return comparison;
+    chunks.push(chunk);
+  }
+  const file = new Blob(chunks, { type: snapshot.contentType });
+  if (await fingerprint(new Response(file)) !== snapshot.hash) return comparison;
+  const notes = `Asset replacement evidence: ${source.url}\n${rights.organizerClaim}\nReplacement ${source.assetType} SHA-256 ${snapshot.hash}\nReuse evidence: ${permissionUrl.href}\n${rights.permissionClaim}`;
+  if (notes.length > 2000) return comparison;
+
+  const input = new TextEncoder().encode(`renfo-asset:${source.festivalId}:${source.assetType}:${snapshot.hash}:${rights.publishedHash}`);
+  const hex = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", input)), byte => byte.toString(16).padStart(2, "0")).join("");
+  const key = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-5${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+  const history = await callRenfo(`/api/festival-edits?festivalId=${source.festivalId}&limit=100`);
+  if (!history.ok) throw new Error("Asset proposal history unavailable.");
+  const edits = await history.json();
+  if (!Array.isArray(edits) || edits.length >= 100 || edits.some(edit => edit.id !== key &&
+      ["pending", "rejected"].includes(edit.status) && edit.submissionNotes?.includes(`Replacement ${source.assetType} SHA-256`)))
+    return comparison;
+  const proposal = await callRenfo("/api/festival-edits", { key, proposal: {
+    festivalId: source.festivalId, proposedChanges: {}, hasAssetUploads: true, submissionNotes: notes,
+  } });
+  if (!proposal.ok) throw new Error("Asset proposal could not be recorded.");
+  const saved = await proposal.json();
+  if (saved.status === "rejected") return comparison;
+  if (saved.status !== "pending" || saved.id !== key) throw new Error("Asset proposal is no longer pending.");
+  const form = new FormData();
+  form.set("assetType", source.assetType);
+  form.set("file", file, `${source.assetType}.${format}`);
+  const uploaded = await callRenfo(`/api/festival-edits/${key}/assets`, { key, form });
+  if (!uploaded.ok) throw new Error("Asset proposal file could not be attached.");
+  return { ...comparison, outcome: "asset_proposal_recorded", proposalId: key };
+}
+
 export async function runSourceCheck(env, submit) {
   const sourceConfig = env.RENFO_MONITOR_SOURCES;
   let configuration = sourceConfig === "bundled" ? bundledConfiguration : null;
@@ -133,14 +211,24 @@ export async function runSourceCheck(env, submit) {
   const key = sourceKey({ festivalId: job.festival_id, scope: job.scope });
   const group = groups.get(key) ?? [];
   const snapshots = job.snapshots;
+  let catalogRequest;
+  const readCatalog = submit ? () => {
+    catalogRequest ??= submit("/api/festivals");
+    return catalogRequest.then(response => response.clone());
+  } : null;
   const findings = await Promise.all(group.map(async source => {
     const baseline = snapshots.find(item => item.url === source.url);
     const { snapshot, ...finding } = await inspectMonitorSource(source, baseline);
     let proposal;
     if (snapshot) {
       try {
-        proposal = source.scope === "details" ? await proposeMonitorDetails(source, submit) :
-          await proposeMonitorSchedule(env, source, submit);
+        if (source.scope === "assets") {
+          const comparison = await comparePublishedAsset(source, snapshot, readCatalog);
+          proposal = await proposeVerifiedAsset(source, snapshot, comparison, submit);
+        } else {
+          proposal = source.scope === "details" ? await proposeMonitorDetails(source, submit) :
+            await proposeMonitorSchedule(env, source, submit);
+        }
       } catch (error) {
         console.warn("Renfo monitor proposal failed", { festivalId: source.festivalId, message: error.message });
         finding.retryable = true;
@@ -158,5 +246,7 @@ export async function runSourceCheck(env, submit) {
       sourceUrls: group.map(source => source.url), snapshots: findings.map(finding => finding.snapshot).filter(Boolean) },
   });
   if (!saved) throw new Error("Monitor lease expired before recording the result.");
-  return { festivalId: job.festival_id, scope: job.scope, status };
+  return { festivalId: job.festival_id, scope: job.scope, status,
+    ...(job.scope === "assets" && findings.some(finding => finding.proposal) ?
+      { assets: findings.flatMap(finding => finding.proposal ? [finding.proposal] : []) } : {}) };
 }

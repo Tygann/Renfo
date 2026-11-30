@@ -1,9 +1,36 @@
 import { expect, test, vi } from "vitest";
-import { inspectMonitorSource, runScheduledSourceChecks } from "../../domain/monitor-source-runner.js";
+import { comparePublishedAsset, inspectMonitorSource, proposeVerifiedAsset, runScheduledSourceChecks } from "../../domain/monitor-source-runner.js";
 
 const source = { url: "https://organizer.example/map.png", scope: "assets" };
 const asset = (body, etag = '"origin-revision"') => new Response(body, {
   headers: { "Content-Type": "image/png", ETag: etag },
+});
+
+test("manual asset checks compare published bytes and require exact permissions to stage an upload", async () => {
+  const configured = { ...source, festivalId: 7, assetType: "map" };
+  const snapshot = (await inspectMonitorSource(configured, null, async () => asset("candidate image"))).snapshot;
+  const call = vi.fn(async (endpoint, write) => {
+    if (endpoint === "/api/festivals") return Response.json([{ id: 7, mapKey: "festivals/7/current.png" }]);
+    if (endpoint.includes("?")) return Response.json([]);
+    if (endpoint === "/api/festival-edits") return Response.json({ id: write.key, status: "pending" });
+    return Response.json({});
+  });
+  const comparison = await comparePublishedAsset(configured, snapshot, call, async () => asset("current image"));
+  expect(comparison.outcome).toBe("asset_difference_needs_review");
+  expect(await proposeVerifiedAsset(configured, snapshot, comparison, call)).toEqual(comparison);
+  expect(call).toHaveBeenCalledTimes(1);
+  const page = (await inspectMonitorSource(configured, null, async () => asset("permission"))).snapshot;
+  const permissionUrl = "https://organizer.example/permissions";
+  const fetcher = async url => asset(String(url) === permissionUrl ? "permission" : "candidate image");
+  const verified = { ...configured, replacementEvidence: {
+    candidateHash: snapshot.hash, publishedHash: comparison.publishedHash, permissionPageHash: page.hash,
+    permissionUrl, organizerClaim: "The organizer published this year's map.",
+    permissionClaim: "The organizer authorizes Renfo to display this revision.",
+  } };
+  expect(await proposeVerifiedAsset(verified, snapshot, comparison, call, fetcher))
+    .toMatchObject({ outcome: "asset_proposal_recorded" });
+  expect(call.mock.calls.at(-1)[1].form.get("assetType")).toBe("map");
+  expect(await call.mock.calls.at(-1)[1].form.get("file").text()).toBe("candidate image");
 });
 
 test("source checks establish a baseline and identify changed asset bytes", async () => {

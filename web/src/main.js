@@ -4061,6 +4061,25 @@ async function runReviewMonitor(discoveryMode = false) {
     if (discovery?.directoryUnavailable) {
       $reviewMonitorResult.append(" The discovery directory was unavailable.");
     }
+    if (check?.assets?.length) {
+      const assetMessages = {
+        asset_matches_catalog: "matches the published file",
+        asset_difference_needs_review:
+          "different file, needs artwork and permission review",
+        asset_missing_needs_review:
+          "missing from Renfo, needs artwork and permission review",
+        current_asset_unavailable: "published file could not be compared",
+        asset_proposal_recorded: "replacement proposal ready for review",
+      };
+      const summary = document.createElement("div");
+      summary.textContent = check.assets
+        .map(
+          ({ assetType, outcome }) =>
+            `${assetType} · ${assetMessages[outcome] ?? "needs review"}`,
+        )
+        .join(" • ");
+      $reviewMonitorResult.append(summary);
+    }
     if (discovery?.directories?.length) {
       const summary = document.createElement("div");
       const statuses = {

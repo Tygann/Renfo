@@ -24,3 +24,12 @@ asset. Only use files obtained from verified organizer sources. Report any
 candidate too large to stage or otherwise requiring manual review. Include the
 proposal ID if the metadata was submitted before an upload failed. Finish
 with `end RUN_ID` after resolving pending writes. Never approve the proposal.
+
+The manual **Run next source check** action compares configured asset sources
+against Renfo's published files. A different hash is a review finding. Enable
+an automatic proposal for an exact revision by configuring its `assetType`
+and `replacementEvidence` after reviewing the artwork and written permission.
+The evidence includes `candidateHash`, `publishedHash` (null when no published
+file exists), `permissionUrl`, `permissionPageHash`, `permissionClaim`, and
+`organizerClaim`. All hashes are SHA-256. A changed image, published baseline,
+or permission page requires a new review before a proposal can be submitted.

@@ -12,8 +12,13 @@ import { routeWithMonitorBot } from "./monitor-bot.js";
 export function createMonitorCaller(origin, env, corsHeaders, route) {
   return (endpoint, write) => {
     const targetUrl = new URL(endpoint, origin);
-    const target = new Request(targetUrl, write ? { method: "POST", body: JSON.stringify(write.proposal),
-      headers: { "Content-Type": "application/json", "Idempotency-Key": write.key } } : {});
+    const headers = new Headers();
+    if (write) {
+      headers.set("Idempotency-Key", write.key);
+      if (!write.form) headers.set("Content-Type", "application/json");
+    }
+    const target = new Request(targetUrl, write ? { method: "POST",
+      body: write.form ?? JSON.stringify(write.proposal), headers } : {});
     return endpoint === "/api/festivals" ? route(target, targetUrl) : routeWithMonitorBot(target, targetUrl, env, corsHeaders, route);
   };
 }
