@@ -68,7 +68,9 @@ opening days, and evidence. Its approval creates the listing and publishes
 the schedule in one transaction. Apply the new-festival schedule migration
 before deploying the Worker that reads these proposals.
 
-Production checks for due jobs every 15 minutes. The bundled source list covers
+Production scheduling is paused. In **Review Submissions**, a reviewer can use
+**Run next source check** to process one due job and save its result. This
+command does not generate proposals. The bundled source list covers
 79 schedule-source candidates, eight daily and the remainder weekly. It also
 includes one organizer map page and image on a daily cadence. Each interval
 starts after the previous result. The

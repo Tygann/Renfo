@@ -108,6 +108,10 @@ export async function inspectMonitorSource(source, baseline, fetcher = fetch) {
 
 export async function runScheduledSourceChecks(env) {
   if (env.RENFO_SOURCE_MONITOR_ENABLED !== "true") return;
+  await runSourceCheck(env);
+}
+
+export async function runSourceCheck(env) {
   const sourceConfig = env.RENFO_MONITOR_SOURCES;
   let configuration = sourceConfig === "bundled" ? bundledConfiguration : null;
   if (!configuration) {
@@ -121,9 +125,9 @@ export async function runScheduledSourceChecks(env) {
     if (sourceConfig === "bundled") bundledConfiguration = configuration;
   }
   const { groups, config } = configuration;
-  if (!config.length) return;
+  if (!config.length) return null;
   const job = await scheduleRpc(env, "claim_due_festival_monitor_job", { p_sources: config });
-  if (!job) return;
+  if (!job) return null;
   const key = sourceKey({ festivalId: job.festival_id, scope: job.scope });
   const group = groups.get(key) ?? [];
   const snapshots = job.snapshots;
@@ -135,9 +139,11 @@ export async function runScheduledSourceChecks(env) {
   }));
   const status = findings.some(result => result.retryable) && job.attempts < 3 ? "queued" :
     findings.length && findings.every(result => result.currentHash) ? "complete" : "blocked";
-  await scheduleRpc(env, "finish_festival_monitor_job", {
+  const saved = await scheduleRpc(env, "finish_festival_monitor_job", {
     p_run: job.run_id, p_festival: job.festival_id, p_scope: job.scope, p_lease: job.lease_token,
     p_status: status, p_result: { findings: findings.length ? findings.map(({ snapshot: _snapshot, ...finding }) => finding) : [{ outcome: "source_not_configured" }],
       sourceUrls: group.map(source => source.url), snapshots: findings.map(finding => finding.snapshot).filter(Boolean) },
   });
+  if (!saved) throw new Error("Monitor lease expired before recording the result.");
+  return { festivalId: job.festival_id, scope: job.scope, status };
 }

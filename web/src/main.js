@@ -17,7 +17,10 @@ import {
 } from "./features/startup-feedback.js";
 import { createModalController } from "./features/modal.js";
 import { fetchScheduleSubmissions } from "./features/schedule-api.js";
-import { fetchFestivalMonitorProgress } from "./features/submission-api.js";
+import {
+  fetchFestivalMonitorProgress,
+  runFestivalMonitorCheck,
+} from "./features/submission-api.js";
 import { createReviewQueueCache, filterReviewQueue } from "./features/review-queue.js";
 import { createSubmissionsMenu } from "./features/submissions-menu.js";
 import {
@@ -4020,6 +4023,32 @@ $detailOptionsEditBtn?.addEventListener("click", async () => {
     $detailEditPhone?.focus();
   });
 });
+const $reviewRunMonitor = document.getElementById("reviewRunMonitor");
+const $reviewMonitorResult = document.getElementById("reviewMonitorResult");
+$reviewRunMonitor?.addEventListener("click", async () => {
+  if ($reviewRunMonitor.disabled) return;
+  $reviewRunMonitor.disabled = true;
+  $reviewMonitorResult.hidden = false;
+  $reviewMonitorResult.textContent = "Checking the next due source…";
+  try {
+    const { check } = await runFestivalMonitorCheck(getCurrentAccessToken);
+    $reviewMonitorResult.textContent = check
+      ? check.status === "complete"
+        ? "Source check complete."
+        : check.status === "queued"
+          ? "Source unavailable. A retry is queued."
+          : "Source check blocked."
+      : "No source check is ready. A check may already be running or waiting to retry.";
+    await loadReviewQueue();
+  } catch (error) {
+    $reviewMonitorResult.textContent = String(
+      error?.message ?? "Unable to run the source check.",
+    );
+  } finally {
+    $reviewRunMonitor.disabled = false;
+  }
+});
+
 $reviewRefreshBtn?.addEventListener("click", async () => {
   if (reviewBusy) return;
   await loadReviewQueue();

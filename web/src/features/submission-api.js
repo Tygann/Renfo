@@ -70,6 +70,17 @@ export function fetchFestivalMonitorProgress(getAccessToken) {
   });
 }
 
+export function runFestivalMonitorCheck(getAccessToken) {
+  return requestAuthenticatedJson({
+    getAccessToken,
+    missingTokenMessage: "Sign in again to run a source check.",
+    url: "/api/admin/monitoring/run",
+    method: "POST",
+    body: {},
+    errorMessage: "Source check failed with status",
+  });
+}
+
 async function fetchUserFestivalEdits(getAccessToken, status = "") {
   return fetchAllSubmissions(getAccessToken, "edits", status);
 }
