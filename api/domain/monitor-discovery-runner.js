@@ -1,6 +1,7 @@
 import discovery from "../scripts/monitor-discovery.js";
 import { capeMayIdentity, capeMayUrl, discoveryDirectoryUrl, orlandoUrl, readBounded, readCapeMayAnnouncement,
-  readDiscoveryDirectory, readOrlandoAnnouncement, readRenfestLeads, readRenlistLeads, readSpaceCoastAnnouncement, renfestUrl, renlistUrl,
+  readDiscoveryDirectory, readOrlandoAnnouncement, readRenfestHighlights, readRenfestLeads, readRenlistLeads,
+  readSpaceCoastAnnouncement, renfestUrl, renlistUrl,
   readStructuredFestival, readTreasureCoastAnnouncement, sourceUrl, treasureCoastUrl } from "../lib/monitor-discovery-source.js";
 import { inspectMonitorSource } from "./monitor-source-runner.js";
 
@@ -59,10 +60,24 @@ async function readDirectoryLeads() {
     readBounded(renlistUrl).then(readRenlistLeads).then(entries => entries.filter(entry => /renaissance|medieval/i.test(entry.name))),
     readBounded(renfestUrl).then(readRenfestLeads).then(entries => entries.filter(entry => /renaissance|medieval/i.test(entry.name))),
   ]);
+  let renfestFallback = false;
+  if (results[2].status === "rejected" || !results[2].value.length) {
+    try {
+      const home = await readBounded(new URL("/", renfestUrl).href);
+      const entries = readRenfestHighlights(home).filter(entry => /renaissance|medieval/i.test(entry.name));
+      if (entries.length) {
+        results[2] = { status: "fulfilled", value: entries };
+        renfestFallback = true;
+      }
+    } catch {
+      // Keep the original directory status if the homepage is also unavailable.
+    }
+  }
   const available = results.filter(result => result.status === "fulfilled");
   const directories = results.map((result, index) => ({
     name: names[index],
-    status: result.status === "rejected" ? "unavailable" : result.value.length ? "checked" : "no_entries",
+    status: index === 2 && renfestFallback ? "checked_highlights" :
+      result.status === "rejected" ? "unavailable" : result.value.length ? "checked" : "no_entries",
   }));
   const entries = new Map();
   // Interleave sources so the first directory cannot fill the visible list.

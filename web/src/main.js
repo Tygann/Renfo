@@ -4065,6 +4065,7 @@ async function runReviewMonitor(discoveryMode = false) {
       const summary = document.createElement("div");
       const statuses = {
         checked: "checked",
+        checked_highlights: "homepage checked",
         no_entries: "no readable listings",
         unavailable: "unavailable",
       };

@@ -2,7 +2,7 @@ import { expect, test, vi } from "vitest";
 import { readSpaceCoastAnnouncement } from "../../scripts/discovery-pilot.mjs";
 import { runDiscoveryCheck, spaceCoastSource } from "../../domain/monitor-discovery-runner.js";
 import { normalizeSubmissionId } from "../../lib/festival-submissions.js";
-import { readCapeMayAnnouncement, readDiscoveryDirectory, readOrlandoAnnouncement, readRenfestLeads, readRenlistLeads,
+import { readCapeMayAnnouncement, readDiscoveryDirectory, readOrlandoAnnouncement, readRenfestHighlights, readRenfestLeads, readRenlistLeads,
   readStructuredFestival, readTreasureCoastAnnouncement } from "../../lib/monitor-discovery-source.js";
 
 const announcement = `<h1>Space Coast Renaissance Fair Vendor Application</h1>
@@ -144,4 +144,22 @@ test("RenFest directory cards produce leads with only same-site URLs", () => {
     url: "https://www.renfest.org/festivals/example-fair",
   }]);
   expect(readRenfestLeads(card.replace("/festivals/example-fair", "https://elsewhere.example/festivals/example-fair"))).toEqual([]);
+});
+
+test("manual discovery falls back to current RenFest homepage highlights", async () => {
+  const homepage = '<h3><a href="/festivals/example-fair">Example Renaissance Faire</a></h3>'
+    + '<p>Example, NJ <span>Coming soon</span></p>';
+  expect(readRenfestHighlights(homepage)).toHaveLength(1);
+  const fetcher = vi.spyOn(globalThis, "fetch").mockImplementation(async url => {
+    if (url === "https://www.renfest.org/festivals") return new Response(null, { status: 403 });
+    return new Response(url === "https://www.renfest.org/" ? homepage : "");
+  });
+  try {
+    const result = await runDiscoveryCheck(async () => Response.json([]), []);
+    expect(result.outcome).toBe("leads_need_verification");
+    expect(result.directories.at(-1)).toEqual({ name: "RenFest.org", status: "checked_highlights" });
+    expect(result.leads[0].url).toBe("https://www.renfest.org/festivals/example-fair");
+  } finally {
+    fetcher.mockRestore();
+  }
 });
