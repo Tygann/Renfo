@@ -184,6 +184,7 @@ test("schedule editing belongs to the edit form rather than the detail menu", as
 test("themed schedule matches the mobile detail card surfaces", async ({
   page,
 }, info) => {
+  await page.clock.setFixedTime(new Date(`${trf.season.start_date}T12:00:00Z`));
   await page.route("**/api/v1/festivals/1/seasons?*", (route) =>
     route.fulfill({ json: { items: [trf.season], nextOffset: null } }),
   );
