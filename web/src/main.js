@@ -4044,7 +4044,8 @@ async function runReviewMonitor(discoveryMode = false) {
       prior_proposal: "A proposal for this festival already exists.",
       catalog_match: "This festival may already be in the catalog.",
       source_needs_review: "The organizer announcement needs manual review.",
-      organizer_unavailable: "Renfo couldn’t reach the organizer’s page. Try again later.",
+      organizer_unavailable:
+        "Renfo couldn’t reach the organizer’s page. Try again later.",
       no_upcoming_event: "No upcoming dates were found in the announcement.",
     };
     $reviewMonitorResult.textContent = discovery
