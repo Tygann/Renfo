@@ -4,6 +4,7 @@ import trf from "./fixtures/trf-2026-schedule.json";
 test("TRF presents eight compact themes without admission cutoffs", async ({
   page,
 }, info) => {
+  await page.clock.setFixedTime(new Date(`${trf.season.start_date}T12:00:00Z`));
   await page.route("**/api/v1/festivals/1/seasons?*", (r) =>
     r.fulfill({ json: { items: [trf.season], nextOffset: null } }),
   );
