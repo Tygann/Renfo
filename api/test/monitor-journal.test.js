@@ -3,9 +3,10 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import journalModule from "../scripts/monitor-journal.js";
 import monitorModule from "../scripts/renfo-monitor.js";
-import { prepareAssetUpload } from "../scripts/monitor-assets.js";
+import { prepareAssetEdit, prepareAssetUpload } from "../scripts/monitor-assets.js";
 
 const directories = [];
 afterEach(() => { for (const directory of directories.splice(0)) fs.rmSync(directory, { recursive: true, force: true }); });
@@ -35,6 +36,27 @@ test("asset retries retain the exact upload and discard bytes once acknowledged"
   expect(journal.stage(run, entry.endpoint, body).key).toBe(entry.key);
   fs.writeFileSync(manifest, JSON.stringify({ assetType: "map", candidateFile, currentFile: candidateFile }));
   expect(() => prepareAssetUpload(manifest)).toThrow("identical");
+});
+
+test("asset staging requires reuse evidence and rejects a different image after staging the edit", async () => {
+  const { directory } = fixture();
+  const candidateFile = path.join(directory, "candidate.png");
+  const editFile = path.join(directory, "edit.json");
+  const uploadFile = path.join(directory, "upload.json");
+  const png = Buffer.from("89504e470d0a1a0a0001", "hex");
+  const sha256 = createHash("sha256").update(png).digest("hex");
+  const read = async () => [{ id: 1 }];
+  const edit = { festivalId: 1, sourceUrl: "https://faire.example/map", organizerClaim: "This is the current season map." };
+  fs.writeFileSync(editFile, JSON.stringify(edit));
+  await expect(prepareAssetEdit(editFile, read)).rejects.toThrow("reuse evidence");
+  fs.writeFileSync(editFile, JSON.stringify({ ...edit, assets: [{ assetType: "map", sha256,
+    permissionUrl: "https://faire.example/media", permissionClaim: "The organizer permits reuse of this map with attribution." }] }));
+  const { submissionNotes } = await prepareAssetEdit(editFile, read);
+  fs.writeFileSync(uploadFile, JSON.stringify({ assetType: "map", candidateFile }));
+  fs.writeFileSync(candidateFile, png);
+  expect(prepareAssetUpload(uploadFile, submissionNotes).assetType).toBe("map");
+  fs.appendFileSync(candidateFile, "extra");
+  expect(() => prepareAssetUpload(uploadFile, submissionNotes)).toThrow("does not match");
 });
 test("uncertain writes retain the exact key and payload across restarts", async () => {
   const { journal, directory, run } = fixture();

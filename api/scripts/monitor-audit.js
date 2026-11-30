@@ -36,12 +36,17 @@ function validateAudit(audit, selected, editableFields) {
       throw new Error(`Current and proposed values required for ${field}.`);
     validateSources(entry.sourceUrls);
     if (entry.status !== "unverified" && entry.sourceUrls.length === 0) throw new Error(`Evidence URL required for ${field}.`);
+    if (entry.status === "confirmed" && (entry.currentValue == null || entry.currentValue === "" ||
+        typeof entry.notes !== "string" || !entry.notes.trim()))
+      throw new Error(`Record what the source confirms for ${field}; use unverified when the saved value is blank.`);
     if (entry.status === "change" && (!String(entry.notes ?? "").trim() ||
         /^(direct )?organizer (page|site|source|evidence) supports (update|proposed value|change)\.?$/i.test(String(entry.notes).trim())))
       throw new Error(`Specific evidence claim required for changed ${field}.`);
     if (entry.status === "conflict" && !String(entry.notes ?? "").trim()) throw new Error(`Conflict notes required for ${field}.`);
     if (entry.status === "change" && entry.proposedValue === null && !String(entry.notes ?? "").trim())
       throw new Error(`Explain clearing ${field}.`);
+    if (entry.status === "change" && JSON.stringify(entry.currentValue) === JSON.stringify(entry.proposedValue))
+      throw new Error(`The proposed value for ${field} matches the saved value.`);
   }
   if (!audit.schedule || !SCHEDULE_STATUSES.has(audit.schedule.status)) throw new Error("Schedule audit is required.");
   validateSources(audit.schedule.sourceUrls);

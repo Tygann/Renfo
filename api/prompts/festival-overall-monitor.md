@@ -16,8 +16,9 @@ both monitoring checks. Recheck `progress` as needed and continue until
 `remainingUnique=0` using the same run ID across turns. Full mode includes
 festivals with future next-check times. If interrupted, inspect `status`,
 pending request keys, and `progress` before resuming. The audit template must
-be assessed field by field; `unverified` is a reported evidence gap, not a
-verified unchanged claim. Do not call `end` after only the first group.
+be assessed field by field. For every `confirmed` field, record what the direct
+source confirms in the notes. Use `unverified` for blank values or evidence
+gaps. Do not call `end` after only the first group.
 
 For an ordinary due batch, use `node api/scripts/renfo-monitor.js` for every Renfo API operation. Check
 `status`, resolve pending journal requests with their original keys, then call

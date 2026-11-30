@@ -140,7 +140,7 @@ async function main(directory, cloudCredential) {
     }
     const proposal = journal.entries().find(entry => entry.run === run && entry.endpoint === "/api/festival-edits" && entry.state === "completed" && entry.response?.id === argument);
     if (!proposal) throw new Error("Stage and send the asset edit before attaching its file.");
-    const entry = journal.stage(run, `/api/festival-edits/${proposal.response.id}/assets`, prepareAssetUpload(file));
+    const entry = journal.stage(run, `/api/festival-edits/${proposal.response.id}/assets`, prepareAssetUpload(file, proposal.body.submissionNotes));
     return { key: entry.key, endpoint: entry.endpoint, state: entry.state };
   }
   if (active.mode === "assets" && !["read", "send"].includes(command))

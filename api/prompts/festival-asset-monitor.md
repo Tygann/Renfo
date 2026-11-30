@@ -8,8 +8,12 @@ uncertain permission or provenance for a reviewer instead of submitting a file.
 
 Use `status` before starting `begin-assets`. Leave any existing run intact.
 For each confirmed replacement, save an asset edit manifest outside the
-repository with `festivalId`, `sourceUrl`, and `organizerClaim`. The claim
-explains what changed, why the replacement applies, and its provenance. Call
+repository with `festivalId`, `sourceUrl`, `organizerClaim`, and an `assets`
+array. For each image provide `assetType`, `sha256` for the exact candidate
+file, `permissionUrl`, and `permissionClaim` quoting or describing the actual
+authorization to reuse the artwork. The organizer claim explains what changed,
+why the replacement applies, and its provenance. Verify that the license or
+permission applies to the specific artwork and Renfo's use before staging. Call
 `stage-asset-edit RUN_ID FILE`, then `send RUN_ID REQUEST_KEY`.
 
 Use the returned edit ID to attach the verified PNG, JPEG, or WebP. Save an
