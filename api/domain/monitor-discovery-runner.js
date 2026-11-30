@@ -104,8 +104,9 @@ async function readDirectoryLeads() {
     for (const list of lists) {
       const entry = list[index];
       if (!entry) continue;
-      const key = `${entry.name}|${entry.city}|${entry.state}`.toLowerCase();
-      if (!entries.has(key)) entries.set(key, entry);
+      const name = discovery.verifiedEventName(entry) ?? entry.name;
+      const key = `${name}|${entry.city}|${entry.state}`.toLowerCase();
+      if (!entries.has(key)) entries.set(key, { ...entry, name });
     }
   }
   return { entries: [...entries.values()], directories };

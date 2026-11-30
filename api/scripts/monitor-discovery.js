@@ -14,11 +14,30 @@ function sourceIdentity(value) {
   }
 }
 
+function verifiedEventName(festival) {
+  const name = normalizeIdentity(festival.name);
+  const city = normalizeIdentity(festival.city);
+  const state = normalizeIdentity(festival.state);
+  if (city === "carnation" && state === "wa" &&
+      ["camlann may faire", "camlann medieval village a festival for may"].includes(name))
+    return "Camlann May Faire";
+  return null;
+}
+
 function sameCandidate(candidate, festival) {
   const nameMatches = normalizeIdentity(candidate.name) === normalizeIdentity(festival.name);
   const cityMatches = normalizeIdentity(candidate.city) === normalizeIdentity(festival.city);
   const stateMatches = normalizeIdentity(candidate.state) === normalizeIdentity(festival.state);
   const candidateWebsite = sourceIdentity(candidate.website);
+  const verifiedName = verifiedEventName(candidate);
+  if (verifiedName && verifiedName === verifiedEventName(festival)) return true;
+  // RenFest combines the existing Brevard name with Vero Beach dates and
+  // location. Filter that directory record against the known Brevard listing
+  // without treating Brevard and Treasure Coast as the same catalog event.
+  if (nameMatches && stateMatches && normalizeIdentity(candidate.name) === "brevard renaissance fair" &&
+      normalizeIdentity(candidate.city) === "vero beach" && normalizeIdentity(festival.city) === "melbourne" &&
+      /^renfest\.org\/festivals\/brevard-renaissance-(fair|festival)$/.test(sourceIdentity(candidate.url)) &&
+      sourceIdentity(festival.website) === "brevardrenaissancefair.com") return true;
   return (nameMatches && cityMatches && stateMatches) ||
     (nameMatches && candidateWebsite && candidateWebsite === sourceIdentity(festival.website));
 }
@@ -58,6 +77,9 @@ async function prepareDiscoveryProposal(body, readEndpoint) {
   try { source = new URL(body.sourceUrl); } catch { throw new Error("A direct organizer source URL is required."); }
   if (source.protocol !== "https:" || source.username || source.password || source.hash)
     throw new Error("A direct organizer HTTPS source URL is required.");
+  if (sourceIdentity(source.href) === "camlann.org/visit") {
+    proposedFestival.name = verifiedEventName(proposedFestival) ?? proposedFestival.name;
+  }
   if (typeof body.organizerClaim !== "string" || !body.organizerClaim.trim())
     throw new Error("Record what the organizer confirms about this festival.");
   const submissionNotes = `Organizer evidence: ${source.href}\n${body.organizerClaim.trim()}`;
@@ -71,4 +93,4 @@ async function prepareDiscoveryProposal(body, readEndpoint) {
   return { proposedFestival, submissionNotes, ...(scheduleProposal ? { scheduleProposal } : {}) };
 }
 
-module.exports = { CREATE_ENDPOINT, findDiscoveryMatch, prepareDiscoveryProposal };
+module.exports = { CREATE_ENDPOINT, findDiscoveryMatch, prepareDiscoveryProposal, verifiedEventName };
