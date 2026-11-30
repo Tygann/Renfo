@@ -10,6 +10,10 @@ export const capeMayUrl = "https://www.capemayrenfaire.com/faq";
 export const capeMayIdentity = { name: "Cape May Renaissance Faire", city: "Cape May Court House", state: "NJ" };
 export const canterburyUrl = "https://canterburyfaire.com/about/";
 export const canterburyIdentity = { name: "Canterbury Renaissance Faire", city: "Silverton", state: "OR" };
+export const centralCoastUrl = "https://ccrenfaire.com/frequently-asked-questions/";
+export const centralCoastIdentity = { name: "Central Coast Renaissance Festival", city: "San Luis Obispo", state: "CA" };
+export const bayAreaUrl = "https://bayarearenfest.com/faq/";
+export const bayAreaIdentity = { name: "Bay Area Renaissance Festival", city: "Dade City", state: "FL" };
 
 const MAX_BYTES = 512 * 1024;
 const months = "January February March April May June July August September October November December".split(" ");
@@ -35,7 +39,42 @@ function localTime(hour, minute, period) {
 
 function announcementText(html) {
   return html.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, " ")
-    .replace(/<[^>]*>/g, " ").replace(/&amp;/gi, "&").replace(/&nbsp;/gi, " ").replace(/[–—]/g, "-").replace(/\s+/g, " ");
+    .replace(/<[^>]*>/g, " ").replace(/&amp;/gi, "&").replace(/&nbsp;/gi, " ")
+    .replace(/[–—]|&#821[12];/g, "-").replace(/\s+/g, " ");
+}
+
+function organizerSchedule(identity, sourceUrl, address, zip, timezone, dates, excerpt, evidence = []) {
+  const year = dates[0].slice(0, 4);
+  return { proposedFestival: { ...identity, address, zip, website: new URL("/", sourceUrl).href },
+    sourceUrl, organizerClaim: excerpt,
+    scheduleProposal: { season: { label: year, year: Number(year), startDate: dates[0], endDate: dates.at(-1),
+      timezone, dateStatus: "confirmed", eventStatus: "scheduled", scheduleCompleteness: "complete" },
+    dates: dates.map(date => ({ startDate: date, endDate: date, openingTime: "10:00", closingTime: "18:00",
+      eventType: "general_admission", status: "scheduled", admissionType: "unknown" })),
+    evidence: [{ url: sourceUrl, sourceType: "organizer", excerpt }, ...evidence] } };
+}
+
+export function readCentralCoastAnnouncement(html) {
+  const claim = /The festival will take place on July 17 & 18, 2027, at Laguna Lake Park in San Luis Obispo, California\. Hours are 10 AM\s*-\s*6 PM\. Laguna Lake Park is located at 504 Madonna Road in San Luis Obispo\./i.exec(announcementText(html));
+  if (!claim) return null;
+  return organizerSchedule(centralCoastIdentity, centralCoastUrl, "504 Madonna Road", "93405", "America/Los_Angeles",
+    ["2027-07-17", "2027-07-18"], claim[0], [{
+      url: "https://www.slocity.org/Home/Components/FacilityDirectory/FacilityDirectory/6/2173",
+      sourceType: "other", excerpt: "The city's Laguna Lake Park listing gives ZIP 93405 for 504 Madonna Road.",
+    }]);
+}
+
+export function readBayAreaAnnouncement(faq, home) {
+  const schedule = /We are open Saturdays and Sundays, February 20th\s*-\s*April 4th, 2027\. Festival hours are rain or shine from 10am\s*-\s*6pm\./i.exec(announcementText(faq));
+  const venue = /MAIN ENTRANCE 12838 Auton Rd\., Dade City, FL 33525/i.exec(announcementText(home));
+  if (!schedule || !venue) return null;
+  const days = [];
+  for (let day = Date.UTC(2027, 1, 20); day <= Date.UTC(2027, 3, 4); day += 86400000) {
+    const date = new Date(day);
+    if ([0, 6].includes(date.getUTCDay())) days.push(date.toISOString().slice(0, 10));
+  }
+  return organizerSchedule(bayAreaIdentity, bayAreaUrl, "12838 Auton Rd.", "33525", "America/New_York",
+    days, schedule[0], [{ url: new URL("/", bayAreaUrl).href, sourceType: "organizer", excerpt: venue[0] }]);
 }
 
 export function readDiscoveryDirectory(html) {
