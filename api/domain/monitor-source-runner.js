@@ -1,5 +1,6 @@
 import { scheduleRpc } from "./festival-schedules.js";
 import bundledSources from "./monitor-sources.json" with { type: "json" };
+import { proposeMonitorSchedule } from "./monitor-schedule-proposals.js";
 
 const MAX_BYTES = 4 * 1024 * 1024;
 const MAX_SOURCES_PER_JOB = 3;
@@ -106,12 +107,12 @@ export async function inspectMonitorSource(source, baseline, fetcher = fetch) {
   };
 }
 
-export async function runScheduledSourceChecks(env) {
+export async function runScheduledSourceChecks(env, submit) {
   if (env.RENFO_SOURCE_MONITOR_ENABLED !== "true") return;
-  await runSourceCheck(env);
+  await runSourceCheck(env, submit);
 }
 
-export async function runSourceCheck(env) {
+export async function runSourceCheck(env, submit) {
   const sourceConfig = env.RENFO_MONITOR_SOURCES;
   let configuration = sourceConfig === "bundled" ? bundledConfiguration : null;
   if (!configuration) {
@@ -134,11 +135,21 @@ export async function runSourceCheck(env) {
   const findings = await Promise.all(group.map(async source => {
     const baseline = snapshots.find(item => item.url === source.url);
     const { snapshot, ...finding } = await inspectMonitorSource(source, baseline);
-    return { ...finding, sourceUrl: source.url, previousHash: baseline?.hash ?? null,
+    let proposal;
+    if (snapshot) {
+      try {
+        proposal = await proposeMonitorSchedule(env, source, submit);
+      } catch (error) {
+        console.warn("Renfo monitor proposal failed", { festivalId: source.festivalId, message: error.message });
+        finding.retryable = true;
+        proposal = { outcome: "schedule_proposal_unavailable" };
+      }
+    }
+    return { ...finding, ...(proposal ? { proposal } : {}), sourceUrl: source.url, previousHash: baseline?.hash ?? null,
       currentHash: snapshot?.hash ?? null, snapshot: snapshot ?? baseline ?? null };
   }));
   const status = findings.some(result => result.retryable) && job.attempts < 3 ? "queued" :
-    findings.length && findings.every(result => result.currentHash) ? "complete" : "blocked";
+    findings.length && findings.every(result => result.currentHash && !result.retryable) ? "complete" : "blocked";
   const saved = await scheduleRpc(env, "finish_festival_monitor_job", {
     p_run: job.run_id, p_festival: job.festival_id, p_scope: job.scope, p_lease: job.lease_token,
     p_status: status, p_result: { findings: findings.length ? findings.map(({ snapshot: _snapshot, ...finding }) => finding) : [{ outcome: "source_not_configured" }],

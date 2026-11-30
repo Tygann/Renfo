@@ -9,17 +9,21 @@ import { handleMonitorJournal } from "./monitor-journal.js";
 import { handleMonitorProgress, handleMonitorRun } from "./monitor-progress.js";
 import { routeWithMonitorBot } from "./monitor-bot.js";
 
+export function createMonitorCaller(origin, env, corsHeaders, route) {
+  return (endpoint, write) => {
+    const targetUrl = new URL(endpoint, origin);
+    const target = new Request(targetUrl, write ? { method: "POST", body: JSON.stringify(write.proposal),
+      headers: { "Content-Type": "application/json", "Idempotency-Key": write.key } } : {});
+    return endpoint === "/api/festivals" ? route(target, targetUrl) : routeWithMonitorBot(target, targetUrl, env, corsHeaders, route);
+  };
+}
+
 export function routeApiRequest({ request, url, env, ctx, corsHeaders, handlers }) {
   if (url.pathname === "/api/v1/monitoring/journal") return handleMonitorJournal(request, env, corsHeaders);
   if (url.pathname === "/api/admin/monitoring/progress") return handleMonitorProgress(request, env, corsHeaders);
   if (url.pathname === "/api/admin/monitoring/run") {
     const route = (target, targetUrl) => routeApiRequest({ request: target, url: targetUrl, env, ctx, corsHeaders, handlers });
-    return handleMonitorRun(request, env, corsHeaders, (endpoint, write) => {
-      const targetUrl = new URL(endpoint, url.origin);
-      const target = new Request(targetUrl, write ? { method: "POST", body: JSON.stringify(write.proposal),
-        headers: { "Content-Type": "application/json", "Idempotency-Key": write.key } } : {});
-      return endpoint === "/api/festivals" ? route(target, targetUrl) : routeWithMonitorBot(target, targetUrl, env, corsHeaders, route);
-    });
+    return handleMonitorRun(request, env, corsHeaders, createMonitorCaller(url.origin, env, corsHeaders, route));
   }
   if (url.pathname === "/api/profile/avatar") return handleAvatarRequest(request, env, corsHeaders);
   const avatarMatch = url.pathname.match(/^\/api\/avatars\/([0-9a-f-]{36})$/i);

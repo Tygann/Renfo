@@ -7,7 +7,7 @@ import { submissionService } from "./domain/submissions.js";
 import { runScheduledSourceChecks } from "./domain/monitor-source-runner.js";
 import { createAdminRouteHandlers } from "./routes/admin.js";
 import { createBadgeRouteHandlers } from "./routes/badges.js";
-import { routeApiRequest } from "./routes/router.js";
+import { createMonitorCaller, routeApiRequest } from "./routes/router.js";
 import { createSubmissionRouteHandlers } from "./routes/submissions.js";
 import { forwardMonitorRequest } from "./routes/monitor-bot.js";
 
@@ -29,9 +29,15 @@ const adminRouteHandlers = createAdminRouteHandlers({
   submissionService,
 });
 
+function createRoute(env, ctx, corsHeaders) {
+  return (request, url) => routeApiRequest({ request, url, env, ctx, corsHeaders,
+    handlers: { ...badgeRouteHandlers, ...submissionRouteHandlers, ...adminRouteHandlers } });
+}
+
 export default {
   async scheduled(_controller, env, ctx) {
-    ctx.waitUntil(runScheduledSourceChecks(env));
+    const headers = new Headers();
+    ctx.waitUntil(runScheduledSourceChecks(env, createMonitorCaller("https://renfo.app", env, headers, createRoute(env, ctx, headers))));
   },
   async fetch(request, env, ctx) {
     const corsHeaders = buildCorsHeaders(request, env);
@@ -40,18 +46,7 @@ export default {
     }
 
     const url = new URL(request.url);
-    const route = (target, targetUrl) => routeApiRequest({
-      request: target,
-      url: targetUrl,
-      env,
-      ctx,
-      corsHeaders,
-      handlers: {
-        ...badgeRouteHandlers,
-        ...submissionRouteHandlers,
-        ...adminRouteHandlers,
-      },
-    });
+    const route = createRoute(env, ctx, corsHeaders);
     if (url.pathname.startsWith("/api/monitor-bot/"))
       return forwardMonitorRequest(request, env, corsHeaders, route);
     return route(request, url);
