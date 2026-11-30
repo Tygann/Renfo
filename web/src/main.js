@@ -4027,6 +4027,7 @@ $detailOptionsEditBtn?.addEventListener("click", async () => {
 });
 const $reviewRunMonitor = document.getElementById("reviewRunMonitor");
 const $reviewRunDiscovery = document.getElementById("reviewRunDiscovery");
+const $reviewMonitorPanel = document.getElementById("reviewMonitorPanel");
 const $reviewMonitorResult = document.getElementById("reviewMonitorResult");
 const $reviewMonitorDetails = document.getElementById("reviewMonitorDetails");
 const $reviewMonitorDiagnostics = document.getElementById("reviewMonitorDiagnostics");
@@ -4052,8 +4053,11 @@ $reviewMonitorProposal?.addEventListener("click", async () => {
 });
 async function runReviewMonitor(discoveryMode = false) {
   if ($reviewRunMonitor.disabled || $reviewRunDiscovery.disabled) return;
+  reviewMenu.close(true);
   $reviewRunMonitor.disabled = true;
   $reviewRunDiscovery.disabled = true;
+  $reviewMonitorPanel.hidden = false;
+  $reviewMonitorPanel.open = true;
   $reviewMonitorProposal.hidden = true;
   $reviewMonitorLeads.hidden = true;
   $reviewMonitorLeads.open = false;

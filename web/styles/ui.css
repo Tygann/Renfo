@@ -2733,11 +2733,6 @@ body.list-collapsed #detailPanel {
   display: grid;
   gap: 4px;
 }
-.reviewMonitorActions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
 .reviewMonitor p {
   margin: 3px 0;
   font-size: 14px;

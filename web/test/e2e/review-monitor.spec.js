@@ -71,8 +71,16 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
   await page.goto("/");
   await page.getByRole("button", { name: "Open settings", exact: true }).click();
   await page.locator("#settingsReviewOpenBtn").click();
-  const find = page.getByRole("button", { name: "Find new festivals" });
+  const menu = page.getByRole("button", { name: "Review options" });
+  const find = page.getByRole("button", { name: "Find New Festivals" });
+  await expect(page.locator("#reviewMonitorPanel")).toBeHidden();
+  await expect(find).toBeHidden();
+  await menu.click();
+  await expect(
+    page.getByRole("button", { name: "Check for Festival Updates" }),
+  ).toBeVisible();
   await find.click();
+  await expect(find).toBeHidden();
   await expect(page.locator("#reviewMonitorResult")).toHaveText(
     "1 lead needs verification · 1 directory checked",
   );
@@ -82,6 +90,7 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
   await expect(link).toBeVisible();
   await expect(page.locator("#reviewList")).not.toContainText("Unverified Faire");
 
+  await menu.click();
   await find.click();
   await expect(page.locator("#reviewMonitorResult")).toHaveText(
     "1 proposal ready for review",
