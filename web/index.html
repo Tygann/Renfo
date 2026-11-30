@@ -2251,15 +2251,40 @@
                 aria-atomic="true"
                 hidden
               ></p>
+              <details class="reviewMonitor" open>
+                <summary>
+                  Festival Monitor <span id="reviewMonitorWarning" hidden></span>
+                </summary>
+                <div class="reviewMonitorBody">
+                  <div class="reviewMonitorActions">
+                    <button id="reviewRunMonitor" type="button" class="reviewModeBtn">
+                      Check next source
+                    </button>
+                    <button id="reviewRunDiscovery" type="button" class="reviewModeBtn">
+                      Find new festivals
+                    </button>
+                  </div>
+                  <p id="reviewMonitorResult" role="status" hidden></p>
+                  <button
+                    id="reviewMonitorProposal"
+                    type="button"
+                    class="reviewMonitorLink"
+                    hidden
+                  >
+                    View proposal
+                  </button>
+                  <details id="reviewMonitorLeads" hidden>
+                    <summary>View leads</summary>
+                    <ul id="reviewMonitorLeadList"></ul>
+                  </details>
+                  <details id="reviewMonitorDetails" hidden>
+                    <summary>Run details</summary>
+                    <p id="reviewMonitorDiagnostics" hidden></p>
+                    <p id="reviewMonitorProgress" hidden></p>
+                  </details>
+                </div>
+              </details>
               <div id="reviewEmptyState" hidden>No submissions are awaiting review.</div>
-              <button id="reviewRunMonitor" type="button" class="reviewApproveBtn">
-                Run next source check
-              </button>
-              <button id="reviewRunDiscovery" type="button" class="reviewApproveBtn">
-                Run discovery pilot
-              </button>
-              <p id="reviewMonitorResult" role="status" hidden></p>
-              <p id="reviewMonitorProgress" role="status" hidden></p>
               <div id="reviewList"></div>
             </div>
             <div id="reviewApprovalBar" class="reviewApprovalBar" hidden>

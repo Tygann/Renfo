@@ -2948,7 +2948,6 @@ async function loadReviewQueue() {
   if (!$reviewList || !$reviewEmptyState || reviewRefreshing) return false;
   const userId = authSession?.user?.id;
   if ($reviewMonitorProgress) {
-    $reviewMonitorProgress.hidden = true;
     fetchFestivalMonitorProgress(getCurrentAccessToken)
       .then(({ run }) => {
         if (userId !== authSession?.user?.id || !run) return;
@@ -2962,8 +2961,11 @@ async function loadReviewQueue() {
         const changes = run.changedSources
           ? ` · ${run.changedSources} changed sources`
           : "";
-        $reviewMonitorProgress.textContent = `Festival monitor · ${status} · ${run.complete} of ${run.total} checks complete · ${run.blocked} blocked${changes}`;
+        $reviewMonitorProgress.textContent = `${status} · ${run.complete} of ${run.total} checks complete · ${run.blocked} blocked${changes}`;
         $reviewMonitorProgress.hidden = false;
+        $reviewMonitorDetails.hidden = false;
+        $reviewMonitorWarning.textContent = run.blocked ? `· ${run.blocked} blocked` : "";
+        $reviewMonitorWarning.hidden = !run.blocked;
       })
       .catch(() => {});
   }
@@ -4026,10 +4028,39 @@ $detailOptionsEditBtn?.addEventListener("click", async () => {
 const $reviewRunMonitor = document.getElementById("reviewRunMonitor");
 const $reviewRunDiscovery = document.getElementById("reviewRunDiscovery");
 const $reviewMonitorResult = document.getElementById("reviewMonitorResult");
+const $reviewMonitorDetails = document.getElementById("reviewMonitorDetails");
+const $reviewMonitorDiagnostics = document.getElementById("reviewMonitorDiagnostics");
+const $reviewMonitorLeads = document.getElementById("reviewMonitorLeads");
+const $reviewMonitorLeadList = document.getElementById("reviewMonitorLeadList");
+const $reviewMonitorProposal = document.getElementById("reviewMonitorProposal");
+const $reviewMonitorWarning = document.getElementById("reviewMonitorWarning");
+$reviewMonitorProposal?.addEventListener("click", async () => {
+  const id = $reviewMonitorProposal.dataset.proposalId;
+  if (!id) return;
+  await setReviewFilter("pending");
+  const card = [...$reviewList.querySelectorAll("[data-submission-id]")].find(
+    (entry) => entry.dataset.submissionId === id && !entry.hidden,
+  );
+  if (!card) {
+    $reviewMonitorResult.textContent =
+      "Proposal is unavailable in the current review filter.";
+    return;
+  }
+  card.tabIndex = -1;
+  card.focus({ preventScroll: true });
+  card.scrollIntoView({ block: "nearest" });
+});
 async function runReviewMonitor(discoveryMode = false) {
   if ($reviewRunMonitor.disabled || $reviewRunDiscovery.disabled) return;
   $reviewRunMonitor.disabled = true;
   $reviewRunDiscovery.disabled = true;
+  $reviewMonitorProposal.hidden = true;
+  $reviewMonitorLeads.hidden = true;
+  $reviewMonitorLeads.open = false;
+  $reviewMonitorLeadList.replaceChildren();
+  $reviewMonitorDiagnostics.hidden = true;
+  $reviewMonitorDetails.open = false;
+  $reviewMonitorDetails.hidden = $reviewMonitorProgress.hidden;
   $reviewMonitorResult.hidden = false;
   $reviewMonitorResult.textContent = discoveryMode
     ? "Checking the discovery source…"
@@ -4040,7 +4071,7 @@ async function runReviewMonitor(discoveryMode = false) {
       discoveryMode,
     );
     const discoveryMessages = {
-      submitted_for_review: "A new festival proposal is ready for review.",
+      submitted_for_review: "1 proposal ready for review",
       prior_proposal: "A proposal for this festival already exists.",
       catalog_match: "This festival may already be in the catalog.",
       source_needs_review: "The organizer announcement needs manual review.",
@@ -4049,18 +4080,36 @@ async function runReviewMonitor(discoveryMode = false) {
       no_upcoming_event: "No upcoming dates were found in the announcement.",
       leads_need_verification: "Possible new festivals need organizer verification.",
     };
-    $reviewMonitorResult.textContent = discovery
+    const leadCount = discovery?.leads?.length ?? 0;
+    const directories = discovery?.directories ?? [];
+    const checked = directories.filter(({ status }) => status === "checked").length;
+    const limited = directories.length - checked;
+    const assetProposals = (check?.assets ?? []).filter(({ proposalId }) => proposalId);
+    const proposalId = discovery?.proposalId ?? assetProposals[0]?.proposalId;
+    const summary = discovery
       ? (discoveryMessages[discovery.outcome] ?? "No new festival proposal was found.")
-      : check
-        ? check.status === "complete"
-          ? "Source check complete."
-          : check.status === "queued"
-            ? "Source unavailable. A retry is queued."
-            : "Source check blocked."
-        : "No source check is ready. A check may already be running or waiting to retry.";
-    if (discovery?.directoryUnavailable) {
-      $reviewMonitorResult.append(" The discovery directory was unavailable.");
-    }
+      : assetProposals.length
+        ? `${assetProposals.length} ${assetProposals.length === 1 ? "proposal" : "proposals"} ready for review`
+        : check
+          ? check.status === "complete"
+            ? "Source check complete."
+            : check.status === "queued"
+              ? "Source unavailable. A retry is queued."
+              : "Source check blocked."
+          : "No source check is ready. A check may already be running or waiting to retry.";
+    $reviewMonitorResult.textContent = [
+      leadCount
+        ? `${leadCount} ${leadCount === 1 ? "lead needs" : "leads need"} verification`
+        : summary,
+      checked ? `${checked} ${checked === 1 ? "directory" : "directories"} checked` : "",
+      limited
+        ? `${limited} ${limited === 1 ? "directory" : "directories"} with limited access`
+        : "",
+      discovery?.directoryUnavailable ? "Directory unavailable" : "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    const diagnostics = [];
     if (check?.assets?.length) {
       const assetMessages = {
         asset_matches_catalog: "matches the published file",
@@ -4071,17 +4120,14 @@ async function runReviewMonitor(discoveryMode = false) {
         current_asset_unavailable: "published file could not be compared",
         asset_proposal_recorded: "replacement proposal ready for review",
       };
-      const summary = document.createElement("div");
-      summary.textContent = check.assets
-        .map(
+      diagnostics.push(
+        ...check.assets.map(
           ({ assetType, outcome }) =>
             `${assetType} · ${assetMessages[outcome] ?? "needs review"}`,
-        )
-        .join(" • ");
-      $reviewMonitorResult.append(summary);
+        ),
+      );
     }
     if (discovery?.directories?.length) {
-      const summary = document.createElement("div");
       const statuses = {
         checked: "checked",
         checked_highlights: "homepage checked",
@@ -4089,26 +4135,46 @@ async function runReviewMonitor(discoveryMode = false) {
         no_entries: "no readable listings",
         unavailable: "unavailable",
       };
-      summary.textContent = discovery.directories
-        .map(({ name, status }) => `${name} · ${statuses[status] ?? status}`)
-        .join(" • ");
-      $reviewMonitorResult.append(summary);
+      diagnostics.push(
+        ...directories.map(
+          ({ name, status }) => `${name} · ${statuses[status] ?? status}`,
+        ),
+      );
     }
-    if (discovery?.leads?.length) {
-      const list = document.createElement("ul");
+    if (diagnostics.length) {
+      $reviewMonitorDiagnostics.textContent = diagnostics.join(" • ");
+      $reviewMonitorDiagnostics.hidden = false;
+      $reviewMonitorDetails.hidden = false;
+    }
+    if (leadCount) {
+      $reviewMonitorLeads.querySelector("summary").textContent =
+        `View ${leadCount} ${leadCount === 1 ? "lead" : "leads"}`;
       for (const lead of discovery.leads) {
         const item = document.createElement("li");
         const link = document.createElement("a");
         link.href = lead.url;
         link.target = "_blank";
         link.rel = "noopener noreferrer";
-        link.textContent = `${lead.name} · ${lead.city}, ${lead.state}`;
+        const name = document.createElement("span");
+        const location = document.createElement("small");
+        name.textContent = lead.name;
+        location.textContent = `${lead.city}, ${lead.state}`;
+        link.append(name, location);
         item.append(link);
-        list.append(item);
+        $reviewMonitorLeadList.append(item);
       }
-      $reviewMonitorResult.append(list);
+      $reviewMonitorLeads.hidden = false;
     }
-    await loadReviewQueue();
+    if (!discoveryMode || proposalId) {
+      const page = $reviewList.closest(".settingsPageBody");
+      const scrollTop = page.scrollTop;
+      await loadReviewQueue();
+      page.scrollTop = scrollTop;
+    }
+    if (proposalId) {
+      $reviewMonitorProposal.dataset.proposalId = proposalId;
+      $reviewMonitorProposal.hidden = false;
+    }
   } catch (error) {
     $reviewMonitorResult.textContent = String(
       error?.message ?? "Unable to run the source check.",
