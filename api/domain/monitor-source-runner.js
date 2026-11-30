@@ -46,13 +46,13 @@ function groupSources(sources) {
   return groups;
 }
 
-async function fingerprint(response) {
+async function fingerprint(response, maxBytes = MAX_BYTES) {
   if (!response.body) return null;
   if (typeof crypto.DigestStream === "function") {
     let size = 0;
     const limit = new TransformStream({ transform(chunk, controller) {
       size += chunk.byteLength;
-      if (size > MAX_BYTES) controller.error(new RangeError("Source exceeds byte limit."));
+      if (size > maxBytes) controller.error(new RangeError("Source exceeds byte limit."));
       else controller.enqueue(chunk);
     } });
     const digest = new crypto.DigestStream("SHA-256");
@@ -60,7 +60,7 @@ async function fingerprint(response) {
       const [hash] = await Promise.all([digest.digest, response.body.pipeThrough(limit).pipeTo(digest)]);
       return size ? new Uint8Array(hash).toHex() : null;
     } catch (error) {
-      if (size > MAX_BYTES) return null;
+      if (size > maxBytes) return null;
       throw error;
     }
   }
@@ -68,7 +68,7 @@ async function fingerprint(response) {
   let size = 0;
   for await (const chunk of response.body) {
     size += chunk.byteLength;
-    if (size > MAX_BYTES) return null;
+    if (size > maxBytes) return null;
     chunks.push(chunk);
   }
   if (!size) return null;
@@ -81,7 +81,7 @@ async function fingerprint(response) {
   return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), byte => byte.toString(16).padStart(2, "0")).join("");
 }
 
-export async function inspectMonitorSource(source, baseline, fetcher = fetch) {
+export async function inspectMonitorSource(source, baseline, fetcher = fetch, maxBytes = MAX_BYTES) {
   const headers = new Headers();
   if (baseline?.url === source.url && baseline.etag) headers.set("If-None-Match", baseline.etag);
   if (baseline?.url === source.url && baseline.lastModified) headers.set("If-Modified-Since", baseline.lastModified);
@@ -99,7 +99,7 @@ export async function inspectMonitorSource(source, baseline, fetcher = fetch) {
   if (!allowed) return { outcome: "source_format_unsupported" };
   let hash;
   try {
-    hash = await fingerprint(response);
+    hash = await fingerprint(response, maxBytes);
   } catch {
     return { outcome: "source_read_error", retryable: true };
   }
@@ -127,7 +127,9 @@ export async function comparePublishedAsset(source, snapshot, callRenfo, fetcher
   if (!key) return { outcome: "asset_missing_needs_review", assetType: source.assetType };
   const currentUrl = new URL("https://assets.renfo.app/");
   currentUrl.pathname = key.split("/").map(encodeURIComponent).join("/");
-  const { snapshot: current } = await inspectMonitorSource({ scope: "assets", url: currentUrl.href }, null, fetcher);
+  const { snapshot: current } = await inspectMonitorSource(
+    { scope: "assets", url: currentUrl.href }, null, fetcher, 16 * 1024 * 1024,
+  );
   return {
     outcome: current?.hash === snapshot.hash ? "asset_matches_catalog" :
       current ? "asset_difference_needs_review" : "current_asset_unavailable",
