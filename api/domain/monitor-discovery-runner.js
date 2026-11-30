@@ -53,13 +53,17 @@ const directoryVerifiers = [{
 }];
 
 async function readDirectoryLeads() {
+  const names = ["Ren Faire Directory", "The Renlist", "RenFest.org"];
   const results = await Promise.allSettled([
     readBounded(discoveryDirectoryUrl).then(readDiscoveryDirectory),
     readBounded(renlistUrl).then(readRenlistLeads).then(entries => entries.filter(entry => /renaissance|medieval/i.test(entry.name))),
     readBounded(renfestUrl).then(readRenfestLeads).then(entries => entries.filter(entry => /renaissance|medieval/i.test(entry.name))),
   ]);
   const available = results.filter(result => result.status === "fulfilled");
-  if (!available.length) throw new Error("Discovery directories unavailable.");
+  const directories = results.map((result, index) => ({
+    name: names[index],
+    status: result.status === "rejected" ? "unavailable" : result.value.length ? "checked" : "no_entries",
+  }));
   const entries = new Map();
   // Interleave sources so the first directory cannot fill the visible list.
   const lists = available.map(result => result.value);
@@ -71,7 +75,7 @@ async function readDirectoryLeads() {
       if (!entries.has(key)) entries.set(key, entry);
     }
   }
-  return [...entries.values()];
+  return { entries: [...entries.values()], directories };
 }
 
 export async function runDiscoveryCheck(callRenfo, sources = [spaceCoastSource, santeeSource, treasureCoastSource, yuletideSource],
@@ -90,6 +94,7 @@ export async function runDiscoveryCheck(callRenfo, sources = [spaceCoastSource, 
   };
   let candidate;
   let outcome;
+  let directories;
   const today = new Date().toISOString().slice(0, 10);
   for (const entry of sources) {
     const match = await discovery.findDiscoveryMatch(entry.identity, read);
@@ -118,7 +123,9 @@ export async function runDiscoveryCheck(callRenfo, sources = [spaceCoastSource, 
     const leads = [];
     let entries;
     try {
-      entries = await readLeads();
+      const result = await readLeads();
+      entries = Array.isArray(result) ? result : result.entries;
+      directories = result.directories;
     } catch {
       return { outcome, directoryUnavailable: true };
     }
@@ -141,7 +148,10 @@ export async function runDiscoveryCheck(callRenfo, sources = [spaceCoastSource, 
       }
       if (leads.length < 10) leads.push(entry);
     }
-    if (!candidate) return leads.length ? { outcome: "leads_need_verification", leads } : { outcome };
+    if (!candidate) return {
+      ...(leads.length ? { outcome: "leads_need_verification", leads } : { outcome }),
+      ...(directories ? { directories } : {}),
+    };
   }
   let proposal;
   try {
@@ -163,5 +173,5 @@ export async function runDiscoveryCheck(callRenfo, sources = [spaceCoastSource, 
   const response = await callRenfo(discovery.CREATE_ENDPOINT, { proposal, key });
   if (!response.ok) throw new Error("Renfo could not confirm the discovery proposal.");
   const result = await response.json();
-  return { outcome: "submitted_for_review", proposalId: result.id };
+  return { outcome: "submitted_for_review", proposalId: result.id, ...(directories ? { directories } : {}) };
 }
