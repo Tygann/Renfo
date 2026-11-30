@@ -788,6 +788,15 @@ final class RenfoUITests: XCTestCase {
             screenshot.name = light ? "Renfo Settings - Light" : "Renfo Settings - Dark"
             screenshot.lifetime = .keepAlways
             add(screenshot)
+            if light {
+                let about = app.staticTexts["About"]
+                scrollTo(about)
+                about.tap()
+                let versionLine = app.staticTexts.matching(
+                    NSPredicate(format: "label MATCHES %@", #"Version [0-9]+(\.[0-9]+)* \([0-9]+(\.[0-9]+)*\)"#)
+                ).firstMatch
+                XCTAssertTrue(versionLine.waitForExistence(timeout: 5))
+            }
             app.terminate()
         }
     }

@@ -55,7 +55,7 @@ struct SettingsView: View {
                     NavigationLink {
                         FestivalArtworkGalleryView()
                     } label: {
-                        settingsLabel("Badge Gallery", systemImage: "photo.on.rectangle", tint: .gray)
+                        settingsLabel("Badge Gallery", systemImage: "rosette", tint: .gray)
                     }
                     .accessibilityIdentifier("settings.badge-gallery")
                 }
