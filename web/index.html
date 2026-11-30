@@ -2066,6 +2066,20 @@
                     ><i data-lucide="refresh-cw"></i></span
                   ><span class="optionsText"><p class="optionsTitle">Refresh</p></span>
                 </button>
+                <button id="reviewRunMonitor" type="button" class="optionsRow">
+                  <span class="optionsIcon" aria-hidden="true"
+                    ><i data-lucide="calendar-search"></i></span
+                  ><span class="optionsText"
+                    ><p class="optionsTitle">Check for Festival Updates</p></span
+                  >
+                </button>
+                <button id="reviewRunDiscovery" type="button" class="optionsRow">
+                  <span class="optionsIcon" aria-hidden="true"
+                    ><i data-lucide="compass"></i></span
+                  ><span class="optionsText"
+                    ><p class="optionsTitle">Find New Festivals</p></span
+                  >
+                </button>
                 <button id="reviewSearchToggle" type="button" class="optionsRow">
                   <span class="optionsIcon" aria-hidden="true"
                     ><i data-lucide="search"></i></span
@@ -2251,19 +2265,11 @@
                 aria-atomic="true"
                 hidden
               ></p>
-              <details class="reviewMonitor" open>
+              <details id="reviewMonitorPanel" class="reviewMonitor" hidden>
                 <summary>
                   Festival Monitor <span id="reviewMonitorWarning" hidden></span>
                 </summary>
                 <div class="reviewMonitorBody">
-                  <div class="reviewMonitorActions">
-                    <button id="reviewRunMonitor" type="button" class="reviewModeBtn">
-                      Check next source
-                    </button>
-                    <button id="reviewRunDiscovery" type="button" class="reviewModeBtn">
-                      Find new festivals
-                    </button>
-                  </div>
                   <p id="reviewMonitorResult" role="status" hidden></p>
                   <button
                     id="reviewMonitorProposal"
