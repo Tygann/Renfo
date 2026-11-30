@@ -2,7 +2,7 @@ import { expect, test, vi } from "vitest";
 import { readSpaceCoastAnnouncement } from "../../scripts/discovery-pilot.mjs";
 import { runDiscoveryCheck, spaceCoastSource } from "../../domain/monitor-discovery-runner.js";
 import { normalizeSubmissionId } from "../../lib/festival-submissions.js";
-import { readCapeMayAnnouncement, readDiscoveryDirectory, readOrlandoAnnouncement, readRenfestHighlights, readRenfestLeads, readRenlistLeads,
+import { readBayAreaAnnouncement, readCapeMayAnnouncement, readCentralCoastAnnouncement, readDiscoveryDirectory, readOrlandoAnnouncement, readRenfestHighlights, readRenfestLeads, readRenlistLeads,
   readStructuredFestival, readTreasureCoastAnnouncement } from "../../lib/monitor-discovery-source.js";
 
 const announcement = `<h1>Space Coast Renaissance Fair Vendor Application</h1>
@@ -180,4 +180,17 @@ test("saved RenFest leads stay visible without authorizing proposals when the si
   } finally {
     fetcher.mockRestore();
   }
+});
+
+test("new organizer verifiers require the published venue and opening schedule", () => {
+  const central = "The festival will take place on July 17 &amp; 18, 2027, at Laguna Lake Park in San Luis Obispo, California. "
+    + "Hours are 10 AM &#8211; 6 PM. Laguna Lake Park is located at 504 Madonna Road in San Luis Obispo.";
+  expect(readCentralCoastAnnouncement(central)?.scheduleProposal.dates).toHaveLength(2);
+  expect(readCentralCoastAnnouncement(central.replace("504 Madonna Road", "another address"))).toBeNull();
+  const faq = "We are open Saturdays and Sundays, February 20th – April 4th, 2027. Festival hours are rain or shine from 10am – 6pm.";
+  const home = "MAIN ENTRANCE 12838 Auton Rd., Dade City, FL 33525";
+  const result = readBayAreaAnnouncement(faq, home);
+  expect(result?.scheduleProposal.dates).toHaveLength(14);
+  expect(result?.scheduleProposal.dates.at(-1)?.startDate).toBe("2027-04-04");
+  expect(readBayAreaAnnouncement(faq, home.replace("MAIN ENTRANCE", "MAIL TO"))).toBeNull();
 });

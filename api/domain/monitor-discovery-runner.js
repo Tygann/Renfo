@@ -1,5 +1,6 @@
 import discovery from "../scripts/monitor-discovery.js";
-import { canterburyIdentity, canterburyUrl, capeMayIdentity, capeMayUrl, discoveryDirectoryUrl, orlandoUrl, readBounded, readCanterburyAnnouncement, readCapeMayAnnouncement,
+import { bayAreaIdentity, bayAreaUrl, canterburyIdentity, canterburyUrl, capeMayIdentity, capeMayUrl, centralCoastIdentity, centralCoastUrl,
+  discoveryDirectoryUrl, orlandoUrl, readBayAreaAnnouncement, readBounded, readCanterburyAnnouncement, readCapeMayAnnouncement, readCentralCoastAnnouncement,
   readDiscoveryDirectory, readOrlandoAnnouncement, readRenfestHighlights, readRenfestLeads, readRenlistLeads,
   readSpaceCoastAnnouncement, renfestUrl, renlistUrl,
   readStructuredFestival, readTreasureCoastAnnouncement, sourceUrl, treasureCoastUrl } from "../lib/monitor-discovery-source.js";
@@ -53,6 +54,14 @@ const directoryVerifiers = [{
   ...capeMayIdentity, read: () => readBounded(capeMayUrl).then(readCapeMayAnnouncement),
 }, {
   ...canterburyIdentity, read: () => readBounded(canterburyUrl).then(readCanterburyAnnouncement),
+}, {
+  ...centralCoastIdentity, read: () => readBounded(centralCoastUrl).then(readCentralCoastAnnouncement),
+}, {
+  ...bayAreaIdentity,
+  async read() {
+    const [faq, home] = await Promise.all([readBounded(bayAreaUrl), readBounded(new URL("/", bayAreaUrl).href)]);
+    return readBayAreaAnnouncement(faq, home);
+  },
 }];
 
 // Public directory leads reviewed on 2026-11-30. Store only identity and
