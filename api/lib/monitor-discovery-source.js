@@ -8,6 +8,8 @@ export const renlistUrl = "https://www.therenlist.com/all-fairs";
 export const renfestUrl = "https://www.renfest.org/festivals";
 export const capeMayUrl = "https://www.capemayrenfaire.com/faq";
 export const capeMayIdentity = { name: "Cape May Renaissance Faire", city: "Cape May Court House", state: "NJ" };
+export const canterburyUrl = "https://canterburyfaire.com/about/";
+export const canterburyIdentity = { name: "Canterbury Renaissance Faire", city: "Silverton", state: "OR" };
 
 const MAX_BYTES = 512 * 1024;
 const months = "January February March April May June July August September October November December".split(" ");
@@ -110,6 +112,26 @@ export function readCapeMayAnnouncement(html) {
       dates: dates.map(date => ({ startDate: date, endDate: date, openingTime: "11:00", closingTime: "18:00",
         eventType: "general_admission", status: "scheduled", admissionType: "unknown" })),
       evidence: [{ url: capeMayUrl, sourceType: "organizer", excerpt: `${opening[0]} ${venue[0]}` }],
+    },
+  };
+}
+
+export function readCanterburyAnnouncement(html) {
+  const text = announcementText(html);
+  const schedule = /July 17, 18 & 24, 25 (2027)\s+10am-6pm daily/i.exec(text);
+  const venue = /6569 Valley View Rd,\s*Silverton, OR,\s*97381/i.exec(text);
+  if (!schedule || !venue || !/17th Annual Canterbury Renaissance/i.test(text)) return null;
+  const dates = ["17", "18", "24", "25"].map(day => `2027-07-${day}`);
+  const organizerClaim = "The organizer gives four July 2027 openings from 10 a.m. to 6 p.m. and identifies the faire grounds at 6569 Valley View Rd in Silverton.";
+  return {
+    proposedFestival: { ...canterburyIdentity, address: "6569 Valley View Rd", zip: "97381", website: "https://canterburyfaire.com/" },
+    sourceUrl: canterburyUrl, organizerClaim,
+    scheduleProposal: {
+      season: { label: "2027", year: 2027, startDate: dates[0], endDate: dates.at(-1), timezone: "America/Los_Angeles",
+        dateStatus: "confirmed", eventStatus: "scheduled", scheduleCompleteness: "complete" },
+      dates: dates.map(date => ({ startDate: date, endDate: date, openingTime: "10:00", closingTime: "18:00",
+        eventType: "general_admission", status: "scheduled", admissionType: "unknown" })),
+      evidence: [{ url: canterburyUrl, sourceType: "organizer", excerpt: `${schedule[0]}. ${venue[0]}.` }],
     },
   };
 }

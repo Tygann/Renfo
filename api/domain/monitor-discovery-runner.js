@@ -1,5 +1,5 @@
 import discovery from "../scripts/monitor-discovery.js";
-import { capeMayIdentity, capeMayUrl, discoveryDirectoryUrl, orlandoUrl, readBounded, readCapeMayAnnouncement,
+import { canterburyIdentity, canterburyUrl, capeMayIdentity, capeMayUrl, discoveryDirectoryUrl, orlandoUrl, readBounded, readCanterburyAnnouncement, readCapeMayAnnouncement,
   readDiscoveryDirectory, readOrlandoAnnouncement, readRenfestHighlights, readRenfestLeads, readRenlistLeads,
   readSpaceCoastAnnouncement, renfestUrl, renlistUrl,
   readStructuredFestival, readTreasureCoastAnnouncement, sourceUrl, treasureCoastUrl } from "../lib/monitor-discovery-source.js";
@@ -51,6 +51,8 @@ const directoryVerifiers = [{
   read: () => readBounded(orlandoUrl).then(readOrlandoAnnouncement),
 }, {
   ...capeMayIdentity, read: () => readBounded(capeMayUrl).then(readCapeMayAnnouncement),
+}, {
+  ...canterburyIdentity, read: () => readBounded(canterburyUrl).then(readCanterburyAnnouncement),
 }];
 
 // Public directory leads reviewed on 2026-11-30. Store only identity and
@@ -71,15 +73,16 @@ async function readDirectoryLeads() {
   ]);
   let renfestFallback;
   if (results[2].status === "rejected" || !results[2].value.length) {
-    try {
-      const home = await readBounded(new URL("/", renfestUrl).href);
-      const entries = readRenfestHighlights(home).filter(entry => /renaissance|medieval/i.test(entry.name));
-      if (entries.length) {
-        results[2] = { status: "fulfilled", value: entries };
-        renfestFallback = "checked_highlights";
-      }
-    } catch {
-      // Keep the original directory status if the homepage is also unavailable.
+    const [index, highlights] = await Promise.allSettled([
+      readBounded(`${renfestUrl}/index.html`).then(readRenfestLeads),
+      readBounded(new URL("/", renfestUrl).href).then(readRenfestHighlights),
+    ]);
+    for (const result of [index, highlights]) {
+      const entries = result.status === "fulfilled" ? result.value.filter(entry => /renaissance|medieval/i.test(entry.name)) : [];
+      if (!entries.length) continue;
+      results[2] = { status: "fulfilled", value: entries };
+      renfestFallback = result === index ? "checked" : "checked_highlights";
+      break;
     }
     if (!renfestFallback) {
       results[2] = { status: "fulfilled", value: renfestLeadSnapshot };
