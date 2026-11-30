@@ -1,6 +1,7 @@
 import { expect, test, vi } from "vitest";
 import { readSpaceCoastAnnouncement } from "../../scripts/discovery-pilot.mjs";
 import { runDiscoveryCheck, spaceCoastSource } from "../../domain/monitor-discovery-runner.js";
+import { normalizeSubmissionId } from "../../lib/festival-submissions.js";
 
 const announcement = `<h1>Space Coast Renaissance Fair Vendor Application</h1>
 <p>Event Location: Space Coast Daily Park, 5775 Stadium Parkway, Viera, FL 32940</p>
@@ -32,6 +33,9 @@ test("manual discovery reuses an existing proposal and submits a new candidate o
       .mockResolvedValueOnce(Response.json({ id: "proposal" }, { status: 201 }));
     expect(await runDiscoveryCheck(callRenfo, [spaceCoastSource])).toEqual({ outcome: "submitted_for_review", proposalId: "proposal" });
     expect(callRenfo.mock.calls[2][1].proposal.scheduleProposal.dates).toHaveLength(4);
+    const { key } = callRenfo.mock.calls[2][1];
+    expect(normalizeSubmissionId(key)).toBe(key);
+    expect(key[14]).toBe("5");
   } finally {
     fetcher.mockRestore();
   }

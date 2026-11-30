@@ -3,6 +3,7 @@ import { readBounded, readSpaceCoastAnnouncement, sourceUrl } from "../lib/monit
 import { inspectMonitorSource } from "./monitor-source-runner.js";
 
 const santeeEvidence = "https://storage.googleapis.com/wzukusers/user-19925554/documents/cf2a33f67993414eaed9ce8f97f30fed/Santee%202027%20Entertainer%20Application-Print.pdf";
+const urlNamespace = new Uint8Array([0x6b, 0xa7, 0xb8, 0x11, 0x9d, 0xad, 0x11, 0xd1, 0x80, 0xb4, 0x00, 0xc0, 0x4f, 0xd4, 0x30, 0xc8]);
 export const spaceCoastSource = {
   url: sourceUrl,
   identity: { name: "Space Coast Renaissance Fair", city: "Viera", state: "FL", website: new URL("/", sourceUrl).href },
@@ -68,8 +69,12 @@ export async function runDiscoveryCheck(callRenfo, sources = [spaceCoastSource, 
     if (["catalog_match", "prior_proposal"].includes(error.code)) return { outcome: error.code };
     throw error;
   }
-  const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(source.url)));
-  bytes[6] = (bytes[6] & 15) | 128;
+  const name = new TextEncoder().encode(source.url);
+  const input = new Uint8Array(urlNamespace.length + name.length);
+  input.set(urlNamespace);
+  input.set(name, urlNamespace.length);
+  const bytes = new Uint8Array(await crypto.subtle.digest("SHA-1", input));
+  bytes[6] = (bytes[6] & 15) | 80;
   bytes[8] = (bytes[8] & 63) | 128;
   const hex = Array.from(bytes.slice(0, 16), byte => byte.toString(16).padStart(2, "0")).join("");
   const key = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
