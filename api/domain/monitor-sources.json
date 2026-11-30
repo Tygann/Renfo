@@ -93,5 +93,22 @@
   {"festivalId":82,"scope":"schedule","url":"https://theselmarenfaire.com/","intervalHours":168},
   {"festivalId":83,"scope":"schedule","url":"https://forestoffae.com/","intervalHours":168},
   {"festivalId":84,"scope":"schedule","url":"https://www.thealrenfaire.org/","intervalHours":168},
-  {"festivalId":85,"scope":"schedule","url":"https://www.windsoftimefoundation.org/","intervalHours":168}
+  {"festivalId":85,"scope":"schedule","url":"https://www.windsoftimefoundation.org/","intervalHours":168},
+  {"festivalId":2,"scope":"assets","assetType":"logo","url":"https://le-cdn.hibuwebsites.com/cc7e03c69cfb4af5a037612fc246ca8a/dms3rep/multi/opt/new_logo-1920w.png","intervalHours":168},
+  {"festivalId":8,"scope":"assets","assetType":"logo","url":"https://renfair.com/socal/wp-content/themes/jupiter-socal/images/logo3.png","intervalHours":168},
+  {"festivalId":9,"scope":"assets","assetType":"logo","url":"https://coloradorenaissance.com/wp-content/uploads/2022/01/colorado-shield-logo.png","intervalHours":168},
+  {"festivalId":11,"scope":"assets","assetType":"logo","url":"https://static.wixstatic.com/media/5f91a4_dcabcf00dedd40328a67eca6ee507665~mv2.png/v1/fill/w_188,h_144,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/MFRF%20Logo%20-%20Full.png","intervalHours":168},
+  {"festivalId":12,"scope":"assets","assetType":"logo","url":"https://static.wixstatic.com/media/5f91a4_ba5127bab2124df0bb9c334076d6c47e~mv2.png/v1/fill/w_188,h_168,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/Delafaire%20Logo.png","intervalHours":168},
+  {"festivalId":13,"scope":"assets","assetType":"logo","url":"https://camelotdays.com/wp-content/uploads/Camelot-logo-2015-800.jpg","intervalHours":168},
+  {"festivalId":17,"scope":"assets","assetType":"logo","url":"https://static.wixstatic.com/media/5dcc2d_280ae831e2d9431db73fe1f3f19e9f5c~mv2.png/v1/crop/x_307,y_37,w_1395,h_1905/fill/w_150,h_205,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/crop%20RenFest%20Logo%20Full%20fleur.png","intervalHours":168},
+  {"festivalId":18,"scope":"assets","assetType":"logo","url":"https://themainerenfaire.com/cdn/shop/t/3/assets/logo.png?v=105238587145686362381537230655","intervalHours":168},
+  {"festivalId":29,"scope":"assets","assetType":"logo","url":"https://medievalfair.org/Portals/1418/medieval_logo.png","intervalHours":168},
+  {"festivalId":35,"scope":"assets","assetType":"logo","url":"https://3barons.org/images/logo.png","intervalHours":168},
+  {"festivalId":40,"scope":"assets","assetType":"logo","url":"https://static.wixstatic.com/media/db5d50_5c8d912bb8d6478da784ae7167678526~mv2.png/v1/fill/w_170,h_234,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/HRF%20ND%20LOGO.png","intervalHours":168},
+  {"festivalId":54,"scope":"assets","assetType":"logo","url":"https://www.oregonfaire.com/wp-content/uploads/2024/11/ORF_Logo_New_White_Glow_v1.png","intervalHours":168},
+  {"festivalId":57,"scope":"assets","assetType":"logo","url":"https://images.squarespace-cdn.com/content/v1/5e9e8d280363786e6dfa7098/6d07b4d7-116e-4602-adae-f42de8694abc/transparent_SRA_logo.gif?format=1500w","intervalHours":168},
+  {"festivalId":61,"scope":"assets","assetType":"logo","url":"https://washingtonfaire.com/wp-content/uploads/2025/02/logo_horizontal_v1.png","intervalHours":168},
+  {"festivalId":64,"scope":"assets","assetType":"logo","url":"https://caverncityrenfest.com/wp-content/uploads/2025/06/banner-logo-e1749144874738.png","intervalHours":168},
+  {"festivalId":85,"scope":"assets","assetType":"logo","url":"https://images.squarespace-cdn.com/content/v1/64f2574efc78b13fbd2629e4/3ef69f5e-162d-46c3-8af8-36425c87cdd0/just+logo.jpg?format=1500w","intervalHours":168},
+  {"festivalId":89,"scope":"assets","assetType":"logo","url":"https://www.northfloridarenaissancefaire.com/images/Hero-Logo.png","intervalHours":168}
 ]

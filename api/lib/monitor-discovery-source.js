@@ -14,6 +14,8 @@ export const centralCoastUrl = "https://ccrenfaire.com/frequently-asked-question
 export const centralCoastIdentity = { name: "Central Coast Renaissance Festival", city: "San Luis Obispo", state: "CA" };
 export const bayAreaUrl = "https://bayarearenfest.com/faq/";
 export const bayAreaIdentity = { name: "Bay Area Renaissance Festival", city: "Dade City", state: "FL" };
+export const pittsburghUrl = "https://www.pittsburghrenfest.com/";
+export const pittsburghIdentity = { name: "Pittsburgh Renaissance Festival", city: "West Newton", state: "PA" };
 
 const MAX_BYTES = 512 * 1024;
 const months = "January February March April May June July August September October November December".split(" ");
@@ -75,6 +77,19 @@ export function readBayAreaAnnouncement(faq, home) {
   }
   return organizerSchedule(bayAreaIdentity, bayAreaUrl, "12838 Auton Rd.", "33525", "America/New_York",
     days, schedule[0], [{ url: new URL("/", bayAreaUrl).href, sourceType: "organizer", excerpt: venue[0] }]);
+}
+
+export function readPittsburghAnnouncement(html) {
+  const text = announcementText(html);
+  const announcement = /we will see everyone in August of (20\d{2}) for our 20th anniversary/i.exec(text);
+  const venue = /112 Renaissance Lane\s+West Newton, PA 15089/i.exec(text);
+  if (!announcement || !venue || !/Pittsburgh Renaissance Festival/i.test(text)) return null;
+  return {
+    proposedFestival: { ...pittsburghIdentity, address: "112 Renaissance Lane", zip: "15089", website: pittsburghUrl },
+    sourceUrl: pittsburghUrl,
+    organizerClaim: `The organizer announces an August ${announcement[1]} return at 112 Renaissance Lane, West Newton, PA 15089. Exact opening days and hours are unverified.`,
+    activeThrough: `${announcement[1]}-08-31`,
+  };
 }
 
 export function readDiscoveryDirectory(html) {

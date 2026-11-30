@@ -1,6 +1,7 @@
 import discovery from "../scripts/monitor-discovery.js";
 import { bayAreaIdentity, bayAreaUrl, canterburyIdentity, canterburyUrl, capeMayIdentity, capeMayUrl, centralCoastIdentity, centralCoastUrl,
-  discoveryDirectoryUrl, orlandoUrl, readBayAreaAnnouncement, readBounded, readCanterburyAnnouncement, readCapeMayAnnouncement, readCentralCoastAnnouncement,
+  discoveryDirectoryUrl, orlandoUrl, pittsburghIdentity, pittsburghUrl,
+  readBayAreaAnnouncement, readBounded, readCanterburyAnnouncement, readCapeMayAnnouncement, readCentralCoastAnnouncement, readPittsburghAnnouncement,
   readDiscoveryDirectory, readOrlandoAnnouncement, readRenfestHighlights, readRenfestLeads, readRenlistLeads,
   readSpaceCoastAnnouncement, renfestUrl, renlistUrl,
   readStructuredFestival, readTreasureCoastAnnouncement, sourceUrl, treasureCoastUrl } from "../lib/monitor-discovery-source.js";
@@ -62,6 +63,8 @@ const directoryVerifiers = [{
     const [faq, home] = await Promise.all([readBounded(bayAreaUrl), readBounded(new URL("/", bayAreaUrl).href)]);
     return readBayAreaAnnouncement(faq, home);
   },
+}, {
+  ...pittsburghIdentity, read: () => readBounded(pittsburghUrl).then(readPittsburghAnnouncement),
 }];
 
 // Public directory leads reviewed on 2026-11-30. Store only identity and
@@ -155,7 +158,7 @@ export async function runDiscoveryCheck(callRenfo, sources = [spaceCoastSource, 
       outcome = "source_needs_review";
       continue;
     }
-    if (candidate.scheduleProposal.season.endDate < today) {
+    if ((candidate.scheduleProposal?.season.endDate ?? candidate.activeThrough ?? "") < today) {
       outcome = "no_upcoming_event";
       candidate = null;
       continue;
@@ -181,7 +184,7 @@ export async function runDiscoveryCheck(callRenfo, sources = [spaceCoastSource, 
       if (verifier) {
         try {
           const verified = await verifier.read();
-          if (verified?.scheduleProposal.season.endDate >= today) {
+          if ((verified?.scheduleProposal?.season.endDate ?? verified?.activeThrough ?? "") >= today) {
             candidate = verified;
             break;
           }
@@ -198,7 +201,8 @@ export async function runDiscoveryCheck(callRenfo, sources = [spaceCoastSource, 
   }
   let proposal;
   try {
-    proposal = await discovery.prepareDiscoveryProposal({ ...candidate,
+    proposal = await discovery.prepareDiscoveryProposal({
+      proposedFestival: candidate.proposedFestival, sourceUrl: candidate.sourceUrl, scheduleProposal: candidate.scheduleProposal,
       organizerClaim: candidate.organizerClaim ?? "The organizer publishes the venue, four public opening days, and opening hours." }, read);
   } catch (error) {
     if (["catalog_match", "prior_proposal"].includes(error.code)) return { outcome: error.code };
