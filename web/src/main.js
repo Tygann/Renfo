@@ -4066,6 +4066,7 @@ async function runReviewMonitor(discoveryMode = false) {
       const statuses = {
         checked: "checked",
         checked_highlights: "homepage checked",
+        saved_leads: "live source unavailable, using saved leads (Nov 30, 2026)",
         no_entries: "no readable listings",
         unavailable: "unavailable",
       };

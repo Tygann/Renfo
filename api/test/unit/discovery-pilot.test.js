@@ -163,3 +163,18 @@ test("manual discovery falls back to current RenFest homepage highlights", async
     fetcher.mockRestore();
   }
 });
+
+test("saved RenFest leads stay visible without authorizing proposals when the site is unavailable", async () => {
+  const fetcher = vi.spyOn(globalThis, "fetch").mockImplementation(async url =>
+    new Response(null, { status: url.startsWith("https://www.renfest.org/") ? 403 : 200 }));
+  try {
+    const callRenfo = vi.fn(async () => Response.json([]));
+    const result = await runDiscoveryCheck(callRenfo, []);
+    expect(result.outcome).toBe("leads_need_verification");
+    expect(result.directories.at(-1)).toEqual({ name: "RenFest.org", status: "saved_leads" });
+    expect(result.leads[0].name).toBe("Grand Lake Renaissance Festival");
+    expect(callRenfo.mock.calls.every(args => args.length === 1)).toBe(true);
+  } finally {
+    fetcher.mockRestore();
+  }
+});
