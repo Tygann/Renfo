@@ -86,6 +86,12 @@ export function readRenfestLeads(html) {
   return entries;
 }
 
+export function readRenfestHighlights(html) {
+  return [...html.matchAll(/<h3\b[^>]*>\s*<a href="(\/festivals\/[a-z0-9-]+)"[^>]*>([^<]+)<\/a>\s*<\/h3>\s*<p\b[^>]*>\s*([^<,]+),\s*([A-Z]{2})\b/g)]
+    .map(([, path, name, city, state]) => ({ name: announcementText(name).trim(), city: city.trim(), state,
+      url: new URL(path, renfestUrl).href }));
+}
+
 export function readCapeMayAnnouncement(html) {
   const text = announcementText(html);
   const opening = /The Cape May Renaissance Faire is one weekend only, May 1-2, (20\d{2})\. The Faire is rain or shine\. The Faire runs from 11am-6pm each day\./i.exec(text);
