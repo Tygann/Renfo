@@ -23,6 +23,23 @@ function sameCandidate(candidate, festival) {
     (nameMatches && candidateWebsite && candidateWebsite === sourceIdentity(festival.website));
 }
 
+async function findDiscoveryMatch(proposedFestival, readEndpoint) {
+  const catalog = await readEndpoint("/api/festivals");
+  if (!Array.isArray(catalog)) throw new Error("Invalid festival catalog response.");
+  if (catalog.some(festival => sameCandidate(proposedFestival, festival))) return "catalog_match";
+  const seen = new Set();
+  for (let offset = 0; ; offset += 100) {
+    const proposals = await readEndpoint(`${CREATE_ENDPOINT}?limit=100&offset=${offset}`);
+    if (!Array.isArray(proposals)) throw new Error("Invalid new-festival history response.");
+    if (proposals.some(proposal => proposal.proposedChanges && sameCandidate(proposedFestival, proposal.proposedChanges)))
+      return "prior_proposal";
+    if (proposals.length < 100) return null;
+    const before = seen.size;
+    for (const proposal of proposals) seen.add(proposal.id);
+    if (seen.size === before) throw new Error("New-festival history pagination stopped making progress.");
+  }
+}
+
 async function prepareDiscoveryProposal(body, readEndpoint) {
   if (!body || typeof body !== "object" || Array.isArray(body) ||
       Object.keys(body).some(key => !["proposedFestival", "scheduleProposal", "sourceUrl", "organizerClaim"].includes(key)))
@@ -46,22 +63,12 @@ async function prepareDiscoveryProposal(body, readEndpoint) {
   const submissionNotes = `Organizer evidence: ${source.href}\n${body.organizerClaim.trim()}`;
   if (submissionNotes.length > 2000) throw new Error("Discovery notes exceed the submission limit.");
 
-  const catalog = await readEndpoint("/api/festivals");
-  if (!Array.isArray(catalog)) throw new Error("Invalid festival catalog response.");
-  if (catalog.some(festival => sameCandidate(proposedFestival, festival)))
+  const match = await findDiscoveryMatch(proposedFestival, readEndpoint);
+  if (match === "catalog_match")
     throw Object.assign(new Error("Possible existing festival. Review the catalog match before submitting."), { code: "catalog_match" });
-  const seen = new Set();
-  for (let offset = 0; ; offset += 100) {
-    const proposals = await readEndpoint(`${CREATE_ENDPOINT}?limit=100&offset=${offset}`);
-    if (!Array.isArray(proposals)) throw new Error("Invalid new-festival history response.");
-    if (proposals.some(proposal => proposal.proposedChanges && sameCandidate(proposedFestival, proposal.proposedChanges)))
-      throw Object.assign(new Error("Possible duplicate new-festival proposal. Review prior submissions before submitting."), { code: "prior_proposal" });
-    if (proposals.length < 100) break;
-    const before = seen.size;
-    for (const proposal of proposals) seen.add(proposal.id);
-    if (seen.size === before) throw new Error("New-festival history pagination stopped making progress.");
-  }
+  if (match === "prior_proposal")
+    throw Object.assign(new Error("Possible duplicate new-festival proposal. Review prior submissions before submitting."), { code: "prior_proposal" });
   return { proposedFestival, submissionNotes, ...(scheduleProposal ? { scheduleProposal } : {}) };
 }
 
-module.exports = { CREATE_ENDPOINT, prepareDiscoveryProposal };
+module.exports = { CREATE_ENDPOINT, findDiscoveryMatch, prepareDiscoveryProposal };

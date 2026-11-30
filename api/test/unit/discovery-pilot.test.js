@@ -27,6 +27,7 @@ test("manual discovery reuses an existing proposal and submits a new candidate o
     ]));
     expect(await runDiscoveryCheck(callRenfo)).toEqual({ outcome: "prior_proposal" });
     expect(callRenfo).toHaveBeenCalledTimes(2);
+    expect(fetcher).not.toHaveBeenCalled();
     callRenfo.mockReset().mockResolvedValueOnce(Response.json([])).mockResolvedValueOnce(Response.json([]))
       .mockResolvedValueOnce(Response.json({ id: "proposal" }, { status: 201 }));
     expect(await runDiscoveryCheck(callRenfo)).toEqual({ outcome: "submitted_for_review", proposalId: "proposal" });

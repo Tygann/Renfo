@@ -6,7 +6,7 @@ const MAX_BYTES = 512 * 1024;
 const months = "January February March April May June July August September October November December".split(" ");
 
 export async function readBounded(url, fetcher = fetch) {
-  const response = await fetcher(url, { redirect: "error", signal: AbortSignal.timeout(12000) });
+  const response = await fetcher(url, { redirect: "manual", signal: AbortSignal.timeout(12000) });
   if (!response.ok || !response.body || response.headers.get("X-Renfo-Data-State") === "stale")
     throw new Error(`Source unavailable: ${new URL(url).hostname} (HTTP ${response.status}).`);
   const decoder = new TextDecoder();

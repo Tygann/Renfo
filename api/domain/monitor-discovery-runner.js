@@ -2,16 +2,30 @@ import discovery from "../scripts/monitor-discovery.js";
 import { readBounded, readSpaceCoastAnnouncement, sourceUrl } from "../lib/monitor-discovery-source.js";
 
 export async function runDiscoveryCheck(callRenfo) {
-  const candidate = readSpaceCoastAnnouncement(await readBounded(sourceUrl));
-  if (!candidate) return { outcome: "source_needs_review" };
-  if (candidate.scheduleProposal.season.endDate < new Date().toISOString().slice(0, 10))
-    return { outcome: "no_upcoming_event" };
-  const read = async endpoint => {
+  const load = async endpoint => {
     const response = await callRenfo(endpoint);
     if (!response.ok || response.headers.get("X-Renfo-Data-State") === "stale")
       throw new Error("Renfo discovery data unavailable.");
     return response.json();
   };
+  const reads = new Map();
+  const read = endpoint => {
+    if (!reads.has(endpoint)) reads.set(endpoint, load(endpoint));
+    return reads.get(endpoint);
+  };
+  const match = await discovery.findDiscoveryMatch({ name: "Space Coast Renaissance Fair", city: "Viera", state: "FL",
+    website: new URL("/", sourceUrl).href }, read);
+  if (match) return { outcome: match };
+  let html;
+  try {
+    html = await readBounded(sourceUrl);
+  } catch {
+    return { outcome: "organizer_unavailable" };
+  }
+  const candidate = readSpaceCoastAnnouncement(html);
+  if (!candidate) return { outcome: "source_needs_review" };
+  if (candidate.scheduleProposal.season.endDate < new Date().toISOString().slice(0, 10))
+    return { outcome: "no_upcoming_event" };
   let proposal;
   try {
     proposal = await discovery.prepareDiscoveryProposal({ ...candidate,
