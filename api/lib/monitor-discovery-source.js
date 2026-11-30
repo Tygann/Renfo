@@ -4,6 +4,9 @@ export const sourceUrl = "https://spacecoastrenaissancefair.com/vendor-registrat
 export const treasureCoastUrl = "https://treasurecoastrenaissancefestival.com/";
 export const discoveryDirectoryUrl = "https://www.renfairedirectory.com/";
 export const orlandoUrl = "https://www.orlandorenaissancefestival.com/";
+export const renlistUrl = "https://www.therenlist.com/all-fairs";
+export const capeMayUrl = "https://www.capemayrenfaire.com/faq";
+export const capeMayIdentity = { name: "Cape May Renaissance Faire", city: "Cape May Court House", state: "NJ" };
 
 const MAX_BYTES = 512 * 1024;
 const months = "January February March April May June July August September October November December".split(" ");
@@ -64,6 +67,33 @@ export function readOrlandoAnnouncement(html) {
     dates: dates.map(date => ({ startDate: date, endDate: date, openingTime: "10:00", closingTime: "17:30",
       eventType: "general_admission", status: "scheduled", admissionType: "unknown" })),
     evidence: [{ url: orlandoUrl, sourceType: "organizer", excerpt: `${hours[0]}. ${venue[0]}.` }] } };
+}
+
+export function readRenlistLeads(html) {
+  const card = /href="(\/fairs\/cape-may-renaissance-faire)">\s*<h4>Cape May Renaissance Faire<\/h4>\s*Cape May Court House, NJ\s*<\/a>/i.exec(html);
+  return card ? [{ ...capeMayIdentity, url: new URL(card[1], renlistUrl).href }] : [];
+}
+
+export function readCapeMayAnnouncement(html) {
+  const text = announcementText(html);
+  const opening = /The Cape May Renaissance Faire is one weekend only, May 1-2, (20\d{2})\. The Faire is rain or shine\. The Faire runs from 11am-6pm each day\./i.exec(text);
+  const venue = /For GPS to the Faire and paid parking:\s*(355 Court House South Dennis Road), Cape May Court House, NJ (08210)\b/i.exec(text);
+  if (!opening || !venue) return null;
+  const year = opening[1];
+  const dates = [`${year}-05-01`, `${year}-05-02`];
+  if (new Date(dates[0]).getUTCDay() !== 6) return null;
+  return {
+    proposedFestival: { ...capeMayIdentity, address: venue[1], zip: venue[2], website: new URL("/", capeMayUrl).href },
+    sourceUrl: capeMayUrl,
+    organizerClaim: `The organizer confirms May 1 and 2, ${year}, from 11 a.m. to 6 p.m. and gives ${venue[1]} as the faire address.`,
+    scheduleProposal: {
+      season: { label: year, year: Number(year), startDate: dates[0], endDate: dates[1], timezone: "America/New_York",
+        dateStatus: "confirmed", eventStatus: "scheduled", scheduleCompleteness: "complete" },
+      dates: dates.map(date => ({ startDate: date, endDate: date, openingTime: "11:00", closingTime: "18:00",
+        eventType: "general_admission", status: "scheduled", admissionType: "unknown" })),
+      evidence: [{ url: capeMayUrl, sourceType: "organizer", excerpt: `${opening[0]} ${venue[0]}` }],
+    },
+  };
 }
 
 export function readStructuredFestival(html, url, identity, timezone) {

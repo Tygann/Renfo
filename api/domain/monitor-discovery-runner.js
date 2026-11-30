@@ -1,5 +1,6 @@
 import discovery from "../scripts/monitor-discovery.js";
-import { discoveryDirectoryUrl, orlandoUrl, readBounded, readDiscoveryDirectory, readOrlandoAnnouncement, readSpaceCoastAnnouncement,
+import { capeMayIdentity, capeMayUrl, discoveryDirectoryUrl, orlandoUrl, readBounded, readCapeMayAnnouncement,
+  readDiscoveryDirectory, readOrlandoAnnouncement, readRenlistLeads, readSpaceCoastAnnouncement, renlistUrl,
   readStructuredFestival, readTreasureCoastAnnouncement, sourceUrl, treasureCoastUrl } from "../lib/monitor-discovery-source.js";
 import { inspectMonitorSource } from "./monitor-source-runner.js";
 
@@ -47,10 +48,22 @@ const yuletideSource = {
 const directoryVerifiers = [{
   name: "Orlando Renaissance Festival", city: "Orlando", state: "FL",
   read: () => readBounded(orlandoUrl).then(readOrlandoAnnouncement),
+}, {
+  ...capeMayIdentity, read: () => readBounded(capeMayUrl).then(readCapeMayAnnouncement),
 }];
 
+async function readDirectoryLeads() {
+  const results = await Promise.allSettled([
+    readBounded(discoveryDirectoryUrl).then(readDiscoveryDirectory),
+    readBounded(renlistUrl).then(readRenlistLeads),
+  ]);
+  const available = results.filter(result => result.status === "fulfilled");
+  if (!available.length) throw new Error("Discovery directories unavailable.");
+  return available.flatMap(result => result.value);
+}
+
 export async function runDiscoveryCheck(callRenfo, sources = [spaceCoastSource, santeeSource, treasureCoastSource, yuletideSource],
-  readLeads = () => readBounded(discoveryDirectoryUrl).then(readDiscoveryDirectory),
+  readLeads = readDirectoryLeads,
   verifiers = directoryVerifiers) {
   const load = async endpoint => {
     const response = await callRenfo(endpoint);

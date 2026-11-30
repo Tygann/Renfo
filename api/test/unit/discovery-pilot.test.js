@@ -2,7 +2,8 @@ import { expect, test, vi } from "vitest";
 import { readSpaceCoastAnnouncement } from "../../scripts/discovery-pilot.mjs";
 import { runDiscoveryCheck, spaceCoastSource } from "../../domain/monitor-discovery-runner.js";
 import { normalizeSubmissionId } from "../../lib/festival-submissions.js";
-import { readDiscoveryDirectory, readOrlandoAnnouncement, readStructuredFestival, readTreasureCoastAnnouncement } from "../../lib/monitor-discovery-source.js";
+import { readCapeMayAnnouncement, readDiscoveryDirectory, readOrlandoAnnouncement, readRenlistLeads,
+  readStructuredFestival, readTreasureCoastAnnouncement } from "../../lib/monitor-discovery-source.js";
 
 const announcement = `<h1>Space Coast Renaissance Fair Vendor Application</h1>
 <p>Event Location: Space Coast Daily Park, 5775 Stadium Parkway, Viera, FL 32940</p>
@@ -120,4 +121,16 @@ test("directory discovery can submit a verified lead using its organizer URL", a
     .toEqual({ outcome: "submitted_for_review", proposalId: "verified" });
   expect(read).toHaveBeenCalledWith();
   expect(callRenfo.mock.calls[2][1].proposal.submissionNotes).toContain(candidate.sourceUrl);
+});
+
+test("Cape May requires the organizer's faire address and both public opening days", () => {
+  const directory = '<a href="/fairs/cape-may-renaissance-faire"><h4>Cape May Renaissance Faire</h4> Cape May Court House, NJ</a>';
+  const page = "<p>The Cape May Renaissance Faire is one weekend only, May 1-2, 2027. The Faire is rain or shine. "
+    + "The Faire runs from 11am-6pm each day.</p>"
+    + "<p>For GPS to the Faire and paid parking: 355 Court House South Dennis Road, Cape May Court House, NJ 08210</p>";
+  expect(readRenlistLeads(directory)).toHaveLength(1);
+  expect(readRenlistLeads(directory.replace("Court House", "Point"))).toEqual([]);
+  expect(readCapeMayAnnouncement(page)?.scheduleProposal.dates.map(day => day.startDate)).toEqual(["2027-05-01", "2027-05-02"]);
+  expect(readCapeMayAnnouncement(page.replace("Faire and paid", "Zoo and free"))).toBeNull();
+  expect(readCapeMayAnnouncement(page.replace("1-2", "1-3"))).toBeNull();
 });
