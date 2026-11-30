@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vitest";
 import { readSpaceCoastAnnouncement } from "../../scripts/discovery-pilot.mjs";
-import { runDiscoveryCheck } from "../../domain/monitor-discovery-runner.js";
+import { runDiscoveryCheck, spaceCoastSource } from "../../domain/monitor-discovery-runner.js";
 
 const announcement = `<h1>Space Coast Renaissance Fair Vendor Application</h1>
 <p>Event Location: Space Coast Daily Park, 5775 Stadium Parkway, Viera, FL 32940</p>
@@ -25,12 +25,12 @@ test("manual discovery reuses an existing proposal and submits a new candidate o
     const callRenfo = vi.fn().mockResolvedValueOnce(Response.json([])).mockResolvedValueOnce(Response.json([
       { proposedChanges: candidate.proposedFestival, status: "pending" },
     ]));
-    expect(await runDiscoveryCheck(callRenfo)).toEqual({ outcome: "prior_proposal" });
+    expect(await runDiscoveryCheck(callRenfo, [spaceCoastSource])).toEqual({ outcome: "prior_proposal" });
     expect(callRenfo).toHaveBeenCalledTimes(2);
     expect(fetcher).not.toHaveBeenCalled();
     callRenfo.mockReset().mockResolvedValueOnce(Response.json([])).mockResolvedValueOnce(Response.json([]))
       .mockResolvedValueOnce(Response.json({ id: "proposal" }, { status: 201 }));
-    expect(await runDiscoveryCheck(callRenfo)).toEqual({ outcome: "submitted_for_review", proposalId: "proposal" });
+    expect(await runDiscoveryCheck(callRenfo, [spaceCoastSource])).toEqual({ outcome: "submitted_for_review", proposalId: "proposal" });
     expect(callRenfo.mock.calls[2][1].proposal.scheduleProposal.dates).toHaveLength(4);
   } finally {
     fetcher.mockRestore();

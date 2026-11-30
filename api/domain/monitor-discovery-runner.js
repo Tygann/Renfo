@@ -1,7 +1,35 @@
 import discovery from "../scripts/monitor-discovery.js";
 import { readBounded, readSpaceCoastAnnouncement, sourceUrl } from "../lib/monitor-discovery-source.js";
+import { inspectMonitorSource } from "./monitor-source-runner.js";
 
-export async function runDiscoveryCheck(callRenfo) {
+const santeeEvidence = "https://storage.googleapis.com/wzukusers/user-19925554/documents/cf2a33f67993414eaed9ce8f97f30fed/Santee%202027%20Entertainer%20Application-Print.pdf";
+export const spaceCoastSource = {
+  url: sourceUrl,
+  identity: { name: "Space Coast Renaissance Fair", city: "Viera", state: "FL", website: new URL("/", sourceUrl).href },
+  read: async () => readSpaceCoastAnnouncement(await readBounded(sourceUrl)),
+};
+
+const santeeSource = {
+  url: santeeEvidence,
+  identity: { name: "Santee Renaissance Faire", city: "Santee", state: "CA", website: "https://oldetymeproductions.com/" },
+  async read() {
+    const source = await inspectMonitorSource({ url: santeeEvidence, scope: "assets" }, null);
+    if (!source.snapshot) throw new Error("Organizer document unavailable.");
+    // The approved evidence is for this exact revision of the organizer's PDF.
+    if (source.snapshot.hash !== "ac7eaeee35b1befad4cfe163e659a48ac9b73d35cae3d199952ae534d340a191") return null;
+    const days = ["2027-02-27", "2027-02-28", "2027-03-06", "2027-03-07"];
+    return { proposedFestival: { ...this.identity, address: "9200 Magnolia Avenue", zip: "92071" },
+      sourceUrl: santeeEvidence,
+      scheduleProposal: { season: { label: "2027", year: 2027, startDate: days[0], endDate: days.at(-1),
+        timezone: "America/Los_Angeles", dateStatus: "confirmed", eventStatus: "scheduled", scheduleCompleteness: "complete" },
+      dates: days.map((day, index) => ({ startDate: day, endDate: day, openingTime: "10:00", closingTime: index ? "17:00" : "18:00",
+        eventType: "general_admission", status: "scheduled", admissionType: "unknown" })),
+      evidence: [{ url: santeeEvidence, sourceType: "organizer",
+        excerpt: "The organizer lists four openings Feb 27–28 and Mar 6–7, 2027. Gates open at 10 a.m. each day and close at 6 p.m. Feb 27 and at 5 p.m. on the other three days." }] } };
+  },
+};
+
+export async function runDiscoveryCheck(callRenfo, sources = [spaceCoastSource, santeeSource]) {
   const load = async endpoint => {
     const response = await callRenfo(endpoint);
     if (!response.ok || response.headers.get("X-Renfo-Data-State") === "stale")
@@ -13,16 +41,22 @@ export async function runDiscoveryCheck(callRenfo) {
     if (!reads.has(endpoint)) reads.set(endpoint, load(endpoint));
     return reads.get(endpoint);
   };
-  const match = await discovery.findDiscoveryMatch({ name: "Space Coast Renaissance Fair", city: "Viera", state: "FL",
-    website: new URL("/", sourceUrl).href }, read);
-  if (match) return { outcome: match };
-  let html;
+  let source;
+  let match;
+  for (const entry of sources) {
+    match = await discovery.findDiscoveryMatch(entry.identity, read);
+    if (!match) {
+      source = entry;
+      break;
+    }
+  }
+  if (!source) return { outcome: match };
+  let candidate;
   try {
-    html = await readBounded(sourceUrl);
+    candidate = await source.read();
   } catch {
     return { outcome: "organizer_unavailable" };
   }
-  const candidate = readSpaceCoastAnnouncement(html);
   if (!candidate) return { outcome: "source_needs_review" };
   if (candidate.scheduleProposal.season.endDate < new Date().toISOString().slice(0, 10))
     return { outcome: "no_upcoming_event" };
@@ -34,7 +68,7 @@ export async function runDiscoveryCheck(callRenfo) {
     if (["catalog_match", "prior_proposal"].includes(error.code)) return { outcome: error.code };
     throw error;
   }
-  const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(sourceUrl)));
+  const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(source.url)));
   bytes[6] = (bytes[6] & 15) | 128;
   bytes[8] = (bytes[8] & 63) | 128;
   const hex = Array.from(bytes.slice(0, 16), byte => byte.toString(16).padStart(2, "0")).join("");
