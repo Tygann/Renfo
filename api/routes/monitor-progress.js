@@ -1,6 +1,7 @@
 import { authService } from "../domain/auth.js";
 import { scheduleRpc } from "../domain/festival-schedules.js";
 import { runSourceCheck } from "../domain/monitor-source-runner.js";
+import { runDiscoveryCheck } from "../domain/monitor-discovery-runner.js";
 import { jsonResponse } from "../lib/http.js";
 
 export async function handleMonitorProgress(request, env, corsHeaders) {
@@ -18,7 +19,7 @@ export async function handleMonitorProgress(request, env, corsHeaders) {
   }
 }
 
-export async function handleMonitorRun(request, env, corsHeaders) {
+export async function handleMonitorRun(request, env, corsHeaders, callRenfo) {
   const headers = new Headers(corsHeaders);
   headers.set("Cache-Control", "no-store");
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
@@ -26,6 +27,8 @@ export async function handleMonitorRun(request, env, corsHeaders) {
   try {
     const auth = await authService.requireReviewer(request, env, headers);
     if (auth.errorResponse) return auth.errorResponse;
+    if (new URL(request.url).searchParams.get("mode") === "discovery")
+      return jsonResponse(200, { discovery: await runDiscoveryCheck(callRenfo) }, headers);
     return jsonResponse(200, { check: await runSourceCheck(env) }, headers);
   } catch {
     return jsonResponse(503, { error: "monitor_run_unavailable" }, headers);

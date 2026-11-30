@@ -60,7 +60,12 @@ export async function forwardMonitorRequest(request, env, corsHeaders, route) {
   if (!allowed) return fail(404, "not_found");
   if (request.method === "POST" && !request.headers.get("Idempotency-Key"))
     return fail(400, "missing_idempotency_key");
+  return routeWithMonitorBot(request, url, env, corsHeaders, route);
+}
 
+export async function routeWithMonitorBot(request, url, env, corsHeaders, route) {
+  const fail = (status, error) => jsonResponse(status, { error }, corsHeaders);
+  if (!env.RENFO_MONITOR_BOT_PASSWORD) return fail(503, "monitor_bot_password_missing");
   let session;
   let step = "password_grant";
   try {

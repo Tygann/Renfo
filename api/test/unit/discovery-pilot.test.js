@@ -1,5 +1,6 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { readSpaceCoastAnnouncement } from "../../scripts/discovery-pilot.mjs";
+import { runDiscoveryCheck } from "../../domain/monitor-discovery-runner.js";
 
 const announcement = `<h1>Space Coast Renaissance Fair Vendor Application</h1>
 <p>Event Location: Space Coast Daily Park, 5775 Stadium Parkway, Viera, FL 32940</p>
@@ -14,4 +15,23 @@ test("the discovery pilot records each advertised opening and its hours", () => 
 test("unexpected venue or longer date blocks require review", () => {
   expect(readSpaceCoastAnnouncement(announcement.replace("5775", "5776"))).toBeNull();
   expect(readSpaceCoastAnnouncement(announcement.replace("9-10", "9-12"))).toBeNull();
+});
+
+test("manual discovery reuses an existing proposal and submits a new candidate once", async () => {
+  const html = announcement.replace("2027", String(new Date().getUTCFullYear() + 1));
+  const fetcher = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(html));
+  try {
+    const candidate = readSpaceCoastAnnouncement(html);
+    const callRenfo = vi.fn().mockResolvedValueOnce(Response.json([])).mockResolvedValueOnce(Response.json([
+      { proposedChanges: candidate.proposedFestival, status: "pending" },
+    ]));
+    expect(await runDiscoveryCheck(callRenfo)).toEqual({ outcome: "prior_proposal" });
+    expect(callRenfo).toHaveBeenCalledTimes(2);
+    callRenfo.mockReset().mockResolvedValueOnce(Response.json([])).mockResolvedValueOnce(Response.json([]))
+      .mockResolvedValueOnce(Response.json({ id: "proposal" }, { status: 201 }));
+    expect(await runDiscoveryCheck(callRenfo)).toEqual({ outcome: "submitted_for_review", proposalId: "proposal" });
+    expect(callRenfo.mock.calls[2][1].proposal.scheduleProposal.dates).toHaveLength(4);
+  } finally {
+    fetcher.mockRestore();
+  }
 });

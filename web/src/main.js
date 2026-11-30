@@ -4024,21 +4024,37 @@ $detailOptionsEditBtn?.addEventListener("click", async () => {
   });
 });
 const $reviewRunMonitor = document.getElementById("reviewRunMonitor");
+const $reviewRunDiscovery = document.getElementById("reviewRunDiscovery");
 const $reviewMonitorResult = document.getElementById("reviewMonitorResult");
-$reviewRunMonitor?.addEventListener("click", async () => {
-  if ($reviewRunMonitor.disabled) return;
+async function runReviewMonitor(discoveryMode = false) {
+  if ($reviewRunMonitor.disabled || $reviewRunDiscovery.disabled) return;
   $reviewRunMonitor.disabled = true;
+  $reviewRunDiscovery.disabled = true;
   $reviewMonitorResult.hidden = false;
-  $reviewMonitorResult.textContent = "Checking the next due source…";
+  $reviewMonitorResult.textContent = discoveryMode
+    ? "Checking the discovery source…"
+    : "Checking the next due source…";
   try {
-    const { check } = await runFestivalMonitorCheck(getCurrentAccessToken);
-    $reviewMonitorResult.textContent = check
-      ? check.status === "complete"
-        ? "Source check complete."
-        : check.status === "queued"
-          ? "Source unavailable. A retry is queued."
-          : "Source check blocked."
-      : "No source check is ready. A check may already be running or waiting to retry.";
+    const { check, discovery } = await runFestivalMonitorCheck(
+      getCurrentAccessToken,
+      discoveryMode,
+    );
+    const discoveryMessages = {
+      submitted_for_review: "A new festival proposal is ready for review.",
+      prior_proposal: "A proposal for this festival already exists.",
+      catalog_match: "This festival may already be in the catalog.",
+      source_needs_review: "The organizer announcement needs manual review.",
+      no_upcoming_event: "No upcoming dates were found in the announcement.",
+    };
+    $reviewMonitorResult.textContent = discovery
+      ? discoveryMessages[discovery.outcome]
+      : check
+        ? check.status === "complete"
+          ? "Source check complete."
+          : check.status === "queued"
+            ? "Source unavailable. A retry is queued."
+            : "Source check blocked."
+        : "No source check is ready. A check may already be running or waiting to retry.";
     await loadReviewQueue();
   } catch (error) {
     $reviewMonitorResult.textContent = String(
@@ -4046,8 +4062,11 @@ $reviewRunMonitor?.addEventListener("click", async () => {
     );
   } finally {
     $reviewRunMonitor.disabled = false;
+    $reviewRunDiscovery.disabled = false;
   }
-});
+}
+$reviewRunMonitor?.addEventListener("click", () => runReviewMonitor());
+$reviewRunDiscovery?.addEventListener("click", () => runReviewMonitor(true));
 
 $reviewRefreshBtn?.addEventListener("click", async () => {
   if (reviewBusy) return;

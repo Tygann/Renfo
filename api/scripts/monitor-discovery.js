@@ -49,13 +49,13 @@ async function prepareDiscoveryProposal(body, readEndpoint) {
   const catalog = await readEndpoint("/api/festivals");
   if (!Array.isArray(catalog)) throw new Error("Invalid festival catalog response.");
   if (catalog.some(festival => sameCandidate(proposedFestival, festival)))
-    throw new Error("Possible existing festival. Review the catalog match before submitting.");
+    throw Object.assign(new Error("Possible existing festival. Review the catalog match before submitting."), { code: "catalog_match" });
   const seen = new Set();
   for (let offset = 0; ; offset += 100) {
     const proposals = await readEndpoint(`${CREATE_ENDPOINT}?limit=100&offset=${offset}`);
     if (!Array.isArray(proposals)) throw new Error("Invalid new-festival history response.");
     if (proposals.some(proposal => proposal.proposedChanges && sameCandidate(proposedFestival, proposal.proposedChanges)))
-      throw new Error("Possible duplicate new-festival proposal. Review prior submissions before submitting.");
+      throw Object.assign(new Error("Possible duplicate new-festival proposal. Review prior submissions before submitting."), { code: "prior_proposal" });
     if (proposals.length < 100) break;
     const before = seen.size;
     for (const proposal of proposals) seen.add(proposal.id);
