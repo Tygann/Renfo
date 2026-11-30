@@ -5,6 +5,7 @@ export const treasureCoastUrl = "https://treasurecoastrenaissancefestival.com/";
 export const discoveryDirectoryUrl = "https://www.renfairedirectory.com/";
 export const orlandoUrl = "https://www.orlandorenaissancefestival.com/";
 export const renlistUrl = "https://www.therenlist.com/all-fairs";
+export const renfestUrl = "https://www.renfest.org/festivals";
 export const capeMayUrl = "https://www.capemayrenfaire.com/faq";
 export const capeMayIdentity = { name: "Cape May Renaissance Faire", city: "Cape May Court House", state: "NJ" };
 
@@ -70,8 +71,19 @@ export function readOrlandoAnnouncement(html) {
 }
 
 export function readRenlistLeads(html) {
-  const card = /href="(\/fairs\/cape-may-renaissance-faire)">\s*<h4>Cape May Renaissance Faire<\/h4>\s*Cape May Court House, NJ\s*<\/a>/i.exec(html);
-  return card ? [{ ...capeMayIdentity, url: new URL(card[1], renlistUrl).href }] : [];
+  return [...html.matchAll(/href="(\/fairs\/[a-z0-9-]+)">\s*<h4>([^<]+)<\/h4>\s*([^<,]+),\s*([A-Z]{2})\s*<\/a>/g)]
+    .map(([, path, name, city, state]) => ({ name: announcementText(name).trim(), city: city.trim(), state, url: new URL(path, renlistUrl).href }));
+}
+
+export function readRenfestLeads(html) {
+  const entries = [];
+  for (const [, path, card] of html.matchAll(/<a href="(\/festivals\/[a-z0-9-]+)" class="festival-item\b[^"]*"[^>]*>([\s\S]*?)<\/a>/g)) {
+    const details = /leading-snug">([^<]+)<\/span>\s*<span class="text-xs text-text-muted">([^<,]+),\s*([A-Z]{2})<\/span>/.exec(card);
+    if (!details) continue;
+    const [, name, city, state] = details;
+    entries.push({ name: announcementText(name).trim(), city: city.trim(), state, url: new URL(path, renfestUrl).href });
+  }
+  return entries;
 }
 
 export function readCapeMayAnnouncement(html) {

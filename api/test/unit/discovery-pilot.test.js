@@ -2,7 +2,7 @@ import { expect, test, vi } from "vitest";
 import { readSpaceCoastAnnouncement } from "../../scripts/discovery-pilot.mjs";
 import { runDiscoveryCheck, spaceCoastSource } from "../../domain/monitor-discovery-runner.js";
 import { normalizeSubmissionId } from "../../lib/festival-submissions.js";
-import { readCapeMayAnnouncement, readDiscoveryDirectory, readOrlandoAnnouncement, readRenlistLeads,
+import { readCapeMayAnnouncement, readDiscoveryDirectory, readOrlandoAnnouncement, readRenfestLeads, readRenlistLeads,
   readStructuredFestival, readTreasureCoastAnnouncement } from "../../lib/monitor-discovery-source.js";
 
 const announcement = `<h1>Space Coast Renaissance Fair Vendor Application</h1>
@@ -129,8 +129,19 @@ test("Cape May requires the organizer's faire address and both public opening da
     + "The Faire runs from 11am-6pm each day.</p>"
     + "<p>For GPS to the Faire and paid parking: 355 Court House South Dennis Road, Cape May Court House, NJ 08210</p>";
   expect(readRenlistLeads(directory)).toHaveLength(1);
-  expect(readRenlistLeads(directory.replace("Court House", "Point"))).toEqual([]);
+  expect(readRenlistLeads(directory)[0]).toMatchObject({ city: "Cape May Court House", state: "NJ" });
   expect(readCapeMayAnnouncement(page)?.scheduleProposal.dates.map(day => day.startDate)).toEqual(["2027-05-01", "2027-05-02"]);
   expect(readCapeMayAnnouncement(page.replace("Faire and paid", "Zoo and free"))).toBeNull();
   expect(readCapeMayAnnouncement(page.replace("1-2", "1-3"))).toBeNull();
+});
+
+test("RenFest directory cards produce leads with only same-site URLs", () => {
+  const card = '<a href="/festivals/example-fair" class="festival-item flex">'
+    + '<span class="block leading-snug">Example Medieval Fair</span> '
+    + '<span class="text-xs text-text-muted">Example, NJ</span></a>';
+  expect(readRenfestLeads(card)).toEqual([{
+    name: "Example Medieval Fair", city: "Example", state: "NJ",
+    url: "https://www.renfest.org/festivals/example-fair",
+  }]);
+  expect(readRenfestLeads(card.replace("/festivals/example-fair", "https://elsewhere.example/festivals/example-fair"))).toEqual([]);
 });

@@ -1,6 +1,6 @@
 import discovery from "../scripts/monitor-discovery.js";
 import { capeMayIdentity, capeMayUrl, discoveryDirectoryUrl, orlandoUrl, readBounded, readCapeMayAnnouncement,
-  readDiscoveryDirectory, readOrlandoAnnouncement, readRenlistLeads, readSpaceCoastAnnouncement, renlistUrl,
+  readDiscoveryDirectory, readOrlandoAnnouncement, readRenfestLeads, readRenlistLeads, readSpaceCoastAnnouncement, renfestUrl, renlistUrl,
   readStructuredFestival, readTreasureCoastAnnouncement, sourceUrl, treasureCoastUrl } from "../lib/monitor-discovery-source.js";
 import { inspectMonitorSource } from "./monitor-source-runner.js";
 
@@ -55,11 +55,23 @@ const directoryVerifiers = [{
 async function readDirectoryLeads() {
   const results = await Promise.allSettled([
     readBounded(discoveryDirectoryUrl).then(readDiscoveryDirectory),
-    readBounded(renlistUrl).then(readRenlistLeads),
+    readBounded(renlistUrl).then(readRenlistLeads).then(entries => entries.filter(entry => /renaissance|medieval/i.test(entry.name))),
+    readBounded(renfestUrl).then(readRenfestLeads).then(entries => entries.filter(entry => /renaissance|medieval/i.test(entry.name))),
   ]);
   const available = results.filter(result => result.status === "fulfilled");
   if (!available.length) throw new Error("Discovery directories unavailable.");
-  return available.flatMap(result => result.value);
+  const entries = new Map();
+  // Interleave sources so the first directory cannot fill the visible list.
+  const lists = available.map(result => result.value);
+  for (let index = 0; index < Math.max(...lists.map(list => list.length)); index++) {
+    for (const list of lists) {
+      const entry = list[index];
+      if (!entry) continue;
+      const key = `${entry.name}|${entry.city}|${entry.state}`.toLowerCase();
+      if (!entries.has(key)) entries.set(key, entry);
+    }
+  }
+  return [...entries.values()];
 }
 
 export async function runDiscoveryCheck(callRenfo, sources = [spaceCoastSource, santeeSource, treasureCoastSource, yuletideSource],
@@ -110,9 +122,12 @@ export async function runDiscoveryCheck(callRenfo, sources = [spaceCoastSource, 
     } catch {
       return { outcome, directoryUnavailable: true };
     }
-    for (const entry of entries) {
+    const checks = entries.map(entry => ({ entry, verifier: verifiers.find(item =>
+      item.name === entry.name && item.city === entry.city && item.state === entry.state) }));
+    checks.sort((a, b) => Number(Boolean(b.verifier)) - Number(Boolean(a.verifier)));
+    for (const { entry, verifier } of checks) {
+      if (leads.length === 10 && !verifier) break;
       if (await discovery.findDiscoveryMatch(entry, read)) continue;
-      const verifier = verifiers.find(item => item.name === entry.name && item.city === entry.city && item.state === entry.state);
       if (verifier) {
         try {
           const verified = await verifier.read();
@@ -124,7 +139,7 @@ export async function runDiscoveryCheck(callRenfo, sources = [spaceCoastSource, 
           // Keep the directory lead visible when the organizer is unavailable.
         }
       }
-      leads.push(entry);
+      if (leads.length < 10) leads.push(entry);
     }
     if (!candidate) return leads.length ? { outcome: "leads_need_verification", leads } : { outcome };
   }
