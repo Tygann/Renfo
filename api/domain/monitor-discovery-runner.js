@@ -1,5 +1,7 @@
 import discovery from "../scripts/monitor-discovery.js";
-import { readBounded, readSpaceCoastAnnouncement, sourceUrl } from "../lib/monitor-discovery-source.js";
+import { capeMayIdentity, capeMayUrl, discoveryDirectoryUrl, orlandoUrl, readBounded, readCapeMayAnnouncement,
+  readDiscoveryDirectory, readOrlandoAnnouncement, readRenlistLeads, readSpaceCoastAnnouncement, renlistUrl,
+  readStructuredFestival, readTreasureCoastAnnouncement, sourceUrl, treasureCoastUrl } from "../lib/monitor-discovery-source.js";
 import { inspectMonitorSource } from "./monitor-source-runner.js";
 
 const santeeEvidence = "https://storage.googleapis.com/wzukusers/user-19925554/documents/cf2a33f67993414eaed9ce8f97f30fed/Santee%202027%20Entertainer%20Application-Print.pdf";
@@ -30,7 +32,39 @@ const santeeSource = {
   },
 };
 
-export async function runDiscoveryCheck(callRenfo, sources = [spaceCoastSource, santeeSource]) {
+const treasureCoastSource = { url: treasureCoastUrl,
+  identity: { name: "Treasure Coast Renaissance Festival", city: "Vero Beach", state: "FL", website: treasureCoastUrl },
+  read: async () => readTreasureCoastAnnouncement(await readBounded(treasureCoastUrl)) };
+
+const yuletideSource = {
+  url: "https://yuletidemedievalfestival.com/",
+  identity: { name: "Yuletide Medieval Festival", city: "Lakeside", state: "CA", website: "https://yuletidemedievalfestival.com/" },
+  async read() {
+    return readStructuredFestival(await readBounded(this.url), this.url, this.identity, "America/Los_Angeles");
+  },
+};
+
+// A directory card can select a trusted adapter, but cannot choose a fetch URL.
+const directoryVerifiers = [{
+  name: "Orlando Renaissance Festival", city: "Orlando", state: "FL",
+  read: () => readBounded(orlandoUrl).then(readOrlandoAnnouncement),
+}, {
+  ...capeMayIdentity, read: () => readBounded(capeMayUrl).then(readCapeMayAnnouncement),
+}];
+
+async function readDirectoryLeads() {
+  const results = await Promise.allSettled([
+    readBounded(discoveryDirectoryUrl).then(readDiscoveryDirectory),
+    readBounded(renlistUrl).then(readRenlistLeads),
+  ]);
+  const available = results.filter(result => result.status === "fulfilled");
+  if (!available.length) throw new Error("Discovery directories unavailable.");
+  return available.flatMap(result => result.value);
+}
+
+export async function runDiscoveryCheck(callRenfo, sources = [spaceCoastSource, santeeSource, treasureCoastSource, yuletideSource],
+  readLeads = readDirectoryLeads,
+  verifiers = directoryVerifiers) {
   const load = async endpoint => {
     const response = await callRenfo(endpoint);
     if (!response.ok || response.headers.get("X-Renfo-Data-State") === "stale")
@@ -42,34 +76,67 @@ export async function runDiscoveryCheck(callRenfo, sources = [spaceCoastSource, 
     if (!reads.has(endpoint)) reads.set(endpoint, load(endpoint));
     return reads.get(endpoint);
   };
-  let source;
-  let match;
-  for (const entry of sources) {
-    match = await discovery.findDiscoveryMatch(entry.identity, read);
-    if (!match) {
-      source = entry;
-      break;
-    }
-  }
-  if (!source) return { outcome: match };
   let candidate;
-  try {
-    candidate = await source.read();
-  } catch {
-    return { outcome: "organizer_unavailable" };
+  let outcome;
+  const today = new Date().toISOString().slice(0, 10);
+  for (const entry of sources) {
+    const match = await discovery.findDiscoveryMatch(entry.identity, read);
+    if (match) {
+      outcome ??= match;
+      continue;
+    }
+    try {
+      candidate = await entry.read();
+    } catch {
+      outcome = "organizer_unavailable";
+      continue;
+    }
+    if (!candidate) {
+      outcome = "source_needs_review";
+      continue;
+    }
+    if (candidate.scheduleProposal.season.endDate < today) {
+      outcome = "no_upcoming_event";
+      candidate = null;
+      continue;
+    }
+    break;
   }
-  if (!candidate) return { outcome: "source_needs_review" };
-  if (candidate.scheduleProposal.season.endDate < new Date().toISOString().slice(0, 10))
-    return { outcome: "no_upcoming_event" };
+  if (!candidate) {
+    const leads = [];
+    let entries;
+    try {
+      entries = await readLeads();
+    } catch {
+      return { outcome, directoryUnavailable: true };
+    }
+    for (const entry of entries) {
+      if (await discovery.findDiscoveryMatch(entry, read)) continue;
+      const verifier = verifiers.find(item => item.name === entry.name && item.city === entry.city && item.state === entry.state);
+      if (verifier) {
+        try {
+          const verified = await verifier.read();
+          if (verified?.scheduleProposal.season.endDate >= today) {
+            candidate = verified;
+            break;
+          }
+        } catch {
+          // Keep the directory lead visible when the organizer is unavailable.
+        }
+      }
+      leads.push(entry);
+    }
+    if (!candidate) return leads.length ? { outcome: "leads_need_verification", leads } : { outcome };
+  }
   let proposal;
   try {
     proposal = await discovery.prepareDiscoveryProposal({ ...candidate,
-      organizerClaim: "The organizer publishes the venue, four public opening days, and opening hours." }, read);
+      organizerClaim: candidate.organizerClaim ?? "The organizer publishes the venue, four public opening days, and opening hours." }, read);
   } catch (error) {
     if (["catalog_match", "prior_proposal"].includes(error.code)) return { outcome: error.code };
     throw error;
   }
-  const name = new TextEncoder().encode(source.url);
+  const name = new TextEncoder().encode(candidate.sourceUrl);
   const input = new Uint8Array(urlNamespace.length + name.length);
   input.set(urlNamespace);
   input.set(name, urlNamespace.length);

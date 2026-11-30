@@ -1,5 +1,8 @@
 [
   {"festivalId":7,"scope":"schedule","url":"https://rennfest.com/","intervalHours":24},
+  {"festivalId":7,"scope":"details","url":"https://rennfest.com/map-of-the-village2024/","intervalHours":168},
+  {"festivalId":7,"scope":"assets","url":"https://rennfest.com/wp-content/uploads/2023/07/MDRF-2023-Final-WEB.jpg","intervalHours":168},
+  {"festivalId":7,"scope":"assets","url":"https://rennfest.com/wp-content/uploads/2025/11/50th-FullColor-1.png","intervalHours":168},
   {"festivalId":28,"scope":"schedule","url":"https://renfestival.com/","intervalHours":24},
   {"festivalId":49,"scope":"schedule","url":"https://renfestnebraska.com/","intervalHours":24},
   {"festivalId":50,"scope":"schedule","url":"https://nhrenfaire.com/","intervalHours":24},
@@ -11,6 +14,8 @@
   {"festivalId":8,"scope":"details","url":"https://renfair.com/socal/the-faire/map-of-the-faire/","intervalHours":24},
   {"festivalId":10,"scope":"schedule","url":"https://www.ctfaire.com/","intervalHours":168},
   {"festivalId":22,"scope":"schedule","url":"https://renaissancefest.com/","intervalHours":168},
+  {"festivalId":23,"scope":"schedule","url":"https://www.clarkcountynv.gov/calendar/parks-and-recreation/100926-ren-fair","intervalHours":168},
+  {"festivalId":23,"scope":"details","url":"https://www.clarkcountynv.gov/calendar/parks-and-recreation/100926-ren-fair","intervalHours":168},
   {"festivalId":27,"scope":"schedule","url":"https://www.medievalfaire.com/","intervalHours":168},
   {"festivalId":32,"scope":"schedule","url":"https://www.tworiversfaire.com/","intervalHours":168},
   {"festivalId":44,"scope":"schedule","url":"https://kcrenfest.com/","intervalHours":168},

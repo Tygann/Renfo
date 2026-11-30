@@ -2,6 +2,8 @@ import { expect, test, vi } from "vitest";
 import { readSpaceCoastAnnouncement } from "../../scripts/discovery-pilot.mjs";
 import { runDiscoveryCheck, spaceCoastSource } from "../../domain/monitor-discovery-runner.js";
 import { normalizeSubmissionId } from "../../lib/festival-submissions.js";
+import { readCapeMayAnnouncement, readDiscoveryDirectory, readOrlandoAnnouncement, readRenlistLeads,
+  readStructuredFestival, readTreasureCoastAnnouncement } from "../../lib/monitor-discovery-source.js";
 
 const announcement = `<h1>Space Coast Renaissance Fair Vendor Application</h1>
 <p>Event Location: Space Coast Daily Park, 5775 Stadium Parkway, Viera, FL 32940</p>
@@ -18,6 +20,25 @@ test("unexpected venue or longer date blocks require review", () => {
   expect(readSpaceCoastAnnouncement(announcement.replace("9-10", "9-12"))).toBeNull();
 });
 
+test("discovery can continue past an unavailable organizer and requires all announced weekends", async () => {
+  const page = `2027 Treasure Coast Renaissance Festival January 9 - February 14, 2027 Fair Hours
+    Saturday &amp; Sunday 10:00 AM to 6:00 PM Event Address 750 154th Ave Vero Beach, FL 32966
+    2027 Themed Weekend Schedule January 9 – 10 | January 16 – 17 | January 23 – 24 |
+    January 30 – 31 | February 6 – 7 | February 13 – 14 | Welcome to DragonBridge Farms`;
+  const candidate = readTreasureCoastAnnouncement(page);
+  expect(candidate.scheduleProposal.dates).toHaveLength(12);
+  expect(readTreasureCoastAnnouncement(page.replace("February 13 – 14", "February 12 – 14"))).toBeNull();
+  // Use a rolling fixture so the routing test remains useful once the 2027 event ends.
+  const year = new Date().getUTCFullYear() + 1;
+  const upcoming = readSpaceCoastAnnouncement(announcement.replace("2027", String(year)));
+  const callRenfo = vi.fn().mockResolvedValueOnce(Response.json([])).mockResolvedValueOnce(Response.json([]))
+    .mockResolvedValueOnce(Response.json({ id: "candidate" }));
+  expect(await runDiscoveryCheck(callRenfo, [
+    { identity: candidate.proposedFestival, read: vi.fn().mockRejectedValue(new Error("offline")) },
+    { identity: upcoming.proposedFestival, url: upcoming.sourceUrl, read: async () => upcoming },
+  ])).toEqual({ outcome: "submitted_for_review", proposalId: "candidate" });
+});
+
 test("manual discovery reuses an existing proposal and submits a new candidate once", async () => {
   const html = announcement.replace("2027", String(new Date().getUTCFullYear() + 1));
   const fetcher = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(html));
@@ -26,7 +47,7 @@ test("manual discovery reuses an existing proposal and submits a new candidate o
     const callRenfo = vi.fn().mockResolvedValueOnce(Response.json([])).mockResolvedValueOnce(Response.json([
       { proposedChanges: candidate.proposedFestival, status: "pending" },
     ]));
-    expect(await runDiscoveryCheck(callRenfo, [spaceCoastSource])).toEqual({ outcome: "prior_proposal" });
+    expect(await runDiscoveryCheck(callRenfo, [spaceCoastSource], async () => [])).toEqual({ outcome: "prior_proposal" });
     expect(callRenfo).toHaveBeenCalledTimes(2);
     expect(fetcher).not.toHaveBeenCalled();
     callRenfo.mockReset().mockResolvedValueOnce(Response.json([])).mockResolvedValueOnce(Response.json([]))
@@ -39,4 +60,77 @@ test("manual discovery reuses an existing proposal and submits a new candidate o
   } finally {
     fetcher.mockRestore();
   }
+});
+
+test("directory results exclude existing festivals and never create unverified proposals", async () => {
+  const card = (id, name, category) => `<a href="/event/${id}" class="event-card">
+    <span class="event-tag">${category}</span><h3>${name}</h3>
+    <p class="event-location">&#128205; Viera, FL</p></a>`;
+  const entries = readDiscoveryDirectory(card(1, "Known Faire", "Renaissance Faire")
+    + card(2, "New Faire", "Medieval Festival") + card(3, "Unrelated", "Other"));
+  const callRenfo = vi.fn().mockResolvedValueOnce(Response.json([{ name: "Known Faire", city: "Viera", state: "FL" }]))
+    .mockResolvedValueOnce(Response.json([]));
+  expect(await runDiscoveryCheck(callRenfo, [], async () => entries)).toEqual({
+    outcome: "leads_need_verification",
+    leads: [{ name: "New Faire", city: "Viera", state: "FL", url: "https://www.renfairedirectory.com/event/2" }],
+  });
+  expect(callRenfo.mock.calls).toEqual([["/api/festivals"], ["/api/festival-creates?limit=100&offset=0"]]);
+});
+
+test("structured discovery requires explicit openings and preserves different closing hours", () => {
+  const url = "https://organizer.example/";
+  const identity = { name: "Example Medieval Festival", city: "Lakeside", state: "CA", website: url };
+  const shared = {
+    eventStatus: "https://schema.org/EventScheduled",
+    eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
+    location: { address: { "@type": "PostalAddress", streetAddress: "15805 El Monte Road",
+      addressLocality: "Lakeside", addressRegion: "CA", postalCode: "92040", addressCountry: "US" } },
+  };
+  const subEvent = [{ "@id": "#sat" }, { "@id": "#sun" }];
+  const saturday = { ...shared, ...subEvent[0], "@type": "Event", superEvent: { "@id": "#festival" },
+    startDate: "2026-12-05T10:00:00-08:00", endDate: "2026-12-05T20:00:00-08:00" };
+  const sunday = { ...saturday, ...subEvent[1], startDate: "2026-12-06T10:00:00-08:00", endDate: "2026-12-06T18:00:00-08:00" };
+  const festival = { ...shared, "@id": "#festival", "@type": "Festival", name: identity.name, url,
+    subEvent, startDate: saturday.startDate, endDate: sunday.endDate };
+  const read = (...events) => readStructuredFestival(
+    `<script type="application/ld+json">${JSON.stringify({ "@graph": [festival, ...events] })}</script>`,
+    url, identity, "America/Los_Angeles",
+  );
+  expect(read(saturday, sunday).scheduleProposal.dates.map(day => day.closingTime)).toEqual(["20:00:00", "18:00:00"]);
+  expect(read(saturday)).toBeNull();
+});
+
+test("Orlando verification requires explicit public dates, hours and venue", () => {
+  const page = "<h1>The Orlando Renaissance Festival</h1><p>Vendor applications are now closed for our 2026 season.</p>"
+    + "<p>Dates &amp; Times Dec 5, 6, 12, 13, 19, &amp; 20 10:00AM to 5:30PM</p>"
+    + "<p>Festival Location Southport Community Park 3505 E Landstreet, Orlando, FL, 32827</p>";
+  expect(readOrlandoAnnouncement(page)?.scheduleProposal.dates).toHaveLength(6);
+  expect(readOrlandoAnnouncement(page.replace("19, &amp; 20", "19"))).toBeNull();
+  expect(readOrlandoAnnouncement(page.replace("Southport Community Park", "Other Park"))).toBeNull();
+});
+
+test("directory discovery can submit a verified lead using its organizer URL", async () => {
+  const year = String(new Date().getUTCFullYear() + 1);
+  const candidate = readSpaceCoastAnnouncement(announcement.replace("2027", year));
+  const { name, city, state } = candidate.proposedFestival;
+  const lead = { name, city, state, url: "https://www.renfairedirectory.com/event/1" };
+  const read = vi.fn().mockResolvedValue(candidate);
+  const callRenfo = vi.fn().mockResolvedValueOnce(Response.json([])).mockResolvedValueOnce(Response.json([]))
+    .mockResolvedValueOnce(Response.json({ id: "verified" }));
+  expect(await runDiscoveryCheck(callRenfo, [], async () => [lead], [{ name, city, state, read }]))
+    .toEqual({ outcome: "submitted_for_review", proposalId: "verified" });
+  expect(read).toHaveBeenCalledWith();
+  expect(callRenfo.mock.calls[2][1].proposal.submissionNotes).toContain(candidate.sourceUrl);
+});
+
+test("Cape May requires the organizer's faire address and both public opening days", () => {
+  const directory = '<a href="/fairs/cape-may-renaissance-faire"><h4>Cape May Renaissance Faire</h4> Cape May Court House, NJ</a>';
+  const page = "<p>The Cape May Renaissance Faire is one weekend only, May 1-2, 2027. The Faire is rain or shine. "
+    + "The Faire runs from 11am-6pm each day.</p>"
+    + "<p>For GPS to the Faire and paid parking: 355 Court House South Dennis Road, Cape May Court House, NJ 08210</p>";
+  expect(readRenlistLeads(directory)).toHaveLength(1);
+  expect(readRenlistLeads(directory.replace("Court House", "Point"))).toEqual([]);
+  expect(readCapeMayAnnouncement(page)?.scheduleProposal.dates.map(day => day.startDate)).toEqual(["2027-05-01", "2027-05-02"]);
+  expect(readCapeMayAnnouncement(page.replace("Faire and paid", "Zoo and free"))).toBeNull();
+  expect(readCapeMayAnnouncement(page.replace("1-2", "1-3"))).toBeNull();
 });

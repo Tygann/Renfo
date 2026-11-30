@@ -29,7 +29,7 @@ export async function handleMonitorRun(request, env, corsHeaders, callRenfo) {
     if (auth.errorResponse) return auth.errorResponse;
     if (new URL(request.url).searchParams.get("mode") === "discovery")
       return jsonResponse(200, { discovery: await runDiscoveryCheck(callRenfo) }, headers);
-    return jsonResponse(200, { check: await runSourceCheck(env) }, headers);
+    return jsonResponse(200, { check: await runSourceCheck(env, callRenfo) }, headers);
   } catch {
     return jsonResponse(503, { error: "monitor_run_unavailable" }, headers);
   }

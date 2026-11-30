@@ -1,5 +1,6 @@
 const fs = require("node:fs");
 const path = require("node:path");
+const { createHash } = require("node:crypto");
 const types = new Set(["logo", "map", "camp"]);
 const contentTypes = new Map([[".png", "image/png"], [".jpg", "image/jpeg"], [".jpeg", "image/jpeg"], [".webp", "image/webp"]]);
 
@@ -11,14 +12,27 @@ function readManifest(file) {
 }
 
 async function prepareAssetEdit(file, readEndpoint) {
-  const { festivalId, sourceUrl, organizerClaim } = readManifest(file);
+  const { festivalId, sourceUrl, organizerClaim, assets } = readManifest(file);
   if (!Number.isSafeInteger(festivalId) || festivalId <= 0 || typeof organizerClaim !== "string" || !organizerClaim.trim())
     throw new Error("A festival ID and specific organizer claim are required.");
   let url;
   try { url = new URL(sourceUrl); } catch { throw new Error("A direct organizer source URL is required."); }
   if (url.protocol !== "https:" || url.username || url.password || url.hash)
     throw new Error("A direct organizer HTTPS source URL is required.");
-  const submissionNotes = `Asset replacement evidence: ${url.href}\n${organizerClaim.trim()}`;
+  if (!Array.isArray(assets) || !assets.length || assets.length > types.size ||
+      new Set(assets.map(asset => asset?.assetType)).size !== assets.length)
+    throw new Error("List each replacement image and its reuse evidence once.");
+  const evidence = assets.map(asset => {
+    if (!types.has(asset?.assetType) || !/^[a-f0-9]{64}$/.test(asset.sha256 ?? "") ||
+        typeof asset.permissionClaim !== "string" || !asset.permissionClaim.trim())
+      throw new Error("Each replacement needs a type, SHA-256 digest, and specific permission claim.");
+    let permissionUrl;
+    try { permissionUrl = new URL(asset.permissionUrl); } catch { throw new Error("A reuse permission URL is required."); }
+    if (permissionUrl.protocol !== "https:" || permissionUrl.username || permissionUrl.password)
+      throw new Error("A direct HTTPS reuse permission URL is required.");
+    return `Replacement ${asset.assetType} SHA-256 ${asset.sha256}\nReuse evidence: ${permissionUrl.href}\n${asset.permissionClaim.trim().replace(/\s+/g, " ")}`;
+  });
+  const submissionNotes = [`Asset replacement evidence: ${url.href}`, organizerClaim.trim().replace(/\s+/g, " "), ...evidence].join("\n");
   if (submissionNotes.length > 2000) throw new Error("Asset proposal notes exceed the submission limit.");
   const festivals = await readEndpoint("/api/festivals");
   if (!Array.isArray(festivals) || !festivals.some(festival => festival.id === festivalId))
@@ -26,7 +40,7 @@ async function prepareAssetEdit(file, readEndpoint) {
   return { festivalId, proposedChanges: {}, hasAssetUploads: true, submissionNotes };
 }
 
-function prepareAssetUpload(file) {
+function prepareAssetUpload(file, submissionNotes) {
   const { assetType, candidateFile, currentFile } = readManifest(file);
   if (!types.has(assetType) || typeof candidateFile !== "string" || !path.isAbsolute(candidateFile))
     throw new Error("Specify logo, map, or camp and an absolute candidate image path.");
@@ -40,6 +54,11 @@ function prepareAssetUpload(file) {
     contentType === "image/jpeg" ? content.subarray(0, 3).toString("hex") === "ffd8ff" :
     content.subarray(0, 4).toString("ascii") === "RIFF" && content.subarray(8, 12).toString("ascii") === "WEBP";
   if (!matchesType) throw new Error("Candidate content does not match the image format.");
+  if (submissionNotes !== undefined) {
+    const hash = createHash("sha256").update(content).digest("hex");
+    if (!submissionNotes.split("\n").includes(`Replacement ${assetType} SHA-256 ${hash}`))
+      throw new Error("The image does not match the replacement and reuse evidence in the submitted edit.");
+  }
   if (currentFile != null) {
     if (typeof currentFile !== "string" || !path.isAbsolute(currentFile)) throw new Error("Use an absolute current image path.");
     if (fs.statSync(currentFile).size === size && content.equals(fs.readFileSync(currentFile)))

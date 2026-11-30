@@ -1,6 +1,12 @@
 import { normalizeNewFestivalSchedule } from "./festival-schedules.js";
 import { sanitizeProposedFestivalForCreate } from "./festival-submissions.js";
 export const sourceUrl = "https://spacecoastrenaissancefair.com/vendor-registration";
+export const treasureCoastUrl = "https://treasurecoastrenaissancefestival.com/";
+export const discoveryDirectoryUrl = "https://www.renfairedirectory.com/";
+export const orlandoUrl = "https://www.orlandorenaissancefestival.com/";
+export const renlistUrl = "https://www.therenlist.com/all-fairs";
+export const capeMayUrl = "https://www.capemayrenfaire.com/faq";
+export const capeMayIdentity = { name: "Cape May Renaissance Faire", city: "Cape May Court House", state: "NJ" };
 
 const MAX_BYTES = 512 * 1024;
 const months = "January February March April May June July August September October November December".split(" ");
@@ -24,9 +30,123 @@ function localTime(hour, minute, period) {
   return `${String(Number(hour) % 12 + (period.toUpperCase() === "PM" ? 12 : 0)).padStart(2, "0")}:${minute}`;
 }
 
+function announcementText(html) {
+  return html.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<[^>]*>/g, " ").replace(/&amp;/gi, "&").replace(/&nbsp;/gi, " ").replace(/[–—]/g, "-").replace(/\s+/g, " ");
+}
+
+export function readDiscoveryDirectory(html) {
+  const leads = [];
+  for (const [, path, card] of html.matchAll(/<a href="(\/event\/\d+)" class="event-card">([\s\S]*?)<\/a>/g)) {
+    if (!/<span class="event-tag">(?:Renaissance Faire|Medieval Festival)<\/span>/.test(card)) continue;
+    const name = announcementText(card.match(/<h3>([^<]+)<\/h3>/)?.[1] ?? "").trim();
+    const location = card.match(/class="event-location">\s*&#128205;\s*([^<,]+),\s*([A-Z]{2})\b/);
+    if (name && name.length <= 150 && location) {
+      leads.push({ name, city: location[1].trim(), state: location[2], url: new URL(path, discoveryDirectoryUrl).href });
+    }
+    if (leads.length === 10) break;
+  }
+  return leads;
+}
+
+export function readOrlandoAnnouncement(html) {
+  const text = announcementText(html);
+  const season = text.match(/vendor applications are now closed for our (20\d{2}) season/i);
+  const venue = text.match(/Festival Location\s+Southport Community Park\s+(\d+ E Landstreet(?: Road| Rd\.?)?),\s*Orlando,\s*FL,?\s*(\d{5})/i);
+  const hours = text.match(/Dates & Times\s+Dec 5, 6, 12, 13, 19, & 20\s+10:00\s*AM to 5:30\s*PM/i);
+  if (!season || !venue || !hours || !/The Orlando Renaissance Festival/i.test(text)) return null;
+  const year = season[1];
+  const dates = ["05", "06", "12", "13", "19", "20"].map(day => `${year}-12-${day}`);
+  if (dates.some((date, index) => new Date(date).getUTCDay() !== (index % 2 ? 0 : 6))) return null;
+  const proposedFestival = { name: "Orlando Renaissance Festival", address: venue[1], city: "Orlando", state: "FL",
+    zip: venue[2], website: orlandoUrl };
+  const organizerClaim = `The organizer lists Southport Community Park at ${venue[1]}, Orlando, FL ${venue[2]}, and six public openings in December ${year} from 10 a.m. to 5:30 p.m.`;
+  return { proposedFestival, organizerClaim, sourceUrl: orlandoUrl,
+    scheduleProposal: { season: { label: year, year: Number(year), startDate: dates[0], endDate: dates.at(-1),
+      timezone: "America/New_York", dateStatus: "confirmed", eventStatus: "scheduled", scheduleCompleteness: "complete" },
+    dates: dates.map(date => ({ startDate: date, endDate: date, openingTime: "10:00", closingTime: "17:30",
+      eventType: "general_admission", status: "scheduled", admissionType: "unknown" })),
+    evidence: [{ url: orlandoUrl, sourceType: "organizer", excerpt: `${hours[0]}. ${venue[0]}.` }] } };
+}
+
+export function readRenlistLeads(html) {
+  const card = /href="(\/fairs\/cape-may-renaissance-faire)">\s*<h4>Cape May Renaissance Faire<\/h4>\s*Cape May Court House, NJ\s*<\/a>/i.exec(html);
+  return card ? [{ ...capeMayIdentity, url: new URL(card[1], renlistUrl).href }] : [];
+}
+
+export function readCapeMayAnnouncement(html) {
+  const text = announcementText(html);
+  const opening = /The Cape May Renaissance Faire is one weekend only, May 1-2, (20\d{2})\. The Faire is rain or shine\. The Faire runs from 11am-6pm each day\./i.exec(text);
+  const venue = /For GPS to the Faire and paid parking:\s*(355 Court House South Dennis Road), Cape May Court House, NJ (08210)\b/i.exec(text);
+  if (!opening || !venue) return null;
+  const year = opening[1];
+  const dates = [`${year}-05-01`, `${year}-05-02`];
+  if (new Date(dates[0]).getUTCDay() !== 6) return null;
+  return {
+    proposedFestival: { ...capeMayIdentity, address: venue[1], zip: venue[2], website: new URL("/", capeMayUrl).href },
+    sourceUrl: capeMayUrl,
+    organizerClaim: `The organizer confirms May 1 and 2, ${year}, from 11 a.m. to 6 p.m. and gives ${venue[1]} as the faire address.`,
+    scheduleProposal: {
+      season: { label: year, year: Number(year), startDate: dates[0], endDate: dates[1], timezone: "America/New_York",
+        dateStatus: "confirmed", eventStatus: "scheduled", scheduleCompleteness: "complete" },
+      dates: dates.map(date => ({ startDate: date, endDate: date, openingTime: "11:00", closingTime: "18:00",
+        eventType: "general_admission", status: "scheduled", admissionType: "unknown" })),
+      evidence: [{ url: capeMayUrl, sourceType: "organizer", excerpt: `${opening[0]} ${venue[0]}` }],
+    },
+  };
+}
+
+export function readStructuredFestival(html, url, identity, timezone) {
+  const scheduled = "https://schema.org/EventScheduled";
+  const offline = "https://schema.org/OfflineEventAttendanceMode";
+  const timestamp = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:00[+-]\d{2}:\d{2}$/;
+  for (const [, json] of html.matchAll(/<script\b[^>]*\btype=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)) {
+    let data;
+    try { data = JSON.parse(json); } catch { continue; }
+    const graph = data?.["@graph"];
+    if (!Array.isArray(graph)) continue;
+    const festival = graph.find(node => node?.["@type"] === "Festival" && node.name === identity.name && node.url === url);
+    const address = festival?.location?.address;
+    if (festival?.eventStatus !== scheduled || festival.eventAttendanceMode !== offline ||
+      address?.["@type"] !== "PostalAddress" || address.addressCountry !== "US" || !address.streetAddress ||
+      address.addressLocality !== identity.city || address.addressRegion !== identity.state || !/^\d{5}$/.test(address.postalCode) ||
+      !Array.isArray(festival.subEvent) || !festival.subEvent.length || festival.subEvent.length > 40) continue;
+
+    const openings = [];
+    for (const reference of festival.subEvent) {
+      const day = graph.find(node => node?.["@id"] === reference?.["@id"] && node?.["@type"] === "Event");
+      if (!day || day.superEvent?.["@id"] !== festival["@id"] ||
+        day.eventStatus !== scheduled || day.eventAttendanceMode !== offline ||
+        JSON.stringify(day.location?.address) !== JSON.stringify(address) ||
+        !timestamp.test(day.startDate) || !timestamp.test(day.endDate) ||
+        day.startDate.slice(0, 10) !== day.endDate.slice(0, 10) ||
+        day.startDate.slice(11, 16) >= day.endDate.slice(11, 16)) break;
+      openings.push(day);
+    }
+    openings.sort((a, b) => a.startDate.localeCompare(b.startDate));
+    const first = openings[0];
+    const last = openings.at(-1);
+    if (openings.length !== festival.subEvent.length || first.startDate !== festival.startDate ||
+      last.endDate !== festival.endDate || new Set(openings.map(day => day.startDate.slice(0, 10))).size !== openings.length ||
+      first.startDate.slice(0, 4) !== last.endDate.slice(0, 4)) continue;
+    const year = first.startDate.slice(0, 4);
+    const organizerClaim = `The official festival listing specifies ${address.streetAddress}, ${identity.city}, ${identity.state} ${address.postalCode} and lists public openings ${openings.map(day => `${day.startDate.slice(0, 10)} (${day.startDate.slice(11, 16)}–${day.endDate.slice(11, 16)})`).join(", ")}.`;
+    const scheduleProposal = normalizeNewFestivalSchedule({
+      season: { label: year, year: Number(year), startDate: first.startDate.slice(0, 10),
+        endDate: last.endDate.slice(0, 10), timezone, dateStatus: "confirmed", eventStatus: "scheduled", scheduleCompleteness: "complete" },
+      dates: openings.map(day => ({ startDate: day.startDate.slice(0, 10), endDate: day.endDate.slice(0, 10),
+        openingTime: day.startDate.slice(11, 16), closingTime: day.endDate.slice(11, 16),
+        eventType: "general_admission", status: "scheduled", admissionType: "unknown" })),
+      evidence: [{ url, sourceType: "organizer", excerpt: organizerClaim }],
+    });
+    return { proposedFestival: { ...identity, address: address.streetAddress, zip: address.postalCode },
+      scheduleProposal, organizerClaim, sourceUrl: url };
+  }
+  return null;
+}
+
 export function readSpaceCoastAnnouncement(html) {
-  const text = html.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, " ")
-    .replace(/<[^>]*>/g, " ").replace(/&(?:amp|nbsp);/gi, " ").replace(/[–—]/g, "-").replace(/\s+/g, " ");
+  const text = announcementText(html).replace(/\s*&\s*/g, " ");
   if (!/Space Coast Renaissance Fair Vendor Application/i.test(text)) return null;
   const venue = text.match(/Event Location:\s*Space Coast Daily Park,\s*(5775 Stadium Parkway),\s*(Viera),\s*(FL)\s*(32940)/i);
   const schedule = text.match(/Event Dates\s*Times:\s*([A-Za-z]+)\s+(\d{1,2})\s*-\s*(\d{1,2})\s+and\s+([A-Za-z]+)\s+(\d{1,2})\s*-\s*(\d{1,2}),\s*(20\d{2})\s+(\d{1,2}):(\d{2})\s*(AM|PM)\s*-\s*(\d{1,2}):(\d{2})\s*(AM|PM)/i);
@@ -49,4 +169,22 @@ export function readSpaceCoastAnnouncement(html) {
     eventType: "general_admission", status: "scheduled", admissionType: "unknown" })),
   evidence: [{ url: sourceUrl, sourceType: "organizer", excerpt: schedule[0] }] });
   return { proposedFestival, scheduleProposal, sourceUrl };
+}
+
+export function readTreasureCoastAnnouncement(html) {
+  const text = announcementText(html);
+  const dates = ["January 9 - 10", "January 16 - 17", "January 23 - 24", "January 30 - 31", "February 6 - 7", "February 13 - 14"];
+  const schedule = text.split("2027 Themed Weekend Schedule ")[1]?.split("Welcome to DragonBridge Farms")[0];
+  if (!text.includes("2027 Treasure Coast Renaissance Festival January 9 - February 14, 2027 Fair Hours Saturday & Sunday 10:00 AM to 6:00 PM") ||
+      !text.includes("Event Address 750 154th Ave Vero Beach, FL 32966") ||
+      !schedule || !dates.every(date => schedule.includes(`${date} |`))) return null;
+  const days = ["01-09", "01-10", "01-16", "01-17", "01-23", "01-24", "01-30", "01-31", "02-06", "02-07", "02-13", "02-14"];
+  return { proposedFestival: { name: "Treasure Coast Renaissance Festival", address: "750 154th Ave", city: "Vero Beach",
+    state: "FL", zip: "32966", website: treasureCoastUrl }, sourceUrl: treasureCoastUrl,
+  organizerClaim: "The public visitor page identifies DragonBridge Farms in Vero Beach and gives dates and hours for all six public weekends.",
+  scheduleProposal: { season: { label: "2027", year: 2027, startDate: "2027-01-09", endDate: "2027-02-14",
+    timezone: "America/New_York", dateStatus: "confirmed", eventStatus: "scheduled", scheduleCompleteness: "complete" },
+  dates: days.map(day => ({ startDate: `2027-${day}`, endDate: `2027-${day}`, openingTime: "10:00", closingTime: "18:00",
+    eventType: "general_admission", status: "scheduled", admissionType: "unknown" })),
+  evidence: [{ url: treasureCoastUrl, sourceType: "organizer", excerpt: "The organizer lists twelve public days from January 9 through February 14, from 10 a.m. to 6 p.m., at 750 154th Ave in Vero Beach." }] } };
 }

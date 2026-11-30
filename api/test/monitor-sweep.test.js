@@ -31,12 +31,13 @@ test("a full sweep exposes every unfinished festival in one progress result", ()
 test("full audit requires every editable field and direct evidence for confirmed claims", () => {
   const fields = new Set(["name", "phone", "dateBegin"]);
   const audit = { festivalId: 1, fields: {
-    name: { currentValue: "Faire", proposedValue: null, status: "confirmed", sourceUrls: ["https://organizer.example/name"] },
+    name: { currentValue: "Faire", proposedValue: null, status: "confirmed", sourceUrls: ["https://organizer.example/name"], notes: "The organizer uses Faire as the event name." },
     phone: { currentValue: null, proposedValue: null, status: "unverified", sourceUrls: [] },
   }, schedule: { status: "unverified", sourceUrls: [] } };
   expect(auditModule.validateAudit(audit, [{ id: 1 }], fields)).toBe(audit);
   expect(() => auditModule.validateAudit({ ...audit, fields: { name: audit.fields.name } }, [{ id: 1 }], fields)).toThrow("every editable");
   expect(() => auditModule.validateAudit({ ...audit, fields: { ...audit.fields, name: { ...audit.fields.name, sourceUrls: [] } } }, [{ id: 1 }], fields)).toThrow("Evidence URL");
+  expect(() => auditModule.validateAudit({ ...audit, fields: { ...audit.fields, name: { ...audit.fields.name, notes: "" } } }, [{ id: 1 }], fields)).toThrow("Record what the source confirms");
 });
 
 test("changed audit fields need a specific source claim", () => {
