@@ -1,5 +1,6 @@
 import discovery from "../scripts/monitor-discovery.js";
-import { readBounded, readSpaceCoastAnnouncement, readTreasureCoastAnnouncement, sourceUrl, treasureCoastUrl } from "../lib/monitor-discovery-source.js";
+import { discoveryDirectoryUrl, readBounded, readDiscoveryDirectory, readSpaceCoastAnnouncement,
+  readStructuredFestival, readTreasureCoastAnnouncement, sourceUrl, treasureCoastUrl } from "../lib/monitor-discovery-source.js";
 import { inspectMonitorSource } from "./monitor-source-runner.js";
 
 const santeeEvidence = "https://storage.googleapis.com/wzukusers/user-19925554/documents/cf2a33f67993414eaed9ce8f97f30fed/Santee%202027%20Entertainer%20Application-Print.pdf";
@@ -34,7 +35,16 @@ const treasureCoastSource = { url: treasureCoastUrl,
   identity: { name: "Treasure Coast Renaissance Festival", city: "Vero Beach", state: "FL", website: treasureCoastUrl },
   read: async () => readTreasureCoastAnnouncement(await readBounded(treasureCoastUrl)) };
 
-export async function runDiscoveryCheck(callRenfo, sources = [spaceCoastSource, santeeSource, treasureCoastSource]) {
+const yuletideSource = {
+  url: "https://yuletidemedievalfestival.com/",
+  identity: { name: "Yuletide Medieval Festival", city: "Lakeside", state: "CA", website: "https://yuletidemedievalfestival.com/" },
+  async read() {
+    return readStructuredFestival(await readBounded(this.url), this.url, this.identity, "America/Los_Angeles");
+  },
+};
+
+export async function runDiscoveryCheck(callRenfo, sources = [spaceCoastSource, santeeSource, treasureCoastSource, yuletideSource],
+  readLeads = () => readBounded(discoveryDirectoryUrl).then(readDiscoveryDirectory)) {
   const load = async endpoint => {
     const response = await callRenfo(endpoint);
     if (!response.ok || response.headers.get("X-Renfo-Data-State") === "stale")
@@ -72,7 +82,19 @@ export async function runDiscoveryCheck(callRenfo, sources = [spaceCoastSource, 
     source = entry;
     break;
   }
-  if (!source) return { outcome };
+  if (!source) {
+    const leads = [];
+    let entries;
+    try {
+      entries = await readLeads();
+    } catch {
+      return { outcome, directoryUnavailable: true };
+    }
+    for (const entry of entries) {
+      if (!await discovery.findDiscoveryMatch(entry, read)) leads.push(entry);
+    }
+    return leads.length ? { outcome: "leads_need_verification", leads } : { outcome };
+  }
   let proposal;
   try {
     proposal = await discovery.prepareDiscoveryProposal({ ...candidate,

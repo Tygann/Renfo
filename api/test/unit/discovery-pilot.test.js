@@ -2,7 +2,7 @@ import { expect, test, vi } from "vitest";
 import { readSpaceCoastAnnouncement } from "../../scripts/discovery-pilot.mjs";
 import { runDiscoveryCheck, spaceCoastSource } from "../../domain/monitor-discovery-runner.js";
 import { normalizeSubmissionId } from "../../lib/festival-submissions.js";
-import { readTreasureCoastAnnouncement } from "../../lib/monitor-discovery-source.js";
+import { readDiscoveryDirectory, readStructuredFestival, readTreasureCoastAnnouncement } from "../../lib/monitor-discovery-source.js";
 
 const announcement = `<h1>Space Coast Renaissance Fair Vendor Application</h1>
 <p>Event Location: Space Coast Daily Park, 5775 Stadium Parkway, Viera, FL 32940</p>
@@ -46,7 +46,7 @@ test("manual discovery reuses an existing proposal and submits a new candidate o
     const callRenfo = vi.fn().mockResolvedValueOnce(Response.json([])).mockResolvedValueOnce(Response.json([
       { proposedChanges: candidate.proposedFestival, status: "pending" },
     ]));
-    expect(await runDiscoveryCheck(callRenfo, [spaceCoastSource])).toEqual({ outcome: "prior_proposal" });
+    expect(await runDiscoveryCheck(callRenfo, [spaceCoastSource], async () => [])).toEqual({ outcome: "prior_proposal" });
     expect(callRenfo).toHaveBeenCalledTimes(2);
     expect(fetcher).not.toHaveBeenCalled();
     callRenfo.mockReset().mockResolvedValueOnce(Response.json([])).mockResolvedValueOnce(Response.json([]))
@@ -59,4 +59,42 @@ test("manual discovery reuses an existing proposal and submits a new candidate o
   } finally {
     fetcher.mockRestore();
   }
+});
+
+test("directory results exclude existing festivals and never create unverified proposals", async () => {
+  const card = (id, name, category) => `<a href="/event/${id}" class="event-card">
+    <span class="event-tag">${category}</span><h3>${name}</h3>
+    <p class="event-location">&#128205; Viera, FL</p></a>`;
+  const entries = readDiscoveryDirectory(card(1, "Known Faire", "Renaissance Faire")
+    + card(2, "New Faire", "Medieval Festival") + card(3, "Unrelated", "Other"));
+  const callRenfo = vi.fn().mockResolvedValueOnce(Response.json([{ name: "Known Faire", city: "Viera", state: "FL" }]))
+    .mockResolvedValueOnce(Response.json([]));
+  expect(await runDiscoveryCheck(callRenfo, [], async () => entries)).toEqual({
+    outcome: "leads_need_verification",
+    leads: [{ name: "New Faire", city: "Viera", state: "FL", url: "https://www.renfairedirectory.com/event/2" }],
+  });
+  expect(callRenfo.mock.calls).toEqual([["/api/festivals"], ["/api/festival-creates?limit=100&offset=0"]]);
+});
+
+test("structured discovery requires explicit openings and preserves different closing hours", () => {
+  const url = "https://organizer.example/";
+  const identity = { name: "Example Medieval Festival", city: "Lakeside", state: "CA", website: url };
+  const shared = {
+    eventStatus: "https://schema.org/EventScheduled",
+    eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
+    location: { address: { "@type": "PostalAddress", streetAddress: "15805 El Monte Road",
+      addressLocality: "Lakeside", addressRegion: "CA", postalCode: "92040", addressCountry: "US" } },
+  };
+  const subEvent = [{ "@id": "#sat" }, { "@id": "#sun" }];
+  const saturday = { ...shared, ...subEvent[0], "@type": "Event", superEvent: { "@id": "#festival" },
+    startDate: "2026-12-05T10:00:00-08:00", endDate: "2026-12-05T20:00:00-08:00" };
+  const sunday = { ...saturday, ...subEvent[1], startDate: "2026-12-06T10:00:00-08:00", endDate: "2026-12-06T18:00:00-08:00" };
+  const festival = { ...shared, "@id": "#festival", "@type": "Festival", name: identity.name, url,
+    subEvent, startDate: saturday.startDate, endDate: sunday.endDate };
+  const read = (...events) => readStructuredFestival(
+    `<script type="application/ld+json">${JSON.stringify({ "@graph": [festival, ...events] })}</script>`,
+    url, identity, "America/Los_Angeles",
+  );
+  expect(read(saturday, sunday).scheduleProposal.dates.map(day => day.closingTime)).toEqual(["20:00:00", "18:00:00"]);
+  expect(read(saturday)).toBeNull();
 });

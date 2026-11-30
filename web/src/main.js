@@ -4047,9 +4047,10 @@ async function runReviewMonitor(discoveryMode = false) {
       organizer_unavailable:
         "Renfo couldn’t reach the organizer’s page. Try again later.",
       no_upcoming_event: "No upcoming dates were found in the announcement.",
+      leads_need_verification: "Possible new festivals need organizer verification.",
     };
     $reviewMonitorResult.textContent = discovery
-      ? discoveryMessages[discovery.outcome]
+      ? (discoveryMessages[discovery.outcome] ?? "No new festival proposal was found.")
       : check
         ? check.status === "complete"
           ? "Source check complete."
@@ -4057,6 +4058,23 @@ async function runReviewMonitor(discoveryMode = false) {
             ? "Source unavailable. A retry is queued."
             : "Source check blocked."
         : "No source check is ready. A check may already be running or waiting to retry.";
+    if (discovery?.directoryUnavailable) {
+      $reviewMonitorResult.append(" The discovery directory was unavailable.");
+    }
+    if (discovery?.leads?.length) {
+      const list = document.createElement("ul");
+      for (const lead of discovery.leads) {
+        const item = document.createElement("li");
+        const link = document.createElement("a");
+        link.href = lead.url;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = `${lead.name} · ${lead.city}, ${lead.state}`;
+        item.append(link);
+        list.append(item);
+      }
+      $reviewMonitorResult.append(list);
+    }
     await loadReviewQueue();
   } catch (error) {
     $reviewMonitorResult.textContent = String(

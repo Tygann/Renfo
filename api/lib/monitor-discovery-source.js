@@ -2,6 +2,7 @@ import { normalizeNewFestivalSchedule } from "./festival-schedules.js";
 import { sanitizeProposedFestivalForCreate } from "./festival-submissions.js";
 export const sourceUrl = "https://spacecoastrenaissancefair.com/vendor-registration";
 export const treasureCoastUrl = "https://treasurecoastrenaissancefestival.com/";
+export const discoveryDirectoryUrl = "https://www.renfairedirectory.com/";
 
 const MAX_BYTES = 512 * 1024;
 const months = "January February March April May June July August September October November December".split(" ");
@@ -28,6 +29,69 @@ function localTime(hour, minute, period) {
 function announcementText(html) {
   return html.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, " ")
     .replace(/<[^>]*>/g, " ").replace(/&amp;/gi, "&").replace(/&nbsp;/gi, " ").replace(/[–—]/g, "-").replace(/\s+/g, " ");
+}
+
+export function readDiscoveryDirectory(html) {
+  const leads = [];
+  for (const [, path, card] of html.matchAll(/<a href="(\/event\/\d+)" class="event-card">([\s\S]*?)<\/a>/g)) {
+    if (!/<span class="event-tag">(?:Renaissance Faire|Medieval Festival)<\/span>/.test(card)) continue;
+    const name = announcementText(card.match(/<h3>([^<]+)<\/h3>/)?.[1] ?? "").trim();
+    const location = card.match(/class="event-location">\s*&#128205;\s*([^<,]+),\s*([A-Z]{2})\b/);
+    if (name && name.length <= 150 && location) {
+      leads.push({ name, city: location[1].trim(), state: location[2], url: new URL(path, discoveryDirectoryUrl).href });
+    }
+    if (leads.length === 10) break;
+  }
+  return leads;
+}
+
+export function readStructuredFestival(html, url, identity, timezone) {
+  const scheduled = "https://schema.org/EventScheduled";
+  const offline = "https://schema.org/OfflineEventAttendanceMode";
+  const timestamp = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:00[+-]\d{2}:\d{2}$/;
+  for (const [, json] of html.matchAll(/<script\b[^>]*\btype=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)) {
+    let data;
+    try { data = JSON.parse(json); } catch { continue; }
+    const graph = data?.["@graph"];
+    if (!Array.isArray(graph)) continue;
+    const festival = graph.find(node => node?.["@type"] === "Festival" && node.name === identity.name && node.url === url);
+    const address = festival?.location?.address;
+    if (festival?.eventStatus !== scheduled || festival.eventAttendanceMode !== offline ||
+      address?.["@type"] !== "PostalAddress" || address.addressCountry !== "US" || !address.streetAddress ||
+      address.addressLocality !== identity.city || address.addressRegion !== identity.state || !/^\d{5}$/.test(address.postalCode) ||
+      !Array.isArray(festival.subEvent) || !festival.subEvent.length || festival.subEvent.length > 40) continue;
+
+    const openings = [];
+    for (const reference of festival.subEvent) {
+      const day = graph.find(node => node?.["@id"] === reference?.["@id"] && node?.["@type"] === "Event");
+      if (!day || day.superEvent?.["@id"] !== festival["@id"] ||
+        day.eventStatus !== scheduled || day.eventAttendanceMode !== offline ||
+        JSON.stringify(day.location?.address) !== JSON.stringify(address) ||
+        !timestamp.test(day.startDate) || !timestamp.test(day.endDate) ||
+        day.startDate.slice(0, 10) !== day.endDate.slice(0, 10) ||
+        day.startDate.slice(11, 16) >= day.endDate.slice(11, 16)) break;
+      openings.push(day);
+    }
+    openings.sort((a, b) => a.startDate.localeCompare(b.startDate));
+    const first = openings[0];
+    const last = openings.at(-1);
+    if (openings.length !== festival.subEvent.length || first.startDate !== festival.startDate ||
+      last.endDate !== festival.endDate || new Set(openings.map(day => day.startDate.slice(0, 10))).size !== openings.length ||
+      first.startDate.slice(0, 4) !== last.endDate.slice(0, 4)) continue;
+    const year = first.startDate.slice(0, 4);
+    const organizerClaim = `The official festival listing specifies ${address.streetAddress}, ${identity.city}, ${identity.state} ${address.postalCode} and lists public openings ${openings.map(day => `${day.startDate.slice(0, 10)} (${day.startDate.slice(11, 16)}–${day.endDate.slice(11, 16)})`).join(", ")}.`;
+    const scheduleProposal = normalizeNewFestivalSchedule({
+      season: { label: year, year: Number(year), startDate: first.startDate.slice(0, 10),
+        endDate: last.endDate.slice(0, 10), timezone, dateStatus: "confirmed", eventStatus: "scheduled", scheduleCompleteness: "complete" },
+      dates: openings.map(day => ({ startDate: day.startDate.slice(0, 10), endDate: day.endDate.slice(0, 10),
+        openingTime: day.startDate.slice(11, 16), closingTime: day.endDate.slice(11, 16),
+        eventType: "general_admission", status: "scheduled", admissionType: "unknown" })),
+      evidence: [{ url, sourceType: "organizer", excerpt: organizerClaim }],
+    });
+    return { proposedFestival: { ...identity, address: address.streetAddress, zip: address.postalCode },
+      scheduleProposal, organizerClaim, sourceUrl: url };
+  }
+  return null;
 }
 
 export function readSpaceCoastAnnouncement(html) {
