@@ -1,5 +1,5 @@
 import discovery from "../scripts/monitor-discovery.js";
-import { readBounded, readSpaceCoastAnnouncement, sourceUrl } from "../lib/monitor-discovery-source.js";
+import { readBounded, readSpaceCoastAnnouncement, readTreasureCoastAnnouncement, sourceUrl, treasureCoastUrl } from "../lib/monitor-discovery-source.js";
 import { inspectMonitorSource } from "./monitor-source-runner.js";
 
 const santeeEvidence = "https://storage.googleapis.com/wzukusers/user-19925554/documents/cf2a33f67993414eaed9ce8f97f30fed/Santee%202027%20Entertainer%20Application-Print.pdf";
@@ -30,7 +30,11 @@ const santeeSource = {
   },
 };
 
-export async function runDiscoveryCheck(callRenfo, sources = [spaceCoastSource, santeeSource]) {
+const treasureCoastSource = { url: treasureCoastUrl,
+  identity: { name: "Treasure Coast Renaissance Festival", city: "Vero Beach", state: "FL", website: treasureCoastUrl },
+  read: async () => readTreasureCoastAnnouncement(await readBounded(treasureCoastUrl)) };
+
+export async function runDiscoveryCheck(callRenfo, sources = [spaceCoastSource, santeeSource, treasureCoastSource]) {
   const load = async endpoint => {
     const response = await callRenfo(endpoint);
     if (!response.ok || response.headers.get("X-Renfo-Data-State") === "stale")
@@ -43,28 +47,36 @@ export async function runDiscoveryCheck(callRenfo, sources = [spaceCoastSource, 
     return reads.get(endpoint);
   };
   let source;
-  let match;
-  for (const entry of sources) {
-    match = await discovery.findDiscoveryMatch(entry.identity, read);
-    if (!match) {
-      source = entry;
-      break;
-    }
-  }
-  if (!source) return { outcome: match };
   let candidate;
-  try {
-    candidate = await source.read();
-  } catch {
-    return { outcome: "organizer_unavailable" };
+  let outcome;
+  for (const entry of sources) {
+    const match = await discovery.findDiscoveryMatch(entry.identity, read);
+    if (match) {
+      outcome ??= match;
+      continue;
+    }
+    try {
+      candidate = await entry.read();
+    } catch {
+      outcome = "organizer_unavailable";
+      continue;
+    }
+    if (!candidate) {
+      outcome = "source_needs_review";
+      continue;
+    }
+    if (candidate.scheduleProposal.season.endDate < new Date().toISOString().slice(0, 10)) {
+      outcome = "no_upcoming_event";
+      continue;
+    }
+    source = entry;
+    break;
   }
-  if (!candidate) return { outcome: "source_needs_review" };
-  if (candidate.scheduleProposal.season.endDate < new Date().toISOString().slice(0, 10))
-    return { outcome: "no_upcoming_event" };
+  if (!source) return { outcome };
   let proposal;
   try {
     proposal = await discovery.prepareDiscoveryProposal({ ...candidate,
-      organizerClaim: "The organizer publishes the venue, four public opening days, and opening hours." }, read);
+      organizerClaim: candidate.organizerClaim ?? "The organizer publishes the venue, four public opening days, and opening hours." }, read);
   } catch (error) {
     if (["catalog_match", "prior_proposal"].includes(error.code)) return { outcome: error.code };
     throw error;

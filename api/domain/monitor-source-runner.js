@@ -1,6 +1,7 @@
 import { scheduleRpc } from "./festival-schedules.js";
 import bundledSources from "./monitor-sources.json" with { type: "json" };
 import { proposeMonitorSchedule } from "./monitor-schedule-proposals.js";
+import { proposeMonitorDetails } from "./monitor-detail-proposals.js";
 
 const MAX_BYTES = 4 * 1024 * 1024;
 const MAX_SOURCES_PER_JOB = 3;
@@ -138,11 +139,12 @@ export async function runSourceCheck(env, submit) {
     let proposal;
     if (snapshot) {
       try {
-        proposal = await proposeMonitorSchedule(env, source, submit);
+        proposal = source.scope === "details" ? await proposeMonitorDetails(source, submit) :
+          await proposeMonitorSchedule(env, source, submit);
       } catch (error) {
         console.warn("Renfo monitor proposal failed", { festivalId: source.festivalId, message: error.message });
         finding.retryable = true;
-        proposal = { outcome: "schedule_proposal_unavailable" };
+        proposal = { outcome: `${source.scope}_proposal_unavailable` };
       }
     }
     return { ...finding, ...(proposal ? { proposal } : {}), sourceUrl: source.url, previousHash: baseline?.hash ?? null,

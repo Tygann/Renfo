@@ -43,18 +43,24 @@ test("an existing season or an ambiguous announcement is withheld from automatic
 
 test("a published season with the same days and hours leaves the review queue alone", async () => {
   const shortAnnouncement = `<strong>August 28, 29, ${year}</strong><br />10am to 7pm</span>`;
-  const season = { id: "season", year, date_status: "confirmed", event_status: "scheduled",
-    schedule_completeness: "complete", start_date: `${year}-08-28`, end_date: `${year}-08-29` };
+  const season = { id: "f21b1ebd-03a3-4f13-81c2-67591c9bca91", year, date_status: "confirmed", event_status: "scheduled",
+    schedule_completeness: "complete", timezone: "America/New_York", start_date: `${year}-08-28`, end_date: `${year}-08-29` };
   const fetcher = upstream(shortAnnouncement, [season]);
   fetcher.mockImplementation(async url => {
     if (url === source.url) return new Response(shortAnnouncement);
     const table = new URL(url).pathname.split("/").at(-1);
     if (table === "festivals") return Response.json([{ id: 7, schedule_version: 4 }]);
     if (table === "festival_seasons") return Response.json([season]);
-    return Response.json([season.start_date, season.end_date].map(date => ({ start_date: date, end_date: date,
-      event_status: "scheduled", event_type: "general_admission", opening_time: "10:00:00", closing_time: "19:00:00" })));
+    return Response.json([season.start_date, season.end_date].map((date, index) => ({ id: index + 1, start_date: date, end_date: date,
+      event_status: "scheduled", event_type: "general_admission", opening_time: "10:00:00", closing_time: "19:00:00",
+      theme: "Royal court", admission_type: "included" })));
   });
   const submit = vi.fn();
   expect(await proposeMonitorSchedule(env, source, submit)).toEqual({ outcome: "schedule_matches_catalog" });
   expect(submit).not.toHaveBeenCalled();
+  fetcher.mockResolvedValueOnce(new Response(shortAnnouncement.replace("7pm", "6:30pm")));
+  submit.mockImplementation(async () => Response.json({ id: "hours-update" }));
+  expect(await proposeMonitorSchedule(env, source, submit)).toEqual({ outcome: "schedule_proposal_recorded", proposalId: "hours-update" });
+  const validated = normalizeScheduleProposal(submit.mock.calls[0][1].proposal.scheduleProposal);
+  expect(validated.dates[0]).toMatchObject({ id: 1, theme: "Royal court", closingTime: "18:30:00" });
 });
