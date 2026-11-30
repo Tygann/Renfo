@@ -2,7 +2,7 @@ import { expect, test, vi } from "vitest";
 import { readSpaceCoastAnnouncement } from "../../scripts/discovery-pilot.mjs";
 import { runDiscoveryCheck, spaceCoastSource } from "../../domain/monitor-discovery-runner.js";
 import { normalizeSubmissionId } from "../../lib/festival-submissions.js";
-import { readBayAreaAnnouncement, readCapeMayAnnouncement, readCentralCoastAnnouncement, readDiscoveryDirectory, readOrlandoAnnouncement, readRenfestHighlights, readRenfestLeads, readRenlistLeads,
+import { readBayAreaAnnouncement, readCapeMayAnnouncement, readCentralCoastAnnouncement, readDiscoveryDirectory, readOrlandoAnnouncement, readPittsburghAnnouncement, readRenfestHighlights, readRenfestLeads, readRenlistLeads,
   readStructuredFestival, readTreasureCoastAnnouncement } from "../../lib/monitor-discovery-source.js";
 
 const announcement = `<h1>Space Coast Renaissance Fair Vendor Application</h1>
@@ -193,4 +193,19 @@ test("new organizer verifiers require the published venue and opening schedule",
   expect(result?.scheduleProposal.dates).toHaveLength(14);
   expect(result?.scheduleProposal.dates.at(-1)?.startDate).toBe("2027-04-04");
   expect(readBayAreaAnnouncement(faq, home.replace("MAIN ENTRANCE", "MAIL TO"))).toBeNull();
+});
+
+test("manual discovery can propose a returning festival without inventing opening days", async () => {
+  const year = new Date().getUTCFullYear() + 1;
+  const page = `<h1>Pittsburgh Renaissance Festival</h1><p>We will see everyone in August of ${year} for our 20th anniversary.</p><p>112 Renaissance Lane West Newton, PA 15089</p>`;
+  const read = async () => readPittsburghAnnouncement(page);
+  const { name, city, state } = (await read()).proposedFestival;
+  const callRenfo = vi.fn(async (_endpoint, write) => Response.json(write ? { id: "listing" } : []));
+  const result = await runDiscoveryCheck(callRenfo, [], async () => [{ name, city, state }], [{ name, city, state, read }]);
+  expect(result).toEqual({ outcome: "submitted_for_review", proposalId: "listing" });
+  const { proposal } = callRenfo.mock.calls.at(-1)[1];
+  expect(proposal).not.toHaveProperty("scheduleProposal");
+  expect(proposal.proposedFestival).not.toHaveProperty("dateBegin");
+  expect(proposal.submissionNotes).toContain("Exact opening days and hours are unverified");
+  expect(readPittsburghAnnouncement(page.replace("112 Renaissance Lane", "different address"))).toBeNull();
 });
