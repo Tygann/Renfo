@@ -1,2 +1,1 @@
-• Reordered Share Renfo, Rate Renfo, and About in Settings.
-• Updated the App Theme and My Submissions icons.
+• Renamed App Theme to Appearance and made the current setting visible in the row.

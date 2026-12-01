@@ -781,7 +781,7 @@ final class RenfoUITests: XCTestCase {
     func testSettingsRowsInLightAndDark() {
         for light in [true, false] {
             launch("reviewer", light: light)
-            let themeRow = app.staticTexts["App Theme"]
+            let themeRow = app.staticTexts["Appearance"]
             scrollTo(themeRow)
             XCTAssertTrue(themeRow.isHittable)
             let screenshot = XCTAttachment(screenshot: app.screenshot())
