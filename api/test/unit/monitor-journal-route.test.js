@@ -37,8 +37,8 @@ test("reviewers can see audit summaries without reading private evidence", async
     const response = await handleMonitorAuditHistory(request(), env);
     expect(response.headers.get("Cache-Control")).toBe("no-store");
     expect(await response.json()).toEqual({ audits: [
-      { id, open: true, ready: true, startedAt: "2026-12-01T12:00:00Z", total: 2, checked: 1, proposals: 0 },
-      { id: older, open: false, ready: true, startedAt: "2026-11-30T12:00:00Z", total: 2, checked: 0, proposals: 0 },
+      { id, open: true, ready: true, startedAt: "2026-12-01T12:00:00Z", lastActivityAt: "2026-12-01T12:00:00Z", outcome: "open", total: 2, checked: 1, attention: 0, proposalIds: [] },
+      { id: older, open: false, ready: true, startedAt: "2026-11-30T12:00:00Z", lastActivityAt: "2026-11-30T12:00:00Z", outcome: "incomplete", total: 2, checked: 0, attention: 0, proposalIds: [] },
     ] });
   } finally {
     auth.mockRestore();

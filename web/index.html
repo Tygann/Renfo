@@ -2212,14 +2212,7 @@
                     <ul id="reviewMonitorLeadList" class="sectionList"></ul>
                   </details>
                   <p id="reviewMonitorDiagnostics" class="sectionRowMeta" hidden></p>
-                  <button
-                    id="reviewMonitorProposal"
-                    type="button"
-                    class="reviewMonitorLink"
-                    hidden
-                  >
-                    View proposal
-                  </button>
+                  <div id="reviewMonitorProposal" hidden></div>
                 </div>
               </section>
               <section id="reviewMonitorAudits" class="settingsSection" hidden>
@@ -2228,6 +2221,38 @@
                   id="reviewMonitorAuditRows"
                   class="panelSurface settingsGroup sectionList"
                 ></div>
+                <button
+                  id="reviewMonitorAuditHandoff"
+                  type="button"
+                  class="toolbarButton toolbarButton--compact toolbarButton--primary"
+                >
+                  Start in Codex
+                </button>
+                <div
+                  id="reviewMonitorAuditPromptPanel"
+                  class="panelSurface sectionContent"
+                  hidden
+                >
+                  <label for="reviewMonitorAuditPrompt"
+                    >Paste this prompt into the Renfo Cloud environment.</label
+                  >
+                  <textarea id="reviewMonitorAuditPrompt" rows="4" readonly></textarea>
+                  <button
+                    id="reviewMonitorAuditCopy"
+                    type="button"
+                    class="toolbarButton toolbarButton--compact"
+                  >
+                    Copy Prompt
+                  </button>
+                  <a
+                    href="https://chatgpt.com/codex"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="toolbarButton toolbarButton--compact toolbarButton--primary"
+                    >Open Codex</a
+                  >
+                  <span id="reviewMonitorAuditCopyStatus" role="status"></span>
+                </div>
               </section>
             </div>
           </section>

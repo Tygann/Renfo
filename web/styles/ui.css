@@ -2759,6 +2759,29 @@ body.list-collapsed #detailPanel {
   color: var(--accent-text);
   font-size: 14px;
 }
+.reviewMonitorInlineLinks .reviewMonitorLink {
+  padding-inline: 0;
+  margin-inline-end: 12px;
+}
+#reviewMonitorAuditPromptPanel {
+  margin-top: 8px;
+}
+#reviewMonitorAuditPrompt {
+  display: block;
+  width: 100%;
+  margin: 8px 0;
+  border: 1px solid var(--row-sep);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  resize: vertical;
+}
+#reviewMonitorAuditHandoff {
+  margin-top: 8px;
+}
+#reviewMonitorAuditPromptPanel[hidden] {
+  display: none;
+}
 .reviewMonitorLink {
   padding: 6px 16px 12px;
   border: 0;

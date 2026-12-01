@@ -63,12 +63,14 @@ function saveAudit(directory, run, audit) {
   const file = auditPath(directory, run, audit.festivalId);
   const serialized = JSON.stringify(audit);
   if (fs.existsSync(file)) {
-    const prior = JSON.stringify(JSON.parse(fs.readFileSync(file, "utf8")));
+    const priorAudit = JSON.parse(fs.readFileSync(file, "utf8"));
+    delete priorAudit.recordedAt;
+    const prior = JSON.stringify(priorAudit);
     if (prior !== serialized) throw new Error("Audit already recorded; preserve the original and review the conflict.");
     return { festivalId: audit.festivalId, recorded: true, replay: true };
   }
   const fd = fs.openSync(file, "wx", 0o600);
-  try { fs.writeFileSync(fd, JSON.stringify(audit, null, 2)); fs.fsyncSync(fd); }
+  try { fs.writeFileSync(fd, JSON.stringify({ ...audit, recordedAt: new Date().toISOString() }, null, 2)); fs.fsyncSync(fd); }
   finally { fs.closeSync(fd); }
   return { festivalId: audit.festivalId, recorded: true, replay: false };
 }

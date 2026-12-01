@@ -118,6 +118,15 @@ async function main(directory, cloudCredential) {
       if (journal.entries().some(entry => entry.state === "pending"))
         throw new Error("Resolve pending journal requests before ending the full sweep.");
     }
+    if (active.mode === "full") {
+      const file = path.join(journal.directory, `queue-${run}.json`);
+      const queue = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : { fullSweep: true };
+      queue.auditRun = { startedAt: active.startedAt, endedAt: new Date().toISOString(),
+        outcome: command === "end" ? "finished" : "ended_early" };
+      const temp = `${file}.closing`;
+      fs.writeFileSync(temp, JSON.stringify(queue), { mode: 0o600 });
+      fs.renameSync(temp, file);
+    }
     journal.end(run);
     return { ended: run, complete: command === "end" };
   }
@@ -219,6 +228,7 @@ async function main(directory, cloudCredential) {
     if (targeted.length && catalog.length !== targeted.length) throw new Error("A targeted festival is absent from the live catalog.");
     const selection = { ...buildQueue(catalog, states, new Date(), { fullSweep: active.mode === "full" || targeted.length > 0 }),
       scope: detailMode ? "details" : "schedule", ...(targeted.length ? { targeted, fullSweep: false } : {}) };
+    if (active.mode === "full") selection.savedAt = new Date().toISOString();
     const fd = fs.openSync(queueFile, "wx", 0o600);
     try { fs.writeFileSync(fd, JSON.stringify(selection, null, 2)); fs.fsyncSync(fd); }
     finally { fs.closeSync(fd); }
