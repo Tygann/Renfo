@@ -39,9 +39,19 @@ jobs:
             -only-testing:RenfoUITests/RenfoUITests/testSettingsRowsInLightAndDark \
             -parallel-testing-enabled NO \
             -resultBundlePath "$RUNNER_TEMP/RenfoSettings.xcresult"
+      - name: Export Settings screenshots
+        if: always()
+        run: |
+          if test -d "$RUNNER_TEMP/RenfoSettings.xcresult"; then
+            xcrun xcresulttool export attachments \
+              --path "$RUNNER_TEMP/RenfoSettings.xcresult" \
+              --output-path "$RUNNER_TEMP/RenfoSettingsScreenshots"
+          fi
       - name: Save Simulator results
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: RenfoSettings
-          path: ${{ runner.temp }}/RenfoSettings.xcresult
+          path: |
+            ${{ runner.temp }}/RenfoSettings.xcresult
+            ${{ runner.temp }}/RenfoSettingsScreenshots
