@@ -16,6 +16,7 @@ test("monitor jobs survive an expired lease and close the run after all jobs set
     await db.exec(readFileSync(new URL("../../supabase/migrations/20261125214904_claim_due_festival_monitor_job.sql", import.meta.url), "utf8"));
     await db.exec(readFileSync(new URL("../../supabase/migrations/20261125224255_bound_monitor_expired_leases.sql", import.meta.url), "utf8"));
     await db.exec(readFileSync(new URL("../../supabase/migrations/20261201142220_manual_festival_monitor_batches.sql", import.meta.url), "utf8"));
+    await db.exec(readFileSync(new URL("../../supabase/migrations/20261201145701_festival_monitor_schedule_settings.sql", import.meta.url), "utf8"));
     const jobs = JSON.stringify([{ festival_id: 1, scope: "details" }, { festival_id: 1, scope: "assets" }, { festival_id: 2, scope: "assets" }]);
     const { rows: [run] } = await db.query("select start_festival_monitor_run('full', $1) as id", [jobs]);
     await expect(db.query("select start_festival_monitor_run('due', $1)", [jobs])).rejects.toThrow("festival_monitor_one_active_run");
@@ -75,9 +76,22 @@ test("monitor jobs survive an expired lease and close the run after all jobs set
     let nextJob;
     while ((nextJob = await manual(first.run_id))) await finishManual(nextJob);
     expect(await batchProgress()).toMatchObject({ id: first.run_id, festivalSettled: 5, complete: 10 });
+    const schedule = async () => (await db.query("select read_festival_monitor_schedule() as schedule")).rows[0].schedule;
+    const setSchedule = enabled => db.query("select set_festival_monitor_schedule($1, null)", [enabled]);
+    const tick = async (time) => (await db.query("select claim_scheduled_festival_monitor_job($1, $2) as job", [manualConfig, time])).rows[0].job;
+    expect(await schedule()).toMatchObject({ enabled: false, nextRunAt: null, lastTickAt: null });
+    expect(await tick("2026-12-01T12:00:00Z")).toBeNull();
+    await setSchedule(true);
+    const scheduledJob = await tick("2026-12-01T13:00:00Z");
+    expect(scheduledJob).toBeTruthy();
+    expect(await tick("2026-12-01T13:00:00Z")).toBeNull();
+    await setSchedule(false);
+    expect(await tick("2026-12-01T14:00:00Z")).toBeNull();
+    expect(await schedule()).toMatchObject({ enabled: false, nextRunAt: null, lastRun: { id: scheduledJob.run_id } });
     await db.exec("set role authenticated");
     await expect(db.query("select * from claim_festival_monitor_job($1)", [run.id])).rejects.toThrow("permission denied");
     await expect(claimDue()).rejects.toThrow("permission denied");
+    await expect(setSchedule(true)).rejects.toThrow("permission denied");
   } finally {
     await db.close();
   }

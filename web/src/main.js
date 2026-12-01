@@ -19,6 +19,7 @@ import { createModalController } from "./features/modal.js";
 import { fetchScheduleSubmissions } from "./features/schedule-api.js";
 import {
   fetchFestivalMonitorProgress,
+  requestFestivalMonitorSchedule,
   runFestivalMonitorCheck,
 } from "./features/submission-api.js";
 import { createReviewQueueCache, filterReviewQueue } from "./features/review-queue.js";
@@ -632,6 +633,9 @@ const $settingsNewFestivalOpenBtn = document.getElementById("settingsNewFestival
 const $settingsNewFestivalLabel = document.getElementById("settingsNewFestivalLabel");
 const $settingsReviewSection = document.getElementById("settingsReviewSection");
 const $settingsReviewOpenBtn = document.getElementById("settingsReviewOpenBtn");
+const $settingsMonitorOpenBtn = document.getElementById("settingsMonitorOpenBtn");
+const $settingsMonitorView = document.getElementById("settingsMonitorView");
+const $settingsMonitorBackBtn = document.getElementById("settingsMonitorBackBtn");
 const $settingsReviewPendingCount = document.getElementById("settingsReviewPendingCount");
 const $settingsAboutBtn = document.getElementById("settingsAboutBtn");
 const $settingsAccountBackBtn = document.getElementById("settingsAccountBackBtn");
@@ -1262,6 +1266,7 @@ const settingsNavigation = createSettingsNavigation({
     submissions: $settingsSubmissionsView,
     "new-festival": $settingsNewFestivalView,
     review: $settingsReviewView,
+    monitor: $settingsMonitorView,
   },
   isOpen: isAuthModalOpen,
   onChange(route) {
@@ -1287,6 +1292,7 @@ const settingsNavigation = createSettingsNavigation({
       "badge-detail": $badgeDetailBackBtn,
       "badge-gallery": $badgeGalleryBackBtn,
       review: $settingsReviewBackBtn,
+      monitor: $settingsMonitorBackBtn,
       submissions: $settingsSubmissionsBackBtn,
       "new-festival": $settingsNewFestivalBackBtn,
       about: $settingsAboutBackBtn,
@@ -2993,14 +2999,14 @@ async function loadReviewQueue() {
   }
 }
 
-function openReviewView() {
+function openReviewView(options) {
   reviewMenu.close();
   if (!isReviewerRole(authProfile?.role)) return;
   bulkReview.resetFilters();
   syncReviewSort();
-  setSettingsRoute("review");
+  setSettingsRoute("review", options);
   syncReviewFilterUi();
-  loadReviewQueue().catch((error) => {
+  return loadReviewQueue().catch((error) => {
     setReviewStatus(String(error?.message ?? "Unable to load review queue."), "error");
   });
 }
@@ -3096,6 +3102,9 @@ function syncAuthUi() {
   const reviewer = isReviewerRole(authProfile?.role);
   const badgeAdmin = signedIn && authProfile?.role === "admin";
   $settingsBadgeGallerySection.hidden = !badgeAdmin;
+  $monitorScheduleSection.hidden = !badgeAdmin;
+  if ((!signedIn || !reviewer) && settingsNavigation.route === "monitor")
+    setSettingsRoute("settings", { focus: false });
   if (!badgeAdmin && settingsNavigation.route === "badge-gallery")
     setSettingsRoute("settings", { focus: false });
   pendingReviewCache.setOwner(signedIn && reviewer ? authSession.user.id : null);
@@ -4021,6 +4030,75 @@ const $reviewMonitorLeads = document.getElementById("reviewMonitorLeads");
 const $reviewMonitorLeadList = document.getElementById("reviewMonitorLeadList");
 const $reviewMonitorProposal = document.getElementById("reviewMonitorProposal");
 const $reviewMonitorWarning = document.getElementById("reviewMonitorWarning");
+const $monitorScheduleSection = document.getElementById("monitorScheduleSection");
+const $monitorScheduleToggle = document.getElementById("monitorScheduleToggle");
+const $monitorScheduleStatus = document.getElementById("monitorScheduleStatus");
+
+async function syncMonitorSchedule(enabled) {
+  if (authProfile?.role !== "admin") return;
+  const account = authSession?.user?.id;
+  const previous = $monitorScheduleToggle.checked;
+  $monitorScheduleToggle.disabled = true;
+  $monitorScheduleStatus.textContent =
+    enabled === undefined ? "Loading schedule…" : "Saving schedule…";
+  try {
+    const { schedule } = await requestFestivalMonitorSchedule(
+      getCurrentAccessToken,
+      enabled,
+    );
+    if (account !== authSession?.user?.id) return;
+    const format = (date) =>
+      new Date(date).toLocaleString([], {
+        month: "short",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+      });
+    $monitorScheduleToggle.checked = schedule.enabled;
+    $monitorScheduleStatus.textContent = [
+      schedule.enabled ? `On · Next run ${format(schedule.nextRunAt)}` : "Off",
+      schedule.lastRun
+        ? `Last scheduled batch · ${schedule.lastRun.complete} of ${schedule.lastRun.total} checks complete · ${schedule.lastRun.blocked} blocked`
+        : schedule.lastTickAt
+          ? "Last scheduled run found no checks ready"
+          : "No scheduled runs yet",
+    ].join("\n");
+    $monitorScheduleToggle.disabled = false;
+  } catch {
+    if (account !== authSession?.user?.id) return;
+    $monitorScheduleToggle.checked = enabled === undefined ? false : !previous;
+    $monitorScheduleStatus.textContent =
+      "Scheduling status unavailable. Reopen Festival Monitor to refresh.";
+  }
+}
+
+$monitorScheduleToggle?.addEventListener("change", () =>
+  syncMonitorSchedule($monitorScheduleToggle.checked),
+);
+$settingsMonitorBackBtn?.addEventListener("click", () => setSettingsRoute("settings"));
+$settingsMonitorOpenBtn?.addEventListener("click", async () => {
+  if (authBusy) return;
+  await ensureAuthInitialized();
+  if (!isReviewerRole(authProfile?.role)) return;
+  const account = authSession?.user?.id;
+  setSettingsRoute("monitor");
+  void syncMonitorSchedule();
+  fetchFestivalMonitorProgress(getCurrentAccessToken)
+    .then(({ run }) => {
+      if (
+        !run ||
+        account !== authSession?.user?.id ||
+        settingsNavigation.route !== "monitor"
+      )
+        return;
+      renderReviewMonitorProgress(run);
+      if ($reviewMonitorPanel.hidden) {
+        $reviewMonitorPanel.hidden = false;
+        $reviewMonitorPanel.open = true;
+      }
+    })
+    .catch(() => {});
+});
 function renderReviewMonitorProgress(run) {
   const status = run.finishedAt ? "Complete" : run.running ? "Running" : "Queued";
   const changes = run.changedSources ? ` · ${run.changedSources} changed sources` : "";
@@ -4090,6 +4168,7 @@ async function followReviewMonitorBatch(id) {
 $reviewMonitorProposal?.addEventListener("click", async () => {
   const id = $reviewMonitorProposal.dataset.proposalId;
   if (!id) return;
+  await openReviewView({ focus: false });
   await setReviewFilter("pending");
   const card = [...$reviewList.querySelectorAll("[data-submission-id]")].find(
     (entry) => entry.dataset.submissionId === id && !entry.hidden,
@@ -4105,7 +4184,6 @@ $reviewMonitorProposal?.addEventListener("click", async () => {
 });
 async function runReviewMonitor(discoveryMode = false) {
   if ($reviewRunMonitor.disabled || $reviewRunDiscovery.disabled) return;
-  reviewMenu.close(true);
   $reviewRunMonitor.disabled = true;
   $reviewRunDiscovery.disabled = true;
   $reviewMonitorPanel.hidden = false;

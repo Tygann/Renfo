@@ -2722,6 +2722,23 @@ body.list-collapsed #detailPanel {
   border-radius: 15px;
   background: color-mix(in srgb, var(--row-hover) 55%, transparent);
 }
+#settingsMonitorView .settingsPageBody {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+}
+.monitorScheduleStatus {
+  margin: 6px 12px 0;
+  color: var(--subtext);
+  font-size: 14px;
+  white-space: pre-line;
+}
+#monitorScheduleToggle {
+  inline-size: 34px;
+  block-size: 22px;
+  accent-color: var(--accent-text);
+  flex: none;
+}
 .reviewMonitor summary {
   padding-block: 6px;
   cursor: pointer;

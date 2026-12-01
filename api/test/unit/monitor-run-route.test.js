@@ -1,8 +1,25 @@
 import { expect, test, vi } from "vitest";
 import { authService } from "../../domain/auth.js";
-import { handleMonitorRun } from "../../routes/monitor-progress.js";
+import { handleMonitorRun, handleMonitorSchedule } from "../../routes/monitor-progress.js";
 
 const url = "https://web.renfo.app/api/admin/monitoring/run";
+
+test("only admins can change the schedule and the request must contain a boolean", async () => {
+  const auth = vi.spyOn(authService, "requireReviewer").mockResolvedValue({ reviewerProfile: { role: "editor" } });
+  const fetcher = vi.spyOn(globalThis, "fetch");
+  const request = enabled => new Request("https://web.renfo.app/api/admin/monitoring/schedule", {
+    method: "POST", body: JSON.stringify({ enabled }),
+  });
+  try {
+    expect((await handleMonitorSchedule(request(true), {}, {})).status).toBe(403);
+    auth.mockResolvedValue({ reviewerProfile: { role: "admin" } });
+    expect((await handleMonitorSchedule(request("true"), {}, {})).status).toBe(400);
+    expect(fetcher).not.toHaveBeenCalled();
+  } finally {
+    fetcher.mockRestore();
+    auth.mockRestore();
+  }
+});
 
 test("manual source checks require a reviewer and a POST", async () => {
   const auth = vi.spyOn(authService, "requireReviewer")

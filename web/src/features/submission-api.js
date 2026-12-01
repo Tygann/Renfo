@@ -70,6 +70,16 @@ export function fetchFestivalMonitorProgress(getAccessToken) {
   });
 }
 
+export function requestFestivalMonitorSchedule(getAccessToken, enabled) {
+  return requestAuthenticatedJson({
+    getAccessToken,
+    missingTokenMessage: "Sign in again to manage scheduled updates.",
+    url: "/api/admin/monitoring/schedule",
+    ...(enabled === undefined ? {} : { method: "POST", body: { enabled } }),
+    errorMessage: "Schedule request failed with status",
+  });
+}
+
 export function runFestivalMonitorCheck(getAccessToken, discovery = false, batchId = "") {
   return requestAuthenticatedJson({
     getAccessToken,

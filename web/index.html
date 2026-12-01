@@ -1054,6 +1054,29 @@
                       <i data-lucide="chevron-right"></i>
                     </span>
                   </button>
+                  <button
+                    id="settingsMonitorOpenBtn"
+                    type="button"
+                    class="settingsRow panelRow panelRow--interactive sectionRow"
+                  >
+                    <span
+                      class="settingsRowIcon panelRowIcon sectionRowIcon"
+                      aria-hidden="true"
+                    >
+                      <i data-lucide="activity"></i>
+                    </span>
+                    <span class="settingsRowCopy panelRowCopy sectionRowBody">
+                      <span class="settingsRowLabel panelRowLabel sectionRowTitle"
+                        >Festival Monitor</span
+                      >
+                    </span>
+                    <span
+                      class="settingsChevron panelRowTrailing sectionRowTrailing"
+                      aria-hidden="true"
+                    >
+                      <i data-lucide="chevron-right"></i>
+                    </span>
+                  </button>
                 </div>
               </section>
 
@@ -2025,6 +2048,92 @@
           </section>
 
           <section
+            id="settingsMonitorView"
+            class="settingsPage"
+            aria-labelledby="settingsMonitorTitle"
+            hidden
+          >
+            <div class="settingsPageHeader">
+              <button
+                id="settingsMonitorBackBtn"
+                type="button"
+                class="settingsHeaderActionBtn toolbarButton toolbarButton--icon"
+                aria-label="Back to settings"
+              >
+                <i data-lucide="chevron-left" aria-hidden="true"></i>
+              </button>
+              <p id="settingsMonitorTitle" class="settingsPageTitle">Festival Monitor</p>
+            </div>
+            <div class="settingsPageBody">
+              <div class="panelSurface settingsGroup sectionList">
+                <button id="reviewRunMonitor" type="button" class="optionsRow">
+                  <span class="optionsIcon" aria-hidden="true"
+                    ><i data-lucide="calendar-search"></i></span
+                  ><span class="optionsText"
+                    ><p class="optionsTitle">Check for Festival Updates</p></span
+                  >
+                </button>
+                <button id="reviewRunDiscovery" type="button" class="optionsRow">
+                  <span class="optionsIcon" aria-hidden="true"
+                    ><i data-lucide="compass"></i></span
+                  ><span class="optionsText"
+                    ><p class="optionsTitle">Find New Festivals</p></span
+                  >
+                </button>
+              </div>
+              <section id="monitorScheduleSection" class="settingsSection" hidden>
+                <div class="panelSurface settingsGroup sectionList">
+                  <label
+                    class="settingsRow panelRow sectionRow"
+                    for="monitorScheduleToggle"
+                  >
+                    <span class="settingsRowCopy panelRowCopy sectionRowBody">
+                      <span class="settingsRowLabel panelRowLabel sectionRowTitle"
+                        >Scheduled Festival Updates</span
+                      >
+                    </span>
+                    <input
+                      id="monitorScheduleToggle"
+                      type="checkbox"
+                      role="switch"
+                      disabled
+                    />
+                  </label>
+                </div>
+                <p
+                  id="monitorScheduleStatus"
+                  class="monitorScheduleStatus"
+                  role="status"
+                ></p>
+              </section>
+              <details id="reviewMonitorPanel" class="reviewMonitor" hidden>
+                <summary>
+                  Latest Run <span id="reviewMonitorWarning" hidden></span>
+                </summary>
+                <div class="reviewMonitorBody">
+                  <p id="reviewMonitorResult" role="status" hidden></p>
+                  <button
+                    id="reviewMonitorProposal"
+                    type="button"
+                    class="reviewMonitorLink"
+                    hidden
+                  >
+                    View proposal
+                  </button>
+                  <details id="reviewMonitorLeads" hidden>
+                    <summary>View leads</summary>
+                    <ul id="reviewMonitorLeadList"></ul>
+                  </details>
+                  <details id="reviewMonitorDetails" hidden>
+                    <summary>Run details</summary>
+                    <p id="reviewMonitorDiagnostics" hidden></p>
+                    <p id="reviewMonitorProgress" hidden></p>
+                  </details>
+                </div>
+              </details>
+            </div>
+          </section>
+          <section
             id="settingsReviewView"
             class="settingsPage"
             data-route="review"
@@ -2065,20 +2174,6 @@
                   <span class="optionsIcon" aria-hidden="true"
                     ><i data-lucide="refresh-cw"></i></span
                   ><span class="optionsText"><p class="optionsTitle">Refresh</p></span>
-                </button>
-                <button id="reviewRunMonitor" type="button" class="optionsRow">
-                  <span class="optionsIcon" aria-hidden="true"
-                    ><i data-lucide="calendar-search"></i></span
-                  ><span class="optionsText"
-                    ><p class="optionsTitle">Check for Festival Updates</p></span
-                  >
-                </button>
-                <button id="reviewRunDiscovery" type="button" class="optionsRow">
-                  <span class="optionsIcon" aria-hidden="true"
-                    ><i data-lucide="compass"></i></span
-                  ><span class="optionsText"
-                    ><p class="optionsTitle">Find New Festivals</p></span
-                  >
                 </button>
                 <button id="reviewSearchToggle" type="button" class="optionsRow">
                   <span class="optionsIcon" aria-hidden="true"
@@ -2265,31 +2360,6 @@
                 aria-atomic="true"
                 hidden
               ></p>
-              <details id="reviewMonitorPanel" class="reviewMonitor" hidden>
-                <summary>
-                  Festival Monitor <span id="reviewMonitorWarning" hidden></span>
-                </summary>
-                <div class="reviewMonitorBody">
-                  <p id="reviewMonitorResult" role="status" hidden></p>
-                  <button
-                    id="reviewMonitorProposal"
-                    type="button"
-                    class="reviewMonitorLink"
-                    hidden
-                  >
-                    View proposal
-                  </button>
-                  <details id="reviewMonitorLeads" hidden>
-                    <summary>View leads</summary>
-                    <ul id="reviewMonitorLeadList"></ul>
-                  </details>
-                  <details id="reviewMonitorDetails" hidden>
-                    <summary>Run details</summary>
-                    <p id="reviewMonitorDiagnostics" hidden></p>
-                    <p id="reviewMonitorProgress" hidden></p>
-                  </details>
-                </div>
-              </details>
               <div id="reviewEmptyState" hidden>No submissions are awaiting review.</div>
               <div id="reviewList"></div>
             </div>

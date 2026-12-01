@@ -35,9 +35,10 @@ function createRoute(env, ctx, corsHeaders) {
 }
 
 export default {
-  async scheduled(_controller, env, ctx) {
+  async scheduled(controller, env, ctx) {
     const headers = new Headers();
-    ctx.waitUntil(runScheduledSourceChecks(env, createMonitorCaller("https://renfo.app", env, headers, createRoute(env, ctx, headers))));
+    ctx.waitUntil(runScheduledSourceChecks(env,
+      createMonitorCaller("https://renfo.app", env, headers, createRoute(env, ctx, headers)), controller.scheduledTime));
   },
   async fetch(request, env, ctx) {
     const corsHeaders = buildCorsHeaders(request, env);
