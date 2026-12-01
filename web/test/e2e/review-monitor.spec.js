@@ -73,6 +73,9 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
               festivalTotal: 2,
               festivalSettled: batchResumed ? 2 : 1,
               nextReadyAt: batchResumed ? null : nextReadyAt,
+              nextRetry: batchResumed
+                ? null
+                : { festivalName: "Example Faire", reason: "source_http_error" },
               proposalIds: [],
             }
           : {
@@ -159,6 +162,7 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
   const retry = page.locator("#reviewMonitorRetry");
   await expect(retry).toContainText("Retry pending");
   await expect(retry).toContainText("1 of 2 festivals checked · Retry available");
+  await expect(retry).toContainText("Example Faire · Source returned an error");
   await expect(retry).toBeDisabled();
   await find.click();
   await expect(find).toBeEnabled();
@@ -214,7 +218,7 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
   await page.locator("#settingsReviewBackBtn").click();
   await page.locator("#settingsMonitorOpenBtn").click();
   await page.clock.fastForward(60000);
-  await expect(retry).toHaveText("Resume Check 1 of 2 festivals checked");
+  await expect(retry).toContainText("Resume Check 1 of 2 festivals checked");
   await expect(retry).toBeEnabled();
   await retry.click();
   await expect(page.locator("#reviewMonitorResult")).toHaveText(

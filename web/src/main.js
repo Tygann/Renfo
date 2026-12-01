@@ -4144,6 +4144,17 @@ function renderReviewMonitorRetry() {
         second: "2-digit",
       })}`
     : progress;
+  const retryReasons = {
+    source_network_error: "Couldn’t reach the source",
+    source_http_error: "Source returned an error",
+    source_read_error: "Couldn’t read the source response",
+    proposal_unavailable: "Couldn’t submit the proposal",
+  };
+  const detail = $reviewMonitorRetry.querySelector("#reviewMonitorRetryDetail");
+  detail.textContent = [run.nextRetry?.festivalName, retryReasons[run.nextRetry?.reason]]
+    .filter(Boolean)
+    .join(" · ");
+  detail.hidden = !detail.textContent;
   if (waiting) {
     reviewMonitorRetryTimer = setTimeout(
       renderReviewMonitorRetry,

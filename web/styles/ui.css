@@ -2735,6 +2735,7 @@ body.list-collapsed #detailPanel {
 }
 #reviewMonitorStatusRow[hidden],
 #reviewMonitorRetry[hidden],
+#reviewMonitorRetryDetail[hidden],
 #reviewMonitorProgress[hidden],
 #reviewMonitorLeadMeta[hidden] {
   display: none;
