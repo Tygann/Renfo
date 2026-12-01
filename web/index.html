@@ -2138,6 +2138,26 @@
                 <p class="panelSectionTitle settingsSectionTitle">Latest Run</p>
                 <div class="panelSurface settingsGroup sectionList reviewMonitorBody">
                   <p id="reviewMonitorResult" role="status" hidden></p>
+                  <details id="reviewMonitorLeads" hidden>
+                    <summary class="panelRow panelRow--interactive sectionRow">
+                      <span class="panelRowCopy sectionRowBody">
+                        <span
+                          id="reviewMonitorLeadLabel"
+                          class="sectionRowTitle"
+                          aria-live="polite"
+                        ></span>
+                      </span>
+                      <span
+                        class="panelRowTrailing sectionRowTrailing"
+                        aria-hidden="true"
+                      >
+                        <span class="sectionDisclosureIndicator"
+                          ><i data-lucide="chevron-right"></i
+                        ></span>
+                      </span>
+                    </summary>
+                    <ul id="reviewMonitorLeadList" class="sectionList"></ul>
+                  </details>
                   <p id="reviewMonitorDiagnostics" class="sectionRowMeta" hidden></p>
                   <p id="reviewMonitorProgress" class="sectionRowMeta" hidden></p>
                   <button
@@ -2148,22 +2168,6 @@
                   >
                     View proposal
                   </button>
-                  <details id="reviewMonitorLeads" hidden>
-                    <summary class="panelRow panelRow--interactive sectionRow">
-                      <span id="reviewMonitorLeadLabel" class="sectionRowTitle"
-                        >View Leads</span
-                      >
-                      <span
-                        class="panelRowTrailing sectionRowTrailing"
-                        aria-hidden="true"
-                      >
-                        <span class="sectionDisclosureIndicator"
-                          ><i data-lucide="chevron-right"></i
-                        ></span>
-                      </span>
-                    </summary>
-                    <ul id="reviewMonitorLeadList"></ul>
-                  </details>
                 </div>
               </section>
             </div>

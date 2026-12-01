@@ -4293,7 +4293,8 @@ async function runReviewMonitor(discoveryMode = false) {
     }
     if (leadCount) {
       $reviewMonitorLeads.querySelector("#reviewMonitorLeadLabel").textContent =
-        `View ${leadCount} ${leadCount === 1 ? "Lead" : "Leads"}`;
+        $reviewMonitorResult.textContent;
+      $reviewMonitorResult.hidden = true;
       for (const lead of discovery.leads) {
         const item = document.createElement("li");
         const link = document.createElement("a");
@@ -4323,6 +4324,7 @@ async function runReviewMonitor(discoveryMode = false) {
     }
     if (!discoveryMode || proposalId) await refreshReviewAfterMonitor(proposalId);
   } catch (error) {
+    $reviewMonitorResult.hidden = false;
     $reviewMonitorResult.textContent = String(
       error?.message ?? "Unable to run the source check.",
     );
