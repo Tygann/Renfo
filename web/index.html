@@ -2135,16 +2135,43 @@
                 ></p>
               </section>
               <section id="reviewMonitorPanel" class="settingsSection" hidden>
-                <p class="panelSectionTitle settingsSectionTitle">Latest Run</p>
+                <p class="panelSectionTitle settingsSectionTitle">Status</p>
                 <div class="panelSurface settingsGroup sectionList reviewMonitorBody">
-                  <p id="reviewMonitorResult" role="status" hidden></p>
+                  <div
+                    id="reviewMonitorStatusRow"
+                    class="panelRow sectionRow sectionRowMultiline"
+                  >
+                    <span
+                      id="reviewMonitorStatusIcon"
+                      class="panelRowIcon sectionRowIcon"
+                      aria-hidden="true"
+                    ></span>
+                    <span class="panelRowCopy sectionRowBody" role="status">
+                      <span id="reviewMonitorResult" class="sectionRowTitle"></span>
+                      <span
+                        id="reviewMonitorProgress"
+                        class="sectionRowMeta"
+                        hidden
+                      ></span>
+                    </span>
+                  </div>
                   <details id="reviewMonitorLeads" hidden>
-                    <summary class="panelRow panelRow--interactive sectionRow">
+                    <summary
+                      class="panelRow panelRow--interactive sectionRow sectionRowMultiline"
+                    >
+                      <span class="panelRowIcon sectionRowIcon" aria-hidden="true"
+                        ><i data-lucide="compass"></i
+                      ></span>
                       <span class="panelRowCopy sectionRowBody">
                         <span
                           id="reviewMonitorLeadLabel"
                           class="sectionRowTitle"
                           aria-live="polite"
+                        ></span>
+                        <span
+                          id="reviewMonitorLeadMeta"
+                          class="sectionRowMeta"
+                          hidden
                         ></span>
                       </span>
                       <span
@@ -2159,7 +2186,6 @@
                     <ul id="reviewMonitorLeadList" class="sectionList"></ul>
                   </details>
                   <p id="reviewMonitorDiagnostics" class="sectionRowMeta" hidden></p>
-                  <p id="reviewMonitorProgress" class="sectionRowMeta" hidden></p>
                   <button
                     id="reviewMonitorProposal"
                     type="button"

@@ -2727,23 +2727,23 @@ body.list-collapsed #detailPanel {
   outline: 2px solid var(--accent-text);
   outline-offset: 2px;
 }
-.reviewMonitorBody {
-  display: grid;
-  gap: 4px;
-  padding: 8px 12px;
-}
 .reviewMonitorBody p {
-  margin: 3px 0;
+  margin: 0;
+  padding: 4px 16px 12px;
   font-size: 14px;
   overflow-wrap: anywhere;
+}
+#reviewMonitorStatusRow[hidden],
+#reviewMonitorProgress[hidden],
+#reviewMonitorLeadMeta[hidden] {
+  display: none;
 }
 .reviewMonitorLink {
   color: var(--accent-text);
   font-size: 14px;
 }
 .reviewMonitorLink {
-  justify-self: start;
-  padding: 6px 0;
+  padding: 6px 16px 12px;
   border: 0;
   background: transparent;
   font-family: inherit;
@@ -2763,6 +2763,9 @@ body.list-collapsed #detailPanel {
 }
 #reviewMonitorLeadList > li > .sectionRow {
   --panel-nav-row-separator-inset-start: var(--panel-nav-row-padding-x);
+}
+#reviewMonitorLeadList > li:first-child > .sectionRow {
+  border-top: var(--panel-nav-row-separator);
 }
 #reviewMonitorLeadList .sectionRow {
   color: inherit;

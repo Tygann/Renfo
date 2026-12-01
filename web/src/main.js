@@ -4016,6 +4016,9 @@ const $reviewRunMonitor = document.getElementById("reviewRunMonitor");
 const $reviewRunDiscovery = document.getElementById("reviewRunDiscovery");
 const $reviewMonitorPanel = document.getElementById("reviewMonitorPanel");
 const $reviewMonitorResult = document.getElementById("reviewMonitorResult");
+const $reviewMonitorStatusRow = document.getElementById("reviewMonitorStatusRow");
+const $reviewMonitorStatusIcon = document.getElementById("reviewMonitorStatusIcon");
+const $reviewMonitorLeadMeta = document.getElementById("reviewMonitorLeadMeta");
 const $reviewMonitorDiagnostics = document.getElementById("reviewMonitorDiagnostics");
 const $reviewMonitorLeads = document.getElementById("reviewMonitorLeads");
 const $reviewMonitorLeadList = document.getElementById("reviewMonitorLeadList");
@@ -4091,14 +4094,21 @@ $settingsMonitorOpenBtn?.addEventListener("click", async () => {
           : run.running
             ? "Festival updates running"
             : "Festival updates queued";
-        $reviewMonitorResult.textContent = status;
-        $reviewMonitorResult.hidden = false;
+        setReviewMonitorStatus(status, run.finishedAt ? "circle-check" : "clock-3");
+        $reviewMonitorStatusRow.hidden = false;
         renderReviewMonitorProgress(run);
         $reviewMonitorPanel.hidden = false;
       }
     })
     .catch(() => {});
 });
+function setReviewMonitorStatus(title, icon) {
+  $reviewMonitorResult.textContent = title;
+  if ($reviewMonitorStatusIcon.dataset.icon === icon) return;
+  $reviewMonitorStatusIcon.dataset.icon = icon;
+  $reviewMonitorStatusIcon.innerHTML = getLucideIconMarkup(icon);
+  refreshLucideIcons();
+}
 function renderReviewMonitorProgress(run) {
   const festivals = run.festivalSettled;
   const count = run.proposalIds?.length ?? 0;
@@ -4137,29 +4147,26 @@ async function followReviewMonitorBatch(id) {
     const { run } = await fetchFestivalMonitorProgress(getCurrentAccessToken);
     if (account !== authSession?.user?.id) return;
     if (run?.id !== id) {
-      $reviewMonitorResult.textContent =
-        "Batch status changed. Check for updates to see the latest run.";
+      setReviewMonitorStatus(
+        "Batch status changed. Check for updates to see the latest run.",
+        "triangle-alert",
+      );
       return;
     }
     renderReviewMonitorProgress(run);
-    const totals = `${run.festivalSettled} of ${run.festivalTotal} festivals processed`;
+    const totals = `${run.festivalSettled} of ${run.festivalTotal} festivals checked`;
     const ready = !run.nextReadyAt || Date.parse(run.nextReadyAt) <= Date.now();
     const paused = Date.now() >= deadline || (!run.running && (!ready || resumes >= 3));
-    $reviewMonitorResult.textContent = run.finishedAt
+    const title = run.finishedAt
       ? "Festival updates complete"
-      : paused
-        ? totals
-        : `Checking updates · ${totals}`;
+      : paused && !run.running
+        ? ready
+          ? "Check again to resume"
+          : "Retry pending"
+        : "Checking for festival updates…";
+    setReviewMonitorStatus(title, run.finishedAt ? "circle-check" : "clock-3");
+    if (!run.finishedAt) $reviewMonitorProgress.textContent = totals;
     if (run.finishedAt || paused) {
-      if (!run.finishedAt) {
-        $reviewMonitorResult.append(
-          run.running
-            ? " · Work in progress"
-            : ready
-              ? " · Check again to resume"
-              : " · Retry pending",
-        );
-      }
       await refreshReviewAfterMonitor(run.proposalIds?.[0]);
       return;
     }
@@ -4179,8 +4186,10 @@ $reviewMonitorProposal?.addEventListener("click", async () => {
     (entry) => entry.dataset.submissionId === id && !entry.hidden,
   );
   if (!card) {
-    $reviewMonitorResult.textContent =
-      "Proposal is unavailable in the current review filter.";
+    setReviewMonitorStatus(
+      "Proposal is unavailable in the current review filter.",
+      "triangle-alert",
+    );
     return;
   }
   card.tabIndex = -1;
@@ -4198,10 +4207,11 @@ async function runReviewMonitor(discoveryMode = false) {
   $reviewMonitorLeadList.replaceChildren();
   $reviewMonitorDiagnostics.hidden = true;
   $reviewMonitorProgress.hidden = true;
-  $reviewMonitorResult.hidden = false;
-  $reviewMonitorResult.textContent = discoveryMode
-    ? "Checking the discovery source…"
-    : "Starting festival update checks…";
+  $reviewMonitorStatusRow.hidden = false;
+  setReviewMonitorStatus(
+    discoveryMode ? "Finding new festivals…" : "Checking for festival updates…",
+    "clock-3",
+  );
   try {
     const { batch, check, discovery } = await runFestivalMonitorCheck(
       getCurrentAccessToken,
@@ -4212,7 +4222,7 @@ async function runReviewMonitor(discoveryMode = false) {
       return;
     }
     if (!discoveryMode && !check) {
-      $reviewMonitorResult.textContent = "No festival updates are due.";
+      setReviewMonitorStatus("No festival updates are due.", "circle-check");
       return;
     }
     const discoveryMessages = {
@@ -4242,11 +4252,7 @@ async function runReviewMonitor(discoveryMode = false) {
               ? "Source unavailable. A retry is queued."
               : "Source check blocked."
           : "No source check is ready. A check may already be running or waiting to retry.";
-    $reviewMonitorResult.textContent = [
-      proposalId || !leadCount ? summary : "",
-      leadCount
-        ? `${leadCount} ${leadCount === 1 ? "lead needs" : "leads need"} verification`
-        : "",
+    const directorySummary = [
       checked ? `${checked} ${checked === 1 ? "directory" : "directories"} checked` : "",
       limited
         ? `${limited} ${limited === 1 ? "directory" : "directories"} with limited access`
@@ -4255,6 +4261,16 @@ async function runReviewMonitor(discoveryMode = false) {
     ]
       .filter(Boolean)
       .join(" · ");
+    const needsAttention =
+      (check && check.status !== "complete") ||
+      discovery?.directoryUnavailable ||
+      ["source_needs_review", "organizer_unavailable"].includes(discovery?.outcome);
+    setReviewMonitorStatus(
+      summary,
+      needsAttention ? "triangle-alert" : discovery ? "compass" : "circle-check",
+    );
+    $reviewMonitorProgress.textContent = directorySummary;
+    $reviewMonitorProgress.hidden = !directorySummary;
     const diagnostics = [];
     if (check?.assets?.length) {
       const assetMessages = {
@@ -4293,8 +4309,10 @@ async function runReviewMonitor(discoveryMode = false) {
     }
     if (leadCount) {
       $reviewMonitorLeads.querySelector("#reviewMonitorLeadLabel").textContent =
-        $reviewMonitorResult.textContent;
-      $reviewMonitorResult.hidden = true;
+        `${leadCount} ${leadCount === 1 ? "lead needs" : "leads need"} verification`;
+      $reviewMonitorLeadMeta.textContent = directorySummary;
+      $reviewMonitorLeadMeta.hidden = !directorySummary;
+      $reviewMonitorStatusRow.hidden = !proposalId;
       for (const lead of discovery.leads) {
         const item = document.createElement("li");
         const link = document.createElement("a");
@@ -4324,9 +4342,11 @@ async function runReviewMonitor(discoveryMode = false) {
     }
     if (!discoveryMode || proposalId) await refreshReviewAfterMonitor(proposalId);
   } catch (error) {
-    $reviewMonitorResult.hidden = false;
-    $reviewMonitorResult.textContent = String(
-      error?.message ?? "Unable to run the source check.",
+    $reviewMonitorStatusRow.hidden = false;
+    $reviewMonitorProgress.hidden = true;
+    setReviewMonitorStatus(
+      String(error?.message ?? "Unable to run the source check."),
+      "triangle-alert",
     );
   } finally {
     $reviewRunMonitor.disabled = false;

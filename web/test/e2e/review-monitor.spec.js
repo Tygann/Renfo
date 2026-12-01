@@ -148,7 +148,18 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
   await find.click();
   await expect(find).toBeEnabled();
   const disclosure = page.locator("#reviewMonitorLeads > summary");
-  await expect(disclosure).toHaveText("2 leads need verification · 1 directory checked");
+  await expect(disclosure.locator(".sectionRowTitle")).toHaveText(
+    "2 leads need verification",
+  );
+  await expect(disclosure.locator(".sectionRowMeta")).toHaveText("1 directory checked");
+  await expect(disclosure.locator(".sectionRowIcon [data-lucide]")).toHaveAttribute(
+    "data-lucide",
+    "compass",
+  );
+  const surface = await page.locator(".reviewMonitorBody").boundingBox();
+  const row = await disclosure.boundingBox();
+  expect(row?.x).toBeCloseTo(surface?.x, 0);
+  expect(row?.width).toBeCloseTo(surface?.width, 0);
   await expect(page.locator("#reviewMonitorResult")).toBeHidden();
   await expect(page.locator("#reviewMonitorDiagnostics")).toBeHidden();
   const link = page.getByRole("link", { name: /Unverified Faire/ });
@@ -158,6 +169,7 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
   await expect(link).toHaveClass(/\bsectionRow\b/);
   await expect(link).toHaveAttribute("target", "_blank");
   const second = page.getByRole("link", { name: /Second Faire/ });
+  await expect(link).toHaveCSS("border-top-style", "solid");
   expect(
     await second.evaluate(
       (row) =>
@@ -171,7 +183,10 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
 
   await find.click();
   await expect(page.locator("#reviewMonitorResult")).toHaveText(
-    "1 proposal ready for review · 1 directory with limited access",
+    "1 proposal ready for review",
+  );
+  await expect(page.locator("#reviewMonitorProgress")).toHaveText(
+    "1 directory with limited access",
   );
   await expect(page.locator("#reviewMonitorDiagnostics")).toHaveText(
     "RenFest.org · unavailable",
@@ -188,6 +203,10 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
   );
   await expect(page.locator("#reviewMonitorProgress")).toHaveText(
     "2 festivals checked · 3 checks complete",
+  );
+  await expect(page.locator("#reviewMonitorStatusIcon [data-lucide]")).toHaveAttribute(
+    "data-lucide",
+    "circle-check",
   );
   expect(batchResumed).toBe(true);
 });
