@@ -4017,6 +4017,9 @@ const $reviewRunDiscovery = document.getElementById("reviewRunDiscovery");
 const $reviewMonitorPanel = document.getElementById("reviewMonitorPanel");
 const $reviewMonitorResult = document.getElementById("reviewMonitorResult");
 const $reviewMonitorStatusRow = document.getElementById("reviewMonitorStatusRow");
+const $reviewMonitorRetry = document.getElementById("reviewMonitorRetry");
+let reviewMonitorRetryRun = null;
+let reviewMonitorRetryTimer;
 const $reviewMonitorStatusIcon = document.getElementById("reviewMonitorStatusIcon");
 const $reviewMonitorLeadMeta = document.getElementById("reviewMonitorLeadMeta");
 const $reviewMonitorDiagnostics = document.getElementById("reviewMonitorDiagnostics");
@@ -4079,15 +4082,28 @@ $settingsMonitorOpenBtn?.addEventListener("click", async () => {
   if (!isReviewerRole(authProfile?.role)) return;
   const account = authSession?.user?.id;
   setSettingsRoute("monitor");
+  if (reviewMonitorRetryRun?.account !== account) setReviewMonitorRetry(null);
   void syncMonitorSchedule();
   fetchFestivalMonitorProgress(getCurrentAccessToken)
     .then(({ run }) => {
       if (
         !run ||
         account !== authSession?.user?.id ||
-        settingsNavigation.route !== "monitor"
+        settingsNavigation.route !== "monitor" ||
+        $reviewRunMonitor.disabled
       )
         return;
+      if (!run.finishedAt && !run.running && run.queued && run.id) {
+        setReviewMonitorRetry(run);
+        if ($reviewMonitorPanel.hidden) $reviewMonitorStatusRow.hidden = true;
+        $reviewMonitorPanel.hidden = false;
+        return;
+      }
+      if (reviewMonitorRetryRun) {
+        setReviewMonitorRetry(null);
+        if (!$reviewMonitorStatusRow.hidden || !$reviewMonitorLeads.hidden) return;
+        $reviewMonitorPanel.hidden = true;
+      }
       if ($reviewMonitorPanel.hidden) {
         const status = run.finishedAt
           ? "Festival updates complete"
@@ -4102,6 +4118,40 @@ $settingsMonitorOpenBtn?.addEventListener("click", async () => {
     })
     .catch(() => {});
 });
+function setReviewMonitorRetry(run) {
+  reviewMonitorRetryRun = run ? { ...run, account: authSession?.user?.id } : null;
+  renderReviewMonitorRetry();
+}
+
+function renderReviewMonitorRetry() {
+  clearTimeout(reviewMonitorRetryTimer);
+  const run = reviewMonitorRetryRun;
+  $reviewMonitorRetry.hidden = !run || run.account !== authSession?.user?.id;
+  if ($reviewMonitorRetry.hidden) return;
+  const remaining = Date.parse(run.nextReadyAt) - Date.now();
+  const waiting = remaining > 0;
+  $reviewMonitorRetry.disabled = waiting || $reviewRunMonitor.disabled;
+  $reviewMonitorRetry.querySelector(".sectionRowTitle").textContent = waiting
+    ? "Retry pending"
+    : "Resume Check";
+  const progress = `${run.festivalSettled} of ${run.festivalTotal} festivals checked`;
+  $reviewMonitorRetry.querySelector(".sectionRowMeta").textContent = waiting
+    ? `${progress} · Retry available ${new Date(run.nextReadyAt).toLocaleString([], {
+        month: "short",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+        second: "2-digit",
+      })}`
+    : progress;
+  if (waiting) {
+    reviewMonitorRetryTimer = setTimeout(
+      renderReviewMonitorRetry,
+      Math.min(remaining, 2147483647),
+    );
+  }
+}
+
 function setReviewMonitorStatus(title, icon) {
   $reviewMonitorResult.textContent = title;
   if ($reviewMonitorStatusIcon.dataset.icon === icon) return;
@@ -4117,7 +4167,9 @@ function renderReviewMonitorProgress(run) {
       ? `${festivals} ${festivals === 1 ? "festival" : "festivals"} checked`
       : "",
     run.finishedAt && run.complete === run.total
-      ? `${run.complete} ${run.complete === 1 ? "check" : "checks"} complete`
+      ? run.complete === festivals
+        ? ""
+        : `${run.complete} ${run.complete === 1 ? "check" : "checks"} complete`
       : `${run.complete} of ${run.total} checks complete`,
     run.blocked ? `${run.blocked} blocked` : "",
     count ? `${count} ${count === 1 ? "proposal" : "proposals"} recorded` : "",
@@ -4147,6 +4199,7 @@ async function followReviewMonitorBatch(id) {
     const { run } = await fetchFestivalMonitorProgress(getCurrentAccessToken);
     if (account !== authSession?.user?.id) return;
     if (run?.id !== id) {
+      setReviewMonitorRetry(null);
       setReviewMonitorStatus(
         "Batch status changed. Check for updates to see the latest run.",
         "triangle-alert",
@@ -4157,14 +4210,16 @@ async function followReviewMonitorBatch(id) {
     const totals = `${run.festivalSettled} of ${run.festivalTotal} festivals checked`;
     const ready = !run.nextReadyAt || Date.parse(run.nextReadyAt) <= Date.now();
     const paused = Date.now() >= deadline || (!run.running && (!ready || resumes >= 3));
-    const title = run.finishedAt
-      ? "Festival updates complete"
-      : paused && !run.running
-        ? ready
-          ? "Check again to resume"
-          : "Retry pending"
-        : "Checking for festival updates…";
-    setReviewMonitorStatus(title, run.finishedAt ? "circle-check" : "clock-3");
+    if (paused && !run.finishedAt && !run.running && run.queued) {
+      setReviewMonitorRetry(run);
+      $reviewMonitorStatusRow.hidden = true;
+    } else {
+      setReviewMonitorRetry(null);
+      setReviewMonitorStatus(
+        run.finishedAt ? "Festival updates complete" : "Checking for festival updates…",
+        run.finishedAt ? "circle-check" : "clock-3",
+      );
+    }
     if (!run.finishedAt) $reviewMonitorProgress.textContent = totals;
     if (run.finishedAt || paused) {
       await refreshReviewAfterMonitor(run.proposalIds?.[0]);
@@ -4196,10 +4251,11 @@ $reviewMonitorProposal?.addEventListener("click", async () => {
   card.focus({ preventScroll: true });
   card.scrollIntoView({ block: "nearest" });
 });
-async function runReviewMonitor(discoveryMode = false) {
+async function runReviewMonitor(discoveryMode = false, batchId = "") {
   if ($reviewRunMonitor.disabled || $reviewRunDiscovery.disabled) return;
   $reviewRunMonitor.disabled = true;
   $reviewRunDiscovery.disabled = true;
+  renderReviewMonitorRetry();
   $reviewMonitorPanel.hidden = false;
   $reviewMonitorProposal.hidden = true;
   $reviewMonitorLeads.hidden = true;
@@ -4216,6 +4272,7 @@ async function runReviewMonitor(discoveryMode = false) {
     const { batch, check, discovery } = await runFestivalMonitorCheck(
       getCurrentAccessToken,
       discoveryMode,
+      batchId,
     );
     if (batch?.id) {
       await followReviewMonitorBatch(batch.id);
@@ -4351,10 +4408,14 @@ async function runReviewMonitor(discoveryMode = false) {
   } finally {
     $reviewRunMonitor.disabled = false;
     $reviewRunDiscovery.disabled = false;
+    renderReviewMonitorRetry();
   }
 }
 $reviewRunMonitor?.addEventListener("click", () => runReviewMonitor());
 $reviewRunDiscovery?.addEventListener("click", () => runReviewMonitor(true));
+$reviewMonitorRetry?.addEventListener("click", () =>
+  runReviewMonitor(false, reviewMonitorRetryRun.id),
+);
 
 $reviewRefreshBtn?.addEventListener("click", async () => {
   if (reviewBusy) return;
