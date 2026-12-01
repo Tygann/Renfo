@@ -1,7 +1,27 @@
 import { jsonResponse } from "../lib/http.js";
+import { authService } from "../domain/auth.js";
+import { summarizeMonitorAudits } from "../domain/monitor-audit-history.js";
 
 const JOURNAL_KEY = "ops/festival-monitor/journal-v1.json";
 const MAX_BYTES = 32 * 1024 * 1024;
+
+export async function handleMonitorAuditHistory(request, env, corsHeaders) {
+  const headers = new Headers(corsHeaders);
+  headers.set("Cache-Control", "no-store");
+  if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
+  if (request.method !== "GET") return jsonResponse(405, { error: "method_not_allowed" }, headers);
+  try {
+    const auth = await authService.requireReviewer(request, env, headers);
+    if (auth.errorResponse) return auth.errorResponse;
+    const object = await env.SUBMISSION_ASSETS_PRIVATE?.get(JOURNAL_KEY);
+    if (!object) return jsonResponse(200, { audits: [] }, headers);
+    const files = await object.json();
+    if (!files || typeof files !== "object" || Array.isArray(files)) throw new Error("Invalid monitor journal");
+    return jsonResponse(200, { audits: summarizeMonitorAudits(files) }, headers);
+  } catch {
+    return jsonResponse(503, { error: "monitor_audit_history_unavailable" }, headers);
+  }
+}
 
 export async function isMonitorCredential(request, env) {
   const secret = env.RENFO_MONITOR_JOURNAL_SECRET;

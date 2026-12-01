@@ -18,6 +18,7 @@ import {
 import { createModalController } from "./features/modal.js";
 import { fetchScheduleSubmissions } from "./features/schedule-api.js";
 import {
+  fetchFestivalMonitorAudits,
   fetchFestivalMonitorProgress,
   requestFestivalMonitorSchedule,
   runFestivalMonitorCheck,
@@ -4018,6 +4019,8 @@ const $reviewMonitorPanel = document.getElementById("reviewMonitorPanel");
 const $reviewMonitorResult = document.getElementById("reviewMonitorResult");
 const $reviewMonitorStatusRow = document.getElementById("reviewMonitorStatusRow");
 const $reviewMonitorRetry = document.getElementById("reviewMonitorRetry");
+const $reviewMonitorAudits = document.getElementById("reviewMonitorAudits");
+const $reviewMonitorAuditRows = document.getElementById("reviewMonitorAuditRows");
 const $reviewMonitorResume = document.getElementById("reviewMonitorResume");
 let reviewMonitorRetryRun = null;
 let reviewMonitorRetryTimer;
@@ -4086,6 +4089,7 @@ $settingsMonitorOpenBtn?.addEventListener("click", async () => {
   setSettingsRoute("monitor");
   if (reviewMonitorRetryRun?.account !== account) setReviewMonitorRetry(null);
   void syncMonitorSchedule();
+  void loadReviewMonitorAudits(account);
   fetchFestivalMonitorProgress(getCurrentAccessToken)
     .then(({ run }) => {
       if (
@@ -4121,6 +4125,70 @@ $settingsMonitorOpenBtn?.addEventListener("click", async () => {
     })
     .catch(() => {});
 });
+async function loadReviewMonitorAudits(account) {
+  $reviewMonitorAudits.hidden = true;
+  $reviewMonitorAuditRows.replaceChildren();
+  let audits;
+  try {
+    ({ audits } = await fetchFestivalMonitorAudits(getCurrentAccessToken));
+    if (!Array.isArray(audits)) throw new Error("Invalid catalog audit history");
+  } catch {
+    audits = [{ unavailable: true }];
+  }
+  if (account !== authSession?.user?.id || settingsNavigation.route !== "monitor") return;
+  for (const audit of audits) {
+    const complete = audit.ready && audit.checked === audit.total;
+    const row = document.createElement("div");
+    row.className = "panelRow sectionRow sectionRowMultiline";
+    const icon = document.createElement("span");
+    icon.className = "panelRowIcon sectionRowIcon";
+    icon.setAttribute("aria-hidden", "true");
+    icon.innerHTML = getLucideIconMarkup(
+      audit.unavailable
+        ? "triangle-alert"
+        : audit.open
+          ? "clock-3"
+          : complete
+            ? "circle-check"
+            : "clipboard-list",
+    );
+    const copy = document.createElement("span");
+    copy.className = "panelRowCopy sectionRowBody";
+    const title = document.createElement("span");
+    title.className = "sectionRowTitle";
+    title.textContent = audit.unavailable
+      ? "Catalog audit history unavailable"
+      : audit.open
+        ? "Catalog audit open"
+        : complete
+          ? "Catalog checks recorded"
+          : "Catalog audit incomplete";
+    const meta = document.createElement("span");
+    meta.className = "sectionRowMeta";
+    meta.textContent = [
+      audit.ready
+        ? `${audit.checked} of ${audit.total} festivals checked`
+        : audit.open
+          ? "Preparing checklists in Codex"
+          : "",
+      audit.proposals
+        ? `${audit.proposals} ${audit.proposals === 1 ? "proposal" : "proposals"} recorded`
+        : "",
+      audit.startedAt
+        ? new Date(audit.startedAt).toLocaleDateString([], { dateStyle: "medium" })
+        : "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    copy.append(title);
+    if (meta.textContent) copy.append(meta);
+    row.append(icon, copy);
+    $reviewMonitorAuditRows.append(row);
+  }
+  $reviewMonitorAudits.hidden = !audits.length;
+  refreshLucideIcons();
+}
+
 function setReviewMonitorRetry(run) {
   reviewMonitorRetryRun = run ? { ...run, account: authSession?.user?.id } : null;
   renderReviewMonitorRetry();

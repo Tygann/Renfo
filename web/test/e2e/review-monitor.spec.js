@@ -39,6 +39,16 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
   const nextReadyAt = new Date(now + 60000).toISOString();
   const batchId = "784773be-829e-4d38-a30d-a75317d890c4";
   let scheduled = false;
+  await page.route("**/api/admin/monitoring/audits", (route) =>
+    route.fulfill({
+      json: {
+        audits: [
+          { open: true, ready: true, checked: 4, total: 8, proposals: 1 },
+          { open: false, ready: true, checked: 8, total: 8, proposals: 0 },
+        ],
+      },
+    }),
+  );
   await page.route("**/api/admin/monitoring/schedule", (route) => {
     if (route.request().method() === "POST")
       scheduled = route.request().postDataJSON().enabled;
@@ -137,6 +147,10 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
   await page.goto("/");
   await page.getByRole("button", { name: "Open settings", exact: true }).click();
   await page.locator("#settingsMonitorOpenBtn").click();
+  const audits = page.locator("#reviewMonitorAudits");
+  await expect(audits).toContainText("Catalog audit open");
+  await expect(audits).toContainText("4 of 8 festivals checked · 1 proposal recorded");
+  await expect(audits).toContainText("Catalog checks recorded");
   const find = page.getByRole("button", { name: "Find New Festivals" });
   const toggle = page.getByRole("switch", { name: "Scheduled Festival Updates" });
   await expect(find).toHaveClass(/\bsectionRow\b/);
