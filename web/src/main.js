@@ -2953,14 +2953,6 @@ async function setReviewFilter(nextFilter) {
 async function loadReviewQueue() {
   if (!$reviewList || !$reviewEmptyState || reviewRefreshing) return false;
   const userId = authSession?.user?.id;
-  if ($reviewMonitorProgress) {
-    fetchFestivalMonitorProgress(getCurrentAccessToken)
-      .then(({ run }) => {
-        if (userId !== authSession?.user?.id || !run) return;
-        renderReviewMonitorProgress(run);
-      })
-      .catch(() => {});
-  }
   const cached = reviewQueueCache.read(userId);
   reviewRefreshing = true;
   if (cached === null) bulkReview.updateCounts(null);
@@ -4024,12 +4016,10 @@ const $reviewRunMonitor = document.getElementById("reviewRunMonitor");
 const $reviewRunDiscovery = document.getElementById("reviewRunDiscovery");
 const $reviewMonitorPanel = document.getElementById("reviewMonitorPanel");
 const $reviewMonitorResult = document.getElementById("reviewMonitorResult");
-const $reviewMonitorDetails = document.getElementById("reviewMonitorDetails");
 const $reviewMonitorDiagnostics = document.getElementById("reviewMonitorDiagnostics");
 const $reviewMonitorLeads = document.getElementById("reviewMonitorLeads");
 const $reviewMonitorLeadList = document.getElementById("reviewMonitorLeadList");
 const $reviewMonitorProposal = document.getElementById("reviewMonitorProposal");
-const $reviewMonitorWarning = document.getElementById("reviewMonitorWarning");
 const $monitorScheduleSection = document.getElementById("monitorScheduleSection");
 const $monitorScheduleToggle = document.getElementById("monitorScheduleToggle");
 const $monitorScheduleStatus = document.getElementById("monitorScheduleStatus");
@@ -4056,13 +4046,17 @@ async function syncMonitorSchedule(enabled) {
       });
     $monitorScheduleToggle.checked = schedule.enabled;
     $monitorScheduleStatus.textContent = [
-      schedule.enabled ? `On · Next run ${format(schedule.nextRunAt)}` : "Off",
+      schedule.enabled && schedule.nextRunAt
+        ? `Next run ${format(schedule.nextRunAt)}`
+        : "",
       schedule.lastRun
         ? `Last scheduled batch · ${schedule.lastRun.complete} of ${schedule.lastRun.total} checks complete · ${schedule.lastRun.blocked} blocked`
         : schedule.lastTickAt
           ? "Last scheduled run found no checks ready"
           : "No scheduled runs yet",
-    ].join("\n");
+    ]
+      .filter(Boolean)
+      .join("\n");
     $monitorScheduleToggle.disabled = false;
   } catch {
     if (account !== authSession?.user?.id) return;
@@ -4091,21 +4085,28 @@ $settingsMonitorOpenBtn?.addEventListener("click", async () => {
         settingsNavigation.route !== "monitor"
       )
         return;
-      renderReviewMonitorProgress(run);
       if ($reviewMonitorPanel.hidden) {
+        const status = run.finishedAt
+          ? "Festival updates complete"
+          : run.running
+            ? "Festival updates running"
+            : "Festival updates queued";
+        const festivals =
+          Number.isInteger(run.festivalSettled) && Number.isInteger(run.festivalTotal)
+            ? ` · ${run.festivalSettled} of ${run.festivalTotal} festivals processed`
+            : "";
+        $reviewMonitorResult.textContent = status + festivals;
+        $reviewMonitorResult.hidden = false;
+        renderReviewMonitorProgress(run);
         $reviewMonitorPanel.hidden = false;
       }
     })
     .catch(() => {});
 });
 function renderReviewMonitorProgress(run) {
-  const status = run.finishedAt ? "Complete" : run.running ? "Running" : "Queued";
   const changes = run.changedSources ? ` · ${run.changedSources} changed sources` : "";
-  $reviewMonitorProgress.textContent = `${status} · ${run.complete} of ${run.total} checks complete · ${run.blocked} blocked${changes}`;
+  $reviewMonitorProgress.textContent = `${run.complete} of ${run.total} checks complete · ${run.blocked} blocked${changes}`;
   $reviewMonitorProgress.hidden = false;
-  $reviewMonitorDetails.hidden = false;
-  $reviewMonitorWarning.textContent = run.blocked ? `· ${run.blocked} blocked` : "";
-  $reviewMonitorWarning.hidden = !run.blocked;
 }
 
 async function refreshReviewAfterMonitor(proposalId) {
@@ -4191,8 +4192,7 @@ async function runReviewMonitor(discoveryMode = false) {
   $reviewMonitorLeads.open = false;
   $reviewMonitorLeadList.replaceChildren();
   $reviewMonitorDiagnostics.hidden = true;
-  $reviewMonitorDetails.open = false;
-  $reviewMonitorDetails.hidden = $reviewMonitorProgress.hidden;
+  $reviewMonitorProgress.hidden = true;
   $reviewMonitorResult.hidden = false;
   $reviewMonitorResult.textContent = discoveryMode
     ? "Checking the discovery source…"
@@ -4285,7 +4285,6 @@ async function runReviewMonitor(discoveryMode = false) {
     if (diagnostics.length) {
       $reviewMonitorDiagnostics.textContent = diagnostics.join(" • ");
       $reviewMonitorDiagnostics.hidden = false;
-      $reviewMonitorDetails.hidden = false;
     }
     if (leadCount) {
       $reviewMonitorLeads.querySelector("summary").textContent =
