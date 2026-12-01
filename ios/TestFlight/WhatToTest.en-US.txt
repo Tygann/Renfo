@@ -1,1 +1,2 @@
-• Refined the size and spacing of Settings icons.
+• Reordered Share Renfo, Rate Renfo, and About in Settings.
+• Updated the App Theme and My Submissions icons.
