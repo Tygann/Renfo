@@ -4091,11 +4091,7 @@ $settingsMonitorOpenBtn?.addEventListener("click", async () => {
           : run.running
             ? "Festival updates running"
             : "Festival updates queued";
-        const festivals =
-          Number.isInteger(run.festivalSettled) && Number.isInteger(run.festivalTotal)
-            ? ` · ${run.festivalSettled} of ${run.festivalTotal} festivals processed`
-            : "";
-        $reviewMonitorResult.textContent = status + festivals;
+        $reviewMonitorResult.textContent = status;
         $reviewMonitorResult.hidden = false;
         renderReviewMonitorProgress(run);
         $reviewMonitorPanel.hidden = false;
@@ -4104,8 +4100,21 @@ $settingsMonitorOpenBtn?.addEventListener("click", async () => {
     .catch(() => {});
 });
 function renderReviewMonitorProgress(run) {
-  const changes = run.changedSources ? ` · ${run.changedSources} changed sources` : "";
-  $reviewMonitorProgress.textContent = `${run.complete} of ${run.total} checks complete · ${run.blocked} blocked${changes}`;
+  const festivals = run.festivalSettled;
+  const count = run.proposalIds?.length ?? 0;
+  $reviewMonitorProgress.textContent = [
+    run.finishedAt && Number.isInteger(festivals)
+      ? `${festivals} ${festivals === 1 ? "festival" : "festivals"} checked`
+      : "",
+    run.finishedAt && run.complete === run.total
+      ? `${run.complete} ${run.complete === 1 ? "check" : "checks"} complete`
+      : `${run.complete} of ${run.total} checks complete`,
+    run.blocked ? `${run.blocked} blocked` : "",
+    count ? `${count} ${count === 1 ? "proposal" : "proposals"} recorded` : "",
+    run.changedSources ? `${run.changedSources} changed sources` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
   $reviewMonitorProgress.hidden = false;
 }
 
@@ -4133,18 +4142,14 @@ async function followReviewMonitorBatch(id) {
       return;
     }
     renderReviewMonitorProgress(run);
-    const count = run.proposalIds?.length ?? 0;
-    const totals = [
-      `${run.festivalSettled} of ${run.festivalTotal} festivals processed`,
-      count ? `${count} ${count === 1 ? "proposal" : "proposals"} recorded` : "",
-      run.blocked ? `${run.blocked} blocked` : "",
-    ]
-      .filter(Boolean)
-      .join(" · ");
+    const totals = `${run.festivalSettled} of ${run.festivalTotal} festivals processed`;
     const ready = !run.nextReadyAt || Date.parse(run.nextReadyAt) <= Date.now();
     const paused = Date.now() >= deadline || (!run.running && (!ready || resumes >= 3));
-    $reviewMonitorResult.textContent =
-      run.finishedAt || paused ? totals : `Checking updates · ${totals}`;
+    $reviewMonitorResult.textContent = run.finishedAt
+      ? "Festival updates complete"
+      : paused
+        ? totals
+        : `Checking updates · ${totals}`;
     if (run.finishedAt || paused) {
       if (!run.finishedAt) {
         $reviewMonitorResult.append(
@@ -4277,33 +4282,44 @@ async function runReviewMonitor(discoveryMode = false) {
         unavailable: "unavailable",
       };
       diagnostics.push(
-        ...directories.map(
-          ({ name, status }) => `${name} · ${statuses[status] ?? status}`,
-        ),
+        ...directories
+          .filter(({ status }) => status !== "checked")
+          .map(({ name, status }) => `${name} · ${statuses[status] ?? status}`),
       );
     }
     if (diagnostics.length) {
-      $reviewMonitorDiagnostics.textContent = diagnostics.join(" • ");
+      $reviewMonitorDiagnostics.textContent = diagnostics.join("\n");
       $reviewMonitorDiagnostics.hidden = false;
     }
     if (leadCount) {
-      $reviewMonitorLeads.querySelector("summary").textContent =
-        `View ${leadCount} ${leadCount === 1 ? "lead" : "leads"}`;
+      $reviewMonitorLeads.querySelector("#reviewMonitorLeadLabel").textContent =
+        `View ${leadCount} ${leadCount === 1 ? "Lead" : "Leads"}`;
       for (const lead of discovery.leads) {
         const item = document.createElement("li");
         const link = document.createElement("a");
         link.href = lead.url;
         link.target = "_blank";
         link.rel = "noopener noreferrer";
+        link.className = "panelRow panelRow--interactive sectionRow sectionRowMultiline";
+        const copy = document.createElement("span");
+        copy.className = "panelRowCopy sectionRowBody";
         const name = document.createElement("span");
+        name.className = "sectionRowTitle";
         const location = document.createElement("small");
+        location.className = "sectionRowMeta";
         name.textContent = lead.name;
         location.textContent = `${lead.city}, ${lead.state}`;
-        link.append(name, location);
+        copy.append(name, location);
+        const icon = document.createElement("span");
+        icon.className = "panelRowTrailing sectionRowTrailing";
+        icon.setAttribute("aria-hidden", "true");
+        icon.insertAdjacentHTML("beforeend", getLucideIconMarkup("external-link"));
+        link.append(copy, icon);
         item.append(link);
         $reviewMonitorLeadList.append(item);
       }
       $reviewMonitorLeads.hidden = false;
+      refreshLucideIcons();
     }
     if (!discoveryMode || proposalId) await refreshReviewAfterMonitor(proposalId);
   } catch (error) {
@@ -5418,7 +5434,7 @@ async function renderDetailWeather(f, renderVersion) {
         toggleIcon.className = "detailWeatherToggle panelRowTrailing sectionRowTrailing";
         toggleIcon.setAttribute("aria-hidden", "true");
         toggleIcon.innerHTML = `
-          <span class="detailWeatherToggleIcon" aria-hidden="true">
+          <span class="sectionDisclosureIndicator" aria-hidden="true">
             ${getLucideIconMarkup("chevron-right")}
           </span>
         `;

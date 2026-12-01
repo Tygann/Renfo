@@ -86,7 +86,13 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
   await page.route("**/api/admin/monitoring/run?mode=discovery", (route) => {
     if (submitted)
       return route.fulfill({
-        json: { discovery: { outcome: "submitted_for_review", proposalId: proposal.id } },
+        json: {
+          discovery: {
+            outcome: "submitted_for_review",
+            proposalId: proposal.id,
+            directories: [{ name: "RenFest.org", status: "unavailable" }],
+          },
+        },
       });
     submitted = true;
     return route.fulfill({
@@ -138,19 +144,21 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
   await expect(page.locator("#reviewMonitorResult")).toHaveText(
     "1 lead needs verification · 1 directory checked",
   );
-  await expect(page.locator("#reviewMonitorDiagnostics")).toHaveText(
-    "Directory · checked",
-  );
-  await expect(page.locator("#reviewMonitorDiagnostics")).toBeVisible();
+  await expect(page.locator("#reviewMonitorDiagnostics")).toBeHidden();
   const link = page.getByRole("link", { name: /Unverified Faire/ });
   await expect(link).toBeHidden();
-  await page.getByText("View 1 lead", { exact: true }).click();
+  await page.getByText("View 1 Lead", { exact: true }).click();
   await expect(link).toBeVisible();
+  await expect(link).toHaveClass(/\bsectionRow\b/);
+  await expect(link).toHaveAttribute("target", "_blank");
   await expect(page.locator("#reviewList")).not.toContainText("Unverified Faire");
 
   await find.click();
   await expect(page.locator("#reviewMonitorResult")).toHaveText(
-    "1 proposal ready for review",
+    "1 proposal ready for review · 1 directory with limited access",
+  );
+  await expect(page.locator("#reviewMonitorDiagnostics")).toHaveText(
+    "RenFest.org · unavailable",
   );
   await expect(link).toBeHidden();
   await page.getByRole("button", { name: "View proposal" }).click();
@@ -160,7 +168,10 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
   await page.locator("#settingsMonitorOpenBtn").click();
   await page.getByRole("button", { name: "Check for Festival Updates" }).click();
   await expect(page.locator("#reviewMonitorResult")).toHaveText(
-    "2 of 2 festivals processed",
+    "Festival updates complete",
+  );
+  await expect(page.locator("#reviewMonitorProgress")).toHaveText(
+    "2 festivals checked · 3 checks complete",
   );
   expect(batchResumed).toBe(true);
 });
