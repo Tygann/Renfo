@@ -2734,9 +2734,28 @@ body.list-collapsed #detailPanel {
   overflow-wrap: anywhere;
 }
 #reviewMonitorStatusRow[hidden],
+#reviewMonitorRetry[hidden],
 #reviewMonitorProgress[hidden],
 #reviewMonitorLeadMeta[hidden] {
   display: none;
+}
+#reviewMonitorRetry {
+  text-align: start;
+}
+#reviewMonitorRetry:disabled {
+  background: transparent;
+  cursor: default;
+}
+#reviewMonitorRetry:not([hidden])
+  + #reviewMonitorStatusRow[hidden]
+  + #reviewMonitorLeads
+  > summary::before {
+  content: "";
+  position: absolute;
+  inset: 0 var(--panel-nav-row-separator-inset-end, 0) auto
+    var(--panel-nav-row-separator-inset-start, 0);
+  border-top: var(--panel-nav-row-separator);
+  pointer-events: none;
 }
 .reviewMonitorLink {
   color: var(--accent-text);

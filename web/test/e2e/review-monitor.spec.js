@@ -32,6 +32,9 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
   let submitted = false;
   let batchStarted = false;
   let batchResumed = false;
+  const now = Date.now();
+  await page.clock.install({ time: now });
+  const nextReadyAt = new Date(now + 60000).toISOString();
   const batchId = "784773be-829e-4d38-a30d-a75317d890c4";
   let scheduled = false;
   await page.route("**/api/admin/monitoring/schedule", (route) => {
@@ -69,9 +72,16 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
               finishedAt: batchResumed ? "2026-12-01" : null,
               festivalTotal: 2,
               festivalSettled: batchResumed ? 2 : 1,
+              nextReadyAt: batchResumed ? null : nextReadyAt,
               proposalIds: [],
             }
-          : { complete: 1, total: 1, blocked: 0, finishedAt: "2026-11-30" },
+          : {
+              complete: 1,
+              total: 1,
+              blocked: 0,
+              festivalSettled: 1,
+              finishedAt: "2026-11-30",
+            },
       },
     }),
   );
@@ -134,7 +144,7 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
   );
   await expect(toggle).not.toBeChecked();
   await expect(page.getByText("Festival updates complete")).toBeVisible();
-  await expect(page.locator("#reviewMonitorProgress")).toBeVisible();
+  await expect(page.locator("#reviewMonitorProgress")).toHaveText("1 festival checked");
   await expect(page.getByText("Run details", { exact: true })).toHaveCount(0);
   await toggle.check();
   await expect(page.locator("#monitorScheduleStatus")).toContainText("Next run");
@@ -145,6 +155,11 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
   await expect(
     page.getByRole("button", { name: "Check for Festival Updates" }),
   ).toBeVisible();
+  await page.getByRole("button", { name: "Check for Festival Updates" }).click();
+  const retry = page.locator("#reviewMonitorRetry");
+  await expect(retry).toContainText("Retry pending");
+  await expect(retry).toContainText("1 of 2 festivals checked · Retry available");
+  await expect(retry).toBeDisabled();
   await find.click();
   await expect(find).toBeEnabled();
   const disclosure = page.locator("#reviewMonitorLeads > summary");
@@ -152,6 +167,7 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
     "2 leads need verification",
   );
   await expect(disclosure.locator(".sectionRowMeta")).toHaveText("1 directory checked");
+  await expect(retry).toBeVisible();
   await expect(disclosure.locator(".sectionRowIcon [data-lucide]")).toHaveAttribute(
     "data-lucide",
     "compass",
@@ -197,7 +213,10 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
 
   await page.locator("#settingsReviewBackBtn").click();
   await page.locator("#settingsMonitorOpenBtn").click();
-  await page.getByRole("button", { name: "Check for Festival Updates" }).click();
+  await page.clock.fastForward(60000);
+  await expect(retry).toHaveText("Resume Check 1 of 2 festivals checked");
+  await expect(retry).toBeEnabled();
+  await retry.click();
   await expect(page.locator("#reviewMonitorResult")).toHaveText(
     "Festival updates complete",
   );
