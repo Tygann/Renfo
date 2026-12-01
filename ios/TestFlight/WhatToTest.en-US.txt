@@ -1,6 +1,1 @@
-- See the app version and build number in Settings → About.
-- Look for the award rosette next to Badge Gallery in Settings.
-
-Please test:
-- Open About and confirm the build number matches the build shown in TestFlight.
-- Open Badge Gallery and confirm your badges still load.
+• Refined the size and spacing of Settings icons.
