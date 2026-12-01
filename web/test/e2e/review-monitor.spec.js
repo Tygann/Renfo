@@ -30,6 +30,9 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
     proposedChanges: { name: "Verified Faire" },
   };
   let submitted = false;
+  let batchStarted = false;
+  let batchResumed = false;
+  const batchId = "784773be-829e-4d38-a30d-a75317d890c4";
   await page.route("**/api/admin/festival-edits?*", (route) =>
     route.fulfill({ json: [] }),
   );
@@ -41,9 +44,32 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
   );
   await page.route("**/api/admin/monitoring/progress", (route) =>
     route.fulfill({
-      json: { run: { complete: 1, total: 1, blocked: 0, finishedAt: "2026-11-30" } },
+      json: {
+        run: batchStarted
+          ? {
+              id: batchId,
+              complete: batchResumed ? 3 : 1,
+              total: 3,
+              queued: batchResumed ? 0 : 2,
+              running: 0,
+              blocked: 0,
+              finishedAt: batchResumed ? "2026-12-01" : null,
+              festivalTotal: 2,
+              festivalSettled: batchResumed ? 2 : 1,
+              proposalIds: [],
+            }
+          : { complete: 1, total: 1, blocked: 0, finishedAt: "2026-11-30" },
+      },
     }),
   );
+  await page.route("**/api/admin/monitoring/run", (route) => {
+    batchStarted = true;
+    return route.fulfill({ status: 202, json: { batch: { id: batchId } } });
+  });
+  await page.route(`**/api/admin/monitoring/run?batch=${batchId}`, (route) => {
+    batchResumed = true;
+    return route.fulfill({ status: 202, json: { batch: { id: batchId } } });
+  });
   await page.route("**/api/admin/monitoring/run?mode=discovery", (route) => {
     if (submitted)
       return route.fulfill({
@@ -98,4 +124,11 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
   await expect(link).toBeHidden();
   await page.getByRole("button", { name: "View proposal" }).click();
   await expect(page.locator('[data-submission-id="new-proposal"]')).toBeFocused();
+
+  await menu.click();
+  await page.getByRole("button", { name: "Check for Festival Updates" }).click();
+  await expect(page.locator("#reviewMonitorResult")).toHaveText(
+    "2 of 2 festivals processed",
+  );
+  expect(batchResumed).toBe(true);
 });

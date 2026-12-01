@@ -42,6 +42,7 @@ function localTime(hour, minute, period) {
 function announcementText(html) {
   return html.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, " ")
     .replace(/<[^>]*>/g, " ").replace(/&amp;/gi, "&").replace(/&nbsp;/gi, " ")
+    .replace(/&#0*39;|&#x0*27;|&apos;/gi, "'")
     .replace(/[–—]|&#821[12];/g, "-").replace(/\s+/g, " ");
 }
 

@@ -16,17 +16,28 @@ test("manual source checks require a reviewer and a POST", async () => {
   }
 });
 
-test("an authorized reviewer can manually run a check while scheduling is off", async () => {
+test("an authorized reviewer starts a saved batch while scheduling is off", async () => {
   const auth = vi.spyOn(authService, "requireReviewer").mockResolvedValue({});
-  const fetcher = vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json(null));
+  const id = "784773be-829e-4d38-a30d-a75317d890c4";
+  const fetcher = vi.spyOn(globalThis, "fetch").mockImplementation(async input => {
+    const path = new URL(input).pathname;
+    if (path.endsWith("claim_manual_festival_monitor_job")) {
+      return Response.json(fetcher.mock.calls.filter(([url]) => new URL(url).pathname === path).length === 1 ?
+        { run_id: id, festival_id: 1, scope: "schedule", snapshots: [], attempts: 1, lease_token: id } : null);
+    }
+    if (path.endsWith("finish_festival_monitor_job")) return Response.json(true);
+    return new Response("organizer page", { headers: { "Content-Type": "text/html" } });
+  });
   try {
     const env = { RENFO_SOURCE_MONITOR_ENABLED: "false", RENFO_MONITOR_SOURCES: "bundled",
       SUPABASE_URL: "https://database.example", SUPABASE_SERVICE_ROLE_KEY: "test-key" };
-    const result = await handleMonitorRun(new Request(url, { method: "POST" }), env, {});
-    expect(result.status).toBe(200);
-    expect(await result.json()).toEqual({ check: null });
-    expect(new URL(fetcher.mock.calls[0][0]).pathname).toContain("claim_due_festival_monitor_job");
-    expect(fetcher).toHaveBeenCalledTimes(1);
+    const waitUntil = vi.fn();
+    const result = await handleMonitorRun(new Request(url, { method: "POST" }), env, {}, null, { waitUntil });
+    expect(result.status).toBe(202);
+    expect(await result.json()).toEqual({ batch: { id } });
+    expect(waitUntil).toHaveBeenCalledOnce();
+    await waitUntil.mock.calls[0][0];
+    expect(JSON.parse(fetcher.mock.calls.at(-1)[1].body).p_run).toBe(id);
   } finally {
     fetcher.mockRestore();
     auth.mockRestore();

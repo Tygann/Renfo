@@ -124,6 +124,33 @@ async function readDirectoryLeads() {
   return { entries: [...entries.values()], directories };
 }
 
+export async function runSavedDiscoveryCheck(env, callRenfo) {
+  const journal = env.FESTIVAL_SNAPSHOT_KV;
+  const key = "monitor:unresolved-discovery-leads:v1";
+  if (!journal) return runDiscoveryCheck(callRenfo);
+  let searched = false;
+  const result = await runDiscoveryCheck(callRenfo, undefined, async () => {
+    const [live, saved] = await Promise.all([
+      readDirectoryLeads(),
+      journal.get(key, "json").catch(() => null),
+    ]);
+    searched = true;
+    const entries = new Map(live.entries.map(entry => [entry.url, entry]));
+    for (const entry of Array.isArray(saved) ? saved : []) {
+      if (!entries.has(entry.url)) entries.set(entry.url, entry);
+    }
+    return { ...live, entries: [...entries.values()] };
+  });
+  if (searched) {
+    try {
+      await journal.put(key, JSON.stringify(result.leads ?? []), { expirationTtl: 45 * 86400 });
+    } catch (error) {
+      console.warn("Renfo could not save unresolved discovery leads", { message: error.message });
+    }
+  }
+  return result;
+}
+
 export async function runDiscoveryCheck(callRenfo, sources = [spaceCoastSource, santeeSource, treasureCoastSource, yuletideSource],
   readLeads = readDirectoryLeads,
   verifiers = directoryVerifiers) {
@@ -141,6 +168,7 @@ export async function runDiscoveryCheck(callRenfo, sources = [spaceCoastSource, 
   let candidate;
   let outcome;
   let directories;
+  const leads = [];
   const today = new Date().toISOString().slice(0, 10);
   for (const entry of sources) {
     const match = await discovery.findDiscoveryMatch(entry.identity, read);
@@ -166,7 +194,6 @@ export async function runDiscoveryCheck(callRenfo, sources = [spaceCoastSource, 
     break;
   }
   if (!candidate) {
-    const leads = [];
     let entries;
     try {
       const result = await readLeads();
@@ -181,12 +208,12 @@ export async function runDiscoveryCheck(callRenfo, sources = [spaceCoastSource, 
     for (const { entry, verifier } of checks) {
       if (leads.length === 10 && !verifier) break;
       if (await discovery.findDiscoveryMatch(entry, read)) continue;
-      if (verifier) {
+      if (verifier && !candidate) {
         try {
           const verified = await verifier.read();
           if ((verified?.scheduleProposal?.season.endDate ?? verified?.activeThrough ?? "") >= today) {
             candidate = verified;
-            break;
+            continue;
           }
         } catch {
           // Keep the directory lead visible when the organizer is unavailable.
@@ -220,5 +247,6 @@ export async function runDiscoveryCheck(callRenfo, sources = [spaceCoastSource, 
   const response = await callRenfo(discovery.CREATE_ENDPOINT, { proposal, key });
   if (!response.ok) throw new Error("Renfo could not confirm the discovery proposal.");
   const result = await response.json();
-  return { outcome: "submitted_for_review", proposalId: result.id, ...(directories ? { directories } : {}) };
+  return { outcome: "submitted_for_review", proposalId: result.id,
+    ...(leads.length ? { leads } : {}), ...(directories ? { directories } : {}) };
 }

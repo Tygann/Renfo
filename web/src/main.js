@@ -2951,21 +2951,7 @@ async function loadReviewQueue() {
     fetchFestivalMonitorProgress(getCurrentAccessToken)
       .then(({ run }) => {
         if (userId !== authSession?.user?.id || !run) return;
-        const status = run.finishedAt
-          ? run.blocked
-            ? "Finished with blocked checks"
-            : "Complete"
-          : run.running
-            ? "Running"
-            : "Queued";
-        const changes = run.changedSources
-          ? ` · ${run.changedSources} changed sources`
-          : "";
-        $reviewMonitorProgress.textContent = `${status} · ${run.complete} of ${run.total} checks complete · ${run.blocked} blocked${changes}`;
-        $reviewMonitorProgress.hidden = false;
-        $reviewMonitorDetails.hidden = false;
-        $reviewMonitorWarning.textContent = run.blocked ? `· ${run.blocked} blocked` : "";
-        $reviewMonitorWarning.hidden = !run.blocked;
+        renderReviewMonitorProgress(run);
       })
       .catch(() => {});
   }
@@ -4035,6 +4021,72 @@ const $reviewMonitorLeads = document.getElementById("reviewMonitorLeads");
 const $reviewMonitorLeadList = document.getElementById("reviewMonitorLeadList");
 const $reviewMonitorProposal = document.getElementById("reviewMonitorProposal");
 const $reviewMonitorWarning = document.getElementById("reviewMonitorWarning");
+function renderReviewMonitorProgress(run) {
+  const status = run.finishedAt ? "Complete" : run.running ? "Running" : "Queued";
+  const changes = run.changedSources ? ` · ${run.changedSources} changed sources` : "";
+  $reviewMonitorProgress.textContent = `${status} · ${run.complete} of ${run.total} checks complete · ${run.blocked} blocked${changes}`;
+  $reviewMonitorProgress.hidden = false;
+  $reviewMonitorDetails.hidden = false;
+  $reviewMonitorWarning.textContent = run.blocked ? `· ${run.blocked} blocked` : "";
+  $reviewMonitorWarning.hidden = !run.blocked;
+}
+
+async function refreshReviewAfterMonitor(proposalId) {
+  const page = $reviewList.closest(".settingsPageBody");
+  const scrollTop = page.scrollTop;
+  await loadReviewQueue();
+  page.scrollTop = scrollTop;
+  if (proposalId) {
+    $reviewMonitorProposal.dataset.proposalId = proposalId;
+    $reviewMonitorProposal.hidden = false;
+  }
+}
+
+async function followReviewMonitorBatch(id) {
+  const account = authSession?.user?.id;
+  const deadline = Date.now() + 60000;
+  let resumes = 0;
+  while (account === authSession?.user?.id) {
+    const { run } = await fetchFestivalMonitorProgress(getCurrentAccessToken);
+    if (account !== authSession?.user?.id) return;
+    if (run?.id !== id) {
+      $reviewMonitorResult.textContent =
+        "Batch status changed. Check for updates to see the latest run.";
+      return;
+    }
+    renderReviewMonitorProgress(run);
+    const count = run.proposalIds?.length ?? 0;
+    const totals = [
+      `${run.festivalSettled} of ${run.festivalTotal} festivals processed`,
+      count ? `${count} ${count === 1 ? "proposal" : "proposals"} recorded` : "",
+      run.blocked ? `${run.blocked} blocked` : "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    const ready = !run.nextReadyAt || Date.parse(run.nextReadyAt) <= Date.now();
+    const paused = Date.now() >= deadline || (!run.running && (!ready || resumes >= 3));
+    $reviewMonitorResult.textContent =
+      run.finishedAt || paused ? totals : `Checking updates · ${totals}`;
+    if (run.finishedAt || paused) {
+      if (!run.finishedAt) {
+        $reviewMonitorResult.append(
+          run.running
+            ? " · Work in progress"
+            : ready
+              ? " · Check again to resume"
+              : " · Retry pending",
+        );
+      }
+      await refreshReviewAfterMonitor(run.proposalIds?.[0]);
+      return;
+    }
+    if (!run.running && run.queued && ready) {
+      resumes++;
+      await runFestivalMonitorCheck(getCurrentAccessToken, false, id);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 2500));
+  }
+}
 $reviewMonitorProposal?.addEventListener("click", async () => {
   const id = $reviewMonitorProposal.dataset.proposalId;
   if (!id) return;
@@ -4068,12 +4120,20 @@ async function runReviewMonitor(discoveryMode = false) {
   $reviewMonitorResult.hidden = false;
   $reviewMonitorResult.textContent = discoveryMode
     ? "Checking the discovery source…"
-    : "Checking the next due source…";
+    : "Starting festival update checks…";
   try {
-    const { check, discovery } = await runFestivalMonitorCheck(
+    const { batch, check, discovery } = await runFestivalMonitorCheck(
       getCurrentAccessToken,
       discoveryMode,
     );
+    if (batch?.id) {
+      await followReviewMonitorBatch(batch.id);
+      return;
+    }
+    if (!discoveryMode && !check) {
+      $reviewMonitorResult.textContent = "No festival updates are due.";
+      return;
+    }
     const discoveryMessages = {
       submitted_for_review: "1 proposal ready for review",
       prior_proposal: "A proposal for this festival already exists.",
@@ -4102,9 +4162,10 @@ async function runReviewMonitor(discoveryMode = false) {
               : "Source check blocked."
           : "No source check is ready. A check may already be running or waiting to retry.";
     $reviewMonitorResult.textContent = [
+      proposalId || !leadCount ? summary : "",
       leadCount
         ? `${leadCount} ${leadCount === 1 ? "lead needs" : "leads need"} verification`
-        : summary,
+        : "",
       checked ? `${checked} ${checked === 1 ? "directory" : "directories"} checked` : "",
       limited
         ? `${limited} ${limited === 1 ? "directory" : "directories"} with limited access`
@@ -4169,16 +4230,7 @@ async function runReviewMonitor(discoveryMode = false) {
       }
       $reviewMonitorLeads.hidden = false;
     }
-    if (!discoveryMode || proposalId) {
-      const page = $reviewList.closest(".settingsPageBody");
-      const scrollTop = page.scrollTop;
-      await loadReviewQueue();
-      page.scrollTop = scrollTop;
-    }
-    if (proposalId) {
-      $reviewMonitorProposal.dataset.proposalId = proposalId;
-      $reviewMonitorProposal.hidden = false;
-    }
+    if (!discoveryMode || proposalId) await refreshReviewAfterMonitor(proposalId);
   } catch (error) {
     $reviewMonitorResult.textContent = String(
       error?.message ?? "Unable to run the source check.",
