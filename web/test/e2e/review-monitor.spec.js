@@ -106,6 +106,12 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
               state: "TX",
               url: "https://example.com/faire",
             },
+            {
+              name: "Second Faire",
+              city: "Austin",
+              state: "TX",
+              url: "https://example.com/second",
+            },
           ],
           directories: [{ name: "Directory", status: "checked" }],
         },
@@ -141,16 +147,26 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
   ).toBeVisible();
   await find.click();
   await expect(find).toBeEnabled();
-  await expect(page.locator("#reviewMonitorResult")).toHaveText(
-    "1 lead needs verification · 1 directory checked",
-  );
+  const disclosure = page.locator("#reviewMonitorLeads > summary");
+  await expect(disclosure).toHaveText("2 leads need verification · 1 directory checked");
+  await expect(page.locator("#reviewMonitorResult")).toBeHidden();
   await expect(page.locator("#reviewMonitorDiagnostics")).toBeHidden();
   const link = page.getByRole("link", { name: /Unverified Faire/ });
   await expect(link).toBeHidden();
-  await page.getByText("View 1 Lead", { exact: true }).click();
+  await disclosure.click();
   await expect(link).toBeVisible();
   await expect(link).toHaveClass(/\bsectionRow\b/);
   await expect(link).toHaveAttribute("target", "_blank");
+  const second = page.getByRole("link", { name: /Second Faire/ });
+  expect(
+    await second.evaluate(
+      (row) =>
+        row.ownerDocument.defaultView.getComputedStyle(row, "::before").borderTopStyle,
+    ),
+  ).toBe("solid");
+  const arrow = await disclosure.locator(".sectionRowTrailing").boundingBox();
+  const external = await link.locator(".sectionRowTrailing").boundingBox();
+  expect(arrow?.x).toBeCloseTo(external?.x, 0);
   await expect(page.locator("#reviewList")).not.toContainText("Unverified Faire");
 
   await find.click();

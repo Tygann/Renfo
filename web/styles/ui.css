@@ -2761,6 +2761,9 @@ body.list-collapsed #detailPanel {
 #reviewMonitorLeads > summary {
   list-style: none;
 }
+#reviewMonitorLeadList > li > .sectionRow {
+  --panel-nav-row-separator-inset-start: var(--panel-nav-row-padding-x);
+}
 #reviewMonitorLeadList .sectionRow {
   color: inherit;
   text-decoration: none;
