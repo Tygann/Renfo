@@ -214,7 +214,7 @@ struct SettingsView: View {
                 }
             }) {
                 Label {
-                    Text("Share App")
+                    Text("Share Renfo")
                         .foregroundColor(.primary)
                 } icon: {
                     SettingsRowIcon(systemImage: "square.and.arrow.up", tint: .blue)
@@ -232,7 +232,7 @@ struct SettingsView: View {
 //                }
             }) {
                 Label {
-                    Text("Rate App")
+                    Text("Rate Renfo")
                         .foregroundColor(.primary)
                 } icon: {
                     SettingsRowIcon(systemImage: "star", tint: .purple)
