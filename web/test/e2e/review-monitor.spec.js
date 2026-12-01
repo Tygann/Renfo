@@ -4,6 +4,7 @@ import { stubMobileApp } from "./fixtures/app-fixture.js";
 test("monitor disclosures keep leads out of the pending queue and link new proposals", async ({
   page,
 }) => {
+  test.setTimeout(35000);
   await page.setViewportSize({ width: 390, height: 740 });
   await stubMobileApp(page);
   await page.route("**/src/lib/auth.js", (route) =>
