@@ -2053,40 +2053,67 @@
             aria-labelledby="settingsMonitorTitle"
             hidden
           >
-            <div class="settingsPageHeader">
+            <header class="settingsPageHeader">
               <button
                 id="settingsMonitorBackBtn"
                 type="button"
-                class="settingsHeaderActionBtn toolbarButton toolbarButton--icon"
+                class="settingsHeaderBackBtn toolbarButton toolbarButton--icon"
                 aria-label="Back to settings"
+                title="Back"
               >
                 <i data-lucide="chevron-left" aria-hidden="true"></i>
               </button>
               <p id="settingsMonitorTitle" class="settingsPageTitle">Festival Monitor</p>
-            </div>
+            </header>
             <div class="settingsPageBody">
-              <div class="panelSurface settingsGroup sectionList">
-                <button id="reviewRunMonitor" type="button" class="optionsRow">
-                  <span class="optionsIcon" aria-hidden="true"
-                    ><i data-lucide="calendar-search"></i></span
-                  ><span class="optionsText"
-                    ><p class="optionsTitle">Check for Festival Updates</p></span
+              <section class="settingsSection">
+                <p class="panelSectionTitle settingsSectionTitle">Manual Checks</p>
+                <div class="panelSurface settingsGroup sectionList">
+                  <button
+                    id="reviewRunMonitor"
+                    type="button"
+                    class="settingsRow panelRow panelRow--interactive sectionRow"
                   >
-                </button>
-                <button id="reviewRunDiscovery" type="button" class="optionsRow">
-                  <span class="optionsIcon" aria-hidden="true"
-                    ><i data-lucide="compass"></i></span
-                  ><span class="optionsText"
-                    ><p class="optionsTitle">Find New Festivals</p></span
+                    <span
+                      class="settingsRowIcon panelRowIcon sectionRowIcon"
+                      aria-hidden="true"
+                      ><i data-lucide="calendar-search"></i></span
+                    ><span class="settingsRowCopy panelRowCopy sectionRowBody"
+                      ><span class="settingsRowLabel panelRowLabel sectionRowTitle"
+                        >Check for Festival Updates</span
+                      ></span
+                    >
+                  </button>
+                  <button
+                    id="reviewRunDiscovery"
+                    type="button"
+                    class="settingsRow panelRow panelRow--interactive sectionRow"
                   >
-                </button>
-              </div>
+                    <span
+                      class="settingsRowIcon panelRowIcon sectionRowIcon"
+                      aria-hidden="true"
+                      ><i data-lucide="compass"></i></span
+                    ><span class="settingsRowCopy panelRowCopy sectionRowBody"
+                      ><span class="settingsRowLabel panelRowLabel sectionRowTitle"
+                        >Find New Festivals</span
+                      ></span
+                    >
+                  </button>
+                </div>
+              </section>
               <section id="monitorScheduleSection" class="settingsSection" hidden>
+                <p class="panelSectionTitle settingsSectionTitle">Scheduling</p>
                 <div class="panelSurface settingsGroup sectionList">
                   <label
-                    class="settingsRow panelRow sectionRow"
+                    class="settingsRow panelRow sectionRow fieldRow--toggle"
                     for="monitorScheduleToggle"
                   >
+                    <span
+                      class="settingsRowIcon panelRowIcon sectionRowIcon"
+                      aria-hidden="true"
+                    >
+                      <i data-lucide="calendar-clock"></i>
+                    </span>
                     <span class="settingsRowCopy panelRowCopy sectionRowBody">
                       <span class="settingsRowLabel panelRowLabel sectionRowTitle"
                         >Scheduled Festival Updates</span
@@ -2094,6 +2121,7 @@
                     </span>
                     <input
                       id="monitorScheduleToggle"
+                      class="fieldRowToggleInput"
                       type="checkbox"
                       role="switch"
                       disabled
@@ -2106,11 +2134,11 @@
                   role="status"
                 ></p>
               </section>
-              <details id="reviewMonitorPanel" class="reviewMonitor" hidden>
-                <summary>
+              <section id="reviewMonitorPanel" class="settingsSection" hidden>
+                <p class="panelSectionTitle settingsSectionTitle">
                   Latest Run <span id="reviewMonitorWarning" hidden></span>
-                </summary>
-                <div class="reviewMonitorBody">
+                </p>
+                <div class="panelSurface settingsGroup sectionList reviewMonitorBody">
                   <p id="reviewMonitorResult" role="status" hidden></p>
                   <button
                     id="reviewMonitorProposal"
@@ -2130,7 +2158,7 @@
                     <p id="reviewMonitorProgress" hidden></p>
                   </details>
                 </div>
-              </details>
+              </section>
             </div>
           </section>
           <section
