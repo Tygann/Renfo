@@ -4021,6 +4021,14 @@ const $reviewMonitorStatusRow = document.getElementById("reviewMonitorStatusRow"
 const $reviewMonitorRetry = document.getElementById("reviewMonitorRetry");
 const $reviewMonitorAudits = document.getElementById("reviewMonitorAudits");
 const $reviewMonitorAuditRows = document.getElementById("reviewMonitorAuditRows");
+const $reviewMonitorAuditHandoff = document.getElementById("reviewMonitorAuditHandoff");
+const $reviewMonitorAuditPrompt = document.getElementById("reviewMonitorAuditPrompt");
+const $reviewMonitorAuditPromptPanel = document.getElementById(
+  "reviewMonitorAuditPromptPanel",
+);
+const $reviewMonitorAuditCopyStatus = document.getElementById(
+  "reviewMonitorAuditCopyStatus",
+);
 const $reviewMonitorResume = document.getElementById("reviewMonitorResume");
 let reviewMonitorRetryRun = null;
 let reviewMonitorRetryTimer;
@@ -4091,7 +4099,8 @@ $settingsMonitorOpenBtn?.addEventListener("click", async () => {
   void syncMonitorSchedule();
   void loadReviewMonitorAudits(account);
   fetchFestivalMonitorProgress(getCurrentAccessToken)
-    .then(({ run }) => {
+    .then(async ({ run }) => {
+      const pending = await fetchMonitorPendingProposals(run?.proposalIds);
       if (
         !run ||
         account !== authSession?.user?.id ||
@@ -4119,7 +4128,7 @@ $settingsMonitorOpenBtn?.addEventListener("click", async () => {
             : "Festival updates queued";
         setReviewMonitorStatus(status, run.finishedAt ? "circle-check" : "clock-3");
         $reviewMonitorStatusRow.hidden = false;
-        renderReviewMonitorProgress(run);
+        renderReviewMonitorProgress(run, pending);
         $reviewMonitorPanel.hidden = false;
       }
     })
@@ -4127,6 +4136,7 @@ $settingsMonitorOpenBtn?.addEventListener("click", async () => {
 });
 async function loadReviewMonitorAudits(account) {
   $reviewMonitorAudits.hidden = true;
+  $reviewMonitorAuditPromptPanel.hidden = true;
   $reviewMonitorAuditRows.replaceChildren();
   let audits;
   try {
@@ -4135,6 +4145,9 @@ async function loadReviewMonitorAudits(account) {
   } catch {
     audits = [{ unavailable: true }];
   }
+  const pending = await fetchMonitorPendingProposals(
+    audits.flatMap((audit) => audit.proposalIds ?? []),
+  );
   if (account !== authSession?.user?.id || settingsNavigation.route !== "monitor") return;
   for (const audit of audits) {
     const complete = audit.ready && audit.checked === audit.total;
@@ -4156,13 +4169,16 @@ async function loadReviewMonitorAudits(account) {
     copy.className = "panelRowCopy sectionRowBody";
     const title = document.createElement("span");
     title.className = "sectionRowTitle";
+    const titles = {
+      open: "Catalog audit open",
+      finished: "Catalog audit finished",
+      ended_early: "Catalog audit ended early",
+      checks_recorded: "Catalog checks recorded",
+      incomplete: "Catalog audit incomplete",
+    };
     title.textContent = audit.unavailable
       ? "Catalog audit history unavailable"
-      : audit.open
-        ? "Catalog audit open"
-        : complete
-          ? "Catalog checks recorded"
-          : "Catalog audit incomplete";
+      : titles[audit.outcome];
     const meta = document.createElement("span");
     meta.className = "sectionRowMeta";
     meta.textContent = [
@@ -4171,22 +4187,87 @@ async function loadReviewMonitorAudits(account) {
         : audit.open
           ? "Preparing checklists in Codex"
           : "",
-      audit.proposals
-        ? `${audit.proposals} ${audit.proposals === 1 ? "proposal" : "proposals"} recorded`
+      audit.attention
+        ? `${audit.attention} ${audit.attention === 1 ? "festival needs" : "festivals need"} attention`
         : "",
-      audit.startedAt
-        ? new Date(audit.startedAt).toLocaleDateString([], { dateStyle: "medium" })
-        : "",
+      monitorProposalSummary(audit.proposalIds, pending),
+      audit.open && audit.lastActivityAt
+        ? `Last activity ${new Date(audit.lastActivityAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`
+        : audit.startedAt
+          ? new Date(audit.startedAt).toLocaleDateString([], { dateStyle: "medium" })
+          : "",
     ]
       .filter(Boolean)
       .join(" · ");
     copy.append(title);
     if (meta.textContent) copy.append(meta);
+    const proposals = document.createElement("div");
+    proposals.className = "reviewMonitorInlineLinks";
+    renderMonitorProposalLinks(proposals, audit.proposalIds);
+    if (!proposals.hidden) copy.append(proposals);
     row.append(icon, copy);
     $reviewMonitorAuditRows.append(row);
   }
-  $reviewMonitorAudits.hidden = !audits.length;
+  const openAudit = audits.find((audit) => audit.open);
+  $reviewMonitorAuditHandoff.textContent = openAudit
+    ? "Resume in Codex"
+    : "Start in Codex";
+  $reviewMonitorAuditPrompt.value = openAudit
+    ? `Use the Renfo Monitor skill in the Renfo Cloud environment. Check the Cloud journal and resume full catalog audit ${openAudit.id} if it is still active. Finish both scopes, record organizer evidence and verification gaps, and submit verified changes for review. Keep recurring scheduling off.`
+    : "Use the Renfo Monitor skill in the Renfo Cloud environment to run a full catalog audit. Check the Cloud journal first and resume an active full audit if one exists. Verify schedules and editable listing fields against organizer evidence, record gaps, and submit verified changes for review. Keep recurring scheduling off.";
+  $reviewMonitorAudits.hidden = false;
   refreshLucideIcons();
+}
+
+$reviewMonitorAuditHandoff.addEventListener("click", () => {
+  $reviewMonitorAuditPromptPanel.hidden = !$reviewMonitorAuditPromptPanel.hidden;
+  if (!$reviewMonitorAuditPromptPanel.hidden) {
+    $reviewMonitorAuditCopyStatus.textContent = "";
+    $reviewMonitorAuditPrompt.focus();
+    $reviewMonitorAuditPrompt.select();
+  }
+});
+document.getElementById("reviewMonitorAuditCopy").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText($reviewMonitorAuditPrompt.value);
+    $reviewMonitorAuditCopyStatus.textContent = "Prompt copied";
+  } catch {
+    $reviewMonitorAuditPrompt.focus();
+    $reviewMonitorAuditPrompt.select();
+    $reviewMonitorAuditCopyStatus.textContent = "Copy the selected prompt";
+  }
+});
+
+async function fetchMonitorPendingProposals(ids) {
+  if (!ids?.length) return null;
+  try {
+    const pending = await fetchAdminFestivalEdits();
+    return new Set(pending.map((proposal) => proposal.id));
+  } catch {
+    return null;
+  }
+}
+
+function monitorProposalSummary(ids = [], pending = null) {
+  if (!ids.length) return "";
+  const recorded = `${ids.length} ${ids.length === 1 ? "proposal" : "proposals"} recorded`;
+  return pending
+    ? `${recorded} · ${ids.filter((id) => pending.has(id)).length} ready for review`
+    : recorded;
+}
+
+function renderMonitorProposalLinks(container, ids = []) {
+  container.replaceChildren();
+  container.hidden = !ids.length;
+  for (const [index, id] of ids.entries()) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "reviewMonitorLink";
+    button.textContent =
+      ids.length === 1 ? "View proposal" : `View proposal ${index + 1}`;
+    button.addEventListener("click", () => openMonitorProposal(id));
+    container.append(button);
+  }
 }
 
 function setReviewMonitorRetry(run) {
@@ -4239,9 +4320,9 @@ function setReviewMonitorStatus(title, icon) {
   $reviewMonitorStatusIcon.innerHTML = getLucideIconMarkup(icon);
   refreshLucideIcons();
 }
-function renderReviewMonitorProgress(run) {
+function renderReviewMonitorProgress(run, pending = null) {
   const festivals = run.festivalSettled;
-  const count = run.proposalIds?.length ?? 0;
+  renderMonitorProposalLinks($reviewMonitorProposal, run.proposalIds);
   $reviewMonitorProgress.textContent = [
     run.finishedAt && Number.isInteger(festivals)
       ? `${festivals} ${festivals === 1 ? "festival" : "festivals"} checked`
@@ -4251,8 +4332,10 @@ function renderReviewMonitorProgress(run) {
         ? ""
         : `${run.complete} ${run.complete === 1 ? "check" : "checks"} complete`
       : `${run.complete} of ${run.total} checks complete`,
-    run.blocked ? `${run.blocked} blocked` : "",
-    count ? `${count} ${count === 1 ? "proposal" : "proposals"} recorded` : "",
+    run.blocked
+      ? `${run.blocked} ${run.blocked === 1 ? "check needs" : "checks need"} attention`
+      : "",
+    monitorProposalSummary(run.proposalIds, pending),
     run.changedSources ? `${run.changedSources} changed sources` : "",
   ]
     .filter(Boolean)
@@ -4260,15 +4343,12 @@ function renderReviewMonitorProgress(run) {
   $reviewMonitorProgress.hidden = false;
 }
 
-async function refreshReviewAfterMonitor(proposalId) {
+async function refreshReviewAfterMonitor(proposalIds = []) {
   const page = $reviewList.closest(".settingsPageBody");
   const scrollTop = page.scrollTop;
   await loadReviewQueue();
   page.scrollTop = scrollTop;
-  if (proposalId) {
-    $reviewMonitorProposal.dataset.proposalId = proposalId;
-    $reviewMonitorProposal.hidden = false;
-  }
+  renderMonitorProposalLinks($reviewMonitorProposal, proposalIds);
 }
 
 async function followReviewMonitorBatch(id) {
@@ -4300,7 +4380,19 @@ async function followReviewMonitorBatch(id) {
     }
     if (!run.finishedAt) $reviewMonitorProgress.textContent = totals;
     if (run.finishedAt || paused) {
-      await refreshReviewAfterMonitor(run.proposalIds?.[0]);
+      await refreshReviewAfterMonitor(run.proposalIds);
+      if (
+        run.finishedAt &&
+        run.proposalIds?.length &&
+        account === authSession?.user?.id
+      ) {
+        const edits = reviewQueueCache.read(account);
+        if (edits)
+          renderReviewMonitorProgress(
+            run,
+            new Set(filterReviewQueue(edits, "pending").map((edit) => edit.id)),
+          );
+      }
       return;
     }
     if (!run.running && run.queued && ready) {
@@ -4309,14 +4401,18 @@ async function followReviewMonitorBatch(id) {
     await new Promise((resolve) => setTimeout(resolve, 2500));
   }
 }
-$reviewMonitorProposal?.addEventListener("click", async () => {
-  const id = $reviewMonitorProposal.dataset.proposalId;
-  if (!id) return;
+async function openMonitorProposal(id) {
   await openReviewView({ focus: false });
   await setReviewFilter("pending");
-  const card = [...$reviewList.querySelectorAll("[data-submission-id]")].find(
-    (entry) => entry.dataset.submissionId === id && !entry.hidden,
-  );
+  const findCard = () =>
+    [...$reviewList.querySelectorAll("[data-submission-id]")].find(
+      (entry) => entry.dataset.submissionId === id && !entry.hidden,
+    );
+  let card = findCard();
+  if (!card) {
+    await setReviewFilter("all");
+    card = findCard();
+  }
   if (!card) {
     setReviewMonitorStatus(
       "Proposal is unavailable in the current review filter.",
@@ -4327,7 +4423,7 @@ $reviewMonitorProposal?.addEventListener("click", async () => {
   card.tabIndex = -1;
   card.focus({ preventScroll: true });
   card.scrollIntoView({ block: "nearest" });
-});
+}
 async function runReviewMonitor(discoveryMode = false, batchId = "") {
   if ($reviewRunMonitor.disabled || $reviewRunDiscovery.disabled) return;
   $reviewRunMonitor.disabled = true;
@@ -4475,7 +4571,14 @@ async function runReviewMonitor(discoveryMode = false, batchId = "") {
       $reviewMonitorLeads.hidden = false;
       refreshLucideIcons();
     }
-    if (!discoveryMode || proposalId) await refreshReviewAfterMonitor(proposalId);
+    if (!discoveryMode || proposalId)
+      await refreshReviewAfterMonitor(
+        proposalId
+          ? discoveryMode
+            ? [proposalId]
+            : assetProposals.map((asset) => asset.proposalId)
+          : [],
+      );
   } catch (error) {
     $reviewMonitorStatusRow.hidden = false;
     $reviewMonitorProgress.hidden = true;

@@ -83,6 +83,7 @@ class MonitorJournal {
         throw new Error(`Request outcome uncertain (HTTP ${result.status}); retry the same key.`);
       }
       if (entry.endpoint.endsWith("/assets")) delete entry.body.contentBase64;
+      entry.settledAt = new Date().toISOString();
       replace(this.file(key), entry);
       return entry;
     } finally { fs.closeSync(fd); fs.unlinkSync(sendLock); }

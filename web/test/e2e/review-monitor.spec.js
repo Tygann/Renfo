@@ -43,8 +43,18 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
     route.fulfill({
       json: {
         audits: [
-          { open: true, ready: true, checked: 4, total: 8, proposals: 1 },
-          { open: false, ready: true, checked: 8, total: 8, proposals: 0 },
+          {
+            id: batchId,
+            outcome: "open",
+            open: true,
+            ready: true,
+            checked: 4,
+            total: 8,
+            proposalIds: [proposal.id],
+            lastActivityAt: "2026-12-01T12:00:00Z",
+          },
+          { outcome: "finished", ready: true, checked: 8, total: 8 },
+          { outcome: "ended_early", ready: true, checked: 2, total: 8 },
         ],
       },
     }),
@@ -150,7 +160,15 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
   const audits = page.locator("#reviewMonitorAudits");
   await expect(audits).toContainText("Catalog audit open");
   await expect(audits).toContainText("4 of 8 festivals checked · 1 proposal recorded");
-  await expect(audits).toContainText("Catalog checks recorded");
+  await expect(audits).toContainText("Catalog audit finished");
+  await expect(audits).toContainText("Catalog audit ended early");
+  await expect(audits).toContainText("Last activity");
+  await audits.getByRole("button", { name: "Resume in Codex" }).click();
+  await expect(audits.getByRole("textbox")).toHaveValue(new RegExp(batchId));
+  await expect(audits.getByRole("link", { name: "Open Codex" })).toHaveAttribute(
+    "href",
+    "https://chatgpt.com/codex",
+  );
   const find = page.getByRole("button", { name: "Find New Festivals" });
   const toggle = page.getByRole("switch", { name: "Scheduled Festival Updates" });
   await expect(find).toHaveClass(/\bsectionRow\b/);
@@ -229,7 +247,10 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
     "RenFest.org · unavailable",
   );
   await expect(link).toBeHidden();
-  await page.getByRole("button", { name: "View proposal" }).click();
+  await page
+    .locator("#reviewMonitorProposal")
+    .getByRole("button", { name: "View proposal" })
+    .click();
   await expect(page.locator('[data-submission-id="new-proposal"]')).toBeFocused();
 
   await page.locator("#settingsReviewBackBtn").click();
