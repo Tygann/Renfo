@@ -18,6 +18,7 @@ test("monitor jobs survive an expired lease and close the run after all jobs set
     await db.exec(readFileSync(new URL("../../supabase/migrations/20261201142220_manual_festival_monitor_batches.sql", import.meta.url), "utf8"));
     await db.exec(readFileSync(new URL("../../supabase/migrations/20261201145701_festival_monitor_schedule_settings.sql", import.meta.url), "utf8"));
     await db.exec(readFileSync(new URL("../../supabase/migrations/20261201193934_festival_monitor_retry_details.sql", import.meta.url), "utf8"));
+    await db.exec(readFileSync(new URL("../../supabase/migrations/20261201204121_festival_monitor_all_due.sql", import.meta.url), "utf8"));
     const jobs = JSON.stringify([{ festival_id: 1, scope: "details" }, { festival_id: 1, scope: "assets" }, { festival_id: 2, scope: "assets" }]);
     const { rows: [run] } = await db.query("select start_festival_monitor_run('full', $1) as id", [jobs]);
     await expect(db.query("select start_festival_monitor_run('due', $1)", [jobs])).rejects.toThrow("festival_monitor_one_active_run");
@@ -64,7 +65,7 @@ test("monitor jobs survive an expired lease and close the run after all jobs set
     const secondAttempt = await manual(first.run_id);
     expect(secondAttempt).toBeNull();
     const batchProgress = async () => (await db.query("select read_festival_monitor_progress() as run")).rows[0].run;
-    expect(await batchProgress()).toMatchObject({ id: first.run_id, festivalTotal: 5, festivalSettled: 0, total: 10 });
+    expect(await batchProgress()).toMatchObject({ id: first.run_id, festivalTotal: 8, festivalSettled: 0, total: 16 });
     const retryResult = JSON.stringify({ findings: [
       { outcome: "source_unchanged" },
       { outcome: "source_http_error", retryable: true, sourceUrl: "https://example.com/private" },
@@ -73,7 +74,7 @@ test("monitor jobs survive an expired lease and close the run after all jobs set
       first.run_id, first.festival_id, first.scope, first.lease_token, retryResult,
     ]);
     expect((await batchProgress()).nextRetry).toEqual({
-      festivalName: `Faire ${first.festival_id}`, reason: "source_http_error",
+      festivalName: "Example Faire", reason: "source_http_error",
     });
     await db.query("update festival_monitor_jobs set available_at = now() - interval '1 minute' where run_id=$1 and festival_id=$2 and scope=$3", [first.run_id, first.festival_id, first.scope]);
     const retried = await manual(first.run_id);
@@ -87,14 +88,18 @@ test("monitor jobs survive an expired lease and close the run after all jobs set
     expect(next.festival_id).toBe(first.festival_id);
     await finishManual(next);
     expect(await batchProgress()).toMatchObject({ festivalSettled: 1, proposalIds: ["pending-review"] });
-    let nextJob;
-    while ((nextJob = await manual(first.run_id))) await finishManual(nextJob);
-    expect(await batchProgress()).toMatchObject({ id: first.run_id, festivalSettled: 5, complete: 10, nextRetry: null });
     const schedule = async () => (await db.query("select read_festival_monitor_schedule() as schedule")).rows[0].schedule;
     const setSchedule = enabled => db.query("select set_festival_monitor_schedule($1, null)", [enabled]);
     const tick = async (time) => (await db.query("select claim_scheduled_festival_monitor_job($1, $2) as job", [manualConfig, time])).rows[0].job;
     expect(await schedule()).toMatchObject({ enabled: false, nextRunAt: null, lastTickAt: null });
-    expect(await tick("2026-12-01T12:00:00Z")).toBeNull();
+    let nextJob;
+    while ((nextJob = await tick("2026-12-01T12:00:00Z"))) {
+      expect(nextJob.run_id).toBe(first.run_id);
+      await finishManual(nextJob);
+    }
+    expect(await batchProgress()).toMatchObject({ id: first.run_id, festivalSettled: 8, complete: 16, nextRetry: null });
+    expect(await schedule()).toMatchObject({ enabled: false, lastTickAt: null, lastRun: null });
+    await db.query("update festival_monitor_jobs set available_at = now() - interval '25 hours' where run_id = $1", [first.run_id]);
     await setSchedule(true);
     const scheduledJob = await tick("2026-12-01T13:00:00Z");
     expect(scheduledJob).toBeTruthy();

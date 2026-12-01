@@ -210,15 +210,18 @@ export async function runScheduledSourceChecks(env, submit, scheduledTime) {
   const first = await scheduleRpc(env, "claim_scheduled_festival_monitor_job", {
     p_sources: config, p_tick: new Date(scheduledTime).toISOString(),
   });
-  if (first) await processMonitorBatch(env, submit, groups, config, first);
+  if (first) await processMonitorBatch(env, submit, groups, config, first, {
+    maxJobs: 20, timeBudgetMs: 45000,
+  });
 }
 
-async function processMonitorBatch(env, submit, groups, config, first) {
-  const deadline = Date.now() + 12000;
+async function processMonitorBatch(env, submit, groups, config, first, limits = {}) {
+  const { maxJobs = 6, timeBudgetMs = 12000 } = limits;
+  const deadline = Date.now() + timeBudgetMs;
   let job = first;
   for (let processed = 0; job; processed++) {
     await finishSourceCheck(env, submit, groups, job);
-    if (processed === 5 || Date.now() >= deadline) break;
+    if (processed + 1 >= maxJobs || Date.now() >= deadline) break;
     job = await scheduleRpc(env, "claim_manual_festival_monitor_job", { p_sources: config, p_run: first.run_id });
   }
 }
