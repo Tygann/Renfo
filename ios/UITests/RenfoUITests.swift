@@ -789,7 +789,7 @@ final class RenfoUITests: XCTestCase {
             screenshot.lifetime = .keepAlways
             add(screenshot)
             let about = app.staticTexts["About"]
-            scrollTo(about)
+            scrollTo(about, requiresFullVisibility: false)
             let appRowsScreenshot = XCTAttachment(screenshot: app.screenshot())
             appRowsScreenshot.name = light ? "Renfo App Rows - Light" : "Renfo App Rows - Dark"
             appRowsScreenshot.lifetime = .keepAlways

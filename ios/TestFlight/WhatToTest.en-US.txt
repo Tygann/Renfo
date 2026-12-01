@@ -1,1 +1,2 @@
-• Refined the size and spacing of Settings icons.
+• Reordered Share, Rate, and About to match our other apps.
+• Updated the App Theme and My Submissions icons.

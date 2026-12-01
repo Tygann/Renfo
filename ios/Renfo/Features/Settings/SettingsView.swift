@@ -26,7 +26,7 @@ struct SettingsView: View {
                 NavigationLink {
                     MySubmissionsView().id(sessionStore.userID ?? "guest")
                 } label: {
-                    settingsLabel("My Submissions", systemImage: "tray", tint: .blue)
+                    settingsLabel("My Submissions", systemImage: "tray.and.arrow.up", tint: .blue)
                 }.accessibilityIdentifier("settings.my-submissions")
                 if ["editor", "admin"].contains(sessionStore.userRole ?? "") {
                     NavigationLink {
@@ -131,7 +131,7 @@ struct SettingsView: View {
     private var appearanceSection: some View {
         Section(header: Text("Appearance")) {
             NavigationLink(destination: ThemeChangeView()) {
-                settingsLabel("App Theme", systemImage: "paintbrush", tint: .purple)
+                settingsLabel("App Theme", systemImage: "circle.righthalf.filled", tint: .black)
             }
 
             NavigationLink(destination: AppColorView()) {
@@ -204,15 +204,28 @@ struct SettingsView: View {
     // MARK: - About Section
     private var aboutSection: some View {
         Section {
-            NavigationLink(destination: AboutView()) {
-                settingsLabel("About", systemImage: "info.circle", tint: .gray)
+            // Share App Button
+            Button(action: {
+                let url = URL(string: "https://apps.apple.com/us/app/renfo/id6502414968")
+                let activityVC = UIActivityViewController(activityItems: [url!], applicationActivities: nil)
+
+                if let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene {
+                    windowScene.windows.first?.rootViewController?.present(activityVC, animated: true, completion: nil)
+                }
+            }) {
+                Label {
+                    Text("Share App")
+                        .foregroundColor(.primary)
+                } icon: {
+                    SettingsRowIcon(systemImage: "square.and.arrow.up", tint: .blue)
+                }
             }
-            
+
             // Rate App Button
             Button(action: {
                 // In-app review prompt, allowing only a star rating
                 requestReview()
-                
+
                 // Opens App Store review page, allowing for a written review and a star rating
 //                if let url = URL(string: "itms-apps://itunes.apple.com/app/id6502414968?action=write-review") {
 //                    UIApplication.shared.open(url, options: [:], completionHandler: nil)
@@ -225,22 +238,9 @@ struct SettingsView: View {
                     SettingsRowIcon(systemImage: "star", tint: .purple)
                 }
             }
-            
-            // Share App Button
-            Button(action: {
-                let url = URL(string: "https://apps.apple.com/us/app/renfo/id6502414968")
-                let activityVC = UIActivityViewController(activityItems: [url!], applicationActivities: nil)
-                
-                if let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene {
-                    windowScene.windows.first?.rootViewController?.present(activityVC, animated: true, completion: nil)
-                }
-            }) {
-                Label {
-                    Text("Share App")
-                        .foregroundColor(.primary)
-                } icon: {
-                    SettingsRowIcon(systemImage: "square.and.arrow.up", tint: .blue)
-                }
+
+            NavigationLink(destination: AboutView()) {
+                settingsLabel("About", systemImage: "info.circle", tint: .gray)
             }
         }
     }
