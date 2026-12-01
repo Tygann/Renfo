@@ -112,6 +112,11 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
   await page.locator("#settingsMonitorOpenBtn").click();
   const find = page.getByRole("button", { name: "Find New Festivals" });
   const toggle = page.getByRole("switch", { name: "Scheduled Festival Updates" });
+  await expect(find).toHaveClass(/\bsectionRow\b/);
+  await expect(toggle).toHaveClass(/\bfieldRowToggleInput\b/);
+  await expect(page.locator("#settingsMonitorBackBtn")).toHaveClass(
+    /\bsettingsHeaderBackBtn\b/,
+  );
   await expect(page.locator("#monitorScheduleStatus")).toContainText("Off");
   await toggle.check();
   await expect(page.locator("#monitorScheduleStatus")).toContainText("Next run");

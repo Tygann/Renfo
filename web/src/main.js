@@ -4094,7 +4094,6 @@ $settingsMonitorOpenBtn?.addEventListener("click", async () => {
       renderReviewMonitorProgress(run);
       if ($reviewMonitorPanel.hidden) {
         $reviewMonitorPanel.hidden = false;
-        $reviewMonitorPanel.open = true;
       }
     })
     .catch(() => {});
@@ -4187,7 +4186,6 @@ async function runReviewMonitor(discoveryMode = false) {
   $reviewRunMonitor.disabled = true;
   $reviewRunDiscovery.disabled = true;
   $reviewMonitorPanel.hidden = false;
-  $reviewMonitorPanel.open = true;
   $reviewMonitorProposal.hidden = true;
   $reviewMonitorLeads.hidden = true;
   $reviewMonitorLeads.open = false;
