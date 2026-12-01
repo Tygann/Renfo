@@ -193,7 +193,7 @@ export async function proposeVerifiedAsset(source, snapshot, comparison, callRen
   return { ...comparison, outcome: "asset_proposal_recorded", proposalId: key };
 }
 
-export async function runSourceCheck(env, submit) {
+function monitorConfiguration(env) {
   const sourceConfig = env.RENFO_MONITOR_SOURCES;
   let configuration = sourceConfig === "bundled" ? bundledConfiguration : null;
   if (!configuration) {
@@ -206,10 +206,40 @@ export async function runSourceCheck(env, submit) {
     configuration = { groups, config };
     if (sourceConfig === "bundled") bundledConfiguration = configuration;
   }
-  const { groups, config } = configuration;
+  return configuration;
+}
+
+export async function runSourceCheck(env, submit) {
+  const { groups, config } = monitorConfiguration(env);
   if (!config.length) return null;
   const job = await scheduleRpc(env, "claim_due_festival_monitor_job", { p_sources: config });
   if (!job) return null;
+  return finishSourceCheck(env, submit, groups, job);
+}
+
+export async function startManualMonitorBatch(env, submit, ctx, runId = null) {
+  const { groups, config } = monitorConfiguration(env);
+  if (!config.length) return null;
+  const claim = runId => scheduleRpc(env, "claim_manual_festival_monitor_job", { p_sources: config, p_run: runId });
+  const first = await claim(runId);
+  if (!first) {
+    const active = await scheduleRpc(env, "read_festival_monitor_progress", {});
+    return active && !active.finishedAt && (!runId || runId === active.id) ? { id: active.id } : null;
+  }
+  const deadline = Date.now() + 12000;
+  const processBatch = async () => {
+    let job = first;
+    for (let processed = 0; job; processed++) {
+      await finishSourceCheck(env, submit, groups, job);
+      if (processed === 5 || Date.now() >= deadline) break;
+      job = await claim(first.run_id);
+    }
+  };
+  ctx.waitUntil(processBatch().catch(error => console.warn("Renfo manual batch paused", { runId: first.run_id, message: error.message })));
+  return { id: first.run_id };
+}
+
+async function finishSourceCheck(env, submit, groups, job) {
   const key = sourceKey({ festivalId: job.festival_id, scope: job.scope });
   const group = groups.get(key) ?? [];
   const snapshots = job.snapshots;

@@ -28,7 +28,7 @@ export function routeApiRequest({ request, url, env, ctx, corsHeaders, handlers 
   if (url.pathname === "/api/admin/monitoring/progress") return handleMonitorProgress(request, env, corsHeaders);
   if (url.pathname === "/api/admin/monitoring/run") {
     const route = (target, targetUrl) => routeApiRequest({ request: target, url: targetUrl, env, ctx, corsHeaders, handlers });
-    return handleMonitorRun(request, env, corsHeaders, createMonitorCaller(url.origin, env, corsHeaders, route));
+    return handleMonitorRun(request, env, corsHeaders, createMonitorCaller(url.origin, env, corsHeaders, route), ctx);
   }
   if (url.pathname === "/api/profile/avatar") return handleAvatarRequest(request, env, corsHeaders);
   const avatarMatch = url.pathname.match(/^\/api\/avatars\/([0-9a-f-]{36})$/i);

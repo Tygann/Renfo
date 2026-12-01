@@ -1,7 +1,7 @@
 import { authService } from "../domain/auth.js";
 import { scheduleRpc } from "../domain/festival-schedules.js";
-import { runSourceCheck } from "../domain/monitor-source-runner.js";
-import { runDiscoveryCheck } from "../domain/monitor-discovery-runner.js";
+import { startManualMonitorBatch } from "../domain/monitor-source-runner.js";
+import { runSavedDiscoveryCheck } from "../domain/monitor-discovery-runner.js";
 import { jsonResponse } from "../lib/http.js";
 
 export async function handleMonitorProgress(request, env, corsHeaders) {
@@ -19,7 +19,7 @@ export async function handleMonitorProgress(request, env, corsHeaders) {
   }
 }
 
-export async function handleMonitorRun(request, env, corsHeaders, callRenfo) {
+export async function handleMonitorRun(request, env, corsHeaders, callRenfo, ctx) {
   const headers = new Headers(corsHeaders);
   headers.set("Cache-Control", "no-store");
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
@@ -27,9 +27,13 @@ export async function handleMonitorRun(request, env, corsHeaders, callRenfo) {
   try {
     const auth = await authService.requireReviewer(request, env, headers);
     if (auth.errorResponse) return auth.errorResponse;
-    if (new URL(request.url).searchParams.get("mode") === "discovery")
-      return jsonResponse(200, { discovery: await runDiscoveryCheck(callRenfo) }, headers);
-    return jsonResponse(200, { check: await runSourceCheck(env, callRenfo) }, headers);
+    const params = new URL(request.url).searchParams;
+    if (params.get("mode") === "discovery")
+      return jsonResponse(200, { discovery: await runSavedDiscoveryCheck(env, callRenfo) }, headers);
+    const runId = params.get("batch");
+    if (runId !== null && !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(runId))
+      return jsonResponse(400, { error: "invalid_monitor_run" }, headers);
+    return jsonResponse(202, { batch: await startManualMonitorBatch(env, callRenfo, ctx, runId) }, headers);
   } catch {
     return jsonResponse(503, { error: "monitor_run_unavailable" }, headers);
   }

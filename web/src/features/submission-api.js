@@ -70,13 +70,15 @@ export function fetchFestivalMonitorProgress(getAccessToken) {
   });
 }
 
-export function runFestivalMonitorCheck(getAccessToken, discovery = false) {
+export function runFestivalMonitorCheck(getAccessToken, discovery = false, batchId = "") {
   return requestAuthenticatedJson({
     getAccessToken,
     missingTokenMessage: "Sign in again to run a source check.",
     url: discovery
       ? "/api/admin/monitoring/run?mode=discovery"
-      : "/api/admin/monitoring/run",
+      : batchId
+        ? `/api/admin/monitoring/run?batch=${encodeURIComponent(batchId)}`
+        : "/api/admin/monitoring/run",
     method: "POST",
     body: {},
     errorMessage: "Source check failed with status",

@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vitest";
 import { readSpaceCoastAnnouncement } from "../../scripts/discovery-pilot.mjs";
-import { runDiscoveryCheck, spaceCoastSource } from "../../domain/monitor-discovery-runner.js";
+import { runDiscoveryCheck, runSavedDiscoveryCheck, spaceCoastSource } from "../../domain/monitor-discovery-runner.js";
 import { normalizeSubmissionId } from "../../lib/festival-submissions.js";
 import { readBayAreaAnnouncement, readCapeMayAnnouncement, readCentralCoastAnnouncement, readDiscoveryDirectory, readOrlandoAnnouncement, readPittsburghAnnouncement, readRenfestHighlights, readRenfestLeads, readRenlistLeads,
   readStructuredFestival, readTreasureCoastAnnouncement } from "../../lib/monitor-discovery-source.js";
@@ -208,4 +208,26 @@ test("manual discovery can propose a returning festival without inventing openin
   expect(proposal.proposedFestival).not.toHaveProperty("dateBegin");
   expect(proposal.submissionNotes).toContain("Exact opening days and hours are unverified");
   expect(readPittsburghAnnouncement(page.replace("112 Renaissance Lane", "different address"))).toBeNull();
+});
+
+test("discovery rechecks saved leads against the catalog and retains unresolved entries", async () => {
+  const saved = [
+    { name: "Former lead", city: "Austin", state: "TX", url: "https://www.therenlist.com/fairs/former-lead" },
+    { name: "Dragon's Brook Renaissance Faire", city: "Mount Vernon", state: "MO", url: "https://www.renfest.org/festivals/dragons-brook-renaissance-faire" },
+  ];
+  const journal = { get: vi.fn().mockResolvedValue(saved), put: vi.fn().mockResolvedValue(undefined) };
+  const html = '<a href="/festivals/dragons-brook-renaissance-faire" class="festival-item flex">'
+    + '<span class="block leading-snug">Dragon&#39;s Brook Renaissance Faire</span> '
+    + '<span class="text-xs text-text-muted">Mount Vernon, MO</span></a>';
+  const fetcher = vi.spyOn(globalThis, "fetch").mockImplementation(async url =>
+    new Response(url === "https://www.renfest.org/festivals" ? html : ""));
+  try {
+    const callRenfo = vi.fn(async endpoint => Response.json(endpoint === "/api/festivals" ? [saved[0]] : []));
+    const result = await runSavedDiscoveryCheck({ FESTIVAL_SNAPSHOT_KV: journal }, callRenfo);
+    expect(result.leads).toEqual([saved[1]]);
+    expect(JSON.parse(journal.put.mock.calls[0][1])).toEqual([saved[1]]);
+    expect(callRenfo.mock.calls.every(args => args.length === 1)).toBe(true);
+  } finally {
+    fetcher.mockRestore();
+  }
 });

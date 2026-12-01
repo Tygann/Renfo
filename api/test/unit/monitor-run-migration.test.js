@@ -15,6 +15,7 @@ test("monitor jobs survive an expired lease and close the run after all jobs set
     await db.exec(readFileSync(new URL("../../supabase/migrations/20261125212718_unattended_festival_monitor_runs.sql", import.meta.url), "utf8"));
     await db.exec(readFileSync(new URL("../../supabase/migrations/20261125214904_claim_due_festival_monitor_job.sql", import.meta.url), "utf8"));
     await db.exec(readFileSync(new URL("../../supabase/migrations/20261125224255_bound_monitor_expired_leases.sql", import.meta.url), "utf8"));
+    await db.exec(readFileSync(new URL("../../supabase/migrations/20261201142220_manual_festival_monitor_batches.sql", import.meta.url), "utf8"));
     const jobs = JSON.stringify([{ festival_id: 1, scope: "details" }, { festival_id: 1, scope: "assets" }, { festival_id: 2, scope: "assets" }]);
     const { rows: [run] } = await db.query("select start_festival_monitor_run('full', $1) as id", [jobs]);
     await expect(db.query("select start_festival_monitor_run('due', $1)", [jobs])).rejects.toThrow("festival_monitor_one_active_run");
@@ -53,10 +54,31 @@ test("monitor jobs survive an expired lease and close the run after all jobs set
     expect(exhausted).toMatchObject({ status: "blocked", result: { sourceUrls: ["https://example.com"],
       snapshots: [{ hash: "baseline" }], findings: [{ outcome: "source_invocation_attempts_exhausted" }] } });
     expect(await claimDue()).toBeNull();
+    await db.exec("insert into public.festivals select id, true from generate_series(3,9) id");
+    const manualConfig = JSON.stringify(Array.from({ length: 9 }, (_, index) => index + 1).flatMap(festival_id =>
+      ["schedule", "assets"].map(scope => ({ festival_id, scope, urls: [`https://example.com/${scope}`], interval_hours: 24 }))));
+    const manual = async (id = null) => (await db.query("select claim_manual_festival_monitor_job($1,$2) as job", [manualConfig, id])).rows[0].job;
+    const first = await manual();
+    const secondAttempt = await manual(first.run_id);
+    expect(secondAttempt).toBeNull();
+    const batchProgress = async () => (await db.query("select read_festival_monitor_progress() as run")).rows[0].run;
+    expect(await batchProgress()).toMatchObject({ id: first.run_id, festivalTotal: 5, festivalSettled: 0, total: 10 });
+    const findings = JSON.stringify({ findings: [{ proposal: { proposalId: "pending-review" } }] });
+    const finishManual = job => db.query("select finish_festival_monitor_job($1,$2,$3,$4,'complete',$5)", [
+      job.run_id, job.festival_id, job.scope, job.lease_token, findings,
+    ]);
+    await finishManual(first);
+    const next = await manual(first.run_id);
+    expect(next.festival_id).toBe(first.festival_id);
+    await finishManual(next);
+    expect(await batchProgress()).toMatchObject({ festivalSettled: 1, proposalIds: ["pending-review"] });
+    let nextJob;
+    while ((nextJob = await manual(first.run_id))) await finishManual(nextJob);
+    expect(await batchProgress()).toMatchObject({ id: first.run_id, festivalSettled: 5, complete: 10 });
     await db.exec("set role authenticated");
     await expect(db.query("select * from claim_festival_monitor_job($1)", [run.id])).rejects.toThrow("permission denied");
     await expect(claimDue()).rejects.toThrow("permission denied");
   } finally {
     await db.close();
   }
-});
+}, 15000);
