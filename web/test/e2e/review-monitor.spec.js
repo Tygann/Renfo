@@ -32,6 +32,7 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
   let submitted = false;
   let batchStarted = false;
   let batchResumed = false;
+  let batchRequests = 0;
   const now = Date.now();
   await page.clock.install({ time: now });
   const nextReadyAt = new Date(now + 60000).toISOString();
@@ -93,7 +94,7 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
     return route.fulfill({ status: 202, json: { batch: { id: batchId } } });
   });
   await page.route(`**/api/admin/monitoring/run?batch=${batchId}`, (route) => {
-    batchResumed = true;
+    batchResumed = ++batchRequests === 5;
     return route.fulfill({ status: 202, json: { batch: { id: batchId } } });
   });
   await page.route("**/api/admin/monitoring/run?mode=discovery", (route) => {
@@ -228,6 +229,7 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
   await resume.click();
   await expect(page.locator("#reviewMonitorResult")).toHaveText(
     "Festival updates complete",
+    { timeout: 20000 },
   );
   const completedRow = page.locator("#reviewMonitorStatusRow");
   expect(

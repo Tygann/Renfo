@@ -4021,6 +4021,7 @@ const $reviewMonitorRetry = document.getElementById("reviewMonitorRetry");
 const $reviewMonitorResume = document.getElementById("reviewMonitorResume");
 let reviewMonitorRetryRun = null;
 let reviewMonitorRetryTimer;
+let reviewMonitorShowingDiscovery = false;
 const $reviewMonitorStatusIcon = document.getElementById("reviewMonitorStatusIcon");
 const $reviewMonitorLeadMeta = document.getElementById("reviewMonitorLeadMeta");
 const $reviewMonitorDiagnostics = document.getElementById("reviewMonitorDiagnostics");
@@ -4096,7 +4097,8 @@ $settingsMonitorOpenBtn?.addEventListener("click", async () => {
         return;
       if (!run.finishedAt && !run.running && run.queued && run.id) {
         setReviewMonitorRetry(run);
-        if ($reviewMonitorPanel.hidden) $reviewMonitorStatusRow.hidden = true;
+        if ($reviewMonitorPanel.hidden || !reviewMonitorShowingDiscovery)
+          $reviewMonitorStatusRow.hidden = true;
         $reviewMonitorPanel.hidden = false;
         return;
       }
@@ -4105,7 +4107,7 @@ $settingsMonitorOpenBtn?.addEventListener("click", async () => {
         if (!$reviewMonitorStatusRow.hidden || !$reviewMonitorLeads.hidden) return;
         $reviewMonitorPanel.hidden = true;
       }
-      if ($reviewMonitorPanel.hidden) {
+      if ($reviewMonitorPanel.hidden || !reviewMonitorShowingDiscovery) {
         const status = run.finishedAt
           ? "Festival updates complete"
           : run.running
@@ -4203,8 +4205,6 @@ async function refreshReviewAfterMonitor(proposalId) {
 
 async function followReviewMonitorBatch(id) {
   const account = authSession?.user?.id;
-  const deadline = Date.now() + 60000;
-  let resumes = 0;
   while (account === authSession?.user?.id) {
     const { run } = await fetchFestivalMonitorProgress(getCurrentAccessToken);
     if (account !== authSession?.user?.id) return;
@@ -4219,7 +4219,7 @@ async function followReviewMonitorBatch(id) {
     renderReviewMonitorProgress(run);
     const totals = `${run.festivalSettled} of ${run.festivalTotal} festivals checked`;
     const ready = !run.nextReadyAt || Date.parse(run.nextReadyAt) <= Date.now();
-    const paused = Date.now() >= deadline || (!run.running && (!ready || resumes >= 3));
+    const paused = !run.running && run.queued && !ready;
     if (paused && !run.finishedAt && !run.running && run.queued) {
       setReviewMonitorRetry(run);
       $reviewMonitorStatusRow.hidden = true;
@@ -4236,7 +4236,6 @@ async function followReviewMonitorBatch(id) {
       return;
     }
     if (!run.running && run.queued && ready) {
-      resumes++;
       await runFestivalMonitorCheck(getCurrentAccessToken, false, id);
     }
     await new Promise((resolve) => setTimeout(resolve, 2500));
@@ -4265,6 +4264,7 @@ async function runReviewMonitor(discoveryMode = false, batchId = "") {
   if ($reviewRunMonitor.disabled || $reviewRunDiscovery.disabled) return;
   $reviewRunMonitor.disabled = true;
   $reviewRunDiscovery.disabled = true;
+  reviewMonitorShowingDiscovery = discoveryMode;
   renderReviewMonitorRetry();
   $reviewMonitorPanel.hidden = false;
   $reviewMonitorProposal.hidden = true;
