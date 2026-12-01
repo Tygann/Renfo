@@ -117,11 +117,19 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
   await expect(page.locator("#settingsMonitorBackBtn")).toHaveClass(
     /\bsettingsHeaderBackBtn\b/,
   );
-  await expect(page.locator("#monitorScheduleStatus")).toContainText("Off");
+  await expect(page.locator("#monitorScheduleStatus")).toHaveText(
+    "No scheduled runs yet",
+  );
+  await expect(toggle).not.toBeChecked();
+  await expect(page.getByText("Festival updates complete")).toBeVisible();
+  await expect(page.locator("#reviewMonitorProgress")).toBeVisible();
+  await expect(page.getByText("Run details", { exact: true })).toHaveCount(0);
   await toggle.check();
   await expect(page.locator("#monitorScheduleStatus")).toContainText("Next run");
   await toggle.uncheck();
-  await expect(page.locator("#monitorScheduleStatus")).toContainText("Off");
+  await expect(page.locator("#monitorScheduleStatus")).toHaveText(
+    "No scheduled runs yet",
+  );
   await expect(
     page.getByRole("button", { name: "Check for Festival Updates" }),
   ).toBeVisible();
@@ -130,6 +138,10 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
   await expect(page.locator("#reviewMonitorResult")).toHaveText(
     "1 lead needs verification · 1 directory checked",
   );
+  await expect(page.locator("#reviewMonitorDiagnostics")).toHaveText(
+    "Directory · checked",
+  );
+  await expect(page.locator("#reviewMonitorDiagnostics")).toBeVisible();
   const link = page.getByRole("link", { name: /Unverified Faire/ });
   await expect(link).toBeHidden();
   await page.getByText("View 1 lead", { exact: true }).click();
