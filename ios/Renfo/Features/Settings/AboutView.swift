@@ -32,7 +32,7 @@ struct AboutView: View {
                         .font(.largeTitle)
                         .fontWeight(.bold)
                     
-                    Text("Version \(version)")
+                    Text("Version \(version) (\(build))")
                         .font(.caption)
                         .foregroundColor(.secondary)
                 }
