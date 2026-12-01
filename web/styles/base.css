@@ -433,7 +433,7 @@ body.auth-open {
   border-top: 0;
 }
 
-.panelRow + .panelRow::before,
+.panelRow:not([hidden]) + .panelRow::before,
 .sectionList > li + li > .panelRow::before,
 #detailScheduleCard + .panelRow::before {
   content: "";

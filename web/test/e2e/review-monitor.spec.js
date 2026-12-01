@@ -229,6 +229,12 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
   await expect(page.locator("#reviewMonitorResult")).toHaveText(
     "Festival updates complete",
   );
+  const completedRow = page.locator("#reviewMonitorStatusRow");
+  expect(
+    await completedRow.evaluate(
+      (row) => row.ownerDocument.defaultView.getComputedStyle(row, "::before").content,
+    ),
+  ).toBe("none");
   await expect(page.locator("#reviewMonitorProgress")).toHaveText(
     "2 festivals checked · 3 checks complete",
   );
