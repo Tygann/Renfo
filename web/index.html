@@ -2137,17 +2137,16 @@
               <section id="reviewMonitorPanel" class="settingsSection" hidden>
                 <p class="panelSectionTitle settingsSectionTitle">Status</p>
                 <div class="panelSurface settingsGroup sectionList reviewMonitorBody">
-                  <button
+                  <div
                     id="reviewMonitorRetry"
-                    type="button"
-                    class="panelRow panelRow--interactive sectionRow sectionRowMultiline"
+                    class="panelRow sectionRow sectionRowMultiline"
                     hidden
                   >
                     <span class="panelRowIcon sectionRowIcon" aria-hidden="true">
                       <i data-lucide="clock-3"></i>
                     </span>
                     <span class="panelRowCopy sectionRowBody" aria-live="polite">
-                      <span class="sectionRowTitle"></span>
+                      <span class="sectionRowTitle">Update Check Paused</span>
                       <span class="sectionRowMeta"></span>
                       <span
                         id="reviewMonitorRetryDetail"
@@ -2155,7 +2154,15 @@
                         hidden
                       ></span>
                     </span>
-                  </button>
+                    <button
+                      id="reviewMonitorResume"
+                      type="button"
+                      class="toolbarButton toolbarButton--compact toolbarButton--primary"
+                      hidden
+                    >
+                      Resume
+                    </button>
+                  </div>
                   <div
                     id="reviewMonitorStatusRow"
                     class="panelRow sectionRow sectionRowMultiline"
