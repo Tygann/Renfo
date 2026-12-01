@@ -111,11 +111,6 @@ export async function inspectMonitorSource(source, baseline, fetcher = fetch, ma
   };
 }
 
-export async function runScheduledSourceChecks(env, submit) {
-  if (env.RENFO_SOURCE_MONITOR_ENABLED !== "true") return;
-  await runSourceCheck(env, submit);
-}
-
 export async function comparePublishedAsset(source, snapshot, callRenfo, fetcher = fetch) {
   if (!source.assetType || !callRenfo) return null;
   const catalog = await callRenfo("/api/festivals");
@@ -209,12 +204,23 @@ function monitorConfiguration(env) {
   return configuration;
 }
 
-export async function runSourceCheck(env, submit) {
+export async function runScheduledSourceChecks(env, submit, scheduledTime) {
   const { groups, config } = monitorConfiguration(env);
-  if (!config.length) return null;
-  const job = await scheduleRpc(env, "claim_due_festival_monitor_job", { p_sources: config });
-  if (!job) return null;
-  return finishSourceCheck(env, submit, groups, job);
+  if (!config.length) return;
+  const first = await scheduleRpc(env, "claim_scheduled_festival_monitor_job", {
+    p_sources: config, p_tick: new Date(scheduledTime).toISOString(),
+  });
+  if (first) await processMonitorBatch(env, submit, groups, config, first);
+}
+
+async function processMonitorBatch(env, submit, groups, config, first) {
+  const deadline = Date.now() + 12000;
+  let job = first;
+  for (let processed = 0; job; processed++) {
+    await finishSourceCheck(env, submit, groups, job);
+    if (processed === 5 || Date.now() >= deadline) break;
+    job = await scheduleRpc(env, "claim_manual_festival_monitor_job", { p_sources: config, p_run: first.run_id });
+  }
 }
 
 export async function startManualMonitorBatch(env, submit, ctx, runId = null) {
@@ -226,16 +232,8 @@ export async function startManualMonitorBatch(env, submit, ctx, runId = null) {
     const active = await scheduleRpc(env, "read_festival_monitor_progress", {});
     return active && !active.finishedAt && (!runId || runId === active.id) ? { id: active.id } : null;
   }
-  const deadline = Date.now() + 12000;
-  const processBatch = async () => {
-    let job = first;
-    for (let processed = 0; job; processed++) {
-      await finishSourceCheck(env, submit, groups, job);
-      if (processed === 5 || Date.now() >= deadline) break;
-      job = await claim(first.run_id);
-    }
-  };
-  ctx.waitUntil(processBatch().catch(error => console.warn("Renfo manual batch paused", { runId: first.run_id, message: error.message })));
+  ctx.waitUntil(processMonitorBatch(env, submit, groups, config, first)
+    .catch(error => console.warn("Renfo manual batch paused", { runId: first.run_id, message: error.message })));
   return { id: first.run_id };
 }
 

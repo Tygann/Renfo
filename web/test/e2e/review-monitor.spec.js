@@ -12,7 +12,7 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
       body: `
         export const isAuthConfigured = () => true;
         export const getCurrentSession = async () => ({ user: { id: "reviewer" }, access_token: "test" });
-        export const getCurrentProfile = async () => ({ username: "Reviewer", role: "editor" });
+        export const getCurrentProfile = async () => ({ username: "Reviewer", role: "admin" });
         export const onAuthStateChange = () => {};
         export const signInWithPassword = () => {};
         export const signOut = () => {};
@@ -33,6 +33,19 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
   let batchStarted = false;
   let batchResumed = false;
   const batchId = "784773be-829e-4d38-a30d-a75317d890c4";
+  let scheduled = false;
+  await page.route("**/api/admin/monitoring/schedule", (route) => {
+    if (route.request().method() === "POST")
+      scheduled = route.request().postDataJSON().enabled;
+    return route.fulfill({
+      json: {
+        schedule: {
+          enabled: scheduled,
+          nextRunAt: scheduled ? "2026-12-01T15:00:00Z" : null,
+        },
+      },
+    });
+  });
   await page.route("**/api/admin/festival-edits?*", (route) =>
     route.fulfill({ json: [] }),
   );
@@ -96,17 +109,19 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
 
   await page.goto("/");
   await page.getByRole("button", { name: "Open settings", exact: true }).click();
-  await page.locator("#settingsReviewOpenBtn").click();
-  const menu = page.getByRole("button", { name: "Review options" });
+  await page.locator("#settingsMonitorOpenBtn").click();
   const find = page.getByRole("button", { name: "Find New Festivals" });
-  await expect(page.locator("#reviewMonitorPanel")).toBeHidden();
-  await expect(find).toBeHidden();
-  await menu.click();
+  const toggle = page.getByRole("switch", { name: "Scheduled Festival Updates" });
+  await expect(page.locator("#monitorScheduleStatus")).toContainText("Off");
+  await toggle.check();
+  await expect(page.locator("#monitorScheduleStatus")).toContainText("Next run");
+  await toggle.uncheck();
+  await expect(page.locator("#monitorScheduleStatus")).toContainText("Off");
   await expect(
     page.getByRole("button", { name: "Check for Festival Updates" }),
   ).toBeVisible();
   await find.click();
-  await expect(find).toBeHidden();
+  await expect(find).toBeEnabled();
   await expect(page.locator("#reviewMonitorResult")).toHaveText(
     "1 lead needs verification · 1 directory checked",
   );
@@ -116,7 +131,6 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
   await expect(link).toBeVisible();
   await expect(page.locator("#reviewList")).not.toContainText("Unverified Faire");
 
-  await menu.click();
   await find.click();
   await expect(page.locator("#reviewMonitorResult")).toHaveText(
     "1 proposal ready for review",
@@ -125,7 +139,8 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
   await page.getByRole("button", { name: "View proposal" }).click();
   await expect(page.locator('[data-submission-id="new-proposal"]')).toBeFocused();
 
-  await menu.click();
+  await page.locator("#settingsReviewBackBtn").click();
+  await page.locator("#settingsMonitorOpenBtn").click();
   await page.getByRole("button", { name: "Check for Festival Updates" }).click();
   await expect(page.locator("#reviewMonitorResult")).toHaveText(
     "2 of 2 festivals processed",

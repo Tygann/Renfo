@@ -6,7 +6,7 @@ import { handleProfileRequest } from "./profiles.js";
 import { handleAvatarRequest } from "./avatars.js";
 import { readAvatar } from "../domain/avatars.js";
 import { handleMonitorJournal } from "./monitor-journal.js";
-import { handleMonitorProgress, handleMonitorRun } from "./monitor-progress.js";
+import { handleMonitorProgress, handleMonitorRun, handleMonitorSchedule } from "./monitor-progress.js";
 import { routeWithMonitorBot } from "./monitor-bot.js";
 
 export function createMonitorCaller(origin, env, corsHeaders, route) {
@@ -26,6 +26,7 @@ export function createMonitorCaller(origin, env, corsHeaders, route) {
 export function routeApiRequest({ request, url, env, ctx, corsHeaders, handlers }) {
   if (url.pathname === "/api/v1/monitoring/journal") return handleMonitorJournal(request, env, corsHeaders);
   if (url.pathname === "/api/admin/monitoring/progress") return handleMonitorProgress(request, env, corsHeaders);
+  if (url.pathname === "/api/admin/monitoring/schedule") return handleMonitorSchedule(request, env, corsHeaders);
   if (url.pathname === "/api/admin/monitoring/run") {
     const route = (target, targetUrl) => routeApiRequest({ request: target, url: targetUrl, env, ctx, corsHeaders, handlers });
     return handleMonitorRun(request, env, corsHeaders, createMonitorCaller(url.origin, env, corsHeaders, route), ctx);

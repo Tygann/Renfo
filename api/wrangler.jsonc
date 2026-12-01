@@ -6,7 +6,7 @@
   "keep_vars": true,
   "images": { "binding": "IMAGES" },
   "workers_dev": false,
-  "triggers": { "crons": [] },
+  "triggers": { "crons": ["0 * * * *"] },
   "routes": [
     {
       "pattern": "web.renfo.app/api/*",
@@ -36,7 +36,6 @@
     "ALLOWED_ORIGINS": "https://*.renfo.app",
     "SUPABASE_URL": "https://wtfywbnkrfqnktljvfcj.supabase.co",
     "SUPABASE_FESTIVALS_VIEW": "public_festivals_feed",
-    "RENFO_SOURCE_MONITOR_ENABLED": "false",
     "RENFO_MONITOR_SOURCES": "bundled",
     "FESTIVALS_CACHE_TTL_SECONDS": "900",
     "WEATHERKIT_TOKEN_TTL_SECONDS": "1800",

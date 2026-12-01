@@ -61,11 +61,13 @@ test("fingerprints stay compatible and oversized assets are not saved", async ()
   expect(oversized).toEqual({ outcome: "source_empty_or_too_large" });
 });
 
-test("disabled scheduling makes no database requests", async () => {
-  const fetcher = vi.spyOn(globalThis, "fetch");
+test("a disabled scheduled tick does not fetch organizer sources", async () => {
+  const fetcher = vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json(null));
   try {
-    await runScheduledSourceChecks({});
-    expect(fetcher).not.toHaveBeenCalled();
+    await runScheduledSourceChecks({ RENFO_MONITOR_SOURCES: "bundled", SUPABASE_URL: "https://database.example",
+      SUPABASE_SERVICE_ROLE_KEY: "test-key" }, null, Date.UTC(2026, 11, 1));
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(String(fetcher.mock.calls[0][0])).toContain("claim_scheduled_festival_monitor_job");
   } finally {
     fetcher.mockRestore();
   }
@@ -77,7 +79,7 @@ test("oversized source groups stop before database work", async () => {
     const sources = Array.from({ length: 4 }, (_, index) => ({
       festivalId: 1, scope: "assets", intervalHours: 24, url: `https://organizer.example/map${index}.png`,
     }));
-    await expect(runScheduledSourceChecks({ RENFO_SOURCE_MONITOR_ENABLED: "true",
+    await expect(runScheduledSourceChecks({
       RENFO_MONITOR_SOURCES: JSON.stringify(sources) })).rejects.toThrow("Too many sources");
     expect(fetcher).not.toHaveBeenCalled();
   } finally {
@@ -94,22 +96,22 @@ test("one tick checks one source group and a later tick retries the leased job",
       return attempts === 1 ? new Response(null, { status: 503 }) : asset(new Uint8Array(3 * 1024 * 1024));
     }
     switch (url.pathname.split("/").at(-1)) {
-      case "claim_due_festival_monitor_job": return Response.json({ run_id: "pilot", festival_id: 1, scope: "assets",
+      case "claim_scheduled_festival_monitor_job": return Response.json({ run_id: "pilot", festival_id: 1, scope: "assets",
         lease_token: `lease-${++attempts}`, attempts, snapshots: [] });
+      case "claim_manual_festival_monitor_job": return Response.json(null);
       case "finish_festival_monitor_job": results.push(JSON.parse(options.body)); return Response.json(true);
       default: throw new Error(`Unexpected pilot request to ${url.href}`);
     }
   });
   try {
     const env = { SUPABASE_URL: "https://database.example", SUPABASE_SERVICE_ROLE_KEY: "test-key",
-      RENFO_SOURCE_MONITOR_ENABLED: "true",
       RENFO_MONITOR_SOURCES: JSON.stringify([{ ...source, festivalId: 1, intervalHours: 24 }]) };
-    await runScheduledSourceChecks(env);
-    expect(fetcher).toHaveBeenCalledTimes(3);
+    await runScheduledSourceChecks(env, null, Date.UTC(2026, 11, 1));
+    expect(fetcher).toHaveBeenCalledTimes(4);
     expect(results).toMatchObject([{ p_lease: "lease-1", p_status: "queued" }]);
     fetcher.mockClear();
-    await runScheduledSourceChecks(env);
-    expect(fetcher).toHaveBeenCalledTimes(3);
+    await runScheduledSourceChecks(env, null, Date.UTC(2026, 11, 1, 1));
+    expect(fetcher).toHaveBeenCalledTimes(4);
     expect(results[1]).toMatchObject({ p_lease: "lease-2", p_status: "complete",
       p_result: { findings: [{ outcome: "source_baseline_captured" }] } });
   } finally {
