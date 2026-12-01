@@ -4289,7 +4289,7 @@ async function runReviewMonitor(discoveryMode = false, batchId = "") {
       return;
     }
     if (!discoveryMode && !check) {
-      setReviewMonitorStatus("No festival updates are due.", "circle-check");
+      setReviewMonitorStatus("No festival checks are due", "circle-check");
       return;
     }
     const discoveryMessages = {
