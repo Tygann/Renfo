@@ -4018,6 +4018,7 @@ const $reviewMonitorPanel = document.getElementById("reviewMonitorPanel");
 const $reviewMonitorResult = document.getElementById("reviewMonitorResult");
 const $reviewMonitorStatusRow = document.getElementById("reviewMonitorStatusRow");
 const $reviewMonitorRetry = document.getElementById("reviewMonitorRetry");
+const $reviewMonitorResume = document.getElementById("reviewMonitorResume");
 let reviewMonitorRetryRun = null;
 let reviewMonitorRetryTimer;
 const $reviewMonitorStatusIcon = document.getElementById("reviewMonitorStatusIcon");
@@ -4130,10 +4131,8 @@ function renderReviewMonitorRetry() {
   if ($reviewMonitorRetry.hidden) return;
   const remaining = Date.parse(run.nextReadyAt) - Date.now();
   const waiting = remaining > 0;
-  $reviewMonitorRetry.disabled = waiting || $reviewRunMonitor.disabled;
-  $reviewMonitorRetry.querySelector(".sectionRowTitle").textContent = waiting
-    ? "Retry pending"
-    : "Resume Check";
+  $reviewMonitorResume.hidden = waiting;
+  $reviewMonitorResume.disabled = $reviewRunMonitor.disabled;
   const progress = `${run.festivalSettled} of ${run.festivalTotal} festivals checked`;
   $reviewMonitorRetry.querySelector(".sectionRowMeta").textContent = waiting
     ? `${progress} · Retry available ${new Date(run.nextReadyAt).toLocaleString([], {
@@ -4424,7 +4423,7 @@ async function runReviewMonitor(discoveryMode = false, batchId = "") {
 }
 $reviewRunMonitor?.addEventListener("click", () => runReviewMonitor());
 $reviewRunDiscovery?.addEventListener("click", () => runReviewMonitor(true));
-$reviewMonitorRetry?.addEventListener("click", () =>
+$reviewMonitorResume?.addEventListener("click", () =>
   runReviewMonitor(false, reviewMonitorRetryRun.id),
 );
 

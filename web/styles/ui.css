@@ -2735,17 +2735,14 @@ body.list-collapsed #detailPanel {
 }
 #reviewMonitorStatusRow[hidden],
 #reviewMonitorRetry[hidden],
+#reviewMonitorResume[hidden],
 #reviewMonitorRetryDetail[hidden],
 #reviewMonitorProgress[hidden],
 #reviewMonitorLeadMeta[hidden] {
   display: none;
 }
-#reviewMonitorRetry {
-  text-align: start;
-}
-#reviewMonitorRetry:disabled {
-  background: transparent;
-  cursor: default;
+#reviewMonitorResume {
+  flex: none;
 }
 #reviewMonitorRetry:not([hidden])
   + #reviewMonitorStatusRow[hidden]

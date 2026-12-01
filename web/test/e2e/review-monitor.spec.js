@@ -160,10 +160,11 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
   ).toBeVisible();
   await page.getByRole("button", { name: "Check for Festival Updates" }).click();
   const retry = page.locator("#reviewMonitorRetry");
-  await expect(retry).toContainText("Retry pending");
+  const resume = retry.getByRole("button", { name: "Resume", exact: true });
+  await expect(retry).toContainText("Update Check Paused");
   await expect(retry).toContainText("1 of 2 festivals checked · Retry available");
   await expect(retry).toContainText("Example Faire · Source returned an error");
-  await expect(retry).toBeDisabled();
+  await expect(resume).toBeHidden();
   await find.click();
   await expect(find).toBeEnabled();
   const disclosure = page.locator("#reviewMonitorLeads > summary");
@@ -218,9 +219,13 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
   await page.locator("#settingsReviewBackBtn").click();
   await page.locator("#settingsMonitorOpenBtn").click();
   await page.clock.fastForward(60000);
-  await expect(retry).toContainText("Resume Check 1 of 2 festivals checked");
-  await expect(retry).toBeEnabled();
-  await retry.click();
+  await expect(retry).toContainText("Update Check Paused");
+  await expect(retry).not.toContainText("Retry available");
+  await expect(resume).toBeEnabled();
+  await expect(resume).toHaveClass(/\btoolbarButton--compact\b/);
+  await retry.locator(".sectionRowTitle").click();
+  expect(batchResumed).toBe(false);
+  await resume.click();
   await expect(page.locator("#reviewMonitorResult")).toHaveText(
     "Festival updates complete",
   );
