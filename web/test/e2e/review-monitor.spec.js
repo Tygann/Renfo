@@ -170,6 +170,7 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
     route.fulfill({
       json: {
         runs: [
+          { id: batchId, mode: "due", finished_at: "2026-11-29T12:00:00Z" },
           { id: historicalCheckId, mode: "due", finished_at: "2026-11-20T12:34:00Z" },
         ],
         nextOffset: null,
@@ -255,12 +256,15 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
   const savedDiscovery = audits.locator('[data-run-kind="discovery"]');
   await savedDiscovery.getByText("Festival Discovery", { exact: true }).click();
   const details = page.getByRole("region", { name: "Run Details" });
-  await expect(
-    details.getByRole("link", { name: "Saved Discovery Faire" }),
-  ).toBeVisible();
+  await details.getByText("Saved Discovery Faire", { exact: true }).click();
+  await expect(details.getByRole("link", { name: "Open Source" })).toBeVisible();
   await details.getByRole("button", { name: "Back to Festival Monitor" }).click();
-  await audits.locator('[data-run-kind="check-history"]').click();
-  await expect(details.getByText("Festival 9999")).toBeVisible();
+  const historyToggle = page.getByRole("button", { name: "View Run History" });
+  const historicalCheck = audits.locator(`[data-run-id="${historicalCheckId}"]`);
+  await expect(historicalCheck).toBeHidden();
+  await historyToggle.click();
+  await historicalCheck.click();
+  await details.getByText("Festival 9999").click();
   await expect(details.getByText("source unchanged")).toBeVisible();
   await details.getByRole("button", { name: "Back to Festival Monitor" }).click();
   await expect(page.locator("#reviewMonitorResult")).toHaveText(
@@ -337,6 +341,7 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
   await expect(auditSummary).toBeFocused();
   await expect(audits).toContainText("Catalog audit finished");
   await expect(audits).toContainText("Catalog audit ended early");
+  await page.getByText("Run a Specific Task", { exact: true }).click();
   await page.getByRole("button", { name: /Resume Catalog Audit/ }).click();
   await expect(
     page.getByRole("region", { name: "Festival Monitor" }).getByRole("textbox"),

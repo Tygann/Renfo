@@ -2842,6 +2842,41 @@ body.list-collapsed #detailPanel {
 #reviewMonitorRecentRuns:not(:has(#reviewMonitorRunList > :not([hidden]))) {
   display: none;
 }
+
+.monitorPrimaryRow .sectionRowTitle {
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+#settingsMonitorView .monitorDisclosure {
+  margin-block-start: 8px;
+}
+
+.monitorDisclosure .sectionRowMeta {
+  overflow-wrap: anywhere;
+}
+
+.monitorDisclosure > summary {
+  list-style: none;
+}
+
+.monitorDisclosure > summary::-webkit-details-marker {
+  display: none;
+}
+
+.monitorDisclosure[open] > summary .sectionDisclosureIndicator,
+#reviewMonitorHistoryToggle[aria-expanded="true"] .sectionDisclosureIndicator {
+  transform: rotate(90deg);
+}
+
+#reviewMonitorRunList:not([data-show-history]) > [data-older-run],
+#reviewMonitorHistoryToggle[hidden] {
+  display: none;
+}
+
+#reviewMonitorHistoryToggle {
+  margin-block-start: 4px;
+}
 #reviewMonitorRunList > :not([hidden]) ~ :not([hidden]) {
   border-top: 1px solid var(--row-sep);
 }
