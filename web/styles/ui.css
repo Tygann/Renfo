@@ -2876,6 +2876,28 @@ body.list-collapsed #detailPanel {
 
 #reviewMonitorHistoryToggle {
   margin-block-start: 4px;
+  border-radius: 22px;
+}
+#reviewMonitorPanel[hidden] {
+  display: none;
+}
+.monitorFestivalLogo {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+}
+.monitorFindingActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 16px 12px 52px;
+}
+.monitorFindingActions > .sectionRowMeta:empty {
+  display: none;
+}
+.monitorFindingActions > .toolbarButton {
+  min-height: 44px;
 }
 #reviewMonitorRunList > :not([hidden]),
 #settingsAuditDetailsBody .monitorDisclosure {
@@ -2906,7 +2928,10 @@ body.list-collapsed #detailPanel {
   inset-inline-start: 16px;
 }
 #settingsAuditDetailsBody .monitorDisclosure > .panelRow::before {
-  inset-inline-start: 16px;
+  inset-inline-start: 52px;
+}
+#settingsAuditDetailsBody .monitorDisclosure > .panelRow {
+  padding-inline-start: 52px;
 }
 #reviewMonitorRunList > details > summary {
   list-style: none;
