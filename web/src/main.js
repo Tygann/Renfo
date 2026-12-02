@@ -4042,6 +4042,14 @@ const $reviewMonitorResult = document.getElementById("reviewMonitorResult");
 const $reviewMonitorStatusRow = document.getElementById("reviewMonitorStatusRow");
 const $reviewMonitorRetry = document.getElementById("reviewMonitorRetry");
 const $reviewMonitorRunList = document.getElementById("reviewMonitorRunList");
+const $reviewMonitorHistoryToggle = document.getElementById("reviewMonitorHistoryToggle");
+$reviewMonitorHistoryToggle.addEventListener("click", () => {
+  const expanded = $reviewMonitorRunList.toggleAttribute("data-show-history");
+  $reviewMonitorHistoryToggle.setAttribute("aria-expanded", String(expanded));
+  $reviewMonitorHistoryToggle.querySelector(".sectionRowTitle").textContent = expanded
+    ? "Hide Run History"
+    : "View Run History";
+});
 const $reviewMonitorAuditHandoff = document.getElementById("reviewMonitorAuditHandoff");
 const $reviewMonitorAuditPrompt = document.getElementById("reviewMonitorAuditPrompt");
 const $reviewMonitorAuditPromptPanel = document.getElementById(
@@ -4241,6 +4249,14 @@ async function loadMonitorCheckHistory(account, offset = 0) {
     row.addEventListener("click", () => {
       const results = document.createElement("div");
       results.className = "sectionList";
+      const attention = document.createElement("div");
+      attention.className = "sectionList";
+      const attentionSection = wrapAuditDetailSection("Needs Attention", attention);
+      attentionSection.hidden = true;
+      const proposalLinks = document.createElement("div");
+      const proposalSection = wrapAuditDetailSection("Proposals", proposalLinks);
+      proposalSection.hidden = true;
+      const proposalIds = new Set();
       const more = createAuditGapRow("Loading checks…", "button");
       more.type = "button";
       more.classList.add("panelRow--interactive");
@@ -4255,30 +4271,43 @@ async function loadMonitorCheckHistory(account, offset = 0) {
           );
           for (const job of jobs) {
             const festival = loadedFestivalsById.get(String(job.festival_id));
-            const item = createAuditGapRow(
+            const item = document.createElement("details");
+            item.className = "monitorDisclosure";
+            const summary = createAuditGapSummary(
               festival?.name ?? `Festival ${job.festival_id}`,
             );
-            appendMonitorMeta(item, `${job.scope} · ${job.status}`);
+            const scope =
+              { schedule: "Schedule", details: "Listing details", assets: "Assets" }[
+                job.scope
+              ] ?? job.scope;
+            appendMonitorMeta(
+              summary,
+              `${scope} · ${job.status === "blocked" ? "Needs attention" : "Checked"}`,
+            );
+            item.append(summary);
             const findings = job.result?.findings ?? [];
             for (const finding of findings) {
-              appendMonitorMeta(
-                item,
-                [finding.outcome?.replaceAll("_", " "), finding.sourceUrl]
-                  .filter(Boolean)
-                  .join(" · "),
+              const evidence = createAuditGapRow(
+                finding.outcome?.replaceAll("_", " ") ?? "Source",
               );
+              if (finding.sourceUrl && /^https?:\/\//i.test(finding.sourceUrl)) {
+                const source = document.createElement("a");
+                source.className = "sectionRowMeta";
+                source.href = finding.sourceUrl;
+                source.textContent = finding.sourceUrl;
+                source.target = "_blank";
+                source.rel = "noopener noreferrer";
+                evidence.querySelector(".sectionRowBody").append(source);
+              }
+              item.append(evidence);
             }
-            const ids = [
-              ...new Set(
-                findings.map(({ proposal }) => proposal?.proposalId).filter(Boolean),
-              ),
-            ];
-            if (ids.length) {
-              const proposals = document.createElement("span");
-              renderMonitorProposalLinks(proposals, ids);
-              item.querySelector(".sectionRowBody").append(proposals);
-            }
-            results.insertBefore(item, more);
+            findings.forEach(({ proposal }) => {
+              if (proposal?.proposalId) proposalIds.add(proposal.proposalId);
+            });
+            if (job.status === "blocked") {
+              attention.append(item);
+              attentionSection.hidden = false;
+            } else results.insertBefore(item, more);
             if (
               job.status === "blocked" ||
               findings.some(({ outcome }) => outcome === "source_changed")
@@ -4287,7 +4316,7 @@ async function loadMonitorCheckHistory(account, offset = 0) {
                 job.scope === "assets"
                   ? "Follow the asset monitor procedure for this festival."
                   : `Use a due run with ${job.scope === "details" ? "queue-details" : "queue"} RUN ${job.festival_id} to scope the verification.`;
-              results.insertBefore(
+              item.append(
                 createMonitorResearchAction(
                   {
                     festivalId: job.festival_id,
@@ -4297,11 +4326,13 @@ async function loadMonitorCheckHistory(account, offset = 0) {
                   },
                   procedure,
                 ),
-                more,
               );
             }
           }
           page += jobs.length;
+          renderMonitorProposalLinks(proposalLinks, [...proposalIds]);
+          proposalSection.hidden = proposalIds.size === 0;
+          refreshLucideIcons();
           more.hidden = jobs.length < 25 && page > 0;
           more.style.display = more.hidden ? "none" : "";
           more.querySelector(".sectionRowTitle").textContent = page
@@ -4317,7 +4348,15 @@ async function loadMonitorCheckHistory(account, offset = 0) {
       };
       more.addEventListener("click", load);
       results.append(more);
-      openMonitorRunDetails(row, wrapAuditDetailSection(title, results));
+      const overview = createAuditGapRow(title);
+      appendMonitorMeta(overview, new Date(run.finished_at).toLocaleString());
+      openMonitorRunDetails(
+        row,
+        wrapAuditDetailSection("Summary", overview),
+        attentionSection,
+        proposalSection,
+        wrapAuditDetailSection("Checks", results),
+      );
       void load();
     });
     $reviewMonitorRunList.append(row);
@@ -4366,6 +4405,14 @@ function sortMonitorRunRows() {
     const current = $reviewMonitorRunList.children[index];
     if (row !== current) $reviewMonitorRunList.insertBefore(row, current);
   }
+  let count = 0;
+  for (const row of rows) {
+    if (row === $reviewMonitorPanel) continue;
+    row.toggleAttribute("data-older-run", !row.dataset.runTime || ++count > 3);
+  }
+  $reviewMonitorHistoryToggle.hidden = !rows.some((row) =>
+    row.hasAttribute("data-older-run"),
+  );
 }
 
 function clearMonitorRunRows(kind) {
@@ -4474,13 +4521,21 @@ function renderMonitorDiscoveryRuns() {
       place.className = "sectionRowMeta";
       place.textContent = [lead.city, lead.state].filter(Boolean).join(", ");
       link.querySelector(".sectionRowBody").append(place);
-      leadRows.push(
+      const finding = document.createElement("details");
+      finding.className = "monitorDisclosure";
+      const summary = createAuditGapSummary(lead.name);
+      appendMonitorMeta(summary, place.textContent);
+      link.querySelector(".sectionRowTitle").textContent = "Open Source";
+      place.remove();
+      finding.append(
+        summary,
         link,
         createMonitorResearchAction(
           { name: lead.name, city: lead.city, state: lead.state, directoryUrl: url.href },
           "Follow the missing-festival discovery procedure for this lead only. Confirm the official name, location, and current event with the organizer, then check Renfo for duplicates.",
         ),
       );
+      leadRows.push(finding);
     }
     if (leadRows.length) sections.push(wrapAuditDetailSection("Leads", leadRows));
     if (hasDetails)
@@ -4672,7 +4727,9 @@ function createAuditDetailSections(audit, readyCount, getProposals) {
     ),
     list,
   );
-  sections.push(wrapAuditDetailSection("Proposals", proposalsDisclosure));
+  const proposalSection = wrapAuditDetailSection("Proposals", proposalsDisclosure);
+  if (readyCount) sections.unshift(proposalSection);
+  else sections.push(proposalSection);
   let loaded = false;
   proposalsDisclosure.addEventListener("toggle", async () => {
     if (!proposalsDisclosure.open || loaded) return;

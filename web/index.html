@@ -58,7 +58,7 @@
     <link rel="apple-touch-icon" href="/assets/images/renfo-app-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
 
-    <link rel="stylesheet" href="/styles.css?v=monitor-unified-history" />
+    <link rel="stylesheet" href="/styles.css?v=monitor-tidy" />
     <!-- MapKit JS -->
     <script src="/config.js"></script>
     <script>
@@ -2067,12 +2067,12 @@
             </header>
             <div class="settingsPageBody">
               <section class="settingsSection">
-                <p class="panelSectionTitle settingsSectionTitle">Tasks</p>
+                <p class="panelSectionTitle settingsSectionTitle">Monitoring</p>
                 <div class="panelSurface settingsGroup sectionList">
                   <button
                     id="reviewRunRoutine"
                     type="button"
-                    class="settingsRow panelRow panelRow--interactive sectionRow sectionRowMultiline"
+                    class="settingsRow panelRow panelRow--interactive sectionRow sectionRowMultiline monitorPrimaryRow"
                   >
                     <span
                       class="settingsRowIcon panelRowIcon sectionRowIcon"
@@ -2086,92 +2086,104 @@
                       >
                     </span>
                   </button>
-                  <button
-                    id="reviewRunMonitor"
-                    type="button"
-                    class="settingsRow panelRow panelRow--interactive sectionRow sectionRowMultiline"
-                  >
-                    <span
-                      class="settingsRowIcon panelRowIcon sectionRowIcon"
-                      aria-hidden="true"
-                      ><i data-lucide="calendar-search"></i></span
-                    ><span class="settingsRowCopy panelRowCopy sectionRowBody"
-                      ><span class="settingsRowLabel panelRowLabel sectionRowTitle"
-                        >Check Existing Festivals</span
-                      ><span class="sectionRowMeta"
-                        >Check due sources for festivals in Renfo</span
-                      ></span
-                    >
-                  </button>
-                  <button
-                    id="reviewRunDiscovery"
-                    type="button"
-                    class="settingsRow panelRow panelRow--interactive sectionRow sectionRowMultiline"
-                  >
-                    <span
-                      class="settingsRowIcon panelRowIcon sectionRowIcon"
-                      aria-hidden="true"
-                      ><i data-lucide="compass"></i></span
-                    ><span class="settingsRowCopy panelRowCopy sectionRowBody"
-                      ><span class="settingsRowLabel panelRowLabel sectionRowTitle"
-                        >Find New Festivals</span
-                      ><span class="sectionRowMeta"
-                        >Look for festivals missing from Renfo</span
-                      ></span
-                    >
-                  </button>
-                  <button
-                    id="reviewMonitorAuditHandoff"
-                    type="button"
-                    class="settingsRow panelRow panelRow--interactive sectionRow sectionRowMultiline"
-                    disabled
-                  >
-                    <span class="panelRowIcon sectionRowIcon" aria-hidden="true"
-                      ><i data-lucide="clipboard-list"></i
-                    ></span>
-                    <span class="panelRowCopy sectionRowBody">
-                      <span id="reviewMonitorAuditTaskTitle" class="sectionRowTitle"
-                        >Audit Full Catalog</span
-                      >
-                      <span id="reviewMonitorAuditTaskMeta" class="sectionRowMeta"
-                        >Review schedules and listing details in Codex Cloud</span
-                      >
-                    </span>
-                    <span class="panelRowTrailing sectionRowTrailing" aria-hidden="true"
-                      ><i data-lucide="chevron-right"></i
-                    ></span>
-                  </button>
                 </div>
                 <p
                   id="reviewRunRoutineStatus"
                   class="settingsSectionFootnote"
                   role="status"
                 ></p>
-                <div
-                  id="reviewMonitorAuditPromptPanel"
-                  class="panelSurface sectionContent"
-                  hidden
-                >
-                  <label for="reviewMonitorAuditPrompt"
-                    >Paste this prompt into the Renfo Cloud environment.</label
+                <details class="panelSurface settingsGroup sectionList monitorDisclosure">
+                  <summary class="panelRow panelRow--interactive sectionRow">
+                    <span class="panelRowCopy sectionRowBody"
+                      ><span class="sectionRowTitle">Run a Specific Task</span></span
+                    >
+                    <span class="sectionDisclosureIndicator" aria-hidden="true"
+                      ><i data-lucide="chevron-right"></i
+                    ></span>
+                  </summary>
+                  <div class="sectionList">
+                    <button
+                      id="reviewRunMonitor"
+                      type="button"
+                      class="settingsRow panelRow panelRow--interactive sectionRow sectionRowMultiline"
+                    >
+                      <span
+                        class="settingsRowIcon panelRowIcon sectionRowIcon"
+                        aria-hidden="true"
+                        ><i data-lucide="calendar-search"></i></span
+                      ><span class="settingsRowCopy panelRowCopy sectionRowBody"
+                        ><span class="settingsRowLabel panelRowLabel sectionRowTitle"
+                          >Check Existing Festivals</span
+                        ><span class="sectionRowMeta"
+                          >Check due sources for festivals in Renfo</span
+                        ></span
+                      >
+                    </button>
+                    <button
+                      id="reviewRunDiscovery"
+                      type="button"
+                      class="settingsRow panelRow panelRow--interactive sectionRow sectionRowMultiline"
+                    >
+                      <span
+                        class="settingsRowIcon panelRowIcon sectionRowIcon"
+                        aria-hidden="true"
+                        ><i data-lucide="compass"></i></span
+                      ><span class="settingsRowCopy panelRowCopy sectionRowBody"
+                        ><span class="settingsRowLabel panelRowLabel sectionRowTitle"
+                          >Find New Festivals</span
+                        ><span class="sectionRowMeta"
+                          >Look for festivals missing from Renfo</span
+                        ></span
+                      >
+                    </button>
+                    <button
+                      id="reviewMonitorAuditHandoff"
+                      type="button"
+                      class="settingsRow panelRow panelRow--interactive sectionRow sectionRowMultiline"
+                      disabled
+                    >
+                      <span class="panelRowIcon sectionRowIcon" aria-hidden="true"
+                        ><i data-lucide="clipboard-list"></i
+                      ></span>
+                      <span class="panelRowCopy sectionRowBody">
+                        <span id="reviewMonitorAuditTaskTitle" class="sectionRowTitle"
+                          >Audit Full Catalog</span
+                        >
+                        <span id="reviewMonitorAuditTaskMeta" class="sectionRowMeta"
+                          >Review schedules and listing details in Codex Cloud</span
+                        >
+                      </span>
+                      <span class="panelRowTrailing sectionRowTrailing" aria-hidden="true"
+                        ><i data-lucide="chevron-right"></i
+                      ></span>
+                    </button>
+                  </div>
+                  <div
+                    id="reviewMonitorAuditPromptPanel"
+                    class="panelSurface sectionContent"
+                    hidden
                   >
-                  <textarea id="reviewMonitorAuditPrompt" rows="4" readonly></textarea>
-                  <button
-                    id="reviewMonitorAuditCopy"
-                    type="button"
-                    class="toolbarButton toolbarButton--compact"
-                  >
-                    Copy Prompt
-                  </button>
-                  <a
-                    href="https://chatgpt.com/codex/cloud"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="toolbarButton toolbarButton--compact toolbarButton--primary"
-                    >Open Codex</a
-                  >
-                  <span id="reviewMonitorAuditCopyStatus" role="status"></span>
-                </div>
+                    <label for="reviewMonitorAuditPrompt"
+                      >Paste this prompt into the Renfo Cloud environment.</label
+                    >
+                    <textarea id="reviewMonitorAuditPrompt" rows="4" readonly></textarea>
+                    <button
+                      id="reviewMonitorAuditCopy"
+                      type="button"
+                      class="toolbarButton toolbarButton--compact"
+                    >
+                      Copy Prompt
+                    </button>
+                    <a
+                      href="https://chatgpt.com/codex/cloud"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="toolbarButton toolbarButton--compact toolbarButton--primary"
+                      >Open Codex</a
+                    >
+                    <span id="reviewMonitorAuditCopyStatus" role="status"></span>
+                  </div>
+                </details>
               </section>
               <section id="reviewMonitorRecentRuns" class="settingsSection">
                 <p class="panelSectionTitle settingsSectionTitle">Recent Runs</p>
@@ -2264,6 +2276,21 @@
                     </div>
                   </div>
                 </div>
+                <button
+                  id="reviewMonitorHistoryToggle"
+                  type="button"
+                  class="panelRow panelRow--interactive sectionRow"
+                  aria-expanded="false"
+                  aria-controls="reviewMonitorRunList"
+                  hidden
+                >
+                  <span class="panelRowCopy sectionRowBody"
+                    ><span class="sectionRowTitle">View Run History</span></span
+                  >
+                  <span class="sectionDisclosureIndicator" aria-hidden="true"
+                    ><i data-lucide="chevron-right"></i
+                  ></span>
+                </button>
               </section>
               <section id="monitorScheduleSection" class="settingsSection" hidden>
                 <p class="panelSectionTitle settingsSectionTitle">Scheduling</p>
@@ -2566,7 +2593,7 @@
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2"></script>
-    <script type="module" src="/src/main.js?v=monitor-stable-history"></script>
+    <script type="module" src="/src/main.js?v=monitor-tidy"></script>
     <script
       defer
       src="https://static.cloudflareinsights.com/beacon.min.js/vcd15cbe7772f49c399c6a5babf22c1241717689176015"
