@@ -185,6 +185,15 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
   await expect(auditChevron).toHaveCSS("width", "20px");
   await auditSummary.click();
   await expect(archivedProposal).toBeVisible();
+  expect(
+    await archivedProposal.evaluate((row) => {
+      const view = row.ownerDocument.defaultView;
+      return (
+        view.getComputedStyle(row, "::before").left ===
+        view.getComputedStyle(row).paddingLeft
+      );
+    }),
+  ).toBe(true);
   await expect(auditChevron).toHaveCSS("width", "20px");
   await auditSummary.click();
   await expect(audits).toContainText("Catalog audit finished");

@@ -4248,12 +4248,20 @@ function createAuditProposalDisclosure(summary, ids, getProposals) {
   details.addEventListener("toggle", async () => {
     if (!details.open || loaded) return;
     loaded = true;
-    list.textContent = "Loading proposals…";
+    const message = document.createElement("div");
+    message.className = "panelRow sectionRow sectionRowMultiline";
+    message.setAttribute("role", "status");
+    const messageText = document.createElement("span");
+    messageText.className = "sectionRowMeta";
+    messageText.textContent = "Loading proposals…";
+    message.append(messageText);
+    list.replaceChildren(message);
     let proposals;
     try {
       proposals = await getProposals();
     } catch {
-      list.textContent = "Couldn’t load proposals. Collapse and reopen to try again.";
+      messageText.textContent =
+        "Couldn’t load proposals. Collapse and reopen to try again.";
       loaded = false;
       return;
     }

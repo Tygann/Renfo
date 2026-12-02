@@ -2767,6 +2767,7 @@ body.list-collapsed #detailPanel {
   display: none;
 }
 .reviewMonitorAuditProposals .sectionList .panelRow {
+  --panel-nav-row-separator-inset-start: var(--panel-nav-row-padding-x);
   text-align: start;
 }
 #reviewMonitorAuditRows > * + details > summary::before,
@@ -2792,7 +2793,7 @@ body.list-collapsed #detailPanel {
   font: inherit;
   resize: vertical;
 }
-#reviewMonitorAuditHandoff {
+#reviewMonitorAuditRows:not(:empty) {
   margin-top: 8px;
 }
 #reviewMonitorAuditPromptPanel[hidden] {
