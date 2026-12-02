@@ -4203,14 +4203,33 @@ function appendMonitorMeta(row, text) {
   row.querySelector(".sectionRowBody").append(meta);
 }
 
+function prependMonitorIcon(row, name, festival) {
+  const icon = document.createElement("span");
+  icon.className = "panelRowIcon sectionRowIcon";
+  icon.setAttribute("aria-hidden", "true");
+  if (festival?.logoAssetUrl) {
+    const image = document.createElement("img");
+    image.className = "monitorFestivalLogo";
+    image.alt = "";
+    image.loading = "lazy";
+    setImageWithFallback(image, festival.logoAssetUrl);
+    icon.append(image);
+  } else icon.innerHTML = getLucideIconMarkup(name);
+  row.prepend(icon);
+  return icon;
+}
+
 function createMonitorResearchAction(context, procedure) {
-  const action = createAuditGapRow("Copy Codex Research Prompt", "button");
+  const group = document.createElement("div");
+  group.className = "monitorFindingActions";
+  const action = document.createElement("button");
+  action.textContent = "Copy Codex Research Prompt";
   action.type = "button";
-  action.classList.add("panelRow--interactive");
+  action.className = "toolbarButton toolbarButton--compact";
   const status = document.createElement("span");
   status.className = "sectionRowMeta";
   status.setAttribute("aria-live", "polite");
-  action.querySelector(".sectionRowBody").append(status);
+  group.append(action, status);
   action.addEventListener("click", async () => {
     const prompt = [
       "Use the Renfo Monitor skill in Renfo Cloud to investigate only the task below.",
@@ -4226,7 +4245,7 @@ function createMonitorResearchAction(context, procedure) {
       status.textContent = "Clipboard unavailable";
     }
   });
-  return action;
+  return group;
 }
 
 async function loadMonitorCheckHistory(account, offset = 0) {
@@ -4236,6 +4255,12 @@ async function loadMonitorCheckHistory(account, offset = 0) {
   );
   if (account !== authSession?.user?.id || !isMonitorRoute()) return;
   for (const run of runs) {
+    if (
+      [...$reviewMonitorRunList.children].some(
+        (row) => row.dataset.runId === run.id && row.dataset.runKind === "check-history",
+      )
+    )
+      continue;
     const title =
       run.mode === "scheduled" ? "Scheduled Festival Check" : "Existing Festival Check";
     const row = createAuditGapRow(title, "button");
@@ -4244,6 +4269,7 @@ async function loadMonitorCheckHistory(account, offset = 0) {
     row.dataset.runKind = "check-history";
     row.dataset.runId = run.id;
     row.dataset.runTime = run.finished_at;
+    prependMonitorIcon(row, "circle-check");
     appendMonitorMeta(row, new Date(run.finished_at).toLocaleString());
     appendAuditDisclosureChevron(row);
     row.addEventListener("click", () => {
@@ -4276,6 +4302,7 @@ async function loadMonitorCheckHistory(account, offset = 0) {
             const summary = createAuditGapSummary(
               festival?.name ?? `Festival ${job.festival_id}`,
             );
+            prependMonitorIcon(summary, "flag", festival);
             const scope =
               { schedule: "Schedule", details: "Listing details", assets: "Assets" }[
                 job.scope
@@ -4361,11 +4388,15 @@ async function loadMonitorCheckHistory(account, offset = 0) {
     });
     $reviewMonitorRunList.append(row);
   }
-  if (nextOffset !== null) {
+  if (
+    nextOffset !== null &&
+    !$reviewMonitorRunList.querySelector(`[data-check-offset="${nextOffset}"]`)
+  ) {
     const more = createAuditGapRow("Load older checks", "button");
     more.type = "button";
     more.classList.add("panelRow--interactive");
     more.dataset.runKind = "check-history";
+    more.dataset.checkOffset = nextOffset;
     more.addEventListener("click", async () => {
       more.disabled = true;
       try {
@@ -4393,6 +4424,10 @@ function updateCompletedCheckSummary() {
   if (progress && saved.dataset.hasSummary !== "true") {
     appendMonitorMeta(saved, progress);
     saved.dataset.hasSummary = "true";
+  }
+  if ($reviewMonitorProgress.textContent.includes("needs attention")) {
+    saved.querySelector(".sectionRowIcon").innerHTML =
+      getLucideIconMarkup("triangle-alert");
   }
   $reviewMonitorPanel.hidden = true;
 }
@@ -4486,6 +4521,10 @@ function renderMonitorDiscoveryRuns() {
       .join(" · ");
     row.querySelector(".sectionRowBody").append(meta);
     row.dataset.runKind = "discovery";
+    prependMonitorIcon(
+      row,
+      discovery.directoryUnavailable ? "triangle-alert" : "compass",
+    );
     row.dataset.runId = id;
     row.dataset.runTime = finishedAt;
     const sections = [];
@@ -4512,29 +4551,23 @@ function renderMonitorDiscoveryRuns() {
     for (const lead of leads) {
       const url = new URL(lead.url, location.origin);
       if (url.protocol !== "https:" && url.protocol !== "http:") continue;
-      const link = createAuditGapRow(lead.name, "a");
-      link.classList.add("panelRow--interactive");
+      const link = document.createElement("a");
+      link.textContent = "Open Source";
+      link.className = "toolbarButton toolbarButton--compact";
       link.href = url.href;
       link.target = "_blank";
       link.rel = "noopener noreferrer";
-      const place = document.createElement("span");
-      place.className = "sectionRowMeta";
-      place.textContent = [lead.city, lead.state].filter(Boolean).join(", ");
-      link.querySelector(".sectionRowBody").append(place);
       const finding = document.createElement("details");
       finding.className = "monitorDisclosure";
       const summary = createAuditGapSummary(lead.name);
-      appendMonitorMeta(summary, place.textContent);
-      link.querySelector(".sectionRowTitle").textContent = "Open Source";
-      place.remove();
-      finding.append(
-        summary,
-        link,
-        createMonitorResearchAction(
-          { name: lead.name, city: lead.city, state: lead.state, directoryUrl: url.href },
-          "Follow the missing-festival discovery procedure for this lead only. Confirm the official name, location, and current event with the organizer, then check Renfo for duplicates.",
-        ),
+      prependMonitorIcon(summary, "compass");
+      appendMonitorMeta(summary, [lead.city, lead.state].filter(Boolean).join(", "));
+      const actions = createMonitorResearchAction(
+        { name: lead.name, city: lead.city, state: lead.state, directoryUrl: url.href },
+        "Follow the missing-festival discovery procedure for this lead only. Confirm the official name, location, and current event with the organizer, then check Renfo for duplicates.",
       );
+      actions.prepend(link);
+      finding.append(summary, actions);
       leadRows.push(finding);
     }
     if (leadRows.length) sections.push(wrapAuditDetailSection("Leads", leadRows));
@@ -4819,6 +4852,11 @@ function createAuditGapDisclosure(runId, count) {
         const entry = document.createElement("details");
         const title = createAuditGapSummary(
           festival.name || `Festival ${festival.festivalId}`,
+        );
+        prependMonitorIcon(
+          title,
+          "flag",
+          loadedFestivalsById.get(String(festival.festivalId)),
         );
         const fields = document.createElement("div");
         fields.className = "reviewMonitorGapFields";
@@ -5139,6 +5177,10 @@ async function followReviewMonitorBatch(id) {
             new Set(filterReviewQueue(edits, "pending").map((edit) => edit.id)),
           );
       }
+      if (run.finishedAt) {
+        clearMonitorRunRows("check-history");
+        void loadMonitorCheckHistory(account).catch(() => {});
+      }
       return;
     }
     if (!run.running && run.queued && ready) {
@@ -5383,6 +5425,12 @@ function renderRoutineMonitor(account, routine) {
       ? "Discovery couldn’t start"
       : "Discovery waiting to start";
   const row = createAuditGapRow("Routine Monitor", "button");
+  prependMonitorIcon(
+    row,
+    routine.checks?.unavailable || routine.discovery?.unavailable
+      ? "triangle-alert"
+      : "activity",
+  );
   row.type = "button";
   row.classList.add("panelRow--interactive");
   row.dataset.runKind = "routine";
