@@ -1859,6 +1859,7 @@ body.list-collapsed #detailPanel {
 .detailWeatherRow.is-expandable[aria-expanded="true"] .sectionDisclosureIndicator,
 #reviewMonitorLeads[open] > summary .sectionDisclosureIndicator,
 .reviewMonitorAuditProposals[open] > summary .sectionDisclosureIndicator,
+.reviewMonitorAuditProposalList[open] > summary .sectionDisclosureIndicator,
 .reviewMonitorAuditGaps details[open] > summary .sectionDisclosureIndicator,
 .reviewMonitorAuditGaps[open] > summary .sectionDisclosureIndicator {
   transform: rotate(90deg);
@@ -2763,10 +2764,12 @@ body.list-collapsed #detailPanel {
   font-size: 14px;
 }
 .reviewMonitorAuditProposals > summary.sectionRow,
+.reviewMonitorAuditProposalList > summary.sectionRow,
 .reviewMonitorAuditGaps summary.sectionRow {
   list-style: none;
 }
 .reviewMonitorAuditProposals > summary::-webkit-details-marker,
+.reviewMonitorAuditProposalList > summary::-webkit-details-marker,
 .reviewMonitorAuditGaps summary::-webkit-details-marker {
   display: none;
 }
@@ -2777,6 +2780,9 @@ body.list-collapsed #detailPanel {
 .reviewMonitorAuditGaps .panelRow {
   --panel-nav-row-separator-inset-start: var(--panel-nav-row-padding-x);
   overflow-wrap: anywhere;
+}
+.reviewMonitorAuditProposalList > summary.sectionRow {
+  --panel-nav-row-separator-inset-start: var(--panel-nav-row-padding-x);
 }
 .reviewMonitorGapFields {
   padding-inline-start: 12px;
@@ -2793,6 +2799,7 @@ body.list-collapsed #detailPanel {
 }
 #reviewMonitorAuditRows > * + details > summary::before,
 #reviewMonitorAuditRows > details + .panelRow::before,
+.reviewMonitorAuditProposals > details > summary::before,
 .reviewMonitorAuditProposals[open] .sectionList > .panelRow:first-child::before,
 .reviewMonitorAuditGaps div > details > summary::before,
 .reviewMonitorGapFields > .panelRow:first-child::before {
