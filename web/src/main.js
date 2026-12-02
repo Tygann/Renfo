@@ -636,6 +636,14 @@ const $settingsReviewSection = document.getElementById("settingsReviewSection");
 const $settingsReviewOpenBtn = document.getElementById("settingsReviewOpenBtn");
 const $settingsMonitorOpenBtn = document.getElementById("settingsMonitorOpenBtn");
 const $settingsMonitorView = document.getElementById("settingsMonitorView");
+const $settingsAuditDetailsView = document.getElementById("settingsAuditDetailsView");
+const $settingsAuditDetailsBackBtn = document.getElementById(
+  "settingsAuditDetailsBackBtn",
+);
+const $settingsAuditDetailsBody = document.getElementById("settingsAuditDetailsBody");
+let auditDetailsOrigin;
+let auditDetailsScroll = 0;
+let auditProposalOrigin;
 const $settingsMonitorBackBtn = document.getElementById("settingsMonitorBackBtn");
 const $settingsReviewPendingCount = document.getElementById("settingsReviewPendingCount");
 const $settingsAboutBtn = document.getElementById("settingsAboutBtn");
@@ -1268,9 +1276,11 @@ const settingsNavigation = createSettingsNavigation({
     "new-festival": $settingsNewFestivalView,
     review: $settingsReviewView,
     monitor: $settingsMonitorView,
+    "audit-details": $settingsAuditDetailsView,
   },
   isOpen: isAuthModalOpen,
   onChange(route) {
+    if (route === "settings") auditProposalOrigin = null;
     if (route !== "account") authAccountEditMode = false;
     if (
       route === "account" &&
@@ -1294,6 +1304,7 @@ const settingsNavigation = createSettingsNavigation({
       "badge-gallery": $badgeGalleryBackBtn,
       review: $settingsReviewBackBtn,
       monitor: $settingsMonitorBackBtn,
+      "audit-details": $settingsAuditDetailsBackBtn,
       submissions: $settingsSubmissionsBackBtn,
       "new-festival": $settingsNewFestivalBackBtn,
       about: $settingsAboutBackBtn,
@@ -3008,6 +3019,14 @@ function closeReviewView(options = {}) {
   reviewMenu.close();
   const { focus = true } = options;
   if (settingsNavigation.route !== "review") return;
+  if (auditProposalOrigin) {
+    const origin = auditProposalOrigin;
+    auditProposalOrigin = null;
+    setSettingsRoute("audit-details", { focus: false });
+    $settingsAuditDetailsBody.scrollTop = auditDetailsScroll;
+    origin.focus({ preventScroll: true });
+    return;
+  }
   setSettingsRoute("settings", { focus });
 }
 
@@ -4161,8 +4180,7 @@ async function loadReviewMonitorAudits(account) {
   };
   for (const audit of audits) {
     const complete = audit.ready && audit.checked === audit.total;
-    const expandable = audit.attention || audit.proposalIds?.length;
-    const row = document.createElement(expandable ? "summary" : "div");
+    const row = document.createElement(audit.unavailable ? "div" : "button");
     row.className = "panelRow sectionRow sectionRowMultiline";
     const icon = document.createElement("span");
     icon.className = "panelRowIcon sectionRowIcon";
@@ -4223,11 +4241,39 @@ async function loadReviewMonitorAudits(account) {
       .join(" · ");
     copy.append(title);
     if (outcome.textContent) copy.append(outcome);
-    if (meta.textContent) copy.append(meta);
+    if (!audit.open && audit.startedAt) {
+      const date = document.createElement("span");
+      date.className = "sectionRowMeta";
+      date.textContent = new Date(audit.startedAt).toLocaleDateString([], {
+        dateStyle: "medium",
+      });
+      copy.append(date);
+    }
     row.append(icon, copy);
-    $reviewMonitorAuditRows.append(
-      expandable ? createAuditProposalDisclosure(row, audit, getAuditProposals) : row,
-    );
+    if (!audit.unavailable) {
+      row.type = "button";
+      row.classList.add("panelRow--interactive");
+      appendAuditDisclosureChevron(row);
+      row.addEventListener("click", () => {
+        auditDetailsOrigin = {
+          row,
+          scrollTop: $settingsMonitorView.querySelector(".settingsPageBody").scrollTop,
+        };
+        const summary = createAuditGapRow(title.textContent);
+        const body = summary.querySelector(".sectionRowBody");
+        if (outcome.textContent) body.append(outcome.cloneNode(true));
+        if (meta.textContent) body.append(meta);
+        const section = document.createElement("div");
+        section.className =
+          "panelSurface settingsGroup sectionList reviewMonitorAuditProposals";
+        section.append(summary, ...createAuditDetailSections(audit, getAuditProposals));
+        $settingsAuditDetailsBody.replaceChildren(section);
+        setSettingsRoute("audit-details");
+        $settingsAuditDetailsBody.scrollTop = 0;
+        refreshLucideIcons();
+      });
+    }
+    $reviewMonitorAuditRows.append(row);
   }
   const openAudit = audits.find((audit) => audit.open);
   $reviewMonitorAuditHandoff.textContent = openAudit
@@ -4240,21 +4286,26 @@ async function loadReviewMonitorAudits(account) {
   refreshLucideIcons();
 }
 
-function createAuditProposalDisclosure(summary, audit, getProposals) {
+$settingsAuditDetailsBackBtn.addEventListener("click", () => {
+  setSettingsRoute("monitor", { focus: false });
+  if (auditDetailsOrigin) {
+    $settingsMonitorView.querySelector(".settingsPageBody").scrollTop =
+      auditDetailsOrigin.scrollTop;
+    auditDetailsOrigin.row.focus({ preventScroll: true });
+    auditDetailsOrigin = null;
+  }
+});
+
+function createAuditDetailSections(audit, getProposals) {
   const ids = audit.proposalIds ?? [];
-  const details = document.createElement("details");
-  details.className = "reviewMonitorAuditProposals";
-  summary.classList.add("panelRow--interactive");
-  appendAuditDisclosureChevron(summary);
+  const sections = audit.attention ? [createAuditGapDisclosure(audit.id)] : [];
+  if (!ids.length) return sections;
   const list = document.createElement("div");
   list.className = "sectionList";
-  details.append(summary);
-  if (audit.attention) details.append(createAuditGapDisclosure(audit.id));
-  if (!ids.length) return details;
   const proposalsDisclosure = document.createElement("details");
   proposalsDisclosure.className = "reviewMonitorAuditProposalList";
   proposalsDisclosure.append(createAuditGapSummary(`Proposals (${ids.length})`), list);
-  details.append(proposalsDisclosure);
+  sections.push(proposalsDisclosure);
   let loaded = false;
   proposalsDisclosure.addEventListener("toggle", async () => {
     if (!proposalsDisclosure.open || loaded) return;
@@ -4301,11 +4352,15 @@ function createAuditProposalDisclosure(summary, audit, getProposals) {
       status.textContent = statuses[proposal?.status] ?? "Status unavailable";
       copy.append(title, status);
       button.append(copy);
-      button.addEventListener("click", () => openMonitorProposal(id));
+      button.addEventListener("click", () => {
+        auditProposalOrigin = button;
+        auditDetailsScroll = $settingsAuditDetailsBody.scrollTop;
+        void openMonitorProposal(id);
+      });
       list.append(button);
     }
   });
-  return details;
+  return sections;
 }
 
 function appendAuditDisclosureChevron(summary) {
@@ -5206,6 +5261,10 @@ document.addEventListener("keydown", (event) => {
       }
     } else if (settingsNavigation.route === "badge-detail") {
       $badgeDetailBackBtn.click();
+    } else if (settingsNavigation.route === "audit-details") {
+      $settingsAuditDetailsBackBtn.click();
+    } else if (settingsNavigation.route === "review" && auditProposalOrigin) {
+      $settingsReviewBackBtn.click();
     } else if (settingsNavigation.route === "badge-gallery") {
       setSettingsRoute("settings");
     } else if (settingsNavigation.route === "account") {

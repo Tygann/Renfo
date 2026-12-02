@@ -58,7 +58,7 @@
     <link rel="apple-touch-icon" href="/assets/images/renfo-app-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
 
-    <link rel="stylesheet" href="/styles.css?v=85a5026" />
+    <link rel="stylesheet" href="/styles.css?v=audit-details" />
     <!-- MapKit JS -->
     <script src="/config.js"></script>
     <script>
@@ -2257,6 +2257,28 @@
             </div>
           </section>
           <section
+            id="settingsAuditDetailsView"
+            class="settingsPage"
+            aria-labelledby="settingsAuditDetailsTitle"
+            hidden
+          >
+            <header class="settingsPageHeader">
+              <button
+                id="settingsAuditDetailsBackBtn"
+                type="button"
+                class="settingsHeaderBackBtn toolbarButton toolbarButton--icon"
+                aria-label="Back to Festival Monitor"
+                title="Back"
+              >
+                <i data-lucide="chevron-left" aria-hidden="true"></i>
+              </button>
+              <p id="settingsAuditDetailsTitle" class="settingsPageTitle">
+                Audit Details
+              </p>
+            </header>
+            <div class="settingsPageBody" id="settingsAuditDetailsBody"></div>
+          </section>
+          <section
             id="settingsReviewView"
             class="settingsPage"
             data-route="review"
@@ -2502,7 +2524,7 @@
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2"></script>
-    <script type="module" src="/src/main.js?v=audit-source-paths"></script>
+    <script type="module" src="/src/main.js?v=audit-details"></script>
     <script
       defer
       src="https://static.cloudflareinsights.com/beacon.min.js/vcd15cbe7772f49c399c6a5babf22c1241717689176015"
