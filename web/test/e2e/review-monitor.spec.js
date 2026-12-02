@@ -53,6 +53,18 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
                 notes: "Organizer pages disagree",
                 sources: ["https://example.com/faire"],
               },
+              {
+                field: "address",
+                status: "unverified",
+                notes: "No direct confirmation",
+                sources: [],
+              },
+              {
+                field: "attendance",
+                status: "unverified",
+                notes: "No direct confirmation",
+                sources: [],
+              },
             ],
           },
         ],
@@ -207,7 +219,16 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
   await expect(archivedProposal).toBeVisible();
   await audits.getByText("View verification gaps", { exact: true }).click();
   await audits.getByText("Example Gap Faire", { exact: true }).click();
+  const gapSummary = audits.locator("summary").filter({ hasText: "Example Gap Faire" });
+  await expect(gapSummary.locator(".sectionDisclosureIndicator")).toHaveCSS(
+    "width",
+    "20px",
+  );
   await expect(audits.getByText("Website · Conflicting evidence")).toBeVisible();
+  await expect(audits.getByText("Address, Attendance · Unverified")).toBeVisible();
+  await expect(audits.getByText("No direct confirmation", { exact: true })).toHaveCount(
+    1,
+  );
   await expect(audits.getByRole("link", { name: "Source 1" })).toHaveAttribute(
     "href",
     "https://example.com/faire",

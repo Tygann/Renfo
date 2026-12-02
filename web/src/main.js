@@ -4233,14 +4233,7 @@ function createAuditProposalDisclosure(summary, audit, getProposals) {
   const details = document.createElement("details");
   details.className = "reviewMonitorAuditProposals";
   summary.classList.add("panelRow--interactive");
-  const indicator = document.createElement("span");
-  indicator.className = "sectionDisclosureIndicator";
-  indicator.innerHTML = getLucideIconMarkup("chevron-right");
-  const trailing = document.createElement("span");
-  trailing.className = "panelRowTrailing sectionRowTrailing";
-  trailing.setAttribute("aria-hidden", "true");
-  trailing.append(indicator);
-  summary.append(trailing);
+  appendAuditDisclosureChevron(summary);
   const list = document.createElement("div");
   list.className = "sectionList";
   details.append(summary);
@@ -4300,11 +4293,21 @@ function createAuditProposalDisclosure(summary, audit, getProposals) {
   return details;
 }
 
+function appendAuditDisclosureChevron(summary) {
+  const indicator = document.createElement("span");
+  indicator.className = "sectionDisclosureIndicator";
+  indicator.innerHTML = getLucideIconMarkup("chevron-right");
+  const trailing = document.createElement("span");
+  trailing.className = "panelRowTrailing sectionRowTrailing";
+  trailing.setAttribute("aria-hidden", "true");
+  trailing.append(indicator);
+  summary.append(trailing);
+}
+
 function createAuditGapDisclosure(runId) {
   const details = document.createElement("details");
   details.className = "reviewMonitorAuditGaps";
-  const summary = document.createElement("summary");
-  summary.textContent = "View verification gaps";
+  const summary = createAuditGapSummary("View verification gaps");
   const list = document.createElement("div");
   details.append(summary, list);
   let loading = false;
@@ -4312,49 +4315,90 @@ function createAuditGapDisclosure(runId) {
   details.addEventListener("toggle", async () => {
     if (!details.open || loading || loaded) return;
     loading = true;
-    list.textContent = "Loading verification gaps…";
+    const message = createAuditGapRow("Loading verification gaps…");
+    message.setAttribute("role", "status");
+    list.replaceChildren(message);
     try {
       const { gaps } = await fetchFestivalMonitorAudits(getCurrentAccessToken, runId);
       list.replaceChildren();
       for (const festival of gaps) {
         const entry = document.createElement("details");
-        const title = document.createElement("summary");
-        title.textContent = festival.name || `Festival ${festival.festivalId}`;
-        const fields = document.createElement("ul");
+        const title = createAuditGapSummary(
+          festival.name || `Festival ${festival.festivalId}`,
+        );
+        const fields = document.createElement("div");
+        fields.className = "reviewMonitorGapFields";
+        const groups = new Map();
         for (const gap of festival.fields) {
-          const field = document.createElement("li");
           const label = gap.field
             .replace(/([a-z])([A-Z])/g, "$1 $2")
             .replaceAll("_", " ");
-          field.textContent = `${label[0].toUpperCase()}${label.slice(1)} · ${gap.status === "conflict" ? "Conflicting evidence" : "Unverified"}`;
+          const key = JSON.stringify([gap.status, gap.notes, [...gap.sources].sort()]);
+          if (!groups.has(key)) groups.set(key, { gap, labels: [] });
+          groups.get(key).labels.push(label.charAt(0).toUpperCase() + label.slice(1));
+        }
+        for (const { gap, labels } of [...groups.values()].sort(
+          (a, b) => a.labels.length - b.labels.length,
+        )) {
+          const status =
+            gap.status === "conflict" ? "Conflicting evidence" : "Unverified";
+          const field = createAuditGapRow(`${labels.join(", ")} · ${status}`);
+          const copy = field.querySelector(".sectionRowBody");
           if (gap.notes) {
-            const notes = document.createElement("p");
+            const notes = document.createElement("span");
+            notes.className = "sectionRowMeta";
             notes.textContent = gap.notes;
-            field.append(notes);
+            copy.append(notes);
           }
+          const sources = document.createElement("span");
+          sources.className = "reviewMonitorGapSources";
           for (const [index, source] of gap.sources.entries()) {
             const link = document.createElement("a");
             link.href = source;
             link.target = "_blank";
             link.rel = "noopener noreferrer";
             link.textContent = `Source ${index + 1}`;
-            field.append(link);
+            sources.append(link);
           }
+          if (sources.childElementCount) copy.append(sources);
           fields.append(field);
         }
         entry.append(title, fields);
         list.append(entry);
       }
-      if (!gaps.length) list.textContent = "No saved gap details for this audit.";
+      if (!gaps.length)
+        list.append(createAuditGapRow("No saved gap details for this audit."));
+      refreshLucideIcons();
       loaded = true;
     } catch {
-      list.textContent =
+      message.querySelector(".sectionRowTitle").textContent =
         "Couldn’t load verification gaps. Collapse and reopen to try again.";
+      list.replaceChildren(message);
     } finally {
       loading = false;
     }
   });
   return details;
+}
+
+function createAuditGapRow(text, tag = "div") {
+  const row = document.createElement(tag);
+  row.className = "panelRow sectionRow sectionRowMultiline";
+  const copy = document.createElement("span");
+  copy.className = "panelRowCopy sectionRowBody";
+  const title = document.createElement("span");
+  title.className = "sectionRowTitle";
+  title.textContent = text;
+  copy.append(title);
+  row.append(copy);
+  return row;
+}
+
+function createAuditGapSummary(text) {
+  const row = createAuditGapRow(text, "summary");
+  row.classList.add("panelRow--interactive");
+  appendAuditDisclosureChevron(row);
+  return row;
 }
 
 $reviewMonitorAuditHandoff.addEventListener("click", () => {
