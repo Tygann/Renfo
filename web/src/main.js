@@ -4239,10 +4239,13 @@ function createAuditProposalDisclosure(summary, audit, getProposals) {
   details.append(summary);
   if (audit.attention) details.append(createAuditGapDisclosure(audit.id));
   if (!ids.length) return details;
-  details.append(list);
+  const proposalsDisclosure = document.createElement("details");
+  proposalsDisclosure.className = "reviewMonitorAuditProposalList";
+  proposalsDisclosure.append(createAuditGapSummary(`Proposals (${ids.length})`), list);
+  details.append(proposalsDisclosure);
   let loaded = false;
-  details.addEventListener("toggle", async () => {
-    if (!details.open || loaded) return;
+  proposalsDisclosure.addEventListener("toggle", async () => {
+    if (!proposalsDisclosure.open || loaded) return;
     loaded = true;
     const message = document.createElement("div");
     message.className = "panelRow sectionRow sectionRowMultiline";
@@ -4333,8 +4336,18 @@ function createAuditGapDisclosure(runId) {
           const label = gap.field
             .replace(/([a-z])([A-Z])/g, "$1 $2")
             .replaceAll("_", " ");
-          const key = JSON.stringify([gap.status, gap.notes, [...gap.sources].sort()]);
-          if (!groups.has(key)) groups.set(key, { gap, labels: [] });
+          const boilerplate =
+            gap.status === "unverified" &&
+            [gap.field, label].some(
+              (name) =>
+                gap.notes?.trim().toLowerCase() ===
+                `sources reviewed did not establish the saved value for ${name.toLowerCase()}.`,
+            );
+          const notes = boilerplate
+            ? "Sources reviewed did not establish the saved values."
+            : gap.notes;
+          const key = JSON.stringify([gap.status, notes, [...gap.sources].sort()]);
+          if (!groups.has(key)) groups.set(key, { gap: { ...gap, notes }, labels: [] });
           groups.get(key).labels.push(label.charAt(0).toUpperCase() + label.slice(1));
         }
         for (const { gap, labels } of [...groups.values()].sort(

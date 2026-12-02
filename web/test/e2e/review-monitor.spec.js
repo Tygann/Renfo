@@ -56,13 +56,14 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
               {
                 field: "address",
                 status: "unverified",
-                notes: "No direct confirmation",
+                notes: "Sources reviewed did not establish the saved value for address.",
                 sources: [],
               },
               {
                 field: "attendance",
                 status: "unverified",
-                notes: "No direct confirmation",
+                notes:
+                  "Sources reviewed did not establish the saved value for attendance.",
                 sources: [],
               },
             ],
@@ -216,6 +217,8 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
   const auditChevron = auditSummary.locator(".sectionDisclosureIndicator");
   await expect(auditChevron).toHaveCSS("width", "20px");
   await auditSummary.click();
+  await expect(archivedProposal).toBeHidden();
+  await audits.getByText("Proposals (1)", { exact: true }).click();
   await expect(archivedProposal).toBeVisible();
   await audits.getByText("View verification gaps", { exact: true }).click();
   await audits.getByText("Example Gap Faire", { exact: true }).click();
@@ -226,9 +229,11 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
   );
   await expect(audits.getByText("Website · Conflicting evidence")).toBeVisible();
   await expect(audits.getByText("Address, Attendance · Unverified")).toBeVisible();
-  await expect(audits.getByText("No direct confirmation", { exact: true })).toHaveCount(
-    1,
-  );
+  await expect(
+    audits.getByText("Sources reviewed did not establish the saved values.", {
+      exact: true,
+    }),
+  ).toHaveCount(1);
   await expect(audits.getByRole("link", { name: "Source 1" })).toHaveAttribute(
     "href",
     "https://example.com/faire",
