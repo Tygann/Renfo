@@ -4186,8 +4186,10 @@ function loadExistingMonitorRun(account) {
 let monitorDiscoveryRuns = [];
 
 function openMonitorRunDetails(row, ...sections) {
+  const routine = $reviewMonitorRunList.querySelector('[data-run-kind="routine"]');
+  const parentRow = row.hasAttribute("data-routine-child") ? routine : null;
   auditDetailsOrigin = {
-    row,
+    row: parentRow ?? row,
     scrollTop: $settingsMonitorView.querySelector(".settingsPageBody").scrollTop,
   };
   $settingsAuditDetailsBody.replaceChildren(...sections);
@@ -4314,14 +4316,19 @@ async function loadMonitorCheckHistory(account, offset = 0) {
             item.append(summary);
             const findings = job.result?.findings ?? [];
             for (const finding of findings) {
+              const outcome = finding.outcome?.replaceAll("_", " ") ?? "Source";
               const evidence = createAuditGapRow(
-                finding.outcome?.replaceAll("_", " ") ?? "Source",
+                outcome[0].toUpperCase() + outcome.slice(1),
               );
               if (finding.sourceUrl && /^https?:\/\//i.test(finding.sourceUrl)) {
                 const source = document.createElement("a");
                 source.className = "sectionRowMeta";
                 source.href = finding.sourceUrl;
-                source.textContent = finding.sourceUrl;
+                const url = new URL(finding.sourceUrl);
+                const filename = url.pathname.split("/").filter(Boolean).at(-1);
+                source.textContent =
+                  job.scope === "assets" && filename ? filename : url.hostname;
+                source.title = url.href;
                 source.target = "_blank";
                 source.rel = "noopener noreferrer";
                 evidence.querySelector(".sectionRowBody").append(source);
@@ -4440,10 +4447,23 @@ function sortMonitorRunRows() {
     const current = $reviewMonitorRunList.children[index];
     if (row !== current) $reviewMonitorRunList.insertBefore(row, current);
   }
+  const routine = rows.find((row) => row.dataset.runKind === "routine");
   let count = 0;
   for (const row of rows) {
     if (row === $reviewMonitorPanel) continue;
-    row.toggleAttribute("data-older-run", !row.dataset.runTime || ++count > 3);
+    const linked = Boolean(
+      row.dataset.runId &&
+      ((row.dataset.runKind === "check-history" &&
+        routine?.dataset.checkId === row.dataset.runId) ||
+        (row.dataset.runKind === "discovery" &&
+          routine?.dataset.discoveryId === row.dataset.runId)),
+    );
+    row.toggleAttribute("data-routine-child", linked);
+    row.hidden = linked;
+    row.toggleAttribute(
+      "data-older-run",
+      !linked && (!row.dataset.runTime || ++count > 3),
+    );
   }
   $reviewMonitorHistoryToggle.hidden = !rows.some((row) =>
     row.hasAttribute("data-older-run"),
@@ -5434,6 +5454,8 @@ function renderRoutineMonitor(account, routine) {
   row.type = "button";
   row.classList.add("panelRow--interactive");
   row.dataset.runKind = "routine";
+  row.dataset.checkId = routine.checks?.batchId ?? "";
+  row.dataset.discoveryId = routine.discovery?.runId ?? "";
   row.dataset.runTime = routine.startedAt;
   appendMonitorMeta(row, new Date(routine.startedAt).toLocaleString());
   appendMonitorMeta(
@@ -5451,7 +5473,15 @@ function renderRoutineMonitor(account, routine) {
           candidate.dataset.runKind === kind && candidate.dataset.runId === id,
       );
       if (!id || child?.tagName !== "BUTTON") return createAuditGapRow(label);
-      const link = createAuditGapRow(label, "button");
+      const copy = child.querySelector(".sectionRowBody");
+      const link = createAuditGapRow(
+        copy.querySelector(".sectionRowTitle").textContent,
+        "button",
+      );
+      appendMonitorMeta(
+        link,
+        [...copy.querySelectorAll(".sectionRowMeta")].at(-1)?.textContent || label,
+      );
       link.type = "button";
       link.classList.add("panelRow--interactive");
       appendAuditDisclosureChevron(link);

@@ -2870,6 +2870,7 @@ body.list-collapsed #detailPanel {
 }
 
 #reviewMonitorRunList:not([data-show-history]) > [data-older-run],
+#reviewMonitorRunList > [data-routine-child],
 #reviewMonitorHistoryToggle[hidden] {
   display: none;
 }
@@ -2882,9 +2883,21 @@ body.list-collapsed #detailPanel {
   display: none;
 }
 .monitorFestivalLogo {
-  width: 24px;
-  height: 24px;
+  width: 36px;
+  height: 36px;
   object-fit: contain;
+}
+#settingsAuditDetailsBody .monitorDisclosure {
+  --monitor-finding-inset: 64px;
+}
+#settingsAuditDetailsBody .monitorDisclosure > summary:has(.monitorFestivalLogo) {
+  --panel-nav-row-icon-size: 36px;
+}
+#settingsAuditDetailsBody
+  .monitorDisclosure
+  > summary:has(.monitorFestivalLogo)
+  .sectionRowIcon {
+  --panel-nav-row-icon-size: 36px;
 }
 .monitorFindingActions {
   display: flex;
@@ -2928,10 +2941,24 @@ body.list-collapsed #detailPanel {
   inset-inline-start: 16px;
 }
 #settingsAuditDetailsBody .monitorDisclosure > .panelRow:not(summary)::before {
-  inset-inline-start: 52px;
+  inset-inline-start: var(--monitor-finding-inset);
 }
 #settingsAuditDetailsBody .monitorDisclosure > .panelRow:not(summary) {
-  padding-inline-start: 52px;
+  padding: 9px 16px 9px var(--monitor-finding-inset);
+  min-height: 0;
+}
+#settingsAuditDetailsBody .monitorDisclosure + .monitorDisclosure::before {
+  inset-inline-start: var(--monitor-finding-inset);
+}
+#settingsAuditDetailsBody
+  .monitorDisclosure:has(.monitorFestivalLogo)
+  > .monitorFindingActions {
+  padding-inline-start: var(--monitor-finding-inset);
+}
+#settingsAuditDetailsBody .monitorDisclosure > .panelRow:not(summary) a {
+  color: var(--accent-text);
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 #reviewMonitorRunList > details > summary {
   list-style: none;
