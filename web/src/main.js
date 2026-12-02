@@ -4212,12 +4212,13 @@ async function loadReviewMonitorAudits(account) {
     outcome.className = "sectionRowMeta reviewMonitorAuditOutcome";
     const ids = audit.proposalIds ?? [];
     const readyCount = pending ? ids.filter((id) => pending.has(id)).length : 0;
+    const progress = audit.ready
+      ? `${audit.checked} of ${audit.total} festivals checked`
+      : audit.open
+        ? "Preparing checklists in Codex"
+        : "";
     outcome.textContent = [
-      audit.ready
-        ? `${audit.checked} of ${audit.total} festivals checked`
-        : audit.open
-          ? "Preparing checklists in Codex"
-          : "",
+      progress,
       readyCount
         ? `${readyCount} ${readyCount === 1 ? "proposal" : "proposals"} ready for review`
         : "",
@@ -4226,19 +4227,12 @@ async function loadReviewMonitorAudits(account) {
       .join(" · ");
     const meta = document.createElement("span");
     meta.className = "sectionRowMeta";
-    meta.textContent = [
-      audit.attention
-        ? `${audit.attention} ${audit.attention === 1 ? "festival had a verification gap" : "festivals had verification gaps"}`
-        : "",
-      ids.length && ids.length !== readyCount ? monitorProposalSummary(ids) : "",
+    meta.textContent =
       audit.open && audit.lastActivityAt
         ? `Last activity ${new Date(audit.lastActivityAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`
         : audit.startedAt
           ? new Date(audit.startedAt).toLocaleDateString([], { dateStyle: "medium" })
-          : "",
-    ]
-      .filter(Boolean)
-      .join(" · ");
+          : "";
     copy.append(title);
     if (outcome.textContent) copy.append(outcome);
     if (!audit.open && audit.startedAt) {
@@ -4261,13 +4255,16 @@ async function loadReviewMonitorAudits(account) {
         };
         const summary = createAuditGapRow(title.textContent);
         const body = summary.querySelector(".sectionRowBody");
-        if (outcome.textContent) body.append(outcome.cloneNode(true));
+        if (progress) {
+          const summaryProgress = outcome.cloneNode();
+          summaryProgress.textContent = progress;
+          body.append(summaryProgress);
+        }
         if (meta.textContent) body.append(meta);
-        const section = document.createElement("div");
-        section.className =
-          "panelSurface settingsGroup sectionList reviewMonitorAuditProposals";
-        section.append(summary, ...createAuditDetailSections(audit, getAuditProposals));
-        $settingsAuditDetailsBody.replaceChildren(section);
+        $settingsAuditDetailsBody.replaceChildren(
+          wrapAuditDetailSection("Audit Summary", summary),
+          ...createAuditDetailSections(audit, readyCount, getAuditProposals),
+        );
         setSettingsRoute("audit-details");
         $settingsAuditDetailsBody.scrollTop = 0;
         refreshLucideIcons();
@@ -4296,16 +4293,43 @@ $settingsAuditDetailsBackBtn.addEventListener("click", () => {
   }
 });
 
-function createAuditDetailSections(audit, getProposals) {
+function wrapAuditDetailSection(label, content) {
+  const section = document.createElement("section");
+  section.className = "settingsSection";
+  const heading = document.createElement("h2");
+  heading.className = "panelSectionTitle settingsSectionTitle";
+  heading.textContent = label;
+  const surface = document.createElement("div");
+  surface.className = "panelSurface settingsGroup sectionList";
+  surface.append(content);
+  section.append(heading, surface);
+  return section;
+}
+
+function createAuditDetailSections(audit, readyCount, getProposals) {
   const ids = audit.proposalIds ?? [];
-  const sections = audit.attention ? [createAuditGapDisclosure(audit.id)] : [];
+  const sections = audit.attention
+    ? [
+        wrapAuditDetailSection(
+          "Verification Gaps",
+          createAuditGapDisclosure(audit.id, audit.attention),
+        ),
+      ]
+    : [];
   if (!ids.length) return sections;
   const list = document.createElement("div");
   list.className = "sectionList";
   const proposalsDisclosure = document.createElement("details");
   proposalsDisclosure.className = "reviewMonitorAuditProposalList";
-  proposalsDisclosure.append(createAuditGapSummary(`Proposals (${ids.length})`), list);
-  sections.push(proposalsDisclosure);
+  proposalsDisclosure.append(
+    createAuditGapSummary(
+      audit.open && readyCount
+        ? `${readyCount} ready for review`
+        : `${ids.length} recorded`,
+    ),
+    list,
+  );
+  sections.push(wrapAuditDetailSection("Proposals", proposalsDisclosure));
   let loaded = false;
   proposalsDisclosure.addEventListener("toggle", async () => {
     if (!proposalsDisclosure.open || loaded) return;
@@ -4374,10 +4398,12 @@ function appendAuditDisclosureChevron(summary) {
   summary.append(trailing);
 }
 
-function createAuditGapDisclosure(runId) {
+function createAuditGapDisclosure(runId, count) {
   const details = document.createElement("details");
   details.className = "reviewMonitorAuditGaps";
-  const summary = createAuditGapSummary("View verification gaps");
+  const summary = createAuditGapSummary(
+    `${count} ${count === 1 ? "festival" : "festivals"} with gaps`,
+  );
   const list = document.createElement("div");
   details.append(summary, list);
   let loading = false;
