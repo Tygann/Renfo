@@ -230,7 +230,7 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
   await expect(audits.getByRole("textbox")).toHaveValue(new RegExp(batchId));
   await expect(audits.getByRole("link", { name: "Open Codex" })).toHaveAttribute(
     "href",
-    "https://chatgpt.com/codex",
+    "https://chatgpt.com/codex/cloud",
   );
   const find = page.getByRole("button", { name: "Find New Festivals" });
   const toggle = page.getByRole("switch", { name: "Scheduled Festival Updates" });
