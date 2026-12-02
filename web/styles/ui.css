@@ -2770,6 +2770,27 @@ body.list-collapsed #detailPanel {
   --panel-nav-row-separator-inset-start: var(--panel-nav-row-padding-x);
   text-align: start;
 }
+.reviewMonitorAuditGaps {
+  padding: 8px 16px;
+  overflow-wrap: anywhere;
+}
+.reviewMonitorAuditGaps summary {
+  padding-block: 8px;
+  cursor: pointer;
+}
+.reviewMonitorAuditGaps ul {
+  padding-inline-start: 24px;
+}
+.reviewMonitorAuditGaps li + li {
+  margin-top: 12px;
+}
+.reviewMonitorAuditGaps p {
+  margin: 4px 0;
+}
+.reviewMonitorAuditGaps a {
+  color: var(--accent-text);
+  margin-inline-end: 12px;
+}
 #reviewMonitorAuditRows > * + details > summary::before,
 #reviewMonitorAuditRows > details + .panelRow::before,
 .reviewMonitorAuditProposals[open] .sectionList > .panelRow:first-child::before {

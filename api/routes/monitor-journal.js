@@ -1,6 +1,6 @@
 import { jsonResponse } from "../lib/http.js";
 import { authService } from "../domain/auth.js";
-import { summarizeMonitorAudits } from "../domain/monitor-audit-history.js";
+import { readMonitorAuditGaps, summarizeMonitorAudits } from "../domain/monitor-audit-history.js";
 
 const JOURNAL_KEY = "ops/festival-monitor/journal-v1.json";
 const MAX_BYTES = 32 * 1024 * 1024;
@@ -13,11 +13,15 @@ export async function handleMonitorAuditHistory(request, env, corsHeaders) {
   try {
     const auth = await authService.requireReviewer(request, env, headers);
     if (auth.errorResponse) return auth.errorResponse;
+    const run = new URL(request.url).searchParams.get("run");
+    if (run !== null && !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(run))
+      return jsonResponse(400, { error: "invalid_monitor_run" }, headers);
     const object = await env.SUBMISSION_ASSETS_PRIVATE?.get(JOURNAL_KEY);
-    if (!object) return jsonResponse(200, { audits: [] }, headers);
+    if (!object) return jsonResponse(200, run ? { gaps: [] } : { audits: [] }, headers);
     const files = await object.json();
     if (!files || typeof files !== "object" || Array.isArray(files)) throw new Error("Invalid monitor journal");
-    return jsonResponse(200, { audits: summarizeMonitorAudits(files) }, headers);
+    return jsonResponse(200, run ? { gaps: readMonitorAuditGaps(files, run) } :
+      { audits: summarizeMonitorAudits(files) }, headers);
   } catch {
     return jsonResponse(503, { error: "monitor_audit_history_unavailable" }, headers);
   }

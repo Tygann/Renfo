@@ -70,11 +70,12 @@ export function fetchFestivalMonitorProgress(getAccessToken) {
   });
 }
 
-export function fetchFestivalMonitorAudits(getAccessToken) {
+export function fetchFestivalMonitorAudits(getAccessToken, runId = "") {
   return requestAuthenticatedJson({
     getAccessToken,
     missingTokenMessage: "Sign in again to view catalog audits.",
-    url: "/api/admin/monitoring/audits",
+    url:
+      "/api/admin/monitoring/audits" + (runId ? `?run=${encodeURIComponent(runId)}` : ""),
     errorMessage: "Catalog audit request failed with status",
   });
 }
