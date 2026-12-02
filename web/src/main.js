@@ -4205,9 +4205,10 @@ async function loadReviewMonitorAudits(account) {
       checks_recorded: "Catalog checks recorded",
       incomplete: "Catalog audit incomplete",
     };
-    title.textContent = audit.unavailable
+    const statusTitle = audit.unavailable
       ? "Catalog audit history unavailable"
       : titles[audit.outcome];
+    title.textContent = audit.unavailable ? statusTitle : "Full Catalog Audit";
     const outcome = document.createElement("span");
     outcome.className = "sectionRowMeta reviewMonitorAuditOutcome";
     const ids = audit.proposalIds ?? [];
@@ -4235,6 +4236,12 @@ async function loadReviewMonitorAudits(account) {
           : "";
     copy.append(title);
     if (outcome.textContent) copy.append(outcome);
+    if (!audit.unavailable) {
+      const state = document.createElement("span");
+      state.className = "sectionRowMeta";
+      state.textContent = statusTitle;
+      copy.append(state);
+    }
     if (!audit.open && audit.startedAt) {
       const date = document.createElement("span");
       date.className = "sectionRowMeta";
@@ -4253,7 +4260,7 @@ async function loadReviewMonitorAudits(account) {
           row,
           scrollTop: $settingsMonitorView.querySelector(".settingsPageBody").scrollTop,
         };
-        const summary = createAuditGapRow(title.textContent);
+        const summary = createAuditGapRow(statusTitle);
         const body = summary.querySelector(".sectionRowBody");
         if (progress) {
           const summaryProgress = outcome.cloneNode();
@@ -4273,9 +4280,13 @@ async function loadReviewMonitorAudits(account) {
     $reviewMonitorAuditRows.append(row);
   }
   const openAudit = audits.find((audit) => audit.open);
-  $reviewMonitorAuditHandoff.textContent = openAudit
-    ? "Resume in Codex"
-    : "Start in Codex";
+  document.getElementById("reviewMonitorAuditTaskTitle").textContent = openAudit
+    ? "Resume Catalog Audit"
+    : "Audit Full Catalog";
+  document.getElementById("reviewMonitorAuditTaskMeta").textContent = openAudit?.ready
+    ? `${openAudit.checked} of ${openAudit.total} festivals checked in Codex Cloud`
+    : "Review schedules and listing details in Codex Cloud";
+  $reviewMonitorAuditHandoff.disabled = false;
   $reviewMonitorAuditPrompt.value = openAudit
     ? `Use the Renfo Monitor skill in the Renfo Cloud environment. Check the Cloud journal and resume full catalog audit ${openAudit.id} if it is still active. Finish both scopes, record organizer evidence and verification gaps, and submit verified changes for review. Keep recurring scheduling off.`
     : "Use the Renfo Monitor skill in the Renfo Cloud environment to run a full catalog audit. Check the Cloud journal first and resume an active full audit if one exists. Verify schedules and editable listing fields against organizer evidence, record gaps, and submit verified changes for review. Keep recurring scheduling off.";
@@ -4644,6 +4655,8 @@ function renderReviewMonitorRetry() {
 
 function setReviewMonitorStatus(title, icon) {
   $reviewMonitorResult.textContent = title;
+  document.getElementById("reviewMonitorRunKind").textContent =
+    reviewMonitorShowingDiscovery ? "Festival Discovery" : "Existing Festival Check";
   if ($reviewMonitorStatusIcon.dataset.icon === icon) return;
   $reviewMonitorStatusIcon.dataset.icon = icon;
   $reviewMonitorStatusIcon.innerHTML = getLucideIconMarkup(icon);

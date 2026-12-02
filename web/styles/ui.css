@@ -2842,6 +2842,11 @@ body.list-collapsed #detailPanel {
 #reviewMonitorAuditPromptPanel[hidden] {
   display: none;
 }
+#reviewMonitorRecentRuns:has(#reviewMonitorPanel[hidden]):not(
+    :has(#reviewMonitorAuditRows > *)
+  ) {
+  display: none;
+}
 .reviewMonitorLink {
   padding: 6px 16px 12px;
   border: 0;
