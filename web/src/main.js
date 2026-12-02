@@ -4190,18 +4190,29 @@ async function loadReviewMonitorAudits(account) {
     title.textContent = audit.unavailable
       ? "Catalog audit history unavailable"
       : titles[audit.outcome];
-    const meta = document.createElement("span");
-    meta.className = "sectionRowMeta";
-    meta.textContent = [
+    const outcome = document.createElement("span");
+    outcome.className = "sectionRowMeta reviewMonitorAuditOutcome";
+    const ids = audit.proposalIds ?? [];
+    const readyCount = pending ? ids.filter((id) => pending.has(id)).length : 0;
+    outcome.textContent = [
       audit.ready
         ? `${audit.checked} of ${audit.total} festivals checked`
         : audit.open
           ? "Preparing checklists in Codex"
           : "",
+      readyCount
+        ? `${readyCount} ${readyCount === 1 ? "proposal" : "proposals"} ready for review`
+        : "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    const meta = document.createElement("span");
+    meta.className = "sectionRowMeta";
+    meta.textContent = [
       audit.attention
         ? `${audit.attention} ${audit.attention === 1 ? "festival had a verification gap" : "festivals had verification gaps"}`
         : "",
-      monitorProposalSummary(audit.proposalIds, pending),
+      ids.length && ids.length !== readyCount ? monitorProposalSummary(ids) : "",
       audit.open && audit.lastActivityAt
         ? `Last activity ${new Date(audit.lastActivityAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`
         : audit.startedAt
@@ -4211,6 +4222,7 @@ async function loadReviewMonitorAudits(account) {
       .filter(Boolean)
       .join(" · ");
     copy.append(title);
+    if (outcome.textContent) copy.append(outcome);
     if (meta.textContent) copy.append(meta);
     row.append(icon, copy);
     $reviewMonitorAuditRows.append(
@@ -4365,12 +4377,21 @@ function createAuditGapDisclosure(runId) {
           }
           const sources = document.createElement("span");
           sources.className = "reviewMonitorGapSources";
+          const domains = gap.sources.map((source) =>
+            new URL(source).hostname.replace(/^www\./i, ""),
+          );
           for (const [index, source] of gap.sources.entries()) {
             const link = document.createElement("a");
             link.href = source;
             link.target = "_blank";
             link.rel = "noopener noreferrer";
-            link.textContent = `Source ${index + 1}`;
+            const domain = domains[index];
+            const matches = domains.filter((name) => name === domain);
+            link.textContent =
+              matches.length > 1
+                ? `${domain} (${domains.slice(0, index + 1).filter((name) => name === domain).length})`
+                : domain;
+            link.title = source;
             sources.append(link);
           }
           if (sources.childElementCount) copy.append(sources);
@@ -4381,6 +4402,7 @@ function createAuditGapDisclosure(runId) {
       }
       if (!gaps.length)
         list.append(createAuditGapRow("No saved gap details for this audit."));
+      if (gaps.length > 10) addAuditGapSearch(list);
       refreshLucideIcons();
       loaded = true;
     } catch {
@@ -4392,6 +4414,34 @@ function createAuditGapDisclosure(runId) {
     }
   });
   return details;
+}
+
+function addAuditGapSearch(list) {
+  const entries = [...list.children].map((row) => ({
+    row,
+    name: row.firstElementChild.textContent.toLocaleLowerCase(),
+  }));
+  const searchRow = createAuditGapRow("");
+  const search = document.createElement("input");
+  search.type = "search";
+  search.className = "reviewMonitorGapSearch";
+  search.placeholder = "Search festivals";
+  search.setAttribute("aria-label", "Search festivals with verification gaps");
+  searchRow.replaceChildren(search);
+  const empty = createAuditGapRow("No matching festivals");
+  empty.setAttribute("role", "status");
+  empty.hidden = true;
+  search.addEventListener("input", () => {
+    const query = search.value.trim().toLocaleLowerCase();
+    let found = false;
+    for (const { row, name } of entries) {
+      row.hidden = !name.includes(query);
+      found ||= !row.hidden;
+    }
+    empty.hidden = found;
+  });
+  list.prepend(searchRow);
+  list.append(empty);
 }
 
 function createAuditGapRow(text, tag = "div") {
