@@ -50,7 +50,8 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
             ready: true,
             checked: 4,
             total: 8,
-            proposalIds: [proposal.id],
+            proposalIds: ["past-proposal"],
+            attention: 2,
             lastActivityAt: "2026-12-01T12:00:00Z",
           },
           { outcome: "finished", ready: true, checked: 8, total: 8 },
@@ -72,7 +73,18 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
     });
   });
   await page.route("**/api/admin/festival-edits?*", (route) =>
-    route.fulfill({ json: [] }),
+    route.fulfill({
+      json:
+        new URL(route.request().url()).searchParams.get("status") === "pending"
+          ? []
+          : [
+              {
+                id: "past-proposal",
+                status: "approved",
+                festival: { name: "Archived Faire" },
+              },
+            ],
+    }),
   );
   await page.route("**/api/admin/festival-creates?*", (route) =>
     route.fulfill({ json: submitted ? [proposal] : [] }),
@@ -159,7 +171,16 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
   await page.locator("#settingsMonitorOpenBtn").click();
   const audits = page.locator("#reviewMonitorAudits");
   await expect(audits).toContainText("Catalog audit open");
-  await expect(audits).toContainText("4 of 8 festivals checked · 1 proposal recorded");
+  await expect(audits).toContainText(
+    "4 of 8 festivals checked · 2 festivals had verification gaps · 1 proposal recorded",
+  );
+  const archivedProposal = audits.getByRole("button", {
+    name: "Archived Faire Approved",
+  });
+  await expect(archivedProposal).toBeHidden();
+  await audits.getByText("View 1 Proposal", { exact: true }).click();
+  await expect(archivedProposal).toBeVisible();
+  await audits.getByText("View 1 Proposal", { exact: true }).click();
   await expect(audits).toContainText("Catalog audit finished");
   await expect(audits).toContainText("Catalog audit ended early");
   await expect(audits).toContainText("Last activity");

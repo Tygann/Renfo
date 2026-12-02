@@ -4149,6 +4149,16 @@ async function loadReviewMonitorAudits(account) {
     audits.flatMap((audit) => audit.proposalIds ?? []),
   );
   if (account !== authSession?.user?.id || settingsNavigation.route !== "monitor") return;
+  let proposalLookup;
+  const getAuditProposals = () => {
+    proposalLookup ??= fetchAdminFestivalEdits("all")
+      .then((items) => new Map(items.map((item) => [item.id, item])))
+      .catch((error) => {
+        proposalLookup = null;
+        throw error;
+      });
+    return proposalLookup;
+  };
   for (const audit of audits) {
     const complete = audit.ready && audit.checked === audit.total;
     const row = document.createElement("div");
@@ -4188,7 +4198,7 @@ async function loadReviewMonitorAudits(account) {
           ? "Preparing checklists in Codex"
           : "",
       audit.attention
-        ? `${audit.attention} ${audit.attention === 1 ? "festival needs" : "festivals need"} attention`
+        ? `${audit.attention} ${audit.attention === 1 ? "festival had a verification gap" : "festivals had verification gaps"}`
         : "",
       monitorProposalSummary(audit.proposalIds, pending),
       audit.open && audit.lastActivityAt
@@ -4201,10 +4211,8 @@ async function loadReviewMonitorAudits(account) {
       .join(" · ");
     copy.append(title);
     if (meta.textContent) copy.append(meta);
-    const proposals = document.createElement("div");
-    proposals.className = "reviewMonitorInlineLinks";
-    renderMonitorProposalLinks(proposals, audit.proposalIds);
-    if (!proposals.hidden) copy.append(proposals);
+    if (audit.proposalIds?.length)
+      copy.append(createAuditProposalDisclosure(audit.proposalIds, getAuditProposals));
     row.append(icon, copy);
     $reviewMonitorAuditRows.append(row);
   }
@@ -4217,6 +4225,66 @@ async function loadReviewMonitorAudits(account) {
     : "Use the Renfo Monitor skill in the Renfo Cloud environment to run a full catalog audit. Check the Cloud journal first and resume an active full audit if one exists. Verify schedules and editable listing fields against organizer evidence, record gaps, and submit verified changes for review. Keep recurring scheduling off.";
   $reviewMonitorAudits.hidden = false;
   refreshLucideIcons();
+}
+
+function createAuditProposalDisclosure(ids, getProposals) {
+  const details = document.createElement("details");
+  details.className = "reviewMonitorAuditProposals";
+  const summary = document.createElement("summary");
+  summary.className = "panelRow panelRow--interactive sectionRow";
+  const label = document.createElement("span");
+  label.className = "panelRowCopy";
+  label.textContent = `View ${ids.length} ${ids.length === 1 ? "Proposal" : "Proposals"}`;
+  const indicator = document.createElement("span");
+  indicator.className = "sectionDisclosureIndicator";
+  indicator.innerHTML = getLucideIconMarkup("chevron-right");
+  summary.append(label, indicator);
+  const list = document.createElement("div");
+  list.className = "sectionList";
+  details.append(summary, list);
+  let loaded = false;
+  details.addEventListener("toggle", async () => {
+    if (!details.open || loaded) return;
+    loaded = true;
+    list.textContent = "Loading proposals…";
+    let proposals;
+    try {
+      proposals = await getProposals();
+    } catch {
+      list.textContent = "Couldn’t load proposals. Collapse and reopen to try again.";
+      loaded = false;
+      return;
+    }
+    const statuses = {
+      pending: "Pending review",
+      approved: "Approved",
+      rejected: "Rejected",
+    };
+    list.replaceChildren();
+    for (const [index, id] of ids.entries()) {
+      const proposal = proposals.get(id);
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "panelRow panelRow--interactive sectionRow sectionRowMultiline";
+      const copy = document.createElement("span");
+      copy.className = "panelRowCopy sectionRowBody";
+      const title = document.createElement("span");
+      title.className = "sectionRowTitle";
+      title.textContent =
+        proposal?.festival?.name ||
+        loadedFestivalsById.get(String(proposal?.festival_id))?.name ||
+        proposal?.proposedChanges?.name ||
+        `Proposal ${index + 1}`;
+      const status = document.createElement("span");
+      status.className = "sectionRowMeta";
+      status.textContent = statuses[proposal?.status] ?? "Status unavailable";
+      copy.append(title, status);
+      button.append(copy);
+      button.addEventListener("click", () => openMonitorProposal(id));
+      list.append(button);
+    }
+  });
+  return details;
 }
 
 $reviewMonitorAuditHandoff.addEventListener("click", () => {

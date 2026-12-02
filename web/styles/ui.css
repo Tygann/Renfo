@@ -1857,7 +1857,8 @@ body.list-collapsed #detailPanel {
 }
 
 .detailWeatherRow.is-expandable[aria-expanded="true"] .sectionDisclosureIndicator,
-#reviewMonitorLeads[open] > summary .sectionDisclosureIndicator {
+#reviewMonitorLeads[open] > summary .sectionDisclosureIndicator,
+.reviewMonitorAuditProposals[open] > summary .sectionDisclosureIndicator {
   transform: rotate(90deg);
 }
 
@@ -2759,9 +2760,23 @@ body.list-collapsed #detailPanel {
   color: var(--accent-text);
   font-size: 14px;
 }
-.reviewMonitorInlineLinks .reviewMonitorLink {
-  padding-inline: 0;
-  margin-inline-end: 12px;
+.reviewMonitorAuditProposals > summary.sectionRow {
+  --panel-nav-row-padding: 0 8px 0 0;
+  --panel-nav-row-min-height: 44px;
+  border-radius: 10px;
+  color: var(--accent-text);
+  list-style: none;
+}
+.reviewMonitorAuditProposals > summary::-webkit-details-marker {
+  display: none;
+}
+.reviewMonitorAuditProposals .sectionList .panelRow {
+  --panel-nav-row-padding-x: 0;
+  --panel-nav-row-separator-inset-start: 0;
+  text-align: start;
+}
+#reviewMonitorAuditRows > .panelRow:has(.reviewMonitorAuditProposals[open]) {
+  align-items: start;
 }
 #reviewMonitorAuditPromptPanel {
   margin-top: 8px;
