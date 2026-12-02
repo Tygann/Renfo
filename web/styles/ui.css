@@ -2761,22 +2761,23 @@ body.list-collapsed #detailPanel {
   font-size: 14px;
 }
 .reviewMonitorAuditProposals > summary.sectionRow {
-  --panel-nav-row-padding: 0 8px 0 0;
-  --panel-nav-row-min-height: 44px;
-  border-radius: 10px;
-  color: var(--accent-text);
   list-style: none;
 }
 .reviewMonitorAuditProposals > summary::-webkit-details-marker {
   display: none;
 }
 .reviewMonitorAuditProposals .sectionList .panelRow {
-  --panel-nav-row-padding-x: 0;
-  --panel-nav-row-separator-inset-start: 0;
   text-align: start;
 }
-#reviewMonitorAuditRows > .panelRow:has(.reviewMonitorAuditProposals[open]) {
-  align-items: start;
+#reviewMonitorAuditRows > * + details > summary::before,
+#reviewMonitorAuditRows > details + .panelRow::before,
+.reviewMonitorAuditProposals[open] .sectionList > .panelRow:first-child::before {
+  content: "";
+  position: absolute;
+  inset: 0 var(--panel-nav-row-separator-inset-end, 0) auto
+    var(--panel-nav-row-separator-inset-start, 0);
+  border-top: var(--panel-nav-row-separator);
+  pointer-events: none;
 }
 #reviewMonitorAuditPromptPanel {
   margin-top: 8px;

@@ -4161,7 +4161,7 @@ async function loadReviewMonitorAudits(account) {
   };
   for (const audit of audits) {
     const complete = audit.ready && audit.checked === audit.total;
-    const row = document.createElement("div");
+    const row = document.createElement(audit.proposalIds?.length ? "summary" : "div");
     row.className = "panelRow sectionRow sectionRowMultiline";
     const icon = document.createElement("span");
     icon.className = "panelRowIcon sectionRowIcon";
@@ -4211,10 +4211,12 @@ async function loadReviewMonitorAudits(account) {
       .join(" · ");
     copy.append(title);
     if (meta.textContent) copy.append(meta);
-    if (audit.proposalIds?.length)
-      copy.append(createAuditProposalDisclosure(audit.proposalIds, getAuditProposals));
     row.append(icon, copy);
-    $reviewMonitorAuditRows.append(row);
+    $reviewMonitorAuditRows.append(
+      audit.proposalIds?.length
+        ? createAuditProposalDisclosure(row, audit.proposalIds, getAuditProposals)
+        : row,
+    );
   }
   const openAudit = audits.find((audit) => audit.open);
   $reviewMonitorAuditHandoff.textContent = openAudit
@@ -4227,18 +4229,18 @@ async function loadReviewMonitorAudits(account) {
   refreshLucideIcons();
 }
 
-function createAuditProposalDisclosure(ids, getProposals) {
+function createAuditProposalDisclosure(summary, ids, getProposals) {
   const details = document.createElement("details");
   details.className = "reviewMonitorAuditProposals";
-  const summary = document.createElement("summary");
-  summary.className = "panelRow panelRow--interactive sectionRow";
-  const label = document.createElement("span");
-  label.className = "panelRowCopy";
-  label.textContent = `View ${ids.length} ${ids.length === 1 ? "Proposal" : "Proposals"}`;
+  summary.classList.add("panelRow--interactive");
   const indicator = document.createElement("span");
   indicator.className = "sectionDisclosureIndicator";
   indicator.innerHTML = getLucideIconMarkup("chevron-right");
-  summary.append(label, indicator);
+  const trailing = document.createElement("span");
+  trailing.className = "panelRowTrailing sectionRowTrailing";
+  trailing.setAttribute("aria-hidden", "true");
+  trailing.append(indicator);
+  summary.append(trailing);
   const list = document.createElement("div");
   list.className = "sectionList";
   details.append(summary, list);
