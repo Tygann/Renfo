@@ -165,6 +165,33 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
     batchStarted = true;
     return route.fulfill({ status: 202, json: { batch: { id: batchId } } });
   });
+  const historicalCheckId = "86ef2a31-438f-4b2a-8722-091595bb6262";
+  await page.route("**/api/admin/monitoring/run?mode=history&offset=0", (route) =>
+    route.fulfill({
+      json: {
+        runs: [
+          { id: historicalCheckId, mode: "due", finished_at: "2026-11-20T12:34:00Z" },
+        ],
+        nextOffset: null,
+      },
+    }),
+  );
+  await page.route(
+    `**/api/admin/monitoring/run?mode=history&offset=0&run=${historicalCheckId}`,
+    (route) =>
+      route.fulfill({
+        json: {
+          jobs: [
+            {
+              festival_id: 9999,
+              scope: "schedule",
+              status: "complete",
+              result: { findings: [{ outcome: "source_unchanged" }] },
+            },
+          ],
+        },
+      }),
+  );
   await page.route(`**/api/admin/monitoring/run?batch=${batchId}`, (route) => {
     batchResumed = ++batchRequests === 5;
     return route.fulfill({ status: 202, json: { batch: { id: batchId } } });
@@ -231,6 +258,10 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
   await expect(
     details.getByRole("link", { name: "Saved Discovery Faire" }),
   ).toBeVisible();
+  await details.getByRole("button", { name: "Back to Festival Monitor" }).click();
+  await audits.locator('[data-run-kind="check-history"]').click();
+  await expect(details.getByText("Festival 9999")).toBeVisible();
+  await expect(details.getByText("source unchanged")).toBeVisible();
   await details.getByRole("button", { name: "Back to Festival Monitor" }).click();
   await expect(page.locator("#reviewMonitorResult")).toHaveText(
     "Festival updates complete",
