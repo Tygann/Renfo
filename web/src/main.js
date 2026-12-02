@@ -4160,7 +4160,6 @@ function loadExistingMonitorRun(account) {
         if ($reviewMonitorPanel.hidden || !reviewMonitorShowingDiscovery)
           $reviewMonitorStatusRow.hidden = true;
         $reviewMonitorPanel.hidden = false;
-        updateCompletedCheckSummary();
         return;
       }
       if (reviewMonitorRetryRun) {
@@ -4178,6 +4177,7 @@ function loadExistingMonitorRun(account) {
         $reviewMonitorStatusRow.hidden = false;
         renderReviewMonitorProgress(run, pending);
         $reviewMonitorPanel.hidden = false;
+        updateCompletedCheckSummary();
       }
     })
     .catch(() => {});
