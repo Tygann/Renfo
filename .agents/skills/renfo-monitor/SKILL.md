@@ -79,6 +79,13 @@ prompt's stale-ticket and material-description rules before proposing. After
 ending a full sweep, use `report RUN_ID` to summarize the saved run and surface
 unverified fields and review-first proposals without another API run.
 
+For an explicit targeted schedule or listing review of named festival IDs, use
+`begin` and pass the comma-separated IDs to `queue RUN IDS` or
+`queue-details RUN IDS` for the requested scope. The targeted queue may include
+festivals whose next check is in the future. Preserve an open run if it is
+unrelated to the request, and report research separately when that prevents a
+scoped write.
+
 The bot must use the Renfo HTTP API for all reads and proposals. It must not
 modify the repository, deploy code, run migrations, or approve its own work.
 Keep existing pending/rejected submissions and announcement fingerprints in the
