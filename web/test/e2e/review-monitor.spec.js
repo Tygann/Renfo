@@ -268,7 +268,7 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
   await historyToggle.click();
   await historicalCheck.click();
   await details.getByText("Festival 9999").click();
-  await expect(details.getByText("source unchanged")).toBeVisible();
+  await expect(details.getByText("Source unchanged")).toBeVisible();
   await details.getByRole("button", { name: "Back to Festival Monitor" }).click();
   await expect(page.locator("#reviewMonitorResult")).toHaveText(
     "Festival updates complete",
