@@ -6,6 +6,7 @@ import { submissionAssetService } from "./domain/submission-assets.js";
 import { submissionService } from "./domain/submissions.js";
 import { runScheduledSourceChecks } from "./domain/monitor-source-runner.js";
 import { processDiscoveryJob } from "./domain/monitor-discovery-job.js";
+import { runRoutineMonitor } from "./domain/monitor-routine.js";
 import { createAdminRouteHandlers } from "./routes/admin.js";
 import { createBadgeRouteHandlers } from "./routes/badges.js";
 import { createMonitorCaller, routeApiRequest } from "./routes/router.js";
@@ -41,6 +42,7 @@ export default {
     const callRenfo = createMonitorCaller("https://renfo.app", env, headers, createRoute(env, ctx, headers));
     ctx.waitUntil(runScheduledSourceChecks(env, callRenfo, controller.scheduledTime));
     ctx.waitUntil(processDiscoveryJob(env, callRenfo));
+    ctx.waitUntil(runRoutineMonitor(env, callRenfo, ctx));
   },
   async fetch(request, env, ctx) {
     const corsHeaders = buildCorsHeaders(request, env);
