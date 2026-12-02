@@ -208,49 +208,45 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
   await page.getByRole("button", { name: "Open settings", exact: true }).click();
   await page.locator("#settingsMonitorOpenBtn").click();
   const audits = page.locator("#reviewMonitorAudits");
-  await expect(audits).toContainText("Catalog audit open");
-  await expect(audits.locator(".reviewMonitorAuditOutcome").first()).toHaveText(
-    "4 of 8 festivals checked",
-  );
-  await expect(audits).toContainText(
-    "2 festivals had verification gaps · 1 proposal recorded",
-  );
-  await expect(audits).not.toContainText("0 ready for review");
-  const archivedProposal = audits.getByRole("button", {
-    name: "Archived Faire Approved",
-  });
-  await expect(archivedProposal).toBeHidden();
-  const auditSummary = audits
-    .locator("summary")
-    .filter({ hasText: "Catalog audit open" });
+  await expect(audits).not.toContainText("Last activity");
+  const auditSummary = audits.getByRole("button", { name: /Catalog audit open/ });
   const auditChevron = auditSummary.locator(".sectionDisclosureIndicator");
   await expect(auditChevron).toHaveCSS("width", "20px");
   await auditSummary.click();
+  const details = page.getByRole("region", { name: "Audit Details" });
+  await expect(details).toBeVisible();
+  await expect(details).toContainText(
+    "2 festivals had verification gaps · 1 proposal recorded",
+  );
+  await expect(details).toContainText("Last activity");
+  const archivedProposal = details.getByRole("button", {
+    name: "Archived Faire Approved",
+  });
   await expect(archivedProposal).toBeHidden();
-  await audits.getByText("Proposals (1)", { exact: true }).click();
+  await details.getByText("Proposals (1)", { exact: true }).click();
   await expect(archivedProposal).toBeVisible();
-  await audits.getByText("View verification gaps", { exact: true }).click();
-  const gapSearch = audits.getByRole("searchbox", {
+  await details.getByText("View verification gaps", { exact: true }).click();
+  const gapSearch = details.getByRole("searchbox", {
     name: "Search festivals with verification gaps",
   });
   await gapSearch.fill("missing festival");
-  await expect(audits.getByText("No matching festivals")).toBeVisible();
+  await expect(details.getByText("No matching festivals")).toBeVisible();
   await gapSearch.fill("example");
-  await expect(audits.getByText("Other Faire 1", { exact: true })).toBeHidden();
-  await audits.getByText("Example Gap Faire", { exact: true }).click();
-  const gapSummary = audits.locator("summary").filter({ hasText: "Example Gap Faire" });
+  await expect(details.getByText("Other Faire 1", { exact: true })).toBeHidden();
+  await details.getByText("Example Gap Faire", { exact: true }).click();
+  const gapSummary = details.locator("summary").filter({ hasText: "Example Gap Faire" });
   await expect(gapSummary.locator(".sectionDisclosureIndicator")).toHaveCSS(
     "width",
     "20px",
   );
-  await expect(audits.getByText("Website · Conflicting evidence")).toBeVisible();
-  await expect(audits.getByText("Address, Attendance · Unverified")).toBeVisible();
+  await expect(details.getByText("Website · Conflicting evidence")).toBeVisible();
+  await expect(details.getByText("Address, Attendance · Unverified")).toBeVisible();
   await expect(
-    audits.getByText("Sources reviewed did not establish the saved values.", {
+    details.getByText("Sources reviewed did not establish the saved values.", {
       exact: true,
     }),
   ).toHaveCount(1);
-  await expect(audits.getByRole("link", { name: "example.com/faire" })).toHaveAttribute(
+  await expect(details.getByRole("link", { name: "example.com/faire" })).toHaveAttribute(
     "href",
     "https://example.com/faire",
   );
@@ -263,11 +259,14 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
       );
     }),
   ).toBe(true);
-  await expect(auditChevron).toHaveCSS("width", "20px");
-  await auditSummary.click();
+  await archivedProposal.click();
+  await expect(page.locator('[data-submission-id="past-proposal"]')).toBeFocused();
+  await page.locator("#settingsReviewBackBtn").click();
+  await expect(archivedProposal).toBeFocused();
+  await details.getByRole("button", { name: "Back to Festival Monitor" }).click();
+  await expect(auditSummary).toBeFocused();
   await expect(audits).toContainText("Catalog audit finished");
   await expect(audits).toContainText("Catalog audit ended early");
-  await expect(audits).toContainText("Last activity");
   await audits.getByRole("button", { name: "Resume in Codex" }).click();
   await expect(audits.getByRole("textbox")).toHaveValue(new RegExp(batchId));
   await expect(audits.getByRole("link", { name: "Open Codex" })).toHaveAttribute(
