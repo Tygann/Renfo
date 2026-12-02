@@ -260,6 +260,9 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
   await expect(details.getByRole("link", { name: "Open Source" })).toBeVisible();
   await details.getByRole("button", { name: "Back to Festival Monitor" }).click();
   const historyToggle = page.getByRole("button", { name: "View Run History" });
+  await expect(historyToggle.locator(".sectionRowTrailing")).toHaveCSS("width", "20px");
+  const specificTask = page.locator("#settingsMonitorView .monitorDisclosure > summary");
+  await expect(specificTask.locator(".sectionRowTrailing")).toHaveCSS("width", "20px");
   const historicalCheck = audits.locator(`[data-run-id="${historicalCheckId}"]`);
   await expect(historicalCheck).toBeHidden();
   await historyToggle.click();
@@ -341,7 +344,11 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
   await expect(auditSummary).toBeFocused();
   await expect(audits).toContainText("Catalog audit finished");
   await expect(audits).toContainText("Catalog audit ended early");
-  await page.getByText("Run a Specific Task", { exact: true }).click();
+  await specificTask.click();
+  await expect(specificTask.locator(".sectionDisclosureIndicator")).toHaveCSS(
+    "transform",
+    "matrix(0, 1, -1, 0, 0, 0)",
+  );
   await page.getByRole("button", { name: /Resume Catalog Audit/ }).click();
   await expect(
     page.getByRole("region", { name: "Festival Monitor" }).getByRole("textbox"),

@@ -2877,11 +2877,36 @@ body.list-collapsed #detailPanel {
 #reviewMonitorHistoryToggle {
   margin-block-start: 4px;
 }
-#reviewMonitorRunList > :not([hidden]) ~ :not([hidden]) {
-  border-top: 1px solid var(--row-sep);
+#reviewMonitorRunList > :not([hidden]),
+#settingsAuditDetailsBody .monitorDisclosure {
+  position: relative;
 }
 #reviewMonitorRunList > .panelRow::before {
   content: none;
+}
+#reviewMonitorRunList
+  > :not([hidden]):not([data-older-run])
+  ~ :not([hidden]):not([data-older-run])::after,
+#reviewMonitorRunList[data-show-history]
+  > :not([hidden])
+  ~ [data-older-run]:not([hidden])::after,
+#settingsAuditDetailsBody .monitorDisclosure + .monitorDisclosure::before,
+.monitorDisclosure[open] > summary + .sectionList > .panelRow:first-child::before,
+#settingsAuditDetailsBody .monitorDisclosure[open] > summary + .panelRow::before {
+  content: "";
+  position: absolute;
+  inset: 0 16px auto;
+  border-top: 1px solid var(--row-sep);
+  pointer-events: none;
+}
+#settingsMonitorView .monitorDisclosure > .sectionList > .panelRow::before {
+  inset-inline-start: 52px;
+}
+#settingsMonitorView .monitorDisclosure > .sectionList > .panelRow:first-child::before {
+  inset-inline-start: 16px;
+}
+#settingsAuditDetailsBody .monitorDisclosure > .panelRow::before {
+  inset-inline-start: 16px;
 }
 #reviewMonitorRunList > details > summary {
   list-style: none;
