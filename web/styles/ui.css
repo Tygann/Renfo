@@ -2774,7 +2774,7 @@ body.list-collapsed #detailPanel {
   --panel-nav-row-separator-inset-start: var(--panel-nav-row-padding-x);
   text-align: start;
 }
-#reviewMonitorAuditRows > button {
+#reviewMonitorRunList > button {
   text-align: start;
 }
 .reviewMonitorAuditGaps .panelRow {
@@ -2836,30 +2836,28 @@ body.list-collapsed #detailPanel {
   font: inherit;
   resize: vertical;
 }
-#reviewMonitorAuditRows:not(:empty) {
-  margin-top: 8px;
-}
 #reviewMonitorAuditPromptPanel[hidden] {
   display: none;
 }
-#reviewMonitorRecentRuns:has(#reviewMonitorPanel[hidden]):has(
-    #reviewMonitorDiscoveryHistory[hidden]
-  ):not(:has(#reviewMonitorAuditRows > *)) {
+#reviewMonitorRecentRuns:not(:has(#reviewMonitorRunList > :not([hidden]))) {
   display: none;
 }
-#reviewMonitorDiscoveryHistory:not([hidden]) {
-  margin-top: 8px;
+#reviewMonitorRunList > :not([hidden]) ~ :not([hidden]) {
+  border-top: 1px solid var(--row-sep);
 }
-#reviewMonitorDiscoveryHistory summary {
+#reviewMonitorRunList > .panelRow::before {
+  content: none;
+}
+#reviewMonitorRunList > details > summary {
   list-style: none;
 }
-#reviewMonitorDiscoveryHistory summary::-webkit-details-marker {
+#reviewMonitorRunList > details > summary::-webkit-details-marker {
   display: none;
 }
-#reviewMonitorDiscoveryHistory details[open] > summary .sectionDisclosureIndicator {
+#reviewMonitorRunList > details[open] > summary .sectionDisclosureIndicator {
   transform: rotate(90deg);
 }
-#reviewMonitorDiscoveryHistory a.panelRow {
+#reviewMonitorRunList > details a.panelRow {
   color: inherit;
   text-decoration: none;
 }

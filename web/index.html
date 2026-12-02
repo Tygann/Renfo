@@ -58,7 +58,7 @@
     <link rel="apple-touch-icon" href="/assets/images/renfo-app-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
 
-    <link rel="stylesheet" href="/styles.css?v=monitor-discovery-history" />
+    <link rel="stylesheet" href="/styles.css?v=monitor-unified-history" />
     <!-- MapKit JS -->
     <script src="/config.js"></script>
     <script>
@@ -2153,100 +2153,94 @@
               </section>
               <section id="reviewMonitorRecentRuns" class="settingsSection">
                 <p class="panelSectionTitle settingsSectionTitle">Recent Runs</p>
-                <div id="reviewMonitorPanel" hidden>
-                  <div class="panelSurface settingsGroup sectionList reviewMonitorBody">
-                    <div
-                      id="reviewMonitorRetry"
-                      class="panelRow sectionRow sectionRowMultiline"
-                      hidden
-                    >
-                      <span class="panelRowIcon sectionRowIcon" aria-hidden="true">
-                        <i data-lucide="clock-3"></i>
-                      </span>
-                      <span class="panelRowCopy sectionRowBody" aria-live="polite">
-                        <span class="sectionRowTitle">Update Check Paused</span>
-                        <span class="sectionRowMeta"></span>
-                        <span
-                          id="reviewMonitorRetryDetail"
-                          class="sectionRowMeta"
-                          hidden
-                        ></span>
-                      </span>
-                      <button
-                        id="reviewMonitorResume"
-                        type="button"
-                        class="toolbarButton toolbarButton--compact toolbarButton--primary"
+                <div
+                  id="reviewMonitorRunList"
+                  class="panelSurface settingsGroup sectionList"
+                >
+                  <div id="reviewMonitorPanel" hidden>
+                    <div class="sectionList reviewMonitorBody">
+                      <div
+                        id="reviewMonitorRetry"
+                        class="panelRow sectionRow sectionRowMultiline"
                         hidden
                       >
-                        Resume
-                      </button>
-                    </div>
-                    <div
-                      id="reviewMonitorStatusRow"
-                      class="panelRow sectionRow sectionRowMultiline"
-                    >
-                      <span
-                        id="reviewMonitorStatusIcon"
-                        class="panelRowIcon sectionRowIcon"
-                        aria-hidden="true"
-                      ></span>
-                      <span class="panelRowCopy sectionRowBody" role="status">
-                        <span id="reviewMonitorRunKind" class="sectionRowTitle"
-                          >Existing Festival Check</span
-                        >
-                        <span id="reviewMonitorResult" class="sectionRowMeta"></span>
-                        <span
-                          id="reviewMonitorProgress"
-                          class="sectionRowMeta"
-                          hidden
-                        ></span>
-                      </span>
-                    </div>
-                    <details id="reviewMonitorLeads" hidden>
-                      <summary
-                        class="panelRow panelRow--interactive sectionRow sectionRowMultiline"
-                      >
-                        <span class="panelRowIcon sectionRowIcon" aria-hidden="true"
-                          ><i data-lucide="compass"></i
-                        ></span>
-                        <span class="panelRowCopy sectionRowBody">
-                          <span class="sectionRowTitle">Festival Discovery</span>
+                        <span class="panelRowIcon sectionRowIcon" aria-hidden="true">
+                          <i data-lucide="clock-3"></i>
+                        </span>
+                        <span class="panelRowCopy sectionRowBody" aria-live="polite">
+                          <span class="sectionRowTitle">Update Check Paused</span>
+                          <span class="sectionRowMeta"></span>
                           <span
-                            id="reviewMonitorLeadLabel"
-                            class="sectionRowMeta"
-                            aria-live="polite"
-                          ></span>
-                          <span
-                            id="reviewMonitorLeadMeta"
+                            id="reviewMonitorRetryDetail"
                             class="sectionRowMeta"
                             hidden
                           ></span>
                         </span>
-                        <span
-                          class="panelRowTrailing sectionRowTrailing"
-                          aria-hidden="true"
+                        <button
+                          id="reviewMonitorResume"
+                          type="button"
+                          class="toolbarButton toolbarButton--compact toolbarButton--primary"
+                          hidden
                         >
-                          <span class="sectionDisclosureIndicator"
-                            ><i data-lucide="chevron-right"></i
+                          Resume
+                        </button>
+                      </div>
+                      <div
+                        id="reviewMonitorStatusRow"
+                        class="panelRow sectionRow sectionRowMultiline"
+                      >
+                        <span
+                          id="reviewMonitorStatusIcon"
+                          class="panelRowIcon sectionRowIcon"
+                          aria-hidden="true"
+                        ></span>
+                        <span class="panelRowCopy sectionRowBody" role="status">
+                          <span id="reviewMonitorRunKind" class="sectionRowTitle"
+                            >Existing Festival Check</span
+                          >
+                          <span id="reviewMonitorResult" class="sectionRowMeta"></span>
+                          <span
+                            id="reviewMonitorProgress"
+                            class="sectionRowMeta"
+                            hidden
                           ></span>
                         </span>
-                      </summary>
-                      <ul id="reviewMonitorLeadList" class="sectionList"></ul>
-                    </details>
-                    <p id="reviewMonitorDiagnostics" class="sectionRowMeta" hidden></p>
-                    <div id="reviewMonitorProposal" hidden></div>
+                      </div>
+                      <details id="reviewMonitorLeads" hidden>
+                        <summary
+                          class="panelRow panelRow--interactive sectionRow sectionRowMultiline"
+                        >
+                          <span class="panelRowIcon sectionRowIcon" aria-hidden="true"
+                            ><i data-lucide="compass"></i
+                          ></span>
+                          <span class="panelRowCopy sectionRowBody">
+                            <span class="sectionRowTitle">Festival Discovery</span>
+                            <span
+                              id="reviewMonitorLeadLabel"
+                              class="sectionRowMeta"
+                              aria-live="polite"
+                            ></span>
+                            <span
+                              id="reviewMonitorLeadMeta"
+                              class="sectionRowMeta"
+                              hidden
+                            ></span>
+                          </span>
+                          <span
+                            class="panelRowTrailing sectionRowTrailing"
+                            aria-hidden="true"
+                          >
+                            <span class="sectionDisclosureIndicator"
+                              ><i data-lucide="chevron-right"></i
+                            ></span>
+                          </span>
+                        </summary>
+                        <ul id="reviewMonitorLeadList" class="sectionList"></ul>
+                      </details>
+                      <p id="reviewMonitorDiagnostics" class="sectionRowMeta" hidden></p>
+                      <div id="reviewMonitorProposal" hidden></div>
+                    </div>
                   </div>
-                </div>
-                <div
-                  id="reviewMonitorDiscoveryHistory"
-                  class="panelSurface settingsGroup sectionList"
-                  hidden
-                ></div>
-                <div id="reviewMonitorAudits" hidden>
-                  <div
-                    id="reviewMonitorAuditRows"
-                    class="panelSurface settingsGroup sectionList"
-                  ></div>
                 </div>
               </section>
               <section id="monitorScheduleSection" class="settingsSection" hidden>
@@ -2552,7 +2546,7 @@
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2"></script>
-    <script type="module" src="/src/main.js?v=monitor-discovery-history"></script>
+    <script type="module" src="/src/main.js?v=monitor-unified-history"></script>
     <script
       defer
       src="https://static.cloudflareinsights.com/beacon.min.js/vcd15cbe7772f49c399c6a5babf22c1241717689176015"
