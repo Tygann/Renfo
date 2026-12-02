@@ -26,3 +26,5 @@ The web Monitor groups existing-festival checks, discovery, and full audits unde
 ## Rollout status
 
 Discovery results now have their own saved records. Recent Runs sorts saved discoveries, catalog audits, and the latest existing-festival check together. A full history of existing checks and a common detail view remain part of the next stage. The combined action should follow durable discovery execution so a discovery failure can be retried without replaying the existing-festival check.
+
+Manual discovery now records its execution state in the existing private R2 bucket. The Worker’s existing hourly trigger only recovers previously requested discovery work, including interrupted attempts and directory fetch failures, with up to three execution attempts. Opening Festival Monitor shows any outstanding discovery job alongside saved results.

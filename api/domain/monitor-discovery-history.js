@@ -1,9 +1,9 @@
 const PREFIX = "ops/festival-monitor/discovery-runs/";
 
-export async function saveDiscoveryRun(bucket, discovery, startedAt) {
+export async function saveDiscoveryRun(bucket, discovery, startedAt, {
+  id = crypto.randomUUID(), finishedAt = new Date().toISOString(),
+} = {}) {
   if (!bucket) return null;
-  const id = crypto.randomUUID();
-  const finishedAt = new Date().toISOString();
   // R2 lists keys lexically. Invert the timestamp so the newest five come first.
   const order = String(9999999999999 - Date.parse(finishedAt)).padStart(13, "0");
   const run = { id, startedAt, finishedAt, discovery };

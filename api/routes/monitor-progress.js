@@ -1,8 +1,8 @@
 import { authService } from "../domain/auth.js";
 import { scheduleRpc } from "../domain/festival-schedules.js";
 import { startManualMonitorBatch } from "../domain/monitor-source-runner.js";
-import { runSavedDiscoveryCheck } from "../domain/monitor-discovery-runner.js";
-import { readDiscoveryRuns, saveDiscoveryRun } from "../domain/monitor-discovery-history.js";
+import { processDiscoveryJob, readDiscoveryJob } from "../domain/monitor-discovery-job.js";
+import { readDiscoveryRuns } from "../domain/monitor-discovery-history.js";
 import { jsonResponse } from "../lib/http.js";
 
 export async function handleMonitorSchedule(request, env, corsHeaders) {
@@ -54,16 +54,19 @@ export async function handleMonitorRun(request, env, corsHeaders, callRenfo, ctx
     const auth = await authService.requireReviewer(request, env, headers);
     if (auth.errorResponse) return auth.errorResponse;
     if (discoveryMode) {
-      if (request.method === "GET")
-        return jsonResponse(200, { runs: await readDiscoveryRuns(env.SUBMISSION_ASSETS_PRIVATE) }, headers);
-      const startedAt = new Date().toISOString();
-      const discovery = await runSavedDiscoveryCheck(env, callRenfo);
-      const discoveryRun = await saveDiscoveryRun(env.SUBMISSION_ASSETS_PRIVATE, discovery, startedAt)
-        .catch(error => {
-          console.warn("Could not save festival discovery result", { message: error.message });
-          return null;
-        });
-      return jsonResponse(200, { discovery, discoveryRun }, headers);
+      if (request.method === "GET") {
+        const bucket = env.SUBMISSION_ASSETS_PRIVATE;
+        const [runs, job] = await Promise.all([readDiscoveryRuns(bucket), readDiscoveryJob(bucket)]);
+        return jsonResponse(200, { runs, ...(job && { job }) }, headers);
+      }
+      if (!env.SUBMISSION_ASSETS_PRIVATE)
+        return jsonResponse(503, { error: "monitor_run_unavailable" }, headers);
+      const work = processDiscoveryJob(env, callRenfo, { start: true });
+      ctx?.waitUntil(work);
+      const discoveryRun = await work;
+      return discoveryRun
+        ? jsonResponse(200, { discovery: discoveryRun.discovery, discoveryRun }, headers)
+        : jsonResponse(202, { discovery: { outcome: "discovery_pending" } }, headers);
     }
     const runId = params.get("batch");
     if (runId !== null && !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(runId))
