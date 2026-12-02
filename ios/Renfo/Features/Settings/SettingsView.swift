@@ -7,6 +7,7 @@ import UIKit
 struct SettingsView: View {
     @EnvironmentObject var sessionStore: SessionStore
     @EnvironmentObject var appColorManager: AppColorManager
+    @EnvironmentObject private var themeManager: ThemeManager
     @ObservedObject private var pendingCount = PendingReviewCountStore.shared
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var scheme
@@ -129,9 +130,14 @@ struct SettingsView: View {
 
     // MARK: - Appearance Settings Section
     private var appearanceSection: some View {
-        Section(header: Text("Appearance")) {
+        Section(header: Text("Customize")) {
             NavigationLink(destination: ThemeChangeView()) {
-                settingsLabel("App Theme", systemImage: "circle.righthalf.filled", tint: .black)
+                HStack {
+                    settingsLabel("Appearance", systemImage: "circle.righthalf.filled", tint: .black)
+                    Spacer()
+                    Text(themeManager.appTheme.title)
+                        .foregroundStyle(.secondary)
+                }
             }
 
             NavigationLink(destination: AppColorView()) {
