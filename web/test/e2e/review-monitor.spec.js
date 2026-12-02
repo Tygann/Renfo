@@ -68,6 +68,11 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
               },
             ],
           },
+          ...Array.from({ length: 10 }, (_, index) => ({
+            festivalId: index + 2,
+            name: `Other Faire ${index + 1}`,
+            fields: [{ field: "website", status: "unverified", notes: "", sources: [] }],
+          })),
         ],
       },
     }),
@@ -204,9 +209,13 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
   await page.locator("#settingsMonitorOpenBtn").click();
   const audits = page.locator("#reviewMonitorAudits");
   await expect(audits).toContainText("Catalog audit open");
-  await expect(audits).toContainText(
-    "4 of 8 festivals checked · 2 festivals had verification gaps · 1 proposal recorded",
+  await expect(audits.locator(".reviewMonitorAuditOutcome").first()).toHaveText(
+    "4 of 8 festivals checked",
   );
+  await expect(audits).toContainText(
+    "2 festivals had verification gaps · 1 proposal recorded",
+  );
+  await expect(audits).not.toContainText("0 ready for review");
   const archivedProposal = audits.getByRole("button", {
     name: "Archived Faire Approved",
   });
@@ -221,6 +230,13 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
   await audits.getByText("Proposals (1)", { exact: true }).click();
   await expect(archivedProposal).toBeVisible();
   await audits.getByText("View verification gaps", { exact: true }).click();
+  const gapSearch = audits.getByRole("searchbox", {
+    name: "Search festivals with verification gaps",
+  });
+  await gapSearch.fill("missing festival");
+  await expect(audits.getByText("No matching festivals")).toBeVisible();
+  await gapSearch.fill("example");
+  await expect(audits.getByText("Other Faire 1", { exact: true })).toBeHidden();
   await audits.getByText("Example Gap Faire", { exact: true }).click();
   const gapSummary = audits.locator("summary").filter({ hasText: "Example Gap Faire" });
   await expect(gapSummary.locator(".sectionDisclosureIndicator")).toHaveCSS(
@@ -234,7 +250,7 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
       exact: true,
     }),
   ).toHaveCount(1);
-  await expect(audits.getByRole("link", { name: "Source 1" })).toHaveAttribute(
+  await expect(audits.getByRole("link", { name: "example.com" })).toHaveAttribute(
     "href",
     "https://example.com/faire",
   );
