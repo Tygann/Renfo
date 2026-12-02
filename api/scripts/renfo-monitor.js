@@ -203,13 +203,13 @@ async function main(directory, cloudCredential) {
   const queueFile = path.join(journal.directory, `${detailMode ? "queue-details" : "queue"}-${run}.json`);
   if (command === "queue" || detailMode) {
     const targeted = argument === undefined ? [] : argument.split(",").map(Number);
-    if (targeted.length && (detailMode || active.mode !== "due" || targeted.length > 10 ||
+    if (targeted.length && (active.mode !== "due" || targeted.length > 10 ||
         targeted.some(id => !festivalId(id)) || new Set(targeted).size !== targeted.length))
-      throw new Error("Targeted schedule review requires a due run and up to ten unique festival IDs.");
+      throw new Error("Targeted festival review requires a due run and up to ten unique festival IDs.");
     if (fs.existsSync(queueFile)) {
       const frozen = JSON.parse(fs.readFileSync(queueFile, "utf8"));
       if (targeted.length && JSON.stringify(frozen.targeted) !== JSON.stringify(targeted))
-        throw new Error("This run already has a frozen schedule queue.");
+        throw new Error("This run already has a frozen queue for this scope.");
       return frozen;
     }
     const festivals = await readEndpoint("/api/festivals");
