@@ -51,7 +51,7 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
                 field: "website",
                 status: "conflict",
                 notes: "Organizer pages disagree",
-                sources: ["https://example.com/faire"],
+                sources: ["https://example.com/faire", "https://example.com/venue"],
               },
               {
                 field: "address",
@@ -250,7 +250,7 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
       exact: true,
     }),
   ).toHaveCount(1);
-  await expect(audits.getByRole("link", { name: "example.com" })).toHaveAttribute(
+  await expect(audits.getByRole("link", { name: "example.com/faire" })).toHaveAttribute(
     "href",
     "https://example.com/faire",
   );
