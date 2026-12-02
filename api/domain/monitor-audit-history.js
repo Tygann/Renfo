@@ -15,6 +15,36 @@ function readEntry(raw) {
   catch { return null; }
 }
 
+function verificationGaps(audit) {
+  return [["schedule", audit?.schedule], ...Object.entries(audit?.fields ?? {})]
+    .filter(([, entry]) => ["unverified", "conflict"].includes(entry?.status));
+}
+
+export function readMonitorAuditGaps(files, runId) {
+  const names = new Map();
+  for (const prefix of ["queue", "queue-details"]) {
+    const queue = readEntry(files[`${prefix}-${runId}.json`]);
+    if (!queue?.fullSweep || !Array.isArray(queue.selected)) continue;
+    for (const item of queue.selected) names.set(item.id, item.name);
+  }
+  return Object.entries(files).flatMap(([name, raw]) => {
+    if (auditFile.exec(name)?.[1] !== runId) return [];
+    const audit = readEntry(raw);
+    if (!names.has(audit?.festivalId)) return [];
+    const fields = verificationGaps(audit).map(([field, entry]) => ({
+      field, status: entry.status,
+      notes: typeof entry.notes === "string" ? entry.notes : "",
+      sources: (Array.isArray(entry.sourceUrls) ? entry.sourceUrls : []).filter(value => {
+        try {
+          const url = new URL(value);
+          return ["http:", "https:"].includes(url.protocol) && !url.username && !url.password;
+        } catch { return false; }
+      }),
+    }));
+    return fields.length ? [{ festivalId: audit.festivalId, name: names.get(audit.festivalId), fields }] : [];
+  }).sort((a, b) => String(a.name ?? "").localeCompare(String(b.name ?? "")));
+}
+
 export function summarizeMonitorAudits(files) {
   const active = readEntry(files["active-run.json"]);
   const runs = new Map();
@@ -49,8 +79,7 @@ export function summarizeMonitorAudits(files) {
     if (auditRun) {
       const audit = readEntry(raw);
       noteActivity(auditRun, audit?.recordedAt);
-      if (audit?.schedule?.status !== "checked" || Object.values(audit?.fields ?? {})
-        .some(field => ["conflict", "unverified"].includes(field?.status))) {
+      if (verificationGaps(audit).length) {
         if (Number.isSafeInteger(audit?.festivalId)) auditRun.attention.add(audit.festivalId);
       }
       continue;

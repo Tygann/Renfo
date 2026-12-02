@@ -4161,7 +4161,8 @@ async function loadReviewMonitorAudits(account) {
   };
   for (const audit of audits) {
     const complete = audit.ready && audit.checked === audit.total;
-    const row = document.createElement(audit.proposalIds?.length ? "summary" : "div");
+    const expandable = audit.attention || audit.proposalIds?.length;
+    const row = document.createElement(expandable ? "summary" : "div");
     row.className = "panelRow sectionRow sectionRowMultiline";
     const icon = document.createElement("span");
     icon.className = "panelRowIcon sectionRowIcon";
@@ -4213,9 +4214,7 @@ async function loadReviewMonitorAudits(account) {
     if (meta.textContent) copy.append(meta);
     row.append(icon, copy);
     $reviewMonitorAuditRows.append(
-      audit.proposalIds?.length
-        ? createAuditProposalDisclosure(row, audit.proposalIds, getAuditProposals)
-        : row,
+      expandable ? createAuditProposalDisclosure(row, audit, getAuditProposals) : row,
     );
   }
   const openAudit = audits.find((audit) => audit.open);
@@ -4229,7 +4228,8 @@ async function loadReviewMonitorAudits(account) {
   refreshLucideIcons();
 }
 
-function createAuditProposalDisclosure(summary, ids, getProposals) {
+function createAuditProposalDisclosure(summary, audit, getProposals) {
+  const ids = audit.proposalIds ?? [];
   const details = document.createElement("details");
   details.className = "reviewMonitorAuditProposals";
   summary.classList.add("panelRow--interactive");
@@ -4243,7 +4243,10 @@ function createAuditProposalDisclosure(summary, ids, getProposals) {
   summary.append(trailing);
   const list = document.createElement("div");
   list.className = "sectionList";
-  details.append(summary, list);
+  details.append(summary);
+  if (audit.attention) details.append(createAuditGapDisclosure(audit.id));
+  if (!ids.length) return details;
+  details.append(list);
   let loaded = false;
   details.addEventListener("toggle", async () => {
     if (!details.open || loaded) return;
@@ -4292,6 +4295,63 @@ function createAuditProposalDisclosure(summary, ids, getProposals) {
       button.append(copy);
       button.addEventListener("click", () => openMonitorProposal(id));
       list.append(button);
+    }
+  });
+  return details;
+}
+
+function createAuditGapDisclosure(runId) {
+  const details = document.createElement("details");
+  details.className = "reviewMonitorAuditGaps";
+  const summary = document.createElement("summary");
+  summary.textContent = "View verification gaps";
+  const list = document.createElement("div");
+  details.append(summary, list);
+  let loading = false;
+  let loaded = false;
+  details.addEventListener("toggle", async () => {
+    if (!details.open || loading || loaded) return;
+    loading = true;
+    list.textContent = "Loading verification gaps…";
+    try {
+      const { gaps } = await fetchFestivalMonitorAudits(getCurrentAccessToken, runId);
+      list.replaceChildren();
+      for (const festival of gaps) {
+        const entry = document.createElement("details");
+        const title = document.createElement("summary");
+        title.textContent = festival.name || `Festival ${festival.festivalId}`;
+        const fields = document.createElement("ul");
+        for (const gap of festival.fields) {
+          const field = document.createElement("li");
+          const label = gap.field
+            .replace(/([a-z])([A-Z])/g, "$1 $2")
+            .replaceAll("_", " ");
+          field.textContent = `${label[0].toUpperCase()}${label.slice(1)} · ${gap.status === "conflict" ? "Conflicting evidence" : "Unverified"}`;
+          if (gap.notes) {
+            const notes = document.createElement("p");
+            notes.textContent = gap.notes;
+            field.append(notes);
+          }
+          for (const [index, source] of gap.sources.entries()) {
+            const link = document.createElement("a");
+            link.href = source;
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+            link.textContent = `Source ${index + 1}`;
+            field.append(link);
+          }
+          fields.append(field);
+        }
+        entry.append(title, fields);
+        list.append(entry);
+      }
+      if (!gaps.length) list.textContent = "No saved gap details for this audit.";
+      loaded = true;
+    } catch {
+      list.textContent =
+        "Couldn’t load verification gaps. Collapse and reopen to try again.";
+    } finally {
+      loading = false;
     }
   });
   return details;

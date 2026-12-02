@@ -39,6 +39,26 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
   const nextReadyAt = new Date(now + 60000).toISOString();
   const batchId = "784773be-829e-4d38-a30d-a75317d890c4";
   let scheduled = false;
+  await page.route(`**/api/admin/monitoring/audits?run=${batchId}`, (route) =>
+    route.fulfill({
+      json: {
+        gaps: [
+          {
+            festivalId: 1,
+            name: "Example Gap Faire",
+            fields: [
+              {
+                field: "website",
+                status: "conflict",
+                notes: "Organizer pages disagree",
+                sources: ["https://example.com/faire"],
+              },
+            ],
+          },
+        ],
+      },
+    }),
+  );
   await page.route("**/api/admin/monitoring/audits", (route) =>
     route.fulfill({
       json: {
@@ -185,6 +205,13 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
   await expect(auditChevron).toHaveCSS("width", "20px");
   await auditSummary.click();
   await expect(archivedProposal).toBeVisible();
+  await audits.getByText("View verification gaps", { exact: true }).click();
+  await audits.getByText("Example Gap Faire", { exact: true }).click();
+  await expect(audits.getByText("Website · Conflicting evidence")).toBeVisible();
+  await expect(audits.getByRole("link", { name: "Source 1" })).toHaveAttribute(
+    "href",
+    "https://example.com/faire",
+  );
   expect(
     await archivedProposal.evaluate((row) => {
       const view = row.ownerDocument.defaultView;

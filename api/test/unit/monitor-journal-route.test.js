@@ -5,6 +5,30 @@ import { handleMonitorAuditHistory, handleMonitorJournal } from "../../routes/mo
 const secret = "a".repeat(43);
 const etag = `"${"b".repeat(32)}"`;
 
+test("audit gap detail exposes only unresolved fields and safe evidence links", async () => {
+  const id = "784773be-829e-4d38-a30d-a75317d890c4";
+  const files = {
+    [`queue-${id}.json`]: JSON.stringify({ fullSweep: true, selected: [{ id: 1, name: "Example Faire" }] }),
+    [`audit-${id}-1.json`]: JSON.stringify({
+      festivalId: 1, schedule: { status: "checked" },
+      fields: { name: { status: "confirmed" }, website: {
+        status: "conflict", notes: "Two organizer pages disagree", currentValue: "private",
+        sourceUrls: ["https://example.com/faire", "javascript:alert(1)"],
+      } },
+    }),
+  };
+  const auth = vi.spyOn(authService, "requireReviewer").mockResolvedValue({});
+  try {
+    const result = await handleMonitorAuditHistory(new Request(`https://renfo.app/api/admin/monitoring/audits?run=${id}`),
+      { SUBMISSION_ASSETS_PRIVATE: { get: async () => ({ json: async () => files }) } });
+    expect(await result.json()).toEqual({ gaps: [{ festivalId: 1, name: "Example Faire", fields: [
+      { field: "website", status: "conflict", notes: "Two organizer pages disagree", sources: ["https://example.com/faire"] },
+    ] }] });
+  } finally {
+    auth.mockRestore();
+  }
+});
+
 test("reviewers can see audit summaries without reading private evidence", async () => {
   const id = "784773be-829e-4d38-a30d-a75317d890c4";
   const older = "784773be-829e-4d38-a30d-a75317d890c5";
