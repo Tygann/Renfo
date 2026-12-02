@@ -4236,14 +4236,21 @@ async function loadMonitorCheckHistory(account, offset = 0) {
                   .join(" · "),
               );
             }
-            renderMonitorProposalLinks(
-              item.querySelector(".sectionRowBody"),
-              findings.map(({ proposal }) => proposal?.proposalId).filter(Boolean),
-            );
+            const ids = [
+              ...new Set(
+                findings.map(({ proposal }) => proposal?.proposalId).filter(Boolean),
+              ),
+            ];
+            if (ids.length) {
+              const proposals = document.createElement("span");
+              renderMonitorProposalLinks(proposals, ids);
+              item.querySelector(".sectionRowBody").append(proposals);
+            }
             results.insertBefore(item, more);
           }
           page += jobs.length;
           more.hidden = jobs.length < 25 && page > 0;
+          more.style.display = more.hidden ? "none" : "";
           more.querySelector(".sectionRowTitle").textContent = page
             ? "Load more checks"
             : "No checks recorded";
@@ -5290,6 +5297,12 @@ $reviewRunRoutine.addEventListener("click", async () => {
     renderRoutineMonitor(account, routine);
     status.textContent = "See Recent Runs for the status of each task.";
     void loadReviewQueue();
+    if (routine?.checks?.batchId) {
+      reviewMonitorShowingDiscovery = false;
+      $reviewMonitorStatusRow.hidden = false;
+      $reviewMonitorPanel.hidden = false;
+      await followReviewMonitorBatch(routine.checks.batchId);
+    }
   } catch {
     status.textContent =
       "Couldn’t confirm the routine run. Check Recent Runs before trying again.";
