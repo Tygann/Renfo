@@ -4377,19 +4377,18 @@ function createAuditGapDisclosure(runId) {
           }
           const sources = document.createElement("span");
           sources.className = "reviewMonitorGapSources";
-          const domains = gap.sources.map((source) =>
-            new URL(source).hostname.replace(/^www\./i, ""),
-          );
+          const urls = gap.sources.map((source) => new URL(source));
+          const domains = urls.map((url) => url.hostname.replace(/^www\./i, ""));
           for (const [index, source] of gap.sources.entries()) {
             const link = document.createElement("a");
             link.href = source;
             link.target = "_blank";
             link.rel = "noopener noreferrer";
             const domain = domains[index];
-            const matches = domains.filter((name) => name === domain);
+            const { pathname, search, hash } = urls[index];
             link.textContent =
-              matches.length > 1
-                ? `${domain} (${domains.slice(0, index + 1).filter((name) => name === domain).length})`
+              domains.filter((name) => name === domain).length > 1
+                ? `${domain}${pathname}${search}${hash}`
                 : domain;
             link.title = source;
             sources.append(link);
