@@ -4129,6 +4129,10 @@ $settingsMonitorOpenBtn?.addEventListener("click", async () => {
   loadExistingMonitorRun(account);
 });
 
+function isMonitorRoute() {
+  return ["monitor", "audit-details"].includes(settingsNavigation.route);
+}
+
 function loadExistingMonitorRun(account) {
   fetchFestivalMonitorProgress(getCurrentAccessToken)
     .then(async ({ run }) => {
@@ -4136,17 +4140,19 @@ function loadExistingMonitorRun(account) {
       if (
         !run ||
         account !== authSession?.user?.id ||
-        settingsNavigation.route !== "monitor" ||
+        !isMonitorRoute() ||
         $reviewRunMonitor.disabled
       )
         return;
       $reviewMonitorPanel.dataset.runTime = run.finishedAt || run.startedAt || "";
+      $reviewMonitorPanel.dataset.completedRunId = run.finishedAt ? (run.id ?? "") : "";
       sortMonitorRunRows();
       if (!run.finishedAt && !run.running && run.queued && run.id) {
         setReviewMonitorRetry(run);
         if ($reviewMonitorPanel.hidden || !reviewMonitorShowingDiscovery)
           $reviewMonitorStatusRow.hidden = true;
         $reviewMonitorPanel.hidden = false;
+        updateCompletedCheckSummary();
         return;
       }
       if (reviewMonitorRetryRun) {
@@ -4220,7 +4226,7 @@ async function loadMonitorCheckHistory(account, offset = 0) {
     getCurrentAccessToken,
     offset,
   );
-  if (account !== authSession?.user?.id || settingsNavigation.route !== "monitor") return;
+  if (account !== authSession?.user?.id || !isMonitorRoute()) return;
   for (const run of runs) {
     const title =
       run.mode === "scheduled" ? "Scheduled Festival Check" : "Existing Festival Check";
@@ -4333,7 +4339,23 @@ async function loadMonitorCheckHistory(account, offset = 0) {
     $reviewMonitorRunList.append(more);
   }
   sortMonitorRunRows();
+  updateCompletedCheckSummary();
   refreshLucideIcons();
+}
+
+function updateCompletedCheckSummary() {
+  const id = $reviewMonitorPanel.dataset.completedRunId;
+  if (!id || reviewMonitorShowingDiscovery || reviewMonitorRetryRun) return;
+  const saved = [...$reviewMonitorRunList.children].find(
+    (row) => row.dataset.runKind === "check-history" && row.dataset.runId === id,
+  );
+  if (!saved) return;
+  const progress = $reviewMonitorProgress.textContent.trim();
+  if (progress && saved.dataset.hasSummary !== "true") {
+    appendMonitorMeta(saved, progress);
+    saved.dataset.hasSummary = "true";
+  }
+  $reviewMonitorPanel.hidden = true;
 }
 
 function sortMonitorRunRows() {
@@ -4357,8 +4379,7 @@ async function loadMonitorDiscoveryRuns(account) {
   renderMonitorDiscoveryRuns();
   try {
     const { runs, job } = await fetchFestivalDiscoveryRuns(getCurrentAccessToken);
-    if (account !== authSession?.user?.id || settingsNavigation.route !== "monitor")
-      return;
+    if (account !== authSession?.user?.id || !isMonitorRoute()) return;
     monitorDiscoveryRuns = [
       ...new Map([...monitorDiscoveryRuns, ...runs].map((run) => [run.id, run])).values(),
     ]
@@ -4482,7 +4503,7 @@ async function loadReviewMonitorAudits(account) {
   const pending = await fetchMonitorPendingProposals(
     audits.flatMap((audit) => audit.proposalIds ?? []),
   );
-  if (account !== authSession?.user?.id || settingsNavigation.route !== "monitor") return;
+  if (account !== authSession?.user?.id || !isMonitorRoute()) return;
   let proposalLookup;
   const getAuditProposals = () => {
     proposalLookup ??= fetchAdminFestivalEdits("all")
@@ -5030,6 +5051,7 @@ async function followReviewMonitorBatch(id) {
     }
     $reviewMonitorPanel.dataset.runTime =
       run.finishedAt || run.startedAt || $reviewMonitorPanel.dataset.runTime;
+    $reviewMonitorPanel.dataset.completedRunId = run.finishedAt ? (run.id ?? "") : "";
     sortMonitorRunRows();
     renderReviewMonitorProgress(run);
     const totals = `${run.festivalSettled} of ${run.festivalTotal} festivals checked`;
@@ -5100,6 +5122,7 @@ async function runReviewMonitor(discoveryMode = false, batchId = "") {
   renderReviewMonitorRetry();
   $reviewMonitorPanel.hidden = false;
   $reviewMonitorPanel.dataset.runTime = new Date().toISOString();
+  $reviewMonitorPanel.dataset.completedRunId = "";
   sortMonitorRunRows();
   $reviewMonitorProposal.hidden = true;
   $reviewMonitorLeads.hidden = true;
@@ -5288,12 +5311,7 @@ $reviewRunMonitor?.addEventListener("click", () => runReviewMonitor());
 const $reviewRunRoutine = document.getElementById("reviewRunRoutine");
 let routineRequestId;
 function renderRoutineMonitor(account, routine) {
-  if (
-    !routine ||
-    account !== authSession?.user?.id ||
-    settingsNavigation.route !== "monitor"
-  )
-    return;
+  if (!routine || account !== authSession?.user?.id || !isMonitorRoute()) return;
   clearMonitorRunRows("routine");
   const checks = routine.checks?.batchId
     ? "Existing festival checks started"
