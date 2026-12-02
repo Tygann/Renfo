@@ -223,9 +223,18 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
     name: "Archived Faire Approved",
   });
   await expect(archivedProposal).toBeHidden();
-  await details.getByText("1 recorded", { exact: true }).click();
+  const proposalRow = details
+    .locator("summary")
+    .filter({ hasText: "Recorded proposals" });
+  await expect(
+    proposalRow.locator(".settingsRowCount + .sectionRowTrailing"),
+  ).toBeVisible();
+  await expect(proposalRow.locator(".settingsRowCount")).toHaveText("1");
+  await proposalRow.click();
   await expect(archivedProposal).toBeVisible();
-  await details.getByText("2 festivals with gaps", { exact: true }).click();
+  const gapRow = details.locator("summary").filter({ hasText: "Festivals with gaps" });
+  await expect(gapRow.locator(".settingsRowCount")).toHaveText("2");
+  await gapRow.click();
   const gapSearch = details.getByRole("searchbox", {
     name: "Search festivals with verification gaps",
   });

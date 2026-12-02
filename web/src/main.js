@@ -4321,11 +4321,11 @@ function createAuditDetailSections(audit, readyCount, getProposals) {
   list.className = "sectionList";
   const proposalsDisclosure = document.createElement("details");
   proposalsDisclosure.className = "reviewMonitorAuditProposalList";
+  const showReadyCount = audit.open && readyCount > 0;
   proposalsDisclosure.append(
     createAuditGapSummary(
-      audit.open && readyCount
-        ? `${readyCount} ready for review`
-        : `${ids.length} recorded`,
+      showReadyCount ? "Ready for review" : "Recorded proposals",
+      showReadyCount ? readyCount : ids.length,
     ),
     list,
   );
@@ -4401,9 +4401,7 @@ function appendAuditDisclosureChevron(summary) {
 function createAuditGapDisclosure(runId, count) {
   const details = document.createElement("details");
   details.className = "reviewMonitorAuditGaps";
-  const summary = createAuditGapSummary(
-    `${count} ${count === 1 ? "festival" : "festivals"} with gaps`,
-  );
+  const summary = createAuditGapSummary("Festivals with gaps", count);
   const list = document.createElement("div");
   details.append(summary, list);
   let loading = false;
@@ -4537,9 +4535,15 @@ function createAuditGapRow(text, tag = "div") {
   return row;
 }
 
-function createAuditGapSummary(text) {
+function createAuditGapSummary(text, count) {
   const row = createAuditGapRow(text, "summary");
   row.classList.add("panelRow--interactive");
+  if (count !== undefined) {
+    const value = document.createElement("span");
+    value.className = "settingsRowCount";
+    value.textContent = String(count);
+    row.append(value);
+  }
   appendAuditDisclosureChevron(row);
   return row;
 }
