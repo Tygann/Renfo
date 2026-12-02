@@ -58,7 +58,7 @@
     <link rel="apple-touch-icon" href="/assets/images/renfo-app-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
 
-    <link rel="stylesheet" href="/styles.css?v=audit-sections" />
+    <link rel="stylesheet" href="/styles.css?v=monitor-tasks" />
     <!-- MapKit JS -->
     <script src="/config.js"></script>
     <script>
@@ -2067,12 +2067,12 @@
             </header>
             <div class="settingsPageBody">
               <section class="settingsSection">
-                <p class="panelSectionTitle settingsSectionTitle">Manual Checks</p>
+                <p class="panelSectionTitle settingsSectionTitle">Tasks</p>
                 <div class="panelSurface settingsGroup sectionList">
                   <button
                     id="reviewRunMonitor"
                     type="button"
-                    class="settingsRow panelRow panelRow--interactive sectionRow"
+                    class="settingsRow panelRow panelRow--interactive sectionRow sectionRowMultiline"
                   >
                     <span
                       class="settingsRowIcon panelRowIcon sectionRowIcon"
@@ -2080,14 +2080,16 @@
                       ><i data-lucide="calendar-search"></i></span
                     ><span class="settingsRowCopy panelRowCopy sectionRowBody"
                       ><span class="settingsRowLabel panelRowLabel sectionRowTitle"
-                        >Check for Festival Updates</span
+                        >Check Existing Festivals</span
+                      ><span class="sectionRowMeta"
+                        >Check due sources for festivals in Renfo</span
                       ></span
                     >
                   </button>
                   <button
                     id="reviewRunDiscovery"
                     type="button"
-                    class="settingsRow panelRow panelRow--interactive sectionRow"
+                    class="settingsRow panelRow panelRow--interactive sectionRow sectionRowMultiline"
                   >
                     <span
                       class="settingsRowIcon panelRowIcon sectionRowIcon"
@@ -2096,134 +2098,33 @@
                     ><span class="settingsRowCopy panelRowCopy sectionRowBody"
                       ><span class="settingsRowLabel panelRowLabel sectionRowTitle"
                         >Find New Festivals</span
+                      ><span class="sectionRowMeta"
+                        >Look for festivals missing from Renfo</span
                       ></span
                     >
                   </button>
-                </div>
-              </section>
-              <section id="monitorScheduleSection" class="settingsSection" hidden>
-                <p class="panelSectionTitle settingsSectionTitle">Scheduling</p>
-                <div class="panelSurface settingsGroup sectionList">
-                  <label
-                    class="settingsRow panelRow sectionRow fieldRow--toggle"
-                    for="monitorScheduleToggle"
+                  <button
+                    id="reviewMonitorAuditHandoff"
+                    type="button"
+                    class="settingsRow panelRow panelRow--interactive sectionRow sectionRowMultiline"
+                    disabled
                   >
-                    <span
-                      class="settingsRowIcon panelRowIcon sectionRowIcon"
-                      aria-hidden="true"
-                    >
-                      <i data-lucide="calendar-clock"></i>
-                    </span>
-                    <span class="settingsRowCopy panelRowCopy sectionRowBody">
-                      <span class="settingsRowLabel panelRowLabel sectionRowTitle"
-                        >Scheduled Festival Updates</span
-                      >
-                    </span>
-                    <input
-                      id="monitorScheduleToggle"
-                      class="fieldRowToggleInput"
-                      type="checkbox"
-                      role="switch"
-                      disabled
-                    />
-                  </label>
-                </div>
-                <p
-                  id="monitorScheduleStatus"
-                  class="monitorScheduleStatus"
-                  role="status"
-                ></p>
-              </section>
-              <section id="reviewMonitorPanel" class="settingsSection" hidden>
-                <p class="panelSectionTitle settingsSectionTitle">Status</p>
-                <div class="panelSurface settingsGroup sectionList reviewMonitorBody">
-                  <div
-                    id="reviewMonitorRetry"
-                    class="panelRow sectionRow sectionRowMultiline"
-                    hidden
-                  >
-                    <span class="panelRowIcon sectionRowIcon" aria-hidden="true">
-                      <i data-lucide="clock-3"></i>
-                    </span>
-                    <span class="panelRowCopy sectionRowBody" aria-live="polite">
-                      <span class="sectionRowTitle">Update Check Paused</span>
-                      <span class="sectionRowMeta"></span>
-                      <span
-                        id="reviewMonitorRetryDetail"
-                        class="sectionRowMeta"
-                        hidden
-                      ></span>
-                    </span>
-                    <button
-                      id="reviewMonitorResume"
-                      type="button"
-                      class="toolbarButton toolbarButton--compact toolbarButton--primary"
-                      hidden
-                    >
-                      Resume
-                    </button>
-                  </div>
-                  <div
-                    id="reviewMonitorStatusRow"
-                    class="panelRow sectionRow sectionRowMultiline"
-                  >
-                    <span
-                      id="reviewMonitorStatusIcon"
-                      class="panelRowIcon sectionRowIcon"
-                      aria-hidden="true"
+                    <span class="panelRowIcon sectionRowIcon" aria-hidden="true"
+                      ><i data-lucide="clipboard-list"></i
                     ></span>
-                    <span class="panelRowCopy sectionRowBody" role="status">
-                      <span id="reviewMonitorResult" class="sectionRowTitle"></span>
-                      <span
-                        id="reviewMonitorProgress"
-                        class="sectionRowMeta"
-                        hidden
-                      ></span>
-                    </span>
-                  </div>
-                  <details id="reviewMonitorLeads" hidden>
-                    <summary
-                      class="panelRow panelRow--interactive sectionRow sectionRowMultiline"
-                    >
-                      <span class="panelRowIcon sectionRowIcon" aria-hidden="true"
-                        ><i data-lucide="compass"></i
-                      ></span>
-                      <span class="panelRowCopy sectionRowBody">
-                        <span
-                          id="reviewMonitorLeadLabel"
-                          class="sectionRowTitle"
-                          aria-live="polite"
-                        ></span>
-                        <span
-                          id="reviewMonitorLeadMeta"
-                          class="sectionRowMeta"
-                          hidden
-                        ></span>
-                      </span>
-                      <span
-                        class="panelRowTrailing sectionRowTrailing"
-                        aria-hidden="true"
+                    <span class="panelRowCopy sectionRowBody">
+                      <span id="reviewMonitorAuditTaskTitle" class="sectionRowTitle"
+                        >Audit Full Catalog</span
                       >
-                        <span class="sectionDisclosureIndicator"
-                          ><i data-lucide="chevron-right"></i
-                        ></span>
-                      </span>
-                    </summary>
-                    <ul id="reviewMonitorLeadList" class="sectionList"></ul>
-                  </details>
-                  <p id="reviewMonitorDiagnostics" class="sectionRowMeta" hidden></p>
-                  <div id="reviewMonitorProposal" hidden></div>
+                      <span id="reviewMonitorAuditTaskMeta" class="sectionRowMeta"
+                        >Review schedules and listing details in Codex Cloud</span
+                      >
+                    </span>
+                    <span class="panelRowTrailing sectionRowTrailing" aria-hidden="true"
+                      ><i data-lucide="chevron-right"></i
+                    ></span>
+                  </button>
                 </div>
-              </section>
-              <section id="reviewMonitorAudits" class="settingsSection" hidden>
-                <p class="panelSectionTitle settingsSectionTitle">Catalog Audits</p>
-                <button
-                  id="reviewMonitorAuditHandoff"
-                  type="button"
-                  class="toolbarButton toolbarButton--compact toolbarButton--primary"
-                >
-                  Start in Codex
-                </button>
                 <div
                   id="reviewMonitorAuditPromptPanel"
                   class="panelSurface sectionContent"
@@ -2249,10 +2150,132 @@
                   >
                   <span id="reviewMonitorAuditCopyStatus" role="status"></span>
                 </div>
-                <div
-                  id="reviewMonitorAuditRows"
-                  class="panelSurface settingsGroup sectionList"
-                ></div>
+              </section>
+              <section id="reviewMonitorRecentRuns" class="settingsSection">
+                <p class="panelSectionTitle settingsSectionTitle">Recent Runs</p>
+                <div id="reviewMonitorPanel" hidden>
+                  <div class="panelSurface settingsGroup sectionList reviewMonitorBody">
+                    <div
+                      id="reviewMonitorRetry"
+                      class="panelRow sectionRow sectionRowMultiline"
+                      hidden
+                    >
+                      <span class="panelRowIcon sectionRowIcon" aria-hidden="true">
+                        <i data-lucide="clock-3"></i>
+                      </span>
+                      <span class="panelRowCopy sectionRowBody" aria-live="polite">
+                        <span class="sectionRowTitle">Update Check Paused</span>
+                        <span class="sectionRowMeta"></span>
+                        <span
+                          id="reviewMonitorRetryDetail"
+                          class="sectionRowMeta"
+                          hidden
+                        ></span>
+                      </span>
+                      <button
+                        id="reviewMonitorResume"
+                        type="button"
+                        class="toolbarButton toolbarButton--compact toolbarButton--primary"
+                        hidden
+                      >
+                        Resume
+                      </button>
+                    </div>
+                    <div
+                      id="reviewMonitorStatusRow"
+                      class="panelRow sectionRow sectionRowMultiline"
+                    >
+                      <span
+                        id="reviewMonitorStatusIcon"
+                        class="panelRowIcon sectionRowIcon"
+                        aria-hidden="true"
+                      ></span>
+                      <span class="panelRowCopy sectionRowBody" role="status">
+                        <span id="reviewMonitorRunKind" class="sectionRowTitle"
+                          >Existing Festival Check</span
+                        >
+                        <span id="reviewMonitorResult" class="sectionRowMeta"></span>
+                        <span
+                          id="reviewMonitorProgress"
+                          class="sectionRowMeta"
+                          hidden
+                        ></span>
+                      </span>
+                    </div>
+                    <details id="reviewMonitorLeads" hidden>
+                      <summary
+                        class="panelRow panelRow--interactive sectionRow sectionRowMultiline"
+                      >
+                        <span class="panelRowIcon sectionRowIcon" aria-hidden="true"
+                          ><i data-lucide="compass"></i
+                        ></span>
+                        <span class="panelRowCopy sectionRowBody">
+                          <span class="sectionRowTitle">Festival Discovery</span>
+                          <span
+                            id="reviewMonitorLeadLabel"
+                            class="sectionRowMeta"
+                            aria-live="polite"
+                          ></span>
+                          <span
+                            id="reviewMonitorLeadMeta"
+                            class="sectionRowMeta"
+                            hidden
+                          ></span>
+                        </span>
+                        <span
+                          class="panelRowTrailing sectionRowTrailing"
+                          aria-hidden="true"
+                        >
+                          <span class="sectionDisclosureIndicator"
+                            ><i data-lucide="chevron-right"></i
+                          ></span>
+                        </span>
+                      </summary>
+                      <ul id="reviewMonitorLeadList" class="sectionList"></ul>
+                    </details>
+                    <p id="reviewMonitorDiagnostics" class="sectionRowMeta" hidden></p>
+                    <div id="reviewMonitorProposal" hidden></div>
+                  </div>
+                </div>
+                <div id="reviewMonitorAudits" hidden>
+                  <div
+                    id="reviewMonitorAuditRows"
+                    class="panelSurface settingsGroup sectionList"
+                  ></div>
+                </div>
+              </section>
+              <section id="monitorScheduleSection" class="settingsSection" hidden>
+                <p class="panelSectionTitle settingsSectionTitle">Scheduling</p>
+                <div class="panelSurface settingsGroup sectionList">
+                  <label
+                    class="settingsRow panelRow sectionRow fieldRow--toggle"
+                    for="monitorScheduleToggle"
+                  >
+                    <span
+                      class="settingsRowIcon panelRowIcon sectionRowIcon"
+                      aria-hidden="true"
+                    >
+                      <i data-lucide="calendar-clock"></i>
+                    </span>
+                    <span class="settingsRowCopy panelRowCopy sectionRowBody">
+                      <span class="settingsRowLabel panelRowLabel sectionRowTitle"
+                        >Schedule Existing Festival Checks</span
+                      >
+                    </span>
+                    <input
+                      id="monitorScheduleToggle"
+                      class="fieldRowToggleInput"
+                      type="checkbox"
+                      role="switch"
+                      disabled
+                    />
+                  </label>
+                </div>
+                <p
+                  id="monitorScheduleStatus"
+                  class="monitorScheduleStatus"
+                  role="status"
+                ></p>
               </section>
             </div>
           </section>
@@ -2524,7 +2547,7 @@
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2"></script>
-    <script type="module" src="/src/main.js?v=audit-trailing-counts"></script>
+    <script type="module" src="/src/main.js?v=monitor-tasks"></script>
     <script
       defer
       src="https://static.cloudflareinsights.com/beacon.min.js/vcd15cbe7772f49c399c6a5babf22c1241717689176015"

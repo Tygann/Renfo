@@ -276,14 +276,16 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
   await expect(auditSummary).toBeFocused();
   await expect(audits).toContainText("Catalog audit finished");
   await expect(audits).toContainText("Catalog audit ended early");
-  await audits.getByRole("button", { name: "Resume in Codex" }).click();
-  await expect(audits.getByRole("textbox")).toHaveValue(new RegExp(batchId));
-  await expect(audits.getByRole("link", { name: "Open Codex" })).toHaveAttribute(
+  await page.getByRole("button", { name: /Resume Catalog Audit/ }).click();
+  await expect(
+    page.getByRole("region", { name: "Festival Monitor" }).getByRole("textbox"),
+  ).toHaveValue(new RegExp(batchId));
+  await expect(page.getByRole("link", { name: "Open Codex" })).toHaveAttribute(
     "href",
     "https://chatgpt.com/codex/cloud",
   );
-  const find = page.getByRole("button", { name: "Find New Festivals" });
-  const toggle = page.getByRole("switch", { name: "Scheduled Festival Updates" });
+  const find = page.getByRole("button", { name: /Find New Festivals/ });
+  const toggle = page.getByRole("switch", { name: "Schedule Existing Festival Checks" });
   await expect(find).toHaveClass(/\bsectionRow\b/);
   await expect(toggle).toHaveClass(/\bfieldRowToggleInput\b/);
   await expect(page.locator("#settingsMonitorBackBtn")).toHaveClass(
@@ -303,9 +305,9 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
     "No scheduled runs yet",
   );
   await expect(
-    page.getByRole("button", { name: "Check for Festival Updates" }),
+    page.getByRole("button", { name: /Check Existing Festivals/ }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Check for Festival Updates" }).click();
+  await page.getByRole("button", { name: /Check Existing Festivals/ }).click();
   const retry = page.locator("#reviewMonitorRetry");
   const resume = retry.getByRole("button", { name: "Resume", exact: true });
   await expect(retry).toContainText("Update Check Paused");
@@ -315,10 +317,13 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
   await find.click();
   await expect(find).toBeEnabled();
   const disclosure = page.locator("#reviewMonitorLeads > summary");
-  await expect(disclosure.locator(".sectionRowTitle")).toHaveText(
+  await expect(disclosure.locator(".sectionRowTitle")).toHaveText("Festival Discovery");
+  await expect(disclosure.locator("#reviewMonitorLeadLabel")).toHaveText(
     "2 leads need verification",
   );
-  await expect(disclosure.locator(".sectionRowMeta")).toHaveText("1 directory checked");
+  await expect(disclosure.locator("#reviewMonitorLeadMeta")).toHaveText(
+    "1 directory checked",
+  );
   await expect(retry).toBeVisible();
   await expect(disclosure.locator(".sectionRowIcon [data-lucide]")).toHaveAttribute(
     "data-lucide",
