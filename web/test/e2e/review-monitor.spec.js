@@ -91,6 +91,7 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
             proposalIds: ["past-proposal"],
             attention: 2,
             lastActivityAt: "2026-12-01T12:00:00Z",
+            startedAt: "2026-12-01T11:00:00Z",
           },
           { outcome: "finished", ready: true, checked: 8, total: 8 },
           { outcome: "ended_early", ready: true, checked: 2, total: 8 },
@@ -223,8 +224,8 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
   await page.goto("/");
   await page.getByRole("button", { name: "Open settings", exact: true }).click();
   await page.locator("#settingsMonitorOpenBtn").click();
-  const audits = page.locator("#reviewMonitorAudits");
-  const savedDiscovery = page.locator("#reviewMonitorDiscoveryHistory");
+  const audits = page.locator("#reviewMonitorRunList");
+  const savedDiscovery = audits.locator('[data-run-kind="discovery"]');
   await savedDiscovery.getByText("Festival Discovery", { exact: true }).click();
   await expect(
     savedDiscovery.getByRole("link", { name: "Saved Discovery Faire" }),
@@ -235,6 +236,10 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
   await savedDiscovery.getByText("Festival Discovery", { exact: true }).click();
   await expect(audits).not.toContainText("Last activity");
   const auditSummary = audits.getByRole("button", { name: /Catalog audit open/ });
+  await expect(audits.locator(":scope > :not([hidden])").first()).toHaveAttribute(
+    "data-run-kind",
+    "discovery",
+  );
   const auditChevron = auditSummary.locator(".sectionDisclosureIndicator");
   await expect(auditChevron).toHaveCSS("width", "20px");
   await auditSummary.click();

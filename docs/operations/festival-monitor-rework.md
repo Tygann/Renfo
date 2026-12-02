@@ -22,3 +22,7 @@ The web Monitor groups existing-festival checks, discovery, and full audits unde
 2. Normalize check, discovery, and audit summaries into a chronological history with shared Run Details. Preserve the existing Codex journal and proposal IDs when adapting historical data.
 3. Add the routine parent run and independently retryable child jobs. Make repeated starts idempotent and verify browser-close continuation, partial failure, retry, and proposal deduplication in production before enabling schedules.
 4. Route meaningful source changes, ambiguous discovery matches, and evidence gaps to targeted research. Keep full sweeps for coverage audits.
+
+## Rollout status
+
+Discovery results now have their own saved records. Recent Runs sorts saved discoveries, catalog audits, and the latest existing-festival check together. A full history of existing checks and a common detail view remain part of the next stage. The combined action should follow durable discovery execution so a discovery failure can be retried without replaying the existing-festival check.

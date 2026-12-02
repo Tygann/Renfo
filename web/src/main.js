@@ -4039,8 +4039,7 @@ const $reviewMonitorPanel = document.getElementById("reviewMonitorPanel");
 const $reviewMonitorResult = document.getElementById("reviewMonitorResult");
 const $reviewMonitorStatusRow = document.getElementById("reviewMonitorStatusRow");
 const $reviewMonitorRetry = document.getElementById("reviewMonitorRetry");
-const $reviewMonitorAudits = document.getElementById("reviewMonitorAudits");
-const $reviewMonitorAuditRows = document.getElementById("reviewMonitorAuditRows");
+const $reviewMonitorRunList = document.getElementById("reviewMonitorRunList");
 const $reviewMonitorAuditHandoff = document.getElementById("reviewMonitorAuditHandoff");
 const $reviewMonitorAuditPrompt = document.getElementById("reviewMonitorAuditPrompt");
 const $reviewMonitorAuditPromptPanel = document.getElementById(
@@ -4133,6 +4132,8 @@ function loadExistingMonitorRun(account) {
         $reviewRunMonitor.disabled
       )
         return;
+      $reviewMonitorPanel.dataset.runTime = run.finishedAt || run.startedAt || "";
+      sortMonitorRunRows();
       if (!run.finishedAt && !run.running && run.queued && run.id) {
         setReviewMonitorRetry(run);
         if ($reviewMonitorPanel.hidden || !reviewMonitorShowingDiscovery)
@@ -4160,10 +4161,23 @@ function loadExistingMonitorRun(account) {
     .catch(() => {});
 }
 
-const $reviewMonitorDiscoveryHistory = document.getElementById(
-  "reviewMonitorDiscoveryHistory",
-);
 let monitorDiscoveryRuns = [];
+
+function sortMonitorRunRows() {
+  const rows = [...$reviewMonitorRunList.children].sort(
+    (a, b) => (Date.parse(b.dataset.runTime) || 0) - (Date.parse(a.dataset.runTime) || 0),
+  );
+  for (const [index, row] of rows.entries()) {
+    const current = $reviewMonitorRunList.children[index];
+    if (row !== current) $reviewMonitorRunList.insertBefore(row, current);
+  }
+}
+
+function clearMonitorRunRows(kind) {
+  for (const row of [...$reviewMonitorRunList.children]) {
+    if (row.dataset.runKind === kind) row.remove();
+  }
+}
 
 async function loadMonitorDiscoveryRuns(account) {
   monitorDiscoveryRuns = [];
@@ -4184,8 +4198,7 @@ async function loadMonitorDiscoveryRuns(account) {
 }
 
 function renderMonitorDiscoveryRuns() {
-  $reviewMonitorDiscoveryHistory.hidden = !monitorDiscoveryRuns.length;
-  $reviewMonitorDiscoveryHistory.replaceChildren();
+  clearMonitorRunRows("discovery");
   for (const { discovery, finishedAt } of monitorDiscoveryRuns) {
     const leads = discovery.leads ?? [];
     const date = new Date(finishedAt).toLocaleString([], {
@@ -4207,6 +4220,8 @@ function renderMonitorDiscoveryRuns() {
       .join(" · ");
     row.querySelector(".sectionRowBody").append(meta);
     const run = document.createElement("details");
+    run.dataset.runKind = "discovery";
+    run.dataset.runTime = finishedAt;
     run.append(row);
     if (discovery.proposalId) {
       const proposals = document.createElement("div");
@@ -4232,14 +4247,14 @@ function renderMonitorDiscoveryRuns() {
       link.querySelector(".sectionRowBody").append(place);
       run.append(link);
     }
-    $reviewMonitorDiscoveryHistory.append(run);
+    $reviewMonitorRunList.append(run);
   }
+  sortMonitorRunRows();
   refreshLucideIcons();
 }
 async function loadReviewMonitorAudits(account) {
-  $reviewMonitorAudits.hidden = true;
   $reviewMonitorAuditPromptPanel.hidden = true;
-  $reviewMonitorAuditRows.replaceChildren();
+  clearMonitorRunRows("audit");
   let audits;
   try {
     ({ audits } = await fetchFestivalMonitorAudits(getCurrentAccessToken));
@@ -4360,7 +4375,9 @@ async function loadReviewMonitorAudits(account) {
         refreshLucideIcons();
       });
     }
-    $reviewMonitorAuditRows.append(row);
+    row.dataset.runKind = "audit";
+    row.dataset.runTime = audit.startedAt || "";
+    $reviewMonitorRunList.append(row);
   }
   const openAudit = audits.find((audit) => audit.open);
   document.getElementById("reviewMonitorAuditTaskTitle").textContent = openAudit
@@ -4373,7 +4390,7 @@ async function loadReviewMonitorAudits(account) {
   $reviewMonitorAuditPrompt.value = openAudit
     ? `Use the Renfo Monitor skill in the Renfo Cloud environment. Check the Cloud journal and resume full catalog audit ${openAudit.id} if it is still active. Finish both scopes, record organizer evidence and verification gaps, and submit verified changes for review. Keep recurring scheduling off.`
     : "Use the Renfo Monitor skill in the Renfo Cloud environment to run a full catalog audit. Check the Cloud journal first and resume an active full audit if one exists. Verify schedules and editable listing fields against organizer evidence, record gaps, and submit verified changes for review. Keep recurring scheduling off.";
-  $reviewMonitorAudits.hidden = false;
+  sortMonitorRunRows();
   refreshLucideIcons();
 }
 
@@ -4789,6 +4806,9 @@ async function followReviewMonitorBatch(id) {
       );
       return;
     }
+    $reviewMonitorPanel.dataset.runTime =
+      run.finishedAt || run.startedAt || $reviewMonitorPanel.dataset.runTime;
+    sortMonitorRunRows();
     renderReviewMonitorProgress(run);
     const totals = `${run.festivalSettled} of ${run.festivalTotal} festivals checked`;
     const ready = !run.nextReadyAt || Date.parse(run.nextReadyAt) <= Date.now();
@@ -4857,6 +4877,8 @@ async function runReviewMonitor(discoveryMode = false, batchId = "") {
   let restoreExisting = false;
   renderReviewMonitorRetry();
   $reviewMonitorPanel.hidden = false;
+  $reviewMonitorPanel.dataset.runTime = new Date().toISOString();
+  sortMonitorRunRows();
   $reviewMonitorProposal.hidden = true;
   $reviewMonitorLeads.hidden = true;
   $reviewMonitorLeads.open = false;
