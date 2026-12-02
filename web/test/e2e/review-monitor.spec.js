@@ -227,13 +227,14 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
   const audits = page.locator("#reviewMonitorRunList");
   const savedDiscovery = audits.locator('[data-run-kind="discovery"]');
   await savedDiscovery.getByText("Festival Discovery", { exact: true }).click();
+  const details = page.getByRole("region", { name: "Run Details" });
   await expect(
-    savedDiscovery.getByRole("link", { name: "Saved Discovery Faire" }),
+    details.getByRole("link", { name: "Saved Discovery Faire" }),
   ).toBeVisible();
+  await details.getByRole("button", { name: "Back to Festival Monitor" }).click();
   await expect(page.locator("#reviewMonitorResult")).toHaveText(
     "Festival updates complete",
   );
-  await savedDiscovery.getByText("Festival Discovery", { exact: true }).click();
   await expect(audits).not.toContainText("Last activity");
   const auditSummary = audits.getByRole("button", { name: /Catalog audit open/ });
   await expect(audits.locator(":scope > :not([hidden])").first()).toHaveAttribute(
@@ -243,7 +244,6 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
   const auditChevron = auditSummary.locator(".sectionDisclosureIndicator");
   await expect(auditChevron).toHaveCSS("width", "20px");
   await auditSummary.click();
-  const details = page.getByRole("region", { name: "Audit Details" });
   await expect(details).toBeVisible();
   await expect(details.getByRole("heading", { name: "Audit Summary" })).toBeVisible();
   await expect(details.getByRole("heading", { name: "Verification Gaps" })).toBeVisible();

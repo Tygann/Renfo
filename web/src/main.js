@@ -20,9 +20,11 @@ import { fetchScheduleSubmissions } from "./features/schedule-api.js";
 import {
   fetchFestivalDiscoveryRuns,
   fetchFestivalMonitorAudits,
+  fetchFestivalMonitorHistory,
   fetchFestivalMonitorProgress,
   requestFestivalMonitorSchedule,
   runFestivalMonitorCheck,
+  requestRoutineFestivalMonitor,
 } from "./features/submission-api.js";
 import { createReviewQueueCache, filterReviewQueue } from "./features/review-queue.js";
 import { createSubmissionsMenu } from "./features/submissions-menu.js";
@@ -4118,6 +4120,12 @@ $settingsMonitorOpenBtn?.addEventListener("click", async () => {
   void syncMonitorSchedule();
   void loadReviewMonitorAudits(account);
   void loadMonitorDiscoveryRuns(account);
+  clearMonitorRunRows("check-history");
+  void loadMonitorCheckHistory(account).catch(() => {});
+  clearMonitorRunRows("routine");
+  void requestRoutineFestivalMonitor(getCurrentAccessToken)
+    .then(({ routine }) => renderRoutineMonitor(account, routine))
+    .catch(() => {});
   loadExistingMonitorRun(account);
 });
 
@@ -4163,6 +4171,117 @@ function loadExistingMonitorRun(account) {
 
 let monitorDiscoveryRuns = [];
 
+function openMonitorRunDetails(row, ...sections) {
+  auditDetailsOrigin = {
+    row,
+    scrollTop: $settingsMonitorView.querySelector(".settingsPageBody").scrollTop,
+  };
+  $settingsAuditDetailsBody.replaceChildren(...sections);
+  setSettingsRoute("audit-details");
+  $settingsAuditDetailsBody.scrollTop = 0;
+  refreshLucideIcons();
+}
+
+function appendMonitorMeta(row, text) {
+  const meta = document.createElement("span");
+  meta.className = "sectionRowMeta";
+  meta.textContent = text;
+  row.querySelector(".sectionRowBody").append(meta);
+}
+
+async function loadMonitorCheckHistory(account, offset = 0) {
+  const { runs, nextOffset } = await fetchFestivalMonitorHistory(
+    getCurrentAccessToken,
+    offset,
+  );
+  if (account !== authSession?.user?.id || settingsNavigation.route !== "monitor") return;
+  for (const run of runs) {
+    const title =
+      run.mode === "scheduled" ? "Scheduled Festival Check" : "Existing Festival Check";
+    const row = createAuditGapRow(title, "button");
+    row.type = "button";
+    row.classList.add("panelRow--interactive");
+    row.dataset.runKind = "check-history";
+    row.dataset.runId = run.id;
+    row.dataset.runTime = run.finished_at;
+    appendMonitorMeta(row, new Date(run.finished_at).toLocaleString());
+    appendAuditDisclosureChevron(row);
+    row.addEventListener("click", () => {
+      const results = document.createElement("div");
+      results.className = "sectionList";
+      const more = createAuditGapRow("Loading checks…", "button");
+      more.type = "button";
+      more.classList.add("panelRow--interactive");
+      let page = 0;
+      const load = async () => {
+        more.disabled = true;
+        try {
+          const { jobs } = await fetchFestivalMonitorHistory(
+            getCurrentAccessToken,
+            page,
+            run.id,
+          );
+          for (const job of jobs) {
+            const festival = loadedFestivalsById.get(String(job.festival_id));
+            const item = createAuditGapRow(
+              festival?.name ?? `Festival ${job.festival_id}`,
+            );
+            appendMonitorMeta(item, `${job.scope} · ${job.status}`);
+            const findings = job.result?.findings ?? [];
+            for (const finding of findings) {
+              appendMonitorMeta(
+                item,
+                [finding.outcome?.replaceAll("_", " "), finding.sourceUrl]
+                  .filter(Boolean)
+                  .join(" · "),
+              );
+            }
+            renderMonitorProposalLinks(
+              item.querySelector(".sectionRowBody"),
+              findings.map(({ proposal }) => proposal?.proposalId).filter(Boolean),
+            );
+            results.insertBefore(item, more);
+          }
+          page += jobs.length;
+          more.hidden = jobs.length < 25 && page > 0;
+          more.querySelector(".sectionRowTitle").textContent = page
+            ? "Load more checks"
+            : "No checks recorded";
+        } catch {
+          more.querySelector(".sectionRowTitle").textContent =
+            "Couldn’t load checks. Try again";
+        } finally {
+          more.disabled = true;
+          if (page || more.textContent.includes("Try again")) more.disabled = false;
+        }
+      };
+      more.addEventListener("click", load);
+      results.append(more);
+      openMonitorRunDetails(row, wrapAuditDetailSection(title, results));
+      void load();
+    });
+    $reviewMonitorRunList.append(row);
+  }
+  if (nextOffset !== null) {
+    const more = createAuditGapRow("Load older checks", "button");
+    more.type = "button";
+    more.classList.add("panelRow--interactive");
+    more.dataset.runKind = "check-history";
+    more.addEventListener("click", async () => {
+      more.disabled = true;
+      try {
+        await loadMonitorCheckHistory(account, nextOffset);
+        more.remove();
+      } catch {
+        more.disabled = false;
+      }
+    });
+    $reviewMonitorRunList.append(more);
+  }
+  sortMonitorRunRows();
+  refreshLucideIcons();
+}
+
 function sortMonitorRunRows() {
   const rows = [...$reviewMonitorRunList.children].sort(
     (a, b) => (Date.parse(b.dataset.runTime) || 0) - (Date.parse(a.dataset.runTime) || 0),
@@ -4207,7 +4326,7 @@ async function loadMonitorDiscoveryRuns(account) {
 
 function renderMonitorDiscoveryRuns() {
   clearMonitorRunRows("discovery");
-  for (const { discovery, finishedAt } of monitorDiscoveryRuns) {
+  for (const { id, discovery, finishedAt } of monitorDiscoveryRuns) {
     const leads = discovery.leads ?? [];
     const date = new Date(finishedAt).toLocaleString([], {
       dateStyle: "medium",
@@ -4218,9 +4337,12 @@ function renderMonitorDiscoveryRuns() {
       leads.length ||
       discovery.directories?.length ||
       discovery.directoryUnavailable;
-    const row = hasDetails
-      ? createAuditGapSummary("Festival Discovery")
-      : createAuditGapRow("Festival Discovery");
+    const row = createAuditGapRow("Festival Discovery", hasDetails ? "button" : "div");
+    if (hasDetails) {
+      row.type = "button";
+      row.classList.add("panelRow--interactive");
+      appendAuditDisclosureChevron(row);
+    }
     const meta = document.createElement("span");
     meta.className = "sectionRowMeta";
     meta.textContent = [
@@ -4241,20 +4363,30 @@ function renderMonitorDiscoveryRuns() {
       .filter(Boolean)
       .join(" · ");
     row.querySelector(".sectionRowBody").append(meta);
-    const run = document.createElement(hasDetails ? "details" : "div");
-    run.dataset.runKind = "discovery";
-    run.dataset.runTime = finishedAt;
-    run.append(row);
+    row.dataset.runKind = "discovery";
+    row.dataset.runId = id;
+    row.dataset.runTime = finishedAt;
+    const sections = [];
+    const summary = createAuditGapRow("Festival Discovery");
+    summary.querySelector(".sectionRowBody").append(meta.cloneNode(true));
+    sections.push(wrapAuditDetailSection("Discovery Summary", summary));
     if (discovery.proposalId) {
       const proposals = document.createElement("div");
       renderMonitorProposalLinks(proposals, [discovery.proposalId]);
-      run.append(proposals);
+      sections.push(wrapAuditDetailSection("Proposals", proposals));
     }
     const statuses = (discovery.directories ?? []).map(
       ({ name, status }) => `${name} · ${status.replaceAll("_", " ")}`,
     );
     if (discovery.directoryUnavailable) statuses.push("Directory unavailable");
-    for (const status of statuses) run.append(createAuditGapRow(status));
+    if (statuses.length)
+      sections.push(
+        wrapAuditDetailSection(
+          "Directories",
+          statuses.map((status) => createAuditGapRow(status)),
+        ),
+      );
+    const leadRows = [];
     for (const lead of leads) {
       const url = new URL(lead.url, location.origin);
       if (url.protocol !== "https:" && url.protocol !== "http:") continue;
@@ -4267,9 +4399,12 @@ function renderMonitorDiscoveryRuns() {
       place.className = "sectionRowMeta";
       place.textContent = [lead.city, lead.state].filter(Boolean).join(", ");
       link.querySelector(".sectionRowBody").append(place);
-      run.append(link);
+      leadRows.push(link);
     }
-    $reviewMonitorRunList.append(run);
+    if (leadRows.length) sections.push(wrapAuditDetailSection("Leads", leadRows));
+    if (hasDetails)
+      row.addEventListener("click", () => openMonitorRunDetails(row, ...sections));
+    $reviewMonitorRunList.append(row);
   }
   sortMonitorRunRows();
   refreshLucideIcons();
@@ -4376,10 +4511,6 @@ async function loadReviewMonitorAudits(account) {
       row.classList.add("panelRow--interactive");
       appendAuditDisclosureChevron(row);
       row.addEventListener("click", () => {
-        auditDetailsOrigin = {
-          row,
-          scrollTop: $settingsMonitorView.querySelector(".settingsPageBody").scrollTop,
-        };
         const summary = createAuditGapRow(statusTitle);
         const body = summary.querySelector(".sectionRowBody");
         if (progress) {
@@ -4388,13 +4519,11 @@ async function loadReviewMonitorAudits(account) {
           body.append(summaryProgress);
         }
         if (meta.textContent) body.append(meta);
-        $settingsAuditDetailsBody.replaceChildren(
+        openMonitorRunDetails(
+          row,
           wrapAuditDetailSection("Audit Summary", summary),
           ...createAuditDetailSections(audit, readyCount, getAuditProposals),
         );
-        setSettingsRoute("audit-details");
-        $settingsAuditDetailsBody.scrollTop = 0;
-        refreshLucideIcons();
       });
     }
     row.dataset.runKind = "audit";
@@ -4434,7 +4563,7 @@ function wrapAuditDetailSection(label, content) {
   heading.textContent = label;
   const surface = document.createElement("div");
   surface.className = "panelSurface settingsGroup sectionList";
-  surface.append(content);
+  surface.append(...(Array.isArray(content) ? content : [content]));
   section.append(heading, surface);
   return section;
 }
@@ -5085,6 +5214,96 @@ async function runReviewMonitor(discoveryMode = false, batchId = "") {
   }
 }
 $reviewRunMonitor?.addEventListener("click", () => runReviewMonitor());
+const $reviewRunRoutine = document.getElementById("reviewRunRoutine");
+let routineRequestId;
+function renderRoutineMonitor(account, routine) {
+  if (
+    !routine ||
+    account !== authSession?.user?.id ||
+    settingsNavigation.route !== "monitor"
+  )
+    return;
+  clearMonitorRunRows("routine");
+  const checks = routine.checks?.batchId
+    ? "Existing festival checks started"
+    : routine.checks?.noDueChecks
+      ? "No festival checks were due"
+      : routine.checks?.unavailable
+        ? "Existing festival checks couldn’t start"
+        : "Existing festival checks waiting to start";
+  const discovery = routine.discovery?.runId
+    ? "Discovery started"
+    : routine.discovery?.unavailable
+      ? "Discovery couldn’t start"
+      : "Discovery waiting to start";
+  const row = createAuditGapRow("Routine Monitor", "button");
+  row.type = "button";
+  row.classList.add("panelRow--interactive");
+  row.dataset.runKind = "routine";
+  row.dataset.runTime = routine.startedAt;
+  appendMonitorMeta(row, new Date(routine.startedAt).toLocaleString());
+  appendMonitorMeta(
+    row,
+    routine.dispatchedAt ? `${checks} · ${discovery}` : "Starting tasks",
+  );
+  appendAuditDisclosureChevron(row);
+  row.addEventListener("click", () => {
+    const tasks = [
+      [checks, routine.checks?.batchId, "check-history"],
+      [discovery, routine.discovery?.runId, "discovery"],
+    ].map(([label, id, kind]) => {
+      const child = [...$reviewMonitorRunList.children].find(
+        (candidate) =>
+          candidate.dataset.runKind === kind && candidate.dataset.runId === id,
+      );
+      if (!id || child?.tagName !== "BUTTON") return createAuditGapRow(label);
+      const link = createAuditGapRow(label, "button");
+      link.type = "button";
+      link.classList.add("panelRow--interactive");
+      appendAuditDisclosureChevron(link);
+      link.addEventListener("click", () => child.click());
+      return link;
+    });
+    openMonitorRunDetails(row, wrapAuditDetailSection("Routine Summary", tasks));
+  });
+  $reviewMonitorRunList.append(row);
+  sortMonitorRunRows();
+  refreshLucideIcons();
+}
+$reviewRunRoutine.addEventListener("click", async () => {
+  if ($reviewRunMonitor.disabled || $reviewRunDiscovery.disabled) return;
+  $reviewRunRoutine.disabled =
+    $reviewRunMonitor.disabled =
+    $reviewRunDiscovery.disabled =
+      true;
+  const account = authSession?.user?.id;
+  const status = document.getElementById("reviewRunRoutineStatus");
+  status.textContent = "Starting festival checks and discovery…";
+  try {
+    routineRequestId ??= crypto.randomUUID();
+    const { routine } = await requestRoutineFestivalMonitor(
+      getCurrentAccessToken,
+      routineRequestId,
+    );
+    routineRequestId = null;
+    if (account !== authSession?.user?.id) return;
+    renderRoutineMonitor(account, routine);
+    status.textContent = "See Recent Runs for the status of each task.";
+    void loadReviewQueue();
+  } catch {
+    status.textContent =
+      "Couldn’t confirm the routine run. Check Recent Runs before trying again.";
+  } finally {
+    $reviewRunRoutine.disabled =
+      $reviewRunMonitor.disabled =
+      $reviewRunDiscovery.disabled =
+        false;
+    loadExistingMonitorRun(account);
+    void loadMonitorDiscoveryRuns(account);
+    clearMonitorRunRows("check-history");
+    void loadMonitorCheckHistory(account).catch(() => {});
+  }
+});
 $reviewRunDiscovery?.addEventListener("click", () => runReviewMonitor(true));
 $reviewMonitorResume?.addEventListener("click", () =>
   runReviewMonitor(false, reviewMonitorRetryRun.id),

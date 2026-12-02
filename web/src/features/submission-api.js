@@ -70,6 +70,27 @@ export function fetchFestivalMonitorProgress(getAccessToken) {
   });
 }
 
+export function fetchFestivalMonitorHistory(getAccessToken, offset = 0, id = "") {
+  const query = new URLSearchParams({ mode: "history", offset });
+  if (id) query.set("run", id);
+  return requestAuthenticatedJson({
+    getAccessToken,
+    missingTokenMessage: "Sign in again to view festival checks.",
+    url: `/api/admin/monitoring/run?${query}`,
+    errorMessage: "Festival check history request failed with status",
+  });
+}
+
+export function requestRoutineFestivalMonitor(getAccessToken, id) {
+  return requestAuthenticatedJson({
+    getAccessToken,
+    missingTokenMessage: "Sign in again to run Festival Monitor.",
+    url: "/api/admin/monitoring/run?mode=routine",
+    ...(id ? { method: "POST", body: { id } } : {}),
+    errorMessage: "Routine monitor request failed with status",
+  });
+}
+
 export function fetchFestivalDiscoveryRuns(getAccessToken) {
   return requestAuthenticatedJson({
     getAccessToken,

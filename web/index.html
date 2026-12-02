@@ -2070,6 +2070,23 @@
                 <p class="panelSectionTitle settingsSectionTitle">Tasks</p>
                 <div class="panelSurface settingsGroup sectionList">
                   <button
+                    id="reviewRunRoutine"
+                    type="button"
+                    class="settingsRow panelRow panelRow--interactive sectionRow sectionRowMultiline"
+                  >
+                    <span
+                      class="settingsRowIcon panelRowIcon sectionRowIcon"
+                      aria-hidden="true"
+                      ><i data-lucide="activity"></i
+                    ></span>
+                    <span class="settingsRowCopy panelRowCopy sectionRowBody">
+                      <span class="sectionRowTitle">Run Routine Monitor</span>
+                      <span class="sectionRowMeta"
+                        >Check existing festivals and look for new ones</span
+                      >
+                    </span>
+                  </button>
+                  <button
                     id="reviewRunMonitor"
                     type="button"
                     class="settingsRow panelRow panelRow--interactive sectionRow sectionRowMultiline"
@@ -2125,6 +2142,11 @@
                     ></span>
                   </button>
                 </div>
+                <p
+                  id="reviewRunRoutineStatus"
+                  class="settingsSectionFootnote"
+                  role="status"
+                ></p>
                 <div
                   id="reviewMonitorAuditPromptPanel"
                   class="panelSurface sectionContent"
@@ -2294,9 +2316,7 @@
               >
                 <i data-lucide="chevron-left" aria-hidden="true"></i>
               </button>
-              <p id="settingsAuditDetailsTitle" class="settingsPageTitle">
-                Audit Details
-              </p>
+              <p id="settingsAuditDetailsTitle" class="settingsPageTitle">Run Details</p>
             </header>
             <div class="settingsPageBody" id="settingsAuditDetailsBody"></div>
           </section>
@@ -2546,7 +2566,7 @@
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2"></script>
-    <script type="module" src="/src/main.js?v=monitor-discovery-recovery"></script>
+    <script type="module" src="/src/main.js?v=monitor-routine-history"></script>
     <script
       defer
       src="https://static.cloudflareinsights.com/beacon.min.js/vcd15cbe7772f49c399c6a5babf22c1241717689176015"

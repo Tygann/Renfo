@@ -14,7 +14,7 @@ export async function readDiscoveryJob(bucket) {
   if (!bucket) return null;
   const { job } = await read(bucket);
   if (!job || job.status === "complete") return null;
-  return { status: job.status, startedAt: job.startedAt, readyAt: new Date(job.readyAt).toISOString() };
+  return { id: job.id, status: job.status, startedAt: job.startedAt, readyAt: new Date(job.readyAt).toISOString() };
 }
 
 function write(bucket, job, etag) {
@@ -22,16 +22,18 @@ function write(bucket, job, etag) {
   return bucket.put(KEY, JSON.stringify(job), { onlyIf });
 }
 
-export async function processDiscoveryJob(env, callRenfo, { start = false, now = Date.now() } = {}) {
+export async function processDiscoveryJob(env, callRenfo, { start = false, now = Date.now(), id } = {}) {
   const bucket = env.SUBMISSION_ASSETS_PRIVATE;
   if (!bucket) return null;
   const { job, etag } = await read(bucket);
   const active = job && job.status !== "complete";
+  if (id && job?.id === id && !active && job.result)
+    return { id, startedAt: job.startedAt, ...job.result };
   if (!active && !start) return null;
   if (active && job.readyAt > now) return null;
 
   const claim = {
-    id: active ? job.id : crypto.randomUUID(),
+    id: active ? job.id : (id ?? crypto.randomUUID()),
     startedAt: active ? job.startedAt : new Date(now).toISOString(),
     attempts: active ? job.attempts + 1 : 1,
     status: "running",
