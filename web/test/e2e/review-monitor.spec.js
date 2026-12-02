@@ -178,9 +178,15 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
     name: "Archived Faire Approved",
   });
   await expect(archivedProposal).toBeHidden();
-  await audits.getByText("View 1 Proposal", { exact: true }).click();
+  const auditSummary = audits
+    .locator("summary")
+    .filter({ hasText: "Catalog audit open" });
+  const auditChevron = auditSummary.locator(".sectionDisclosureIndicator");
+  await expect(auditChevron).toHaveCSS("width", "20px");
+  await auditSummary.click();
   await expect(archivedProposal).toBeVisible();
-  await audits.getByText("View 1 Proposal", { exact: true }).click();
+  await expect(auditChevron).toHaveCSS("width", "20px");
+  await auditSummary.click();
   await expect(audits).toContainText("Catalog audit finished");
   await expect(audits).toContainText("Catalog audit ended early");
   await expect(audits).toContainText("Last activity");
