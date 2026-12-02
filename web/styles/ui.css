@@ -2927,10 +2927,10 @@ body.list-collapsed #detailPanel {
 #settingsMonitorView .monitorDisclosure > .sectionList > .panelRow:first-child::before {
   inset-inline-start: 16px;
 }
-#settingsAuditDetailsBody .monitorDisclosure > .panelRow::before {
+#settingsAuditDetailsBody .monitorDisclosure > .panelRow:not(summary)::before {
   inset-inline-start: 52px;
 }
-#settingsAuditDetailsBody .monitorDisclosure > .panelRow {
+#settingsAuditDetailsBody .monitorDisclosure > .panelRow:not(summary) {
   padding-inline-start: 52px;
 }
 #reviewMonitorRunList > details > summary {
