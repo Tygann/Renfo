@@ -169,6 +169,22 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
     return route.fulfill({ status: 202, json: { batch: { id: batchId } } });
   });
   await page.route("**/api/admin/monitoring/run?mode=discovery", (route) => {
+    if (route.request().method() === "GET")
+      return route.fulfill({
+        json: {
+          runs: [
+            {
+              id: "saved-discovery",
+              finishedAt: "2026-12-01T12:00:00Z",
+              discovery: {
+                leads: [
+                  { name: "Saved Discovery Faire", url: "https://example.com/saved" },
+                ],
+              },
+            },
+          ],
+        },
+      });
     if (submitted)
       return route.fulfill({
         json: {
@@ -208,6 +224,15 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
   await page.getByRole("button", { name: "Open settings", exact: true }).click();
   await page.locator("#settingsMonitorOpenBtn").click();
   const audits = page.locator("#reviewMonitorAudits");
+  const savedDiscovery = page.locator("#reviewMonitorDiscoveryHistory");
+  await savedDiscovery.getByText("Festival Discovery", { exact: true }).click();
+  await expect(
+    savedDiscovery.getByRole("link", { name: "Saved Discovery Faire" }),
+  ).toBeVisible();
+  await expect(page.locator("#reviewMonitorResult")).toHaveText(
+    "Festival updates complete",
+  );
+  await savedDiscovery.getByText("Festival Discovery", { exact: true }).click();
   await expect(audits).not.toContainText("Last activity");
   const auditSummary = audits.getByRole("button", { name: /Catalog audit open/ });
   const auditChevron = auditSummary.locator(".sectionDisclosureIndicator");

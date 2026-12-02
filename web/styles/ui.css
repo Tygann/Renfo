@@ -2842,10 +2842,26 @@ body.list-collapsed #detailPanel {
 #reviewMonitorAuditPromptPanel[hidden] {
   display: none;
 }
-#reviewMonitorRecentRuns:has(#reviewMonitorPanel[hidden]):not(
-    :has(#reviewMonitorAuditRows > *)
-  ) {
+#reviewMonitorRecentRuns:has(#reviewMonitorPanel[hidden]):has(
+    #reviewMonitorDiscoveryHistory[hidden]
+  ):not(:has(#reviewMonitorAuditRows > *)) {
   display: none;
+}
+#reviewMonitorDiscoveryHistory:not([hidden]) {
+  margin-top: 8px;
+}
+#reviewMonitorDiscoveryHistory summary {
+  list-style: none;
+}
+#reviewMonitorDiscoveryHistory summary::-webkit-details-marker {
+  display: none;
+}
+#reviewMonitorDiscoveryHistory details[open] > summary .sectionDisclosureIndicator {
+  transform: rotate(90deg);
+}
+#reviewMonitorDiscoveryHistory a.panelRow {
+  color: inherit;
+  text-decoration: none;
 }
 .reviewMonitorLink {
   padding: 6px 16px 12px;

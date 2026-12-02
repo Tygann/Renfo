@@ -1,8 +1,32 @@
 import { expect, test, vi } from "vitest";
 import { authService } from "../../domain/auth.js";
 import { handleMonitorRun, handleMonitorSchedule } from "../../routes/monitor-progress.js";
+import { saveDiscoveryRun } from "../../domain/monitor-discovery-history.js";
 
 const url = "https://web.renfo.app/api/admin/monitoring/run";
+
+test("reviewers can retrieve saved discovery results independently from check progress", async () => {
+  const objects = new Map();
+  const bucket = {
+    put: async (key, value) => objects.set(key, value),
+    list: async ({ prefix, limit }) => ({
+      objects: [...objects.keys()].filter(key => key.startsWith(prefix)).sort().slice(0, limit).map(key => ({ key })),
+    }),
+    get: async key => ({ json: async () => JSON.parse(objects.get(key)) }),
+  };
+  const saved = await saveDiscoveryRun(bucket, { outcome: "leads_need_verification", leads: [{ name: "Example Faire" }] }, new Date().toISOString());
+  const auth = vi.spyOn(authService, "requireReviewer")
+    .mockResolvedValueOnce({ errorResponse: new Response(null, { status: 403 }) })
+    .mockResolvedValue({});
+  try {
+    const request = new Request(`${url}?mode=discovery`);
+    const env = { SUBMISSION_ASSETS_PRIVATE: bucket };
+    expect((await handleMonitorRun(request, env, {})).status).toBe(403);
+    expect(await (await handleMonitorRun(request, env, {})).json()).toEqual({ runs: [saved] });
+  } finally {
+    auth.mockRestore();
+  }
+});
 
 test("only admins can change the schedule and the request must contain a boolean", async () => {
   const auth = vi.spyOn(authService, "requireReviewer").mockResolvedValue({ reviewerProfile: { role: "editor" } });
