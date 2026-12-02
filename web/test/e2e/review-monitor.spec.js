@@ -215,17 +215,17 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
   await auditSummary.click();
   const details = page.getByRole("region", { name: "Audit Details" });
   await expect(details).toBeVisible();
-  await expect(details).toContainText(
-    "2 festivals had verification gaps · 1 proposal recorded",
-  );
+  await expect(details.getByRole("heading", { name: "Audit Summary" })).toBeVisible();
+  await expect(details.getByRole("heading", { name: "Verification Gaps" })).toBeVisible();
+  await expect(details.getByRole("heading", { name: "Proposals" })).toBeVisible();
   await expect(details).toContainText("Last activity");
   const archivedProposal = details.getByRole("button", {
     name: "Archived Faire Approved",
   });
   await expect(archivedProposal).toBeHidden();
-  await details.getByText("Proposals (1)", { exact: true }).click();
+  await details.getByText("1 recorded", { exact: true }).click();
   await expect(archivedProposal).toBeVisible();
-  await details.getByText("View verification gaps", { exact: true }).click();
+  await details.getByText("2 festivals with gaps", { exact: true }).click();
   const gapSearch = details.getByRole("searchbox", {
     name: "Search festivals with verification gaps",
   });

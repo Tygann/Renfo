@@ -2770,7 +2770,7 @@ body.list-collapsed #detailPanel {
 .reviewMonitorAuditGaps summary::-webkit-details-marker {
   display: none;
 }
-.reviewMonitorAuditProposals .sectionList .panelRow {
+.reviewMonitorAuditProposalList .sectionList .panelRow {
   --panel-nav-row-separator-inset-start: var(--panel-nav-row-padding-x);
   text-align: start;
 }
@@ -2813,7 +2813,6 @@ body.list-collapsed #detailPanel {
   color: var(--text);
   font: inherit;
 }
-.reviewMonitorAuditProposals > details > summary::before,
 .reviewMonitorAuditProposalList[open] .sectionList > .panelRow:first-child::before,
 .reviewMonitorAuditGaps div > details > summary::before,
 .reviewMonitorGapFields > .panelRow:first-child::before {
