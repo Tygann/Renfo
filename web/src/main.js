@@ -18,6 +18,7 @@ import {
 import { createModalController } from "./features/modal.js";
 import { fetchScheduleSubmissions } from "./features/schedule-api.js";
 import {
+  fetchFestivalDiscoveryRuns,
   fetchFestivalMonitorAudits,
   fetchFestivalMonitorProgress,
   requestFestivalMonitorSchedule,
@@ -4117,6 +4118,11 @@ $settingsMonitorOpenBtn?.addEventListener("click", async () => {
   if (reviewMonitorRetryRun?.account !== account) setReviewMonitorRetry(null);
   void syncMonitorSchedule();
   void loadReviewMonitorAudits(account);
+  void loadMonitorDiscoveryRuns(account);
+  loadExistingMonitorRun(account);
+});
+
+function loadExistingMonitorRun(account) {
   fetchFestivalMonitorProgress(getCurrentAccessToken)
     .then(async ({ run }) => {
       const pending = await fetchMonitorPendingProposals(run?.proposalIds);
@@ -4152,7 +4158,84 @@ $settingsMonitorOpenBtn?.addEventListener("click", async () => {
       }
     })
     .catch(() => {});
-});
+}
+
+const $reviewMonitorDiscoveryHistory = document.getElementById(
+  "reviewMonitorDiscoveryHistory",
+);
+let monitorDiscoveryRuns = [];
+
+async function loadMonitorDiscoveryRuns(account) {
+  monitorDiscoveryRuns = [];
+  renderMonitorDiscoveryRuns();
+  try {
+    const { runs } = await fetchFestivalDiscoveryRuns(getCurrentAccessToken);
+    if (account !== authSession?.user?.id || settingsNavigation.route !== "monitor")
+      return;
+    monitorDiscoveryRuns = [
+      ...new Map([...monitorDiscoveryRuns, ...runs].map((run) => [run.id, run])).values(),
+    ]
+      .sort((a, b) => b.finishedAt.localeCompare(a.finishedAt))
+      .slice(0, 5);
+    renderMonitorDiscoveryRuns();
+  } catch {
+    // The task remains available if saved history cannot be loaded.
+  }
+}
+
+function renderMonitorDiscoveryRuns() {
+  $reviewMonitorDiscoveryHistory.hidden = !monitorDiscoveryRuns.length;
+  $reviewMonitorDiscoveryHistory.replaceChildren();
+  for (const { discovery, finishedAt } of monitorDiscoveryRuns) {
+    const leads = discovery.leads ?? [];
+    const date = new Date(finishedAt).toLocaleString([], {
+      dateStyle: "medium",
+      timeStyle: "short",
+    });
+    const row = createAuditGapSummary("Festival Discovery");
+    const meta = document.createElement("span");
+    meta.className = "sectionRowMeta";
+    meta.textContent = [
+      discovery.proposalId ? "New festival proposal recorded" : "",
+      leads.length
+        ? `${leads.length} ${leads.length === 1 ? "lead needs" : "leads need"} verification`
+        : "",
+      !discovery.proposalId && !leads.length ? "No new proposal" : "",
+      date,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    row.querySelector(".sectionRowBody").append(meta);
+    const run = document.createElement("details");
+    run.append(row);
+    if (discovery.proposalId) {
+      const proposals = document.createElement("div");
+      renderMonitorProposalLinks(proposals, [discovery.proposalId]);
+      run.append(proposals);
+    }
+    const statuses = (discovery.directories ?? []).map(
+      ({ name, status }) => `${name} · ${status.replaceAll("_", " ")}`,
+    );
+    if (discovery.directoryUnavailable) statuses.push("Directory unavailable");
+    for (const status of statuses) run.append(createAuditGapRow(status));
+    for (const lead of leads) {
+      const url = new URL(lead.url, location.origin);
+      if (url.protocol !== "https:" && url.protocol !== "http:") continue;
+      const link = createAuditGapRow(lead.name, "a");
+      link.classList.add("panelRow--interactive");
+      link.href = url.href;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      const place = document.createElement("span");
+      place.className = "sectionRowMeta";
+      place.textContent = [lead.city, lead.state].filter(Boolean).join(", ");
+      link.querySelector(".sectionRowBody").append(place);
+      run.append(link);
+    }
+    $reviewMonitorDiscoveryHistory.append(run);
+  }
+  refreshLucideIcons();
+}
 async function loadReviewMonitorAudits(account) {
   $reviewMonitorAudits.hidden = true;
   $reviewMonitorAuditPromptPanel.hidden = true;
@@ -4771,6 +4854,7 @@ async function runReviewMonitor(discoveryMode = false, batchId = "") {
   $reviewRunMonitor.disabled = true;
   $reviewRunDiscovery.disabled = true;
   reviewMonitorShowingDiscovery = discoveryMode;
+  let restoreExisting = false;
   renderReviewMonitorRetry();
   $reviewMonitorPanel.hidden = false;
   $reviewMonitorProposal.hidden = true;
@@ -4785,11 +4869,20 @@ async function runReviewMonitor(discoveryMode = false, batchId = "") {
     "clock-3",
   );
   try {
-    const { batch, check, discovery } = await runFestivalMonitorCheck(
+    const { batch, check, discovery, discoveryRun } = await runFestivalMonitorCheck(
       getCurrentAccessToken,
       discoveryMode,
       batchId,
     );
+    if (discoveryRun) {
+      monitorDiscoveryRuns = [discoveryRun, ...monitorDiscoveryRuns].slice(0, 5);
+      renderMonitorDiscoveryRuns();
+      restoreExisting = true;
+      $reviewMonitorStatusRow.hidden = true;
+      $reviewMonitorPanel.hidden = $reviewMonitorRetry.hidden;
+      if (discovery?.proposalId) await loadReviewQueue();
+      return;
+    }
     if (batch?.id) {
       await followReviewMonitorBatch(batch.id);
       return;
@@ -4932,6 +5025,10 @@ async function runReviewMonitor(discoveryMode = false, batchId = "") {
     $reviewRunMonitor.disabled = false;
     $reviewRunDiscovery.disabled = false;
     renderReviewMonitorRetry();
+    if (restoreExisting) {
+      reviewMonitorShowingDiscovery = false;
+      loadExistingMonitorRun(authSession?.user?.id);
+    }
   }
 }
 $reviewRunMonitor?.addEventListener("click", () => runReviewMonitor());

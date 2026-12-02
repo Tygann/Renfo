@@ -2,6 +2,7 @@ import { authService } from "../domain/auth.js";
 import { scheduleRpc } from "../domain/festival-schedules.js";
 import { startManualMonitorBatch } from "../domain/monitor-source-runner.js";
 import { runSavedDiscoveryCheck } from "../domain/monitor-discovery-runner.js";
+import { readDiscoveryRuns, saveDiscoveryRun } from "../domain/monitor-discovery-history.js";
 import { jsonResponse } from "../lib/http.js";
 
 export async function handleMonitorSchedule(request, env, corsHeaders) {
@@ -45,13 +46,25 @@ export async function handleMonitorRun(request, env, corsHeaders, callRenfo, ctx
   const headers = new Headers(corsHeaders);
   headers.set("Cache-Control", "no-store");
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
-  if (request.method !== "POST") return jsonResponse(405, { error: "method_not_allowed" }, headers);
+  const params = new URL(request.url).searchParams;
+  const discoveryMode = params.get("mode") === "discovery";
+  if (request.method !== "POST" && !(request.method === "GET" && discoveryMode))
+    return jsonResponse(405, { error: "method_not_allowed" }, headers);
   try {
     const auth = await authService.requireReviewer(request, env, headers);
     if (auth.errorResponse) return auth.errorResponse;
-    const params = new URL(request.url).searchParams;
-    if (params.get("mode") === "discovery")
-      return jsonResponse(200, { discovery: await runSavedDiscoveryCheck(env, callRenfo) }, headers);
+    if (discoveryMode) {
+      if (request.method === "GET")
+        return jsonResponse(200, { runs: await readDiscoveryRuns(env.SUBMISSION_ASSETS_PRIVATE) }, headers);
+      const startedAt = new Date().toISOString();
+      const discovery = await runSavedDiscoveryCheck(env, callRenfo);
+      const discoveryRun = await saveDiscoveryRun(env.SUBMISSION_ASSETS_PRIVATE, discovery, startedAt)
+        .catch(error => {
+          console.warn("Could not save festival discovery result", { message: error.message });
+          return null;
+        });
+      return jsonResponse(200, { discovery, discoveryRun }, headers);
+    }
     const runId = params.get("batch");
     if (runId !== null && !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(runId))
       return jsonResponse(400, { error: "invalid_monitor_run" }, headers);

@@ -70,6 +70,15 @@ export function fetchFestivalMonitorProgress(getAccessToken) {
   });
 }
 
+export function fetchFestivalDiscoveryRuns(getAccessToken) {
+  return requestAuthenticatedJson({
+    getAccessToken,
+    missingTokenMessage: "Sign in again to view discovery runs.",
+    url: "/api/admin/monitoring/run?mode=discovery",
+    errorMessage: "Discovery history request failed with status",
+  });
+}
+
 export function fetchFestivalMonitorAudits(getAccessToken, runId = "") {
   return requestAuthenticatedJson({
     getAccessToken,
