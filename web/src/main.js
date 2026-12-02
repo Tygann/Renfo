@@ -4183,7 +4183,7 @@ async function loadMonitorDiscoveryRuns(account) {
   monitorDiscoveryRuns = [];
   renderMonitorDiscoveryRuns();
   try {
-    const { runs } = await fetchFestivalDiscoveryRuns(getCurrentAccessToken);
+    const { runs, job } = await fetchFestivalDiscoveryRuns(getCurrentAccessToken);
     if (account !== authSession?.user?.id || settingsNavigation.route !== "monitor")
       return;
     monitorDiscoveryRuns = [
@@ -4191,6 +4191,14 @@ async function loadMonitorDiscoveryRuns(account) {
     ]
       .sort((a, b) => b.finishedAt.localeCompare(a.finishedAt))
       .slice(0, 5);
+    if (job)
+      monitorDiscoveryRuns.unshift({
+        id: "active-discovery",
+        finishedAt: job.startedAt,
+        discovery: {
+          outcome: job.status === "retry" ? "discovery_pending" : "discovery_running",
+        },
+      });
     renderMonitorDiscoveryRuns();
   } catch {
     // The task remains available if saved history cannot be loaded.
@@ -4205,7 +4213,14 @@ function renderMonitorDiscoveryRuns() {
       dateStyle: "medium",
       timeStyle: "short",
     });
-    const row = createAuditGapSummary("Festival Discovery");
+    const hasDetails =
+      discovery.proposalId ||
+      leads.length ||
+      discovery.directories?.length ||
+      discovery.directoryUnavailable;
+    const row = hasDetails
+      ? createAuditGapSummary("Festival Discovery")
+      : createAuditGapRow("Festival Discovery");
     const meta = document.createElement("span");
     meta.className = "sectionRowMeta";
     meta.textContent = [
@@ -4213,13 +4228,20 @@ function renderMonitorDiscoveryRuns() {
       leads.length
         ? `${leads.length} ${leads.length === 1 ? "lead needs" : "leads need"} verification`
         : "",
-      !discovery.proposalId && !leads.length ? "No new proposal" : "",
+      !discovery.proposalId && !leads.length
+        ? ({
+            discovery_pending: "Waiting to retry",
+            discovery_running: "In progress",
+            discovery_unavailable: "Couldn’t complete discovery",
+          }[discovery.outcome] ??
+          (discovery.directoryUnavailable ? "Directory unavailable" : "No new proposal"))
+        : "",
       date,
     ]
       .filter(Boolean)
       .join(" · ");
     row.querySelector(".sectionRowBody").append(meta);
-    const run = document.createElement("details");
+    const run = document.createElement(hasDetails ? "details" : "div");
     run.dataset.runKind = "discovery";
     run.dataset.runTime = finishedAt;
     run.append(row);
@@ -4897,7 +4919,12 @@ async function runReviewMonitor(discoveryMode = false, batchId = "") {
       batchId,
     );
     if (discoveryRun) {
-      monitorDiscoveryRuns = [discoveryRun, ...monitorDiscoveryRuns].slice(0, 5);
+      monitorDiscoveryRuns = [
+        discoveryRun,
+        ...monitorDiscoveryRuns.filter(
+          (run) => run.id !== "active-discovery" && run.id !== discoveryRun.id,
+        ),
+      ].slice(0, 5);
       renderMonitorDiscoveryRuns();
       restoreExisting = true;
       $reviewMonitorStatusRow.hidden = true;
@@ -4905,6 +4932,8 @@ async function runReviewMonitor(discoveryMode = false, batchId = "") {
       if (discovery?.proposalId) await loadReviewQueue();
       return;
     }
+    if (discovery?.outcome === "discovery_pending")
+      void loadMonitorDiscoveryRuns(authSession?.user?.id);
     if (batch?.id) {
       await followReviewMonitorBatch(batch.id);
       return;
@@ -4922,6 +4951,8 @@ async function runReviewMonitor(discoveryMode = false, batchId = "") {
         "Renfo couldn’t reach the organizer’s page. Try again later.",
       no_upcoming_event: "No upcoming dates were found in the announcement.",
       leads_need_verification: "Possible new festivals need organizer verification.",
+      discovery_pending: "Discovery is in progress or waiting to retry.",
+      discovery_unavailable: "Renfo couldn’t complete discovery after retrying.",
     };
     const leadCount = discovery?.leads?.length ?? 0;
     const directories = discovery?.directories ?? [];

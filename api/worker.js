@@ -5,6 +5,7 @@ import { festivalFeedCacheService } from "./domain/festival-feed-cache.js";
 import { submissionAssetService } from "./domain/submission-assets.js";
 import { submissionService } from "./domain/submissions.js";
 import { runScheduledSourceChecks } from "./domain/monitor-source-runner.js";
+import { processDiscoveryJob } from "./domain/monitor-discovery-job.js";
 import { createAdminRouteHandlers } from "./routes/admin.js";
 import { createBadgeRouteHandlers } from "./routes/badges.js";
 import { createMonitorCaller, routeApiRequest } from "./routes/router.js";
@@ -37,8 +38,9 @@ function createRoute(env, ctx, corsHeaders) {
 export default {
   async scheduled(controller, env, ctx) {
     const headers = new Headers();
-    ctx.waitUntil(runScheduledSourceChecks(env,
-      createMonitorCaller("https://renfo.app", env, headers, createRoute(env, ctx, headers)), controller.scheduledTime));
+    const callRenfo = createMonitorCaller("https://renfo.app", env, headers, createRoute(env, ctx, headers));
+    ctx.waitUntil(runScheduledSourceChecks(env, callRenfo, controller.scheduledTime));
+    ctx.waitUntil(processDiscoveryJob(env, callRenfo));
   },
   async fetch(request, env, ctx) {
     const corsHeaders = buildCorsHeaders(request, env);

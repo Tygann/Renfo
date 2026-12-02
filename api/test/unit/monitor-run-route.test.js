@@ -12,7 +12,7 @@ test("reviewers can retrieve saved discovery results independently from check pr
     list: async ({ prefix, limit }) => ({
       objects: [...objects.keys()].filter(key => key.startsWith(prefix)).sort().slice(0, limit).map(key => ({ key })),
     }),
-    get: async key => ({ json: async () => JSON.parse(objects.get(key)) }),
+    get: async key => objects.has(key) ? { json: async () => JSON.parse(objects.get(key)) } : null,
   };
   const saved = await saveDiscoveryRun(bucket, { outcome: "leads_need_verification", leads: [{ name: "Example Faire" }] }, new Date().toISOString());
   const auth = vi.spyOn(authService, "requireReviewer")
