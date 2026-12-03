@@ -11,9 +11,16 @@
 
 Cloudflare Pages project: `renfo-web` (formerly `renfo`). Its hostname remains
 `renfo.pages.dev`; its custom domain remains `web.renfo.app`.
-Production branch: `main`; root directory: `web`; no build command; static output
-is the root directory. Build watch paths: `web/**`. Backend and iOS-only changes
-therefore do not publish the web client.
+Production uses the `main` branch and serves the static files from `web/`.
+The GitHub Quality workflow publishes after lint, unit, and browser checks pass.
+It compares the Git tree for `web/` with the revision served by `renfo.app`, so
+backend-only and iOS-only changes do not upload an already published web tree.
+
+For cutover, add the GitHub Actions repository secret `RENFO_PAGES_DEPLOY_TOKEN`
+with Account → Cloudflare Pages → Edit access for the Renfo account. After the
+first successful GitHub Actions publish, disable automatic production branch
+deployments in the Pages project's Branch control settings. Keep the Pages
+Git integration and its `web/**` watch path for preview deployments.
 
 ## Deployments
 
