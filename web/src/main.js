@@ -4332,6 +4332,25 @@ async function loadMonitorCheckHistory(account, offset = 0) {
                 source.title = url.href;
                 source.target = "_blank";
                 source.rel = "noopener noreferrer";
+                if (
+                  job.scope === "assets" &&
+                  /\.(?:avif|gif|jpe?g|png|svg|webp)$/i.test(url.pathname)
+                ) {
+                  const preview = document.createElement("img");
+                  preview.className = "monitorEvidenceThumbnail";
+                  preview.alt = "";
+                  preview.loading = "lazy";
+                  preview.decoding = "async";
+                  preview.referrerPolicy = "no-referrer";
+                  preview.addEventListener("error", () => preview.remove(), {
+                    once: true,
+                  });
+                  preview.src = url.href;
+                  const filenameLabel = document.createElement("span");
+                  filenameLabel.textContent = source.textContent;
+                  source.classList.add("monitorEvidenceImageLink");
+                  source.replaceChildren(preview, filenameLabel);
+                }
                 label.replaceChildren(source);
               }
               const status = document.createElement("span");
