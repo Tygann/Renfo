@@ -41,7 +41,7 @@ jobs:
         run: |
           tree=$(git rev-parse HEAD:web)
           live=$(curl --fail --silent --show-error --max-time 15 \
-            "https://renfo.app/_renfo-web-revision.txt?check=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" || true)
+            "https://web.renfo.app/_renfo-web-revision.txt?check=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" || true)
           echo "tree=$tree" >> "$GITHUB_OUTPUT"
           if [[ "$live" != "$tree" ]]; then
             echo "deploy=true" >> "$GITHUB_OUTPUT"
@@ -144,9 +144,9 @@ jobs:
           WEB_TREE: ${{ needs.route.outputs.web-tree }}
         shell: bash
         run: |
-          for attempt in {1..20}; do
+          for attempt in {1..36}; do
             live=$(curl --fail --silent --show-error --max-time 10 \
-              "https://renfo.app/_renfo-web-revision.txt?check=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$attempt" || true)
+              "https://web.renfo.app/_renfo-web-revision.txt?check=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$attempt" || true)
             if [[ "$live" == "$WEB_TREE" ]]; then
               exit 0
             fi
@@ -157,5 +157,5 @@ jobs:
           else
             observed="missing or invalid"
           fi
-          echo "::error::renfo.app did not converge. Expected web tree $WEB_TREE; final marker: $observed."
+          echo "::error::web.renfo.app did not converge. Expected web tree $WEB_TREE; final marker: $observed."
           exit 1
