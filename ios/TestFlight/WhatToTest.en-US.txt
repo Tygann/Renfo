@@ -1,1 +1,2 @@
 • Renamed App Theme to Appearance and made the current setting visible in the row.
+• Reviewers can approve distinct new festivals that share an organizer website.
