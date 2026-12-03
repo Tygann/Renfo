@@ -2911,6 +2911,24 @@ body.list-collapsed #detailPanel {
 }
 .monitorFindingActions > .toolbarButton {
   min-height: 44px;
+  width: auto;
+  flex: 0 0 auto;
+}
+#settingsAuditDetailsBody .monitorEvidenceRow {
+  --field-row-padding-x: 16px;
+  padding-inline-start: var(--monitor-finding-inset);
+  --field-row-separator-inset-start: var(--monitor-finding-inset);
+  --field-row-padding-y: 8px;
+}
+.monitorEvidenceRow .fieldRowLabel {
+  flex: 1 1 auto;
+  overflow-wrap: anywhere;
+}
+.monitorEvidenceRow .fieldRowLabel a {
+  color: var(--accent-text);
+}
+.monitorEvidenceRow.fieldRow--static .fieldRowValue {
+  flex: 0 1 auto;
 }
 #reviewMonitorRunList > :not([hidden]),
 #settingsAuditDetailsBody .monitorDisclosure {

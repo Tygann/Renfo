@@ -4225,7 +4225,8 @@ function createMonitorResearchAction(context, procedure) {
   const group = document.createElement("div");
   group.className = "monitorFindingActions";
   const action = document.createElement("button");
-  action.textContent = "Copy Codex Research Prompt";
+  action.textContent = "Copy Prompt";
+  action.setAttribute("aria-label", "Copy Codex Research Prompt");
   action.type = "button";
   action.className = "toolbarButton toolbarButton--compact";
   const status = document.createElement("span");
@@ -4316,13 +4317,13 @@ async function loadMonitorCheckHistory(account, offset = 0) {
             item.append(summary);
             const findings = job.result?.findings ?? [];
             for (const finding of findings) {
-              const outcome = finding.outcome?.replaceAll("_", " ") ?? "Source";
-              const evidence = createAuditGapRow(
-                outcome[0].toUpperCase() + outcome.slice(1),
-              );
+              const evidence = document.createElement("div");
+              evidence.className = "fieldRow fieldRow--static monitorEvidenceRow";
+              const label = document.createElement("span");
+              label.className = "fieldRowLabel";
+              label.textContent = "Source";
               if (finding.sourceUrl && /^https?:\/\//i.test(finding.sourceUrl)) {
                 const source = document.createElement("a");
-                source.className = "sectionRowMeta";
                 source.href = finding.sourceUrl;
                 const url = new URL(finding.sourceUrl);
                 const filename = url.pathname.split("/").filter(Boolean).at(-1);
@@ -4331,8 +4332,19 @@ async function loadMonitorCheckHistory(account, offset = 0) {
                 source.title = url.href;
                 source.target = "_blank";
                 source.rel = "noopener noreferrer";
-                evidence.querySelector(".sectionRowBody").append(source);
+                label.replaceChildren(source);
               }
+              const status = document.createElement("span");
+              status.className = "fieldRowValue";
+              status.textContent =
+                {
+                  source_changed: "Changed",
+                  source_unchanged: "Unchanged",
+                  source_baseline_captured: "Baseline saved",
+                  source_not_configured: "Not configured",
+                  source_format_unsupported: "Unsupported",
+                }[finding.outcome] ?? "Unavailable";
+              evidence.append(label, status);
               item.append(evidence);
             }
             findings.forEach(({ proposal }) => {
