@@ -2944,7 +2944,8 @@ body.list-collapsed #detailPanel {
   border-radius: 4px;
 }
 .monitorEvidenceRow.fieldRow--static .fieldRowValue {
-  flex: 0 1 auto;
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 #reviewMonitorRunList > :not([hidden]),
 #settingsAuditDetailsBody .monitorDisclosure {
