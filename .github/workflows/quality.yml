@@ -94,6 +94,7 @@ jobs:
       - name: Install dependencies
         run: npm ci
       - name: Install browser engines
+        timeout-minutes: 10
         run: npm exec --workspace web -- playwright install --with-deps chromium webkit
       - name: Test desktop and mobile browser flows
         # Give Linux WebKit a display for frame-based actionability and sheet animations.
