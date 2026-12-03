@@ -31,12 +31,13 @@ jobs:
           print(device["udid"])
           ')"
           echo "SIMULATOR_ID=$simulator_id" >> "$GITHUB_ENV"
-      - name: Build Renfo and check Settings in Simulator
+      - name: Build Renfo and smoke-test Settings and festival navigation
         run: |
           xcodebuild test \
             -project ios/Renfo.xcodeproj -scheme Renfo -configuration Debug \
             -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
             -only-testing:RenfoUITests/RenfoUITests/testSettingsRowsInLightAndDark \
+            -only-testing:RenfoUITests/RenfoUITests/testFestivalDetailsCanBeReopenedAfterGoingBack \
             -parallel-testing-enabled NO \
             -resultBundlePath "$RUNNER_TEMP/RenfoSettings.xcresult"
       - name: Export Settings screenshots
