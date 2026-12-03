@@ -2924,6 +2924,14 @@ body.list-collapsed #detailPanel {
   flex: 1 1 auto;
   overflow-wrap: anywhere;
 }
+.monitorDisclosure[open] > summary + .monitorEvidenceRow::before {
+  content: "";
+  position: absolute;
+  inset: 0 var(--field-row-separator-inset-end) auto
+    var(--field-row-separator-inset-start);
+  border-top: var(--field-row-separator);
+  pointer-events: none;
+}
 .monitorEvidenceRow .fieldRowLabel a {
   color: var(--accent-text);
 }
