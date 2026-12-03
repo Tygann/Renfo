@@ -1124,10 +1124,41 @@ body.auth-open {
   --panel-surface-bg: var(--grouped-surface-bg);
 }
 
-.settingsRowIcon {
-  --panel-nav-row-icon-size: 24px;
-  --panel-nav-row-icon-glyph-size: 20px;
-  --panel-nav-row-icon-color: color-mix(in srgb, var(--text) 84%, transparent);
+.settingsRow:has(.settingsRowIcon) {
+  --panel-nav-row-icon-size: 28px;
+}
+
+.settingsRowIcon.panelRowIcon {
+  --panel-nav-row-icon-size: 28px;
+  --panel-nav-row-icon-glyph-size: 18px;
+  --panel-nav-row-icon-color: #fff;
+  --settings-icon-tint: #515b6b;
+
+  border-radius: 8px;
+  background: linear-gradient(
+    color-mix(in srgb, var(--settings-icon-tint) 90%, white),
+    var(--settings-icon-tint)
+  );
+}
+
+.settingsRowIcon[data-tint="blue"] {
+  --settings-icon-tint: #1257a6;
+}
+
+.settingsRowIcon[data-tint="green"] {
+  --settings-icon-tint: #216b46;
+}
+
+.settingsRowIcon[data-tint="pink"] {
+  --settings-icon-tint: #a72e63;
+}
+
+.settingsRowIcon[data-tint="purple"] {
+  --settings-icon-tint: #6843a4;
+}
+
+.settingsRowIcon[data-tint="orange"] {
+  --settings-icon-tint: #9a451a;
 }
 
 .settingsRowCopy {
