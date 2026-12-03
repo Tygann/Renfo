@@ -49,7 +49,7 @@ jobs:
 
   check:
     needs: route
-    if: always() && (needs.route.result != 'success' || needs.route.outputs.verify-web == 'true')
+    if: always() && (github.event_name != 'pull_request' || !cancelled()) && (needs.route.result != 'success' || needs.route.outputs.verify-web == 'true')
     runs-on: ubuntu-latest
 
     steps:
@@ -75,7 +75,7 @@ jobs:
 
   browser:
     needs: route
-    if: always() && (needs.route.result != 'success' || needs.route.outputs.verify-web == 'true')
+    if: always() && (github.event_name != 'pull_request' || !cancelled()) && (needs.route.result != 'success' || needs.route.outputs.verify-web == 'true')
     # Playwright 1.58 browser binaries support Ubuntu 24.04.
     runs-on: ubuntu-24.04
     steps:
