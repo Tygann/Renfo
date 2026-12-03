@@ -13,7 +13,7 @@ Cloudflare Pages project: `renfo-web` (formerly `renfo`). Its hostname remains
 `renfo.pages.dev`; its custom domain remains `web.renfo.app`.
 Production uses the `main` branch and serves the static files from `web/`.
 The GitHub Quality workflow publishes after lint, unit, and browser checks pass.
-It compares the Git tree for `web/` with the revision served by `renfo.app`, so
+It compares the Git tree for `web/` with the revision served by `web.renfo.app`, so
 backend-only and iOS-only changes do not upload an already published web tree.
 
 For cutover, add the GitHub Actions repository secret `RENFO_PAGES_DEPLOY_TOKEN`
