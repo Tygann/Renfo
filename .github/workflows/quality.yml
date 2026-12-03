@@ -11,10 +11,52 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  route:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      verify-web: ${{ steps.changes.outputs.verify == 'true' || steps.revision.outputs.deploy == 'true' }}
+      deploy: ${{ steps.revision.outputs.deploy }}
+      web-tree: ${{ steps.revision.outputs.tree }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: Test change routing
+        run: node --test .github/scripts/renfo-changes.test.mjs
+      - name: Classify changed paths
+        id: changes
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          verify=$(node .github/scripts/renfo-changes.mjs)
+          echo "verify=$verify" >> "$GITHUB_OUTPUT"
+      - name: Check live web revision
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        id: revision
+        shell: bash
+        run: |
+          tree=$(git rev-parse HEAD:web)
+          live=$(curl --fail --silent --show-error --max-time 15 \
+            "https://web.renfo.app/_renfo-web-revision.txt?check=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" || true)
+          echo "tree=$tree" >> "$GITHUB_OUTPUT"
+          if [[ "$live" != "$tree" ]]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          fi
+
   check:
+    needs: route
+    if: always() && (needs.route.result != 'success' || needs.route.outputs.verify-web == 'true')
     runs-on: ubuntu-latest
 
     steps:
+      - name: Require successful routing
+        if: needs.route.result != 'success'
+        run: exit 1
+
       - name: Checkout
         uses: actions/checkout@v6
 
@@ -32,9 +74,15 @@ jobs:
         run: npm run ci:check
 
   browser:
+    needs: route
+    if: always() && (needs.route.result != 'success' || needs.route.outputs.verify-web == 'true')
     # Playwright 1.58 browser binaries support Ubuntu 24.04.
     runs-on: ubuntu-24.04
     steps:
+      - name: Require successful routing
+        if: needs.route.result != 'success'
+        run: exit 1
+
       - name: Checkout
         uses: actions/checkout@v6
       - name: Setup Node
@@ -59,8 +107,8 @@ jobs:
           path: web/test-results/
           retention-days: 7
   deploy-web:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [check, browser]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.route.outputs.deploy == 'true'
+    needs: [route, check, browser]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -68,30 +116,16 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
 
-      - name: Check live web revision
-        id: revision
-        shell: bash
-        run: |
-          tree=$(git rev-parse HEAD:web)
-          live=$(curl --fail --silent --show-error --max-time 15 \
-            "https://web.renfo.app/_renfo-web-revision.txt?check=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" || true)
-          echo "tree=$tree" >> "$GITHUB_OUTPUT"
-          if [[ "$live" != "$tree" ]]; then
-            echo "deploy=true" >> "$GITHUB_OUTPUT"
-          fi
-
       - name: Setup Node for Wrangler
-        if: steps.revision.outputs.deploy == 'true'
         uses: actions/setup-node@v6
         with:
           node-version: 22
 
       - name: Publish tracked web files to Cloudflare Pages
-        if: steps.revision.outputs.deploy == 'true'
         env:
           CLOUDFLARE_ACCOUNT_ID: ed74365772abc1e5091b0435505b6ed2
           CLOUDFLARE_API_TOKEN: ${{ secrets.RENFO_PAGES_DEPLOY_TOKEN }}
-          WEB_TREE: ${{ steps.revision.outputs.tree }}
+          WEB_TREE: ${{ needs.route.outputs.web-tree }}
         shell: bash
         run: |
           if [[ -z "$CLOUDFLARE_API_TOKEN" ]]; then
@@ -106,9 +140,8 @@ jobs:
             --project-name=renfo-web --branch=main --commit-hash="$GITHUB_SHA"
 
       - name: Verify production revision
-        if: steps.revision.outputs.deploy == 'true'
         env:
-          WEB_TREE: ${{ steps.revision.outputs.tree }}
+          WEB_TREE: ${{ needs.route.outputs.web-tree }}
         shell: bash
         run: |
           for attempt in {1..36}; do
@@ -119,5 +152,10 @@ jobs:
             fi
             sleep 5
           done
-          echo "::error::web.renfo.app is not serving the uploaded web revision."
+          if [[ "$live" =~ ^[0-9a-f]{40}$ ]]; then
+            observed=$live
+          else
+            observed="missing or invalid"
+          fi
+          echo "::error::web.renfo.app did not converge. Expected web tree $WEB_TREE; final marker: $observed."
           exit 1
