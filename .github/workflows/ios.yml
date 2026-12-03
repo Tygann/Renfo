@@ -8,6 +8,7 @@ on:
   workflow_dispatch:
 
 # A newer commit for this PR replaces the old run; manual runs stay independent.
+# Use the PR number rather than the commit SHA so successive commits share a group.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
