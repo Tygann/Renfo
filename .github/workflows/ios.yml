@@ -37,15 +37,26 @@ jobs:
           print(device["udid"])
           ')"
           echo "SIMULATOR_ID=$simulator_id" >> "$GITHUB_ENV"
+      - name: Test result guard fixtures
+        run: python3 -B ios/scripts/test-verify-xcresult-tests.py
       - name: Build Renfo and smoke-test Settings and festival navigation
+        shell: bash
         run: |
+          selectors=(
+            RenfoUITests/RenfoUITests/testSettingsRowsInLightAndDark
+            RenfoUITests/RenfoUITests/testFestivalDetailsCanBeReopenedAfterGoingBack
+          )
+          arguments=()
+          for selector in "${selectors[@]}"; do
+            arguments+=("-only-testing:$selector")
+          done
+          result="$RUNNER_TEMP/RenfoSettings.xcresult"
           xcodebuild test \
             -project ios/Renfo.xcodeproj -scheme Renfo -configuration Debug \
             -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
-            -only-testing:RenfoUITests/RenfoUITests/testSettingsRowsInLightAndDark \
-            -only-testing:RenfoUITests/RenfoUITests/testFestivalDetailsCanBeReopenedAfterGoingBack \
-            -parallel-testing-enabled NO \
-            -resultBundlePath "$RUNNER_TEMP/RenfoSettings.xcresult"
+            "${arguments[@]}" -parallel-testing-enabled NO \
+            -resultBundlePath "$result"
+          python3 -B ios/scripts/verify-xcresult-tests.py "$result" "${selectors[@]}"
       - name: Export Settings screenshots
         if: always()
         run: |
