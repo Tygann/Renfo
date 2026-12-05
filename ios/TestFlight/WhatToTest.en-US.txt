@@ -1,2 +1,3 @@
+• On iPhone Duo, check that the map controls stay reachable and the festival logo and actions scroll with the details without being cut off.
 • Renamed App Theme to Appearance and made the current setting visible in the row.
 • Reviewers can approve distinct new festivals that share an organizer website.
