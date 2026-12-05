@@ -1,17 +1,8 @@
 name: Renfo iOS verification
 
 on:
-  pull_request:
-    paths:
-      - 'ios/**'
-      - '.github/workflows/ios.yml'
+  workflow_call:
   workflow_dispatch:
-
-# A newer commit for this PR replaces the old run; manual runs stay independent.
-# Use the PR number rather than the commit SHA so successive commits share a group.
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -23,7 +14,9 @@ jobs:
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
       - name: Select an available iPhone simulator
         shell: bash
         run: |
@@ -57,19 +50,11 @@ jobs:
             "${arguments[@]}" -parallel-testing-enabled NO \
             -resultBundlePath "$result"
           python3 -B ios/scripts/verify-xcresult-tests.py "$result" "${selectors[@]}"
-      - name: Export Settings screenshots
-        if: always()
-        run: |
-          if test -d "$RUNNER_TEMP/RenfoSettings.xcresult"; then
-            xcrun xcresulttool export attachments \
-              --path "$RUNNER_TEMP/RenfoSettings.xcresult" \
-              --output-path "$RUNNER_TEMP/RenfoSettingsScreenshots"
-          fi
-      - name: Save Simulator results
-        if: always()
-        uses: actions/upload-artifact@v4
+      - name: Save explicit manual diagnostics
+        if: failure() && github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: RenfoSettings
-          path: |
-            ${{ runner.temp }}/RenfoSettings.xcresult
-            ${{ runner.temp }}/RenfoSettingsScreenshots
+          path: ${{ runner.temp }}/RenfoSettings.xcresult
+          retention-days: 7
+          if-no-files-found: ignore
