@@ -742,6 +742,35 @@ test("guest previews artwork without earning a badge and returns to the festival
   expect(writes).toBe(0);
 });
 
+test("web Settings renders native-style row glyphs in light and dark modes", async ({
+  page,
+}, info) => {
+  await stubBadgeApp(page, { role: "admin" });
+  await page.goto("/");
+  await page.locator("#accountOpenBtn").click();
+  const settings = page.locator("#settingsRootView");
+  await expect(settings).toBeVisible();
+  const theme = settings.getByLabel("App theme");
+  const rows = [
+    settings.locator("#settingsThemeRow"),
+    settings.getByRole("button", { name: "Open my submissions" }),
+    settings.getByRole("button", { name: "Badge Gallery", exact: true }),
+  ];
+
+  for (const mode of ["light", "dark"]) {
+    await theme.selectOption(mode);
+    await expect(page.locator("html")).toHaveAttribute("data-effective-theme", mode);
+    for (const row of rows) {
+      const tile = row.locator(".settingsRowIcon");
+      await expect(tile).toHaveAttribute("aria-hidden", "true");
+      await expect(tile).toHaveCSS("width", "28px");
+      await expect(tile.locator("svg[focusable=false]")).toBeVisible();
+      await expect(tile.locator("svg")).toHaveCSS("width", "18px");
+    }
+    await settings.screenshot({ path: info.outputPath(`settings-glyphs-${mode}.png`) });
+  }
+});
+
 test("admin gallery previews unearned artwork without adding account badges", async ({
   page,
 }, info) => {

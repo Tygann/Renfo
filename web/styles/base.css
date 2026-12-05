@@ -1141,6 +1141,10 @@ body.auth-open {
   );
 }
 
+.settingsRowIcon[data-tint="graphite"] {
+  --settings-icon-tint: #26282d;
+}
+
 .settingsRowIcon[data-tint="blue"] {
   --settings-icon-tint: #1257a6;
 }
