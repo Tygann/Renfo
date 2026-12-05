@@ -19,8 +19,12 @@ backend-only and iOS-only changes do not upload an already published web tree.
 For cutover, add the GitHub Actions repository secret `RENFO_PAGES_DEPLOY_TOKEN`
 with Account → Cloudflare Pages → Edit access for the Renfo account. After the
 first successful GitHub Actions publish, disable automatic production branch
-deployments in the Pages project's Branch control settings. Keep the Pages
-Git integration and its `web/**` watch path for preview deployments.
+deployments in the Pages project's Branch control settings. This is the current
+configuration: GitHub Actions handles production and Cloudflare's Git integration
+handles opt-in previews. To request a preview, push a `preview/*` branch with
+changes under `web/**`. Ordinary PR branches still run their GitHub checks, but
+do not automatically publish Pages previews. Preview builds do not replace the
+production deploy or its verification.
 
 ## Deployments
 
