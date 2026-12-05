@@ -6,6 +6,9 @@ on:
       - main
   pull_request:
 
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -17,12 +20,14 @@ jobs:
       contents: read
     outputs:
       verify-web: ${{ steps.changes.outputs.verify == 'true' || steps.revision.outputs.deploy == 'true' }}
+      verify-ios: ${{ steps.changes.outputs.ios }}
       deploy: ${{ steps.revision.outputs.deploy }}
       web-tree: ${{ steps.revision.outputs.tree }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           fetch-depth: 0
+          persist-credentials: false
       - name: Test change routing
         run: node --test .github/scripts/renfo-changes.test.mjs
       - name: Classify changed paths
@@ -32,8 +37,8 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          verify=$(node .github/scripts/renfo-changes.mjs)
-          echo "verify=$verify" >> "$GITHUB_OUTPUT"
+          routes=$(node .github/scripts/renfo-changes.mjs)
+          printf '%s\n' "$routes" >> "$GITHUB_OUTPUT"
       - name: Check live web revision
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         id: revision
@@ -58,10 +63,12 @@ jobs:
         run: exit 1
 
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
 
       - name: Setup Node
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 20
           cache: npm
@@ -84,9 +91,11 @@ jobs:
         run: exit 1
 
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
       - name: Setup Node
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 20
           cache: npm
@@ -102,11 +111,49 @@ jobs:
         run: xvfb-run --auto-servernum npm run test:browser --workspace web -- --workers=1 --headed
       - name: Save failure traces and screenshots
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: web-browser-failures
           path: web/test-results/
           retention-days: 7
+  native-smoke:
+    needs: route
+    if: github.event_name == 'pull_request' && needs.route.outputs.verify-ios == 'true'
+    uses: ./.github/workflows/ios.yml
+    permissions:
+      contents: read
+
+  required:
+    name: Renfo required checks
+    needs: [route, check, browser, native-smoke]
+    if: always() && github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Require every selected job to pass
+        shell: bash
+        env:
+          ROUTE: ${{ needs.route.result }}
+          WEB: ${{ needs.route.outputs.verify-web }}
+          IOS: ${{ needs.route.outputs.verify-ios }}
+          CHECK: ${{ needs.check.result }}
+          BROWSER: ${{ needs.browser.result }}
+          NATIVE: ${{ needs.native-smoke.result }}
+        run: |
+          [[ "$ROUTE" == success ]] || { echo "::error::Change routing failed."; exit 1; }
+          require_result() {
+            local selected="$1" result="$2" name="$3" expected
+            case "$selected" in
+              true) expected=success ;;
+              false) expected=skipped ;;
+              *) echo "::error::$name has invalid or missing selector."; return 1 ;;
+            esac
+            [[ "$result" == "$expected" ]] || { echo "::error::$name: expected $expected, got $result"; return 1; }
+          }
+          require_result "$WEB" "$CHECK" "Web and API checks"
+          require_result "$WEB" "$BROWSER" "Browser checks"
+          require_result "$IOS" "$NATIVE" "Native smoke tests"
+
   deploy-web:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.route.outputs.deploy == 'true'
     needs: [route, check, browser]
@@ -115,10 +162,12 @@ jobs:
       contents: read
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
 
       - name: Setup Node for Wrangler
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 22
 
