@@ -856,10 +856,43 @@ final class RenfoUITests: XCTestCase {
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", festival)).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 15), "The fictional Renfo map browser did not render")
 
-        let map = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        map.name = "Festival map and list (initial simulator pose)"
-        map.lifetime = .keepAlways
-        add(map)
+        func capture(_ name: String) {
+            let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            attachment.name = name
+            attachment.lifetime = .keepAlways
+            add(attachment)
+        }
+        let style = app.buttons["Map style"]
+        let location = app.buttons["Center on my location"]
+        let checkIn = app.buttons["Festival check-in"]
+        XCTAssertTrue(style.waitForExistence(timeout: 10))
+        XCTAssertTrue(style.isHittable)
+        XCTAssertTrue(location.isHittable)
+        XCTAssertTrue(checkIn.isHittable)
+        capture("Map controls at the medium sheet")
+        style.tap()
+        capture("Map after changing style at the medium sheet")
+
+        let header = app.staticTexts["Festivals"].firstMatch
+        XCTAssertTrue(header.waitForExistence(timeout: 5))
+        let mediumY = header.frame.minY
+        let gripY = (mediumY - app.frame.minY - 12) / app.frame.height
+        let grip = app.coordinate(withNormalizedOffset: CGVector(dx: 0.50, dy: gripY))
+        let down = app.coordinate(withNormalizedOffset: CGVector(dx: 0.50, dy: min(0.97, gripY + 0.24)))
+        grip.press(forDuration: 0.05, thenDragTo: down)
+        XCTAssertGreaterThan(header.frame.minY, mediumY + 70, "The map sheet should collapse")
+        XCTAssertTrue(style.isHittable)
+        XCTAssertTrue(location.isHittable)
+        XCTAssertTrue(checkIn.isHittable)
+        capture("Map controls at the collapsed sheet")
+        style.tap()
+        capture("Map after changing style at the collapsed sheet")
+
+        let collapsedGripY = (header.frame.minY - app.frame.minY - 12) / app.frame.height
+        let collapsedGrip = app.coordinate(withNormalizedOffset: CGVector(dx: 0.50, dy: collapsedGripY))
+        let up = app.coordinate(withNormalizedOffset: CGVector(dx: 0.50, dy: max(0.3, collapsedGripY - 0.22)))
+        collapsedGrip.press(forDuration: 0.05, thenDragTo: up)
+        XCTAssertTrue(row.isHittable, "Expanding the sheet should restore the festival row")
 
         row.tap()
         let directions = app.buttons["Directions"]
