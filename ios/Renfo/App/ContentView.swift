@@ -97,7 +97,8 @@ struct ContentView: View {
             searchText: $searchText,
             selectedFestival: $selectedFestival,
             mapPosition: $mapPosition,
-            showsSearch: false
+            showsSearch: false,
+            mapSheetHeight: sheetDetent == .height(101) ? 101 : (sheetDetent == .height(285) ? 285 : nil)
         )
     }
 

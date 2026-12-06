@@ -1,4 +1,4 @@
-name: iPhone layout checks
+name: Map and detail layout verification only
 
 on:
   pull_request:
