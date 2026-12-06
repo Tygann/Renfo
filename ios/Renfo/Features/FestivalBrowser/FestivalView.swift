@@ -3,13 +3,68 @@
 import SwiftUI
 import SDWebImageSwiftUI
 
+/// The half-height map sheet can use the space below the Duo toolbar.
+private struct FestivalSheetRowWidth: ViewModifier {
+    let enabled: Bool
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if #available(iOS 27.1, *) {
+            content.modifier(VerticalSheetRowWidth(enabled: enabled))
+        } else {
+            content
+        }
+    }
+}
+
+@available(iOS 27.1, *)
+private struct VerticalSheetRowWidth: ViewModifier {
+    @Environment(\.toolbarVerticalEdge) private var railEdge
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @State private var sideIsClear = false
+
+    let enabled: Bool
+
+    func body(content: Content) -> some View {
+        let edge: Edge.Set = switch railEdge {
+        case .leading: .leading
+        case .trailing: .trailing
+        case nil: []
+        }
+        let mayWiden = enabled && !edge.isEmpty && verticalSizeClass == .regular
+
+        content
+            .ignoresSafeArea(.container, edges: mayWiden && sideIsClear ? edge : [])
+            .background {
+                if !edge.isEmpty {
+                    Color.clear
+                        .onGeometryChange(for: Bool.self) { proxy in
+                            let bounds = CGRect(origin: .zero, size: proxy.size)
+                            return !bounds.isEmpty && !proxy.reservedRegions(kind: .occlusion)
+                                .contains { $0.frame.intersects(bounds) }
+                        } action: { sideIsClear = $0 }
+                        .ignoresSafeArea(.container, edges: edge)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+            }
+    }
+}
+
 struct FestivalView: View {
     // Bindings from ContentView
     @Binding var searchText: String
     @Binding var detailFestival: Festival?
     @Binding var festivalLink: FestivalLink?
-    init(searchText: Binding<String>, detailFestival: Binding<Festival?>, festivalLink: Binding<FestivalLink?> = .constant(nil)) {
+    private let allowsWideSheetRows: Bool
+
+    init(
+        searchText: Binding<String>,
+        detailFestival: Binding<Festival?>,
+        festivalLink: Binding<FestivalLink?> = .constant(nil),
+        allowsWideSheetRows: Bool = false
+    ) {
         _searchText = searchText; _detailFestival = detailFestival; _festivalLink = festivalLink
+        self.allowsWideSheetRows = allowsWideSheetRows
     }
 
     // Environment & Managers
@@ -100,6 +155,7 @@ struct FestivalView: View {
                 footer
             }
             .listStyle(.insetGrouped)
+            .modifier(FestivalSheetRowWidth(enabled: allowsWideSheetRows && viewMode == .list))
             .navigationTitle("Festivals")
             .toolbarTitleDisplayMode(.inlineLarge)
 //            .toolbar { toolbarMenu }

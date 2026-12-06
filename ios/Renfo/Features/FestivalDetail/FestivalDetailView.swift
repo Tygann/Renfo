@@ -126,7 +126,7 @@ struct FestivalDetailView: View {
         List {
             if railEdge != nil {
                 // Let the header participate in the List's layout and scrolling on Duo.
-                headerSection(inline: true)
+                headerSection(railEdge: railEdge)
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
@@ -176,7 +176,7 @@ struct FestivalDetailView: View {
         )
         .overlay(alignment: .top) {
             if railEdge == nil {
-                headerSection(inline: false)
+                headerSection(railEdge: nil)
             }
         }
         .overlay {
@@ -227,7 +227,8 @@ struct FestivalDetailView: View {
     }
     
     // MARK: - Header Section
-    private func headerSection(inline: Bool) -> some View {
+    private func headerSection(railEdge: HorizontalEdge?) -> some View {
+        let inline = railEdge != nil
         let logoSize: CGFloat = inline ? 128 : max(200 - scrollOffset, 40)
         return
         VStack {
@@ -260,7 +261,16 @@ struct FestivalDetailView: View {
         .padding(.bottom)
         .frame(maxWidth: .infinity)
         .background {
-            if !inline {
+            if let railEdge {
+                // A scrolling header, with the same clear break before the detail cards.
+                Rectangle()
+                    .fill(.thinMaterial)
+                    .overlay(dynamicColor.opacity(0.24))
+                    .overlay(alignment: .bottom) { Divider() }
+                    .ignoresSafeArea(.container, edges: railEdge == .leading ? .leading : .trailing)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            } else {
                 GeometryReader { geometry in
                     RadialGradient(
                         colors: [dynamicColor, .primary.opacity(0.2)],
