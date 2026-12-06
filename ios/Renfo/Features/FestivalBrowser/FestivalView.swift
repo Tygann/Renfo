@@ -92,6 +92,21 @@ struct FestivalView: View {
         }
     }
 
+    private var accountToolbarItem: some ToolbarContent {
+        ToolbarItem(placement: .primaryAction) {
+            Button(action: {
+                showSettingsView.toggle()
+            }) {
+                accountToolbarImage
+            }
+            .buttonStyle(.plain)
+            .glassEffect(.regular.interactive(), in: .circle)
+            .accessibilityLabel("Account")
+            .accessibilityHint("Open account and settings")
+        }
+        .sharedBackgroundVisibility(.hidden)
+    }
+
     var body: some View {
         NavigationStack {
             List {
@@ -153,19 +168,11 @@ struct FestivalView: View {
                 
                 ToolbarSpacer(.fixed, placement: .primaryAction)
                 
-                // Settings Button
-                ToolbarItem(placement: .primaryAction) {
-                    Button(action: {
-                        showSettingsView.toggle()
-                    }) {
-                        accountToolbarImage
-                    }
-                    .buttonStyle(.plain)
-                    .glassEffect(.regular.interactive(), in: .circle)
-                    .accessibilityLabel("Account")
-                    .accessibilityHint("Open account and settings")
+                if #available(iOS 27.1, *) {
+                    accountToolbarItem.axisBehavior(.verticalPreferred)
+                } else {
+                    accountToolbarItem
                 }
-                .sharedBackgroundVisibility(.hidden)
             }
         
 //            .searchable(text: $searchText)

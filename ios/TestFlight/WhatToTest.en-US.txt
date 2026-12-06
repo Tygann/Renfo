@@ -1,3 +1,4 @@
+• On iPhone Duo, expand the festival sheet and scroll. Check that the Account avatar stays reachable in the side toolbar and opens Settings. On a regular iPhone, check that the avatar remains in the top toolbar.
 • On iPhone Duo, check that the festival list keeps its native margins and the detail header artwork extends behind the side controls. Scroll to check that the header collapses, its divider stays visible, and its buttons remain usable.
 • Renamed App Theme to Appearance and made the current setting visible in the row.
 • Reviewers can approve distinct new festivals that share an organizer website.
