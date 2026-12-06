@@ -850,4 +850,30 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Badge Gallery"].waitForExistence(timeout: 5))
     }
 
+
+    func testMapAndFestivalHeaderLayoutCapture() {
+        launch("adaptive-browser", light: true)
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", festival)).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 15), "The fictional Renfo map browser did not render")
+
+        let map = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        map.name = "Festival map and list (initial simulator pose)"
+        map.lifetime = .keepAlways
+        add(map)
+
+        row.tap()
+        let directions = app.buttons["Directions"]
+        XCTAssertTrue(directions.waitForExistence(timeout: 10), "The festival details did not open")
+        let detail = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        detail.name = "Festival detail header (initial simulator pose)"
+        detail.lifetime = .keepAlways
+        add(detail)
+
+        let navigationBack = app.navigationBars.buttons["Festivals"]
+        let back = navigationBack.exists ? navigationBack : app.buttons["BackButton"]
+        XCTAssertTrue(back.waitForExistence(timeout: 10))
+        back.tap()
+        XCTAssertTrue(directions.waitForNonExistence(timeout: 10))
+        XCTAssertTrue(row.isHittable, "Back must restore the fixture list")
+    }
 }
