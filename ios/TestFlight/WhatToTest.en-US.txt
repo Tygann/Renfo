@@ -1,3 +1,3 @@
-• On iPhone Duo, check that the half-height festival rows use the open space and the detail header has a clear divider below its buttons. Also check that the map controls stay reachable.
+• On iPhone Duo, drag the main Festivals sheet from half height to fully open and check that festival rows stay inside the native sheet margins and open normally. The festival detail header keeps its divider.
 • Renamed App Theme to Appearance and made the current setting visible in the row.
 • Reviewers can approve distinct new festivals that share an organizer website.

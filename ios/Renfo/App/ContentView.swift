@@ -72,8 +72,7 @@ struct ContentView: View {
         FestivalView(
             searchText: $searchText,
             detailFestival: $detailFestival,
-            festivalLink: $festivalLink,
-            allowsWideSheetRows: sheetDetent == .height(285)
+            festivalLink: $festivalLink
         )
     }
 
