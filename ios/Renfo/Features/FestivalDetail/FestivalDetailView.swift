@@ -11,6 +11,7 @@ struct FestivalDetailView: View {
     @StateObject private var weatherManager = WeatherManager()
     
     @State private var scrollOffset: CGFloat = 0
+    @State private var expandedDuoHeaderHeight: CGFloat = 280
 //    @State private var headerHeight: CGFloat = 0
     @State private var selectedTab: Int = 0 // Added for segmented control
     @State private var alertMessage: String? = nil
@@ -124,17 +125,10 @@ struct FestivalDetailView: View {
 
     private func detailBody(railEdge: HorizontalEdge?) -> some View {
         List {
-            if railEdge != nil {
-                // Let the header participate in the List's layout and scrolling on Duo.
-                headerSection(railEdge: railEdge)
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-            } else {
-                Spacer()
-                    .frame(height: 195)
-                    .listRowBackground(Color.clear)
-            }
+            // Reserve the expanded height. The pinned header collapses over the scrolling list.
+            Spacer()
+                .frame(height: railEdge == nil ? 195 : expandedDuoHeaderHeight)
+                .listRowBackground(Color.clear)
 
             if selectedTab == 0 {
                 // Information Tab
@@ -175,7 +169,18 @@ struct FestivalDetailView: View {
                 .ignoresSafeArea(.container, edges: railEdge.map { $0 == .leading ? .leading : .trailing } ?? [])
         )
         .overlay(alignment: .top) {
-            if railEdge == nil {
+            if railEdge != nil {
+                let logoSize = duoHeaderLogoSize
+                headerSection(railEdge: railEdge)
+                    .onGeometryChange(for: CGFloat.self) { geometry in
+                        // Exclude the collapse so scrolling never changes the list's spacer.
+                        (geometry.size.height + (200 - logoSize)).rounded(.up)
+                    } action: { height in
+                        if height > 0, abs(height - expandedDuoHeaderHeight) >= 1 {
+                            expandedDuoHeaderHeight = height
+                        }
+                    }
+            } else {
                 headerSection(railEdge: nil)
             }
         }
@@ -227,9 +232,13 @@ struct FestivalDetailView: View {
     }
     
     // MARK: - Header Section
+    private var duoHeaderLogoSize: CGFloat {
+        max(200 - max(scrollOffset, 0), 40)
+    }
+
     private func headerSection(railEdge: HorizontalEdge?) -> some View {
-        let inline = railEdge != nil
-        let logoSize: CGFloat = inline ? 128 : max(200 - scrollOffset, 40)
+        let hasSideToolbar = railEdge != nil
+        let logoSize: CGFloat = hasSideToolbar ? duoHeaderLogoSize : max(200 - scrollOffset, 40)
         return
         VStack {
             LogoImage(festival: festival)
@@ -250,26 +259,19 @@ struct FestivalDetailView: View {
                 .fontWeight(.bold)
 //                .font(.system(size: 15 + (5 * (1 - min(max(scrollOffset / 200, 0), 1)))))
 //                .minimumScaleFactor(0.5) // Allows text to scale down
-                .lineLimit(inline ? nil : 1)
+                .lineLimit(hasSideToolbar ? nil : 1)
                 .textSelection(.enabled)
             
             headerButtons
 //                .blendMode(.destinationOut)
         }
-        .padding(.top, inline ? 12 : -50)
+        .padding(.top, hasSideToolbar ? 12 : -50)
         .padding(.horizontal)
         .padding(.bottom)
         .frame(maxWidth: .infinity)
         .background {
             if let railEdge {
-                // A scrolling header, with the same clear break before the detail cards.
-                Rectangle()
-                    .fill(.thinMaterial)
-                    .overlay(dynamicColor.opacity(0.24))
-                    .overlay(alignment: .bottom) { Divider() }
-                    .ignoresSafeArea(.container, edges: railEdge == .leading ? .leading : .trailing)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
+                duoHeaderArtwork(railEdge: railEdge)
             } else {
                 GeometryReader { geometry in
                     RadialGradient(
@@ -318,6 +320,34 @@ struct FestivalDetailView: View {
 //        }
     }
     
+    private func duoHeaderArtwork(railEdge: HorizontalEdge) -> some View {
+        GeometryReader { geometry in
+            ZStack {
+                dynamicColor
+                if let url = imageURL(for: festival, type: .banner) {
+                    WebImage(url: url)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: geometry.size.width, height: geometry.size.height)
+                        .clipped()
+                        .opacity(Double(duoHeaderLogoSize - 40) / 160)
+                }
+                LinearGradient(
+                    colors: [.black.opacity(0.18), .black.opacity(0.72)],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            }
+        }
+        .overlay(alignment: .bottom) {
+            Divider().overlay(Color.white.opacity(0.18))
+        }
+        // Extend only the artwork and divider. The logo, title and buttons keep native margins.
+        .ignoresSafeArea(.container, edges: railEdge == .leading ? [.top, .leading] : [.top, .trailing])
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
     // MARK: - Header Buttons
     private var headerButtons: some View {
         HStack {
