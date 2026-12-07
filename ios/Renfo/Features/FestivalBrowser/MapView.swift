@@ -289,17 +289,26 @@ private struct MapSheetControlPlacement<MapButtons: View, CheckInButton: View>: 
         guard let edge, proxy.size.width >= 160 else { return nil }
 
         let onLeft = (edge == .leading) == (layoutDirection == .leftToRight)
-        let railX: CGFloat = onLeft ? 32 : proxy.size.width - 32
-        let occludedUntil = proxy.reservedRegions(kind: .occlusion)
+        let width = proxy.size.width
+        let edgeProbe: CGFloat = onLeft ? 32 : width - 32
+        // Align to the bottommost obstruction in the top rail (the status
+        // pill), rather than to the physical edge of the display.
+        let railRegions = proxy.reservedRegions(kind: .occlusion)
             .map(\.frame)
-            .filter { $0.maxX > railX - 22 && $0.minX < railX + 22 && $0.minY < proxy.size.height / 2 }
-            .map(\.maxY).max()
+            .filter { $0.maxX > edgeProbe - 30 && $0.minX < edgeProbe + 30 && $0.minY < proxy.size.height / 2 }
+        guard let statusRegion = railRegions.max(by: { $0.maxY < $1.maxY }) else { return nil }
+        let regionInset = onLeft ? statusRegion.midX : width - statusRegion.midX
+        let railInset = (34...66).contains(regionInset) ? regionInset : 46
+        let mapX = onLeft ? railInset : width - railInset
+        let checkInX = onLeft ? width - railInset : railInset
 
-        guard let occludedUntil, proxy.size.height - sheetHeight >= occludedUntil + 116 else { return nil }
-
+        // The 96-point stack and 44-point check-in share a bottom edge.
+        // In the compact and browsing detents that edge follows the sheet.
+        let controlsBottom = proxy.size.height - sheetHeight - 16
+        guard controlsBottom - 96 >= statusRegion.maxY + 12 else { return nil }
         return Placement(
-            map: CGPoint(x: railX, y: occludedUntil + 60),
-            checkIn: CGPoint(x: onLeft ? proxy.size.width - 32 : 32, y: occludedUntil + 86)
+            map: CGPoint(x: mapX, y: controlsBottom - 48),
+            checkIn: CGPoint(x: checkInX, y: controlsBottom - 22)
         )
     }
 

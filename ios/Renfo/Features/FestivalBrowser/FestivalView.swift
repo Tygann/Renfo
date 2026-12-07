@@ -10,17 +10,23 @@ struct FestivalView: View {
     @Binding var festivalLink: FestivalLink?
     private let isMapSheet: Bool
     private let isCollapsedMapSheet: Bool
+    private let isExpandedMapSheet: Bool
+    private let onSearchActivated: () -> Void
 
     init(
         searchText: Binding<String>,
         detailFestival: Binding<Festival?>,
         festivalLink: Binding<FestivalLink?> = .constant(nil),
         isMapSheet: Bool = false,
-        isCollapsedMapSheet: Bool = false
+        isCollapsedMapSheet: Bool = false,
+        isExpandedMapSheet: Bool = false,
+        onSearchActivated: @escaping () -> Void = {}
     ) {
         _searchText = searchText; _detailFestival = detailFestival; _festivalLink = festivalLink
         self.isMapSheet = isMapSheet
         self.isCollapsedMapSheet = isCollapsedMapSheet
+        self.isExpandedMapSheet = isExpandedMapSheet
+        self.onSearchActivated = onSearchActivated
     }
 
     // Environment & Managers
@@ -45,6 +51,10 @@ struct FestivalView: View {
     @State private var showCreateView = false
     @State private var showAccountView = false
     @State private var showSettingsView = false
+    @State private var searchPresented = false
+
+    private var showsToolbarOptions: Bool { !isMapSheet || isExpandedMapSheet }
+    private var showsInlineOptions: Bool { isMapSheet && !isCollapsedMapSheet && !isExpandedMapSheet }
 
     @Namespace var animation
     
@@ -129,7 +139,7 @@ struct FestivalView: View {
             .navigationTitle(isMapSheet ? "" : "Festivals")
             .toolbarTitleDisplayMode(isMapSheet ? .inline : .inlineLarge)
             .toolbar {
-                if !isCollapsedMapSheet {
+                if showsToolbarOptions {
                     ToolbarItem(placement: .primaryAction) {
                         optionsMenu
                     }
@@ -137,18 +147,19 @@ struct FestivalView: View {
                 }
 
                 if #available(iOS 27.1, *) {
-                    accountToolbarItem.axisBehavior(isCollapsedMapSheet ? .horizontalOnly : .verticalPreferred)
+                    accountToolbarItem.axisBehavior(isMapSheet && !isExpandedMapSheet ? .horizontalOnly : .verticalPreferred)
                 } else {
                     accountToolbarItem
                 }
             }
             .searchable(
                 text: $searchText,
+                isPresented: $searchPresented,
                 placement: isMapSheet ? .navigationBarDrawer(displayMode: .always) : .navigationBarDrawer
             )
-            // OLD
-            // .refreshable { await dataManager.loadFestivals() }
-            // NEW
+            .onChange(of: searchPresented) { _, isPresented in
+                if isPresented { onSearchActivated() }
+            }
             .refreshable {
                 await dataManager.fullRefresh()
             }
@@ -182,10 +193,22 @@ struct FestivalView: View {
         .sheet(isPresented: $showAccountView) { NavigationStack { AccountView() } }
     }
 
+    private func sectionHeader(_ section: FestivalSection, isFirst: Bool) -> some View {
+        HStack {
+            Text(section.title)
+            if showsInlineOptions && isFirst {
+                Spacer()
+                optionsMenu
+                    .accessibilityLabel("Festival list options")
+            }
+        }
+    }
+
     // MARK: – List Mode
     private var festivalList: some View {
-        ForEach(displayedSections) { section in
-            Section(header: Text(section.title)) {
+        let sections = displayedSections
+        return ForEach(sections) { section in
+            Section(header: sectionHeader(section, isFirst: section.id == sections.first?.id)) {
                 ForEach(section.festivals) { festival in
                     Button {
                         detailFestival = festival
@@ -236,8 +259,9 @@ struct FestivalView: View {
 
     // MARK: - Grid Mode
     private var festivalGrid: some View {
-        ForEach(displayedSections) { section in
-            Section(header: Text(section.title)) {
+        let sections = displayedSections
+        return ForEach(sections) { section in
+            Section(header: sectionHeader(section, isFirst: section.id == sections.first?.id)) {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 12) {
                         ForEach(section.festivals) { fest in

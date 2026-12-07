@@ -13,7 +13,9 @@ struct ContentView: View {
     // Map selection survives popping the independent detail route.
     @State private var selectedFestival: Festival?
     @State private var detailFestival: Festival?
-    @State private var sheetDetent = PresentationDetent.height(285)
+    private static let compactSheetHeight: CGFloat = 112
+    private static let browsingSheetHeight: CGFloat = 285
+    @State private var sheetDetent = PresentationDetent.height(ContentView.browsingSheetHeight)
     @State private var mapPosition = MapCameraPosition.automatic
     @State private var selectedTab = 0
     @State private var festivalLink: FestivalLink?
@@ -25,9 +27,9 @@ struct ContentView: View {
                 map
                     .sheet(isPresented: .constant(true)) {
                         festivalSheet
-                            .presentationDetents([.height(101), .height(285), .large], selection: $sheetDetent)
+                            .presentationDetents([.height(Self.compactSheetHeight), .height(Self.browsingSheetHeight), .large], selection: $sheetDetent)
                             .presentationDragIndicator(.visible)
-                            .presentationBackgroundInteraction(.enabled(upThrough: .height(285)))
+                            .presentationBackgroundInteraction(.enabled(upThrough: .height(Self.browsingSheetHeight)))
                             .presentationCompactAdaptation(.none)
                             .interactiveDismissDisabled(true)
                     }
@@ -74,7 +76,13 @@ struct ContentView: View {
             detailFestival: $detailFestival,
             festivalLink: $festivalLink,
             isMapSheet: true,
-            isCollapsedMapSheet: sheetDetent == .height(101)
+            isCollapsedMapSheet: sheetDetent == .height(Self.compactSheetHeight),
+            isExpandedMapSheet: sheetDetent == .large,
+            onSearchActivated: {
+                if sheetDetent == .height(Self.compactSheetHeight) {
+                    sheetDetent = .large
+                }
+            }
         )
     }
 
@@ -100,7 +108,9 @@ struct ContentView: View {
             selectedFestival: $selectedFestival,
             mapPosition: $mapPosition,
             showsSearch: false,
-            mapSheetHeight: sheetDetent == .height(101) ? 101 : (sheetDetent == .height(285) ? 285 : nil)
+            mapSheetHeight: sheetDetent == .height(Self.compactSheetHeight)
+                ? Self.compactSheetHeight
+                : (sheetDetent == .height(Self.browsingSheetHeight) ? Self.browsingSheetHeight : nil)
         )
     }
 
