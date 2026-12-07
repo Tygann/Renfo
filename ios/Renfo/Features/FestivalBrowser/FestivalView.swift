@@ -155,7 +155,7 @@ struct FestivalView: View {
             .searchable(
                 text: $searchText,
                 isPresented: $searchPresented,
-                placement: isMapSheet ? .navigationBarDrawer(displayMode: .always) : .navigationBarDrawer
+                placement: isMapSheet ? .toolbarPrincipal : .navigationBarDrawer
             )
             .onChange(of: searchPresented) { _, isPresented in
                 if isPresented { onSearchActivated() }
