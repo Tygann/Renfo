@@ -16,6 +16,7 @@ struct ContentView: View {
     private static let compactSheetHeight: CGFloat = 112
     private static let browsingSheetHeight: CGFloat = 285
     @State private var sheetDetent = PresentationDetent.height(ContentView.browsingSheetHeight)
+    @State private var visibleMapSheetHeight: CGFloat = 0
     @State private var mapPosition = MapCameraPosition.automatic
     @State private var selectedTab = 0
     @State private var festivalLink: FestivalLink?
@@ -27,6 +28,17 @@ struct ContentView: View {
                 map
                     .sheet(isPresented: .constant(true)) {
                         festivalSheet
+                            .background {
+                                // Observe the presented container, not the selected detent:
+                                // the map controls should move while the sheet is being resized.
+                                Color.clear
+                                    .ignoresSafeArea(.container, edges: .vertical)
+                                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                                        visibleMapSheetHeight = height
+                                    }
+                                    .allowsHitTesting(false)
+                                    .accessibilityHidden(true)
+                            }
                             .presentationDetents([.height(Self.compactSheetHeight), .height(Self.browsingSheetHeight), .large], selection: $sheetDetent)
                             .presentationDragIndicator(.visible)
                             .presentationBackgroundInteraction(.enabled(upThrough: .height(Self.browsingSheetHeight)))
@@ -76,8 +88,6 @@ struct ContentView: View {
             detailFestival: $detailFestival,
             festivalLink: $festivalLink,
             isMapSheet: true,
-            isCollapsedMapSheet: sheetDetent == .height(Self.compactSheetHeight),
-            isExpandedMapSheet: sheetDetent == .large,
             onSearchActivated: {
                 if sheetDetent == .height(Self.compactSheetHeight) {
                     sheetDetent = .large
@@ -108,9 +118,7 @@ struct ContentView: View {
             selectedFestival: $selectedFestival,
             mapPosition: $mapPosition,
             showsSearch: false,
-            mapSheetHeight: sheetDetent == .height(Self.compactSheetHeight)
-                ? Self.compactSheetHeight
-                : (sheetDetent == .height(Self.browsingSheetHeight) ? Self.browsingSheetHeight : nil)
+            mapSheetHeight: sheetDetent == .large ? nil : visibleMapSheetHeight
         )
     }
 

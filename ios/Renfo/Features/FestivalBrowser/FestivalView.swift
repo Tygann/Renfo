@@ -9,8 +9,6 @@ struct FestivalView: View {
     @Binding var detailFestival: Festival?
     @Binding var festivalLink: FestivalLink?
     private let isMapSheet: Bool
-    private let isCollapsedMapSheet: Bool
-    private let isExpandedMapSheet: Bool
     private let onSearchActivated: () -> Void
 
     init(
@@ -18,14 +16,10 @@ struct FestivalView: View {
         detailFestival: Binding<Festival?>,
         festivalLink: Binding<FestivalLink?> = .constant(nil),
         isMapSheet: Bool = false,
-        isCollapsedMapSheet: Bool = false,
-        isExpandedMapSheet: Bool = false,
         onSearchActivated: @escaping () -> Void = {}
     ) {
         _searchText = searchText; _detailFestival = detailFestival; _festivalLink = festivalLink
         self.isMapSheet = isMapSheet
-        self.isCollapsedMapSheet = isCollapsedMapSheet
-        self.isExpandedMapSheet = isExpandedMapSheet
         self.onSearchActivated = onSearchActivated
     }
 
@@ -52,9 +46,6 @@ struct FestivalView: View {
     @State private var showAccountView = false
     @State private var showSettingsView = false
     @State private var searchPresented = false
-
-    private var showsToolbarOptions: Bool { !isMapSheet || isExpandedMapSheet }
-    private var showsInlineOptions: Bool { isMapSheet && !isCollapsedMapSheet && !isExpandedMapSheet }
 
     @Namespace var animation
     
@@ -108,8 +99,8 @@ struct FestivalView: View {
         }
     }
 
-    private var accountToolbarItem: some ToolbarContent {
-        ToolbarItem(placement: .primaryAction) {
+    private func accountToolbarItem(placement: ToolbarItemPlacement = .primaryAction) -> some ToolbarContent {
+        ToolbarItem(placement: placement) {
             Button(action: {
                 showSettingsView.toggle()
             }) {
@@ -117,6 +108,7 @@ struct FestivalView: View {
             }
             .buttonStyle(.plain)
             .glassEffect(.regular.interactive(), in: .circle)
+            .accessibilityIdentifier("festival-browser.account")
             .accessibilityLabel("Account")
             .accessibilityHint("Open account and settings")
         }
@@ -139,17 +131,26 @@ struct FestivalView: View {
             .navigationTitle(isMapSheet ? "" : "Festivals")
             .toolbarTitleDisplayMode(isMapSheet ? .inline : .inlineLarge)
             .toolbar {
-                if showsToolbarOptions {
+                if #available(iOS 27.1, *), isMapSheet {
+                    // Let SwiftUI place and collapse both items on the current axis.
+                    accountToolbarItem(placement: .topBarPinnedTrailing)
+                        .axisBehavior(.verticalPreferred)
+                        .visibilityPriority(.high)
+                    ToolbarItem(placement: .primaryAction) {
+                        optionsMenu
+                    }
+                    .axisBehavior(.verticalPreferred)
+                    .visibilityPriority(.low)
+                } else {
                     ToolbarItem(placement: .primaryAction) {
                         optionsMenu
                     }
                     ToolbarSpacer(.fixed, placement: .primaryAction)
-                }
-
-                if #available(iOS 27.1, *) {
-                    accountToolbarItem.axisBehavior(isMapSheet && !isExpandedMapSheet ? .horizontalOnly : .verticalPreferred)
-                } else {
-                    accountToolbarItem
+                    if #available(iOS 27.1, *) {
+                        accountToolbarItem().axisBehavior(.verticalPreferred)
+                    } else {
+                        accountToolbarItem()
+                    }
                 }
             }
             .searchable(
@@ -193,22 +194,11 @@ struct FestivalView: View {
         .sheet(isPresented: $showAccountView) { NavigationStack { AccountView() } }
     }
 
-    private func sectionHeader(_ section: FestivalSection, isFirst: Bool) -> some View {
-        HStack {
-            Text(section.title)
-            if showsInlineOptions && isFirst {
-                Spacer()
-                optionsMenu
-                    .accessibilityLabel("Festival list options")
-            }
-        }
-    }
-
     // MARK: – List Mode
     private var festivalList: some View {
         let sections = displayedSections
         return ForEach(sections) { section in
-            Section(header: sectionHeader(section, isFirst: section.id == sections.first?.id)) {
+            Section(header: Text(section.title)) {
                 ForEach(section.festivals) { festival in
                     Button {
                         detailFestival = festival
@@ -261,7 +251,7 @@ struct FestivalView: View {
     private var festivalGrid: some View {
         let sections = displayedSections
         return ForEach(sections) { section in
-            Section(header: sectionHeader(section, isFirst: section.id == sections.first?.id)) {
+            Section(header: Text(section.title)) {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 12) {
                         ForEach(section.festivals) { fest in

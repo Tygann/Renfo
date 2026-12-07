@@ -131,17 +131,17 @@ final class RenfoUITests: XCTestCase {
         row.tap()
         XCTAssertTrue(festivalDetailBackButton.waitForExistence(timeout: 10))
         // Expanded details should not pass touches through to the map.
-        let layers = app.buttons["square.2.layers.3d.fill"]
+        let layers = app.buttons["festival-map.style"]
         layers.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        XCTAssertFalse(app.buttons["globe.americas.fill"].exists)
+        XCTAssertEqual(layers.value as? String, "Standard")
         // Smaller detents still allow exploring the map alongside details.
         grabber.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.1, thenDragTo: bottom)
         expectation(for: NSPredicate { _, _ in grabber.frame.midY > expandedY + 70 }, evaluatedWith: grabber)
         waitForExpectations(timeout: 5)
         layers.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        let globe = app.buttons["globe.americas.fill"]
-        XCTAssertTrue(globe.waitForExistence(timeout: 5))
-        globe.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        expectation(for: NSPredicate(format: "value == %@", "Satellite"), evaluatedWith: layers)
+        waitForExpectations(timeout: 5)
+        layers.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         grabber.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.1, thenDragTo: top)
         let screenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         screenshot.name = "Floating festival sheet over the map"
@@ -153,6 +153,8 @@ final class RenfoUITests: XCTestCase {
 
     func testFestivalDetailsCanBeReopenedAfterGoingBack() {
         launch("adaptive-browser")
+        XCTAssertTrue(app.buttons["festival-browser.account"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["festival-browser.options"].exists)
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", festival)).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         for _ in 0..<3 {

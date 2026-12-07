@@ -154,7 +154,9 @@ struct MapView: View {
                 Image(systemName: isHybridStyle ? "globe.americas.fill" : "square.2.layers.3d.fill")
                     .frame(width: 44, height: 44)
             }
+            .accessibilityIdentifier("festival-map.style")
             .accessibilityLabel("Map style")
+            .accessibilityValue(isHybridStyle ? "Satellite" : "Standard")
 
             Button {
                 withAnimation {
@@ -169,6 +171,7 @@ struct MapView: View {
                 Image(systemName: isCenteredOnUser ? "location.fill" : "location")
                     .frame(width: 44, height: 44)
             }
+            .accessibilityIdentifier("festival-map.location")
             .accessibilityLabel(isCenteredOnUser ? "Show all festivals" : "Center on my location")
         }
         .glassEffect()
@@ -180,6 +183,7 @@ struct MapView: View {
                 .frame(width: 44, height: 44)
         }
         .glassEffect()
+        .accessibilityIdentifier("festival-map.check-in")
         .accessibilityLabel("Festival check-in")
         .accessibilityHint("Check in at a festival to earn a badge")
     }
@@ -235,81 +239,49 @@ private struct MapSheetControlPlacement<MapButtons: View, CheckInButton: View>: 
     @Environment(\.toolbarVerticalEdge) private var edge
     @Environment(\.layoutDirection) private var layoutDirection
 
-    @State private var placement: Placement?
-
     let sheetHeight: CGFloat
     let mapButtons: MapButtons
     let checkInButton: CheckInButton
 
-    private struct Placement: Equatable, Sendable {
-        let map: CGPoint
-        let checkIn: CGPoint
-    }
-
     var body: some View {
-        let edge = edge
-        let layoutDirection = layoutDirection
-        let sheetHeight = sheetHeight
-        return ZStack(alignment: .topTrailing) {
-            Color.clear
-                .onGeometryChange(for: Placement?.self) { proxy in
-                    Self.measuredPlacement(
-                        in: proxy, edge: edge, layoutDirection: layoutDirection, sheetHeight: sheetHeight
-                    )
-                } action: { placement in
-                    self.placement = placement
+        GeometryReader { proxy in
+            if let edge, let rail = statusRail(in: proxy, edge: edge) {
+                let clearance = sheetHeight + 12
+                if sheetHeight > 0, proxy.size.height - clearance - 96 >= rail.minYForControls {
+                    ZStack {
+                        mapButtons
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: edge == .leading ? .bottomLeading : .bottomTrailing)
+                            .padding(edge == .leading ? .leading : .trailing, rail.inset - 22)
+                        checkInButton
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: edge == .leading ? .bottomTrailing : .bottomLeading)
+                            .padding(edge == .leading ? .trailing : .leading, rail.inset - 22)
+                    }
+                    .padding(.bottom, clearance)
                 }
-                .ignoresSafeArea(.container, edges: fullWidthEdges)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-
-            if edge != nil, let placement {
-                GeometryReader { _ in
-                    mapButtons.position(placement.map)
-                    checkInButton.position(placement.checkIn)
-                }
-                .ignoresSafeArea(.container, edges: fullWidthEdges)
             } else {
                 standardControls
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
             }
         }
+        .ignoresSafeArea(.container, edges: mapLayoutEdges)
     }
 
-    private var fullWidthEdges: Edge.Set {
+    private var mapLayoutEdges: Edge.Set {
         guard let edge else { return [] }
-        return edge == .leading ? .leading : .trailing
+        return edge == .leading ? [.leading, .bottom] : [.trailing, .bottom]
     }
 
-    private nonisolated static func measuredPlacement(
-        in proxy: GeometryProxy,
-        edge: HorizontalEdge?,
-        layoutDirection: LayoutDirection,
-        sheetHeight: CGFloat
-    ) -> Placement? {
-        guard let edge, proxy.size.width >= 160 else { return nil }
-
+    private func statusRail(in proxy: GeometryProxy, edge: HorizontalEdge) -> (inset: CGFloat, minYForControls: CGFloat)? {
         let onLeft = (edge == .leading) == (layoutDirection == .leftToRight)
         let width = proxy.size.width
+        guard width >= 160 else { return nil }
         let edgeProbe: CGFloat = onLeft ? 32 : width - 32
-        // Align to the bottommost obstruction in the top rail (the status
-        // pill), rather than to the physical edge of the display.
-        let railRegions = proxy.reservedRegions(kind: .occlusion)
+        let regions = proxy.reservedRegions(kind: .occlusion)
             .map(\.frame)
             .filter { $0.maxX > edgeProbe - 30 && $0.minX < edgeProbe + 30 && $0.minY < proxy.size.height / 2 }
-        guard let statusRegion = railRegions.max(by: { $0.maxY < $1.maxY }) else { return nil }
-        let regionInset = onLeft ? statusRegion.midX : width - statusRegion.midX
-        let railInset = (34...66).contains(regionInset) ? regionInset : 46
-        let mapX = onLeft ? railInset : width - railInset
-        let checkInX = onLeft ? width - railInset : railInset
-
-        // The 96-point stack and 44-point check-in share a bottom edge.
-        // In the compact and browsing detents that edge follows the sheet.
-        let controlsBottom = proxy.size.height - sheetHeight - 16
-        guard controlsBottom - 96 >= statusRegion.maxY + 12 else { return nil }
-        return Placement(
-            map: CGPoint(x: mapX, y: controlsBottom - 48),
-            checkIn: CGPoint(x: checkInX, y: controlsBottom - 22)
-        )
+        guard let statusRegion = regions.max(by: { $0.maxY < $1.maxY }) else { return nil }
+        let inset = onLeft ? statusRegion.midX : width - statusRegion.midX
+        return ((34...66).contains(inset) ? inset : 46, statusRegion.maxY + 12)
     }
 
     private var standardControls: some View {
