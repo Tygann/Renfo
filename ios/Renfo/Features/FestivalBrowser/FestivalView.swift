@@ -338,6 +338,8 @@ struct FestivalView: View {
             Image(systemName: "ellipsis")
                 .bold()
         }
+        .accessibilityLabel("Festival options")
+        .accessibilityIdentifier("festival-browser.options")
     }
 
     // MARK: – ViewMode / Group / Sort enums
