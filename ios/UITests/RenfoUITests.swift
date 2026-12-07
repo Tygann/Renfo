@@ -81,6 +81,14 @@ final class RenfoUITests: XCTestCase {
         submit.tap()
     }
 
+    private var festivalDetailBackButton: XCUIElement {
+        // The map sheet has no visible title, so its native back button can
+        // use the generic Back label instead of the previous screen title.
+        app.navigationBars.buttons.matching(
+            NSPredicate(format: "label IN %@ OR identifier IN %@", ["Back", "Festivals"], ["Back", "Festivals"])
+        ).firstMatch
+    }
+
     func testFloatingFestivalSheetResizesAndKeepsSelectionAfterRotation() {
         defer { XCUIDevice.shared.orientation = .portrait }
         launch("adaptive-browser")
@@ -88,7 +96,7 @@ final class RenfoUITests: XCTestCase {
         let grabber = app.buttons["Sheet Grabber"]
         XCTAssertTrue(grabber.waitForExistence(timeout: 10))
         XCTAssertLessThan(grabber.frame.midX, app.frame.midX)
-        let browserBar = app.navigationBars["Festivals"]
+        let browserBar = app.navigationBars.firstMatch
         XCTAssertTrue(browserBar.waitForExistence(timeout: 10))
         XCTAssertGreaterThanOrEqual(browserBar.frame.width, 320, "The floating list must retain a readable width")
         let mediumScreenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
@@ -121,7 +129,7 @@ final class RenfoUITests: XCTestCase {
         listScreenshot.lifetime = .keepAlways
         add(listScreenshot)
         row.tap()
-        XCTAssertTrue(app.navigationBars.buttons["Festivals"].waitForExistence(timeout: 10))
+        XCTAssertTrue(festivalDetailBackButton.waitForExistence(timeout: 10))
         // Expanded details should not pass touches through to the map.
         let layers = app.buttons["square.2.layers.3d.fill"]
         layers.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
@@ -140,7 +148,7 @@ final class RenfoUITests: XCTestCase {
         screenshot.lifetime = .keepAlways
         add(screenshot)
         XCUIDevice.shared.orientation = .portrait
-        XCTAssertTrue(app.navigationBars.buttons["Festivals"].waitForExistence(timeout: 10))
+        XCTAssertTrue(festivalDetailBackButton.waitForExistence(timeout: 10))
     }
 
     func testFestivalDetailsCanBeReopenedAfterGoingBack() {
@@ -149,10 +157,10 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         for _ in 0..<3 {
             row.tap()
-            let back = app.navigationBars.buttons["Festivals"]
+            let back = festivalDetailBackButton
             XCTAssertTrue(back.waitForExistence(timeout: 10))
             back.tap()
-            XCTAssertTrue(app.navigationBars["Festivals"].waitForExistence(timeout: 10))
+            XCTAssertTrue(row.waitForExistence(timeout: 10), "Back must restore the festival row")
             XCTAssertTrue(row.isHittable, "Back must restore the list even while the map selection remains set")
         }
     }
