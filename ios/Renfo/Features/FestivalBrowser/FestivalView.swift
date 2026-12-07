@@ -142,7 +142,10 @@ struct FestivalView: View {
                     accountToolbarItem
                 }
             }
-            .searchable(text: $searchText, placement: .navigationBarDrawer)
+            .searchable(
+                text: $searchText,
+                placement: isMapSheet ? .navigationBarDrawer(displayMode: .always) : .navigationBarDrawer
+            )
             // OLD
             // .refreshable { await dataManager.loadFestivals() }
             // NEW
