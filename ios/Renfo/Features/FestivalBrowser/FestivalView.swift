@@ -8,13 +8,19 @@ struct FestivalView: View {
     @Binding var searchText: String
     @Binding var detailFestival: Festival?
     @Binding var festivalLink: FestivalLink?
+    private let isMapSheet: Bool
+    private let isCollapsedMapSheet: Bool
 
     init(
         searchText: Binding<String>,
         detailFestival: Binding<Festival?>,
-        festivalLink: Binding<FestivalLink?> = .constant(nil)
+        festivalLink: Binding<FestivalLink?> = .constant(nil),
+        isMapSheet: Bool = false,
+        isCollapsedMapSheet: Bool = false
     ) {
         _searchText = searchText; _detailFestival = detailFestival; _festivalLink = festivalLink
+        self.isMapSheet = isMapSheet
+        self.isCollapsedMapSheet = isCollapsedMapSheet
     }
 
     // Environment & Managers
@@ -120,64 +126,23 @@ struct FestivalView: View {
                 footer
             }
             .listStyle(.insetGrouped)
-            .navigationTitle("Festivals")
-            .toolbarTitleDisplayMode(.inlineLarge)
-//            .toolbar { toolbarMenu }
-//            .searchable(text: $searchText)
-
-//            // Unified View
-//            .toolbar {
-//                // Search Bar
-//                DefaultToolbarItem(kind: .search, placement: .bottomBar)
-//                
-//                ToolbarSpacer(.flexible, placement: .bottomBar)
-//                
-//                // Options Button
-//                ToolbarItem(placement: .bottomBar) {
-//                    optionsMenu
-//                }
-//                
-//                ToolbarSpacer(.fixed, placement: .bottomBar)
-//                
-//                // Settings Button
-//                ToolbarItem(placement: .bottomBar) {
-//                    Button(action: {
-//                        showSettingsView.toggle()
-//                    }) {
-//                        Image(systemName: "person.crop.circle.fill")
-//                            .symbolRenderingMode(.palette)
-//                            .foregroundStyle(.primary, .clear)
-//                            .scaleEffect(1.5)
-//                    }
-////                    .buttonStyle(.glassProminent)
-//                }
-//            }
-            
-            
-//            // Tab View
+            .navigationTitle(isMapSheet ? "" : "Festivals")
+            .toolbarTitleDisplayMode(isMapSheet ? .inline : .inlineLarge)
             .toolbar {
-//                // Search Button
-//                DefaultToolbarItem(kind: .search, placement: .primaryAction)
-//
-//                ToolbarSpacer(.fixed, placement: .primaryAction)
-
-                // Options Button
-                ToolbarItem(placement: .primaryAction) {
-                    optionsMenu
+                if !isCollapsedMapSheet {
+                    ToolbarItem(placement: .primaryAction) {
+                        optionsMenu
+                    }
+                    ToolbarSpacer(.fixed, placement: .primaryAction)
                 }
-                
-                ToolbarSpacer(.fixed, placement: .primaryAction)
-                
+
                 if #available(iOS 27.1, *) {
-                    accountToolbarItem.axisBehavior(.verticalPreferred)
+                    accountToolbarItem.axisBehavior(isCollapsedMapSheet ? .horizontalOnly : .verticalPreferred)
                 } else {
                     accountToolbarItem
                 }
             }
-        
-//            .searchable(text: $searchText)
             .searchable(text: $searchText, placement: .navigationBarDrawer)
-//            .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always))
             // OLD
             // .refreshable { await dataManager.loadFestivals() }
             // NEW

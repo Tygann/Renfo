@@ -72,7 +72,9 @@ struct ContentView: View {
         FestivalView(
             searchText: $searchText,
             detailFestival: $detailFestival,
-            festivalLink: $festivalLink
+            festivalLink: $festivalLink,
+            isMapSheet: true,
+            isCollapsedMapSheet: sheetDetent == .height(101)
         )
     }
 
