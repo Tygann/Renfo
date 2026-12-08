@@ -88,6 +88,7 @@ struct ContentView: View {
             detailFestival: $detailFestival,
             festivalLink: $festivalLink,
             isMapSheet: true,
+            isCompactMapSheet: sheetDetent == .height(Self.compactSheetHeight),
             onSearchActivated: {
                 if sheetDetent == .height(Self.compactSheetHeight) {
                     sheetDetent = .large
@@ -118,7 +119,8 @@ struct ContentView: View {
             selectedFestival: $selectedFestival,
             mapPosition: $mapPosition,
             showsSearch: false,
-            mapSheetHeight: sheetDetent == .large ? nil : visibleMapSheetHeight
+            mapSheetHeight: visibleMapSheetHeight,
+            isMapSheetExpanded: sheetDetent == .large
         )
     }
 

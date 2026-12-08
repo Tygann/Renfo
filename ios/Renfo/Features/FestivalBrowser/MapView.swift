@@ -19,6 +19,7 @@ struct MapView: View {
     @Binding var mapPosition: MapCameraPosition
     var showsSearch = true
     var mapSheetHeight: CGFloat?
+    var isMapSheetExpanded = false
     @State private var isCenteredOnUser = false
     @State private var isHybridStyle = false
     @State private var resolvedCoordinates: [Int: CLLocationCoordinate2D] = [:]
@@ -112,6 +113,7 @@ struct MapView: View {
                 if #available(iOS 27.1, *), let mapSheetHeight {
                     MapSheetControlPlacement(
                         sheetHeight: mapSheetHeight,
+                        isSheetExpanded: isMapSheetExpanded,
                         mapButtons: mapButtons,
                         checkInButton: checkInButton
                     )
@@ -232,32 +234,36 @@ struct MapView: View {
     }
 }
 
-/// The map stays edge to edge. Only place buttons in the side strip when the
-/// system exposes an occlusion there and the collapsed sheet leaves enough room.
+/// Keep one placement while the native sheet resizes. Only the Duo side
+/// layout follows the sheet; regular phones keep their existing map controls.
 @available(iOS 27.1, *)
 private struct MapSheetControlPlacement<MapButtons: View, CheckInButton: View>: View {
     @Environment(\.toolbarVerticalEdge) private var edge
     @Environment(\.layoutDirection) private var layoutDirection
 
     let sheetHeight: CGFloat
+    let isSheetExpanded: Bool
     let mapButtons: MapButtons
     let checkInButton: CheckInButton
 
     var body: some View {
         GeometryReader { proxy in
             if let edge, let rail = statusRail(in: proxy, edge: edge) {
-                let clearance = sheetHeight + 12
-                if sheetHeight > 0, proxy.size.height - clearance - 96 >= rail.minYForControls {
-                    ZStack {
-                        mapButtons
-                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: edge == .leading ? .bottomLeading : .bottomTrailing)
-                            .padding(edge == .leading ? .leading : .trailing, rail.inset - 22)
-                        checkInButton
-                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: edge == .leading ? .bottomTrailing : .bottomLeading)
-                            .padding(edge == .leading ? .trailing : .leading, rail.inset - 22)
-                    }
-                    .padding(.bottom, clearance)
+                let topClearance = rail.minYForControls + 96
+                let available = max(0, proxy.size.height - topClearance)
+                let clearance = min(max(0, sheetHeight) + 12, available)
+                ZStack {
+                    mapButtons
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: edge == .leading ? .bottomLeading : .bottomTrailing)
+                        .padding(edge == .leading ? .leading : .trailing, rail.inset - 22)
+                    checkInButton
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: edge == .leading ? .bottomTrailing : .bottomLeading)
+                        .padding(edge == .leading ? .trailing : .leading, rail.inset - 22)
                 }
+                .padding(.bottom, clearance)
+                .opacity(isSheetExpanded ? 0 : 1)
+                .allowsHitTesting(!isSheetExpanded)
+                .accessibilityHidden(isSheetExpanded)
             } else {
                 standardControls
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)

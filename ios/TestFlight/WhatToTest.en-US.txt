@@ -1,5 +1,2 @@
-• With the Duo folded, drag the festival sheet between its smallest, middle and full heights. Check that Account stays above the menu in the side toolbar where both fit, and Account is the one that remains available when space is tight. On a regular iPhone, check that both actions are available in the top toolbar.
-• Drag slowly between the smallest and middle heights. Check that Map Style, Location and Check In move with the sheet edge throughout the drag and remain tappable.
-• On iPhone Duo, check that the festival list keeps its native margins and the detail header artwork extends behind the side controls. Scroll to check that the header collapses, its divider stays visible, and its buttons remain usable.
-• Renamed App Theme to Appearance and made the current setting visible in the row.
-• Reviewers can approve distinct new festivals that share an organizer website.
+• On iPhone Duo, check that the smallest map sheet shows native Search and Account without a festival row peeking through. Raise the sheet to see Menu and the festival list. Tap Search and verify that typing still works.
+• Drag between the smallest and middle heights. Map Style, Location and Check In should stay just above the moving sheet and remain tappable. Repeat folded and unfolded, and check the existing map controls on a regular iPhone.

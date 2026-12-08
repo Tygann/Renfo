@@ -9,6 +9,7 @@ struct FestivalView: View {
     @Binding var detailFestival: Festival?
     @Binding var festivalLink: FestivalLink?
     private let isMapSheet: Bool
+    private let isCompactMapSheet: Bool
     private let onSearchActivated: () -> Void
 
     init(
@@ -16,10 +17,12 @@ struct FestivalView: View {
         detailFestival: Binding<Festival?>,
         festivalLink: Binding<FestivalLink?> = .constant(nil),
         isMapSheet: Bool = false,
+        isCompactMapSheet: Bool = false,
         onSearchActivated: @escaping () -> Void = {}
     ) {
         _searchText = searchText; _detailFestival = detailFestival; _festivalLink = festivalLink
         self.isMapSheet = isMapSheet
+        self.isCompactMapSheet = isCompactMapSheet
         self.onSearchActivated = onSearchActivated
     }
 
@@ -118,29 +121,40 @@ struct FestivalView: View {
     var body: some View {
         NavigationStack {
             List {
-                if viewMode == .list {
-                    festivalList
-                } else {
-                    festivalGrid
+                if !isCompactMapSheet || searchPresented || !searchText.isEmpty {
+                    if viewMode == .list {
+                        festivalList
+                    } else {
+                        festivalGrid
+                    }
+                    footer
                 }
-
-                // Footer
-                footer
             }
             .listStyle(.insetGrouped)
             .navigationTitle(isMapSheet ? "" : "Festivals")
             .toolbarTitleDisplayMode(isMapSheet ? .inline : .inlineLarge)
             .toolbar {
                 if #available(iOS 27.1, *), isMapSheet {
-                    // Let SwiftUI place and collapse both items on the current axis.
-                    accountToolbarItem(placement: .topBarPinnedTrailing)
-                        .axisBehavior(.verticalPreferred)
-                        .visibilityPriority(.high)
-                    ToolbarItem(placement: .primaryAction) {
-                        optionsMenu
+                    // Keep both controls in the same native toolbar group.
+                    ToolbarItem(placement: .topBarPinnedTrailing) {
+                        Button {
+                            showSettingsView = true
+                        } label: {
+                            accountToolbarImage
+                        }
+                        .accessibilityIdentifier("festival-browser.account")
+                        .accessibilityLabel("Account")
+                        .accessibilityHint("Open account and settings")
                     }
                     .axisBehavior(.verticalPreferred)
-                    .visibilityPriority(.low)
+                    .visibilityPriority(.high)
+                    if !isCompactMapSheet {
+                        ToolbarItem(placement: .topBarPinnedTrailing) {
+                            optionsMenu
+                        }
+                        .axisBehavior(.verticalPreferred)
+                        .visibilityPriority(.low)
+                    }
                 } else {
                     ToolbarItem(placement: .primaryAction) {
                         optionsMenu
