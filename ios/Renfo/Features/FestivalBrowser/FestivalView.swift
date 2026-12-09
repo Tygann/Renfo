@@ -10,6 +10,7 @@ struct FestivalView: View {
     @Binding var festivalLink: FestivalLink?
     private let isMapSheet: Bool
     private let isCompactMapSheet: Bool
+    private let mapSheetGeometry: FestivalMapSheetGeometry?
     private let onSearchActivated: () -> Void
 
     init(
@@ -18,11 +19,13 @@ struct FestivalView: View {
         festivalLink: Binding<FestivalLink?> = .constant(nil),
         isMapSheet: Bool = false,
         isCompactMapSheet: Bool = false,
+        mapSheetGeometry: FestivalMapSheetGeometry? = nil,
         onSearchActivated: @escaping () -> Void = {}
     ) {
         _searchText = searchText; _detailFestival = detailFestival; _festivalLink = festivalLink
         self.isMapSheet = isMapSheet
         self.isCompactMapSheet = isCompactMapSheet
+        self.mapSheetGeometry = mapSheetGeometry
         self.onSearchActivated = onSearchActivated
     }
 
@@ -135,7 +138,7 @@ struct FestivalView: View {
             .toolbarTitleDisplayMode(isMapSheet ? .inline : .inlineLarge)
             .toolbar {
                 if #available(iOS 27.1, *), isMapSheet {
-                    // Keep both controls in the same native toolbar group.
+                    // Pin Account, while the system places Festival Options with the other actions.
                     ToolbarItem(placement: .topBarPinnedTrailing) {
                         Button {
                             showSettingsView = true
@@ -149,11 +152,10 @@ struct FestivalView: View {
                     .axisBehavior(.verticalPreferred)
                     .visibilityPriority(.high)
                     if !isCompactMapSheet {
-                        ToolbarItem(placement: .topBarPinnedTrailing) {
+                        ToolbarItem(placement: .primaryAction) {
                             optionsMenu
                         }
                         .axisBehavior(.verticalPreferred)
-                        .visibilityPriority(.low)
                     }
                 } else {
                     ToolbarItem(placement: .primaryAction) {
@@ -182,6 +184,11 @@ struct FestivalView: View {
                 FestivalDetailView(festival: festival)
             }
             .scrollContentBackground(.hidden)
+            .background {
+                if #available(iOS 27.1, *), let mapSheetGeometry {
+                    FestivalSheetToolbarEdgeReader(geometry: mapSheetGeometry)
+                }
+            }
         }
 
         .fullScreenCover(item: $festivalLink) { link in FestivalLinkView(link: link) }
@@ -349,8 +356,12 @@ struct FestivalView: View {
                 }
             }
         } label: {
-            Image(systemName: "ellipsis")
-                .bold()
+            if isMapSheet {
+                Label("Festival options", systemImage: "line.3.horizontal.decrease")
+                    .labelStyle(.iconOnly)
+            } else {
+                Image(systemName: "ellipsis").bold()
+            }
         }
         .accessibilityLabel("Festival options")
         .accessibilityIdentifier("festival-browser.options")
@@ -466,4 +477,20 @@ private struct FestivalSection: Identifiable {
     .environmentObject(FestivalBadgeStore())
     .environmentObject(ThemeManager())
     .environmentObject(AppColorManager())
+}
+
+
+@available(iOS 27.1, *)
+private struct FestivalSheetToolbarEdgeReader: View {
+    @Environment(\.toolbarVerticalEdge) private var edge
+    let geometry: FestivalMapSheetGeometry
+
+    var body: some View {
+        Color.clear
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .onChange(of: edge, initial: true) { _, edge in
+                if geometry.toolbarEdge != edge { geometry.toolbarEdge = edge }
+            }
+    }
 }

@@ -2,6 +2,8 @@
 
 import SwiftUI
 import MapKit
+import Observation
+import UIKit
 
 struct ContentView: View {
     @EnvironmentObject var dataManager: DataManager
@@ -13,10 +15,11 @@ struct ContentView: View {
     // Map selection survives popping the independent detail route.
     @State private var selectedFestival: Festival?
     @State private var detailFestival: Festival?
-    private static let compactSheetHeight: CGFloat = 112
+    @ScaledMetric(relativeTo: .body) private var compactSheetHeight: CGFloat = 68
+    private var compactSheetDetent: PresentationDetent { .height(compactSheetHeight) }
     private static let browsingSheetHeight: CGFloat = 285
     @State private var sheetDetent = PresentationDetent.height(ContentView.browsingSheetHeight)
-    @State private var visibleMapSheetHeight: CGFloat = 0
+    @State private var mapSheetGeometry = FestivalMapSheetGeometry()
     @State private var mapPosition = MapCameraPosition.automatic
     @State private var selectedTab = 0
     @State private var festivalLink: FestivalLink?
@@ -29,17 +32,13 @@ struct ContentView: View {
                     .sheet(isPresented: .constant(true)) {
                         festivalSheet
                             .background {
-                                // Observe the presented container, not the selected detent:
-                                // the map controls should move while the sheet is being resized.
-                                Color.clear
-                                    .ignoresSafeArea(.container, edges: .vertical)
-                                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
-                                        visibleMapSheetHeight = height
-                                    }
-                                    .allowsHitTesting(false)
-                                    .accessibilityHidden(true)
+                                if #available(iOS 27.1, *) {
+                                    FestivalSheetFrameObserver(geometry: mapSheetGeometry)
+                                        .allowsHitTesting(false)
+                                        .accessibilityHidden(true)
+                                }
                             }
-                            .presentationDetents([.height(Self.compactSheetHeight), .height(Self.browsingSheetHeight), .large], selection: $sheetDetent)
+                            .presentationDetents([compactSheetDetent, .height(Self.browsingSheetHeight), .large], selection: $sheetDetent)
                             .presentationDragIndicator(.visible)
                             .presentationBackgroundInteraction(.enabled(upThrough: .height(Self.browsingSheetHeight)))
                             .presentationCompactAdaptation(.none)
@@ -67,6 +66,9 @@ struct ContentView: View {
                 .tabViewStyle(.tabBarOnly)
             }
         }
+        .onChange(of: compactSheetHeight) { previous, _ in
+            if sheetDetent == .height(previous) { sheetDetent = compactSheetDetent }
+        }
         .onChange(of: selectedFestival) { _, festival in
             // A marker opens details; clearing the marker does not pop navigation.
             if let festival { detailFestival = festival }
@@ -88,9 +90,10 @@ struct ContentView: View {
             detailFestival: $detailFestival,
             festivalLink: $festivalLink,
             isMapSheet: true,
-            isCompactMapSheet: sheetDetent == .height(Self.compactSheetHeight),
+            isCompactMapSheet: sheetDetent == compactSheetDetent,
+            mapSheetGeometry: mapSheetGeometry,
             onSearchActivated: {
-                if sheetDetent == .height(Self.compactSheetHeight) {
+                if sheetDetent == compactSheetDetent {
                     sheetDetent = .large
                 }
             }
@@ -119,7 +122,7 @@ struct ContentView: View {
             selectedFestival: $selectedFestival,
             mapPosition: $mapPosition,
             showsSearch: false,
-            mapSheetHeight: visibleMapSheetHeight,
+            mapSheetGeometry: mapSheetGeometry,
             isMapSheetExpanded: sheetDetent == .large
         )
     }
@@ -128,6 +131,90 @@ struct ContentView: View {
         guard let link = FestivalLink(url: url) else { return }
         selectedTab = 0
         festivalLink = link
+    }
+}
+
+@Observable
+final class FestivalMapSheetGeometry {
+    var frame: CGRect?
+    var toolbarEdge: HorizontalEdge?
+}
+
+// Keep the native sheet and its gestures. Observe its rendered frame because
+// SwiftUI's detent selection describes resting positions, not the live drag.
+private struct FestivalSheetFrameObserver: UIViewRepresentable {
+    let geometry: FestivalMapSheetGeometry
+
+    func makeUIView(context: Context) -> Probe {
+        let probe = Probe()
+        probe.geometry = geometry
+        probe.isUserInteractionEnabled = false
+        return probe
+    }
+
+    func updateUIView(_ probe: Probe, context: Context) {
+        probe.geometry = geometry
+    }
+
+    static func dismantleUIView(_ probe: Probe, coordinator: ()) {
+        probe.stop()
+    }
+
+    final class Probe: UIView {
+        weak var geometry: FestivalMapSheetGeometry?
+        private weak var sheetController: UISheetPresentationController?
+        private var displayLink: CADisplayLink?
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            stop()
+            guard window != nil else { return }
+            let link = CADisplayLink(target: self, selector: #selector(sample))
+            link.preferredFrameRateRange = CAFrameRateRange(minimum: 20, maximum: 30, preferred: 30)
+            link.add(to: .main, forMode: .common)
+            displayLink = link
+        }
+
+        func stop() {
+            displayLink?.invalidate()
+            displayLink = nil
+            sheetController = nil
+        }
+
+        @objc private func sample() {
+            guard let window, let geometry, window.windowScene?.activationState == .foregroundActive else { return }
+            if sheetController == nil {
+                var item: UIResponder? = self
+                while let candidate = item {
+                    if let controller = candidate as? UIViewController {
+                        var host: UIViewController? = controller
+                        while let viewController = host {
+                            if let sheet = viewController.sheetPresentationController,
+                               let presented = sheet.presentedView, isDescendant(of: presented) {
+                                sheetController = sheet
+                                break
+                            }
+                            host = viewController.parent
+                        }
+                        if sheetController != nil { break }
+                    }
+                    item = candidate.next
+                }
+            }
+            guard let sheet = sheetController,
+                  let presented = sheet.presentedView,
+                  presented.window === window else { return }
+            let visibleFrame: CGRect
+            if let layer = presented.layer.presentation(),
+               let windowLayer = window.layer.presentation() {
+                visibleFrame = layer.convert(layer.bounds, to: windowLayer)
+            } else {
+                visibleFrame = presented.convert(presented.bounds, to: window)
+            }
+            let frame = visibleFrame.integral
+            guard !frame.isEmpty, !frame.isInfinite, !frame.isNull else { return }
+            if geometry.frame != frame { geometry.frame = frame }
+        }
     }
 }
 

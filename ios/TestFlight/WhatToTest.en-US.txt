@@ -1,2 +1,2 @@
-• On iPhone Duo, check that the smallest map sheet shows native Search and Account without a festival row peeking through. Raise the sheet to see Menu and the festival list. Tap Search and verify that typing still works.
-• Drag between the smallest and middle heights. Map Style, Location and Check In should stay just above the moving sheet and remain tappable. Repeat folded and unfolded, and check the existing map controls on a regular iPhone.
+• On Duo, the shortest map sheet should hug Search and Account with no extra blank area. Raise it to the middle and full stops: look for Festival Options (filter icon) and the list. Open Options and check grouping and sorting.
+• Drag slowly from the shortest to middle stop and back. Check that Map Style, Location and Check In follow the top edge and stay tappable without jumping corners. Repeat folded and unfolded; also check the map and toolbar on a standard iPhone.

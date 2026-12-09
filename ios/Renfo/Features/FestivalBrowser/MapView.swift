@@ -18,7 +18,7 @@ struct MapView: View {
     @State private var showCheckIn = false
     @Binding var mapPosition: MapCameraPosition
     var showsSearch = true
-    var mapSheetHeight: CGFloat?
+    var mapSheetGeometry: FestivalMapSheetGeometry?
     var isMapSheetExpanded = false
     @State private var isCenteredOnUser = false
     @State private var isHybridStyle = false
@@ -110,9 +110,9 @@ struct MapView: View {
                 MapPitchToggle()
             }
             .overlay(alignment: .topTrailing) {
-                if #available(iOS 27.1, *), let mapSheetHeight {
+                if #available(iOS 27.1, *), let mapSheetGeometry {
                     MapSheetControlPlacement(
-                        sheetHeight: mapSheetHeight,
+                        sheetGeometry: mapSheetGeometry,
                         isSheetExpanded: isMapSheetExpanded,
                         mapButtons: mapButtons,
                         checkInButton: checkInButton
@@ -234,69 +234,56 @@ struct MapView: View {
     }
 }
 
-/// Keep one placement while the native sheet resizes. Only the Duo side
-/// layout follows the sheet; regular phones keep their existing map controls.
+/// Anchor controls to the native sheet's rendered top in the same window.
 @available(iOS 27.1, *)
 private struct MapSheetControlPlacement<MapButtons: View, CheckInButton: View>: View {
-    @Environment(\.toolbarVerticalEdge) private var edge
+    @Environment(\.toolbarVerticalEdge) private var presentingToolbarEdge
     @Environment(\.layoutDirection) private var layoutDirection
 
-    let sheetHeight: CGFloat
+    let sheetGeometry: FestivalMapSheetGeometry
     let isSheetExpanded: Bool
     let mapButtons: MapButtons
     let checkInButton: CheckInButton
 
     var body: some View {
         GeometryReader { proxy in
-            if let edge, let rail = statusRail(in: proxy, edge: edge) {
-                let topClearance = rail.minYForControls + 96
-                let available = max(0, proxy.size.height - topClearance)
-                let clearance = min(max(0, sheetHeight) + 12, available)
-                ZStack {
-                    mapButtons
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: edge == .leading ? .bottomLeading : .bottomTrailing)
-                        .padding(edge == .leading ? .leading : .trailing, rail.inset - 22)
-                    checkInButton
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: edge == .leading ? .bottomTrailing : .bottomLeading)
-                        .padding(edge == .leading ? .trailing : .leading, rail.inset - 22)
+            if let rail = rail(in: proxy) {
+                if let sheetFrame = sheetGeometry.frame, !isSheetExpanded {
+                    let viewport = proxy.frame(in: .global)
+                    let bottom = min(proxy.size.height, sheetFrame.minY - viewport.minY) - 12
+                    let positionX = rail.onLeft ? rail.inset : proxy.size.width - rail.inset
+                    if bottom >= rail.top + 96 {
+                        mapButtons.position(x: positionX, y: bottom - 48)
+                        checkInButton.position(x: proxy.size.width - positionX, y: bottom - 22)
+                    }
                 }
-                .padding(.bottom, clearance)
-                .opacity(isSheetExpanded ? 0 : 1)
-                .allowsHitTesting(!isSheetExpanded)
-                .accessibilityHidden(isSheetExpanded)
             } else {
-                standardControls
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                VStack(spacing: 12) {
+                    mapButtons
+                    checkInButton
+                }
+                .padding(.top, 15)
+                .padding(.trailing, 10)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
             }
         }
-        .ignoresSafeArea(.container, edges: mapLayoutEdges)
     }
 
-    private var mapLayoutEdges: Edge.Set {
-        guard let edge else { return [] }
-        return edge == .leading ? [.leading, .bottom] : [.trailing, .bottom]
-    }
-
-    private func statusRail(in proxy: GeometryProxy, edge: HorizontalEdge) -> (inset: CGFloat, minYForControls: CGFloat)? {
-        let onLeft = (edge == .leading) == (layoutDirection == .leftToRight)
+    private func rail(in proxy: GeometryProxy) -> (onLeft: Bool, inset: CGFloat, top: CGFloat)? {
         let width = proxy.size.width
-        guard width >= 160 else { return nil }
-        let edgeProbe: CGFloat = onLeft ? 32 : width - 32
-        let regions = proxy.reservedRegions(kind: .occlusion)
+        let upperSideRegions = proxy.reservedRegions(kind: .occlusion, layoutDirectionBehavior: .fixed)
             .map(\.frame)
-            .filter { $0.maxX > edgeProbe - 30 && $0.minX < edgeProbe + 30 && $0.minY < proxy.size.height / 2 }
-        guard let statusRegion = regions.max(by: { $0.maxY < $1.maxY }) else { return nil }
-        let inset = onLeft ? statusRegion.midX : width - statusRegion.midX
-        return ((34...66).contains(inset) ? inset : 46, statusRegion.maxY + 12)
-    }
-
-    private var standardControls: some View {
-        VStack(spacing: 12) {
-            mapButtons
-            checkInButton
-        }
-        .padding(.top, 15)
-        .padding(.horizontal, 10)
+            .filter { frame in
+                frame.maxY < proxy.size.height / 2 && min(frame.midX, width - frame.midX) <= 78
+            }
+        let edge = sheetGeometry.toolbarEdge ?? presentingToolbarEdge
+        guard let onLeft = edge.map({ ($0 == .leading) == (layoutDirection == .leftToRight) })
+            ?? upperSideRegions.max(by: { $0.width < $1.width }).map({ $0.midX < width / 2 })
+        else { return nil }
+        let region = upperSideRegions.filter { ($0.midX < width / 2) == onLeft }
+            .max { $0.maxY < $1.maxY }
+        let inset = region.map { onLeft ? $0.midX : width - $0.midX } ?? 46
+        return (onLeft, min(max(inset, 34), 66), (region?.maxY ?? 0) + 8)
     }
 }
 

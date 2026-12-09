@@ -154,7 +154,9 @@ final class RenfoUITests: XCTestCase {
     func testFestivalDetailsCanBeReopenedAfterGoingBack() {
         launch("adaptive-browser")
         XCTAssertTrue(app.buttons["festival-browser.account"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["festival-browser.options"].exists)
+        let options = app.buttons["festival-browser.options"]
+        XCTAssertTrue(options.waitForExistence(timeout: 5))
+        XCTAssertTrue(options.isHittable, "Festival options must be accessible from the browsing sheet")
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", festival)).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         for _ in 0..<3 {
