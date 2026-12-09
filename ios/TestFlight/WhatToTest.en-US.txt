@@ -1,3 +1,3 @@
-• Unfolded landscape: the wider sheet stays on the left. Search and Account should share one row; verify Festival Options beside them after raising the sheet. Map Style and Location stay on the upper right as the sheet moves; Check In stays at the bottom beside the sheet.
-• Unfolded portrait: the sheet spans the bottom. Drag it through its stops and watch the floating controls follow its top edge without jumping or overlapping.
-• In both orientations, tap Search from the lowest stop, type a festival name, and check that results appear and the keyboard stays up. Fold the Duo to spot-check the existing layout.
+• Unfolded Duo, portrait and landscape: Search and Account should stay on the same top row at the lowest and raised sheet positions. Festival Options should sit beside Account after raising the sheet.
+• From the lowest stop, tap Search and type a festival name. Check that matching rows appear and Search stays at the top. Tap the X to clear and dismiss the keyboard.
+• The folded layout and map controls are unchanged from the previous preview.
