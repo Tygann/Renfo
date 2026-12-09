@@ -1,3 +1,3 @@
-• Cold-launch on Duo. At the lowest stop check that the visible padding below Search matches the padding above it, and Account remains on the same row.
-• Drag slowly between compact and medium. The right-side Style and Location controls should sit directly under the hardware island and track the sheet; Check In should move with them. Try folded and unfolded.
-• Raise the sheet and check that Festival Options and Account still work; standard iPhone layout is unchanged.
+• Cold-launch Renfo with the Duo open in portrait, then in landscape. The sheet should start at the lowest stop with native Search visible and a circular Account button.
+• Tap Search from the lowest stop and check that the sheet expands and accepts typing. Raise the sheet and verify Festival Options still works.
+• Fold the Duo and check that the compact Search row and floating map controls still behave as in build 132.

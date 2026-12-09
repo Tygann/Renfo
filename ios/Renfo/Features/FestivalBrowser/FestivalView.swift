@@ -10,6 +10,7 @@ struct FestivalView: View {
     @Binding var festivalLink: FestivalLink?
     private let isMapSheet: Bool
     private let isCompactMapSheet: Bool
+    private let usesWidePhoneMapSheet: Bool
     private let mapSheetGeometry: FestivalMapSheetGeometry?
     private let onSearchActivated: () -> Void
 
@@ -19,12 +20,14 @@ struct FestivalView: View {
         festivalLink: Binding<FestivalLink?> = .constant(nil),
         isMapSheet: Bool = false,
         isCompactMapSheet: Bool = false,
+        usesWidePhoneMapSheet: Bool = false,
         mapSheetGeometry: FestivalMapSheetGeometry? = nil,
         onSearchActivated: @escaping () -> Void = {}
     ) {
         _searchText = searchText; _detailFestival = detailFestival; _festivalLink = festivalLink
         self.isMapSheet = isMapSheet
         self.isCompactMapSheet = isCompactMapSheet
+        self.usesWidePhoneMapSheet = usesWidePhoneMapSheet
         self.mapSheetGeometry = mapSheetGeometry
         self.onSearchActivated = onSearchActivated
     }
@@ -138,19 +141,27 @@ struct FestivalView: View {
             .toolbarTitleDisplayMode(isMapSheet ? .inline : .inlineLarge)
             .toolbar {
                 if #available(iOS 27.1, *), isMapSheet {
-                    // Pin Account, while the system places Festival Options with the other actions.
-                    ToolbarItem(placement: .topBarPinnedTrailing) {
-                        Button {
-                            showSettingsView = true
-                        } label: {
-                            accountToolbarImage
+                    // The inner sheet's horizontal toolbar otherwise draws a pill
+                    // around the avatar. Keep the native pinned placement and use
+                    // the same circular glass treatment as the standalone list.
+                    if usesWidePhoneMapSheet {
+                        accountToolbarItem(placement: .topBarPinnedTrailing)
+                            .axisBehavior(.verticalPreferred)
+                            .visibilityPriority(.high)
+                    } else {
+                        ToolbarItem(placement: .topBarPinnedTrailing) {
+                            Button {
+                                showSettingsView = true
+                            } label: {
+                                accountToolbarImage
+                            }
+                            .accessibilityIdentifier("festival-browser.account")
+                            .accessibilityLabel("Account")
+                            .accessibilityHint("Open account and settings")
                         }
-                        .accessibilityIdentifier("festival-browser.account")
-                        .accessibilityLabel("Account")
-                        .accessibilityHint("Open account and settings")
+                        .axisBehavior(.verticalPreferred)
+                        .visibilityPriority(.high)
                     }
-                    .axisBehavior(.verticalPreferred)
-                    .visibilityPriority(.high)
                     if !isCompactMapSheet {
                         ToolbarItem(placement: .primaryAction) {
                             optionsMenu

@@ -10,7 +10,7 @@ struct ContentView: View {
         if #available(iOS 27.1, *) {
             FestivalAdaptiveContentView()
         } else {
-            FestivalContentView(prefersVerticalToolbar: false)
+            FestivalContentView(prefersVerticalToolbar: false, usesWidePhoneLayout: false)
         }
     }
 }
@@ -18,14 +18,19 @@ struct ContentView: View {
 @available(iOS 27.1, *)
 private struct FestivalAdaptiveContentView: View {
     @Environment(\.toolbarVerticalEdge) private var toolbarEdge
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     var body: some View {
-        FestivalContentView(prefersVerticalToolbar: toolbarEdge != nil)
+        FestivalContentView(
+            prefersVerticalToolbar: toolbarEdge != nil,
+            usesWidePhoneLayout: UIDevice.current.userInterfaceIdiom == .phone && horizontalSizeClass == .regular
+        )
     }
 }
 
 private struct FestivalContentView: View {
     let prefersVerticalToolbar: Bool
+    let usesWidePhoneLayout: Bool
 
     @EnvironmentObject var dataManager: DataManager
     @EnvironmentObject var appColorManager: AppColorManager
@@ -38,16 +43,23 @@ private struct FestivalContentView: View {
     @State private var detailFestival: Festival?
     @ScaledMetric(relativeTo: .body) private var regularCompactSheetHeight: CGFloat = 68
     @ScaledMetric(relativeTo: .body) private var verticalToolbarCompactSheetHeight: CGFloat = 80
+    // The inner display uses a horizontal sheet toolbar above the native search drawer.
+    @ScaledMetric(relativeTo: .body) private var widePhoneCompactSheetHeight: CGFloat = 132
+
     private var compactSheetHeight: CGFloat {
-        prefersVerticalToolbar ? verticalToolbarCompactSheetHeight : regularCompactSheetHeight
+        if usesWidePhoneLayout {
+            // A scaled compact stop must stay below the fixed browsing stop.
+            return min(widePhoneCompactSheetHeight, Self.browsingSheetHeight - 1)
+        }
+        return prefersVerticalToolbar ? verticalToolbarCompactSheetHeight : regularCompactSheetHeight
     }
     private var compactSheetDetent: PresentationDetent { .height(compactSheetHeight) }
     private static let browsingSheetHeight: CGFloat = 285
     @State private var selectedSheetDetent: PresentationDetent?
-    // Use the native toolbar layout for the initial stop; a user tap or
-    // navigation request takes precedence once it has selected a detent.
+    // Start compact on either Duo display; preserve explicit detent selection.
     private var sheetDetent: PresentationDetent {
-        selectedSheetDetent ?? (prefersVerticalToolbar ? compactSheetDetent : .height(Self.browsingSheetHeight))
+        selectedSheetDetent ?? ((prefersVerticalToolbar || usesWidePhoneLayout)
+            ? compactSheetDetent : .height(Self.browsingSheetHeight))
     }
     @State private var mapSheetGeometry = FestivalMapSheetGeometry()
     @State private var mapPosition = MapCameraPosition.automatic
@@ -121,6 +133,7 @@ private struct FestivalContentView: View {
             festivalLink: $festivalLink,
             isMapSheet: true,
             isCompactMapSheet: sheetDetent == compactSheetDetent,
+            usesWidePhoneMapSheet: usesWidePhoneLayout,
             mapSheetGeometry: mapSheetGeometry,
             onSearchActivated: {
                 if sheetDetent == compactSheetDetent {
