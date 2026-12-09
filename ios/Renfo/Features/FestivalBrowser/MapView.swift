@@ -19,7 +19,6 @@ struct MapView: View {
     @Binding var mapPosition: MapCameraPosition
     var showsSearch = true
     var mapSheetGeometry: FestivalMapSheetGeometry?
-    var isMapSheetExpanded = false
     @State private var isCenteredOnUser = false
     @State private var isHybridStyle = false
     @State private var resolvedCoordinates: [Int: CLLocationCoordinate2D] = [:]
@@ -113,7 +112,6 @@ struct MapView: View {
                 if #available(iOS 27.1, *), let mapSheetGeometry {
                     MapSheetControlPlacement(
                         sheetGeometry: mapSheetGeometry,
-                        isSheetExpanded: isMapSheetExpanded,
                         mapButtons: mapButtons,
                         checkInButton: checkInButton
                     )
@@ -241,22 +239,35 @@ private struct MapSheetControlPlacement<MapButtons: View, CheckInButton: View>: 
     @Environment(\.layoutDirection) private var layoutDirection
 
     let sheetGeometry: FestivalMapSheetGeometry
-    let isSheetExpanded: Bool
     let mapButtons: MapButtons
     let checkInButton: CheckInButton
 
     var body: some View {
         GeometryReader { proxy in
-            if let rail = rail(in: proxy) {
-                if let sheetFrame = sheetGeometry.frame, !isSheetExpanded {
-                    let viewport = proxy.frame(in: .global)
-                    let bottom = min(proxy.size.height, sheetFrame.minY - viewport.minY) - 12
-                    let positionX = rail.onLeft ? rail.inset : proxy.size.width - rail.inset
-                    if bottom >= rail.top + 96 {
-                        mapButtons.position(x: positionX, y: bottom - 48)
-                        checkInButton.position(x: proxy.size.width - positionX, y: bottom - 22)
+            if let onLeft = railSide(in: proxy) {
+                GeometryReader { viewport in
+                    if let sheetFrame = sheetGeometry.frame {
+                        let rail = rail(in: viewport, onLeft: onLeft)
+                        let frame = viewport.frame(in: .global)
+                        let bottom = min(viewport.size.height, sheetFrame.minY - frame.minY) - 12
+                        let clearance = bottom - rail.top - 96
+                        if clearance > 0 {
+                            let visibility = min(1, clearance / 20)
+                            mapButtons.position(x: rail.centerX, y: bottom - 48)
+                                .opacity(visibility)
+                                .allowsHitTesting(visibility > 0.5)
+                                .accessibilityHidden(visibility <= 0.5)
+                            checkInButton.position(x: viewport.size.width - rail.centerX, y: bottom - 22)
+                                .opacity(visibility)
+                                .allowsHitTesting(visibility > 0.5)
+                                .accessibilityHidden(visibility <= 0.5)
+                        }
                     }
                 }
+                // Align to the physical island rather than inset the controls
+                // a second time from the map's already inset layout.
+                .ignoresSafeArea(.container, edges: .horizontal)
+                .transaction { $0.animation = nil }
             } else {
                 VStack(spacing: 12) {
                     mapButtons
@@ -269,21 +280,30 @@ private struct MapSheetControlPlacement<MapButtons: View, CheckInButton: View>: 
         }
     }
 
-    private func rail(in proxy: GeometryProxy) -> (onLeft: Bool, inset: CGFloat, top: CGFloat)? {
+    private func sideRegions(in proxy: GeometryProxy) -> [CGRect] {
         let width = proxy.size.width
-        let upperSideRegions = proxy.reservedRegions(kind: .occlusion, layoutDirectionBehavior: .fixed)
+        return proxy.reservedRegions(kind: .occlusion, layoutDirectionBehavior: .fixed)
             .map(\.frame)
             .filter { frame in
-                frame.maxY < proxy.size.height / 2 && min(frame.midX, width - frame.midX) <= 78
+                frame.midY < proxy.size.height / 2
+                    && min(abs(frame.midX), abs(width - frame.midX)) <= 110
             }
+    }
+
+    private func railSide(in proxy: GeometryProxy) -> Bool? {
         let edge = sheetGeometry.toolbarEdge ?? presentingToolbarEdge
-        guard let onLeft = edge.map({ ($0 == .leading) == (layoutDirection == .leftToRight) })
-            ?? upperSideRegions.max(by: { $0.width < $1.width }).map({ $0.midX < width / 2 })
-        else { return nil }
-        let region = upperSideRegions.filter { ($0.midX < width / 2) == onLeft }
+        return edge.map { ($0 == .leading) == (layoutDirection == .leftToRight) }
+            ?? sideRegions(in: proxy).max { $0.width < $1.width }.map { $0.midX < proxy.size.width / 2 }
+    }
+
+    private func rail(in proxy: GeometryProxy, onLeft: Bool) -> (centerX: CGFloat, top: CGFloat) {
+        let width = proxy.size.width
+        let region = sideRegions(in: proxy)
+            .filter { ($0.midX < width / 2) == onLeft }
             .max { $0.maxY < $1.maxY }
-        let inset = region.map { onLeft ? $0.midX : width - $0.midX } ?? 46
-        return (onLeft, min(max(inset, 34), 66), (region?.maxY ?? 0) + 8)
+        let fallbackX: CGFloat = onLeft ? 46 : width - 46
+        let centerX = min(max(region?.midX ?? fallbackX, 22), max(22, width - 22))
+        return (centerX, (region?.maxY ?? 0) + 8)
     }
 }
 

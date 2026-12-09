@@ -1,2 +1,3 @@
-• On Duo, the shortest map sheet should hug Search and Account with no extra blank area. Raise it to the middle and full stops: look for Festival Options (filter icon) and the list. Open Options and check grouping and sorting.
-• Drag slowly from the shortest to middle stop and back. Check that Map Style, Location and Check In follow the top edge and stay tappable without jumping corners. Repeat folded and unfolded; also check the map and toolbar on a standard iPhone.
+• Cold-launch Renfo on Duo: the map sheet should start at the lowest stop. At that stop, compare the space above Search with the space below it; Search and Account should stay aligned.
+• Drag slowly between the lowest and middle stops and back. Style, Location, and Check In should follow the sheet without snapping or jumping. The right-side controls should line up with the time/Wi-Fi/battery island.
+• Raise the sheet and make sure Festival Options still opens. Repeat folded and unfolded, and briefly check the sheet and controls on a standard iPhone.

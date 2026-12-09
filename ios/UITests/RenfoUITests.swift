@@ -155,6 +155,15 @@ final class RenfoUITests: XCTestCase {
         launch("adaptive-browser")
         XCTAssertTrue(app.buttons["festival-browser.account"].waitForExistence(timeout: 5))
         let options = app.buttons["festival-browser.options"]
+        if !options.waitForExistence(timeout: 2) || !options.isHittable {
+            // With a side toolbar the app launches compact. Raise the native
+            // sheet before asserting the browsing UI.
+            let grabber = app.buttons["Sheet Grabber"]
+            XCTAssertTrue(grabber.waitForExistence(timeout: 5))
+            let start = grabber.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            let end = start.withOffset(CGVector(dx: 0, dy: -app.frame.height * 0.28))
+            start.press(forDuration: 0.1, thenDragTo: end)
+        }
         XCTAssertTrue(options.waitForExistence(timeout: 5))
         XCTAssertTrue(options.isHittable, "Festival options must be accessible from the browsing sheet")
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", festival)).firstMatch

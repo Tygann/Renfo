@@ -6,6 +6,27 @@ import Observation
 import UIKit
 
 struct ContentView: View {
+    var body: some View {
+        if #available(iOS 27.1, *) {
+            FestivalAdaptiveContentView()
+        } else {
+            FestivalContentView(prefersVerticalToolbar: false)
+        }
+    }
+}
+
+@available(iOS 27.1, *)
+private struct FestivalAdaptiveContentView: View {
+    @Environment(\.toolbarVerticalEdge) private var toolbarEdge
+
+    var body: some View {
+        FestivalContentView(prefersVerticalToolbar: toolbarEdge != nil)
+    }
+}
+
+private struct FestivalContentView: View {
+    let prefersVerticalToolbar: Bool
+
     @EnvironmentObject var dataManager: DataManager
     @EnvironmentObject var appColorManager: AppColorManager
 
@@ -15,10 +36,19 @@ struct ContentView: View {
     // Map selection survives popping the independent detail route.
     @State private var selectedFestival: Festival?
     @State private var detailFestival: Festival?
-    @ScaledMetric(relativeTo: .body) private var compactSheetHeight: CGFloat = 68
+    @ScaledMetric(relativeTo: .body) private var regularCompactSheetHeight: CGFloat = 68
+    @ScaledMetric(relativeTo: .body) private var verticalToolbarCompactSheetHeight: CGFloat = 72
+    private var compactSheetHeight: CGFloat {
+        prefersVerticalToolbar ? verticalToolbarCompactSheetHeight : regularCompactSheetHeight
+    }
     private var compactSheetDetent: PresentationDetent { .height(compactSheetHeight) }
     private static let browsingSheetHeight: CGFloat = 285
-    @State private var sheetDetent = PresentationDetent.height(ContentView.browsingSheetHeight)
+    @State private var selectedSheetDetent: PresentationDetent?
+    // Use the native toolbar layout for the initial stop; a user tap or
+    // navigation request takes precedence once it has selected a detent.
+    private var sheetDetent: PresentationDetent {
+        selectedSheetDetent ?? (prefersVerticalToolbar ? compactSheetDetent : .height(Self.browsingSheetHeight))
+    }
     @State private var mapSheetGeometry = FestivalMapSheetGeometry()
     @State private var mapPosition = MapCameraPosition.automatic
     @State private var selectedTab = 0
@@ -38,7 +68,7 @@ struct ContentView: View {
                                         .accessibilityHidden(true)
                                 }
                             }
-                            .presentationDetents([compactSheetDetent, .height(Self.browsingSheetHeight), .large], selection: $sheetDetent)
+                            .presentationDetents([compactSheetDetent, .height(Self.browsingSheetHeight), .large], selection: Binding(get: { sheetDetent }, set: { selectedSheetDetent = $0 }))
                             .presentationDragIndicator(.visible)
                             .presentationBackgroundInteraction(.enabled(upThrough: .height(Self.browsingSheetHeight)))
                             .presentationCompactAdaptation(.none)
@@ -67,7 +97,7 @@ struct ContentView: View {
             }
         }
         .onChange(of: compactSheetHeight) { previous, _ in
-            if sheetDetent == .height(previous) { sheetDetent = compactSheetDetent }
+            if selectedSheetDetent == .height(previous) { selectedSheetDetent = compactSheetDetent }
         }
         .onChange(of: selectedFestival) { _, festival in
             // A marker opens details; clearing the marker does not pop navigation.
@@ -76,7 +106,7 @@ struct ContentView: View {
         .onChange(of: detailFestival) { _, festival in
             guard let festival else { return }
             selectedFestival = festival
-            if defaultView == 0 { sheetDetent = .large }
+            if defaultView == 0 { selectedSheetDetent = .large }
         }
         .onOpenURL { handle($0) }
         .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
@@ -94,7 +124,7 @@ struct ContentView: View {
             mapSheetGeometry: mapSheetGeometry,
             onSearchActivated: {
                 if sheetDetent == compactSheetDetent {
-                    sheetDetent = .large
+                    selectedSheetDetent = .large
                 }
             }
         )
@@ -122,8 +152,7 @@ struct ContentView: View {
             selectedFestival: $selectedFestival,
             mapPosition: $mapPosition,
             showsSearch: false,
-            mapSheetGeometry: mapSheetGeometry,
-            isMapSheetExpanded: sheetDetent == .large
+            mapSheetGeometry: mapSheetGeometry
         )
     }
 
@@ -168,9 +197,10 @@ private struct FestivalSheetFrameObserver: UIViewRepresentable {
         override func didMoveToWindow() {
             super.didMoveToWindow()
             stop()
-            guard window != nil else { return }
+            guard let window else { return }
             let link = CADisplayLink(target: self, selector: #selector(sample))
-            link.preferredFrameRateRange = CAFrameRateRange(minimum: 20, maximum: 30, preferred: 30)
+            let fps = Float(window.windowScene?.screen.maximumFramesPerSecond ?? 60)
+            link.preferredFrameRateRange = CAFrameRateRange(minimum: min(30, fps), maximum: fps, preferred: fps)
             link.add(to: .main, forMode: .common)
             displayLink = link
         }
@@ -211,7 +241,7 @@ private struct FestivalSheetFrameObserver: UIViewRepresentable {
             } else {
                 visibleFrame = presented.convert(presented.bounds, to: window)
             }
-            let frame = visibleFrame.integral
+            let frame = visibleFrame
             guard !frame.isEmpty, !frame.isInfinite, !frame.isNull else { return }
             if geometry.frame != frame { geometry.frame = frame }
         }
