@@ -125,7 +125,7 @@ struct FestivalView: View {
     }
 
     private var searchPlacement: SearchFieldPlacement {
-        if usesWidePhoneMapSheet { return .toolbarPrincipal }
+        if usesWidePhoneMapSheet { return .automatic }
         return isMapSheet ? .navigationBarDrawer(displayMode: .always) : .navigationBarDrawer
     }
 
@@ -150,9 +150,20 @@ struct FestivalView: View {
                     // around the avatar. Keep the native pinned placement and use
                     // the same circular glass treatment as the standalone list.
                     if usesWidePhoneMapSheet {
-                        accountToolbarItem(placement: .topBarPinnedTrailing)
-                            .axisBehavior(.verticalPreferred)
+                        // Place the system search item explicitly rather than let
+                        // an automatic toolbar fallback put it under the actions.
+                        DefaultToolbarItem(kind: .search, placement: .principal)
+                            .axisBehavior(.horizontalOnly)
                             .visibilityPriority(.high)
+                        accountToolbarItem(placement: .topBarPinnedTrailing)
+                            .axisBehavior(.horizontalOnly)
+                            .visibilityPriority(.high)
+                        if !isCompactMapSheet {
+                            ToolbarItem(placement: .topBarTrailing) {
+                                optionsMenu
+                            }
+                            .axisBehavior(.horizontalOnly)
+                        }
                     } else {
                         ToolbarItem(placement: .topBarPinnedTrailing) {
                             Button {
@@ -167,7 +178,7 @@ struct FestivalView: View {
                         .axisBehavior(.verticalPreferred)
                         .visibilityPriority(.high)
                     }
-                    if !isCompactMapSheet {
+                    if !usesWidePhoneMapSheet && !isCompactMapSheet {
                         ToolbarItem(placement: .primaryAction) {
                             optionsMenu
                         }

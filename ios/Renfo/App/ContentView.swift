@@ -10,7 +10,7 @@ struct ContentView: View {
         if #available(iOS 27.1, *) {
             FestivalAdaptiveContentView()
         } else {
-            FestivalContentView(prefersVerticalToolbar: false, usesWidePhoneLayout: false)
+            FestivalContentView(prefersVerticalToolbar: false)
         }
     }
 }
@@ -21,16 +21,23 @@ private struct FestivalAdaptiveContentView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     var body: some View {
-        FestivalContentView(
-            prefersVerticalToolbar: toolbarEdge != nil,
-            usesWidePhoneLayout: UIDevice.current.userInterfaceIdiom == .phone && horizontalSizeClass == .regular
-        )
+        GeometryReader { geometry in
+            let isWidePhone = UIDevice.current.userInterfaceIdiom == .phone && horizontalSizeClass == .regular
+            let viewport = CGSize(
+                width: geometry.size.width + geometry.safeAreaInsets.leading + geometry.safeAreaInsets.trailing,
+                height: geometry.size.height + geometry.safeAreaInsets.top + geometry.safeAreaInsets.bottom
+            )
+            FestivalContentView(
+                prefersVerticalToolbar: toolbarEdge != nil,
+                wideMapLayout: isWidePhone ? WidePhoneMapLayout(viewport: viewport) : nil
+            )
+        }
     }
 }
 
 private struct FestivalContentView: View {
     let prefersVerticalToolbar: Bool
-    let usesWidePhoneLayout: Bool
+    var wideMapLayout: WidePhoneMapLayout? = nil
 
     @EnvironmentObject var dataManager: DataManager
     @EnvironmentObject var appColorManager: AppColorManager
@@ -47,7 +54,7 @@ private struct FestivalContentView: View {
     @ScaledMetric(relativeTo: .body) private var widePhoneCompactSheetHeight: CGFloat = 92
 
     private var compactSheetHeight: CGFloat {
-        if usesWidePhoneLayout {
+        if wideMapLayout != nil {
             // A scaled compact stop must stay below the fixed browsing stop.
             return min(widePhoneCompactSheetHeight, Self.browsingSheetHeight - 1)
         }
@@ -56,10 +63,14 @@ private struct FestivalContentView: View {
     private var compactSheetDetent: PresentationDetent { .height(compactSheetHeight) }
     private static let browsingSheetHeight: CGFloat = 285
     @State private var selectedSheetDetent: PresentationDetent?
+    private var browsingSheetDetent: PresentationDetent {
+        if wideMapLayout?.isLandscape == false { return .medium }
+        return .height(Self.browsingSheetHeight)
+    }
     // Start compact on either Duo display; preserve explicit detent selection.
     private var sheetDetent: PresentationDetent {
-        selectedSheetDetent ?? ((prefersVerticalToolbar || usesWidePhoneLayout)
-            ? compactSheetDetent : .height(Self.browsingSheetHeight))
+        selectedSheetDetent ?? ((prefersVerticalToolbar || wideMapLayout != nil)
+            ? compactSheetDetent : browsingSheetDetent)
     }
     @State private var mapSheetGeometry = FestivalMapSheetGeometry()
     @State private var mapPosition = MapCameraPosition.automatic
@@ -80,9 +91,11 @@ private struct FestivalContentView: View {
                                         .accessibilityHidden(true)
                                 }
                             }
-                            .presentationDetents([compactSheetDetent, .height(Self.browsingSheetHeight), .large], selection: Binding(get: { sheetDetent }, set: { selectedSheetDetent = $0 }))
+                            .presentationDetents([compactSheetDetent, browsingSheetDetent, .large], selection: Binding(get: { sheetDetent }, set: { selectedSheetDetent = $0 }))
                             .presentationDragIndicator(.visible)
-                            .presentationBackgroundInteraction(.enabled(upThrough: .height(Self.browsingSheetHeight)))
+                            .presentationBackgroundInteraction(
+                                wideMapLayout?.isLandscape == true ? .enabled : .enabled(upThrough: browsingSheetDetent)
+                            )
                             .presentationCompactAdaptation(.none)
                             .interactiveDismissDisabled(true)
                     }
@@ -111,6 +124,9 @@ private struct FestivalContentView: View {
         .onChange(of: compactSheetHeight) { previous, _ in
             if selectedSheetDetent == .height(previous) { selectedSheetDetent = compactSheetDetent }
         }
+        .onChange(of: browsingSheetDetent) { previous, _ in
+            if selectedSheetDetent == previous { selectedSheetDetent = browsingSheetDetent }
+        }
         .onChange(of: selectedFestival) { _, festival in
             // A marker opens details; clearing the marker does not pop navigation.
             if let festival { detailFestival = festival }
@@ -133,7 +149,7 @@ private struct FestivalContentView: View {
             festivalLink: $festivalLink,
             isMapSheet: true,
             isCompactMapSheet: sheetDetent == compactSheetDetent,
-            usesWidePhoneMapSheet: usesWidePhoneLayout,
+            usesWidePhoneMapSheet: wideMapLayout != nil,
             mapSheetGeometry: mapSheetGeometry,
             onSearchActivated: {
                 if sheetDetent == compactSheetDetent {
@@ -147,10 +163,8 @@ private struct FestivalContentView: View {
 #if compiler(>=6.4)
         if #available(iOS 27.0, *) {
             festivalBrowser
-                .presentationPlacement(.leading)
-                // Keep the proposed width: fitting a NavigationStack/List can
-                // collapse the sheet to its minimum content width.
-                .presentationSizing(FestivalSheetSizing())
+                .presentationPlacement(wideMapLayout?.isLandscape == false ? .automatic : .leading)
+                .presentationSizing(FestivalSheetSizing(width: wideMapLayout?.sheetWidth ?? 360))
         } else {
             festivalBrowser
         }
@@ -165,7 +179,8 @@ private struct FestivalContentView: View {
             selectedFestival: $selectedFestival,
             mapPosition: $mapPosition,
             showsSearch: false,
-            mapSheetGeometry: mapSheetGeometry
+            mapSheetGeometry: mapSheetGeometry,
+            wideMapLayout: wideMapLayout
         )
     }
 
@@ -263,8 +278,23 @@ private struct FestivalSheetFrameObserver: UIViewRepresentable {
 
 // The system still controls compact-width presentation and detent heights.
 private struct FestivalSheetSizing: PresentationSizing {
+    let width: CGFloat
+
     func proposedSize(for root: PresentationSizingRoot, context: PresentationSizingContext) -> ProposedViewSize {
-        ProposedViewSize(width: 360, height: nil)
+        ProposedViewSize(width: width, height: nil)
+    }
+}
+
+// The inner display uses a map-side column in landscape and a bottom
+// panel in portrait. Size from the actual viewport, not a device model.
+struct WidePhoneMapLayout {
+    let viewport: CGSize
+
+    var isLandscape: Bool { viewport.width > viewport.height }
+
+    var sheetWidth: CGFloat {
+        guard viewport.width > 0 else { return 360 }
+        return isLandscape ? viewport.width * 0.43 : max(1, viewport.width - 20)
     }
 }
 

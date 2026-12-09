@@ -19,6 +19,7 @@ struct MapView: View {
     @Binding var mapPosition: MapCameraPosition
     var showsSearch = true
     var mapSheetGeometry: FestivalMapSheetGeometry?
+    var wideMapLayout: WidePhoneMapLayout?
     @State private var isCenteredOnUser = false
     @State private var isHybridStyle = false
     @State private var resolvedCoordinates: [Int: CLLocationCoordinate2D] = [:]
@@ -112,6 +113,7 @@ struct MapView: View {
                 if #available(iOS 27.1, *), let mapSheetGeometry {
                     MapSheetControlPlacement(
                         sheetGeometry: mapSheetGeometry,
+                        wideMapLayout: wideMapLayout,
                         mapButtons: mapButtons,
                         checkInButton: checkInButton
                     )
@@ -239,12 +241,19 @@ private struct MapSheetControlPlacement<MapButtons: View, CheckInButton: View>: 
     @Environment(\.layoutDirection) private var layoutDirection
 
     let sheetGeometry: FestivalMapSheetGeometry
+    let wideMapLayout: WidePhoneMapLayout?
     let mapButtons: MapButtons
     let checkInButton: CheckInButton
 
     var body: some View {
         GeometryReader { proxy in
-            if let onLeft = railSide(in: proxy) {
+            if let wideMapLayout {
+                GeometryReader { viewport in
+                    wideControls(in: viewport, layout: wideMapLayout)
+                }
+                .ignoresSafeArea(.container, edges: .horizontal)
+                .transaction { $0.animation = nil }
+            } else if let onLeft = railSide(in: proxy) {
                 GeometryReader { viewport in
                     if let sheetFrame = sheetGeometry.frame {
                         let rail = rail(in: viewport, onLeft: onLeft)
@@ -276,6 +285,46 @@ private struct MapSheetControlPlacement<MapButtons: View, CheckInButton: View>: 
                 .padding(.top, 15)
                 .padding(.trailing, 10)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func wideControls(in viewport: GeometryProxy, layout: WidePhoneMapLayout) -> some View {
+        if let sheetFrame = sheetGeometry.frame {
+            let bounds = viewport.frame(in: .global)
+            let width = viewport.size.width
+            let height = viewport.size.height
+            let sheet = sheetFrame.offsetBy(dx: -bounds.minX, dy: -bounds.minY)
+            if layout.isLandscape {
+                // The side column leaves the status rail and bottom of the map
+                // available throughout the drag. Neither control needs to ride it.
+                let panelOnLeft = sheet.midX < width / 2
+                let sideRail = rail(in: viewport, onLeft: !panelOnLeft)
+                let gap: CGFloat = 12
+                let checkInX = panelOnLeft ? sheet.maxX + gap + 22 : sheet.minX - gap - 22
+                if checkInX >= 22 && checkInX <= width - 22 {
+                    checkInButton.position(x: checkInX, y: height - gap - 22)
+                }
+                mapButtons.position(x: sideRail.centerX, y: max(100, sideRail.top + 12) + 48)
+            } else {
+                // The bottom panel spans the map. Both controls travel with
+                // its rendered top, then fade out as the panel reaches them.
+                let bottom = min(height, sheet.minY) - 12
+                let clearance = bottom - 96
+                if clearance > 0 {
+                    let visibility = min(1, clearance / 20)
+                    let left = max(34, sheet.minX + 34)
+                    let right = min(width - 34, sheet.maxX - 34)
+                    mapButtons.position(x: layoutDirection == .leftToRight ? right : left, y: bottom - 48)
+                        .opacity(visibility)
+                        .allowsHitTesting(visibility > 0.5)
+                        .accessibilityHidden(visibility <= 0.5)
+                    checkInButton.position(x: layoutDirection == .leftToRight ? left : right, y: bottom - 22)
+                        .opacity(visibility)
+                        .allowsHitTesting(visibility > 0.5)
+                        .accessibilityHidden(visibility <= 0.5)
+                }
             }
         }
     }
