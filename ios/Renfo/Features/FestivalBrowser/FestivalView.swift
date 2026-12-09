@@ -181,7 +181,8 @@ struct FestivalView: View {
             .accessibilityHint("Open account and settings")
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 6)
+        .padding(.top, isCompactMapSheet ? 15 : 6)
+        .padding(.bottom, 6)
     }
 
     var body: some View {

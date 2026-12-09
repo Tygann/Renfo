@@ -50,8 +50,9 @@ private struct FestivalContentView: View {
     @State private var detailFestival: Festival?
     @ScaledMetric(relativeTo: .body) private var regularCompactSheetHeight: CGFloat = 68
     @ScaledMetric(relativeTo: .body) private var verticalToolbarCompactSheetHeight: CGFloat = 80
-    // The inner display puts native Search and Account in one horizontal toolbar row.
-    @ScaledMetric(relativeTo: .body) private var widePhoneCompactSheetHeight: CGFloat = 92
+    // The inner display’s compact stop fits the Search and Account row,
+    // with space for the native grabber and a balanced bottom inset.
+    @ScaledMetric(relativeTo: .body) private var widePhoneCompactSheetHeight: CGFloat = 80
 
     private var compactSheetHeight: CGFloat {
         if wideMapLayout != nil {
@@ -291,6 +292,13 @@ struct WidePhoneMapLayout {
     let viewport: CGSize
 
     var isLandscape: Bool { viewport.width > viewport.height }
+
+    func mapControlsCenterX(in width: CGFloat, onLeft: Bool) -> CGFloat {
+        // Inner-display map chrome uses one rail inset in either pose.
+        // Keep it independent of the sheet’s changing width and safe area.
+        let centerInset = min(width / 2, 48)
+        return onLeft ? centerInset : width - centerInset
+    }
 
     var sheetWidth: CGFloat {
         guard viewport.width > 0 else { return 360 }

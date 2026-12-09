@@ -306,7 +306,10 @@ private struct MapSheetControlPlacement<MapButtons: View, CheckInButton: View>: 
                 if checkInX >= 22 && checkInX <= width - 22 {
                     checkInButton.position(x: checkInX, y: height - gap - 22)
                 }
-                mapButtons.position(x: sideRail.centerX, y: max(100, sideRail.top + 12) + 48)
+                mapButtons.position(
+                    x: layout.mapControlsCenterX(in: width, onLeft: !panelOnLeft),
+                    y: max(100, sideRail.top + 12) + 48
+                )
             } else {
                 // The bottom panel spans the map. Both controls travel with
                 // its rendered top, then fade out as the panel reaches them.
@@ -316,7 +319,10 @@ private struct MapSheetControlPlacement<MapButtons: View, CheckInButton: View>: 
                     let visibility = min(1, clearance / 20)
                     let left = max(34, sheet.minX + 34)
                     let right = min(width - 34, sheet.maxX - 34)
-                    mapButtons.position(x: layoutDirection == .leftToRight ? right : left, y: bottom - 48)
+                    mapButtons.position(
+                        x: layout.mapControlsCenterX(in: width, onLeft: layoutDirection == .rightToLeft),
+                        y: bottom - 48
+                    )
                         .opacity(visibility)
                         .allowsHitTesting(visibility > 0.5)
                         .accessibilityHidden(visibility <= 0.5)

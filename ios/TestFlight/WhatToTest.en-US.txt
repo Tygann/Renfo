@@ -1,3 +1,3 @@
-• Unfolded Duo, portrait and landscape: Search and Account should stay on the same top row at the lowest and raised sheet positions. Festival Options should sit beside Account after raising the sheet.
-• From the lowest stop, tap Search and type a festival name. Check that matching rows appear and Search stays at the top. Tap the X to clear and dismiss the keyboard.
-• The folded layout and map controls are unchanged from the previous preview.
+• Unfolded Duo, portrait and landscape: at the lowest stop, check that the Search and Account row is centered vertically with room below the grabber.
+• Check that the Style and Location buttons line up with the upper island in landscape and sit slightly farther in from the right edge in portrait. As you drag the portrait sheet, the buttons should still follow it.
+• Raised stops, Search behavior and folded mode are unchanged from build 136.
