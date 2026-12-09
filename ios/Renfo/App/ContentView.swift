@@ -43,8 +43,8 @@ private struct FestivalContentView: View {
     @State private var detailFestival: Festival?
     @ScaledMetric(relativeTo: .body) private var regularCompactSheetHeight: CGFloat = 68
     @ScaledMetric(relativeTo: .body) private var verticalToolbarCompactSheetHeight: CGFloat = 80
-    // The inner display uses a horizontal sheet toolbar above the native search drawer.
-    @ScaledMetric(relativeTo: .body) private var widePhoneCompactSheetHeight: CGFloat = 132
+    // The inner display puts native Search and Account in one horizontal toolbar row.
+    @ScaledMetric(relativeTo: .body) private var widePhoneCompactSheetHeight: CGFloat = 92
 
     private var compactSheetHeight: CGFloat {
         if usesWidePhoneLayout {

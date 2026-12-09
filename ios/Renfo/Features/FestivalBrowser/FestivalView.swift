@@ -124,6 +124,11 @@ struct FestivalView: View {
         .sharedBackgroundVisibility(.hidden)
     }
 
+    private var searchPlacement: SearchFieldPlacement {
+        if usesWidePhoneMapSheet { return .toolbarPrincipal }
+        return isMapSheet ? .navigationBarDrawer(displayMode: .always) : .navigationBarDrawer
+    }
+
     var body: some View {
         NavigationStack {
             List {
@@ -183,7 +188,7 @@ struct FestivalView: View {
             .searchable(
                 text: $searchText,
                 isPresented: $searchPresented,
-                placement: isMapSheet ? .navigationBarDrawer(displayMode: .always) : .navigationBarDrawer
+                placement: searchPlacement
             )
             .onChange(of: searchPresented) { _, isPresented in
                 if isPresented { onSearchActivated() }
