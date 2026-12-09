@@ -37,7 +37,7 @@ private struct FestivalContentView: View {
     @State private var selectedFestival: Festival?
     @State private var detailFestival: Festival?
     @ScaledMetric(relativeTo: .body) private var regularCompactSheetHeight: CGFloat = 68
-    @ScaledMetric(relativeTo: .body) private var verticalToolbarCompactSheetHeight: CGFloat = 72
+    @ScaledMetric(relativeTo: .body) private var verticalToolbarCompactSheetHeight: CGFloat = 80
     private var compactSheetHeight: CGFloat {
         prefersVerticalToolbar ? verticalToolbarCompactSheetHeight : regularCompactSheetHeight
     }

@@ -298,12 +298,15 @@ private struct MapSheetControlPlacement<MapButtons: View, CheckInButton: View>: 
 
     private func rail(in proxy: GeometryProxy, onLeft: Bool) -> (centerX: CGFloat, top: CGFloat) {
         let width = proxy.size.width
-        let region = sideRegions(in: proxy)
+        let regions = sideRegions(in: proxy)
             .filter { ($0.midX < width / 2) == onLeft }
-            .max { $0.maxY < $1.maxY }
-        let fallbackX: CGFloat = onLeft ? 46 : width - 46
-        let centerX = min(max(region?.midX ?? fallbackX, 22), max(22, width - 22))
-        return (centerX, (region?.maxY ?? 0) + 8)
+        // Follow the upper hardware island for X. Lower occlusions can
+        // reserve extra width, but still determine the vertical clearance.
+        let island = regions.min { $0.midY < $1.midY }
+        let fallbackX: CGFloat = onLeft ? 52 : width - 52
+        let centerX = min(max(island?.midX ?? fallbackX, 22), max(22, width - 22))
+        let clearanceTop = regions.map(\.maxY).max() ?? 0
+        return (centerX, clearanceTop + 8)
     }
 }
 
