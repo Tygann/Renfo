@@ -890,10 +890,17 @@ final class RenfoUITests: XCTestCase {
                 add(attachment)
             }
 
-            XCTAssertTrue(search.waitForExistence(timeout: 10), "The unfolded Search field is missing")
+            let searchExists = search.waitForExistence(timeout: 6)
+            capture("initial")
+            let grabber = app.buttons["Sheet Grabber"]
+            print("Duo layout probe: \(name); app frame \(app.frame); sheet \(grabber.exists); wide field \(searchExists); native search fields \(app.searchFields.count); account \(account.exists)")
+            guard searchExists else {
+                XCTFail("The unfolded Search field is missing in \(name); app frame \(app.frame)")
+                app.terminate()
+                continue
+            }
             XCTAssertTrue(account.isHittable)
             XCTAssertFalse(options.exists, "Cold launch should start at the compact stop")
-            capture("compact")
             XCTAssertEqual(search.frame.midY, account.frame.midY, accuracy: 10)
             let compactY = account.frame.midY
             search.tap()
