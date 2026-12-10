@@ -1,3 +1,3 @@
-• Unfolded Duo: at the lowest stop, look for equal space above and below Search in both orientations.
-• Landscape: Check In stays near the bottom beside the sheet and lines up with Account at the lowest stop.
-• Portrait: Check In is back on the left and follows the sheet. The native toolbar and folded layout are unchanged.
+Restored the festival detail header’s usual glass style on folded iPhone Duo.
+
+Open a festival detail on the folded Duo and check that the header matches the unfolded style, extends behind the side toolbar, and collapses cleanly when you scroll. Confirm the unfolded portrait and landscape headers are unchanged. The map sheet uses the approved layout from build 139.
