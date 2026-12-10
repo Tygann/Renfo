@@ -1,3 +1,3 @@
-The Maps-style control pill now has no divider, with slightly larger icons and a wider glass shape.
+Lightened the Map Style and Location icons, especially the outlined location arrow.
 
-Compare the map controls with Apple Maps on folded and unfolded iPhone Duo. Tap Map Style to change layers, then tap Location to center and tap again to show all festivals. The controls should stay in the same spot relative to the sheet.
+Compare the arrow with Apple Maps when not centered on your location. The divider is still gone, and the pill size, placement, and both actions are unchanged.

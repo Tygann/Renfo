@@ -154,7 +154,7 @@ struct MapView: View {
                 isHybridStyle.toggle()
             } label: {
                 Image(systemName: isHybridStyle ? "globe.americas.fill" : "map.fill")
-                    .font(.system(size: 19, weight: .semibold))
+                    .font(.system(size: 19, weight: .medium))
                     .frame(width: 48, height: 48)
                     .contentShape(Rectangle())
             }
@@ -173,7 +173,7 @@ struct MapView: View {
                 }
             } label: {
                 Image(systemName: isCenteredOnUser ? "location.fill" : "location")
-                    .font(.system(size: 19, weight: .semibold))
+                    .font(.system(size: 19, weight: .medium))
                     .frame(width: 48, height: 48)
                     .contentShape(Rectangle())
             }
