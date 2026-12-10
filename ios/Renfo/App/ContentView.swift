@@ -52,7 +52,7 @@ private struct FestivalContentView: View {
     @ScaledMetric(relativeTo: .body) private var verticalToolbarCompactSheetHeight: CGFloat = 80
     // The inner display’s compact stop fits the Search and Account row,
     // with space for the native grabber and a balanced bottom inset.
-    @ScaledMetric(relativeTo: .body) private var widePhoneCompactSheetHeight: CGFloat = 80
+    @ScaledMetric(relativeTo: .body) private var widePhoneCompactSheetHeight: CGFloat = 85
 
     private var compactSheetHeight: CGFloat {
         if wideMapLayout != nil {
@@ -196,7 +196,6 @@ private struct FestivalContentView: View {
 final class FestivalMapSheetGeometry {
     var frame: CGRect?
     var toolbarEdge: HorizontalEdge?
-    var wideAccountCenter: CGPoint?
 }
 
 // Keep the native sheet and its gestures. Observe its rendered frame because

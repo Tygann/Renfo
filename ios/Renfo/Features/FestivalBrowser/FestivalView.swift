@@ -179,13 +179,6 @@ struct FestivalView: View {
             .accessibilityIdentifier("festival-browser.account")
             .accessibilityLabel("Account")
             .accessibilityHint("Open account and settings")
-            .onGeometryChange(for: CGPoint.self) { proxy in
-                let frame = proxy.frame(in: .global)
-                return CGPoint(x: frame.midX, y: frame.midY)
-            } action: { center in
-                mapSheetGeometry?.wideAccountCenter = center
-            }
-            .onDisappear { mapSheetGeometry?.wideAccountCenter = nil }
         }
     }
 
