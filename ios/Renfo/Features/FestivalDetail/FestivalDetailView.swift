@@ -270,20 +270,22 @@ struct FestivalDetailView: View {
         .padding(.bottom)
         .frame(maxWidth: .infinity)
         .background {
-            if let railEdge {
-                duoHeaderArtwork(railEdge: railEdge)
-            } else {
-                GeometryReader { geometry in
-                    RadialGradient(
-                        colors: [dynamicColor, .primary.opacity(0.2)],
-                        center: .center,
-                        startRadius: 1,
-                        endRadius: max(geometry.size.width, geometry.size.height)
-                    )
-                }
-                .glassEffect(.regular, in: .rect(cornerRadius: 1))
-                .ignoresSafeArea(edges: .top)
+            // Use the same header treatment in every posture. Only the backdrop
+            // extends under the side toolbar; the controls keep their native insets.
+            GeometryReader { geometry in
+                RadialGradient(
+                    colors: [dynamicColor, .primary.opacity(0.2)],
+                    center: .center,
+                    startRadius: 1,
+                    endRadius: max(geometry.size.width, geometry.size.height)
+                )
             }
+            .glassEffect(.regular, in: .rect(cornerRadius: 1))
+            .ignoresSafeArea(
+                railEdge == nil ? .all : .container,
+                edges: railEdge == .leading ? [.top, .leading] :
+                    railEdge == .trailing ? [.top, .trailing] : .top
+            )
         }
         .onAppear {
             // Fetch the average color of the festival logo
@@ -320,34 +322,6 @@ struct FestivalDetailView: View {
 //        }
     }
     
-    private func duoHeaderArtwork(railEdge: HorizontalEdge) -> some View {
-        GeometryReader { geometry in
-            ZStack {
-                dynamicColor
-                if let url = imageURL(for: festival, type: .banner) {
-                    WebImage(url: url)
-                        .resizable()
-                        .scaledToFill()
-                        .frame(width: geometry.size.width, height: geometry.size.height)
-                        .clipped()
-                        .opacity(Double(duoHeaderLogoSize - 40) / 160)
-                }
-                LinearGradient(
-                    colors: [.black.opacity(0.18), .black.opacity(0.72)],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-            }
-        }
-        .overlay(alignment: .bottom) {
-            Divider().overlay(Color.white.opacity(0.18))
-        }
-        // Extend only the artwork and divider. The logo, title and buttons keep native margins.
-        .ignoresSafeArea(.container, edges: railEdge == .leading ? [.top, .leading] : [.top, .trailing])
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-
     // MARK: - Header Buttons
     private var headerButtons: some View {
         HStack {

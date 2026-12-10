@@ -879,7 +879,7 @@ final class RenfoUITests: XCTestCase {
         for (orientation, name) in [(UIDeviceOrientation.portrait, "Portrait"), (.landscapeLeft, "Landscape")] {
             launch("adaptive-browser", light: true)
             XCUIDevice.shared.orientation = orientation
-            let search = app.searchFields.firstMatch
+            let search = app.textFields["festival-browser.wide-search"]
             let account = app.buttons["festival-browser.account"]
             let options = app.buttons["festival-browser.options"]
 
@@ -894,21 +894,20 @@ final class RenfoUITests: XCTestCase {
             XCTAssertTrue(account.isHittable)
             XCTAssertFalse(options.exists, "Cold launch should start at the compact stop")
             capture("compact")
-            XCTAssertLessThan(abs(search.frame.midY - account.frame.midY), 120, "Search should stay near the top toolbar")
+            XCTAssertEqual(search.frame.midY, account.frame.midY, accuracy: 10)
             let compactY = account.frame.midY
             search.tap()
             app.typeText("Fixture")
             let matchingRow = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", festival)).firstMatch
             XCTAssertTrue(matchingRow.waitForExistence(timeout: 10))
             capture("search focused")
-            XCTAssertLessThan(abs(search.frame.midY - account.frame.midY), 120, "Search should stay near the top toolbar")
-            let cancel = app.buttons["Cancel"]
-            XCTAssertTrue(cancel.waitForExistence(timeout: 5))
-            cancel.tap()
-            XCTAssertTrue(search.waitForExistence(timeout: 5))
+            XCTAssertEqual(search.frame.midY, account.frame.midY, accuracy: 10)
+            let clear = app.buttons["Clear search"]
+            XCTAssertTrue(clear.isHittable)
+            clear.tap()
             XCTAssertTrue(options.waitForExistence(timeout: 10))
             capture("expanded")
-            XCTAssertLessThan(abs(search.frame.midY - account.frame.midY), 120, "Search should stay near the top toolbar")
+            XCTAssertEqual(search.frame.midY, account.frame.midY, accuracy: 10)
             XCTAssertLessThan(account.frame.midY, compactY)
             app.terminate()
         }

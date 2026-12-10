@@ -1,3 +1,3 @@
-• Native Search experiment: on unfolded Duo in portrait and landscape, check that the built-in Search field stays visible at the top as you move through the three sheet heights. The system may put it on a separate row from Account.
-• Tap Search, enter a festival name, then cancel. Check that the list returns, Account and Options remain accessible at the expected heights, and Check In stays in the same place as build 139.
-• Folded behavior is unchanged. Build 139’s layout remains on main; this is an internal comparison.
+Restored the festival detail header’s usual glass style on folded iPhone Duo.
+
+Open a festival detail on the folded Duo and check that the header matches the unfolded style, extends behind the side toolbar, and collapses cleanly when you scroll. Confirm the unfolded portrait and landscape headers are unchanged. The map sheet uses the approved layout from build 139.
