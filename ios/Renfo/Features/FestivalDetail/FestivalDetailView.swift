@@ -11,6 +11,7 @@ struct FestivalDetailView: View {
     @StateObject private var weatherManager = WeatherManager()
     
     @State private var scrollOffset: CGFloat = 0
+    @State private var expandedDuoHeaderHeight: CGFloat = 280
 //    @State private var headerHeight: CGFloat = 0
     @State private var selectedTab: Int = 0 // Added for segmented control
     @State private var alertMessage: String? = nil
@@ -113,27 +114,22 @@ struct FestivalDetailView: View {
     }
   
     var body: some View {
+        if #available(iOS 27.1, *) {
+            FestivalDetailToolbarLayout { edge in
+                detailBody(railEdge: edge)
+            }
+        } else {
+            detailBody(railEdge: nil)
+        }
+    }
+
+    private func detailBody(railEdge: HorizontalEdge?) -> some View {
         List {
-            // Header Spacer
+            // Reserve the expanded height. The pinned header collapses over the scrolling list.
             Spacer()
-//                .frame(height: headerHeight + 145)
-//                .frame(height: headerHeight * 3.5)
-//                .frame(height: headerHeight * 2.2)
-                .frame(height: 195)
+                .frame(height: railEdge == nil ? 195 : expandedDuoHeaderHeight)
                 .listRowBackground(Color.clear)
-            
-//            // Segmented Picker
-//            Picker("Select Tab", selection: $selectedTab) {
-//                Text("Information").tag(0)
-//                Text("Announcements").tag(1)
-//            }
-//            .pickerStyle(.segmented)
-////            .controlSize(.large)
-////            .glassEffect()
-//            .listRowInsets(EdgeInsets())
-//            .listRowBackground(Color.clear)
-//            .listRowSeparator(.hidden)
-            
+
             if selectedTab == 0 {
                 // Information Tab
                 metaSection
@@ -170,9 +166,23 @@ struct FestivalDetailView: View {
                 .overlay(.ultraThinMaterial)
                 .blur(radius: 100)
                 .background(Color(UIColor.systemBackground))
+                .ignoresSafeArea(.container, edges: railEdge.map { $0 == .leading ? .leading : .trailing } ?? [])
         )
         .overlay(alignment: .top) {
-            headerSection
+            if railEdge != nil {
+                let logoSize = duoHeaderLogoSize
+                headerSection(railEdge: railEdge)
+                    .onGeometryChange(for: CGFloat.self) { geometry in
+                        // Exclude the collapse so scrolling never changes the list's spacer.
+                        (geometry.size.height + (200 - logoSize)).rounded(.up)
+                    } action: { height in
+                        if height > 0, abs(height - expandedDuoHeaderHeight) >= 1 {
+                            expandedDuoHeaderHeight = height
+                        }
+                    }
+            } else {
+                headerSection(railEdge: nil)
+            }
         }
         .overlay {
             if showAlert {
@@ -222,15 +232,22 @@ struct FestivalDetailView: View {
     }
     
     // MARK: - Header Section
-    private var headerSection: some View {
+    private var duoHeaderLogoSize: CGFloat {
+        max(200 - max(scrollOffset, 0), 40)
+    }
+
+    private func headerSection(railEdge: HorizontalEdge?) -> some View {
+        let hasSideToolbar = railEdge != nil
+        let logoSize: CGFloat = hasSideToolbar ? duoHeaderLogoSize : max(200 - scrollOffset, 40)
+        return
         VStack {
             LogoImage(festival: festival)
 //                .frame(height: 200)
 //                .frame(height: max(200 - max(scrollOffset - 40, 0), 40))
 //                .navigationTransition(.zoom(sourceID: festival.id, in: navigation))
                 .frame(
-                    width: max(200 - scrollOffset, 40),
-                    height: max(200 - scrollOffset, 40)
+                    width: logoSize,
+                    height: logoSize
                 )
 //                .clipShape(Circle())
 //                .clipShape(.rect(corners: .concentric, isUniform: true))
@@ -242,64 +259,32 @@ struct FestivalDetailView: View {
                 .fontWeight(.bold)
 //                .font(.system(size: 15 + (5 * (1 - min(max(scrollOffset / 200, 0), 1)))))
 //                .minimumScaleFactor(0.5) // Allows text to scale down
-                .lineLimit(1) // Ensures text stays on one line
+                .lineLimit(hasSideToolbar ? nil : 1)
                 .textSelection(.enabled)
             
             headerButtons
 //                .blendMode(.destinationOut)
         }
-        .padding(.top, -50)
+        .padding(.top, hasSideToolbar ? 12 : -50)
         .padding(.horizontal)
         .padding(.bottom)
         .frame(maxWidth: .infinity)
-        .background(
-            GeometryReader { geometry in
-                RadialGradient(
-                    colors: [dynamicColor, .primary.opacity(0.2)],
-                    center: .center,
-                    startRadius: 1,
-                    endRadius: max(geometry.size.width, geometry.size.height)
-                )
+        .background {
+            if let railEdge {
+                duoHeaderArtwork(railEdge: railEdge)
+            } else {
+                GeometryReader { geometry in
+                    RadialGradient(
+                        colors: [dynamicColor, .primary.opacity(0.2)],
+                        center: .center,
+                        startRadius: 1,
+                        endRadius: max(geometry.size.width, geometry.size.height)
+                    )
+                }
+                .glassEffect(.regular, in: .rect(cornerRadius: 1))
+                .ignoresSafeArea(edges: .top)
             }
-//            .clipShape(.containerRelative)
-//            .glassEffect(in: .containerRelative)
-            
-//            .clipShape(.rect(corners: .concentric, isUniform: true))
-//            .glassEffect(in: .rect(corners: .concentric, isUniform: true))
-            
-//            .clipShape(RoundedRectangle(cornerRadius: 26))
-//            .glassEffect(.regular, in: .rect(cornerRadius: 26))
-            
-            .glassEffect(.regular, in: .rect(cornerRadius: 1))
-            
-//            .glassEffect(in: .rect)
-//            .clipShape(
-//                UnevenRoundedRectangle(
-//                    topLeadingRadius: 0,
-//                    bottomLeadingRadius: 65,
-//                    bottomTrailingRadius: 65,
-//                    topTrailingRadius: 0,
-//                    style: .continuous
-//                )
-//            )
-
-            .ignoresSafeArea(edges: .top)
-            )
-        
-//        .background(
-//            RadialGradient(
-//                colors: [dynamicColor, .primary.opacity(0.2)],
-//                center: .center,
-//                startRadius: 0,
-//                endRadius: max(UIScreen.main.bounds.width, UIScreen.main.bounds.height) / 2
-//            )
-//            .glassEffect(in: .containerRelative)
-//            .edgesIgnoringSafeArea(.top)
-//        )
-        
-        
-//        .compositingGroup()
-//        .background(.ultraThinMaterial)
+        }
         .onAppear {
             // Fetch the average color of the festival logo
             if let url = imageURL(for: festival, type: .logo) {
@@ -335,6 +320,34 @@ struct FestivalDetailView: View {
 //        }
     }
     
+    private func duoHeaderArtwork(railEdge: HorizontalEdge) -> some View {
+        GeometryReader { geometry in
+            ZStack {
+                dynamicColor
+                if let url = imageURL(for: festival, type: .banner) {
+                    WebImage(url: url)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: geometry.size.width, height: geometry.size.height)
+                        .clipped()
+                        .opacity(Double(duoHeaderLogoSize - 40) / 160)
+                }
+                LinearGradient(
+                    colors: [.black.opacity(0.18), .black.opacity(0.72)],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            }
+        }
+        .overlay(alignment: .bottom) {
+            Divider().overlay(Color.white.opacity(0.18))
+        }
+        // Extend only the artwork and divider. The logo, title and buttons keep native margins.
+        .ignoresSafeArea(.container, edges: railEdge == .leading ? [.top, .leading] : [.top, .trailing])
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
     // MARK: - Header Buttons
     private var headerButtons: some View {
         HStack {
@@ -1018,4 +1031,12 @@ private extension View {
             .environmentObject(SessionStore())
     }
     
+}
+
+@available(iOS 27.1, *)
+private struct FestivalDetailToolbarLayout<Content: View>: View {
+    @Environment(\.toolbarVerticalEdge) private var edge
+    @ViewBuilder let content: (HorizontalEdge?) -> Content
+
+    var body: some View { content(edge) }
 }

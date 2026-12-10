@@ -81,6 +81,14 @@ final class RenfoUITests: XCTestCase {
         submit.tap()
     }
 
+    private var festivalDetailBackButton: XCUIElement {
+        // The map sheet has no visible title, so its native back button can
+        // use the generic Back label instead of the previous screen title.
+        app.navigationBars.buttons.matching(
+            NSPredicate(format: "label IN %@ OR identifier IN %@", ["Back", "Festivals"], ["Back", "Festivals"])
+        ).firstMatch
+    }
+
     func testFloatingFestivalSheetResizesAndKeepsSelectionAfterRotation() {
         defer { XCUIDevice.shared.orientation = .portrait }
         launch("adaptive-browser")
@@ -88,7 +96,7 @@ final class RenfoUITests: XCTestCase {
         let grabber = app.buttons["Sheet Grabber"]
         XCTAssertTrue(grabber.waitForExistence(timeout: 10))
         XCTAssertLessThan(grabber.frame.midX, app.frame.midX)
-        let browserBar = app.navigationBars["Festivals"]
+        let browserBar = app.navigationBars.firstMatch
         XCTAssertTrue(browserBar.waitForExistence(timeout: 10))
         XCTAssertGreaterThanOrEqual(browserBar.frame.width, 320, "The floating list must retain a readable width")
         let mediumScreenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
@@ -121,38 +129,51 @@ final class RenfoUITests: XCTestCase {
         listScreenshot.lifetime = .keepAlways
         add(listScreenshot)
         row.tap()
-        XCTAssertTrue(app.navigationBars.buttons["Festivals"].waitForExistence(timeout: 10))
+        XCTAssertTrue(festivalDetailBackButton.waitForExistence(timeout: 10))
         // Expanded details should not pass touches through to the map.
-        let layers = app.buttons["square.2.layers.3d.fill"]
+        let layers = app.buttons["festival-map.style"]
         layers.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        XCTAssertFalse(app.buttons["globe.americas.fill"].exists)
+        XCTAssertEqual(layers.value as? String, "Standard")
         // Smaller detents still allow exploring the map alongside details.
         grabber.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.1, thenDragTo: bottom)
         expectation(for: NSPredicate { _, _ in grabber.frame.midY > expandedY + 70 }, evaluatedWith: grabber)
         waitForExpectations(timeout: 5)
         layers.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        let globe = app.buttons["globe.americas.fill"]
-        XCTAssertTrue(globe.waitForExistence(timeout: 5))
-        globe.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        expectation(for: NSPredicate(format: "value == %@", "Satellite"), evaluatedWith: layers)
+        waitForExpectations(timeout: 5)
+        layers.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         grabber.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.1, thenDragTo: top)
         let screenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         screenshot.name = "Floating festival sheet over the map"
         screenshot.lifetime = .keepAlways
         add(screenshot)
         XCUIDevice.shared.orientation = .portrait
-        XCTAssertTrue(app.navigationBars.buttons["Festivals"].waitForExistence(timeout: 10))
+        XCTAssertTrue(festivalDetailBackButton.waitForExistence(timeout: 10))
     }
 
     func testFestivalDetailsCanBeReopenedAfterGoingBack() {
         launch("adaptive-browser")
+        XCTAssertTrue(app.buttons["festival-browser.account"].waitForExistence(timeout: 5))
+        let options = app.buttons["festival-browser.options"]
+        if !options.waitForExistence(timeout: 2) || !options.isHittable {
+            // With a side toolbar the app launches compact. Raise the native
+            // sheet before asserting the browsing UI.
+            let grabber = app.buttons["Sheet Grabber"]
+            XCTAssertTrue(grabber.waitForExistence(timeout: 5))
+            let start = grabber.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            let end = start.withOffset(CGVector(dx: 0, dy: -app.frame.height * 0.28))
+            start.press(forDuration: 0.1, thenDragTo: end)
+        }
+        XCTAssertTrue(options.waitForExistence(timeout: 5))
+        XCTAssertTrue(options.isHittable, "Festival options must be accessible from the browsing sheet")
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", festival)).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         for _ in 0..<3 {
             row.tap()
-            let back = app.navigationBars.buttons["Festivals"]
+            let back = festivalDetailBackButton
             XCTAssertTrue(back.waitForExistence(timeout: 10))
             back.tap()
-            XCTAssertTrue(app.navigationBars["Festivals"].waitForExistence(timeout: 10))
+            XCTAssertTrue(row.waitForExistence(timeout: 10), "Back must restore the festival row")
             XCTAssertTrue(row.isHittable, "Back must restore the list even while the map selection remains set")
         }
     }
@@ -851,10 +872,57 @@ final class RenfoUITests: XCTestCase {
     }
 
 
+    func testUnfoldedSearchStaysInTheSheetHeader() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["SIMULATOR_DEVICE_NAME"] == "iPhone Duo", "Requires the iPhone Duo simulator")
+        defer { XCUIDevice.shared.orientation = .portrait }
+
+        for (orientation, name) in [(UIDeviceOrientation.portrait, "Portrait"), (.landscapeLeft, "Landscape")] {
+            launch("adaptive-browser", light: true)
+            XCUIDevice.shared.orientation = orientation
+            let search = app.textFields["festival-browser.wide-search"]
+            let account = app.buttons["festival-browser.account"]
+            let options = app.buttons["festival-browser.options"]
+
+            func capture(_ state: String) {
+                let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+                attachment.name = "Duo \(name) – \(state)"
+                attachment.lifetime = .keepAlways
+                add(attachment)
+            }
+
+            XCTAssertTrue(search.waitForExistence(timeout: 10), "The unfolded Search field is missing")
+            XCTAssertTrue(account.isHittable)
+            XCTAssertFalse(options.exists, "Cold launch should start at the compact stop")
+            capture("compact")
+            XCTAssertEqual(search.frame.midY, account.frame.midY, accuracy: 10)
+            let compactY = account.frame.midY
+            search.tap()
+            app.typeText("Fixture")
+            let matchingRow = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", festival)).firstMatch
+            XCTAssertTrue(matchingRow.waitForExistence(timeout: 10))
+            capture("search focused")
+            XCTAssertEqual(search.frame.midY, account.frame.midY, accuracy: 10)
+            let clear = app.buttons["Clear search"]
+            XCTAssertTrue(clear.isHittable)
+            clear.tap()
+            XCTAssertTrue(options.waitForExistence(timeout: 10))
+            capture("expanded")
+            XCTAssertEqual(search.frame.midY, account.frame.midY, accuracy: 10)
+            XCTAssertLessThan(account.frame.midY, compactY)
+            app.terminate()
+        }
+    }
+
     func testMapAndFestivalHeaderLayoutCapture() {
         launch("adaptive-browser", light: true)
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", festival)).firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 15), "The fictional Renfo map browser did not render")
+        if !row.waitForExistence(timeout: 3) {
+            let grabber = app.buttons["Sheet Grabber"]
+            XCTAssertTrue(grabber.waitForExistence(timeout: 5))
+            let start = grabber.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -app.frame.height * 0.28)))
+        }
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "The fictional Renfo map browser did not render")
 
         let map = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         map.name = "Festival map and list (initial simulator pose)"
@@ -869,7 +937,7 @@ final class RenfoUITests: XCTestCase {
         detail.lifetime = .keepAlways
         add(detail)
 
-        let navigationBack = app.navigationBars.buttons["Festivals"]
+        let navigationBack = festivalDetailBackButton
         let back = navigationBack.exists ? navigationBack : app.buttons["BackButton"]
         XCTAssertTrue(back.waitForExistence(timeout: 10))
         back.tap()

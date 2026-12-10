@@ -1,2 +1,3 @@
-• Renamed App Theme to Appearance and made the current setting visible in the row.
-• Reviewers can approve distinct new festivals that share an organizer website.
+• Unfolded Duo: at the lowest stop, look for equal space above and below Search in both orientations.
+• Landscape: Check In stays near the bottom beside the sheet and lines up with Account at the lowest stop.
+• Portrait: Check In is back on the left and follows the sheet. The native toolbar and folded layout are unchanged.
