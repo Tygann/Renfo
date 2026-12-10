@@ -10,7 +10,6 @@ struct FestivalView: View {
     @Binding var festivalLink: FestivalLink?
     private let isMapSheet: Bool
     private let isCompactMapSheet: Bool
-    private let usesWidePhoneMapSheet: Bool
     private let mapSheetGeometry: FestivalMapSheetGeometry?
     private let onSearchActivated: () -> Void
 
@@ -20,14 +19,12 @@ struct FestivalView: View {
         festivalLink: Binding<FestivalLink?> = .constant(nil),
         isMapSheet: Bool = false,
         isCompactMapSheet: Bool = false,
-        usesWidePhoneMapSheet: Bool = false,
         mapSheetGeometry: FestivalMapSheetGeometry? = nil,
         onSearchActivated: @escaping () -> Void = {}
     ) {
         _searchText = searchText; _detailFestival = detailFestival; _festivalLink = festivalLink
         self.isMapSheet = isMapSheet
         self.isCompactMapSheet = isCompactMapSheet
-        self.usesWidePhoneMapSheet = usesWidePhoneMapSheet
         self.mapSheetGeometry = mapSheetGeometry
         self.onSearchActivated = onSearchActivated
     }
@@ -55,7 +52,6 @@ struct FestivalView: View {
     @State private var showAccountView = false
     @State private var showSettingsView = false
     @State private var searchPresented = false
-    @FocusState private var wideSearchFocused: Bool
 
     @Namespace var animation
     
@@ -129,63 +125,10 @@ struct FestivalView: View {
         isMapSheet ? .navigationBarDrawer(displayMode: .always) : .navigationBarDrawer
     }
 
-    // Keep the native field and buttons together as one principal toolbar item.
-    // A separate searchable item can relocate to the bottom as the sheet expands.
-    private var wideSheetHeader: some View {
-        HStack(spacing: 8) {
-            HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass")
-                    .foregroundStyle(.secondary)
-                    .accessibilityHidden(true)
-                TextField("Search", text: $searchText)
-                    .textFieldStyle(.plain)
-                    .focused($wideSearchFocused)
-                    .submitLabel(.search)
-                    .accessibilityIdentifier("festival-browser.wide-search")
-                if wideSearchFocused || !searchText.isEmpty {
-                    Button {
-                        searchText = ""
-                        wideSearchFocused = false
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .foregroundStyle(.secondary)
-                            .frame(minWidth: 44, minHeight: 44)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Clear search")
-                }
-            }
-            .padding(.leading, 12)
-            .padding(.trailing, wideSearchFocused || !searchText.isEmpty ? 0 : 12)
-            .frame(minHeight: 44)
-            .glassEffect(.regular, in: .capsule)
-            .layoutPriority(1)
-
-            if !isCompactMapSheet && !wideSearchFocused {
-                optionsMenu
-                    .frame(width: 44, height: 44)
-                    .glassEffect(.regular.interactive(), in: .circle)
-            }
-
-            Button {
-                wideSearchFocused = false
-                showSettingsView = true
-            } label: {
-                accountToolbarImage
-            }
-            .buttonStyle(.plain)
-            .glassEffect(.regular.interactive(), in: .circle)
-            .accessibilityIdentifier("festival-browser.account")
-            .accessibilityLabel("Account")
-            .accessibilityHint("Open account and settings")
-        }
-    }
-
     var body: some View {
         NavigationStack {
             List {
-                if !isCompactMapSheet || searchPresented || wideSearchFocused || !searchText.isEmpty {
+                if !isCompactMapSheet || searchPresented || !searchText.isEmpty {
                     if viewMode == .list {
                         festivalList
                     } else {
@@ -197,60 +140,43 @@ struct FestivalView: View {
             .listStyle(.insetGrouped)
             .navigationTitle(isMapSheet ? "" : "Festivals")
             .toolbarTitleDisplayMode(isMapSheet ? .inline : .inlineLarge)
-            .if(usesWidePhoneMapSheet) { browser in
-                browser.toolbar {
-                    ToolbarItem(placement: .principal) {
-                        wideSheetHeader
+            .toolbar {
+                if #available(iOS 27.1, *), isMapSheet {
+                    ToolbarItem(placement: .topBarPinnedTrailing) {
+                        Button {
+                            showSettingsView = true
+                        } label: {
+                            accountToolbarImage
+                        }
+                        .accessibilityIdentifier("festival-browser.account")
+                        .accessibilityLabel("Account")
+                        .accessibilityHint("Open account and settings")
                     }
-                    .sharedBackgroundVisibility(.hidden)
+                    .axisBehavior(.verticalPreferred)
+                    .visibilityPriority(.high)
+                    if !isCompactMapSheet {
+                        ToolbarItem(placement: .primaryAction) {
+                            optionsMenu
+                        }
+                        .axisBehavior(.verticalPreferred)
+                    }
+                } else {
+                    ToolbarItem(placement: .primaryAction) {
+                        optionsMenu
+                    }
+                    ToolbarSpacer(.fixed, placement: .primaryAction)
+                    if #available(iOS 27.1, *) {
+                        accountToolbarItem().axisBehavior(.verticalPreferred)
+                    } else {
+                        accountToolbarItem()
+                    }
                 }
             }
-            .if(!usesWidePhoneMapSheet) { browser in
-                browser
-                    .toolbar {
-                        if #available(iOS 27.1, *), isMapSheet {
-                            ToolbarItem(placement: .topBarPinnedTrailing) {
-                                Button {
-                                    showSettingsView = true
-                                } label: {
-                                    accountToolbarImage
-                                }
-                                .accessibilityIdentifier("festival-browser.account")
-                                .accessibilityLabel("Account")
-                                .accessibilityHint("Open account and settings")
-                            }
-                            .axisBehavior(.verticalPreferred)
-                            .visibilityPriority(.high)
-                            if !isCompactMapSheet {
-                                ToolbarItem(placement: .primaryAction) {
-                                    optionsMenu
-                                }
-                                .axisBehavior(.verticalPreferred)
-                            }
-                        } else {
-                            ToolbarItem(placement: .primaryAction) {
-                                optionsMenu
-                            }
-                            ToolbarSpacer(.fixed, placement: .primaryAction)
-                            if #available(iOS 27.1, *) {
-                                accountToolbarItem().axisBehavior(.verticalPreferred)
-                            } else {
-                                accountToolbarItem()
-                            }
-                        }
-                    }
-                    .searchable(
-                        text: $searchText,
-                        isPresented: $searchPresented,
-                        placement: searchPlacement
-                    )
-            }
-            .onChange(of: wideSearchFocused) { _, focused in
-                if focused && usesWidePhoneMapSheet { onSearchActivated() }
-            }
-            .onChange(of: detailFestival) { _, festival in
-                if festival != nil { wideSearchFocused = false }
-            }
+            .searchable(
+                text: $searchText,
+                isPresented: $searchPresented,
+                placement: searchPlacement
+            )
             .onChange(of: searchPresented) { _, isPresented in
                 if isPresented { onSearchActivated() }
             }

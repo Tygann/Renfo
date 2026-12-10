@@ -879,7 +879,7 @@ final class RenfoUITests: XCTestCase {
         for (orientation, name) in [(UIDeviceOrientation.portrait, "Portrait"), (.landscapeLeft, "Landscape")] {
             launch("adaptive-browser", light: true)
             XCUIDevice.shared.orientation = orientation
-            let search = app.textFields["festival-browser.wide-search"]
+            let search = app.searchFields.firstMatch
             let account = app.buttons["festival-browser.account"]
             let options = app.buttons["festival-browser.options"]
 
@@ -894,22 +894,55 @@ final class RenfoUITests: XCTestCase {
             XCTAssertTrue(account.isHittable)
             XCTAssertFalse(options.exists, "Cold launch should start at the compact stop")
             capture("compact")
-            XCTAssertEqual(search.frame.midY, account.frame.midY, accuracy: 10)
+            XCTAssertLessThan(abs(search.frame.midY - account.frame.midY), 120, "Search should stay near the top toolbar")
             let compactY = account.frame.midY
             search.tap()
             app.typeText("Fixture")
             let matchingRow = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", festival)).firstMatch
             XCTAssertTrue(matchingRow.waitForExistence(timeout: 10))
             capture("search focused")
-            XCTAssertEqual(search.frame.midY, account.frame.midY, accuracy: 10)
-            let clear = app.buttons["Clear search"]
-            XCTAssertTrue(clear.isHittable)
-            clear.tap()
+            XCTAssertLessThan(abs(search.frame.midY - account.frame.midY), 120, "Search should stay near the top toolbar")
+            let cancel = app.buttons["Cancel"]
+            XCTAssertTrue(cancel.waitForExistence(timeout: 5))
+            cancel.tap()
+            XCTAssertTrue(search.waitForExistence(timeout: 5))
             XCTAssertTrue(options.waitForExistence(timeout: 10))
             capture("expanded")
-            XCTAssertEqual(search.frame.midY, account.frame.midY, accuracy: 10)
+            XCTAssertLessThan(abs(search.frame.midY - account.frame.midY), 120, "Search should stay near the top toolbar")
             XCTAssertLessThan(account.frame.midY, compactY)
             app.terminate()
         }
+    }
+
+    func testMapAndFestivalHeaderLayoutCapture() {
+        launch("adaptive-browser", light: true)
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", festival)).firstMatch
+        if !row.waitForExistence(timeout: 3) {
+            let grabber = app.buttons["Sheet Grabber"]
+            XCTAssertTrue(grabber.waitForExistence(timeout: 5))
+            let start = grabber.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -app.frame.height * 0.28)))
+        }
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "The fictional Renfo map browser did not render")
+
+        let map = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        map.name = "Festival map and list (initial simulator pose)"
+        map.lifetime = .keepAlways
+        add(map)
+
+        row.tap()
+        let directions = app.buttons["Directions"]
+        XCTAssertTrue(directions.waitForExistence(timeout: 10), "The festival details did not open")
+        let detail = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        detail.name = "Festival detail header (initial simulator pose)"
+        detail.lifetime = .keepAlways
+        add(detail)
+
+        let navigationBack = festivalDetailBackButton
+        let back = navigationBack.exists ? navigationBack : app.buttons["BackButton"]
+        XCTAssertTrue(back.waitForExistence(timeout: 10))
+        back.tap()
+        XCTAssertTrue(directions.waitForNonExistence(timeout: 10))
+        XCTAssertTrue(row.isHittable, "Back must restore the fixture list")
     }
 }

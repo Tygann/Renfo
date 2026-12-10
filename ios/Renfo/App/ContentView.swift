@@ -150,7 +150,6 @@ private struct FestivalContentView: View {
             festivalLink: $festivalLink,
             isMapSheet: true,
             isCompactMapSheet: sheetDetent == compactSheetDetent,
-            usesWidePhoneMapSheet: wideMapLayout != nil,
             mapSheetGeometry: mapSheetGeometry,
             onSearchActivated: {
                 if sheetDetent == compactSheetDetent {
