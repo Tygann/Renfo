@@ -154,7 +154,8 @@ struct MapView: View {
                 isHybridStyle.toggle()
             } label: {
                 Image(systemName: isHybridStyle ? "globe.americas.fill" : "map.fill")
-                    .frame(width: 44, height: 48)
+                    .font(.system(size: 19, weight: .semibold))
+                    .frame(width: 48, height: 48)
                     .contentShape(Rectangle())
             }
             .accessibilityIdentifier("festival-map.style")
@@ -172,17 +173,12 @@ struct MapView: View {
                 }
             } label: {
                 Image(systemName: isCenteredOnUser ? "location.fill" : "location")
-                    .frame(width: 44, height: 48)
+                    .font(.system(size: 19, weight: .semibold))
+                    .frame(width: 48, height: 48)
                     .contentShape(Rectangle())
             }
             .accessibilityIdentifier("festival-map.location")
             .accessibilityLabel(isCenteredOnUser ? "Show all festivals" : "Center on my location")
-        }
-        .overlay {
-            Divider()
-                .padding(.horizontal, 9)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
         }
         .glassEffect(.regular, in: .capsule)
     }
