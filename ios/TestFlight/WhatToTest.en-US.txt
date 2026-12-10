@@ -1,3 +1,3 @@
-Restored the festival detail header’s usual glass style on folded iPhone Duo.
+Map style and location now share a tighter, Apple Maps–style glass pill.
 
-Open a festival detail on the folded Duo and check that the header matches the unfolded style, extends behind the side toolbar, and collapses cleanly when you scroll. Confirm the unfolded portrait and landscape headers are unchanged. The map sheet uses the approved layout from build 139.
+On the festival map, tap Map Style to switch map layers, then tap Location to center and tap again to show all festivals. On Duo, check that the pill stays in the same place as the sheet moves, folded and unfolded. Festival Check-in and the festival detail header are unchanged.
