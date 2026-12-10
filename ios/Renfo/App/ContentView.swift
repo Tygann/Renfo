@@ -196,6 +196,7 @@ private struct FestivalContentView: View {
 final class FestivalMapSheetGeometry {
     var frame: CGRect?
     var toolbarEdge: HorizontalEdge?
+    var wideAccountCenter: CGPoint?
 }
 
 // Keep the native sheet and its gestures. Observe its rendered frame because

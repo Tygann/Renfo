@@ -296,15 +296,20 @@ private struct MapSheetControlPlacement<MapButtons: View, CheckInButton: View>: 
             let width = viewport.size.width
             let height = viewport.size.height
             let sheet = sheetFrame.offsetBy(dx: -bounds.minX, dy: -bounds.minY)
+            let accountCenter = sheetGeometry.wideAccountCenter.map {
+                CGPoint(x: $0.x - bounds.minX, y: $0.y - bounds.minY)
+            }
             if layout.isLandscape {
-                // The side column leaves the status rail and bottom of the map
-                // available throughout the drag. Neither control needs to ride it.
+                // Keep Check In beside the sheet, on the Account button's row.
+                // Style and Location stay on the independent status rail.
                 let panelOnLeft = sheet.midX < width / 2
                 let sideRail = rail(in: viewport, onLeft: !panelOnLeft)
                 let gap: CGFloat = 12
                 let checkInX = panelOnLeft ? sheet.maxX + gap + 22 : sheet.minX - gap - 22
                 if checkInX >= 22 && checkInX <= width - 22 {
-                    checkInButton.position(x: checkInX, y: height - gap - 22)
+                    let fallbackY = height - gap - 22
+                    let accountY = accountCenter?.y ?? fallbackY
+                    checkInButton.position(x: checkInX, y: min(height - 22, max(22, accountY)))
                 }
                 mapButtons.position(
                     x: layout.mapControlsCenterX(in: width, onLeft: !panelOnLeft),
@@ -314,19 +319,19 @@ private struct MapSheetControlPlacement<MapButtons: View, CheckInButton: View>: 
                 // The bottom panel spans the map. Both controls travel with
                 // its rendered top, then fade out as the panel reaches them.
                 let bottom = min(height, sheet.minY) - 12
-                let clearance = bottom - 96
+                let clearance = bottom - 152
                 if clearance > 0 {
                     let visibility = min(1, clearance / 20)
-                    let left = max(34, sheet.minX + 34)
-                    let right = min(width - 34, sheet.maxX - 34)
+                    let railX = layout.mapControlsCenterX(in: width, onLeft: layoutDirection == .rightToLeft)
+                    let accountX = min(width - 22, max(22, accountCenter?.x ?? railX))
                     mapButtons.position(
-                        x: layout.mapControlsCenterX(in: width, onLeft: layoutDirection == .rightToLeft),
-                        y: bottom - 48
+                        x: railX,
+                        y: bottom - 104
                     )
                         .opacity(visibility)
                         .allowsHitTesting(visibility > 0.5)
                         .accessibilityHidden(visibility <= 0.5)
-                    checkInButton.position(x: layoutDirection == .leftToRight ? left : right, y: bottom - 22)
+                    checkInButton.position(x: accountX, y: bottom - 22)
                         .opacity(visibility)
                         .allowsHitTesting(visibility > 0.5)
                         .accessibilityHidden(visibility <= 0.5)

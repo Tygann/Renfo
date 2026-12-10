@@ -129,8 +129,8 @@ struct FestivalView: View {
         isMapSheet ? .navigationBarDrawer(displayMode: .always) : .navigationBarDrawer
     }
 
-    // The unfolded sheet needs Search and Account to share one row at every
-    // detent. The system search toolbar may move Search to the bottom bar.
+    // Keep the native field and buttons together as one principal toolbar item.
+    // A separate searchable item can relocate to the bottom as the sheet expands.
     private var wideSheetHeader: some View {
         HStack(spacing: 8) {
             HStack(spacing: 8) {
@@ -179,10 +179,14 @@ struct FestivalView: View {
             .accessibilityIdentifier("festival-browser.account")
             .accessibilityLabel("Account")
             .accessibilityHint("Open account and settings")
+            .onGeometryChange(for: CGPoint.self) { proxy in
+                let frame = proxy.frame(in: .global)
+                return CGPoint(x: frame.midX, y: frame.midY)
+            } action: { center in
+                mapSheetGeometry?.wideAccountCenter = center
+            }
+            .onDisappear { mapSheetGeometry?.wideAccountCenter = nil }
         }
-        .padding(.horizontal, 12)
-        .padding(.top, isCompactMapSheet ? 15 : 6)
-        .padding(.bottom, 6)
     }
 
     var body: some View {
@@ -201,9 +205,12 @@ struct FestivalView: View {
             .navigationTitle(isMapSheet ? "" : "Festivals")
             .toolbarTitleDisplayMode(isMapSheet ? .inline : .inlineLarge)
             .if(usesWidePhoneMapSheet) { browser in
-                browser
-                    .toolbar(.hidden, for: .navigationBar)
-                    .safeAreaInset(edge: .top, spacing: 0) { wideSheetHeader }
+                browser.toolbar {
+                    ToolbarItem(placement: .principal) {
+                        wideSheetHeader
+                    }
+                    .sharedBackgroundVisibility(.hidden)
+                }
             }
             .if(!usesWidePhoneMapSheet) { browser in
                 browser
@@ -259,9 +266,6 @@ struct FestivalView: View {
             }
             .navigationDestination(item: $detailFestival) { festival in
                 FestivalDetailView(festival: festival)
-                    .if(usesWidePhoneMapSheet) { detail in
-                        detail.toolbar(.visible, for: .navigationBar)
-                    }
             }
             .scrollContentBackground(.hidden)
             .background {
