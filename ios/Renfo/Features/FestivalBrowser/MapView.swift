@@ -149,12 +149,14 @@ struct MapView: View {
     }
 
     private var mapButtons: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 0) {
             Button {
                 isHybridStyle.toggle()
             } label: {
-                Image(systemName: isHybridStyle ? "globe.americas.fill" : "square.2.layers.3d.fill")
-                    .frame(width: 44, height: 44)
+                Image(systemName: isHybridStyle ? "globe.americas.fill" : "map.fill")
+                    .font(.system(size: 19, weight: .medium))
+                    .frame(width: 48, height: 48)
+                    .contentShape(Rectangle())
             }
             .accessibilityIdentifier("festival-map.style")
             .accessibilityLabel("Map style")
@@ -171,12 +173,14 @@ struct MapView: View {
                 }
             } label: {
                 Image(systemName: isCenteredOnUser ? "location.fill" : "location")
-                    .frame(width: 44, height: 44)
+                    .font(.system(size: 19, weight: .medium))
+                    .frame(width: 48, height: 48)
+                    .contentShape(Rectangle())
             }
             .accessibilityIdentifier("festival-map.location")
             .accessibilityLabel(isCenteredOnUser ? "Show all festivals" : "Center on my location")
         }
-        .glassEffect()
+        .glassEffect(.regular, in: .capsule)
     }
 
     private var checkInButton: some View {
