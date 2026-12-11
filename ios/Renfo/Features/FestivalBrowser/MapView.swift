@@ -186,7 +186,8 @@ struct MapView: View {
     private var checkInButton: some View {
         Button { showCheckIn = true } label: {
             Image(systemName: "checkmark.seal")
-                .frame(width: 44, height: 44)
+                .font(.system(size: 20, weight: .medium))
+                .frame(width: 48, height: 48)
         }
         .glassEffect()
         .accessibilityIdentifier("festival-map.check-in")
