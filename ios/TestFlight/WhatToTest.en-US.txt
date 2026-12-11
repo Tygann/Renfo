@@ -1,3 +1,1 @@
-Lightened the Map Style and Location icons, especially the outlined location arrow.
-
-Compare the arrow with Apple Maps when not centered on your location. The divider is still gone, and the pill size, placement, and both actions are unchanged.
+The Check In circle is now 48 points, up from 44. Compare its size with the Map Style and Location pill and check that the checkmark and alignment are unchanged. No other map controls changed from the previous preview.
