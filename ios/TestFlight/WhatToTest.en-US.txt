@@ -1,1 +1,1 @@
-The Check In circle is now 48 points, up from 44. Compare its size with the Map Style and Location pill and check that the checkmark and alignment are unchanged. No other map controls changed from the previous preview.
+Check In still uses a 48-point circle. The checkmark badge is now 20 points at medium weight. Compare its visual weight with the two right-side icons. No other controls changed.

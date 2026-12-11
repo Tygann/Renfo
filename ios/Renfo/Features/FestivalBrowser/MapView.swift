@@ -186,6 +186,7 @@ struct MapView: View {
     private var checkInButton: some View {
         Button { showCheckIn = true } label: {
             Image(systemName: "checkmark.seal")
+                .font(.system(size: 20, weight: .medium))
                 .frame(width: 48, height: 48)
         }
         .glassEffect()
