@@ -1,3 +1,1 @@
-Lightened the Map Style and Location icons, especially the outlined location arrow.
-
-Compare the arrow with Apple Maps when not centered on your location. The divider is still gone, and the pill size, placement, and both actions are unchanged.
+On folded iPhone Duo, open a festival badge with several attendance years. Verify three years fit per row at standard text size and tapping a year still shows its check-in date. At accessibility text sizes, verify one year per row.
