@@ -5,8 +5,13 @@ struct FestivalBadgeDetailView: View {
     let badge: EarnedFestivalBadge
     @State private var selectedYear: Int?
     @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .body) private var yearColumnWidth: CGFloat = 92
+
     private var columns: [GridItem] {
-        typeSize.isAccessibilitySize ? [GridItem(.flexible())] : [GridItem(.adaptive(minimum: 110), spacing: 12)]
+        if typeSize.isAccessibilitySize {
+            return [GridItem(.flexible())]
+        }
+        return [GridItem(.adaptive(minimum: max(92, yearColumnWidth)), spacing: 12)]
     }
 
     var body: some View {
