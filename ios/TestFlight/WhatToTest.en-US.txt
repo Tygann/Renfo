@@ -1,1 +1,1 @@
-Check In still uses a 48-point circle. The checkmark badge is now 20 points at medium weight. Compare its visual weight with the two right-side icons. No other controls changed.
+On folded iPhone Duo, open a festival badge with several attendance years. Verify three years fit per row at standard text size and tapping a year still shows its check-in date. At accessibility text sizes, verify one year per row.
