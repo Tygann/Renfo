@@ -1,4 +1,6 @@
 import hashlib
+import os
+import subprocess
 from pathlib import Path
 import tempfile
 import unittest
@@ -17,6 +19,31 @@ class FixtureTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as t:
             root=Path(t); z=root/"fixture.zip"; z.write_bytes(b"private")
             with self.assertRaises(ValueError): stage_fixture.stage(z,"0"*64,root)
+
+class AppleGateTest(unittest.TestCase):
+    def setUp(self):
+        self.hook=Path(__file__).resolve().parent.parent.parent/"ci_scripts/ci_pre_xcodebuild.sh"
+
+    def run_hook(self, **env):
+        return subprocess.run(["/bin/bash",str(self.hook)],env={**{"PATH":os.defpath},**env},capture_output=True,text=True)
+
+    def test_unrelated_release_is_untouched(self):
+        r=self.run_hook(CI="TRUE",CI_WORKFLOW="Release",CI_BRANCH="main",CI_XCODEBUILD_ACTION="archive")
+        self.assertEqual(r.returncode,0)
+        self.assertEqual(r.stdout+r.stderr,"")
+
+    def test_selected_capture_workflow_blocks_archive(self):
+        r=self.run_hook(CI="TRUE", CI_WORKFLOW="Renfo Marketing Screenshots (Test Only)",
+                        CI_BRANCH="arc/renfo-private-marketing-capture", CI_XCODEBUILD_ACTION="archive",
+                        RENFO_CAPTURE_MARKETING="1", RENFO_CAPTURE_PROFILE="ipad")
+        self.assertEqual(r.returncode,65)
+        self.assertIn("only test actions",r.stderr)
+
+    def test_wrong_branch_is_blocked_before_fetch(self):
+        r=self.run_hook(CI="TRUE", CI_WORKFLOW="Renfo Marketing Screenshots (Test Only)",
+                        CI_BRANCH="main", CI_XCODEBUILD_ACTION="build-for-testing")
+        self.assertEqual(r.returncode,65)
+        self.assertIn("wrong branch",r.stderr)
 
 class EvidenceTest(unittest.TestCase):
     def test_duo_native_geometry_is_distinct(self):

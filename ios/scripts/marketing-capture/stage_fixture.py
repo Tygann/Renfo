@@ -43,7 +43,10 @@ def records(data, sha):
         raise ValueError("Private fixture input failed SHA-256 or size check")
     out={}
     with zipfile.ZipFile(io.BytesIO(data)) as z:
-        for member in z.infolist():
+        members=z.infolist()
+        if not members or len(members)>160 or sum(m.file_size for m in members)>MAX_BYTES:
+            raise ValueError("Private fixture archive exceeds its member/expansion cap")
+        for member in members:
             m=NAME.fullmatch(member.filename)
             if not m or member.is_dir() or member.file_size>MAX_MEMBER or stat.S_ISLNK(member.external_attr>>16):
                 raise ValueError("Unexpected member in private fixture ZIP")
