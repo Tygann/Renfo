@@ -58,8 +58,12 @@ is test-only; do not merge its override into main. No Archive, distribution, Tes
 publish, or GitHub Actions artifact transfer. A branch push alone must not
 trigger an Apple release. Set `RENFO_CAPTURE_MARKETING=1` plus
 `RENFO_CAPTURE_PROFILE` and `RENFO_CAPTURE_THEME` as runtime workflow
-variables. Also set their `TEST_RUNNER_`-prefixed copies so the XCTest app
-receives the same values; never give the test process the fixture URL. Keep `RENFO_CAPTURE_FIXTURE_URL` as a secret containing the scoped
+variables. App Store Connect reserves `TEST_RUNNER_` names; use plain
+workflow variables only. The authenticated pre-test hook writes an owner-only
+configuration file to the nominated simulator’s XCTest runner sandbox, with only
+profile, appearance, and a freshness timestamp. For local runs the existing explicit
+`TEST_RUNNER_` exports remain supported. Never give the XCTest or the app the
+fixture URL. Keep `RENFO_CAPTURE_FIXTURE_URL` as a secret containing the scoped
 short-lived signed HTTPS URL from an **approved private source**, plus
 `RENFO_CAPTURE_FIXTURE_SHA256`. The hook does not follow redirects, and never
 logs URLs or fixture contents. Other workflows are unchanged.

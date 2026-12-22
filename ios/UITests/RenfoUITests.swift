@@ -944,11 +944,49 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(directions.waitForNonExistence(timeout: 10))
         XCTAssertTrue(row.isHittable, "Back must restore the fixture list")
     }
+    private struct NativeCaptureSelectors: Decodable {
+        let profile: String
+        let theme: String
+        let writtenAtUnix: TimeInterval
+    }
+
+    private func resolveNativeCaptureSelectors(_ env: [String: String]) throws -> NativeCaptureSelectors {
+        let isCloud = env["CI"]?.lowercased() == "true"
+        // Already-tested local tools pass explicit TEST_RUNNER_ overrides. Xcode exposes
+        // those to this process without their prefix, and the app only sees its own fixtures.
+        if !isCloud, env["RENFO_CAPTURE_MARKETING"] == "1", let profile = env["RENFO_CAPTURE_PROFILE"] {
+            return NativeCaptureSelectors(profile: profile, theme: env["RENFO_CAPTURE_THEME"] ?? "dark",
+                                          writtenAtUnix: Date().timeIntervalSince1970)
+        }
+        try XCTSkipUnless(env["RENFO_CAPTURE_EXPECT_HANDOFF"] == "1" ||
+                          (isCloud && env["RENFO_CAPTURE_MARKETING"] == "1"),
+                          "Only the dedicated Renfo marketing workflow runs this test")
+        let path = URL(fileURLWithPath: NSHomeDirectory()).appending(path: "tmp/renfo-native-capture.config.json")
+        let deadline = Date().addingTimeInterval(30)
+        while !FileManager.default.fileExists(atPath: path.path), Date() < deadline {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.15))
+        }
+        let attributes = try FileManager.default.attributesOfItem(atPath: path.path)
+        XCTAssertEqual(attributes[.type] as? FileAttributeType, .typeRegular)
+        guard attributes[.type] as? FileAttributeType == .typeRegular,
+              let size = attributes[.size] as? NSNumber, size.intValue <= 256 else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        defer { try? FileManager.default.removeItem(at: path) }
+        let selectors = try JSONDecoder().decode(NativeCaptureSelectors.self, from: Data(contentsOf: path))
+        let age = Date().timeIntervalSince1970 - selectors.writtenAtUnix
+        guard (-2...90).contains(age) else { throw CocoaError(.fileReadCorruptFile) }
+        return selectors
+    }
+
     // Private native capture; normal UI tests leave this opt-in case skipped.
     func testPrivateMarketingCapture() throws {
         let env = ProcessInfo.processInfo.environment
-        try XCTSkipUnless(env["RENFO_CAPTURE_MARKETING"] == "1")
-        let profile = try XCTUnwrap(env["RENFO_CAPTURE_PROFILE"])
+        let selectors = try resolveNativeCaptureSelectors(env)
+        let profile = selectors.profile
+        let theme = selectors.theme
+        continueAfterFailure = false
+        XCTAssertTrue(["light", "dark"].contains(theme), "Expected an explicit supported appearance")
         let allScenes = ["explore", "list", "details", "sort", "cards"]
         let sceneIDs: [String]
         let size: (Int, Int)
@@ -976,7 +1014,7 @@ final class RenfoUITests: XCTestCase {
             if let app, app.state == .runningForeground { app.terminate() }
             app = XCUIApplication()
             app.launchArguments = ["--renfo-ui-tests", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-            if env["RENFO_CAPTURE_THEME"] == "light" { app.launchArguments.append("--renfo-ui-light") }
+            if theme == "light" { app.launchArguments.append("--renfo-ui-light") }
             app.launchEnvironment["RENFO_UI_TEST_SCENARIO"] = "marketing"
             app.launchEnvironment["RENFO_UI_TEST_RUN_ID"] = UUID().uuidString
             app.launchEnvironment["RENFO_MARKETING_SCENE"] = scene

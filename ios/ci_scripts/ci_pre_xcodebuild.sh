@@ -24,12 +24,11 @@ case "${CI_XCODEBUILD_ACTION:-}" in
       "ipad:iPad Pro 13-inch (M5)"|"ipad:iPad Pro 13-inch (M5) (12GB)"|"ipad:iPad Pro 13-inch (M5) (16GB)") ;;
       *) fail 'wrong simulator model' ;;
     esac
-    case "$RENFO_CAPTURE_PROFILE" in
-      ipad|duo-inner)
-        logfile="$(mktemp -t renfo-native-framebuffer)"
-        /usr/bin/nohup /usr/bin/python3 "$script_dir/framebuffer.py" "$RENFO_CAPTURE_PROFILE" "$CI_TEST_DESTINATION_UDID" </dev/null >"$logfile" 2>&1 &
-        ;;
-    esac
+    # Only the selector values cross into the simulator's own XCTest runner container.
+    logfile="$(mktemp -t renfo-native-framebuffer)"
+    /usr/bin/nohup /usr/bin/env -u RENFO_CAPTURE_FIXTURE_URL -u RENFO_CAPTURE_FIXTURE_SHA256 \
+      /usr/bin/python3 "$script_dir/framebuffer.py" "$RENFO_CAPTURE_PROFILE" \
+      "$CI_TEST_DESTINATION_UDID" "${RENFO_CAPTURE_THEME:-dark}" </dev/null >"$logfile" 2>&1 &
     ;;
   *) fail 'only test actions are allowed' ;;
 esac
