@@ -52,12 +52,14 @@ with the result bundle, fresh output directory, exact app commit, fixture hash, 
 
 Use the existing Renfo repository and a **manual test-only** workflow called
 `Renfo Marketing Screenshots (Test Only)` limited to branch
-`arc/renfo-private-marketing-capture`, Debug, one exact simulator and only
-the marketing XCTest. No Archive, distribution, TestFlight, website
+`arc/renfo-marketing-capture`, Debug, one exact simulator and only
+the marketing XCTest. The existing indexed Renfo scheme on this exact branch
+is test-only; do not merge its override into main. No Archive, distribution, TestFlight, website
 publish, or GitHub Actions artifact transfer. A branch push alone must not
 trigger an Apple release. Set `RENFO_CAPTURE_MARKETING=1` plus
 `RENFO_CAPTURE_PROFILE` and `RENFO_CAPTURE_THEME` as runtime workflow
-variables; keep `RENFO_CAPTURE_FIXTURE_URL` as a secret containing the scoped
+variables. Also set their `TEST_RUNNER_`-prefixed copies so the XCTest app
+receives the same values; never give the test process the fixture URL. Keep `RENFO_CAPTURE_FIXTURE_URL` as a secret containing the scoped
 short-lived signed HTTPS URL from an **approved private source**, plus
 `RENFO_CAPTURE_FIXTURE_SHA256`. The hook does not follow redirects, and never
 logs URLs or fixture contents. Other workflows are unchanged.

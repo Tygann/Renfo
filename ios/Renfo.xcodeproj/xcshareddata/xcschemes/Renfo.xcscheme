@@ -11,7 +11,7 @@
             buildForTesting = "YES"
             buildForRunning = "YES"
             buildForProfiling = "YES"
-            buildForArchiving = "YES"
+            buildForArchiving = "NO"
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
@@ -30,8 +30,11 @@
       shouldUseLaunchSchemeArgsEnv = "YES"
       shouldAutocreateTestPlan = "YES">
       <Testables>
-         <TestableReference skipped = "NO">
+         <TestableReference skipped = "NO" parallelizable = "NO">
             <BuildableReference BuildableIdentifier = "primary" BlueprintIdentifier = "2FE503012F60000100A10001" BuildableName = "RenfoUITests.xctest" BlueprintName = "RenfoUITests" ReferencedContainer = "container:Renfo.xcodeproj" />
+            <SelectedTests>
+               <Test Identifier = "RenfoUITests/testPrivateMarketingCapture()" />
+            </SelectedTests>
          </TestableReference>
       </Testables>
    </TestAction>
@@ -83,8 +86,4 @@
    <AnalyzeAction
       buildConfiguration = "Debug">
    </AnalyzeAction>
-   <ArchiveAction
-      buildConfiguration = "Release"
-      revealArchiveInOrganizer = "YES">
-   </ArchiveAction>
 </Scheme>

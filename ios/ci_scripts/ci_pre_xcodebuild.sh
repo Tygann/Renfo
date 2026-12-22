@@ -4,7 +4,7 @@ set -euo pipefail
 [[ "${CI_WORKFLOW:-}" == 'Renfo Marketing Screenshots (Test Only)' ]] || exit 0
 fail() { printf 'Renfo capture refused: %s\n' "$1" >&2; exit 65; }
 [[ "${CI:-}" == TRUE || "${CI:-}" == true ]] || fail 'not Apple CI'
-[[ "${CI_BRANCH:-}" == arc/renfo-private-marketing-capture ]] || fail 'wrong branch'
+[[ "${CI_BRANCH:-}" == arc/renfo-marketing-capture ]] || fail 'wrong branch'
 [[ "${RENFO_CAPTURE_MARKETING:-}" == 1 ]] || fail 'missing explicit opt-in'
 case "${RENFO_CAPTURE_PROFILE:-}" in
   iphone|ipad|duo-inner|duo-outer) ;;
