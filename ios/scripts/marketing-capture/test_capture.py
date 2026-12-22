@@ -75,7 +75,7 @@ class AppleGateTest(unittest.TestCase):
                 "import json, os, pathlib, sys\n"
                 "pathlib.Path(__file__).with_name('witness.json').write_text(json.dumps({"
                 "'args':sys.argv[1:], 'url_present':'RENFO_CAPTURE_FIXTURE_URL' in os.environ,"
-                "'hash_present':'RENFO_CAPTURE_FIXTURE_SHA256' in os.environ}))\n"
+                "'hash_present':'RENFO_CAPTURE_FIXTURE_SHA256' in os.environ, 'r2_present':'MARKETING_R2_SECRET_ACCESS_KEY' in os.environ or 'MARKETING_R2_ACCESS_KEY_ID' in os.environ}))\n"
             )
             env={
                 "PATH":os.defpath, "TMPDIR":str(root), "CI":"TRUE",
@@ -86,6 +86,8 @@ class AppleGateTest(unittest.TestCase):
                 "RENFO_CAPTURE_MARKETING":"1", "RENFO_CAPTURE_PROFILE":"iphone", "RENFO_CAPTURE_THEME":"light",
                 "RENFO_CAPTURE_FIXTURE_URL":"configure-only-fake-bearer",
                 "RENFO_CAPTURE_FIXTURE_SHA256":"configure-only-fake-digest",
+                "MARKETING_R2_ACCESS_KEY_ID":"configure-only-fake-key",
+                "MARKETING_R2_SECRET_ACCESS_KEY":"configure-only-fake-secret",
             }
             r=subprocess.run(["/bin/bash",str(hook)],env=env,cwd=ci,capture_output=True,text=True,timeout=10)
             self.assertEqual(r.returncode,0,r.stderr)
@@ -95,7 +97,7 @@ class AppleGateTest(unittest.TestCase):
                 time.sleep(.05)
             self.assertEqual(json.loads(witness.read_text()), {
                 "args":["iphone","ABCDEF12-1234-1234-1234-1234567890AB","light"],
-                "url_present":False,"hash_present":False,
+                "url_present":False,"hash_present":False,"r2_present":False,
             })
             self.assertFalse((ci.parent/"scripts").exists())
             self.assertNotIn("configure-only-fake",r.stdout+r.stderr)

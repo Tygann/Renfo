@@ -77,3 +77,15 @@ test are known. A hosted result is distinct from local evidence; do not
 label a local screenshot as Apple Cloud. If the exact simulator, scoped
 fixture delivery, or private artifact is unavailable, stop rather than use
 an approximation. Do not use this workflow for app or site publication.
+
+### Permanent private fixture access
+
+Use the `marketing-fixtures` private R2 bucket for the test-only workflow.
+Apple's separate, redacted `MARKETING_R2_ACCESS_KEY_ID` and
+`MARKETING_R2_SECRET_ACCESS_KEY` are object-read-only and scoped to that
+bucket. `RENFO_CAPTURE_FIXTURE_SHA256` pins
+`approved/renfo/<sha256>.zip`. The downloader verifies the compressed bytes
+and existing ZIP schema before staging. Do not set the credentials in
+release workflows or forward them to the simulator runner. The historical
+signed-URL input remains an explicit fallback; it is not necessary for routine
+captures. Portfolio owns the writer tool and content-addressed handoff.

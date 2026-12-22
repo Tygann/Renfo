@@ -30,7 +30,7 @@ case "${CI_XCODEBUILD_ACTION:-}" in
     [[ -f "$bridge" && ! -L "$bridge" ]] || fail 'missing staged test-host bridge'
     # Only the selector values cross into the simulator's own XCTest runner container.
     logfile="$(mktemp -t renfo-native-framebuffer)"
-    /usr/bin/nohup /usr/bin/env -u RENFO_CAPTURE_FIXTURE_URL -u RENFO_CAPTURE_FIXTURE_SHA256 \
+    /usr/bin/nohup /usr/bin/env -u RENFO_CAPTURE_FIXTURE_URL -u RENFO_CAPTURE_FIXTURE_SHA256 -u MARKETING_R2_ACCESS_KEY_ID -u MARKETING_R2_SECRET_ACCESS_KEY \
       /usr/bin/python3 "$bridge" "$RENFO_CAPTURE_PROFILE" \
       "$CI_TEST_DESTINATION_UDID" "${RENFO_CAPTURE_THEME:-dark}" </dev/null >"$logfile" 2>&1 &
     ;;

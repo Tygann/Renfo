@@ -14,6 +14,7 @@ from urllib.parse import urlsplit
 from urllib.request import build_opener, HTTPRedirectHandler, Request
 import zipfile
 import os
+from marketing_r2 import get_fixture
 
 NAME = re.compile(r"(marketing-(?:published-catalog|published-crest-[1-9][0-9]{0,4}|trf-(?:seasons|days|weather)))\.dataset/(Contents\.json|data\.(?:json|img))\Z")
 MAX_BYTES = 32_000_000
@@ -96,7 +97,8 @@ def main():
     a=p.parse_args()
     expected=os.environ.get("RENFO_CAPTURE_FIXTURE_SHA256")
     try:
-        n=stage(a.file,expected,a.catalog) if a.file else stage_bytes(fetch(os.environ.get("RENFO_CAPTURE_FIXTURE_URL")),expected,a.catalog)
+        url=os.environ.pop("RENFO_CAPTURE_FIXTURE_URL","")
+        n=stage(a.file,expected,a.catalog) if a.file else stage_bytes(fetch(url) if url else get_fixture("renfo",expected,MAX_BYTES),expected,a.catalog)
     except (ValueError,OSError,KeyError,zipfile.BadZipFile):
         p.exit(65,"Renfo fixture rejected: confirm the private, pinned ZIP and clean catalog. No URL or fixture data written to logs.\n")
     print(f"Staged {n} verified private Renfo fixtures.")
