@@ -1,0 +1,35 @@
+#!/bin/bash
+# This hook never opts a release, ordinary test, or another branch into capture.
+set -euo pipefail
+[[ "${CI_WORKFLOW:-}" == 'Renfo Marketing Screenshots (Test Only)' ]] || exit 0
+fail() { printf 'Renfo capture refused: %s\n' "$1" >&2; exit 65; }
+[[ "${CI:-}" == TRUE || "${CI:-}" == true ]] || fail 'not Apple CI'
+[[ "${CI_BRANCH:-}" == arc/renfo-private-marketing-capture ]] || fail 'wrong branch'
+[[ "${RENFO_CAPTURE_MARKETING:-}" == 1 ]] || fail 'missing explicit opt-in'
+case "${RENFO_CAPTURE_PROFILE:-}" in
+  iphone|ipad|duo-inner|duo-outer) ;;
+  *) fail 'unknown capture profile' ;;
+esac
+case "${RENFO_CAPTURE_THEME:-dark}" in dark|light) ;; *) fail 'unknown appearance' ;; esac
+script_dir="$(cd "$(dirname "$0")/../scripts/marketing-capture" && pwd -P)"
+case "${CI_XCODEBUILD_ACTION:-}" in
+  build-for-testing)
+    /usr/bin/python3 "$script_dir/stage_fixture.py" "$script_dir/../../Renfo/Resources/Assets.xcassets"
+    ;;
+  test-without-building)
+    [[ "${CI_TEST_DESTINATION_RUNTIME:-}" == 'iOS 27.3' ]] || fail 'wrong simulator runtime'
+    [[ "${CI_TEST_DESTINATION_UDID:-}" =~ ^[0-9A-Fa-f-]{36}$ ]] || fail 'missing exact simulator UUID'
+    case "$RENFO_CAPTURE_PROFILE:${CI_TEST_DESTINATION_DEVICE_TYPE:-}" in
+      "iphone:iPhone 18 Pro"|"duo-inner:iPhone Duo"|"duo-outer:iPhone Duo"|\
+      "ipad:iPad Pro 13-inch (M5)"|"ipad:iPad Pro 13-inch (M5) (12GB)"|"ipad:iPad Pro 13-inch (M5) (16GB)") ;;
+      *) fail 'wrong simulator model' ;;
+    esac
+    case "$RENFO_CAPTURE_PROFILE" in
+      ipad|duo-inner)
+        logfile="$(mktemp -t renfo-native-framebuffer)"
+        /usr/bin/nohup /usr/bin/python3 "$script_dir/framebuffer.py" "$RENFO_CAPTURE_PROFILE" "$CI_TEST_DESTINATION_UDID" </dev/null >"$logfile" 2>&1 &
+        ;;
+    esac
+    ;;
+  *) fail 'only test actions are allowed' ;;
+esac

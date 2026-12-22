@@ -6,6 +6,9 @@ final class FestivalAssetService {
     private init() {}
 
     func url(for festival: Festival, type: ImageType) -> URL? {
+        #if DEBUG && targetEnvironment(simulator)
+        if MarketingFestivalFixture.enabled { return MarketingFestivalFixture.asset(for: festival.id, type: type) }
+        #endif
         if type == .logo {
             return FestivalLogoSource.url(key: festival.logoKey, state: festival.state, abbreviation: festival.abbreviation)
         }

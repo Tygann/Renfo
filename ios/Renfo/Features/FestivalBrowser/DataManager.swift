@@ -25,7 +25,7 @@ final class DataManager: ObservableObject {
 
         #if DEBUG && targetEnvironment(simulator)
         if UITestFixtures.enabled {
-            festivals = [UITestFixtures.festival]
+            festivals = MarketingFestivalFixture.enabled ? MarketingFestivalFixture.festivals : [UITestFixtures.festival]
             isLoading = false
             return
         }

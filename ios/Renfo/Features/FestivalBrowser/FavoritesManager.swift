@@ -10,6 +10,12 @@ final class FavoritesManager: ObservableObject {
     
     // Private initializer to ensure no other instances are created
     private init() {
+        #if DEBUG && targetEnvironment(simulator)
+        if MarketingFestivalFixture.enabled {
+            favorites = MarketingFestivalFixture.favorites
+            return
+        }
+        #endif
         loadFavorites()
     }
     

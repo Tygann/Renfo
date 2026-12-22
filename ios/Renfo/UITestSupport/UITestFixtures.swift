@@ -15,6 +15,19 @@ enum UITestFixtures {
         return FileManager.default.temporaryDirectory.appending(path: "RenfoUITests/\(id.uuidString)")
     }()
     static let contributionDefaults = UserDefaults(suiteName: "RenfoUITests.\(contributionDirectory.lastPathComponent)")!
+    static let marketingDefaults: UserDefaults = {
+        let defaults = contributionDefaults
+        switch MarketingFestivalFixture.scene {
+        case "sort": defaults.set("status", forKey: "groupOption")
+        case "explore", "details", "cards": defaults.set("favorite", forKey: "groupOption")
+        default: break
+        }
+        defaults.set(MarketingFestivalFixture.scene == "sort", forKey: "showActiveIndicator")
+        return defaults
+    }()
+    @MainActor static func recordPublishedLogo(_ festivalID: Int) {
+        if MarketingFestivalFixture.enabled { UITestNetworkMonitor.shared.publishedLogos.insert(festivalID) }
+    }
     static var savedContribution: FestivalContributionService.Pending? {
         let scope = scenario.hasPrefix("creation-") ? "create.0" : "edit.901"
         let file = contributionDirectory.appending(path: "\(userID).\(scope).plist")
@@ -145,6 +158,7 @@ private final class UITestMemoryStorage: AuthLocalStorage, @unchecked Sendable {
 @MainActor private final class UITestNetworkMonitor: ObservableObject {
     static let shared = UITestNetworkMonitor()
     @Published var unexpectedRequests = 0
+    @Published var publishedLogos: Set<Int> = []
     @Published var scheduleReads = 0
     @Published var actions = 0
     @Published var requests = "0:0:0:0"
@@ -270,7 +284,11 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
             }
         } else if method == "GET", url.host == RenfoAPIConfig.apiBaseURL.host {
             switch path {
-            case "/api/festival-badges": body = UITestFixtures.badgesJSON
+            case "/api/festival-badges": body = MarketingFestivalFixture.enabled ? MarketingFestivalFixture.badges : UITestFixtures.badgesJSON
+            case "/api/weather" where MarketingFestivalFixture.enabled: body = MarketingFestivalFixture.weather
+            case "/api/v1/festivals/1/seasons" where MarketingFestivalFixture.enabled: body = MarketingFestivalFixture.schedules
+            case let dates where MarketingFestivalFixture.enabled && dates.lowercased() == "/api/v1/seasons/\(MarketingFestivalFixture.seasonID)/dates":
+                body = MarketingFestivalFixture.openingDays
             case "/api/festival-edits", "/api/admin/festival-edits":
                 Self.lock.lock(); Self.historyReads += 1; let read = Self.historyReads; Self.lock.unlock()
                 if UITestFixtures.scenario == "history-retry", read == 1 { status = 503; body = "{\"message\":\"Fixture history unavailable\"}" }
@@ -290,7 +308,10 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
         } else {
             status = 599; body = "{\"message\":\"UI fixtures block this request\"}"
         }
-        if status == 599 { Task { @MainActor in UITestNetworkMonitor.shared.unexpectedRequests += 1 } }
+        if status == 599 {
+            if MarketingFestivalFixture.enabled { print("Blocked unrecognized public fixture route: \(method) \(url.scheme ?? "") \(path)") }
+            Task { @MainActor in UITestNetworkMonitor.shared.unexpectedRequests += 1 }
+        }
         // Give loading-state assertions a deterministic window without contacting a server.
         let delay = UITestFixtures.scenario == "slow-history" && path.contains("festival-edits") ? 2.0 : 0.1
         let resultStatus = status, resultBody = body
@@ -398,7 +419,9 @@ struct UITestRootView: View {
     private var contributions: Bool { UITestFixtures.scenario.hasPrefix("contribution-") || UITestFixtures.scenario.hasPrefix("creation-") || UITestFixtures.scenario == "attachments" || UITestFixtures.scenario == "schedule-existing" }
     var body: some View {
         Group {
-            if UITestFixtures.scenario == "adaptive-browser" {
+            if MarketingFestivalFixture.enabled {
+                ContentView().defaultAppStorage(UITestFixtures.marketingDefaults)
+            } else if UITestFixtures.scenario == "adaptive-browser" {
                 ContentView().defaultAppStorage(UITestFixtures.contributionDefaults)
             } else {
                 NavigationStack {
@@ -434,14 +457,22 @@ struct UITestRootView: View {
         .fullScreenCover(item: $link) { FestivalLinkView(link: $0).safeAreaInset(edge: .bottom) { footer(editor: true) } }
         .onOpenURL { if let incoming = FestivalLink(url: $0) { link = incoming } }
         .safeAreaInset(edge: .bottom) {
-            if UITestFixtures.scenario != "adaptive-browser" { footer(editor: false) }
+            if UITestFixtures.scenario != "adaptive-browser" && !MarketingFestivalFixture.enabled { footer(editor: false) }
         }
         .overlay(alignment: .bottom) {
-            if UITestFixtures.scenario == "adaptive-browser" {
-                Text("UI fixture transport")
-                    .font(.caption2)
-                    .accessibilityIdentifier("ui.fixture-transport")
-                    .accessibilityValue(String(monitor.unexpectedRequests))
+            if UITestFixtures.scenario == "adaptive-browser" || MarketingFestivalFixture.enabled {
+                VStack(spacing: 0) {
+                    Text("UI fixture transport")
+                        .accessibilityIdentifier("ui.fixture-transport")
+                        .accessibilityValue(String(monitor.unexpectedRequests))
+                    if MarketingFestivalFixture.enabled {
+                        Text("Published logo evidence")
+                            .accessibilityIdentifier("ui.marketing-published-logos")
+                            .accessibilityValue(monitor.publishedLogos.sorted().map(String.init).joined(separator: ","))
+                    }
+                }
+                .font(.caption2)
+                .foregroundStyle(MarketingFestivalFixture.enabled ? Color.clear : Color.primary)
             }
         }
         .onChange(of: showCreate) { _, _ in monitor.journalPending = UITestFixtures.savedContribution != nil }
@@ -479,4 +510,40 @@ struct UITestRootView: View {
         }.font(.caption2)
     }
 }
+
+/// Published Renfo catalog bytes frozen for this private capture only.
+enum MarketingFestivalFixture {
+    static let enabled = UITestFixtures.enabled && UITestFixtures.scenario == "marketing"
+    static let scene = ProcessInfo.processInfo.environment["RENFO_MARKETING_SCENE"] ?? "explore"
+    static let favorites: Set<Int> = [1, 2]
+    static let festivals: [Festival] = {
+        guard let data = NSDataAsset(name: "marketing-published-catalog")?.data,
+              let rows = try? JSONDecoder().decode([Festival].self, from: data),
+              rows.count >= 65, rows.contains(where: { $0.id == 1 }) else { return [] }
+        return rows
+    }()
+    static let seasonID = "b230f414-25e3-42cf-b464-0683ad1be661"
+    static let schedules = response("seasons")
+    static let openingDays = response("days")
+    static let weather = response("weather")
+    static let badges = "[]"
+    static func response(_ name: String) -> String {
+        guard let data = NSDataAsset(name: "marketing-trf-\(name)")?.data else { return "{}" }
+        return String(decoding: data, as: UTF8.self)
+    }
+    static func publishedLogo(for id: Int) -> UIImage? {
+        NSDataAsset(name: "marketing-published-crest-\(id)").flatMap { UIImage(data: $0.data) }
+    }
+    static func asset(for festivalID: Int, type: ImageType) -> URL? {
+        // No publisher-uploaded banner exists at the app's legacy URL.
+        // Leave the actual Trading Card fallback (its bundled photograph) unchanged.
+        guard type == .logo,
+              let data = NSDataAsset(name: "marketing-published-crest-\(festivalID)")?.data else { return nil }
+        let path = FileManager.default.temporaryDirectory.appending(path: "renfo-published-crest-\(festivalID).png")
+        if FileManager.default.fileExists(atPath: path.path) { return path }
+        do { try data.write(to: path, options: .atomic); return path }
+        catch { return nil }
+    }
+}
+
 #endif

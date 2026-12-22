@@ -794,6 +794,7 @@ struct FestivalDetailView: View {
       Image(systemName: "ellipsis")
         .bold()
     }
+    .accessibilityIdentifier("festival-detail.options")
   }
   
     // MARK: - Favorite Button

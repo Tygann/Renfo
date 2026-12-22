@@ -226,7 +226,7 @@ final class RenfoUITests: XCTestCase {
         XCTAssertFalse(app.buttons["Done"].exists)
         app.buttons["Cancel"].tap()
         XCTAssertTrue(app.staticTexts["fixture@example.invalid"].exists)
-        XCTAssertFalse(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'keyboard-probe'")).firstMatch.exists)
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'keyboard-probe'")).firstMatch.exists)
     }
 
     func testSubmissionLoadingNavigationAndMemberAccess() {
@@ -944,4 +944,170 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(directions.waitForNonExistence(timeout: 10))
         XCTAssertTrue(row.isHittable, "Back must restore the fixture list")
     }
+    // Private native capture; normal UI tests leave this opt-in case skipped.
+    func testPrivateMarketingCapture() throws {
+        let env = ProcessInfo.processInfo.environment
+        try XCTSkipUnless(env["RENFO_CAPTURE_MARKETING"] == "1")
+        let profile = try XCTUnwrap(env["RENFO_CAPTURE_PROFILE"])
+        let allScenes = ["explore", "list", "details", "sort", "cards"]
+        let sceneIDs: [String]
+        let size: (Int, Int)
+        switch profile {
+        case "iphone": sceneIDs = allScenes; size = (1206, 2622)
+        case "ipad": sceneIDs = allScenes; size = (2752, 2064)
+        case "duo-outer": sceneIDs = ["list", "sort", "cards"]; size = (1398, 2034)
+        case "duo-inner": sceneIDs = ["explore", "details"]; size = (2853, 2007)
+        default: return XCTFail("Unrecognized, unverified capture destination")
+        }
+        let requested = env["RENFO_CAPTURE_SCENE"]
+        if let requested { XCTAssertTrue(sceneIDs.contains(requested)) }
+        let folded = profile == "duo-outer"
+        let opened = profile == "duo-inner"
+        let orientation: UIDeviceOrientation = profile == "ipad" ? .landscapeLeft : .portrait
+        XCUIDevice.shared.orientation = orientation
+        if folded || opened {
+            let hinge = try XCTUnwrap(XCUIDevice.shared.hinge, "The destination must be an iPhone Duo")
+            hinge.angle = opened ? .pi : 0
+            RunLoop.current.run(until: Date().addingTimeInterval(1))
+            XCTAssertEqual(hinge.angle, opened ? .pi : 0, accuracy: 0.08)
+        }
+        let lead = "Texas Renaissance Festival"
+        for scene in sceneIDs where requested == nil || scene == requested {
+            if let app, app.state == .runningForeground { app.terminate() }
+            app = XCUIApplication()
+            app.launchArguments = ["--renfo-ui-tests", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+            if env["RENFO_CAPTURE_THEME"] == "light" { app.launchArguments.append("--renfo-ui-light") }
+            app.launchEnvironment["RENFO_UI_TEST_SCENARIO"] = "marketing"
+            app.launchEnvironment["RENFO_UI_TEST_RUN_ID"] = UUID().uuidString
+            app.launchEnvironment["RENFO_MARKETING_SCENE"] = scene
+            app.launch()
+            XCTAssertTrue(app.staticTexts["ui.fixture-transport"].waitForExistence(timeout: 15))
+            if opened || profile == "ipad" {
+                // The opened Duo's physical portrait pose gives its upright landscape interface.
+                XCUIDevice.shared.orientation = orientation
+                RunLoop.current.run(until: Date().addingTimeInterval(0.7))
+            }
+            let grabber = app.buttons["Sheet Grabber"].firstMatch
+            XCTAssertTrue(grabber.waitForExistence(timeout: 15), "Unified must present the real native map/browser sheet")
+            XCTAssertFalse(app.tabBars.firstMatch.exists, "No tab bar in the default Unified layout")
+            func expand(_ fraction: CGFloat) {
+                let start = grabber.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -app.frame.height * fraction)))
+            }
+            if scene == "explore" {
+                let style = app.buttons["festival-map.style"]
+                XCTAssertTrue(style.waitForExistence(timeout: 15), "Actual Renfo map controls must be present")
+                XCTAssertEqual(style.value as? String, "Standard", "Do not switch the map to Satellite")
+                let account = app.buttons["festival-browser.account"]
+                XCTAssertTrue(account.waitForExistence(timeout: 15))
+                RunLoop.current.run(until: Date().addingTimeInterval(7))
+            } else {
+                let label = scene == "list" ? "Age of Chivalry" : scene == "sort" ? "Arizona Renaissance Festival" : lead
+                let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", label)).firstMatch
+                if scene == "list" || scene == "sort" { expand(0.52) }
+                if !row.waitForExistence(timeout: 3) { expand(0.27) }
+                XCTAssertTrue(row.waitForExistence(timeout: 15), "The selected published directory entry must render")
+                if scene == "list" {
+                    XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Alabama Medieval Fantasy Festival")).firstMatch.exists)
+                    try requirePublishedLogo(23)
+                    try requirePublishedLogo(37)
+                }
+
+                switch scene {
+                case "sort":
+                    let options = app.buttons["festival-browser.options"].firstMatch
+                    XCTAssertTrue(options.waitForExistence(timeout: 15))
+                    options.tap()
+                    XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Sort By")).firstMatch.waitForExistence(timeout: 10))
+                    XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Hide Status Badges")).firstMatch.exists)
+                case "details", "cards":
+                    row.tap()
+                    XCTAssertTrue(app.buttons["Directions"].waitForExistence(timeout: 15), "Open real Festival Details")
+                    try requirePublishedLogo(1)
+                    if scene == "details" {
+                        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "9:00")).firstMatch.waitForExistence(timeout: 15), "Published Texas operating hours must load")
+                    } else {
+                        let options = app.buttons["festival-detail.options"].firstMatch
+                        XCTAssertTrue(options.waitForExistence(timeout: 15))
+                        options.tap()
+                        let card = app.buttons["Festival Card"]
+                        XCTAssertTrue(card.waitForExistence(timeout: 10))
+                        card.tap()
+                        XCTAssertTrue(app.buttons["Close"].firstMatch.waitForExistence(timeout: 10), "The actual card preview must be shown")
+                        XCTAssertTrue(app.staticTexts[lead].firstMatch.waitForExistence(timeout: 10))
+                        XCTAssertNotNil(UIImage(data: XCUIScreen.main.screenshot().pngRepresentation), "Native preview must render")
+                    }
+                default: break
+                }
+            }
+            RunLoop.current.run(until: Date().addingTimeInterval(1.0))
+            XCTAssertEqual(app.staticTexts["ui.fixture-transport"].value as? String, "0")
+            if folded || opened {
+                let hinge = try XCTUnwrap(XCUIDevice.shared.hinge)
+                XCTAssertEqual(hinge.angle, opened ? .pi : 0, accuracy: 0.08)
+            }
+            XCTAssertEqual(XCUIDevice.shared.orientation, orientation)
+            let pngData: Data
+            if opened || profile == "ipad" {
+                let nonce = UUID().uuidString
+                let path = URL(fileURLWithPath: NSHomeDirectory()).appending(path: "tmp/renfo-marketing-\(nonce).png")
+                let request = path.deletingLastPathComponent().appending(path: "renfo-native-capture.request")
+                try Data("\(scene) \(nonce)".utf8).write(to: request, options: .atomic)
+                defer { try? FileManager.default.removeItem(at: request) }
+                let end = Date().addingTimeInterval(30)
+                while !FileManager.default.fileExists(atPath: path.path), Date() < end {
+                    RunLoop.current.run(until: Date().addingTimeInterval(0.15))
+                }
+                pngData = try Data(contentsOf: path)
+                try FileManager.default.removeItem(at: path)
+            } else {
+                pngData = XCUIScreen.main.screenshot().pngRepresentation
+            }
+            let header = Array(pngData.prefix(24))
+            XCTAssertEqual(Array(header.prefix(8)), [137, 80, 78, 71, 13, 10, 26, 10])
+            XCTAssertEqual(header.count, 24)
+            func uint(_ at: Int) -> Int { header[at..<(at+4)].reduce(0) { ($0 << 8) | Int($1) } }
+            XCTAssertEqual(uint(16), size.0)
+            XCTAssertEqual(uint(20), size.1)
+            if scene == "explore" { try requireRenderedMap(pngData) }
+            let png = XCTAttachment(data: pngData, uniformTypeIdentifier: "public.png")
+            png.name = "renfo-marketing-\(scene)"; png.lifetime = .keepAlways; add(png)
+        }
+    }
+
+    private func requirePublishedLogo(_ id: Int) throws {
+        let ledger = app.staticTexts["ui.marketing-published-logos"]
+        XCTAssertTrue(ledger.waitForExistence(timeout: 10))
+        let until = Date().addingTimeInterval(10)
+        while Date() < until {
+            if (ledger.value as? String)?.split(separator: ",").contains(Substring(String(id))) == true { return }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+        }
+        XCTFail("Published logo \(id) never reached the rendered Image view: \(String(describing: ledger.value))")
+    }
+
+    // Guard the approved Explore scene against a screenshot of a gray map
+    // loading canvas with otherwise correct controls. Both tiles and pins must draw.
+    private func requireRenderedMap(_ data: Data) throws {
+        let image = try XCTUnwrap(UIImage(data: data)?.cgImage)
+        let w = 150, h = 110
+        var pixels = [UInt8](repeating: 0, count: w * h * 4)
+        try pixels.withUnsafeMutableBytes { raw in
+            let ctx = try XCTUnwrap(CGContext(data: raw.baseAddress, width: w, height: h, bitsPerComponent: 8,
+                bytesPerRow: w * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+        }
+        var tile = 0, pin = 0
+        for y in 12..<76 {
+            for x in 11..<(w - 11) {
+                let i = 4 * (y * w + x)
+                let r = Int(pixels[i]), g = Int(pixels[i+1]), b = Int(pixels[i+2])
+                if (b - r >= 18 && b >= 44) || (g - r >= 12 && g >= 48) { tile += 1 }
+                if r >= 145 && r - g >= 46 && r - b >= 30 { pin += 1 }
+            }
+        }
+        XCTAssertGreaterThan(tile, 240, "Public Apple map colors must have rendered")
+        XCTAssertGreaterThan(pin, 9, "The public festival map pins must have rendered")
+    }
+
 }

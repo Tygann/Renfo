@@ -74,7 +74,18 @@ private struct FestivalContentView: View {
             ? compactSheetDetent : browsingSheetDetent)
     }
     @State private var mapSheetGeometry = FestivalMapSheetGeometry()
-    @State private var mapPosition = MapCameraPosition.automatic
+    @State private var mapPosition = Self.initialMapPosition
+
+    private static var initialMapPosition: MapCameraPosition {
+        #if DEBUG && targetEnvironment(simulator)
+        if MarketingFestivalFixture.enabled {
+            // Reproduce the US overview framing without changing the native Apple map style.
+            return .region(MKCoordinateRegion(center: .init(latitude: 37.8, longitude: -96.1),
+                                               span: .init(latitudeDelta: 36, longitudeDelta: 59)))
+        }
+        #endif
+        return .automatic
+    }
     @State private var selectedTab = 0
     @State private var festivalLink: FestivalLink?
 
