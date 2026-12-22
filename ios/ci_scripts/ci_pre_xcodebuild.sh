@@ -11,9 +11,10 @@ case "${RENFO_CAPTURE_PROFILE:-}" in
   *) fail 'unknown capture profile' ;;
 esac
 case "${RENFO_CAPTURE_THEME:-dark}" in dark|light) ;; *) fail 'unknown appearance' ;; esac
-script_dir="$(cd "$(dirname "$0")/../scripts/marketing-capture" && pwd -P)"
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 case "${CI_XCODEBUILD_ACTION:-}" in
   build-for-testing)
+    script_dir="$(cd "$here/../scripts/marketing-capture" && pwd -P)"
     /usr/bin/python3 "$script_dir/stage_fixture.py" "$script_dir/../../Renfo/Resources/Assets.xcassets"
     ;;
   test-without-building)
@@ -24,10 +25,13 @@ case "${CI_XCODEBUILD_ACTION:-}" in
       "ipad:iPad Pro 13-inch (M5)"|"ipad:iPad Pro 13-inch (M5) (12GB)"|"ipad:iPad Pro 13-inch (M5) (16GB)") ;;
       *) fail 'wrong simulator model' ;;
     esac
+    # Xcode Cloud's separate test host has only the flattened ci_scripts tree.
+    bridge="$here/renfo_capture_bridge.py"
+    [[ -f "$bridge" && ! -L "$bridge" ]] || fail 'missing staged test-host bridge'
     # Only the selector values cross into the simulator's own XCTest runner container.
     logfile="$(mktemp -t renfo-native-framebuffer)"
     /usr/bin/nohup /usr/bin/env -u RENFO_CAPTURE_FIXTURE_URL -u RENFO_CAPTURE_FIXTURE_SHA256 \
-      /usr/bin/python3 "$script_dir/framebuffer.py" "$RENFO_CAPTURE_PROFILE" \
+      /usr/bin/python3 "$bridge" "$RENFO_CAPTURE_PROFILE" \
       "$CI_TEST_DESTINATION_UDID" "${RENFO_CAPTURE_THEME:-dark}" </dev/null >"$logfile" 2>&1 &
     ;;
   *) fail 'only test actions are allowed' ;;

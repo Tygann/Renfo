@@ -4,27 +4,11 @@ import hashlib
 import json
 from pathlib import Path
 import re
-import struct
-import subprocess
+import sys
 import tempfile
 
-SCENES=("explore","list","details","sort","cards")
-MAGIC=b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"
-DEVICE_PREFIX="com.apple.CoreSimulator.SimDeviceType."
-RUNTIME="com.apple.CoreSimulator.SimRuntime.iOS-27-3"
-IPAD_TYPES=("iPad-Pro-13-inch-M5-12GB","iPad-Pro-13-inch-M5-16GB")
-PROFILES={
-    "iphone":dict(size=(1206,2622),device="iPhone 18 Pro",types=("iPhone-18-Pro",),posture=None,orientation="portrait",display=1,scenes=SCENES),
-    "ipad":dict(size=(2752,2064),device="iPad Pro 13-inch (M5)",types=IPAD_TYPES,posture=None,orientation="landscape",display=1,scenes=SCENES),
-    "duo-inner":dict(size=(2853,2007),device="iPhone Duo",types=("iPhone-Duo",),posture="open",orientation="landscape",display=3,scenes=("explore","details")),
-    "duo-outer":dict(size=(1398,2034),device="iPhone Duo",types=("iPhone-Duo",),posture="closed",orientation="portrait",display=1,scenes=("list","sort","cards")),
-}
-def validate_png(data,size):
-    if len(data)<24 or data[:16]!=MAGIC or struct.unpack_from(">II",data,16)!=size:
-        raise ValueError("Expected original native screenshot PNG")
-
-def xcrun(tool,*args):
-    return subprocess.check_output(["xcrun",tool,*map(str,args)],timeout=60)
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "ci_scripts"))
+from renfo_capture_bridge import DEVICE_PREFIX, PROFILES, RUNTIME, SCENES, validate_png, xcrun
 
 def export(profile,result,out,appearance,base_sha,fixture_sha,udid=None,cloud_run_id=None):
     p=PROFILES[profile]

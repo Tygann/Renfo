@@ -2,6 +2,9 @@ import hashlib
 import json
 import os
 import subprocess
+import shutil
+import sys
+import time
 from pathlib import Path
 import tempfile
 import unittest
@@ -52,6 +55,50 @@ class AppleGateTest(unittest.TestCase):
                           RENFO_CAPTURE_MARKETING="1", RENFO_CAPTURE_PROFILE="ipad")
         self.assertEqual(r.returncode, 65)
         self.assertIn("wrong simulator runtime", r.stderr)
+
+    def test_only_ci_scripts_is_needed_on_flat_apple_test_host(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            ci=root/"repository"/"ci_scripts"
+            ci.mkdir(parents=True)
+            hook=ci/self.hook.name
+            shutil.copyfile(self.hook,hook)
+            script=self.hook.with_name("renfo_capture_bridge.py")
+            shutil.copyfile(script,ci/script.name)
+            real=subprocess.run([sys.executable,str(ci/script.name),"iphone","bad-uuid","dark"],
+                                cwd=ci,capture_output=True,text=True,timeout=10)
+            self.assertNotEqual(real.returncode,0)
+            self.assertIn("Expected exact simulator UUID",real.stderr)
+            self.assertNotIn("ModuleNotFoundError",real.stderr)
+            # Probe the launch without a simulator, preserving the real script’s name.
+            (ci/script.name).write_text(
+                "import json, os, pathlib, sys\n"
+                "pathlib.Path(__file__).with_name('witness.json').write_text(json.dumps({"
+                "'args':sys.argv[1:], 'url_present':'RENFO_CAPTURE_FIXTURE_URL' in os.environ,"
+                "'hash_present':'RENFO_CAPTURE_FIXTURE_SHA256' in os.environ}))\n"
+            )
+            env={
+                "PATH":os.defpath, "TMPDIR":str(root), "CI":"TRUE",
+                "CI_WORKFLOW":"Renfo Marketing Screenshots (Test Only)",
+                "CI_BRANCH":"arc/renfo-marketing-capture", "CI_XCODEBUILD_ACTION":"test-without-building",
+                "CI_TEST_DESTINATION_RUNTIME":"iOS 27.3", "CI_TEST_DESTINATION_DEVICE_TYPE":"iPhone 18 Pro",
+                "CI_TEST_DESTINATION_UDID":"ABCDEF12-1234-1234-1234-1234567890AB",
+                "RENFO_CAPTURE_MARKETING":"1", "RENFO_CAPTURE_PROFILE":"iphone", "RENFO_CAPTURE_THEME":"light",
+                "RENFO_CAPTURE_FIXTURE_URL":"configure-only-fake-bearer",
+                "RENFO_CAPTURE_FIXTURE_SHA256":"configure-only-fake-digest",
+            }
+            r=subprocess.run(["/bin/bash",str(hook)],env=env,cwd=ci,capture_output=True,text=True,timeout=10)
+            self.assertEqual(r.returncode,0,r.stderr)
+            witness=ci/"witness.json"
+            deadline=time.monotonic()+5
+            while not witness.is_file() and time.monotonic()<deadline:
+                time.sleep(.05)
+            self.assertEqual(json.loads(witness.read_text()), {
+                "args":["iphone","ABCDEF12-1234-1234-1234-1234567890AB","light"],
+                "url_present":False,"hash_present":False,
+            })
+            self.assertFalse((ci.parent/"scripts").exists())
+            self.assertNotIn("configure-only-fake",r.stdout+r.stderr)
 
     def test_unrelated_release_is_untouched(self):
         r=self.run_hook(CI="TRUE",CI_WORKFLOW="Release",CI_BRANCH="main",CI_XCODEBUILD_ACTION="archive")

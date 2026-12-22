@@ -60,7 +60,9 @@ trigger an Apple release. Set `RENFO_CAPTURE_MARKETING=1` plus
 `RENFO_CAPTURE_PROFILE` and `RENFO_CAPTURE_THEME` as runtime workflow
 variables. App Store Connect reserves `TEST_RUNNER_` names; use plain
 workflow variables only. The authenticated pre-test hook writes an owner-only
-configuration file to the nominated simulator’s XCTest runner sandbox, with only
+configuration file to the nominated simulator’s XCTest runner sandbox. Apple
+only stages `ci_scripts` on the separate test host, so the standalone capture
+bridge lives there and has no checkout imports. The config contains only
 profile, appearance, and a freshness timestamp. For local runs the existing explicit
 `TEST_RUNNER_` exports remain supported. Never give the XCTest or the app the
 fixture URL. Keep `RENFO_CAPTURE_FIXTURE_URL` as a secret containing the scoped
