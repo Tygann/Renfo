@@ -50,15 +50,25 @@ with the result bundle, fresh output directory, exact app commit, fixture hash, 
 
 ## Apple Xcode Cloud
 
-Use the existing Renfo repository and a **manual test-only** workflow called
-`Renfo Marketing Screenshots (Test Only)` limited to branch
-`arc/renfo-marketing-capture`, Debug, one exact simulator and only
-the marketing XCTest. The existing indexed Renfo scheme on this exact branch
+Use the existing Renfo repository and these **manual test-only** workflows,
+each limited to branch `arc/renfo-marketing-capture`, Debug, one exact simulator
+and only the marketing XCTest. Keep the exact workflow names and profile/theme
+variables in sync; the hook rejects a known name with mismatched selectors.
+
+| Workflow | `RENFO_CAPTURE_PROFILE` | `RENFO_CAPTURE_THEME` |
+| --- | --- | --- |
+| `Marketing Matrix iPhone Light (Private)` | `iphone` | `light` |
+| `Marketing Matrix iPhone Dark (Private)` | `iphone` | `dark` |
+| `Marketing Matrix iPad (Private)` | `ipad` | `dark` |
+| `Marketing Matrix Duo Folded (Private)` | `duo-outer` | `dark` |
+| `Marketing Matrix Duo Unfolded (Private)` | `duo-inner` | `dark` |
+
+The existing indexed Renfo scheme on this exact branch
 is test-only; do not merge its override into main. No Archive, distribution, TestFlight, website
 publish, or GitHub Actions artifact transfer. A branch push alone must not
-trigger an Apple release. Set `RENFO_CAPTURE_MARKETING=1` plus
-`RENFO_CAPTURE_PROFILE` and `RENFO_CAPTURE_THEME` as runtime workflow
-variables. App Store Connect reserves `TEST_RUNNER_` names; use plain
+trigger an Apple release. Set `RENFO_CAPTURE_MARKETING=1` plus the exact
+`RENFO_CAPTURE_PROFILE` and `RENFO_CAPTURE_THEME` in the table as runtime
+workflow variables. App Store Connect reserves `TEST_RUNNER_` names; use plain
 workflow variables only. The authenticated pre-test hook writes an owner-only
 configuration file to the nominated simulator’s XCTest runner sandbox. Apple
 only stages `ci_scripts` on the separate test host, so the standalone capture

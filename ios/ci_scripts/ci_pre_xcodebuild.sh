@@ -1,16 +1,21 @@
 #!/bin/bash
 # This hook never opts a release, ordinary test, or another branch into capture.
 set -euo pipefail
-[[ "${CI_WORKFLOW:-}" == 'Renfo Marketing Screenshots (Test Only)' ]] || exit 0
+# Each manual Apple workflow is pinned to exactly one scene profile and appearance.
+case "${CI_WORKFLOW:-}" in
+  'Marketing Matrix iPhone Light (Private)') expected_profile=iphone; expected_theme=light ;;
+  'Marketing Matrix iPhone Dark (Private)') expected_profile=iphone; expected_theme=dark ;;
+  'Marketing Matrix iPad (Private)') expected_profile=ipad; expected_theme=dark ;;
+  'Marketing Matrix Duo Folded (Private)') expected_profile=duo-outer; expected_theme=dark ;;
+  'Marketing Matrix Duo Unfolded (Private)') expected_profile=duo-inner; expected_theme=dark ;;
+  *) exit 0 ;;
+esac
 fail() { printf 'Renfo capture refused: %s\n' "$1" >&2; exit 65; }
 [[ "${CI:-}" == TRUE || "${CI:-}" == true ]] || fail 'not Apple CI'
 [[ "${CI_BRANCH:-}" == arc/renfo-marketing-capture ]] || fail 'wrong branch'
 [[ "${RENFO_CAPTURE_MARKETING:-}" == 1 ]] || fail 'missing explicit opt-in'
-case "${RENFO_CAPTURE_PROFILE:-}" in
-  iphone|ipad|duo-inner|duo-outer) ;;
-  *) fail 'unknown capture profile' ;;
-esac
-case "${RENFO_CAPTURE_THEME:-dark}" in dark|light) ;; *) fail 'unknown appearance' ;; esac
+[[ "${RENFO_CAPTURE_PROFILE:-}" == "$expected_profile" &&
+   "${RENFO_CAPTURE_THEME:-}" == "$expected_theme" ]] || fail 'workflow/profile/appearance mismatch'
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 case "${CI_XCODEBUILD_ACTION:-}" in
   build-for-testing)
@@ -29,10 +34,10 @@ case "${CI_XCODEBUILD_ACTION:-}" in
     bridge="$here/renfo_capture_bridge.py"
     [[ -f "$bridge" && ! -L "$bridge" ]] || fail 'missing staged test-host bridge'
     # Only the selector values cross into the simulator's own XCTest runner container.
-    logfile="$(mktemp -t renfo-native-framebuffer)"
+    logfile="$(mktemp "${TMPDIR:-/tmp}/renfo-native-framebuffer.XXXXXXXX")"
     /usr/bin/nohup /usr/bin/env -u RENFO_CAPTURE_FIXTURE_URL -u RENFO_CAPTURE_FIXTURE_SHA256 -u MARKETING_R2_ACCESS_KEY_ID -u MARKETING_R2_SECRET_ACCESS_KEY \
       /usr/bin/python3 "$bridge" "$RENFO_CAPTURE_PROFILE" \
-      "$CI_TEST_DESTINATION_UDID" "${RENFO_CAPTURE_THEME:-dark}" </dev/null >"$logfile" 2>&1 &
+      "$CI_TEST_DESTINATION_UDID" "$RENFO_CAPTURE_THEME" </dev/null >"$logfile" 2>&1 &
     ;;
   *) fail 'only test actions are allowed' ;;
 esac

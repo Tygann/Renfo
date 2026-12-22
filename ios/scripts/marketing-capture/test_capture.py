@@ -27,6 +27,14 @@ class FixtureTest(unittest.TestCase):
             with self.assertRaises(ValueError): stage_fixture.stage(z,"0"*64,root)
 
 class AppleGateTest(unittest.TestCase):
+    WORKFLOW_PROFILES = {
+        "Marketing Matrix iPhone Light (Private)": ("iphone", "light", "iPhone 18 Pro"),
+        "Marketing Matrix iPhone Dark (Private)": ("iphone", "dark", "iPhone 18 Pro"),
+        "Marketing Matrix iPad (Private)": ("ipad", "dark", "iPad Pro 13-inch (M5)"),
+        "Marketing Matrix Duo Folded (Private)": ("duo-outer", "dark", "iPhone Duo"),
+        "Marketing Matrix Duo Unfolded (Private)": ("duo-inner", "dark", "iPhone Duo"),
+    }
+
     def setUp(self):
         self.hook=Path(__file__).resolve().parent.parent.parent/"ci_scripts/ci_pre_xcodebuild.sh"
 
@@ -50,9 +58,9 @@ class AppleGateTest(unittest.TestCase):
         self.assertIsNone(scheme.find("ArchiveAction"))
 
     def test_cloud_capture_branch_gate_requires_no_fixture_for_wrong_destination(self):
-        r = self.run_hook(CI="TRUE", CI_WORKFLOW="Renfo Marketing Screenshots (Test Only)",
+        r = self.run_hook(CI="TRUE", CI_WORKFLOW="Marketing Matrix iPad (Private)",
                           CI_BRANCH="arc/renfo-marketing-capture", CI_XCODEBUILD_ACTION="test-without-building",
-                          RENFO_CAPTURE_MARKETING="1", RENFO_CAPTURE_PROFILE="ipad")
+                          RENFO_CAPTURE_MARKETING="1", RENFO_CAPTURE_PROFILE="ipad", RENFO_CAPTURE_THEME="dark")
         self.assertEqual(r.returncode, 65)
         self.assertIn("wrong simulator runtime", r.stderr)
 
@@ -79,7 +87,7 @@ class AppleGateTest(unittest.TestCase):
             )
             env={
                 "PATH":os.defpath, "TMPDIR":str(root), "CI":"TRUE",
-                "CI_WORKFLOW":"Renfo Marketing Screenshots (Test Only)",
+                "CI_WORKFLOW":"Marketing Matrix iPhone Light (Private)",
                 "CI_BRANCH":"arc/renfo-marketing-capture", "CI_XCODEBUILD_ACTION":"test-without-building",
                 "CI_TEST_DESTINATION_RUNTIME":"iOS 27.3", "CI_TEST_DESTINATION_DEVICE_TYPE":"iPhone 18 Pro",
                 "CI_TEST_DESTINATION_UDID":"ABCDEF12-1234-1234-1234-1234567890AB",
@@ -102,20 +110,57 @@ class AppleGateTest(unittest.TestCase):
             self.assertFalse((ci.parent/"scripts").exists())
             self.assertNotIn("configure-only-fake",r.stdout+r.stderr)
 
+    def test_all_five_named_workflows_enter_gate_only_with_exact_profile_and_theme(self):
+        for workflow, (profile, theme, model) in self.WORKFLOW_PROFILES.items():
+            with self.subTest(workflow=workflow):
+                env = dict(CI="TRUE", CI_WORKFLOW=workflow, CI_BRANCH="arc/renfo-marketing-capture",
+                           CI_XCODEBUILD_ACTION="test-without-building", RENFO_CAPTURE_MARKETING="1",
+                           RENFO_CAPTURE_PROFILE=profile, RENFO_CAPTURE_THEME=theme)
+                r = self.run_hook(**env)
+                self.assertEqual(r.returncode, 65)
+                self.assertIn("wrong simulator runtime", r.stderr)
+                for bad in ({"RENFO_CAPTURE_PROFILE": "ipad" if profile != "ipad" else "iphone"},
+                            {"RENFO_CAPTURE_THEME": "dark" if theme == "light" else "light"},
+                            {"RENFO_CAPTURE_PROFILE": ""},
+                            {"RENFO_CAPTURE_THEME": ""}):
+                    with self.subTest(bad=bad):
+                        refused = self.run_hook(**{**env, **bad, "CI_XCODEBUILD_ACTION": "build-for-testing"})
+                        self.assertEqual(refused.returncode, 65)
+                        self.assertIn("workflow/profile/appearance mismatch", refused.stderr)
+                wrong_model = self.run_hook(**{
+                    **env, "CI_TEST_DESTINATION_RUNTIME": "iOS 27.3",
+                    "CI_TEST_DESTINATION_DEVICE_TYPE": "iPhone 18 Pro Max",
+                    "CI_TEST_DESTINATION_UDID": "ABCDEF12-1234-1234-1234-1234567890AB",
+                })
+                self.assertEqual(wrong_model.returncode, 65)
+                self.assertIn("wrong simulator model", wrong_model.stderr)
+
+    def test_unlisted_names_are_untouched_even_with_capture_environment(self):
+        for workflow in ("Renfo Marketing Screenshots (Test Only)",
+                         "Marketing Matrix iPhone Light (Private) Copy",
+                         "Marketing Matrix iPhone Light (Private) ",
+                         "Release", ""):
+            with self.subTest(workflow=workflow):
+                r = self.run_hook(CI="TRUE", CI_WORKFLOW=workflow, CI_BRANCH="arc/renfo-marketing-capture",
+                                  CI_XCODEBUILD_ACTION="build-for-testing", RENFO_CAPTURE_MARKETING="1",
+                                  RENFO_CAPTURE_PROFILE="iphone", RENFO_CAPTURE_THEME="light")
+                self.assertEqual(r.returncode, 0)
+                self.assertEqual(r.stdout+r.stderr, "")
+
     def test_unrelated_release_is_untouched(self):
         r=self.run_hook(CI="TRUE",CI_WORKFLOW="Release",CI_BRANCH="main",CI_XCODEBUILD_ACTION="archive")
         self.assertEqual(r.returncode,0)
         self.assertEqual(r.stdout+r.stderr,"")
 
     def test_selected_capture_workflow_blocks_archive(self):
-        r=self.run_hook(CI="TRUE", CI_WORKFLOW="Renfo Marketing Screenshots (Test Only)",
+        r=self.run_hook(CI="TRUE", CI_WORKFLOW="Marketing Matrix iPad (Private)",
                         CI_BRANCH="arc/renfo-marketing-capture", CI_XCODEBUILD_ACTION="archive",
-                        RENFO_CAPTURE_MARKETING="1", RENFO_CAPTURE_PROFILE="ipad")
+                        RENFO_CAPTURE_MARKETING="1", RENFO_CAPTURE_PROFILE="ipad", RENFO_CAPTURE_THEME="dark")
         self.assertEqual(r.returncode,65)
         self.assertIn("only test actions",r.stderr)
 
     def test_wrong_branch_is_blocked_before_fetch(self):
-        r=self.run_hook(CI="TRUE", CI_WORKFLOW="Renfo Marketing Screenshots (Test Only)",
+        r=self.run_hook(CI="TRUE", CI_WORKFLOW="Marketing Matrix iPad (Private)",
                         CI_BRANCH="main", CI_XCODEBUILD_ACTION="build-for-testing")
         self.assertEqual(r.returncode,65)
         self.assertIn("wrong branch",r.stderr)
