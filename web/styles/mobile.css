@@ -1,7 +1,10 @@
 /* Mobile: list panel becomes top sheet */
-@media (max-width: 640px) {
-  :root {
+/* One mobile layout mode, including wide touch Home Screen windows. */
+:where(body.mobile-mode) {
+  & {
     --mobile-sheet-top-gap: env(safe-area-inset-top, 0px);
+    --mobile-sheet-safe-left: env(safe-area-inset-left, 0px);
+    --mobile-sheet-safe-right: env(safe-area-inset-right, 0px);
     --mobile-sheet-bottom-gap: 0px;
     --mobile-sheet-content-bottom-padding: env(safe-area-inset-bottom, 0px);
     --mobile-sheet-floating-inline-inset: 8px;
@@ -14,13 +17,33 @@
     );
   }
 
-  body.standalone-app {
+  &.standalone-app {
     --mobile-sheet-floating-bottom-inset: 8px;
   }
 
   #expandPill,
   #collapseBtn {
     display: none !important;
+  }
+
+  #mobileMapControls {
+    top: auto;
+    bottom: calc(
+      10px + var(--mobile-map-controls-floatingness, 1) *
+        var(--mobile-sheet-floating-bottom-inset)
+    );
+    transform: translateY(calc(-1 * var(--mobile-map-controls-visible-height, 0px)));
+    transition: bottom 220ms ease;
+    right: calc(10px + var(--mobile-sheet-safe-right));
+  }
+
+  &:has(#mobileSheetShell.is-dragging) #mobileMapControls {
+    transition: none;
+  }
+
+  #mobileMapControls.is-sheet-obscured {
+    visibility: hidden;
+    pointer-events: none;
   }
 
   #mobileSheetHost {
@@ -36,20 +59,12 @@
     --mobile-sheet-edge-expansion: 0;
     --mobile-sheet-edge-floatingness: 1;
     position: fixed;
-    left: calc(
-      env(safe-area-inset-left, 0px) +
-        (
-          var(--mobile-sheet-edge-floatingness) *
-            var(--mobile-sheet-floating-inline-inset)
-        )
+    --mobile-sheet-inline-gap: calc(
+      var(--mobile-sheet-edge-floatingness) * var(--mobile-sheet-floating-inline-inset)
     );
-    right: calc(
-      env(safe-area-inset-right, 0px) +
-        (
-          var(--mobile-sheet-edge-floatingness) *
-            var(--mobile-sheet-floating-inline-inset)
-        )
-    );
+    /* The glass extends under platform rails; interactive panels stay safe. */
+    left: var(--mobile-sheet-inline-gap);
+    right: var(--mobile-sheet-inline-gap);
     bottom: calc(
       var(--mobile-sheet-edge-floatingness) * var(--mobile-sheet-floating-bottom-inset)
     );
@@ -95,6 +110,11 @@
   #mobileSheetShell > #detailPanel {
     position: absolute;
     inset: 0;
+    left: max(0px, calc(var(--mobile-sheet-safe-left) - var(--mobile-sheet-inline-gap)));
+    right: max(
+      0px,
+      calc(var(--mobile-sheet-safe-right) - var(--mobile-sheet-inline-gap))
+    );
     width: auto;
     max-height: none;
     height: 100%;
@@ -591,7 +611,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  #mobileSheetShell {
+  #mobileSheetShell,
+  #mobileMapControls {
     transition: none;
   }
 

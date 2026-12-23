@@ -2551,7 +2551,9 @@ body.list-collapsed #detailPanel {
 }
 .publicScheduleGroup.panelRow {
   display: grid;
-  grid-template-columns: var(--panel-nav-row-icon-size, 24px) minmax(0, 1fr) auto;
+  grid-template-columns:
+    var(--panel-nav-row-icon-size, 24px) minmax(0, 1fr)
+    auto;
   gap: var(--panel-nav-row-gap, 12px);
   align-items: center;
   padding: 11px 16px;
@@ -3196,11 +3198,9 @@ body.list-collapsed #detailPanel {
   background: color-mix(in srgb, var(--text) 8%, transparent);
   pointer-events: none;
 }
-@media (max-width: 640px) {
-  .reviewPinnedControls::after {
-    left: -12px;
-    right: -12px;
-  }
+:where(body.mobile-mode) .reviewPinnedControls::after {
+  left: -12px;
+  right: -12px;
 }
 .reviewResourceLink {
   display: block;

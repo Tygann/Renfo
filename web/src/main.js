@@ -775,6 +775,11 @@ const applePlaceCache = new Map();
 let activeAppleLookAround = null;
 let appleLookAroundProbeHost = null;
 const mobileMedia = window.matchMedia("(max-width: 640px)");
+const wideStandaloneMedia = window.matchMedia(
+  "(max-width: 1000px) and (max-height: 800px) and (pointer: coarse)",
+);
+document.body.classList.toggle("mobile-mode", isMobileViewport());
+document.body.classList.toggle("standalone-app", isStandaloneApp());
 const systemThemeMedia =
   typeof window.matchMedia === "function"
     ? window.matchMedia("(prefers-color-scheme: dark)")
@@ -3460,7 +3465,7 @@ function applyStoredUiSettings() {
 }
 
 function isMobileViewport() {
-  return mobileMedia.matches;
+  return mobileMedia.matches || (isStandaloneApp() && wideStandaloneMedia.matches);
 }
 
 function isStandaloneApp() {
@@ -3620,7 +3625,34 @@ function syncMobileSheetA11yState() {
   $detailPanel.removeAttribute("aria-label");
 }
 
+// Follow the rendered sheet rather than its target snap: the user may drag
+// anywhere between snaps and the sheet's floating bottom inset also animates.
+function syncMobileMapControlPosition() {
+  if (!$mobileMapControls || !$mobileSheetShell) return;
+  if (!isMobileViewport()) {
+    $mobileMapControls.style.removeProperty("--mobile-map-controls-visible-height");
+    $mobileMapControls.style.removeProperty("--mobile-map-controls-floatingness");
+    $mobileMapControls.classList.remove("is-sheet-obscured");
+    return;
+  }
+  $mobileMapControls.style.setProperty(
+    "--mobile-map-controls-visible-height",
+    `${getMobileSheetVisibleHeight()}px`,
+  );
+  $mobileMapControls.style.setProperty(
+    "--mobile-map-controls-floatingness",
+    $mobileSheetShell.style.getPropertyValue("--mobile-sheet-edge-floatingness") || "1",
+  );
+  const sheetTop = $mobileSheetShell.getBoundingClientRect().top;
+  // Three existing 44px controls plus the existing 10px inter-group gap.
+  const controlsHeight = $mobileMapControls.getBoundingClientRect().height || 142;
+  const top = sheetTop - controlsHeight - 10;
+  const safeTop = getMobileSheetTopGap() + 10;
+  $mobileMapControls.classList.toggle("is-sheet-obscured", top < safeTop);
+}
+
 function syncMobileSheetUiState() {
+  syncMobileMapControlPosition();
   const mobile = isMobileViewport();
   const mobileSheetState = getMobileSheetState();
   const detailOpen = mobile && mobileSheetState.mode === "detail";
@@ -4307,9 +4339,11 @@ async function loadMonitorCheckHistory(account, offset = 0) {
             );
             prependMonitorIcon(summary, "flag", festival);
             const scope =
-              { schedule: "Schedule", details: "Listing details", assets: "Assets" }[
-                job.scope
-              ] ?? job.scope;
+              {
+                schedule: "Schedule",
+                details: "Listing details",
+                assets: "Assets",
+              }[job.scope] ?? job.scope;
             appendMonitorMeta(
               summary,
               `${scope} · ${job.status === "blocked" ? "Needs attention" : "Checked"}`,
@@ -4614,7 +4648,12 @@ function renderMonitorDiscoveryRuns() {
       prependMonitorIcon(summary, "compass");
       appendMonitorMeta(summary, [lead.city, lead.state].filter(Boolean).join(", "));
       const actions = createMonitorResearchAction(
-        { name: lead.name, city: lead.city, state: lead.state, directoryUrl: url.href },
+        {
+          name: lead.name,
+          city: lead.city,
+          state: lead.state,
+          directoryUrl: url.href,
+        },
         "Follow the missing-festival discovery procedure for this lead only. Confirm the official name, location, and current event with the organizer, then check Renfo for duplicates.",
       );
       actions.prepend(link);
@@ -4707,7 +4746,9 @@ async function loadReviewMonitorAudits(account) {
       audit.open && audit.lastActivityAt
         ? `Last activity ${new Date(audit.lastActivityAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`
         : audit.startedAt
-          ? new Date(audit.startedAt).toLocaleDateString([], { dateStyle: "medium" })
+          ? new Date(audit.startedAt).toLocaleDateString([], {
+              dateStyle: "medium",
+            })
           : "";
     copy.append(title);
     if (outcome.textContent) copy.append(outcome);
@@ -4970,7 +5011,10 @@ function createAuditGapDisclosure(runId, count) {
               auditRunId: runId,
               festivalId: festival.festivalId,
               name: festival.name,
-              fields: festival.fields.map(({ field, status }) => ({ field, status })),
+              fields: festival.fields.map(({ field, status }) => ({
+                field,
+                status,
+              })),
             },
             "Use the indicated audit's saved verification gaps to guide research for this festival. Keep the full audit intact and use its verified write procedure only when the current run allows it.",
           ),
@@ -5966,6 +6010,7 @@ if (mobileMedia.addEventListener) {
 } else if (mobileMedia.addListener) {
   mobileMedia.addListener(syncMobileModeClasses);
 }
+wideStandaloneMedia.addEventListener?.("change", syncMobileModeClasses);
 window.addEventListener("resize", () => syncMobileModeClasses());
 window.addEventListener("orientationchange", () => syncMobileModeClasses());
 if (window.visualViewport) {
@@ -6870,7 +6915,9 @@ function refreshSelectedFestivalDistance(allowPrompt = false) {
     syncSharedLocationWatchLifecycle();
     return;
   }
-  void renderDetailDistance(selectedFestival, detailRenderVersion, { allowPrompt });
+  void renderDetailDistance(selectedFestival, detailRenderVersion, {
+    allowPrompt,
+  });
 }
 
 function checkImageAssetExists(url) {
@@ -7239,6 +7286,7 @@ async function main() {
 
     if ($mobileMapControls) {
       $mobileMapControls.hidden = hideMapControlsOnMobile;
+      syncMobileMapControlPosition();
     }
 
     if (!map) {
