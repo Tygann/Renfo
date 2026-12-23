@@ -361,6 +361,109 @@ test("matches the standalone mobile sheet bottom gap to the side inset", async (
   ).toBeLessThanOrEqual(1);
 });
 
+test("standalone mobile map controls follow the sheet above the safe rail", async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 461, height: 678 });
+  await gotoMobileApp(page, "/", { standaloneApp: true });
+  // Simulate a right-side OS rail inside the CSS viewport. Actual hardware
+  // reports this through env(safe-area-inset-right).
+  await page.addStyleTag({
+    content: "body { --mobile-sheet-safe-right: 84px; }",
+  });
+  const shell = page.locator("#mobileSheetShell");
+  const controls = page.locator("#mobileMapControls");
+  const assertAboveSheet = async () => {
+    await expect(controls).toBeVisible();
+    await expect
+      .poll(async () => {
+        const sheet = await getElementBounds(page, "#mobileSheetShell");
+        const map = await getElementBounds(page, "#mobileMapControls");
+        return Math.abs(sheet.top - map.bottom - 10);
+      })
+      .toBeLessThanOrEqual(1);
+    const sheet = await getElementBounds(page, "#mobileSheetShell");
+    const panel = await getElementBounds(
+      page,
+      (await shell.getAttribute("data-mode")) === "detail"
+        ? "#detailPanel"
+        : "#listPanel",
+    );
+    const map = await getElementBounds(page, "#mobileMapControls");
+    expect(sheet.right).toBeGreaterThanOrEqual(452);
+    expect(panel.right).toBeLessThanOrEqual(377);
+    expect(map.right).toBeLessThanOrEqual(367);
+    expect(map.top).toBeGreaterThanOrEqual(10);
+  };
+  await expect(shell).toHaveAttribute("data-snap", "peek");
+  await assertAboveSheet();
+  await page.locator('[data-id="1"]').dispatchEvent("click");
+  await expect(shell).toHaveAttribute("data-mode", "detail");
+  await expect(shell).toHaveAttribute("data-snap", "mid");
+  await assertAboveSheet();
+  if (info.project.name === "chromium") {
+    await page.screenshot({
+      path: info.outputPath("duo-folded-rail.png"),
+      animations: "disabled",
+    });
+  }
+  await dragDetailSheet(page, -280);
+  await expect(shell).toHaveAttribute("data-snap", "full");
+  await expect(controls).toBeHidden();
+  await expect
+    .poll(async () => (await getElementBounds(page, "#mobileSheetShell")).right)
+    .toBeGreaterThanOrEqual(460);
+  await page.locator("#detailCloseBtn").click();
+  await expect(shell).toHaveAttribute("data-snap", "peek");
+  await assertAboveSheet();
+
+  // Unfolding a touch PWA retains the same sheet behavior instead of desktop panels.
+  await page.setViewportSize({ width: 951, height: 669 });
+  await expect(shell).toHaveAttribute("data-snap", "peek");
+  await expect(controls).toBeVisible();
+  await expect
+    .poll(async () => {
+      const sheet = await getElementBounds(page, "#mobileSheetShell");
+      const map = await getElementBounds(page, "#mobileMapControls");
+      return Math.abs(sheet.top - map.bottom - 10);
+    })
+    .toBeLessThanOrEqual(1);
+  expect(
+    (await getElementBounds(page, "#mobileSheetShell")).right,
+  ).toBeGreaterThanOrEqual(942);
+  expect((await getElementBounds(page, "#listPanel")).right).toBeLessThanOrEqual(867);
+  expect((await getElementBounds(page, "#mobileMapControls")).right).toBeLessThanOrEqual(
+    857,
+  );
+  if (info.project.name === "chromium") {
+    await page.screenshot({
+      path: info.outputPath("duo-unfolded-rail.png"),
+      animations: "disabled",
+    });
+  }
+});
+
+test("regular phone map controls follow the sheet without changing its side inset", async ({
+  page,
+}) => {
+  await gotoMobileApp(page);
+  await expect(page.locator("#mobileMapControls")).toBeVisible();
+  const sheet = await getElementBounds(page, "#mobileSheetShell");
+  const controls = await getElementBounds(page, "#mobileMapControls");
+  expect(Math.abs(sheet.top - controls.bottom - 10)).toBeLessThanOrEqual(1);
+  expect(sheet.left).toBe(8);
+  expect(sheet.right).toBe(404);
+  await page.setViewportSize({ width: 951, height: 669 });
+  await expect(page.locator("#mobileSheetShell")).not.toHaveAttribute(
+    "data-snap",
+    "peek",
+  );
+  await expect(page.locator("#mobileMapControls")).toBeVisible();
+  expect((await getElementBounds(page, "#mobileMapControls")).top).toBeLessThanOrEqual(
+    11,
+  );
+});
+
 test("keeps the same floating width at peek and mid before expanding at full", async ({
   page,
 }) => {
@@ -369,6 +472,14 @@ test("keeps the same floating width at peek and mid before expanding at full", a
   const shell = page.locator("#mobileSheetShell");
   await expect(shell).toHaveAttribute("data-snap", "peek");
   await expect(shell).toHaveAttribute("data-lock", "none");
+  // The layout class and measured snap may settle on separate frames; preserve
+  // the exact rounded peek geometry expectation after its existing transition.
+  await expect
+    .poll(async () => {
+      const metrics = await getShellStyleMetrics(page);
+      return Math.min(metrics.borderBottomLeftRadius, metrics.borderBottomRightRadius);
+    })
+    .toBeGreaterThanOrEqual(33);
   const floatingMetrics = await getShellStyleMetrics(page);
   expect(floatingMetrics.left).toBeGreaterThan(0);
   expect(floatingMetrics.right).toBeGreaterThan(0);

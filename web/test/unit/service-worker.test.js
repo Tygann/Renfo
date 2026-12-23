@@ -52,8 +52,11 @@ it("warms every runtime module on installation and serves it on the first offlin
     },
   });
   await installation;
+  // A Home Screen layout update must install a new coherent shell cache.
+  expect(stores.has("renfo-app-shell-v52")).toBe(true);
+  const styleAssets = ["/styles.css", "/styles/ui.css", "/styles/mobile.css"];
   offline = true;
-  for (const path of ["/index.html", ...modules]) {
+  for (const path of ["/index.html", ...styleAssets, ...modules]) {
     let response;
     handlers.get("fetch")({
       request: new Request(`${origin}${path}`),
@@ -64,6 +67,6 @@ it("warms every runtime module on installation and serves it on the first offlin
     expect((await response).status, path).toBe(200);
     expect(await (await response).text()).toBe(`${origin}${path}`);
   }
-  expect(reloads).toHaveLength(modules.length + 1);
+  expect(reloads).toHaveLength(modules.length + styleAssets.length + 1);
   expect(new Set(reloads)).toEqual(new Set(["no-cache"]));
 });
