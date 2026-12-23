@@ -374,30 +374,155 @@ test("standalone mobile map controls follow the sheet above the safe rail", asyn
   });
   const shell = page.locator("#mobileSheetShell");
   const controls = page.locator("#mobileMapControls");
+  await page.evaluate(() => globalThis.dispatchEvent(new Event("resize")));
+  await expect(page.locator("body")).toHaveClass(/folded-rail-mode/);
   const assertAboveSheet = async () => {
     await expect(controls).toBeVisible();
     await expect
       .poll(async () => {
         const sheet = await getElementBounds(page, "#mobileSheetShell");
-        const map = await getElementBounds(page, "#mobileMapControls");
-        return Math.abs(sheet.top - map.bottom - 10);
+        const group = await getElementBounds(page, ".mobileMapControlGroup");
+        const checkIn = await getElementBounds(page, "#mapCheckInBtn");
+        return Math.max(
+          Math.abs(sheet.top - group.bottom - 14),
+          Math.abs(group.bottom - checkIn.bottom),
+        );
       })
       .toBeLessThanOrEqual(1);
     const sheet = await getElementBounds(page, "#mobileSheetShell");
-    const panel = await getElementBounds(
-      page,
-      (await shell.getAttribute("data-mode")) === "detail"
-        ? "#detailPanel"
-        : "#listPanel",
-    );
-    const map = await getElementBounds(page, "#mobileMapControls");
+    const group = await getElementBounds(page, ".mobileMapControlGroup");
+    const checkIn = await getElementBounds(page, "#mapCheckInBtn");
     expect(sheet.right).toBeGreaterThanOrEqual(452);
-    expect(panel.right).toBeLessThanOrEqual(377);
-    expect(map.right).toBeLessThanOrEqual(367);
-    expect(map.top).toBeGreaterThanOrEqual(10);
+    expect(Math.abs((group.left + group.width / 2) / 461 - 0.896)).toBeLessThan(0.02);
+    expect(Math.abs((checkIn.left + checkIn.width / 2) / 461 - 0.103)).toBeLessThan(0.02);
+    expect(group.width).toBe(44);
+    expect(group.height).toBe(88);
+    expect(checkIn.width).toBe(44);
+    expect(checkIn.height).toBe(44);
+    expect(group.top).toBeGreaterThanOrEqual(10);
+    if ((await shell.getAttribute("data-mode")) === "detail") {
+      await expect
+        .poll(async () => (await getElementBounds(page, "#detailPanel")).right)
+        .toBeLessThanOrEqual(377.25);
+    } else {
+      await expect(page.locator("#brandHomeLink")).toBeHidden();
+      const search = await getElementBounds(page, "#searchWrap");
+      const profile = await getElementBounds(page, "#accountOpenBtn");
+      const menu = await getElementBounds(page, "#optionsBtn");
+      expect(search.right).toBeLessThanOrEqual(377.25);
+      expect(search.right).toBeGreaterThanOrEqual(370);
+      expect(search.top - sheet.top).toBeLessThanOrEqual(25);
+      expect(profile.width).toBe(44);
+      expect(menu.width).toBe(44);
+      expect(
+        Math.abs(profile.left + profile.width / 2 - (group.left + group.width / 2)),
+      ).toBeLessThanOrEqual(1);
+      expect(Math.abs(profile.top - sheet.top - 18)).toBeLessThanOrEqual(1);
+      expect(Math.abs(menu.top - profile.top - 60)).toBeLessThanOrEqual(1);
+      expect(menu.bottom).toBeLessThanOrEqual(sheet.bottom);
+      expect(
+        await page.locator("#headerActions > button").first().getAttribute("id"),
+      ).toBe("accountOpenBtn");
+      expect(
+        await page
+          .locator("#list")
+          .evaluate(
+            (e) =>
+              e.clientWidth - parseFloat(globalThis.getComputedStyle(e).paddingRight),
+          ),
+      ).toBeLessThanOrEqual(377);
+    }
   };
   await expect(shell).toHaveAttribute("data-snap", "peek");
   await assertAboveSheet();
+  // The visible rail is actually interactive, while the full-width map
+  // controls container does not intercept the map between its buttons.
+  for (const selector of [
+    "#mobileMapStyleBtn",
+    "#mobileUserLocationBtn",
+    "#mapCheckInBtn",
+    "#accountOpenBtn",
+    "#optionsBtn",
+  ]) {
+    expect(
+      await page.locator(selector).evaluate((button) => {
+        const r = button.getBoundingClientRect();
+        return button.contains(
+          globalThis.document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2),
+        );
+      }),
+    ).toBe(true);
+  }
+  expect(
+    await controls.evaluate((element) => {
+      const r = element.getBoundingClientRect();
+      return !element.contains(
+        globalThis.document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2),
+      );
+    }),
+  ).toBe(true);
+  await page.locator("#mobileMapStyleBtn").click();
+  await expect
+    .poll(() => page.evaluate(() => globalThis.__mockMapInstances?.[0]?.mapType))
+    .toBe("hybrid");
+  await page.locator("#mobileMapStyleBtn").click();
+  await expect
+    .poll(() => page.evaluate(() => globalThis.__mockMapInstances?.[0]?.mapType))
+    .toBe("standard");
+  await page.locator("#optionsBtn").click();
+  await expect(page.locator("#optionsMenu")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#optionsMenu")).toBeHidden();
+  await page.locator("#accountOpenBtn").click();
+  await expect(page.locator("#settingsRootView")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#authModal")).toBeHidden();
+  await page.locator("#accountOpenBtn").blur();
+  await assertAboveSheet();
+  // The grabber is the explicit drag affordance (the compact header center
+  // is now search, not the former blank brand row).
+  const dragFoldedGrabber = async (delta, hold = false) => {
+    const grabber = await page.locator("#listGrabber").boundingBox();
+    if (!grabber) throw new Error("Grabber unavailable");
+    const x = grabber.x + grabber.width / 2,
+      y = grabber.y + grabber.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y + delta, { steps: 20 });
+    if (!hold) await page.mouse.up();
+    return { x, y: y + delta };
+  };
+  const held = await dragFoldedGrabber(-170, true);
+  await assertAboveSheet();
+  if (info.project.name === "chromium") {
+    await page.screenshot({
+      path: info.outputPath("duo-folded-native-list.png"),
+      animations: "disabled",
+    });
+  }
+  // A final one-pixel movement after the layout checks models a settled
+  // drag rather than flinging with the previous synthetic movement velocity.
+  await page.mouse.move(held.x, held.y + 1);
+  await page.mouse.up();
+  await expect(shell).toHaveAttribute("data-snap", "mid");
+  await expect
+    .poll(async () =>
+      Math.abs((await getElementBounds(page, "#mobileSheetShell")).top / 678 - 0.518),
+    )
+    .toBeLessThanOrEqual(0.005);
+  await expect
+    .poll(async () => {
+      const bounds = await getElementBounds(page, "#mapCheckInBtn");
+      return Math.abs((bounds.top + bounds.height / 2) / 678 - 0.465);
+    })
+    .toBeLessThanOrEqual(0.005);
+  await assertAboveSheet();
+  if (info.project.name === "chromium") {
+    await page.screenshot({
+      path: info.outputPath("duo-folded-native-list-settled.png"),
+      animations: "disabled",
+    });
+  }
   await page.locator('[data-id="1"]').dispatchEvent("click");
   await expect(shell).toHaveAttribute("data-mode", "detail");
   await expect(shell).toHaveAttribute("data-snap", "mid");
@@ -408,14 +533,26 @@ test("standalone mobile map controls follow the sheet above the safe rail", asyn
       animations: "disabled",
     });
   }
-  await dragDetailSheet(page, -280);
+  // During a drag toward full, the paired controls must not overlap the
+  // folded OS status area in the upper rail even before the full snap.
+  const detailGrabber = await page.locator("#detailGrabber").boundingBox();
+  if (!detailGrabber) throw new Error("Detail grabber unavailable");
+  const gx = detailGrabber.x + detailGrabber.width / 2;
+  const gy = detailGrabber.y + detailGrabber.height / 2;
+  await page.mouse.move(gx, gy);
+  await page.mouse.down();
+  await page.mouse.move(gx, gy - 100, { steps: 12 });
+  await expect(shell).toHaveAttribute("data-snap", "mid");
+  await expect(controls).toBeHidden();
+  await page.mouse.move(gx, gy - 280, { steps: 12 });
+  await page.mouse.up();
   await expect(shell).toHaveAttribute("data-snap", "full");
   await expect(controls).toBeHidden();
   await expect
     .poll(async () => (await getElementBounds(page, "#mobileSheetShell")).right)
     .toBeGreaterThanOrEqual(460);
   await page.locator("#detailCloseBtn").click();
-  await expect(shell).toHaveAttribute("data-snap", "peek");
+  await expect(shell).toHaveAttribute("data-snap", "mid");
   await assertAboveSheet();
 
   // Chromium's mobile emulation supports live viewport changes. WebKit's
@@ -423,16 +560,20 @@ test("standalone mobile map controls follow the sheet above the safe rail", asyn
   // the independent fresh-context wide test below runs on both engines.
   if (info.project.name === "chromium") {
     await page.setViewportSize({ width: 951, height: 669 });
-    await assertUnfoldedRailGeometry(page);
+    await assertUnfoldedRailGeometry(page, "mid");
     await page.setViewportSize({ width: 461, height: 678 });
     await expect.poll(() => page.evaluate(() => globalThis.innerWidth)).toBe(461);
     await assertAboveSheet();
   }
 });
 
-async function assertUnfoldedRailGeometry(page) {
+async function assertUnfoldedRailGeometry(page, expectedSnap = "peek") {
+  await expect(page.locator("body")).not.toHaveClass(/folded-rail-mode/);
   await expect.poll(() => page.evaluate(() => globalThis.innerWidth)).toBe(951);
-  await expect(page.locator("#mobileSheetShell")).toHaveAttribute("data-snap", "peek");
+  await expect(page.locator("#mobileSheetShell")).toHaveAttribute(
+    "data-snap",
+    expectedSnap,
+  );
   await expect(page.locator("#mobileMapControls")).toBeVisible();
   await expect
     .poll(async () => {
@@ -474,6 +615,8 @@ test("regular phone map controls follow the sheet without changing its side inse
   page,
 }, info) => {
   await gotoMobileApp(page);
+  await expect(page.locator("body")).not.toHaveClass(/folded-rail-mode/);
+  await expect(page.locator("#brandHomeLink")).toBeVisible();
   await expect(page.locator("#mobileMapControls")).toBeVisible();
   const sheet = await getElementBounds(page, "#mobileSheetShell");
   const controls = await getElementBounds(page, "#mobileMapControls");

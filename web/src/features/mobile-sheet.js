@@ -104,6 +104,8 @@ function createMobileSheetController(options) {
     getViewportHeight,
     getTopGap,
     getBottomGap,
+    getMinimumPeekHeight = () => 96,
+    getMidViewportFraction = () => 0.46,
     onStateChange,
     onDismissRequest,
   } = options;
@@ -393,14 +395,16 @@ function createMobileSheetController(options) {
     const viewportHeight = Math.max(0, roundPx(getViewportHeight()));
     const topGap = Math.max(0, roundPx(getTopGap()));
     const bottomGap = Math.max(0, roundPx(getBottomGap()));
-    const peekVisible = Math.max(96, listHeaderHeight);
+    const peekVisible = Math.max(96, roundPx(getMinimumPeekHeight()), listHeaderHeight);
     const availableHeight = Math.max(peekVisible, viewportHeight - topGap - bottomGap);
     const fullVisible = Math.max(peekVisible, roundPx(availableHeight));
     const midVisible = Math.max(
       peekVisible,
       Math.min(
         fullVisible - 104,
-        roundPx(Math.max(detailHeaderHeight + 160, availableHeight * 0.46)),
+        roundPx(
+          Math.max(detailHeaderHeight + 160, availableHeight * getMidViewportFraction()),
+        ),
       ),
     );
 

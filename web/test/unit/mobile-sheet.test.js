@@ -71,7 +71,7 @@ function createWindowStub() {
   };
 }
 
-function createController() {
+function createController(options = {}) {
   const host = createElement();
   const shell = createElement();
   const listHeader = createElement(112);
@@ -90,6 +90,7 @@ function createController() {
     getViewportHeight: () => 800,
     getTopGap: () => 0,
     getBottomGap: () => 0,
+    ...options,
   });
 
   controller.syncViewport();
@@ -111,6 +112,23 @@ afterEach(() => {
 });
 
 describe("mobile sheet controller mode transitions", () => {
+  it("reserves enough peek height for the folded rail's two buttons without changing the default", () => {
+    const { controller: regular } = createController();
+    expect(regular.getMetrics().peekVisible).toBe(112);
+    let minimum = 134;
+    const { controller } = createController({
+      getMinimumPeekHeight: () => minimum,
+      getMidViewportFraction: () => (minimum === 134 ? 0.47 : 0.46),
+    });
+    expect(controller.getMetrics().peekVisible).toBe(134);
+    expect(controller.getVisibleHeight()).toBe(134);
+    expect(controller.getMetrics().midVisible).toBe(376);
+    minimum = 96;
+    controller.syncViewport();
+    expect(controller.getMetrics().peekVisible).toBe(112);
+    expect(controller.getMetrics().midVisible).toBe(368);
+  });
+
   it("keeps the floating shell width stable between peek and mid", () => {
     const { controller, shell } = createController();
 

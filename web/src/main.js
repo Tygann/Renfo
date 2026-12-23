@@ -780,6 +780,7 @@ const wideStandaloneMedia = window.matchMedia(
 );
 document.body.classList.toggle("mobile-mode", isMobileViewport());
 document.body.classList.toggle("standalone-app", isStandaloneApp());
+syncFoldedRailMode();
 const systemThemeMedia =
   typeof window.matchMedia === "function"
     ? window.matchMedia("(prefers-color-scheme: dark)")
@@ -3488,6 +3489,28 @@ function readPxCustomProperty(element, propertyName) {
   return Number.isFinite(value) ? value : 0;
 }
 
+function syncFoldedRailMode() {
+  // No device sniffing: only an installed portrait phone window with a
+  // substantial visible trailing inset can accommodate the rail controls.
+  const active =
+    isStandaloneApp() &&
+    isMobileViewport() &&
+    window.innerWidth <= 640 &&
+    window.innerHeight > window.innerWidth &&
+    readPxCustomProperty(document.body, "--mobile-sheet-safe-right") >= 60;
+  document.body.classList.toggle("folded-rail-mode", active);
+  const actions = $optionsBtn?.parentElement;
+  if (!actions || !$accountOpenBtn) return;
+  const first = active ? $accountOpenBtn : $optionsBtn;
+  if (actions.firstElementChild !== first) {
+    const focused = document.activeElement;
+    actions.prepend(first);
+    if (focused === first && document.activeElement !== focused) {
+      focused.focus({ preventScroll: true });
+    }
+  }
+}
+
 function getMobileSheetBottomGap() {
   return Math.max(
     0,
@@ -3513,6 +3536,10 @@ const mobileSheetController = createMobileSheetController({
   getViewportHeight: getMobileViewportHeight,
   getTopGap: getMobileSheetTopGap,
   getBottomGap: getMobileSheetBottomGap,
+  getMinimumPeekHeight: () =>
+    readPxCustomProperty(document.body, "--mobile-sheet-minimum-peek-height") || 96,
+  getMidViewportFraction: () =>
+    document.body.classList.contains("folded-rail-mode") ? 0.47 : 0.46,
   onStateChange: syncMobileSheetUiState,
   onDismissRequest: (options) => requestMobileSheetDismiss?.(options),
 });
@@ -3645,9 +3672,17 @@ function syncMobileMapControlPosition() {
   );
   const sheetTop = $mobileSheetShell.getBoundingClientRect().top;
   // Three existing 44px controls plus the existing 10px inter-group gap.
-  const controlsHeight = $mobileMapControls.getBoundingClientRect().height || 142;
-  const top = sheetTop - controlsHeight - 10;
-  const safeTop = getMobileSheetTopGap() + 10;
+  const foldedRail = document.body.classList.contains("folded-rail-mode");
+  const controlsHeight =
+    $mobileMapControls.getBoundingClientRect().height || (foldedRail ? 88 : 142);
+  const gap = readPxCustomProperty(document.body, "--mobile-map-control-gap") || 10;
+  const top = sheetTop - controlsHeight - gap;
+  // The folded status cluster is in the upper trailing rail, not the
+  // standard top inset. Reserve its observed upper-quarter band while dragging.
+  const safeTop = Math.max(
+    getMobileSheetTopGap() + 10,
+    foldedRail ? Math.round(getMobileViewportHeight() * 0.26) : 0,
+  );
   $mobileMapControls.classList.toggle("is-sheet-obscured", top < safeTop);
 }
 
@@ -3699,6 +3734,7 @@ function syncMobileModeClasses() {
   const mobile = isMobileViewport();
   document.body.classList.toggle("mobile-mode", mobile);
   document.body.classList.toggle("standalone-app", isStandaloneApp());
+  syncFoldedRailMode();
   if (!mobile) {
     mobileSheetController.syncViewport();
     syncMobileSheetLockState();
