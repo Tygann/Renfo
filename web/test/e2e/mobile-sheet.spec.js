@@ -366,6 +366,7 @@ test("standalone mobile map controls follow the sheet above the safe rail", asyn
 }, info) => {
   await page.setViewportSize({ width: 461, height: 678 });
   await gotoMobileApp(page, "/", { standaloneApp: true });
+  await expect.poll(() => page.evaluate(() => globalThis.innerWidth)).toBe(461);
   // Simulate a right-side OS rail inside the CSS viewport. Actual hardware
   // reports this through env(safe-area-inset-right).
   await page.addStyleTag({
@@ -417,10 +418,22 @@ test("standalone mobile map controls follow the sheet above the safe rail", asyn
   await expect(shell).toHaveAttribute("data-snap", "peek");
   await assertAboveSheet();
 
-  // Unfolding a touch PWA retains the same sheet behavior instead of desktop panels.
-  await page.setViewportSize({ width: 951, height: 669 });
-  await expect(shell).toHaveAttribute("data-snap", "peek");
-  await expect(controls).toBeVisible();
+  // Chromium's mobile emulation supports live viewport changes. WebKit's
+  // mobile emulation retains its initial CSS viewport after setViewportSize;
+  // the independent fresh-context wide test below runs on both engines.
+  if (info.project.name === "chromium") {
+    await page.setViewportSize({ width: 951, height: 669 });
+    await assertUnfoldedRailGeometry(page);
+    await page.setViewportSize({ width: 461, height: 678 });
+    await expect.poll(() => page.evaluate(() => globalThis.innerWidth)).toBe(461);
+    await assertAboveSheet();
+  }
+});
+
+async function assertUnfoldedRailGeometry(page) {
+  await expect.poll(() => page.evaluate(() => globalThis.innerWidth)).toBe(951);
+  await expect(page.locator("#mobileSheetShell")).toHaveAttribute("data-snap", "peek");
+  await expect(page.locator("#mobileMapControls")).toBeVisible();
   await expect
     .poll(async () => {
       const sheet = await getElementBounds(page, "#mobileSheetShell");
@@ -435,17 +448,31 @@ test("standalone mobile map controls follow the sheet above the safe rail", asyn
   expect((await getElementBounds(page, "#mobileMapControls")).right).toBeLessThanOrEqual(
     857,
   );
-  if (info.project.name === "chromium") {
-    await page.screenshot({
-      path: info.outputPath("duo-unfolded-rail.png"),
-      animations: "disabled",
-    });
-  }
+}
+
+test.describe("fresh unfolded Home Screen context", () => {
+  test.use({
+    viewport: { width: 951, height: 669 },
+    screen: { width: 951, height: 669 },
+  });
+  test("fresh wide standalone touch window retains the unfolded sheet and safe rail", async ({
+    page,
+  }, info) => {
+    await gotoMobileApp(page, "/", { standaloneApp: true });
+    await page.addStyleTag({ content: "body { --mobile-sheet-safe-right: 84px; }" });
+    await assertUnfoldedRailGeometry(page);
+    if (info.project.name === "chromium") {
+      await page.screenshot({
+        path: info.outputPath("duo-unfolded-rail.png"),
+        animations: "disabled",
+      });
+    }
+  });
 });
 
 test("regular phone map controls follow the sheet without changing its side inset", async ({
   page,
-}) => {
+}, info) => {
   await gotoMobileApp(page);
   await expect(page.locator("#mobileMapControls")).toBeVisible();
   const sheet = await getElementBounds(page, "#mobileSheetShell");
@@ -453,7 +480,15 @@ test("regular phone map controls follow the sheet without changing its side inse
   expect(Math.abs(sheet.top - controls.bottom - 10)).toBeLessThanOrEqual(1);
   expect(sheet.left).toBe(8);
   expect(sheet.right).toBe(404);
-  await page.setViewportSize({ width: 951, height: 669 });
+  await expect.poll(() => page.evaluate(() => globalThis.innerWidth)).toBe(412);
+  if (info.project.name === "chromium") {
+    await page.setViewportSize({ width: 951, height: 669 });
+    await assertWideBrowserDesktopGeometry(page);
+  }
+});
+
+async function assertWideBrowserDesktopGeometry(page) {
+  await expect.poll(() => page.evaluate(() => globalThis.innerWidth)).toBe(951);
   await expect(page.locator("#mobileSheetShell")).not.toHaveAttribute(
     "data-snap",
     "peek",
@@ -462,6 +497,19 @@ test("regular phone map controls follow the sheet without changing its side inse
   expect((await getElementBounds(page, "#mobileMapControls")).top).toBeLessThanOrEqual(
     11,
   );
+}
+
+test.describe("fresh wide ordinary browser context", () => {
+  test.use({
+    viewport: { width: 951, height: 669 },
+    screen: { width: 951, height: 669 },
+  });
+  test("fresh wide touch browser keeps desktop-style map chrome outside standalone", async ({
+    page,
+  }) => {
+    await gotoApp(page);
+    await assertWideBrowserDesktopGeometry(page);
+  });
 });
 
 test("keeps the same floating width at peek and mid before expanding at full", async ({
