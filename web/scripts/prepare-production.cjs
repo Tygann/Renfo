@@ -7,6 +7,7 @@ function generatedWorker(
   builtAssets,
   revision,
   navigationAssets = builtAssets,
+  navigationBuild = null,
 ) {
   const pattern = /const APP_SHELL_URLS = \[[\s\S]*?\];/;
   const match = template.match(pattern);
@@ -40,7 +41,14 @@ function generatedWorker(
     navigationAssets.some((asset) => !builtAssets.includes(asset))
   )
     throw new Error("Invalid navigation asset manifest.");
+  const buildPattern = /const REQUIRED_NAVIGATION_BUILD = null;/;
+  if (!buildPattern.test(template))
+    throw new Error("Required navigation build placeholder missing.");
   return template
+    .replace(
+      buildPattern,
+      `const REQUIRED_NAVIGATION_BUILD = ${JSON.stringify(navigationBuild)};`,
+    )
     .replace(
       navigationPattern,
       `const REQUIRED_NAVIGATION_ASSETS = ${JSON.stringify(navigationAssets, null, 2)};`,
@@ -54,6 +62,58 @@ function generatedWorker(
       /const APP_SHELL_CACHE_NAME = "[^"]+";/,
       `const APP_SHELL_CACHE_NAME = "renfo-app-shell-${revision}";`,
     );
+}
+
+const validBuildNumber = /^(?:[1-9]\d{0,11})(?:\.[1-9]\d{0,5})?$/;
+function productionBuildNumber(environment = process.env) {
+  if (
+    environment.GITHUB_ACTIONS !== "true" ||
+    environment.GITHUB_WORKFLOW !== "Quality" ||
+    environment.GITHUB_EVENT_NAME !== "push" ||
+    environment.GITHUB_REF !== "refs/heads/main"
+  )
+    return null;
+  const number = environment.GITHUB_RUN_NUMBER;
+  const attempt = environment.GITHUB_RUN_ATTEMPT;
+  if (
+    typeof number !== "string" ||
+    !/^[1-9]\d{0,11}$/.test(number) ||
+    typeof attempt !== "string" ||
+    !/^[1-9]\d{0,5}$/.test(attempt)
+  )
+    return null;
+  return attempt === "1" ? number : `${number}.${attempt}`;
+}
+function releaseIdentity(graphRevision, number) {
+  return typeof number === "string" && validBuildNumber.test(number)
+    ? crypto
+        .createHash("sha256")
+        .update(graphRevision)
+        .update("\0")
+        .update(number)
+        .digest("hex")
+        .slice(0, 20)
+    : graphRevision;
+}
+// The identifier is embedded in the same compiled HTML cached by the service
+// worker. An older installed shell therefore never claims a newer live build.
+function withBuildIdentifier(html, revision, number = null) {
+  if (
+    !/^[0-9a-f]{20}$/.test(revision) ||
+    !html.includes("</head>") ||
+    html.includes('name="renfo-build"') ||
+    html.includes('name="renfo-build-number"')
+  ) {
+    throw new Error("Invalid or duplicate Renfo build identifier.");
+  }
+  const numberMeta =
+    typeof number === "string" && validBuildNumber.test(number)
+      ? `\n    <meta name="renfo-build-number" content="${number}" />`
+      : "";
+  return html.replace(
+    "</head>",
+    `<meta name="renfo-build" content="${revision}" />${numberMeta}\n  </head>`,
+  );
 }
 
 function prepare(root = path.resolve(__dirname, "..")) {
@@ -112,7 +172,13 @@ function prepare(root = path.resolve(__dirname, "..")) {
   ]) {
     hash.update(name).update(fs.readFileSync(path.join(dist, name)));
   }
-  const revision = hash.digest("hex").slice(0, 20);
+  const graphRevision = hash.digest("hex").slice(0, 20);
+  const number = productionBuildNumber();
+  const revision = releaseIdentity(graphRevision, number);
+  fs.writeFileSync(
+    index,
+    withBuildIdentifier(fs.readFileSync(index, "utf8"), graphRevision, number),
+  );
   const navigationAssets = [
     ...new Set(
       [
@@ -122,7 +188,10 @@ function prepare(root = path.resolve(__dirname, "..")) {
       ].map((match) => match[1]),
     ),
   ];
-  const worker = generatedWorker(workerSource, builtAssets, revision, navigationAssets);
+  const worker = generatedWorker(workerSource, builtAssets, revision, navigationAssets, {
+    revision: graphRevision,
+    number,
+  });
   fs.writeFileSync(path.join(dist, "service-worker.js"), worker);
   const cachedPaths = [
     ...worker.match(/const APP_SHELL_URLS = \[[\s\S]*?\];/)[0].matchAll(/"([^"]+)"/g),
@@ -138,4 +207,10 @@ function prepare(root = path.resolve(__dirname, "..")) {
 }
 
 if (require.main === module) prepare();
-module.exports = { generatedWorker, prepare };
+module.exports = {
+  generatedWorker,
+  prepare,
+  withBuildIdentifier,
+  productionBuildNumber,
+  releaseIdentity,
+};

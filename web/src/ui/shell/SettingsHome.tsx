@@ -18,6 +18,7 @@ export function SettingsHome() {
           className="settingsHeaderCloseBtn toolbarButton toolbarButton--icon"
           aria-label="Close settings"
           title="Close"
+          data-panel-material
         >
           <i data-lucide="x" aria-hidden="true" />
         </button>
@@ -235,7 +236,7 @@ export function SettingsHome() {
                   {"Theme"}
                 </span>
               </span>
-              <span className="settingsSelectWrap">
+              <span className="settingsSelectWrap" data-panel-material>
                 <select id="themeSelect" aria-label="App theme">
                   <option value="system">{"System"}</option>
                   <option value="light">{"Light"}</option>

@@ -1,3 +1,4 @@
+import { publishShellControlsReady } from "./ui/shell/ControlReadiness.ts";
 import {
   bindMonitorActiveActions,
   updateMonitorActive,
@@ -336,6 +337,10 @@ function applyThemePreference() {
   root.dataset.theme = themePreference;
   root.dataset.effectiveTheme = effectiveTheme;
   root.style.colorScheme = effectiveTheme;
+  const schemeMeta = document.querySelector('meta[name="color-scheme"]');
+  if (schemeMeta) schemeMeta.content = effectiveTheme;
+  const themeMeta = document.querySelector('meta[name="theme-color"]');
+  if (themeMeta) themeMeta.content = effectiveTheme === "dark" ? "#343434" : "#f1f1f1";
 
   if ($themeSelect && $themeSelect.value !== themePreference) {
     $themeSelect.value = themePreference;
@@ -773,7 +778,9 @@ const pendingReviewCache = createPendingReviewCache(60 * 1000);
 let reviewFilter = "pending";
 let reviewSort = readReviewSort();
 let pendingPostAuthRoute = "";
-let themePreference = "system";
+let themePreference = normalizeThemePreference(
+  readStoredSetting(SETTINGS_STORAGE_KEYS.theme),
+);
 let mapStylePreference = "standard";
 let activeMap = null;
 let submissionsFilter = "all";
@@ -843,6 +850,22 @@ window.addEventListener("online", () => {
 
 window.addEventListener("offline", () => {
   syncFeedStatusNotice();
+});
+
+// Mobile browsers may restore a suspended document, without re-running startup.
+// A failed/blocked localStorage read must not erase an active manual selection.
+function reconcileThemeOnResume() {
+  const stored = readStoredSetting(SETTINGS_STORAGE_KEYS.theme);
+  if (stored != null) themePreference = normalizeThemePreference(stored);
+  applyThemePreference();
+}
+window.addEventListener("pageshow", reconcileThemeOnResume);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") reconcileThemeOnResume();
+});
+window.addEventListener("focus", reconcileThemeOnResume);
+window.addEventListener("storage", (event) => {
+  if (event.key === SETTINGS_STORAGE_KEYS.theme) reconcileThemeOnResume();
 });
 
 if (systemThemeMedia) {
@@ -7338,6 +7361,7 @@ async function main() {
   warmFestivalMarkerResolutionQueue();
 }
 
+publishShellControlsReady();
 registerServiceWorker();
 
 main().catch((err) => {
