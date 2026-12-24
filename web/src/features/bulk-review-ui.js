@@ -178,17 +178,22 @@ export function createBulkReviewController({
       reviewEntries.set(reviewKey(submission), { submission, card });
       return;
     }
-    const label = document.createElement("label");
+    // React-owned standard cards provide their own selection control.
+    // The schedule adapter and standalone harness still create their control here.
+    const existing = header?.querySelector(".reviewSelection");
+    const label = existing ?? document.createElement("label");
     label.className = "reviewSelection";
-    const checkbox = document.createElement("input");
+    const checkbox = existing?.querySelector("input") ?? document.createElement("input");
     checkbox.type = "checkbox";
     checkbox.setAttribute(
       "aria-label",
       `Select ${card.querySelector(".reviewCardTitle")?.textContent || "festival"} ${submission.submissionType} submission`,
     );
-    label.append(checkbox);
-    if (header) header.prepend(label);
-    else card.prepend(label);
+    if (!existing) {
+      label.append(checkbox);
+      if (header) header.prepend(label);
+      else card.prepend(label);
+    }
     reviewEntries.set(reviewKey(submission), {
       submission,
       checkbox,

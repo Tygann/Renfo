@@ -1193,3 +1193,21 @@ test.describe("overlay focus and dismissal", () => {
     await expect(page.locator("#detailPanel")).toBeVisible();
   });
 });
+
+// Exercise the actual React dropdown actions, not only menu visibility.
+test("catalog group and sort options activate through React event delegation", async ({
+  page,
+}) => {
+  await gotoMobileApp(page);
+  await page.locator("#optionsBtn").click();
+  await page.locator("#groupMenuRow").click();
+  await expect(page.locator("#groupChoices")).toBeVisible();
+  await page.locator('#groupChoices [data-value="state"]').click();
+  await expect(page.locator("#optionsMenu")).toBeHidden();
+  await expect(page.locator("#groupSelect")).toHaveValue("state");
+  await page.locator("#optionsBtn").click();
+  await page.locator("#sortMenuRow").click();
+  await expect(page.locator("#sortChoices")).toBeVisible();
+  await page.locator('#sortChoices [data-value="startDate"]').click();
+  await expect(page.locator("#sortSelect")).toHaveValue("startDate");
+});

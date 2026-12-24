@@ -53,8 +53,9 @@ API contract docs:
 - `api/scripts/`: backend operational scripts.
 - `api/test/unit/`: backend unit tests for worker helpers and scripts.
 - `api/wrangler.jsonc`: worker routes, bindings, and vars.
-- `web/index.html`: browser app shell and script includes.
-- `web/src/main.js`: main UI orchestration.
+- `web/index.html`: browser bootstrap and pinned external SDK includes.
+- `web/src/react-entry.tsx` and `web/src/ui/`: React 19 / TypeScript application and typed presentation state.
+- `web/src/main.js`: existing data, authentication, browser platform, and workflow coordination.
 - `web/src/app/`: browser bootstrap and app-level helpers.
 - `web/src/features/`: UI helpers split by concern.
 - `web/src/lib/`: client-side helpers such as auth, weather fetch orchestration, and map utilities.
@@ -120,4 +121,4 @@ The monorepo quality gate lives at [.github/workflows/quality.yml](.github/workf
 
 - Keep `.p8` keys out of git.
 - If you rename worker routes or bindings in Cloudflare, keep [api/wrangler.jsonc](api/wrangler.jsonc) aligned.
-- `_headers` and `_redirects` in `web/` remain web-deploy concerns and should stay there.
+- `_headers` and `_redirects` in `web/` remain web-deploy concerns. The build copies them into the generated `web/dist/` Pages artifact.

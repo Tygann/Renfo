@@ -53,7 +53,7 @@ it("warms every runtime module on installation and serves it on the first offlin
   });
   await installation;
   // A Home Screen layout update must install a new coherent shell cache.
-  expect(stores.has("renfo-app-shell-v53")).toBe(true);
+  expect(stores.has("renfo-app-shell-v54")).toBe(true);
   const styleAssets = ["/styles.css", "/styles/ui.css", "/styles/mobile.css"];
   offline = true;
   for (const path of ["/index.html", ...styleAssets, ...modules]) {
@@ -69,4 +69,76 @@ it("warms every runtime module on installation and serves it on the first offlin
   }
   expect(reloads).toHaveLength(modules.length + styleAssets.length + 1);
   expect(new Set(reloads)).toEqual(new Set(["no-cache"]));
+});
+
+it("keeps a usable offline catalog when a successful HTTP response is malformed", async () => {
+  const source = readFileSync(
+    new URL("../../service-worker.js", import.meta.url),
+    "utf8",
+  );
+  const handlers = new Map();
+  const stores = new Map();
+  let feed = [{ id: 901, name: "Fixture Festival" }];
+  let offline = false;
+  const origin = "https://renfo.test";
+  runInNewContext(source, {
+    Request,
+    Response,
+    URL,
+    Headers,
+    Date,
+    Promise,
+    self: {
+      location: { origin },
+      addEventListener: (name, handler) => handlers.set(name, handler),
+      skipWaiting: async () => {},
+    },
+    caches: {
+      open: async (name) => {
+        if (!stores.has(name)) stores.set(name, new Map());
+        const cache = stores.get(name);
+        return {
+          put: async (request, response) => cache.set(request.url, response.clone()),
+          match: async (request) => cache.get(request.url)?.clone(),
+        };
+      },
+    },
+    fetch: async () => {
+      if (offline) throw new Error("offline");
+      return new Response(JSON.stringify(feed), {
+        headers: { "Content-Type": "application/json" },
+      });
+    },
+  });
+
+  async function fetchFeed() {
+    let response;
+    handlers.get("fetch")({
+      request: new Request(`${origin}/api/festivals`),
+      respondWith: (promise) => {
+        response = promise;
+      },
+    });
+    return response;
+  }
+  expect(await (await fetchFeed()).json()).toEqual(feed);
+  feed = { error: "Not a catalog" };
+  const fallback = await fetchFeed();
+  expect(fallback.headers.get("X-Renfo-Data-State")).toBe("stale");
+  expect(await fallback.json()).toEqual([{ id: 901, name: "Fixture Festival" }]);
+  offline = true;
+  expect(await (await fetchFeed()).json()).toEqual([
+    { id: 901, name: "Fixture Festival" },
+  ]);
+
+  offline = false;
+  feed = [];
+  const empty = await fetchFeed();
+  expect(await empty.json()).toEqual([]);
+  expect(empty.headers.get("X-Renfo-Data-State")).not.toBe("stale");
+
+  // A malformed HTTP 200 with no usable cached copy must not be an empty state.
+  stores.clear();
+  feed = { error: "Not a catalog" };
+  expect((await fetchFeed()).status).toBe(502);
 });

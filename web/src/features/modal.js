@@ -6,15 +6,20 @@ function syncBackground() {
   background.clear();
   const top = modals.at(-1);
   if (!top) return;
-  for (const element of document.body.children) {
-    if (
-      element === top.root ||
-      element.contains(top.root) ||
-      element.matches("[aria-live], [role=status]")
-    )
-      continue;
-    background.set(element, element.inert);
-    element.inert = true;
+  // A React shell or portal may place the modal beneath a stable host.
+  // Inert the siblings along its ancestor path, never its ancestor itself.
+  for (
+    let active = top.root;
+    active && active !== document.body;
+    active = active.parentElement
+  ) {
+    const parent = active.parentElement;
+    if (!parent) break;
+    for (const element of parent.children) {
+      if (element === active || element.matches("[aria-live], [role=status]")) continue;
+      background.set(element, element.inert);
+      element.inert = true;
+    }
   }
 }
 

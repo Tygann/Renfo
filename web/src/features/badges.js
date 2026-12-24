@@ -138,7 +138,13 @@ function mergeFestivalBadgeCollections(...collections) {
       ...existing.attendanceYears,
       ...badge.attendanceYears,
     ]);
-    const checkIns = normalizeBadgeCheckIns([...existing.checkIns, ...badge.checkIns]);
+    const checkIns = [
+      ...new Map(
+        normalizeBadgeCheckIns([...existing.checkIns, ...badge.checkIns]).map(
+          (checkIn) => [checkIn.attendanceYear, checkIn],
+        ),
+      ).values(),
+    ];
     const firstEarnedAt = getEarliestIsoDate([
       existing.firstEarnedAt,
       badge.firstEarnedAt,

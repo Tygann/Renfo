@@ -263,9 +263,10 @@ export function renderScheduleCard(
     toast,
     registerSelection,
     comparisonReader,
+    existingCard = null,
   },
 ) {
-  const card = document.createElement("section");
+  const card = existingCard ?? document.createElement("section");
   card.className = "reviewCard submissionCard glassOutline scheduleReview";
   card.innerHTML = renderScheduleProposal(submission, { festivalName });
   const comparisonReady = mountScheduleComparison(card, submission, comparisonReader);
@@ -353,5 +354,5 @@ export function renderScheduleCard(
   }
   if (canReview) enhanceReviewCardDisplay(card, submission);
   if (canReview) registerSelection?.(submission, card, comparisonReady);
-  container.append(card);
+  if (!existingCard) container.append(card);
 }

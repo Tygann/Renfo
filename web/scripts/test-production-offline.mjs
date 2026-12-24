@@ -1,0 +1,180 @@
+// Tests the exact production bundle on a second loopback origin, which (unlike
+// localhost/127.0.0.1) exercises real service-worker registration. Only external
+// SDK URLs in served shell/worker responses are redirected to local fixtures;
+// no production SDK, account, location or API mutation is used.
+import fs from "node:fs";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import http from "node:http";
+import { fileURLToPath } from "node:url";
+import { chromium, expect } from "@playwright/test";
+import {
+  festivalsPayload,
+  weatherPayload,
+  lucideStubScript,
+  mapkitStubScript,
+} from "../test/e2e/fixtures/app-fixture-data.mjs";
+
+const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const dist = path.join(root, "dist");
+const mime = {
+  ".js": "application/javascript",
+  ".css": "text/css",
+  ".html": "text/html",
+  ".json": "application/json",
+  ".webmanifest": "application/manifest+json",
+  ".png": "image/png",
+  ".svg": "image/svg+xml",
+  ".ico": "image/x-icon",
+  ".webp": "image/webp",
+};
+const requestLog = [];
+function response(res, status, type, body, extra = {}) {
+  res.writeHead(status, { "content-type": type, "cache-control": "no-store", ...extra });
+  res.end(body);
+}
+const scripts = {
+  "/fixture/mapkit.js": mapkitStubScript,
+  "/fixture/lucide.js": lucideStubScript,
+  "/fixture/supabase.js": "/* signed-out fixture */",
+  "/fixture/analytics.js": "",
+};
+const app = http.createServer(async (req, res) => {
+  const url = new URL(req.url, "http://127.0.0.2");
+  requestLog.push([req.method, url.pathname]);
+  if (req.method !== "GET") return response(res, 405, "text/plain", "Read-only fixture");
+  if (url.pathname === "/api/festivals")
+    return response(res, 200, "application/json", JSON.stringify(festivalsPayload), {
+      "X-Renfo-Data-State": "live",
+      "Last-Modified": "Mon, 16 Mar 2026 12:00:00 GMT",
+    });
+  if (url.pathname === "/api/weather")
+    return response(res, 200, "application/json", JSON.stringify(weatherPayload));
+  if (url.pathname.startsWith("/api/"))
+    return response(
+      res,
+      404,
+      "application/json",
+      '{"error":"fixture_route_unavailable"}',
+    );
+  if (Object.hasOwn(scripts, url.pathname))
+    return response(res, 200, "application/javascript", scripts[url.pathname]);
+  let name = path.resolve(
+    dist,
+    "." + (url.pathname === "/" ? "/index.html" : url.pathname),
+  );
+  if (!name.startsWith(dist + path.sep)) return response(res, 403, "text/plain", "");
+  if (!fs.existsSync(name) && !path.extname(name)) name = path.join(dist, "index.html");
+  try {
+    let data = await readFile(name);
+    if (["index.html", "service-worker.js"].includes(path.basename(name))) {
+      data = data
+        .toString()
+        .replaceAll(
+          "https://cdn.apple-mapkit.com/mk/5.81.65/mapkit.core.js",
+          "/fixture/mapkit.js",
+        )
+        .replaceAll(
+          "https://unpkg.com/lucide@1.49.0/dist/umd/lucide.min.js",
+          "/fixture/lucide.js",
+        )
+        .replaceAll(
+          "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2",
+          "/fixture/supabase.js",
+        )
+        .replace(
+          /https:\/\/static\.cloudflareinsights\.com\/[^"\s]*/g,
+          "/fixture/analytics.js",
+        );
+      if (path.basename(name) === "service-worker.js")
+        data = data.replaceAll('"/fixture/', '"http://' + req.headers.host + "/fixture/");
+    }
+    return response(
+      res,
+      200,
+      mime[path.extname(name)] || "application/octet-stream",
+      data,
+    );
+  } catch {
+    return response(res, 404, "text/plain", "Not found");
+  }
+});
+let browser;
+try {
+  await new Promise((resolve) => app.listen(0, "127.0.0.2", resolve));
+  const origin = "http://127.0.0.2:" + app.address().port;
+  browser = await chromium.launch({
+    executablePath: process.env.RENFO_CHROMIUM_EXECUTABLE || undefined,
+    args: ["--no-sandbox", "--disable-dev-shm-usage"],
+  });
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  await context.route("https://assets.renfo.app/**", (route) =>
+    route.fulfill({
+      contentType: "image/png",
+      body: fs.readFileSync(path.join(dist, "assets/images/renfo-logo.png")),
+    }),
+  );
+  const page = await context.newPage();
+  await page.goto(origin);
+  await expect(page.locator("#list .rowTitle")).toHaveCount(2, { timeout: 20000 });
+  await page.waitForFunction(
+    () => Boolean(globalThis.navigator.serviceWorker.controller),
+    null,
+    {
+      timeout: 30000,
+    },
+  );
+  const expected = fs
+    .readdirSync(path.join(dist, "build-assets"))
+    .map((name) => "/build-assets/" + name);
+  const available = await page.evaluate(
+    async (paths) =>
+      Promise.all(paths.map(async (p) => !!(await globalThis.caches.match(p)))),
+    expected,
+  );
+  if (available.some((value) => !value))
+    throw new Error(
+      "Missing exact bundled offline chunk: " + JSON.stringify({ expected, available }),
+    );
+  // Browser-level offline emulation varies for service-worker network requests
+  // across Chromium releases. Close the actual fixture origin and existing
+  // sockets as well, so the test cannot accidentally receive live data.
+  await new Promise((resolve, reject) => {
+    app.close((error) => (error ? reject(error) : resolve()));
+    app.closeAllConnections();
+  });
+  if (app.listening) throw new Error("The fixture origin must be offline");
+  const requestsBeforeOffline = requestLog.length;
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.locator("#list .rowTitle")).toHaveCount(2, { timeout: 20000 });
+  const state = await page.evaluate(async () =>
+    (await globalThis.fetch("/api/festivals")).headers.get("X-Renfo-Data-State"),
+  );
+  if (state !== "stale") throw new Error("Cached feed was not explicitly marked stale");
+  await expect(page.locator("#appFeedNotice")).toContainText(/saved|offline/i);
+  await expect(page.locator("#appFeedNotice")).toBeVisible();
+  await page.goto(origin + "/f/wi-mock-festival-one");
+  await expect(page.locator("#detailTitle")).toHaveText("Mock Festival One", {
+    timeout: 20000,
+  });
+  await expect(page.locator("#detailPanel")).toBeVisible();
+  if (process.env.RENFO_OFFLINE_SCREENSHOT)
+    await page.screenshot({ path: process.env.RENFO_OFFLINE_SCREENSHOT });
+  if (requestLog.length !== requestsBeforeOffline)
+    throw new Error("Offline navigation unexpectedly reached the fixture origin");
+  if (requestLog.some(([method]) => method !== "GET"))
+    throw new Error("Unexpected mutation");
+  console.log(
+    "Production bundle, worker registration, " +
+      expected.length +
+      " exact cached chunks, offline catalog/stale notice and deep link passed; no writes.",
+  );
+} finally {
+  await browser?.close();
+  if (app.listening) app.close();
+}

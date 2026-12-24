@@ -26,6 +26,11 @@ body {
     sans-serif;
 }
 
+/* React's shell host does not introduce a layout or scroll container. */
+#renfoReactRoot {
+  display: contents;
+}
+
 #map {
   position: fixed;
   inset: 0;

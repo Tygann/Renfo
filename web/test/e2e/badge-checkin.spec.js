@@ -43,6 +43,12 @@ test("inline schedule and listing changes submit once and retain the draft on re
   );
   await expect(page.locator("dialog")).toHaveCount(0);
   await expect(page.locator("#detailScheduleEditor #detailEditDateBegin")).toHaveCount(1);
+  await expect(
+    page.locator("[data-react-schedule-date-section] #detailEditDateBegin"),
+  ).toHaveCount(1);
+  await expect(
+    page.locator("[data-react-schedule-date-section] #detailEditDateEnd"),
+  ).toHaveCount(1);
   await page.locator("#detailScheduleEditor [data-openings] button").first().click();
   await page.locator('[data-composer] [data-field="icon"]').selectOption("crown");
   await page.locator("[data-composer] [data-save]").click();
@@ -70,6 +76,12 @@ test("inline schedule and listing changes submit once and retain the draft on re
   expect(metadata[0].scheduleProposal.dates[1].closingTime).toBe("19:00");
   await page.locator("#detailOptionsEditBtn").dispatchEvent("click");
   await expect(page.locator("#detailScheduleEditor #detailEditDateBegin")).toHaveCount(1);
+  await expect(
+    page.locator("[data-react-schedule-date-section] #detailEditDateBegin"),
+  ).toHaveCount(1);
+  await expect(
+    page.locator("[data-react-schedule-date-section] #detailEditDateEnd"),
+  ).toHaveCount(1);
   await page.locator("#detailScheduleEditor [data-add]").click();
   await page.locator('[data-composer] [data-field="startDate"]').fill("2026-11-27");
   await page.locator('[data-composer] [data-field="endDate"]').fill("2026-11-29");
@@ -265,6 +277,9 @@ const mapkitStubScript = `
 `;
 
 async function stubBadgeApp(page, options = {}) {
+  // Production analytics is deliberately outside deterministic UI fixtures.
+  await page.route("https://static.cloudflareinsights.com/**", (route) => route.abort());
+
   await page.route("https://assets.renfo.app/**/badges/*-enamel-v1.png", (route) =>
     route.fulfill({
       contentType: "image/png",
@@ -295,9 +310,10 @@ async function stubBadgeApp(page, options = {}) {
   let badgeAwarded = false;
   let badgeAwardedFestivalId = festival.id;
   let checkInRequestCount = 0;
+  const checkInPayloads = [];
 
   await page.addInitScript(
-    ({ disableDevBadges, currentLocation }) => {
+    ({ disableDevBadges, currentLocation, checkInLocationError }) => {
       globalThis.__RENFO_DISABLE_DEV_BADGES = disableDevBadges;
 
       try {
@@ -306,6 +322,8 @@ async function stubBadgeApp(page, options = {}) {
           get() {
             return {
               register: async () => ({ scope: "/" }),
+              getRegistrations: async () => [],
+              controller: null,
             };
           },
         });
@@ -316,8 +334,13 @@ async function stubBadgeApp(page, options = {}) {
           configurable: true,
           get() {
             return {
-              getCurrentPosition(success) {
+              getCurrentPosition(success, failure, requestOptions) {
+                if (requestOptions?.maximumAge === 0 && checkInLocationError) {
+                  failure({ code: checkInLocationError });
+                  return;
+                }
                 success({
+                  timestamp: Date.now(),
                   coords: {
                     latitude: currentLocation.latitude,
                     longitude: currentLocation.longitude,
@@ -352,7 +375,11 @@ async function stubBadgeApp(page, options = {}) {
         });
       } catch (_) {}
     },
-    { disableDevBadges: !devBadges, currentLocation: location },
+    {
+      disableDevBadges: !devBadges,
+      currentLocation: location,
+      checkInLocationError: options.checkInLocationError ?? null,
+    },
   );
 
   await page.route("https://cdn.apple-mapkit.com/**", async (route) => {
@@ -420,6 +447,9 @@ async function stubBadgeApp(page, options = {}) {
   });
 
   await page.route("**/api/festival-badges", async (route) => {
+    if (options.failBadgeRefresh && badgeAwarded) {
+      return route.fulfill({ status: 503, json: { error: "History unavailable" } });
+    }
     const awardedFestival =
       festivals.find((item) => String(item.id) === String(badgeAwardedFestivalId)) ??
       festival;
@@ -456,6 +486,7 @@ async function stubBadgeApp(page, options = {}) {
   await page.route("**/api/festival-check-ins", async (route) => {
     const payload = route.request().postDataJSON();
     checkInRequestCount += 1;
+    checkInPayloads.push(payload);
     badgeAwardedFestivalId = payload.festivalId;
     badgeAwarded = true;
     const created = checkInRequestCount === 1;
@@ -469,6 +500,13 @@ async function stubBadgeApp(page, options = {}) {
           attendanceYear: 2026,
           checkedInAt: "2026-05-14T18:00:00.000Z",
         },
+        badge: {
+          festivalId: payload.festivalId,
+          festival: festivals.find((item) => item.id === payload.festivalId) ?? festival,
+          attendanceYears: [2026],
+          earnedCount: 1,
+          checkIns: [{ attendanceYear: 2026, checkedInAt: "2026-05-14T18:00:00.000Z" }],
+        },
       }),
     });
   });
@@ -477,11 +515,14 @@ async function stubBadgeApp(page, options = {}) {
     getCheckInRequestCount() {
       return checkInRequestCount;
     },
+    getCheckInPayloads() {
+      return checkInPayloads;
+    },
   };
 }
 
 test("checks into a festival and opens the earned badge detail", async ({ page }) => {
-  await stubBadgeApp(page);
+  const badgeApp = await stubBadgeApp(page);
   await page.goto("/");
 
   await expect(page.locator('[data-id="1"]')).toBeVisible();
@@ -495,6 +536,7 @@ test("checks into a festival and opens the earned badge detail", async ({ page }
   await checkInButton.click();
 
   await expect(page.locator("#appToast")).toHaveText("Festival badge earned.");
+  expect(badgeApp.getCheckInPayloads()[0]).toMatchObject({ accuracyMeters: 18 });
   await page.locator("#detailMoreBtn").click();
   await expect(checkInButton).toContainText("Check In");
   await checkInButton.click();
@@ -520,6 +562,67 @@ test("checks into a festival and opens the earned badge detail", async ({ page }
     page.getByRole("button", { name: "View 2026 check-in date" }),
   ).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".badgeDetailCheckInDate")).toContainText("May 14, 2026");
+});
+
+test("rapid check-in activations submit only once and preserve the confirmed receipt when history refresh fails", async ({
+  page,
+}) => {
+  const badgeApp = await stubBadgeApp(page, { failBadgeRefresh: true });
+  await page.goto("/");
+  await page.locator('[data-id="1"]').click();
+  await page.locator("#detailMoreBtn").click();
+  const checkIn = page.locator("#detailOptionsCheckInBtn");
+  await checkIn.evaluate((button) => {
+    button.dispatchEvent(new globalThis.MouseEvent("click", { bubbles: true }));
+    button.dispatchEvent(new globalThis.MouseEvent("click", { bubbles: true }));
+  });
+  await expect(page.locator("#appToast")).toContainText("Festival badge earned.");
+  await expect(page.locator("#appToast")).toContainText("history");
+  expect(badgeApp.getCheckInRequestCount()).toBe(1);
+  await page.locator("#accountOpenBtn").click();
+  await page.locator("#settingsProfileBtn").click();
+  await expect(page.locator('.accountBadgeButton[data-festival-id="1"]')).toBeVisible();
+  await expect(page.locator("#accountBadgesEmpty")).toContainText("History unavailable");
+  expect(badgeApp.getCheckInRequestCount()).toBe(1);
+});
+
+test("delayed badge history cannot repopulate the signed-out account", async ({
+  page,
+}) => {
+  await stubBadgeApp(page);
+  let release;
+  let started;
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
+  const requested = new Promise((resolve) => {
+    started = resolve;
+  });
+  await page.route("**/api/festival-badges", async (route) => {
+    started();
+    await gate;
+    await route.fulfill({
+      json: [{ festivalId: festival.id, festival, attendanceYears: [2026] }],
+    });
+  });
+  await page.goto("/");
+  await page.locator("#accountOpenBtn").click();
+  await page.locator("#settingsProfileBtn").click();
+  await requested;
+  await page.locator("#authSignOutBtn").click();
+  await expect(page.locator("#authEmail")).toBeVisible();
+  const response = page.waitForResponse((item) =>
+    item.url().endsWith("/api/festival-badges"),
+  );
+  release();
+  await (await response).finished();
+  await page.evaluate(
+    () =>
+      new Promise((resolve) =>
+        globalThis.requestAnimationFrame(() => globalThis.requestAnimationFrame(resolve)),
+      ),
+  );
+  await expect(page.locator('.accountBadgeButton[data-festival-id="1"]')).toHaveCount(0);
 });
 
 test("earned badge rotation supports dragging, keyboard reset, and reduced motion", async ({
@@ -751,6 +854,8 @@ test("web Settings renders native-style row glyphs in light and dark modes", asy
   const settings = page.locator("#settingsRootView");
   await expect(settings).toBeVisible();
   const theme = settings.getByLabel("App theme");
+  await expect(settings.locator("#authUserRole")).toHaveCSS("font-size", "10px");
+  await expect(settings.locator("#authUserRole")).toHaveCSS("padding", "4px 8px");
   const rows = [
     settings.locator("#settingsThemeRow"),
     settings.getByRole("button", { name: "Open my submissions" }),
@@ -907,6 +1012,21 @@ test("checks into a nearby festival from the map floating control", async ({ pag
   await expect(page.locator("#appToast")).toHaveText("Festival badge earned.");
   await expect(page.locator("#detailTitle")).toHaveText("Mock Festival One");
   expect(badgeApp.getCheckInRequestCount()).toBe(1);
+});
+
+test("check-in refuses a denied fresh location even while the map has a valid location", async ({
+  page,
+}) => {
+  const badgeApp = await stubBadgeApp(page, { checkInLocationError: 1 });
+  await page.goto("/");
+  await page.locator("#mapCheckInBtn").click();
+  await expect(page.locator("#appToast")).toContainText("Allow location access");
+  await expect(page.locator("#nearbyCheckInModal")).toBeHidden();
+  await page.locator('[data-id="1"]').click();
+  await page.locator("#detailMoreBtn").click();
+  await page.locator("#detailOptionsCheckInBtn").click();
+  await expect(page.locator("#appToast")).toContainText("Allow location access");
+  expect(badgeApp.getCheckInRequestCount()).toBe(0);
 });
 
 test("shows a no nearby message from the map floating check-in", async ({ page }) => {
