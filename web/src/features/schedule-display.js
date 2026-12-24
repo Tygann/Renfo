@@ -306,3 +306,73 @@ export function createScheduleDisplay(
     }
   };
 }
+
+// React consumes a presentation model; date ordering, grouping and official
+// opening-day selection use the same tested domain functions as before.
+export async function loadPublicScheduleModel(
+  festival,
+  api = { readFestivalSeasons, readSeasonDates },
+) {
+  const collection = await api.readFestivalSeasons(festival.id);
+  const season = selectVisibleSeason(collection.items);
+  if (!season) return null;
+  const { items } = await api.readSeasonDates(season.id);
+  if (!hasUsefulSchedule(items)) return null;
+  const sameOverview =
+    season.start_date === festival.dateBegin && season.end_date === festival.dateEnd;
+  const seasonToday = new Intl.DateTimeFormat("en-CA", {
+    timeZone: season.timezone || "UTC",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+  const normalTime = (value) => value?.slice(0, 5) || null;
+  return {
+    pastLabel:
+      season.end_date < seasonToday ? `${season.label || "Past"} opening days` : null,
+    incomplete: season.schedule_completeness !== "complete",
+    groups: groupOpenings(items).map((group) => {
+      const first = group[0],
+        last = group.at(-1);
+      const dates = compactRangeLabel(
+        first.start_date,
+        last.end_date,
+        !sameOverview || season.start_date.slice(0, 4) !== season.end_date.slice(0, 4),
+      );
+      const ordinaryRange =
+        group.length > 1 && !first.theme && first.event_type === "general_admission";
+      const notes = [];
+      if (
+        !sameOverview ||
+        normalTime(first.opening_time) !== normalTime(festival.timeBegin) ||
+        normalTime(first.closing_time) !== normalTime(festival.timeEnd)
+      )
+        notes.push(hoursLabel(first.opening_time, first.closing_time));
+      let ticket = null;
+      try {
+        const url = new URL(first.ticket_url);
+        if (["https:", "http:"].includes(url.protocol)) ticket = url.href;
+      } catch {}
+      return {
+        icon: scheduleIconName(first.icon),
+        title: ordinaryRange ? dates : openingTitle(first),
+        dates: ordinaryRange ? null : dates,
+        hours: notes[0] ?? null,
+        exception:
+          first.event_status === "scheduled"
+            ? null
+            : first.event_status === "cancelled"
+              ? "Cancelled"
+              : "Postponed",
+        notes: [
+          first.theme_description,
+          first.minimum_age != null ? `Ages ${first.minimum_age}+` : null,
+          first.admission_type && first.admission_type !== "unknown"
+            ? first.admission_type.replaceAll("_", " ")
+            : null,
+        ].filter(Boolean),
+        ticket,
+      };
+    }),
+  };
+}

@@ -628,6 +628,18 @@ function createMobileSheetController(options) {
   window.addEventListener("pointercancel", handlePointerUp);
 
   return {
+    destroy() {
+      stopAnimation();
+      drag = null;
+      shell?.classList.remove("is-dragging");
+      listGrabber?.removeEventListener("pointerdown", handlePointerDown);
+      listHeader?.removeEventListener("pointerdown", handlePointerDown);
+      detailGrabber?.removeEventListener("pointerdown", handlePointerDown);
+      detailHeader?.removeEventListener("pointerdown", handlePointerDown);
+      window.removeEventListener("pointermove", handlePointerMove);
+      window.removeEventListener("pointerup", handlePointerUp);
+      window.removeEventListener("pointercancel", handlePointerUp);
+    },
     getState() {
       return {
         mode: state.mode,

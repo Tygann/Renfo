@@ -396,4 +396,35 @@ function renderSubmissionFieldSections({ container, mode, createPlacement = "" }
   container.innerHTML = buildSubmissionFieldSectionsMarkup(mode, { createPlacement });
 }
 
-export { buildSubmissionFieldSectionsMarkup, renderSubmissionFieldSections };
+// The React form and legacy fixture renderer share the exact field definitions.
+function getSubmissionFormModel(mode, createPlacement = "") {
+  return getSubmissionSections(mode, {
+    createPlacement: mode === SUBMISSION_MODES.create ? createPlacement : "",
+  }).map((section) => ({
+    id: section.id,
+    title: section.title,
+    kind: section.kind,
+    fields: section.fields.map((fieldKey) => {
+      const definition = getFieldDefinition(fieldKey);
+      return {
+        id: getFieldId(mode, fieldKey),
+        name: fieldKey,
+        label: definition.label,
+        kind: definition.kind,
+        attributes: getFieldAttributes(mode, fieldKey, definition),
+        options:
+          definition.kind === "select"
+            ? US_STATE_OPTIONS.map((option) => ({
+                value: option.code,
+                label: formatUsStateOptionLabel(option.code),
+              }))
+            : undefined,
+      };
+    }),
+  }));
+}
+export {
+  buildSubmissionFieldSectionsMarkup,
+  renderSubmissionFieldSections,
+  getSubmissionFormModel,
+};

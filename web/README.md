@@ -4,7 +4,7 @@
 
 ## What lives here
 
-- browser UI and state orchestration
+- React 19 / TypeScript browser UI and state orchestration
 - client-side auth/session handling
 - service worker behavior
 - static assets and styles
@@ -14,7 +14,8 @@
 
 - `index.html`
 - `config.js`
-- `src/main.js`
+- `src/react-entry.tsx` and `src/ui/`: React application entry, shared components and presentation state.
+- `src/main.js`: existing authenticated/domain and browser-platform coordination; not a second UI root.
 - `src/features/`
 - `src/lib/`
 - `service-worker.js`
@@ -24,16 +25,19 @@
 ## Commands
 
 ```bash
-cd web
 npm ci
-npm run serve
-npm run check
-npm run test:browser
+npm run dev:web
+npm run check:web
+npm run build --workspace web
+npm run test:browser --workspace web
+npm run test:production-offline --workspace web
 ```
 
 ## Notes
 
 - `web/` consumes backend behavior from `api/`; it should not own worker routes, migrations, or backend scripts.
 - Keep static deploy concerns such as `_headers` and `_redirects` here.
-- The local preview server always serves the `web/` directory, even when started from the monorepo root through `npm run dev:web`.
+- Vite serves the source client for local development; API requests are deliberately not proxied to production.
+- Cloudflare Pages receives the built `web/dist/` output, not the source directory. The build generates the exact offline chunk inventory and cache revision.
+- See [React ownership and release architecture](docs/react-architecture.md) for the component/adaptor boundaries and verification checklist.
 - Use the root docs for repo-wide architecture and change workflow guidance.

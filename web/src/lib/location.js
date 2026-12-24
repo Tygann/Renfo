@@ -280,6 +280,65 @@ async function getCurrentUserLocation(options = {}) {
   return resolvedLocation;
 }
 
+// A check-in is evidence of presence, not map positioning. Do not reuse the
+// map's recent/cached location, which may predate revoked access or travel.
+async function getCheckInLocation() {
+  const permissionState = await getGeolocationPermissionState();
+  const denied = () => {
+    setStoredLocationAccessHint("denied");
+    setSessionLocationGrant(false);
+    cachedUserLocation = null;
+    stopSharedUserLocationWatch();
+    return new Error("Allow location access for Renfo and try again.");
+  };
+  if (permissionState === "denied") throw denied();
+  if (typeof navigator?.geolocation?.getCurrentPosition !== "function") {
+    throw new Error(
+      "Location Services are unavailable. Use a location-enabled browser and try again.",
+    );
+  }
+  const position = await new Promise((resolve, reject) => {
+    navigator.geolocation.getCurrentPosition(
+      resolve,
+      (error) => {
+        if (Number(error?.code) === 1) reject(denied());
+        else if (Number(error?.code) === 3) {
+          reject(
+            new Error(
+              "Location took too long. Try again outdoors with Location Services enabled.",
+            ),
+          );
+        } else {
+          reject(
+            new Error("Location is unavailable. Check Location Services and try again."),
+          );
+        }
+      },
+      {
+        enableHighAccuracy: true,
+        maximumAge: 0,
+        timeout: USER_LOCATION_PROVIDER_TIMEOUT_MS,
+      },
+    );
+  });
+  const { latitude, longitude, accuracy } = position?.coords ?? {};
+  if (
+    !Number.isFinite(latitude) ||
+    Math.abs(latitude) > 90 ||
+    !Number.isFinite(longitude) ||
+    Math.abs(longitude) > 180 ||
+    !Number.isFinite(accuracy) ||
+    accuracy < 0 ||
+    !Number.isFinite(position?.timestamp) ||
+    Math.abs(Date.now() - position.timestamp) >= 30000
+  ) {
+    throw new Error("A fresh location is unavailable. Try again.");
+  }
+  setStoredLocationAccessHint("granted");
+  setSessionLocationGrant(true);
+  return { latitude, longitude, accuracy };
+}
+
 export {
   calculateDistanceMiles,
   formatDistanceMiles,
@@ -290,4 +349,5 @@ export {
   startSharedUserLocationWatch,
   stopSharedUserLocationWatch,
   getCurrentUserLocation,
+  getCheckInLocation,
 };
