@@ -140,14 +140,24 @@ try {
     throw new Error(
       "Missing exact bundled offline chunk: " + JSON.stringify({ expected, available }),
     );
+  // Browser-level offline emulation varies for service-worker network requests
+  // across Chromium releases. Close the actual fixture origin and existing
+  // sockets as well, so the test cannot accidentally receive live data.
+  await new Promise((resolve, reject) => {
+    app.close((error) => (error ? reject(error) : resolve()));
+    app.closeAllConnections();
+  });
+  if (app.listening) throw new Error("The fixture origin must be offline");
+  const requestsBeforeOffline = requestLog.length;
   await context.setOffline(true);
   await page.reload();
   await expect(page.locator("#list .rowTitle")).toHaveCount(2, { timeout: 20000 });
-  await expect(page.locator("#appFeedNotice")).toContainText(/saved|offline/i);
   const state = await page.evaluate(async () =>
     (await globalThis.fetch("/api/festivals")).headers.get("X-Renfo-Data-State"),
   );
   if (state !== "stale") throw new Error("Cached feed was not explicitly marked stale");
+  await expect(page.locator("#appFeedNotice")).toContainText(/saved|offline/i);
+  await expect(page.locator("#appFeedNotice")).toBeVisible();
   await page.goto(origin + "/f/wi-mock-festival-one");
   await expect(page.locator("#detailTitle")).toHaveText("Mock Festival One", {
     timeout: 20000,
@@ -155,6 +165,8 @@ try {
   await expect(page.locator("#detailPanel")).toBeVisible();
   if (process.env.RENFO_OFFLINE_SCREENSHOT)
     await page.screenshot({ path: process.env.RENFO_OFFLINE_SCREENSHOT });
+  if (requestLog.length !== requestsBeforeOffline)
+    throw new Error("Offline navigation unexpectedly reached the fixture origin");
   if (requestLog.some(([method]) => method !== "GET"))
     throw new Error("Unexpected mutation");
   console.log(
@@ -164,5 +176,5 @@ try {
   );
 } finally {
   await browser?.close();
-  app.close();
+  if (app.listening) app.close();
 }
