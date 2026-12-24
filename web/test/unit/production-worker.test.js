@@ -146,3 +146,89 @@ it("does not activate an incomplete or wrong-content-type compiled app shell", a
     }
   }
 });
+
+it("inserts only a valid exact generated build fingerprint into the compiled shell", () => {
+  const revision = "966d56778eb6ee55cc44";
+  const shell = "<html><head><title>Renfo</title></head><body></body></html>";
+  const built = production.withBuildIdentifier(shell, revision);
+  expect(built).toContain('<meta name="renfo-build" content="966d56778eb6ee55cc44" />');
+  expect(built).toContain("</head>");
+  expect(() => production.withBuildIdentifier(shell, "not-a-revision")).toThrow();
+  expect(() => production.withBuildIdentifier(built, revision)).toThrow();
+});
+
+it("derives a production web number from the existing main-push Quality workflow", () => {
+  const environment = {
+    GITHUB_ACTIONS: "true",
+    GITHUB_WORKFLOW: "Quality",
+    GITHUB_EVENT_NAME: "push",
+    GITHUB_REF: "refs/heads/main",
+    GITHUB_RUN_NUMBER: "412",
+    GITHUB_RUN_ATTEMPT: "1",
+  };
+  expect(production.productionBuildNumber(environment)).toBe("412");
+  expect(
+    production.productionBuildNumber({ ...environment, GITHUB_RUN_ATTEMPT: "2" }),
+  ).toBe("412.2");
+  for (const invalid of [
+    { GITHUB_RUN_NUMBER: "0" },
+    { GITHUB_RUN_NUMBER: "bad" },
+    { GITHUB_RUN_ATTEMPT: "0" },
+    { GITHUB_RUN_ATTEMPT: "x" },
+    { GITHUB_EVENT_NAME: "pull_request" },
+    { GITHUB_REF: "refs/heads/feature" },
+    { GITHUB_ACTIONS: "false" },
+    { GITHUB_WORKFLOW: "other" },
+  ])
+    expect(production.productionBuildNumber({ ...environment, ...invalid })).toBeNull();
+  expect(production.productionBuildNumber({})).toBeNull();
+  const shell = "<html><head></head><body></body></html>",
+    rev = "966d56778eb6ee55cc44";
+  expect(production.withBuildIdentifier(shell, rev, "412.2")).toContain(
+    '<meta name="renfo-build-number" content="412.2" />',
+  );
+  expect(production.withBuildIdentifier(shell, rev, "bad")).not.toContain(
+    'name="renfo-build-number"',
+  );
+  expect(production.releaseIdentity("fixture graph", "412")).not.toBe(
+    production.releaseIdentity("fixture graph", "412.2"),
+  );
+  expect(production.releaseIdentity("fixture graph", null)).toBe(
+    production.releaseIdentity("fixture graph", "bad"),
+  );
+});
+
+it("an installed worker rejects later HTML with the same chunks but a different running build number", async () => {
+  const { runInNewContext } = await import("node:vm");
+  const template = readFileSync(
+    new URL("../../service-worker.js", import.meta.url),
+    "utf8",
+  );
+  const graph = "abcdefabcdefabcdefab";
+  const chunk = "/build-assets/index-fixture.js";
+  const a = { revision: graph, number: "412" };
+  const identity = production.releaseIdentity(graph, a.number);
+  const script = production.generatedWorker(template, [chunk], identity, [chunk], a);
+  const check = runInNewContext(script + "\nisCurrentNavigationResponse", {
+    Request,
+    Response,
+    URL,
+    Headers,
+    Date,
+    Promise,
+    self: { location: { origin: "https://renfo.test" }, addEventListener() {} },
+  });
+  const response = (revision, number) =>
+    new Response(
+      production.withBuildIdentifier(
+        `<html><head><script src="${chunk}"></script></head></html>`,
+        revision,
+        number,
+      ),
+      { headers: { "Content-Type": "text/html" } },
+    );
+  expect(await check(response(graph, "412"))).toBe(true);
+  expect(await check(response(graph, "412.2"))).toBe(false);
+  expect(await check(response("11111111111111111111", "413"))).toBe(false);
+  expect(await check(response(graph, null))).toBe(false);
+});

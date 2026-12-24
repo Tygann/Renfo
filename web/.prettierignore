@@ -6,3 +6,6 @@ test-results/
 *.ico
 
 dist/
+
+vendor/liquid-glass/
+assets/licenses/

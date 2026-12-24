@@ -1,3 +1,4 @@
+import { PanelGlassLayer } from "../glass/PanelGlassLayer";
 import { SettingsPage } from "../settings/SettingsRoute";
 import { AccountAvatar, SettingsProfileIdentity } from "../account/AccountPresentation";
 // React owns this stable structural panel; stateful child hosts are migrated independently.
@@ -18,7 +19,9 @@ export function SettingsHome() {
           className="settingsHeaderCloseBtn toolbarButton toolbarButton--icon"
           aria-label="Close settings"
           title="Close"
+          data-glass-host
         >
+          <PanelGlassLayer />
           <i data-lucide="x" aria-hidden="true" />
         </button>
       </header>
@@ -235,7 +238,8 @@ export function SettingsHome() {
                   {"Theme"}
                 </span>
               </span>
-              <span className="settingsSelectWrap">
+              <span className="settingsSelectWrap" data-glass-host>
+                <PanelGlassLayer />
                 <select id="themeSelect" aria-label="App theme">
                   <option value="system">{"System"}</option>
                   <option value="light">{"Light"}</option>

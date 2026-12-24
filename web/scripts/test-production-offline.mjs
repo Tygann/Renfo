@@ -111,6 +111,8 @@ try {
     viewport: { width: 390, height: 844 },
     isMobile: true,
     hasTouch: true,
+    colorScheme: "dark",
+    reducedMotion: "reduce",
   });
   await context.route("https://assets.renfo.app/**", (route) =>
     route.fulfill({
@@ -128,6 +130,20 @@ try {
       timeout: 30000,
     },
   );
+  const buildRevision = await page
+    .locator('meta[name="renfo-build"]')
+    .getAttribute("content");
+  if (!/^[0-9a-f]{20}$/.test(buildRevision ?? ""))
+    throw new Error("Missing compiled build identifier");
+  const buildNumber = (await page.locator('meta[name="renfo-build-number"]').count())
+    ? await page.locator('meta[name="renfo-build-number"]').getAttribute("content")
+    : null;
+  const buildLabel = `Build ${buildNumber ?? buildRevision.slice(0, 10)}`;
+  await expect(page.locator(".aboutBuildIdentifier")).toHaveText(buildLabel);
+  await page.locator("#accountOpenBtn").click();
+  await page.locator("#themeSelect").selectOption("light");
+  await page.locator("#authCloseBtn").click();
+  await expect(page.locator("html")).toHaveAttribute("data-effective-theme", "light");
   const expected = fs
     .readdirSync(path.join(dist, "build-assets"))
     .map((name) => "/build-assets/" + name);
@@ -163,6 +179,19 @@ try {
     timeout: 20000,
   });
   await expect(page.locator("#detailPanel")).toBeVisible();
+  await expect(page.locator('meta[name="renfo-build"]')).toHaveAttribute(
+    "content",
+    buildRevision,
+  );
+  await expect(page.locator(".aboutBuildIdentifier")).toHaveText(buildLabel);
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await expect(page.locator("html")).toHaveAttribute("data-effective-theme", "light");
+  await expect(page.locator("html")).toHaveCSS("color-scheme", "light");
+  if (buildNumber)
+    await expect(page.locator('meta[name="renfo-build-number"]')).toHaveAttribute(
+      "content",
+      buildNumber,
+    );
   if (process.env.RENFO_OFFLINE_SCREENSHOT)
     await page.screenshot({ path: process.env.RENFO_OFFLINE_SCREENSHOT });
   if (requestLog.length !== requestsBeforeOffline)

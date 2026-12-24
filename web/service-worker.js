@@ -24,6 +24,7 @@ const APP_SHELL_URLS = [
   "/site.webmanifest",
   "/src/app/bootstrap.js",
   "/src/app/settings.js",
+  "/src/ui/glass/vendor-bridge.js",
   "/src/features/auth.js",
   "/src/features/badge-api.js",
   "/src/features/badges.js",
@@ -90,6 +91,7 @@ const APP_SHELL_URLS = [
 // Populated by the production packager with the exact compiled graph.
 const REQUIRED_APP_SHELL_URLS = [];
 const REQUIRED_NAVIGATION_ASSETS = [];
+const REQUIRED_NAVIGATION_BUILD = null;
 
 const EXTERNAL_SCRIPT_URLS = [
   "https://cdn.apple-mapkit.com/mk/5.81.65/mapkit.core.js",
@@ -143,6 +145,20 @@ async function isCurrentNavigationResponse(response) {
   if (!isValidShellResponse("/", response)) return false;
   try {
     const markup = await response.clone().text();
+    if (REQUIRED_NAVIGATION_BUILD) {
+      const graph = markup.match(
+        /<meta\s+name=["']renfo-build["']\s+content=["']([^"']+)["']/,
+      )?.[1];
+      const number =
+        markup.match(
+          /<meta\s+name=["']renfo-build-number["']\s+content=["']([^"']+)["']/,
+        )?.[1] ?? null;
+      if (
+        graph !== REQUIRED_NAVIGATION_BUILD.revision ||
+        number !== REQUIRED_NAVIGATION_BUILD.number
+      )
+        return false;
+    }
     const references = new Set(
       [...markup.matchAll(/(?:src|href)=["'](\/build-assets\/[^"']+)["']/g)].map(
         (match) => match[1],

@@ -104,6 +104,20 @@ body.standalone-app #map {
   margin-top: 18px;
 }
 
+.aboutBuildIdentifier,
+.aboutBuildRevision {
+  margin: 8px 0 0;
+  text-align: center;
+  color: var(--subtext);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.aboutBuildRevision {
+  margin-top: 3px;
+  font-size: 11px;
+}
+
 #aboutWeather a {
   color: var(--accent-text);
   text-decoration: none;
@@ -2617,4 +2631,37 @@ a:focus-visible {
 .detailEditToggleInput:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: -3px;
+}
+
+/* Accepted original frosted glass: no custom rims, shadows or backdrop blur. */
+[data-glass-host][data-glass-ready][data-glass-tone="dark"] {
+  color: white;
+}
+[data-glass-host][data-glass-ready][data-glass-tone="light"] {
+  color: #192426;
+}
+.settingsSelectWrap[data-glass-host] {
+  min-height: 36px;
+  min-width: 94px;
+  border-radius: 999px;
+  background: var(--control-surface-bg);
+}
+.settingsSelectWrap[data-glass-host] #themeSelect {
+  min-height: 36px;
+  position: relative;
+  color: inherit;
+  padding-inline: 12px 25px;
+}
+.settingsSelectWrap[data-glass-host]::after {
+  right: 11px;
+}
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  [data-glass-host]:focus-visible {
+    outline: 2px solid currentColor;
+  }
+  :is(#optionsMenu, #detailOptionsMenu) {
+    background: var(--panel-bg);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
 }

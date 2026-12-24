@@ -1,3 +1,4 @@
+import { PanelGlassLayer } from "../glass/PanelGlassLayer";
 import { PublicSchedule } from "../detail/PublicSchedule";
 import {
   DetailLogo,
@@ -38,7 +39,9 @@ export function FestivalDetailPanel() {
             className="toolbarButton toolbarButton--icon"
             aria-label="Open festival actions"
             title="Festival actions"
+            data-glass-host
           >
+            <PanelGlassLayer />
             <span className="icon" aria-hidden="true">
               <i data-lucide="ellipsis" />
             </span>
@@ -49,7 +52,9 @@ export function FestivalDetailPanel() {
             className="toolbarButton toolbarButton--icon"
             aria-label="Close festival details"
             title="Close details"
+            data-glass-host
           >
+            <PanelGlassLayer />
             <span className="icon" aria-hidden="true">
               <i data-lucide="x" />
             </span>

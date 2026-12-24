@@ -1,3 +1,5 @@
+import { PanelGlassLayer } from "../glass/PanelGlassLayer";
+import { AboutBuildIdentifier } from "../about/BuildIdentifier";
 import { SettingsPage } from "../settings/SettingsRoute";
 // React owns this stable structural panel; stateful child hosts are migrated independently.
 
@@ -17,7 +19,9 @@ export function AboutPanel() {
           className="settingsHeaderBackBtn toolbarButton toolbarButton--icon"
           aria-label="Back to settings"
           title="Back"
+          data-glass-host
         >
+          <PanelGlassLayer />
           <i data-lucide="chevron-left" aria-hidden="true" />
         </button>
         <p id="settingsAboutTitle" className="settingsPageTitle">
@@ -55,6 +59,7 @@ export function AboutPanel() {
           <span className="siteYear" />
           {" Renfo. All rights reserved.\n              "}
         </p>
+        <AboutBuildIdentifier />
       </div>
     </SettingsPage>
   );
