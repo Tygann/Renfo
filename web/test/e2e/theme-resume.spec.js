@@ -24,10 +24,21 @@ async function expectTheme(page, preference, effective) {
     effective === "dark" ? "rgba(30, 30, 30, 0.78)" : "rgba(255, 255, 255, 0.88)",
   );
 }
+async function chooseTheme(page, preference) {
+  await page.getByRole("combobox", { name: "App theme" }).click();
+  await expect(page.getByRole("listbox", { name: "App theme" })).toBeVisible();
+  await page
+    .getByRole("option", {
+      name: preference[0].toUpperCase() + preference.slice(1),
+      exact: true,
+    })
+    .click();
+  await expect(page.getByRole("listbox", { name: "App theme" })).toBeHidden();
+}
 async function selectTheme(page, preference) {
   await page.locator("#accountOpenBtn").click();
   await expect(page.locator("#authDialog")).toBeVisible();
-  await page.locator("#themeSelect").selectOption(preference);
+  await chooseTheme(page, preference);
   await page.locator("#authCloseBtn").click();
   await expect(page.locator("#authModal")).toBeHidden();
 }
@@ -110,6 +121,92 @@ test("saved manual theme is applied before the React application starts", async 
   await expectTheme(page, "light", "light");
 });
 
+test("site Light on a dark device reopens a Light theme menu, with keyboard and resume", async ({
+  page,
+}) => {
+  test.setTimeout(45000);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.setViewportSize({ width: 1024, height: 720 });
+  await stubMobileApp(page, { standaloneApp: true });
+  await page.goto("/");
+  await page.locator("#accountOpenBtn").click();
+  const control = page.getByRole("combobox", { name: "App theme" });
+  const menu = page.getByRole("listbox", { name: "App theme" });
+  await control.click();
+  await expect(menu).toBeVisible();
+  await expect(menu).toHaveCSS("color-scheme", "dark");
+  await page.getByRole("option", { name: "Light", exact: true }).click();
+  await expectTheme(page, "light", "light");
+  await control.click();
+  await expect(menu).toBeVisible();
+  await expect(menu).toHaveCSS("color-scheme", "light");
+  // A queued scroll from revealing the settings row must reposition rather than dismiss the popup.
+  await page
+    .locator("#settingsRootView .settingsPageBody")
+    .evaluate((node) => node.dispatchEvent(new Event("scroll")));
+  await expect(menu).toBeVisible();
+  await expect(menu).toHaveCSS("color", "rgba(0, 0, 0, 0.92)");
+  await expect(page.getByRole("option", { name: "Light", exact: true })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  const rgb = await menu.evaluate((node) => {
+    const c = globalThis.document.createElement("canvas");
+    c.width = c.height = 1;
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = globalThis.getComputedStyle(node).backgroundColor;
+    ctx.fillRect(0, 0, 1, 1);
+    return Array.from(ctx.getImageData(0, 0, 1, 1).data);
+  });
+  expect(rgb[0]).toBeGreaterThan(210);
+  expect(Math.max(...rgb.slice(0, 3)) - Math.min(...rgb.slice(0, 3))).toBeLessThanOrEqual(
+    2,
+  );
+  await control.evaluate((node) => {
+    node.dispatchEvent(
+      new globalThis.KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+    );
+    node.closest(".settingsPageBody").dispatchEvent(new Event("scroll"));
+  });
+  await expect(menu).toBeHidden();
+  await expect(page.locator("#authDialog")).toBeVisible();
+  await expect(control).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await expect(menu).toBeHidden();
+  await expectTheme(page, "dark", "dark");
+  await chooseTheme(page, "light");
+  await control.click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(menu).toBeHidden();
+  await control.click();
+  await expect(menu).toBeVisible();
+  await expect(menu).toHaveCSS("color-scheme", "light");
+  await page.evaluate(() =>
+    globalThis.window.dispatchEvent(
+      new globalThis.PageTransitionEvent("pagehide", { persisted: true }),
+    ),
+  );
+  await expect(menu).toBeHidden();
+  await page.evaluate(() =>
+    globalThis.window.dispatchEvent(
+      new globalThis.PageTransitionEvent("pageshow", { persisted: true }),
+    ),
+  );
+  await control.click();
+  await expect(menu).toBeVisible();
+  await expect(menu).toHaveCSS("color-scheme", "light");
+  await expect(page.getByRole("option", { name: "Light", exact: true })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await page.locator("#authCloseBtn").click();
+  await expect(menu).toBeHidden();
+  await expect(page.locator("#authModal")).toBeHidden();
+});
+
 test("neutral frosted panel material stays consistent through theme and page lifecycle", async ({
   page,
 }) => {
@@ -131,6 +228,7 @@ test("neutral frosted panel material stays consistent through theme and page lif
           return {
             background: style.backgroundColor,
             filter: style.backdropFilter || style.webkitBackdropFilter,
+            reflection: style.backgroundImage,
             shadow: style.boxShadow,
             color: style.color,
           };
@@ -141,6 +239,8 @@ test("neutral frosted panel material stays consistent through theme and page lif
     const first = result[0];
     expect(first.background).not.toBe("rgba(0, 0, 0, 0)");
     expect(first.shadow).toBe("none");
+    expect(first.reflection).toContain("linear-gradient");
+    expect(new Set(result.map((item) => item.reflection)).size).toBe(1);
     expect(first.color).toBe(
       theme === "dark" ? "rgba(255, 255, 255, 0.92)" : "rgba(0, 0, 0, 0.92)",
     );
@@ -208,7 +308,7 @@ test("stationary panel controls never initialize a shader or block navigation", 
   await page.goto("/");
   await page.locator("#accountOpenBtn").click();
   await expect(page.locator("#authDialog")).toBeVisible();
-  await page.locator("#themeSelect").selectOption("light");
+  await chooseTheme(page, "light");
   await page.locator("#authCloseBtn").click();
   await page.locator("#optionsBtn").click();
   await expect(page.locator("#optionsMenu")).toBeVisible();

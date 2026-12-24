@@ -1,4 +1,4 @@
-import { AboutBuildIdentifier } from "../about/BuildIdentifier";
+import { AboutBuildIdentifier, AboutBuildRevision } from "../about/BuildIdentifier";
 import { SettingsPage } from "../settings/SettingsRoute";
 // React owns this stable structural panel; stateful child hosts are migrated independently.
 
@@ -36,6 +36,7 @@ export function AboutPanel() {
             aria-hidden="true"
           />
           <p id="aboutBrandName">{"Renfo"}</p>
+          <AboutBuildIdentifier />
         </div>
         <p id="aboutDescription">
           {
@@ -57,7 +58,7 @@ export function AboutPanel() {
           <span className="siteYear" />
           {" Renfo. All rights reserved.\n              "}
         </p>
-        <AboutBuildIdentifier />
+        <AboutBuildRevision />
       </div>
     </SettingsPage>
   );

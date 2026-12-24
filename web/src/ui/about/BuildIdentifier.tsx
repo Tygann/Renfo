@@ -26,15 +26,28 @@ export function AboutBuildIdentifier({
   const label = formatBuildIdentifier(revision, number);
   if (!label) return null;
   return (
-    <>
-      <p className="aboutBuildIdentifier" title={revision ?? undefined}>
-        {label}
-      </p>
-      {number && validBuildNumber.test(number) && (
-        <p className="aboutBuildRevision" title={revision ?? undefined}>
-          Revision {revision?.slice(0, 10)}
-        </p>
-      )}
-    </>
+    <p className="aboutBuildIdentifier" title={revision ?? undefined}>
+      {label}
+    </p>
+  );
+}
+export function AboutBuildRevision({
+  revision = shellMeta("renfo-build"),
+  number = shellMeta("renfo-build-number"),
+}: {
+  revision?: string | null;
+  number?: string | null;
+}) {
+  if (
+    !revision ||
+    !validRevision.test(revision) ||
+    !number ||
+    !validBuildNumber.test(number)
+  )
+    return null;
+  return (
+    <p className="aboutBuildRevision" title={revision}>
+      Revision {revision.slice(0, 10)}
+    </p>
   );
 }

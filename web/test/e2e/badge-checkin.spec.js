@@ -853,7 +853,7 @@ test("web Settings renders native-style row glyphs in light and dark modes", asy
   await page.locator("#accountOpenBtn").click();
   const settings = page.locator("#settingsRootView");
   await expect(settings).toBeVisible();
-  const theme = settings.getByLabel("App theme");
+  const theme = settings.getByRole("combobox", { name: "App theme" });
   await expect(settings.locator("#authUserRole")).toHaveCSS("font-size", "10px");
   await expect(settings.locator("#authUserRole")).toHaveCSS("padding", "4px 8px");
   const rows = [
@@ -863,7 +863,10 @@ test("web Settings renders native-style row glyphs in light and dark modes", asy
   ];
 
   for (const mode of ["light", "dark"]) {
-    await theme.selectOption(mode);
+    await theme.click();
+    await page
+      .getByRole("option", { name: mode[0].toUpperCase() + mode.slice(1), exact: true })
+      .click();
     await expect(page.locator("html")).toHaveAttribute("data-effective-theme", mode);
     for (const row of rows) {
       const tile = row.locator(".settingsRowIcon");

@@ -1,3 +1,7 @@
+import {
+  bindThemePicker,
+  publishThemePickerPreference,
+} from "./ui/settings/ThemePicker.tsx";
 import { publishShellControlsReady } from "./ui/shell/ControlReadiness.ts";
 import {
   bindMonitorActiveActions,
@@ -342,9 +346,7 @@ function applyThemePreference() {
   const themeMeta = document.querySelector('meta[name="theme-color"]');
   if (themeMeta) themeMeta.content = effectiveTheme === "dark" ? "#343434" : "#f1f1f1";
 
-  if ($themeSelect && $themeSelect.value !== themePreference) {
-    $themeSelect.value = themePreference;
-  }
+  publishThemePickerPreference(themePreference);
 
   if (activeMap) {
     try {
@@ -619,8 +621,6 @@ const $settingsNewFestivalView = document.getElementById("settingsNewFestivalVie
 const $settingsNewFestivalBackBtn = document.getElementById("settingsNewFestivalBackBtn");
 const $settingsReviewView = document.getElementById("settingsReviewView");
 const $settingsReviewBackBtn = document.getElementById("settingsReviewBackBtn");
-const $settingsThemeRow = document.getElementById("settingsThemeRow");
-const $themeSelect = document.getElementById("themeSelect");
 const $authSignedOutView = document.getElementById("authSignedOutView");
 const $authSignedInView = document.getElementById("authSignedInView");
 const $authModeSignInBtn = document.getElementById("authModeSignInBtn");
@@ -3652,17 +3652,7 @@ $settingsAccountEditBtn?.addEventListener("click", () => {
     setAuthAccountEditMode(true);
   });
 });
-$themeSelect?.addEventListener("change", () => {
-  setThemePreference($themeSelect.value);
-});
-$settingsThemeRow?.addEventListener("click", (event) => {
-  if (!$themeSelect) return;
-  const target = event.target;
-  if (!(target instanceof Node)) return;
-  if (target === $themeSelect || $themeSelect.contains(target)) return;
-  event.preventDefault();
-  triggerThemeSelectPicker();
-});
+bindThemePicker(setThemePreference);
 $authCloseBtn?.addEventListener("click", () => {
   closeAuthModal();
 });
@@ -5732,18 +5722,6 @@ function renderListGrouped(items, groupMode, onSelect) {
       : undefined,
     refreshIcons: refreshLucideIcons,
   });
-}
-
-function triggerThemeSelectPicker() {
-  if (!$themeSelect || $themeSelect.disabled) return;
-  if (typeof $themeSelect.showPicker === "function") {
-    try {
-      $themeSelect.showPicker();
-      return;
-    } catch (_) {}
-  }
-  $themeSelect.focus();
-  $themeSelect.click();
 }
 
 function waitForNextFrame() {
