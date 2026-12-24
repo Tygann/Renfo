@@ -5,6 +5,7 @@ export function createSettingsNavigation({
   isOpen,
   onChange,
   focusTarget,
+  presentRoute,
 }) {
   let route = "settings";
   let generation = 0;
@@ -15,9 +16,12 @@ export function createSettingsNavigation({
     setRoute(nextRoute, { focus = true } = {}) {
       route = Object.hasOwn(views, nextRoute) ? nextRoute : "settings";
       const current = ++generation;
-      if (pages) pages.dataset.route = route;
-      for (const [name, view] of Object.entries(views)) {
-        if (view) view.hidden = name !== route;
+      if (presentRoute) presentRoute(route);
+      else {
+        if (pages) pages.dataset.route = route;
+        for (const [name, view] of Object.entries(views)) {
+          if (view) view.hidden = name !== route;
+        }
       }
       onChange(route);
       if (!focus || !isOpen()) return;

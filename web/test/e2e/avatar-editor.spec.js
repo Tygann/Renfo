@@ -120,6 +120,7 @@ for (const width of [390, 1280]) {
         });
         await expect(page.locator("[data-avatar-crop]")).toBeVisible();
         await expect(page.locator("#authModal")).toHaveAttribute("inert", "");
+        await expect(page.locator("#renfoReactRoot > #avatarCropModal")).toBeVisible();
         await expect(page.locator("#settingsAccountEditBtn")).toBeDisabled();
         for (let step = 0; step < 4; step++)
           await page.getByRole("button", { name: "Zoom in", exact: true }).click();

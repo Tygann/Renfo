@@ -1,10 +1,5 @@
 import { createAppToastController } from "../features/submission-ui.js";
-import { renderSubmissionFieldSections } from "../features/submission-form-renderer.js";
 import { initializeStateSelects } from "../features/state-select.js";
-import {
-  CREATE_SUBMISSION_PLACEMENTS,
-  SUBMISSION_MODES,
-} from "../features/festival-submission-schema.js";
 
 function setCurrentYear() {
   const currentYear = new Date().getFullYear();
@@ -13,39 +8,18 @@ function setCurrentYear() {
   });
 }
 
-function renderSubmissionFormSections() {
-  renderSubmissionFieldSections({
-    container: document.getElementById("detailEditFieldSections"),
-    mode: SUBMISSION_MODES.edit,
-  });
-  renderSubmissionFieldSections({
-    container: document.getElementById("newFestivalPrimaryFieldSections"),
-    mode: SUBMISSION_MODES.create,
-    createPlacement: CREATE_SUBMISSION_PLACEMENTS.basic,
-  });
-  renderSubmissionFieldSections({
-    container: document.getElementById("newFestivalAdvancedFieldSections"),
-    mode: SUBMISSION_MODES.create,
-    createPlacement: CREATE_SUBMISSION_PLACEMENTS.advanced,
-  });
-  initializeStateSelects(document);
-}
-
-function createStatusElement(id) {
-  const element = document.createElement("p");
-  element.id = id;
-  element.hidden = true;
-  element.setAttribute("aria-live", "polite");
-  document.body.appendChild(element);
+function getStatusElement(id) {
+  const element = document.getElementById(id);
+  if (!element) throw new Error(`Missing React shell status element: ${id}`);
   return element;
 }
 
 export function bootstrapAppShell() {
   setCurrentYear();
-  renderSubmissionFormSections();
+  initializeStateSelects(document);
 
-  const $feedStatusNotice = createStatusElement("appFeedNotice");
-  const $appToast = createStatusElement("appToast");
+  const $feedStatusNotice = getStatusElement("appFeedNotice");
+  const $appToast = getStatusElement("appToast");
   const { hide, show } = createAppToastController($appToast);
 
   return {

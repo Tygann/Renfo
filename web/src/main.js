@@ -1,3 +1,40 @@
+import {
+  bindMonitorActiveActions,
+  updateMonitorActive,
+  resetMonitorActive,
+} from "./ui/monitor/Active.tsx";
+import { resetMonitorHistory } from "./ui/monitor/History.tsx";
+import {
+  upsertMonitorRun,
+  getMonitorRun,
+  patchMonitorRun,
+  removeMonitorRun,
+  clearMonitorRuns,
+  setMonitorActiveTime,
+} from "./ui/monitor/History.tsx";
+import { BOT_USER_ID } from "./features/bulk-review.js";
+import { clearDetailSummary, updateDetailSummary } from "./ui/detail/DetailSummary.tsx";
+import {
+  bindCatalogOptions,
+  setCatalogOptions,
+  dismissCatalogChoices,
+} from "./ui/catalog/CatalogOptions.tsx";
+import { publishSettingsRoute } from "./ui/settings/SettingsRoute.tsx";
+import { mountMapKit } from "./ui/map/MapLifecycle.ts";
+import { mountSheetController } from "./ui/map/SheetLifecycle.ts";
+import { bindMapControls, updateMapControls } from "./ui/map/MapControlState.ts";
+import { getSubmissionAssetLabel } from "./features/submission-assets.js";
+import { renderQueue, renderQueueLoading } from "./ui/submissions/Queue.tsx";
+import { renderDetailLinks } from "./ui/detail/DetailLinks.tsx";
+import { setWeatherState } from "./ui/detail/DetailWeather.tsx";
+import { setAccountPresentation } from "./ui/account/AccountPresentation.tsx";
+import {
+  renderBadgeGrid,
+  renderMedalInterior,
+  renderAttendance,
+} from "./ui/badges/BadgeSurfaces.tsx";
+import { renderNearbyOptions } from "./ui/badges/NearbyOptions.tsx";
+import { renderCatalog } from "./ui/catalog/Catalog.tsx";
 import { createPendingReviewCache } from "./features/pending-review-cache.js";
 import { createSettingsNavigation } from "./features/settings-navigation.js";
 import { createAccountForm } from "./features/account-form.js";
@@ -6,17 +43,21 @@ import { createAccountSecurityFields } from "./features/account-password.js";
 import { createSubmissionQueueView } from "./features/submission-queue-view.js";
 import {
   getSubmissionCardSections,
-  buildSubmissionFieldSectionMarkup,
-  buildSubmissionContentSectionMarkup,
-  buildSubmissionAssetSectionMarkup,
+  formatSubmissionCardFieldLabel,
+  formatSubmissionAssetPreviewMeta,
   getSubmissionStatusBadgeVariant,
 } from "./features/submission-card.js";
 import {
   loadFestivalFeedWithRetry,
   renderStartupError,
-} from "./features/startup-feedback.js";
+} from "./features/startup-feedback.tsx";
 import { createModalController } from "./features/modal.js";
-import { fetchScheduleSubmissions } from "./features/schedule-api.js";
+import {
+  fetchScheduleSubmissions,
+  seasonToForm,
+  openingToForm,
+  reviewSchedule,
+} from "./features/schedule-api.js";
 import {
   fetchFestivalDiscoveryRuns,
   fetchFestivalMonitorAudits,
@@ -35,7 +76,6 @@ import {
 } from "./features/review-sort.js";
 import { createReviewMenu } from "./features/review-menu.js";
 import { initializeSearchBar } from "./features/search-bar.js";
-import { enhanceReviewCardDisplay } from "./features/review-card-display.js";
 import { createBulkReviewController } from "./features/bulk-review-ui.js";
 import { createInlineSchedule } from "./features/schedule-inline.js";
 import {
@@ -46,13 +86,8 @@ let inlineSchedule = null;
 let inlineScheduleLoading = false;
 let inlineScheduleLoadGeneration = 0;
 let editMetadataReceipt = null;
-import {
-  renderScheduleCard as renderScheduleReviewCard,
-  renderScheduleProposal,
-  mountScheduleComparison,
-  createScheduleComparisonReader,
-} from "./features/schedule-review.js";
-import { createScheduleDisplay } from "./features/schedule-display.js";
+import { createScheduleComparisonReader } from "./features/schedule-review.js";
+import { showPublicSchedule } from "./ui/detail/PublicSchedule.tsx";
 // @ts-check
 
 // Main browser entrypoint: wires UI state, MapKit interactions, and detail rendering.
@@ -61,6 +96,7 @@ import {
   normalize,
   formatLastUpdated,
   getGroupKey,
+  getFestivalAssetUrl,
   getListIndicatorData,
   getDerivedFestivalStatus,
   sortFestivals,
@@ -98,13 +134,10 @@ import {
   startSharedUserLocationWatch,
   stopSharedUserLocationWatch,
   getCurrentUserLocation,
+  getCheckInLocation,
 } from "./lib/location.js";
 import { normalizeRole, isReviewerRole, formatAuthError } from "./features/auth.js";
-import {
-  sanitizeNavigationHref,
-  setDetailActionLink,
-  setDetailOptionAction,
-} from "./features/detail.js";
+import { sanitizeNavigationHref, setDetailOptionAction } from "./features/detail.js";
 import {
   loadFestivals,
   normalizeApplePlaceId,
@@ -152,10 +185,6 @@ import {
   sortFestivalBadges,
 } from "./features/badges.js";
 import {
-  createFestivalBadgeMedallion,
-  renderBadgeAttendance,
-} from "./features/badge-view.js";
-import {
   buildSubmissionAssetPublicUrl,
   validateSubmissionAssetFile,
 } from "./features/submission-assets.js";
@@ -188,16 +217,7 @@ import {
   getSocialIconSvg,
   getWeatherIconSvg,
 } from "./features/icons.js";
-import {
-  buildFestivalListSkeletonMarkup,
-  buildSubmissionCardsSkeletonMarkup,
-  buildWeatherSkeletonMarkup,
-} from "./features/loading-skeletons.js";
-import {
-  escapeHtml,
-  normalizeEditStateInput,
-  normalizeEditTextInput,
-} from "./features/editing.js";
+import { normalizeEditStateInput, normalizeEditTextInput } from "./features/editing.js";
 import {
   bootstrapAppShell,
   getMapFeatureVisibility,
@@ -490,24 +510,6 @@ const $collapseBtn = document.getElementById("collapseBtn");
 const $expandPill = document.getElementById("expandPill");
 const $optionsBtn = document.getElementById("optionsBtn");
 const $optionsMenu = document.getElementById("optionsMenu");
-const $groupMenuRow = document.getElementById("groupMenuRow");
-const $sortMenuRow = document.getElementById("sortMenuRow");
-const $groupChoices = document.getElementById("groupChoices");
-const $sortChoices = document.getElementById("sortChoices");
-const $groupSummary = document.getElementById("groupSummary");
-const $sortSummary = document.getElementById("sortSummary");
-const $discontinuedToggleRow = document.getElementById("discontinuedToggleRow");
-const $discontinuedToggleIcon = document.getElementById("discontinuedToggleIcon");
-const $discontinuedToggleTitle = document.getElementById("discontinuedToggleTitle");
-const $daysUntilToggleRow = document.getElementById("daysUntilToggleRow");
-const $daysUntilToggleIcon = document.getElementById("daysUntilToggleIcon");
-const $daysUntilToggleTitle = document.getElementById("daysUntilToggleTitle");
-const $groupChoiceButtons = Array.from(
-  document.querySelectorAll('.optionChoice[data-select="group"]'),
-);
-const $sortChoiceButtons = Array.from(
-  document.querySelectorAll('.optionChoice[data-select="sort"]'),
-);
 const $detailPanel = document.getElementById("detailPanel");
 const $detailHeader = document.getElementById("detailHeader");
 const $detailGrabber = document.getElementById("detailGrabber");
@@ -522,49 +524,10 @@ const $detailOptionsCheckInBtn = document.getElementById("detailOptionsCheckInBt
 const $detailOptionsEditBtn = document.getElementById("detailOptionsEditBtn");
 const $detailBody = document.getElementById("detailBody");
 const $detailContentView = document.getElementById("detailContentView");
-const showPublicSchedule = createScheduleDisplay(
-  document.getElementById("detailScheduleCard"),
-  undefined,
-  document.getElementById("detailDateRow"),
-);
 const $detailEditView = document.getElementById("detailEditView");
-const $detailHeroLogo = document.getElementById("detailHeroLogo");
 const $detailTitle = document.getElementById("detailTitle");
-const $detailMetaRow = document.getElementById("detailMetaRow");
-const $detailMetaStatusItem = document.getElementById("detailMetaStatusItem");
-const $detailMetaEstablishedItem = document.getElementById("detailMetaEstablishedItem");
-const $detailMetaAttendanceItem = document.getElementById("detailMetaAttendanceItem");
-const $detailMetaDistanceItem = document.getElementById("detailMetaDistanceItem");
-const $detailMetaStatusValue = document.getElementById("detailMetaStatusValue");
-const $detailMetaEstablishedValue = document.getElementById("detailMetaEstablishedValue");
-const $detailMetaAttendanceValue = document.getElementById("detailMetaAttendanceValue");
-const $detailMetaDistanceValue = document.getElementById("detailMetaDistanceValue");
-const $detailMetaItems = Array.from($detailMetaRow.querySelectorAll(".detailMetaItem"));
 const $detailSocialCard = document.getElementById("detailSocialCard");
 const $detailSocials = document.getElementById("detailSocials");
-const $detailLastUpdated = document.getElementById("detailLastUpdated");
-const $detailDescriptionCard = document.getElementById("detailDescriptionCard");
-const $detailDesc = document.getElementById("detailDesc");
-const $detailActions = document.getElementById("detailActions");
-const $detailActionCall = document.getElementById("detailActionCall");
-const $detailActionDirections = document.getElementById("detailActionDirections");
-const $detailActionEmail = document.getElementById("detailActionEmail");
-const $detailActionWebsite = document.getElementById("detailActionWebsite");
-const $detailActionButtons = [
-  $detailActionDirections,
-  $detailActionCall,
-  $detailActionEmail,
-  $detailActionWebsite,
-];
-const $detailDateValue = document.getElementById("detailDateValue");
-const $detailTimeValue = document.getElementById("detailTimeValue");
-const $detailWeatherCard = document.getElementById("detailWeatherCard");
-const $detailWeatherStatus = document.getElementById("detailWeatherStatus");
-const $detailWeatherRows = document.getElementById("detailWeatherRows");
-const $detailAddressLine1 = document.getElementById("detailAddressLine1");
-const $detailAddressLine2 = document.getElementById("detailAddressLine2");
-const $detailAddressLine3 = document.getElementById("detailAddressLine3");
-const $detailAddressOpenBtn = document.getElementById("detailAddressOpenBtn");
 const $detailShareBtn = document.getElementById("detailShareBtn");
 const $detailAppleOpenBtn = document.getElementById("detailAppleOpenBtn");
 const $detailLookAroundCard = document.getElementById("detailLookAroundCard");
@@ -607,8 +570,6 @@ const $detailEditStatus = document.getElementById("detailEditStatus");
 const $map = document.getElementById("map");
 const $mobileMapControls = document.getElementById("mobileMapControls");
 const $mapCheckInBtn = document.getElementById("mapCheckInBtn");
-const $mobileMapStyleBtn = document.getElementById("mobileMapStyleBtn");
-const $mobileUserLocationBtn = document.getElementById("mobileUserLocationBtn");
 const $nearbyCheckInModal = document.getElementById("nearbyCheckInModal");
 const $nearbyCheckInBackdrop = document.getElementById("nearbyCheckInBackdrop");
 const $nearbyCheckInCloseBtn = document.getElementById("nearbyCheckInCloseBtn");
@@ -617,7 +578,6 @@ const $nearbyCheckInDescription = document.getElementById("nearbyCheckInDescript
 const $nearbyCheckInList = document.getElementById("nearbyCheckInList");
 const $accountOpenBtn = document.getElementById("accountOpenBtn");
 const $authModal = document.getElementById("authModal");
-const $authDialog = document.getElementById("authDialog");
 const $authBackdrop = document.getElementById("authBackdrop");
 const $authCloseBtn = document.getElementById("authCloseBtn");
 const $settingsPages = document.getElementById("settingsPages");
@@ -625,11 +585,6 @@ const $settingsRootView = document.getElementById("settingsRootView");
 const $settingsAccountView = document.getElementById("settingsAccountView");
 const $settingsAboutView = document.getElementById("settingsAboutView");
 const $settingsProfileBtn = document.getElementById("settingsProfileBtn");
-const $settingsProfileName = document.getElementById("settingsProfileName");
-const $settingsProfileSubtitle = document.getElementById("settingsProfileSubtitle");
-const $accountAvatar = document.querySelector('[data-avatar-host="account"]');
-const $settingsAvatar = document.querySelector('[data-avatar-host="settings"]');
-const $authHeroAvatar = document.querySelector('[data-avatar-host="hero"]');
 const $settingsContributeSection = document.getElementById("settingsContributeSection");
 const $settingsSubmissionsOpenBtn = document.getElementById("settingsSubmissionsOpenBtn");
 const $settingsSubmissionsLabel = document.getElementById("settingsSubmissionsLabel");
@@ -652,7 +607,6 @@ const $settingsReviewPendingCount = document.getElementById("settingsReviewPendi
 const $settingsAboutBtn = document.getElementById("settingsAboutBtn");
 const $settingsAccountBackBtn = document.getElementById("settingsAccountBackBtn");
 const $settingsAccountEditBtn = document.getElementById("settingsAccountEditBtn");
-const $settingsAccountTitle = document.getElementById("settingsAccountTitle");
 const $settingsAboutBackBtn = document.getElementById("settingsAboutBackBtn");
 const $settingsSubmissionsView = document.getElementById("settingsSubmissionsView");
 const $settingsSubmissionsBackBtn = document.getElementById("settingsSubmissionsBackBtn");
@@ -673,10 +627,6 @@ const $authPassword = document.getElementById("authPassword");
 const $authForm = document.getElementById("authForm");
 const $authSubmitBtn = document.getElementById("authSubmitBtn");
 const $authHelperText = document.getElementById("authHelperText");
-const $authHeroName = document.getElementById("authHeroName");
-const $authHeroSubtitle = document.getElementById("authHeroSubtitle");
-const $authUserEmail = document.getElementById("authUserEmail");
-const $authUserRole = document.getElementById("authUserRole");
 const $accountBadgesSection = document.getElementById("accountBadgesSection");
 const $accountBadgesGrid = document.getElementById("accountBadgesGrid");
 const $accountBadgesEmpty = document.getElementById("accountBadgesEmpty");
@@ -768,7 +718,6 @@ const $reviewFilterAllBtn = document.getElementById("reviewFilterAllBtn");
 let selectedFestivalId = null;
 // Increments on each detail render request so async work can be ignored if stale.
 let detailRenderVersion = 0;
-let isDetailWeatherExpanded = false;
 // Avoid repeated image probes for the same URL when building resource rows.
 const resourceAssetExistsCache = new Map();
 const applePlaceCache = new Map();
@@ -808,6 +757,9 @@ let newFestivalBusyLabel = "Submitting...";
 let newFestivalAdvancedExpanded = false;
 let submissionsBusy = false;
 let festivalBadgesBusy = false;
+let festivalBadgeOwner = null;
+let festivalBadgeOwnerGeneration = 0;
+let festivalBadgeRevision = 0;
 let festivalCheckInBusy = false;
 let nearbyCheckInReturnFocusTarget = null;
 let festivalBadges = [];
@@ -837,17 +789,6 @@ const DEV_FESTIVAL_BADGES_STORAGE_KEY = "renfo.devFestivalBadges.v1";
 const DETAIL_DISTANCE_RETRY_DELAY_MS = 2500;
 document.body.classList.toggle("standalone-app", isStandaloneApp());
 
-function renderLoadingSkeleton(container, markup) {
-  if (!container) return;
-  container.dataset.loadingState = "skeleton";
-  container.innerHTML = markup;
-}
-
-function clearLoadingSkeleton(container) {
-  if (!container) return;
-  delete container.dataset.loadingState;
-}
-
 function hasLoadedContent(container) {
   return Boolean(
     container &&
@@ -857,43 +798,18 @@ function hasLoadedContent(container) {
 }
 
 function renderFestivalListLoading() {
-  const groupMode = String($group?.value ?? "state");
-  renderLoadingSkeleton(
-    $list,
-    buildFestivalListSkeletonMarkup({
-      groupCount: groupMode === "none" ? 1 : 2,
-      rowsPerGroup: 5,
-      includeHeaders: groupMode !== "none",
-    }),
-  );
+  renderCatalog($list, { kind: "skeleton", groupMode: String($group?.value ?? "state") });
 }
 
 function renderSubmissionsListLoading() {
   if (!$submissionsList || !$submissionsEmptyState) return;
   $submissionsEmptyState.hidden = true;
-  renderLoadingSkeleton(
-    $submissionsList,
-    buildSubmissionCardsSkeletonMarkup({
-      count: 3,
-      includeActions: false,
-    }),
-  );
+  renderQueueLoading($submissionsList, false);
 }
-
 function renderReviewListLoading() {
   if (!$reviewList || !$reviewEmptyState) return;
   $reviewEmptyState.hidden = true;
-  renderLoadingSkeleton(
-    $reviewList,
-    buildSubmissionCardsSkeletonMarkup({
-      count: 3,
-      includeActions: reviewFilter !== "all",
-    }),
-  );
-}
-
-function renderWeatherLoading() {
-  renderLoadingSkeleton($detailWeatherRows, buildWeatherSkeletonMarkup({ count: 3 }));
+  renderQueueLoading($reviewList, true);
 }
 
 function syncFeedStatusNotice() {
@@ -1018,10 +934,6 @@ const submissionAssetObjectUrls = new Set();
 initializeSubmissionAssetInputs(DETAIL_EDIT_ASSET_INPUTS, showAppToast);
 initializeSubmissionAssetInputs(NEW_FESTIVAL_ASSET_INPUTS, showAppToast);
 
-function getSelectLabel(selectEl) {
-  return selectEl.options[selectEl.selectedIndex]?.textContent ?? "";
-}
-
 function setDetailHeaderTitleProgress(progress) {
   const clamped = Math.min(1, Math.max(0, progress));
   $detailPanel.style.setProperty("--detail-header-title-progress", clamped.toFixed(3));
@@ -1050,26 +962,13 @@ function queueDetailHeaderTitleSync() {
 }
 
 function syncOptionsMenuState() {
-  $groupSummary.textContent = getSelectLabel($group);
-  $sortSummary.textContent = getSelectLabel($sort);
-  $discontinuedToggleTitle.textContent = hideDiscontinuedFestivals
-    ? "Show Discontinued"
-    : "Hide Discontinued";
-  $discontinuedToggleIcon.innerHTML = getLucideIconMarkup("circle-off");
-  $daysUntilToggleTitle.textContent = showStatusIndicators
-    ? "Hide Status Badges"
-    : "Show Status Badges";
-  $daysUntilToggleIcon.innerHTML = getLucideIconMarkup("badge-info");
-  refreshLucideIcons();
-
-  for (const button of $groupChoiceButtons) {
-    button.classList.toggle("is-active", button.dataset.value === $group.value);
-  }
-  for (const button of $sortChoiceButtons) {
-    button.classList.toggle("is-active", button.dataset.value === $sort.value);
-  }
+  setCatalogOptions({
+    group: $group.value,
+    sort: $sort.value,
+    hideDiscontinued: hideDiscontinuedFestivals,
+    showStatus: showStatusIndicators,
+  });
 }
-
 function syncOptionsMenuDirection() {
   if (!isMobileViewport()) {
     $optionsMenu.classList.remove("options-menu-up");
@@ -1096,34 +995,11 @@ function positionOptionsMenu() {
   $optionsMenu.style.top = `${top}px`;
 }
 
-function setChoicesOpen(type, open) {
-  const isGroup = type === "group";
-  const row = isGroup ? $groupMenuRow : $sortMenuRow;
-  const choices = isGroup ? $groupChoices : $sortChoices;
-  choices.hidden = !open;
-  row.classList.toggle("is-open", open);
-  row.setAttribute("aria-expanded", open ? "true" : "false");
-}
-
 function closeOptionsMenu() {
   listMenu.close();
 }
-
 function toggleOptionsMenu() {
   listMenu.toggle();
-}
-
-function toggleChoices(type) {
-  if (type === "group") {
-    const opening = $groupChoices.hidden;
-    setChoicesOpen("group", opening);
-    setChoicesOpen("sort", false);
-    return;
-  }
-
-  const opening = $sortChoices.hidden;
-  setChoicesOpen("sort", opening);
-  setChoicesOpen("group", false);
 }
 
 function closeDetailOptionsMenu() {
@@ -1174,8 +1050,7 @@ const listMenu = createSubmissionsMenu($optionsBtn, $optionsMenu, {
   },
   onClose() {
     $listPanel.classList.remove("options-open");
-    setChoicesOpen("group", false);
-    setChoicesOpen("sort", false);
+    dismissCatalogChoices();
     syncMobileFloatingMenuState();
   },
 });
@@ -1208,43 +1083,9 @@ function getAuthDisplayName() {
   return "Guest";
 }
 
-function getAvatarInitial(value) {
-  const match = String(value ?? "")
-    .trim()
-    .match(/[a-z0-9]/i);
-  return match ? match[0].toUpperCase() : "";
-}
-
-function syncAvatarHost(host, options = {}) {
-  if (!host) return;
-  const { signedIn = false, displayName = "" } = options;
-  const $initial = host.querySelector(".avatarInitial");
-  const initial = signedIn ? getAvatarInitial(displayName) : "";
-
-  host.classList.toggle("has-initial", Boolean(initial));
-
-  if ($initial) {
-    $initial.textContent = initial;
-    $initial.hidden = !initial;
-  }
-  let photo = host.querySelector(".avatarPhoto");
-  const url = signedIn ? authProfile?.avatar_url : null;
-  if (!url) {
-    photo?.remove();
-    return;
-  }
-  if (!photo) {
-    photo = document.createElement("img");
-    photo.className = "avatarPhoto";
-    photo.alt = "";
-    photo.addEventListener("error", () => photo.remove());
-    host.append(photo);
-  }
-  if (photo.getAttribute("src") !== url) photo.src = url;
-}
-
 const avatarEditor = createAvatarEditor({
   root: document.getElementById("avatarEditor"),
+  crop: document.getElementById("avatarCropModal"),
   status: setAuthStatus,
   setBusy: setAuthBusy,
   onCropChange(active) {
@@ -1266,11 +1107,15 @@ const avatarEditor = createAvatarEditor({
 function syncAccountAvatars() {
   const signedIn = Boolean(authSession?.user);
   if (!signedIn) avatarEditor.reset();
-  const displayName = getAuthDisplayName();
-
-  for (const host of [$accountAvatar, $settingsAvatar, $authHeroAvatar]) {
-    syncAvatarHost(host, { signedIn, displayName });
-  }
+  setAccountPresentation({
+    configured: isAuthConfigured(),
+    signedIn,
+    editing: authAccountEditMode,
+    displayName: getAuthDisplayName(),
+    email: getCurrentAuthEmail(),
+    role: authProfile?.role ? normalizeRole(authProfile.role) : null,
+    photo: signedIn ? (authProfile?.avatar_url ?? null) : null,
+  });
 }
 
 const settingsNavigation = createSettingsNavigation({
@@ -1288,6 +1133,7 @@ const settingsNavigation = createSettingsNavigation({
     "audit-details": $settingsAuditDetailsView,
   },
   isOpen: isAuthModalOpen,
+  presentRoute: publishSettingsRoute,
   onChange(route) {
     if (route === "settings") auditProposalOrigin = null;
     if (route !== "account") authAccountEditMode = false;
@@ -1889,8 +1735,16 @@ async function fetchUserFestivalCreates(status = "") {
   return fetchUserFestivalCreatesRequest(getCurrentAccessToken, status);
 }
 
-async function fetchFestivalBadges() {
-  const remoteBadges = await fetchFestivalBadgesRequest(getCurrentAccessToken);
+async function getBadgeAccountToken(expectedOwner) {
+  if (authSession?.user?.id !== expectedOwner) return "";
+  const token = await getCurrentAccessToken();
+  return authSession?.user?.id === expectedOwner ? token : "";
+}
+
+async function fetchFestivalBadges(owner) {
+  const remoteBadges = await fetchFestivalBadgesRequest(() =>
+    getBadgeAccountToken(owner),
+  );
   if (!isDevFestivalBadgePreviewEnabled()) return remoteBadges;
   return mergeFestivalBadgeCollections(
     remoteBadges,
@@ -1898,8 +1752,8 @@ async function fetchFestivalBadges() {
   );
 }
 
-async function submitFestivalCheckIn(payload) {
-  return submitFestivalCheckInRequest(getCurrentAccessToken, payload);
+async function submitFestivalCheckIn(payload, owner) {
+  return submitFestivalCheckInRequest(() => getBadgeAccountToken(owner), payload);
 }
 
 function isDevPreviewHost() {
@@ -2028,186 +1882,209 @@ async function getSubmissionAssetPreviewUrl(asset) {
   return objectUrl;
 }
 
-function bindSubmissionAssetRows(container, submission) {
-  const assets = Array.isArray(submission?.assets) ? submission.assets : [];
-  const assetRows = Array.from(container.querySelectorAll(".submissionAssetRow"));
+async function openSubmissionAsset(asset, event) {
+  event.preventDefault();
+  const previewWindow = openPreviewWindow();
+  if (!previewWindow) {
+    showAppToast("Allow pop-ups to preview attachments.", "error");
+    return;
+  }
+  try {
+    const previewUrl = await getSubmissionAssetPreviewUrl(asset);
+    previewWindow.location.replace(previewUrl);
+  } catch (_) {
+    previewWindow.close();
+    showAppToast("Preview unavailable right now.", "error");
+  }
+}
 
-  assetRows.forEach((assetRow, index) => {
-    const asset = assets[index];
-    if (!asset) return;
-    assetRow.addEventListener("click", async (event) => {
-      event.preventDefault();
-      const previewWindow = openPreviewWindow();
-      if (!previewWindow) {
-        showAppToast("Allow pop-ups to preview attachments.", "error");
-        return;
-      }
-      try {
-        const previewUrl = await getSubmissionAssetPreviewUrl(asset);
-        previewWindow.location.replace(previewUrl);
-      } catch (_) {
-        previewWindow.close();
-        showAppToast("Preview unavailable right now.", "error");
-      }
+function createSchedulePresentation(submission, reader) {
+  let ready = false;
+  return {
+    model: {
+      proposal: submission.proposal,
+      pending: submission.status === "pending",
+      reportReady(value) {
+        ready = value;
+      },
+      async loadPublished() {
+        const collection = await reader.readFestivalSeasons(submission.festival_id);
+        const current = collection.items.find(
+          (row) => row.id === submission.proposal.seasonId,
+        );
+        const dates = current ? (await reader.readSeasonDates(current.id)).items : [];
+        return {
+          ready:
+            collection.scheduleVersion === submission.proposal.expectedVersion &&
+            (!submission.proposal.seasonId || Boolean(current)),
+          current: current
+            ? {
+                seasonId: current.id,
+                expectedVersion: collection.scheduleVersion,
+                season: seasonToForm(current),
+                dates: dates.map(openingToForm),
+                evidence: [],
+              }
+            : null,
+          summary: `Published seasons: ${collection.items.map((row) => `${row.label}: ${row.start_date ?? "TBD"} – ${row.end_date ?? "TBD"}`).join("; ") || "None"}`,
+        };
+      },
+    },
+    isReady: () => ready,
+  };
+}
+function buildQueueCard(submission, review, comparisonReader) {
+  if (submission.submissionType === "schedule") {
+    const comparison = createSchedulePresentation(submission, comparisonReader);
+    const name = loadedFestivalsById.get(String(submission.festival_id))?.name;
+    return {
+      kind: "schedule",
+      id: String(submission.id ?? ""),
+      name: name || `Festival #${submission.festival_id}`,
+      meta: `${name ? `Festival #${submission.festival_id} · ` : ""}${submission.proposal.seasonId ? "Schedule update" : "New season"} · version ${submission.proposal.expectedVersion}`,
+      timestamp: formatReviewTimestamp(submission.createdAt),
+      submitter:
+        submission.submittedBy === BOT_USER_ID
+          ? "Renfo Bot"
+          : submission.submittedBy || "Unknown",
+      status: String(submission.status ?? "").replaceAll("_", " "),
+      statusVariant: `badge--${submission.status === "approved" ? "success" : submission.status === "rejected" ? "danger" : "warning"}`,
+      review,
+      pending: submission.status === "pending",
+      schedule: comparison.model,
+      submissionNotes: submission.submissionNotes,
+      reviewNotes: submission.reviewNotes,
+      mount(host) {
+        if (review) bulkReview.register(submission, host, comparison.isReady);
+      },
+      async decide(decision, note) {
+        if (reviewBusy) return;
+        if (decision === "approve" && !comparison.isReady()) {
+          setReviewStatus(
+            "Current schedule is loading, unavailable, or changed. Refresh and review the comparison before approving.",
+            "error",
+          );
+          return;
+        }
+        setReviewBusy(true);
+        try {
+          await reviewSchedule(getCurrentAccessToken, submission.id, decision, note);
+          await loadReviewQueue();
+          showAppToast(
+            `Schedule ${decision === "approve" ? "approved" : "rejected"}.`,
+            "success",
+          );
+        } catch (error) {
+          setReviewStatus(error.message, "error");
+        } finally {
+          setReviewBusy(false);
+        }
+      },
+    };
+  }
+  const type =
+    String(submission?.submissionType ?? "").toLowerCase() === "create"
+      ? "create"
+      : "edit";
+  const proposedChanges =
+    submission?.proposedChanges && typeof submission.proposedChanges === "object"
+      ? submission.proposedChanges
+      : {};
+  const name =
+    type === "create"
+      ? proposedChanges.name || submission?.festival?.name || "Proposed festival"
+      : submission?.festival?.name || "Unknown festival";
+  const status = String(submission?.status ?? "")
+    .trim()
+    .toLowerCase();
+  const pending = status === "pending";
+  const disclosure = ["approved", "rejected"].includes(status);
+  const sections = getSubmissionCardSections(proposedChanges).map((section) =>
+    section.kind === "content"
+      ? {
+          kind: "content",
+          title: section.title,
+          text: formatReviewFieldValue(section.entries[0]?.[1]),
+        }
+      : {
+          kind: "fields",
+          title: section.title,
+          fields: section.entries.map(([fieldName, value]) => ({
+            label: formatSubmissionCardFieldLabel(fieldName),
+            value: formatReviewFieldValue(value),
+          })),
+        },
+  );
+  const assets = (Array.isArray(submission?.assets) ? submission.assets : []).map(
+    (asset) => ({
+      label: getSubmissionAssetLabel(asset?.assetType),
+      meta: formatSubmissionAssetPreviewMeta(asset),
+      open: (event) => {
+        void openSubmissionAsset(asset, event);
+      },
+    }),
+  );
+  const notes = [
+    {
+      kind: "content",
+      title: review ? "Submission Notes" : "Your Notes",
+      text: String(submission?.submissionNotes ?? ""),
+      disclosure,
+    },
+  ];
+  if (!review || (submission?.reviewNotes && !pending))
+    notes.push({
+      kind: "content",
+      title: review ? "Review Notes" : "Reviewer Notes",
+      text: String(submission?.reviewNotes ?? ""),
+      extraClass: "submissionCardSection--reviewer-notes",
+      disclosure,
     });
-  });
-}
-
-function renderScheduleCard(submission, container, canReview, comparisonReader) {
-  return renderScheduleReviewCard(submission, container, canReview, {
-    festivalName: loadedFestivalsById.get(String(submission.festival_id))?.name,
-    isBusy: () => reviewBusy,
-    setBusy: setReviewBusy,
-    setStatus: setReviewStatus,
-    getAccessToken: getCurrentAccessToken,
-    reload: loadReviewQueue,
-    toast: showAppToast,
-    registerSelection: bulkReview.register,
-    comparisonReader,
-  });
-}
-
-function renderReviewList(submissions) {
-  const comparisonReader = createScheduleComparisonReader();
-  if (!$reviewList || !$reviewEmptyState) return;
-  const scrollBody = $reviewList.closest(".settingsPageBody");
-  const previousScroll = scrollBody.scrollTop;
-  submissions = bulkReview.beginRender(sortReviewSubmissions(submissions, reviewSort));
-  revokeSubmissionAssetObjectUrls();
-  clearLoadingSkeleton($reviewList);
-  $reviewList.innerHTML = "";
-  $reviewEmptyState.hidden = submissions.length > 0;
-  $reviewEmptyState.textContent = formatReviewEmptyState(reviewFilter);
-
-  for (const submission of submissions) {
-    if (submission.submissionType === "schedule") {
-      renderScheduleCard(submission, $reviewList, true, comparisonReader);
-      continue;
-    }
-    const card = document.createElement("section");
-    card.className = "reviewCard reviewCard--queue submissionCard glassOutline";
-    card.dataset.submissionId = String(submission.id ?? "");
-    const submissionType =
-      String(submission?.submissionType ?? "").toLowerCase() === "create"
-        ? "create"
-        : "edit";
-    card.dataset.submissionType = submissionType;
-    const typeLabel = submissionType === "create" ? "New Festival" : "Festival Edit";
-    const proposedChanges =
-      submission?.proposedChanges && typeof submission.proposedChanges === "object"
-        ? submission.proposedChanges
-        : {};
-    const festivalName =
-      submissionType === "create"
-        ? proposedChanges.name || submission?.festival?.name || "Proposed festival"
-        : submission?.festival?.name || "Unknown festival";
-    const submitterLabel =
+  const schedule = submission?.scheduleProposal
+    ? {
+        festival_id: submission.festivalId,
+        proposal: submission.scheduleProposal,
+        status: submission.status,
+      }
+    : null;
+  const scheduleComparison =
+    schedule && submission.festivalId
+      ? createSchedulePresentation(schedule, comparisonReader)
+      : null;
+  return {
+    kind: "standard",
+    id: String(submission.id ?? ""),
+    type,
+    typeLabel: type === "create" ? "New Festival" : "Festival Edit",
+    name,
+    timestamp: formatReviewTimestamp(submission?.createdAt),
+    submitter:
       submission?.submitter?.username ||
       submission?.submitter?.email ||
       submission?.submittedBy ||
-      "Unknown reviewer";
-    const submissionStatus = String(submission?.status ?? "")
-      .trim()
-      .toLowerCase();
-    const statusLabel = formatSubmissionStatusLabel(submissionStatus);
-    const isPendingReview = submissionStatus === "pending";
-    const changeSections = getSubmissionCardSections(proposedChanges);
-    const sectionMarkup = changeSections
-      .map((section) =>
-        section.kind === "content"
-          ? buildSubmissionContentSectionMarkup(
-              section.title,
-              formatReviewFieldValue(section.entries[0]?.[1]),
-            )
-          : buildSubmissionFieldSectionMarkup(section.title, section.entries),
-      )
-      .join("");
-    card.innerHTML = `
-      <div class="reviewCardHeader reviewCardHeader--queue submissionCardHeader">
-        <div class="submissionCardIntro">
-          <p class="reviewCardTitle">${escapeHtml(festivalName)}</p>
-        </div>
-        <div class="submissionCardHeaderMeta">
-          <p class="reviewCardTimestamp">${escapeHtml(formatReviewTimestamp(submission?.createdAt))}</p>
-        </div>
-      </div>
-      ${sectionMarkup}
-      ${submission?.scheduleProposal ? renderScheduleProposal({ festival_id: submission.festivalId, proposal: submission.scheduleProposal }, { embedded: true }) : ""}
-      ${buildSubmissionAssetSectionMarkup(submission)}
-      ${buildSubmissionContentSectionMarkup("Submission Notes", submission?.submissionNotes)}
-      ${
-        submission?.reviewNotes && !isPendingReview
-          ? buildSubmissionContentSectionMarkup(
-              "Review Notes",
-              submission.reviewNotes,
-              "submissionCardSection--reviewer-notes",
-            )
-          : ""
-      }
-      ${
-        isPendingReview
-          ? `
-            <div class="submissionCardComposer">
-              <section class="panelSurface detailCard reviewComposerSurface">
-                <textarea
-                  aria-label="Note to submitter for ${escapeHtml(festivalName)}"
-                  maxlength="2000"
-                  placeholder="Add a note for the submitter (optional)"
-                ></textarea>
-              </section>
-            </div>
-            <div class="submissionCardFooter submissionCardFooter--queue">
-              <div class="submissionCardFooterGroup">
-                <p class="submissionCardMetaNote">Submitted by ${escapeHtml(submitterLabel)}</p>
-                <span class="badge badge--brand">${escapeHtml(typeLabel)}</span>
-              </div>
-              <div class="submissionCardFooterGroup submissionCardFooterGroup--end submissionCardFooterGroup--actions">
-                <div class="reviewActionRow reviewActionRow--queue">
-                  <button type="button" class="reviewRejectBtn">Reject</button>
-                  <button type="button" class="reviewApproveBtn">Approve</button>
-                </div>
-              </div>
-            </div>
-          `
-          : `
-            <div class="submissionCardFooter">
-              <div class="submissionCardFooterGroup">
-                <p class="submissionCardMetaNote">Submitted by ${escapeHtml(submitterLabel)}</p>
-                <span class="badge badge--brand">${escapeHtml(typeLabel)}</span>
-              </div>
-              <div class="submissionCardFooterGroup submissionCardFooterGroup--end">
-                ${
-                  submission?.reviewedAt
-                    ? `<p class="submissionCardMetaNote">Reviewed ${escapeHtml(formatReviewTimestamp(submission.reviewedAt))}</p>`
-                    : ""
-                }
-                <span class="badge ${getSubmissionStatusBadgeVariant(submissionStatus)}">${escapeHtml(statusLabel)}</span>
-              </div>
-            </div>
-          `
-      }
-    `;
-
-    const scheduleReady =
-      submission?.scheduleProposal && submission.festivalId
-        ? mountScheduleComparison(
-            card,
-            {
-              festival_id: submission.festivalId,
-              proposal: submission.scheduleProposal,
-              status: submission.status,
-            },
-            comparisonReader,
-          )
-        : null;
-    enhanceReviewCardDisplay(card, submission);
-    const notesField = card.querySelector(".reviewComposerSurface textarea");
-    const approveBtn = card.querySelector(".reviewApproveBtn");
-    const rejectBtn = card.querySelector(".reviewRejectBtn");
-
-    approveBtn?.addEventListener("click", async () => {
+      "Unknown reviewer",
+    reviewedAt: submission?.reviewedAt
+      ? formatReviewTimestamp(submission.reviewedAt)
+      : undefined,
+    statusLabel: formatSubmissionStatusLabel(status),
+    statusVariant: getSubmissionStatusBadgeVariant(status),
+    sections,
+    assets,
+    schedule: scheduleComparison?.model,
+    notes,
+    review,
+    pending,
+    mount(host) {
+      if (review)
+        bulkReview.register(
+          submission,
+          host,
+          scheduleComparison?.isReady ?? (() => true),
+        );
+    },
+    async decide(decision, note) {
       if (reviewBusy) return;
-      if (scheduleReady && !scheduleReady()) {
+      if (decision === "approve" && scheduleComparison && !scheduleComparison.isReady()) {
         setReviewStatus(
           "Current schedule is loading, unavailable, or changed. Refresh and review the comparison before approving.",
           "error",
@@ -2217,148 +2094,57 @@ function renderReviewList(submissions) {
       setReviewStatus("", "default");
       setReviewBusy(true);
       try {
-        if (submissionType === "create") {
-          await submitFestivalCreateReview(
-            submission.id,
-            "approve",
-            notesField?.value ?? "",
-          );
-        } else {
-          await submitFestivalEditReview(
-            submission.id,
-            "approve",
-            notesField?.value ?? "",
-          );
-        }
-        showAppToast("Submission approved and published.", "success");
+        if (type === "create")
+          await submitFestivalCreateReview(submission.id, decision, note);
+        else await submitFestivalEditReview(submission.id, decision, note);
+        showAppToast(
+          decision === "approve"
+            ? "Submission approved and published."
+            : "Submission rejected.",
+          "success",
+        );
         await loadReviewQueue();
       } catch (error) {
-        setReviewStatus(String(error?.message ?? "Approval failed."), "error");
+        setReviewStatus(
+          String(
+            error?.message ??
+              (decision === "approve" ? "Approval failed." : "Rejection failed."),
+          ),
+          "error",
+        );
       } finally {
         setReviewBusy(false);
       }
-    });
-
-    rejectBtn?.addEventListener("click", async () => {
-      if (reviewBusy) return;
-      setReviewStatus("", "default");
-      setReviewBusy(true);
-      try {
-        if (submissionType === "create") {
-          await submitFestivalCreateReview(
-            submission.id,
-            "reject",
-            notesField?.value ?? "",
-          );
-        } else {
-          await submitFestivalEditReview(
-            submission.id,
-            "reject",
-            notesField?.value ?? "",
-          );
-        }
-        showAppToast("Submission rejected.", "success");
-        await loadReviewQueue();
-      } catch (error) {
-        setReviewStatus(String(error?.message ?? "Rejection failed."), "error");
-      } finally {
-        setReviewBusy(false);
-      }
-    });
-
-    bulkReview.register(submission, card, scheduleReady ?? (() => true));
-    $reviewList.appendChild(card);
-    bindSubmissionAssetRows(card, submission);
-  }
-
+    },
+  };
+}
+function renderReviewList(submissions) {
+  if (!$reviewList || !$reviewEmptyState) return;
+  const scrollBody = $reviewList.closest(".settingsPageBody");
+  const previousScroll = scrollBody.scrollTop;
+  submissions = bulkReview.beginRender(sortReviewSubmissions(submissions, reviewSort));
+  revokeSubmissionAssetObjectUrls();
+  $reviewEmptyState.hidden = submissions.length > 0;
+  $reviewEmptyState.textContent = formatReviewEmptyState(reviewFilter);
+  const comparisonReader = createScheduleComparisonReader();
+  renderQueue(
+    $reviewList,
+    submissions.map((submission) => buildQueueCard(submission, true, comparisonReader)),
+  );
   bulkReview.sync();
   scrollBody.scrollTop = previousScroll;
   refreshLucideIcons();
 }
-
 function renderSubmissionsList(submissions) {
-  const comparisonReader = createScheduleComparisonReader();
   if (!$submissionsList || !$submissionsEmptyState) return;
   revokeSubmissionAssetObjectUrls();
-  clearLoadingSkeleton($submissionsList);
-  $submissionsList.innerHTML = "";
   $submissionsEmptyState.hidden = submissions.length > 0;
   $submissionsEmptyState.textContent = formatSubmissionEmptyState(submissionsFilter);
-
-  for (const submission of submissions) {
-    if (submission.submissionType === "schedule") {
-      renderScheduleCard(submission, $submissionsList, false, comparisonReader);
-      continue;
-    }
-    const card = document.createElement("section");
-    card.className = "reviewCard submissionCard glassOutline";
-    card.dataset.submissionId = String(submission.id ?? "");
-    const submissionType =
-      String(submission?.submissionType ?? "").toLowerCase() === "create"
-        ? "create"
-        : "edit";
-    const typeLabel = submissionType === "create" ? "New Festival" : "Festival Edit";
-    const proposedChanges =
-      submission?.proposedChanges && typeof submission.proposedChanges === "object"
-        ? submission.proposedChanges
-        : {};
-    const festivalName =
-      submissionType === "create"
-        ? proposedChanges.name || submission?.festival?.name || "Proposed festival"
-        : submission?.festival?.name || "Unknown festival";
-    const changeSections = getSubmissionCardSections(proposedChanges);
-    const statusLabel = formatSubmissionStatusLabel(submission?.status);
-    const submittedMeta = formatReviewTimestamp(submission?.createdAt);
-    const sectionMarkup = changeSections
-      .map((section) =>
-        section.kind === "content"
-          ? buildSubmissionContentSectionMarkup(
-              section.title,
-              formatReviewFieldValue(section.entries[0]?.[1]),
-            )
-          : buildSubmissionFieldSectionMarkup(section.title, section.entries),
-      )
-      .join("");
-
-    card.innerHTML = `
-      <div class="reviewCardHeader reviewCardHeader--queue submissionCardHeader">
-        <div class="submissionCardIntro">
-          <p class="reviewCardTitle">${escapeHtml(festivalName)}</p>
-        </div>
-        <div class="submissionCardHeaderMeta">
-          <p class="submissionCardMetaNote">${escapeHtml(submittedMeta)}</p>
-        </div>
-      </div>
-      ${sectionMarkup}
-      ${submission?.scheduleProposal ? renderScheduleProposal({ festival_id: submission.festivalId, proposal: submission.scheduleProposal }, { embedded: true }) : ""}
-      ${buildSubmissionAssetSectionMarkup(submission)}
-      ${buildSubmissionContentSectionMarkup("Your Notes", submission?.submissionNotes)}
-      ${buildSubmissionContentSectionMarkup(
-        "Reviewer Notes",
-        submission?.reviewNotes,
-        "submissionCardSection--reviewer-notes",
-      )}
-      <div class="submissionCardFooter">
-        <span class="badge badge--brand">${escapeHtml(typeLabel)}</span>
-        <span class="badge ${getSubmissionStatusBadgeVariant(submission?.status)}">${escapeHtml(statusLabel)}</span>
-      </div>
-    `;
-
-    if (submission?.scheduleProposal && submission.festivalId)
-      mountScheduleComparison(
-        card,
-        {
-          festival_id: submission.festivalId,
-          proposal: submission.scheduleProposal,
-          status: submission.status,
-        },
-        comparisonReader,
-      );
-    enhanceReviewCardDisplay(card, submission);
-    $submissionsList.appendChild(card);
-    bindSubmissionAssetRows(card, submission);
-  }
-
+  const comparisonReader = createScheduleComparisonReader();
+  renderQueue(
+    $submissionsList,
+    submissions.map((submission) => buildQueueCard(submission, false, comparisonReader)),
+  );
   refreshLucideIcons();
 }
 
@@ -2432,118 +2218,113 @@ function setAccountBadgesEmpty(message = "", variant = "default") {
   $accountBadgesEmpty.classList.toggle("is-error", variant === "error");
 }
 
+function getMedalImage(badge, variant, festivals = new Map()) {
+  const logo = getFestivalBadgeLogoUrl(badge, festivals);
+  if (!badge.festival?.badgeKey) return { logo };
+  const original = getFestivalAssetUrl({ badgeKey: badge.festival.badgeKey }, "badge");
+  const source = new URL(original);
+  const width = variant === "mini" ? 276 : 780;
+  source.pathname = `/cdn-cgi/image/width=${width},format=auto,onerror=redirect${source.pathname}`;
+  return { logo, artwork: source.href };
+}
+
 function renderAccountBadgesLoading() {
-  if (!$accountBadgesGrid) return;
-  $accountBadgesGrid.innerHTML = "";
-  for (let index = 0; index < 3; index += 1) {
-    const item = document.createElement("div");
-    item.className = "accountBadgeButton accountBadgeButton--loading";
-    item.setAttribute("aria-hidden", "true");
-    item.innerHTML = `
-      <span class="festivalBadgeMedallion festivalBadgeMedallion--mini">
-        <span class="festivalBadgeMedallionInner">
-          <span class="festivalBadgeBevel"></span>
-          <span class="festivalBadgeEnamel"></span>
-        </span>
-      </span>
-    `;
-    $accountBadgesGrid.appendChild(item);
-  }
+  if ($accountBadgesGrid) renderBadgeGrid($accountBadgesGrid, [], true);
 }
 
 function renderAccountBadges() {
   if (!$accountBadgesGrid) return;
   const sortedBadges = sortFestivalBadges(festivalBadges);
-  $accountBadgesGrid.innerHTML = "";
-
-  if (festivalBadgesBusy && !festivalBadgesLoaded) {
+  if (festivalBadgesBusy && !festivalBadgesLoaded && sortedBadges.length === 0) {
     renderAccountBadgesLoading();
     setAccountBadgesEmpty("Loading festival badges...");
     return;
   }
+  setAccountBadgesEmpty(
+    sortedBadges.length
+      ? ""
+      : festivalBadgesLoaded
+        ? "No badges yet."
+        : "Festival badges unavailable.",
+  );
+  renderBadgeGrid(
+    $accountBadgesGrid,
+    sortedBadges.map((badge) => {
+      const name = String(badge?.festival?.name ?? "Festival").trim();
+      return {
+        id: badge.festivalId,
+        name,
+        shortName: name
+          .replace(/\s+Renaissance Faire$/i, "")
+          .replace(/\s+(Festival|Faire)$/i, ""),
+        years: badge.attendanceYears.length,
+        ...getMedalImage(badge, "mini", loadedFestivalsById),
+        open: () => openBadgeDetailView(badge.festivalId),
+      };
+    }),
+  );
+}
 
-  if (sortedBadges.length === 0) {
-    setAccountBadgesEmpty(
-      festivalBadgesLoaded ? "No badges yet." : "Festival badges unavailable.",
-    );
-    return;
-  }
-
-  setAccountBadgesEmpty("");
-  for (const badge of sortedBadges) {
-    const festivalName = String(badge?.festival?.name ?? "Festival").trim();
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "accountBadgeButton";
-    button.dataset.festivalId = String(badge.festivalId ?? "");
-    button.title = festivalName;
-
-    const medallion = createFestivalBadgeMedallion(badge, "mini", loadedFestivalsById);
-    const name = document.createElement("span");
-    name.className = "accountBadgeName";
-    name.textContent = festivalName
-      .replace(/\s+Renaissance Faire$/i, "")
-      .replace(/\s+(Festival|Faire)$/i, "");
-    const count = document.createElement("span");
-    count.className = "accountBadgeYears";
-    const years = badge.attendanceYears.length;
-    count.textContent = `${years} ${years === 1 ? "year" : "years"}`;
-    button.setAttribute("aria-label", `Open ${festivalName} badge, ${count.textContent}`);
-    button.append(medallion, name, count);
-    button.addEventListener("click", () => {
-      openBadgeDetailView(badge.festivalId);
-    });
-    $accountBadgesGrid.appendChild(button);
-  }
+function syncFestivalBadgeOwner() {
+  const owner = authSession?.user?.id ?? null;
+  if (festivalBadgeOwner === owner) return;
+  festivalBadgeOwner = owner;
+  festivalBadgeOwnerGeneration += 1;
+  festivalBadgeRevision += 1;
+  festivalBadges = [];
+  festivalBadgesLoaded = false;
+  festivalBadgesBusy = false;
+  selectedBadgeFestivalId = "";
+  renderAccountBadges();
 }
 
 async function loadFestivalBadges(options = {}) {
   const { force = false } = options;
-  if (!authSession?.user || !isAuthConfigured()) {
-    festivalBadges = [];
-    festivalBadgesLoaded = false;
-    renderAccountBadges();
-    return;
-  }
-  if (festivalBadgesBusy) return;
+  syncFestivalBadgeOwner();
+  const owner = festivalBadgeOwner;
+  if (!owner || !isAuthConfigured()) return false;
+  if (festivalBadgesBusy && !force) return false;
   if (festivalBadgesLoaded && !force) {
     renderAccountBadges();
-    return;
+    return true;
   }
 
+  const revision = ++festivalBadgeRevision;
+  const isCurrent = () =>
+    authSession?.user?.id === owner && festivalBadgeRevision === revision;
   festivalBadgesBusy = true;
-  if (!festivalBadgesLoaded) {
+  if (!festivalBadgesLoaded && festivalBadges.length === 0) {
     renderAccountBadgesLoading();
     setAccountBadgesEmpty("Loading festival badges...");
   }
 
   try {
-    festivalBadges = sortFestivalBadges(await fetchFestivalBadges());
+    const loaded = await fetchFestivalBadges(owner);
+    if (!isCurrent()) return false;
+    festivalBadges = sortFestivalBadges(loaded);
     festivalBadgesLoaded = true;
-    renderAccountBadges();
-    if (settingsNavigation.route === "badge-detail") {
-      renderBadgeDetailView();
-    }
-    syncDetailCheckInUi();
   } catch (error) {
+    if (!isCurrent()) return false;
     if (isDevFestivalBadgePreviewEnabled()) {
       festivalBadges = sortFestivalBadges(readDevFestivalBadgesForCurrentUser());
       festivalBadgesLoaded = true;
+    } else {
+      festivalBadgesBusy = false;
+      festivalBadgesLoaded = false;
       renderAccountBadges();
-      if (settingsNavigation.route === "badge-detail") {
-        renderBadgeDetailView();
-      }
-      syncDetailCheckInUi();
-      return;
+      setAccountBadgesEmpty(
+        `${String(error?.message ?? "Unable to load festival badges.")} Reopen your account to retry.`,
+        "error",
+      );
+      return false;
     }
-
-    setAccountBadgesEmpty(
-      String(error?.message ?? "Unable to load festival badges."),
-      "error",
-    );
   } finally {
-    festivalBadgesBusy = false;
+    if (isCurrent()) festivalBadgesBusy = false;
   }
+  renderAccountBadges();
+  if (settingsNavigation.route === "badge-detail") renderBadgeDetailView();
+  syncDetailCheckInUi();
+  return true;
 }
 
 function getCurrentAttendanceYear() {
@@ -2590,14 +2371,7 @@ function syncDetailCheckInUi() {
 }
 
 function syncMapCheckInUi() {
-  if (!$mapCheckInBtn) return;
-  $mapCheckInBtn.disabled = festivalCheckInBusy;
-  $mapCheckInBtn.classList.toggle("is-disabled", festivalCheckInBusy);
-  $mapCheckInBtn.setAttribute(
-    "aria-label",
-    festivalCheckInBusy ? "Checking in nearby" : "Check in nearby",
-  );
-  $mapCheckInBtn.title = festivalCheckInBusy ? "Checking in" : "Check in nearby";
+  updateMapControls({ checkingIn: festivalCheckInBusy });
 }
 
 async function ensureCheckInSession(returnFocusTarget) {
@@ -2665,90 +2439,66 @@ function closeNearbyCheckInModal(options = {}) {
   const { restoreFocus = true } = options;
   if (!$nearbyCheckInModal) return;
   nearbyModalController.close({ restoreFocus });
-  $nearbyCheckInList?.replaceChildren();
+  nearbyOptions = [];
+  setNearbyCheckInOptionsBusy(false);
   if (restoreFocus) {
     nearbyCheckInReturnFocusTarget?.focus?.();
   }
   nearbyCheckInReturnFocusTarget = null;
 }
 
+/** @type {import("./ui/badges/NearbyOptions.tsx").NearbyOption[]} */
+let nearbyOptions = [];
 function setNearbyCheckInOptionsBusy(isBusy) {
-  if (!$nearbyCheckInList) return;
-  for (const button of $nearbyCheckInList.querySelectorAll("button")) {
-    button.disabled = isBusy;
-  }
+  if ($nearbyCheckInList)
+    renderNearbyOptions($nearbyCheckInList, nearbyOptions, isBusy, refreshLucideIcons);
 }
-
 function renderNearbyCheckInModal(candidates, onSelect) {
   if (
     !$nearbyCheckInModal ||
     !$nearbyCheckInTitle ||
     !$nearbyCheckInDescription ||
     !$nearbyCheckInList
-  ) {
+  )
     return;
-  }
-
   $nearbyCheckInTitle.textContent =
     candidates.length === 1 ? "Confirm Festival" : "Choose a Festival";
   $nearbyCheckInDescription.textContent =
     candidates.length === 1
       ? `You're near ${candidates[0].festival.name}. Check in and earn this season's badge?`
       : "More than one active festival is nearby. Choose the festival you are attending.";
-  $nearbyCheckInList.replaceChildren();
-
-  for (const candidate of candidates) {
-    const festival = candidate.festival;
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "nearbyCheckInOption";
-    button.dataset.festivalId = String(festival?.id ?? "");
-    button.setAttribute("aria-label", `Check in to ${festival?.name ?? "festival"}`);
-
-    const logo = document.createElement("img");
-    logo.className = "nearbyCheckInOptionLogo";
-    logo.src = getFestivalBadgeLogoUrl(festival);
-    logo.alt = "";
-    logo.loading = "lazy";
-
-    const text = document.createElement("span");
-    const title = document.createElement("span");
-    title.className = "nearbyCheckInOptionTitle";
-    title.textContent = festival?.name ?? "Festival";
-    const subtitle = document.createElement("span");
-    subtitle.className = "nearbyCheckInOptionSubtitle";
-    subtitle.textContent = `${formatDistanceMiles(candidate.distanceMiles) ?? "Nearby"} away`;
-    text.append(title, subtitle);
-
-    const icon = document.createElement("span");
-    icon.className = "nearbyCheckInOptionIcon";
-    icon.setAttribute("aria-hidden", "true");
-    icon.innerHTML = getLucideIconMarkup("map-pin-check");
-
-    button.append(logo, text, icon);
-    button.addEventListener("click", () => {
+  nearbyOptions = candidates.map((candidate) => ({
+    id: candidate.festival.id,
+    name: candidate.festival.name ?? "Festival",
+    logo: getFestivalBadgeLogoUrl(candidate.festival),
+    distance: formatDistanceMiles(candidate.distanceMiles) ?? "Nearby",
+    select: () => {
       void onSelect(candidate);
-    });
-    $nearbyCheckInList.appendChild(button);
-  }
-
+    },
+  }));
+  setNearbyCheckInOptionsBusy(false);
   nearbyModalController.open(nearbyCheckInReturnFocusTarget || document.activeElement);
   refreshLucideIcons();
   $nearbyCheckInList.querySelector("button")?.focus();
 }
 
 async function runFestivalCheckIn(festival, options = {}) {
-  const { userLocation = null, returnFocusTarget = null } = options;
+  const { returnFocusTarget = null } = options;
   if (festivalCheckInBusy || !festival) return;
-  const hasSession = await ensureCheckInSession(returnFocusTarget);
-  if (!hasSession) return;
-
   festivalCheckInBusy = true;
   syncDetailCheckInUi();
   syncMapCheckInUi();
   setNearbyCheckInOptionsBusy(true);
 
+  let owner = null;
+  let ownerGeneration = null;
+  const isCurrentOwner = () =>
+    authSession?.user?.id === owner && festivalBadgeOwnerGeneration === ownerGeneration;
   try {
+    if (!(await ensureCheckInSession(returnFocusTarget))) return;
+    owner = authSession?.user?.id;
+    syncFestivalBadgeOwner();
+    ownerGeneration = festivalBadgeOwnerGeneration;
     if (isDevFestivalBadgePreviewEnabled()) {
       const result = awardDevFestivalBadgeForCurrentUser(festival);
       festivalBadges = sortFestivalBadges(
@@ -2766,27 +2516,34 @@ async function runFestivalCheckIn(festival, options = {}) {
       return;
     }
 
-    const checkInLocation =
-      userLocation ?? (await getCurrentUserLocation({ allowPrompt: true }));
-    if (!checkInLocation) {
-      throw new Error("Location unavailable. Allow location access and try again.");
-    }
+    const checkInLocation = await getCheckInLocation();
 
+    if (!isCurrentOwner()) return;
     const result = await submitFestivalCheckIn(
       buildFestivalCheckInPayload(festival, checkInLocation),
+      owner,
     );
-    festivalBadges = sortFestivalBadges(await fetchFestivalBadges());
-    festivalBadgesLoaded = true;
+    if (!isCurrentOwner()) return;
+    // The POST receipt confirms the check-in, even if refreshing history fails.
+    festivalBadgeRevision += 1;
+    festivalBadgesBusy = false;
+    festivalBadges = mergeFestivalBadgeCollections(festivalBadges, [result.badge]);
     renderAccountBadges();
     syncDetailCheckInUi();
-    showAppToast(
-      result?.created === false
-        ? "Festival badge already earned for this season."
-        : "Festival badge earned.",
-      "success",
-    );
+    const successMessage = result.created
+      ? "Festival badge earned."
+      : "Festival badge already earned for this season.";
+    showAppToast(successMessage, "success");
+    const refreshed = await loadFestivalBadges({ force: true });
+    if (!refreshed && isCurrentOwner()) {
+      showAppToast(
+        `${successMessage} Could not refresh badge history. Reopen your account to retry.`,
+        "success",
+      );
+    }
   } catch (error) {
-    showAppToast(String(error?.message ?? "Unable to check in."), "error");
+    if (!owner || isCurrentOwner())
+      showAppToast(String(error?.message ?? "Unable to check in."), "error");
   } finally {
     festivalCheckInBusy = false;
     syncDetailCheckInUi();
@@ -2837,11 +2594,12 @@ function renderBadgeDetailView() {
   const yearsText = formatFestivalBadgeYears(badge.attendanceYears);
   $badgeDetailTitle.textContent = "Festival Badge";
   $badgeDetailFestivalName.textContent = festivalName;
-  renderBadgeAttendance($badgeDetailYearsValue, $badgeDetailYears, badge);
+  $badgeDetailYears.textContent = `${badge.attendanceYears.length} ${badge.attendanceYears.length === 1 ? "year" : "years"} attended`;
+  $badgeDetailYears.hidden = false;
+  renderAttendance($badgeDetailYearsValue, badgePreviewFestival ? null : badge);
   if (badgePreviewFestival) {
     $badgeDetailTitle.textContent = "Badge Preview";
     $badgeDetailYears.textContent = "Check in at this festival to earn this badge.";
-    $badgeDetailYearsValue.replaceChildren();
   }
   $badgeDetailHero.hidden = false;
   $badgeDetailYearsCard.hidden = !yearsText;
@@ -2850,8 +2608,10 @@ function renderBadgeDetailView() {
     `Rotate ${festivalName} festival badge`,
   );
   if ($badgeDetailMedallion) {
-    const medallion = createFestivalBadgeMedallion(badge, "detail", loadedFestivalsById);
-    $badgeDetailMedallion.replaceChildren(...medallion.childNodes);
+    renderMedalInterior(
+      $badgeDetailMedallion,
+      getMedalImage(badge, "detail", loadedFestivalsById),
+    );
   }
   resetBadgeDetailRotation();
 }
@@ -2878,7 +2638,6 @@ function openFestivalBadgePreview(festival, returnRoute) {
 }
 
 function renderBadgeGallery() {
-  $badgeGalleryGrid.replaceChildren();
   const festivals = [...loadedFestivalsById.values()]
     .filter((festival) => festival.badgeKey)
     .sort((a, b) => a.name.localeCompare(b.name));
@@ -2886,23 +2645,15 @@ function renderBadgeGallery() {
   $badgeGalleryEmpty.textContent = loadedFestivalsById.size
     ? "No custom badge artwork available yet."
     : "Festival data is still loading. Reopen the gallery shortly.";
-  for (const festival of festivals) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "accountBadgeButton";
-    button.setAttribute("aria-label", `Preview ${festival.name} badge`);
-    const name = document.createElement("span");
-    name.className = "accountBadgeName";
-    name.textContent = festival.name;
-    button.append(
-      createFestivalBadgeMedallion({ festivalId: festival.id, festival }, "mini"),
-      name,
-    );
-    button.addEventListener("click", () =>
-      openFestivalBadgePreview(festival, "badge-gallery"),
-    );
-    $badgeGalleryGrid.append(button);
-  }
+  renderBadgeGrid(
+    $badgeGalleryGrid,
+    festivals.map((festival) => ({
+      id: festival.id,
+      name: festival.name,
+      ...getMedalImage({ festivalId: festival.id, festival }, "mini"),
+      open: () => openFestivalBadgePreview(festival, "badge-gallery"),
+    })),
+  );
 }
 
 async function openNewFestivalView(entryMode = "dismiss") {
@@ -3116,11 +2867,22 @@ function syncAccountButtonState() {
 }
 
 function syncAuthUi() {
+  syncFestivalBadgeOwner();
   accountSecurityFields.syncUser(authSession?.user?.id ?? null);
   if (!authAccountEditMode) accountSecurityFields.reset();
   const configured = isAuthConfigured();
   const signedIn = Boolean(authSession?.user);
   const reviewer = isReviewerRole(authProfile?.role);
+  const nextMonitorOwner = signedIn && reviewer ? authSession.user.id : null;
+  if (monitorPresentationOwner !== nextMonitorOwner) {
+    monitorPresentationOwner = nextMonitorOwner;
+    resetMonitorHistory();
+    resetMonitorActive();
+    $reviewMonitorPanel.hidden = true;
+    monitorDiscoveryRuns = [];
+    reviewMonitorRetryRun = null;
+    clearTimeout(reviewMonitorRetryTimer);
+  }
   const badgeAdmin = signedIn && authProfile?.role === "admin";
   $settingsBadgeGallerySection.hidden = !badgeAdmin;
   $monitorScheduleSection.hidden = !badgeAdmin;
@@ -3130,8 +2892,6 @@ function syncAuthUi() {
     setSettingsRoute("settings", { focus: false });
   pendingReviewCache.setOwner(signedIn && reviewer ? authSession.user.id : null);
   const showListNewFestivalCta = shouldShowListNewFestivalCta();
-  const displayName = getAuthDisplayName();
-  const email = getCurrentAuthEmail();
   syncAccountHeaderAction();
 
   if ((!configured || !signedIn) && authAccountEditMode) {
@@ -3175,16 +2935,6 @@ function syncAuthUi() {
     $settingsProfileBtn.classList.toggle("is-authenticated", signedIn);
     $settingsProfileBtn.disabled = !configured;
   }
-  if ($settingsProfileName) {
-    $settingsProfileName.textContent = signedIn ? displayName : "Guest";
-  }
-  if ($settingsProfileSubtitle) {
-    $settingsProfileSubtitle.textContent = signedIn
-      ? email || "Account"
-      : configured
-        ? "Sign in"
-        : "Account unavailable";
-  }
   if ($settingsReviewSection) {
     $settingsReviewSection.hidden = !reviewer;
   }
@@ -3226,30 +2976,9 @@ function syncAuthUi() {
       void fetchPendingReviewSubmissions().catch(() => {});
     }
   }
-  if ($authHeroName) {
-    $authHeroName.hidden = signedIn && authAccountEditMode;
-    $authHeroName.textContent = signedIn ? displayName : "Guest";
-  }
-  if ($authHeroSubtitle) {
-    $authHeroSubtitle.hidden = true;
-    $authHeroSubtitle.textContent = "";
-  }
-  if ($authUserEmail) {
-    $authUserEmail.hidden = !signedIn || authAccountEditMode || !email;
-    $authUserEmail.textContent = signedIn ? email || "" : "";
-  }
-  if ($authUserRole) {
-    delete $authUserRole.dataset.role;
-  }
-  if ($settingsAccountTitle) {
-    $settingsAccountTitle.textContent =
-      signedIn && authAccountEditMode ? "Edit Account" : "Account";
-  }
-
   if (!configured) {
     $authSignedOutView.hidden = false;
     $authSignedInView.hidden = true;
-    $authUserRole.hidden = true;
     $authAccountEditForm.hidden = true;
     $authAccountActions.hidden = true;
     for (const el of [$authDisplayName, $authEmail, $authPassword, $authSubmitBtn]) {
@@ -3272,13 +3001,6 @@ function syncAuthUi() {
   if (signedIn) {
     $authSignedOutView.hidden = true;
     $authSignedInView.hidden = false;
-    $authUserRole.hidden = !authProfile?.role;
-    $authUserRole.textContent = authProfile?.role
-      ? normalizeRole(authProfile.role).toUpperCase()
-      : "";
-    if (authProfile?.role) {
-      $authUserRole.dataset.role = normalizeRole(authProfile.role);
-    }
     $authAccountEditForm.hidden = !authAccountEditMode;
     $authAccountActions.hidden = authAccountEditMode;
     syncDetailEditUi();
@@ -3289,8 +3011,6 @@ function syncAuthUi() {
 
   $authSignedOutView.hidden = false;
   $authSignedInView.hidden = true;
-  $authUserRole.hidden = true;
-  delete $authUserRole.dataset.role;
   $authAccountEditForm.hidden = true;
   $authAccountActions.hidden = true;
   festivalBadges = [];
@@ -3366,6 +3086,7 @@ async function initializeAuth() {
 
   onAuthStateChange(async (session) => {
     authSession = session;
+    syncFestivalBadgeOwner();
     pendingReviewCache.setOwner(session?.user?.id ?? null);
     try {
       await refreshAuthProfile();
@@ -3525,24 +3246,26 @@ function getMobileSheetTopGap() {
   );
 }
 
-const mobileSheetController = createMobileSheetController({
-  host: $mobileSheetHost,
-  shell: $mobileSheetShell,
-  listHeader: $listHeader,
-  listGrabber: $listGrabber,
-  detailHeader: $detailHeader,
-  detailGrabber: $detailGrabber,
-  isMobileViewport,
-  getViewportHeight: getMobileViewportHeight,
-  getTopGap: getMobileSheetTopGap,
-  getBottomGap: getMobileSheetBottomGap,
-  getMinimumPeekHeight: () =>
-    readPxCustomProperty(document.body, "--mobile-sheet-minimum-peek-height") || 96,
-  getMidViewportFraction: () =>
-    document.body.classList.contains("folded-rail-mode") ? 0.47 : 0.46,
-  onStateChange: syncMobileSheetUiState,
-  onDismissRequest: (options) => requestMobileSheetDismiss?.(options),
-});
+const mobileSheetController = mountSheetController($mobileSheetHost, () =>
+  createMobileSheetController({
+    host: $mobileSheetHost,
+    shell: $mobileSheetShell,
+    listHeader: $listHeader,
+    listGrabber: $listGrabber,
+    detailHeader: $detailHeader,
+    detailGrabber: $detailGrabber,
+    isMobileViewport,
+    getViewportHeight: getMobileViewportHeight,
+    getTopGap: getMobileSheetTopGap,
+    getBottomGap: getMobileSheetBottomGap,
+    getMinimumPeekHeight: () =>
+      readPxCustomProperty(document.body, "--mobile-sheet-minimum-peek-height") || 96,
+    getMidViewportFraction: () =>
+      document.body.classList.contains("folded-rail-mode") ? 0.47 : 0.46,
+    onStateChange: syncMobileSheetUiState,
+    onDismissRequest: (options) => requestMobileSheetDismiss?.(options),
+  }),
+);
 
 function getMobileSheetState() {
   return mobileSheetController.getState();
@@ -3819,11 +3542,8 @@ $optionsBtn.addEventListener("click", (event) => {
   event.stopPropagation();
   toggleOptionsMenu();
 });
-$optionsMenu.addEventListener("click", (event) => event.stopPropagation());
-$groupMenuRow.addEventListener("click", () => toggleChoices("group"));
-$sortMenuRow.addEventListener("click", () => toggleChoices("sort"));
-document.addEventListener("click", closeOptionsMenu);
-document.addEventListener("click", closeDetailOptionsMenu);
+// Menu controllers already handle outside clicks during capture. Do not stop
+// native bubbling inside React-owned menus or the delegated handlers cannot run.
 $accountOpenBtn?.addEventListener("click", (event) => {
   event.stopPropagation();
   openAuthModal({ route: "settings", returnFocusTarget: event.currentTarget });
@@ -3926,7 +3646,6 @@ $authCloseBtn?.addEventListener("click", () => {
 $authBackdrop?.addEventListener("click", () => {
   closeAuthModal();
 });
-$authDialog?.addEventListener("click", (event) => event.stopPropagation());
 $nearbyCheckInBackdrop?.addEventListener("click", () => {
   closeNearbyCheckInModal();
 });
@@ -3937,7 +3656,6 @@ $detailMoreBtn?.addEventListener("click", (event) => {
   event.stopPropagation();
   toggleDetailOptionsMenu();
 });
-$detailOptionsMenu?.addEventListener("click", (event) => event.stopPropagation());
 $detailShareBtn?.addEventListener("click", async () => {
   closeDetailOptionsMenu();
   if (!selectedFestival) return;
@@ -4090,7 +3808,7 @@ $detailOptionsEditBtn?.addEventListener("click", async () => {
     inlineSchedule = loadedSchedule;
   } catch (_) {
     if (loadGeneration !== inlineScheduleLoadGeneration) return;
-    document.getElementById("detailScheduleEditor").textContent =
+    document.querySelector("#detailScheduleEditor [data-schedule-content]").textContent =
       "Schedule could not load. Close and reopen Edit Festival to retry.";
   } finally {
     if (loadGeneration === inlineScheduleLoadGeneration) inlineScheduleLoading = false;
@@ -4106,18 +3824,9 @@ $detailOptionsEditBtn?.addEventListener("click", async () => {
 const $reviewRunMonitor = document.getElementById("reviewRunMonitor");
 const $reviewRunDiscovery = document.getElementById("reviewRunDiscovery");
 const $reviewMonitorPanel = document.getElementById("reviewMonitorPanel");
-const $reviewMonitorResult = document.getElementById("reviewMonitorResult");
 const $reviewMonitorStatusRow = document.getElementById("reviewMonitorStatusRow");
 const $reviewMonitorRetry = document.getElementById("reviewMonitorRetry");
 const $reviewMonitorRunList = document.getElementById("reviewMonitorRunList");
-const $reviewMonitorHistoryToggle = document.getElementById("reviewMonitorHistoryToggle");
-$reviewMonitorHistoryToggle.addEventListener("click", () => {
-  const expanded = $reviewMonitorRunList.toggleAttribute("data-show-history");
-  $reviewMonitorHistoryToggle.setAttribute("aria-expanded", String(expanded));
-  $reviewMonitorHistoryToggle.querySelector(".sectionRowTitle").textContent = expanded
-    ? "Hide Run History"
-    : "View Run History";
-});
 const $reviewMonitorAuditHandoff = document.getElementById("reviewMonitorAuditHandoff");
 const $reviewMonitorAuditPrompt = document.getElementById("reviewMonitorAuditPrompt");
 const $reviewMonitorAuditPromptPanel = document.getElementById(
@@ -4126,15 +3835,10 @@ const $reviewMonitorAuditPromptPanel = document.getElementById(
 const $reviewMonitorAuditCopyStatus = document.getElementById(
   "reviewMonitorAuditCopyStatus",
 );
-const $reviewMonitorResume = document.getElementById("reviewMonitorResume");
 let reviewMonitorRetryRun = null;
 let reviewMonitorRetryTimer;
 let reviewMonitorShowingDiscovery = false;
-const $reviewMonitorStatusIcon = document.getElementById("reviewMonitorStatusIcon");
-const $reviewMonitorLeadMeta = document.getElementById("reviewMonitorLeadMeta");
-const $reviewMonitorDiagnostics = document.getElementById("reviewMonitorDiagnostics");
 const $reviewMonitorLeads = document.getElementById("reviewMonitorLeads");
-const $reviewMonitorLeadList = document.getElementById("reviewMonitorLeadList");
 const $reviewMonitorProposal = document.getElementById("reviewMonitorProposal");
 const $monitorScheduleSection = document.getElementById("monitorScheduleSection");
 const $monitorScheduleToggle = document.getElementById("monitorScheduleToggle");
@@ -4226,7 +3930,7 @@ function loadExistingMonitorRun(account) {
       if (!run.finishedAt && !run.running && run.queued && run.id) {
         setReviewMonitorRetry(run);
         if ($reviewMonitorPanel.hidden || !reviewMonitorShowingDiscovery)
-          $reviewMonitorStatusRow.hidden = true;
+          updateMonitorActive({ statusHidden: true });
         $reviewMonitorPanel.hidden = false;
         return;
       }
@@ -4242,7 +3946,7 @@ function loadExistingMonitorRun(account) {
             ? "Festival updates running"
             : "Festival updates queued";
         setReviewMonitorStatus(status, run.finishedAt ? "circle-check" : "clock-3");
-        $reviewMonitorStatusRow.hidden = false;
+        updateMonitorActive({ statusHidden: false });
         renderReviewMonitorProgress(run, pending);
         $reviewMonitorPanel.hidden = false;
         updateCompletedCheckSummary();
@@ -4252,6 +3956,7 @@ function loadExistingMonitorRun(account) {
 }
 
 let monitorDiscoveryRuns = [];
+let monitorPresentationOwner = null;
 
 function openMonitorRunDetails(row, ...sections) {
   const routine = $reviewMonitorRunList.querySelector('[data-run-kind="routine"]');
@@ -4334,188 +4039,188 @@ async function loadMonitorCheckHistory(account, offset = 0) {
       continue;
     const title =
       run.mode === "scheduled" ? "Scheduled Festival Check" : "Existing Festival Check";
-    const row = createAuditGapRow(title, "button");
-    row.type = "button";
-    row.classList.add("panelRow--interactive");
-    row.dataset.runKind = "check-history";
-    row.dataset.runId = run.id;
-    row.dataset.runTime = run.finished_at;
-    prependMonitorIcon(row, "circle-check");
-    appendMonitorMeta(row, new Date(run.finished_at).toLocaleString());
-    appendAuditDisclosureChevron(row);
-    row.addEventListener("click", () => {
-      const results = document.createElement("div");
-      results.className = "sectionList";
-      const attention = document.createElement("div");
-      attention.className = "sectionList";
-      const attentionSection = wrapAuditDetailSection("Needs Attention", attention);
-      attentionSection.hidden = true;
-      const proposalLinks = document.createElement("div");
-      const proposalSection = wrapAuditDetailSection("Proposals", proposalLinks);
-      proposalSection.hidden = true;
-      const proposalIds = new Set();
-      const more = createAuditGapRow("Loading checks…", "button");
-      more.type = "button";
-      more.classList.add("panelRow--interactive");
-      let page = 0;
-      const load = async () => {
-        more.disabled = true;
-        try {
-          const { jobs } = await fetchFestivalMonitorHistory(
-            getCurrentAccessToken,
-            page,
-            run.id,
-          );
-          for (const job of jobs) {
-            const festival = loadedFestivalsById.get(String(job.festival_id));
-            const item = document.createElement("details");
-            item.className = "monitorDisclosure";
-            const summary = createAuditGapSummary(
-              festival?.name ?? `Festival ${job.festival_id}`,
-            );
-            prependMonitorIcon(summary, "flag", festival);
-            const scope =
-              {
-                schedule: "Schedule",
-                details: "Listing details",
-                assets: "Assets",
-              }[job.scope] ?? job.scope;
-            appendMonitorMeta(
-              summary,
-              `${scope} · ${job.status === "blocked" ? "Needs attention" : "Checked"}`,
-            );
-            item.append(summary);
-            const findings = job.result?.findings ?? [];
-            for (const finding of findings) {
-              const evidence = document.createElement("div");
-              evidence.className = "fieldRow fieldRow--static monitorEvidenceRow";
-              const label = document.createElement("span");
-              label.className = "fieldRowLabel";
-              label.textContent = "Source";
-              if (finding.sourceUrl && /^https?:\/\//i.test(finding.sourceUrl)) {
-                const source = document.createElement("a");
-                source.href = finding.sourceUrl;
-                const url = new URL(finding.sourceUrl);
-                const filename = url.pathname.split("/").filter(Boolean).at(-1);
-                source.textContent =
-                  job.scope === "assets" && filename ? filename : url.hostname;
-                source.title = url.href;
-                source.target = "_blank";
-                source.rel = "noopener noreferrer";
-                if (
-                  job.scope === "assets" &&
-                  /\.(?:avif|gif|jpe?g|png|svg|webp)$/i.test(url.pathname)
-                ) {
-                  const preview = document.createElement("img");
-                  preview.className = "monitorEvidenceThumbnail";
-                  preview.alt = "";
-                  preview.loading = "lazy";
-                  preview.decoding = "async";
-                  preview.referrerPolicy = "no-referrer";
-                  preview.addEventListener("error", () => preview.remove(), {
-                    once: true,
-                  });
-                  preview.src = url.href;
-                  const filenameLabel = document.createElement("span");
-                  filenameLabel.textContent = source.textContent;
-                  source.classList.add("monitorEvidenceImageLink");
-                  source.replaceChildren(preview, filenameLabel);
-                }
-                label.replaceChildren(source);
-              }
-              const status = document.createElement("span");
-              status.className = "fieldRowValue";
-              status.textContent =
-                {
-                  source_changed: "Changed",
-                  source_unchanged: "Unchanged",
-                  source_baseline_captured: "Baseline saved",
-                  source_not_configured: "Not configured",
-                  source_format_unsupported: "Unsupported",
-                }[finding.outcome] ?? "Unavailable";
-              evidence.append(label, status);
-              item.append(evidence);
-            }
-            findings.forEach(({ proposal }) => {
-              if (proposal?.proposalId) proposalIds.add(proposal.proposalId);
-            });
-            if (job.status === "blocked") {
-              attention.append(item);
-              attentionSection.hidden = false;
-            } else results.insertBefore(item, more);
-            if (
-              job.status === "blocked" ||
-              findings.some(({ outcome }) => outcome === "source_changed")
-            ) {
-              const procedure =
-                job.scope === "assets"
-                  ? "Follow the asset monitor procedure for this festival."
-                  : `Use a due run with ${job.scope === "details" ? "queue-details" : "queue"} RUN ${job.festival_id} to scope the verification.`;
-              item.append(
-                createMonitorResearchAction(
-                  {
-                    festivalId: job.festival_id,
-                    festivalName: festival?.name,
-                    scope: job.scope,
-                    sources: findings.map(({ sourceUrl }) => sourceUrl).filter(Boolean),
-                  },
-                  procedure,
-                ),
-              );
-            }
-          }
-          page += jobs.length;
-          renderMonitorProposalLinks(proposalLinks, [...proposalIds]);
-          proposalSection.hidden = proposalIds.size === 0;
-          refreshLucideIcons();
-          more.hidden = jobs.length < 25 && page > 0;
-          more.style.display = more.hidden ? "none" : "";
-          more.querySelector(".sectionRowTitle").textContent = page
-            ? "Load more checks"
-            : "No checks recorded";
-        } catch {
-          more.querySelector(".sectionRowTitle").textContent =
-            "Couldn’t load checks. Try again";
-        } finally {
+    upsertMonitorRun({
+      key: `check-history:${run.id}`,
+      kind: "check-history",
+      id: run.id,
+      time: run.finished_at,
+      title,
+      icon: "circle-check",
+      meta: [{ text: new Date(run.finished_at).toLocaleString() }],
+      open: (row) => {
+        const results = document.createElement("div");
+        results.className = "sectionList";
+        const attention = document.createElement("div");
+        attention.className = "sectionList";
+        const attentionSection = wrapAuditDetailSection("Needs Attention", attention);
+        attentionSection.hidden = true;
+        const proposalLinks = document.createElement("div");
+        const proposalSection = wrapAuditDetailSection("Proposals", proposalLinks);
+        proposalSection.hidden = true;
+        const proposalIds = new Set();
+        const more = createAuditGapRow("Loading checks…", "button");
+        more.type = "button";
+        more.classList.add("panelRow--interactive");
+        let page = 0;
+        const load = async () => {
           more.disabled = true;
-          if (page || more.textContent.includes("Try again")) more.disabled = false;
-        }
-      };
-      more.addEventListener("click", load);
-      results.append(more);
-      const overview = createAuditGapRow(title);
-      appendMonitorMeta(overview, new Date(run.finished_at).toLocaleString());
-      openMonitorRunDetails(
-        row,
-        wrapAuditDetailSection("Summary", overview),
-        attentionSection,
-        proposalSection,
-        wrapAuditDetailSection("Checks", results),
-      );
-      void load();
+          try {
+            const { jobs } = await fetchFestivalMonitorHistory(
+              getCurrentAccessToken,
+              page,
+              run.id,
+            );
+            for (const job of jobs) {
+              const festival = loadedFestivalsById.get(String(job.festival_id));
+              const item = document.createElement("details");
+              item.className = "monitorDisclosure";
+              const summary = createAuditGapSummary(
+                festival?.name ?? `Festival ${job.festival_id}`,
+              );
+              prependMonitorIcon(summary, "flag", festival);
+              const scope =
+                {
+                  schedule: "Schedule",
+                  details: "Listing details",
+                  assets: "Assets",
+                }[job.scope] ?? job.scope;
+              appendMonitorMeta(
+                summary,
+                `${scope} · ${job.status === "blocked" ? "Needs attention" : "Checked"}`,
+              );
+              item.append(summary);
+              const findings = job.result?.findings ?? [];
+              for (const finding of findings) {
+                const evidence = document.createElement("div");
+                evidence.className = "fieldRow fieldRow--static monitorEvidenceRow";
+                const label = document.createElement("span");
+                label.className = "fieldRowLabel";
+                label.textContent = "Source";
+                if (finding.sourceUrl && /^https?:\/\//i.test(finding.sourceUrl)) {
+                  const source = document.createElement("a");
+                  source.href = finding.sourceUrl;
+                  const url = new URL(finding.sourceUrl);
+                  const filename = url.pathname.split("/").filter(Boolean).at(-1);
+                  source.textContent =
+                    job.scope === "assets" && filename ? filename : url.hostname;
+                  source.title = url.href;
+                  source.target = "_blank";
+                  source.rel = "noopener noreferrer";
+                  if (
+                    job.scope === "assets" &&
+                    /\.(?:avif|gif|jpe?g|png|svg|webp)$/i.test(url.pathname)
+                  ) {
+                    const preview = document.createElement("img");
+                    preview.className = "monitorEvidenceThumbnail";
+                    preview.alt = "";
+                    preview.loading = "lazy";
+                    preview.decoding = "async";
+                    preview.referrerPolicy = "no-referrer";
+                    preview.addEventListener("error", () => preview.remove(), {
+                      once: true,
+                    });
+                    preview.src = url.href;
+                    const filenameLabel = document.createElement("span");
+                    filenameLabel.textContent = source.textContent;
+                    source.classList.add("monitorEvidenceImageLink");
+                    source.replaceChildren(preview, filenameLabel);
+                  }
+                  label.replaceChildren(source);
+                }
+                const status = document.createElement("span");
+                status.className = "fieldRowValue";
+                status.textContent =
+                  {
+                    source_changed: "Changed",
+                    source_unchanged: "Unchanged",
+                    source_baseline_captured: "Baseline saved",
+                    source_not_configured: "Not configured",
+                    source_format_unsupported: "Unsupported",
+                  }[finding.outcome] ?? "Unavailable";
+                evidence.append(label, status);
+                item.append(evidence);
+              }
+              findings.forEach(({ proposal }) => {
+                if (proposal?.proposalId) proposalIds.add(proposal.proposalId);
+              });
+              if (job.status === "blocked") {
+                attention.append(item);
+                attentionSection.hidden = false;
+              } else results.insertBefore(item, more);
+              if (
+                job.status === "blocked" ||
+                findings.some(({ outcome }) => outcome === "source_changed")
+              ) {
+                const procedure =
+                  job.scope === "assets"
+                    ? "Follow the asset monitor procedure for this festival."
+                    : `Use a due run with ${job.scope === "details" ? "queue-details" : "queue"} RUN ${job.festival_id} to scope the verification.`;
+                item.append(
+                  createMonitorResearchAction(
+                    {
+                      festivalId: job.festival_id,
+                      festivalName: festival?.name,
+                      scope: job.scope,
+                      sources: findings.map(({ sourceUrl }) => sourceUrl).filter(Boolean),
+                    },
+                    procedure,
+                  ),
+                );
+              }
+            }
+            page += jobs.length;
+            renderMonitorProposalLinks(proposalLinks, [...proposalIds]);
+            proposalSection.hidden = proposalIds.size === 0;
+            refreshLucideIcons();
+            more.hidden = jobs.length < 25 && page > 0;
+            more.style.display = more.hidden ? "none" : "";
+            more.querySelector(".sectionRowTitle").textContent = page
+              ? "Load more checks"
+              : "No checks recorded";
+          } catch {
+            more.querySelector(".sectionRowTitle").textContent =
+              "Couldn’t load checks. Try again";
+          } finally {
+            more.disabled = true;
+            if (page || more.textContent.includes("Try again")) more.disabled = false;
+          }
+        };
+        more.addEventListener("click", load);
+        results.append(more);
+        const overview = createAuditGapRow(title);
+        appendMonitorMeta(overview, new Date(run.finished_at).toLocaleString());
+        openMonitorRunDetails(
+          row,
+          wrapAuditDetailSection("Summary", overview),
+          attentionSection,
+          proposalSection,
+          wrapAuditDetailSection("Checks", results),
+        );
+        void load();
+      },
     });
-    $reviewMonitorRunList.append(row);
   }
   if (
     nextOffset !== null &&
     !$reviewMonitorRunList.querySelector(`[data-check-offset="${nextOffset}"]`)
   ) {
-    const more = createAuditGapRow("Load older checks", "button");
-    more.type = "button";
-    more.classList.add("panelRow--interactive");
-    more.dataset.runKind = "check-history";
-    more.dataset.checkOffset = nextOffset;
-    more.addEventListener("click", async () => {
-      more.disabled = true;
-      try {
-        await loadMonitorCheckHistory(account, nextOffset);
-        more.remove();
-      } catch {
-        more.disabled = false;
-      }
+    upsertMonitorRun({
+      key: `check-offset:${nextOffset}`,
+      kind: "check-history",
+      checkOffset: nextOffset,
+      title: "Load older checks",
+      open: async (more) => {
+        more.disabled = true;
+        try {
+          await loadMonitorCheckHistory(account, nextOffset);
+          removeMonitorRun(`check-offset:${nextOffset}`);
+        } catch {
+          more.disabled = false;
+        }
+      },
     });
-    $reviewMonitorRunList.append(more);
   }
+
   sortMonitorRunRows();
   updateCompletedCheckSummary();
   refreshLucideIcons();
@@ -4524,57 +4229,23 @@ async function loadMonitorCheckHistory(account, offset = 0) {
 function updateCompletedCheckSummary() {
   const id = $reviewMonitorPanel.dataset.completedRunId;
   if (!id || reviewMonitorShowingDiscovery || reviewMonitorRetryRun) return;
-  const saved = [...$reviewMonitorRunList.children].find(
-    (row) => row.dataset.runKind === "check-history" && row.dataset.runId === id,
-  );
+  const saved = getMonitorRun(`check-history:${id}`);
   if (!saved) return;
   const progress = $reviewMonitorProgress.textContent.trim();
-  if (progress && saved.dataset.hasSummary !== "true") {
-    appendMonitorMeta(saved, progress);
-    saved.dataset.hasSummary = "true";
+  const patch = {};
+  if (progress && !saved.hasSummary) {
+    patch.meta = [...(saved.meta ?? []), { text: progress }];
+    patch.hasSummary = true;
   }
-  if ($reviewMonitorProgress.textContent.includes("needs attention")) {
-    saved.querySelector(".sectionRowIcon").innerHTML =
-      getLucideIconMarkup("triangle-alert");
-  }
+  if (progress.includes("needs attention")) patch.icon = "triangle-alert";
+  if (Object.keys(patch).length) patchMonitorRun(saved.key, patch);
   $reviewMonitorPanel.hidden = true;
 }
-
 function sortMonitorRunRows() {
-  const rows = [...$reviewMonitorRunList.children].sort(
-    (a, b) => (Date.parse(b.dataset.runTime) || 0) - (Date.parse(a.dataset.runTime) || 0),
-  );
-  for (const [index, row] of rows.entries()) {
-    const current = $reviewMonitorRunList.children[index];
-    if (row !== current) $reviewMonitorRunList.insertBefore(row, current);
-  }
-  const routine = rows.find((row) => row.dataset.runKind === "routine");
-  let count = 0;
-  for (const row of rows) {
-    if (row === $reviewMonitorPanel) continue;
-    const linked = Boolean(
-      row.dataset.runId &&
-      ((row.dataset.runKind === "check-history" &&
-        routine?.dataset.checkId === row.dataset.runId) ||
-        (row.dataset.runKind === "discovery" &&
-          routine?.dataset.discoveryId === row.dataset.runId)),
-    );
-    row.toggleAttribute("data-routine-child", linked);
-    row.hidden = linked;
-    row.toggleAttribute(
-      "data-older-run",
-      !linked && (!row.dataset.runTime || ++count > 3),
-    );
-  }
-  $reviewMonitorHistoryToggle.hidden = !rows.some((row) =>
-    row.hasAttribute("data-older-run"),
-  );
+  setMonitorActiveTime($reviewMonitorPanel.dataset.runTime ?? "");
 }
-
 function clearMonitorRunRows(kind) {
-  for (const row of [...$reviewMonitorRunList.children]) {
-    if (row.dataset.runKind === kind) row.remove();
-  }
+  clearMonitorRuns(kind);
 }
 
 async function loadMonitorDiscoveryRuns(account) {
@@ -4615,15 +4286,7 @@ function renderMonitorDiscoveryRuns() {
       leads.length ||
       discovery.directories?.length ||
       discovery.directoryUnavailable;
-    const row = createAuditGapRow("Festival Discovery", hasDetails ? "button" : "div");
-    if (hasDetails) {
-      row.type = "button";
-      row.classList.add("panelRow--interactive");
-      appendAuditDisclosureChevron(row);
-    }
-    const meta = document.createElement("span");
-    meta.className = "sectionRowMeta";
-    meta.textContent = [
+    const meta = [
       discovery.proposalId ? "New festival proposal recorded" : "",
       leads.length
         ? `${leads.length} ${leads.length === 1 ? "lead needs" : "leads need"} verification`
@@ -4640,17 +4303,9 @@ function renderMonitorDiscoveryRuns() {
     ]
       .filter(Boolean)
       .join(" · ");
-    row.querySelector(".sectionRowBody").append(meta);
-    row.dataset.runKind = "discovery";
-    prependMonitorIcon(
-      row,
-      discovery.directoryUnavailable ? "triangle-alert" : "compass",
-    );
-    row.dataset.runId = id;
-    row.dataset.runTime = finishedAt;
     const sections = [];
     const summary = createAuditGapRow("Festival Discovery");
-    summary.querySelector(".sectionRowBody").append(meta.cloneNode(true));
+    appendMonitorMeta(summary, meta);
     sections.push(wrapAuditDetailSection("Discovery Summary", summary));
     if (discovery.proposalId) {
       const proposals = document.createElement("div");
@@ -4697,9 +4352,16 @@ function renderMonitorDiscoveryRuns() {
       leadRows.push(finding);
     }
     if (leadRows.length) sections.push(wrapAuditDetailSection("Leads", leadRows));
-    if (hasDetails)
-      row.addEventListener("click", () => openMonitorRunDetails(row, ...sections));
-    $reviewMonitorRunList.append(row);
+    upsertMonitorRun({
+      key: `discovery:${id}`,
+      kind: "discovery",
+      id,
+      time: finishedAt,
+      title: "Festival Discovery",
+      icon: discovery.directoryUnavailable ? "triangle-alert" : "compass",
+      meta: [{ text: meta }],
+      open: hasDetails ? (row) => openMonitorRunDetails(row, ...sections) : undefined,
+    });
   }
   sortMonitorRunRows();
   refreshLucideIcons();
@@ -4728,26 +4390,8 @@ async function loadReviewMonitorAudits(account) {
       });
     return proposalLookup;
   };
-  for (const audit of audits) {
+  for (const [index, audit] of audits.entries()) {
     const complete = audit.ready && audit.checked === audit.total;
-    const row = document.createElement(audit.unavailable ? "div" : "button");
-    row.className = "panelRow sectionRow sectionRowMultiline";
-    const icon = document.createElement("span");
-    icon.className = "panelRowIcon sectionRowIcon";
-    icon.setAttribute("aria-hidden", "true");
-    icon.innerHTML = getLucideIconMarkup(
-      audit.unavailable
-        ? "triangle-alert"
-        : audit.open
-          ? "clock-3"
-          : complete
-            ? "circle-check"
-            : "clipboard-list",
-    );
-    const copy = document.createElement("span");
-    copy.className = "panelRowCopy sectionRowBody";
-    const title = document.createElement("span");
-    title.className = "sectionRowTitle";
     const titles = {
       open: "Catalog audit open",
       finished: "Catalog audit finished",
@@ -4758,9 +4402,6 @@ async function loadReviewMonitorAudits(account) {
     const statusTitle = audit.unavailable
       ? "Catalog audit history unavailable"
       : titles[audit.outcome];
-    title.textContent = audit.unavailable ? statusTitle : "Full Catalog Audit";
-    const outcome = document.createElement("span");
-    outcome.className = "sectionRowMeta reviewMonitorAuditOutcome";
     const ids = audit.proposalIds ?? [];
     const readyCount = pending ? ids.filter((id) => pending.has(id)).length : 0;
     const progress = audit.ready
@@ -4768,7 +4409,7 @@ async function loadReviewMonitorAudits(account) {
       : audit.open
         ? "Preparing checklists in Codex"
         : "";
-    outcome.textContent = [
+    const outcome = [
       progress,
       readyCount
         ? `${readyCount} ${readyCount === 1 ? "proposal" : "proposals"} ready for review`
@@ -4776,9 +4417,7 @@ async function loadReviewMonitorAudits(account) {
     ]
       .filter(Boolean)
       .join(" · ");
-    const meta = document.createElement("span");
-    meta.className = "sectionRowMeta";
-    meta.textContent =
+    const meta =
       audit.open && audit.lastActivityAt
         ? `Last activity ${new Date(audit.lastActivityAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`
         : audit.startedAt
@@ -4786,46 +4425,39 @@ async function loadReviewMonitorAudits(account) {
               dateStyle: "medium",
             })
           : "";
-    copy.append(title);
-    if (outcome.textContent) copy.append(outcome);
-    if (!audit.unavailable) {
-      const state = document.createElement("span");
-      state.className = "sectionRowMeta";
-      state.textContent = statusTitle;
-      copy.append(state);
-    }
-    if (!audit.open && audit.startedAt) {
-      const date = document.createElement("span");
-      date.className = "sectionRowMeta";
-      date.textContent = new Date(audit.startedAt).toLocaleDateString([], {
-        dateStyle: "medium",
+    const metadata = [];
+    if (outcome) metadata.push({ text: outcome, className: "reviewMonitorAuditOutcome" });
+    if (!audit.unavailable) metadata.push({ text: statusTitle });
+    if (!audit.open && audit.startedAt)
+      metadata.push({
+        text: new Date(audit.startedAt).toLocaleDateString([], { dateStyle: "medium" }),
       });
-      copy.append(date);
-    }
-    row.append(icon, copy);
-    if (!audit.unavailable) {
-      row.type = "button";
-      row.classList.add("panelRow--interactive");
-      appendAuditDisclosureChevron(row);
-      row.addEventListener("click", () => {
-        const summary = createAuditGapRow(statusTitle);
-        const body = summary.querySelector(".sectionRowBody");
-        if (progress) {
-          const summaryProgress = outcome.cloneNode();
-          summaryProgress.textContent = progress;
-          body.append(summaryProgress);
-        }
-        if (meta.textContent) body.append(meta);
-        openMonitorRunDetails(
-          row,
-          wrapAuditDetailSection("Audit Summary", summary),
-          ...createAuditDetailSections(audit, readyCount, getAuditProposals),
-        );
-      });
-    }
-    row.dataset.runKind = "audit";
-    row.dataset.runTime = audit.startedAt || "";
-    $reviewMonitorRunList.append(row);
+    upsertMonitorRun({
+      key: `audit:${audit.id ?? `row-${index}`}`,
+      kind: "audit",
+      time: audit.startedAt || "",
+      title: audit.unavailable ? statusTitle : "Full Catalog Audit",
+      icon: audit.unavailable
+        ? "triangle-alert"
+        : audit.open
+          ? "clock-3"
+          : complete
+            ? "circle-check"
+            : "clipboard-list",
+      meta: metadata,
+      open: audit.unavailable
+        ? undefined
+        : (row) => {
+            const summary = createAuditGapRow(statusTitle);
+            if (progress) appendMonitorMeta(summary, progress);
+            if (meta) appendMonitorMeta(summary, meta);
+            openMonitorRunDetails(
+              row,
+              wrapAuditDetailSection("Audit Summary", summary),
+              ...createAuditDetailSections(audit, readyCount, getAuditProposals),
+            );
+          },
+    });
   }
   const openAudit = audits.find((audit) => audit.open);
   document.getElementById("reviewMonitorAuditTaskTitle").textContent = openAudit
@@ -5166,6 +4798,10 @@ function monitorProposalSummary(ids = [], pending = null) {
 }
 
 function renderMonitorProposalLinks(container, ids = []) {
+  if (container === $reviewMonitorProposal) {
+    updateMonitorActive({ proposals: ids });
+    return;
+  }
   container.replaceChildren();
   container.hidden = !ids.length;
   for (const [index, id] of ids.entries()) {
@@ -5187,21 +4823,15 @@ function setReviewMonitorRetry(run) {
 function renderReviewMonitorRetry() {
   clearTimeout(reviewMonitorRetryTimer);
   const run = reviewMonitorRetryRun;
-  $reviewMonitorRetry.hidden = !run || run.account !== authSession?.user?.id;
-  if ($reviewMonitorRetry.hidden) return;
+  if (!run || run.account !== authSession?.user?.id) {
+    updateMonitorActive({ retry: null });
+    return;
+  }
   const remaining = Date.parse(run.nextReadyAt) - Date.now();
   const waiting = remaining > 0;
-  $reviewMonitorResume.hidden = waiting;
-  $reviewMonitorResume.disabled = $reviewRunMonitor.disabled;
   const progress = `${run.festivalSettled} of ${run.festivalTotal} festivals checked`;
-  $reviewMonitorRetry.querySelector(".sectionRowMeta").textContent = waiting
-    ? `${progress} · Retry available ${new Date(run.nextReadyAt).toLocaleString([], {
-        month: "short",
-        day: "numeric",
-        hour: "numeric",
-        minute: "2-digit",
-        second: "2-digit",
-      })}`
+  const text = waiting
+    ? `${progress} · Retry available ${new Date(run.nextReadyAt).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit" })}`
     : progress;
   const retryReasons = {
     source_network_error: "Couldn’t reach the source",
@@ -5209,11 +4839,16 @@ function renderReviewMonitorRetry() {
     source_read_error: "Couldn’t read the source response",
     proposal_unavailable: "Couldn’t submit the proposal",
   };
-  const detail = $reviewMonitorRetry.querySelector("#reviewMonitorRetryDetail");
-  detail.textContent = [run.nextRetry?.festivalName, retryReasons[run.nextRetry?.reason]]
-    .filter(Boolean)
-    .join(" · ");
-  detail.hidden = !detail.textContent;
+  updateMonitorActive({
+    retry: {
+      waiting,
+      progress: text,
+      detail: [run.nextRetry?.festivalName, retryReasons[run.nextRetry?.reason]]
+        .filter(Boolean)
+        .join(" · "),
+      disabled: $reviewRunMonitor.disabled,
+    },
+  });
   if (waiting) {
     reviewMonitorRetryTimer = setTimeout(
       renderReviewMonitorRetry,
@@ -5223,18 +4858,18 @@ function renderReviewMonitorRetry() {
 }
 
 function setReviewMonitorStatus(title, icon) {
-  $reviewMonitorResult.textContent = title;
-  document.getElementById("reviewMonitorRunKind").textContent =
-    reviewMonitorShowingDiscovery ? "Festival Discovery" : "Existing Festival Check";
-  if ($reviewMonitorStatusIcon.dataset.icon === icon) return;
-  $reviewMonitorStatusIcon.dataset.icon = icon;
-  $reviewMonitorStatusIcon.innerHTML = getLucideIconMarkup(icon);
-  refreshLucideIcons();
+  updateMonitorActive({
+    title,
+    icon,
+    kind: reviewMonitorShowingDiscovery
+      ? "Festival Discovery"
+      : "Existing Festival Check",
+  });
 }
 function renderReviewMonitorProgress(run, pending = null) {
   const festivals = run.festivalSettled;
   renderMonitorProposalLinks($reviewMonitorProposal, run.proposalIds);
-  $reviewMonitorProgress.textContent = [
+  const progress = [
     run.finishedAt && Number.isInteger(festivals)
       ? `${festivals} ${festivals === 1 ? "festival" : "festivals"} checked`
       : "",
@@ -5251,7 +4886,7 @@ function renderReviewMonitorProgress(run, pending = null) {
   ]
     .filter(Boolean)
     .join(" · ");
-  $reviewMonitorProgress.hidden = false;
+  updateMonitorActive({ progress, progressHidden: false });
 }
 
 async function refreshReviewAfterMonitor(proposalIds = []) {
@@ -5285,7 +4920,7 @@ async function followReviewMonitorBatch(id) {
     const paused = !run.running && run.queued && !ready;
     if (paused && !run.finishedAt && !run.running && run.queued) {
       setReviewMonitorRetry(run);
-      $reviewMonitorStatusRow.hidden = true;
+      updateMonitorActive({ statusHidden: true });
     } else {
       setReviewMonitorRetry(null);
       setReviewMonitorStatus(
@@ -5293,7 +4928,7 @@ async function followReviewMonitorBatch(id) {
         run.finishedAt ? "circle-check" : "clock-3",
       );
     }
-    if (!run.finishedAt) $reviewMonitorProgress.textContent = totals;
+    if (!run.finishedAt) updateMonitorActive({ progress: totals });
     if (run.finishedAt || paused) {
       await refreshReviewAfterMonitor(run.proposalIds);
       if (
@@ -5348,19 +4983,21 @@ async function runReviewMonitor(discoveryMode = false, batchId = "") {
   $reviewRunMonitor.disabled = true;
   $reviewRunDiscovery.disabled = true;
   reviewMonitorShowingDiscovery = discoveryMode;
+  const owner = authSession?.user?.id;
   let restoreExisting = false;
   renderReviewMonitorRetry();
   $reviewMonitorPanel.hidden = false;
   $reviewMonitorPanel.dataset.runTime = new Date().toISOString();
   $reviewMonitorPanel.dataset.completedRunId = "";
   sortMonitorRunRows();
-  $reviewMonitorProposal.hidden = true;
-  $reviewMonitorLeads.hidden = true;
-  $reviewMonitorLeads.open = false;
-  $reviewMonitorLeadList.replaceChildren();
-  $reviewMonitorDiagnostics.hidden = true;
-  $reviewMonitorProgress.hidden = true;
-  $reviewMonitorStatusRow.hidden = false;
+  updateMonitorActive({
+    proposals: [],
+    leads: null,
+    leadOpen: false,
+    diagnostics: "",
+    progressHidden: true,
+    statusHidden: false,
+  });
   setReviewMonitorStatus(
     discoveryMode ? "Finding new festivals…" : "Checking for festival updates…",
     "clock-3",
@@ -5371,6 +5008,7 @@ async function runReviewMonitor(discoveryMode = false, batchId = "") {
       discoveryMode,
       batchId,
     );
+    if (owner !== authSession?.user?.id) return;
     if (discoveryRun) {
       monitorDiscoveryRuns = [
         discoveryRun,
@@ -5380,7 +5018,7 @@ async function runReviewMonitor(discoveryMode = false, batchId = "") {
       ].slice(0, 5);
       renderMonitorDiscoveryRuns();
       restoreExisting = true;
-      $reviewMonitorStatusRow.hidden = true;
+      updateMonitorActive({ statusHidden: true });
       $reviewMonitorPanel.hidden = $reviewMonitorRetry.hidden;
       if (discovery?.proposalId) await loadReviewQueue();
       return;
@@ -5441,8 +5079,10 @@ async function runReviewMonitor(discoveryMode = false, batchId = "") {
       summary,
       needsAttention ? "triangle-alert" : discovery ? "compass" : "circle-check",
     );
-    $reviewMonitorProgress.textContent = directorySummary;
-    $reviewMonitorProgress.hidden = !directorySummary;
+    updateMonitorActive({
+      progress: directorySummary,
+      progressHidden: !directorySummary,
+    });
     const diagnostics = [];
     if (check?.assets?.length) {
       const assetMessages = {
@@ -5475,42 +5115,20 @@ async function runReviewMonitor(discoveryMode = false, batchId = "") {
           .map(({ name, status }) => `${name} · ${statuses[status] ?? status}`),
       );
     }
-    if (diagnostics.length) {
-      $reviewMonitorDiagnostics.textContent = diagnostics.join("\n");
-      $reviewMonitorDiagnostics.hidden = false;
-    }
+    if (diagnostics.length) updateMonitorActive({ diagnostics: diagnostics.join("\n") });
     if (leadCount) {
-      $reviewMonitorLeads.querySelector("#reviewMonitorLeadLabel").textContent =
-        `${leadCount} ${leadCount === 1 ? "lead needs" : "leads need"} verification`;
-      $reviewMonitorLeadMeta.textContent = directorySummary;
-      $reviewMonitorLeadMeta.hidden = !directorySummary;
-      $reviewMonitorStatusRow.hidden = !proposalId;
-      for (const lead of discovery.leads) {
-        const item = document.createElement("li");
-        const link = document.createElement("a");
-        link.href = lead.url;
-        link.target = "_blank";
-        link.rel = "noopener noreferrer";
-        link.className = "panelRow panelRow--interactive sectionRow sectionRowMultiline";
-        const copy = document.createElement("span");
-        copy.className = "panelRowCopy sectionRowBody";
-        const name = document.createElement("span");
-        name.className = "sectionRowTitle";
-        const location = document.createElement("small");
-        location.className = "sectionRowMeta";
-        name.textContent = lead.name;
-        location.textContent = `${lead.city}, ${lead.state}`;
-        copy.append(name, location);
-        const icon = document.createElement("span");
-        icon.className = "panelRowTrailing sectionRowTrailing";
-        icon.setAttribute("aria-hidden", "true");
-        icon.insertAdjacentHTML("beforeend", getLucideIconMarkup("external-link"));
-        link.append(copy, icon);
-        item.append(link);
-        $reviewMonitorLeadList.append(item);
-      }
-      $reviewMonitorLeads.hidden = false;
-      refreshLucideIcons();
+      updateMonitorActive({
+        statusHidden: !proposalId,
+        leads: {
+          label: `${leadCount} ${leadCount === 1 ? "lead needs" : "leads need"} verification`,
+          meta: directorySummary,
+          items: discovery.leads.map((lead) => ({
+            name: lead.name,
+            location: `${lead.city}, ${lead.state}`,
+            href: sanitizeNavigationHref(lead.url),
+          })),
+        },
+      });
     }
     if (!discoveryMode || proposalId)
       await refreshReviewAfterMonitor(
@@ -5521,8 +5139,8 @@ async function runReviewMonitor(discoveryMode = false, batchId = "") {
           : [],
       );
   } catch (error) {
-    $reviewMonitorStatusRow.hidden = false;
-    $reviewMonitorProgress.hidden = true;
+    updateMonitorActive({ statusHidden: false });
+    updateMonitorActive({ progressHidden: true });
     setReviewMonitorStatus(
       String(error?.message ?? "Unable to run the source check."),
       "triangle-alert",
@@ -5555,53 +5173,50 @@ function renderRoutineMonitor(account, routine) {
     : routine.discovery?.unavailable
       ? "Discovery couldn’t start"
       : "Discovery waiting to start";
-  const row = createAuditGapRow("Routine Monitor", "button");
-  prependMonitorIcon(
-    row,
-    routine.checks?.unavailable || routine.discovery?.unavailable
-      ? "triangle-alert"
-      : "activity",
-  );
-  row.type = "button";
-  row.classList.add("panelRow--interactive");
-  row.dataset.runKind = "routine";
-  row.dataset.checkId = routine.checks?.batchId ?? "";
-  row.dataset.discoveryId = routine.discovery?.runId ?? "";
-  row.dataset.runTime = routine.startedAt;
-  appendMonitorMeta(row, new Date(routine.startedAt).toLocaleString());
-  appendMonitorMeta(
-    row,
-    routine.dispatchedAt ? `${checks} · ${discovery}` : "Starting tasks",
-  );
-  appendAuditDisclosureChevron(row);
-  row.addEventListener("click", () => {
-    const tasks = [
-      [checks, routine.checks?.batchId, "check-history"],
-      [discovery, routine.discovery?.runId, "discovery"],
-    ].map(([label, id, kind]) => {
-      const child = [...$reviewMonitorRunList.children].find(
-        (candidate) =>
-          candidate.dataset.runKind === kind && candidate.dataset.runId === id,
-      );
-      if (!id || child?.tagName !== "BUTTON") return createAuditGapRow(label);
-      const copy = child.querySelector(".sectionRowBody");
-      const link = createAuditGapRow(
-        copy.querySelector(".sectionRowTitle").textContent,
-        "button",
-      );
-      appendMonitorMeta(
-        link,
-        [...copy.querySelectorAll(".sectionRowMeta")].at(-1)?.textContent || label,
-      );
-      link.type = "button";
-      link.classList.add("panelRow--interactive");
-      appendAuditDisclosureChevron(link);
-      link.addEventListener("click", () => child.click());
-      return link;
-    });
-    openMonitorRunDetails(row, wrapAuditDetailSection("Routine Summary", tasks));
+  upsertMonitorRun({
+    key: "routine",
+    kind: "routine",
+    checkId: routine.checks?.batchId ?? "",
+    discoveryId: routine.discovery?.runId ?? "",
+    time: routine.startedAt,
+    title: "Routine Monitor",
+    icon:
+      routine.checks?.unavailable || routine.discovery?.unavailable
+        ? "triangle-alert"
+        : "activity",
+    meta: [
+      { text: new Date(routine.startedAt).toLocaleString() },
+      { text: routine.dispatchedAt ? `${checks} · ${discovery}` : "Starting tasks" },
+    ],
+    open: (row) => {
+      const tasks = [
+        [checks, routine.checks?.batchId, "check-history"],
+        [discovery, routine.discovery?.runId, "discovery"],
+      ].map(([label, id, kind]) => {
+        const child = [...$reviewMonitorRunList.children].find(
+          (candidate) =>
+            candidate.dataset.runKind === kind && candidate.dataset.runId === id,
+        );
+        if (!id || child?.tagName !== "BUTTON") return createAuditGapRow(label);
+        const copy = child.querySelector(".sectionRowBody");
+        const link = createAuditGapRow(
+          copy.querySelector(".sectionRowTitle").textContent,
+          "button",
+        );
+        appendMonitorMeta(
+          link,
+          [...copy.querySelectorAll(".sectionRowMeta")].at(-1)?.textContent || label,
+        );
+        link.type = "button";
+        link.classList.add("panelRow--interactive");
+        appendAuditDisclosureChevron(link);
+        link.addEventListener("click", () => child.click());
+        return link;
+      });
+      openMonitorRunDetails(row, wrapAuditDetailSection("Routine Summary", tasks));
+    },
   });
-  $reviewMonitorRunList.append(row);
+
   sortMonitorRunRows();
   refreshLucideIcons();
 }
@@ -5627,7 +5242,7 @@ $reviewRunRoutine.addEventListener("click", async () => {
     void loadReviewQueue();
     if (routine?.checks?.batchId) {
       reviewMonitorShowingDiscovery = false;
-      $reviewMonitorStatusRow.hidden = false;
+      updateMonitorActive({ statusHidden: false });
       $reviewMonitorPanel.hidden = false;
       await followReviewMonitorBatch(routine.checks.batchId);
     }
@@ -5646,9 +5261,14 @@ $reviewRunRoutine.addEventListener("click", async () => {
   }
 });
 $reviewRunDiscovery?.addEventListener("click", () => runReviewMonitor(true));
-$reviewMonitorResume?.addEventListener("click", () =>
-  runReviewMonitor(false, reviewMonitorRetryRun.id),
-);
+bindMonitorActiveActions({
+  resume: () => {
+    if (reviewMonitorRetryRun) void runReviewMonitor(false, reviewMonitorRetryRun.id);
+  },
+  openProposal: (id) => {
+    void openMonitorProposal(id);
+  },
+});
 
 $reviewRefreshBtn?.addEventListener("click", async () => {
   if (reviewBusy) return;
@@ -6053,157 +5673,42 @@ if (window.visualViewport) {
   window.visualViewport.addEventListener("resize", syncMobileModeClasses);
 }
 
-for (const button of $groupChoiceButtons) {
-  button.addEventListener("click", () => {
-    setSelectValue($group, button.dataset.value);
-    closeOptionsMenu();
-  });
-}
-
-for (const button of $sortChoiceButtons) {
-  button.addEventListener("click", () => {
-    setSelectValue($sort, button.dataset.value);
-    closeOptionsMenu();
-  });
-}
-
 /**
  * @param {Festival[]} items
  * @param {string} groupMode
  * @param {(festival: Festival) => void} onSelect
  */
 function renderListGrouped(items, groupMode, onSelect) {
-  clearLoadingSkeleton($list);
-  $list.innerHTML = "";
-
-  if (!items.length) {
-    const empty = document.createElement("p");
-    empty.className = "reviewEmptyState";
-    empty.setAttribute("role", "status");
-    empty.textContent = "No festivals match your filters.";
-    $list.appendChild(empty);
-  }
   const grouped = new Map();
-  for (const f of items) {
-    const key = getGroupKey(f, groupMode);
+  for (const festival of items) {
+    const key = getGroupKey(festival, groupMode);
     if (!grouped.has(key)) grouped.set(key, []);
-    grouped.get(key).push(f);
+    grouped.get(key).push(festival);
   }
-
   const groupKeys =
     groupMode === "none" ? ["All"] : sortGroupKeys(Array.from(grouped.keys()), groupMode);
-
-  for (const key of groupKeys) {
-    const groupItems = grouped.get(key) ?? items;
-    if (groupMode !== "none") {
-      const header = document.createElement("div");
-      header.className = "panelSectionTitle sectionHeader";
-      header.textContent = key;
-      $list.appendChild(header);
-    } else {
-      const spacer = document.createElement("div");
-      spacer.className = "panelSectionTitle sectionHeader sectionHeaderSpacer";
-      spacer.textContent = " ";
-      spacer.setAttribute("aria-hidden", "true");
-      $list.appendChild(spacer);
-    }
-
-    const sectionGroup = document.createElement("div");
-    sectionGroup.className = "panelSurface sectionGroup sectionList";
-
-    for (const f of groupItems) {
-      const row = document.createElement("button");
-      row.type = "button";
-      row.className = "row panelRow panelRow--interactive sectionRow";
-      row.dataset.id = String(f.id);
-      if (selectedFestivalId != null && String(f.id) === String(selectedFestivalId)) {
-        row.classList.add("is-selected");
-      }
-
-      const rowMain = document.createElement("div");
-      rowMain.className = "rowMain";
-
-      const logo = document.createElement("img");
-      logo.className = "rowLogo";
-      logo.alt = "";
-      logo.setAttribute("aria-hidden", "true");
-      setImageWithFallback(logo, f.logoAssetUrl);
-
-      const title = document.createElement("p");
-      title.className = "rowTitle sectionRowTitle";
-      title.textContent = f.name ?? "Untitled";
-
-      rowMain.append(logo, title);
-      row.appendChild(rowMain);
-
-      const indicatorData = getListIndicatorData(f, showStatusIndicators);
-      if (indicatorData?.type === "days") {
-        const daysWrap = document.createElement("div");
-        daysWrap.className = "rowDaysUntil";
-        const dayLabel = indicatorData.daysUntilStart === 1 ? "day" : "days";
-        daysWrap.setAttribute(
-          "aria-label",
-          `${indicatorData.daysUntilStart} ${dayLabel} until start`,
-        );
-
-        const daysValue = document.createElement("span");
-        daysValue.className = "rowDaysUntilValue";
-        daysValue.textContent = String(indicatorData.daysUntilStart);
-
-        const daysLabel = document.createElement("span");
-        daysLabel.className = "rowDaysUntilLabel";
-        daysLabel.textContent = dayLabel;
-
-        daysWrap.append(daysValue, daysLabel);
-        row.appendChild(daysWrap);
-      } else if (indicatorData?.type === "status") {
-        const statusWrap = document.createElement("div");
-        statusWrap.className = `rowStatusIndicator rowStatusIndicator--${indicatorData.variant}`;
-        statusWrap.setAttribute("aria-label", indicatorData.ariaLabel);
-
-        if (indicatorData.icon) {
-          statusWrap.innerHTML = `<span class="rowStatusIndicatorIcon">${getLucideIconMarkup(indicatorData.icon)}</span>`;
-        } else {
-          const statusText = document.createElement("span");
-          statusText.className = "rowStatusIndicatorText";
-          statusText.textContent = indicatorData.text;
-          statusWrap.appendChild(statusText);
+  renderCatalog($list, {
+    kind: "results",
+    groupMode,
+    groups: groupKeys.map((key) => ({
+      key,
+      rows: (grouped.get(key) ?? items).map((festival) => ({
+        festival,
+        indicator: getListIndicatorData(festival, showStatusIndicators),
+      })),
+    })),
+    selectedId: selectedFestivalId,
+    onSelect,
+    addFestival: shouldShowListNewFestivalCta()
+      ? {
+          signedIn: Boolean(authSession?.user),
+          open: () => {
+            void openNewFestivalView();
+          },
         }
-
-        row.appendChild(statusWrap);
-      }
-
-      row.addEventListener("click", () => onSelect(f));
-      sectionGroup.appendChild(row);
-    }
-
-    $list.appendChild(sectionGroup);
-
-    if (groupMode === "none") break;
-  }
-
-  if (shouldShowListNewFestivalCta()) {
-    const cta = document.createElement("div");
-    cta.className = "listNewFestivalCta";
-    const signedIn = Boolean(authSession?.user);
-
-    const prompt = document.createElement("span");
-    prompt.className = "listNewFestivalCtaText";
-    prompt.textContent = "Don't see a festival?";
-
-    const ctaBtn = document.createElement("button");
-    ctaBtn.type = "button";
-    ctaBtn.className = "listNewFestivalCtaBtn";
-    ctaBtn.textContent = signedIn ? "Let's add it!" : "Sign in to add it";
-    ctaBtn.addEventListener("click", () => {
-      void openNewFestivalView();
-    });
-
-    cta.append(prompt, ctaBtn);
-    $list.appendChild(cta);
-  }
-
-  refreshLucideIcons();
+      : undefined,
+    refreshIcons: refreshLucideIcons,
+  });
 }
 
 function triggerThemeSelectPicker() {
@@ -6216,32 +5721,6 @@ function triggerThemeSelectPicker() {
   }
   $themeSelect.focus();
   $themeSelect.click();
-}
-
-function renderWeatherStatus(message) {
-  const text = String(message ?? "").trim();
-  $detailWeatherStatus.textContent = text;
-  $detailWeatherStatus.hidden = !text;
-}
-
-function syncDetailWeatherToggle(dayCount = 0) {
-  const hasExpandableForecast = dayCount > 1;
-  $detailWeatherRows.classList.toggle(
-    "is-collapsed",
-    hasExpandableForecast && !isDetailWeatherExpanded,
-  );
-  const toggleRow = $detailWeatherRows.querySelector(".detailWeatherRow.is-expandable");
-  if (!toggleRow) return;
-  const isExpanded = hasExpandableForecast && isDetailWeatherExpanded;
-  toggleRow.setAttribute("aria-expanded", String(isExpanded));
-  const buttonLabel = isExpanded ? "Collapse forecast" : "Expand forecast";
-  toggleRow.setAttribute("aria-label", buttonLabel);
-  toggleRow.title = buttonLabel;
-}
-
-function resetDetailWeatherToggle() {
-  isDetailWeatherExpanded = false;
-  syncDetailWeatherToggle(0);
 }
 
 function waitForNextFrame() {
@@ -6638,211 +6117,42 @@ async function renderDetailAppleMaps(f, renderVersion) {
 }
 
 async function renderDetailWeather(f, renderVersion) {
-  clearLoadingSkeleton($detailWeatherRows);
-  $detailWeatherRows.innerHTML = "";
-  resetDetailWeatherToggle();
-
   if (!f || !hasFestivalDistanceCoordinates(f)) {
-    renderWeatherStatus("");
-    $detailWeatherCard.hidden = true;
+    setWeatherState({ kind: "hidden" });
     return;
   }
-
-  $detailWeatherCard.hidden = false;
-  renderWeatherStatus("Loading forecast...");
-  renderWeatherLoading();
-
+  setWeatherState({ kind: "loading" });
   try {
     const weather = await getWeatherForecast(f.lat, f.lng);
-    // A newer selection may have rendered while this request was in flight.
     if (renderVersion !== detailRenderVersion) return;
-    renderWeatherStatus("");
-
     if (!Array.isArray(weather?.days) || weather.days.length === 0) {
-      if (!$detailWeatherStatus.textContent) {
-        renderWeatherStatus("Forecast unavailable.");
-      }
-      syncDetailWeatherToggle(0);
+      setWeatherState({ kind: "error", message: "Forecast unavailable." });
       return;
     }
-
-    clearLoadingSkeleton($detailWeatherRows);
-    $detailWeatherRows.innerHTML = "";
-    for (const [index, day] of weather.days.entries()) {
-      const row = document.createElement("div");
-      row.className = "detailWeatherRow panelRow sectionRow";
-      const isExpandableRow = index === 0 && weather.days.length > 1;
-      if (isExpandableRow) {
-        row.classList.add("is-expandable", "panelRow--interactive");
-        row.setAttribute("role", "button");
-        row.setAttribute("tabindex", "0");
-        row.setAttribute("aria-controls", "detailWeatherRows");
-        const toggleForecastExpansion = () => {
-          isDetailWeatherExpanded = !isDetailWeatherExpanded;
-          syncDetailWeatherToggle($detailWeatherRows.childElementCount);
-        };
-        row.addEventListener("click", toggleForecastExpansion);
-        row.addEventListener("keydown", (event) => {
-          if (event.key !== "Enter" && event.key !== " ") return;
-          event.preventDefault();
-          toggleForecastExpansion();
-        });
-      }
-
-      const iconWrap = document.createElement("span");
-      iconWrap.className = "detailWeatherIconWrap panelRowIcon sectionRowIcon";
-
-      const icon = document.createElement("span");
-      icon.className = "detailWeatherIcon";
-      icon.setAttribute("aria-hidden", "true");
-      icon.innerHTML = getWeatherIconSvg(day.icon);
-      iconWrap.append(icon);
-
-      if (
-        typeof day.precipChancePercent === "number" &&
-        Number.isFinite(day.precipChancePercent) &&
-        day.precipChancePercent > 0
-      ) {
-        row.classList.add("has-precip");
-        const precipChance = document.createElement("span");
-        precipChance.className = "detailWeatherPrecip";
-        precipChance.textContent = `${Math.round(day.precipChancePercent)}%`;
-        iconWrap.append(precipChance);
-      }
-
-      const main = document.createElement("div");
-      main.className = "detailWeatherMain";
-
-      const dayLabel = document.createElement("p");
-      dayLabel.className = "detailWeatherDay";
-      const dayLabelText = document.createElement("span");
-      dayLabelText.className = "detailWeatherDayText sectionRowTitle";
-      dayLabelText.textContent = day.dayLabel;
-      dayLabel.append(dayLabelText);
-
-      if (day.dateLabel) {
-        const dayDateDivider = document.createElement("span");
-        dayDateDivider.className = "detailWeatherDayDivider";
-        dayDateDivider.textContent = "\u00B7";
-
-        const dayDateLabel = document.createElement("span");
-        dayDateLabel.className = "detailWeatherDate sectionRowMeta";
-        dayDateLabel.textContent = day.dateLabel;
-
-        dayLabel.append(dayDateDivider, dayDateLabel);
-      }
-      main.append(dayLabel);
-
-      const temps = document.createElement("p");
-      temps.className = "detailWeatherTemps sectionRowTitle";
-      const tempHigh = document.createElement("span");
-      tempHigh.className = "detailWeatherTempHigh";
-      tempHigh.textContent = day.tempHigh;
-
-      const tempDivider = document.createElement("span");
-      tempDivider.className = "detailWeatherTempDivider";
-      tempDivider.textContent = " / ";
-
-      const tempLow = document.createElement("span");
-      tempLow.className = "detailWeatherTempLow";
-      tempLow.textContent = day.tempLow;
-
-      temps.append(tempHigh, tempDivider, tempLow);
-      row.append(iconWrap, main, temps);
-
-      if (isExpandableRow) {
-        const toggleIcon = document.createElement("span");
-        toggleIcon.className = "detailWeatherToggle panelRowTrailing sectionRowTrailing";
-        toggleIcon.setAttribute("aria-hidden", "true");
-        toggleIcon.innerHTML = `
-          <span class="sectionDisclosureIndicator" aria-hidden="true">
-            ${getLucideIconMarkup("chevron-right")}
-          </span>
-        `;
-        row.append(toggleIcon);
-      }
-
-      $detailWeatherRows.appendChild(row);
-    }
-    syncDetailWeatherToggle(weather.days.length);
-    refreshLucideIcons();
+    setWeatherState({
+      kind: "forecast",
+      revision: renderVersion,
+      days: weather.days.map((day) => ({
+        ...day,
+        iconMarkup: getWeatherIconSvg(day.icon),
+      })),
+      refreshIcons: refreshLucideIcons,
+    });
   } catch (error) {
-    // Same stale-guard for error responses from in-flight requests.
     if (renderVersion !== detailRenderVersion) return;
-
-    clearLoadingSkeleton($detailWeatherRows);
-    $detailWeatherRows.innerHTML = "";
-    syncDetailWeatherToggle(0);
-    if (error?.code === "missing_token") {
-      renderWeatherStatus(
-        "Weather unavailable. Set WEATHER_API_URL (recommended) or WEATHERKIT_TOKEN in config.js.",
-      );
-      return;
-    }
-
-    if (error?.status === 401 || error?.status === 403) {
-      if (error?.source === "proxy") {
-        renderWeatherStatus(
-          "Weather unavailable. Weather proxy is not authorized with WeatherKit.",
-        );
-      } else {
-        renderWeatherStatus(
-          "Weather unavailable. WeatherKit token is not authorized for this origin.",
-        );
-      }
-      return;
-    }
-
-    if (error?.status === 429) {
-      renderWeatherStatus("Weather unavailable right now due to rate limits.");
-      return;
-    }
-
-    renderWeatherStatus("Weather unavailable right now.");
+    let message = "Weather unavailable right now.";
+    if (error?.code === "missing_token")
+      message =
+        "Weather unavailable. Set WEATHER_API_URL (recommended) or WEATHERKIT_TOKEN in config.js.";
+    else if (error?.status === 401 || error?.status === 403)
+      message =
+        error?.source === "proxy"
+          ? "Weather unavailable. Weather proxy is not authorized with WeatherKit."
+          : "Weather unavailable. WeatherKit token is not authorized for this origin.";
+    else if (error?.status === 429)
+      message = "Weather unavailable right now due to rate limits.";
+    setWeatherState({ kind: "error", message });
   }
-}
-
-function syncDetailMetaRowVisibility() {
-  for (const item of $detailMetaItems) {
-    const valueEl = item.querySelector(".detailMetaValue");
-    if (!valueEl) continue;
-    item.hidden = !String(valueEl.textContent ?? "").trim();
-    item.classList.remove("has-visible-predecessor");
-  }
-
-  let visibleMetaCount = 0;
-  for (const item of $detailMetaItems) {
-    if (item.hidden) continue;
-    if (visibleMetaCount > 0) {
-      item.classList.add("has-visible-predecessor");
-    }
-    visibleMetaCount += 1;
-  }
-  if (visibleMetaCount > 0) {
-    $detailMetaRow.style.setProperty("--detail-meta-columns", String(visibleMetaCount));
-  } else {
-    $detailMetaRow.style.removeProperty("--detail-meta-columns");
-  }
-  $detailMetaRow.hidden = visibleMetaCount === 0;
-}
-
-function syncDetailActionsVisibility() {
-  if (!$detailActions) return;
-
-  let visibleActionCount = 0;
-  for (const action of $detailActionButtons) {
-    if (!action || action.hidden) continue;
-    visibleActionCount += 1;
-  }
-
-  if (visibleActionCount < 1) {
-    $detailActions.hidden = true;
-    $detailActions.style.removeProperty("--detail-action-columns");
-    return;
-  }
-
-  $detailActions.hidden = false;
-  $detailActions.style.setProperty("--detail-action-columns", String(visibleActionCount));
 }
 
 function hasFestivalDistanceCoordinates(festival) {
@@ -6870,11 +6180,9 @@ async function renderDetailDistance(festival, renderVersion, options = {}) {
   const { allowPrompt = false, retryCount = 0 } = options;
   const festivalLatitude = normalizeFestivalCoordinateValue(festival?.lat, -90, 90);
   const festivalLongitude = normalizeFestivalCoordinateValue(festival?.lng, -180, 180);
-  $detailMetaDistanceValue.textContent = "";
-  $detailMetaDistanceItem.hidden = true;
+  updateDetailSummary({ distance: "" });
 
   if (festivalLatitude == null || festivalLongitude == null) {
-    syncDetailMetaRowVisibility();
     syncSharedLocationWatchLifecycle();
     return;
   }
@@ -6887,7 +6195,6 @@ async function renderDetailDistance(festival, renderVersion, options = {}) {
     effectivePermission === "denied" ||
     (effectivePermission === "prompt" && !hasSessionGrant)
   ) {
-    syncDetailMetaRowVisibility();
     syncSharedLocationWatchLifecycle();
     return;
   }
@@ -6905,7 +6212,6 @@ async function renderDetailDistance(festival, renderVersion, options = {}) {
   const userLocation = await getCurrentUserLocation({ allowPrompt });
   if (renderVersion !== detailRenderVersion) return;
   if (!userLocation) {
-    syncDetailMetaRowVisibility();
     const nextPermissionState = await getGeolocationPermissionState();
     if (renderVersion !== detailRenderVersion) return;
     const nextEffectivePermission =
@@ -6934,16 +6240,7 @@ async function renderDetailDistance(festival, renderVersion, options = {}) {
     festivalLatitude,
     festivalLongitude,
   );
-  const distanceLabel = formatDistanceMiles(distanceMiles);
-  if (distanceLabel) {
-    $detailMetaDistanceValue.textContent = distanceLabel;
-    $detailMetaDistanceItem.hidden = false;
-  } else {
-    $detailMetaDistanceValue.textContent = "";
-    $detailMetaDistanceItem.hidden = true;
-  }
-
-  syncDetailMetaRowVisibility();
+  updateDetailSummary({ distance: formatDistanceMiles(distanceMiles) ?? "" });
 }
 
 function refreshSelectedFestivalDistance(allowPrompt = false) {
@@ -6974,58 +6271,34 @@ function checkImageAssetExists(url) {
 async function renderDetailResources(f, renderVersion) {
   const resourceEntries = getResourceEntries(f);
   if (resourceEntries.length === 0) {
-    $detailResources.innerHTML = "";
+    renderDetailLinks($detailResources, [], "resource", refreshLucideIcons);
     $detailResourcesCard.hidden = true;
     return;
   }
-
   const exists = await Promise.all(
     resourceEntries.map((item) =>
       item.probeImage ? checkImageAssetExists(item.href) : Promise.resolve(true),
     ),
   );
-  // Ignore async results if detail panel has moved on to another festival.
   if (renderVersion !== detailRenderVersion) return;
-
-  $detailResources.innerHTML = "";
-
-  for (let i = 0; i < resourceEntries.length; i++) {
-    if (!exists[i]) continue;
-    const resource = resourceEntries[i];
-    const safeHref = sanitizeNavigationHref(resource.href, {
+  const links = resourceEntries.flatMap((resource, i) => {
+    if (!exists[i]) return [];
+    const href = sanitizeNavigationHref(resource.href, {
       allowMailto: true,
       allowTel: true,
     });
-    if (!safeHref) continue;
-
-    const link = document.createElement("a");
-    link.className = "detailResourceBtn panelRow panelRow--interactive sectionRow";
-    link.href = safeHref;
-    if (/^https?:/i.test(safeHref)) {
-      link.target = "_blank";
-      link.rel = "noopener noreferrer";
-    }
-    link.setAttribute("aria-label", resource.label);
-
-    const icon = document.createElement("span");
-    icon.className = "detailResourceIcon panelRowIcon sectionRowIcon";
-    icon.innerHTML = getResourceIconSvg(resource.type);
-
-    const label = document.createElement("span");
-    label.className = "detailResourceLabel sectionRowTitle";
-    label.textContent = resource.label;
-
-    const chevron = document.createElement("span");
-    chevron.className = "detailResourceChevron panelRowTrailing sectionRowTrailing";
-    chevron.setAttribute("aria-hidden", "true");
-    chevron.innerHTML = getLucideIconMarkup("chevron-right");
-
-    link.append(icon, label, chevron);
-    $detailResources.appendChild(link);
-  }
-
-  $detailResourcesCard.hidden = $detailResources.childElementCount === 0;
-  refreshLucideIcons();
+    if (!href) return [];
+    return [
+      {
+        href,
+        label: resource.label,
+        external: /^https?:/i.test(href),
+        iconMarkup: getResourceIconSvg(resource.type),
+      },
+    ];
+  });
+  renderDetailLinks($detailResources, links, "resource", refreshLucideIcons);
+  $detailResourcesCard.hidden = links.length === 0;
 }
 
 /** @param {Festival|null} f */
@@ -7039,29 +6312,12 @@ function updateDetailPanel(f, options = {}) {
     detailEditExpanded = false;
     closeOptionsMenu();
     closeDetailOptionsMenu();
-    clearLoadingSkeleton($detailWeatherRows);
-    $detailWeatherRows.innerHTML = "";
-    $detailWeatherStatus.textContent = "";
-    $detailWeatherStatus.hidden = true;
-    resetDetailWeatherToggle();
-    $detailWeatherCard.hidden = true;
+    setWeatherState({ kind: "hidden" });
     clearDetailApplePanels();
-    $detailResources.innerHTML = "";
+    renderDetailLinks($detailResources, [], "resource", refreshLucideIcons);
     $detailResourcesCard.hidden = true;
-    $detailMetaStatusValue.textContent = "";
-    $detailMetaStatusValue.classList.remove("is-active", "is-discontinued");
-    $detailMetaEstablishedValue.textContent = "";
-    $detailMetaAttendanceValue.textContent = "";
-    $detailMetaDistanceValue.textContent = "";
-    $detailLastUpdated.textContent = "";
-    $detailLastUpdated.hidden = true;
-    for (const item of $detailMetaItems) {
-      item.hidden = true;
-      item.classList.remove("has-visible-predecessor");
-    }
-    $detailHeaderTitle.textContent = "";
+    clearDetailSummary();
     setDetailHeaderTitleProgress(0);
-    $detailMetaRow.hidden = true;
     $detailPanel.hidden = true;
     resetDetailEditForm();
     setDetailEditNotice("", "default");
@@ -7080,88 +6336,6 @@ function updateDetailPanel(f, options = {}) {
   setDetailEditNotice("", "default");
   syncDetailEditUi();
 
-  setImageWithFallback($detailHeroLogo, f.logoAssetUrl);
-  setImageWithFallback($detailHeaderLogo, f.logoAssetUrl);
-  const detailTitleText = f.name ?? "Untitled";
-  $detailTitle.textContent = detailTitleText;
-  $detailHeaderTitle.textContent = detailTitleText;
-
-  const establishedYear = getEstablishedYear(f.established);
-  const statusText = String(f.status ?? "").trim();
-  $detailMetaStatusValue.classList.remove("is-active", "is-discontinued");
-
-  if (statusText) {
-    $detailMetaStatusValue.textContent = statusText;
-    $detailMetaStatusItem.hidden = false;
-    const normalizedStatus = statusText.toLowerCase();
-    if (normalizedStatus === "active") {
-      $detailMetaStatusValue.classList.add("is-active");
-    } else if (normalizedStatus === "discontinued") {
-      $detailMetaStatusValue.classList.add("is-discontinued");
-    }
-  } else {
-    $detailMetaStatusValue.textContent = "";
-    $detailMetaStatusItem.hidden = true;
-  }
-
-  if (establishedYear) {
-    $detailMetaEstablishedValue.textContent = String(establishedYear);
-    $detailMetaEstablishedItem.hidden = false;
-  } else {
-    $detailMetaEstablishedValue.textContent = "";
-    $detailMetaEstablishedItem.hidden = true;
-  }
-
-  const attendance = formatAttendance(f.attendance);
-  if (attendance) {
-    $detailMetaAttendanceValue.textContent = attendance;
-    $detailMetaAttendanceItem.hidden = false;
-  } else {
-    $detailMetaAttendanceValue.textContent = "";
-    $detailMetaAttendanceItem.hidden = true;
-  }
-
-  $detailMetaDistanceValue.textContent = "";
-  $detailMetaDistanceItem.hidden = true;
-  syncDetailMetaRowVisibility();
-
-  const dateRange = formatDateRange(f);
-  $detailDateValue.textContent = dateRange;
-  $detailTimeValue.textContent = formatTimeRange(f);
-  void showPublicSchedule(f);
-
-  clearLoadingSkeleton($detailWeatherRows);
-  $detailWeatherRows.innerHTML = "";
-  $detailWeatherStatus.textContent = "";
-  $detailWeatherStatus.hidden = true;
-  resetDetailWeatherToggle();
-  $detailWeatherCard.hidden = true;
-  clearDetailApplePanels();
-
-  const cityState = [f.city, f.state].filter(Boolean).join(", ");
-  const line2 = [cityState, f.zip].filter(Boolean).join(" ").trim();
-  $detailAddressLine1.textContent = f.address || "Address unavailable";
-  $detailAddressLine2.textContent = line2 || "Location unavailable";
-  $detailAddressLine3.textContent = "United States";
-
-  const aboutText = f.description?.trim() || "";
-  if (aboutText) {
-    $detailDesc.textContent = aboutText;
-    $detailDescriptionCard.hidden = false;
-  } else {
-    $detailDesc.textContent = "";
-    $detailDescriptionCard.hidden = true;
-  }
-
-  const lastUpdatedText = formatLastUpdated(f.modified);
-  if (lastUpdatedText) {
-    $detailLastUpdated.textContent = lastUpdatedText;
-    $detailLastUpdated.hidden = false;
-  } else {
-    $detailLastUpdated.textContent = "";
-    $detailLastUpdated.hidden = true;
-  }
-
   const telValue = String(f.phone ?? "").replace(/[^\d+]/g, "");
   const callHref = telValue ? `tel:${telValue}` : null;
   const emailValue = String(f.email ?? "").trim();
@@ -7170,64 +6344,43 @@ function updateDetailPanel(f, options = {}) {
       ? emailValue
       : `mailto:${emailValue}`
     : null;
-  const directionsHref = buildDirectionsHref(f);
-  const websiteHref = f.website || null;
-
-  setDetailActionLink(
-    $detailActionCall,
-    callHref,
-    false,
-    { allowTel: true },
-    { hideWhenUnavailable: true },
-  );
-  setDetailActionLink(
-    $detailActionDirections,
-    directionsHref,
-    true,
-    {},
-    { hideWhenUnavailable: true },
-  );
-  setDetailActionLink(
-    $detailActionEmail,
-    emailHref,
-    false,
-    { allowMailto: true },
-    { hideWhenUnavailable: true },
-  );
-  setDetailActionLink($detailAddressOpenBtn, directionsHref, true);
-  setDetailActionLink(
-    $detailActionWebsite,
-    websiteHref,
-    true,
-    {},
-    { hideWhenUnavailable: true },
-  );
+  const established = getEstablishedYear(f.established);
+  const cityState = [f.city, f.state].filter(Boolean).join(", ");
+  updateDetailSummary({
+    title: f.name ?? "Untitled",
+    logo: f.logoAssetUrl ?? null,
+    status: String(f.status ?? "").trim(),
+    established: established ? String(established) : "",
+    attendance: formatAttendance(f.attendance) ?? "",
+    distance: "",
+    date: formatDateRange(f),
+    time: formatTimeRange(f),
+    address: f.address || "Address unavailable",
+    location:
+      [cityState, f.zip].filter(Boolean).join(" ").trim() || "Location unavailable",
+    country: "United States",
+    description: f.description?.trim() || "",
+    updated: formatLastUpdated(f.modified) ?? "",
+    directions: sanitizeNavigationHref(buildDirectionsHref(f)),
+    call: sanitizeNavigationHref(callHref, { allowTel: true }),
+    email: sanitizeNavigationHref(emailHref, { allowMailto: true }),
+    website: sanitizeNavigationHref(f.website || null),
+  });
+  void showPublicSchedule(f);
+  setWeatherState({ kind: "hidden" });
+  clearDetailApplePanels();
   syncDetailCheckInUi();
-  syncDetailActionsVisibility();
 
-  const socials = getSocialEntries(f);
-  $detailSocials.innerHTML = "";
-  if (socials.length > 0) {
-    for (const social of socials) {
-      const a = document.createElement("a");
-      a.className = "detailSocialBtn";
-      a.href = social.href;
-      a.target = "_blank";
-      a.rel = "noopener noreferrer";
-      a.setAttribute("aria-label", social.label);
-      a.title = social.label;
-      a.innerHTML = `
-        <span class="detailSocialIcon" aria-hidden="true">${getSocialIconSvg(social.platform)}</span>
-      `;
-      $detailSocials.appendChild(a);
-    }
-    $detailSocialCard.hidden = false;
-    refreshLucideIcons();
-  } else {
-    $detailSocialCard.hidden = true;
-  }
+  const socials = getSocialEntries(f).map((social) => ({
+    label: social.label,
+    href: social.href,
+    external: true,
+    iconMarkup: getSocialIconSvg(social.platform),
+  }));
+  renderDetailLinks($detailSocials, socials, "social", refreshLucideIcons);
+  $detailSocialCard.hidden = socials.length === 0;
 
-  $detailResources.innerHTML = "";
+  renderDetailLinks($detailResources, [], "resource", refreshLucideIcons);
   $detailResourcesCard.hidden = true;
   renderDetailWeather(f, renderVersion);
   renderDetailAppleMaps(f, renderVersion);
@@ -7278,34 +6431,13 @@ async function main() {
   }
 
   function syncMobileMapStyleButtonState() {
-    if (!$mobileMapStyleBtn) return;
-    const currentStyle = map ? getMapStyleForType(map.mapType) : mapStylePreference;
-    const iconName = currentStyle === "hybrid" ? "layers-3" : "map";
-    $mobileMapStyleBtn.classList.remove("is-active");
-    $mobileMapStyleBtn.innerHTML = getLucideIconMarkup(iconName);
-    refreshLucideIcons();
-  }
-
-  function getMobileLocationIconMarkup(isTracking) {
-    if (isTracking) {
-      return `
-        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-          <path fill="currentColor" d="M3 11.5 21 3l-8.5 18-1.95-7.55z"></path>
-        </svg>
-      `;
-    }
-    return `
-      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-        <path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="M3 11.5 21 3l-8.5 18-1.95-7.55z"></path>
-      </svg>
-    `;
+    updateMapControls({
+      style: map ? getMapStyleForType(map.mapType) : mapStylePreference,
+    });
   }
 
   function syncMobileMapButtonState() {
-    if (!$mobileUserLocationBtn) return;
-    const tracking = !!map?.tracksUserLocation;
-    $mobileUserLocationBtn.innerHTML = getMobileLocationIconMarkup(tracking);
-    $mobileUserLocationBtn.setAttribute("aria-pressed", tracking ? "true" : "false");
+    updateMapControls({ tracking: Boolean(map?.tracksUserLocation) });
   }
 
   function shouldShowNativeMapControls() {
@@ -7321,7 +6453,7 @@ async function main() {
     const showNativeMapControls = shouldShowNativeMapControls();
 
     if ($mobileMapControls) {
-      $mobileMapControls.hidden = hideMapControlsOnMobile;
+      updateMapControls({ hidden: hideMapControlsOnMobile });
       syncMobileMapControlPosition();
     }
 
@@ -7835,18 +6967,20 @@ async function main() {
 
   async function handleMapCheckIn() {
     if (festivalCheckInBusy) return;
-    const hasSession = await ensureCheckInSession($mapCheckInBtn);
-    if (!hasSession) return;
-
     festivalCheckInBusy = true;
     syncDetailCheckInUi();
     syncMapCheckInUi();
 
     try {
-      const userLocation = await getCurrentUserLocation({ allowPrompt: true });
-      if (!userLocation) {
-        throw new Error("Location unavailable. Allow location access and try again.");
-      }
+      if (!(await ensureCheckInSession($mapCheckInBtn))) return;
+      const owner = authSession?.user?.id;
+      syncFestivalBadgeOwner();
+      const ownerGeneration = festivalBadgeOwnerGeneration;
+      const isCurrentOwner = () =>
+        authSession?.user?.id === owner &&
+        festivalBadgeOwnerGeneration === ownerGeneration;
+      const userLocation = await getCheckInLocation();
+      if (!isCurrentOwner()) return;
 
       const candidates = getNearbyFestivalCandidates(allFestivals, userLocation);
       if (candidates.length < 1) {
@@ -7858,10 +6992,10 @@ async function main() {
       closeDetailOptionsMenu();
       nearbyCheckInReturnFocusTarget = $mapCheckInBtn;
       renderNearbyCheckInModal(candidates, async (candidate) => {
+        if (!isCurrentOwner() || festivalCheckInBusy) return;
         closeNearbyCheckInModal({ restoreFocus: false });
         selectFestival(candidate.festival, { zoomToFestival: true });
         await runFestivalCheckIn(candidate.festival, {
-          userLocation,
           returnFocusTarget: $mapCheckInBtn,
         });
       });
@@ -8033,22 +7167,35 @@ async function main() {
     closeOptionsMenu();
     rerender();
   });
-  $discontinuedToggleRow.addEventListener("click", () => {
-    hideDiscontinuedFestivals = !hideDiscontinuedFestivals;
-    writeStoredSetting(
-      SETTINGS_STORAGE_KEYS.hideDiscontinuedFestivals,
-      hideDiscontinuedFestivals,
-    );
-    syncOptionsMenuState();
-    closeOptionsMenu();
-    rerender();
-  });
-  $daysUntilToggleRow.addEventListener("click", () => {
-    showStatusIndicators = !showStatusIndicators;
-    writeStoredSetting(SETTINGS_STORAGE_KEYS.showStatusIndicators, showStatusIndicators);
-    syncOptionsMenuState();
-    closeOptionsMenu();
-    rerender();
+  bindCatalogOptions({
+    group: (value) => {
+      setSelectValue($group, value);
+      closeOptionsMenu();
+    },
+    sort: (value) => {
+      setSelectValue($sort, value);
+      closeOptionsMenu();
+    },
+    toggleDiscontinued: () => {
+      hideDiscontinuedFestivals = !hideDiscontinuedFestivals;
+      writeStoredSetting(
+        SETTINGS_STORAGE_KEYS.hideDiscontinuedFestivals,
+        hideDiscontinuedFestivals,
+      );
+      syncOptionsMenuState();
+      closeOptionsMenu();
+      rerender();
+    },
+    toggleStatus: () => {
+      showStatusIndicators = !showStatusIndicators;
+      writeStoredSetting(
+        SETTINGS_STORAGE_KEYS.showStatusIndicators,
+        showStatusIndicators,
+      );
+      syncOptionsMenuState();
+      closeOptionsMenu();
+      rerender();
+    },
   });
 
   rerender();
@@ -8079,7 +7226,7 @@ async function main() {
   }
 
   const showNativeMapControls = shouldShowNativeMapControls();
-  map = new mapkit.Map("map", {
+  map = mountMapKit(mapkit.Map, {
     showsCompass: showNativeMapControls ? getMapFeatureVisibility("Visible") : false,
     showsZoomControl: showNativeMapControls,
     showsUserLocationControl: false,
@@ -8096,26 +7243,19 @@ async function main() {
     map.mapType = mapTypeByStyle[mapStylePreference] ?? mapTypeByStyle.standard;
   } catch (_) {}
 
-  if ($mapCheckInBtn) {
-    $mapCheckInBtn.addEventListener("click", () => {
+  bindMapControls({
+    checkIn: () => {
       void handleMapCheckIn();
-    });
-    syncMapCheckInUi();
-  }
-
-  if ($mobileMapStyleBtn) {
-    $mobileMapStyleBtn.addEventListener("click", () => {
+    },
+    toggleStyle: () => {
       if (!map) return;
       const currentStyle = getMapStyleForType(map.mapType);
       const nextStyle = currentStyle === "hybrid" ? "standard" : "hybrid";
       map.mapType = mapTypeByStyle[nextStyle] ?? mapTypeByStyle.standard;
       setMapStylePreference(nextStyle);
       syncMobileMapStyleButtonState();
-    });
-  }
-
-  if ($mobileUserLocationBtn) {
-    $mobileUserLocationBtn.addEventListener("click", () => {
+    },
+    toggleLocation: () => {
       if (!map) return;
       try {
         map.showsUserLocation = true;
@@ -8135,8 +7275,9 @@ async function main() {
       }
       syncMobileMapButtonState();
       refreshSelectedFestivalDistance(Boolean(map.tracksUserLocation));
-    });
-  }
+    },
+  });
+  syncMapCheckInUi();
 
   activeMap = map;
   applyThemePreference();

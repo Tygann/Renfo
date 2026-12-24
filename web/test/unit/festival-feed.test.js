@@ -171,4 +171,18 @@ describe("festival feed mapping", () => {
       lng: -97.7431,
     });
   });
+  it("distinguishes an empty catalog from a malformed successful response", async () => {
+    await expect(
+      loadFestivals({
+        apiUrl: "/api/festivals",
+        fetchFeed: async () => ({ festivals: [] }),
+      }),
+    ).resolves.toMatchObject({ festivals: [] });
+    await expect(
+      loadFestivals({
+        apiUrl: "/api/festivals",
+        fetchFeed: async () => ({ festivals: { error: "Offline" } }),
+      }),
+    ).rejects.toThrow(/invalid festival feed/i);
+  });
 });

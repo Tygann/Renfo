@@ -70,7 +70,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
           cache-dependency-path: package-lock.json
 
@@ -97,7 +97,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
           cache-dependency-path: package-lock.json
       - name: Install dependencies
@@ -105,6 +105,10 @@ jobs:
       - name: Install browser engines
         timeout-minutes: 10
         run: npm exec --workspace web -- playwright install --with-deps chromium webkit
+      - name: Build production web bundle and verify offline shell
+        run: |
+          npm run build --workspace web
+          npm run test:production-offline --workspace web
       - name: Test desktop and mobile browser flows
         # Give Linux WebKit a display for frame-based actionability and sheet animations.
         # Keep one worker so browser windows do not compete for focus.
@@ -171,7 +175,11 @@ jobs:
         with:
           node-version: 22
 
-      - name: Publish tracked web files to Cloudflare Pages
+      - name: Install pinned build dependencies
+        run: npm ci
+      - name: Build verified web source into static Pages output
+        run: npm run build --workspace web
+      - name: Publish built web files to Cloudflare Pages
         env:
           CLOUDFLARE_ACCOUNT_ID: ed74365772abc1e5091b0435505b6ed2
           CLOUDFLARE_API_TOKEN: ${{ secrets.RENFO_PAGES_DEPLOY_TOKEN }}
@@ -182,9 +190,9 @@ jobs:
             echo "::error::Configure the RENFO_PAGES_DEPLOY_TOKEN repository secret with Cloudflare Pages Edit access."
             exit 1
           fi
-          output=$(mktemp -d)
-          trap 'rm -rf "$output"' EXIT
-          git archive HEAD:web | tar -x -C "$output"
+          output=web/dist
+          test -f "$output/index.html"
+          test -f "$output/service-worker.js"
           printf '%s\n' "$WEB_TREE" > "$output/_renfo-web-revision.txt"
           npx --yes wrangler@4.141.0 pages deploy "$output" \
             --project-name=renfo-web --branch=main --commit-hash="$GITHUB_SHA"

@@ -4,7 +4,7 @@ const { commonRules } = require("../eslint.shared.cjs");
 
 module.exports = [
   {
-    ignores: ["node_modules/**", ".git/**", ".wrangler/**", "*.png", "*.ico"],
+    ignores: ["node_modules/**", "dist/**", ".git/**", ".wrangler/**", "*.png", "*.ico"],
   },
   js.configs.recommended,
   {
@@ -15,6 +15,11 @@ module.exports = [
         ...globals.node,
       },
     },
+    rules: commonRules,
+  },
+  {
+    files: ["scripts/**/*.mjs"],
+    languageOptions: { sourceType: "module", globals: { ...globals.node } },
     rules: commonRules,
   },
   {

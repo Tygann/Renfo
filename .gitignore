@@ -9,6 +9,7 @@ AuthKey_*.p8
 # Node / web
 # =========================
 node_modules/
+web/dist/
 .wrangler/
 .dev.vars
 playwright-report/
