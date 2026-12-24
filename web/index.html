@@ -7,8 +7,30 @@
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f1f1f1" />
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#343434" />
+    <meta name="theme-color" content="#f1f1f1" />
+    <script>
+      // Set the persisted appearance before CSS paints, including offline/BFCache loads.
+      (() => {
+        let preference = "system";
+        try {
+          const saved = localStorage.getItem("renfo.theme");
+          if (saved === "light" || saved === "dark") preference = saved;
+        } catch (_) {}
+        const effective =
+          preference === "system"
+            ? window.matchMedia?.("(prefers-color-scheme: dark)").matches
+              ? "dark"
+              : "light"
+            : preference;
+        const root = document.documentElement;
+        root.dataset.theme = preference;
+        root.dataset.effectiveTheme = effective;
+        root.style.colorScheme = effective;
+        document.querySelector('meta[name="color-scheme"]').content = effective;
+        document.querySelector('meta[name="theme-color"]').content =
+          effective === "dark" ? "#343434" : "#f1f1f1";
+      })();
+    </script>
     <meta name="apple-itunes-app" content="app-id=6502414968" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />

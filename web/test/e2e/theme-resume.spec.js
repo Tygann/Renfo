@@ -1,0 +1,267 @@
+import { test, expect } from "@playwright/test";
+import { stubMobileApp } from "./fixtures/app-fixture.js";
+
+async function expectTheme(page, preference, effective) {
+  const html = page.locator("html");
+  await expect(html).toHaveAttribute("data-theme", preference);
+  await expect(html).toHaveAttribute("data-effective-theme", effective);
+  await expect(html).toHaveCSS("color-scheme", effective);
+  await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute(
+    "content",
+    effective,
+  );
+  await expect(page.locator('meta[name="theme-color"]')).toHaveCount(1);
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute(
+    "content",
+    effective === "dark" ? "#343434" : "#f1f1f1",
+  );
+  const panel = await page
+    .locator("#listPanel")
+    .evaluate((n) =>
+      globalThis.getComputedStyle(n).getPropertyValue("--panel-bg").trim(),
+    );
+  expect(panel).toBe(
+    effective === "dark" ? "rgba(30, 30, 30, 0.78)" : "rgba(255, 255, 255, 0.88)",
+  );
+}
+async function selectTheme(page, preference) {
+  await page.locator("#accountOpenBtn").click();
+  await expect(page.locator("#authDialog")).toBeVisible();
+  await page.locator("#themeSelect").selectOption(preference);
+  await page.locator("#authCloseBtn").click();
+  await expect(page.locator("#authModal")).toBeHidden();
+}
+
+test("manual light on a dark device survives a resume and a real back navigation/reload", async ({
+  page,
+}) => {
+  test.setTimeout(45000); // several full document navigations
+  await page.emulateMedia({ colorScheme: "dark" });
+  await stubMobileApp(page, { standaloneApp: true });
+  await page.route("**/theme-fixture-away", (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body: "<!doctype html><title>Other page</title><p>Other page</p>",
+    }),
+  );
+  await page.goto("/");
+  await expect(page.locator("#list .rowTitle")).toHaveCount(2);
+  await selectTheme(page, "light");
+  expect(await page.evaluate(() => globalThis.localStorage.getItem("renfo.theme"))).toBe(
+    "light",
+  );
+  // Real navigation invokes lifecycle events. BFCache availability is engine-dependent.
+  await page.goto("/theme-fixture-away");
+  await page.goBack();
+  await expect(page.locator("#list .rowTitle")).toHaveCount(2);
+  await expectTheme(page, "light", "light");
+  // Model a restored stale document paint snapshot separately from storage; the
+  // resume hook must reapply the authoritative existing preference, not OS theme.
+  await page.evaluate(() => {
+    const root = globalThis.document.documentElement;
+    root.dataset.theme = "system";
+    root.dataset.effectiveTheme = "dark";
+    root.style.colorScheme = "dark";
+    globalThis.window.dispatchEvent(
+      new globalThis.PageTransitionEvent("pageshow", { persisted: true }),
+    );
+  });
+  await expectTheme(page, "light", "light");
+  await page.reload();
+  await expect(page.locator("#list .rowTitle")).toHaveCount(2);
+  await expectTheme(page, "light", "light");
+  await selectTheme(page, "system");
+  await expectTheme(page, "system", "dark");
+  await page.emulateMedia({ colorScheme: "light" });
+  await expectTheme(page, "system", "light");
+  await selectTheme(page, "dark");
+  await expectTheme(page, "dark", "dark");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expectTheme(page, "dark", "dark");
+  await page.emulateMedia({ colorScheme: "light" });
+  await expectTheme(page, "dark", "dark");
+  await page.reload();
+  await expectTheme(page, "dark", "dark");
+});
+
+test("saved manual theme is applied before the React application starts", async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await stubMobileApp(page);
+  await page.addInitScript(() => globalThis.localStorage.setItem("renfo.theme", "light"));
+  let release;
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/src/react-entry.tsx", async (route) => {
+    await gate;
+    await route.continue();
+  });
+  try {
+    await page.goto("/", { waitUntil: "commit" });
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+    await expect(page.locator("html")).toHaveAttribute("data-effective-theme", "light");
+    await expect(page.locator("html")).toHaveCSS("color-scheme", "light");
+  } finally {
+    release();
+  }
+  await expect(page.locator("#list .rowTitle")).toHaveCount(2);
+  await expectTheme(page, "light", "light");
+});
+
+test("neutral frosted panel material stays consistent through theme and page lifecycle", async ({
+  page,
+}) => {
+  test.setTimeout(45000);
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "no-preference" });
+  await page.setViewportSize({ width: 1024, height: 720 });
+  await stubMobileApp(page, { standaloneApp: true });
+  await page.goto("/");
+  await expect(page.locator("#list .rowTitle")).toHaveCount(2);
+  await page.locator("#map").evaluate((n) => {
+    n.style.background = "#22ff44";
+  });
+  async function material(theme) {
+    const result = await page
+      .locator("#headerActions .toolbarButton:visible")
+      .evaluateAll((nodes) =>
+        nodes.map((node) => {
+          const style = globalThis.getComputedStyle(node);
+          return {
+            background: style.backgroundColor,
+            filter: style.backdropFilter || style.webkitBackdropFilter,
+            shadow: style.boxShadow,
+            color: style.color,
+          };
+        }),
+      );
+    expect(result.length).toBeGreaterThan(0);
+    expect(new Set(result.map((item) => item.background)).size).toBe(1);
+    const first = result[0];
+    expect(first.background).not.toBe("rgba(0, 0, 0, 0)");
+    expect(first.shadow).toBe("none");
+    expect(first.color).toBe(
+      theme === "dark" ? "rgba(255, 255, 255, 0.92)" : "rgba(0, 0, 0, 0.92)",
+    );
+    // The material is sampled from a neutral theme color, never map pixels.
+    const pixel = await page.locator("#accountOpenBtn").evaluate((node) => {
+      const canvas = globalThis.document.createElement("canvas");
+      canvas.width = canvas.height = 1;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = globalThis.getComputedStyle(node).backgroundColor;
+      ctx.fillRect(0, 0, 1, 1);
+      return Array.from(ctx.getImageData(0, 0, 1, 1).data);
+    });
+    expect(
+      Math.max(...pixel.slice(0, 3)) - Math.min(...pixel.slice(0, 3)),
+    ).toBeLessThanOrEqual(2);
+    expect(pixel[0]).toBeGreaterThan(theme === "dark" ? 20 : 200);
+    if (theme === "dark") expect(pixel[0]).toBeLessThan(90);
+    expect(pixel[3]).toBeGreaterThanOrEqual(220);
+    await expect(page.locator("#headerActions canvas")).toHaveCount(0);
+  }
+  await selectTheme(page, "light");
+  await expectTheme(page, "light", "light");
+  await material("light");
+  await page.evaluate(() =>
+    globalThis.window.dispatchEvent(
+      new globalThis.PageTransitionEvent("pagehide", { persisted: true }),
+    ),
+  );
+  await page.evaluate(() => {
+    const root = globalThis.document.documentElement;
+    root.dataset.theme = "system";
+    root.dataset.effectiveTheme = "dark";
+    root.style.colorScheme = "dark";
+    globalThis.window.dispatchEvent(
+      new globalThis.PageTransitionEvent("pageshow", { persisted: true }),
+    );
+  });
+  await expectTheme(page, "light", "light");
+  await material("light");
+  await page.setViewportSize({ width: 720, height: 1024 });
+  await material("light");
+  await page.setViewportSize({ width: 1024, height: 720 });
+  await material("light");
+  await selectTheme(page, "dark");
+  await expectTheme(page, "dark", "dark");
+  await material("dark");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await material("dark");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await material("dark");
+});
+
+test("stationary panel controls never initialize a shader or block navigation", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const original = globalThis.HTMLCanvasElement.prototype.getContext;
+    globalThis.__fixtureGlassRequests = 0;
+    globalThis.HTMLCanvasElement.prototype.getContext = function (type, options) {
+      if (type === "webgl2") globalThis.__fixtureGlassRequests++;
+      return original.call(this, type, options);
+    };
+  });
+  await stubMobileApp(page);
+  await page.goto("/");
+  await page.locator("#accountOpenBtn").click();
+  await expect(page.locator("#authDialog")).toBeVisible();
+  await page.locator("#themeSelect").selectOption("light");
+  await page.locator("#authCloseBtn").click();
+  await page.locator("#optionsBtn").click();
+  await expect(page.locator("#optionsMenu")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#optionsMenu")).toBeHidden();
+  expect(await page.evaluate(() => globalThis.__fixtureGlassRequests)).toBe(0);
+  await expect(page.locator("#headerActions canvas")).toHaveCount(0);
+  await expectTheme(page, "light", "light");
+});
+
+test("forced colors use an opaque accessible panel material without losing focus", async ({
+  page,
+}) => {
+  await stubMobileApp(page);
+  await page.emulateMedia({ forcedColors: "active" });
+  await page.goto("/");
+  const supported = await page.evaluate(
+    () => globalThis.matchMedia("(forced-colors: active)").matches,
+  );
+  if (supported) {
+    await expect(page.locator("#accountOpenBtn")).toHaveCSS("backdrop-filter", "none");
+    await expect(page.locator("#optionsBtn")).toHaveCSS("backdrop-filter", "none");
+  }
+  await page.locator("#accountOpenBtn").focus();
+  await expect(page.locator("#accountOpenBtn")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#authDialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#authModal")).toBeHidden();
+});
+
+test("initial toolbar cannot lose user taps while the controller module is still loading", async ({
+  page,
+}) => {
+  await stubMobileApp(page);
+  let release;
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/src/main.js*", async (route) => {
+    await gate;
+    await route.continue();
+  });
+  try {
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await expect(page.locator("#accountOpenBtn")).toBeVisible();
+    await expect(page.locator("#accountOpenBtn")).toBeDisabled();
+    await expect(page.locator("#optionsBtn")).toBeDisabled();
+    await expect(page.locator("#headerActions canvas")).toHaveCount(0);
+  } finally {
+    release();
+  }
+  await expect(page.locator("#accountOpenBtn")).toBeEnabled();
+  await page.locator("#accountOpenBtn").click();
+  await expect(page.locator("#authDialog")).toBeVisible();
+});

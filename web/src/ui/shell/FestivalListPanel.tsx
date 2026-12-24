@@ -1,8 +1,10 @@
+import { useShellControlsReady } from "./ControlReadiness";
 import { CatalogOptions } from "../catalog/CatalogOptions";
 import { AccountAvatar } from "../account/AccountPresentation";
 // React owns this stable structural panel; stateful child hosts are migrated independently.
 
 export function FestivalListPanel() {
+  const controlsReady = useShellControlsReady();
   return (
     <div id="listPanel" className="glassOutline">
       <div id="listHeader">
@@ -26,6 +28,8 @@ export function FestivalListPanel() {
               className="toolbarButton toolbarButton--icon"
               aria-label="Display grouping and sorting options"
               title="Options"
+              data-panel-material
+              disabled={!controlsReady}
             >
               <span className="icon" aria-hidden="true">
                 <i data-lucide="more-horizontal" />
@@ -37,6 +41,8 @@ export function FestivalListPanel() {
               className="toolbarButton toolbarButton--icon"
               aria-label="Open settings"
               title="Settings"
+              data-panel-material
+              disabled={!controlsReady}
             >
               <AccountAvatar kind="account" />
             </button>
@@ -45,6 +51,8 @@ export function FestivalListPanel() {
               className="toolbarButton toolbarButton--icon"
               aria-label="Collapse list panel"
               title="Collapse"
+              data-panel-material
+              disabled={!controlsReady}
             >
               <span className="icon" aria-hidden="true">
                 <i data-lucide="panel-left-close" />

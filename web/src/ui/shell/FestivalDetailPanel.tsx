@@ -38,6 +38,7 @@ export function FestivalDetailPanel() {
             className="toolbarButton toolbarButton--icon"
             aria-label="Open festival actions"
             title="Festival actions"
+            data-panel-material
           >
             <span className="icon" aria-hidden="true">
               <i data-lucide="ellipsis" />
@@ -49,6 +50,7 @@ export function FestivalDetailPanel() {
             className="toolbarButton toolbarButton--icon"
             aria-label="Close festival details"
             title="Close details"
+            data-panel-material
           >
             <span className="icon" aria-hidden="true">
               <i data-lucide="x" />

@@ -1081,6 +1081,7 @@ test.describe("keyboard accessibility", () => {
     for (const theme of ["light", "dark"]) {
       const colors = await page.evaluate((theme) => {
         globalThis.document.documentElement.dataset.theme = theme;
+        globalThis.document.documentElement.dataset.effectiveTheme = theme;
         return ["warning", "success", "danger", "info"].map((variant) => {
           const badge = globalThis.document.createElement("span");
           badge.className = `badge badge--${variant}`;
