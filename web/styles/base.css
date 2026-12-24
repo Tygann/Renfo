@@ -1208,49 +1208,82 @@ body.auth-open {
   cursor: pointer;
 }
 
+/* App-owned appearance picker. Unlike an OS select popup, this menu always
+ * uses the document's effective theme, even after Safari background/rotation. */
 .settingsSelectWrap {
   position: relative;
   display: inline-flex;
   align-items: center;
   flex: 0 0 auto;
   margin-left: auto;
-  min-width: 92px;
+  min-width: 94px;
+  min-height: 36px;
   justify-content: flex-end;
-}
-
-#themeSelect {
   border: 0;
-  border-radius: 0;
-  padding: 0 24px 0 10px;
-  min-height: 0;
-  background: transparent;
-  color: var(--subtext);
+  border-radius: 999px;
+  padding: 0 25px 0 12px;
+  color: var(--text);
+  font: inherit;
   font-size: 15px;
-  font-family: inherit;
   font-weight: 400;
   line-height: 1.2;
-  outline: none;
-  appearance: none;
-  -webkit-appearance: none;
-  text-align: right;
-  text-align-last: right;
   cursor: pointer;
 }
-
-#themeSelect:focus-visible {
-  color: var(--text);
+.settingsSelectWrap:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
-
 .settingsSelectWrap::after {
   content: "";
   position: absolute;
-  right: 4px;
+  right: 11px;
   width: 8px;
   height: 8px;
   border-right: 1.6px solid color-mix(in srgb, var(--subtext) 92%, transparent);
   border-bottom: 1.6px solid color-mix(in srgb, var(--subtext) 92%, transparent);
   transform: rotate(45deg) translateY(-2px);
   pointer-events: none;
+}
+.themeMenu {
+  position: absolute;
+  z-index: 90;
+  box-sizing: border-box;
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  padding: 5px;
+  border: 1px solid var(--panel-border);
+  border-radius: 18px;
+  background-color: var(--app-shell-bg);
+  color: var(--text);
+  color-scheme: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+.themeMenuOption {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  width: 100%;
+  min-height: 42px;
+  flex: 0 0 auto;
+  border-radius: 12px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 10px;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.themeMenuOption.is-active,
+.themeMenuOption:focus-visible {
+  background: var(--row-hover);
+}
+.themeMenuCheck {
+  flex: 0 0 18px;
+  text-align: center;
+  font-weight: 650;
 }
 
 #authAccountHero {
@@ -2633,37 +2666,52 @@ a:focus-visible {
   outline-offset: -3px;
 }
 
-/* Stationary panel controls share one neutral, browser-native material. The
- * original canvas renderer is deliberately not part of the production app:
- * no shader initialization, DOM snapshots, or asynchronous styling takeover.
- * Keep map controls and primary actions on their existing treatments. */
+/* Stationary controls use one neutral material and a directional reflection.
+ * No canvas/DOM sampling, stacked outlines, external shadows, or map tint. */
+:root {
+  --panel-glint: rgb(255 255 255 / 78%);
+  --panel-lowlight: rgb(0 0 0 / 11%);
+  --panel-material-reflection: linear-gradient(
+    145deg,
+    var(--panel-glint) 0%,
+    transparent 46%,
+    var(--panel-lowlight) 100%
+  );
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-effective-theme]):not([data-theme="light"]) {
+    --panel-glint: rgb(255 255 255 / 23%);
+    --panel-lowlight: rgb(0 0 0 / 22%);
+  }
+}
+:root[data-effective-theme="dark"],
+:root:not([data-effective-theme])[data-theme="dark"] {
+  --panel-glint: rgb(255 255 255 / 23%);
+  --panel-lowlight: rgb(0 0 0 / 22%);
+}
 :is([data-panel-material], #detailPanel .detailAction, #detailPanel .detailSocialBtn) {
-  background: var(--app-shell-bg);
+  background-color: var(--app-shell-bg);
+  background-image: var(--panel-material-reflection);
 }
 @supports ((backdrop-filter: blur(8px)) or (-webkit-backdrop-filter: blur(8px))) {
   :is([data-panel-material], #detailPanel .detailAction, #detailPanel .detailSocialBtn) {
-    /* Saturation zero prevents the map from tinting these neutral surfaces. */
-    background: color-mix(in srgb, var(--app-shell-bg) 90%, transparent);
+    background-color: color-mix(in srgb, var(--app-shell-bg) 90%, transparent);
+    -webkit-backdrop-filter: blur(8px) saturate(0);
+    backdrop-filter: blur(8px) saturate(0);
+  }
+  .themeMenu {
+    background-color: color-mix(in srgb, var(--app-shell-bg) 97%, transparent);
     -webkit-backdrop-filter: blur(8px) saturate(0);
     backdrop-filter: blur(8px) saturate(0);
   }
 }
-.settingsSelectWrap[data-panel-material] {
-  min-height: 36px;
-  min-width: 94px;
-  border-radius: 999px;
-}
-.settingsSelectWrap[data-panel-material] #themeSelect {
-  min-height: 36px;
-  position: relative;
-  color: inherit;
-  padding-inline: 12px 25px;
-}
-.settingsSelectWrap[data-panel-material]::after {
-  right: 11px;
-}
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
-  :is([data-panel-material], #detailPanel .detailAction, #detailPanel .detailSocialBtn) {
+  :is(
+    [data-panel-material],
+    #detailPanel .detailAction,
+    #detailPanel .detailSocialBtn,
+    .themeMenu
+  ) {
     background: var(--app-shell-bg);
     backdrop-filter: none;
     -webkit-backdrop-filter: none;

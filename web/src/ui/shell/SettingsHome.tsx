@@ -1,3 +1,4 @@
+import { ThemePicker } from "../settings/ThemePicker";
 import { SettingsPage } from "../settings/SettingsRoute";
 import { AccountAvatar, SettingsProfileIdentity } from "../account/AccountPresentation";
 // React owns this stable structural panel; stateful child hosts are migrated independently.
@@ -207,43 +208,7 @@ export function SettingsHome() {
         <section className="settingsSection">
           <p className="panelSectionTitle settingsSectionTitle">{"General"}</p>
           <div className="panelSurface settingsGroup sectionList">
-            <label
-              id="settingsThemeRow"
-              className={
-                "settingsRow panelRow panelRow--interactive sectionRow settingsRow--select"
-              }
-              htmlFor="themeSelect"
-            >
-              <span
-                className="settingsRowIcon panelRowIcon sectionRowIcon"
-                data-tint="graphite"
-                aria-hidden="true"
-              >
-                <svg viewBox="0 0 24 24" fill="currentColor" focusable="false">
-                  <path d="M12 3a9 9 0 1 1 0 18z" />
-                  <circle
-                    cx="12"
-                    cy="12"
-                    r="9"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.8"
-                  />
-                </svg>
-              </span>
-              <span className="settingsRowCopy panelRowCopy sectionRowBody">
-                <span className="settingsRowLabel panelRowLabel sectionRowTitle">
-                  {"Theme"}
-                </span>
-              </span>
-              <span className="settingsSelectWrap" data-panel-material>
-                <select id="themeSelect" aria-label="App theme">
-                  <option value="system">{"System"}</option>
-                  <option value="light">{"Light"}</option>
-                  <option value="dark">{"Dark"}</option>
-                </select>
-              </span>
-            </label>
+            <ThemePicker />
             <a
               id="settingsSupportBtn"
               href="mailto:support@renfo.app"
