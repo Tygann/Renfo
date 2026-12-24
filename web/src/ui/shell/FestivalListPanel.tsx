@@ -1,5 +1,4 @@
 import { useShellControlsReady } from "./ControlReadiness";
-import { PanelGlassLayer } from "../glass/PanelGlassLayer";
 import { CatalogOptions } from "../catalog/CatalogOptions";
 import { AccountAvatar } from "../account/AccountPresentation";
 // React owns this stable structural panel; stateful child hosts are migrated independently.
@@ -29,10 +28,9 @@ export function FestivalListPanel() {
               className="toolbarButton toolbarButton--icon"
               aria-label="Display grouping and sorting options"
               title="Options"
-              data-glass-host
+              data-panel-material
               disabled={!controlsReady}
             >
-              <PanelGlassLayer />
               <span className="icon" aria-hidden="true">
                 <i data-lucide="more-horizontal" />
               </span>
@@ -43,10 +41,9 @@ export function FestivalListPanel() {
               className="toolbarButton toolbarButton--icon"
               aria-label="Open settings"
               title="Settings"
-              data-glass-host
+              data-panel-material
               disabled={!controlsReady}
             >
-              <PanelGlassLayer />
               <AccountAvatar kind="account" />
             </button>
             <button
@@ -54,10 +51,9 @@ export function FestivalListPanel() {
               className="toolbarButton toolbarButton--icon"
               aria-label="Collapse list panel"
               title="Collapse"
-              data-glass-host
+              data-panel-material
               disabled={!controlsReady}
             >
-              <PanelGlassLayer />
               <span className="icon" aria-hidden="true">
                 <i data-lucide="panel-left-close" />
               </span>

@@ -24,7 +24,6 @@ const APP_SHELL_URLS = [
   "/site.webmanifest",
   "/src/app/bootstrap.js",
   "/src/app/settings.js",
-  "/src/ui/glass/vendor-bridge.js",
   "/src/features/auth.js",
   "/src/features/badge-api.js",
   "/src/features/badges.js",

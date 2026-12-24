@@ -2633,30 +2633,42 @@ a:focus-visible {
   outline-offset: -3px;
 }
 
-/* Accepted original frosted glass: no custom rims, shadows or backdrop blur. */
-[data-glass-host][data-glass-ready][data-glass-tone="dark"] {
-  color: white;
+/* Stationary panel controls share one neutral, browser-native material. The
+ * original canvas renderer is deliberately not part of the production app:
+ * no shader initialization, DOM snapshots, or asynchronous styling takeover.
+ * Keep map controls and primary actions on their existing treatments. */
+:is([data-panel-material], #detailPanel .detailAction, #detailPanel .detailSocialBtn) {
+  background: var(--app-shell-bg);
 }
-[data-glass-host][data-glass-ready][data-glass-tone="light"] {
-  color: #192426;
+@supports ((backdrop-filter: blur(8px)) or (-webkit-backdrop-filter: blur(8px))) {
+  :is([data-panel-material], #detailPanel .detailAction, #detailPanel .detailSocialBtn) {
+    /* Saturation zero prevents the map from tinting these neutral surfaces. */
+    background: color-mix(in srgb, var(--app-shell-bg) 90%, transparent);
+    -webkit-backdrop-filter: blur(8px) saturate(0);
+    backdrop-filter: blur(8px) saturate(0);
+  }
 }
-.settingsSelectWrap[data-glass-host] {
+.settingsSelectWrap[data-panel-material] {
   min-height: 36px;
   min-width: 94px;
   border-radius: 999px;
-  background: var(--control-surface-bg);
 }
-.settingsSelectWrap[data-glass-host] #themeSelect {
+.settingsSelectWrap[data-panel-material] #themeSelect {
   min-height: 36px;
   position: relative;
   color: inherit;
   padding-inline: 12px 25px;
 }
-.settingsSelectWrap[data-glass-host]::after {
+.settingsSelectWrap[data-panel-material]::after {
   right: 11px;
 }
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
-  [data-glass-host]:focus-visible {
+  :is([data-panel-material], #detailPanel .detailAction, #detailPanel .detailSocialBtn) {
+    background: var(--app-shell-bg);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  [data-panel-material]:focus-visible {
     outline: 2px solid currentColor;
   }
   :is(#optionsMenu, #detailOptionsMenu) {

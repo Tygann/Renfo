@@ -35,7 +35,7 @@ async function selectTheme(page, preference) {
 test("manual light on a dark device survives a resume and a real back navigation/reload", async ({
   page,
 }) => {
-  test.setTimeout(45000); // several full document navigations plus real renderer startup
+  test.setTimeout(45000); // several full document navigations
   await page.emulateMedia({ colorScheme: "dark" });
   await stubMobileApp(page, { standaloneApp: true });
   await page.route("**/theme-fixture-away", (route) =>
@@ -110,85 +110,65 @@ test("saved manual theme is applied before the React application starts", async 
   await expectTheme(page, "light", "light");
 });
 
-test("accepted glass surfaces stay neutral and are recreated on actual page lifecycle events", async ({
+test("neutral frosted panel material stays consistent through theme and page lifecycle", async ({
   page,
 }) => {
-  test.setTimeout(90000);
+  test.setTimeout(45000);
   await page.emulateMedia({ colorScheme: "dark", reducedMotion: "no-preference" });
   await page.setViewportSize({ width: 1024, height: 720 });
   await stubMobileApp(page, { standaloneApp: true });
   await page.goto("/");
   await expect(page.locator("#list .rowTitle")).toHaveCount(2);
-  // Brightly colored map fixture stands in for the real MapKit surface. The
-  // actual original renderer must never sample this from the panel controls.
   await page.locator("#map").evaluate((n) => {
     n.style.background = "#22ff44";
   });
-  const toolbar = page.locator("#headerActions .toolbarButton:visible");
-  async function glassTone(expected) {
-    await expect(page.locator("html")).toHaveAttribute(
-      "data-renfo-glass",
-      /^(supported|unavailable|slow-start|slow-frame)$/,
-      { timeout: 30000 },
-    );
-    const mode = await page.locator("html").getAttribute("data-renfo-glass");
-    if (mode !== "supported") {
-      // Browser declined the context or its measured budget: native rendering
-      // is intentional, not a silent failure. Exercise the same lifecycle.
-      await expect(page.locator("#headerActions canvas")).toHaveCount(0);
-      await expect(page.locator("#optionsBtn")).toBeVisible();
-      await expect(page.locator("#accountOpenBtn")).toBeVisible();
-      return;
-    }
-    const hosts = await toolbar.all();
-    for (const host of hosts) {
-      await expect
-        .poll(
-          async () =>
-            (await host.getAttribute("data-glass-ready")) !== null ||
-            (await page.locator("html").getAttribute("data-renfo-glass")) !== "supported",
-          { timeout: 30000 },
-        )
-        .toBe(true);
-      const currentMode = await page.locator("html").getAttribute("data-renfo-glass");
-      if (currentMode !== "supported") {
-        await expect(page.locator("#headerActions canvas")).toHaveCount(0);
-        return;
-      }
-      await expect(host).toHaveAttribute("data-glass-ready", "", { timeout: 30000 });
-      await expect(host).toHaveAttribute("data-glass-tone", expected, { timeout: 30000 });
-      const face = await host.evaluate((n) => {
-        const c = n.querySelector("canvas");
-        const data = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
-        const pixels = [];
-        for (let y = Math.floor(c.height * 0.4); y < Math.ceil(c.height * 0.6); y++)
-          for (let x = Math.floor(c.width * 0.4); x < Math.ceil(c.width * 0.6); x++) {
-            const i = (y * c.width + x) * 4;
-            if (data[i + 3] > 230) pixels.push([data[i], data[i + 1], data[i + 2]]);
-          }
-        if (!pixels.length) return null;
-        return [0, 1, 2].map(
-          (k) =>
-            pixels.map((p) => p[k]).sort((a, b) => a - b)[Math.floor(pixels.length / 2)],
-        );
-      });
-      expect(face).not.toBeNull();
-      expect(Math.max(...face) - Math.min(...face)).toBeLessThanOrEqual(22);
-      expect(await host.evaluate((n) => globalThis.getComputedStyle(n).boxShadow)).toBe(
-        "none",
+  async function material(theme) {
+    const result = await page
+      .locator("#headerActions .toolbarButton:visible")
+      .evaluateAll((nodes) =>
+        nodes.map((node) => {
+          const style = globalThis.getComputedStyle(node);
+          return {
+            background: style.backgroundColor,
+            filter: style.backdropFilter || style.webkitBackdropFilter,
+            shadow: style.boxShadow,
+            color: style.color,
+          };
+        }),
       );
-    }
+    expect(result.length).toBeGreaterThan(0);
+    expect(new Set(result.map((item) => item.background)).size).toBe(1);
+    const first = result[0];
+    expect(first.background).not.toBe("rgba(0, 0, 0, 0)");
+    expect(first.shadow).toBe("none");
+    expect(first.color).toBe(
+      theme === "dark" ? "rgba(255, 255, 255, 0.92)" : "rgba(0, 0, 0, 0.92)",
+    );
+    // The material is sampled from a neutral theme color, never map pixels.
+    const pixel = await page.locator("#accountOpenBtn").evaluate((node) => {
+      const canvas = globalThis.document.createElement("canvas");
+      canvas.width = canvas.height = 1;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = globalThis.getComputedStyle(node).backgroundColor;
+      ctx.fillRect(0, 0, 1, 1);
+      return Array.from(ctx.getImageData(0, 0, 1, 1).data);
+    });
+    expect(
+      Math.max(...pixel.slice(0, 3)) - Math.min(...pixel.slice(0, 3)),
+    ).toBeLessThanOrEqual(2);
+    expect(pixel[0]).toBeGreaterThan(theme === "dark" ? 20 : 200);
+    if (theme === "dark") expect(pixel[0]).toBeLessThan(90);
+    expect(pixel[3]).toBeGreaterThanOrEqual(220);
+    await expect(page.locator("#headerActions canvas")).toHaveCount(0);
   }
   await selectTheme(page, "light");
   await expectTheme(page, "light", "light");
-  await glassTone("light");
-  // These events are emitted by Safari when the document is backgrounded/restored.
+  await material("light");
   await page.evaluate(() =>
     globalThis.window.dispatchEvent(
       new globalThis.PageTransitionEvent("pagehide", { persisted: true }),
     ),
   );
-  await expect(page.locator("#headerActions canvas")).toHaveCount(0);
   await page.evaluate(() => {
     const root = globalThis.document.documentElement;
     root.dataset.theme = "system";
@@ -199,109 +179,65 @@ test("accepted glass surfaces stay neutral and are recreated on actual page life
     );
   });
   await expectTheme(page, "light", "light");
-  await glassTone("light");
+  await material("light");
   await page.setViewportSize({ width: 720, height: 1024 });
-  await glassTone("light");
+  await material("light");
   await page.setViewportSize({ width: 1024, height: 720 });
-  await glassTone("light");
+  await material("light");
   await selectTheme(page, "dark");
   await expectTheme(page, "dark", "dark");
-  await glassTone("dark");
+  await material("dark");
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await expect(page.locator("#headerActions canvas")).toHaveCount(0);
-  await expectTheme(page, "dark", "dark");
+  await material("dark");
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await glassTone("dark");
+  await material("dark");
 });
 
-test("optional glass chunk failures never remove the native toolbar or navigation", async ({
+test("stationary panel controls never initialize a shader or block navigation", async ({
   page,
 }) => {
+  await page.addInitScript(() => {
+    const original = globalThis.HTMLCanvasElement.prototype.getContext;
+    globalThis.__fixtureGlassRequests = 0;
+    globalThis.HTMLCanvasElement.prototype.getContext = function (type, options) {
+      if (type === "webgl2") globalThis.__fixtureGlassRequests++;
+      return original.call(this, type, options);
+    };
+  });
   await stubMobileApp(page);
-  await page.route("**/src/ui/glass/vendor-bridge.js*", (route) => route.abort());
   await page.goto("/");
-  await expect(page.locator("#list .rowTitle")).toHaveCount(2);
-  await expect(page.locator("#optionsBtn")).toBeVisible();
+  await page.locator("#accountOpenBtn").click();
+  await expect(page.locator("#authDialog")).toBeVisible();
+  await page.locator("#themeSelect").selectOption("light");
+  await page.locator("#authCloseBtn").click();
   await page.locator("#optionsBtn").click();
   await expect(page.locator("#optionsMenu")).toBeVisible();
   await page.keyboard.press("Escape");
-  await selectTheme(page, "light");
+  await expect(page.locator("#optionsMenu")).toBeHidden();
+  expect(await page.evaluate(() => globalThis.__fixtureGlassRequests)).toBe(0);
+  await expect(page.locator("#headerActions canvas")).toHaveCount(0);
   await expectTheme(page, "light", "light");
 });
 
-test("a declined low-performance WebGL context is probed once and leaves native controls usable", async ({
+test("forced colors use an opaque accessible panel material without losing focus", async ({
   page,
 }) => {
-  await page.addInitScript(() => {
-    const original = globalThis.HTMLCanvasElement.prototype.getContext;
-    globalThis.__fixtureGlassRequests = [];
-    globalThis.HTMLCanvasElement.prototype.getContext = function (type, options) {
-      if (type === "webgl2") {
-        globalThis.__fixtureGlassRequests.push(options);
-        return null;
-      }
-      return original.call(this, type, options);
-    };
-  });
   await stubMobileApp(page);
+  await page.emulateMedia({ forcedColors: "active" });
   await page.goto("/");
-  await expect(page.locator("#list .rowTitle")).toHaveCount(2);
-  await expect
-    .poll(() => page.evaluate(() => globalThis.__fixtureGlassRequests.length))
-    .toBe(1);
-  expect(
-    await page.evaluate(
-      () => globalThis.__fixtureGlassRequests[0].failIfMajorPerformanceCaveat,
-    ),
-  ).toBe(true);
-  await expect(page.locator("#headerActions canvas")).toHaveCount(0);
-  await selectTheme(page, "dark");
-  await expectTheme(page, "dark", "dark");
-  await page.locator("#optionsBtn").click();
-  await expect(page.locator("#optionsMenu")).toBeVisible();
+  const supported = await page.evaluate(
+    () => globalThis.matchMedia("(forced-colors: active)").matches,
+  );
+  if (supported) {
+    await expect(page.locator("#accountOpenBtn")).toHaveCSS("backdrop-filter", "none");
+    await expect(page.locator("#optionsBtn")).toHaveCSS("backdrop-filter", "none");
+  }
+  await page.locator("#accountOpenBtn").focus();
+  await expect(page.locator("#accountOpenBtn")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#authDialog")).toBeVisible();
   await page.keyboard.press("Escape");
-  expect(await page.evaluate(() => globalThis.__fixtureGlassRequests.length)).toBe(1);
-});
-
-test("an explicitly software-only renderer declines before any shader compilation", async ({
-  page,
-}) => {
-  await page.addInitScript(() => {
-    const original = globalThis.HTMLCanvasElement.prototype.getContext;
-    globalThis.__fixtureSoftware = { requests: 0, shaderAttempts: 0 };
-    globalThis.HTMLCanvasElement.prototype.getContext = function (type, options) {
-      if (type === "webgl2") {
-        globalThis.__fixtureSoftware.requests++;
-        return {
-          RENDERER: 7937,
-          getExtension(name) {
-            return name === "WEBGL_debug_renderer_info"
-              ? { UNMASKED_RENDERER_WEBGL: 37446 }
-              : null;
-          },
-          getParameter() {
-            return "ANGLE (Google, Vulkan, SwiftShader Device (CPU))";
-          },
-          createShader() {
-            globalThis.__fixtureSoftware.shaderAttempts++;
-            throw Error("software renderer must decline before shader creation");
-          },
-        };
-      }
-      return original.call(this, type, options);
-    };
-  });
-  await stubMobileApp(page);
-  await page.goto("/");
-  await expect(page.locator("#list .rowTitle")).toHaveCount(2);
-  await expect(page.locator("html")).toHaveAttribute("data-renfo-glass", "unavailable");
-  expect(await page.evaluate(() => globalThis.__fixtureSoftware)).toEqual({
-    requests: 1,
-    shaderAttempts: 0,
-  });
-  await expect(page.locator("#headerActions canvas")).toHaveCount(0);
-  await page.locator("#optionsBtn").click();
-  await expect(page.locator("#optionsMenu")).toBeVisible();
+  await expect(page.locator("#authModal")).toBeHidden();
 });
 
 test("initial toolbar cannot lose user taps while the controller module is still loading", async ({

@@ -1,2 +1,0 @@
-* Original Liquid Glass UI, exact MIT source: https://github.com/bilalgursen/liquid-glass/tree/38ed8b9b2792e80cc6878230f395318a9c1d4d61/src/components/liquid-glass
-* Original rendering layer; Renfo adds a standard WebGL context option failIfMajorPerformanceCaveat and a local boolean check to reject explicitly software-only GL before shader compilation. No adapter identifier is retained or transmitted. No optical/shader/rendering modifications or UI SDK semantics replacement.
