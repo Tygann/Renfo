@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
 import {
   AboutBuildIdentifier,
+  AboutBuildRevision,
   formatBuildIdentifier,
 } from "../../src/ui/about/BuildIdentifier";
 
@@ -27,4 +28,16 @@ it("uses a human-readable CI build number and retains the exact graph identity",
   );
   expect(markup).toContain("Build 412.2");
   expect(markup).toContain(revision);
+});
+
+it("keeps the short revision separately available without duplicating the build label", () => {
+  const markup = renderToStaticMarkup(
+    <AboutBuildRevision revision={revision} number="412" />,
+  );
+  expect(markup).toContain("Revision 966d56778e");
+  expect(markup).toContain('title="966d56778eb6ee55cc44"');
+  expect(markup).not.toContain("Build 412");
+  expect(
+    renderToStaticMarkup(<AboutBuildRevision revision={revision} number="0" />),
+  ).toBe("");
 });

@@ -139,9 +139,12 @@ try {
     ? await page.locator('meta[name="renfo-build-number"]').getAttribute("content")
     : null;
   const buildLabel = `Build ${buildNumber ?? buildRevision.slice(0, 10)}`;
-  await expect(page.locator(".aboutBuildIdentifier")).toHaveText(buildLabel);
+  await expect(page.locator("#aboutBrandName + .aboutBuildIdentifier")).toHaveText(
+    buildLabel,
+  );
   await page.locator("#accountOpenBtn").click();
-  await page.locator("#themeSelect").selectOption("light");
+  await page.getByRole("combobox", { name: "App theme" }).click();
+  await page.getByRole("option", { name: "Light", exact: true }).click();
   await page.locator("#authCloseBtn").click();
   await expect(page.locator("html")).toHaveAttribute("data-effective-theme", "light");
   const expected = fs
@@ -183,7 +186,9 @@ try {
     "content",
     buildRevision,
   );
-  await expect(page.locator(".aboutBuildIdentifier")).toHaveText(buildLabel);
+  await expect(page.locator("#aboutBrandName + .aboutBuildIdentifier")).toHaveText(
+    buildLabel,
+  );
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await expect(page.locator("html")).toHaveAttribute("data-effective-theme", "light");
   await expect(page.locator("html")).toHaveCSS("color-scheme", "light");

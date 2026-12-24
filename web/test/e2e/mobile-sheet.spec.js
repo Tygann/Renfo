@@ -309,6 +309,7 @@ async function getButtonStyle(page, selector) {
     const styles = globalThis.getComputedStyle(element);
     return {
       backgroundColor: styles.backgroundColor,
+      backgroundImage: styles.backgroundImage,
       backdropFilter: styles.backdropFilter,
     };
   });
