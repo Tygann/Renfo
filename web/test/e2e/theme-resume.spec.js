@@ -228,7 +228,9 @@ test("neutral frosted panel material stays consistent through theme and page lif
           return {
             background: style.backgroundColor,
             filter: style.backdropFilter || style.webkitBackdropFilter,
-            reflection: style.backgroundImage,
+            reflection: style.borderImageSource,
+            oldBackground: style.backgroundImage,
+            materialTheme: style.getPropertyValue("--panel-material-theme").trim(),
             shadow: style.boxShadow,
             color: style.color,
           };
@@ -239,19 +241,32 @@ test("neutral frosted panel material stays consistent through theme and page lif
     const first = result[0];
     expect(first.background).not.toBe("rgba(0, 0, 0, 0)");
     expect(first.shadow).toBe("none");
-    expect(first.reflection).toContain("linear-gradient");
+    expect(first.reflection).toMatch(
+      /circle-44-(?:dark-raised|dark|light)\.webp|data:image\/webp/,
+    );
+    expect(first.oldBackground).toBe("none");
+    expect(first.filter).toBe("none");
+    expect(first.materialTheme).toMatch(
+      theme === "dark" ? /^dark(?:-raised)?$/ : /^light$/,
+    );
     expect(new Set(result.map((item) => item.reflection)).size).toBe(1);
     expect(first.color).toBe(
       theme === "dark" ? "rgba(255, 255, 255, 0.92)" : "rgba(0, 0, 0, 0.92)",
     );
     // The material is sampled from a neutral theme color, never map pixels.
-    const pixel = await page.locator("#accountOpenBtn").evaluate((node) => {
+    const pixel = await page.locator("#accountOpenBtn").evaluate(async (node) => {
       const canvas = globalThis.document.createElement("canvas");
-      canvas.width = canvas.height = 1;
+      const source = globalThis.getComputedStyle(node).borderImageSource;
+      const image = new globalThis.Image();
+      image.src = source.slice(4, -1).replace(/^["']|["']$/g, "");
+      await image.decode();
+      canvas.width = image.naturalWidth;
+      canvas.height = image.naturalHeight;
       const ctx = canvas.getContext("2d");
-      ctx.fillStyle = globalThis.getComputedStyle(node).backgroundColor;
-      ctx.fillRect(0, 0, 1, 1);
-      return Array.from(ctx.getImageData(0, 0, 1, 1).data);
+      ctx.drawImage(image, 0, 0);
+      const x = Math.floor(canvas.width / 2);
+      const y = Math.floor(canvas.height / 2);
+      return Array.from(ctx.getImageData(x, y, 1, 1).data);
     });
     expect(
       Math.max(...pixel.slice(0, 3)) - Math.min(...pixel.slice(0, 3)),
@@ -293,6 +308,37 @@ test("neutral frosted panel material stays consistent through theme and page lif
   await material("dark");
 });
 
+test("generated controls retain visible pointer and keyboard feedback", async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await stubMobileApp(page);
+  await page.goto("/");
+  const button = page.locator("#accountOpenBtn");
+  await expect(button).toBeEnabled();
+  const bounds = await button.boundingBox();
+  await expect(button).toHaveCSS("filter", "none");
+  await button.hover();
+  if (await page.evaluate(() => globalThis.matchMedia("(hover: hover)").matches)) {
+    await expect(button).toHaveCSS("filter", "brightness(1.14)");
+    await expect(button).toHaveCSS("box-shadow", "none");
+  }
+  await page.mouse.down();
+  await expect(button).toHaveCSS("filter", "brightness(1.14)");
+  await page.mouse.up();
+  await expect(page.locator("#authDialog")).toBeVisible();
+  await page.locator("#authCloseBtn").click();
+  await page.mouse.move(0, 0);
+  await expect(button).toHaveCSS("filter", "none");
+  const after = await button.boundingBox();
+  expect(after.width).toBe(bounds.width);
+  expect(after.height).toBe(bounds.height);
+  await button.focus();
+  await expect(button).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#authDialog")).toBeVisible();
+});
+
 test("stationary panel controls never initialize a shader or block navigation", async ({
   page,
 }) => {
@@ -331,6 +377,7 @@ test("forced colors use an opaque accessible panel material without losing focus
   if (supported) {
     await expect(page.locator("#accountOpenBtn")).toHaveCSS("backdrop-filter", "none");
     await expect(page.locator("#optionsBtn")).toHaveCSS("backdrop-filter", "none");
+    await expect(page.locator("#optionsBtn")).toHaveCSS("border-image-source", "none");
   }
   await page.locator("#accountOpenBtn").focus();
   await expect(page.locator("#accountOpenBtn")).toBeFocused();

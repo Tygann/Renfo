@@ -2666,46 +2666,102 @@ a:focus-visible {
   outline-offset: -3px;
 }
 
-/* Stationary controls use one neutral material and a directional reflection.
- * No canvas/DOM sampling, stacked outlines, external shadows, or map tint. */
+/* Baked original MIT Liquid Glass frosted optics, for stationary controls.
+ * Every source frame is generated at 2x with no page content. Nine-slice
+ * preserves the optical corners on variable-width controls without a second
+ * reflection, shadow or blur. The real control owns focus/hover/click. */
 :root {
-  --panel-glint: rgb(255 255 255 / 78%);
-  --panel-lowlight: rgb(0 0 0 / 11%);
-  --panel-material-reflection: linear-gradient(
-    145deg,
-    var(--panel-glint) 0%,
-    transparent 46%,
-    var(--panel-lowlight) 100%
-  );
+  --panel-material-theme: light;
+  --panel-material-base: #fdfdfd;
+  --panel-material-pressed: brightness(0.95);
+  --panel-material-circle: url("/assets/materials/circle-44-light.webp");
+  --panel-material-social: url("/assets/materials/circle-42-light.webp");
+  --panel-material-pill: url("/assets/materials/pill-94x36-light.webp");
+  --panel-material-rounded: url("/assets/materials/rounded-96x48-light.webp");
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-effective-theme]):not([data-theme="light"]) {
-    --panel-glint: rgb(255 255 255 / 23%);
-    --panel-lowlight: rgb(0 0 0 / 22%);
+  :root:not([data-effective-theme]):not([data-theme="light"]):not([data-theme="dark"]) {
+    --panel-material-theme: dark;
+    --panel-material-base: #353535;
+    --panel-material-pressed: brightness(1.14);
+    --panel-material-circle: url("/assets/materials/circle-44-dark.webp");
+    --panel-material-social: url("/assets/materials/circle-42-dark.webp");
+    --panel-material-pill: url("/assets/materials/pill-94x36-dark.webp");
+    --panel-material-rounded: url("/assets/materials/rounded-96x48-dark.webp");
   }
 }
 :root[data-effective-theme="dark"],
 :root:not([data-effective-theme])[data-theme="dark"] {
-  --panel-glint: rgb(255 255 255 / 23%);
-  --panel-lowlight: rgb(0 0 0 / 22%);
+  --panel-material-theme: dark;
+  --panel-material-base: #353535;
+  --panel-material-pressed: brightness(1.14);
+  --panel-material-circle: url("/assets/materials/circle-44-dark.webp");
+  --panel-material-social: url("/assets/materials/circle-42-dark.webp");
+  --panel-material-pill: url("/assets/materials/pill-94x36-dark.webp");
+  --panel-material-rounded: url("/assets/materials/rounded-96x48-dark.webp");
+}
+:root[data-effective-theme="dark"] body.mobile-mode,
+:root:not([data-effective-theme])[data-theme="dark"] body.mobile-mode {
+  --panel-material-theme: dark-raised;
+  --panel-material-base: #454545;
+  --panel-material-circle: url("/assets/materials/circle-44-dark-raised.webp");
+  --panel-material-social: url("/assets/materials/circle-42-dark-raised.webp");
+  --panel-material-pill: url("/assets/materials/pill-94x36-dark-raised.webp");
+  --panel-material-rounded: url("/assets/materials/rounded-96x48-dark-raised.webp");
 }
 :is([data-panel-material], #detailPanel .detailAction, #detailPanel .detailSocialBtn) {
-  background-color: var(--app-shell-bg);
-  background-image: var(--panel-material-reflection);
+  background: var(--panel-material-base);
+  border-image-source: var(--panel-material-circle);
+  border-image-slice: 44 fill;
+  border-image-width: 22px;
+  border-image-repeat: stretch;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+#themeSelect[data-panel-material] {
+  border-image-source: var(--panel-material-pill);
+  border-image-slice: 36 fill;
+  border-image-width: 18px;
+}
+#detailPanel .detailSocialBtn {
+  border-image-source: var(--panel-material-social);
+  border-image-slice: 42 fill;
+  border-image-width: 21px;
+}
+#detailPanel .detailAction {
+  border-image-source: var(--panel-material-rounded);
+  border-image-slice: 32 fill;
+  border-image-width: 16px;
+}
+/* Existing hover inset would sit below the image. Use a momentary neutral
+ * brightness response instead; no extra decorative surface is stacked. */
+@media (hover: hover) {
+  :is(
+      [data-panel-material],
+      #detailPanel .detailAction,
+      #detailPanel .detailSocialBtn
+    ):hover:not(:disabled):not(.is-disabled) {
+    box-shadow: none;
+    filter: var(--panel-material-pressed);
+  }
+}
+:is(
+    [data-panel-material],
+    #detailPanel .detailAction,
+    #detailPanel .detailSocialBtn
+  ):active:not(:disabled):not(.is-disabled) {
+  filter: var(--panel-material-pressed);
 }
 @supports ((backdrop-filter: blur(8px)) or (-webkit-backdrop-filter: blur(8px))) {
-  :is([data-panel-material], #detailPanel .detailAction, #detailPanel .detailSocialBtn) {
-    background-color: color-mix(in srgb, var(--app-shell-bg) 90%, transparent);
-    -webkit-backdrop-filter: blur(8px) saturate(0);
-    backdrop-filter: blur(8px) saturate(0);
-  }
   .themeMenu {
     background-color: color-mix(in srgb, var(--app-shell-bg) 97%, transparent);
     -webkit-backdrop-filter: blur(8px) saturate(0);
     backdrop-filter: blur(8px) saturate(0);
   }
 }
-@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+@media (prefers-reduced-transparency: reduce),
+  (prefers-contrast: more),
+  (forced-colors: active) {
   :is(
     [data-panel-material],
     #detailPanel .detailAction,
@@ -2713,6 +2769,8 @@ a:focus-visible {
     .themeMenu
   ) {
     background: var(--app-shell-bg);
+    border-image-source: none;
+    --panel-material-pressed: none;
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
   }
