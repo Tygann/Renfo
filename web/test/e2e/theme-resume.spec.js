@@ -228,7 +228,8 @@ test("neutral frosted panel material stays consistent through theme and page lif
           return {
             background: style.backgroundColor,
             filter: style.backdropFilter || style.webkitBackdropFilter,
-            reflection: style.borderImageSource,
+            reflection: globalThis.getComputedStyle(node, "::before").backgroundImage,
+            hostBorderImage: style.borderImageSource,
             oldBackground: style.backgroundImage,
             materialTheme: style.getPropertyValue("--panel-material-theme").trim(),
             shadow: style.boxShadow,
@@ -239,7 +240,8 @@ test("neutral frosted panel material stays consistent through theme and page lif
     expect(result.length).toBeGreaterThan(0);
     expect(new Set(result.map((item) => item.background)).size).toBe(1);
     const first = result[0];
-    expect(first.background).not.toBe("rgba(0, 0, 0, 0)");
+    expect(first.background).toBe("rgba(0, 0, 0, 0)");
+    expect(first.hostBorderImage).toBe("none");
     expect(first.shadow).toBe("none");
     expect(first.reflection).toMatch(
       /circle-44-(?:dark-raised|dark|light)\.webp|data:image\/webp/,
@@ -256,7 +258,7 @@ test("neutral frosted panel material stays consistent through theme and page lif
     // The material is sampled from a neutral theme color, never map pixels.
     const pixel = await page.locator("#accountOpenBtn").evaluate(async (node) => {
       const canvas = globalThis.document.createElement("canvas");
-      const source = globalThis.getComputedStyle(node).borderImageSource;
+      const source = globalThis.getComputedStyle(node, "::before").backgroundImage;
       const image = new globalThis.Image();
       image.src = source.slice(4, -1).replace(/^["']|["']$/g, "");
       await image.decode();
@@ -378,6 +380,11 @@ test("forced colors use an opaque accessible panel material without losing focus
     await expect(page.locator("#accountOpenBtn")).toHaveCSS("backdrop-filter", "none");
     await expect(page.locator("#optionsBtn")).toHaveCSS("backdrop-filter", "none");
     await expect(page.locator("#optionsBtn")).toHaveCSS("border-image-source", "none");
+    expect(
+      await page
+        .locator("#optionsBtn")
+        .evaluate((n) => globalThis.getComputedStyle(n, "::before").content),
+    ).toBe("none");
   }
   await page.locator("#accountOpenBtn").focus();
   await expect(page.locator("#accountOpenBtn")).toBeFocused();
@@ -411,4 +418,99 @@ test("initial toolbar cannot lose user taps while the controller module is still
   await expect(page.locator("#accountOpenBtn")).toBeEnabled();
   await page.locator("#accountOpenBtn").click();
   await expect(page.locator("#authDialog")).toBeVisible();
+});
+
+test("glass settings controls have one clean optical edge without a dark border-image seam", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    viewport: { width: 1024, height: 720 },
+    deviceScaleFactor: 2,
+    colorScheme: "dark",
+  });
+  try {
+    const page = await context.newPage();
+    await stubMobileApp(page, { standaloneApp: true });
+    await page.goto("/");
+    await expect(page.locator("#list .rowTitle")).toHaveCount(2);
+    await page.locator("#accountOpenBtn").click();
+    await expect(page.locator("#authDialog")).toBeVisible();
+    await page.mouse.move(0, 0);
+    for (const selector of ["#authCloseBtn", "#themeSelect"]) {
+      const control = page.locator(selector);
+      const box = await control.boundingBox();
+      const clip = {
+        x: box.x - 5,
+        y: box.y - 5,
+        width: box.width + 10,
+        height: box.height + 10,
+      };
+      const screenshot = await page.screenshot({ clip, animations: "disabled" });
+      const minRelative = await page.evaluate(
+        async ({ data, clip, box }) => {
+          const img = new globalThis.Image();
+          img.src = "data:image/png;base64," + data;
+          await img.decode();
+          const c = globalThis.document.createElement("canvas");
+          c.width = img.naturalWidth;
+          c.height = img.naturalHeight;
+          const g = c.getContext("2d");
+          g.drawImage(img, 0, 0);
+          const scale = c.height / clip.height;
+          const r = box.height / 2;
+          const pixel = (angle, offset) => {
+            const a = (angle * Math.PI) / 180;
+            const x = Math.round((5 + r - (r + offset) * Math.cos(a)) * scale);
+            const y = Math.round((5 + r + (r + offset) * Math.sin(a)) * scale);
+            const [red, green, blue] = g.getImageData(x, y, 1, 1).data;
+            return (red + green + blue) / 3;
+          };
+          const differences = [];
+          // Avoid the icon, text and the intentional bright top/bottom highlight.
+          for (const angle of [-50, -35, -20, 20, 35, 50]) {
+            const background = pixel(angle, 2.5);
+            for (const offset of [-0.5, 0, 0.5, 1])
+              differences.push(pixel(angle, offset) - background);
+          }
+          return Math.min(...differences);
+        },
+        { data: screenshot.toString("base64"), clip, box },
+      );
+      expect(
+        minRelative,
+        selector + " outer edge should not be darker than the nearby panel",
+      ).toBeGreaterThanOrEqual(-8);
+      const material = await control.evaluate((n) => {
+        const host = globalThis.getComputedStyle(n);
+        const face = globalThis.getComputedStyle(n, "::before");
+        return {
+          host: host.borderImageSource,
+          shadow: host.boxShadow,
+          surface: host.backgroundColor,
+          pointer: face.pointerEvents,
+          clip: face.clipPath,
+          source:
+            face.borderImageSource === "none"
+              ? face.backgroundImage
+              : face.borderImageSource,
+        };
+      });
+      expect(material.host).toBe("none");
+      expect(material.shadow).toBe("none");
+      expect(material.surface).toBe("rgba(0, 0, 0, 0)");
+      expect(material.pointer).toBe("none");
+      expect(material.clip).toContain("round");
+      expect(material.source).toMatch(
+        /(?:circle-44|pill-94x36)-dark.*\.webp|data:image\/webp/,
+      );
+    }
+    await page.getByRole("combobox", { name: "App theme" }).click();
+    await expect(page.getByRole("listbox", { name: "App theme" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("listbox", { name: "App theme" })).toBeHidden();
+    await page.locator("#authCloseBtn").click();
+    await expect(page.locator("#authModal")).toBeHidden();
+  } finally {
+    await context.close();
+  }
 });
