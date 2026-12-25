@@ -128,7 +128,7 @@ try {
   });
   async function expectBakedLightMaterial(selector) {
     const pixel = await page.locator(selector).evaluate(async (element) => {
-      const source = globalThis.getComputedStyle(element).borderImageSource;
+      const source = globalThis.getComputedStyle(element, "::before").backgroundImage;
       if (!source.includes("data:image/webp"))
         throw new Error("Missing bundled glass frame");
       const image = new globalThis.Image();
