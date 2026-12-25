@@ -310,6 +310,8 @@ async function getButtonStyle(page, selector) {
     return {
       backgroundColor: styles.backgroundColor,
       backgroundImage: styles.backgroundImage,
+      material: styles.borderImageSource,
+      materialTheme: styles.getPropertyValue("--panel-material-theme").trim(),
       backdropFilter: styles.backdropFilter,
     };
   });
@@ -958,8 +960,17 @@ test("matches detail action and social button surfaces to the header controls", 
     getButtonStyle(page, "#detailSocials .detailSocialBtn:first-child"),
   ]);
 
-  expect(actionStyle).toEqual(closeStyle);
-  expect(socialStyle).toEqual(closeStyle);
+  const { material: closeMaterial, ...closeSurface } = closeStyle;
+  const { material: actionMaterial, ...actionSurface } = actionStyle;
+  const { material: socialMaterial, ...socialSurface } = socialStyle;
+  expect(actionSurface).toEqual(closeSurface);
+  expect(socialSurface).toEqual(closeSurface);
+  // Distinct native geometries share the exact same generated material/theme.
+  expect(closeMaterial).toMatch(/circle-44-.*\.webp|data:image\/webp/);
+  expect(actionMaterial).toMatch(/rounded-96x48-.*\.webp|data:image\/webp/);
+  expect(socialMaterial).toMatch(/circle-42-.*\.webp|data:image\/webp/);
+  expect(closeSurface.backgroundImage).toBe("none");
+  expect(closeSurface.backdropFilter).toBe("none");
 });
 
 test("drags the detail sheet between full and mid, then dismisses it downward", async ({

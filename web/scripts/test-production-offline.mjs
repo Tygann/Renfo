@@ -121,6 +121,31 @@ try {
     }),
   );
   const page = await context.newPage();
+  const policyViolations = [];
+  page.on("console", (message) => {
+    if (/content security policy/i.test(message.text()))
+      policyViolations.push(message.text());
+  });
+  async function expectBakedLightMaterial(selector) {
+    const pixel = await page.locator(selector).evaluate(async (element) => {
+      const source = globalThis.getComputedStyle(element).borderImageSource;
+      if (!source.includes("data:image/webp"))
+        throw new Error("Missing bundled glass frame");
+      const image = new globalThis.Image();
+      image.src = source.slice(4, -1).replace(/^["']|["']$/g, "");
+      await image.decode();
+      const canvas = globalThis.document.createElement("canvas");
+      canvas.width = image.naturalWidth;
+      canvas.height = image.naturalHeight;
+      const context = canvas.getContext("2d");
+      context.drawImage(image, 0, 0);
+      return Array.from(
+        context.getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data,
+      );
+    });
+    if (pixel.join(",") !== "253,253,253,255")
+      throw new Error("Unexpected baked light material");
+  }
   await page.goto(origin);
   await expect(page.locator("#list .rowTitle")).toHaveCount(2, { timeout: 20000 });
   await page.waitForFunction(
@@ -147,6 +172,7 @@ try {
   await page.getByRole("option", { name: "Light", exact: true }).click();
   await page.locator("#authCloseBtn").click();
   await expect(page.locator("html")).toHaveAttribute("data-effective-theme", "light");
+  await expectBakedLightMaterial("#accountOpenBtn");
   const expected = fs
     .readdirSync(path.join(dist, "build-assets"))
     .map((name) => "/build-assets/" + name);
@@ -197,6 +223,9 @@ try {
       "content",
       buildNumber,
     );
+  await expectBakedLightMaterial("#detailCloseBtn");
+  if (policyViolations.length)
+    throw new Error("Unexpected policy violation: " + policyViolations.join("; "));
   if (process.env.RENFO_OFFLINE_SCREENSHOT)
     await page.screenshot({ path: process.env.RENFO_OFFLINE_SCREENSHOT });
   if (requestLog.length !== requestsBeforeOffline)

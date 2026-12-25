@@ -1,0 +1,350 @@
+{
+  "schemaVersion": 1,
+  "upstream": {
+    "repo": "https://github.com/bilalgursen/liquid-glass",
+    "commit": "38ed8b9b2792e80cc6878230f395318a9c1d4d61",
+    "engineSha256": "beeeb83fdb04e202d2fefb368f3be6272c4118016dae7e0c04d51346022f10f2",
+    "faceSourceSha256": "041a906cc855bdc4af64aa8320c2a4b7730fbbf9e69ab93cfb554a581c71f3a5",
+    "material": "frosted",
+    "dpr": 2
+  },
+  "renderer": "WebKit WPE 26.0 / Playwright 1.58.2",
+  "entries": [
+    {
+      "theme": "dark",
+      "shape": "circle-42",
+      "sourceTexture": {
+        "theme": "dark",
+        "region": "panel-neutral",
+        "colors": ["#1e1e1e"]
+      },
+      "geometry": {
+        "width": 42,
+        "height": 42,
+        "radius": 21.0,
+        "padTop": 27,
+        "padRight": 27,
+        "padBottom": 34,
+        "padLeft": 27
+      },
+      "output": {
+        "path": "circle-42-dark.webp",
+        "width": 84,
+        "height": 84,
+        "mime": "image/webp",
+        "sha256": "0293e8b18157a4577e6524cea4d5cb84eb1a57042f20f99f82c8b97c19dacdec",
+        "bytes": 1790,
+        "pixelSha256": "2df7b0c9f9fd22ff924e1d946e222e0c56a42f7e62321cd74e97e47f07798c03"
+      },
+      "centerRGBA": [53, 53, 53, 255]
+    },
+    {
+      "theme": "dark",
+      "shape": "circle-44",
+      "sourceTexture": {
+        "theme": "dark",
+        "region": "panel-neutral",
+        "colors": ["#1e1e1e"]
+      },
+      "geometry": {
+        "width": 44,
+        "height": 44,
+        "radius": 22.0,
+        "padTop": 27,
+        "padRight": 27,
+        "padBottom": 34,
+        "padLeft": 27
+      },
+      "output": {
+        "path": "circle-44-dark.webp",
+        "width": 88,
+        "height": 88,
+        "mime": "image/webp",
+        "sha256": "773398b9e48d3bdc69c211d64362b1a45ed67e8988304e35eaf8f1340e710a20",
+        "bytes": 1842,
+        "pixelSha256": "e13eb0cd30bd30be2a181ce81e3544d354edbc37bfde04036db5638eef166feb"
+      },
+      "centerRGBA": [53, 53, 53, 255]
+    },
+    {
+      "theme": "dark",
+      "shape": "pill-94x36",
+      "sourceTexture": {
+        "theme": "dark",
+        "region": "panel-neutral",
+        "colors": ["#1e1e1e"]
+      },
+      "geometry": {
+        "width": 94,
+        "height": 36,
+        "radius": 18.0,
+        "padTop": 27,
+        "padRight": 27,
+        "padBottom": 34,
+        "padLeft": 27
+      },
+      "output": {
+        "path": "pill-94x36-dark.webp",
+        "width": 188,
+        "height": 72,
+        "mime": "image/webp",
+        "sha256": "ba1b1b24374742cd8add4411c6446227dddedeaeeb9724cd2daad4928d7546b8",
+        "bytes": 1522,
+        "pixelSha256": "3020624dec460e5ec2da8f053c887bb7606ef2d7b6ab104f8ba49a624fb8692c"
+      },
+      "centerRGBA": [53, 53, 53, 255]
+    },
+    {
+      "theme": "dark",
+      "shape": "rounded-96x48",
+      "sourceTexture": {
+        "theme": "dark",
+        "region": "panel-neutral",
+        "colors": ["#1e1e1e"]
+      },
+      "geometry": {
+        "width": 96,
+        "height": 48,
+        "radius": 16,
+        "padTop": 27,
+        "padRight": 27,
+        "padBottom": 34,
+        "padLeft": 27
+      },
+      "output": {
+        "path": "rounded-96x48-dark.webp",
+        "width": 192,
+        "height": 96,
+        "mime": "image/webp",
+        "sha256": "f1d9d02af9232f5fbdca328958bb06f3833e663dace105683de60ddbfbb1e473",
+        "bytes": 1394,
+        "pixelSha256": "b236cccf65dce1981c4c6c0457ad389642367e4b4ab7f2571a3bb76bd971abec"
+      },
+      "centerRGBA": [53, 53, 53, 255]
+    },
+    {
+      "theme": "dark-raised",
+      "shape": "circle-42",
+      "sourceTexture": {
+        "theme": "dark-raised",
+        "region": "panel-neutral",
+        "colors": ["#343434"]
+      },
+      "geometry": {
+        "width": 42,
+        "height": 42,
+        "radius": 21.0,
+        "padTop": 27,
+        "padRight": 27,
+        "padBottom": 34,
+        "padLeft": 27
+      },
+      "output": {
+        "path": "circle-42-dark-raised.webp",
+        "width": 84,
+        "height": 84,
+        "mime": "image/webp",
+        "sha256": "45230b43baef7ae4c5735cea76bfb18c8dd610e29a170b1b2063d9355c00c9ac",
+        "bytes": 1722,
+        "pixelSha256": "94dabd58d236f2f8db2f56445af8fbf0802b1c60e6eebe5c1245af28017dcc21"
+      },
+      "centerRGBA": [69, 69, 69, 255]
+    },
+    {
+      "theme": "dark-raised",
+      "shape": "circle-44",
+      "sourceTexture": {
+        "theme": "dark-raised",
+        "region": "panel-neutral",
+        "colors": ["#343434"]
+      },
+      "geometry": {
+        "width": 44,
+        "height": 44,
+        "radius": 22.0,
+        "padTop": 27,
+        "padRight": 27,
+        "padBottom": 34,
+        "padLeft": 27
+      },
+      "output": {
+        "path": "circle-44-dark-raised.webp",
+        "width": 88,
+        "height": 88,
+        "mime": "image/webp",
+        "sha256": "8f7bc00c222f3cbb537a32e71b60ad348214e14adb6452aae2f8df2e8a87ae2b",
+        "bytes": 1828,
+        "pixelSha256": "638adcbc5f898b399b378e79e75bdd8821e407033e747344fe67d313b8bfc0f7"
+      },
+      "centerRGBA": [69, 69, 69, 255]
+    },
+    {
+      "theme": "dark-raised",
+      "shape": "pill-94x36",
+      "sourceTexture": {
+        "theme": "dark-raised",
+        "region": "panel-neutral",
+        "colors": ["#343434"]
+      },
+      "geometry": {
+        "width": 94,
+        "height": 36,
+        "radius": 18.0,
+        "padTop": 27,
+        "padRight": 27,
+        "padBottom": 34,
+        "padLeft": 27
+      },
+      "output": {
+        "path": "pill-94x36-dark-raised.webp",
+        "width": 188,
+        "height": 72,
+        "mime": "image/webp",
+        "sha256": "8da1db1ef0533b3d059d9cb16a80345c2ad78835a1a7a31693de4e56cf0ea5fe",
+        "bytes": 1494,
+        "pixelSha256": "ac752177b1c368f3bdeb59ffa2bdae6c735f3612924f615aa8ed09131859544e"
+      },
+      "centerRGBA": [69, 69, 69, 255]
+    },
+    {
+      "theme": "dark-raised",
+      "shape": "rounded-96x48",
+      "sourceTexture": {
+        "theme": "dark-raised",
+        "region": "panel-neutral",
+        "colors": ["#343434"]
+      },
+      "geometry": {
+        "width": 96,
+        "height": 48,
+        "radius": 16,
+        "padTop": 27,
+        "padRight": 27,
+        "padBottom": 34,
+        "padLeft": 27
+      },
+      "output": {
+        "path": "rounded-96x48-dark-raised.webp",
+        "width": 192,
+        "height": 96,
+        "mime": "image/webp",
+        "sha256": "37cfdb9c2dbfb5bf481fb5c1be0194ba0c0552781f0ea85a261a268dd51f6bb8",
+        "bytes": 1406,
+        "pixelSha256": "246b264ecb5bceeb8c8ef25942c584c1d2aeeafaf489c2a8eaf1339633e27ae5"
+      },
+      "centerRGBA": [69, 69, 69, 255]
+    },
+    {
+      "theme": "light",
+      "shape": "circle-42",
+      "sourceTexture": {
+        "theme": "light",
+        "region": "panel-neutral",
+        "colors": ["#ffffff"]
+      },
+      "geometry": {
+        "width": 42,
+        "height": 42,
+        "radius": 21.0,
+        "padTop": 27,
+        "padRight": 27,
+        "padBottom": 34,
+        "padLeft": 27
+      },
+      "output": {
+        "path": "circle-42-light.webp",
+        "width": 84,
+        "height": 84,
+        "mime": "image/webp",
+        "sha256": "68c67f867e0ded2bb81aa999919c3d23855c7a3c445b84137cb9637bc9dfc989",
+        "bytes": 1562,
+        "pixelSha256": "3a2e42ed7131c243e765ef305b822478713b4873e04e74d1c4311b13c321667b"
+      },
+      "centerRGBA": [253, 253, 253, 255]
+    },
+    {
+      "theme": "light",
+      "shape": "circle-44",
+      "sourceTexture": {
+        "theme": "light",
+        "region": "panel-neutral",
+        "colors": ["#ffffff"]
+      },
+      "geometry": {
+        "width": 44,
+        "height": 44,
+        "radius": 22.0,
+        "padTop": 27,
+        "padRight": 27,
+        "padBottom": 34,
+        "padLeft": 27
+      },
+      "output": {
+        "path": "circle-44-light.webp",
+        "width": 88,
+        "height": 88,
+        "mime": "image/webp",
+        "sha256": "0906053545043e1a8bf7235fce586cd630cf467910338aaa1480d94aa47bc885",
+        "bytes": 1672,
+        "pixelSha256": "840b7ae469c0eed1982444cec8c1477e8beb82944a567aa079c443267f87797c"
+      },
+      "centerRGBA": [253, 253, 253, 255]
+    },
+    {
+      "theme": "light",
+      "shape": "pill-94x36",
+      "sourceTexture": {
+        "theme": "light",
+        "region": "panel-neutral",
+        "colors": ["#ffffff"]
+      },
+      "geometry": {
+        "width": 94,
+        "height": 36,
+        "radius": 18.0,
+        "padTop": 27,
+        "padRight": 27,
+        "padBottom": 34,
+        "padLeft": 27
+      },
+      "output": {
+        "path": "pill-94x36-light.webp",
+        "width": 188,
+        "height": 72,
+        "mime": "image/webp",
+        "sha256": "c118a84018967a91e0c42787ddc779687e65df583ce378f5709a96df8af0fd7d",
+        "bytes": 1386,
+        "pixelSha256": "a654dd182d5eaa2c0ae90c8b338b879f32a02c8f0b6f5f705dacda70ca9876c9"
+      },
+      "centerRGBA": [253, 253, 253, 255]
+    },
+    {
+      "theme": "light",
+      "shape": "rounded-96x48",
+      "sourceTexture": {
+        "theme": "light",
+        "region": "panel-neutral",
+        "colors": ["#ffffff"]
+      },
+      "geometry": {
+        "width": 96,
+        "height": 48,
+        "radius": 16,
+        "padTop": 27,
+        "padRight": 27,
+        "padBottom": 34,
+        "padLeft": 27
+      },
+      "output": {
+        "path": "rounded-96x48-light.webp",
+        "width": 192,
+        "height": 96,
+        "mime": "image/webp",
+        "sha256": "3d9a34217aa36c2066384e24e3b6a156485b0c7cbb26006f2898b4a17c93e72f",
+        "bytes": 1236,
+        "pixelSha256": "87d255b89e4159cf79ede59c73220ef3a9b4ea60f4577ebe1cedcd696cde5317"
+      },
+      "centerRGBA": [253, 253, 253, 255]
+    }
+  ]
+}
