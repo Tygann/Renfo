@@ -310,7 +310,12 @@ async function getButtonStyle(page, selector) {
     return {
       backgroundColor: styles.backgroundColor,
       backgroundImage: styles.backgroundImage,
-      material: styles.borderImageSource,
+      material: (() => {
+        const face = globalThis.getComputedStyle(element, "::before");
+        return face.borderImageSource === "none"
+          ? face.backgroundImage
+          : face.borderImageSource;
+      })(),
       materialTheme: styles.getPropertyValue("--panel-material-theme").trim(),
       backdropFilter: styles.backdropFilter,
     };

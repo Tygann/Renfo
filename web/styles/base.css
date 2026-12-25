@@ -2711,27 +2711,62 @@ a:focus-visible {
 }
 :is([data-panel-material], #detailPanel .detailAction, #detailPanel .detailSocialBtn) {
   background: var(--panel-material-base);
-  border-image-source: var(--panel-material-circle);
-  border-image-slice: 44 fill;
-  border-image-width: 22px;
-  border-image-repeat: stretch;
+  box-shadow: none;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
-#themeSelect[data-panel-material] {
-  border-image-source: var(--panel-material-pill);
-  border-image-slice: 36 fill;
-  border-image-width: 18px;
-}
-#detailPanel .detailSocialBtn {
-  border-image-source: var(--panel-material-social);
-  border-image-slice: 42 fill;
-  border-image-width: 21px;
-}
-#detailPanel .detailAction {
-  border-image-source: var(--panel-material-rounded);
-  border-image-slice: 32 fill;
-  border-image-width: 16px;
+/* Paint the optical face on its own clipped layer, as Studio does. Applying
+ * a nine-slice border-image directly to these rounded controls creates a
+ * dark arc at the join in WebKit. A full circular bitmap has no slice joins;
+ * variable-width faces preserve their curved cap with a nonzero center. */
+@supports (border-image-slice: fill 1) {
+  :is([data-panel-material], #detailPanel .detailAction, #detailPanel .detailSocialBtn) {
+    isolation: isolate;
+    background: transparent;
+    border-image: none;
+  }
+  :is(
+      [data-panel-material],
+      #detailPanel .detailAction,
+      #detailPanel .detailSocialBtn
+    ):not(.settingsHeaderCloseBtn):not(.settingsHeaderBackBtn),
+  .settingsPageHeader:not(.settingsPageHeader--root)
+    .settingsHeaderBackBtn[data-panel-material] {
+    position: relative;
+  }
+  :is(
+    [data-panel-material],
+    #detailPanel .detailAction,
+    #detailPanel .detailSocialBtn
+  )::before {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    z-index: -1;
+    pointer-events: none;
+    clip-path: inset(0 round 999px);
+    background: var(--panel-material-circle) center / 100% 100% no-repeat;
+  }
+  #themeSelect[data-panel-material]::before {
+    background: none;
+    border: solid transparent;
+    border-width: 16px 18px;
+    border-image-source: var(--panel-material-pill);
+    border-image-slice: 32 36 fill;
+    border-image-repeat: stretch;
+  }
+  #detailPanel .detailSocialBtn::before {
+    background: var(--panel-material-social) center / 100% 100% no-repeat;
+  }
+  #detailPanel .detailAction::before {
+    background: none;
+    border: solid transparent;
+    border-width: 16px;
+    border-image-source: var(--panel-material-rounded);
+    border-image-slice: 32 fill;
+    border-image-repeat: stretch;
+    clip-path: inset(0 round 16px);
+  }
 }
 /* Existing hover inset would sit below the image. Use a momentary neutral
  * brightness response instead; no extra decorative surface is stacked. */
@@ -2773,6 +2808,13 @@ a:focus-visible {
     --panel-material-pressed: none;
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
+  }
+  :is(
+    [data-panel-material],
+    #detailPanel .detailAction,
+    #detailPanel .detailSocialBtn
+  )::before {
+    content: none;
   }
   [data-panel-material]:focus-visible {
     outline: 2px solid currentColor;
