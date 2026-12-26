@@ -1895,15 +1895,11 @@ body.auth-open {
   -webkit-backdrop-filter: blur(18px) saturate(120%);
 }
 
-#submissionsFilterTabs {
+:is(#submissionsFilterTabs, #reviewFilterTabs) {
   margin-top: 14px;
   box-shadow: none;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
-}
-
-#reviewFilterTabs {
-  margin-top: 14px;
 }
 
 .segmentedControlOption {
@@ -2716,7 +2712,8 @@ a:focus-visible {
     .toolbarButton:not(.toolbarButton--primary):not(.toolbarButton--prominent),
   #nearbyCheckInCloseBtn,
   #detailEditCancelBtn,
-  #submissionsFilterTabs :where(.segmentedControlOption.is-active),
+  :is(#submissionsFilterTabs, #reviewFilterTabs)
+    :where(.segmentedControlOption.is-active),
   #detailPanel .detailAction,
   #detailPanel .detailSocialBtn
 ) {
@@ -2730,43 +2727,51 @@ a:focus-visible {
  * dark arc at the join in WebKit. A full circular bitmap has no slice joins;
  * variable-width faces preserve their curved cap with a nonzero center. */
 @supports (border-image-slice: fill 1) {
-  :is(
-    [data-panel-material],
-    .settingsPageHeader
-      .toolbarButton:not(.toolbarButton--primary):not(.toolbarButton--prominent),
-    #nearbyCheckInCloseBtn,
-    #detailEditCancelBtn,
-    #submissionsFilterTabs :where(.segmentedControlOption.is-active),
-    #detailPanel .detailAction,
-    #detailPanel .detailSocialBtn
-  ) {
-    isolation: isolate;
-    background: transparent;
-    border-image: none;
-  }
-  :is(
+  :where(:root[data-panel-material-state="ready"])
+    :is(
       [data-panel-material],
       .settingsPageHeader
         .toolbarButton:not(.toolbarButton--primary):not(.toolbarButton--prominent),
       #nearbyCheckInCloseBtn,
       #detailEditCancelBtn,
-      #submissionsFilterTabs :where(.segmentedControlOption.is-active),
+      :is(#submissionsFilterTabs, #reviewFilterTabs)
+        :where(.segmentedControlOption.is-active),
+      #detailPanel .detailAction,
+      #detailPanel .detailSocialBtn
+    ) {
+    isolation: isolate;
+    background: transparent;
+    border-image: none;
+  }
+  :where(:root[data-panel-material-state="ready"])
+    :is(
+      [data-panel-material],
+      .settingsPageHeader
+        .toolbarButton:not(.toolbarButton--primary):not(.toolbarButton--prominent),
+      #nearbyCheckInCloseBtn,
+      #detailEditCancelBtn,
+      :is(#submissionsFilterTabs, #reviewFilterTabs)
+        :where(.segmentedControlOption.is-active),
       #detailPanel .detailAction,
       #detailPanel .detailSocialBtn
     ):not(.settingsHeaderCloseBtn):not(.settingsHeaderBackBtn),
-  .settingsPageHeader:not(.settingsPageHeader--root) .settingsHeaderBackBtn {
+  :where(:root[data-panel-material-state="ready"])
+    .settingsPageHeader:not(.settingsPageHeader--root)
+    .settingsHeaderBackBtn {
     position: relative;
   }
-  :is(
-    [data-panel-material],
-    .settingsPageHeader
-      .toolbarButton:not(.toolbarButton--primary):not(.toolbarButton--prominent),
-    #nearbyCheckInCloseBtn,
-    #detailEditCancelBtn,
-    #submissionsFilterTabs :where(.segmentedControlOption.is-active),
-    #detailPanel .detailAction,
-    #detailPanel .detailSocialBtn
-  )::before {
+  :where(:root[data-panel-material-state="ready"])
+    :is(
+      [data-panel-material],
+      .settingsPageHeader
+        .toolbarButton:not(.toolbarButton--primary):not(.toolbarButton--prominent),
+      #nearbyCheckInCloseBtn,
+      #detailEditCancelBtn,
+      :is(#submissionsFilterTabs, #reviewFilterTabs)
+        :where(.segmentedControlOption.is-active),
+      #detailPanel .detailAction,
+      #detailPanel .detailSocialBtn
+    )::before {
     content: "";
     position: absolute;
     inset: -1px;
@@ -2775,17 +2780,20 @@ a:focus-visible {
     clip-path: inset(0 round 999px);
     background: var(--panel-material-circle) center / 100% 100% no-repeat;
   }
-  #mobileMapControls > .mobileMapControlGroup[data-panel-material]::before {
+  :where(:root[data-panel-material-state="ready"])
+    #mobileMapControls
+    > .mobileMapControlGroup[data-panel-material]::before {
     background: var(--panel-material-map-group) center / 100% 100% no-repeat;
   }
-  #detailPanel .detailSocialBtn::before {
+  :where(:root[data-panel-material-state="ready"]) #detailPanel .detailSocialBtn::before {
     background: var(--panel-material-social) center / 100% 100% no-repeat;
   }
-  :is(
-    #settingsAccountEditBtn.toolbarButton--text,
-    #detailEditCancelBtn,
-    #submissionsFilterTabs .segmentedControlOption.is-active
-  )::before {
+  :where(:root[data-panel-material-state="ready"])
+    :is(
+      #settingsAccountEditBtn.toolbarButton--text,
+      #detailEditCancelBtn,
+      :is(#submissionsFilterTabs, #reviewFilterTabs) .segmentedControlOption.is-active
+    )::before {
     background: none;
     border: solid transparent;
     border-width: 16px 18px;
@@ -2803,7 +2811,8 @@ a:focus-visible {
         .toolbarButton:not(.toolbarButton--primary):not(.toolbarButton--prominent),
       #nearbyCheckInCloseBtn,
       #detailEditCancelBtn,
-      #submissionsFilterTabs :where(.segmentedControlOption.is-active),
+      :is(#submissionsFilterTabs, #reviewFilterTabs)
+        :where(.segmentedControlOption.is-active),
       #detailPanel .detailAction,
       #detailPanel .detailSocialBtn
     ):hover:not(:disabled):not(.is-disabled):not(.mobileMapControlGroup) {
@@ -2817,7 +2826,8 @@ a:focus-visible {
       .toolbarButton:not(.toolbarButton--primary):not(.toolbarButton--prominent),
     #nearbyCheckInCloseBtn,
     #detailEditCancelBtn,
-    #submissionsFilterTabs :where(.segmentedControlOption.is-active),
+    :is(#submissionsFilterTabs, #reviewFilterTabs)
+      :where(.segmentedControlOption.is-active),
     #detailPanel .detailAction,
     #detailPanel .detailSocialBtn
   ):active:not(:disabled):not(.is-disabled):not(.mobileMapControlGroup) {
@@ -2839,7 +2849,8 @@ a:focus-visible {
       .toolbarButton:not(.toolbarButton--primary):not(.toolbarButton--prominent),
     #nearbyCheckInCloseBtn,
     #detailEditCancelBtn,
-    #submissionsFilterTabs :where(.segmentedControlOption.is-active),
+    :is(#submissionsFilterTabs, #reviewFilterTabs)
+      :where(.segmentedControlOption.is-active),
     #detailPanel .detailAction,
     #detailPanel .detailSocialBtn,
     .themeMenu
@@ -2856,7 +2867,8 @@ a:focus-visible {
       .toolbarButton:not(.toolbarButton--primary):not(.toolbarButton--prominent),
     #nearbyCheckInCloseBtn,
     #detailEditCancelBtn,
-    #submissionsFilterTabs :where(.segmentedControlOption.is-active),
+    :is(#submissionsFilterTabs, #reviewFilterTabs)
+      :where(.segmentedControlOption.is-active),
     #detailPanel .detailAction,
     #detailPanel .detailSocialBtn
   )::before {

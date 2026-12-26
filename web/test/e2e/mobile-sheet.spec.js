@@ -63,7 +63,23 @@ test("submission views share counted status tabs, search menus, and review sorti
   await page.route("**/api/v1/**schedule-submissions**", (route) =>
     route.fulfill({ json: { items: [], nextOffset: null } }),
   );
+  // An unavailable optical asset must leave a usable solid control. Once all
+  // local variants decode, retry atomically and retain the real control state.
+  await page.route("**/assets/materials/*.webp", (route) => route.abort());
   await gotoMobileApp(page);
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-panel-material-state",
+    "unavailable",
+  );
+  const fallback = await getButtonStyle(page, "#mapCheckInBtn");
+  expect(fallback.backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+  expect(fallback.material).toBe("none");
+  await page.unroute("**/assets/materials/*.webp");
+  await page.evaluate(() => globalThis.dispatchEvent(new Event("online")));
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-panel-material-state",
+    "ready",
+  );
   await page.locator("#accountOpenBtn").click();
   await page.locator("#settingsSubmissionsOpenBtn").click();
   await expect(page.locator("#submissionsFilterAllBtn")).toHaveAccessibleName("All (3)");
@@ -171,7 +187,21 @@ test("submission views share counted status tabs, search menus, and review sorti
   await expect(page.locator("#reviewFilterPendingBtn")).toHaveAccessibleName(
     "Pending (1)",
   );
+  await expect(page.locator("#reviewFilterTabs")).toHaveCSS("box-shadow", "none");
+  await expect(page.locator("#reviewFilterTabs")).toHaveCSS("backdrop-filter", "none");
+  await selectedMaterial("#reviewFilterPendingBtn");
   await page.locator("#reviewFilterAllBtn").click();
+  await selectedMaterial("#reviewFilterAllBtn");
+  for (const scheme of ["dark", "light"]) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await expect
+      .poll(async () => (await getButtonStyle(page, "#reviewFilterAllBtn")).material)
+      .toMatch(new RegExp("pill-94x36-" + scheme));
+    await page.locator("#reviewFilterTabs").screenshot({
+      path: info.outputPath("review-filter-" + scheme + ".png"),
+      animations: "disabled",
+    });
+  }
   await page.locator("#reviewMenuBtn").click();
   await page.locator("#reviewSortMenuRow").click();
   await expect(page.locator('[data-sort="oldest"]')).toHaveText("Oldest Submitted");
@@ -1538,10 +1568,25 @@ test.describe("keyboard accessibility", () => {
   });
   test("account modes use arrow keys and descriptions have explicit names", async ({
     page,
-  }) => {
+  }, info) => {
     await gotoApp(page);
     await page.locator("#accountOpenBtn").click();
     await page.locator("#settingsProfileBtn").click();
+    // Authentication form mode is deliberately a regular segmented form
+    // control, not a counted status filter or a floating optical action.
+    await expect(page.locator("html")).toHaveAttribute(
+      "data-panel-material-state",
+      "ready",
+    );
+    for (const scheme of ["dark", "light"]) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await expect(page.locator("html")).toHaveAttribute("data-effective-theme", scheme);
+      expect((await getButtonStyle(page, "#authModeSignInBtn")).material).toBe("none");
+      await page.locator("#authModeTabs").screenshot({
+        path: info.outputPath("account-mode-" + scheme + ".png"),
+        animations: "disabled",
+      });
+    }
     await page.locator("#authModeSignInBtn").focus();
     await page.keyboard.press("ArrowRight");
     await expect(page.locator("#authModeSignUpBtn")).toBeFocused();
