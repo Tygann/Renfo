@@ -105,6 +105,7 @@ actor FestivalRepository {
                 url: RenfoAPIConfig.festivalsURL,
                 headers: requestHeaders
             )
+            try Task.checkCancellation()
 
             if response.response.statusCode == 304, let cachedFeed {
                 return cachedFeed
@@ -125,7 +126,14 @@ actor FestivalRepository {
             festivalStore.saveFeed(feed)
             return feed
         } catch {
-            if let cachedFeed {
+            if Task.isCancelled { throw CancellationError() }
+            if var cachedFeed {
+                // Preserve the cached bytes/timestamp but distinguish an offline
+                // fallback from a successful validation of the current feed.
+                cachedFeed.dataState = "stale"
+                cachedFeed.dataSource = "local-cache"
+                cachedFeed.staleAsOf = cachedFeed.staleAsOf ?? cachedFeed.lastModified
+                    ?? ISO8601DateFormatter().string(from: cachedFeed.cachedAt)
                 return cachedFeed
             }
             throw error

@@ -1,10 +1,16 @@
 import Foundation
 
 struct FestivalStore {
-    private let fileURL: URL = {
+    private let fileURL: URL
+
+    init(fileURL: URL? = nil) {
+        if let fileURL {
+            self.fileURL = fileURL
+            return
+        }
         let folder = (try? FileStore.appSupportSubfolder("data")) ?? URL(fileURLWithPath: NSTemporaryDirectory())
-        return folder.appendingPathComponent("festival-feed.json")
-    }()
+        self.fileURL = folder.appendingPathComponent("festival-feed.json")
+    }
 
     func loadFeed() -> CachedFestivalFeed? {
         guard FileManager.default.fileExists(atPath: fileURL.path) else { return nil }

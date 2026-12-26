@@ -1,1 +1,5 @@
 On folded iPhone Duo, open a festival badge with several attendance years. Verify three years fit per row at standard text size and tapping a year still shows its check-in date. At accessibility text sizes, verify one year per row.
+
+Festival browsing now displays an initial loading state, a useful retry after a failed catalog request, and a clear empty search result. Verify a failed refresh preserves already loaded festivals.
+
+A concurrent check-in for the same festival and attendance year should report that the badge was already earned rather than claiming another new visit.

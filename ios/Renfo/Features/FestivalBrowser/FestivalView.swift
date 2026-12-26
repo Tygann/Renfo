@@ -186,12 +186,28 @@ struct FestivalView: View {
         NavigationStack {
             List {
                 if !isCompactMapSheet || searchPresented || wideSearchFocused || !searchText.isEmpty {
-                    if viewMode == .list {
-                        festivalList
-                    } else {
-                        festivalGrid
+                    if let error = dataManager.loadErrorMessage {
+                        festivalLoadError(error)
                     }
-                    footer
+                    if festivals.isEmpty && dataManager.isLoading {
+                        ProgressView("Loading festivals…")
+                            .frame(maxWidth: .infinity)
+                            .listRowBackground(Color.clear)
+                    } else if !festivals.isEmpty || dataManager.loadErrorMessage == nil {
+                        if filteredFestivals.isEmpty {
+                            ContentUnavailableView(
+                                searchText.isEmpty ? "No Festivals Yet" : "No Matching Festivals",
+                                systemImage: searchText.isEmpty ? "calendar" : "magnifyingglass",
+                                description: Text(searchText.isEmpty ? "Published festivals will appear here." : "Try another festival name.")
+                            )
+                            .listRowBackground(Color.clear)
+                        } else if viewMode == .list {
+                            festivalList
+                        } else {
+                            festivalGrid
+                        }
+                        footer
+                    }
                 }
             }
             .listStyle(.insetGrouped)
@@ -376,6 +392,21 @@ struct FestivalView: View {
                 }
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
+            }
+        }
+    }
+
+    private func festivalLoadError(_ error: String) -> some View {
+        Section {
+            VStack(alignment: .leading, spacing: 8) {
+                Label(festivals.isEmpty ? "Unable to Load Festivals" : "Unable to Refresh Festivals", systemImage: "exclamationmark.triangle")
+                    .font(.headline)
+                Text(error).font(.footnote).foregroundStyle(.secondary)
+                if !festivals.isEmpty {
+                    Text("Showing previously loaded festivals.").font(.footnote).foregroundStyle(.secondary)
+                }
+                Button("Retry") { Task { await dataManager.fullRefresh() } }
+                    .disabled(dataManager.isLoading)
             }
         }
     }

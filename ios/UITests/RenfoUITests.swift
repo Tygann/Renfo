@@ -151,6 +151,33 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(festivalDetailBackButton.waitForExistence(timeout: 10))
     }
 
+    func testFestivalCatalogFailureOffersRetryAndSearchHasAnEmptyState() {
+        launch("festival-catalog-retry")
+        XCTAssertTrue(app.staticTexts["Unable to Load Festivals"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Let's add it!"].exists, "Do not imply that a missing listing is the reason for a feed failure")
+        app.buttons["Retry"].tap()
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", festival)).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Unable to Load Festivals"].exists)
+        let search = app.searchFields.firstMatch
+        if !search.exists { app.swipeDown() }
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText("NoFixtureMatch")
+        XCTAssertTrue(app.staticTexts["No Matching Festivals"].waitForExistence(timeout: 5))
+    }
+
+    func testCachedCatalogRemainsVisibleWhenRefreshFails() {
+        launch("festival-catalog-stale")
+        XCTAssertTrue(app.staticTexts["Unable to Refresh Festivals"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Showing previously loaded festivals."].exists)
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", festival)).firstMatch
+        XCTAssertTrue(row.exists)
+        app.buttons["Retry"].tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Unable to Refresh Festivals"].exists)
+    }
+
     func testFestivalDetailsCanBeReopenedAfterGoingBack() {
         launch("adaptive-browser")
         XCTAssertTrue(app.buttons["festival-browser.account"].waitForExistence(timeout: 5))
