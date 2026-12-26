@@ -225,7 +225,6 @@ export function ThemePicker() {
         type="button"
         ref={trigger}
         className="settingsSelectWrap"
-        data-panel-material
         role="combobox"
         aria-label="App theme"
         aria-haspopup="listbox"
@@ -242,6 +241,19 @@ export function ThemePicker() {
         onKeyDown={keyDown}
       >
         <span>{choices[selectedIndex].label}</span>
+        <svg
+          className="settingsSelectChevron"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <path d="M8 10l4-4 4 4M8 14l4 4 4-4" />
+        </svg>
       </button>
       {placement &&
         createPortal(

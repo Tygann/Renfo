@@ -167,6 +167,44 @@ function Glyph({ name, className }: { name: string; className: string }) {
   }, [name]);
   return <span className={className} aria-hidden="true" ref={ref} />;
 }
+// Icon-only actions must remain visible when the optional CDN icon library
+// is not loaded (including installed/offline web apps). Keep these simple
+// line glyphs local and the same stroke/size as the existing toolbar icons.
+function DetailActionGlyph({
+  name,
+}: {
+  name: "navigation" | "phone" | "mail" | "globe";
+}) {
+  return (
+    <span className="detailActionIcon" aria-hidden="true">
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.1"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        focusable="false"
+      >
+        {name === "navigation" ? (
+          <path d="m3 11 18-8-8 18-2-8-8-2Z" />
+        ) : name === "phone" ? (
+          <path d="M8 3H5a2 2 0 0 0-2 2c0 8.8 7.2 16 16 16a2 2 0 0 0 2-2v-3l-5-2-2 3a12 12 0 0 1-7-7l3-2-2-5Z" />
+        ) : name === "mail" ? (
+          <>
+            <rect x="3" y="5" width="18" height="14" rx="2" />
+            <path d="m3 7 9 6 9-6" />
+          </>
+        ) : (
+          <>
+            <circle cx="12" cy="12" r="9" />
+            <path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18" />
+          </>
+        )}
+      </svg>
+    </span>
+  );
+}
 export function DetailActions() {
   const state = useSummary();
   const items = [
@@ -198,7 +236,7 @@ export function DetailActions() {
       icon: "globe",
       external: true,
     },
-  ];
+  ] as const;
   const count = items.filter((item) => Boolean(item.href)).length;
   return (
     <section
@@ -217,13 +255,13 @@ export function DetailActions() {
           className={"detailAction" + (!item.href ? " is-disabled" : "")}
           href={item.href ?? undefined}
           aria-label={item.label}
+          title={item.label}
           aria-disabled={!item.href ? "true" : undefined}
           hidden={!item.href}
           target={item.href && item.external ? "_blank" : undefined}
           rel={item.href && item.external ? "noopener noreferrer" : undefined}
         >
-          <Glyph name={item.icon} className="detailActionIcon" />
-          <span className="detailActionLabel">{item.key}</span>
+          <DetailActionGlyph name={item.icon} />
         </a>
       ))}
     </section>
