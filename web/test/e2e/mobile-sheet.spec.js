@@ -1,10 +1,12 @@
 import { stubMobileApp } from "./fixtures/app-fixture.js";
 import { expect, test } from "@playwright/test";
 import trf from "./fixtures/trf-2026-schedule.json";
+import { festivalsPayload } from "./fixtures/app-fixture-data.mjs";
 
 test("submission views share counted status tabs, search menus, and review sorting", async ({
   page,
 }, info) => {
+  test.setTimeout(45000); // expanded light/dark screenshots plus existing full two-panel flow
   await page.route("**/src/lib/auth.js", (route) =>
     route.fulfill({
       contentType: "text/javascript",
@@ -65,12 +67,46 @@ test("submission views share counted status tabs, search menus, and review sorti
   await page.locator("#accountOpenBtn").click();
   await page.locator("#settingsSubmissionsOpenBtn").click();
   await expect(page.locator("#submissionsFilterAllBtn")).toHaveAccessibleName("All (3)");
+  // The actual modal toolbar and selected status tab use the same baked optics.
+  for (const selector of ["#settingsSubmissionsBackBtn", "#submissionsMenuBtn"]) {
+    const style = await getButtonStyle(page, selector);
+    expect(style.material).toMatch(/circle-44-.*\.webp|data:image\/webp/);
+    expect(style.backgroundImage).toBe("none");
+    expect(style.backdropFilter).toBe("none");
+  }
+  const tabs = page.locator("#submissionsFilterTabs");
+  await expect(tabs).toHaveCSS("box-shadow", "none");
+  await expect(tabs).toHaveCSS("backdrop-filter", "none");
+  const selectedMaterial = async (id) => {
+    const selected = await getButtonStyle(page, id);
+    expect(selected.material).toMatch(/pill-94x36-.*\.webp|data:image\/webp/);
+    expect(selected.backgroundImage).toBe("none");
+    expect(selected.backdropFilter).toBe("none");
+    expect(
+      await page
+        .locator(id)
+        .evaluate((node) => globalThis.getComputedStyle(node).boxShadow),
+    ).toBe("none");
+  };
+  await selectedMaterial("#submissionsFilterAllBtn");
+  for (const scheme of ["dark", "light"]) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await expect
+      .poll(async () => (await getButtonStyle(page, "#submissionsFilterAllBtn")).material)
+      .toMatch(new RegExp("pill-94x36-" + scheme));
+    await page.locator("#submissionsFilterTabs").screenshot({
+      path: info.outputPath("submission-filter-" + scheme + ".png"),
+      animations: "disabled",
+    });
+  }
+
   await page.locator("#submissionsFilterAllBtn").focus();
   await page.keyboard.press("ArrowRight");
   await expect(page.locator("#submissionsFilterPendingBtn")).toHaveAttribute(
     "aria-selected",
     "true",
   );
+  await selectedMaterial("#submissionsFilterPendingBtn");
   await page.keyboard.press("Home");
   await expect(page.locator("#submissionsFilterAllBtn")).toBeFocused();
   await page.screenshot({
@@ -953,8 +989,18 @@ test("renders static detail rows as non-interactive content", async ({ page }) =
 
 test("matches detail action and social button surfaces to the header controls", async ({
   page,
-}) => {
-  await gotoMobileApp(page);
+}, info) => {
+  await stubMobileApp(page);
+  await page.route("**/api/festivals", (route) =>
+    route.fulfill({
+      json: [
+        { ...festivalsPayload[0], phone: "+15550100123", email: "fixture@example.test" },
+        festivalsPayload[1],
+      ],
+    }),
+  );
+  await page.goto("/");
+  await expect(page.locator('[data-id="1"]')).toBeVisible();
   await page.locator('[data-id="1"]').click();
 
   await expect(page.locator(".detailSocialBtn")).toHaveCount(2);
@@ -972,10 +1018,70 @@ test("matches detail action and social button surfaces to the header controls", 
   expect(socialSurface).toEqual(closeSurface);
   // Distinct native geometries share the exact same generated material/theme.
   expect(closeMaterial).toMatch(/circle-44-.*\.webp|data:image\/webp/);
-  expect(actionMaterial).toMatch(/rounded-96x48-.*\.webp|data:image\/webp/);
+  expect(actionMaterial).toBe(closeMaterial);
   expect(socialMaterial).toMatch(/circle-42-.*\.webp|data:image\/webp/);
   expect(closeSurface.backgroundImage).toBe("none");
   expect(closeSurface.backdropFilter).toBe("none");
+  const actions = page.locator("#detailActions .detailAction:visible");
+  const actionNames = await actions.evaluateAll((nodes) =>
+    nodes.map((node) => {
+      const rect = node.getBoundingClientRect();
+      return {
+        label: node.getAttribute("aria-label"),
+        title: node.getAttribute("title"),
+        href: node.getAttribute("href"),
+        text: node.textContent.trim(),
+        width: rect.width,
+        height: rect.height,
+        radius: globalThis.getComputedStyle(node).borderRadius,
+      };
+    }),
+  );
+  expect(actionNames.map((item) => item.label)).toEqual([
+    "Get directions",
+    "Call festival",
+    "Email festival",
+    "Open website",
+  ]);
+  // All four inline glyphs remain visible with the stubbed/offline Lucide SDK.
+  await expect(actions.locator("svg")).toHaveCount(4);
+  for (const glyph of await actions.locator("svg").all())
+    await expect(glyph).toBeVisible();
+  for (const action of actionNames) {
+    expect(action.label).toBeTruthy();
+    expect(action.title).toBe(action.label);
+    expect(action.href).toBeTruthy();
+    expect(action.text).toBe("");
+    expect(action.width).toBe(44);
+    expect(action.height).toBe(44);
+    expect(action.radius).toBe("50%");
+  }
+  await expect(page.getByRole("link", { name: "Call festival" })).toHaveAttribute(
+    "href",
+    "tel:+15550100123",
+  );
+  await expect(page.getByRole("link", { name: "Email festival" })).toHaveAttribute(
+    "href",
+    "mailto:fixture@example.test",
+  );
+  await expect(page.getByRole("link", { name: "Open website" })).toHaveAttribute(
+    "href",
+    "https://example.com/festival-one",
+  );
+  for (const scheme of ["dark", "light"]) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await expect
+      .poll(async () => (await getButtonStyle(page, "#detailActionDirections")).material)
+      .toMatch(new RegExp("circle-44-" + scheme));
+    await page.locator("#detailActions").screenshot({
+      path: info.outputPath("festival-action-circles-" + scheme + ".png"),
+      animations: "disabled",
+    });
+  }
+  // Links retain their destinations and accessible names; do not follow them.
+  await expect(
+    page.getByRole("link", { name: "Get directions", exact: true }),
+  ).toHaveAttribute("target", "_blank");
 });
 
 test("drags the detail sheet between full and mid, then dismisses it downward", async ({

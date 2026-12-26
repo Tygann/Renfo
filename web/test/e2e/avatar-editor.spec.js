@@ -47,9 +47,47 @@ for (const width of [390, 1280]) {
       await page.goto("/");
       await page.getByRole("button", { name: "Open settings", exact: true }).click();
       await page.getByRole("button", { name: "Open account", exact: true }).click();
+      for (const [selector, shape] of [
+        ["#settingsAccountBackBtn", "circle-44"],
+        ["#settingsAccountEditBtn", "pill-94x36"],
+      ]) {
+        const control = page.locator(selector);
+        await expect(control).toBeVisible();
+        const appearance = await control.evaluate((node) => {
+          const css = globalThis.getComputedStyle(node);
+          const face = globalThis.getComputedStyle(node, "::before");
+          return {
+            surface: css.backgroundColor,
+            shadow: css.boxShadow,
+            paint:
+              face.borderImageSource !== "none"
+                ? face.borderImageSource
+                : face.backgroundImage,
+          };
+        });
+        expect(appearance.surface).toBe("rgba(0, 0, 0, 0)");
+        expect(appearance.shadow).toBe("none");
+        expect(appearance.paint).toContain(shape);
+      }
     });
 
-    test("avatar editing follows account Edit Mode", async ({ page }) => {
+    test("avatar editing follows account Edit Mode", async ({ page }, info) => {
+      for (const scheme of ["dark", "light"]) {
+        await page.emulateMedia({ colorScheme: scheme });
+        await expect
+          .poll(() =>
+            page
+              .locator("#settingsAccountEditBtn")
+              .evaluate(
+                (node) => globalThis.getComputedStyle(node, "::before").borderImageSource,
+              ),
+          )
+          .toMatch(new RegExp("pill-94x36-" + scheme));
+        await page.locator("#settingsAccountView .settingsPageHeader").screenshot({
+          path: info.outputPath("account-toolbar-" + scheme + ".png"),
+          animations: "disabled",
+        });
+      }
       const editPhoto = page.getByRole("button", {
         name: "Edit profile photo",
         exact: true,

@@ -420,6 +420,85 @@ test("initial toolbar cannot lose user taps while the controller module is still
   await expect(page.locator("#authDialog")).toBeVisible();
 });
 
+test("Theme uses a plain inline disclosure without changing the themed picker", async ({
+  page,
+}, info) => {
+  test.setTimeout(45000);
+  await stubMobileApp(page, { standaloneApp: true });
+  await page.goto("/");
+  await expect(page.locator("#list .rowTitle")).toHaveCount(2);
+  const control = page.getByRole("combobox", { name: "App theme" });
+  const row = page.locator("#settingsThemeRow");
+  const menu = page.getByRole("listbox", { name: "App theme" });
+  for (const width of [390, 1024]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.locator("#accountOpenBtn").click();
+    await expect(row).toBeVisible();
+    for (const scheme of ["light", "dark"]) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await expect(control).toHaveText("System");
+      await expect(control).not.toHaveAttribute("data-panel-material");
+      await expect(control.locator('svg[aria-hidden="true"] path')).toHaveAttribute(
+        "d",
+        "M8 10l4-4 4 4M8 14l4 4 4-4",
+      );
+      const appearance = await control.evaluate((node) => {
+        const css = globalThis.getComputedStyle(node);
+        const before = globalThis.getComputedStyle(node, "::before");
+        const after = globalThis.getComputedStyle(node, "::after");
+        const box = node.getBoundingClientRect();
+        const rowNode = node.closest("#settingsThemeRow");
+        const rowBox = rowNode.getBoundingClientRect();
+        return {
+          background: css.backgroundColor,
+          shadow: css.boxShadow,
+          borderImage: css.borderImageSource,
+          before: before.content,
+          after: after.content,
+          rowHeight: rowBox.height,
+          triggerHeight: box.height,
+          rightInset: rowBox.right - box.right,
+          rowPadding: Number.parseFloat(
+            globalThis.getComputedStyle(rowNode).paddingRight,
+          ),
+        };
+      });
+      expect(appearance.background).toBe("rgba(0, 0, 0, 0)");
+      expect(appearance.shadow).toBe("none");
+      expect(appearance.borderImage).toBe("none");
+      expect(appearance.before).toBe("none");
+      expect(appearance.after).toBe("none");
+      expect(appearance.rowHeight).toBeGreaterThanOrEqual(44);
+      expect(appearance.triggerHeight).toBeGreaterThanOrEqual(36);
+      expect(appearance.rightInset).toBeCloseTo(appearance.rowPadding, 0);
+      await control.evaluate((node) => node.blur());
+      await row.screenshot({
+        path: info.outputPath("inline-theme-" + width + "-" + scheme + ".png"),
+        animations: "disabled",
+      });
+      await row.getByText("Theme", { exact: true }).click();
+      await expect(menu).toBeVisible();
+      await expect(menu).toHaveCSS("color-scheme", scheme);
+      await expect(control).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(menu).toBeHidden();
+      await expect(control).toBeFocused();
+      await page.keyboard.press("ArrowDown");
+      await expect(menu).toBeVisible();
+      await page.keyboard.press("End");
+      await page.keyboard.press("Enter");
+      await expect(control).toHaveText("Dark");
+      await expectTheme(page, "dark", "dark");
+      const rowAfter = await row.boundingBox();
+      expect(rowAfter.height).toBeCloseTo(appearance.rowHeight, 1);
+      await chooseTheme(page, "system");
+      await expectTheme(page, "system", scheme);
+    }
+    await page.locator("#authCloseBtn").click();
+    await expect(page.locator("#authModal")).toBeHidden();
+  }
+});
+
 test("glass settings controls have one clean optical edge without a dark border-image seam", async ({
   browser,
 }) => {
@@ -436,7 +515,7 @@ test("glass settings controls have one clean optical edge without a dark border-
     await page.locator("#accountOpenBtn").click();
     await expect(page.locator("#authDialog")).toBeVisible();
     await page.mouse.move(0, 0);
-    for (const selector of ["#authCloseBtn", "#themeSelect"]) {
+    for (const selector of ["#authCloseBtn"]) {
       const control = page.locator(selector);
       const box = await control.boundingBox();
       const clip = {
@@ -500,9 +579,7 @@ test("glass settings controls have one clean optical edge without a dark border-
       expect(material.surface).toBe("rgba(0, 0, 0, 0)");
       expect(material.pointer).toBe("none");
       expect(material.clip).toContain("round");
-      expect(material.source).toMatch(
-        /(?:circle-44|pill-94x36)-dark.*\.webp|data:image\/webp/,
-      );
+      expect(material.source).toMatch(/circle-44-dark.*\.webp|data:image\/webp/);
     }
     await page.getByRole("combobox", { name: "App theme" }).click();
     await expect(page.getByRole("listbox", { name: "App theme" })).toBeVisible();

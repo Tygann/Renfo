@@ -882,7 +882,8 @@ body.list-collapsed #detailPanel {
 
 #detailActions {
   display: grid;
-  grid-template-columns: repeat(var(--detail-action-columns, 4), minmax(0, 1fr));
+  grid-template-columns: repeat(var(--detail-action-columns, 4), 44px);
+  justify-content: space-evenly;
   gap: 8px;
 }
 
@@ -893,16 +894,17 @@ body.list-collapsed #detailPanel {
 .detailAction {
   border: 0;
   background: var(--toolbar-button-bg, var(--control-surface-bg));
-  border-radius: 16px;
-  padding: 5px 8px;
+  border-radius: 50%;
+  padding: 0;
+  width: 44px;
+  height: 44px;
   text-decoration: none;
   color: var(--text);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
-  min-height: 48px;
+  min-height: 44px;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
   transition:
@@ -957,12 +959,6 @@ body.list-collapsed #detailPanel {
   stroke: currentColor;
   stroke-linecap: round;
   stroke-linejoin: round;
-}
-
-.detailActionLabel {
-  font-size: 12px;
-  font-weight: 650;
-  line-height: 1;
 }
 
 #detailMetaRow {

@@ -1211,20 +1211,22 @@ body.auth-open {
 /* App-owned appearance picker. Unlike an OS select popup, this menu always
  * uses the document's effective theme, even after Safari background/rotation. */
 .settingsSelectWrap {
-  position: relative;
   display: inline-flex;
   align-items: center;
   flex: 0 0 auto;
+  gap: 6px;
   margin-left: auto;
   min-width: 94px;
   min-height: 36px;
   justify-content: flex-end;
   border: 0;
-  border-radius: 999px;
-  padding: 0 25px 0 12px;
-  color: var(--text);
+  border-radius: 8px;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--subtext);
   font: inherit;
-  font-size: 15px;
+  font-size: 17px;
   font-weight: 400;
   line-height: 1.2;
   cursor: pointer;
@@ -1233,15 +1235,10 @@ body.auth-open {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
-.settingsSelectWrap::after {
-  content: "";
-  position: absolute;
-  right: 11px;
-  width: 8px;
-  height: 8px;
-  border-right: 1.6px solid color-mix(in srgb, var(--subtext) 92%, transparent);
-  border-bottom: 1.6px solid color-mix(in srgb, var(--subtext) 92%, transparent);
-  transform: rotate(45deg) translateY(-2px);
+.settingsSelectChevron {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
   pointer-events: none;
 }
 .themeMenu {
@@ -1900,6 +1897,9 @@ body.auth-open {
 
 #submissionsFilterTabs {
   margin-top: 14px;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 #reviewFilterTabs {
@@ -2675,9 +2675,8 @@ a:focus-visible {
   --panel-material-base: #fdfdfd;
   --panel-material-pressed: brightness(0.95);
   --panel-material-circle: url("/assets/materials/circle-44-light.webp");
-  --panel-material-social: url("/assets/materials/circle-42-light.webp");
   --panel-material-pill: url("/assets/materials/pill-94x36-light.webp");
-  --panel-material-rounded: url("/assets/materials/rounded-96x48-light.webp");
+  --panel-material-social: url("/assets/materials/circle-42-light.webp");
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-effective-theme]):not([data-theme="light"]):not([data-theme="dark"]) {
@@ -2685,9 +2684,8 @@ a:focus-visible {
     --panel-material-base: #353535;
     --panel-material-pressed: brightness(1.14);
     --panel-material-circle: url("/assets/materials/circle-44-dark.webp");
-    --panel-material-social: url("/assets/materials/circle-42-dark.webp");
     --panel-material-pill: url("/assets/materials/pill-94x36-dark.webp");
-    --panel-material-rounded: url("/assets/materials/rounded-96x48-dark.webp");
+    --panel-material-social: url("/assets/materials/circle-42-dark.webp");
   }
 }
 :root[data-effective-theme="dark"],
@@ -2696,20 +2694,27 @@ a:focus-visible {
   --panel-material-base: #353535;
   --panel-material-pressed: brightness(1.14);
   --panel-material-circle: url("/assets/materials/circle-44-dark.webp");
-  --panel-material-social: url("/assets/materials/circle-42-dark.webp");
   --panel-material-pill: url("/assets/materials/pill-94x36-dark.webp");
-  --panel-material-rounded: url("/assets/materials/rounded-96x48-dark.webp");
+  --panel-material-social: url("/assets/materials/circle-42-dark.webp");
 }
 :root[data-effective-theme="dark"] body.mobile-mode,
 :root:not([data-effective-theme])[data-theme="dark"] body.mobile-mode {
   --panel-material-theme: dark-raised;
   --panel-material-base: #454545;
   --panel-material-circle: url("/assets/materials/circle-44-dark-raised.webp");
-  --panel-material-social: url("/assets/materials/circle-42-dark-raised.webp");
   --panel-material-pill: url("/assets/materials/pill-94x36-dark-raised.webp");
-  --panel-material-rounded: url("/assets/materials/rounded-96x48-dark-raised.webp");
+  --panel-material-social: url("/assets/materials/circle-42-dark-raised.webp");
 }
-:is([data-panel-material], #detailPanel .detailAction, #detailPanel .detailSocialBtn) {
+:is(
+  [data-panel-material],
+  .settingsPageHeader
+    .toolbarButton:not(.toolbarButton--primary):not(.toolbarButton--prominent),
+  #nearbyCheckInCloseBtn,
+  #detailEditCancelBtn,
+  #submissionsFilterTabs :where(.segmentedControlOption.is-active),
+  #detailPanel .detailAction,
+  #detailPanel .detailSocialBtn
+) {
   background: var(--panel-material-base);
   box-shadow: none;
   backdrop-filter: none;
@@ -2720,22 +2725,40 @@ a:focus-visible {
  * dark arc at the join in WebKit. A full circular bitmap has no slice joins;
  * variable-width faces preserve their curved cap with a nonzero center. */
 @supports (border-image-slice: fill 1) {
-  :is([data-panel-material], #detailPanel .detailAction, #detailPanel .detailSocialBtn) {
+  :is(
+    [data-panel-material],
+    .settingsPageHeader
+      .toolbarButton:not(.toolbarButton--primary):not(.toolbarButton--prominent),
+    #nearbyCheckInCloseBtn,
+    #detailEditCancelBtn,
+    #submissionsFilterTabs :where(.segmentedControlOption.is-active),
+    #detailPanel .detailAction,
+    #detailPanel .detailSocialBtn
+  ) {
     isolation: isolate;
     background: transparent;
     border-image: none;
   }
   :is(
       [data-panel-material],
+      .settingsPageHeader
+        .toolbarButton:not(.toolbarButton--primary):not(.toolbarButton--prominent),
+      #nearbyCheckInCloseBtn,
+      #detailEditCancelBtn,
+      #submissionsFilterTabs :where(.segmentedControlOption.is-active),
       #detailPanel .detailAction,
       #detailPanel .detailSocialBtn
     ):not(.settingsHeaderCloseBtn):not(.settingsHeaderBackBtn),
-  .settingsPageHeader:not(.settingsPageHeader--root)
-    .settingsHeaderBackBtn[data-panel-material] {
+  .settingsPageHeader:not(.settingsPageHeader--root) .settingsHeaderBackBtn {
     position: relative;
   }
   :is(
     [data-panel-material],
+    .settingsPageHeader
+      .toolbarButton:not(.toolbarButton--primary):not(.toolbarButton--prominent),
+    #nearbyCheckInCloseBtn,
+    #detailEditCancelBtn,
+    #submissionsFilterTabs :where(.segmentedControlOption.is-active),
     #detailPanel .detailAction,
     #detailPanel .detailSocialBtn
   )::before {
@@ -2747,7 +2770,14 @@ a:focus-visible {
     clip-path: inset(0 round 999px);
     background: var(--panel-material-circle) center / 100% 100% no-repeat;
   }
-  #themeSelect[data-panel-material]::before {
+  #detailPanel .detailSocialBtn::before {
+    background: var(--panel-material-social) center / 100% 100% no-repeat;
+  }
+  :is(
+    #settingsAccountEditBtn.toolbarButton--text,
+    #detailEditCancelBtn,
+    #submissionsFilterTabs .segmentedControlOption.is-active
+  )::before {
     background: none;
     border: solid transparent;
     border-width: 16px 18px;
@@ -2755,24 +2785,17 @@ a:focus-visible {
     border-image-slice: 32 36 fill;
     border-image-repeat: stretch;
   }
-  #detailPanel .detailSocialBtn::before {
-    background: var(--panel-material-social) center / 100% 100% no-repeat;
-  }
-  #detailPanel .detailAction::before {
-    background: none;
-    border: solid transparent;
-    border-width: 16px;
-    border-image-source: var(--panel-material-rounded);
-    border-image-slice: 32 fill;
-    border-image-repeat: stretch;
-    clip-path: inset(0 round 16px);
-  }
 }
 /* Existing hover inset would sit below the image. Use a momentary neutral
  * brightness response instead; no extra decorative surface is stacked. */
 @media (hover: hover) {
   :is(
       [data-panel-material],
+      .settingsPageHeader
+        .toolbarButton:not(.toolbarButton--primary):not(.toolbarButton--prominent),
+      #nearbyCheckInCloseBtn,
+      #detailEditCancelBtn,
+      #submissionsFilterTabs :where(.segmentedControlOption.is-active),
       #detailPanel .detailAction,
       #detailPanel .detailSocialBtn
     ):hover:not(:disabled):not(.is-disabled) {
@@ -2782,6 +2805,11 @@ a:focus-visible {
 }
 :is(
     [data-panel-material],
+    .settingsPageHeader
+      .toolbarButton:not(.toolbarButton--primary):not(.toolbarButton--prominent),
+    #nearbyCheckInCloseBtn,
+    #detailEditCancelBtn,
+    #submissionsFilterTabs :where(.segmentedControlOption.is-active),
     #detailPanel .detailAction,
     #detailPanel .detailSocialBtn
   ):active:not(:disabled):not(.is-disabled) {
@@ -2799,6 +2827,11 @@ a:focus-visible {
   (forced-colors: active) {
   :is(
     [data-panel-material],
+    .settingsPageHeader
+      .toolbarButton:not(.toolbarButton--primary):not(.toolbarButton--prominent),
+    #nearbyCheckInCloseBtn,
+    #detailEditCancelBtn,
+    #submissionsFilterTabs :where(.segmentedControlOption.is-active),
     #detailPanel .detailAction,
     #detailPanel .detailSocialBtn,
     .themeMenu
@@ -2811,6 +2844,11 @@ a:focus-visible {
   }
   :is(
     [data-panel-material],
+    .settingsPageHeader
+      .toolbarButton:not(.toolbarButton--primary):not(.toolbarButton--prominent),
+    #nearbyCheckInCloseBtn,
+    #detailEditCancelBtn,
+    #submissionsFilterTabs :where(.segmentedControlOption.is-active),
     #detailPanel .detailAction,
     #detailPanel .detailSocialBtn
   )::before {
