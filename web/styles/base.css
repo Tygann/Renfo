@@ -2434,10 +2434,6 @@ body.auth-open {
 .mobileMapControlGroup,
 #mapCheckInBtn {
   overflow: hidden;
-  background: color-mix(in srgb, var(--control-bg) 82%, transparent);
-  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.22);
-  backdrop-filter: blur(18px) saturate(1.2);
-  -webkit-backdrop-filter: blur(18px) saturate(1.2);
 }
 
 #mobileMapControls[hidden] {
@@ -2454,7 +2450,7 @@ body.auth-open {
   border: 0;
   border-radius: 0;
   background: transparent;
-  color: color-mix(in srgb, var(--text) 70%, transparent);
+  color: var(--text);
   box-shadow: none;
   display: inline-flex;
   align-items: center;
@@ -2482,8 +2478,13 @@ body.auth-open {
 
 .mobileMapControlBtn:hover,
 .mobileMapControlBtn:focus-visible {
-  color: rgba(255, 255, 255, 0.98);
+  color: var(--text);
   box-shadow: none;
+}
+
+.mobileMapControlBtn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -3px;
 }
 
 .mobileMapControlBtn:active {
@@ -2675,6 +2676,7 @@ a:focus-visible {
   --panel-material-base: #fdfdfd;
   --panel-material-pressed: brightness(0.95);
   --panel-material-circle: url("/assets/materials/circle-44-light.webp");
+  --panel-material-map-group: url("/assets/materials/pill-44x88-light.webp");
   --panel-material-pill: url("/assets/materials/pill-94x36-light.webp");
   --panel-material-social: url("/assets/materials/circle-42-light.webp");
 }
@@ -2684,6 +2686,7 @@ a:focus-visible {
     --panel-material-base: #353535;
     --panel-material-pressed: brightness(1.14);
     --panel-material-circle: url("/assets/materials/circle-44-dark.webp");
+    --panel-material-map-group: url("/assets/materials/pill-44x88-dark.webp");
     --panel-material-pill: url("/assets/materials/pill-94x36-dark.webp");
     --panel-material-social: url("/assets/materials/circle-42-dark.webp");
   }
@@ -2694,6 +2697,7 @@ a:focus-visible {
   --panel-material-base: #353535;
   --panel-material-pressed: brightness(1.14);
   --panel-material-circle: url("/assets/materials/circle-44-dark.webp");
+  --panel-material-map-group: url("/assets/materials/pill-44x88-dark.webp");
   --panel-material-pill: url("/assets/materials/pill-94x36-dark.webp");
   --panel-material-social: url("/assets/materials/circle-42-dark.webp");
 }
@@ -2702,6 +2706,7 @@ a:focus-visible {
   --panel-material-theme: dark-raised;
   --panel-material-base: #454545;
   --panel-material-circle: url("/assets/materials/circle-44-dark-raised.webp");
+  --panel-material-map-group: url("/assets/materials/pill-44x88-dark-raised.webp");
   --panel-material-pill: url("/assets/materials/pill-94x36-dark-raised.webp");
   --panel-material-social: url("/assets/materials/circle-42-dark-raised.webp");
 }
@@ -2770,6 +2775,9 @@ a:focus-visible {
     clip-path: inset(0 round 999px);
     background: var(--panel-material-circle) center / 100% 100% no-repeat;
   }
+  #mobileMapControls > .mobileMapControlGroup[data-panel-material]::before {
+    background: var(--panel-material-map-group) center / 100% 100% no-repeat;
+  }
   #detailPanel .detailSocialBtn::before {
     background: var(--panel-material-social) center / 100% 100% no-repeat;
   }
@@ -2798,7 +2806,7 @@ a:focus-visible {
       #submissionsFilterTabs :where(.segmentedControlOption.is-active),
       #detailPanel .detailAction,
       #detailPanel .detailSocialBtn
-    ):hover:not(:disabled):not(.is-disabled) {
+    ):hover:not(:disabled):not(.is-disabled):not(.mobileMapControlGroup) {
     box-shadow: none;
     filter: var(--panel-material-pressed);
   }
@@ -2812,7 +2820,7 @@ a:focus-visible {
     #submissionsFilterTabs :where(.segmentedControlOption.is-active),
     #detailPanel .detailAction,
     #detailPanel .detailSocialBtn
-  ):active:not(:disabled):not(.is-disabled) {
+  ):active:not(:disabled):not(.is-disabled):not(.mobileMapControlGroup) {
   filter: var(--panel-material-pressed);
 }
 @supports ((backdrop-filter: blur(8px)) or (-webkit-backdrop-filter: blur(8px))) {

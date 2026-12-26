@@ -21,7 +21,7 @@ export function MapControls() {
   const state = useMapControlState();
   return (
     <div id="mobileMapControls" aria-label="Map controls" hidden={state.hidden}>
-      <div className="mobileMapControlGroup glassOutline">
+      <div className="mobileMapControlGroup" data-panel-material="">
         <button
           id="mobileMapStyleBtn"
           className="mobileMapControlBtn"
@@ -55,9 +55,8 @@ export function MapControls() {
       </div>
       <button
         id="mapCheckInBtn"
-        className={
-          "mobileMapControlBtn glassOutline" + (state.checkingIn ? " is-disabled" : "")
-        }
+        data-panel-material=""
+        className={"mobileMapControlBtn" + (state.checkingIn ? " is-disabled" : "")}
         type="button"
         aria-label={state.checkingIn ? "Checking in nearby" : "Check in nearby"}
         title={state.checkingIn ? "Checking in" : "Check in nearby"}

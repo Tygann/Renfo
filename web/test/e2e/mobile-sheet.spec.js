@@ -405,6 +405,94 @@ test("matches the standalone mobile sheet bottom gap to the side inset", async (
   ).toBeLessThanOrEqual(1);
 });
 
+test("floating map controls share the same baked optical faces without legacy effects", async ({
+  page,
+}, info) => {
+  test.setTimeout(45000);
+  await page.route("**/*", (route) =>
+    new URL(route.request().url()).hostname === "127.0.0.1"
+      ? route.continue()
+      : route.abort(),
+  );
+  await page.setViewportSize({ width: 412, height: 844 });
+  await gotoMobileApp(page, "/", { standaloneApp: true });
+  for (const [width, height] of [
+    [412, 844],
+    [461, 678],
+    [951, 669],
+    [1280, 900],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(
+      (safeRight) => {
+        globalThis.document.body.style.setProperty(
+          "--mobile-sheet-safe-right",
+          safeRight,
+        );
+        globalThis.dispatchEvent(new Event("resize"));
+      },
+      width === 461 || width === 951 ? "84px" : "0px",
+    );
+    if (width === 461) {
+      await expect(page.locator("body")).toHaveClass(/folded-rail-mode/);
+    } else {
+      await expect(page.locator("body")).not.toHaveClass(/folded-rail-mode/);
+    }
+    for (const theme of ["light", "dark"]) {
+      await page.emulateMedia({ colorScheme: theme });
+      await expect(page.locator("html")).toHaveAttribute("data-effective-theme", theme);
+      const group = await getButtonStyle(page, ".mobileMapControlGroup");
+      const checkIn = await getButtonStyle(page, "#mapCheckInBtn");
+      const header = await getButtonStyle(page, "#optionsBtn");
+      console.log(
+        "MAP_MATERIAL",
+        JSON.stringify({ width, theme, group, checkIn, header }),
+      );
+      expect(group.material).toMatch(/pill-44x88-.*\.webp|data:image\/webp/);
+      expect(group.materialTheme).toBe(header.materialTheme);
+      expect(checkIn.material).toBe(header.material);
+      for (const selector of [".mobileMapControlGroup", "#mapCheckInBtn"]) {
+        const host = page.locator(selector);
+        await expect(host).toHaveCSS("box-shadow", "none");
+        await expect(host).toHaveCSS("backdrop-filter", "none");
+        await expect(host).toHaveCSS("background-image", "none");
+        expect(
+          await host.evaluate((e) => globalThis.getComputedStyle(e, "::after").boxShadow),
+        ).toBe("none");
+      }
+      expect((await getElementBounds(page, ".mobileMapControlGroup")).width).toBe(44);
+      expect((await getElementBounds(page, ".mobileMapControlGroup")).height).toBe(88);
+      for (const id of [
+        "#mobileMapStyleBtn",
+        "#mobileUserLocationBtn",
+        "#mapCheckInBtn",
+      ]) {
+        await expect(page.locator(id)).toBeVisible();
+        expect(
+          await page.locator(id).evaluate((e) => {
+            const r = e.getBoundingClientRect();
+            return e.contains(
+              globalThis.document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2),
+            );
+          }),
+        ).toBe(true);
+      }
+      await page.locator("#mobileMapControls").screenshot({
+        path: info.outputPath("map-" + width + "-" + theme + ".png"),
+        animations: "disabled",
+      });
+    }
+  }
+  await page.emulateMedia({ contrast: "more" });
+  for (const selector of [".mobileMapControlGroup", "#mapCheckInBtn"]) {
+    expect(
+      await page
+        .locator(selector)
+        .evaluate((e) => globalThis.getComputedStyle(e, "::before").content),
+    ).toBe("none");
+  }
+});
+
 test("standalone mobile map controls follow the sheet above the safe rail", async ({
   page,
 }, info) => {

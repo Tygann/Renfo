@@ -68,6 +68,34 @@
     },
     {
       "theme": "dark",
+      "shape": "pill-44x88",
+      "sourceTexture": {
+        "theme": "dark",
+        "region": "panel-neutral",
+        "colors": ["#1e1e1e"]
+      },
+      "geometry": {
+        "width": 44,
+        "height": 88,
+        "radius": 22.0,
+        "padTop": 27,
+        "padRight": 27,
+        "padBottom": 34,
+        "padLeft": 27
+      },
+      "output": {
+        "path": "pill-44x88-dark.webp",
+        "width": 88,
+        "height": 176,
+        "mime": "image/webp",
+        "sha256": "757c09cc66d6bcf1c78bc0328ff34ad375adf502b45d2905238a9878d9b3bb70",
+        "bytes": 1856,
+        "pixelSha256": "4b82d310b20b6fb8c6a91b0831408250285e93bac8fa33a82f2c73799ac83dae"
+      },
+      "centerRGBA": [53, 53, 53, 255]
+    },
+    {
+      "theme": "dark",
       "shape": "pill-94x36",
       "sourceTexture": {
         "theme": "dark",
@@ -180,6 +208,34 @@
     },
     {
       "theme": "dark-raised",
+      "shape": "pill-44x88",
+      "sourceTexture": {
+        "theme": "dark-raised",
+        "region": "panel-neutral",
+        "colors": ["#343434"]
+      },
+      "geometry": {
+        "width": 44,
+        "height": 88,
+        "radius": 22.0,
+        "padTop": 27,
+        "padRight": 27,
+        "padBottom": 34,
+        "padLeft": 27
+      },
+      "output": {
+        "path": "pill-44x88-dark-raised.webp",
+        "width": 88,
+        "height": 176,
+        "mime": "image/webp",
+        "sha256": "a824ba6a99ecbbb50f98a6b50ad61d0e0f0f714c4a5552d5acb88041915b10fb",
+        "bytes": 1838,
+        "pixelSha256": "4a6cfdc0058c07ed0e91a100fae2b6cf34b3d36abe96c697623091f25dde5e0f"
+      },
+      "centerRGBA": [69, 69, 69, 255]
+    },
+    {
+      "theme": "dark-raised",
       "shape": "pill-94x36",
       "sourceTexture": {
         "theme": "dark-raised",
@@ -287,6 +343,34 @@
         "sha256": "0906053545043e1a8bf7235fce586cd630cf467910338aaa1480d94aa47bc885",
         "bytes": 1672,
         "pixelSha256": "840b7ae469c0eed1982444cec8c1477e8beb82944a567aa079c443267f87797c"
+      },
+      "centerRGBA": [253, 253, 253, 255]
+    },
+    {
+      "theme": "light",
+      "shape": "pill-44x88",
+      "sourceTexture": {
+        "theme": "light",
+        "region": "panel-neutral",
+        "colors": ["#ffffff"]
+      },
+      "geometry": {
+        "width": 44,
+        "height": 88,
+        "radius": 22.0,
+        "padTop": 27,
+        "padRight": 27,
+        "padBottom": 34,
+        "padLeft": 27
+      },
+      "output": {
+        "path": "pill-44x88-light.webp",
+        "width": 88,
+        "height": 176,
+        "mime": "image/webp",
+        "sha256": "cab403fcaac9f61fff37cd8f6b142675a46addf6f95da01bf646f8f500ecb408",
+        "bytes": 1674,
+        "pixelSha256": "01a77cc9965eff84830ac7e6b266b13f1520b9a2290acf73320c233a1135a733"
       },
       "centerRGBA": [253, 253, 253, 255]
     },
