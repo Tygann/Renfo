@@ -440,6 +440,27 @@ test("floating map controls share the same baked optical faces without legacy ef
     }
     for (const theme of ["light", "dark"]) {
       await page.emulateMedia({ colorScheme: theme });
+      // A viewport/rail change starts the actual sheet-following transition.
+      // Verify settled placement before sampling hit targets or taking a frame.
+      await expect
+        .poll(
+          async () => {
+            const controls = await getElementBounds(page, "#mobileMapControls");
+            const group = await getElementBounds(page, ".mobileMapControlGroup");
+            const checkIn = await getElementBounds(page, "#mapCheckInBtn");
+            const sheet = await getElementBounds(page, "#mobileSheetShell");
+            if (width === 1280) return Math.abs(controls.top - 10);
+            if (width === 461) {
+              return Math.max(
+                Math.abs(sheet.top - group.bottom - 14),
+                Math.abs(group.bottom - checkIn.bottom),
+              );
+            }
+            return Math.abs(sheet.top - controls.bottom - 10);
+          },
+          { timeout: 3000, message: `Map controls settle at ${width}px in ${theme}` },
+        )
+        .toBeLessThanOrEqual(1);
       await expect(page.locator("html")).toHaveAttribute("data-effective-theme", theme);
       const group = await getButtonStyle(page, ".mobileMapControlGroup");
       const checkIn = await getButtonStyle(page, "#mapCheckInBtn");
@@ -468,14 +489,24 @@ test("floating map controls share the same baked optical faces without legacy ef
         "#mapCheckInBtn",
       ]) {
         await expect(page.locator(id)).toBeVisible();
-        expect(
-          await page.locator(id).evaluate((e) => {
-            const r = e.getBoundingClientRect();
-            return e.contains(
-              globalThis.document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2),
-            );
-          }),
-        ).toBe(true);
+        await expect
+          .poll(
+            async () =>
+              page.locator(id).evaluate((e) => {
+                const r = e.getBoundingClientRect();
+                return e.contains(
+                  globalThis.document.elementFromPoint(
+                    r.x + r.width / 2,
+                    r.y + r.height / 2,
+                  ),
+                );
+              }),
+            {
+              timeout: 3000,
+              message: `${id} center receives the native hit at ${width}px in ${theme}`,
+            },
+          )
+          .toBe(true);
       }
       await page.locator("#mobileMapControls").screenshot({
         path: info.outputPath("map-" + width + "-" + theme + ".png"),
