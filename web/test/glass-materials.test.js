@@ -16,8 +16,21 @@ describe("baked optical material provenance", () => {
       material: "frosted",
       dpr: 2,
     });
-    expect(manifest.entries).toHaveLength(12);
-    expect(new Set(manifest.entries.map((item) => item.output.path)).size).toBe(12);
+    expect(manifest.entries).toHaveLength(15);
+    expect(new Set(manifest.entries.map((item) => item.output.path)).size).toBe(15);
+    expect(
+      manifest.entries
+        .filter((item) => item.shape === "pill-44x88")
+        .map((item) => item.theme),
+    ).toEqual(["dark", "dark-raised", "light"]);
+    for (const item of manifest.entries.filter((item) => item.shape === "pill-44x88")) {
+      expect(item.geometry).toMatchObject({ width: 44, height: 88, radius: 22 });
+      expect(item.centerRGBA).toEqual(
+        manifest.entries.find(
+          (circle) => circle.theme === item.theme && circle.shape === "circle-44",
+        ).centerRGBA,
+      );
+    }
     let totalBytes = 0;
     for (const entry of manifest.entries) {
       const bytes = readFileSync(new URL(entry.output.path, folder));
@@ -31,6 +44,6 @@ describe("baked optical material provenance", () => {
       expect(entry.centerRGBA[1]).toBe(entry.centerRGBA[2]);
       totalBytes += bytes.length;
     }
-    expect(totalBytes).toBeLessThan(20000);
+    expect(totalBytes).toBeLessThan(26000);
   });
 });

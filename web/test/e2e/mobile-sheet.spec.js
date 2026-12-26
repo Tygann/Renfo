@@ -405,6 +405,293 @@ test("matches the standalone mobile sheet bottom gap to the side inset", async (
   ).toBeLessThanOrEqual(1);
 });
 
+const mapMaterialViewports = [
+  [412, 844],
+  [461, 678],
+  [951, 669],
+  [1280, 900],
+];
+
+async function openMapMaterialFixture(page, desktop = false) {
+  await page.route("**/*", (route) =>
+    new URL(route.request().url()).hostname === "127.0.0.1"
+      ? route.continue()
+      : route.abort(),
+  );
+  if (desktop) await gotoApp(page);
+  else await gotoMobileApp(page, "/", { standaloneApp: true });
+}
+
+async function assertMapMaterialAtViewport(page, info, width, height) {
+  await page.evaluate(
+    (safeRight) => {
+      globalThis.document.body.style.setProperty("--mobile-sheet-safe-right", safeRight);
+      globalThis.dispatchEvent(new Event("resize"));
+    },
+    width === 461 || width === 951 ? "84px" : "0px",
+  );
+  if (width === 461) {
+    await expect(page.locator("body")).toHaveClass(/folded-rail-mode/);
+  } else {
+    await expect(page.locator("body")).not.toHaveClass(/folded-rail-mode/);
+  }
+  const readViewport = () =>
+    page.evaluate(() => ({
+      innerWidth: globalThis.innerWidth,
+      innerHeight: globalThis.innerHeight,
+      visualWidth: globalThis.visualViewport?.width ?? globalThis.innerWidth,
+      visualHeight: globalThis.visualViewport?.height ?? globalThis.innerHeight,
+    }));
+  await expect.poll(async () => (await readViewport()).innerWidth).toBe(width);
+  await expect.poll(async () => (await readViewport()).innerHeight).toBe(height);
+  await expect
+    .poll(async () => Math.abs((await readViewport()).visualWidth - width))
+    .toBeLessThanOrEqual(1);
+  await expect
+    .poll(async () => Math.abs((await readViewport()).visualHeight - height))
+    .toBeLessThanOrEqual(1);
+  console.log(
+    "MAP_ACTUAL_VIEWPORT",
+    JSON.stringify({ expected: [width, height], actual: await readViewport() }),
+  );
+  for (const theme of ["light", "dark"]) {
+    await page.emulateMedia({ colorScheme: theme });
+    // A viewport/rail change starts the actual sheet-following transition.
+    // Verify settled placement before sampling hit targets or taking a frame.
+    await expect
+      .poll(
+        async () => {
+          const controls = await getElementBounds(page, "#mobileMapControls");
+          const group = await getElementBounds(page, ".mobileMapControlGroup");
+          const checkIn = await getElementBounds(page, "#mapCheckInBtn");
+          const sheet = await getElementBounds(page, "#mobileSheetShell");
+          if (width === 1280) return Math.abs(controls.top - 10);
+          if (width === 461) {
+            return Math.max(
+              Math.abs(sheet.top - group.bottom - 14),
+              Math.abs(group.bottom - checkIn.bottom),
+            );
+          }
+          return Math.abs(sheet.top - controls.bottom - 10);
+        },
+        { timeout: 3000, message: `Map controls settle at ${width}px in ${theme}` },
+      )
+      .toBeLessThanOrEqual(1);
+    await expect(page.locator("html")).toHaveAttribute("data-effective-theme", theme);
+    const group = await getButtonStyle(page, ".mobileMapControlGroup");
+    const checkIn = await getButtonStyle(page, "#mapCheckInBtn");
+    const header = await getButtonStyle(page, "#optionsBtn");
+    console.log("MAP_MATERIAL", JSON.stringify({ width, theme, group, checkIn, header }));
+    expect(group.material).toMatch(/pill-44x88-.*\.webp|data:image\/webp/);
+    expect(group.materialTheme).toBe(header.materialTheme);
+    expect(checkIn.material).toBe(header.material);
+    for (const selector of [".mobileMapControlGroup", "#mapCheckInBtn"]) {
+      const host = page.locator(selector);
+      await expect(host).toHaveCSS("box-shadow", "none");
+      await expect(host).toHaveCSS("backdrop-filter", "none");
+      await expect(host).toHaveCSS("background-image", "none");
+      expect(
+        await host.evaluate((e) => globalThis.getComputedStyle(e, "::after").boxShadow),
+      ).toBe("none");
+    }
+    expect((await getElementBounds(page, ".mobileMapControlGroup")).width).toBe(44);
+    expect((await getElementBounds(page, ".mobileMapControlGroup")).height).toBe(88);
+    for (const id of ["#mobileMapStyleBtn", "#mobileUserLocationBtn", "#mapCheckInBtn"]) {
+      await expect(page.locator(id)).toBeVisible();
+      const readHit = () =>
+        page.locator(id).evaluate((e) => {
+          const doc = globalThis.document;
+          const describe = (node) => {
+            if (!node) return null;
+            const r = node.getBoundingClientRect();
+            const computed = globalThis.getComputedStyle(node);
+            const before = globalThis.getComputedStyle(node, "::before");
+            return {
+              tag: node.tagName,
+              id: node.id,
+              className: node.getAttribute("class"),
+              bounds: { x: r.x, y: r.y, width: r.width, height: r.height },
+              pointerEvents: computed.pointerEvents,
+              zIndex: computed.zIndex,
+              position: computed.position,
+              transform: computed.transform,
+              isolation: computed.isolation,
+              overflow: computed.overflow,
+              visibility: computed.visibility,
+              opacity: computed.opacity,
+              before: {
+                content: before.content,
+                pointerEvents: before.pointerEvents,
+                zIndex: before.zIndex,
+                clipPath: before.clipPath,
+              },
+            };
+          };
+          const ancestors = (node) => {
+            const out = [];
+            while (node && out.length < 10) {
+              out.push(describe(node));
+              node = node.parentElement;
+            }
+            return out;
+          };
+          const r = e.getBoundingClientRect();
+          const x = r.x + r.width / 2;
+          const y = r.y + r.height / 2;
+          const hit = doc.elementFromPoint(x, y);
+          const vv = globalThis.visualViewport;
+          return {
+            point: { x, y },
+            viewport: {
+              innerWidth: globalThis.innerWidth,
+              innerHeight: globalThis.innerHeight,
+              clientWidth: doc.documentElement.clientWidth,
+              clientHeight: doc.documentElement.clientHeight,
+              devicePixelRatio: globalThis.devicePixelRatio,
+              visualViewport: vv && {
+                width: vv.width,
+                height: vv.height,
+                offsetLeft: vv.offsetLeft,
+                offsetTop: vv.offsetTop,
+                scale: vv.scale,
+              },
+            },
+            rail: {
+              bodyClass: doc.body.className,
+              safeRight: globalThis
+                .getComputedStyle(doc.body)
+                .getPropertyValue("--mobile-sheet-safe-right")
+                .trim(),
+              shell: describe(doc.querySelector("#mobileSheetShell")),
+              map: describe(doc.querySelector("#mobileMapControls")),
+            },
+            expectedAncestors: ancestors(e),
+            actualAncestors: ancestors(hit),
+            stack: doc.elementsFromPoint(x, y).slice(0, 10).map(describe),
+            // A null target outside the initial CSS viewport is evidence of the
+            // WebKit live-resize fixture limitation, not a control failure.
+            clampedHit: describe(
+              doc.elementFromPoint(
+                Math.min(x, globalThis.innerWidth - 1),
+                Math.min(y, globalThis.innerHeight - 1),
+              ),
+            ),
+            receivesHit: e.contains(hit),
+          };
+        });
+      try {
+        await expect
+          .poll(
+            async () =>
+              page.locator(id).evaluate((e) => {
+                const r = e.getBoundingClientRect();
+                return e.contains(
+                  globalThis.document.elementFromPoint(
+                    r.x + r.width / 2,
+                    r.y + r.height / 2,
+                  ),
+                );
+              }),
+            {
+              timeout: 3000,
+              message: `${id} center receives the native hit at ${width}px in ${theme}`,
+            },
+          )
+          .toBe(true);
+      } catch (failure) {
+        // Preserve the original failure. Diagnostics are deliberately only
+        // executed after a failed assertion in this synthetic browser fixture.
+        const original = await readHit();
+        console.log("MAP_HIT_FAILURE", JSON.stringify({ id, width, theme, ...original }));
+        await page
+          .screenshot({ path: info.outputPath("map-hit-failure.png") })
+          .catch(() => {});
+        const diagnostic = await page.addStyleTag({
+          content: `
+              #mobileMapControls > .mobileMapControlGroup,
+              #mapCheckInBtn { isolation: auto !important; }
+              #mobileMapControls > .mobileMapControlGroup::before,
+              #mapCheckInBtn::before { content: none !important; }
+            `,
+        });
+        try {
+          await page.evaluate(
+            () =>
+              new Promise((resolve) =>
+                globalThis.requestAnimationFrame(() =>
+                  globalThis.requestAnimationFrame(resolve),
+                ),
+              ),
+          );
+          console.log(
+            "MAP_HIT_WITHOUT_FACE_DIAGNOSTIC",
+            JSON.stringify({ id, width, theme, ...(await readHit()) }),
+          );
+          await page
+            .screenshot({
+              path: info.outputPath("map-hit-without-face-diagnostic.png"),
+            })
+            .catch(() => {});
+        } finally {
+          await diagnostic.evaluate((node) => node.remove());
+        }
+        throw failure;
+      }
+    }
+    await page.locator("#mobileMapControls").screenshot({
+      path: info.outputPath("map-" + width + "-" + theme + ".png"),
+      animations: "disabled",
+    });
+  }
+  // Every actual viewport verifies the same reduced optical fallback.
+  await page.emulateMedia({ contrast: "more" });
+  for (const selector of [".mobileMapControlGroup", "#mapCheckInBtn"]) {
+    expect(
+      await page
+        .locator(selector)
+        .evaluate((e) => globalThis.getComputedStyle(e, "::before").content),
+    ).toBe("none");
+  }
+  await page.emulateMedia({ contrast: "no-preference" });
+}
+
+test("floating map controls share the same baked optical faces across a live viewport cycle", async ({
+  page,
+}, info) => {
+  // Playwright WebKit mobile emulation retains its initial hit-test viewport
+  // after setViewportSize. The fresh-context tests below prove the full
+  // geometry, both themes and native center hit targets on both engines.
+  test.skip(
+    info.project.name === "webkit",
+    "WebKit mobile viewport changes require fresh contexts",
+  );
+  test.setTimeout(45000);
+  await page.setViewportSize({ width: 412, height: 844 });
+  await openMapMaterialFixture(page);
+  for (const [width, height] of mapMaterialViewports) {
+    await page.setViewportSize({ width, height });
+    await assertMapMaterialAtViewport(page, info, width, height);
+  }
+});
+
+for (const [width, height] of mapMaterialViewports) {
+  test.describe(`fresh optical map control context ${width}×${height}`, () => {
+    test.use({
+      viewport: { width, height },
+      screen: { width, height },
+      isMobile: width !== 1280,
+      hasTouch: width !== 1280,
+    });
+    test("floating map controls share the same baked optical faces without legacy effects", async ({
+      page,
+    }, info) => {
+      test.setTimeout(45000);
+      await openMapMaterialFixture(page, width === 1280);
+      await assertMapMaterialAtViewport(page, info, width, height);
+    });
+  });
+}
+
 test("standalone mobile map controls follow the sheet above the safe rail", async ({
   page,
 }, info) => {

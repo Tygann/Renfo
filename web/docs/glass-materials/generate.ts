@@ -10,6 +10,7 @@ type Geometry = { name: string; w: number; h: number; radius: number };
 const geometries: Geometry[] = [
   { name: "circle-44", w: 44, h: 44, radius: 999 },
   { name: "circle-42", w: 42, h: 42, radius: 999 },
+  { name: "pill-44x88", w: 44, h: 88, radius: 999 },
   { name: "pill-94x36", w: 94, h: 36, radius: 999 },
   { name: "rounded-96x48", w: 96, h: 48, radius: 16 },
 ];
