@@ -10,6 +10,7 @@ final class DataManager: ObservableObject {
     #if DEBUG && targetEnvironment(simulator)
     private var fixtureRefreshes = 0
     #endif
+    private var activeRefresh = false
     private let festivalStore: FestivalStore
     private let festivalRepository: FestivalRepository
     private let prefetchImages: ([Festival]) async -> Void
@@ -25,7 +26,14 @@ final class DataManager: ObservableObject {
 
         #if DEBUG && targetEnvironment(simulator)
         if UITestFixtures.enabled {
-            festivals = [UITestFixtures.festival]
+            if UITestFixtures.scenario == "festival-catalog-retry" {
+                loadErrorMessage = "Fixture festival feed unavailable"
+            } else {
+                festivals = [UITestFixtures.festival]
+                if UITestFixtures.scenario == "festival-catalog-stale" {
+                    loadErrorMessage = "Fixture live festival updates unavailable"
+                }
+            }
             isLoading = false
             return
         }
@@ -51,23 +59,34 @@ final class DataManager: ObservableObject {
     }
 
     private func refresh(forceRefresh: Bool) async {
+        guard !activeRefresh else { return }
+        activeRefresh = true
+        defer { activeRefresh = false }
         #if DEBUG && targetEnvironment(simulator)
         if UITestFixtures.enabled {
             fixtureRefreshes += 1
+            if UITestFixtures.scenario == "festival-catalog-retry" { festivals = [UITestFixtures.festival] }
             isLoading = false
             loadErrorMessage = UITestFixtures.scenario == "links" && fixtureRefreshes == 1 ? "Fixture festival feed unavailable" : nil
             return
         }
         #endif
         isLoading = true
+        if festivals.isEmpty { loadErrorMessage = nil }
         do {
             let feed = try await festivalRepository.loadFestivalFeed(forceRefresh: forceRefresh)
             festivals = feed.festivals
-            loadErrorMessage = nil
+            loadErrorMessage = feed.dataState?.lowercased() == "stale"
+                ? "Live festival updates are unavailable. Try again when connected."
+                : nil
             isLoading = false
             // Temporarily disabled: current SDWebImage prefetch bridge can resume its continuation more than once and crash.
         } catch {
-            loadErrorMessage = error.localizedDescription
+            if Task.isCancelled {
+                if festivals.isEmpty { loadErrorMessage = "Loading festivals was interrupted. Please try again." }
+            } else {
+                loadErrorMessage = error.localizedDescription
+            }
             isLoading = false
         }
     }

@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
+  createFestivalCheckIn,
   formatFestivalBadgeCollection,
   normalizeCheckInRequest,
   validateFestivalCheckInCandidate,
@@ -174,5 +175,67 @@ describe("festival badge response formatting", () => {
         logoKey: "festivals/42/logo.webp",
       },
     });
+  });
+});
+
+describe("festival check-in insertion receipts", () => {
+  const env = {
+    SUPABASE_URL: "https://database.invalid",
+    SUPABASE_API_KEY: "sb_publishable_fixture",
+    SUPABASE_SERVICE_ROLE_KEY: "fixture-admin-key",
+  };
+  const body = {
+    festivalId: 42,
+    latitude: 30.2672,
+    longitude: -97.7431,
+    clientCheckedInAt: "2026-05-14T18:00:00.000Z",
+    timezoneOffsetMinutes: 0,
+  };
+  const existing = {
+    id: "one-confirmed-visit",
+    user_id: "fixture-user",
+    festival_id: 42,
+    attendance_year: 2026,
+    checked_in_at: "2026-05-14T18:00:00.000Z",
+    distance_miles: 0,
+    validation_method: "date_location",
+  };
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each([201, 409])("reports a new visit only for a confirmed insertion (POST %s)", async (status) => {
+    const calls = [];
+    const fetch = vi.fn(async (input, options = {}) => {
+      const url = new URL(input);
+      expect(url.hostname).toBe("database.invalid");
+      calls.push(options.method ?? "GET");
+      if (calls.length === 1) return Response.json([activeFestival]);
+      if (calls.length === 2) return Response.json([]);
+      if (calls.length === 3) {
+        expect(url.pathname.endsWith("/festival_checkins")).toBe(true);
+        expect(JSON.parse(options.body)).toMatchObject({
+          user_id: "fixture-user", festival_id: 42, attendance_year: 2026,
+        });
+        return status === 201
+          ? Response.json([existing], { status })
+          : Response.json({ code: "23505" }, { status });
+      }
+      if (status === 409 && calls.length === 4) {
+        expect(url.searchParams.get("user_id")).toBe("eq.fixture-user");
+        expect(url.searchParams.get("attendance_year")).toBe("eq.2026");
+        return Response.json([existing]);
+      }
+      throw new Error("Unexpected fixture request");
+    });
+    vi.stubGlobal("fetch", fetch);
+    const result = await createFestivalCheckIn(env, "fixture-user", body, {
+      now: new Date("2026-05-14T18:00:30Z"),
+    });
+    expect(result).toMatchObject({
+      error: null,
+      value: { created: status === 201, checkIn: { id: existing.id, attendanceYear: 2026 } },
+    });
+    expect(result.value.badge.attendanceYears).toEqual([2026]);
+    expect(calls).toEqual(status === 201 ? ["GET", "GET", "POST"] : ["GET", "GET", "POST", "GET"]);
   });
 });
