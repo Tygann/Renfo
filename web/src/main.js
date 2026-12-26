@@ -1,3 +1,4 @@
+import { initializePanelMaterial } from "./features/panel-material.js";
 import {
   bindThemePicker,
   publishThemePickerPreference,
@@ -7339,6 +7340,7 @@ async function main() {
   warmFestivalMarkerResolutionQueue();
 }
 
+initializePanelMaterial();
 publishShellControlsReady();
 registerServiceWorker();
 
