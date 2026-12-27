@@ -25,10 +25,14 @@ struct FriendResponse: Decodable, Sendable {
     let people: [FriendPerson]?
     let blocked: [FriendPerson]?
     let candidate: FriendPerson?
+    let enabled: Bool?
 }
 
 // No shared account cache, no background queries, and no location permission.
 struct FriendsService {
+    static func available(owner: String) async -> Bool {
+        (try? await execute(FriendCommand(op: "availability"), owner: owner).enabled) == true
+    }
     static func execute(_ command: FriendCommand, owner: String) async throws -> FriendResponse {
         guard let session = await AuthService.shared.currentSession(), !session.isExpired,
               session.user.id.uuidString == owner else { throw APIError.missingAuthToken }

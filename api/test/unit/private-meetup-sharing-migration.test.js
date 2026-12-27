@@ -15,6 +15,7 @@ test("private meetup sharing enforces targeted invitations, mutual consent, boun
     create table public.profiles(id uuid primary key references auth.users(id) on delete cascade,username text,email text);
     insert into public.profiles values ('${alice}','Alice','private-alice@example.invalid'),('${bob}','Bob','private-bob@example.invalid'),('${outsider}','Outsider','private-other@example.invalid'); grant select on public.profiles to service_role;`);
     for(const name of ["20261227071114_private_friends.sql","20261227072458_private_meetup_sharing.sql"]) await db.exec(readFileSync(new URL(`../../supabase/migrations/${name}`,import.meta.url),"utf8"));
+    await db.exec("insert into renfo_friends_private.pilot_accounts select id,now()+interval '1 day' from auth.users");
     const call=async(actor,op,args={})=>(await db.query("select public.renfo_meetup_command($1,$2,$3) as result",[actor,op,JSON.stringify(args)])).rows[0].result;
     const run=(actor,op,args={})=>call(actor,op,{groupId,...args});
     const friend=async(actor,op,args={})=>(await db.query("select public.renfo_friend_command($1,$2,$3) as result",[actor,op,JSON.stringify(args)])).rows[0].result;

@@ -14,6 +14,7 @@ test("friendship requires mutual acceptance, exact lookup, protects email, block
     insert into public.profiles values ('${alice}','Alice','private-alice@example.invalid'),('${bob}','Bob','private-bob@example.invalid'),('${outsider}','Outsider','private-other@example.invalid');
     grant select on public.profiles to service_role;`);
     await db.exec(readFileSync(new URL("../../supabase/migrations/20261227071114_private_friends.sql",import.meta.url),"utf8"));
+    await db.exec("insert into renfo_friends_private.pilot_accounts select id,now()+interval '1 day' from auth.users");
     const call=async(actor,op,args={})=>(await db.query("select public.renfo_friend_command($1,$2,$3) as result",[actor,op,JSON.stringify(args)])).rows[0].result;
     await db.exec("set role authenticated");
     await expect(call(alice,"list")).rejects.toThrow(/permission denied/);

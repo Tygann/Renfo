@@ -3,10 +3,11 @@ import { runFriendCommand } from "../domain/friends.js";
 import { jsonResponse } from "../lib/http.js";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const ops = new Set(["list", "lookup", "request", "accept", "decline", "cancel", "remove", "block", "unblock"]);
+const ops = new Set(["availability", "list", "lookup", "request", "accept", "decline", "cancel", "remove", "block", "unblock"]);
 const usernameOps = new Set(["lookup", "request"]);
 const statuses = new Set(["none", "outgoing", "incoming", "friend", "blocked"]);
 const errors = {
+  pilot_unavailable: [403, "Friends are not available for this account."],
   unavailable: [404, "That person or request is unavailable."],
   try_later: [429, "Please wait before trying again."],
   limit_reached: [409, "You've reached the Friends limit."],
@@ -43,7 +44,15 @@ export async function handleFriendsRequest(request, env, corsHeaders) {
     const body = await readBounded(request);
     if (!ops.has(body?.op)) return jsonResponse(400, { message: "Invalid Friends request." }, corsHeaders);
     const { op } = body;
+    if (env.RENFO_FRIENDS_PILOT_ENABLED !== "true") {
+      return op === "availability" ? jsonResponse(200, { enabled: false }, corsHeaders) :
+        jsonResponse(403, { message: "Friends are not available for this account." }, corsHeaders);
+    }
     const args = {};
+    if (op === "availability") {
+      const availability = await runFriendCommand(env, auth.user.id, op, {});
+      return jsonResponse(200, { enabled: availability?.enabled === true }, corsHeaders);
+    }
     if (usernameOps.has(op) || (op === "block" && body.username !== undefined)) {
       if (typeof body.username !== "string" || !body.username.trim() || body.username.length > 100 || [...body.username].some(character => character === "@" || character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127)) return jsonResponse(400, { message: "Enter an exact username (not an email address)." }, corsHeaders);
       args.username = body.username.trim();

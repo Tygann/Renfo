@@ -23,6 +23,7 @@ export async function handleMeetupsRequest(request,env,corsHeaders) {
   try {
     const auth=await requireAuthenticatedUser(request,env,corsHeaders);if(auth.errorResponse)return auth.errorResponse;
     if(!uuid.test(auth.user.id)||auth.user.is_anonymous===true)return jsonResponse(401,{message:"Sign in to use meetups."},corsHeaders);
+    if(env.RENFO_FRIENDS_PILOT_ENABLED!=="true")return jsonResponse(403,{message:"Meetups are not available for this account."},corsHeaders);
     const body=await readBounded(request,12288);if(!ops.has(body?.op))return invalid(corsHeaders);
     const {op}=body;const args={};
     if(!["list","join"].includes(op)){if(!uuid.test(body.groupId))return invalid(corsHeaders);args.groupId=body.groupId;}
@@ -41,7 +42,7 @@ export async function handleMeetupsRequest(request,env,corsHeaders) {
       Object.assign(args,{latitude:body.latitude,longitude:body.longitude,ageMs:body.ageMs});
     }
     const result=await meetupRpc(env,"renfo_meetup_command",{actor:auth.user.id,op,args});
-    if(result?.error){const code=result.error;const status=code==="try_later"?429:["sharing_unavailable","refresh_required","limit_reached","already_joined"].includes(code)?409:code==="invalid_request"?400:code==="not_signed_in"?401:404;return jsonResponse(status,{message:({sharing_unavailable:"Sharing ended. Start again when both friends are available.",refresh_required:"Refresh the meetup before trying again.",limit_reached:"Meetup limit reached.",already_joined:"Your friend has already joined.",try_later:"Please wait before trying again."})[code]??"This meetup or invitation is unavailable."},corsHeaders);}
+    if(result?.error){const code=result.error;const status=code==="pilot_unavailable"?403:code==="try_later"?429:["sharing_unavailable","refresh_required","limit_reached","already_joined"].includes(code)?409:code==="invalid_request"?400:code==="not_signed_in"?401:404;return jsonResponse(status,{message:({pilot_unavailable:"Meetups are not available for this account.",sharing_unavailable:"Sharing ended. Start again when both friends are available.",refresh_required:"Refresh the meetup before trying again.",limit_reached:"Meetup limit reached.",already_joined:"Your friend has already joined.",try_later:"Please wait before trying again."})[code]??"This meetup or invitation is unavailable."},corsHeaders);}
     return jsonResponse(200,project(op,result),corsHeaders);
   } catch { return jsonResponse(503,{message:"Meetups are unavailable. Try again."},corsHeaders); }
 }

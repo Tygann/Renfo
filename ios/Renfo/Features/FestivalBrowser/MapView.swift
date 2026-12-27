@@ -22,6 +22,7 @@ struct MapView: View {
     @State private var waitingToCenter = false
     @State private var showCheckIn = false
     @State private var showFriends = false
+    @State private var pilotOwner: String?
     @Binding var mapPosition: MapCameraPosition
     var showsSearch = true
     var mapSheetGeometry: FestivalMapSheetGeometry?
@@ -49,7 +50,15 @@ struct MapView: View {
                 }
         }
         .onAppear { cameraHeading = mapPosition.camera?.heading ?? 0; locationManager.setHeadingActive(scenePhase == .active) }
-        .task(id: sessionStore.userID) { meetups.setOwner(sessionStore.userID) }
+        .task(id: "\(sessionStore.userID ?? ""):\(scenePhase == .background)") {
+            pilotOwner = nil
+            showFriends = false
+            meetups.setOwner(nil)
+            guard scenePhase != .background, let owner = sessionStore.userID else { return }
+            let enabled = await FriendsService.available(owner: owner)
+            guard !Task.isCancelled, sessionStore.userID == owner, scenePhase != .background else { return }
+            if enabled { pilotOwner = owner; meetups.setOwner(owner) }
+        }
         .onChange(of: scenePhase) { _, phase in
             locationManager.setHeadingActive(phase == .active)
             if phase == .background { meetups.stopSharing() }
@@ -264,13 +273,15 @@ struct MapView: View {
         .accessibilityHint("Check in at a festival to earn a badge")
     }
 
-    private var friendsButton: some View {
-        Button { showFriends = true } label: {
-            Image(systemName: "person.2").font(.system(size: 20, weight: .medium)).frame(width: 48, height: 48)
+    @ViewBuilder private var friendsButton: some View {
+        if pilotOwner != nil && pilotOwner == sessionStore.userID {
+            Button { showFriends = true } label: {
+                Image(systemName: "person.2").font(.system(size: 20, weight: .medium)).frame(width: 48, height: 48)
+            }
+            .glassEffect()
+            .accessibilityIdentifier("festival-map.friends")
+            .accessibilityLabel("Friends")
         }
-        .glassEffect()
-        .accessibilityIdentifier("festival-map.friends")
-        .accessibilityLabel("Friends")
     }
 
     // MARK: - Map Position Functions

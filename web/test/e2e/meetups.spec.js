@@ -17,12 +17,14 @@ async function fixture(page, denied = false, sessionDelay = 0, peerLease = 20000
   );
   await page.route("**/api/festival-badges", (r) => r.fulfill({ json: [] }));
   await page.route("**/api/friends", (r) =>
-    r.fulfill({
-      json: {
-        people: [{ id: person, username: "Fixture Friend", status: "friend" }],
-        blocked: [],
-      },
-    }),
+    r.request().postDataJSON().op === "availability"
+      ? r.fulfill({ json: { enabled: true } })
+      : r.fulfill({
+          json: {
+            people: [{ id: person, username: "Fixture Friend", status: "friend" }],
+            blocked: [],
+          },
+        }),
   );
   await page.addInitScript((denied) => {
     globalThis.meetupLocationRequests = 0;
@@ -181,9 +183,10 @@ test("denied location permission never starts server sharing", async ({ page }) 
   expect(counts).toEqual({ start: 0, location: 0, stop: 0, invite: 0 });
 });
 
-test("meetup sheet stays open across initial session restoration", async ({ page }) => {
+test("meetup entry appears only after verified session restoration", async ({ page }) => {
   await fixture(page, false, 1300);
   await page.goto("/");
+  await expect(page.locator("#mapFriendsBtn")).toBeHidden();
   await page.locator("#mapFriendsBtn").click();
   const dialog = page.getByRole("dialog", { name: "Friends" });
   await expect(dialog.getByText("No active meetups.")).toBeVisible();
@@ -216,4 +219,55 @@ test("expired peer marker disappears locally before refresh without inventing a 
     .toBe(0);
   await expect(dialog.getByText("Location unavailable", { exact: true })).toBeVisible();
   await dialog.getByRole("button", { name: "Stop Sharing" }).click();
+});
+
+test("a short-height meetup dialog keeps its scroll body and invite hit target inside the foreground panel", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 500 });
+  const counts = await fixture(page);
+  await page.goto("/");
+  await page.locator("#mapFriendsBtn").click();
+  const dialog = page.getByRole("dialog", { name: "Friends" });
+  await dialog.getByLabel("Meetup name").fill("Fixture Meetup");
+  await dialog.getByRole("button", { name: "Create Meetup" }).click();
+  const invite = dialog.getByRole("button", { name: "Invite Fixture Friend" });
+  await expect(invite).toBeVisible();
+  await invite.scrollIntoViewIfNeeded();
+  const hit = await invite.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const body = el.closest(".friendsScrollBody"),
+      panel = el.closest(".friendsDialog");
+    const b = body?.getBoundingClientRect(),
+      p = panel?.getBoundingClientRect();
+    const target = globalThis.document.elementFromPoint(
+      r.x + r.width / 2,
+      r.y + r.height / 2,
+    );
+    return {
+      inside:
+        !!b &&
+        !!p &&
+        r.top >= b.top - 1 &&
+        r.bottom <= b.bottom + 1 &&
+        b.top >= p.top &&
+        b.bottom <= p.bottom + 1,
+      scrolls: !!body && body.scrollHeight > body.clientHeight,
+      clickable: target === el || el.contains(target),
+      panelVisible: !!p && p.top >= 0 && p.bottom <= globalThis.innerHeight,
+    };
+  });
+  expect(hit).toEqual({
+    inside: true,
+    scrolls: true,
+    clickable: true,
+    panelVisible: true,
+  });
+  await invite.click();
+  expect(counts.invite).toBe(1);
+  await expect(dialog.getByLabel("Invite link")).toHaveValue(
+    /^https:\/\/web\.renfo\.app\/#meetup=[a-f0-9]{32}$/,
+  );
+  await dialog.getByRole("button", { name: "Close Friends" }).click();
+  await expect(dialog).toBeHidden();
 });

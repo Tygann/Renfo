@@ -265,6 +265,15 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(start.waitForExistence(timeout: 10)); XCTAssertFalse(app.buttons["festival-map.stop-sharing"].exists)
     }
 
+    func testFriendsPilotUnavailableForUnenrolledSignedInAccount() {
+        launch("friends-pilot-disabled")
+        openAccount()
+        XCTAssertTrue(app.staticTexts["Fixture User"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["account.friends"].exists)
+        XCTAssertTrue(app.buttons["Sign Out"].exists)
+        XCTAssertEqual(app.staticTexts["ui.fixture-transport"].value as? String, "0")
+    }
+
     func testFriendsManagementRetriesSameRequestAndShowsBlockedState() {
         launch("friends-management")
         openAccount()

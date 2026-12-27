@@ -41,6 +41,7 @@ for (const viewport of [
       const body = route.request().postDataJSON();
       expect(route.request().headers().authorization).toBe("Bearer fixture-token");
       expect(body).not.toHaveProperty("location");
+      if (body.op === "availability") return route.fulfill({ json: { enabled: true } });
       if (body.op === "lookup") return route.fulfill({ json: { candidate: bob } });
       if (body.op === "request") {
         expect(body.targetId).toBe(bob.id);
@@ -100,3 +101,54 @@ for (const viewport of [
     ).toBeVisible();
   });
 }
+
+test("non-enrolled signed-in account cannot open or use Friends; deep link reports unavailability", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await stubMobileApp(page, { standaloneApp: true });
+  await page.route("**/src/lib/auth.js", (route) =>
+    route.fulfill({
+      contentType: "text/javascript",
+      body: `
+    const session={user:{id:"outside",email:"outside@example.invalid"},access_token:"outside-fixture-token"};
+    export const isAuthConfigured=()=>true; export const getCurrentSession=async()=>session;
+    export const getCurrentProfile=async()=>({username:"Outside",role:"user"}); export const onAuthStateChange=()=>{};
+    export const signInWithPassword=async()=>{}; export const signOut=async()=>{}; export const signUpWithPassword=async()=>{};
+    export const updateCurrentAvatar=async()=>{}; export const updateCurrentProfile=async()=>{}; export const updateCurrentPassword=async()=>{}; export const updateCurrentEmail=async()=>{};
+  `,
+    }),
+  );
+  await page.route("**/api/festival-badges", (r) => r.fulfill({ json: [] }));
+  let availability = 0,
+    dataCalls = 0;
+  await page.route("**/api/friends", (r) => {
+    if (r.request().postDataJSON().op === "availability") {
+      availability++;
+      return r.fulfill({ json: { enabled: false } });
+    }
+    dataCalls++;
+    return r.fulfill({ status: 403, json: { message: "Unavailable" } });
+  });
+  await page.route("**/api/meetups", (r) => {
+    dataCalls++;
+    return r.fulfill({ status: 403, json: { message: "Unavailable" } });
+  });
+  await page.goto("/#meetup=" + "a".repeat(32));
+  const dialog = page.getByRole("dialog", { name: "Friends" });
+  await expect(
+    dialog.getByText("Friends and meetups are not available for this account."),
+  ).toBeVisible();
+  await expect(page.locator("#mapFriendsBtn")).toBeHidden();
+  expect(availability).toBeGreaterThan(0);
+  expect(dataCalls).toBe(0);
+  await dialog.getByRole("button", { name: "Close Friends" }).click();
+  await page.locator("#accountOpenBtn").click();
+  await page.getByRole("button", { name: "Open account", exact: true }).click();
+  await expect(
+    page
+      .locator("#settingsAccountView")
+      .getByRole("button", { name: "Friends", exact: true }),
+  ).toHaveCount(0);
+  expect(dataCalls).toBe(0);
+});

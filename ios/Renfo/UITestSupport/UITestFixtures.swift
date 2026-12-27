@@ -332,6 +332,11 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
             let result: [String: Any] = ["id":id,"name":"Fixture Meetup","isOwner":true,"memberId":mine,"revision":revision,"nearbyRevision":revision,"serverNow":formatter.string(from:now),"expiresAt":formatter.string(from:now.addingTimeInterval(14400)),"leaseUntil":Self.meetupSharing ? formatter.string(from:now.addingTimeInterval(35)) as Any : NSNull(),"members":members]
             return (200,String(decoding:try! JSONSerialization.data(withJSONObject:result),as:UTF8.self))
         }
+        if path == "/api/friends", method == "POST",
+           let object = try? JSONSerialization.jsonObject(with: requestData()) as? [String: Any],
+           object["op"] as? String == "availability" {
+            return (200, (scenario == "friends-meetups-map" || scenario == "friends-management") ? "{\"enabled\":true}" : "{\"enabled\":false}")
+        }
         if scenario == "friends-meetups-map", path == "/api/friends", method == "POST" { return (200, "{\"people\":[],\"blocked\":[]}") }
         if scenario == "friends-management", path == "/api/friends", method == "POST" {
             guard let object = try? JSONSerialization.jsonObject(with: requestData()) as? [String: Any],

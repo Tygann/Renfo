@@ -5,14 +5,14 @@ create schema if not exists renfo_meetups_private;
 revoke all on schema renfo_meetups_private from public, anon, authenticated;
 grant usage on schema renfo_meetups_private to service_role;
 create table renfo_meetups_private.groups (
-  id uuid primary key, owner uuid not null references auth.users(id) on delete cascade,
+  id uuid primary key, owner uuid not null references renfo_friends_private.pilot_accounts(user_id) on delete cascade,
   name text not null check (char_length(name) between 1 and 60),
   expires_at timestamptz not null
 );
 create table renfo_meetups_private.members (
   id uuid not null default gen_random_uuid() unique,
   group_id uuid not null references renfo_meetups_private.groups(id) on delete cascade,
-  user_id uuid not null references auth.users(id) on delete cascade,
+  user_id uuid not null references renfo_friends_private.pilot_accounts(user_id) on delete cascade,
   revision uuid not null default gen_random_uuid(),
   nearby_revision uuid not null default gen_random_uuid(),
   lease_until timestamptz,
@@ -22,10 +22,10 @@ create table renfo_meetups_private.members (
 create table renfo_meetups_private.invites (
   id uuid primary key default gen_random_uuid(),
   digest text not null unique check (digest ~ '^[0-9a-f]{64}$'),
-  invitee uuid not null references auth.users(id) on delete cascade,
+  invitee uuid not null references renfo_friends_private.pilot_accounts(user_id) on delete cascade,
   group_id uuid not null references renfo_meetups_private.groups(id) on delete cascade,
   expires_at timestamptz not null,
-  used_by uuid references auth.users(id) on delete cascade,
+  used_by uuid references renfo_friends_private.pilot_accounts(user_id) on delete cascade,
   unique(group_id,invitee)
 );
 create table renfo_meetups_private.retired_invites (
@@ -33,7 +33,7 @@ create table renfo_meetups_private.retired_invites (
   digest text not null, primary key(group_id,digest)
 );
 create table renfo_meetups_private.join_limits (
-  user_id uuid primary key references auth.users(id) on delete cascade,
+  user_id uuid primary key references renfo_friends_private.pilot_accounts(user_id) on delete cascade,
   attempts integer not null, until_at timestamptz not null
 );
 -- One token each per pair, independent explicit consent. Never an arbitrary
@@ -59,7 +59,7 @@ grant select, insert, update, delete on all tables in schema renfo_meetups_priva
 -- or block commits either before this operation or after its authorized read.
 create function renfo_meetups_private.are_friends(a uuid,b uuid) returns boolean
 language sql security invoker set search_path='' as $$
-  select exists(select 1 from renfo_friends_private.edges e where e.low_id=least(a,b) and e.high_id=greatest(a,b) and e.accepted for key share)
+  select renfo_friends_private.pilot_active(a) and renfo_friends_private.pilot_active(b) and exists(select 1 from renfo_friends_private.edges e where e.low_id=least(a,b) and e.high_id=greatest(a,b) and e.accepted for key share)
     and not exists(select 1 from renfo_friends_private.blocks x where (x.actor=a and x.target=b) or (x.actor=b and x.target=a));
 $$;
 revoke all on function renfo_meetups_private.are_friends(uuid,uuid) from public,anon,authenticated;
@@ -105,6 +105,7 @@ declare
   lat numeric; lon numeric; age_ms integer;
 begin
   if actor is null or not exists(select 1 from public.profiles where id=actor and username is not null) then return jsonb_build_object('error','not_signed_in'); end if;
+  if not renfo_friends_private.pilot_active(actor) then return jsonb_build_object('error','pilot_unavailable'); end if;
   -- Serialize per actor creation/join quotas and per group all authorization and
   -- mutations so a revoked member cannot race a new location or token write.
   perform pg_advisory_xact_lock(hashtextextended(actor::text,1));

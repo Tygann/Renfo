@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { FormEvent } from "react";
 import { MeetupsContent } from "./Meetups";
+import { syncMeetupOwner } from "./MeetupState";
 
 type Status = "friend" | "incoming" | "outgoing" | "none" | "blocked";
 type Person = { id: string; username: string; status: Status; avatar_url?: string };
@@ -10,9 +11,16 @@ type State = {
   owner: string | null;
   opened: boolean;
   editing: boolean;
+  available: boolean | null;
   tab: "friends" | "meetups";
 };
-let state: State = { owner: null, opened: false, editing: false, tab: "friends" };
+let state: State = {
+  owner: null,
+  opened: false,
+  editing: false,
+  available: null,
+  tab: "friends",
+};
 let getToken: (owner: string) => Promise<string> = async () => "";
 const listeners = new Set<() => void>();
 let modal = { open: () => {}, close: () => {} };
@@ -38,13 +46,55 @@ const useFriends = () =>
     () => state,
     () => state,
   );
+let availabilityGeneration = 0;
+let lifecycleBound = false;
 export function bindFriendsToken(provider: (owner: string) => Promise<string>) {
   getToken = provider;
+  if (!lifecycleBound && typeof document !== "undefined") {
+    lifecycleBound = true;
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") void refreshAvailability();
+    });
+    window.addEventListener("online", () => void refreshAvailability());
+  }
+}
+async function refreshAvailability() {
+  const owner = state.owner;
+  if (!owner) return;
+  const generation = ++availabilityGeneration;
+  let available = false;
+  try {
+    const token = await getToken(owner);
+    if (token) {
+      const reply = await fetch("/api/friends", {
+        method: "POST",
+        cache: "no-store",
+        signal: AbortSignal.timeout(8000),
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ op: "availability" }),
+      });
+      available = reply.ok && (await reply.json())?.enabled === true;
+    }
+  } catch {
+    /* fail closed */
+  }
+  if (generation !== availabilityGeneration || state.owner !== owner) return;
+  syncMeetupOwner(available ? owner : null);
+  publish({ available });
+}
+export function useFriendsAvailable() {
+  return useFriends().available === true;
 }
 export function syncFriendsIdentity(owner: string | null, editing: boolean) {
   if (state.owner === owner && state.editing === editing) return;
-  if (state.owner && state.owner !== owner && state.opened) closeFriends();
-  publish({ owner, editing });
+  const ownerChanged = state.owner !== owner;
+  if (state.owner && ownerChanged && state.opened) closeFriends();
+  if (ownerChanged) {
+    availabilityGeneration++;
+    syncMeetupOwner(null);
+    publish({ owner, editing, available: null });
+    void refreshAvailability();
+  } else publish({ editing });
 }
 export function openFriends(tab: "friends" | "meetups" = "friends") {
   if (state.opened) {
@@ -106,7 +156,7 @@ function Portrait({ person }: { person: Person }) {
 }
 export function AccountFriendsButton() {
   const snapshot = useFriends();
-  if (!snapshot.owner || snapshot.editing) return null;
+  if (!snapshot.owner || snapshot.editing || snapshot.available !== true) return null;
   return (
     <button
       type="button"
@@ -135,6 +185,7 @@ export function FriendsDialog() {
         role="dialog"
         aria-modal="true"
         aria-labelledby="friendsTitle"
+        tabIndex={-1}
       >
         <header className="friendsHeader">
           <h2 id="friendsTitle">Friends</h2>
@@ -148,53 +199,61 @@ export function FriendsDialog() {
             ×
           </button>
         </header>
-        {snapshot.opened &&
-          (snapshot.owner ? (
-            <>
-              <div
-                className="friendsTabs segmentedControl"
-                role="group"
-                aria-label="Friends and meetups"
-              >
-                <button
-                  type="button"
-                  className="segmentedControlOption"
-                  aria-pressed={snapshot.tab === "friends"}
-                  onClick={() => publish({ tab: "friends" })}
+        <div className="friendsScrollBody">
+          {snapshot.opened &&
+            (snapshot.owner && snapshot.available === true ? (
+              <>
+                <div
+                  className="friendsTabs segmentedControl"
+                  role="group"
+                  aria-label="Friends and meetups"
                 >
-                  Friends
-                </button>
-                <button
-                  type="button"
-                  className="segmentedControlOption"
-                  aria-pressed={snapshot.tab === "meetups"}
-                  onClick={() => publish({ tab: "meetups" })}
-                >
-                  Meetups
-                </button>
-              </div>
-              {snapshot.tab === "friends" ? (
-                <FriendsContent key={snapshot.owner} owner={snapshot.owner} />
-              ) : (
-                <MeetupsContent
-                  key={snapshot.owner}
-                  loadFriends={async () => {
-                    const result = await command(
-                      snapshot.owner!,
-                      { op: "list" },
-                      AbortSignal.timeout(8000),
-                    );
-                    return result.people ?? [];
-                  }}
-                />
-              )}
-            </>
-          ) : (
-            <p>
-              Sign in to your Renfo account to add friends. Friendship does not share your
-              location.
-            </p>
-          ))}
+                  <button
+                    type="button"
+                    className="segmentedControlOption"
+                    aria-pressed={snapshot.tab === "friends"}
+                    onClick={() => publish({ tab: "friends" })}
+                  >
+                    Friends
+                  </button>
+                  <button
+                    type="button"
+                    className="segmentedControlOption"
+                    aria-pressed={snapshot.tab === "meetups"}
+                    onClick={() => publish({ tab: "meetups" })}
+                  >
+                    Meetups
+                  </button>
+                </div>
+                {snapshot.tab === "friends" ? (
+                  <FriendsContent key={snapshot.owner} owner={snapshot.owner} />
+                ) : (
+                  <MeetupsContent
+                    key={snapshot.owner}
+                    loadFriends={async () => {
+                      const result = await command(
+                        snapshot.owner!,
+                        { op: "list" },
+                        AbortSignal.timeout(8000),
+                      );
+                      return result.people ?? [];
+                    }}
+                  />
+                )}
+              </>
+            ) : snapshot.owner ? (
+              <p role="status">
+                {snapshot.available === null
+                  ? "Checking Friends availability…"
+                  : "Friends and meetups are not available for this account."}
+              </p>
+            ) : (
+              <p>
+                Sign in to your Renfo account to add friends. Friendship does not share
+                your location.
+              </p>
+            ))}
+        </div>
       </section>
     </div>
   );

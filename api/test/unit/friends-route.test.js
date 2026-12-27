@@ -1,7 +1,7 @@
 import { afterEach, expect, test, vi } from "vitest";
 import worker from "../../worker.js";
 const actor="00000000-0000-4000-8000-000000000001", other="00000000-0000-4000-8000-000000000002";
-const env={ SUPABASE_URL:"https://example.invalid",SUPABASE_API_KEY:"fixture-public",SUPABASE_SERVICE_ROLE_KEY:"fixture-server" };
+const env={ SUPABASE_URL:"https://example.invalid",SUPABASE_API_KEY:"fixture-public",SUPABASE_SERVICE_ROLE_KEY:"fixture-server",RENFO_FRIENDS_PILOT_ENABLED:"true" };
 const json=(body,status=200)=>new Response(JSON.stringify(body),{status});
 const req=(body,token="fixture-token")=>new Request("https://renfo.app/api/friends",{method:"POST",headers:{...(token?{Authorization:`Bearer ${token}`} :{}),"Content-Type":"application/json"},body:JSON.stringify(body)});
 afterEach(()=>vi.unstubAllGlobals());
@@ -34,4 +34,14 @@ test("receipt cleanup calls only the private fixed-operation RPC", async()=>{
   await purgeFriendReceipts(env);
   expect(fetch.mock.calls[0][0]).toBe("https://example.invalid/rest/v1/rpc/renfo_purge_friend_receipts");
   expect(fetch.mock.calls[0][1].body).toBe("{}");
+});
+
+test("pilot kill switch denies before any privileged RPC, availability returns only boolean",async()=>{
+  const fetch=vi.fn().mockImplementation(async()=>json({id:actor})); vi.stubGlobal("fetch",fetch);
+  const disabled={...env,RENFO_FRIENDS_PILOT_ENABLED:"false"};
+  expect(await (await worker.fetch(req({op:"availability"}),disabled)).json()).toEqual({enabled:false});
+  expect((await worker.fetch(req({op:"list"}),disabled)).status).toBe(403);
+  expect(fetch.mock.calls.every(([url])=>url.endsWith("/auth/v1/user"))).toBe(true);
+  fetch.mockResolvedValueOnce(json({id:actor})).mockResolvedValueOnce(json({enabled:true,internal:"do not leak"}));
+  expect(await (await worker.fetch(req({op:"availability"}),env)).json()).toEqual({enabled:true});
 });

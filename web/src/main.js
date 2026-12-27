@@ -31,7 +31,6 @@ import { mountSheetController } from "./ui/map/SheetLifecycle.ts";
 import {
   bindMeetupMap,
   bindMeetupToken,
-  syncMeetupOwner,
   initializeMeetupLifecycle,
   setInvitationToken,
 } from "./ui/account/MeetupState.ts";
@@ -2941,7 +2940,6 @@ function syncAccountButtonState() {
 function syncAuthUi() {
   bindFriendsToken(getBadgeAccountToken);
   bindMeetupToken(getBadgeAccountToken);
-  syncMeetupOwner(authSession?.user?.id ?? null);
   syncFriendsIdentity(authSession?.user?.id ?? null, authAccountEditMode);
   if (incomingMeetupPending && authSession?.user) {
     incomingMeetupPending = false;

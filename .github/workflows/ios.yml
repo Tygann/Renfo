@@ -41,6 +41,7 @@ jobs:
         run: |
           selectors=(
             RenfoUITests/RenfoUITests/testSettingsRowsInLightAndDark
+            RenfoUITests/RenfoUITests/testFriendsPilotUnavailableForUnenrolledSignedInAccount
             RenfoUITests/RenfoUITests/testFriendsManagementRetriesSameRequestAndShowsBlockedState
             RenfoUITests/RenfoUITests/testMeetupMapExplicitSharingStopsAndUnavailablePrecision
             RenfoUITests/RenfoUITests/testFestivalDetailsCanBeReopenedAfterGoingBack

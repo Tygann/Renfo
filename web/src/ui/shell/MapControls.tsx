@@ -1,5 +1,5 @@
 import { MeetupStopButton } from "../account/Meetups";
-import { openFriends } from "../account/Friends";
+import { openFriends, useFriendsAvailable } from "../account/Friends";
 import { useLayoutEffect, useRef } from "react";
 import { invokeMapControl, useMapControlState } from "../map/MapControlState";
 
@@ -21,6 +21,7 @@ function Icon({ name }: { name: "map" | "layers-3" | "map-pin-check" }) {
 }
 export function MapControls() {
   const state = useMapControlState();
+  const friendsAvailable = useFriendsAvailable();
   return (
     <>
       <MeetupStopButton />
@@ -60,6 +61,7 @@ export function MapControls() {
         <div className="mapActionPair">
           <button
             id="mapFriendsBtn"
+            hidden={!friendsAvailable}
             data-panel-material=""
             className="mobileMapControlBtn"
             aria-label="Friends"
