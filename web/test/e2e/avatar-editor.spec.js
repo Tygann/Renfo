@@ -58,6 +58,8 @@ for (const width of [390, 1280]) {
           const face = globalThis.getComputedStyle(node, "::before");
           return {
             surface: css.backgroundColor,
+            filter: css.backdropFilter || css.webkitBackdropFilter,
+            faceOpacity: Number(face.opacity),
             shadow: css.boxShadow,
             paint:
               face.borderImageSource !== "none"
@@ -65,7 +67,9 @@ for (const width of [390, 1280]) {
                 : face.backgroundImage,
           };
         });
-        expect(appearance.surface).toBe("rgba(0, 0, 0, 0)");
+        expect(appearance.surface).not.toBe("rgba(0, 0, 0, 0)");
+        expect(appearance.filter).toContain("blur(8px)");
+        expect(appearance.faceOpacity).toBeCloseTo(0.74, 2);
         expect(appearance.shadow).toBe("none");
         expect(appearance.paint).toContain(shape);
       }
