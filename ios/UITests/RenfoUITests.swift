@@ -289,6 +289,7 @@ final class RenfoUITests: XCTestCase {
         let request = app.buttons["friends.request.22222222-2222-4222-8222-222222222222"]
         XCTAssertTrue(request.waitForExistence(timeout: 10)); request.tap()
         XCTAssertTrue(app.staticTexts["Fixture connection interrupted"].waitForExistence(timeout: 10))
+        XCTAssertEqual(app.buttons.matching(identifier: "friends.retry").count, 1, "Only the foreground Add Friend sheet may expose retry")
         app.buttons["friends.retry"].tap()
         XCTAssertTrue(app.staticTexts["Friend request sent."].waitForExistence(timeout: 10))
         app.buttons["friends.add.close"].tap()
@@ -302,7 +303,9 @@ final class RenfoUITests: XCTestCase {
         let menu = app.buttons["friends.detail.actions"]
         XCTAssertTrue(menu.waitForExistence(timeout: 10)); menu.tap()
         app.buttons["Block"].tap()
-        app.buttons["Block Fixture Friend"].tap()
+        let blockConfirmation = app.alerts["Block this account?"]
+        XCTAssertTrue(blockConfirmation.waitForExistence(timeout: 10))
+        blockConfirmation.buttons["Block Fixture Friend"].tap()
         XCTAssertTrue(app.staticTexts["Blocked"].waitForExistence(timeout: 10))
         menu.tap()
         XCTAssertTrue(app.buttons["Unblock"].exists)
@@ -325,7 +328,9 @@ final class RenfoUITests: XCTestCase {
         scrollTo(row); row.tap()
         let menu=app.buttons["friends.detail.actions"]; XCTAssertTrue(menu.waitForExistence(timeout: 10)); menu.tap()
         app.buttons["Remove Friend"].tap()
-        app.buttons["Remove Fixture Friend"].tap()
+        let removeConfirmation = app.alerts["Remove this friend?"]
+        XCTAssertTrue(removeConfirmation.waitForExistence(timeout: 10))
+        removeConfirmation.buttons["Remove Fixture Friend"].tap()
         XCTAssertTrue(app.staticTexts["No Friends Yet"].waitForExistence(timeout: 10))
     }
 

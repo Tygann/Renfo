@@ -266,10 +266,14 @@ struct FriendsView: View {
                     Button("Retry") { store.reload() }.buttonStyle(.glassProminent).disabled(store.busy)
                 }.listRowSeparator(.hidden)
             } else {
-                if let error = store.error { errorRow(error) }
-                if let notice = store.notice {
-                    Section { Label(notice, systemImage: "checkmark.circle").foregroundStyle(.secondary).accessibilityIdentifier("friends.notice") }
-                        .listRowSeparator(.hidden)
+                // The foreground sheet or detail owns recovery/success. Do
+                // not expose the same action in a background AX collection.
+                if !showAdd && selectedID == nil {
+                    if let error = store.error { errorRow(error) }
+                    if let notice = store.notice {
+                        Section { Label(notice, systemImage: "checkmark.circle").foregroundStyle(.secondary).accessibilityIdentifier("friends.notice") }
+                            .listRowSeparator(.hidden)
+                    }
                 }
                 if let people = store.people {
                     let friends = people.filter { $0.status == .friend }
@@ -320,6 +324,7 @@ struct FriendsView: View {
             }
         }
         .listStyle(.plain)
+        .accessibilityHidden(showAdd || selectedID != nil)
         .navigationTitle("Friends")
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
@@ -512,8 +517,11 @@ private struct AddFriendSheet: View {
             }
         }
         .interactiveDismissDisabled(store.busy)
-        .confirmationDialog("Block this account?", isPresented: Binding(get: { blocking != nil }, set: { if !$0 { blocking = nil } }), titleVisibility: .visible, presenting: blocking) { person in
+        .alert("Block this account?", isPresented: Binding(get: { blocking != nil }, set: { if !$0 { blocking = nil } }), presenting: blocking) { person in
             Button("Block \(person.username)", role: .destructive) { store.action("block", person); blocking = nil }
+            Button("Cancel", role: .cancel) { blocking = nil }
+        } message: { _ in
+            Text("This account won't be able to send you friend requests or share its location with you through a private meetup.")
         }
     }
 
@@ -593,13 +601,16 @@ private struct FriendDetailView: View {
                 }
             }
         }
-        .confirmationDialog(confirmation == "block" ? "Block this account?" : "Remove this friend?", isPresented: Binding(get: { confirmation != nil }, set: { if !$0 { confirmation = nil } }), titleVisibility: .visible, presenting: person) { selected in
+        .alert(confirmation == "block" ? "Block this account?" : "Remove this friend?", isPresented: Binding(get: { confirmation != nil }, set: { if !$0 { confirmation = nil } }), presenting: person) { selected in
             if let op = confirmation {
                 Button("\(op == "block" ? "Block" : "Remove") \(selected.username)", role: .destructive) {
                     store.action(op, selected)
                     confirmation = nil
                 }.accessibilityIdentifier("friends.confirm.\(op)")
             }
+            Button("Cancel", role: .cancel) { confirmation = nil }
+        } message: { _ in
+            Text(confirmation == "block" ? "Blocking ends this friendship and prevents location sharing through private meetups." : "Removing this friend ends your connection and shared meetup access.")
         }
         .onChange(of: person?.status) { _, new in
             if new == nil && store.people != nil { dismiss() }
