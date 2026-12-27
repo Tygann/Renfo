@@ -228,6 +228,7 @@ test("neutral frosted panel material stays consistent through theme and page lif
           return {
             background: style.backgroundColor,
             filter: style.backdropFilter || style.webkitBackdropFilter,
+            faceOpacity: Number(globalThis.getComputedStyle(node, "::before").opacity),
             reflection: globalThis.getComputedStyle(node, "::before").backgroundImage,
             hostBorderImage: style.borderImageSource,
             oldBackground: style.backgroundImage,
@@ -240,14 +241,15 @@ test("neutral frosted panel material stays consistent through theme and page lif
     expect(result.length).toBeGreaterThan(0);
     expect(new Set(result.map((item) => item.background)).size).toBe(1);
     const first = result[0];
-    expect(first.background).toBe("rgba(0, 0, 0, 0)");
+    expect(first.background).not.toBe("rgba(0, 0, 0, 0)");
+    expect(first.faceOpacity).toBeCloseTo(0.74, 2);
     expect(first.hostBorderImage).toBe("none");
     expect(first.shadow).toBe("none");
     expect(first.reflection).toMatch(
       /circle-44-(?:dark-raised|dark|light)\.webp|data:image\/webp/,
     );
     expect(first.oldBackground).toBe("none");
-    expect(first.filter).toBe("none");
+    expect(first.filter).toContain("blur(8px)");
     expect(first.materialTheme).toMatch(
       theme === "dark" ? /^dark(?:-raised)?$/ : /^light$/,
     );
@@ -255,7 +257,8 @@ test("neutral frosted panel material stays consistent through theme and page lif
     expect(first.color).toBe(
       theme === "dark" ? "rgba(255, 255, 255, 0.92)" : "rgba(0, 0, 0, 0.92)",
     );
-    // The material is sampled from a neutral theme color, never map pixels.
+    // The original shader asset is neutral and never samples map pixels;
+    // browser-native backdrop composition reveals the underlying surface.
     const pixel = await page.locator("#accountOpenBtn").evaluate(async (node) => {
       const canvas = globalThis.document.createElement("canvas");
       const source = globalThis.getComputedStyle(node, "::before").backgroundImage;
@@ -566,6 +569,8 @@ test("glass settings controls have one clean optical edge without a dark border-
           host: host.borderImageSource,
           shadow: host.boxShadow,
           surface: host.backgroundColor,
+          filter: host.backdropFilter || host.webkitBackdropFilter,
+          opacity: Number(face.opacity),
           pointer: face.pointerEvents,
           clip: face.clipPath,
           source:
@@ -576,7 +581,9 @@ test("glass settings controls have one clean optical edge without a dark border-
       });
       expect(material.host).toBe("none");
       expect(material.shadow).toBe("none");
-      expect(material.surface).toBe("rgba(0, 0, 0, 0)");
+      expect(material.surface).not.toBe("rgba(0, 0, 0, 0)");
+      expect(material.filter).toContain("blur(8px)");
+      expect(material.opacity).toBeCloseTo(0.74, 2);
       expect(material.pointer).toBe("none");
       expect(material.clip).toContain("round");
       expect(material.source).toMatch(/circle-44-dark.*\.webp|data:image\/webp/);

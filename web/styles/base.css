@@ -2706,6 +2706,19 @@ a:focus-visible {
   --panel-material-pill: url("/assets/materials/pill-94x36-dark-raised.webp");
   --panel-material-social: url("/assets/materials/circle-42-dark-raised.webp");
 }
+/* One neutral composition for every existing optical control geometry.
+ * Use the current semantic neutral base (light, dark or dark-raised) as
+ * the bounded translucent backing. The same original baked optical face
+ * retains its geometry and highlights over native compositor blur.
+ * Unsupported browsers keep the original opaque face. */
+@supports (color: color-mix(in srgb, white 42%, transparent)) and
+  ((backdrop-filter: blur(8px)) or (-webkit-backdrop-filter: blur(8px))) {
+  :root {
+    --panel-material-backing-strength: 42%;
+    --panel-material-backdrop: blur(8px) saturate(90%);
+    --panel-material-face-opacity: 0.74;
+  }
+}
 :is(
   [data-panel-material],
   .settingsPageHeader
@@ -2741,6 +2754,13 @@ a:focus-visible {
     ) {
     isolation: isolate;
     background: transparent;
+    background: color-mix(
+      in srgb,
+      var(--panel-material-base) var(--panel-material-backing-strength, 0%),
+      transparent
+    );
+    backdrop-filter: var(--panel-material-backdrop, none);
+    -webkit-backdrop-filter: var(--panel-material-backdrop, none);
     border-image: none;
   }
   :where(:root[data-panel-material-state="ready"])
@@ -2778,6 +2798,7 @@ a:focus-visible {
     z-index: -1;
     pointer-events: none;
     clip-path: inset(0 round 999px);
+    opacity: var(--panel-material-face-opacity, 1);
     background: var(--panel-material-circle) center / 100% 100% no-repeat;
   }
   :where(:root[data-panel-material-state="ready"])
