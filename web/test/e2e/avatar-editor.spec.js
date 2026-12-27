@@ -47,9 +47,51 @@ for (const width of [390, 1280]) {
       await page.goto("/");
       await page.getByRole("button", { name: "Open settings", exact: true }).click();
       await page.getByRole("button", { name: "Open account", exact: true }).click();
+      for (const [selector, shape] of [
+        ["#settingsAccountBackBtn", "circle-44"],
+        ["#settingsAccountEditBtn", "pill-94x36"],
+      ]) {
+        const control = page.locator(selector);
+        await expect(control).toBeVisible();
+        const appearance = await control.evaluate((node) => {
+          const css = globalThis.getComputedStyle(node);
+          const face = globalThis.getComputedStyle(node, "::before");
+          return {
+            surface: css.backgroundColor,
+            filter: css.backdropFilter || css.webkitBackdropFilter,
+            faceOpacity: Number(face.opacity),
+            shadow: css.boxShadow,
+            paint:
+              face.borderImageSource !== "none"
+                ? face.borderImageSource
+                : face.backgroundImage,
+          };
+        });
+        expect(appearance.surface).not.toBe("rgba(0, 0, 0, 0)");
+        expect(appearance.filter).toContain("blur(8px)");
+        expect(appearance.faceOpacity).toBeCloseTo(0.74, 2);
+        expect(appearance.shadow).toBe("none");
+        expect(appearance.paint).toContain(shape);
+      }
     });
 
-    test("avatar editing follows account Edit Mode", async ({ page }) => {
+    test("avatar editing follows account Edit Mode", async ({ page }, info) => {
+      for (const scheme of ["dark", "light"]) {
+        await page.emulateMedia({ colorScheme: scheme });
+        await expect
+          .poll(() =>
+            page
+              .locator("#settingsAccountEditBtn")
+              .evaluate(
+                (node) => globalThis.getComputedStyle(node, "::before").borderImageSource,
+              ),
+          )
+          .toMatch(new RegExp("pill-94x36-" + scheme));
+        await page.locator("#settingsAccountView .settingsPageHeader").screenshot({
+          path: info.outputPath("account-toolbar-" + scheme + ".png"),
+          animations: "disabled",
+        });
+      }
       const editPhoto = page.getByRole("button", {
         name: "Edit profile photo",
         exact: true,
@@ -73,6 +115,11 @@ for (const width of [390, 1280]) {
       expect(await page.evaluate(() => globalThis.profileSaves || 0)).toBe(0);
       await page.getByRole("button", { name: "Edit account", exact: true }).click();
       await expect(editPhoto).toBeVisible();
+      await expect(
+        page
+          .locator("#settingsAccountView")
+          .getByRole("button", { name: "Friends", exact: true }),
+      ).toHaveCount(0);
       await expect(page.locator("#authAccountUsername")).toBeFocused();
       await page.keyboard.press("Shift+Tab");
       await expect(editPhoto).toBeFocused();
@@ -120,6 +167,7 @@ for (const width of [390, 1280]) {
         });
         await expect(page.locator("[data-avatar-crop]")).toBeVisible();
         await expect(page.locator("#authModal")).toHaveAttribute("inert", "");
+        await expect(page.locator("#renfoReactRoot > #avatarCropModal")).toBeVisible();
         await expect(page.locator("#settingsAccountEditBtn")).toBeDisabled();
         for (let step = 0; step < 4; step++)
           await page.getByRole("button", { name: "Zoom in", exact: true }).click();
@@ -215,6 +263,11 @@ for (const width of [390, 1280]) {
       });
       const png = await createPhoto(page);
       await expect(editPhoto).toBeVisible();
+      await expect(
+        page
+          .locator("#settingsAccountView")
+          .getByRole("button", { name: "Friends", exact: true }),
+      ).toHaveCount(0);
       await expect(page.locator("#authAccountUsername")).toBeFocused();
       await page
         .locator("#avatarFile")

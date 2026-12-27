@@ -2,13 +2,13 @@ import { createModalController } from "./modal.js";
 
 export function createAvatarEditor({
   root,
+  crop,
   save,
   status,
   setBusy = () => {},
   onCropChange = () => {},
 }) {
   const file = root.querySelector('input[type="file"]');
-  const crop = root.querySelector("[data-avatar-crop]");
   const canvas = crop.querySelector("canvas");
   const cropInset = 0.1;
   const cropFraction = 1 - cropInset * 2;
@@ -19,7 +19,6 @@ export function createAvatarEditor({
   const saveButton = crop.querySelector("[data-avatar-save]");
   const trigger = root.querySelector("[data-avatar-edit]");
   const removeButton = root.querySelector("[data-avatar-remove]");
-  document.body.append(crop);
   const modal = createModalController(crop);
   const output = document.createElement("canvas");
   output.width = output.height = 256;

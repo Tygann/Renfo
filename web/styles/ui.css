@@ -882,7 +882,8 @@ body.list-collapsed #detailPanel {
 
 #detailActions {
   display: grid;
-  grid-template-columns: repeat(var(--detail-action-columns, 4), minmax(0, 1fr));
+  grid-template-columns: repeat(var(--detail-action-columns, 4), 44px);
+  justify-content: space-evenly;
   gap: 8px;
 }
 
@@ -893,16 +894,17 @@ body.list-collapsed #detailPanel {
 .detailAction {
   border: 0;
   background: var(--toolbar-button-bg, var(--control-surface-bg));
-  border-radius: 16px;
-  padding: 5px 8px;
+  border-radius: 50%;
+  padding: 0;
+  width: 44px;
+  height: 44px;
   text-decoration: none;
   color: var(--text);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
-  min-height: 48px;
+  min-height: 44px;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
   transition:
@@ -957,12 +959,6 @@ body.list-collapsed #detailPanel {
   stroke: currentColor;
   stroke-linecap: round;
   stroke-linejoin: round;
-}
-
-.detailActionLabel {
-  font-size: 12px;
-  font-weight: 650;
-  line-height: 1;
 }
 
 #detailMetaRow {
@@ -2551,7 +2547,9 @@ body.list-collapsed #detailPanel {
 }
 .publicScheduleGroup.panelRow {
   display: grid;
-  grid-template-columns: var(--panel-nav-row-icon-size, 24px) minmax(0, 1fr) auto;
+  grid-template-columns:
+    var(--panel-nav-row-icon-size, 24px) minmax(0, 1fr)
+    auto;
   gap: var(--panel-nav-row-gap, 12px);
   align-items: center;
   padding: 11px 16px;
@@ -3196,11 +3194,9 @@ body.list-collapsed #detailPanel {
   background: color-mix(in srgb, var(--text) 8%, transparent);
   pointer-events: none;
 }
-@media (max-width: 640px) {
-  .reviewPinnedControls::after {
-    left: -12px;
-    right: -12px;
-  }
+:where(body.mobile-mode) .reviewPinnedControls::after {
+  left: -12px;
+  right: -12px;
 }
 .reviewResourceLink {
   display: block;
@@ -3678,4 +3674,37 @@ body.list-collapsed #detailPanel {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* A stable status row only for distance sorting; it never replaces the list. */
+.catalogDistanceNotice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 8px;
+  font-size: 12px;
+  color: var(--subtext);
+}
+.catalogDistanceNotice button {
+  flex-shrink: 0;
+  min-height: 44px;
+  font: inherit;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.catalogDistanceNotice button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+#detailMetaRow[data-columns="4"] .detailMetaItem {
+  padding-inline: 4px;
+}
+#detailMetaRow[data-columns="4"] .detailMetaLabel {
+  letter-spacing: 0.25px;
 }

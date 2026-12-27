@@ -28,8 +28,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]):not([data-theme="dark"]),
-  :root[data-theme="system"] {
+  :root:not([data-effective-theme]):not([data-theme="light"]):not([data-theme="dark"]) {
     --app-shell-bg: #343434;
     --panel-bg: rgba(30, 30, 30, 0.78);
     --panel-border: rgba(255, 255, 255, 0.1);
@@ -57,7 +56,8 @@
   }
 }
 
-:root[data-theme="light"] {
+:root[data-effective-theme="light"],
+:root:not([data-effective-theme])[data-theme="light"] {
   color-scheme: light;
   --app-shell-bg: #f1f1f1;
   --icon-cutout-fill: var(--app-shell-bg);
@@ -86,7 +86,8 @@
   --focus-ring: #0878d1;
 }
 
-:root[data-theme="dark"] {
+:root[data-effective-theme="dark"],
+:root:not([data-effective-theme])[data-theme="dark"] {
   color-scheme: dark;
   --app-shell-bg: #343434;
   --panel-bg: rgba(30, 30, 30, 0.78);

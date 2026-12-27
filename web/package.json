@@ -4,10 +4,10 @@
   "description": "Renfo web client.",
   "private": true,
   "scripts": {
-    "check": "npm run lint && npm run test:run",
-    "check:all": "npm run check && npm run format:check",
+    "check": "npm run lint && npm run typecheck && npm run test:run",
+    "check:all": "npm run check && npm run format:check && npm run build",
     "ci:check": "npm run check:all",
-    "serve": "node scripts/test-static-server.cjs",
+    "serve": "vite",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier . --write",
@@ -16,7 +16,11 @@
     "test:run": "vitest run",
     "test:browser": "playwright test",
     "test:profile": "playwright test --config=playwright.profile.config.cjs",
-    "test:browser:headed": "playwright test --headed"
+    "test:browser:headed": "playwright test --headed",
+    "build": "vite build && node scripts/prepare-production.cjs",
+    "serve:production": "node -e \"process.env.TEST_STATIC_ROOT='dist'; require('./scripts/test-static-server.cjs')\"",
+    "typecheck": "tsc --noEmit",
+    "test:production-offline": "node scripts/test-production-offline.mjs"
   },
   "repository": {
     "type": "git",
@@ -33,9 +37,19 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.58.2",
+    "@types/node": "22.19.15",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "5.2.0",
     "eslint": "^10.0.2",
     "globals": "^17.3.0",
     "prettier": "^3.8.1",
+    "typescript": "5.9.3",
+    "vite": "8.4.1",
     "vitest": "^4.0.18"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   }
 }

@@ -138,4 +138,18 @@ describe("festival badge helpers", () => {
       lastEarnedAt: "2026-05-14T18:00:00.000Z",
     });
   });
+  it("retains one check-in per year when merging a confirmed receipt", () => {
+    const badge = (year) => ({
+      festivalId: 42,
+      festival: { id: 42, name: "Mock Faire" },
+      attendanceYears: [year],
+      checkIns: [{ attendanceYear: year, checkedInAt: `${year}-05-14T18:00:00Z` }],
+    });
+    const badges = mergeFestivalBadgeCollections(
+      [badge(2025), badge(2026)],
+      [badge(2026)],
+    );
+    expect(badges[0].attendanceYears).toEqual([2026, 2025]);
+    expect(badges[0].checkIns).toHaveLength(2);
+  });
 });

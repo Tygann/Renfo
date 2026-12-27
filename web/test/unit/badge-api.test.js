@@ -78,6 +78,11 @@ describe("festival badge API helpers", () => {
         JSON.stringify({
           created: true,
           checkIn: { festivalId: 42, attendanceYear: 2026 },
+          badge: {
+            festivalId: 42,
+            festival: { id: 42, name: "Mock Faire" },
+            attendanceYears: [2026],
+          },
         }),
         { status: 201 },
       ),
@@ -104,5 +109,26 @@ describe("festival badge API helpers", () => {
       },
       body: expect.stringContaining('"festivalId":42'),
     });
+  });
+  it("rejects successful HTTP responses without a confirmed check-in receipt", async () => {
+    globalThis.fetch = vi
+      .fn()
+      .mockResolvedValue(
+        new Response(JSON.stringify({ created: true }), { status: 201 }),
+      );
+    await expect(
+      submitFestivalCheckIn(async () => "token-123", { festivalId: 42 }),
+    ).rejects.toThrow(/could not confirm/i);
+  });
+
+  it("rejects malformed badge lists instead of reporting no badges", async () => {
+    globalThis.fetch = vi
+      .fn()
+      .mockResolvedValue(
+        new Response(JSON.stringify({ error: "Not a badge list" }), { status: 200 }),
+      );
+    await expect(fetchFestivalBadges(async () => "token-123")).rejects.toThrow(
+      /invalid response/i,
+    );
   });
 });

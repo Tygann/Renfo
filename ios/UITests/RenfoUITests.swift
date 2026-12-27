@@ -151,6 +151,62 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(festivalDetailBackButton.waitForExistence(timeout: 10))
     }
 
+    func testFestivalCatalogFailureOffersRetryAndSearchHasAnEmptyState() {
+        launch("festival-catalog-retry")
+        XCTAssertTrue(app.staticTexts["Unable to Load Festivals"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Let's add it!"].exists, "Do not imply that a missing listing is the reason for a feed failure")
+        app.buttons["Retry"].tap()
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", festival)).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Unable to Load Festivals"].exists)
+        let search = app.searchFields.firstMatch
+        if !search.exists { app.swipeDown() }
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText("NoFixtureMatch")
+        XCTAssertTrue(app.staticTexts["No Matching Festivals"].waitForExistence(timeout: 5))
+    }
+
+    func testCachedCatalogRemainsVisibleWhenRefreshFails() {
+        launch("festival-catalog-stale")
+        XCTAssertTrue(app.staticTexts["Unable to Refresh Festivals"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Showing previously loaded festivals."].exists)
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", festival)).firstMatch
+        XCTAssertTrue(row.exists)
+        app.buttons["Retry"].tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Unable to Refresh Festivals"].exists)
+    }
+
+
+    func testDistanceSortAndMetadataFromNativeBrowser() {
+        for (scenario, expected) in [("festival-distance", "Nearest first"), ("festival-distance-unavailable", "Location unavailable")] {
+            launch(scenario, light: scenario == "festival-distance")
+            let options = app.buttons["festival-browser.options"]
+            XCTAssertTrue(options.waitForExistence(timeout: 5))
+            options.tap()
+            let sort = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Sort By")).firstMatch
+            XCTAssertTrue(sort.waitForExistence(timeout: 5))
+            sort.tap()
+            let distance = app.buttons["Distance"]
+            XCTAssertTrue(distance.waitForExistence(timeout: 5))
+            distance.tap()
+            let status = app.staticTexts["festival-browser.distance-status"]
+            XCTAssertTrue(status.waitForExistence(timeout: 5))
+            XCTAssertTrue(status.label.contains(expected))
+            let nearby = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Z Nearby Festival")).firstMatch
+            let unknown = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "A Unknown Festival")).firstMatch
+            XCTAssertTrue(nearby.waitForExistence(timeout: 5))
+            XCTAssertTrue(unknown.exists)
+            XCTAssertEqual(nearby.frame.minY < unknown.frame.minY, scenario == "festival-distance")
+            nearby.tap()
+            let metadata = app.descendants(matching: .any).matching(identifier: "festival-detail.meta.distance").firstMatch
+            XCTAssertTrue(metadata.waitForExistence(timeout: 10))
+            XCTAssertEqual(metadata.value as? String, scenario == "festival-distance" ? "<0.1 mi" : "Unavailable")
+            app.terminate()
+        }
+    }
+
     func testFestivalDetailsCanBeReopenedAfterGoingBack() {
         launch("adaptive-browser")
         XCTAssertTrue(app.buttons["festival-browser.account"].waitForExistence(timeout: 5))
@@ -190,6 +246,54 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(app.buttons["account.sign-in"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["account.sign-in"].isEnabled)
         XCTAssertEqual(app.secureTextFields["account.sign-in-password"].value as? String, "Required")
+    }
+
+    func testMeetupMapExplicitSharingStopsAndUnavailablePrecision() {
+        launch("friends-meetups-map")
+        let button = app.buttons["festival-map.friends"]
+        XCTAssertTrue(button.waitForExistence(timeout: 10)); button.tap()
+        let name = app.textFields["meetups.name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 10)); name.tap(); name.typeText("Fixture Meetup")
+        app.buttons["meetups.create"].tap()
+        let start = app.buttons["meetups.start"]
+        XCTAssertTrue(start.waitForExistence(timeout: 10)); start.tap()
+        XCTAssertTrue(app.staticTexts["meetups.sharing"].waitForExistence(timeout: 10))
+        let precision = app.buttons["meetups.find-nearby.44444444-4444-4444-8444-444444444444"]
+        scrollTo(precision); XCTAssertFalse(precision.isEnabled, "Simulator must not claim actual UWB")
+        let stop = app.buttons["meetups.stop"]
+        scrollTo(stop); stop.tap()
+        XCTAssertTrue(start.waitForExistence(timeout: 10)); XCTAssertFalse(app.buttons["festival-map.stop-sharing"].exists)
+    }
+
+    func testFriendsPilotUnavailableForUnenrolledSignedInAccount() {
+        launch("friends-pilot-disabled")
+        openAccount()
+        XCTAssertTrue(app.staticTexts["Fixture User"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["account.friends"].exists)
+        XCTAssertTrue(app.buttons["Sign Out"].exists)
+        XCTAssertEqual(app.staticTexts["ui.fixture-transport"].value as? String, "0")
+    }
+
+    func testFriendsManagementRetriesSameRequestAndShowsBlockedState() {
+        launch("friends-management")
+        openAccount()
+        let friends = app.buttons["account.friends"]
+        scrollTo(friends); friends.tap()
+        XCTAssertTrue(app.staticTexts["No friends yet."].waitForExistence(timeout: 10))
+        let username = app.textFields["friends.username"]
+        username.tap(); username.typeText("Fixture Friend")
+        app.buttons["friends.search"].tap()
+        let request = app.buttons["friends.request.22222222-2222-4222-8222-222222222222"]
+        XCTAssertTrue(request.waitForExistence(timeout: 10)); request.tap()
+        XCTAssertTrue(app.staticTexts["Fixture connection interrupted"].waitForExistence(timeout: 10))
+        app.buttons["friends.retry"].tap()
+        let cancel = app.buttons["friends.cancel.22222222-2222-4222-8222-222222222222"]
+        XCTAssertTrue(cancel.waitForExistence(timeout: 10))
+        let block = app.buttons["friends.block.22222222-2222-4222-8222-222222222222"]
+        scrollTo(block); block.tap()
+        let unblock = app.buttons["friends.unblock.22222222-2222-4222-8222-222222222222"]
+        XCTAssertTrue(unblock.waitForExistence(timeout: 10))
+        XCTAssertFalse(cancel.exists)
     }
 
     func testProfileFailureKeepsSessionAndRetryLoadsAccount() {

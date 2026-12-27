@@ -7,6 +7,11 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		AAEFB1002FA0000100A10001 /* MapHeadingReading.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAEFB1012FA0000100A10001 /* MapHeadingReading.swift */; };
+		AAEFC1042FA0000100A10001 /* MeetupHomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAEFC1052FA0000100A10001 /* MeetupHomeView.swift */; };
+		AAEFC1022FA0000100A10001 /* NearbyFriendView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAEFC1032FA0000100A10001 /* NearbyFriendView.swift */; };
+		AAEFC1002FA0000100A10001 /* MeetupStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAEFC1012FA0000100A10001 /* MeetupStore.swift */; };
+		AAEFA1002FA0000100A10001 /* FriendsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAEFA1012FA0000100A10001 /* FriendsView.swift */; };
 		2F0DA9652BE12EC800979111 /* RenfoApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F0DA9642BE12EC800979111 /* RenfoApp.swift */; };
 		2F0DA9672BE12EC800979111 /* ContentViewTabs.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F0DA9662BE12EC800979111 /* ContentViewTabs.swift */; };
 		2F0DA96B2BE12EC900979111 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 2F0DA96A2BE12EC900979111 /* Assets.xcassets */; };
@@ -170,6 +175,11 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		AAEFB1012FA0000100A10001 /* MapHeadingReading.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapHeadingReading.swift; sourceTree = "<group>"; };
+		AAEFC1052FA0000100A10001 /* MeetupHomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeetupHomeView.swift; sourceTree = "<group>"; };
+		AAEFC1032FA0000100A10001 /* NearbyFriendView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NearbyFriendView.swift; sourceTree = "<group>"; };
+		AAEFC1012FA0000100A10001 /* MeetupStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeetupStore.swift; sourceTree = "<group>"; };
+		AAEFA1012FA0000100A10001 /* FriendsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FriendsView.swift; sourceTree = "<group>"; };
 		02760E95B6C6F6A5756472E0 /* ReviewSubmissionContractTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewSubmissionContractTests.swift; sourceTree = "<group>"; };
 		0B9099B685C9261DCB2F417F /* PendingReviewCountTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PendingReviewCountTests.swift; sourceTree = "<group>"; };
 		160402BA4E50E04D8FA426F9 /* MySubmissionsContractTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MySubmissionsContractTests.swift; sourceTree = "<group>"; };
@@ -509,6 +519,7 @@
 			isa = PBXGroup;
 			children = (
 				2FB3A7662C0A3695005C9397 /* LocationManager.swift */,
+				AAEFB1012FA0000100A10001 /* MapHeadingReading.swift */,
 			);
 			path = Location;
 			sourceTree = "<group>";
@@ -685,6 +696,10 @@
 			isa = PBXGroup;
 			children = (
 				2FCFDC082CA1E3E2000ADED7 /* AccountView.swift */,
+				AAEFA1012FA0000100A10001 /* FriendsView.swift */,
+				AAEFC1052FA0000100A10001 /* MeetupHomeView.swift */,
+				AAEFC1032FA0000100A10001 /* NearbyFriendView.swift */,
+				AAEFC1012FA0000100A10001 /* MeetupStore.swift */,
 				2FE1000A2F60000100A10001 /* AuthService.swift */,
 				2FE300032F60000100A10001 /* AvatarCropView.swift */,
 				2FE300022F60000100A10001 /* AvatarImageService.swift */,
@@ -980,6 +995,10 @@
 				2FD944992C77B42000A183EA /* ImageManager.swift in Sources */,
 				2F612F612C7533EC00E96B51 /* Merchant.swift in Sources */,
 				2FCFDC092CA1E3E5000ADED7 /* AccountView.swift in Sources */,
+				AAEFA1002FA0000100A10001 /* FriendsView.swift in Sources */,
+				AAEFC1042FA0000100A10001 /* MeetupHomeView.swift in Sources */,
+				AAEFC1022FA0000100A10001 /* NearbyFriendView.swift in Sources */,
+				AAEFC1002FA0000100A10001 /* MeetupStore.swift in Sources */,
 				2FFD83042C7E6C7A00BE511C /* FavoritesManager.swift in Sources */,
 				2FE101082F60000100A10001 /* FestivalWeatherService.swift in Sources */,
 				2F1434812FB4D13A0027F921 /* FestivalBadgeView.swift in Sources */,
@@ -1010,6 +1029,7 @@
 				2FB9F86D2EC512A400EEA226 /* FileStore.swift in Sources */,
 				2FD3C10A2D3A0C8D00BF5F51 /* AppleMusicProfile.swift in Sources */,
 				2FB3A7672C0A3695005C9397 /* LocationManager.swift in Sources */,
+				AAEFB1002FA0000100A10001 /* MapHeadingReading.swift in Sources */,
 				2F481E512C3598B4009BE519 /* ColoredButton.swift in Sources */,
 				2F248A9C2E052B72005D84F8 /* ContentView2.swift in Sources */,
 				2F3494272C8F6205005A4690 /* ComingSoonView.swift in Sources */,
@@ -1211,7 +1231,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = Renfo;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.reference";
-				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "We need your location to show you nearby festivals.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Renfo uses your location to show nearby festivals and check in. Private meetups share an approximate location only if you choose to share.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "\"Granting access allows you to save a picture to your library.\"";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -1253,7 +1273,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = Renfo;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.reference";
-				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "We need your location to show you nearby festivals.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Renfo uses your location to show nearby festivals and check in. Private meetups share an approximate location only if you choose to share.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "\"Granting access allows you to save a picture to your library.\"";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;

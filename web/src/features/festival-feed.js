@@ -75,7 +75,10 @@ function normalizeFestivalFeedResult(result) {
     };
   }
 
-  const festivals = Array.isArray(result?.festivals) ? result.festivals : [];
+  if (!Array.isArray(result?.festivals)) {
+    throw new Error("Invalid festival feed response. Please try again.");
+  }
+  const festivals = result.festivals;
   const metadata = {
     ...buildDefaultFestivalFeedMetadata(),
     ...(result?.metadata && typeof result.metadata === "object" ? result.metadata : {}),

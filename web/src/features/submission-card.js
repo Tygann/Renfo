@@ -199,6 +199,8 @@ function buildSubmissionAssetSectionMarkup(submission) {
 
 export {
   getSubmissionCardSections,
+  formatSubmissionCardFieldLabel,
+  formatSubmissionAssetPreviewMeta,
   buildSubmissionFieldSectionMarkup,
   buildSubmissionContentSectionMarkup,
   buildSubmissionAssetSectionMarkup,

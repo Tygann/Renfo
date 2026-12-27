@@ -4,6 +4,7 @@
 /** @typedef {import("../types.js").Festival} Festival */
 
 import { getUsStateDisplayName } from "./us-states.js";
+import { calculateDistanceMiles } from "./location.js";
 
 const DEFAULT_FESTIVAL_LOGO = "/assets/images/renfo-logo.png";
 const ASSETS_BASE_URL = String(
@@ -236,10 +237,37 @@ function getListIndicatorData(f, showStatusIndicators) {
   return null;
 }
 
-function sortFestivals(items, sortMode) {
+function sortFestivals(items, sortMode, location = null) {
   const copy = [...items];
-  copy.sort(sortMode === "startDate" ? compareByStartDate : compareByName);
-  return copy;
+  if (sortMode !== "distance") {
+    copy.sort(sortMode === "startDate" ? compareByStartDate : compareByName);
+    return copy;
+  }
+  // Compute once rather than repeatedly in the comparator. Unknown positions
+  // are not zero distance, and ties are independent of feed ordering.
+  return copy
+    .map((festival) => ({
+      festival,
+      distance: calculateDistanceMiles(
+        location?.latitude,
+        location?.longitude,
+        festival.lat,
+        festival.lng,
+      ),
+    }))
+    .sort((a, b) => {
+      const aKnown = Number.isFinite(a.distance);
+      const bKnown = Number.isFinite(b.distance);
+      if (aKnown !== bKnown) return aKnown ? -1 : 1;
+      if (aKnown && a.distance !== b.distance) return a.distance - b.distance;
+      return (
+        compareByName(a.festival, b.festival) ||
+        String(a.festival.id).localeCompare(String(b.festival.id), "en", {
+          numeric: true,
+        })
+      );
+    })
+    .map(({ festival }) => festival);
 }
 
 function sortGroupKeys(groupKeys, groupMode) {

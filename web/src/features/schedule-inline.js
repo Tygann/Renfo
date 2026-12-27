@@ -30,9 +30,26 @@ export async function createInlineSchedule(
   const dateRows = Object.values(inputs).map((input) =>
     input.closest(".detailEditRow, .sectionRow"),
   );
-  const originalSection = dateRows[0]?.closest(".detailEditSection");
-  if (originalSection && !root.contains(originalSection)) originalSection.before(root);
-  root.replaceChildren(el("p", "Loading dates and schedule…", "sectionRowMeta"));
+  // The React shell owns the four native date inputs. Its host supplies
+  // disjoint slots for the remaining legacy schedule controls, never moving
+  // or removing React-owned date rows. Standalone legacy test harnesses can
+  // continue to use the original fully imperative host.
+  const reactManaged = root.hasAttribute("data-react-inline-schedule");
+  const dateSection = root.querySelector("[data-react-schedule-date-section]");
+  const contentRoot = reactManaged ? root.querySelector("[data-schedule-content]") : root;
+  const extraControls = reactManaged
+    ? root.querySelector("[data-schedule-extra-controls]")
+    : null;
+  const restoreRoot = reactManaged ? root.querySelector("[data-schedule-restore]") : root;
+  if (!reactManaged) {
+    const originalSection = dateRows[0]?.closest(".detailEditSection");
+    if (originalSection && !root.contains(originalSection)) originalSection.before(root);
+  } else {
+    dateSection.hidden = true;
+    restoreRoot.replaceChildren();
+    extraControls.replaceChildren();
+  }
+  contentRoot.replaceChildren(el("p", "Loading dates and schedule…", "sectionRowMeta"));
   const collection = await readFestivalSeasons(festival.id);
   const selected =
     selectVisibleSeason(collection.items) ??
@@ -56,11 +73,15 @@ export async function createInlineSchedule(
   inputs.end.value = baseline.endDate || "";
   inputs.open.value = usual.openingTime || "";
   inputs.close.value = usual.closingTime || "";
-  root.innerHTML = `<div class="detailEditSection">
+  contentRoot.innerHTML = `${
+    reactManaged
+      ? ""
+      : `<div class="detailEditSection">
     <p class="panelSectionTitle detailEditSectionTitle">Dates &amp; Hours</p>
     <section class="panelSurface detailCard sectionList" data-season-extra></section>
     <p class="sectionRowMeta">Usual hours apply to matching general-admission days. Different daily hours are preserved.</p>
-    </div>
+    </div>`
+  }
     <div class="detailEditSection"><div class="scheduleInlineHeading"><p class="panelSectionTitle detailEditSectionTitle">Schedule</p><button type="button" data-add aria-label="Add schedule entry">+</button></div>
     <section class="panelSurface detailCard sectionList" data-openings></section>
     <div data-composer hidden></div></div>
@@ -70,7 +91,7 @@ export async function createInlineSchedule(
     <label class="detailEditRow scheduleInlineField"><span>Source type</span><select data-source-type><option value="festival_website">Festival website</option><option value="official_social">Official social account</option><option value="organizer">Organizer</option><option value="ticketing">Official ticketing</option></select></label>
     <label class="detailEditRow scheduleInlineField"><span>Announcement details</span><textarea data-excerpt maxlength="2000"></textarea></label>
     </section></div>`;
-  const extras = root.querySelector("[data-season-extra]");
+  const extras = reactManaged ? extraControls : root.querySelector("[data-season-extra]");
   extras.innerHTML = fieldsMarkup(
     [
       ["timezone", "Festival timezone", "text"],
@@ -82,7 +103,9 @@ export async function createInlineSchedule(
     node.className = "detailEditRow scheduleInlineField";
   });
   // Move the existing controls, retaining their references and native row styles.
-  for (const row of dateRows.reverse()) if (row) extras.prepend(row);
+  if (!reactManaged) {
+    for (const row of dateRows.reverse()) if (row) extras.prepend(row);
+  } else dateSection.hidden = false;
   for (const input of Object.values(inputs)) {
     input.disabled = false;
     input.title = "";
@@ -273,7 +296,7 @@ export async function createInlineSchedule(
       root.querySelector("[data-source-type]").value = draft.evidence[0].sourceType;
       render();
     };
-    root.prepend(restore);
+    restoreRoot.prepend(restore);
   }
   return {
     changed,

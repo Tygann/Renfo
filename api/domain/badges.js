@@ -487,14 +487,16 @@ async function createFestivalCheckIn(env, userId, body, options = {}) {
     };
   }
 
-  const inserted =
-    (await insertFestivalCheckIn(env, {
-      user_id: normalizedUserId,
-      festival_id: requestValue.festivalId,
-      attendance_year: validationValue.attendanceYear,
-      distance_miles: Number(validationValue.distanceMiles.toFixed(4)),
-      validation_method: FESTIVAL_CHECK_IN_VALIDATION_METHOD,
-    })) ??
+  const insertedRow = await insertFestivalCheckIn(env, {
+    user_id: normalizedUserId,
+    festival_id: requestValue.festivalId,
+    attendance_year: validationValue.attendanceYear,
+    distance_miles: Number(validationValue.distanceMiles.toFixed(4)),
+    validation_method: FESTIVAL_CHECK_IN_VALIDATION_METHOD,
+  });
+  // A concurrent duplicate may win the uniqueness constraint after our lookup.
+  // Its confirmed existing row is valid attendance, but not a new insertion.
+  const confirmedRow = insertedRow ??
     (await fetchExistingCheckIn(
       env,
       normalizedUserId,
@@ -502,16 +504,16 @@ async function createFestivalCheckIn(env, userId, body, options = {}) {
       validationValue.attendanceYear,
     ));
 
-  if (!inserted) {
+  if (!confirmedRow) {
     throw new Error("Festival check-in insert did not return a row.");
   }
 
   return {
     value: {
-      created: true,
-      checkIn: normalizeCheckInRow(inserted),
+      created: Boolean(insertedRow),
+      checkIn: normalizeCheckInRow(confirmedRow),
       badge: formatFestivalBadgeCollection(
-        [inserted],
+        [confirmedRow],
         new Map([[String(festival.id), festival]]),
       )[0],
     },

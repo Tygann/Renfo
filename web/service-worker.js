@@ -1,4 +1,4 @@
-const APP_SHELL_CACHE_NAME = "renfo-app-shell-v51";
+const APP_SHELL_CACHE_NAME = "renfo-app-shell-v56";
 const FESTIVAL_FEED_CACHE_NAME = "renfo-festival-feed-v1";
 const EXTERNAL_ASSET_CACHE_NAME = "renfo-external-assets-v2";
 const ACTIVE_CACHE_NAMES = [
@@ -41,6 +41,7 @@ const APP_SHELL_URLS = [
   "/src/features/map.js",
   "/src/features/mobile-sheet.js",
   "/src/features/modal.js",
+  "/src/features/panel-material.js",
   "/src/features/settings-navigation.js",
   "/src/features/account-form.js",
   "/src/features/avatar-editor.js",
@@ -76,7 +77,7 @@ const APP_SHELL_URLS = [
   "/src/lib/map-selection.js",
   "/src/lib/us-states.js",
   "/src/lib/weather.js",
-  "/src/features/startup-feedback.js",
+  "/src/features/startup-feedback.tsx",
   "/src/features/submission-card.js",
   "/src/main.js",
   "/src/types.js",
@@ -85,7 +86,25 @@ const APP_SHELL_URLS = [
   "/assets/images/renfo-banner.png",
   "/assets/images/renfo-logo.png",
   "/assets/images/crown.png",
+  // Optional decorative faces: failure must not prevent shell installation.
+  "/assets/materials/circle-42-light.webp",
+  "/assets/materials/circle-44-light.webp",
+  "/assets/materials/pill-44x88-light.webp",
+  "/assets/materials/pill-94x36-light.webp",
+  "/assets/materials/circle-42-dark.webp",
+  "/assets/materials/circle-44-dark.webp",
+  "/assets/materials/pill-44x88-dark.webp",
+  "/assets/materials/pill-94x36-dark.webp",
+  "/assets/materials/circle-42-dark-raised.webp",
+  "/assets/materials/circle-44-dark-raised.webp",
+  "/assets/materials/pill-44x88-dark-raised.webp",
+  "/assets/materials/pill-94x36-dark-raised.webp",
 ];
+
+// Populated by the production packager with the exact compiled graph.
+const REQUIRED_APP_SHELL_URLS = [];
+const REQUIRED_NAVIGATION_ASSETS = [];
+const REQUIRED_NAVIGATION_BUILD = null;
 
 const EXTERNAL_SCRIPT_URLS = [
   "https://cdn.apple-mapkit.com/mk/5.81.65/mapkit.core.js",
@@ -122,6 +141,67 @@ function buildFestivalFeedCacheRequest() {
   return buildSameOriginRequest(FESTIVAL_FEED_URL);
 }
 
+function isCompiledAsset(pathname) {
+  return pathname.startsWith("/build-assets/");
+}
+function isValidShellResponse(pathname, response) {
+  if (!response?.ok) return false;
+  const type = (response.headers.get("Content-Type") ?? "").toLowerCase();
+  if (pathname === "/" || pathname === "/index.html") return type.includes("text/html");
+  if (pathname.endsWith(".js") || pathname.endsWith(".mjs"))
+    return type.includes("javascript") || type.includes("ecmascript");
+  if (pathname.endsWith(".css")) return type.includes("text/css");
+  return true;
+}
+async function isCurrentNavigationResponse(response) {
+  if (!REQUIRED_NAVIGATION_ASSETS.length) return isCacheableResponse(response);
+  if (!isValidShellResponse("/", response)) return false;
+  try {
+    const markup = await response.clone().text();
+    if (REQUIRED_NAVIGATION_BUILD) {
+      const graph = markup.match(
+        /<meta\s+name=["']renfo-build["']\s+content=["']([^"']+)["']/,
+      )?.[1];
+      const number =
+        markup.match(
+          /<meta\s+name=["']renfo-build-number["']\s+content=["']([^"']+)["']/,
+        )?.[1] ?? null;
+      if (
+        graph !== REQUIRED_NAVIGATION_BUILD.revision ||
+        number !== REQUIRED_NAVIGATION_BUILD.number
+      )
+        return false;
+    }
+    const references = new Set(
+      [...markup.matchAll(/(?:src|href)=["'](\/build-assets\/[^"']+)["']/g)].map(
+        (match) => match[1],
+      ),
+    );
+    return (
+      REQUIRED_NAVIGATION_ASSETS.every((asset) => references.has(asset)) &&
+      [...references].every((asset) => REQUIRED_APP_SHELL_URLS.includes(asset))
+    );
+  } catch {
+    return false;
+  }
+}
+async function warmRequiredAppShell() {
+  if (!REQUIRED_APP_SHELL_URLS.length) return;
+  const cache = await caches.open(APP_SHELL_CACHE_NAME);
+  await Promise.all(
+    REQUIRED_APP_SHELL_URLS.map(async (pathname) => {
+      const request = buildSameOriginRequest(pathname);
+      const response = await fetch(request);
+      if (
+        !isValidShellResponse(pathname, response) ||
+        (["/", "/index.html"].includes(pathname) &&
+          !(await isCurrentNavigationResponse(response)))
+      )
+        throw new Error(`Required offline shell asset unavailable: ${pathname}`);
+      await cache.put(request, response);
+    }),
+  );
+}
 async function warmCache(cacheName, requests) {
   const cache = await caches.open(cacheName);
   await Promise.allSettled(
@@ -133,19 +213,28 @@ async function warmCache(cacheName, requests) {
   );
 }
 
+async function isValidFestivalFeedResponse(response) {
+  if (!response?.ok) return false;
+  try {
+    return Array.isArray(await response.clone().json());
+  } catch (_) {
+    return false;
+  }
+}
+
 async function warmFestivalFeedCache() {
   const cache = await caches.open(FESTIVAL_FEED_CACHE_NAME);
   const request = buildFestivalFeedCacheRequest();
 
   try {
     const response = await fetch(request);
-    if (!response.ok) return;
+    if (!(await isValidFestivalFeedResponse(response))) return;
 
     const cachedResponse = await cache.match(request);
     const dataState = normalizeFestivalFeedDataState(
       response.headers.get(FESTIVAL_FEED_STATE_HEADER),
     );
-    if (dataState === "live" || !cachedResponse) {
+    if (dataState === "live" || !(await isValidFestivalFeedResponse(cachedResponse))) {
       await cache.put(request, response.clone());
     }
   } catch (_) {}
@@ -175,7 +264,10 @@ async function handleNavigationRequest(request) {
 
   try {
     const response = await fetch(request, { cache: "no-cache" });
-    if (isCacheableResponse(response)) {
+    // A network navigation may be a later deployment. Serve it online, but
+    // retain this worker's coherent prior HTML for offline until the new worker
+    // installs its own complete chunk graph.
+    if (await isCurrentNavigationResponse(response)) {
       await cache.put(request, response.clone());
     }
     return response;
@@ -194,21 +286,35 @@ async function handleNavigationRequest(request) {
 
 async function handleAppShellRequest(request) {
   const cache = await caches.open(APP_SHELL_CACHE_NAME);
-
+  const pathname = new URL(request.url).pathname;
+  const immutable = isCompiledAsset(pathname);
+  if (immutable) {
+    const cached = await cache.match(request);
+    if (isValidShellResponse(pathname, cached)) return cached;
+  }
   try {
-    const response = await fetch(request, { cache: "no-cache" });
-    if (isCacheableResponse(response)) {
-      await cache.put(request, response.clone());
-    }
-    return response;
-  } catch (_) {
-    return (
-      (await cache.match(request)) ||
-      new Response("Offline asset unavailable.", {
+    const response = await fetch(request, { cache: immutable ? "default" : "no-cache" });
+    if (immutable && !isValidShellResponse(pathname, response)) {
+      return new Response("Compiled asset unavailable.", {
         status: 503,
         statusText: "Service Unavailable",
-      })
-    );
+      });
+    }
+    if (
+      ["/", "/index.html"].includes(pathname)
+        ? await isCurrentNavigationResponse(response)
+        : isCacheableResponse(response)
+    )
+      await cache.put(request, response.clone());
+    return response;
+  } catch (_) {
+    const cached = await cache.match(request);
+    return cached && (!immutable || isValidShellResponse(pathname, cached))
+      ? cached
+      : new Response("Offline asset unavailable.", {
+          status: 503,
+          statusText: "Service Unavailable",
+        });
   }
 }
 
@@ -236,27 +342,48 @@ async function handleFestivalFeedRequest(request) {
   const cache = await caches.open(FESTIVAL_FEED_CACHE_NAME);
   const cacheKey = buildFestivalFeedCacheRequest();
   const cachedResponse = await cache.match(cacheKey);
+  const usableCachedResponse = (await isValidFestivalFeedResponse(cachedResponse))
+    ? cachedResponse
+    : null;
 
   try {
     const response = await fetch(request);
     if (!response.ok) {
-      if (cachedResponse) {
-        return buildStaleFestivalFeedResponse(cachedResponse);
+      if (usableCachedResponse) {
+        return buildStaleFestivalFeedResponse(usableCachedResponse);
       }
       return response;
+    }
+
+    if (!(await isValidFestivalFeedResponse(response))) {
+      if (usableCachedResponse)
+        return buildStaleFestivalFeedResponse(usableCachedResponse);
+      return new Response(
+        JSON.stringify({
+          error: "festival_feed_invalid",
+          message: "Could not load festivals. Please try again.",
+        }),
+        {
+          status: 502,
+          headers: {
+            "Cache-Control": "no-store",
+            "Content-Type": "application/json; charset=utf-8",
+          },
+        },
+      );
     }
 
     const dataState = normalizeFestivalFeedDataState(
       response.headers.get(FESTIVAL_FEED_STATE_HEADER),
     );
-    if (dataState === "live" || !cachedResponse) {
+    if (dataState === "live" || !usableCachedResponse) {
       await cache.put(cacheKey, response.clone());
     }
 
     return response;
   } catch (_) {
-    if (cachedResponse) {
-      return buildStaleFestivalFeedResponse(cachedResponse);
+    if (usableCachedResponse) {
+      return buildStaleFestivalFeedResponse(usableCachedResponse);
     }
     return new Response(
       JSON.stringify({
@@ -277,10 +404,15 @@ async function handleFestivalFeedRequest(request) {
 self.addEventListener("install", (event) => {
   event.waitUntil(
     (async () => {
+      // A broken release must not replace a working offline cache. External SDK
+      // and feed warmups remain optional and cannot block an otherwise valid shell.
+      await warmRequiredAppShell();
       await Promise.allSettled([
         warmCache(
           APP_SHELL_CACHE_NAME,
-          APP_SHELL_URLS.map((pathname) => buildSameOriginRequest(pathname)),
+          APP_SHELL_URLS.filter(
+            (pathname) => !REQUIRED_APP_SHELL_URLS.includes(pathname),
+          ).map((pathname) => buildSameOriginRequest(pathname)),
         ),
         warmCache(
           EXTERNAL_ASSET_CACHE_NAME,
@@ -299,7 +431,10 @@ self.addEventListener("activate", (event) => {
       const cacheNames = await caches.keys();
       await Promise.all(
         cacheNames
-          .filter((cacheName) => !ACTIVE_CACHE_NAMES.includes(cacheName))
+          .filter(
+            (cacheName) =>
+              cacheName.startsWith("renfo-") && !ACTIVE_CACHE_NAMES.includes(cacheName),
+          )
           .map((cacheName) => caches.delete(cacheName)),
       );
       await self.clients.claim();

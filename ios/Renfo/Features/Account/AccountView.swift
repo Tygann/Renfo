@@ -8,6 +8,7 @@ struct AccountView: View {
     @EnvironmentObject private var dataManager: DataManager
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.scenePhase) private var scenePhase
+    @State private var pilotOwner: String?
     @State private var selectedBadge: EarnedFestivalBadge?
     @State private var showDeleteAlert = false
     @State private var isEditing = false
@@ -55,6 +56,12 @@ struct AccountView: View {
                             .listRowSeparator(.hidden)
                     }
                 }
+                if sessionStore.isSignedIn && pilotOwner == sessionStore.userID && pilotOwner != nil {
+                    Section {
+                        NavigationLink { FriendsView() } label: { Label("Friends", systemImage: "person.2") }
+                            .accessibilityIdentifier("account.friends")
+                    }
+                }
                 authenticationSection
                 if sessionStore.isSignedIn {
                     Section {
@@ -63,6 +70,13 @@ struct AccountView: View {
                     }
                 }
             }
+        }
+        .task(id: "\(sessionStore.userID ?? ""):\(scenePhase == .background)") {
+            pilotOwner = nil
+            guard scenePhase != .background, let owner = sessionStore.userID else { return }
+            let enabled = await FriendsService.available(owner: owner)
+            guard !Task.isCancelled, sessionStore.userID == owner, scenePhase != .background else { return }
+            pilotOwner = enabled ? owner : nil
         }
         .scrollDismissesKeyboard(.interactively)
         .safeAreaBar(edge: .bottom, spacing: 0) {

@@ -9,6 +9,9 @@ struct FestivalDetailView: View {
     @Environment(\.horizontalSizeClass) var horizontalSizeClass
     @ObservedObject private var favoritesManager = FavoritesManager.shared
     @StateObject private var weatherManager = WeatherManager()
+    @ObservedObject private var locationManager = LocationManager.shared
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.locale) private var locale
     
     @State private var scrollOffset: CGFloat = 0
     @State private var expandedDuoHeaderHeight: CGFloat = 280
@@ -110,6 +113,14 @@ struct FestivalDetailView: View {
             )
         }
 
+        // The catalog uses published coordinates, not a geocoding guess; show
+        // an unavailable placeholder until we have a valid authorized fix.
+        if let coordinate = festival.coordinate, CLLocationCoordinate2DIsValid(coordinate) {
+            let distance = FestivalDistance.miles(from: locationManager.catalogCoordinate, to: coordinate)
+            items.append(MetaItem(id: "distance", title: "DISTANCE",
+                                  value: FestivalDistance.label(miles: distance, locale: locale) ?? "—",
+                                  valueColor: .primary))
+        }
         return items
     }
   
@@ -214,6 +225,10 @@ struct FestivalDetailView: View {
         }
         .onAppear {
             checkImageAvailability()
+            locationManager.refreshLocation()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { locationManager.refreshLocation() }
         }
         .task(id: festival.id) {
             resolvedCoordinate = await FestivalPlaceResolver.shared.resolveCoordinate(for: festival)
@@ -374,18 +389,28 @@ struct FestivalDetailView: View {
                   .font(.caption)
                   .bold()
                   .foregroundStyle(.secondary)
+                  .lineLimit(1)
+                  .minimumScaleFactor(0.65)
                 
                 Text(item.value)
                   .fontWeight(.bold)
                   .fontDesign(.rounded)
                   .foregroundStyle(item.valueColor)
+                  .lineLimit(1)
+                  .minimumScaleFactor(0.7)
+                  .if(item.id == "distance") { text in
+                      text.accessibilityLabel("Straight-line distance")
+                          .accessibilityValue(item.value == "—" ? "Unavailable" : item.value)
+                          .accessibilityIdentifier("festival-detail.meta.distance")
+                  }
               }
+              .frame(maxWidth: metaItems.count > 3 ? .infinity : nil)
 
               if index < metaItems.count - 1 {
                 Divider()
                   .overlay(Color.secondary)
                   .frame(height: 34)
-                  .padding(.horizontal, 12)
+                  .padding(.horizontal, metaItems.count > 3 ? 4 : 12)
               }
             }
             
@@ -451,7 +476,7 @@ struct FestivalDetailView: View {
 //            }
           }
           .frame(maxWidth: .infinity)
-          .padding(.horizontal, 20)
+          .padding(.horizontal, metaItems.count > 3 ? 8 : 20)
 //        }
 //        Divider()
 //          .overlay(Color.secondary)
