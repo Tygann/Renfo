@@ -6,7 +6,7 @@ import { festivalsPayload } from "./fixtures/app-fixture-data.mjs";
 test("submission views share counted status tabs, search menus, and review sorting", async ({
   page,
 }, info) => {
-  test.setTimeout(45000); // expanded light/dark screenshots plus existing full two-panel flow
+  test.setTimeout(90000); // full two-panel flow plus actual neutral paint in both appearances
   await page.route("**/src/lib/auth.js", (route) =>
     route.fulfill({
       contentType: "text/javascript",
@@ -88,7 +88,8 @@ test("submission views share counted status tabs, search menus, and review sorti
     const style = await getButtonStyle(page, selector);
     expect(style.material).toMatch(/circle-44-.*\.webp|data:image\/webp/);
     expect(style.backgroundImage).toBe("none");
-    expect(style.backdropFilter).toBe("none");
+    expect(style.backdropFilter).toContain("blur(8px)");
+    expect(style.faceOpacity).toBeCloseTo(0.74, 2);
   }
   const tabs = page.locator("#submissionsFilterTabs");
   await expect(tabs).toHaveCSS("box-shadow", "none");
@@ -97,7 +98,8 @@ test("submission views share counted status tabs, search menus, and review sorti
     const selected = await getButtonStyle(page, id);
     expect(selected.material).toMatch(/pill-94x36-.*\.webp|data:image\/webp/);
     expect(selected.backgroundImage).toBe("none");
-    expect(selected.backdropFilter).toBe("none");
+    expect(selected.backdropFilter).toContain("blur(8px)");
+    expect(selected.faceOpacity).toBeCloseTo(0.74, 2);
     expect(
       await page
         .locator(id)
@@ -110,6 +112,13 @@ test("submission views share counted status tabs, search menus, and review sorti
     await expect
       .poll(async () => (await getButtonStyle(page, "#submissionsFilterAllBtn")).material)
       .toMatch(new RegExp("pill-94x36-" + scheme));
+    await assertSharedNeutralTransmission(
+      page,
+      ["#submissionsFilterAllBtn"],
+      "#submissionsFilterTabs",
+      info,
+      scheme,
+    );
     await page.locator("#submissionsFilterTabs").screenshot({
       path: info.outputPath("submission-filter-" + scheme + ".png"),
       animations: "disabled",
@@ -383,7 +392,8 @@ async function getButtonStyle(page, selector) {
           : face.borderImageSource;
       })(),
       materialTheme: styles.getPropertyValue("--panel-material-theme").trim(),
-      backdropFilter: styles.backdropFilter,
+      backdropFilter: styles.backdropFilter || styles.webkitBackdropFilter,
+      faceOpacity: Number(globalThis.getComputedStyle(element, "::before").opacity),
     };
   });
 }
@@ -518,7 +528,12 @@ async function assertMapMaterialAtViewport(page, info, width, height) {
     for (const selector of [".mobileMapControlGroup", "#mapCheckInBtn"]) {
       const host = page.locator(selector);
       await expect(host).toHaveCSS("box-shadow", "none");
-      await expect(host).toHaveCSS("backdrop-filter", "none");
+      await expect(host).toHaveCSS("backdrop-filter", /blur\(8px\)/);
+      expect(
+        await host.evaluate((e) =>
+          Number(globalThis.getComputedStyle(e, "::before").opacity),
+        ),
+      ).toBeCloseTo(0.74, 2);
       await expect(host).toHaveCSS("background-image", "none");
       expect(
         await host.evaluate((e) => globalThis.getComputedStyle(e, "::after").boxShadow),
@@ -681,6 +696,10 @@ async function assertMapMaterialAtViewport(page, info, width, height) {
         .locator(selector)
         .evaluate((e) => globalThis.getComputedStyle(e, "::before").content),
     ).toBe("none");
+    await expect(page.locator(selector)).toHaveCSS("backdrop-filter", "none");
+    expect((await getButtonStyle(page, selector)).backgroundColor).not.toBe(
+      "rgba(0, 0, 0, 0)",
+    );
   }
   await page.emulateMedia({ contrast: "no-preference" });
 }
@@ -704,6 +723,194 @@ test("floating map controls share the same baked optical faces across a live vie
   }
 });
 
+// Decode only fictional local browser screenshots. The application never
+// reads a map or screenshot; its native compositor applies the shared material.
+async function readNeutralControlPaint(page, selectors, backdropSelector, colors) {
+  // Detail/social rows can begin below the visible scroll window. Require
+  // real painted coordinates, not a screenshot sample outside the viewport.
+  for (const selector of selectors) await page.locator(selector).scrollIntoViewIfNeeded();
+  const boxes = await Promise.all(
+    selectors.map((selector) => page.locator(selector).boundingBox()),
+  );
+  expect(boxes.every(Boolean)).toBe(true);
+  const viewport = await page.evaluate(() => ({
+    width: globalThis.innerWidth,
+    height: globalThis.innerHeight,
+  }));
+  for (const b of boxes) {
+    expect(b.x).toBeGreaterThanOrEqual(0);
+    expect(b.y).toBeGreaterThanOrEqual(0);
+    expect(b.x + b.width).toBeLessThanOrEqual(viewport.width + 1);
+    expect(b.y + b.height).toBeLessThanOrEqual(viewport.height + 1);
+  }
+  const backdrop = page.locator(backdropSelector);
+  const old = await backdrop.getAttribute("style");
+  const samples = [];
+  try {
+    for (const color of colors) {
+      await backdrop.evaluate(
+        (node, value) => node.style.setProperty("background", value, "important"),
+        color,
+      );
+      await page.evaluate(
+        () =>
+          new Promise((resolve) =>
+            globalThis.requestAnimationFrame(() =>
+              globalThis.requestAnimationFrame(resolve),
+            ),
+          ),
+      );
+      const visible = await page.screenshot({ animations: "disabled" });
+      // Hiding foreground only keeps host, backing, optical face, layout and
+      // actual map content unchanged for pixel-to-pixel contrast measurements.
+      const hidden = await page.addStyleTag({
+        content: selectors
+          .map(
+            (selector) =>
+              selector +
+              " { color: transparent !important; } " +
+              selector +
+              " :is(svg,i,img) { visibility:hidden!important; }",
+          )
+          .join("\n"),
+      });
+      let clear;
+      try {
+        clear = await page.screenshot({ animations: "disabled" });
+      } finally {
+        await hidden.evaluate((node) => node.remove());
+      }
+      const results = await page.evaluate(
+        async ({ visibleData, clearData, bounds }) => {
+          const decode = async (data) => {
+            const image = new globalThis.Image();
+            image.src = "data:image/png;base64," + data;
+            await image.decode();
+            const canvas = globalThis.document.createElement("canvas");
+            canvas.width = image.naturalWidth;
+            canvas.height = image.naturalHeight;
+            const g = canvas.getContext("2d");
+            g.drawImage(image, 0, 0);
+            return {
+              width: canvas.width,
+              height: canvas.height,
+              pixels: g.getImageData(0, 0, canvas.width, canvas.height).data,
+            };
+          };
+          const [glyph, body] = await Promise.all([
+            decode(visibleData),
+            decode(clearData),
+          ]);
+          const scale = body.width / globalThis.innerWidth;
+          const pixel = (image, x, y) =>
+            Array.from(
+              image.pixels.slice(
+                (y * image.width + x) * 4,
+                (y * image.width + x) * 4 + 3,
+              ),
+            );
+          const lum = (rgb) =>
+            rgb
+              .map((v) => v / 255)
+              .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+              .reduce((n, v, i) => n + v * [0.2126, 0.7152, 0.0722][i], 0);
+          return bounds.map((b) => {
+            const cx = Math.round((b.x + b.width / 2) * scale);
+            const cy = Math.round((b.y + b.height / 2) * scale);
+            const core = Math.round(5 * scale);
+            const center = [0, 0, 0];
+            let count = 0;
+            for (let y = cy - core; y <= cy + core; y++)
+              for (let x = cx - core; x <= cx + core; x++) {
+                const bg = pixel(body, x, y);
+                bg.forEach((v, i) => {
+                  center[i] += v;
+                });
+                count++;
+              }
+            const contrasts = [];
+            const rx = Math.floor(Math.min(b.width / 2 - 4, 30) * scale);
+            const ry = Math.floor(Math.min(b.height / 2 - 4, 15) * scale);
+            for (let y = cy - ry; y <= cy + ry; y++)
+              for (let x = cx - rx; x <= cx + rx; x++) {
+                const bg = pixel(body, x, y),
+                  fg = pixel(glyph, x, y);
+                if (Math.max(...bg.map((v, i) => Math.abs(v - fg[i]))) < 12) continue;
+                const a = lum(bg),
+                  f = lum(fg);
+                contrasts.push((Math.max(a, f) + 0.05) / (Math.min(a, f) + 0.05));
+              }
+            contrasts.sort((a, b) => b - a);
+            return {
+              center: center.map((v) => v / count),
+              contrast: contrasts[Math.min(3, contrasts.length - 1)] || 0,
+              glyphPixels: contrasts.length,
+            };
+          });
+        },
+        {
+          visibleData: visible.toString("base64"),
+          clearData: clear.toString("base64"),
+          bounds: boxes,
+        },
+      );
+      samples.push(results);
+    }
+  } finally {
+    await backdrop.evaluate(
+      (node, value) =>
+        value === null
+          ? node.removeAttribute("style")
+          : node.setAttribute("style", value),
+      old,
+    );
+  }
+  return samples;
+}
+
+async function assertSharedNeutralTransmission(
+  page,
+  selectors,
+  backdropSelector,
+  info,
+  theme,
+) {
+  const samples = await readNeutralControlPaint(page, selectors, backdropSelector, [
+    "#00c6ec",
+    "#ed297b",
+    "#ffffff",
+    "#000000",
+  ]);
+  const delta = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
+  for (let i = 0; i < selectors.length; i++) {
+    const control = selectors[i];
+    const observations = samples.map((s) => s[i]);
+    const chroma = delta(observations[0].center, observations[1].center);
+    const range = delta(observations[2].center, observations[3].center);
+    const contrast = Math.min(...observations.map((s) => s.contrast));
+    console.log(
+      "NEUTRAL_PAINT",
+      JSON.stringify({ theme, control, chroma, range, contrast, observations }),
+    );
+    expect(chroma, control + " actual cyan/magenta transmission").toBeGreaterThanOrEqual(
+      20,
+    );
+    expect(range, control + " actual black/white transmission").toBeGreaterThanOrEqual(
+      20,
+    );
+    expect(range, control + " bounded neutral tint").toBeLessThanOrEqual(65);
+    expect(
+      contrast,
+      control + " actual rendered foreground contrast",
+    ).toBeGreaterThanOrEqual(4.5);
+    expect(Math.min(...observations.map((s) => s.glyphPixels))).toBeGreaterThan(8);
+  }
+  await page.screenshot({
+    path: info.outputPath("neutral-paint-" + theme + ".png"),
+    animations: "disabled",
+  });
+}
+
 for (const [width, height] of mapMaterialViewports) {
   test.describe(`fresh optical map control context ${width}×${height}`, () => {
     test.use({
@@ -718,6 +925,79 @@ for (const [width, height] of mapMaterialViewports) {
       test.setTimeout(45000);
       await openMapMaterialFixture(page, width === 1280);
       await assertMapMaterialAtViewport(page, info, width, height);
+    });
+    test("neutral map material transmits real backdrop while every control glyph remains readable", async ({
+      page,
+    }, info) => {
+      test.setTimeout(90000);
+      await openMapMaterialFixture(page, width === 1280);
+      await page.evaluate(
+        (safeRight) => {
+          globalThis.document.body.style.setProperty(
+            "--mobile-sheet-safe-right",
+            safeRight,
+          );
+          globalThis.dispatchEvent(new Event("resize"));
+        },
+        width === 461 || width === 951 ? "84px" : "0px",
+      );
+      // The existing local Lucide stub intentionally leaves its two external
+      // placeholders blank. Render synthetic currentColor 2.1px test glyphs
+      // in those SDK-owned hosts; Location retains its real inline path.
+      await page.evaluate(() => {
+        for (const id of ["mobileMapStyleBtn", "mapCheckInBtn"]) {
+          const host = globalThis.document.getElementById(id);
+          const placeholder = host.querySelector("i[data-lucide]");
+          if (!placeholder) continue;
+          const ns = "http://www.w3.org/2000/svg";
+          const svg = globalThis.document.createElementNS(ns, "svg");
+          svg.setAttribute("viewBox", "0 0 24 24");
+          svg.setAttribute("aria-hidden", "true");
+          const path = globalThis.document.createElementNS(ns, "path");
+          path.setAttribute(
+            "d",
+            id === "mapCheckInBtn" ? "M4 12l5 5L20 6" : "M4 6h16M4 12h16M4 18h16",
+          );
+          path.setAttribute("fill", "none");
+          path.setAttribute("stroke", "currentColor");
+          path.setAttribute("stroke-width", "2.1");
+          path.setAttribute("stroke-linecap", "round");
+          svg.append(path);
+          placeholder.replaceWith(svg);
+        }
+      });
+      const selectors = [
+        "#mobileMapStyleBtn",
+        "#mobileUserLocationBtn",
+        "#mapCheckInBtn",
+      ];
+      for (const id of selectors) await expect(page.locator(id)).toBeVisible();
+      for (const theme of ["light", "dark"]) {
+        await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+        await expect(page.locator("html")).toHaveAttribute("data-effective-theme", theme);
+        await expect(page.locator("html")).toHaveAttribute(
+          "data-panel-material-state",
+          "ready",
+        );
+        await expect
+          .poll(async () => {
+            const group = await getElementBounds(page, ".mobileMapControlGroup");
+            const checkIn = await getElementBounds(page, "#mapCheckInBtn");
+            const sheet = await getElementBounds(page, "#mobileSheetShell");
+            const host = await getElementBounds(page, "#mobileMapControls");
+            if (width === 1280) return Math.abs(host.top - 10);
+            if (width === 461)
+              return Math.max(
+                Math.abs(sheet.top - group.bottom - 14),
+                Math.abs(group.bottom - checkIn.bottom),
+              );
+            return Math.abs(sheet.top - host.bottom - 10);
+          })
+          .toBeLessThanOrEqual(1);
+        await assertSharedNeutralTransmission(page, selectors, "#map", info, theme);
+      }
+      await page.locator("#mobileMapStyleBtn").focus();
+      await expect(page.locator("#mobileMapStyleBtn")).toBeFocused();
     });
   });
 }
@@ -1307,6 +1587,7 @@ test("renders static detail rows as non-interactive content", async ({ page }) =
 test("matches detail action and social button surfaces to the header controls", async ({
   page,
 }, info) => {
+  test.setTimeout(90000);
   await stubMobileApp(page);
   await page.route("**/api/festivals", (route) =>
     route.fulfill({
@@ -1338,7 +1619,8 @@ test("matches detail action and social button surfaces to the header controls", 
   expect(actionMaterial).toBe(closeMaterial);
   expect(socialMaterial).toMatch(/circle-42-.*\.webp|data:image\/webp/);
   expect(closeSurface.backgroundImage).toBe("none");
-  expect(closeSurface.backdropFilter).toBe("none");
+  expect(closeSurface.backdropFilter).toContain("blur(8px)");
+  expect(closeSurface.faceOpacity).toBeCloseTo(0.74, 2);
   const actions = page.locator("#detailActions .detailAction:visible");
   const actionNames = await actions.evaluateAll((nodes) =>
     nodes.map((node) => {
@@ -1390,6 +1672,20 @@ test("matches detail action and social button surfaces to the header controls", 
     await expect
       .poll(async () => (await getButtonStyle(page, "#detailActionDirections")).material)
       .toMatch(new RegExp("circle-44-" + scheme));
+    await assertSharedNeutralTransmission(
+      page,
+      ["#detailActionDirections"],
+      "#detailActions",
+      info,
+      scheme,
+    );
+    await assertSharedNeutralTransmission(
+      page,
+      ["#detailSocials .detailSocialBtn:first-child"],
+      "#detailSocials",
+      info,
+      scheme,
+    );
     await page.locator("#detailActions").screenshot({
       path: info.outputPath("festival-action-circles-" + scheme + ".png"),
       animations: "disabled",
