@@ -335,15 +335,19 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
         if path == "/api/friends", method == "POST",
            let object = try? JSONSerialization.jsonObject(with: requestData()) as? [String: Any],
            object["op"] as? String == "availability" {
-            return (200, (scenario == "friends-meetups-map" || scenario == "friends-management") ? "{\"enabled\":true}" : "{\"enabled\":false}")
+            return (200, (["friends-meetups-map", "friends-management", "friends-accepted", "friends-incoming"].contains(scenario)) ? "{\"enabled\":true}" : "{\"enabled\":false}")
         }
         if scenario == "friends-meetups-map", path == "/api/friends", method == "POST" { return (200, "{\"people\":[],\"blocked\":[]}") }
-        if scenario == "friends-management", path == "/api/friends", method == "POST" {
+        if ["friends-management", "friends-accepted", "friends-incoming"].contains(scenario), path == "/api/friends", method == "POST" {
             guard let object = try? JSONSerialization.jsonObject(with: requestData()) as? [String: Any],
                   let operation = object["op"] as? String else { return (599, "{}") }
             let id = "22222222-2222-4222-8222-222222222222"
             Self.lock.lock(); defer { Self.lock.unlock() }
             func person(_ status: String) -> [String: Any] { ["id": id, "username": "Fixture Friend", "status": status] }
+            if ["friends-accepted", "friends-incoming"].contains(scenario) && Self.friendRequests == 0 {
+                Self.friendStatus = scenario == "friends-incoming" ? "incoming" : "friend"
+                Self.friendRequests = 1
+            }
             if operation == "lookup" {
                 guard object["username"] as? String == "Fixture Friend" else { return (599, "{}") }
                 return (200, String(decoding: try! JSONSerialization.data(withJSONObject: ["candidate": person(Self.friendStatus ?? "none")]), as: UTF8.self))
@@ -353,8 +357,17 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
                       UUID(uuidString: key) != nil, Self.friendRequestID == nil || Self.friendRequestID == key else { return (599, "{}") }
                 Self.friendRequestID = key; Self.friendRequests += 1; Self.friendStatus = "outgoing"
                 if Self.friendRequests == 1 { return (503, "{\"message\":\"Fixture connection interrupted\"}") }
-            } else if operation == "block" { guard object["targetId"] as? String == id else { return (599, "{}") }; Self.friendStatus = "blocked" }
-            else if operation != "list" { return (599, "{}") }
+            } else if operation == "block" {
+                guard object["targetId"] as? String == id, object["username"] == nil, let key=object["requestId"] as? String, UUID(uuidString:key) != nil else { return (599, "{}") }
+                Self.friendStatus = "blocked"
+            }
+            else if operation == "accept" {
+                guard object["targetId"] as? String == id, Self.friendStatus == "incoming", let key=object["requestId"] as? String, UUID(uuidString:key) != nil else { return (599, "{}") }
+                Self.friendStatus="friend"
+            } else if operation == "unblock" || operation == "remove" {
+                guard object["targetId"] as? String == id, let key=object["requestId"] as? String, UUID(uuidString:key) != nil else { return (599, "{}") }
+                Self.friendStatus=nil
+            } else if operation != "list" { return (599, "{}") }
             let people = Self.friendStatus.flatMap { $0 == "blocked" ? nil : person($0) }.map { [$0] } ?? []
             let blocked = Self.friendStatus == "blocked" ? [person("blocked")] : []
             return (200, String(decoding: try! JSONSerialization.data(withJSONObject: ["people": people, "blocked": blocked]), as: UTF8.self))

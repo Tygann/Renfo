@@ -88,10 +88,10 @@ struct MeetupHomeView: View {
         Section("Friends in this Meetup") {
             ForEach(meetup.members ?? []) { member in
                 VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        MeetupPortrait(member: member).frame(width: 40, height: 40)
+                    HStack(spacing: 12) {
+                        PersonPortrait(name: member.alias, url: member.photoURL)
                         VStack(alignment: .leading) {
-                            Text(member.alias + (member.id == meetup.memberId ? " (You)" : ""))
+                            Text(member.alias + (member.id == meetup.memberId ? " (You)" : "")).font(.body)
                             Text(member.id == meetup.memberId && store.sharing ? "Sharing" : store.sharing && store.markers.contains(where: {$0.id == member.id}) ? "Approximate location live" : "Location unavailable").font(.caption).foregroundStyle(.secondary)
                         }
                     }
@@ -107,9 +107,20 @@ struct MeetupHomeView: View {
         if meetup.isOwner == true { Section("Invite a Friend") {
             if let friendError { Text(friendError).foregroundStyle(.secondary); Button("Retry") { Task { await loadFriends() } } }
             else if friends.isEmpty { Text("Add accepted friends first.").foregroundStyle(.secondary) }
-            ForEach(friends) { friend in HStack { Text(friend.username); Spacer(); Button("Invite") { invite(friend) }.disabled(disabled).accessibilityLabel("Invite \(friend.username)") } }
+            ForEach(friends) { friend in
+                ViewThatFits(in: .horizontal) {
+                    HStack { FriendIdentityRow(person: friend); Spacer(); inviteButton(friend) }
+                    VStack(alignment: .leading, spacing: 8) { FriendIdentityRow(person: friend); inviteButton(friend) }
+                }
+            }
             if let url = store.inviteLink { ShareLink(item: url) { Label("Share Invitation", systemImage: "square.and.arrow.up") }; Button("Show QR Code", systemImage: "qrcode") { showQR = true } }
         } }
+    }
+    private func inviteButton(_ friend: FriendPerson) -> some View {
+        Button("Invite") { invite(friend) }
+            .buttonStyle(.bordered)
+            .disabled(disabled)
+            .accessibilityLabel("Invite \(friend.username)")
     }
     private var parsedToken: String? {
         let raw = code.trimmingCharacters(in: .whitespacesAndNewlines)
