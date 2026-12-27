@@ -1,5 +1,5 @@
 import { buildCorsHeaders, jsonResponse } from "./lib/http.js";
-import { purgeMeetups } from "./domain/meetups.js";
+import { purgeMeetups, purgePeople } from "./domain/meetups.js";
 import { purgeFriendReceipts } from "./domain/friends.js";
 import { authService } from "./domain/auth.js";
 import { badgeService } from "./domain/badges.js";
@@ -43,6 +43,7 @@ export default {
     const headers = new Headers();
     const callRenfo = createMonitorCaller("https://renfo.app", env, headers, createRoute(env, ctx, headers));
     ctx.waitUntil(purgeMeetups(env).catch(() => {}));
+    ctx.waitUntil(purgePeople(env).catch(() => {}));
     ctx.waitUntil(purgeFriendReceipts(env).catch(() => {}));
     ctx.waitUntil(runScheduledSourceChecks(env, callRenfo, controller.scheduledTime));
     ctx.waitUntil(processDiscoveryJob(env, callRenfo));

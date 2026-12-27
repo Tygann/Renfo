@@ -1,5 +1,6 @@
 import { requireAuthenticatedUser } from "../domain/auth.js";
 import { runFriendCommand } from "../domain/friends.js";
+import { meetupRpc } from "../domain/meetups.js";
 import { jsonResponse } from "../lib/http.js";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -51,7 +52,11 @@ export async function handleFriendsRequest(request, env, corsHeaders) {
     const args = {};
     if (op === "availability") {
       const availability = await runFriendCommand(env, auth.user.id, op, {});
-      return jsonResponse(200, { enabled: availability?.enabled === true }, corsHeaders);
+      const enabled = availability?.enabled === true;
+      // Older databases lack the new directed-consent RPC. Keep ordinary Friends
+      // available while the optional People capability fails closed.
+      const peopleEnabled = enabled && (await meetupRpc(env, "renfo_people_command", { actor: auth.user.id, op: "availability", args: {} }).catch(() => null))?.enabled === true;
+      return jsonResponse(200, { enabled, ...(peopleEnabled ? { peopleEnabled: true } : {}) }, corsHeaders);
     }
     if (usernameOps.has(op) || (op === "block" && body.username !== undefined)) {
       if (typeof body.username !== "string" || !body.username.trim() || body.username.length > 100 || [...body.username].some(character => character === "@" || character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127)) return jsonResponse(400, { message: "Enter an exact username (not an email address)." }, corsHeaders);

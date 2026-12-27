@@ -4,6 +4,7 @@ import { handleScheduleRequest } from "./schedules.js";
 import { handleBulkApproval } from "./bulk-review.js";
 import { handleMeetupsRequest } from "./meetups.js";
 import { handleFriendsRequest } from "./friends.js";
+import { handlePeopleRequest } from "./people.js";
 import { handleProfileRequest } from "./profiles.js";
 import { handleAvatarRequest } from "./avatars.js";
 import { readAvatar } from "../domain/avatars.js";
@@ -34,6 +35,7 @@ export function routeApiRequest({ request, url, env, ctx, corsHeaders, handlers 
     const route = (target, targetUrl) => routeApiRequest({ request: target, url: targetUrl, env, ctx, corsHeaders, handlers });
     return handleMonitorRun(request, env, corsHeaders, createMonitorCaller(url.origin, env, corsHeaders, route), ctx);
   }
+  if (url.pathname === "/api/people") return handlePeopleRequest(request, env, corsHeaders);
   if (url.pathname === "/api/meetups") return handleMeetupsRequest(request, env, corsHeaders);
   if (url.pathname === "/api/friends") return handleFriendsRequest(request, env, corsHeaders);
   if (url.pathname === "/api/profile/avatar") return handleAvatarRequest(request, env, corsHeaders);
