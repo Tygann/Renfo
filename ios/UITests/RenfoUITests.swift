@@ -66,6 +66,50 @@ final class RenfoUITests: XCTestCase {
         }
         XCTAssertTrue(fullyVisible(), "Could not bring \(element.identifier) fully into view")
     }
+    // iOS 27 may publish the same UIKit alert action twice as a nested
+    // Button -> Button in the automation tree. Require exactly one terminal
+    // action rather than tapping an arbitrary first match. Both ordinary and
+    // accessibility-size native alerts must expose a hittable actual action.
+    private func tapNativeAlertAction(_ alert: XCUIElement, label: String) {
+        let matching = alert.buttons.matching(NSPredicate(format: "label == %@", label))
+        XCTAssertTrue(matching.firstMatch.waitForExistence(timeout: 10))
+        let terminal = matching.allElementsBoundByIndex.filter {
+            $0.descendants(matching: .button).matching(NSPredicate(format: "label == %@", label)).count == 0
+        }
+        XCTAssertEqual(terminal.count, 1, "Expected one terminal native action for \(label), not two separate actions")
+        guard let action = terminal.first else { return }
+        XCTAssertTrue(action.isEnabled && action.isHittable, "Native alert action must be enabled and hittable")
+        action.tap()
+    }
+
+    private func closeAddFriendSheet() {
+        // Search mode on iOS 27 can expose the native Close button without
+        // our toolbar identifier. The actual label remains accessible.
+        XCTAssertTrue(app.searchFields.firstMatch.exists, "Add Friend search must still be presented")
+        let close = app.buttons.matching(NSPredicate(
+            format: "identifier == %@ OR label == %@", "friends.add.close", "Close"
+        ))
+        XCTAssertTrue(close.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertEqual(close.count, 1, "The active Add Friend sheet must expose one Close action")
+        let button = close.element
+        XCTAssertTrue(button.isEnabled && button.isHittable)
+        button.tap()
+        // A native search Close can first dismiss active search, restoring the
+        // sheet toolbar. In that case use the actual toolbar's Close action.
+        let toolbarClose = app.buttons["friends.add.close"]
+        expectation(for: NSPredicate { _, _ in
+            !self.app.searchFields.firstMatch.exists || (toolbarClose.exists && toolbarClose.isHittable)
+        }, evaluatedWith: nil)
+        waitForExpectations(timeout: 10)
+        if app.searchFields.firstMatch.exists {
+            XCTAssertEqual(app.buttons.matching(identifier: "friends.add.close").count, 1)
+            XCTAssertTrue(toolbarClose.isEnabled && toolbarClose.isHittable)
+            toolbarClose.tap()
+        }
+        expectation(for: NSPredicate { _, _ in !self.app.searchFields.firstMatch.exists }, evaluatedWith: nil)
+        waitForExpectations(timeout: 10)
+    }
+
     private func signIn() {
         let submit = app.buttons["account.sign-in"]
         XCTAssertFalse(submit.isEnabled)
@@ -279,21 +323,81 @@ final class RenfoUITests: XCTestCase {
         openAccount()
         let friends = app.buttons["account.friends"]
         scrollTo(friends); friends.tap()
-        XCTAssertTrue(app.staticTexts["No friends yet."].waitForExistence(timeout: 10))
-        let username = app.textFields["friends.username"]
-        username.tap(); username.typeText("Fixture Friend")
-        app.buttons["friends.search"].tap()
+        XCTAssertTrue(app.staticTexts["No Friends Yet"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["Incoming Requests"].exists)
+        XCTAssertFalse(app.staticTexts["Sent Requests"].exists)
+        app.buttons["friends.add"].tap()
+        XCTAssertTrue(app.navigationBars["Add Friend"].waitForExistence(timeout: 10))
+        let username = app.searchFields.firstMatch
+        XCTAssertTrue(username.waitForExistence(timeout: 10)); username.tap(); username.typeText("Fixture Friend\n")
         let request = app.buttons["friends.request.22222222-2222-4222-8222-222222222222"]
         XCTAssertTrue(request.waitForExistence(timeout: 10)); request.tap()
         XCTAssertTrue(app.staticTexts["Fixture connection interrupted"].waitForExistence(timeout: 10))
+        XCTAssertEqual(app.buttons.matching(identifier: "friends.retry").count, 1, "Only the foreground Add Friend sheet may expose retry")
         app.buttons["friends.retry"].tap()
+        XCTAssertTrue(app.staticTexts["Friend request sent."].waitForExistence(timeout: 10))
+        closeAddFriendSheet()
         let cancel = app.buttons["friends.cancel.22222222-2222-4222-8222-222222222222"]
         XCTAssertTrue(cancel.waitForExistence(timeout: 10))
-        let block = app.buttons["friends.block.22222222-2222-4222-8222-222222222222"]
-        scrollTo(block); block.tap()
-        let unblock = app.buttons["friends.unblock.22222222-2222-4222-8222-222222222222"]
-        XCTAssertTrue(unblock.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Sent Requests"].exists)
+        XCTAssertFalse(app.staticTexts["Incoming Requests"].exists)
+        XCTAssertFalse(app.buttons["friends.block.22222222-2222-4222-8222-222222222222"].exists)
+        let row = app.buttons["friends.person.22222222-2222-4222-8222-222222222222"]
+        scrollTo(row); row.tap()
+        let menu = app.buttons["friends.detail.actions"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 10)); menu.tap()
+        app.buttons["Block"].tap()
+        let blockConfirmation = app.alerts["Block this account?"]
+        XCTAssertTrue(blockConfirmation.waitForExistence(timeout: 10))
+        tapNativeAlertAction(blockConfirmation, label: "Cancel")
+        XCTAssertTrue(app.staticTexts["Request Sent"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["Blocked"].exists, "Cancel must not mutate the friend state")
+        XCTAssertTrue(menu.isHittable)
+        menu.tap()
+        app.buttons["Block"].tap()
+        XCTAssertTrue(blockConfirmation.waitForExistence(timeout: 10))
+        tapNativeAlertAction(blockConfirmation, label: "Block Fixture Friend")
+        XCTAssertTrue(app.staticTexts["Blocked"].waitForExistence(timeout: 10))
+        menu.tap()
+        XCTAssertTrue(app.buttons["Unblock"].exists)
+        app.buttons["Unblock"].tap()
+        XCTAssertTrue(app.staticTexts["No Friends Yet"].waitForExistence(timeout: 10))
         XCTAssertFalse(cancel.exists)
+    }
+
+    func testFriendsAcceptedRowOpensNativeDetailsAtAccessibilitySize() {
+        launch("friends-accepted", largeText: true)
+        openAccount()
+        let friends=app.buttons["account.friends"]; scrollTo(friends); friends.tap()
+        let row=app.buttons["friends.person.22222222-2222-4222-8222-222222222222"]
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["friends.remove.22222222-2222-4222-8222-222222222222"].exists)
+        XCTAssertFalse(app.buttons["friends.block.22222222-2222-4222-8222-222222222222"].exists)
+        XCTAssertFalse(app.staticTexts["Incoming Requests"].exists)
+        XCTAssertFalse(app.staticTexts["Sent Requests"].exists)
+        let listShot=XCTAttachment(screenshot:app.screenshot()); listShot.name="Native Friends list, accessibility size"; listShot.lifetime = .keepAlways; add(listShot)
+        scrollTo(row); row.tap()
+        let menu=app.buttons["friends.detail.actions"]; XCTAssertTrue(menu.waitForExistence(timeout: 10)); menu.tap()
+        app.buttons["Remove Friend"].tap()
+        let removeConfirmation = app.alerts["Remove this friend?"]
+        XCTAssertTrue(removeConfirmation.waitForExistence(timeout: 10))
+        tapNativeAlertAction(removeConfirmation, label: "Remove Fixture Friend")
+        XCTAssertTrue(app.staticTexts["No Friends Yet"].waitForExistence(timeout: 10))
+    }
+
+    func testFriendsIncomingRequestAcceptsAndMovesToFriendList() {
+        launch("friends-incoming")
+        openAccount()
+        let friends=app.buttons["account.friends"]; scrollTo(friends); friends.tap()
+        let accept=app.buttons["friends.accept.22222222-2222-4222-8222-222222222222"]
+        XCTAssertTrue(accept.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Incoming Requests"].exists)
+        XCTAssertFalse(app.staticTexts["Sent Requests"].exists)
+        scrollTo(accept); accept.tap()
+        XCTAssertTrue(app.staticTexts["Friend request accepted."].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["Incoming Requests"].exists)
+        XCTAssertFalse(accept.exists)
+        XCTAssertTrue(app.buttons["friends.person.22222222-2222-4222-8222-222222222222"].exists)
     }
 
     func testProfileFailureKeepsSessionAndRetryLoadsAccount() {

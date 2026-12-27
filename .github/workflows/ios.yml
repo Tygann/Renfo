@@ -43,6 +43,8 @@ jobs:
             RenfoUITests/RenfoUITests/testSettingsRowsInLightAndDark
             RenfoUITests/RenfoUITests/testFriendsPilotUnavailableForUnenrolledSignedInAccount
             RenfoUITests/RenfoUITests/testFriendsManagementRetriesSameRequestAndShowsBlockedState
+            RenfoUITests/RenfoUITests/testFriendsAcceptedRowOpensNativeDetailsAtAccessibilitySize
+            RenfoUITests/RenfoUITests/testFriendsIncomingRequestAcceptsAndMovesToFriendList
             RenfoUITests/RenfoUITests/testMeetupMapExplicitSharingStopsAndUnavailablePrecision
             RenfoUITests/RenfoUITests/testFestivalDetailsCanBeReopenedAfterGoingBack
             RenfoUITests/RenfoUITests/testFestivalCatalogFailureOffersRetryAndSearchHasAnEmptyState
