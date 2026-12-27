@@ -144,7 +144,7 @@ private struct PersonLocationView: View {
                     Text(NearbyFriendFinder.supported ? "Both friends must actively share and independently start Find Nearby." : "Precision finding is not available on this device.")
                 }
                 if let error = people.error {
-                    Section { Text(error).foregroundStyle(.secondary); Button("Refresh") { people.refresh() }.disabled(people.busy) }
+                    Section { Text(error).foregroundStyle(.secondary).accessibilityIdentifier("people.error"); Button("Refresh") { people.refresh() }.disabled(people.busy) }
                 }
             } else {
                 ContentUnavailableView("Friend Unavailable", systemImage: "person.crop.circle.badge.questionmark", description: Text("The location may have expired or access changed."))

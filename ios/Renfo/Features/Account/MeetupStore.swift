@@ -88,7 +88,7 @@ struct LiveMeetupMarker: Identifiable {
         switch manager.authorizationStatus {
         case .authorizedAlways, .authorizedWhenInUse: manager.requestLocation()
         case .notDetermined: manager.requestWhenInUseAuthorization()
-        default: finish(.failure(APIError.http(statusCode: 403, message: "Location permission is denied. You can use parties without sharing.")))
+        default: finish(.failure(APIError.http(statusCode: 403, message: "Location permission is denied. You can still use Renfo without sharing.")))
         }
     }
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) { request() }

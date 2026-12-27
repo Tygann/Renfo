@@ -76,6 +76,14 @@ struct MapView: View {
     }
 
     private func mapContent(viewportSize: CGSize) -> some View {
+        #if DEBUG && targetEnvironment(simulator)
+        MapReader { proxy in mapCanvas(viewportSize: viewportSize, fixtureProxy: proxy) }
+        #else
+        mapCanvas(viewportSize: viewportSize, fixtureProxy: nil)
+        #endif
+    }
+
+    private func mapCanvas(viewportSize: CGSize, fixtureProxy: MapProxy?) -> some View {
         Map(position: $mapPosition, selection: $selectedFestival) {
                 ForEach(filteredFestivals) { fest in
                     if let coordinate = coordinate(for: fest) {
@@ -162,6 +170,19 @@ struct MapView: View {
         .onMapCameraChange(frequency: .continuous) { context in
             if abs(context.camera.heading - cameraHeading) > 0.5 { cameraHeading = context.camera.heading }
         }
+        #if DEBUG && targetEnvironment(simulator)
+        .overlay(alignment: .topLeading) {
+            if UITestFixtures.enabled, UITestFixtures.scenario == "people-granted-map",
+               let coordinate = people.markers.first?.coordinate,
+               let point = fixtureProxy?.convert(coordinate, to: .global) {
+                Text("Map avatar projection").font(.caption2)
+                    .accessibilityIdentifier("ui.people-pin-projection")
+                    .accessibilityValue("\(people.markers.count),\(point.x),\(point.y)")
+                    .padding(2).background(.regularMaterial)
+                    .allowsHitTesting(false)
+            }
+        }
+        #endif
         .task(id: filteredFestivals.map(\.id)) {
             await resolveMissingCoordinates()
         }

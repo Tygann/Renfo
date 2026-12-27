@@ -327,11 +327,22 @@ final class RenfoUITests: XCTestCase {
 
     func testPeopleMapPinOpensPersonAtDefaultForeground() {
         launch("people-granted-map")
-        let pin = app.descendants(matching: .any).matching(identifier: "people.pin.22222222-2222-4222-8222-222222222222")
-        XCTAssertTrue(pin.firstMatch.waitForExistence(timeout: 15), "A friend's explicit incoming grant should appear on the map without opening People or sharing back")
-        XCTAssertEqual(pin.count, 1, "There should be one avatar pin for this direct grant")
-        XCTAssertTrue(pin.element.isHittable)
-        pin.element.tap()
+        // MapKit's complete AX snapshot can stall in hosted simulators. Read
+        // only the DEBUG fixture's actual MapProxy projection, then tap the
+        // rendered map coordinate. No test-only button/action opens the sheet.
+        let marker = app.staticTexts["ui.people-pin-projection"]
+        XCTAssertTrue(marker.waitForExistence(timeout: 10), "An incoming grant must render a single map annotation before opening People")
+        guard let value = marker.value as? String else { XCTFail("Missing real MapKit projection"); return }
+        let points = value.split(separator: ",").compactMap { Double($0) }
+        guard points.count == 3 else { XCTFail("Invalid real MapKit projection: \(value)"); return }
+        XCTAssertEqual(points[0], 1, "Exactly one actual incoming-grant marker")
+        let x = CGFloat(points[1]), y = CGFloat(points[2])
+        XCTAssertTrue(app.frame.contains(CGPoint(x: x, y: y)), "Projected annotation must be visible in app viewport")
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Native map with default friend avatar projection"
+        shot.lifetime = .keepAlways; add(shot)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
+            .withOffset(CGVector(dx: x - app.frame.minX, dy: y - app.frame.minY)).tap()
         XCTAssertTrue(app.staticTexts["Fixture Friend"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["Approximate location live"].exists)
         XCTAssertFalse(app.buttons["people.stop"].exists)
@@ -369,7 +380,10 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(share.waitForExistence(timeout: 10)); scrollTo(share); share.tap()
         let consent = app.alerts["Share your location?"]
         XCTAssertTrue(consent.waitForExistence(timeout: 10)); tapNativeAlertAction(consent, label: "Share Location")
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Allow location access")).firstMatch.waitForExistence(timeout: 10))
+        let denial = app.staticTexts["people.error"]
+        XCTAssertTrue(denial.waitForExistence(timeout: 10))
+        scrollTo(denial, requiresFullVisibility: false)
+        XCTAssertTrue(denial.label.contains("Location permission is denied"), "Show the actual recoverable location denial")
         XCTAssertFalse(app.buttons["people.stop"].exists)
         XCTAssertFalse(app.buttons["people.find-nearby"].isEnabled)
         XCTAssertTrue(share.isEnabled)

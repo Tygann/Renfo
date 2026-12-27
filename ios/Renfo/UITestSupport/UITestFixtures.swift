@@ -93,7 +93,8 @@ enum UITestFixtures {
         """
     }
     static func location() throws -> CLLocation {
-        if scenario == "checkin-denied" || scenario == "people-denied-map" { throw FixtureFailure(message: "Allow location access for Renfo in Settings to check in.") }
+        if scenario == "people-denied-map" { throw FixtureFailure(message: "Location permission is denied. You can still use Renfo without sharing.") }
+        if scenario == "checkin-denied" { throw FixtureFailure(message: "Allow location access for Renfo in Settings to check in.") }
         if scenario == "checkin-timeout" { throw FixtureFailure(message: "Location took too long. Try again outdoors with Location Services enabled.") }
         return CLLocation(coordinate: .init(latitude: 30, longitude: -97), altitude: 0, horizontalAccuracy: 5, verticalAccuracy: 5, timestamp: Date())
     }
