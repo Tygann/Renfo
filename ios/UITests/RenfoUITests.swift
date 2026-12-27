@@ -66,6 +66,50 @@ final class RenfoUITests: XCTestCase {
         }
         XCTAssertTrue(fullyVisible(), "Could not bring \(element.identifier) fully into view")
     }
+    // iOS 27 may publish the same UIKit alert action twice as a nested
+    // Button -> Button in the automation tree. Require exactly one terminal
+    // action rather than tapping an arbitrary first match. Both ordinary and
+    // accessibility-size native alerts must expose a hittable actual action.
+    private func tapNativeAlertAction(_ alert: XCUIElement, label: String) {
+        let matching = alert.buttons.matching(NSPredicate(format: "label == %@", label))
+        XCTAssertTrue(matching.firstMatch.waitForExistence(timeout: 10))
+        let terminal = matching.allElementsBoundByIndex.filter {
+            $0.descendants(matching: .button).matching(NSPredicate(format: "label == %@", label)).count == 0
+        }
+        XCTAssertEqual(terminal.count, 1, "Expected one terminal native action for \(label), not two separate actions")
+        guard let action = terminal.first else { return }
+        XCTAssertTrue(action.isEnabled && action.isHittable, "Native alert action must be enabled and hittable")
+        action.tap()
+    }
+
+    private func closeAddFriendSheet() {
+        // Search mode on iOS 27 can expose the native Close button without
+        // our toolbar identifier. The actual label remains accessible.
+        XCTAssertTrue(app.searchFields.firstMatch.exists, "Add Friend search must still be presented")
+        let close = app.buttons.matching(NSPredicate(
+            format: "identifier == %@ OR label == %@", "friends.add.close", "Close"
+        ))
+        XCTAssertTrue(close.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertEqual(close.count, 1, "The active Add Friend sheet must expose one Close action")
+        let button = close.element
+        XCTAssertTrue(button.isEnabled && button.isHittable)
+        button.tap()
+        // A native search Close can first dismiss active search, restoring the
+        // sheet toolbar. In that case use the actual toolbar's Close action.
+        let toolbarClose = app.buttons["friends.add.close"]
+        expectation(for: NSPredicate { _, _ in
+            !self.app.searchFields.firstMatch.exists || (toolbarClose.exists && toolbarClose.isHittable)
+        }, evaluatedWith: nil)
+        waitForExpectations(timeout: 10)
+        if app.searchFields.firstMatch.exists {
+            XCTAssertEqual(app.buttons.matching(identifier: "friends.add.close").count, 1)
+            XCTAssertTrue(toolbarClose.isEnabled && toolbarClose.isHittable)
+            toolbarClose.tap()
+        }
+        expectation(for: NSPredicate { _, _ in !self.app.searchFields.firstMatch.exists }, evaluatedWith: nil)
+        waitForExpectations(timeout: 10)
+    }
+
     private func signIn() {
         let submit = app.buttons["account.sign-in"]
         XCTAssertFalse(submit.isEnabled)
@@ -292,7 +336,7 @@ final class RenfoUITests: XCTestCase {
         XCTAssertEqual(app.buttons.matching(identifier: "friends.retry").count, 1, "Only the foreground Add Friend sheet may expose retry")
         app.buttons["friends.retry"].tap()
         XCTAssertTrue(app.staticTexts["Friend request sent."].waitForExistence(timeout: 10))
-        app.buttons["friends.add.close"].tap()
+        closeAddFriendSheet()
         let cancel = app.buttons["friends.cancel.22222222-2222-4222-8222-222222222222"]
         XCTAssertTrue(cancel.waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["Sent Requests"].exists)
@@ -305,7 +349,14 @@ final class RenfoUITests: XCTestCase {
         app.buttons["Block"].tap()
         let blockConfirmation = app.alerts["Block this account?"]
         XCTAssertTrue(blockConfirmation.waitForExistence(timeout: 10))
-        blockConfirmation.buttons["Block Fixture Friend"].tap()
+        tapNativeAlertAction(blockConfirmation, label: "Cancel")
+        XCTAssertTrue(app.staticTexts["Request Sent"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["Blocked"].exists, "Cancel must not mutate the friend state")
+        XCTAssertTrue(menu.isHittable)
+        menu.tap()
+        app.buttons["Block"].tap()
+        XCTAssertTrue(blockConfirmation.waitForExistence(timeout: 10))
+        tapNativeAlertAction(blockConfirmation, label: "Block Fixture Friend")
         XCTAssertTrue(app.staticTexts["Blocked"].waitForExistence(timeout: 10))
         menu.tap()
         XCTAssertTrue(app.buttons["Unblock"].exists)
@@ -330,7 +381,7 @@ final class RenfoUITests: XCTestCase {
         app.buttons["Remove Friend"].tap()
         let removeConfirmation = app.alerts["Remove this friend?"]
         XCTAssertTrue(removeConfirmation.waitForExistence(timeout: 10))
-        removeConfirmation.buttons["Remove Fixture Friend"].tap()
+        tapNativeAlertAction(removeConfirmation, label: "Remove Fixture Friend")
         XCTAssertTrue(app.staticTexts["No Friends Yet"].waitForExistence(timeout: 10))
     }
 
