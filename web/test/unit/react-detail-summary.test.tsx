@@ -15,7 +15,7 @@ it("initially hides unavailable actions and metadata without fabricating values"
   );
   expect(output).toContain('id="detailActions" hidden=""');
   expect(output).toContain(
-    'id="detailMetaRow" class="panelSurface detailCard" hidden=""',
+    'id="detailMetaRow" class="panelSurface detailCard" data-columns="0" hidden=""',
   );
   expect(output).toContain("/assets/images/renfo-logo.png");
   expect(output).not.toContain('href="#"');

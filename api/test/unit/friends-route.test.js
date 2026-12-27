@@ -1,0 +1,37 @@
+import { afterEach, expect, test, vi } from "vitest";
+import worker from "../../worker.js";
+const actor="00000000-0000-4000-8000-000000000001", other="00000000-0000-4000-8000-000000000002";
+const env={ SUPABASE_URL:"https://example.invalid",SUPABASE_API_KEY:"fixture-public",SUPABASE_SERVICE_ROLE_KEY:"fixture-server" };
+const json=(body,status=200)=>new Response(JSON.stringify(body),{status});
+const req=(body,token="fixture-token")=>new Request("https://renfo.app/api/friends",{method:"POST",headers:{...(token?{Authorization:`Bearer ${token}`} :{}),"Content-Type":"application/json"},body:JSON.stringify(body)});
+afterEach(()=>vi.unstubAllGlobals());
+test("Friends route authenticates every operation, ignores spoofed actors, and projects only friend fields", async()=>{
+  const fetch=vi.fn().mockResolvedValueOnce(json({id:actor})).mockResolvedValueOnce(json({people:[{id:other,username:"Example",status:"friend",email:"never return",location:{latitude:1}}],blocked:[]}));
+  vi.stubGlobal("fetch",fetch);
+  expect((await worker.fetch(req({op:"list"},""),env)).status).toBe(401);
+  expect(fetch).not.toHaveBeenCalled();
+  const response=await worker.fetch(req({op:"request",username:" Example ",targetId:other,requestId:other,actor:other,location:{latitude:1}}),env);
+  expect(response.status).toBe(200);
+  expect(response.headers.get("Cache-Control")).toBe("no-store");
+  expect(await response.json()).toEqual({people:[{id:other,username:"Example",status:"friend",avatar_url:`/api/avatars/${other}`}],blocked:[]});
+  expect(fetch.mock.calls[1][0]).toBe("https://example.invalid/rest/v1/rpc/renfo_friend_command");
+  expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({actor,op:"request",args:{username:"Example",targetId:other,requestId:other}});
+});
+test("invalid operations and anonymous users never invoke the privileged function, rate limits and errors stay private",async()=>{
+  const fetch=vi.fn().mockResolvedValueOnce(json({id:actor,is_anonymous:true})).mockResolvedValueOnce(json({id:actor})).mockResolvedValueOnce(json({id:actor})).mockResolvedValueOnce(json({error:"try_later"})).mockResolvedValueOnce(json({id:actor})).mockResolvedValueOnce(json({details:"private upstream body"},500));
+  vi.stubGlobal("fetch",fetch);
+  expect((await worker.fetch(req({op:"list"}),env)).status).toBe(401);
+  expect((await worker.fetch(req({op:"lookup",username:""}),env)).status).toBe(400);
+  expect((await worker.fetch(req({op:"lookup",username:"Example"}),env)).status).toBe(429);
+  const response=await worker.fetch(req({op:"list"}),env);
+  expect(response.status).toBe(503);
+  expect(await response.text()).not.toContain("private upstream");
+});
+
+test("receipt cleanup calls only the private fixed-operation RPC", async()=>{
+  const {purgeFriendReceipts}=await import("../../domain/friends.js");
+  const fetch=vi.fn().mockResolvedValue(new Response(null,{status:204})); vi.stubGlobal("fetch",fetch);
+  await purgeFriendReceipts(env);
+  expect(fetch.mock.calls[0][0]).toBe("https://example.invalid/rest/v1/rpc/renfo_purge_friend_receipts");
+  expect(fetch.mock.calls[0][1].body).toBe("{}");
+});

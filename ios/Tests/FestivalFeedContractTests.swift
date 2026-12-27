@@ -1,4 +1,5 @@
 import Foundation
+import CoreLocation
 
 @main
 struct FestivalFeedContractTests {
@@ -43,6 +44,22 @@ struct FestivalFeedContractTests {
         let malformed = try await repository.loadFestivalFeed(forceRefresh: true)
         try expect(malformed.festivals.isEmpty && malformed.dataState == "stale",
                    "Malformed successful response was confused with a confirmed empty feed")
+        let origin = CLLocationCoordinate2D(latitude: 0, longitude: 0)
+        var nearby = Festival.sample
+        nearby.id = 2; nearby.name = "Same"; nearby.latitude = 0; nearby.longitude = 0
+        var tied = nearby; tied.id = 1
+        var far = nearby; far.id = 3; far.name = "Far"; far.latitude = 1
+        var missing = nearby; missing.id = 4; missing.name = "A Missing"; missing.latitude = nil
+        var invalid = nearby; invalid.id = 5; invalid.name = "Invalid"; invalid.latitude = 91
+        let festivals = [missing, nearby, far, invalid, tied]
+        try expect(FestivalDistance.sorted(festivals, from: origin).map(\.id) == [1, 2, 3, 4, 5], "Distance order, ties or unknown-last failed")
+        try expect(FestivalDistance.sorted(festivals, from: nil).map(\.id) == [4, 3, 5, 1, 2], "Unknown location must use deterministic name order")
+        try expect(abs((FestivalDistance.miles(from: origin, to: far.coordinate) ?? 0) - 69.0934) < 0.001, "Straight-line distance mismatch")
+        try expect(FestivalDistance.miles(from: origin, to: invalid.coordinate) == nil, "Invalid latitude accepted")
+        try expect(FestivalDistance.label(miles: 0, locale: Locale(identifier: "en_US")) == "<0.1 mi", "Zero distance lost")
+        try expect(FestivalDistance.label(miles: 1, locale: Locale(identifier: "fr_FR")) == "1,6 km", "Metric locale ignored")
+        try expect(FestivalDistance.label(miles: nil) == nil, "Unknown distance fabricated")
+        print("PASS: catalog straight-line distance and stable ordering")
         print("PASS: initial failure, live catalog, cached offline fallback, recovery and malformed feed")
     }
 }

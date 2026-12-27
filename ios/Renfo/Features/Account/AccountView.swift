@@ -55,6 +55,12 @@ struct AccountView: View {
                             .listRowSeparator(.hidden)
                     }
                 }
+                if sessionStore.isSignedIn {
+                    Section {
+                        NavigationLink { FriendsView() } label: { Label("Friends", systemImage: "person.2") }
+                            .accessibilityIdentifier("account.friends")
+                    }
+                }
                 authenticationSection
                 if sessionStore.isSignedIn {
                     Section {

@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 type Group = "none" | "state" | "status";
-type Sort = "name" | "startDate";
+type Sort = "name" | "startDate" | "distance";
 type Choice = "group" | "sort";
 type State = {
   group: Group;
@@ -73,7 +73,11 @@ function Icon({ name, className, id }: { name: string; className: string; id?: s
   return <span className={className} id={id} aria-hidden="true" ref={host} />;
 }
 const groups: Record<Group, string> = { none: "None", state: "State", status: "Status" };
-const sorts: Record<Sort, string> = { name: "Name", startDate: "Start Date" };
+const sorts: Record<Sort, string> = {
+  name: "Name",
+  startDate: "Start Date",
+  distance: "Distance",
+};
 export function CatalogOptions() {
   const current = useSyncExternalStore(
     subscribe,

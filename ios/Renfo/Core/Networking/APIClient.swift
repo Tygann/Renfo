@@ -29,9 +29,12 @@ actor APIClient {
         method: String = "GET",
         headers: [String: String] = [:],
         body: Data? = nil,
-        requiresAuth: Bool = false
+        requiresAuth: Bool = false,
+        timeoutInterval: TimeInterval? = nil,
+        cachePolicy: URLRequest.CachePolicy = .useProtocolCachePolicy
     ) async throws -> APIResponse {
-        var request = URLRequest(url: url)
+        var request = URLRequest(url: url, cachePolicy: cachePolicy)
+        if let timeoutInterval { request.timeoutInterval = timeoutInterval }
         request.httpMethod = method
         request.httpBody = body
 

@@ -30,6 +30,17 @@ final class DataManager: ObservableObject {
                 loadErrorMessage = "Fixture festival feed unavailable"
             } else {
                 festivals = [UITestFixtures.festival]
+                if UITestFixtures.scenario.hasPrefix("festival-distance") {
+                    var nearest = UITestFixtures.festival
+                    nearest.id = 901; nearest.name = "Z Nearby Festival"
+                    nearest.latitude = 30; nearest.longitude = -97
+                    nearest.attendance = 10000; nearest.established = 2000; nearest.dateBegin = "2027-01-01"
+                    var far = nearest
+                    far.id = 903; far.name = "Middle Festival"; far.latitude = 31
+                    var unknown = UITestFixtures.festival
+                    unknown.id = 904; unknown.name = "A Unknown Festival"
+                    festivals = [unknown, far, nearest]
+                }
                 if UITestFixtures.scenario == "festival-catalog-stale" {
                     loadErrorMessage = "Fixture live festival updates unavailable"
                 }

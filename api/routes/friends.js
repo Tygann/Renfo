@@ -1,0 +1,71 @@
+import { requireAuthenticatedUser } from "../domain/auth.js";
+import { runFriendCommand } from "../domain/friends.js";
+import { jsonResponse } from "../lib/http.js";
+
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ops = new Set(["list", "lookup", "request", "accept", "decline", "cancel", "remove", "block", "unblock"]);
+const usernameOps = new Set(["lookup", "request"]);
+const statuses = new Set(["none", "outgoing", "incoming", "friend", "blocked"]);
+const errors = {
+  unavailable: [404, "That person or request is unavailable."],
+  try_later: [429, "Please wait before trying again."],
+  limit_reached: [409, "You've reached the Friends limit."],
+  refresh_required: [409, "Refresh Friends before trying again."],
+  invalid_request: [400, "Invalid Friends request."],
+  not_signed_in: [401, "Sign in to use Friends."],
+};
+function projectPerson(person) {
+  if (!uuid.test(person?.id) || typeof person?.username !== "string" || !statuses.has(person?.status)) throw new Error("Invalid Friends response");
+  return { id: person.id, username: person.username, status: person.status, avatar_url: `/api/avatars/${person.id}` };
+}
+export async function readBounded(request, maxBytes = 2048) {
+  const reader = request.body?.getReader();
+  if (!reader) return null;
+  let size = 0;
+  const decoder = new TextDecoder();
+  let text = "";
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.length;
+    if (size > maxBytes) { await reader.cancel(); return null; }
+    text += decoder.decode(value, { stream: true });
+  }
+  try { return JSON.parse(text + decoder.decode()); } catch { return null; }
+}
+export async function handleFriendsRequest(request, env, corsHeaders) {
+  if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders });
+  if (request.method !== "POST") return jsonResponse(405, { error: "method_not_allowed" }, corsHeaders);
+  try {
+    const auth = await requireAuthenticatedUser(request, env, corsHeaders);
+    if (auth.errorResponse) return auth.errorResponse;
+    if (!uuid.test(auth.user.id) || auth.user.is_anonymous === true) return jsonResponse(401, { message: "Sign in to use Friends." }, corsHeaders);
+    const body = await readBounded(request);
+    if (!ops.has(body?.op)) return jsonResponse(400, { message: "Invalid Friends request." }, corsHeaders);
+    const { op } = body;
+    const args = {};
+    if (usernameOps.has(op) || (op === "block" && body.username !== undefined)) {
+      if (typeof body.username !== "string" || !body.username.trim() || body.username.length > 100 || [...body.username].some(character => character === "@" || character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127)) return jsonResponse(400, { message: "Enter an exact username (not an email address)." }, corsHeaders);
+      args.username = body.username.trim();
+    }
+    if (op !== "list" && op !== "lookup") {
+      if (!uuid.test(body.targetId)) return jsonResponse(400, { message: "Invalid Friends request." }, corsHeaders);
+      args.targetId = body.targetId;
+    }
+    if (op !== "list" && op !== "lookup") {
+      if (!uuid.test(body.requestId)) return jsonResponse(400, { message: "Invalid Friends request." }, corsHeaders);
+      args.requestId = body.requestId;
+    }
+    const result = await runFriendCommand(env, auth.user.id, op, args);
+    if (result?.error) {
+      const [status, message] = errors[result.error] ?? [503, "Friends are unavailable. Try again."];
+      return jsonResponse(status, { message }, corsHeaders);
+    }
+    const projected = op === "lookup" ? { candidate: projectPerson(result.candidate) } : {
+      people: result.people.map(projectPerson), blocked: result.blocked.map(projectPerson),
+    };
+    return jsonResponse(200, projected, corsHeaders);
+  } catch {
+    return jsonResponse(503, { message: "Friends are unavailable. Try again." }, corsHeaders);
+  }
+}

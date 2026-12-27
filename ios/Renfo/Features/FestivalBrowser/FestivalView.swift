@@ -36,6 +36,8 @@ struct FestivalView: View {
     @EnvironmentObject var dataManager: DataManager
     @EnvironmentObject private var sessionStore: SessionStore
     @ObservedObject private var favoritesManager = FavoritesManager.shared
+    @ObservedObject private var locationManager = LocationManager.shared
+    @Environment(\.scenePhase) private var scenePhase
 
     // Local UI State
     @State private var viewMode: ViewMode = ViewMode.loadFromUserDefaults()
@@ -201,10 +203,9 @@ struct FestivalView: View {
                                 description: Text(searchText.isEmpty ? "Published festivals will appear here." : "Try another festival name.")
                             )
                             .listRowBackground(Color.clear)
-                        } else if viewMode == .list {
-                            festivalList
                         } else {
-                            festivalGrid
+                            if sortOption == .distance { distanceSortNotice }
+                            if viewMode == .list { festivalList } else { festivalGrid }
                         }
                         footer
                     }
@@ -270,7 +271,14 @@ struct FestivalView: View {
             .onChange(of: searchPresented) { _, isPresented in
                 if isPresented { onSearchActivated() }
             }
+            .task {
+                if sortOption == .distance { locationManager.refreshLocation() }
+            }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active && sortOption == .distance { locationManager.refreshLocation() }
+            }
             .refreshable {
+                if sortOption == .distance { locationManager.refreshLocation() }
                 await dataManager.fullRefresh()
             }
             .navigationDestination(item: $detailFestival) { festival in
@@ -422,6 +430,28 @@ struct FestivalView: View {
         .listRowBackground(Color.clear)
     }
 
+    private var distanceSortNotice: some View {
+        HStack {
+            Text(locationManager.catalogCoordinate != nil ? "Nearest first · Unknown distances last" :
+                    locationManager.requestingLocation ? "Locating… · Showing name order" :
+                    "Location unavailable · Showing name order")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .accessibilityIdentifier("festival-browser.distance-status")
+            Spacer(minLength: 8)
+            Button {
+                locationManager.refreshLocation(allowPrompt: true)
+            } label: {
+                Image(systemName: "location")
+                    .frame(minWidth: 44, minHeight: 44)
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel("Refresh location")
+            .disabled(locationManager.requestingLocation)
+        }
+        .listRowBackground(Color.clear)
+    }
+
     // MARK: - Options Menu
     private var optionsMenu: some View {
         Menu {
@@ -439,7 +469,13 @@ struct FestivalView: View {
                 .pickerStyle(.menu)
                 
                 // Sorting Options
-                Picker(selection: $sortOptionRaw) {
+                Picker(selection: Binding(
+                    get: { sortOptionRaw },
+                    set: { value in
+                        sortOptionRaw = value
+                        if value == SortOption.distance.rawValue { locationManager.refreshLocation(allowPrompt: true) }
+                    }
+                )) {
                     ForEach(SortOption.allCases) { option in
                         Text(option.displayName)
                             .tag(option.rawValue)
@@ -523,7 +559,7 @@ struct FestivalView: View {
 
     // Festival Sort Options
     enum SortOption: String, CaseIterable, Identifiable {
-        case name, startDate
+        case name, startDate, distance
         
         var id: Self { self }
         
@@ -531,6 +567,7 @@ struct FestivalView: View {
             switch self {
             case .name: return "Name"
             case .startDate: return "Start Date"
+            case .distance: return "Distance"
             }
         }
     }
@@ -539,6 +576,8 @@ struct FestivalView: View {
         switch sortOption {
         case .name:
             return festivals.sorted { $0.name < $1.name }
+        case .distance:
+            return FestivalDistance.sorted(festivals, from: locationManager.catalogCoordinate)
         case .startDate:
             return festivals.sorted {
                 let lhsStatus = $0.festivalStatus

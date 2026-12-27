@@ -168,6 +168,11 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
     private static var usernamePatches = 0
     private static var historyReads = 0
     private static var checkInPosts = 0
+    private static var friendRequestID: String?
+    private static var friendRequests = 0
+    private static var friendStatus: String?
+    private static var meetupID: String?
+    private static var meetupSharing = false
     private static var statuses: [String: String] = [:]
     private static var scheduleReads = 0
     private static func profile() -> String {
@@ -284,6 +289,7 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
                 else if ["schedule-existing", "schedule-display"].contains(UITestFixtures.scenario) { body = UITestFixtures.seasonsJSON }
                 else { body = "{\"items\":[],\"nextOffset\":null,\"scheduleVersion\":14}" }
             case let datePath where datePath.lowercased() == "/api/v1/seasons/\(UITestFixtures.seasonID)/dates": body = UITestFixtures.openingsJSON
+            case "/api/weather": body = "{}"
             case "/api/festivals": body = "[{\"id\":901,\"website\":\"https://published.example.invalid\"},{\"id\":902,\"website\":\"https://published.example.invalid\"}]"
             default: status = 599; body = "{\"message\":\"Unexpected UI fixture request\"}"
             }
@@ -309,6 +315,45 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
     }
     private func fixtureAction(path: String, method: String) -> (Int, String)? {
         let scenario = UITestFixtures.scenario
+        if scenario == "friends-meetups-map", path == "/api/meetups", method == "POST" {
+            guard let object = try? JSONSerialization.jsonObject(with: requestData()) as? [String: Any], let op = object["op"] as? String else { return (599, "{}") }
+            Self.lock.lock(); defer { Self.lock.unlock() }
+            if op == "list" { return (200, "{\"groups\":[],\"invitations\":[]}") }
+            if op == "create" { guard object["name"] as? String == "Fixture Meetup", let id = object["groupId"] as? String, UUID(uuidString: id) != nil else { return (599, "{}") }; Self.meetupID = id }
+            guard let id = Self.meetupID, object["groupId"] as? String == id else { return (599, "{}") }
+            let revision = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+            if op == "start" { guard object["revision"] as? String == revision else { return (599,"{}") }; Self.meetupSharing = true }
+            if op == "location" { guard Self.meetupSharing, object["revision"] as? String == revision, object["latitude"] as? Double == 30, object["longitude"] as? Double == -97 else { return (599, "{}") } }
+            if op == "stop" { Self.meetupSharing = false }
+            let formatter = ISO8601DateFormatter(); let now = Date()
+            let mine = "33333333-3333-4333-8333-333333333333", peer = "44444444-4444-4444-8444-444444444444"
+            let location: Any = Self.meetupSharing && op == "location" ? ["latitude":30.001,"longitude":-97.001,"expiresAt":formatter.string(from:now.addingTimeInterval(20))] : NSNull()
+            let members: [[String: Any]] = [["id":mine,"alias":"Fixture User","sharing":Self.meetupSharing,"location":NSNull()],["id":peer,"alias":"Fixture Friend","sharing":Self.meetupSharing,"location":location]]
+            let result: [String: Any] = ["id":id,"name":"Fixture Meetup","isOwner":true,"memberId":mine,"revision":revision,"nearbyRevision":revision,"serverNow":formatter.string(from:now),"expiresAt":formatter.string(from:now.addingTimeInterval(14400)),"leaseUntil":Self.meetupSharing ? formatter.string(from:now.addingTimeInterval(35)) as Any : NSNull(),"members":members]
+            return (200,String(decoding:try! JSONSerialization.data(withJSONObject:result),as:UTF8.self))
+        }
+        if scenario == "friends-meetups-map", path == "/api/friends", method == "POST" { return (200, "{\"people\":[],\"blocked\":[]}") }
+        if scenario == "friends-management", path == "/api/friends", method == "POST" {
+            guard let object = try? JSONSerialization.jsonObject(with: requestData()) as? [String: Any],
+                  let operation = object["op"] as? String else { return (599, "{}") }
+            let id = "22222222-2222-4222-8222-222222222222"
+            Self.lock.lock(); defer { Self.lock.unlock() }
+            func person(_ status: String) -> [String: Any] { ["id": id, "username": "Fixture Friend", "status": status] }
+            if operation == "lookup" {
+                guard object["username"] as? String == "Fixture Friend" else { return (599, "{}") }
+                return (200, String(decoding: try! JSONSerialization.data(withJSONObject: ["candidate": person(Self.friendStatus ?? "none")]), as: UTF8.self))
+            }
+            if operation == "request" {
+                guard object["username"] as? String == "Fixture Friend", object["targetId"] as? String == id, let key = object["requestId"] as? String,
+                      UUID(uuidString: key) != nil, Self.friendRequestID == nil || Self.friendRequestID == key else { return (599, "{}") }
+                Self.friendRequestID = key; Self.friendRequests += 1; Self.friendStatus = "outgoing"
+                if Self.friendRequests == 1 { return (503, "{\"message\":\"Fixture connection interrupted\"}") }
+            } else if operation == "block" { guard object["targetId"] as? String == id else { return (599, "{}") }; Self.friendStatus = "blocked" }
+            else if operation != "list" { return (599, "{}") }
+            let people = Self.friendStatus.flatMap { $0 == "blocked" ? nil : person($0) }.map { [$0] } ?? []
+            let blocked = Self.friendStatus == "blocked" ? [person("blocked")] : []
+            return (200, String(decoding: try! JSONSerialization.data(withJSONObject: ["people": people, "blocked": blocked]), as: UTF8.self))
+        }
         if scenario == "account-save", path == "/api/profile", method == "PATCH" {
             let object = try? JSONSerialization.jsonObject(with: requestData()) as? [String: Any]
             guard object?["username"] as? String == "Fixture Updated" else { return (599, "{}") }
@@ -398,7 +443,7 @@ struct UITestRootView: View {
     private var contributions: Bool { UITestFixtures.scenario.hasPrefix("contribution-") || UITestFixtures.scenario.hasPrefix("creation-") || UITestFixtures.scenario == "attachments" || UITestFixtures.scenario == "schedule-existing" }
     var body: some View {
         Group {
-            if UITestFixtures.scenario == "adaptive-browser" {
+            if ["adaptive-browser", "friends-meetups-map"].contains(UITestFixtures.scenario) {
                 ContentView().defaultAppStorage(UITestFixtures.contributionDefaults)
             } else {
                 NavigationStack {
@@ -419,8 +464,11 @@ struct UITestRootView: View {
                             Button("Open Fixture Link") { link = FestivalLink(url: URL(string: "renfo://f/901")!) }
                             Button("Open Missing Link") { link = FestivalLink(url: URL(string: "renfo://f/missing-fixture")!) }
                         }
-                    } else if ["festival-search", "festival-catalog-retry", "festival-catalog-stale"].contains(UITestFixtures.scenario) {
+                    } else if ["festival-search", "festival-catalog-retry", "festival-catalog-stale", "festival-distance", "festival-distance-unavailable"].contains(UITestFixtures.scenario) {
                         FestivalView(searchText: $search, detailFestival: $selectedFestival, festivalLink: $link)
+                            .if(UITestFixtures.scenario.hasPrefix("festival-distance")) { view in
+                                view.defaultAppStorage(UITestFixtures.contributionDefaults)
+                            }
                     } else { SettingsView() }
                 }
             }
@@ -434,10 +482,10 @@ struct UITestRootView: View {
         .fullScreenCover(item: $link) { FestivalLinkView(link: $0).safeAreaInset(edge: .bottom) { footer(editor: true) } }
         .onOpenURL { if let incoming = FestivalLink(url: $0) { link = incoming } }
         .safeAreaInset(edge: .bottom) {
-            if UITestFixtures.scenario != "adaptive-browser" { footer(editor: false) }
+            if !["adaptive-browser", "friends-meetups-map"].contains(UITestFixtures.scenario) { footer(editor: false) }
         }
         .overlay(alignment: .bottom) {
-            if UITestFixtures.scenario == "adaptive-browser" {
+            if ["adaptive-browser", "friends-meetups-map"].contains(UITestFixtures.scenario) {
                 Text("UI fixture transport")
                     .font(.caption2)
                     .accessibilityIdentifier("ui.fixture-transport")

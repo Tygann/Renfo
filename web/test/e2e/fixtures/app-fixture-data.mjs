@@ -106,6 +106,7 @@ const mapkitStubScript = `
           span: { latitudeDelta: 5, longitudeDelta: 5 },
         };
         this.mapType = "standard";
+        this.annotations = [];
         this.showsMapTypeControl = false;
         this.showsUserLocationControl = false;
         this.tracksUserLocation = false;
@@ -124,9 +125,9 @@ const mapkitStubScript = `
         listeners.get(type).push(handler);
       }
 
-      addAnnotations() {}
+      addAnnotations(items) { this.annotations.push(...items); }
 
-      removeAnnotations() {}
+      removeAnnotations(items) { this.annotations = this.annotations.filter(item=>!items.includes(item)); }
 
       deselectAnnotation() {}
 

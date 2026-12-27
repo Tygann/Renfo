@@ -3675,3 +3675,36 @@ body.list-collapsed #detailPanel {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* A stable status row only for distance sorting; it never replaces the list. */
+.catalogDistanceNotice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 8px;
+  font-size: 12px;
+  color: var(--subtext);
+}
+.catalogDistanceNotice button {
+  flex-shrink: 0;
+  min-height: 44px;
+  font: inherit;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.catalogDistanceNotice button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+#detailMetaRow[data-columns="4"] .detailMetaItem {
+  padding-inline: 4px;
+}
+#detailMetaRow[data-columns="4"] .detailMetaLabel {
+  letter-spacing: 0.25px;
+}

@@ -111,6 +111,7 @@ export function DetailMetadata() {
     <section
       id="detailMetaRow"
       className="panelSurface detailCard"
+      data-columns={count}
       hidden={!count}
       style={
         count ? ({ "--detail-meta-columns": String(count) } as CSSProperties) : undefined
@@ -132,7 +133,17 @@ export function DetailMetadata() {
             hidden={!hasValue}
           >
             <p className="detailMetaLabel">{label}</p>
-            <p id={`detailMeta${label}Value`} className={"detailMetaValue" + statusClass}>
+            <p
+              id={`detailMeta${label}Value`}
+              className={"detailMetaValue" + statusClass}
+              aria-label={
+                label === "Distance"
+                  ? value === "—"
+                    ? "Distance unavailable"
+                    : `Straight-line distance: ${value}`
+                  : undefined
+              }
+            >
               {value}
             </p>
           </div>

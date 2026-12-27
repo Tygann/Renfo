@@ -1,3 +1,4 @@
+import { AccountFriendsButton } from "../account/Friends";
 import { SettingsPage } from "../settings/SettingsRoute";
 import {
   AccountAvatar,
@@ -147,6 +148,7 @@ export function AccountPanel() {
               hidden
             />
           </section>
+          <AccountFriendsButton />
           <form id="authAccountEditForm" hidden>
             <section className="panelSurface detailCard detailEditSectionCard sectionList">
               <label className="detailEditRow" htmlFor="authAccountUsername">

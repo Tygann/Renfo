@@ -1,0 +1,219 @@
+import { expect, test } from "@playwright/test";
+import { stubMobileApp } from "./fixtures/app-fixture.js";
+const person = "00000000-0000-4000-8000-000000000002",
+  member = "00000000-0000-4000-8000-000000000003",
+  revision = "00000000-0000-4000-8000-000000000004";
+async function fixture(page, denied = false, sessionDelay = 0, peerLease = 20000) {
+  await stubMobileApp(page, { standaloneApp: true });
+  await page.route("**/src/lib/auth.js", (r) =>
+    r.fulfill({
+      contentType: "text/javascript",
+      body: `
+    const session={user:{id:"owner",email:"owner@example.invalid"},access_token:"fixture-token"};
+    export const isAuthConfigured=()=>true;export const getCurrentSession=async()=>{await new Promise(r=>setTimeout(r,${sessionDelay}));return session;};export const getCurrentProfile=async()=>({username:"Fixture",role:"user"});export const onAuthStateChange=()=>{};
+    export const signInWithPassword=async()=>{};export const signOut=async()=>{};export const signUpWithPassword=async()=>{};export const updateCurrentAvatar=async()=>{};export const updateCurrentProfile=async()=>{};export const updateCurrentPassword=async()=>{};export const updateCurrentEmail=async()=>{};
+  `,
+    }),
+  );
+  await page.route("**/api/festival-badges", (r) => r.fulfill({ json: [] }));
+  await page.route("**/api/friends", (r) =>
+    r.fulfill({
+      json: {
+        people: [{ id: person, username: "Fixture Friend", status: "friend" }],
+        blocked: [],
+      },
+    }),
+  );
+  await page.addInitScript((denied) => {
+    globalThis.meetupLocationRequests = 0;
+    Object.defineProperty(navigator, "geolocation", {
+      configurable: true,
+      value: {
+        getCurrentPosition(success, error) {
+          globalThis.meetupLocationRequests++;
+          if (denied) error({ code: 1 });
+          else
+            success({
+              coords: { latitude: 30.1234567, longitude: -97.1234567, accuracy: 50 },
+              timestamp: Date.now(),
+            });
+        },
+      },
+    });
+  }, denied);
+  const counts = { start: 0, location: 0, stop: 0, invite: 0 };
+  let gid,
+    sharing = false;
+  await page.route("**/api/meetups", async (r) => {
+    const body = r.request().postDataJSON();
+    expect(r.request().headers().authorization).toBe("Bearer fixture-token");
+    const now = new Date(),
+      ends = new Date(now.getTime() + 4 * 3600000).toISOString();
+    if (body.op === "list")
+      return r.fulfill({
+        json: {
+          groups: gid ? [{ id: gid, name: "Fixture Meetup", expiresAt: ends }] : [],
+          invitations: [],
+          serverNow: now.toISOString(),
+        },
+      });
+    if (body.op === "create") {
+      expect(body.name).toBe("Fixture Meetup");
+      gid = body.groupId;
+    }
+    expect(body.groupId).toBe(gid);
+    if (body.op === "start") {
+      counts.start++;
+      sharing = true;
+      expect(body.revision).toBe(revision);
+    }
+    if (body.op === "location") {
+      counts.location++;
+      expect(body.latitude).toBe(30.123);
+      expect(body.longitude).toBe(-97.123);
+      expect(body.ageMs).toBeLessThanOrEqual(10000);
+      expect(body).not.toHaveProperty("accuracy");
+    }
+    if (body.op === "invite") {
+      counts.invite++;
+      expect(body.targetId).toBe(person);
+      expect(body.inviteToken).toMatch(/^[a-f0-9]{32}$/);
+    }
+    if (body.op === "stop") {
+      counts.stop++;
+      sharing = false;
+    }
+    return r.fulfill({
+      json: {
+        id: gid,
+        name: "Fixture Meetup",
+        isOwner: true,
+        revision,
+        nearbyRevision: revision,
+        memberId: member,
+        expiresAt: ends,
+        serverNow: now.toISOString(),
+        leaseUntil: sharing ? new Date(now.getTime() + 35000).toISOString() : null,
+        members: [
+          { id: member, alias: "Fixture", sharing, location: null },
+          {
+            id: person,
+            alias: "Fixture Friend",
+            sharing,
+            location:
+              sharing && body.op === "location"
+                ? {
+                    latitude: 30.124,
+                    longitude: -97.124,
+                    expiresAt: new Date(now.getTime() + peerLease).toISOString(),
+                  }
+                : null,
+          },
+        ],
+      },
+    });
+  });
+  return counts;
+}
+for (const viewport of [
+  { width: 390, height: 844 },
+  { width: 951, height: 669 },
+])
+  test(`explicit coarse meetup sharing and stop on background at ${viewport.width}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    const counts = await fixture(page);
+    await page.goto("/");
+    await page.locator("#mapFriendsBtn").click();
+    const dialog = page.getByRole("dialog", { name: "Friends" });
+    await expect(dialog.getByText("No active meetups.")).toBeVisible();
+    expect(await page.evaluate(() => globalThis.meetupLocationRequests)).toBe(0);
+    await dialog.getByLabel("Meetup name").fill("Fixture Meetup");
+    await dialog.getByRole("button", { name: "Create Meetup" }).click();
+    await dialog.getByRole("button", { name: "Invite Fixture Friend" }).click();
+    await expect(dialog.getByLabel("Invite link")).toHaveValue(
+      /^https:\/\/web\.renfo\.app\/#meetup=[a-f0-9]{32}$/,
+    );
+    expect(counts.invite).toBe(1);
+    await dialog.getByRole("button", { name: "Share My Approximate Location" }).click();
+    await expect(dialog.getByText("Sharing approximate location.")).toBeVisible();
+    expect(counts.start).toBe(1);
+    expect(counts.location).toBe(1);
+    await dialog.getByRole("button", { name: "Close Friends" }).click();
+    await expect(
+      page.getByRole("button", { name: "Stop Sharing", exact: true }),
+    ).toBeVisible();
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          globalThis.__mockMapInstances[0].annotations
+            .filter((a) => a.data?.meetupMemberId)
+            .map((a) => a.coordinate),
+        ),
+      )
+      .toEqual([{ latitude: 30.124, longitude: -97.124 }]);
+    await page.evaluate(() => globalThis.dispatchEvent(new Event("pagehide")));
+    await expect(
+      page.getByRole("button", { name: "Stop Sharing", exact: true }),
+    ).toHaveCount(0);
+    await expect.poll(() => counts.stop).toBe(1);
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            globalThis.__mockMapInstances[0].annotations.filter(
+              (a) => a.data?.meetupMemberId,
+            ).length,
+        ),
+      )
+      .toBe(0);
+  });
+test("denied location permission never starts server sharing", async ({ page }) => {
+  const counts = await fixture(page, true);
+  await page.goto("/");
+  await page.locator("#mapFriendsBtn").click();
+  const dialog = page.getByRole("dialog", { name: "Friends" });
+  await dialog.getByLabel("Meetup name").fill("Fixture Meetup");
+  await dialog.getByRole("button", { name: "Create Meetup" }).click();
+  await dialog.getByRole("button", { name: "Share My Approximate Location" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("Location permission is denied");
+  expect(counts).toEqual({ start: 0, location: 0, stop: 0, invite: 0 });
+});
+
+test("meetup sheet stays open across initial session restoration", async ({ page }) => {
+  await fixture(page, false, 1300);
+  await page.goto("/");
+  await page.locator("#mapFriendsBtn").click();
+  const dialog = page.getByRole("dialog", { name: "Friends" });
+  await expect(dialog.getByText("No active meetups.")).toBeVisible();
+  await dialog.getByRole("button", { name: "Friends", exact: true }).click();
+  await expect(
+    dialog.getByRole("button", { name: "Remove Fixture Friend" }),
+  ).toBeVisible();
+});
+
+test("expired peer marker disappears locally before refresh without inventing a live position", async ({
+  page,
+}) => {
+  await fixture(page, false, 0, 2500);
+  await page.goto("/");
+  await page.locator("#mapFriendsBtn").click();
+  const dialog = page.getByRole("dialog", { name: "Friends" });
+  await dialog.getByLabel("Meetup name").fill("Fixture Meetup");
+  await dialog.getByRole("button", { name: "Create Meetup" }).click();
+  await dialog.getByRole("button", { name: "Share My Approximate Location" }).click();
+  await expect(dialog.getByText("Approximate location live")).toBeVisible();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          globalThis.__mockMapInstances[0].annotations.filter(
+            (a) => a.data?.meetupMemberId,
+          ).length,
+      ),
+    )
+    .toBe(0);
+  await expect(dialog.getByText("Location unavailable", { exact: true })).toBeVisible();
+  await dialog.getByRole("button", { name: "Stop Sharing" }).click();
+});

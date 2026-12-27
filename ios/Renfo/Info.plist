@@ -17,6 +17,8 @@
 			</array>
 		</dict>
 	</array>
+	<key>NSNearbyInteractionUsageDescription</key>
+	<string>Renfo uses Nearby Interaction only when you and a friend both choose Find Nearby in a private meetup.</string>
 	<key>SupabasePublishableKey</key>
 	<string>sb_publishable_coQVz8AvMw3K9JYc8TvytQ_AUMCmOcl</string>
 	<key>SupabaseURL</key>
