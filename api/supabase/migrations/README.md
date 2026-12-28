@@ -63,3 +63,10 @@ invitation or short-lived location/nearby constraints. Verify grants and the
 migration transaction on disposable data first. Deploy the matching Worker only
 after the schema commit and role checks; on emergency disablement keep the
 matching cleanup scheduler running and avoid destructive down-migrations.
+
+The optional username discovery migration
+`20261228191254_private_friend_discoverability.sql` follows the general social
+availability migration. It adds default-off discoverability without enrolling
+existing accounts and preserves exact lookup and relationship/privacy gates.
+Apply only once after the earlier ledger is reconciled and before enabling
+the matching Worker search routes; older clients can continue exact lookup.

@@ -1,6 +1,5 @@
 import { buildCorsHeaders, jsonResponse } from "./lib/http.js";
-import { purgeMeetups, purgePeople } from "./domain/meetups.js";
-import { purgeFriendReceipts } from "./domain/friends.js";
+import { runPrivacyCleanup } from "./domain/privacy-cleanup.js";
 import { authService } from "./domain/auth.js";
 import { badgeService } from "./domain/badges.js";
 import { festivalFeedCacheService } from "./domain/festival-feed-cache.js";
@@ -42,9 +41,7 @@ export default {
   async scheduled(controller, env, ctx) {
     const headers = new Headers();
     const callRenfo = createMonitorCaller("https://renfo.app", env, headers, createRoute(env, ctx, headers));
-    ctx.waitUntil(purgeMeetups(env).catch(() => {}));
-    ctx.waitUntil(purgePeople(env).catch(() => {}));
-    ctx.waitUntil(purgeFriendReceipts(env).catch(() => {}));
+    ctx.waitUntil(runPrivacyCleanup(env, controller.scheduledTime));
     ctx.waitUntil(runScheduledSourceChecks(env, callRenfo, controller.scheduledTime));
     ctx.waitUntil(processDiscoveryJob(env, callRenfo));
     ctx.waitUntil(runRoutineMonitor(env, callRenfo, ctx));

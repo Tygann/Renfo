@@ -172,6 +172,8 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
     private static var friendRequestID: String?
     private static var friendRequests = 0
     private static var friendStatus: String?
+    private static var friendDiscoverable = false
+    private static var friendSearchErrors = 0
     private static var meetupID: String?
     private static var meetupSharing = false
     private static var peopleSharing = false
@@ -402,6 +404,30 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
             if ["friends-accepted", "friends-incoming"].contains(scenario) && Self.friendRequests == 0 {
                 Self.friendStatus = scenario == "friends-incoming" ? "incoming" : "friend"
                 Self.friendRequests = 1
+            }
+            if operation == "discoverability" {
+                return (200, "{\"discoverable\":\(Self.friendDiscoverable)}")
+            }
+            if operation == "set_discoverability" {
+                guard let value = object["discoverable"] as? Bool else { return (599, "{}") }
+                Self.friendDiscoverable = value
+                return (200, "{\"discoverable\":\(value)}")
+            }
+            if operation == "search" {
+                guard let raw = object["username"] as? String, !raw.isEmpty, raw == raw.trimmingCharacters(in: .whitespacesAndNewlines) else { return (599, "{}") }
+                let query = raw.lowercased()
+                if query == "err" {
+                    Self.friendSearchErrors += 1
+                    if Self.friendSearchErrors == 1 { return (503, "{\"message\":\"Fixture search unavailable\"}") }
+                }
+                var candidates: [[String: Any]] = []
+                if "fixture friend".hasPrefix(query), Self.friendStatus != "blocked" {
+                    candidates.append(person(Self.friendStatus ?? "none"))
+                }
+                if "fixture other".hasPrefix(query) {
+                    candidates.append(["id":"99999999-9999-4999-8999-999999999999","username":"Fixture Other","status":"none"])
+                }
+                return (200, String(decoding: try! JSONSerialization.data(withJSONObject: ["candidates":candidates]), as: UTF8.self))
             }
             if operation == "lookup" {
                 guard object["username"] as? String == "Fixture Friend" else { return (599, "{}") }
