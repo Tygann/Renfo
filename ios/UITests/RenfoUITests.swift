@@ -343,10 +343,14 @@ final class RenfoUITests: XCTestCase {
         shot.lifetime = .keepAlways; add(shot)
         app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
             .withOffset(CGVector(dx: x - app.frame.minX, dy: y - app.frame.minY)).tap()
+        XCTAssertTrue(app.navigationBars["Friend"].waitForExistence(timeout: 10), "Tapping the map avatar must open the person detail, not just the People list")
         XCTAssertTrue(app.staticTexts["Fixture Friend"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["Approximate location live"].exists)
         XCTAssertFalse(app.buttons["people.stop"].exists)
-        XCTAssertFalse(app.buttons["people.find-nearby"].isEnabled)
+        let precision = app.buttons["people.find-nearby"]
+        scrollTo(precision, requiresFullVisibility: false)
+        XCTAssertTrue(precision.exists)
+        XCTAssertFalse(precision.isEnabled)
     }
 
     func testPeopleShowsGrantedFriendWithoutStartingLocationAndLetsMeStop() {
@@ -381,12 +385,18 @@ final class RenfoUITests: XCTestCase {
         let consent = app.alerts["Share your location?"]
         XCTAssertTrue(consent.waitForExistence(timeout: 10)); tapNativeAlertAction(consent, label: "Share Location")
         let denial = app.staticTexts["people.error"]
-        XCTAssertTrue(denial.waitForExistence(timeout: 10))
+        // The medium People sheet lazily renders offscreen list rows.
+        // Bring the inline error into view before asserting its actual copy.
         scrollTo(denial, requiresFullVisibility: false)
+        XCTAssertTrue(denial.exists && denial.isHittable)
         XCTAssertTrue(denial.label.contains("Location permission is denied"), "Show the actual recoverable location denial")
         XCTAssertFalse(app.buttons["people.stop"].exists)
-        XCTAssertFalse(app.buttons["people.find-nearby"].isEnabled)
-        XCTAssertTrue(share.isEnabled)
+        let precision = app.buttons["people.find-nearby"]
+        scrollTo(precision, requiresFullVisibility: false)
+        XCTAssertTrue(precision.exists)
+        XCTAssertFalse(precision.isEnabled)
+        scrollTo(share, requiresFullVisibility: false)
+        XCTAssertTrue(share.exists && share.isHittable && share.isEnabled)
     }
 
     func testPartyJoinPreviewDoesNotJoinOrShareUntilExplicitAccept() {

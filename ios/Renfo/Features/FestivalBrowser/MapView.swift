@@ -22,9 +22,7 @@ struct MapView: View {
     @ObservedObject private var locationManager = LocationManager.shared
     @State private var waitingToCenter = false
     @State private var showCheckIn = false
-    @State private var showFriends = false
-    @State private var initialPerson: String?
-    @State private var initialPartyPeer: String?
+    @State private var peoplePresentation: PeoplePresentation?
     @State private var pilotOwner: String?
     @Binding var mapPosition: MapCameraPosition
     var showsSearch = true
@@ -55,11 +53,9 @@ struct MapView: View {
         .onAppear { cameraHeading = mapPosition.camera?.heading ?? 0; locationManager.setHeadingActive(scenePhase == .active); people.refresh() }
         .task(id: "\(sessionStore.userID ?? ""):\(scenePhase == .background)") {
             pilotOwner = nil
-            showFriends = false
+            peoplePresentation = nil
             meetups.setOwner(nil)
             people.setOwner(nil)
-            initialPerson = nil
-            initialPartyPeer = nil
             guard scenePhase != .background, let owner = sessionStore.userID else { return }
             let availability = try? await FriendsService.execute(FriendCommand(op: "availability"), owner: owner)
             guard !Task.isCancelled, sessionStore.userID == owner, scenePhase != .background else { return }
@@ -106,7 +102,7 @@ struct MapView: View {
                 ForEach(people.markers) { marker in
                     if let coordinate = marker.coordinate {
                         Annotation(marker.member.alias, coordinate: coordinate, anchor: .center) {
-                            Button { initialPerson = marker.id; showFriends = true } label: {
+                            Button { peoplePresentation = .person(marker.id) } label: {
                                 MeetupPortrait(member: marker.member).frame(width: 42, height: 42)
                                     .overlay(Circle().strokeBorder(.white, lineWidth: 2))
                             }.buttonStyle(.plain).accessibilityLabel("\(marker.member.alias), approximate location")
@@ -117,7 +113,7 @@ struct MapView: View {
                 ForEach(meetups.markers) { marker in
                     if let coordinate = marker.coordinate {
                         Annotation(marker.member.alias, coordinate: coordinate, anchor: .center) {
-                            Button { initialPartyPeer = marker.id; showFriends = true } label: {
+                            Button { peoplePresentation = .partyPerson(marker.id) } label: {
                                 MeetupPortrait(member: marker.member).frame(width: 38, height: 38)
                                     .overlay(Circle().strokeBorder(.white, lineWidth: 2))
                             }.buttonStyle(.plain).accessibilityLabel("\(marker.member.alias), approximate location")
@@ -234,8 +230,8 @@ struct MapView: View {
             .sheet(isPresented: $showCheckIn) {
                 FestivalCheckInView(festivals: dataManager.festivals, selectedFestivalID: selectedFestival?.id)
             }
-            .sheet(isPresented: $showFriends, onDismiss: { initialPerson = nil; initialPartyPeer = nil }) {
-                MeetupHomeView(store: meetups, people: people, initialPerson: initialPerson, initialPartyPeer: initialPartyPeer)
+            .sheet(item: $peoplePresentation) { presentation in
+                MeetupHomeView(store: meetups, people: people, presentation: presentation)
                     .presentationDetents([.medium, .large])
                     .presentationDragIndicator(.visible)
             }
@@ -315,7 +311,7 @@ struct MapView: View {
 
     @ViewBuilder private var friendsButton: some View {
         if pilotOwner != nil && pilotOwner == sessionStore.userID {
-            Button { initialPerson = nil; initialPartyPeer = nil; showFriends = true } label: {
+            Button { peoplePresentation = .home } label: {
                 Image(systemName: "person.2").font(.system(size: 20, weight: .medium)).frame(width: 48, height: 48)
             }
             .glassEffect()

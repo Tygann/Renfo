@@ -6,6 +6,19 @@ import Security
 import VisionKit
 import AVFoundation
 
+/// The sheet and its initial destination are one value, avoiding a race
+/// between presenting a boolean sheet and capturing its selected avatar.
+enum PeoplePresentation: Identifiable {
+    case home, person(String), partyPerson(String)
+    var id: String {
+        switch self {
+        case .home: "home"
+        case .person(let id): "person:\(id)"
+        case .partyPerson(let id): "partyPerson:\(id)"
+        }
+    }
+}
+
 /// People is the compact map sheet, not a settings form. Parties are separate
 /// navigable actions and never imply location consent.
 struct MeetupHomeView: View {
@@ -13,9 +26,16 @@ struct MeetupHomeView: View {
     @ObservedObject var people: PeopleStore
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var sessionStore: SessionStore
-    @State private var path: [PeopleRoute] = []
-    let initialPerson: String?
-    let initialPartyPeer: String?
+    @State private var path: [PeopleRoute]
+    init(store: MeetupStore, people: PeopleStore, presentation: PeoplePresentation) {
+        self.store = store
+        self.people = people
+        switch presentation {
+        case .home: _path = State(initialValue: [])
+        case .person(let id): _path = State(initialValue: [.person(id)])
+        case .partyPerson(let id): _path = State(initialValue: [.partyPerson(id)])
+        }
+    }
     var body: some View {
         NavigationStack(path: $path) {
         List {
@@ -86,8 +106,6 @@ struct MeetupHomeView: View {
         .task(id: sessionStore.userID) {
             store.setOwner(sessionStore.userID)
             if store.meetup == nil && store.groups == nil { store.load() }
-            if let initialPerson, path.isEmpty { path = [.person(initialPerson)] }
-            else if let initialPartyPeer, path.isEmpty { path = [.partyPerson(initialPartyPeer)] }
         }
         .navigationDestination(for: PeopleRoute.self) { route in
             switch route {
@@ -128,6 +146,12 @@ private struct PersonLocationView: View {
                     }.frame(maxWidth: .infinity).padding(.vertical, 12)
                 }
                 Section {
+                    // Keep recoverable sharing errors beside the action in the
+                    // compact sheet, not below an unrelated offscreen section.
+                    if let error = people.error {
+                        Text(error).foregroundStyle(.secondary).accessibilityIdentifier("people.error")
+                        Button("Refresh") { people.refresh() }.disabled(people.busy)
+                    }
                     if people.sharingIDs.contains(id) {
                         Button("Stop Sharing", systemImage: "location.slash", role: .destructive) { people.stop(id) }.accessibilityIdentifier("people.stop")
                     } else {
@@ -142,9 +166,6 @@ private struct PersonLocationView: View {
                         .accessibilityIdentifier("people.find-nearby")
                 } footer: {
                     Text(NearbyFriendFinder.supported ? "Both friends must actively share and independently start Find Nearby." : "Precision finding is not available on this device.")
-                }
-                if let error = people.error {
-                    Section { Text(error).foregroundStyle(.secondary).accessibilityIdentifier("people.error"); Button("Refresh") { people.refresh() }.disabled(people.busy) }
                 }
             } else {
                 ContentUnavailableView("Friend Unavailable", systemImage: "person.crop.circle.badge.questionmark", description: Text("The location may have expired or access changed."))
