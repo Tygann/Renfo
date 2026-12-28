@@ -451,8 +451,44 @@ final class RenfoUITests: XCTestCase {
         }
         // Measure the real viewport (not the glass navigation rail or full
         // display). Heading/text omit the symbol above, so allow its height.
-        let available = viewport.frame.intersection(app.frame)
+        var available = viewport.frame.intersection(app.frame)
         XCTAssertGreaterThan(available.height, 100)
+        // iOS Duo publishes the ScrollView AX frame across the right system
+        // rail even though its content is laid out within the safe-area pane.
+        // Use actual independent native layout anchors, not a fixed rail width.
+        // The fixture footer is centered in the same safe-area pane as Friends;
+        // the Add Friend sheet's native search field is independently centered
+        // in its own pane (the background fixture footer may be inaccessible).
+        if viewportID == "friends.empty.viewport" && !app.navigationBars.buttons.matching(identifier: "BackButton").firstMatch.exists {
+            let railBack = app.buttons.matching(identifier: "BackButton")
+            if railBack.count == 1 && railBack.firstMatch.isHittable {
+                let footer = app.staticTexts["ui.fixture-transport"]
+                let account = app.staticTexts["ui.account-state"]
+                XCTAssertTrue(footer.exists && account.exists)
+                XCTAssertEqual(footer.frame.midX, account.frame.midX, accuracy: 1)
+                let observedMidX = footer.frame.midX
+                if observedMidX < available.midX && railBack.firstMatch.frame.midX > available.midX {
+                    let paneMaxX = 2 * observedMidX - available.minX
+                    XCTAssertLessThan(paneMaxX, railBack.firstMatch.frame.minX)
+                    available.size.width = paneMaxX - available.minX
+                }
+            }
+        } else if viewportID == "friends.search.empty.viewport" {
+            let search = app.searchFields.firstMatch
+            XCTAssertTrue(search.exists && search.isHittable)
+            // The symmetric native field in the presented sheet is an
+            // independent horizontal center reference including the rail inset.
+            let observedMidX = search.frame.midX
+            XCTAssertGreaterThan(search.frame.width, available.width * 0.5)
+            if observedMidX < available.midX {
+                available.size.width = 2 * (observedMidX - available.minX)
+            } else if observedMidX > available.midX {
+                let paneMinX = 2 * observedMidX - available.maxX
+                available.size.width = available.maxX - paneMinX
+                available.origin.x = paneMinX
+            }
+        }
+        XCTAssertGreaterThan(available.width, 100)
         XCTAssertTrue(available.contains(content), "Empty content must fit the usable pane")
         XCTAssertLessThanOrEqual(abs(content.midY - available.midY), max(56, available.height * 0.12),
             "Empty content should be centered beneath the native navigation/search header")
@@ -481,11 +517,17 @@ final class RenfoUITests: XCTestCase {
         actualSwitch.tap()
         expectation(for: NSPredicate(format: "value == %@", "0"), evaluatedWith: toggle)
         waitForExpectations(timeout: 10)
-        let backFromDiscovery = app.navigationBars["Friend Discovery"].buttons.matching(
+        let navigationBack = app.navigationBars["Friend Discovery"].buttons.matching(
             NSPredicate(format: "label IN %@ OR identifier IN %@", ["Back", "Account"], ["BackButton", "Back", "Account"])
         ).firstMatch
-        XCTAssertTrue(backFromDiscovery.waitForExistence(timeout: 10)); backFromDiscovery.tap()
+        // Duo puts the same native Back action in the separate system rail.
+        let railBack = app.buttons.matching(identifier: "BackButton")
+        let backFromDiscovery = navigationBack.exists ? navigationBack : railBack.firstMatch
+        XCTAssertTrue(backFromDiscovery.waitForExistence(timeout: 10) && backFromDiscovery.isHittable)
+        if !navigationBack.exists { XCTAssertEqual(railBack.count, 1) }
+        backFromDiscovery.tap()
         let friends = app.buttons["account.friends"]
+        XCTAssertTrue(friends.waitForExistence(timeout: 10))
         scrollTo(friends); friends.tap()
         XCTAssertTrue(app.staticTexts["No Friends Yet"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.staticTexts["Incoming Requests"].exists)
