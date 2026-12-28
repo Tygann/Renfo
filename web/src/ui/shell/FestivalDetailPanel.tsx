@@ -1,3 +1,5 @@
+import { DetailMenu } from "../detail/DetailMenu";
+import { GlassButton } from "@tygann/glasskit/react";
 import { PublicSchedule } from "../detail/PublicSchedule";
 import {
   DetailLogo,
@@ -18,105 +20,32 @@ export function FestivalDetailPanel() {
     <div id="detailPanel" className="glassOutline" hidden>
       <div id="detailHeader">
         <div id="detailGrabber" aria-hidden="true" />
-        <button
+        <GlassButton
           id="detailEditCancelBtn"
           type="button"
           className="toolbarButton toolbarButton--text toolbarButton--compact"
           hidden
         >
           {"\n              Cancel\n            "}
-        </button>
+        </GlassButton>
         <DetailLogo header />
         <DetailTitle header />
         <p id="detailHeaderEditTitle" hidden>
           {"Edit Festival"}
         </p>
         <div id="detailHeaderActions">
-          <button
-            id="detailMoreBtn"
-            type="button"
-            className="toolbarButton toolbarButton--icon"
-            aria-label="Open festival actions"
-            title="Festival actions"
-            data-panel-material
-          >
-            <span className="icon" aria-hidden="true">
-              <i data-lucide="ellipsis" />
-            </span>
-          </button>
-          <button
+          <DetailMenu />
+          <GlassButton
             id="detailCloseBtn"
             type="button"
             className="toolbarButton toolbarButton--icon"
             aria-label="Close festival details"
             title="Close details"
-            data-panel-material
           >
             <span className="icon" aria-hidden="true">
               <i data-lucide="x" />
             </span>
-          </button>
-        </div>
-        <div id="detailOptionsMenu" className="glassOutline" hidden>
-          <button
-            id="detailOptionsCheckInBtn"
-            type="button"
-            className="optionsRow detailOptionsCheckInBtn"
-            aria-label="Check in to festival"
-          >
-            <span className="optionsIcon" aria-hidden="true">
-              <i data-lucide="badge-check" />
-            </span>
-            <span className="optionsText">
-              <p className="optionsTitle">{"Check In"}</p>
-            </span>
-          </button>
-          <button
-            id="detailShareBtn"
-            type="button"
-            className="optionsRow"
-            aria-label="Share festival"
-          >
-            <span className="optionsIcon" aria-hidden="true">
-              <i data-lucide="share-2" />
-            </span>
-            <span className="optionsText">
-              <p className="optionsTitle">{"Share"}</p>
-            </span>
-          </button>
-          <button
-            id="detailAppleOpenBtn"
-            type="button"
-            className="optionsRow detailAppleOpenBtn"
-            aria-label="Open in Apple Maps"
-            hidden
-          >
-            <span className="optionsIcon" aria-hidden="true">
-              <i data-lucide="map-pinned" />
-            </span>
-            <span className="optionsText">
-              <p className="optionsTitle">{"Open in Apple Maps"}</p>
-            </span>
-          </button>
-          <button id="detailOptionsBadgeBtn" type="button" className="optionsRow" hidden>
-            <span className="optionsIcon" aria-hidden="true">
-              <i data-lucide="award" />
-            </span>
-            <span className="optionsTitle">{"View Festival Badge"}</span>
-          </button>
-          <button
-            id="detailOptionsEditBtn"
-            type="button"
-            className="optionsRow"
-            aria-label="Edit festival"
-          >
-            <span className="optionsIcon" aria-hidden="true">
-              <i data-lucide="square-pen" />
-            </span>
-            <span className="optionsText">
-              <p className="optionsTitle">{"Edit Festival"}</p>
-            </span>
-          </button>
+          </GlassButton>
         </div>
       </div>
       <div id="detailBody">

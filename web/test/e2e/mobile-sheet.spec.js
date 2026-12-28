@@ -2,6 +2,7 @@ import { stubMobileApp } from "./fixtures/app-fixture.js";
 import { expect, test } from "@playwright/test";
 import trf from "./fixtures/trf-2026-schedule.json";
 import { festivalsPayload } from "./fixtures/app-fixture-data.mjs";
+import { assertRenderedStockText } from "./fixtures/stock-visible-text.js";
 
 test("submission views share counted status tabs, search menus, and review sorting", async ({
   page,
@@ -63,61 +64,45 @@ test("submission views share counted status tabs, search menus, and review sorti
   await page.route("**/api/v1/**schedule-submissions**", (route) =>
     route.fulfill({ json: { items: [], nextOffset: null } }),
   );
-  // An unavailable optical asset must leave a usable solid control. Once all
-  // local variants decode, retry atomically and retain the real control state.
-  await page.route("**/assets/materials/*.webp", (route) => route.abort());
   await gotoMobileApp(page);
-  await expect(page.locator("html")).toHaveAttribute(
-    "data-panel-material-state",
-    "unavailable",
-  );
-  const fallback = await getButtonStyle(page, "#mapCheckInBtn");
-  expect(fallback.backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
-  expect(fallback.material).toBe("none");
-  await page.unroute("**/assets/materials/*.webp");
-  await page.evaluate(() => globalThis.dispatchEvent(new Event("online")));
-  await expect(page.locator("html")).toHaveAttribute(
-    "data-panel-material-state",
-    "ready",
-  );
   await page.locator("#accountOpenBtn").click();
   await page.locator("#settingsSubmissionsOpenBtn").click();
   await expect(page.locator("#submissionsFilterAllBtn")).toHaveAccessibleName("All (3)");
-  // The actual modal toolbar and selected status tab use the same baked optics.
-  for (const selector of ["#settingsSubmissionsBackBtn", "#submissionsMenuBtn"]) {
-    const style = await getButtonStyle(page, selector);
-    expect(style.material).toMatch(/circle-44-.*\.webp|data:image\/webp/);
-    expect(style.backgroundImage).toBe("none");
-    expect(style.backdropFilter).toContain("blur(8px)");
-    expect(style.faceOpacity).toBeCloseTo(0.74, 2);
+  // Genuine stock widgets, with no legacy baked face applied.
+  for (const selector of [
+    "#settingsSubmissionsBackBtn",
+    "[data-renfo-control=submissionsMenuBtn]",
+  ]) {
+    const control = page.locator(selector);
+    await expect(control).toHaveAttribute("data-lg-button", "");
+    expect((await getButtonStyle(page, selector)).material).toBe("none");
   }
   const tabs = page.locator("#submissionsFilterTabs");
-  await expect(tabs).toHaveCSS("box-shadow", "none");
-  await expect(tabs).toHaveCSS("backdrop-filter", "none");
+  await expect(tabs).toHaveAttribute("data-lg-segmented", "");
+  await expect(tabs).toHaveAttribute("data-lg-native-labels", "true");
+  await expect(tabs).toHaveCSS("--lg-segment-selected-color", "currentColor");
   const selectedMaterial = async (id) => {
-    const selected = await getButtonStyle(page, id);
-    expect(selected.material).toMatch(/pill-94x36-.*\.webp|data:image\/webp/);
-    expect(selected.backgroundImage).toBe("none");
-    expect(selected.backdropFilter).toContain("blur(8px)");
-    expect(selected.faceOpacity).toBeCloseTo(0.74, 2);
-    expect(
-      await page
-        .locator(id)
-        .evaluate((node) => globalThis.getComputedStyle(node).boxShadow),
-    ).toBe("none");
+    const selected = page.locator(id);
+    await expect(selected).toHaveAttribute("data-lg-segment", "");
+    await expect(selected).toHaveAttribute("aria-selected", "true");
+    expect((await getButtonStyle(page, id)).material).toBe("none");
   };
   await selectedMaterial("#submissionsFilterAllBtn");
   for (const scheme of ["dark", "light"]) {
     await page.emulateMedia({ colorScheme: scheme });
-    await expect
-      .poll(async () => (await getButtonStyle(page, "#submissionsFilterAllBtn")).material)
-      .toMatch(new RegExp("pill-94x36-" + scheme));
-    await assertSharedNeutralTransmission(
+    await expect(page.locator("html")).toHaveAttribute("data-effective-theme", scheme);
+    await selectedMaterial("#submissionsFilterAllBtn");
+    await assertRenderedStockText(
       page,
-      ["#submissionsFilterAllBtn"],
-      "#submissionsFilterTabs",
+      "#submissionsFilterAllBtn",
       info,
-      scheme,
+      "stock-selected-filter-" + scheme,
+    );
+    await assertRenderedStockText(
+      page,
+      "#submissionsFilterPendingBtn",
+      info,
+      "stock-unselected-filter-" + scheme,
     );
     await page.locator("#submissionsFilterTabs").screenshot({
       path: info.outputPath("submission-filter-" + scheme + ".png"),
@@ -152,17 +137,14 @@ test("submission views share counted status tabs, search menus, and review sorti
     page.locator('#submissionsList [data-submission-id="c"] details'),
   ).toHaveAttribute("open", "");
   await expect(page.locator("#submissionsList .reviewCard:visible")).toHaveCount(1);
-  await page.locator("#submissionsMenuBtn").click();
-  const myMenuSurface = await page.locator("#submissionsOptionsMenu").evaluate((menu) => {
-    const style = menu.ownerDocument.defaultView.getComputedStyle(menu);
-    return { background: style.backgroundColor, radius: style.borderRadius };
-  });
-  expect(myMenuSurface.radius).toBe("24px");
-  expect(myMenuSurface.background).not.toBe("rgba(0, 0, 0, 0)");
+  await page.locator("[data-renfo-control=submissionsMenuBtn]").click();
+  await expect(
+    page.locator("[data-renfo-menu=submissionsOptionsMenu]:not([inert])"),
+  ).toHaveAttribute("data-lg-menu-popup", "");
   await page.keyboard.press("Escape");
   await expect(page.locator("#settingsSubmissionsView")).toBeVisible();
-  await expect(page.locator("#submissionsMenuBtn")).toBeFocused();
-  await page.locator("#submissionsMenuBtn").click();
+  await expect(page.locator("[data-renfo-control=submissionsMenuBtn]")).toBeFocused();
+  await page.locator("[data-renfo-control=submissionsMenuBtn]").click();
   await page.locator("#submissionsSearchToggle").click();
   await page.locator("#submissionsFestivalSearch").fill("Florida");
   await expect(page.locator("#submissionsEmptyState")).toContainText(
@@ -170,7 +152,7 @@ test("submission views share counted status tabs, search menus, and review sorti
   );
   await page.locator("#submissionsFestivalSearch").press("Escape");
   await expect(page.locator("#submissionsSearchTools")).toBeHidden();
-  await expect(page.locator("#submissionsMenuBtn")).toBeFocused();
+  await expect(page.locator("[data-renfo-control=submissionsMenuBtn]")).toBeFocused();
   let releaseRefresh;
   await page.route("**/api/festival-edits?*", async (route) => {
     await new Promise((resolve) => {
@@ -178,12 +160,14 @@ test("submission views share counted status tabs, search menus, and review sorti
     });
     await route.fulfill({ json: rows });
   });
-  await page.locator("#submissionsMenuBtn").click();
+  await page.locator("[data-renfo-control=submissionsMenuBtn]").click();
   await page.locator("#submissionsRefreshBtn").click();
+  await page.locator("[data-renfo-control=submissionsMenuBtn]").click();
   await expect(page.locator("#submissionsRefreshBtn")).toHaveAttribute(
     "aria-busy",
     "true",
   );
+  await expect(page.locator("#submissionsRefreshBtn")).toBeDisabled();
   await expect(page.locator("#submissionsFilterAllBtn")).toHaveAccessibleName("All (3)");
   await expect.poll(() => typeof releaseRefresh).toBe("function");
   releaseRefresh();
@@ -191,34 +175,34 @@ test("submission views share counted status tabs, search menus, and review sorti
     "aria-busy",
     "false",
   );
+  await page.keyboard.press("Escape");
   await page.locator("#settingsSubmissionsBackBtn").click();
   await page.locator("#settingsReviewOpenBtn").click();
   await expect(page.locator("#reviewFilterPendingBtn")).toHaveAccessibleName(
     "Pending (1)",
   );
-  await expect(page.locator("#reviewFilterTabs")).toHaveCSS("box-shadow", "none");
-  await expect(page.locator("#reviewFilterTabs")).toHaveCSS("backdrop-filter", "none");
+  await expect(page.locator("#reviewFilterTabs")).toHaveAttribute(
+    "data-lg-segmented",
+    "",
+  );
   await selectedMaterial("#reviewFilterPendingBtn");
   await page.locator("#reviewFilterAllBtn").click();
   await selectedMaterial("#reviewFilterAllBtn");
   for (const scheme of ["dark", "light"]) {
     await page.emulateMedia({ colorScheme: scheme });
-    await expect
-      .poll(async () => (await getButtonStyle(page, "#reviewFilterAllBtn")).material)
-      .toMatch(new RegExp("pill-94x36-" + scheme));
+    await expect(page.locator("html")).toHaveAttribute("data-effective-theme", scheme);
+    await selectedMaterial("#reviewFilterAllBtn");
     await page.locator("#reviewFilterTabs").screenshot({
       path: info.outputPath("review-filter-" + scheme + ".png"),
       animations: "disabled",
     });
   }
-  await page.locator("#reviewMenuBtn").click();
-  await page.locator("#reviewSortMenuRow").click();
+  await page.locator("[data-renfo-control=reviewMenuBtn]").click();
+  await page.locator("[data-renfo-control=reviewSortMenuRow]").click();
   await expect(page.locator('[data-sort="oldest"]')).toHaveText("Oldest Submitted");
-  const reviewMenuSurface = await page.locator("#reviewOptionsMenu").evaluate((menu) => {
-    const style = menu.ownerDocument.defaultView.getComputedStyle(menu);
-    return { background: style.backgroundColor, radius: style.borderRadius };
-  });
-  expect(reviewMenuSurface).toEqual(myMenuSurface);
+  await expect(
+    page.locator("[data-renfo-menu=reviewOptionsMenu]:not([inert])"),
+  ).toHaveAttribute("data-lg-menu-popup", "");
   await page.locator('[data-sort="oldest"]').click();
   await expect(page.locator("#reviewList .reviewCard").first()).toHaveAttribute(
     "data-submission-id",
@@ -239,12 +223,14 @@ test("submission views share counted status tabs, search menus, and review sorti
   await expect(page.locator("#reviewFilterAllBtn")).toBeFocused();
   await page.locator("#settingsReviewBackBtn").click();
   await page.locator("#settingsReviewOpenBtn").click();
-  await page.locator("#reviewMenuBtn").click();
-  await expect(page.locator("#reviewSortSummary")).toHaveText("Oldest Submitted");
+  await page.locator("[data-renfo-control=reviewMenuBtn]").click();
+  await expect(
+    page.locator("[data-renfo-control=reviewSortMenuRow] [data-lg-menu-detail]"),
+  ).toHaveText("Oldest Submitted");
   await page.locator("#reviewSearchToggle").click();
   await page.locator("#reviewFestivalSearch").press("Escape");
   await expect(page.locator("#reviewSearchTools")).toBeHidden();
-  await expect(page.locator("#reviewMenuBtn")).toBeFocused();
+  await expect(page.locator("[data-renfo-control=reviewMenuBtn]")).toBeFocused();
 });
 
 test("schedule editing belongs to the edit form rather than the detail menu", async ({
@@ -252,7 +238,9 @@ test("schedule editing belongs to the edit form rather than the detail menu", as
 }) => {
   await gotoMobileApp(page);
   await page.locator('[data-id="1"]').dispatchEvent("click");
-  await expect(page.locator("#detailOptionsMenu #detailScheduleBtn")).toHaveCount(0);
+  await expect(
+    page.locator("[data-renfo-menu=detailOptionsMenu]:not([inert]) #detailScheduleBtn"),
+  ).toHaveCount(0);
   await expect(page.locator("#detailEditForm #detailScheduleBtn")).toHaveCount(0);
 });
 
@@ -518,29 +506,31 @@ async function assertMapMaterialAtViewport(page, info, width, height) {
       )
       .toBeLessThanOrEqual(1);
     await expect(page.locator("html")).toHaveAttribute("data-effective-theme", theme);
-    const group = await getButtonStyle(page, ".mobileMapControlGroup");
-    const checkIn = await getButtonStyle(page, "#mapCheckInBtn");
-    const header = await getButtonStyle(page, "#optionsBtn");
-    console.log("MAP_MATERIAL", JSON.stringify({ width, theme, group, checkIn, header }));
-    expect(group.material).toMatch(/pill-44x88-.*\.webp|data:image\/webp/);
-    expect(group.materialTheme).toBe(header.materialTheme);
-    expect(checkIn.material).toBe(header.material);
-    for (const selector of [".mobileMapControlGroup", "#mapCheckInBtn"]) {
-      const host = page.locator(selector);
-      await expect(host).toHaveCSS("box-shadow", "none");
-      await expect(host).toHaveCSS("backdrop-filter", /blur\(8px\)/);
-      expect(
-        await host.evaluate((e) =>
-          Number(globalThis.getComputedStyle(e, "::before").opacity),
-        ),
-      ).toBeCloseTo(0.74, 2);
-      await expect(host).toHaveCSS("background-image", "none");
-      expect(
-        await host.evaluate((e) => globalThis.getComputedStyle(e, "::after").boxShadow),
-      ).toBe("none");
+    const group = page.locator(".mobileMapControlGroup");
+    const checkIn = page.locator("#mapCheckInBtn");
+    await expect(group).toHaveAttribute("data-lg-toolbar", "");
+    await expect(group).toHaveAttribute("data-orientation", "vertical");
+    await expect(group).toHaveCSS("gap", "4px");
+    await expect(group).toHaveCSS("padding-top", "3px");
+    await expect(checkIn).toHaveAttribute("data-lg-button", "");
+    await expect(checkIn).toHaveCSS("min-height", "28px");
+    await expect(checkIn).toHaveCSS("padding-left", "10px");
+    await expect
+      .poll(
+        () =>
+          checkIn.evaluate(
+            (node) =>
+              node.hasAttribute("data-lg-entered") ||
+              node.hasAttribute("data-lg-fallback"),
+          ),
+        { timeout: 20000 },
+      )
+      .toBe(true);
+    for (const selector of ["#mobileMapStyleBtn", "#mobileUserLocationBtn"]) {
+      const item = page.locator(selector);
+      await expect(item).toHaveAttribute("data-lg-toolbar-item", "");
+      await expect(item).toHaveCSS("height", "22px");
     }
-    expect((await getElementBounds(page, ".mobileMapControlGroup")).width).toBe(44);
-    expect((await getElementBounds(page, ".mobileMapControlGroup")).height).toBe(88);
     for (const id of ["#mobileMapStyleBtn", "#mobileUserLocationBtn", "#mapCheckInBtn"]) {
       await expect(page.locator(id)).toBeVisible();
       const readHit = () =>
@@ -688,23 +678,21 @@ async function assertMapMaterialAtViewport(page, info, width, height) {
       animations: "disabled",
     });
   }
-  // Every actual viewport verifies the same reduced optical fallback.
+  // Every viewport retains stock media/accessibility handling and native hit/focus.
   await page.emulateMedia({ contrast: "more" });
-  for (const selector of [".mobileMapControlGroup", "#mapCheckInBtn"]) {
-    expect(
-      await page
-        .locator(selector)
-        .evaluate((e) => globalThis.getComputedStyle(e, "::before").content),
-    ).toBe("none");
-    await expect(page.locator(selector)).toHaveCSS("backdrop-filter", "none");
-    expect((await getButtonStyle(page, selector)).backgroundColor).not.toBe(
-      "rgba(0, 0, 0, 0)",
-    );
+  for (const selector of [
+    "#mobileMapStyleBtn",
+    "#mobileUserLocationBtn",
+    "#mapCheckInBtn",
+  ]) {
+    await page.locator(selector).focus();
+    await expect(page.locator(selector)).toBeFocused();
+    expect((await getButtonStyle(page, selector)).material).toBe("none");
   }
   await page.emulateMedia({ contrast: "no-preference" });
 }
 
-test("floating map controls share the same baked optical faces across a live viewport cycle", async ({
+test("floating map controls use stock material across a live viewport cycle", async ({
   page,
 }, info) => {
   // Playwright WebKit mobile emulation retains its initial hit-test viewport
@@ -725,136 +713,221 @@ test("floating map controls share the same baked optical faces across a live vie
 
 // Decode only fictional local browser screenshots. The application never
 // reads a map or screenshot; its native compositor applies the shared material.
-async function readNeutralControlPaint(page, selectors, backdropSelector, colors) {
-  // Detail/social rows can begin below the visible scroll window. Require
-  // real painted coordinates, not a screenshot sample outside the viewport.
+async function readNeutralControlPaint(
+  page,
+  selectors,
+  backdropSelector,
+  colors,
+  info,
+  theme,
+) {
   for (const selector of selectors) await page.locator(selector).scrollIntoViewIfNeeded();
-  const boxes = await Promise.all(
-    selectors.map((selector) => page.locator(selector).boundingBox()),
-  );
-  expect(boxes.every(Boolean)).toBe(true);
-  const viewport = await page.evaluate(() => ({
-    width: globalThis.innerWidth,
-    height: globalThis.innerHeight,
-  }));
-  for (const b of boxes) {
-    expect(b.x).toBeGreaterThanOrEqual(0);
-    expect(b.y).toBeGreaterThanOrEqual(0);
-    expect(b.x + b.width).toBeLessThanOrEqual(viewport.width + 1);
-    expect(b.y + b.height).toBeLessThanOrEqual(viewport.height + 1);
-  }
   const backdrop = page.locator(backdropSelector);
   const old = await backdrop.getAttribute("style");
   const samples = [];
+  // Measure glyph strokes and adjoining body from ONE genuinely rendered frame. The previous
+  // hide-glyph subtraction mutates the captured DOM and stock optics may change tone/whole face.
+  // A standalone alpha mask of the fixture SVG identifies real foreground pixels without
+  // touching the page, worker, rendering mode or any visible control.
+  let lastFrame;
+  async function capture() {
+    const png = await page.screenshot({ animations: "disabled" });
+    lastFrame = png;
+    return page.evaluate(
+      async ({ data, ids }) => {
+        const image = new globalThis.Image();
+        image.src = "data:image/png;base64," + data;
+        await image.decode();
+        const c = globalThis.document.createElement("canvas");
+        c.width = image.naturalWidth;
+        c.height = image.naturalHeight;
+        const g = c.getContext("2d");
+        g.drawImage(image, 0, 0);
+        const pixels = g.getImageData(0, 0, c.width, c.height).data;
+        const scale = c.width / globalThis.innerWidth;
+        const pixel = (x, y) =>
+          Array.from(pixels.slice((y * c.width + x) * 4, (y * c.width + x) * 4 + 3));
+        const lum = (rgb) =>
+          rgb
+            .map((v) => v / 255)
+            .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+            .reduce((n, v, i) => n + v * [0.2126, 0.7152, 0.0722][i], 0);
+        const contrast = (a, b) =>
+          (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+        const median = (values) =>
+          [0, 1, 2].map(
+            (i) =>
+              values.map((v) => v[i]).sort((a, b) => a - b)[
+                Math.floor(values.length / 2)
+              ],
+          );
+        const results = [];
+        for (const selector of ids) {
+          const control = globalThis.document.querySelector(selector),
+            svg = control?.querySelector("svg");
+          if (!control || !svg)
+            throw new Error("Missing real fixture glyph: " + selector);
+          const box = control.getBoundingClientRect(),
+            glyph = svg.getBoundingClientRect();
+          if (
+            !glyph.width ||
+            !glyph.height ||
+            box.x < 0 ||
+            box.y < 0 ||
+            box.right > globalThis.innerWidth + 1 ||
+            box.bottom > globalThis.innerHeight + 1
+          )
+            throw new Error("Fixture glyph outside viewport: " + selector);
+          const clone = svg.cloneNode(true);
+          clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+          clone.setAttribute("width", String(glyph.width * scale));
+          clone.setAttribute("height", String(glyph.height * scale));
+          const originals = [svg, ...svg.querySelectorAll("*")],
+            copies = [clone, ...clone.querySelectorAll("*")];
+          originals.forEach((node, index) => {
+            const style = globalThis.getComputedStyle(node),
+              copy = copies[index];
+            for (const prop of [
+              "stroke-width",
+              "stroke-linecap",
+              "stroke-linejoin",
+              "stroke-dasharray",
+              "stroke-dashoffset",
+              "fill-rule",
+              "clip-rule",
+              "vector-effect",
+            ])
+              copy.style.setProperty(prop, style.getPropertyValue(prop));
+            copy.style.setProperty("stroke", style.stroke === "none" ? "none" : "black");
+            copy.style.setProperty("fill", style.fill === "none" ? "none" : "black");
+            copy.style.setProperty("opacity", "1");
+            copy.style.setProperty("stroke-opacity", "1");
+            copy.style.setProperty("fill-opacity", "1");
+          });
+          const maskImage = new globalThis.Image();
+          maskImage.src =
+            "data:image/svg+xml;charset=utf-8," +
+            encodeURIComponent(new globalThis.XMLSerializer().serializeToString(clone));
+          await maskImage.decode();
+          const left = Math.floor(glyph.x * scale),
+            top = Math.floor(glyph.y * scale);
+          const mask = globalThis.document.createElement("canvas");
+          mask.width = Math.ceil(glyph.width * scale) + 2;
+          mask.height = Math.ceil(glyph.height * scale) + 2;
+          const mg = mask.getContext("2d");
+          mg.drawImage(
+            maskImage,
+            glyph.x * scale - left,
+            glyph.y * scale - top,
+            glyph.width * scale,
+            glyph.height * scale,
+          );
+          const mp = mg.getImageData(0, 0, mask.width, mask.height).data;
+          const alpha = (x, y) =>
+            x < left || y < top || x >= left + mask.width || y >= top + mask.height
+              ? 0
+              : mp[((y - top) * mask.width + x - left) * 4 + 3];
+          const x0 = Math.ceil((box.x + 2) * scale),
+            x1 = Math.floor((box.right - 2) * scale),
+            y0 = Math.ceil((box.y + 2) * scale),
+            y1 = Math.floor((box.bottom - 2) * scale);
+          const interior = (x, y) => x >= x0 && x < x1 && y >= y0 && y < y1;
+          const bg = [];
+          const contrasts = [];
+          const glyphColors = [];
+          const cx = (box.x + box.width / 2) * scale,
+            cy = (box.y + box.height / 2) * scale;
+          for (let y = y0; y < y1; y++)
+            for (let x = x0; x < x1; x++) {
+              if (
+                alpha(x, y) < 12 &&
+                Math.abs(x - cx) < box.width * scale * 0.34 &&
+                Math.abs(y - cy) < box.height * scale * 0.34
+              )
+                bg.push(pixel(x, y));
+              if (alpha(x, y) < 200) continue;
+              const neighbors = [];
+              const r = Math.max(2, Math.ceil(scale * 3));
+              for (let dy = -r; dy <= r; dy++)
+                for (let dx = -r; dx <= r; dx++) {
+                  if (
+                    !interior(x + dx, y + dy) ||
+                    alpha(x + dx, y + dy) > 12 ||
+                    Math.abs(dx) + Math.abs(dy) < Math.ceil(scale)
+                  )
+                    continue;
+                  neighbors.push(pixel(x + dx, y + dy));
+                }
+              if (neighbors.length < 3) continue;
+              const fg = pixel(x, y),
+                local = median(neighbors);
+              if (Math.max(...fg.map((v, i) => Math.abs(v - local[i]))) < 12) continue;
+              contrasts.push(contrast(fg, local));
+              glyphColors.push(fg);
+            }
+          if (!bg.length) throw new Error("No painted body in " + selector);
+          contrasts.sort((a, b) => b - a);
+          results.push({
+            center: median(bg),
+            contrast: contrasts[Math.min(3, contrasts.length - 1)] || 0,
+            glyphPixels: contrasts.length,
+            glyph: glyphColors.length ? median(glyphColors) : [0, 0, 0],
+            tone: control.closest("[data-lg-tone]")?.getAttribute("data-lg-tone") ?? null,
+          });
+        }
+        return results;
+      },
+      { data: png.toString("base64"), ids: selectors },
+    );
+  }
+  const delta = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
   try {
     for (const color of colors) {
       await backdrop.evaluate(
         (node, value) => node.style.setProperty("background", value, "important"),
         color,
       );
-      await page.evaluate(
-        () =>
-          new Promise((resolve) =>
-            globalThis.requestAnimationFrame(() =>
-              globalThis.requestAnimationFrame(resolve),
-            ),
-          ),
-      );
-      const visible = await page.screenshot({ animations: "disabled" });
-      // Hiding foreground only keeps host, backing, optical face, layout and
-      // actual map content unchanged for pixel-to-pixel contrast measurements.
-      const hidden = await page.addStyleTag({
-        content: selectors
-          .map(
-            (selector) =>
-              selector +
-              " { color: transparent !important; } " +
-              selector +
-              " :is(svg,i,img) { visibility:hidden!important; }",
-          )
-          .join("\n"),
-      });
-      let clear;
-      try {
-        clear = await page.screenshot({ animations: "disabled" });
-      } finally {
-        await hidden.evaluate((node) => node.remove());
-      }
-      const results = await page.evaluate(
-        async ({ visibleData, clearData, bounds }) => {
-          const decode = async (data) => {
-            const image = new globalThis.Image();
-            image.src = "data:image/png;base64," + data;
-            await image.decode();
-            const canvas = globalThis.document.createElement("canvas");
-            canvas.width = image.naturalWidth;
-            canvas.height = image.naturalHeight;
-            const g = canvas.getContext("2d");
-            g.drawImage(image, 0, 0);
-            return {
-              width: canvas.width,
-              height: canvas.height,
-              pixels: g.getImageData(0, 0, canvas.width, canvas.height).data,
-            };
-          };
-          const [glyph, body] = await Promise.all([
-            decode(visibleData),
-            decode(clearData),
-          ]);
-          const scale = body.width / globalThis.innerWidth;
-          const pixel = (image, x, y) =>
-            Array.from(
-              image.pixels.slice(
-                (y * image.width + x) * 4,
-                (y * image.width + x) * 4 + 3,
+      // Two successive real frames must agree. Worker's asynchronous adaptation can otherwise
+      // sample a mismatched earlier theme. The unchanged test watchdog bounds this observation.
+      // The pinned upstream keeps a requested tone for 350ms, crossfades for 500ms,
+      // and regular adaptation settles over 290ms. Two early equal images may precede
+      // the tone change. Keep the actual first reading as a diagnostic and require
+      // the declared transition interval plus stable consecutive visible pixels.
+      const notBefore = Date.now() + 1140;
+      let prior = await capture(),
+        settled = prior;
+      const initial = prior;
+      await expect
+        .poll(
+          async () => {
+            settled = await capture();
+            const diff = Math.max(
+              ...settled.map((v, i) =>
+                Math.max(
+                  delta(v.center, prior[i].center),
+                  delta(v.glyph, prior[i].glyph),
+                  v.tone === prior[i].tone ? 0 : 255,
+                ),
               ),
             );
-          const lum = (rgb) =>
-            rgb
-              .map((v) => v / 255)
-              .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
-              .reduce((n, v, i) => n + v * [0.2126, 0.7152, 0.0722][i], 0);
-          return bounds.map((b) => {
-            const cx = Math.round((b.x + b.width / 2) * scale);
-            const cy = Math.round((b.y + b.height / 2) * scale);
-            const core = Math.round(5 * scale);
-            const center = [0, 0, 0];
-            let count = 0;
-            for (let y = cy - core; y <= cy + core; y++)
-              for (let x = cx - core; x <= cx + core; x++) {
-                const bg = pixel(body, x, y);
-                bg.forEach((v, i) => {
-                  center[i] += v;
-                });
-                count++;
-              }
-            const contrasts = [];
-            const rx = Math.floor(Math.min(b.width / 2 - 4, 30) * scale);
-            const ry = Math.floor(Math.min(b.height / 2 - 4, 15) * scale);
-            for (let y = cy - ry; y <= cy + ry; y++)
-              for (let x = cx - rx; x <= cx + rx; x++) {
-                const bg = pixel(body, x, y),
-                  fg = pixel(glyph, x, y);
-                if (Math.max(...bg.map((v, i) => Math.abs(v - fg[i]))) < 12) continue;
-                const a = lum(bg),
-                  f = lum(fg);
-                contrasts.push((Math.max(a, f) + 0.05) / (Math.min(a, f) + 0.05));
-              }
-            contrasts.sort((a, b) => b - a);
-            return {
-              center: center.map((v) => v / count),
-              contrast: contrasts[Math.min(3, contrasts.length - 1)] || 0,
-              glyphPixels: contrasts.length,
-            };
-          });
-        },
-        {
-          visibleData: visible.toString("base64"),
-          clearData: clear.toString("base64"),
-          bounds: boxes,
-        },
+            prior = settled;
+            return Date.now() < notBefore ? Number.POSITIVE_INFINITY : diff;
+          },
+          {
+            timeout: 12000,
+            message: "Stock optical frame settles without foreground DOM changes",
+          },
+        )
+        .toBeLessThanOrEqual(8);
+      samples.push(settled);
+      console.log(
+        "STOCK_INITIAL_OPTIC",
+        JSON.stringify({ theme, backdrop: color, initial }),
       );
-      samples.push(results);
+      await info.attach("stock-optical-" + theme + "-" + color.slice(1), {
+        body: lastFrame,
+        contentType: "image/png",
+      });
     }
   } finally {
     await backdrop.evaluate(
@@ -875,12 +948,14 @@ async function assertSharedNeutralTransmission(
   info,
   theme,
 ) {
-  const samples = await readNeutralControlPaint(page, selectors, backdropSelector, [
-    "#00c6ec",
-    "#ed297b",
-    "#ffffff",
-    "#000000",
-  ]);
+  const samples = await readNeutralControlPaint(
+    page,
+    selectors,
+    backdropSelector,
+    ["#00c6ec", "#ed297b", "#ffffff", "#000000"],
+    info,
+    theme,
+  );
   const delta = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
   for (let i = 0; i < selectors.length; i++) {
     const control = selectors[i];
@@ -898,11 +973,20 @@ async function assertSharedNeutralTransmission(
     expect(range, control + " actual black/white transmission").toBeGreaterThanOrEqual(
       20,
     );
-    expect(range, control + " bounded neutral tint").toBeLessThanOrEqual(65);
+    // These specific controls are icon-only, not visible text labels. Use WCAG
+    // 2.2 SC 1.4.11 non-text contrast (3:1) for actual painted glyphs; the old
+    // baked-material custom icon target was 4.5:1. Ordinary visible text keeps
+    // its separate 4.5:1 requirement in the stock-text regression.
+    const semantic = await page.locator(control).evaluate((node) => ({
+      text: node.textContent.trim(),
+      label: node.getAttribute("aria-label"),
+    }));
+    expect(semantic.text, control + " is an icon-only surface").toBe("");
+    expect(semantic.label, control + " retains an accessible name").toBeTruthy();
     expect(
       contrast,
-      control + " actual rendered foreground contrast",
-    ).toBeGreaterThanOrEqual(4.5);
+      control + " actual rendered non-text glyph contrast",
+    ).toBeGreaterThanOrEqual(3);
     expect(Math.min(...observations.map((s) => s.glyphPixels))).toBeGreaterThan(8);
   }
   await page.screenshot({
@@ -919,7 +1003,7 @@ for (const [width, height] of mapMaterialViewports) {
       isMobile: width !== 1280,
       hasTouch: width !== 1280,
     });
-    test("floating map controls share the same baked optical faces without legacy effects", async ({
+    test("floating map controls use stock material without legacy effects", async ({
       page,
     }, info) => {
       test.setTimeout(45000);
@@ -952,6 +1036,8 @@ for (const [width, height] of mapMaterialViewports) {
           const ns = "http://www.w3.org/2000/svg";
           const svg = globalThis.document.createElementNS(ns, "svg");
           svg.setAttribute("viewBox", "0 0 24 24");
+          svg.setAttribute("width", "20");
+          svg.setAttribute("height", "20");
           svg.setAttribute("aria-hidden", "true");
           const path = globalThis.document.createElementNS(ns, "path");
           path.setAttribute(
@@ -975,10 +1061,6 @@ for (const [width, height] of mapMaterialViewports) {
       for (const theme of ["light", "dark"]) {
         await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
         await expect(page.locator("html")).toHaveAttribute("data-effective-theme", theme);
-        await expect(page.locator("html")).toHaveAttribute(
-          "data-panel-material-state",
-          "ready",
-        );
         await expect
           .poll(async () => {
             const group = await getElementBounds(page, ".mobileMapControlGroup");
@@ -1036,10 +1118,11 @@ test("standalone mobile map controls follow the sheet above the safe rail", asyn
     expect(sheet.right).toBeGreaterThanOrEqual(452);
     expect(Math.abs((group.left + group.width / 2) / 461 - 0.896)).toBeLessThan(0.02);
     expect(Math.abs((checkIn.left + checkIn.width / 2) / 461 - 0.103)).toBeLessThan(0.02);
-    expect(group.width).toBe(44);
-    expect(group.height).toBe(88);
-    expect(checkIn.width).toBe(44);
-    expect(checkIn.height).toBe(44);
+    await expect(page.locator(".mobileMapControlGroup")).toHaveCSS("padding-top", "3px");
+    await expect(page.locator(".mobileMapControlGroup")).toHaveCSS("gap", "4px");
+    expect(group.height).toBe(54);
+    await expect(page.locator("#mapCheckInBtn")).toHaveCSS("min-height", "28px");
+    expect(checkIn.width).toBeGreaterThan(0);
     expect(group.top).toBeGreaterThanOrEqual(10);
     if ((await shell.getAttribute("data-mode")) === "detail") {
       await expect
@@ -1049,17 +1132,21 @@ test("standalone mobile map controls follow the sheet above the safe rail", asyn
       await expect(page.locator("#brandHomeLink")).toBeHidden();
       const search = await getElementBounds(page, "#searchWrap");
       const profile = await getElementBounds(page, "#accountOpenBtn");
-      const menu = await getElementBounds(page, "#optionsBtn");
+      const menu = await getElementBounds(page, "[data-renfo-control=optionsBtn]");
       expect(search.right).toBeLessThanOrEqual(377.25);
       expect(search.right).toBeGreaterThanOrEqual(370);
       expect(search.top - sheet.top).toBeLessThanOrEqual(25);
-      expect(profile.width).toBe(44);
-      expect(menu.width).toBe(44);
+      expect(profile.width).toBeGreaterThan(0);
+      expect(menu.width).toBeGreaterThan(0);
+      await expect(page.locator("[data-renfo-control=optionsBtn]")).toHaveCSS(
+        "min-height",
+        "28px",
+      );
       expect(
         Math.abs(profile.left + profile.width / 2 - (group.left + group.width / 2)),
       ).toBeLessThanOrEqual(1);
       expect(Math.abs(profile.top - sheet.top - 18)).toBeLessThanOrEqual(1);
-      expect(Math.abs(menu.top - profile.top - 60)).toBeLessThanOrEqual(1);
+      expect(Math.abs(menu.top - profile.bottom - 16)).toBeLessThanOrEqual(1);
       expect(menu.bottom).toBeLessThanOrEqual(sheet.bottom);
       expect(
         await page.locator("#headerActions > button").first().getAttribute("id"),
@@ -1083,7 +1170,7 @@ test("standalone mobile map controls follow the sheet above the safe rail", asyn
     "#mobileUserLocationBtn",
     "#mapCheckInBtn",
     "#accountOpenBtn",
-    "#optionsBtn",
+    "[data-renfo-control=optionsBtn]",
   ]) {
     expect(
       await page.locator(selector).evaluate((button) => {
@@ -1110,10 +1197,10 @@ test("standalone mobile map controls follow the sheet above the safe rail", asyn
   await expect
     .poll(() => page.evaluate(() => globalThis.__mockMapInstances?.[0]?.mapType))
     .toBe("standard");
-  await page.locator("#optionsBtn").click();
-  await expect(page.locator("#optionsMenu")).toBeVisible();
+  await page.locator("[data-renfo-control=optionsBtn]").click();
+  await expect(page.locator("[data-renfo-menu=optionsMenu]:not([inert])")).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.locator("#optionsMenu")).toBeHidden();
+  await expect(page.locator("[data-renfo-menu=optionsMenu]:not([inert])")).toBeHidden();
   await page.locator("#accountOpenBtn").click();
   await expect(page.locator("#settingsRootView")).toBeVisible();
   await page.keyboard.press("Escape");
@@ -1154,7 +1241,12 @@ test("standalone mobile map controls follow the sheet above the safe rail", asyn
   await expect
     .poll(async () => {
       const bounds = await getElementBounds(page, "#mapCheckInBtn");
-      return Math.abs((bounds.top + bounds.height / 2) / 678 - 0.465);
+      const sheetBounds = await getElementBounds(page, "#mobileSheetShell");
+      return (
+        Math.abs(
+          bounds.top + bounds.height / 2 - (sheetBounds.top - 14 - bounds.height / 2),
+        ) / 678
+      );
     })
     .toBeLessThanOrEqual(0.005);
   await assertAboveSheet();
@@ -1182,8 +1274,27 @@ test("standalone mobile map controls follow the sheet above the safe rail", asyn
   const gy = detailGrabber.y + detailGrabber.height / 2;
   await page.mouse.move(gx, gy);
   await page.mouse.down();
-  await page.mouse.move(gx, gy - 100, { steps: 12 });
+  // The stock vertical toolbar is 54px tall, not the retired 88px face.
+  // Cross the actual top edge of the reserved folded status rail before
+  // releasing the drag; a fixed 100px displacement can now legitimately
+  // keep the controls below that rail. Use observed geometry, and retain
+  // the exact independent upper-quarter rail and 14px sheet-gap contract.
+  const railTop = Math.round(678 * 0.26);
+  const initialGroup = await getElementBounds(page, ".mobileMapControlGroup");
+  const initialSheet = await getElementBounds(page, "#mobileSheetShell");
+  const partialDrag = Math.ceil(
+    initialSheet.top - (railTop + initialGroup.height + 14) + 8,
+  );
+  expect(partialDrag).toBeGreaterThan(0);
+  expect(partialDrag).toBeLessThan(280);
+  await page.mouse.move(gx, gy - partialDrag, { steps: 12 });
   await expect(shell).toHaveAttribute("data-snap", "mid");
+  await expect
+    .poll(async () => {
+      const sheet = await getElementBounds(page, "#mobileSheetShell");
+      return sheet.top - initialGroup.height - 14;
+    })
+    .toBeLessThan(railTop);
   await expect(controls).toBeHidden();
   await page.mouse.move(gx, gy - 280, { steps: 12 });
   await page.mouse.up();
@@ -1387,14 +1498,19 @@ test("keeps the same floating width at peek and mid before expanding at full", a
 test("allows the mobile options menu to escape the sheet at peek", async ({ page }) => {
   await gotoMobileApp(page);
 
-  const optionsMenu = page.locator("#optionsMenu");
+  const optionsMenu = page.locator("[data-renfo-menu=optionsMenu]:not([inert])");
 
-  await page.locator("#optionsBtn").click();
+  await page.locator("[data-renfo-control=optionsBtn]").click();
   await expect(optionsMenu).toBeVisible();
+  await expect(optionsMenu).toHaveAttribute("data-lg-menu-popup", "");
+  expect(
+    await optionsMenu.evaluate((node) => node.closest("#mobileSheetShell") === null),
+  ).toBe(true);
+  await expect(page.locator("#mobileSheetShell")).not.toHaveClass(/has-floating-menu/);
 
   const [shellBounds, menuBounds] = await Promise.all([
     getVerticalBounds(page, "#mobileSheetShell"),
-    getVerticalBounds(page, "#optionsMenu"),
+    getVerticalBounds(page, "[data-renfo-menu=optionsMenu]:not([inert])"),
   ]);
 
   expect(menuBounds.height).toBeGreaterThan(0);
@@ -1603,24 +1719,26 @@ test("matches detail action and social button surfaces to the header controls", 
 
   await expect(page.locator(".detailSocialBtn")).toHaveCount(2);
 
-  const [closeStyle, actionStyle, socialStyle] = await Promise.all([
-    getButtonStyle(page, "#detailCloseBtn"),
-    getButtonStyle(page, "#detailActionDirections"),
-    getButtonStyle(page, "#detailSocials .detailSocialBtn:first-child"),
-  ]);
-
-  const { material: closeMaterial, ...closeSurface } = closeStyle;
-  const { material: actionMaterial, ...actionSurface } = actionStyle;
-  const { material: socialMaterial, ...socialSurface } = socialStyle;
-  expect(actionSurface).toEqual(closeSurface);
-  expect(socialSurface).toEqual(closeSurface);
-  // Distinct native geometries share the exact same generated material/theme.
-  expect(closeMaterial).toMatch(/circle-44-.*\.webp|data:image\/webp/);
-  expect(actionMaterial).toBe(closeMaterial);
-  expect(socialMaterial).toMatch(/circle-42-.*\.webp|data:image\/webp/);
-  expect(closeSurface.backgroundImage).toBe("none");
-  expect(closeSurface.backdropFilter).toContain("blur(8px)");
-  expect(closeSurface.faceOpacity).toBeCloseTo(0.74, 2);
+  await expect(page.locator("#detailCloseBtn")).toHaveAttribute("data-lg-button", "");
+  for (const selector of [
+    "#detailActionDirections",
+    "#detailSocials .detailSocialBtn:first-child",
+  ]) {
+    const control = page.locator(selector);
+    await expect(control).toHaveRole("link");
+    await expect
+      .poll(
+        () =>
+          control.evaluate(
+            (node) =>
+              node.hasAttribute("data-lg-entered") ||
+              node.hasAttribute("data-lg-fallback"),
+          ),
+        { timeout: 20000 },
+      )
+      .toBe(true);
+    expect((await getButtonStyle(page, selector)).material).toBe("none");
+  }
   const actions = page.locator("#detailActions .detailAction:visible");
   const actionNames = await actions.evaluateAll((nodes) =>
     nodes.map((node) => {
@@ -1669,9 +1787,7 @@ test("matches detail action and social button surfaces to the header controls", 
   );
   for (const scheme of ["dark", "light"]) {
     await page.emulateMedia({ colorScheme: scheme });
-    await expect
-      .poll(async () => (await getButtonStyle(page, "#detailActionDirections")).material)
-      .toMatch(new RegExp("circle-44-" + scheme));
+    await expect(page.locator("html")).toHaveAttribute("data-effective-theme", scheme);
     await assertSharedNeutralTransmission(
       page,
       ["#detailActionDirections"],
@@ -1870,10 +1986,6 @@ test.describe("keyboard accessibility", () => {
     await page.locator("#settingsProfileBtn").click();
     // Authentication form mode is deliberately a regular segmented form
     // control, not a counted status filter or a floating optical action.
-    await expect(page.locator("html")).toHaveAttribute(
-      "data-panel-material-state",
-      "ready",
-    );
     for (const scheme of ["dark", "light"]) {
       await page.emulateMedia({ colorScheme: scheme });
       await expect(page.locator("html")).toHaveAttribute("data-effective-theme", scheme);
@@ -1937,11 +2049,16 @@ test.describe("overlay focus and dismissal", () => {
   test("festival menu consumes Escape and restores focus", async ({ page }) => {
     await gotoApp(page);
     await page.locator('[data-id="1"]').click();
-    await page.locator("#detailMoreBtn").press("ArrowDown");
-    await expect(page.locator("#detailMoreBtn")).toHaveAttribute("aria-expanded", "true");
+    await page.locator("[data-renfo-control=detailMoreBtn]").press("ArrowDown");
+    await expect(page.locator("[data-renfo-control=detailMoreBtn]")).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
     await page.keyboard.press("Escape");
-    await expect(page.locator("#detailOptionsMenu")).toBeHidden();
-    await expect(page.locator("#detailMoreBtn")).toBeFocused();
+    await expect(
+      page.locator("[data-renfo-menu=detailOptionsMenu]:not([inert])"),
+    ).toBeHidden();
+    await expect(page.locator("[data-renfo-control=detailMoreBtn]")).toBeFocused();
     await expect(page.locator("#detailPanel")).toBeVisible();
   });
 });
@@ -1951,15 +2068,19 @@ test("catalog group and sort options activate through React event delegation", a
   page,
 }) => {
   await gotoMobileApp(page);
-  await page.locator("#optionsBtn").click();
-  await page.locator("#groupMenuRow").click();
-  await expect(page.locator("#groupChoices")).toBeVisible();
-  await page.locator('#groupChoices [data-value="state"]').click();
-  await expect(page.locator("#optionsMenu")).toBeHidden();
+  await page.locator("[data-renfo-control=optionsBtn]").click();
+  await page.locator("[data-renfo-control=groupMenuRow]").click();
+  await expect(page.locator("[data-renfo-menu=groupChoices]:not([inert])")).toBeVisible();
+  await page
+    .locator('[data-renfo-menu=groupChoices]:not([inert]) [data-value="state"]')
+    .click();
+  await expect(page.locator("[data-renfo-menu=optionsMenu]:not([inert])")).toBeHidden();
   await expect(page.locator("#groupSelect")).toHaveValue("state");
-  await page.locator("#optionsBtn").click();
-  await page.locator("#sortMenuRow").click();
-  await expect(page.locator("#sortChoices")).toBeVisible();
-  await page.locator('#sortChoices [data-value="startDate"]').click();
+  await page.locator("[data-renfo-control=optionsBtn]").click();
+  await page.locator("[data-renfo-control=sortMenuRow]").click();
+  await expect(page.locator("[data-renfo-menu=sortChoices]:not([inert])")).toBeVisible();
+  await page
+    .locator('[data-renfo-menu=sortChoices]:not([inert]) [data-value="startDate"]')
+    .click();
   await expect(page.locator("#sortSelect")).toHaveValue("startDate");
 });

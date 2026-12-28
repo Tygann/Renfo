@@ -1,3 +1,4 @@
+import { GlassSurface } from "@tygann/glasskit/react";
 import { useLayoutEffect, useRef } from "react";
 import { publishSurface } from "../SurfaceRegistry";
 
@@ -34,30 +35,39 @@ export function DetailLinks({
 }) {
   return (
     <>
-      {links.map((link) => (
-        <a
-          key={link.label}
-          className={
-            variant === "social"
-              ? "detailSocialBtn"
-              : "detailResourceBtn panelRow panelRow--interactive sectionRow"
-          }
-          href={link.href}
-          target={link.external ? "_blank" : undefined}
-          rel={link.external ? "noopener noreferrer" : undefined}
-          aria-label={link.label}
-          title={variant === "social" ? link.label : undefined}
-        >
-          <LinkIcon
-            className={
-              variant === "social"
-                ? "detailSocialIcon"
-                : "detailResourceIcon panelRowIcon sectionRowIcon"
-            }
-            markup={link.iconMarkup}
-            refresh={refresh}
-          />
-          {variant === "resource" && (
+      {links.map((link) =>
+        variant === "social" ? (
+          <GlassSurface
+            as="a"
+            radius="capsule"
+            key={link.label}
+            className="detailSocialBtn"
+            href={link.href}
+            target={link.external ? "_blank" : undefined}
+            rel={link.external ? "noopener noreferrer" : undefined}
+            aria-label={link.label}
+            title={link.label}
+          >
+            <LinkIcon
+              className="detailSocialIcon"
+              markup={link.iconMarkup}
+              refresh={refresh}
+            />
+          </GlassSurface>
+        ) : (
+          <a
+            key={link.label}
+            className="detailResourceBtn panelRow panelRow--interactive sectionRow"
+            href={link.href}
+            target={link.external ? "_blank" : undefined}
+            rel={link.external ? "noopener noreferrer" : undefined}
+            aria-label={link.label}
+          >
+            <LinkIcon
+              className="detailResourceIcon panelRowIcon sectionRowIcon"
+              markup={link.iconMarkup}
+              refresh={refresh}
+            />
             <>
               <span className="detailResourceLabel sectionRowTitle">{link.label}</span>
               <LinkIcon
@@ -66,9 +76,9 @@ export function DetailLinks({
                 refresh={refresh}
               />
             </>
-          )}
-        </a>
-      ))}
+          </a>
+        ),
+      )}
     </>
   );
 }

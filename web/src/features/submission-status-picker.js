@@ -1,3 +1,4 @@
+import { publishStatusFilter } from "../ui/submissions/StatusFilter.tsx";
 import { updateSegmentedSelection } from "./segmented-selection.js";
 const presentations = new WeakMap();
 export const submissionStatuses = ["all", "pending", "approved", "rejected"];
@@ -12,6 +13,14 @@ export function submissionStatusCounts(items) {
   );
 }
 export function updateSubmissionStatusPicker(buttons, active, counts = null) {
+  const root = Object.values(buttons).find(Boolean)?.closest?.("[data-lg-segmented]");
+  if (root?.id === "reviewFilterTabs" || root?.id === "submissionsFilterTabs") {
+    publishStatusFilter(root.id === "reviewFilterTabs" ? "review" : "submissions", {
+      active,
+      counts,
+    });
+    return;
+  }
   updateSegmentedSelection(buttons, active);
   for (const [status, button] of Object.entries(buttons)) {
     if (!button) continue;

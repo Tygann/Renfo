@@ -1,3 +1,6 @@
+import { QueueMenu } from "../submissions/QueueMenu";
+import { StatusFilter } from "../submissions/StatusFilter";
+import { GlassButton } from "@tygann/glasskit/react";
 import { SettingsPage } from "../settings/SettingsRoute";
 // React owns this stable structural panel; stateful child hosts are migrated independently.
 
@@ -11,7 +14,7 @@ export function ReviewPanel() {
       aria-labelledby="settingsReviewTitle"
     >
       <header className="settingsPageHeader">
-        <button
+        <GlassButton
           id="settingsReviewBackBtn"
           type="button"
           className="settingsHeaderBackBtn toolbarButton toolbarButton--icon"
@@ -19,175 +22,14 @@ export function ReviewPanel() {
           title="Back"
         >
           <i data-lucide="chevron-left" aria-hidden="true" />
-        </button>
+        </GlassButton>
         <p id="settingsReviewTitle" className="settingsPageTitle">
           {"Review Submissions"}
         </p>
-        <button
-          id="reviewMenuBtn"
-          type="button"
-          className="settingsHeaderActionBtn toolbarButton toolbarButton--icon"
-          aria-label="Review options"
-          aria-expanded="false"
-          aria-controls="reviewOptionsMenu"
-          title="Review options"
-        >
-          <span className="icon" aria-hidden="true">
-            <i data-lucide="ellipsis" />
-          </span>
-        </button>
-        <div
-          id="reviewOptionsMenu"
-          className="glassOutline"
-          hidden
-          aria-label="Review options"
-        >
-          <button id="reviewRefreshBtn" type="button" className="optionsRow">
-            <span className="optionsIcon" aria-hidden="true">
-              <i data-lucide="refresh-cw" />
-            </span>
-            <span className="optionsText">
-              <p className="optionsTitle">{"Refresh"}</p>
-            </span>
-          </button>
-          <button id="reviewSearchToggle" type="button" className="optionsRow">
-            <span className="optionsIcon" aria-hidden="true">
-              <i data-lucide="search" />
-            </span>
-            <span className="optionsText">
-              <p className="optionsTitle">{"Search Festivals"}</p>
-            </span>
-          </button>
-          <button id="reviewSelectMode" type="button" className="optionsRow">
-            <span className="optionsIcon" aria-hidden="true">
-              <i data-lucide="circle-check" />
-            </span>
-            <span className="optionsText">
-              <p className="optionsTitle">{"Select"}</p>
-            </span>
-          </button>
-          <button
-            id="reviewSourceMenuRow"
-            type="button"
-            className="optionsRow"
-            aria-expanded="false"
-            aria-controls="reviewSourceChoices"
-          >
-            <span className="optionsIcon" aria-hidden="true">
-              <i data-lucide="list-filter" />
-            </span>
-            <span className="optionsText">
-              <p className="optionsTitle">{"Submitted By"}</p>
-              <p id="reviewSourceSummary" className="optionsValue">
-                {"All"}
-              </p>
-            </span>
-            <span className="optionsChevron" aria-hidden="true">
-              <i data-lucide="chevron-right" />
-            </span>
-          </button>
-          <div id="reviewSourceChoices" className="optionsChoices" hidden>
-            <button
-              type="button"
-              className="optionChoice is-active"
-              data-source="everyone"
-              aria-pressed="true"
-            >
-              {"\n                    Everyone\n                  "}
-            </button>
-            <button
-              type="button"
-              className="optionChoice"
-              data-source="bot"
-              aria-pressed="false"
-            >
-              {"\n                    Renfo Bot\n                  "}
-            </button>
-            <button
-              type="button"
-              className="optionChoice"
-              data-source="community"
-              aria-pressed="false"
-            >
-              {"\n                    Community\n                  "}
-            </button>
-          </div>
-          <button
-            id="reviewSortMenuRow"
-            type="button"
-            className="optionsRow"
-            aria-expanded="false"
-          >
-            <span className="optionsIcon">
-              <i data-lucide="arrow-down-up" />
-            </span>
-            <span className="optionsText">
-              <p className="optionsTitle">{"Sort By"}</p>
-              <p id="reviewSortSummary" className="optionsValue">
-                {"\n                      Newest Submitted\n                    "}
-              </p>
-            </span>
-            <span className="optionsChevron">
-              <i data-lucide="chevron-right" />
-            </span>
-          </button>
-          <div id="reviewSortChoices" className="optionsChoices" hidden>
-            <button type="button" className="optionChoice" data-sort="newest">
-              {"\n                    Newest Submitted"}
-            </button>
-            <button type="button" className="optionChoice" data-sort="oldest">
-              {"\n                    Oldest Submitted"}
-            </button>
-            <button type="button" className="optionChoice" data-sort="reviewed">
-              {"\n                    Recently Reviewed\n                  "}
-            </button>
-          </div>
-        </div>
+        <QueueMenu kind="review" />
       </header>
       <div className="reviewPinnedControls">
-        <div
-          id="reviewFilterTabs"
-          className="segmentedControl"
-          role="tablist"
-          aria-label="Review submission filter"
-        >
-          <button
-            id="reviewFilterAllBtn"
-            type="button"
-            className="segmentedControlOption"
-            role="tab"
-            aria-selected="false"
-          >
-            {"\n                  all"}
-          </button>
-          <button
-            id="reviewFilterPendingBtn"
-            type="button"
-            className="segmentedControlOption is-active"
-            role="tab"
-            aria-selected="true"
-          >
-            {"\n                  pending"}
-          </button>
-          <button
-            id="reviewFilterApprovedBtn"
-            type="button"
-            className="segmentedControlOption"
-            role="tab"
-            aria-selected="false"
-          >
-            {"\n                  approved"}
-          </button>
-          <button
-            id="reviewFilterRejectedBtn"
-            type="button"
-            className="segmentedControlOption"
-            role="tab"
-            aria-selected="false"
-          >
-            {"\n                  rejected\n                "}
-          </button>
-        </div>
+        <StatusFilter kind="review" />
         <button
           id="reviewActiveSubmitter"
           type="button"

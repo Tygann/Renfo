@@ -207,7 +207,7 @@ test("site Light on a dark device reopens a Light theme menu, with keyboard and 
   await expect(page.locator("#authModal")).toBeHidden();
 });
 
-test("neutral frosted panel material stays consistent through theme and page lifecycle", async ({
+test("stock glass appearance stays consistent through theme and page lifecycle", async ({
   page,
 }) => {
   test.setTimeout(45000);
@@ -220,66 +220,30 @@ test("neutral frosted panel material stays consistent through theme and page lif
     n.style.background = "#22ff44";
   });
   async function material(theme) {
-    const result = await page
-      .locator("#headerActions .toolbarButton:visible")
-      .evaluateAll((nodes) =>
-        nodes.map((node) => {
-          const style = globalThis.getComputedStyle(node);
-          return {
-            background: style.backgroundColor,
-            filter: style.backdropFilter || style.webkitBackdropFilter,
-            faceOpacity: Number(globalThis.getComputedStyle(node, "::before").opacity),
-            reflection: globalThis.getComputedStyle(node, "::before").backgroundImage,
-            hostBorderImage: style.borderImageSource,
-            oldBackground: style.backgroundImage,
-            materialTheme: style.getPropertyValue("--panel-material-theme").trim(),
-            shadow: style.boxShadow,
-            color: style.color,
-          };
-        }),
-      );
-    expect(result.length).toBeGreaterThan(0);
-    expect(new Set(result.map((item) => item.background)).size).toBe(1);
-    const first = result[0];
-    expect(first.background).not.toBe("rgba(0, 0, 0, 0)");
-    expect(first.faceOpacity).toBeCloseTo(0.74, 2);
-    expect(first.hostBorderImage).toBe("none");
-    expect(first.shadow).toBe("none");
-    expect(first.reflection).toMatch(
-      /circle-44-(?:dark-raised|dark|light)\.webp|data:image\/webp/,
-    );
-    expect(first.oldBackground).toBe("none");
-    expect(first.filter).toContain("blur(8px)");
-    expect(first.materialTheme).toMatch(
-      theme === "dark" ? /^dark(?:-raised)?$/ : /^light$/,
-    );
-    expect(new Set(result.map((item) => item.reflection)).size).toBe(1);
-    expect(first.color).toBe(
-      theme === "dark" ? "rgba(255, 255, 255, 0.92)" : "rgba(0, 0, 0, 0.92)",
-    );
-    // The original shader asset is neutral and never samples map pixels;
-    // browser-native backdrop composition reveals the underlying surface.
-    const pixel = await page.locator("#accountOpenBtn").evaluate(async (node) => {
-      const canvas = globalThis.document.createElement("canvas");
-      const source = globalThis.getComputedStyle(node, "::before").backgroundImage;
-      const image = new globalThis.Image();
-      image.src = source.slice(4, -1).replace(/^["']|["']$/g, "");
-      await image.decode();
-      canvas.width = image.naturalWidth;
-      canvas.height = image.naturalHeight;
-      const ctx = canvas.getContext("2d");
-      ctx.drawImage(image, 0, 0);
-      const x = Math.floor(canvas.width / 2);
-      const y = Math.floor(canvas.height / 2);
-      return Array.from(ctx.getImageData(x, y, 1, 1).data);
-    });
-    expect(
-      Math.max(...pixel.slice(0, 3)) - Math.min(...pixel.slice(0, 3)),
-    ).toBeLessThanOrEqual(2);
-    expect(pixel[0]).toBeGreaterThan(theme === "dark" ? 20 : 200);
-    if (theme === "dark") expect(pixel[0]).toBeLessThan(90);
-    expect(pixel[3]).toBeGreaterThanOrEqual(220);
-    await expect(page.locator("#headerActions canvas")).toHaveCount(0);
+    await expect(page.locator("html")).toHaveAttribute("data-effective-theme", theme);
+    const controls = page.locator("#headerActions button:visible");
+    for (const control of await controls.all()) {
+      await expect(control).toHaveAttribute("data-lg-button", "");
+      await expect
+        .poll(
+          () =>
+            control.evaluate(
+              (node) =>
+                node.hasAttribute("data-lg-entered") ||
+                node.hasAttribute("data-lg-fallback"),
+            ),
+          { timeout: 20000 },
+        )
+        .toBe(true);
+      const state = await control.evaluate((node) => ({
+        appearance: node.getAttribute("data-lg-appearance"),
+        oldFace: globalThis.getComputedStyle(node, "::before").backgroundImage,
+        oldBorder: globalThis.getComputedStyle(node, "::before").borderImageSource,
+      }));
+      expect(state.appearance).toBe(theme);
+      expect(state.oldFace).toBe("none");
+      expect(state.oldBorder).toBe("none");
+    }
   }
   await selectTheme(page, "light");
   await expectTheme(page, "light", "light");
@@ -325,11 +289,11 @@ test("generated controls retain visible pointer and keyboard feedback", async ({
   await expect(button).toHaveCSS("filter", "none");
   await button.hover();
   if (await page.evaluate(() => globalThis.matchMedia("(hover: hover)").matches)) {
-    await expect(button).toHaveCSS("filter", "brightness(1.14)");
-    await expect(button).toHaveCSS("box-shadow", "none");
+    await expect(button).toHaveAttribute("data-lg-button", "");
+    await expect(button).toHaveCSS("border-image-source", "none");
   }
   await page.mouse.down();
-  await expect(button).toHaveCSS("filter", "brightness(1.14)");
+  await expect(button).toHaveAttribute("data-lg-button", "");
   await page.mouse.up();
   await expect(page.locator("#authDialog")).toBeVisible();
   await page.locator("#authCloseBtn").click();
@@ -344,7 +308,7 @@ test("generated controls retain visible pointer and keyboard feedback", async ({
   await expect(page.locator("#authDialog")).toBeVisible();
 });
 
-test("stationary panel controls never initialize a shader or block navigation", async ({
+test("stock panel controls never block navigation while worker starts", async ({
   page,
 }) => {
   await page.addInitScript(() => {
@@ -361,12 +325,12 @@ test("stationary panel controls never initialize a shader or block navigation", 
   await expect(page.locator("#authDialog")).toBeVisible();
   await chooseTheme(page, "light");
   await page.locator("#authCloseBtn").click();
-  await page.locator("#optionsBtn").click();
-  await expect(page.locator("#optionsMenu")).toBeVisible();
+  await page.locator("[data-renfo-control=optionsBtn]").click();
+  await expect(page.locator("[data-renfo-menu=optionsMenu]:not([inert])")).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.locator("#optionsMenu")).toBeHidden();
+  await expect(page.locator("[data-renfo-menu=optionsMenu]:not([inert])")).toBeHidden();
   expect(await page.evaluate(() => globalThis.__fixtureGlassRequests)).toBe(0);
-  await expect(page.locator("#headerActions canvas")).toHaveCount(0);
+  await expect(page.locator("#accountOpenBtn")).toHaveAttribute("data-lg-button", "");
   await expectTheme(page, "light", "light");
 });
 
@@ -381,11 +345,17 @@ test("forced colors use an opaque accessible panel material without losing focus
   );
   if (supported) {
     await expect(page.locator("#accountOpenBtn")).toHaveCSS("backdrop-filter", "none");
-    await expect(page.locator("#optionsBtn")).toHaveCSS("backdrop-filter", "none");
-    await expect(page.locator("#optionsBtn")).toHaveCSS("border-image-source", "none");
+    await expect(page.locator("[data-renfo-control=optionsBtn]")).toHaveCSS(
+      "backdrop-filter",
+      "none",
+    );
+    await expect(page.locator("[data-renfo-control=optionsBtn]")).toHaveCSS(
+      "border-image-source",
+      "none",
+    );
     expect(
       await page
-        .locator("#optionsBtn")
+        .locator("[data-renfo-control=optionsBtn]")
         .evaluate((n) => globalThis.getComputedStyle(n, "::before").content),
     ).toBe("none");
   }
@@ -413,8 +383,8 @@ test("initial toolbar cannot lose user taps while the controller module is still
     await page.goto("/", { waitUntil: "domcontentloaded" });
     await expect(page.locator("#accountOpenBtn")).toBeVisible();
     await expect(page.locator("#accountOpenBtn")).toBeDisabled();
-    await expect(page.locator("#optionsBtn")).toBeDisabled();
-    await expect(page.locator("#headerActions canvas")).toHaveCount(0);
+    await expect(page.locator("[data-renfo-control=optionsBtn]")).toBeDisabled();
+    await expect(page.locator("#accountOpenBtn")).toHaveAttribute("data-lg-button", "");
   } finally {
     release();
   }
@@ -502,99 +472,40 @@ test("Theme uses a plain inline disclosure without changing the themed picker", 
   }
 });
 
-test("glass settings controls have one clean optical edge without a dark border-image seam", async ({
-  browser,
+test("stock settings close has no legacy optical layers and preserves keyboard dismissal", async ({
+  page,
 }) => {
-  const context = await browser.newContext({
-    viewport: { width: 1024, height: 720 },
-    deviceScaleFactor: 2,
-    colorScheme: "dark",
-  });
-  try {
-    const page = await context.newPage();
-    await stubMobileApp(page, { standaloneApp: true });
-    await page.goto("/");
-    await expect(page.locator("#list .rowTitle")).toHaveCount(2);
-    await page.locator("#accountOpenBtn").click();
-    await expect(page.locator("#authDialog")).toBeVisible();
-    await page.mouse.move(0, 0);
-    for (const selector of ["#authCloseBtn"]) {
-      const control = page.locator(selector);
-      const box = await control.boundingBox();
-      const clip = {
-        x: box.x - 5,
-        y: box.y - 5,
-        width: box.width + 10,
-        height: box.height + 10,
-      };
-      const screenshot = await page.screenshot({ clip, animations: "disabled" });
-      const minRelative = await page.evaluate(
-        async ({ data, clip, box }) => {
-          const img = new globalThis.Image();
-          img.src = "data:image/png;base64," + data;
-          await img.decode();
-          const c = globalThis.document.createElement("canvas");
-          c.width = img.naturalWidth;
-          c.height = img.naturalHeight;
-          const g = c.getContext("2d");
-          g.drawImage(img, 0, 0);
-          const scale = c.height / clip.height;
-          const r = box.height / 2;
-          const pixel = (angle, offset) => {
-            const a = (angle * Math.PI) / 180;
-            const x = Math.round((5 + r - (r + offset) * Math.cos(a)) * scale);
-            const y = Math.round((5 + r + (r + offset) * Math.sin(a)) * scale);
-            const [red, green, blue] = g.getImageData(x, y, 1, 1).data;
-            return (red + green + blue) / 3;
-          };
-          const differences = [];
-          // Avoid the icon, text and the intentional bright top/bottom highlight.
-          for (const angle of [-50, -35, -20, 20, 35, 50]) {
-            const background = pixel(angle, 2.5);
-            for (const offset of [-0.5, 0, 0.5, 1])
-              differences.push(pixel(angle, offset) - background);
-          }
-          return Math.min(...differences);
-        },
-        { data: screenshot.toString("base64"), clip, box },
-      );
-      expect(
-        minRelative,
-        selector + " outer edge should not be darker than the nearby panel",
-      ).toBeGreaterThanOrEqual(-8);
-      const material = await control.evaluate((n) => {
-        const host = globalThis.getComputedStyle(n);
-        const face = globalThis.getComputedStyle(n, "::before");
-        return {
-          host: host.borderImageSource,
-          shadow: host.boxShadow,
-          surface: host.backgroundColor,
-          filter: host.backdropFilter || host.webkitBackdropFilter,
-          opacity: Number(face.opacity),
-          pointer: face.pointerEvents,
-          clip: face.clipPath,
-          source:
-            face.borderImageSource === "none"
-              ? face.backgroundImage
-              : face.borderImageSource,
-        };
-      });
-      expect(material.host).toBe("none");
-      expect(material.shadow).toBe("none");
-      expect(material.surface).not.toBe("rgba(0, 0, 0, 0)");
-      expect(material.filter).toContain("blur(8px)");
-      expect(material.opacity).toBeCloseTo(0.74, 2);
-      expect(material.pointer).toBe("none");
-      expect(material.clip).toContain("round");
-      expect(material.source).toMatch(/circle-44-dark.*\.webp|data:image\/webp/);
-    }
-    await page.getByRole("combobox", { name: "App theme" }).click();
-    await expect(page.getByRole("listbox", { name: "App theme" })).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(page.getByRole("listbox", { name: "App theme" })).toBeHidden();
-    await page.locator("#authCloseBtn").click();
-    await expect(page.locator("#authModal")).toBeHidden();
-  } finally {
-    await context.close();
-  }
+  await page.emulateMedia({ colorScheme: "dark" });
+  await stubMobileApp(page);
+  await page.goto("/");
+  await page.locator("#accountOpenBtn").click();
+  await expect(page.locator("#authDialog")).toBeVisible();
+  const control = page.locator("#authCloseBtn");
+  await expect(control).toHaveAttribute("data-lg-button", "");
+  await expect
+    .poll(
+      () =>
+        control.evaluate(
+          (node) =>
+            node.hasAttribute("data-lg-entered") || node.hasAttribute("data-lg-fallback"),
+        ),
+      { timeout: 20000 },
+    )
+    .toBe(true);
+  expect(
+    await control.evaluate(
+      (node) => globalThis.getComputedStyle(node, "::before").backgroundImage,
+    ),
+  ).toBe("none");
+  expect(
+    await control.evaluate(
+      (node) => globalThis.getComputedStyle(node, "::before").borderImageSource,
+    ),
+  ).toBe("none");
+  await page.getByRole("combobox", { name: "App theme" }).click();
+  await expect(page.getByRole("listbox", { name: "App theme" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("listbox", { name: "App theme" })).toBeHidden();
+  await page.locator("#authCloseBtn").click();
+  await expect(page.locator("#authModal")).toBeHidden();
 });

@@ -1,3 +1,4 @@
+import { GlassButton } from "@tygann/glasskit/react";
 import { MonitorActiveBody } from "../monitor/Active";
 import { MonitorHistory } from "../monitor/History";
 import { SettingsPage } from "../settings/SettingsRoute";
@@ -12,7 +13,7 @@ export function WorkflowMonitorPanel() {
       aria-labelledby="settingsMonitorTitle"
     >
       <header className="settingsPageHeader">
-        <button
+        <GlassButton
           id="settingsMonitorBackBtn"
           type="button"
           className="settingsHeaderBackBtn toolbarButton toolbarButton--icon"
@@ -20,7 +21,7 @@ export function WorkflowMonitorPanel() {
           title="Back"
         >
           <i data-lucide="chevron-left" aria-hidden="true" />
-        </button>
+        </GlassButton>
         <p id="settingsMonitorTitle" className="settingsPageTitle">
           {"Festival Monitor"}
         </p>

@@ -83,7 +83,7 @@ test("React schedule review refuses loading/stale versions and sends a single ve
   await card.getByRole("button", { name: "Approve schedule" }).click();
   expect(approvalCount).toBe(0);
   version = 2;
-  await page.locator("#reviewMenuBtn").click();
+  await page.locator("[data-renfo-control=reviewMenuBtn]").click();
   await page.locator("#reviewRefreshBtn").click();
   await expect(card.locator(".scheduleReviewChanges")).toContainText("New New Season");
   await expect(card.locator(".scheduleReviewWarning")).toHaveCount(0);

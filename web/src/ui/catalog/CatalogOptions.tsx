@@ -1,21 +1,28 @@
+import {
+  GlassMenu,
+  GlassMenuTrigger,
+  GlassMenuPopup,
+  GlassMenuSubmenu,
+  GlassMenuSubmenuTrigger,
+  GlassMenuSubmenuPopup,
+  GlassMenuItem,
+  GlassMenuSeparator,
+} from "@tygann/glasskit/react";
 import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 type Group = "none" | "state" | "status";
 type Sort = "name" | "startDate";
-type Choice = "group" | "sort";
 type State = {
   group: Group;
   sort: Sort;
   hideDiscontinued: boolean;
   showStatus: boolean;
-  expanded: Choice | null;
 };
 const defaults: State = {
   group: "none",
   sort: "name",
   hideDiscontinued: false,
   showStatus: false,
-  expanded: null,
 };
 let state = defaults;
 const listeners = new Set<() => void>();
@@ -33,14 +40,7 @@ function update(patch: Partial<State>) {
     for (const listener of listeners) listener();
   });
 }
-export const setCatalogOptions = (patch: Partial<Omit<State, "expanded">>) =>
-  update(patch);
-export function dismissCatalogChoices() {
-  update({ expanded: null });
-}
-function toggle(type: Choice) {
-  update({ expanded: state.expanded === type ? null : type });
-}
+export const setCatalogOptions = (patch: Partial<State>) => update(patch);
 type Actions = {
   group: (value: Group) => void;
   sort: (value: Sort) => void;
@@ -57,11 +57,12 @@ let actions: Actions = {
 export function bindCatalogOptions(next: Actions) {
   actions = next;
 }
-function Icon({ name, className, id }: { name: string; className: string; id?: string }) {
+function Icon({ name }: { name: string }) {
   const host = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     const icon = document.createElement("i");
     icon.dataset.lucide = name;
+    icon.setAttribute("aria-hidden", "true");
     host.current?.replaceChildren(icon);
     const sdk = (
       window as Window & {
@@ -70,118 +71,144 @@ function Icon({ name, className, id }: { name: string; className: string; id?: s
     ).lucide;
     sdk?.createIcons({ attrs: { "stroke-width": "2.1" } });
   }, [name]);
-  return <span className={className} id={id} aria-hidden="true" ref={host} />;
+  return <span aria-hidden="true" ref={host} />;
 }
 const groups: Record<Group, string> = { none: "None", state: "State", status: "Status" };
 const sorts: Record<Sort, string> = { name: "Name", startDate: "Start Date" };
-export function CatalogOptions() {
+let opened = false;
+let folded = false;
+let onMenuChange: (open: boolean) => void = () => {};
+const openListeners = new Set<() => void>();
+const foldListeners = new Set<() => void>();
+const subscribeOpen = (listener: () => void) => {
+  openListeners.add(listener);
+  return () => {
+    openListeners.delete(listener);
+  };
+};
+const subscribeFold = (listener: () => void) => {
+  foldListeners.add(listener);
+  return () => {
+    foldListeners.delete(listener);
+  };
+};
+export function bindCatalogMenu(handler: (open: boolean) => void) {
+  onMenuChange = handler;
+}
+export function setCatalogMenuOpen(next: boolean) {
+  if (opened === next) return;
+  opened = next;
+  openListeners.forEach((listener) => listener());
+  onMenuChange(next);
+}
+export function catalogMenuOpen() {
+  return opened;
+}
+export function setCatalogFolded(next: boolean) {
+  if (folded === next) return;
+  folded = next;
+  foldListeners.forEach((listener) => listener());
+}
+export function useCatalogFolded() {
+  return useSyncExternalStore(
+    subscribeFold,
+    () => folded,
+    () => false,
+  );
+}
+export function CatalogMenu({ disabled }: { disabled: boolean }) {
   const current = useSyncExternalStore(
     subscribe,
     () => state,
     () => defaults,
   );
+  const open = useSyncExternalStore(
+    subscribeOpen,
+    () => opened,
+    () => false,
+  );
   return (
-    <>
-      <button
-        id="groupMenuRow"
-        className={"optionsRow" + (current.expanded === "group" ? " is-open" : "")}
-        type="button"
-        aria-label="Group by setting"
-        aria-expanded={current.expanded === "group"}
-        onClick={() => toggle("group")}
+    <GlassMenu open={open} onOpenChange={setCatalogMenuOpen}>
+      <GlassMenuTrigger
+        data-renfo-control="optionsBtn"
+        aria-label="Display grouping and sorting options"
+        title="Options"
+        disabled={disabled}
       >
-        <Icon className="optionsIcon" name="layout-list" />
-        <span className="optionsText">
-          <p className="optionsTitle">Group By</p>
-          <p id="groupSummary" className="optionsValue">
-            {groups[current.group]}
-          </p>
-        </span>
-        <Icon className="optionsChevron" name="chevron-right" />
-      </button>
-      <div
-        id="groupChoices"
-        className="optionsChoices"
-        hidden={current.expanded !== "group"}
+        <Icon name="more-horizontal" />
+      </GlassMenuTrigger>
+      <GlassMenuPopup
+        data-renfo-menu="optionsMenu"
+        side="auto"
+        align="end"
+        aria-label="Display grouping and sorting options"
       >
-        {Object.entries(groups).map(([value, label]) => (
-          <button
-            key={value}
-            type="button"
-            className={"optionChoice" + (current.group === value ? " is-active" : "")}
-            data-select="group"
-            data-value={value}
-            onClick={() => actions.group(value as Group)}
+        <GlassMenuSubmenu>
+          <GlassMenuSubmenuTrigger
+            data-renfo-control="groupMenuRow"
+            aria-label="Group by setting"
+            icon={<Icon name="layout-list" />}
+            detail={groups[current.group]}
           >
-            {label}
-          </button>
-        ))}
-      </div>
-      <button
-        id="sortMenuRow"
-        className={"optionsRow" + (current.expanded === "sort" ? " is-open" : "")}
-        type="button"
-        aria-label="Sort by setting"
-        aria-expanded={current.expanded === "sort"}
-        onClick={() => toggle("sort")}
-      >
-        <Icon className="optionsIcon" name="arrow-up-down" />
-        <span className="optionsText">
-          <p className="optionsTitle">Sort By</p>
-          <p id="sortSummary" className="optionsValue">
-            {sorts[current.sort]}
-          </p>
-        </span>
-        <Icon className="optionsChevron" name="chevron-right" />
-      </button>
-      <div
-        id="sortChoices"
-        className="optionsChoices"
-        hidden={current.expanded !== "sort"}
-      >
-        {Object.entries(sorts).map(([value, label]) => (
-          <button
-            key={value}
-            type="button"
-            className={"optionChoice" + (current.sort === value ? " is-active" : "")}
-            data-select="sort"
-            data-value={value}
-            onClick={() => actions.sort(value as Sort)}
+            Group By
+          </GlassMenuSubmenuTrigger>
+          <GlassMenuSubmenuPopup data-renfo-menu="groupChoices" aria-label="Group By">
+            {Object.entries(groups).map(([value, label]) => (
+              <GlassMenuItem
+                key={value}
+                data-select="group"
+                data-value={value}
+                role="menuitemradio"
+                checked={current.group === value}
+                onSelect={() => actions.group(value as Group)}
+              >
+                {label}
+              </GlassMenuItem>
+            ))}
+          </GlassMenuSubmenuPopup>
+        </GlassMenuSubmenu>
+        <GlassMenuSubmenu>
+          <GlassMenuSubmenuTrigger
+            data-renfo-control="sortMenuRow"
+            aria-label="Sort by setting"
+            icon={<Icon name="arrow-up-down" />}
+            detail={sorts[current.sort]}
           >
-            {label}
-          </button>
-        ))}
-      </div>
-      <div className="optionsChoices">
-        <button
+            Sort By
+          </GlassMenuSubmenuTrigger>
+          <GlassMenuSubmenuPopup data-renfo-menu="sortChoices" aria-label="Sort By">
+            {Object.entries(sorts).map(([value, label]) => (
+              <GlassMenuItem
+                key={value}
+                data-select="sort"
+                data-value={value}
+                role="menuitemradio"
+                checked={current.sort === value}
+                onSelect={() => actions.sort(value as Sort)}
+              >
+                {label}
+              </GlassMenuItem>
+            ))}
+          </GlassMenuSubmenuPopup>
+        </GlassMenuSubmenu>
+        <GlassMenuSeparator />
+        <GlassMenuItem
           id="daysUntilToggleRow"
-          className="optionsRow"
-          type="button"
           aria-label="Toggle status badges"
-          onClick={() => actions.toggleStatus()}
+          icon={<Icon name="badge-info" />}
+          onSelect={() => actions.toggleStatus()}
         >
-          <Icon name="badge-info" className="optionsIcon" id="daysUntilToggleIcon" />
-          <span className="optionsText">
-            <p id="daysUntilToggleTitle" className="optionsTitle">
-              {current.showStatus ? "Hide Status Badges" : "Show Status Badges"}
-            </p>
-          </span>
-        </button>
-        <button
+          {current.showStatus ? "Hide Status Badges" : "Show Status Badges"}
+        </GlassMenuItem>
+        <GlassMenuItem
           id="discontinuedToggleRow"
-          className="optionsRow"
-          type="button"
           aria-label="Toggle discontinued festivals"
-          onClick={() => actions.toggleDiscontinued()}
+          icon={<Icon name="circle-off" />}
+          onSelect={() => actions.toggleDiscontinued()}
         >
-          <Icon name="circle-off" className="optionsIcon" id="discontinuedToggleIcon" />
-          <span className="optionsText">
-            <p id="discontinuedToggleTitle" className="optionsTitle">
-              {current.hideDiscontinued ? "Show Discontinued" : "Hide Discontinued"}
-            </p>
-          </span>
-        </button>
-      </div>
-    </>
+          {current.hideDiscontinued ? "Show Discontinued" : "Hide Discontinued"}
+        </GlassMenuItem>
+      </GlassMenuPopup>
+    </GlassMenu>
   );
 }
