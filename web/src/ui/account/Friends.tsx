@@ -5,8 +5,20 @@ import { syncMeetupOwner } from "./MeetupState";
 
 type Status = "friend" | "incoming" | "outgoing" | "none" | "blocked";
 type Person = { id: string; username: string; status: Status; avatar_url?: string };
-type Command = { op: string; username?: string; targetId?: string; requestId?: string };
-type Result = { people?: Person[]; blocked?: Person[]; candidate?: Person };
+type Command = {
+  op: string;
+  username?: string;
+  targetId?: string;
+  requestId?: string;
+  discoverable?: boolean;
+};
+type Result = {
+  people?: Person[];
+  blocked?: Person[];
+  candidate?: Person;
+  candidates?: Person[];
+  discoverable?: boolean;
+};
 type State = {
   owner: string | null;
   opened: boolean;
@@ -132,12 +144,19 @@ async function command(
         ? data.message
         : "Friends are unavailable. Try again.",
     );
-  if (
+  const valid =
     body.op === "lookup"
-      ? !data?.candidate
-      : !Array.isArray(data?.people) || !Array.isArray(data?.blocked)
-  )
-    throw new Error("Could not confirm Friends. Refresh and try again.");
+      ? !!data?.candidate
+      : body.op === "search"
+        ? Array.isArray(data?.candidates) &&
+          data.candidates.length <= 10 &&
+          new Set(data.candidates.map((p: Person) => p.id)).size ===
+            data.candidates.length
+        : body.op === "discoverability" || body.op === "set_discoverability"
+          ? typeof data?.discoverable === "boolean" &&
+            (body.discoverable === undefined || data.discoverable === body.discoverable)
+          : Array.isArray(data?.people) && Array.isArray(data?.blocked);
+  if (!valid) throw new Error("Could not confirm Friends. Refresh and try again.");
   return data;
 }
 function Portrait({ person }: { person: Person }) {
@@ -258,11 +277,120 @@ export function FriendsDialog() {
     </div>
   );
 }
+function FriendDiscoverability({ owner }: { owner: string }) {
+  const [expanded, setExpanded] = useState(false);
+  const [preference, setPreference] = useState<boolean | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [retry, setRetry] = useState<boolean | undefined>(undefined);
+  const pending = useRef<AbortController | null>(null);
+  const active = useRef(false);
+  async function readOrSave(value?: boolean) {
+    if (pending.current || !active.current) return;
+    const controller = new AbortController();
+    pending.current = controller;
+    const timeout = window.setTimeout(() => controller.abort(), 10000);
+    setBusy(true);
+    setError("");
+    try {
+      const result = await command(
+        owner,
+        value === undefined
+          ? { op: "discoverability" }
+          : { op: "set_discoverability", discoverable: value },
+        controller.signal,
+      );
+      if (active.current && pending.current === controller && state.owner === owner) {
+        setPreference(result.discoverable ?? null);
+        setRetry(undefined);
+      }
+    } catch (err) {
+      if (active.current && pending.current === controller && state.owner === owner) {
+        setError(
+          err instanceof Error && !controller.signal.aborted
+            ? err.message
+            : "Discovery preference could not be confirmed. Try again.",
+        );
+        setRetry(value);
+      }
+    } finally {
+      window.clearTimeout(timeout);
+      if (pending.current === controller) {
+        pending.current = null;
+        if (active.current) setBusy(false);
+      }
+    }
+  }
+  useEffect(() => {
+    if (!expanded) return;
+    active.current = true;
+    setPreference(null);
+    setRetry(undefined);
+    void readOrSave();
+    return () => {
+      active.current = false;
+      pending.current?.abort();
+      pending.current = null;
+    };
+    // The confirmed server preference is re-read whenever this surface opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [owner, expanded]);
+  return (
+    <details onToggle={(event) => setExpanded(event.currentTarget.open)}>
+      <summary>Friend Discovery</summary>
+      <div aria-busy={busy}>
+        {preference !== null && (
+          <label>
+            <input
+              type="checkbox"
+              checked={preference}
+              disabled={busy || !!error}
+              onChange={(event) => void readOrSave(event.currentTarget.checked)}
+            />{" "}
+            Allow username search
+          </label>
+        )}
+        {busy && (
+          <p role="status">
+            {preference === null ? "Loading discovery preference…" : "Updating…"}
+          </p>
+        )}
+        {error && (
+          <div role="alert">
+            <p>{error}</p>
+            <button
+              type="button"
+              className="toolbarButton toolbarButton--text"
+              disabled={busy}
+              onClick={() => void readOrSave(retry)}
+            >
+              Retry discovery preference
+            </button>
+          </div>
+        )}
+        <p className="detailEditHelpText">
+          Allow other signed-in users to find you by typing part of your username. Anyone
+          who knows your exact username can still find you. This never shares your
+          location.
+        </p>
+      </div>
+    </details>
+  );
+}
+
 function FriendsContent({ owner }: { owner: string }) {
   const [people, setPeople] = useState<Person[] | null>(null);
   const [blocked, setBlocked] = useState<Person[]>([]);
   const [username, setUsername] = useState("");
-  const [candidate, setCandidate] = useState<Person | null>(null);
+  const [candidates, setCandidates] = useState<Person[] | null>(null);
+  const [searchBusy, setSearchBusy] = useState(false);
+  const [searchError, setSearchError] = useState("");
+  const queryRef = useRef("");
+  const searchTimer = useRef<number | null>(null);
+  const searchPending = useRef<{ controller: AbortController; query: string } | null>(
+    null,
+  );
+  const searchCompleted = useRef<string | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -280,17 +408,16 @@ function FriendsContent({ owner }: { owner: string }) {
     try {
       const result = await command(owner, body, controller.signal);
       if (!active.current || state.owner !== owner) return;
-      if (body.op === "lookup") setCandidate(result.candidate ?? null);
-      else {
-        setPeople(result.people ?? []);
-        setBlocked(result.blocked ?? []);
-        setCandidate(null);
-      }
+      setPeople(result.people ?? []);
+      setBlocked(result.blocked ?? []);
+      cancelSearch();
+      setCandidates(null);
       setRetry(null);
       if (body.requestId) setNotice("Friends updated.");
     } catch (err) {
       if (!active.current || state.owner !== owner) return;
-      setCandidate(null);
+      cancelSearch();
+      setCandidates(null);
       setError(
         controller.signal.aborted
           ? "Connection interrupted. Refresh or retry when online."
@@ -311,14 +438,92 @@ function FriendsContent({ owner }: { owner: string }) {
     return () => {
       active.current = false;
       pending.current?.abort();
+      cancelSearch(false);
     };
     // Opening a new owner reconstructs this surface and starts a fresh, uncached read.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [owner]);
+  function cancelSearch(render = true) {
+    if (searchTimer.current !== null) window.clearTimeout(searchTimer.current);
+    searchTimer.current = null;
+    searchPending.current?.controller.abort();
+    searchPending.current = null;
+    searchCompleted.current = null;
+    if (render) {
+      setSearchBusy(false);
+      setSearchError("");
+    }
+  }
+  async function runSearch(query: string) {
+    if (
+      queryRef.current !== query ||
+      !active.current ||
+      searchPending.current?.query === query ||
+      searchCompleted.current === query
+    )
+      return;
+    if (searchTimer.current !== null) window.clearTimeout(searchTimer.current);
+    searchTimer.current = null;
+    searchPending.current?.controller.abort();
+    const controller = new AbortController();
+    searchPending.current = { controller, query };
+    const timeout = window.setTimeout(() => controller.abort(), 10000);
+    setCandidates(null);
+    setSearchBusy(true);
+    setSearchError("");
+    try {
+      const result = await command(
+        owner,
+        { op: "search", username: query },
+        controller.signal,
+      );
+      if (
+        !active.current ||
+        state.owner !== owner ||
+        queryRef.current !== query ||
+        searchPending.current?.controller !== controller
+      )
+        return;
+      setCandidates(result.candidates ?? []);
+      searchCompleted.current = query;
+    } catch (err) {
+      if (
+        !active.current ||
+        state.owner !== owner ||
+        queryRef.current !== query ||
+        searchPending.current?.controller !== controller
+      )
+        return;
+      setSearchError(
+        controller.signal.aborted
+          ? "Search interrupted. Try again."
+          : err instanceof Error
+            ? err.message
+            : "Search unavailable.",
+      );
+    } finally {
+      window.clearTimeout(timeout);
+      if (searchPending.current?.controller === controller) {
+        searchPending.current = null;
+        if (active.current) setSearchBusy(false);
+      }
+    }
+  }
+  function changeUsername(value: string) {
+    setUsername(value);
+    const query = value.trim();
+    queryRef.current = query;
+    cancelSearch();
+    setCandidates(null);
+    if (query.length >= 2 && !busy && !retry?.requestId) {
+      setSearchBusy(true);
+      searchTimer.current = window.setTimeout(() => void runSearch(query), 400);
+    }
+  }
   function search(event: FormEvent) {
     event.preventDefault();
-    setCandidate(null);
-    void run({ op: "lookup", username: username.trim() });
+    const clean = username.trim();
+    if (clean.length >= 2 && !busy && !retry?.requestId) void runSearch(clean);
   }
   function mutate(op: string, person: Person) {
     void run({
@@ -383,7 +588,7 @@ function FriendsContent({ owner }: { owner: string }) {
   return (
     <div className="friendsContent" aria-busy={busy}>
       <p className="detailEditHelpText">
-        Find people by their exact Renfo username. Adding a friend does not share your
+        Search by username (at least 2 characters). Adding a friend does not share your
         location.
       </p>
       <form className="friendsSearch" onSubmit={search}>
@@ -397,22 +602,38 @@ function FriendsContent({ owner }: { owner: string }) {
             maxLength={100}
             value={username}
             disabled={busy || !!retry?.requestId}
-            onChange={(event) => {
-              setUsername(event.target.value);
-              setCandidate(null);
-              setRetry(null);
-            }}
+            onChange={(event) => changeUsername(event.target.value)}
           />
           <button
             type="submit"
             className="toolbarButton toolbarButton--text"
-            disabled={busy || !username.trim() || !!retry?.requestId}
+            disabled={busy || username.trim().length < 2 || !!retry?.requestId}
           >
             Search
           </button>
         </div>
       </form>
-      {candidate && <ul className="friendsList">{row(candidate)}</ul>}
+      {searchBusy && <p role="status">Searching…</p>}
+      {searchError && (
+        <div role="alert">
+          <p>{searchError}</p>
+          <button
+            type="button"
+            className="toolbarButton toolbarButton--text"
+            disabled={busy}
+            onClick={() => void runSearch(queryRef.current)}
+          >
+            Retry search
+          </button>
+        </div>
+      )}
+      {candidates &&
+        (candidates.length ? (
+          <ul className="friendsList">{candidates.map(row)}</ul>
+        ) : (
+          <p role="status">No matching usernames.</p>
+        ))}
+      <FriendDiscoverability key={owner} owner={owner} />
       {error && (
         <div role="alert">
           <p>{error}</p>

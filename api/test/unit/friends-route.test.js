@@ -54,3 +54,40 @@ test("ordinary signed-in accounts are enabled without enrollment, ignoring obsol
   expect(await (await worker.fetch(req({op:"list",actor}),ordinary)).json()).toEqual({people:[],blocked:[]});
   expect(JSON.parse(fetch.mock.calls[4][1].body)).toEqual({actor:other,op:"list",args:{}});
 });
+
+test("prefix discovery requires authenticated ordinary identity and sends only a normalized literal username", async()=>{
+  const fetch=vi.fn().mockResolvedValueOnce(json({id:actor,is_anonymous:true}))
+    .mockResolvedValueOnce(json({id:actor})).mockResolvedValueOnce(json({id:actor}))
+    .mockResolvedValueOnce(json({id:actor})).mockResolvedValueOnce(json({candidates:[{id:other,username:"Ty_First",status:"none",email:"private",location:{latitude:1},discoverable:true}]}));
+  vi.stubGlobal("fetch",fetch);
+  expect((await worker.fetch(req({op:"search",username:"Ty"},""),env)).status).toBe(401);
+  expect((await worker.fetch(req({op:"search",username:"Ty"}),env)).status).toBe(401);
+  expect((await worker.fetch(req({op:"search",username:"T"}),env)).status).toBe(400);
+  expect((await worker.fetch(req({op:"search",username:"ty@example.invalid"}),env)).status).toBe(400);
+  const response=await worker.fetch(req({op:"search",username:"  Ty_  ",actor:other,limit:1000,location:"private"}),env);
+  expect(response.status).toBe(200);
+  expect(response.headers.get("cache-control")).toBe("no-store");
+  expect(await response.json()).toEqual({candidates:[{id:other,username:"Ty_First",status:"none",avatar_url:`/api/avatars/${other}`}]});
+  expect(JSON.parse(fetch.mock.calls.at(-1)[1].body)).toEqual({actor,op:"search",args:{username:"Ty_"}});
+});
+
+test("prefix result cap and existing actor rate limit fail closed", async()=>{
+  const ids=Array.from({length:11},(_,i)=>({id:`00000000-0000-4000-8000-${String(i+10).padStart(12,"0")}`,username:"Example"+i,status:"none"}));
+  const fetch=vi.fn().mockResolvedValueOnce(json({id:actor})).mockResolvedValueOnce(json({candidates:ids}))
+    .mockResolvedValueOnce(json({id:actor})).mockResolvedValueOnce(json({error:"try_later"}));
+  vi.stubGlobal("fetch",fetch);
+  expect((await worker.fetch(req({op:"search",username:"Ex"}),env)).status).toBe(503);
+  expect((await worker.fetch(req({op:"search",username:"Ex"}),env)).status).toBe(429);
+});
+
+test("discoverability is private and accepts only the signed-in account's explicit boolean", async()=>{
+  const fetch=vi.fn().mockResolvedValueOnce(json({id:actor})).mockResolvedValueOnce(json({discoverable:false,internal:"secret"}))
+    .mockResolvedValueOnce(json({id:actor})).mockResolvedValueOnce(json({id:actor})).mockResolvedValueOnce(json({discoverable:true}))
+    .mockResolvedValueOnce(json({id:actor})).mockResolvedValueOnce(json({discoverable:false}));
+  vi.stubGlobal("fetch",fetch);
+  expect(await (await worker.fetch(req({op:"discoverability",actor:other}),env)).json()).toEqual({discoverable:false});
+  expect((await worker.fetch(req({op:"set_discoverability",discoverable:"true"}),env)).status).toBe(400);
+  expect(await (await worker.fetch(req({op:"set_discoverability",discoverable:true,targetId:other}),env)).json()).toEqual({discoverable:true});
+  expect(JSON.parse(fetch.mock.calls[4][1].body)).toEqual({actor,op:"set_discoverability",args:{discoverable:true}});
+  expect(await (await worker.fetch(req({op:"set_discoverability",discoverable:false}),env)).json()).toEqual({discoverable:false});
+});

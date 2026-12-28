@@ -302,10 +302,22 @@ final class RenfoUITests: XCTestCase {
         let create = app.buttons["parties.create.open"]
         scrollTo(create); create.tap()
         let name = app.textFields["meetups.name"]
-        XCTAssertTrue(name.waitForExistence(timeout: 10)); name.tap(); name.typeText("Fixture Meetup")
+        XCTAssertTrue(name.waitForExistence(timeout: 10))
+        // On compact iOS the native People sheet begins at its medium detent.
+        // Expand using the actual drag handle before entering the name; the
+        // keyboard otherwise makes the logical AX frame diverge from the
+        // animated sheet's physical frame during the next row tap.
+        if app.frame.width < 600 {
+            let handle = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.485))
+            handle.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)))
+        }
+        name.tap(); name.typeText("Fixture Meetup")
         let friend = app.buttons["parties.select.22222222-2222-4222-8222-222222222222"]
         scrollTo(friend); friend.tap()
-        app.buttons["meetups.create"].tap()
+        XCTAssertTrue(friend.isSelected, "The entire friend row must select the invitee")
+        let createParty = app.buttons["meetups.create"]
+        XCTAssertTrue(createParty.isEnabled)
+        createParty.tap()
         let start = app.buttons["meetups.start"]
         XCTAssertTrue(start.waitForExistence(timeout: 10))
         XCTAssertFalse(app.staticTexts["meetups.sharing"].exists, "Creating a party may not share location")
@@ -425,18 +437,98 @@ final class RenfoUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts["ui.fixture-transport"].value as? String, "0")
     }
 
+    private func assertCenteredFriendsPlaceholder(viewportID: String, title: String, description: String, action: XCUIElement? = nil) {
+        let viewport = app.scrollViews[viewportID]
+        let heading = app.staticTexts[title]
+        let copy = app.staticTexts[description]
+        XCTAssertTrue(viewport.waitForExistence(timeout: 10))
+        XCTAssertTrue(heading.waitForExistence(timeout: 10))
+        XCTAssertTrue(copy.exists)
+        var content = heading.frame.union(copy.frame)
+        if let action {
+            XCTAssertTrue(action.exists && action.isHittable)
+            content = content.union(action.frame)
+        }
+        // Measure the real viewport (not the glass navigation rail or full
+        // display). Heading/text omit the symbol above, so allow its height.
+        let available = viewport.frame.intersection(app.frame)
+        XCTAssertGreaterThan(available.height, 100)
+        XCTAssertTrue(available.contains(content), "Empty content must fit the usable pane")
+        XCTAssertLessThanOrEqual(abs(content.midY - available.midY), max(56, available.height * 0.12),
+            "Empty content should be centered beneath the native navigation/search header")
+        XCTAssertLessThanOrEqual(abs(content.midX - available.midX), max(28, available.width * 0.08))
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "Centered " + title
+        shot.lifetime = .keepAlways; add(shot)
+    }
+
     func testFriendsManagementRetriesSameRequestAndShowsBlockedState() {
         launch("friends-management")
         openAccount()
+        let discovery = app.buttons["account.friend-discovery"]
+        scrollTo(discovery); discovery.tap()
+        let toggle = app.switches["friends.discovery.toggle"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 10))
+        XCTAssertEqual(toggle.value as? String, "0", "Existing accounts must default to no partial discovery")
+        // Native SwiftUI Toggle exposes its full AX row plus a separate
+        // trailing UISwitch. Tap the real switch rather than the row center.
+        let actualSwitch = toggle.switches.firstMatch
+        XCTAssertTrue(actualSwitch.waitForExistence(timeout: 10) && actualSwitch.isHittable)
+        actualSwitch.tap()
+        expectation(for: NSPredicate(format: "value == %@", "1"), evaluatedWith: toggle)
+        waitForExpectations(timeout: 10)
+        XCTAssertTrue(actualSwitch.isHittable)
+        actualSwitch.tap()
+        expectation(for: NSPredicate(format: "value == %@", "0"), evaluatedWith: toggle)
+        waitForExpectations(timeout: 10)
+        let backFromDiscovery = app.navigationBars["Friend Discovery"].buttons.matching(
+            NSPredicate(format: "label IN %@ OR identifier IN %@", ["Back", "Account"], ["BackButton", "Back", "Account"])
+        ).firstMatch
+        XCTAssertTrue(backFromDiscovery.waitForExistence(timeout: 10)); backFromDiscovery.tap()
         let friends = app.buttons["account.friends"]
         scrollTo(friends); friends.tap()
         XCTAssertTrue(app.staticTexts["No Friends Yet"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.staticTexts["Incoming Requests"].exists)
         XCTAssertFalse(app.staticTexts["Sent Requests"].exists)
+        assertCenteredFriendsPlaceholder(viewportID: "friends.empty.viewport", title: "No Friends Yet",
+            description: "Search by username. Adding a friend doesn't share your location.",
+            action: app.buttons["friends.empty.add"])
+        let duo = ProcessInfo.processInfo.environment["SIMULATOR_DEVICE_NAME"]?.contains("Duo") == true
+        defer { XCUIDevice.shared.orientation = .portrait }
+        if duo {
+            XCUIDevice.shared.orientation = .landscapeLeft
+            expectation(for: NSPredicate { _, _ in self.app.frame.width > self.app.frame.height }, evaluatedWith: app)
+            waitForExpectations(timeout: 10)
+            assertCenteredFriendsPlaceholder(viewportID: "friends.empty.viewport", title: "No Friends Yet",
+                description: "Search by username. Adding a friend doesn't share your location.",
+                action: app.buttons["friends.empty.add"])
+        }
         app.buttons["friends.add"].tap()
         XCTAssertTrue(app.navigationBars["Add Friend"].waitForExistence(timeout: 10))
         let username = app.searchFields.firstMatch
-        XCTAssertTrue(username.waitForExistence(timeout: 10)); username.tap(); username.typeText("Fixture Friend\n")
+        XCTAssertTrue(username.waitForExistence(timeout: 10))
+        assertCenteredFriendsPlaceholder(viewportID: "friends.search.empty.viewport", title: "Find a Friend",
+            description: "Type at least 2 characters of a Renfo username.")
+        if duo {
+            XCUIDevice.shared.orientation = .portrait
+            expectation(for: NSPredicate { _, _ in self.app.frame.height >= self.app.frame.width }, evaluatedWith: app)
+            waitForExpectations(timeout: 10)
+            assertCenteredFriendsPlaceholder(viewportID: "friends.search.empty.viewport", title: "Find a Friend",
+                description: "Type at least 2 characters of a Renfo username.")
+        }
+        XCTAssertTrue(username.waitForExistence(timeout: 10)); username.tap(); username.typeText("F")
+        XCTAssertTrue(app.staticTexts["Find a Friend"].exists, "One character cannot issue a discovery request")
+        username.typeText("i")
+        let other = app.buttons["friends.request.99999999-9999-4999-8999-999999999999"]
+        XCTAssertTrue(other.waitForExistence(timeout: 10), "Prefix returns multiple eligible accounts")
+        username.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 2) + "zz")
+        XCTAssertTrue(app.staticTexts["No Results"].waitForExistence(timeout: 10))
+        XCTAssertFalse(other.exists, "Old prefix results must clear with the new query")
+        username.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 2) + "err")
+        XCTAssertTrue(app.staticTexts["Fixture search unavailable"].waitForExistence(timeout: 10))
+        app.buttons["friends.search.retry"].tap()
+        XCTAssertTrue(app.staticTexts["No Results"].waitForExistence(timeout: 10))
+        username.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 3) + "Fixture Friend\n")
         let request = app.buttons["friends.request.22222222-2222-4222-8222-222222222222"]
         XCTAssertTrue(request.waitForExistence(timeout: 10)); request.tap()
         XCTAssertTrue(app.staticTexts["Fixture connection interrupted"].waitForExistence(timeout: 10))

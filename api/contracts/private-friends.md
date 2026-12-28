@@ -17,3 +17,26 @@ The Worker verifies the access token for every operation and defaults to ordinar
 Deploy database migrations in chronological order and apply the general-availability migration in a controlled transaction only after reviewing actual grants and data. Historical pilot migrations remain immutable. Verify exact new Worker, service-only grants, no direct client table access, no previously revoked relationships or expired locations restored, and existing clients' capability behavior. Stop/rollback with the maintenance switch first if necessary; never roll back by deleting relationships or broad user records. Keep privacy cleanup running for existing bounded location data. No new services are required.
 
 Treat three-decimal coordinates as potentially precise location for Apple privacy disclosures; review public policy, linked account/functionality and social graph disclosures before public release. No advertising tracking, background location or permanent location history. Physical two-device Nearby Interaction testing remains required to verify actual hardware behavior.
+
+## Optional username discovery
+
+`POST /api/friends` operation `search` accepts a trimmed username of at least
+2 and at most 100 characters. Matching is case-insensitive and literal (percent
+and underscore are not wildcard operators). It returns at most ten
+`candidates`, each with the same private-safe identity/status/avatar projection
+as exact lookup, ordered with exact matches first. Other accounts appear in a
+partial result only if they explicitly enabled discoverability. A matching
+full username may still be found if that account did not opt in; legacy
+`lookup` remains supported. Self, anonymous identities, email-like usernames
+and blocks in either direction are excluded. Search and exact lookup share
+the existing server-enforced 20 attempts per actor per 15 minutes; clients
+debounce typing, cancel stale responses and never request a one-character query.
+
+Authenticated `discoverability` reads only the caller's own preference and
+`set_discoverability` accepts an explicit boolean and verifies the committed
+value. Default is false, including all accounts already in existence. This
+setting never creates a relationship, grants location or starts a nearby
+session. It can be revoked at any time without deleting friendships; blocks
+and friendship removals remain separately enforced. The setting is stored in
+a private RLS-protected table with no client or Realtime grants and cascades
+on account deletion. No opt-in is implied by signing in or receiving a request.

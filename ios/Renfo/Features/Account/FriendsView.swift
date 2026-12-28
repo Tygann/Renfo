@@ -19,12 +19,15 @@ struct FriendCommand: Encodable, Sendable {
     var username: String? = nil
     var targetId: String? = nil
     var requestId: UUID? = nil
+    var discoverable: Bool? = nil
 }
 
 struct FriendResponse: Decodable, Sendable {
     let people: [FriendPerson]?
     let blocked: [FriendPerson]?
     let candidate: FriendPerson?
+    let candidates: [FriendPerson]?
+    let discoverable: Bool?
     let enabled: Bool?
     let peopleEnabled: Bool?
 }
@@ -52,7 +55,9 @@ private final class FriendsScreenStore: ObservableObject {
     @Published private(set) var owner: String?
     @Published private(set) var people: [FriendPerson]?
     @Published private(set) var blocked: [FriendPerson] = []
-    @Published private(set) var candidate: FriendPerson?
+    @Published private(set) var candidates: [FriendPerson]?
+    @Published private(set) var searchBusy = false
+    @Published private(set) var searchError: String?
     @Published var query = ""
     @Published private(set) var busy = false
     @Published private(set) var busyCommand: FriendCommand?
@@ -62,9 +67,14 @@ private final class FriendsScreenStore: ObservableObject {
     @Published private(set) var retry: FriendCommand?
     private var work: Task<Void, Never>?
     private var generation = UUID()
+    private var searchWork: Task<Void, Never>?
+    private var searchGeneration = UUID()
+    private var startedQuery: String?
+    private var completedQuery: String?
+    private var cleanQuery: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var canAct: Bool { owner != nil && !busy && !unavailable && retry?.requestId == nil }
-    var canSearch: Bool { canAct && !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    var canSearch: Bool { canAct && cleanQuery.count >= 2 && cleanQuery.count <= 100 }
 
     func person(_ id: String) -> FriendPerson? {
         (people ?? []).first { $0.id == id } ?? blocked.first { $0.id == id }
@@ -87,37 +97,70 @@ private final class FriendsScreenStore: ObservableObject {
         busyCommand = nil
         people = nil
         blocked = []
-        candidate = nil
-        query = ""
+        clearSearch()
         error = nil
         unavailable = false
         notice = nil
         retry = nil
     }
 
+    private func cancelSearch() {
+        searchGeneration = UUID()
+        searchWork?.cancel()
+        searchWork = nil
+        startedQuery = nil
+        completedQuery = nil
+        candidates = nil
+        searchBusy = false
+        searchError = nil
+    }
+
     func clearSearch() {
+        cancelSearch()
         query = ""
-        candidate = nil
-        if retry?.op == "lookup" {
-            retry = nil
-            error = nil
-        }
         if retry == nil { notice = nil }
     }
 
     func queryChanged() {
-        let clean = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        if candidate?.username.localizedCaseInsensitiveCompare(clean) != .orderedSame { candidate = nil }
-        if retry?.op == "lookup", retry?.username != clean {
-            retry = nil
-            error = nil
-        }
+        cancelSearch()
+        if retry == nil { notice = nil }
+        scheduleSearch(immediate: false)
     }
 
     func search() {
-        guard canSearch else { return }
-        candidate = nil
-        start(FriendCommand(op: "lookup", username: query.trimmingCharacters(in: .whitespacesAndNewlines)))
+        // Return/Retry can skip the debounce, but must not duplicate a request
+        // already sent for this exact query or repeat a completed good result.
+        guard canSearch, startedQuery != cleanQuery, completedQuery != cleanQuery else { return }
+        cancelSearch()
+        scheduleSearch(immediate: true)
+    }
+
+    private func scheduleSearch(immediate: Bool) {
+        guard canSearch, let owner else { return }
+        let clean = cleanQuery, expected = searchGeneration
+        searchBusy = true
+        searchWork = Task {
+            do {
+                if !immediate { try await Task.sleep(for: .milliseconds(400)) }
+                guard !Task.isCancelled, searchGeneration == expected, self.owner == owner, cleanQuery == clean else { return }
+                startedQuery = clean
+                let result = try await FriendsService.execute(FriendCommand(op: "search", username: clean), owner: owner)
+                guard !Task.isCancelled, searchGeneration == expected, self.owner == owner, cleanQuery == clean else { return }
+                guard let found = result.candidates, found.count <= 10, Set(found.map(\.id)).count == found.count else { throw APIError.invalidResponse }
+                candidates = found
+                completedQuery = clean
+                searchError = nil
+            } catch {
+                guard !Task.isCancelled, searchGeneration == expected, self.owner == owner, cleanQuery == clean else { return }
+                candidates = nil
+                searchError = error.localizedDescription
+            }
+            if searchGeneration == expected {
+                searchBusy = false
+                startedQuery = nil
+                searchWork = nil
+            }
+        }
     }
 
     func action(_ op: String, _ person: FriendPerson) {
@@ -153,17 +196,21 @@ private final class FriendsScreenStore: ObservableObject {
         do {
             let result = try await FriendsService.execute(command, owner: owner)
             guard !Task.isCancelled, generation == expected, self.owner == owner else { return }
-            if command.op == "lookup" {
-                guard let found = result.candidate else { throw APIError.invalidResponse }
-                guard query.trimmingCharacters(in: .whitespacesAndNewlines) == command.username else { retry = nil; return }
-                candidate = found
-            } else {
-                guard let list = result.people, let blockedList = result.blocked else { throw APIError.invalidResponse }
-                people = list
-                blocked = blockedList
-                if command.op == "request" || command.op == "accept" {
-                    candidate = list.first { $0.id == command.targetId }
-                } else { candidate = nil }
+            guard let list = result.people, let blockedList = result.blocked else { throw APIError.invalidResponse }
+            people = list
+            blocked = blockedList
+            if let target = command.targetId {
+                if let updated = list.first(where: { $0.id == target }), !cleanQuery.isEmpty {
+                    if let results = candidates, let index = results.firstIndex(where: { $0.id == target }) {
+                        var changed = results
+                        changed[index] = updated
+                        candidates = changed
+                    } else if updated.username.lowercased().hasPrefix(cleanQuery.lowercased()) {
+                        candidates = [updated]
+                    }
+                } else if let results = candidates {
+                    candidates = results.filter { $0.id != target }
+                }
             }
             unavailable = false
             retry = nil
@@ -190,9 +237,8 @@ private final class FriendsScreenStore: ObservableObject {
             }
         } catch {
             guard !Task.isCancelled, generation == expected, self.owner == owner else { return }
-            if command.op == "lookup", query.trimmingCharacters(in: .whitespacesAndNewlines) != command.username { return }
             self.error = error.localizedDescription
-            candidate = nil
+            candidates = nil
             if let apiError = error as? APIError, case .http(403, _) = apiError {
                 unavailable = true
                 people = nil
@@ -243,6 +289,25 @@ struct FriendIdentityRow: View {
     }
 }
 
+/// A genuinely empty screen owns its viewport, instead of a single top-aligned
+/// List cell. The flexible minimum height centers short content while larger
+/// accessibility text can still scroll within the safe area or keyboard pane.
+private struct CenteredFriendsPlaceholder<Content: View>: View {
+    let identifier: String
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        GeometryReader { viewport in
+            ScrollView {
+                content
+                    .frame(maxWidth: .infinity)
+                    .frame(minHeight: viewport.size.height)
+            }
+            .accessibilityIdentifier(identifier)
+        }
+    }
+}
+
 struct FriendsView: View {
     @EnvironmentObject private var sessionStore: SessionStore
     @Environment(\.scenePhase) private var scenePhase
@@ -251,80 +316,27 @@ struct FriendsView: View {
     @State private var showAdd = false
     @State private var selectedID: String?
 
+    private var centeredEmpty: Bool {
+        sessionStore.userID != nil && !store.unavailable && store.error == nil &&
+            store.people?.isEmpty == true && store.blocked.isEmpty
+    }
+
     var body: some View {
-        List {
-            if sessionStore.userID == nil {
-                Section {
-                    ContentUnavailableView("Sign in to use Friends", systemImage: "person.2", description: Text("Open your Renfo account to sign in. Adding a friend never shares your location."))
-                        .listRowSeparator(.hidden)
+        VStack(spacing: 0) {
+            if centeredEmpty {
+                if !showAdd && selectedID == nil, let notice = store.notice {
+                    Label(notice, systemImage: "checkmark.circle")
+                        .foregroundStyle(.secondary)
+                        .padding()
+                        .accessibilityIdentifier("friends.notice")
                 }
-            } else if store.unavailable {
-                ContentUnavailableView {
-                    Label("Friends Unavailable", systemImage: "person.2")
-                } description: {
-                    Text("Friends and parties are not available for this account.")
-                } actions: {
-                    Button("Retry") { store.reload() }.buttonStyle(.glassProminent).disabled(store.busy)
-                }.listRowSeparator(.hidden)
+                CenteredFriendsPlaceholder(identifier: "friends.empty.viewport") {
+                    noFriendsPlaceholder
+                }
             } else {
-                // The foreground sheet or detail owns recovery/success. Do
-                // not expose the same action in a background AX collection.
-                if !showAdd && selectedID == nil {
-                    if let error = store.error { errorRow(error) }
-                    if let notice = store.notice {
-                        Section { Label(notice, systemImage: "checkmark.circle").foregroundStyle(.secondary).accessibilityIdentifier("friends.notice") }
-                            .listRowSeparator(.hidden)
-                    }
-                }
-                if let people = store.people {
-                    let friends = people.filter { $0.status == .friend }
-                    let incoming = people.filter { $0.status == .incoming }
-                    let outgoing = people.filter { $0.status == .outgoing }
-                    if friends.isEmpty && incoming.isEmpty && outgoing.isEmpty {
-                        Section {
-                            ContentUnavailableView {
-                                Label("No Friends Yet", systemImage: "person.2")
-                            } description: {
-                                Text("Find a friend using their exact Renfo username. Adding a friend doesn't share your location.")
-                            } actions: {
-                                Button("Add Friend") { openAdd() }.buttonStyle(.glassProminent).disabled(!store.canAct)
-                            }
-                            .listRowSeparator(.hidden)
-                        }
-                    } else {
-                        if !incoming.isEmpty {
-                            Section("Incoming Requests") {
-                                ForEach(incoming) { pendingRow($0) }
-                            }
-                        }
-                        if !friends.isEmpty {
-                            Section {
-                                ForEach(friends) { person in
-                                    personRow(person)
-                                }
-                            } header: {
-                                if !incoming.isEmpty || !outgoing.isEmpty { Text("Friends") }
-                            }
-                        }
-                        if !outgoing.isEmpty {
-                            Section("Sent Requests") {
-                                ForEach(outgoing) { pendingRow($0) }
-                            }
-                        }
-                    }
-                    if !store.blocked.isEmpty {
-                        Section("Blocked") {
-                            ForEach(store.blocked) { personRow($0) }
-                        }
-                    }
-                } else if store.error == nil {
-                    ProgressView("Loading Friends…")
-                        .frame(maxWidth: .infinity)
-                        .listRowSeparator(.hidden)
-                }
+                friendsList
             }
         }
-        .listStyle(.plain)
         .accessibilityHidden(showAdd || selectedID != nil)
         .navigationTitle("Friends")
         .navigationBarTitleDisplayMode(.large)
@@ -367,6 +379,89 @@ struct FriendsView: View {
         .onDisappear {
             if selectedID == nil && !showAdd { store.reset() }
         }
+    }
+
+    private var noFriendsPlaceholder: some View {
+        ContentUnavailableView {
+            Label("No Friends Yet", systemImage: "person.2")
+        } description: {
+            Text("Search by username. Adding a friend doesn't share your location.")
+        } actions: {
+            Button("Add Friend") { openAdd() }
+                .buttonStyle(.glassProminent)
+                .disabled(!store.canAct)
+                .accessibilityIdentifier("friends.empty.add")
+        }
+    }
+
+    private var friendsList: some View {
+        List {
+            if sessionStore.userID == nil {
+                Section {
+                    ContentUnavailableView("Sign in to use Friends", systemImage: "person.2", description: Text("Open your Renfo account to sign in. Adding a friend never shares your location."))
+                        .listRowSeparator(.hidden)
+                }
+            } else if store.unavailable {
+                ContentUnavailableView {
+                    Label("Friends Unavailable", systemImage: "person.2")
+                } description: {
+                    Text("Friends and parties are not available for this account.")
+                } actions: {
+                    Button("Retry") { store.reload() }.buttonStyle(.glassProminent).disabled(store.busy)
+                }.listRowSeparator(.hidden)
+            } else {
+                // The foreground sheet or detail owns recovery/success. Do
+                // not expose the same action in a background AX collection.
+                if !showAdd && selectedID == nil {
+                    if let error = store.error { errorRow(error) }
+                    if let notice = store.notice {
+                        Section { Label(notice, systemImage: "checkmark.circle").foregroundStyle(.secondary).accessibilityIdentifier("friends.notice") }
+                            .listRowSeparator(.hidden)
+                    }
+                }
+                if let people = store.people {
+                    let friends = people.filter { $0.status == .friend }
+                    let incoming = people.filter { $0.status == .incoming }
+                    let outgoing = people.filter { $0.status == .outgoing }
+                    if friends.isEmpty && incoming.isEmpty && outgoing.isEmpty {
+                        Section {
+                            noFriendsPlaceholder
+                                .listRowSeparator(.hidden)
+                        }
+                    } else {
+                        if !incoming.isEmpty {
+                            Section("Incoming Requests") {
+                                ForEach(incoming) { pendingRow($0) }
+                            }
+                        }
+                        if !friends.isEmpty {
+                            Section {
+                                ForEach(friends) { person in
+                                    personRow(person)
+                                }
+                            } header: {
+                                if !incoming.isEmpty || !outgoing.isEmpty { Text("Friends") }
+                            }
+                        }
+                        if !outgoing.isEmpty {
+                            Section("Sent Requests") {
+                                ForEach(outgoing) { pendingRow($0) }
+                            }
+                        }
+                    }
+                    if !store.blocked.isEmpty {
+                        Section("Blocked") {
+                            ForEach(store.blocked) { personRow($0) }
+                        }
+                    }
+                } else if store.error == nil {
+                    ProgressView("Loading Friends…")
+                        .frame(maxWidth: .infinity)
+                        .listRowSeparator(.hidden)
+                }
+            }
+        }
+        .listStyle(.plain)
     }
 
     private func openAdd() {
@@ -446,6 +541,55 @@ private struct AddFriendSheet: View {
     @State private var searching = false
 
     var body: some View {
+        VStack(spacing: 0) {
+            if store.error == nil && store.searchError == nil && !store.busy && !store.searchBusy &&
+                (store.candidates == nil || store.candidates?.isEmpty == true) {
+                if let notice = store.notice {
+                    Label(notice, systemImage: "checkmark.circle")
+                        .foregroundStyle(.secondary)
+                        .padding()
+                        .accessibilityIdentifier("friends.notice")
+                }
+                CenteredFriendsPlaceholder(identifier: "friends.search.empty.viewport") {
+                    searchPlaceholder
+                }
+            } else {
+                resultList
+            }
+        }
+        .navigationTitle("Add Friend")
+        .navigationBarTitleDisplayMode(.inline)
+        .searchable(text: $store.query, isPresented: $searching, placement: .navigationBarDrawer(displayMode: .always), prompt: "Username")
+        .onSubmit(of: .search) { store.search() }
+        .onChange(of: store.query) { _, _ in store.queryChanged() }
+        .toolbar {
+            if !searching {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Close", systemImage: "xmark") { dismiss() }
+                        .labelStyle(.iconOnly)
+                        .disabled(store.busy)
+                        .accessibilityIdentifier("friends.add.close")
+                }
+            }
+        }
+        .interactiveDismissDisabled(store.busy)
+        .alert("Block this account?", isPresented: Binding(get: { blocking != nil }, set: { if !$0 { blocking = nil } }), presenting: blocking) { person in
+            Button("Block \(person.username)", role: .destructive) { store.action("block", person); blocking = nil }
+            Button("Cancel", role: .cancel) { blocking = nil }
+        } message: { _ in
+            Text("This account won't be able to send you friend requests or share its location with you through a private party.")
+        }
+    }
+
+    private var searchPlaceholder: some View {
+        ContentUnavailableView {
+            Label(store.candidates?.isEmpty == true ? "No Results" : "Find a Friend", systemImage: "person.badge.plus")
+        } description: {
+            Text(store.candidates?.isEmpty == true ? "Try another username. People who disable username search can still be found using their exact username." : "Type at least 2 characters of a Renfo username.")
+        }
+    }
+
+    private var resultList: some View {
         List {
             if let notice = store.notice {
                 Section { Label(notice, systemImage: "checkmark.circle").foregroundStyle(.secondary).accessibilityIdentifier("friends.notice") }
@@ -456,10 +600,16 @@ private struct AddFriendSheet: View {
                     if store.retry != nil { Button("Retry") { store.retryCommand() }.disabled(store.busy).accessibilityIdentifier("friends.retry") }
                     if store.retry?.requestId != nil { Button("Refresh") { store.reload() }.disabled(store.busy) }
                 }
-            } else if store.busy {
-                ProgressView(store.busyCommand?.op == "lookup" ? "Searching…" : "Updating…").frame(maxWidth: .infinity).listRowSeparator(.hidden)
-            } else if let found = store.candidate {
+            } else if let error = store.searchError {
                 Section {
+                    Text(error).foregroundStyle(.secondary)
+                    Button("Retry") { store.search() }.disabled(!store.canSearch).accessibilityIdentifier("friends.search.retry")
+                }
+            } else if store.searchBusy || store.busy {
+                ProgressView(store.searchBusy ? "Searching…" : "Updating…").frame(maxWidth: .infinity).listRowSeparator(.hidden)
+            } else if let results = store.candidates {
+                Section {
+                    ForEach(results) { found in
                     Group {
                         if typeSize.isAccessibilitySize {
                             VStack(alignment: .leading, spacing: 8) {
@@ -485,48 +635,11 @@ private struct AddFriendSheet: View {
                             Button("Block", systemImage: "hand.raised", role: .destructive) { blocking = found }
                         }
                     }
-                }
-            } else {
-                Section {
-                    ContentUnavailableView {
-                        Label("Find a Friend", systemImage: "person.badge.plus")
-                    } description: {
-                        Text("Search for an exact Renfo username.")
-                    } actions: {
-                        if !store.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                            Button("Search") { store.search() }
-                                .buttonStyle(.glassProminent)
-                                .disabled(!store.canSearch)
-                                .accessibilityIdentifier("friends.search")
-                        }
                     }
-                    .listRowSeparator(.hidden)
                 }
             }
         }
         .listStyle(.plain)
-        .navigationTitle("Add Friend")
-        .navigationBarTitleDisplayMode(.inline)
-        .searchable(text: $store.query, isPresented: $searching, placement: .navigationBarDrawer(displayMode: .always), prompt: "Exact username")
-        .onSubmit(of: .search) { store.search() }
-        .onChange(of: store.query) { _, _ in store.queryChanged() }
-        .toolbar {
-            if !searching {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Close", systemImage: "xmark") { dismiss() }
-                        .labelStyle(.iconOnly)
-                        .disabled(store.busy)
-                        .accessibilityIdentifier("friends.add.close")
-                }
-            }
-        }
-        .interactiveDismissDisabled(store.busy)
-        .alert("Block this account?", isPresented: Binding(get: { blocking != nil }, set: { if !$0 { blocking = nil } }), presenting: blocking) { person in
-            Button("Block \(person.username)", role: .destructive) { store.action("block", person); blocking = nil }
-            Button("Cancel", role: .cancel) { blocking = nil }
-        } message: { _ in
-            Text("This account won't be able to send you friend requests or share its location with you through a private party.")
-        }
     }
 
     @ViewBuilder private func resultAction(_ person: FriendPerson) -> some View {
@@ -543,6 +656,76 @@ private struct AddFriendSheet: View {
         case .outgoing: Label("Request Sent", systemImage: "checkmark").foregroundStyle(.secondary)
         case .friend: Label("Friends", systemImage: "checkmark").foregroundStyle(.secondary)
         case .blocked: Text("Blocked").foregroundStyle(.secondary)
+        }
+    }
+}
+
+struct FriendDiscoverySettingsView: View {
+    @EnvironmentObject private var sessionStore: SessionStore
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var preference: Bool?
+    @State private var error: String?
+    @State private var pending: Bool?
+    @State private var busy = false
+    @State private var generation = UUID()
+    @State private var work: Task<Void, Never>?
+
+    var body: some View {
+        Form {
+            Section {
+                if let preference {
+                    Toggle("Allow username search", isOn: Binding(get: { preference }, set: { save($0) }))
+                        .accessibilityIdentifier("friends.discovery.toggle")
+                        .disabled(busy || error != nil)
+                } else if error == nil {
+                    ProgressView("Loading discovery preference…")
+                }
+                if busy && preference != nil { ProgressView("Updating…") }
+                if let error {
+                    Text(error).foregroundStyle(.secondary)
+                    Button("Retry") {
+                        if let pending { save(pending) } else { reload() }
+                    }.disabled(busy).accessibilityIdentifier("friends.discovery.retry")
+                }
+            } footer: {
+                Text("Allow other signed-in users to find you by typing part of your username. Anyone who knows your exact username can still find you. This never shares your location.")
+            }
+        }
+        .navigationTitle("Friend Discovery")
+        .navigationBarTitleDisplayMode(.inline)
+        .task(id: "\(sessionStore.userID ?? ""):\(scenePhase == .background)") {
+            reset()
+            if scenePhase != .background { reload() }
+        }
+        .onDisappear { reset() }
+    }
+
+    private func reset() {
+        generation = UUID(); work?.cancel(); work = nil
+        preference = nil; pending = nil; error = nil; busy = false
+    }
+    private func reload() { request(FriendCommand(op: "discoverability")) }
+    private func save(_ value: Bool) {
+        guard !busy else { return }
+        pending = value
+        request(FriendCommand(op: "set_discoverability", discoverable: value))
+    }
+    private func request(_ command: FriendCommand) {
+        guard !busy, let owner = sessionStore.userID, scenePhase != .background else { return }
+        let expected = generation
+        busy = true; error = nil
+        work = Task {
+            do {
+                let result = try await FriendsService.execute(command, owner: owner)
+                guard !Task.isCancelled, generation == expected, sessionStore.userID == owner else { return }
+                guard let confirmed = result.discoverable,
+                      command.discoverable == nil || command.discoverable == confirmed else { throw APIError.invalidResponse }
+                preference = confirmed; pending = nil
+            } catch {
+                guard !Task.isCancelled, generation == expected, sessionStore.userID == owner else { return }
+                self.error = error.localizedDescription
+            }
+            if generation == expected { busy = false; work = nil }
         }
     }
 }
