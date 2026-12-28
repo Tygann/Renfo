@@ -30,3 +30,24 @@ This separate, opt-in exchange is not the existing Party Nearby exchange. A Peop
 - `nearby_stop` with `targetId`: clears both tokens, rotates pair epoch, returns `{stopped:true}`.
 
 Start/state response is `{token, serverNow, expiresAt}`. A null token and expiry mean waiting for the peer, never successful precision ranging. Non-null expiry is bounded by both current samples, both location leases, both grants, and both ≤35-second nearby token leases; client must cap monotonic lifetime using elapsed round trip and clear immediately on loss, stale result, background, account change, stop or revoked permission. Token exchange alone cannot prove actual distance/direction; only live native callbacks can do that. No simulator precision claim. Stopping either direct share, stop-all, sample continuity lapse, token expiry, unfriend/block, or account deletion invalidates pair eligibility; stale revisions cannot restart it without explicit user action. Account/edge removal cascades pair data. Tokens are never included in generic People/Friends/Party output, never cached/pushed, and are separate from existing party tokens. Cleanup removes expired residuals. A physical two-device consent/peer-match/stop test is mandatory before broad release.
+
+## Hourly privacy cleanup verification
+
+The existing hourly Worker schedule always runs all three privacy purges, even
+during feature maintenance, independently of the festival monitor jobs. It
+writes a single private operational outcome marker to the existing KV namespace
+under `privacy-cleanup:v1:<scheduled UTC-hour epoch milliseconds>` after all
+three purges settle. Its only fields are scheduled/completed UTC timestamps and
+the fixed job names `parties`, `people`, `friend_receipts` with
+`success`/`failure` values. It expires after 48 hours (24 baseline writes a
+day); no new resource or user information is stored. The public festival feed
+and discovery journal use separate fixed keys, and no public endpoint reads
+these markers.
+
+A marker failure, missing marker, or unsuccessful job is not a successful
+cleanup proof. The schedule returns a sanitized failure without logging the
+upstream exception. Verify the exact expected hour via authorized KV access
+after allowing for eventual consistency. Independent jobs still run even if
+one job or the marker write fails. Logical lease/expiry authorization is
+unchanged and immediately denies stale data; the marker only establishes the
+operational cleanup result, not deletion from infrastructure backups.

@@ -37,11 +37,40 @@ for (const viewport of [
     let firstId;
     let people = [];
     let blocked = [];
+    let searches = 0;
+    let discoverable = false;
+    let searchErrors = 0;
+    const other = {
+      ...bob,
+      id: "00000000-0000-4000-8000-000000000009",
+      username: "Faire Other",
+    };
     await page.route("**/api/friends", async (route) => {
       const body = route.request().postDataJSON();
       expect(route.request().headers().authorization).toBe("Bearer fixture-token");
       expect(body).not.toHaveProperty("location");
       if (body.op === "availability") return route.fulfill({ json: { enabled: true } });
+      if (body.op === "discoverability") return route.fulfill({ json: { discoverable } });
+      if (body.op === "set_discoverability") {
+        expect(typeof body.discoverable).toBe("boolean");
+        discoverable = body.discoverable;
+        return route.fulfill({ json: { discoverable } });
+      }
+      if (body.op === "search") {
+        searches++;
+        const q = body.username.trim().toLowerCase();
+        expect(q.length).toBeGreaterThanOrEqual(1);
+        if (q === "err" && searchErrors++ === 0)
+          return route.fulfill({
+            status: 503,
+            json: { message: "Fixture search unavailable" },
+          });
+        if (q === "fa") await new Promise((resolve) => setTimeout(resolve, 150));
+        const candidates = [bob, other].filter((p) =>
+          p.username.toLowerCase().startsWith(q),
+        );
+        return route.fulfill({ json: { candidates } });
+      }
       if (body.op === "lookup") return route.fulfill({ json: { candidate: bob } });
       if (body.op === "request") {
         expect(body.targetId).toBe(bob.id);
@@ -73,8 +102,49 @@ for (const viewport of [
       .click();
     const dialog = page.getByRole("dialog", { name: "Friends" });
     await expect(dialog.getByText("No friends yet.")).toBeVisible();
-    await dialog.getByLabel("Username").fill("Faire Friend");
-    await dialog.getByRole("button", { name: "Search" }).click();
+    await dialog.getByText("Friend Discovery", { exact: true }).click();
+    const discovery = dialog.getByRole("checkbox", { name: "Allow username search" });
+    await expect(discovery).not.toBeChecked();
+    await discovery.click();
+    await expect(discovery).toBeChecked();
+    await discovery.click();
+    await expect(discovery).not.toBeChecked();
+    await dialog.getByText("Friend Discovery", { exact: true }).click();
+    const username = dialog.getByRole("searchbox", { name: "Username", exact: true });
+    await username.fill("F");
+    await expect(
+      dialog.getByRole("button", { name: "Search", exact: true }),
+    ).toBeEnabled();
+    await expect(
+      dialog.getByRole("button", { name: "Add Friend Faire Other" }),
+    ).toBeVisible();
+    await expect(
+      dialog.getByRole("button", { name: "Add Friend Faire Friend" }),
+    ).toBeVisible();
+    expect(searches).toBe(1);
+    await username.fill("   ");
+    await expect(
+      dialog.getByRole("button", { name: "Search", exact: true }),
+    ).toBeDisabled();
+    await expect(
+      dialog.getByRole("button", { name: "Add Friend Faire Other" }),
+    ).toHaveCount(0);
+    await username.fill("Fa");
+    await expect.poll(() => searches).toBe(2);
+    await username.fill("zz");
+    await expect(dialog.getByText("No matching usernames.")).toBeVisible();
+    await expect(
+      dialog.getByRole("button", { name: "Add Friend Faire Other" }),
+    ).toHaveCount(0);
+    await username.fill("err");
+    await expect(dialog.getByRole("alert")).toContainText("Fixture search unavailable");
+    await dialog.getByRole("button", { name: "Retry search" }).click();
+    await expect(dialog.getByText("No matching usernames.")).toBeVisible();
+    await username.fill("Faire Friend");
+    await dialog.getByRole("button", { name: "Search", exact: true }).click();
+    await expect(
+      dialog.getByRole("button", { name: "Add Friend Faire Other" }),
+    ).toHaveCount(0);
     await dialog.getByRole("button", { name: "Add Friend Faire Friend" }).click();
     await expect(dialog.getByRole("alert")).toContainText(
       "Fixture connection interrupted",

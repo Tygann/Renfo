@@ -60,6 +60,8 @@ struct AccountView: View {
                     Section {
                         NavigationLink { FriendsView() } label: { Label("Friends", systemImage: "person.2") }
                             .accessibilityIdentifier("account.friends")
+                        NavigationLink { FriendDiscoverySettingsView() } label: { Label("Friend Discovery", systemImage: "magnifyingglass") }
+                            .accessibilityIdentifier("account.friend-discovery")
                     }
                 }
                 authenticationSection

@@ -4,8 +4,9 @@ import { meetupRpc } from "../domain/meetups.js";
 import { jsonResponse } from "../lib/http.js";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const ops = new Set(["availability", "list", "lookup", "request", "accept", "decline", "cancel", "remove", "block", "unblock"]);
-const usernameOps = new Set(["lookup", "request"]);
+const ops = new Set(["availability", "list", "lookup", "search", "discoverability", "set_discoverability", "request", "accept", "decline", "cancel", "remove", "block", "unblock"]);
+const usernameOps = new Set(["lookup", "search", "request"]);
+const noTargetOps = new Set(["list", "lookup", "search", "discoverability", "set_discoverability"]);
 const statuses = new Set(["none", "outgoing", "incoming", "friend", "blocked"]);
 const errors = {
   pilot_unavailable: [403, "Friends are not available for this account."],
@@ -62,11 +63,15 @@ export async function handleFriendsRequest(request, env, corsHeaders) {
       if (typeof body.username !== "string" || !body.username.trim() || body.username.length > 100 || [...body.username].some(character => character === "@" || character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127)) return jsonResponse(400, { message: "Enter an exact username (not an email address)." }, corsHeaders);
       args.username = body.username.trim();
     }
-    if (op !== "list" && op !== "lookup") {
+    if (op === "set_discoverability") {
+      if (typeof body.discoverable !== "boolean") return jsonResponse(400, { message: "Invalid discovery preference." }, corsHeaders);
+      args.discoverable = body.discoverable;
+    }
+    if (!noTargetOps.has(op)) {
       if (!uuid.test(body.targetId)) return jsonResponse(400, { message: "Invalid Friends request." }, corsHeaders);
       args.targetId = body.targetId;
     }
-    if (op !== "list" && op !== "lookup") {
+    if (!noTargetOps.has(op)) {
       if (!uuid.test(body.requestId)) return jsonResponse(400, { message: "Invalid Friends request." }, corsHeaders);
       args.requestId = body.requestId;
     }
@@ -74,6 +79,16 @@ export async function handleFriendsRequest(request, env, corsHeaders) {
     if (result?.error) {
       const [status, message] = errors[result.error] ?? [503, "Friends are unavailable. Try again."];
       return jsonResponse(status, { message }, corsHeaders);
+    }
+    if (op === "discoverability" || op === "set_discoverability") {
+      if (typeof result?.discoverable !== "boolean") throw new Error("Invalid discoverability response");
+      return jsonResponse(200, { discoverable: result.discoverable }, corsHeaders);
+    }
+    if (op === "search") {
+      if (!Array.isArray(result?.candidates) || result.candidates.length > 10) throw new Error("Invalid search response");
+      const candidates = result.candidates.map(projectPerson);
+      if (new Set(candidates.map(person => person.id)).size !== candidates.length || candidates.some(person => person.id.toLowerCase() === auth.user.id.toLowerCase() || person.status === "blocked" || person.username.includes("@"))) throw new Error("Invalid search response");
+      return jsonResponse(200, { candidates }, corsHeaders);
     }
     const projected = op === "lookup" ? { candidate: projectPerson(result.candidate) } : {
       people: result.people.map(projectPerson), blocked: result.blocked.map(projectPerson),
