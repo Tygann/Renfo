@@ -550,20 +550,23 @@ final class RenfoUITests: XCTestCase {
         let username = app.searchFields.firstMatch
         XCTAssertTrue(username.waitForExistence(timeout: 10))
         assertCenteredFriendsPlaceholder(viewportID: "friends.search.empty.viewport", title: "Find a Friend",
-            description: "Type at least 2 characters of a Renfo username.")
+            description: "Enter a Renfo username to search.")
         if duo {
             XCUIDevice.shared.orientation = .portrait
             expectation(for: NSPredicate { _, _ in self.app.frame.height >= self.app.frame.width }, evaluatedWith: app)
             waitForExpectations(timeout: 10)
             assertCenteredFriendsPlaceholder(viewportID: "friends.search.empty.viewport", title: "Find a Friend",
-                description: "Type at least 2 characters of a Renfo username.")
+                description: "Enter a Renfo username to search.")
         }
         XCTAssertTrue(username.waitForExistence(timeout: 10)); username.tap(); username.typeText("F")
-        XCTAssertTrue(app.staticTexts["Find a Friend"].exists, "One character cannot issue a discovery request")
-        username.typeText("i")
         let other = app.buttons["friends.request.99999999-9999-4999-8999-999999999999"]
-        XCTAssertTrue(other.waitForExistence(timeout: 10), "Prefix returns multiple eligible accounts")
-        username.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 2) + "zz")
+        let friendResult = app.buttons["friends.request.22222222-2222-4222-8222-222222222222"]
+        XCTAssertTrue(other.waitForExistence(timeout: 10), "One-character prefix returns multiple eligible accounts")
+        XCTAssertTrue(friendResult.exists)
+        username.typeText(XCUIKeyboardKey.delete.rawValue + " ")
+        XCTAssertTrue(app.staticTexts["Find a Friend"].waitForExistence(timeout: 10), "Whitespace-only query returns the search placeholder")
+        XCTAssertFalse(other.exists, "Clearing a query invalidates old results")
+        username.typeText(XCUIKeyboardKey.delete.rawValue + "zz")
         XCTAssertTrue(app.staticTexts["No Results"].waitForExistence(timeout: 10))
         XCTAssertFalse(other.exists, "Old prefix results must clear with the new query")
         username.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 2) + "err")

@@ -414,7 +414,7 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
                 return (200, "{\"discoverable\":\(value)}")
             }
             if operation == "search" {
-                guard let raw = object["username"] as? String, raw.count >= 2 else { return (599, "{}") }
+                guard let raw = object["username"] as? String, !raw.isEmpty, raw == raw.trimmingCharacters(in: .whitespacesAndNewlines) else { return (599, "{}") }
                 let query = raw.lowercased()
                 if query == "err" {
                     Self.friendSearchErrors += 1

@@ -74,7 +74,7 @@ private final class FriendsScreenStore: ObservableObject {
     private var cleanQuery: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var canAct: Bool { owner != nil && !busy && !unavailable && retry?.requestId == nil }
-    var canSearch: Bool { canAct && cleanQuery.count >= 2 && cleanQuery.count <= 100 }
+    var canSearch: Bool { canAct && !cleanQuery.isEmpty && cleanQuery.count <= 100 }
 
     func person(_ id: String) -> FriendPerson? {
         (people ?? []).first { $0.id == id } ?? blocked.first { $0.id == id }
@@ -585,7 +585,7 @@ private struct AddFriendSheet: View {
         ContentUnavailableView {
             Label(store.candidates?.isEmpty == true ? "No Results" : "Find a Friend", systemImage: "person.badge.plus")
         } description: {
-            Text(store.candidates?.isEmpty == true ? "Try another username. People who disable username search can still be found using their exact username." : "Type at least 2 characters of a Renfo username.")
+            Text(store.candidates?.isEmpty == true ? "Try another username. People who disable username search can still be found using their exact username." : "Enter a Renfo username to search.")
         }
     }
 

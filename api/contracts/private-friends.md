@@ -20,8 +20,8 @@ Treat three-decimal coordinates as potentially precise location for Apple privac
 
 ## Optional username discovery
 
-`POST /api/friends` operation `search` accepts a trimmed username of at least
-2 and at most 100 characters. Matching is case-insensitive and literal (percent
+`POST /api/friends` operation `search` accepts a nonblank trimmed username of 1 to
+100 characters. Matching is case-insensitive and literal (percent
 and underscore are not wildcard operators). It returns at most ten
 `candidates`, each with the same private-safe identity/status/avatar projection
 as exact lookup, ordered with exact matches first. Other accounts appear in a
@@ -30,7 +30,7 @@ full username may still be found if that account did not opt in; legacy
 `lookup` remains supported. Self, anonymous identities, email-like usernames
 and blocks in either direction are excluded. Search and exact lookup share
 the existing server-enforced 20 attempts per actor per 15 minutes; clients
-debounce typing, cancel stale responses and never request a one-character query.
+debounce typing, cancel stale responses and never request an empty or whitespace-only query.
 
 Authenticated `discoverability` reads only the caller's own preference and
 `set_discoverability` accepts an explicit boolean and verifies the committed

@@ -62,7 +62,6 @@ export async function handleFriendsRequest(request, env, corsHeaders) {
     if (usernameOps.has(op) || (op === "block" && body.username !== undefined)) {
       if (typeof body.username !== "string" || !body.username.trim() || body.username.length > 100 || [...body.username].some(character => character === "@" || character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127)) return jsonResponse(400, { message: "Enter an exact username (not an email address)." }, corsHeaders);
       args.username = body.username.trim();
-      if (op === "search" && [...args.username].length < 2) return jsonResponse(400, { message: "Enter at least 2 characters of a username." }, corsHeaders);
     }
     if (op === "set_discoverability") {
       if (typeof body.discoverable !== "boolean") return jsonResponse(400, { message: "Invalid discovery preference." }, corsHeaders);

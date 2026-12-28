@@ -456,6 +456,7 @@ function FriendsContent({ owner }: { owner: string }) {
   }
   async function runSearch(query: string) {
     if (
+      !query.trim() ||
       queryRef.current !== query ||
       !active.current ||
       searchPending.current?.query === query ||
@@ -515,7 +516,7 @@ function FriendsContent({ owner }: { owner: string }) {
     queryRef.current = query;
     cancelSearch();
     setCandidates(null);
-    if (query.length >= 2 && !busy && !retry?.requestId) {
+    if (query.length > 0 && !busy && !retry?.requestId) {
       setSearchBusy(true);
       searchTimer.current = window.setTimeout(() => void runSearch(query), 400);
     }
@@ -523,7 +524,7 @@ function FriendsContent({ owner }: { owner: string }) {
   function search(event: FormEvent) {
     event.preventDefault();
     const clean = username.trim();
-    if (clean.length >= 2 && !busy && !retry?.requestId) void runSearch(clean);
+    if (clean.length > 0 && !busy && !retry?.requestId) void runSearch(clean);
   }
   function mutate(op: string, person: Person) {
     void run({
@@ -588,8 +589,7 @@ function FriendsContent({ owner }: { owner: string }) {
   return (
     <div className="friendsContent" aria-busy={busy}>
       <p className="detailEditHelpText">
-        Search by username (at least 2 characters). Adding a friend does not share your
-        location.
+        Search by username. Adding a friend does not share your location.
       </p>
       <form className="friendsSearch" onSubmit={search}>
         <label htmlFor="friendsUsername">Username</label>
@@ -607,7 +607,7 @@ function FriendsContent({ owner }: { owner: string }) {
           <button
             type="submit"
             className="toolbarButton toolbarButton--text"
-            disabled={busy || username.trim().length < 2 || !!retry?.requestId}
+            disabled={busy || !username.trim() || !!retry?.requestId}
           >
             Search
           </button>

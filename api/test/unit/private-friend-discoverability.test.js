@@ -9,7 +9,7 @@ test("discoverability is privately opt-in; prefix search is bounded, literal, sc
   await db.exec(`create role anon;create role authenticated;create role service_role bypassrls;create schema auth;create table auth.users(id uuid primary key,is_anonymous boolean not null default false,email text);
   create table public.profiles(id uuid primary key references auth.users(id) on delete cascade,username text);
   grant select on public.profiles to service_role;`);
-  const rows=[[actor,"BobSelf"],[bob,"Bob"],[bobby,"Bobby"],[bobHidden,"BobHidden"],[bobWildcard,"Bo%_b"],[bobAnon,"BobAnon"],[bobBlocked,"BobBlocked"],[bobBlocker,"BobBlocker"],[uid(9),"bo_email@example.invalid"],...Array.from({length:14},(_,i)=>[uid(20+i),"BobList"+String(i).padStart(2,"0")])];
+  const rows=[[actor,"BobSelf"],[bob,"Bob"],[bobby,"Bobby"],[bobHidden,"BobHidden"],[bobWildcard,"Bo%_b"],[bobAnon,"BobAnon"],[bobBlocked,"BobBlocked"],[bobBlocker,"BobBlocker"],[uid(9),"bo_email@example.invalid"],[uid(10),"%Faire"],[uid(11),"X"],...Array.from({length:14},(_,i)=>[uid(20+i),"BobList"+String(i).padStart(2,"0")])];
   for(const [id,name] of rows){await db.query("insert into auth.users values($1,$2,'private@example.invalid')",[id,id===bobAnon]);await db.query("insert into public.profiles values($1,$2)",[id,name]);}
   const dir=new URL("../../supabase/migrations/",import.meta.url),files=readdirSync(dir);
   for(const suffix of ["_private_friends.sql","_private_meetup_sharing.sql","_private_people_sharing.sql","_private_people_nearby.sql","_general_social_availability.sql","_private_friend_discoverability.sql"])await db.exec(readFileSync(new URL(files.find(n=>n.endsWith(suffix)),dir),"utf8"));
@@ -20,7 +20,8 @@ test("discoverability is privately opt-in; prefix search is bounded, literal, sc
   await expect(db.exec("select * from renfo_friends_private.discoverability")).rejects.toThrow(/permission denied/);
   await db.exec("set role service_role");
   expect(await call(actor,"discoverability")).toEqual({discoverable:false});
-  expect(await search("bo")).toEqual({candidates:[]});
+  expect(await search("b")).toEqual({candidates:[]});
+  expect(await search(" X ")).toEqual({candidates:[{id:uid(11),username:"X",status:"none"}]});
   expect(await search("  BOB  ")).toEqual({candidates:[{id:bob,username:"Bob",status:"none"}]});
   expect((await call(actor,"lookup",{username:"BobHidden"})).candidate.id).toBe(bobHidden);
   for(const [id] of rows.filter(([id])=>id!==bob&&id!==bobHidden&&id!==bobAnon)) expect(await call(id,"set_discoverability",{discoverable:true})).toEqual({discoverable:true});
@@ -29,6 +30,10 @@ test("discoverability is privately opt-in; prefix search is bounded, literal, sc
   expect(await call(actor,"set_discoverability",{discoverable:"true"})).toEqual({error:"invalid_request"});
   await call(actor,"block",{username:"BobBlocked",targetId:bobBlocked,requestId:uid(100)});
   await call(bobBlocker,"block",{username:"BobSelf",targetId:actor,requestId:uid(101)});
+  const prefix=await search(" b ");
+  expect(prefix.candidates).toHaveLength(10);
+  for(const excluded of [actor,bob,bobHidden,bobAnon,bobBlocked,bobBlocker]) expect(prefix.candidates.map(x=>x.id)).not.toContain(excluded);
+  expect(await search("%")).toEqual({candidates:[{id:uid(10),username:"%Faire",status:"none"}]});
   const exact=await search(" bob ");
   expect(exact.candidates).toHaveLength(10);
   expect(exact.candidates[0]).toEqual({id:bob,username:"Bob",status:"none"});
@@ -41,7 +46,9 @@ test("discoverability is privately opt-in; prefix search is bounded, literal, sc
   expect(await search("bo%_")).toEqual({candidates:[{id:bobWildcard,username:"Bo%_b",status:"none"}]});
   expect(await search("bo_email")).toEqual({candidates:[]});
   expect(await search("bo@")).toEqual({error:"invalid_request"});
-  expect(await search("a")).toEqual({error:"invalid_request"});
+  expect(await search("a")).toEqual({candidates:[]});
+  expect(await search("")).toEqual({error:"invalid_request"});
+  expect(await search("   ")).toEqual({error:"invalid_request"});
   expect(await search("x".repeat(101))).toEqual({error:"invalid_request"});
   await call(actor,"request",{username:"Bobby",targetId:bobby,requestId:uid(102)});
   expect((await search("Bobby")).candidates[0].status).toBe("outgoing");

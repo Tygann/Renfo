@@ -36,7 +36,7 @@ begin
     end if;
     if jsonb_typeof(args->'username') is distinct from 'string' then return jsonb_build_object('error','invalid_request'); end if;
     prefix:=lower(trim(args->>'username'));
-    if char_length(prefix) not between 2 and 100 or prefix ~ '[@[:cntrl:]]' then return jsonb_build_object('error','invalid_request'); end if;
+    if char_length(prefix) not between 1 and 100 or prefix ~ '[@[:cntrl:]]' then return jsonb_build_object('error','invalid_request'); end if;
     -- Search and exact lookup share the same bounded actor quota.
     insert into renfo_friends_private.quota as q values(actor,'lookup',1,t+interval '15 minutes') on conflict on constraint quota_pkey do update set
       attempts=case when q.until_at<=t then 1 else q.attempts+1 end,

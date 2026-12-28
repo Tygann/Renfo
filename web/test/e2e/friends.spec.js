@@ -59,7 +59,7 @@ for (const viewport of [
       if (body.op === "search") {
         searches++;
         const q = body.username.trim().toLowerCase();
-        expect(q.length).toBeGreaterThanOrEqual(2);
+        expect(q.length).toBeGreaterThanOrEqual(1);
         if (q === "err" && searchErrors++ === 0)
           return route.fulfill({
             status: 503,
@@ -114,12 +114,23 @@ for (const viewport of [
     await username.fill("F");
     await expect(
       dialog.getByRole("button", { name: "Search", exact: true }),
-    ).toBeDisabled();
-    expect(searches).toBe(0);
-    await username.fill("Fa");
+    ).toBeEnabled();
     await expect(
       dialog.getByRole("button", { name: "Add Friend Faire Other" }),
     ).toBeVisible();
+    await expect(
+      dialog.getByRole("button", { name: "Add Friend Faire Friend" }),
+    ).toBeVisible();
+    expect(searches).toBe(1);
+    await username.fill("   ");
+    await expect(
+      dialog.getByRole("button", { name: "Search", exact: true }),
+    ).toBeDisabled();
+    await expect(
+      dialog.getByRole("button", { name: "Add Friend Faire Other" }),
+    ).toHaveCount(0);
+    await username.fill("Fa");
+    await expect.poll(() => searches).toBe(2);
     await username.fill("zz");
     await expect(dialog.getByText("No matching usernames.")).toBeVisible();
     await expect(

@@ -56,14 +56,22 @@ test("ordinary signed-in accounts are enabled without enrollment, ignoring obsol
 });
 
 test("prefix discovery requires authenticated ordinary identity and sends only a normalized literal username", async()=>{
+  const candidate={id:other,username:"Ty_First",status:"none",email:"private",location:{latitude:1},discoverable:true};
   const fetch=vi.fn().mockResolvedValueOnce(json({id:actor,is_anonymous:true}))
-    .mockResolvedValueOnce(json({id:actor})).mockResolvedValueOnce(json({id:actor}))
-    .mockResolvedValueOnce(json({id:actor})).mockResolvedValueOnce(json({candidates:[{id:other,username:"Ty_First",status:"none",email:"private",location:{latitude:1},discoverable:true}]}));
+    .mockResolvedValueOnce(json({id:actor})).mockResolvedValueOnce(json({id:actor})).mockResolvedValueOnce(json({id:actor}))
+    .mockResolvedValueOnce(json({id:actor})).mockResolvedValueOnce(json({candidates:[candidate]}))
+    .mockResolvedValueOnce(json({id:actor})).mockResolvedValueOnce(json({candidates:[candidate]}));
   vi.stubGlobal("fetch",fetch);
   expect((await worker.fetch(req({op:"search",username:"Ty"},""),env)).status).toBe(401);
   expect((await worker.fetch(req({op:"search",username:"Ty"}),env)).status).toBe(401);
-  expect((await worker.fetch(req({op:"search",username:"T"}),env)).status).toBe(400);
+  expect((await worker.fetch(req({op:"search",username:""}),env)).status).toBe(400);
+  expect((await worker.fetch(req({op:"search",username:"   "}),env)).status).toBe(400);
   expect((await worker.fetch(req({op:"search",username:"ty@example.invalid"}),env)).status).toBe(400);
+  expect(fetch.mock.calls.every(([url])=>url.endsWith("/auth/v1/user"))).toBe(true);
+  const one=await worker.fetch(req({op:"search",username:" T "}),env);
+  expect(one.status).toBe(200);
+  expect(await one.json()).toEqual({candidates:[{id:other,username:"Ty_First",status:"none",avatar_url:`/api/avatars/${other}`}]});
+  expect(JSON.parse(fetch.mock.calls.at(-1)[1].body)).toEqual({actor,op:"search",args:{username:"T"}});
   const response=await worker.fetch(req({op:"search",username:"  Ty_  ",actor:other,limit:1000,location:"private"}),env);
   expect(response.status).toBe(200);
   expect(response.headers.get("cache-control")).toBe("no-store");
@@ -76,8 +84,8 @@ test("prefix result cap and existing actor rate limit fail closed", async()=>{
   const fetch=vi.fn().mockResolvedValueOnce(json({id:actor})).mockResolvedValueOnce(json({candidates:ids}))
     .mockResolvedValueOnce(json({id:actor})).mockResolvedValueOnce(json({error:"try_later"}));
   vi.stubGlobal("fetch",fetch);
-  expect((await worker.fetch(req({op:"search",username:"Ex"}),env)).status).toBe(503);
-  expect((await worker.fetch(req({op:"search",username:"Ex"}),env)).status).toBe(429);
+  expect((await worker.fetch(req({op:"search",username:"E"}),env)).status).toBe(503);
+  expect((await worker.fetch(req({op:"search",username:"E"}),env)).status).toBe(429);
 });
 
 test("discoverability is private and accepts only the signed-in account's explicit boolean", async()=>{
