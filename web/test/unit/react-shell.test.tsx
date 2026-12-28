@@ -30,6 +30,8 @@ it("renders the real app structure and preserves stable entry-point controls", (
     "map",
     "mobileMapControls",
     "mapCheckInBtn",
+    "mapFriendsBtn",
+    "friendsModal",
     "nearbyCheckInModal",
     "authModal",
     "settingsPages",
@@ -46,5 +48,6 @@ it("renders the real app structure and preserves stable entry-point controls", (
   expect(markup).toMatch(/id="list"[^>]*><\/div>/);
   expect(markup).toContain('aria-live="polite"');
   expect(markup).toContain('aria-label="Check in nearby"');
+  expect(markup).toContain('aria-label="Friends"');
   expect(markup).toContain('aria-label="Go to Renfo home"');
 });

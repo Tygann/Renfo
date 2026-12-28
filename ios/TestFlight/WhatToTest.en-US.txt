@@ -3,3 +3,11 @@ On folded iPhone Duo, open a festival badge with several attendance years. Verif
 Festival browsing now displays an initial loading state, a useful retry after a failed catalog request, and a clear empty search result. Verify a failed refresh preserves already loaded festivals.
 
 A concurrent check-in for the same festival and attendance year should report that the badge was already earned rather than claiming another new visit.
+
+Map: The native blue location dot now has a subtle local compass beam when reliable true heading is available. Rotate the device and map separately; the map should not rotate itself. Verify the beam disappears with unavailable heading or reduced/denied location permission.
+
+Friends: Find exact Renfo usernames, send and accept requests, and manage or block people from Account or the map. Adding a friend never shares location. Verify retry after an interrupted request.
+
+Private Meetups: Create an expiring meetup, invite an accepted friend, and independently opt in to approximate location sharing. Stop sharing, backgrounding, expiry and connectivity failure must remove live markers. Find Nearby is available only on supported devices when both friends explicitly opt in; physical two-device verification is required. No background ranging or sharing.
+
+Festival distances: Sort by Distance on the native or web festival list and verify the nearest festival appears first when location is available. Open details to see the matching distance. Permission denial should retain the catalog with a clear fallback and retry.

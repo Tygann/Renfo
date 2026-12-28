@@ -53,7 +53,7 @@ it("warms every runtime module on installation and serves it on the first offlin
   });
   await installation;
   // A Home Screen layout update must install a new coherent shell cache.
-  expect(stores.has("renfo-app-shell-v55")).toBe(true);
+  expect(stores.has("renfo-app-shell-v56")).toBe(true);
   const styleAssets = ["/styles.css", "/styles/ui.css", "/styles/mobile.css"];
   const materialAssets = ["light", "dark", "dark-raised"].flatMap((tone) =>
     ["circle-42", "circle-44", "pill-44x88", "pill-94x36"].map(

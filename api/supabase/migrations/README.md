@@ -43,3 +43,23 @@ unified edit and monitoring routes. They preserve existing standalone schedule
 submissions and add one review decision for new edits containing a schedule.
 
 See [the schedule contract and recovery procedure](../../contracts/festival-schedules.md).
+
+## Private Friends, People and Parties
+
+The social migrations are additive and historical migration files must not be
+edited or reapplied. Reconcile the live ledger and actual objects first (the
+original Friends and Meetup migrations may be recorded together), then apply
+only missing files in order:
+
+- `20261227071114_private_friends.sql`
+- `20261227072458_private_meetup_sharing.sql`
+- `20261227224728_private_people_sharing.sql`
+- `20261227225348_private_people_nearby.sql`
+- `20261228181102_general_social_availability.sql`
+
+The final migration removes former pilot-account enrollment/expiry from ordinary
+authenticated feature access; it does not remove consent, relationship,
+invitation or short-lived location/nearby constraints. Verify grants and the
+migration transaction on disposable data first. Deploy the matching Worker only
+after the schema commit and role checks; on emergency disablement keep the
+matching cleanup scheduler running and avoid destructive down-migrations.

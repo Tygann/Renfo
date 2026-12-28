@@ -34,14 +34,26 @@ jobs:
         run: python3 -B ios/scripts/test-verify-xcresult-tests.py
       - name: Test festival feed failure and recovery contracts
         run: bash ios/scripts/test-festival-feed.sh
+      - name: Test local map heading validity and camera compensation
+        run: bash ios/scripts/test-map-heading.sh
       - name: Build Renfo and smoke-test Settings and festival navigation
         shell: bash
         run: |
           selectors=(
             RenfoUITests/RenfoUITests/testSettingsRowsInLightAndDark
+            RenfoUITests/RenfoUITests/testFriendsPilotUnavailableForUnenrolledSignedInAccount
+            RenfoUITests/RenfoUITests/testFriendsManagementRetriesSameRequestAndShowsBlockedState
+            RenfoUITests/RenfoUITests/testFriendsAcceptedRowOpensNativeDetailsAtAccessibilitySize
+            RenfoUITests/RenfoUITests/testFriendsIncomingRequestAcceptsAndMovesToFriendList
+            RenfoUITests/RenfoUITests/testMeetupMapExplicitSharingStopsAndUnavailablePrecision
+            RenfoUITests/RenfoUITests/testPeopleMapPinOpensPersonAtDefaultForeground
+            RenfoUITests/RenfoUITests/testPeopleShowsGrantedFriendWithoutStartingLocationAndLetsMeStop
+            RenfoUITests/RenfoUITests/testPeopleLocationPermissionDeniedStillAllowsViewingFriends
+            RenfoUITests/RenfoUITests/testPartyJoinPreviewDoesNotJoinOrShareUntilExplicitAccept
             RenfoUITests/RenfoUITests/testFestivalDetailsCanBeReopenedAfterGoingBack
             RenfoUITests/RenfoUITests/testFestivalCatalogFailureOffersRetryAndSearchHasAnEmptyState
             RenfoUITests/RenfoUITests/testCachedCatalogRemainsVisibleWhenRefreshFails
+            RenfoUITests/RenfoUITests/testDistanceSortAndMetadataFromNativeBrowser
           )
           arguments=()
           for selector in "${selectors[@]}"; do

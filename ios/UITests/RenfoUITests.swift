@@ -66,6 +66,50 @@ final class RenfoUITests: XCTestCase {
         }
         XCTAssertTrue(fullyVisible(), "Could not bring \(element.identifier) fully into view")
     }
+    // iOS 27 may publish the same UIKit alert action twice as a nested
+    // Button -> Button in the automation tree. Require exactly one terminal
+    // action rather than tapping an arbitrary first match. Both ordinary and
+    // accessibility-size native alerts must expose a hittable actual action.
+    private func tapNativeAlertAction(_ alert: XCUIElement, label: String) {
+        let matching = alert.buttons.matching(NSPredicate(format: "label == %@", label))
+        XCTAssertTrue(matching.firstMatch.waitForExistence(timeout: 10))
+        let terminal = matching.allElementsBoundByIndex.filter {
+            $0.descendants(matching: .button).matching(NSPredicate(format: "label == %@", label)).count == 0
+        }
+        XCTAssertEqual(terminal.count, 1, "Expected one terminal native action for \(label), not two separate actions")
+        guard let action = terminal.first else { return }
+        XCTAssertTrue(action.isEnabled && action.isHittable, "Native alert action must be enabled and hittable")
+        action.tap()
+    }
+
+    private func closeAddFriendSheet() {
+        // Search mode on iOS 27 can expose the native Close button without
+        // our toolbar identifier. The actual label remains accessible.
+        XCTAssertTrue(app.searchFields.firstMatch.exists, "Add Friend search must still be presented")
+        let close = app.buttons.matching(NSPredicate(
+            format: "identifier == %@ OR label == %@", "friends.add.close", "Close"
+        ))
+        XCTAssertTrue(close.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertEqual(close.count, 1, "The active Add Friend sheet must expose one Close action")
+        let button = close.element
+        XCTAssertTrue(button.isEnabled && button.isHittable)
+        button.tap()
+        // A native search Close can first dismiss active search, restoring the
+        // sheet toolbar. In that case use the actual toolbar's Close action.
+        let toolbarClose = app.buttons["friends.add.close"]
+        expectation(for: NSPredicate { _, _ in
+            !self.app.searchFields.firstMatch.exists || (toolbarClose.exists && toolbarClose.isHittable)
+        }, evaluatedWith: nil)
+        waitForExpectations(timeout: 10)
+        if app.searchFields.firstMatch.exists {
+            XCTAssertEqual(app.buttons.matching(identifier: "friends.add.close").count, 1)
+            XCTAssertTrue(toolbarClose.isEnabled && toolbarClose.isHittable)
+            toolbarClose.tap()
+        }
+        expectation(for: NSPredicate { _, _ in !self.app.searchFields.firstMatch.exists }, evaluatedWith: nil)
+        waitForExpectations(timeout: 10)
+    }
+
     private func signIn() {
         let submit = app.buttons["account.sign-in"]
         XCTAssertFalse(submit.isEnabled)
@@ -178,6 +222,35 @@ final class RenfoUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Unable to Refresh Festivals"].exists)
     }
 
+
+    func testDistanceSortAndMetadataFromNativeBrowser() {
+        for (scenario, expected) in [("festival-distance", "Nearest first"), ("festival-distance-unavailable", "Location unavailable")] {
+            launch(scenario, light: scenario == "festival-distance")
+            let options = app.buttons["festival-browser.options"]
+            XCTAssertTrue(options.waitForExistence(timeout: 5))
+            options.tap()
+            let sort = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Sort By")).firstMatch
+            XCTAssertTrue(sort.waitForExistence(timeout: 5))
+            sort.tap()
+            let distance = app.buttons["Distance"]
+            XCTAssertTrue(distance.waitForExistence(timeout: 5))
+            distance.tap()
+            let status = app.staticTexts["festival-browser.distance-status"]
+            XCTAssertTrue(status.waitForExistence(timeout: 5))
+            XCTAssertTrue(status.label.contains(expected))
+            let nearby = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Z Nearby Festival")).firstMatch
+            let unknown = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "A Unknown Festival")).firstMatch
+            XCTAssertTrue(nearby.waitForExistence(timeout: 5))
+            XCTAssertTrue(unknown.exists)
+            XCTAssertEqual(nearby.frame.minY < unknown.frame.minY, scenario == "festival-distance")
+            nearby.tap()
+            let metadata = app.descendants(matching: .any).matching(identifier: "festival-detail.meta.distance").firstMatch
+            XCTAssertTrue(metadata.waitForExistence(timeout: 10))
+            XCTAssertEqual(metadata.value as? String, scenario == "festival-distance" ? "<0.1 mi" : "Unavailable")
+            app.terminate()
+        }
+    }
+
     func testFestivalDetailsCanBeReopenedAfterGoingBack() {
         launch("adaptive-browser")
         XCTAssertTrue(app.buttons["festival-browser.account"].waitForExistence(timeout: 5))
@@ -217,6 +290,221 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(app.buttons["account.sign-in"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["account.sign-in"].isEnabled)
         XCTAssertEqual(app.secureTextFields["account.sign-in-password"].value as? String, "Required")
+    }
+
+    func testMeetupMapExplicitSharingStopsAndUnavailablePrecision() {
+        launch("friends-meetups-map")
+        let button = app.buttons["festival-map.friends"]
+        XCTAssertTrue(button.waitForExistence(timeout: 10)); button.tap()
+        XCTAssertTrue(app.navigationBars["People"].waitForExistence(timeout: 10))
+        XCTAssertEqual(app.buttons.matching(identifier: "people.close").count, 1, "People owns its single close control")
+        XCTAssertFalse(app.buttons["festival-map.stop-sharing"].exists)
+        let create = app.buttons["parties.create.open"]
+        scrollTo(create); create.tap()
+        let name = app.textFields["meetups.name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 10)); name.tap(); name.typeText("Fixture Meetup")
+        let friend = app.buttons["parties.select.22222222-2222-4222-8222-222222222222"]
+        scrollTo(friend); friend.tap()
+        app.buttons["meetups.create"].tap()
+        let start = app.buttons["meetups.start"]
+        XCTAssertTrue(start.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["meetups.sharing"].exists, "Creating a party may not share location")
+        scrollTo(start); start.tap()
+        let sharingConsent = app.alerts["Share your location?"]
+        XCTAssertTrue(sharingConsent.waitForExistence(timeout: 10))
+        tapNativeAlertAction(sharingConsent, label: "Share Location")
+        XCTAssertTrue(app.staticTexts["meetups.sharing"].waitForExistence(timeout: 10))
+        let member = app.buttons["parties.member.44444444-4444-4444-8444-444444444444"]
+        scrollTo(member); member.tap()
+        let precision = app.buttons["meetups.find-nearby.44444444-4444-4444-8444-444444444444"]
+        scrollTo(precision); XCTAssertFalse(precision.isEnabled, "Simulator must not claim actual UWB")
+        let back = app.navigationBars.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@", "BackButton", "Back")).firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 10)); back.tap()
+        let stop = app.buttons["meetups.stop"]
+        scrollTo(stop); stop.tap()
+        XCTAssertTrue(start.waitForExistence(timeout: 10)); XCTAssertFalse(app.buttons["festival-map.stop-sharing"].exists)
+    }
+
+    func testPeopleMapPinOpensPersonAtDefaultForeground() {
+        launch("people-granted-map")
+        // MapKit's complete AX snapshot can stall in hosted simulators. Read
+        // only the DEBUG fixture's actual MapProxy projection, then tap the
+        // rendered map coordinate. No test-only button/action opens the sheet.
+        let marker = app.staticTexts["ui.people-pin-projection"]
+        XCTAssertTrue(marker.waitForExistence(timeout: 10), "An incoming grant must render a single map annotation before opening People")
+        guard let value = marker.value as? String else { XCTFail("Missing real MapKit projection"); return }
+        let points = value.split(separator: ",").compactMap { Double($0) }
+        guard points.count == 3 else { XCTFail("Invalid real MapKit projection: \(value)"); return }
+        XCTAssertEqual(points[0], 1, "Exactly one actual incoming-grant marker")
+        let x = CGFloat(points[1]), y = CGFloat(points[2])
+        XCTAssertTrue(app.frame.contains(CGPoint(x: x, y: y)), "Projected annotation must be visible in app viewport")
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Native map with default friend avatar projection"
+        shot.lifetime = .keepAlways; add(shot)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
+            .withOffset(CGVector(dx: x - app.frame.minX, dy: y - app.frame.minY)).tap()
+        XCTAssertTrue(app.navigationBars["Friend"].waitForExistence(timeout: 10), "Tapping the map avatar must open the person detail, not just the People list")
+        XCTAssertTrue(app.staticTexts["Fixture Friend"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Approximate location live"].exists)
+        XCTAssertFalse(app.buttons["people.stop"].exists)
+        let precision = app.buttons["people.find-nearby"]
+        scrollTo(precision, requiresFullVisibility: false)
+        XCTAssertTrue(precision.exists)
+        XCTAssertFalse(precision.isEnabled)
+    }
+
+    func testPeopleShowsGrantedFriendWithoutStartingLocationAndLetsMeStop() {
+        launch("people-granted-map")
+        let button = app.buttons["festival-map.friends"]
+        XCTAssertTrue(button.waitForExistence(timeout: 10)); button.tap()
+        let person = app.buttons["people.person.22222222-2222-4222-8222-222222222222"]
+        XCTAssertTrue(person.waitForExistence(timeout: 10)); scrollTo(person); person.tap()
+        XCTAssertTrue(app.staticTexts["Approximate location live"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["people.stop"].exists, "Receiving a grant is not outgoing sharing")
+        XCTAssertFalse(app.buttons["people.find-nearby"].isEnabled, "Receiving a grant alone is not mutual precision consent")
+        let share = app.buttons["people.share"]
+        XCTAssertTrue(share.waitForExistence(timeout: 10)); scrollTo(share); share.tap()
+        let consent = app.alerts["Share your location?"]
+        XCTAssertTrue(consent.waitForExistence(timeout: 10))
+        tapNativeAlertAction(consent, label: "Share Location")
+        let stop = app.buttons["people.stop"]
+        XCTAssertTrue(stop.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["people.find-nearby"].isEnabled, "Simulator must never claim actual direct Nearby Interaction")
+        scrollTo(stop); stop.tap()
+        XCTAssertTrue(share.waitForExistence(timeout: 10))
+    }
+
+    func testPeopleLocationPermissionDeniedStillAllowsViewingFriends() {
+        launch("people-denied-map", light: true)
+        let button = app.buttons["festival-map.friends"]
+        XCTAssertTrue(button.waitForExistence(timeout: 10)); button.tap()
+        let person = app.buttons["people.person.22222222-2222-4222-8222-222222222222"]
+        XCTAssertTrue(person.waitForExistence(timeout: 10)); scrollTo(person); person.tap()
+        let share = app.buttons["people.share"]
+        XCTAssertTrue(share.waitForExistence(timeout: 10)); scrollTo(share); share.tap()
+        let consent = app.alerts["Share your location?"]
+        XCTAssertTrue(consent.waitForExistence(timeout: 10)); tapNativeAlertAction(consent, label: "Share Location")
+        let denial = app.staticTexts["people.error"]
+        // The medium People sheet lazily renders offscreen list rows.
+        // Bring the inline error into view before asserting its actual copy.
+        scrollTo(denial, requiresFullVisibility: false)
+        XCTAssertTrue(denial.exists && denial.isHittable)
+        XCTAssertTrue(denial.label.contains("Location permission is denied"), "Show the actual recoverable location denial")
+        XCTAssertFalse(app.buttons["people.stop"].exists)
+        let precision = app.buttons["people.find-nearby"]
+        scrollTo(precision, requiresFullVisibility: false)
+        XCTAssertTrue(precision.exists)
+        XCTAssertFalse(precision.isEnabled)
+        scrollTo(share, requiresFullVisibility: false)
+        XCTAssertTrue(share.exists && share.isHittable && share.isEnabled)
+    }
+
+    func testPartyJoinPreviewDoesNotJoinOrShareUntilExplicitAccept() {
+        launch("party-invite-preview")
+        let button = app.buttons["festival-map.friends"]
+        XCTAssertTrue(button.waitForExistence(timeout: 10)); button.tap()
+        let join = app.buttons["parties.join.open"]
+        scrollTo(join); join.tap()
+        let invitation = app.buttons["parties.preview.55555555-5555-4555-8555-555555555555"]
+        XCTAssertTrue(invitation.waitForExistence(timeout: 10)); scrollTo(invitation); invitation.tap()
+        XCTAssertTrue(app.staticTexts["Fixture Party"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Fixture Friend"].exists)
+        XCTAssertFalse(app.staticTexts["meetups.sharing"].exists)
+        let accept = app.buttons["parties.join.confirm"]
+        XCTAssertTrue(accept.waitForExistence(timeout: 10)); scrollTo(accept); accept.tap()
+        XCTAssertTrue(app.buttons["meetups.start"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["meetups.sharing"].exists, "Joining is not location consent")
+    }
+
+    func testFriendsPilotUnavailableForUnenrolledSignedInAccount() {
+        launch("friends-pilot-disabled")
+        openAccount()
+        XCTAssertTrue(app.staticTexts["Fixture User"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["account.friends"].exists)
+        XCTAssertTrue(app.buttons["Sign Out"].exists)
+        XCTAssertEqual(app.staticTexts["ui.fixture-transport"].value as? String, "0")
+    }
+
+    func testFriendsManagementRetriesSameRequestAndShowsBlockedState() {
+        launch("friends-management")
+        openAccount()
+        let friends = app.buttons["account.friends"]
+        scrollTo(friends); friends.tap()
+        XCTAssertTrue(app.staticTexts["No Friends Yet"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["Incoming Requests"].exists)
+        XCTAssertFalse(app.staticTexts["Sent Requests"].exists)
+        app.buttons["friends.add"].tap()
+        XCTAssertTrue(app.navigationBars["Add Friend"].waitForExistence(timeout: 10))
+        let username = app.searchFields.firstMatch
+        XCTAssertTrue(username.waitForExistence(timeout: 10)); username.tap(); username.typeText("Fixture Friend\n")
+        let request = app.buttons["friends.request.22222222-2222-4222-8222-222222222222"]
+        XCTAssertTrue(request.waitForExistence(timeout: 10)); request.tap()
+        XCTAssertTrue(app.staticTexts["Fixture connection interrupted"].waitForExistence(timeout: 10))
+        XCTAssertEqual(app.buttons.matching(identifier: "friends.retry").count, 1, "Only the foreground Add Friend sheet may expose retry")
+        app.buttons["friends.retry"].tap()
+        XCTAssertTrue(app.staticTexts["Friend request sent."].waitForExistence(timeout: 10))
+        closeAddFriendSheet()
+        let cancel = app.buttons["friends.cancel.22222222-2222-4222-8222-222222222222"]
+        XCTAssertTrue(cancel.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Sent Requests"].exists)
+        XCTAssertFalse(app.staticTexts["Incoming Requests"].exists)
+        XCTAssertFalse(app.buttons["friends.block.22222222-2222-4222-8222-222222222222"].exists)
+        let row = app.buttons["friends.person.22222222-2222-4222-8222-222222222222"]
+        scrollTo(row); row.tap()
+        let menu = app.buttons["friends.detail.actions"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 10)); menu.tap()
+        app.buttons["Block"].tap()
+        let blockConfirmation = app.alerts["Block this account?"]
+        XCTAssertTrue(blockConfirmation.waitForExistence(timeout: 10))
+        tapNativeAlertAction(blockConfirmation, label: "Cancel")
+        XCTAssertTrue(app.staticTexts["Request Sent"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["Blocked"].exists, "Cancel must not mutate the friend state")
+        XCTAssertTrue(menu.isHittable)
+        menu.tap()
+        app.buttons["Block"].tap()
+        XCTAssertTrue(blockConfirmation.waitForExistence(timeout: 10))
+        tapNativeAlertAction(blockConfirmation, label: "Block Fixture Friend")
+        XCTAssertTrue(app.staticTexts["Blocked"].waitForExistence(timeout: 10))
+        menu.tap()
+        XCTAssertTrue(app.buttons["Unblock"].exists)
+        app.buttons["Unblock"].tap()
+        XCTAssertTrue(app.staticTexts["No Friends Yet"].waitForExistence(timeout: 10))
+        XCTAssertFalse(cancel.exists)
+    }
+
+    func testFriendsAcceptedRowOpensNativeDetailsAtAccessibilitySize() {
+        launch("friends-accepted", largeText: true)
+        openAccount()
+        let friends=app.buttons["account.friends"]; scrollTo(friends); friends.tap()
+        let row=app.buttons["friends.person.22222222-2222-4222-8222-222222222222"]
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["friends.remove.22222222-2222-4222-8222-222222222222"].exists)
+        XCTAssertFalse(app.buttons["friends.block.22222222-2222-4222-8222-222222222222"].exists)
+        XCTAssertFalse(app.staticTexts["Incoming Requests"].exists)
+        XCTAssertFalse(app.staticTexts["Sent Requests"].exists)
+        let listShot=XCTAttachment(screenshot:app.screenshot()); listShot.name="Native Friends list, accessibility size"; listShot.lifetime = .keepAlways; add(listShot)
+        scrollTo(row); row.tap()
+        let menu=app.buttons["friends.detail.actions"]; XCTAssertTrue(menu.waitForExistence(timeout: 10)); menu.tap()
+        app.buttons["Remove Friend"].tap()
+        let removeConfirmation = app.alerts["Remove this friend?"]
+        XCTAssertTrue(removeConfirmation.waitForExistence(timeout: 10))
+        tapNativeAlertAction(removeConfirmation, label: "Remove Fixture Friend")
+        XCTAssertTrue(app.staticTexts["No Friends Yet"].waitForExistence(timeout: 10))
+    }
+
+    func testFriendsIncomingRequestAcceptsAndMovesToFriendList() {
+        launch("friends-incoming")
+        openAccount()
+        let friends=app.buttons["account.friends"]; scrollTo(friends); friends.tap()
+        let accept=app.buttons["friends.accept.22222222-2222-4222-8222-222222222222"]
+        XCTAssertTrue(accept.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Incoming Requests"].exists)
+        XCTAssertFalse(app.staticTexts["Sent Requests"].exists)
+        scrollTo(accept); accept.tap()
+        XCTAssertTrue(app.staticTexts["Friend request accepted."].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["Incoming Requests"].exists)
+        XCTAssertFalse(accept.exists)
+        XCTAssertTrue(app.buttons["friends.person.22222222-2222-4222-8222-222222222222"].exists)
     }
 
     func testProfileFailureKeepsSessionAndRetryLoadsAccount() {

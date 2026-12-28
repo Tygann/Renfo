@@ -250,3 +250,51 @@ struct FestivalDate: Identifiable, Codable, Hashable {
         case endDate = "end_date"
     }
 }
+
+
+// Catalog distance is straight-line distance, not routing or proof of attendance.
+// Keep this calculation aligned with the web catalog and separate from check-in.
+enum FestivalDistance {
+    static func miles(from origin: CLLocationCoordinate2D?, to destination: CLLocationCoordinate2D?) -> Double? {
+        guard let origin, let destination,
+              CLLocationCoordinate2DIsValid(origin), CLLocationCoordinate2DIsValid(destination) else { return nil }
+        let radians = Double.pi / 180
+        let latitude = (destination.latitude - origin.latitude) * radians
+        let longitude = (destination.longitude - origin.longitude) * radians
+        let a = pow(sin(latitude / 2), 2) + cos(origin.latitude * radians) *
+            cos(destination.latitude * radians) * pow(sin(longitude / 2), 2)
+        let clamped = min(1, max(0, a))
+        return 3958.7613 * 2 * atan2(sqrt(clamped), sqrt(1 - clamped))
+    }
+
+    static func label(miles: Double?, locale: Locale = .current) -> String? {
+        guard let miles, miles.isFinite, miles >= 0 else { return nil }
+        let imperial = ["US", "GB", "LR", "MM"].contains(locale.region?.identifier ?? "US")
+        let value = imperial ? miles : miles * 1.609344
+        let unit = imperial ? "mi" : "km"
+        let formatter = NumberFormatter()
+        formatter.locale = locale
+        formatter.numberStyle = .decimal
+        formatter.usesGroupingSeparator = false
+        formatter.roundingMode = .halfUp
+        formatter.minimumFractionDigits = value < 10 ? 1 : 0
+        formatter.maximumFractionDigits = formatter.minimumFractionDigits
+        guard let number = formatter.string(from: NSNumber(value: max(value, 0.1))) else { return nil }
+        return "\(value < 0.1 ? "<" : "")\(number) \(unit)"
+    }
+
+    static func sorted(_ festivals: [Festival], from origin: CLLocationCoordinate2D?) -> [Festival] {
+        festivals.map { (festival: $0, distance: miles(from: origin, to: $0.coordinate)) }
+            .sorted { lhs, rhs in
+                switch (lhs.distance, rhs.distance) {
+                case let (a?, b?) where a != b: return a < b
+                case (_?, nil): return true
+                case (nil, _?): return false
+                default:
+                    let comparison = lhs.festival.name.localizedCaseInsensitiveCompare(rhs.festival.name)
+                    return comparison == .orderedSame ? lhs.festival.id < rhs.festival.id : comparison == .orderedAscending
+                }
+            }
+            .map { $0.festival }
+    }
+}

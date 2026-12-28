@@ -98,6 +98,7 @@ export function FestivalListPanel() {
             <select id="sortSelect" defaultValue="name">
               <option value="name">{"Name"}</option>
               <option value="startDate">{"Start Date"}</option>
+              <option value="distance">Distance</option>
             </select>
           </div>
         </div>

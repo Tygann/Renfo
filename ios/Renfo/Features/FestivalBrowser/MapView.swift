@@ -11,11 +11,19 @@ struct MapView: View {
 
     // Environment & Managers
     @EnvironmentObject var dataManager: DataManager
+    @EnvironmentObject private var sessionStore: SessionStore
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var cameraHeading: Double = 0
+    @StateObject private var meetups = MeetupStore()
+    @StateObject private var people = PeopleStore()
     @ObservedObject private var favoritesManager = FavoritesManager.shared
     
     // Local UI State
-    @StateObject private var locationManager = LocationManager()
+    @ObservedObject private var locationManager = LocationManager.shared
+    @State private var waitingToCenter = false
     @State private var showCheckIn = false
+    @State private var peoplePresentation: PeoplePresentation?
+    @State private var pilotOwner: String?
     @Binding var mapPosition: MapCameraPosition
     var showsSearch = true
     var mapSheetGeometry: FestivalMapSheetGeometry?
@@ -38,10 +46,40 @@ struct MapView: View {
     var body: some View {
         GeometryReader { geometry in
             mapContent(viewportSize: geometry.size)
+                .onChange(of: geometry.size) { _, _ in
+                    Task { @MainActor in await Task.yield(); locationManager.updateHeadingOrientation() }
+                }
         }
+        .onAppear { cameraHeading = mapPosition.camera?.heading ?? 0; locationManager.setHeadingActive(scenePhase == .active); people.refresh() }
+        .task(id: "\(sessionStore.userID ?? ""):\(scenePhase == .background)") {
+            pilotOwner = nil
+            peoplePresentation = nil
+            meetups.setOwner(nil)
+            people.setOwner(nil)
+            guard scenePhase != .background, let owner = sessionStore.userID else { return }
+            let availability = try? await FriendsService.execute(FriendCommand(op: "availability"), owner: owner)
+            guard !Task.isCancelled, sessionStore.userID == owner, scenePhase != .background else { return }
+            if availability?.enabled == true {
+                pilotOwner = owner; meetups.setOwner(owner)
+                if availability?.peopleEnabled == true { people.setOwner(owner) }
+            }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            locationManager.setHeadingActive(phase == .active)
+            if phase == .background { meetups.stopSharing(); people.suspend() }
+        }
+        .onDisappear { locationManager.setHeadingActive(false); meetups.stopSharing(); people.suspend() }
     }
 
     private func mapContent(viewportSize: CGSize) -> some View {
+        #if DEBUG && targetEnvironment(simulator)
+        MapReader { proxy in mapCanvas(viewportSize: viewportSize, fixtureProxy: proxy) }
+        #else
+        mapCanvas(viewportSize: viewportSize, fixtureProxy: nil)
+        #endif
+    }
+
+    private func mapCanvas(viewportSize: CGSize, fixtureProxy: MapProxy?) -> some View {
         Map(position: $mapPosition, selection: $selectedFestival) {
                 ForEach(filteredFestivals) { fest in
                     if let coordinate = coordinate(for: fest) {
@@ -51,6 +89,35 @@ struct MapView: View {
                         )
                         .tag(fest)
                         .tint(fest.festivalStatus == .active ? .green : .red)
+                    }
+                }
+                if let location = locationManager.userLocation, let reading = locationManager.mapHeading,
+                   location.horizontalAccuracy >= 0, location.horizontalAccuracy <= 100,
+                   abs(location.timestamp.timeIntervalSinceNow) < 30 {
+                    Annotation("", coordinate: location.coordinate, anchor: .center) {
+                        LocalMapHeadingBeam(reading: reading, cameraHeading: cameraHeading)
+                            .allowsHitTesting(false).accessibilityHidden(true)
+                    }
+                }
+                ForEach(people.markers) { marker in
+                    if let coordinate = marker.coordinate {
+                        Annotation(marker.member.alias, coordinate: coordinate, anchor: .center) {
+                            Button { peoplePresentation = .person(marker.id) } label: {
+                                MeetupPortrait(member: marker.member).frame(width: 42, height: 42)
+                                    .overlay(Circle().strokeBorder(.white, lineWidth: 2))
+                            }.buttonStyle(.plain).accessibilityLabel("\(marker.member.alias), approximate location")
+                                .accessibilityIdentifier("people.pin.\(marker.id)")
+                        }
+                    }
+                }
+                ForEach(meetups.markers) { marker in
+                    if let coordinate = marker.coordinate {
+                        Annotation(marker.member.alias, coordinate: coordinate, anchor: .center) {
+                            Button { peoplePresentation = .partyPerson(marker.id) } label: {
+                                MeetupPortrait(member: marker.member).frame(width: 38, height: 38)
+                                    .overlay(Circle().strokeBorder(.white, lineWidth: 2))
+                            }.buttonStyle(.plain).accessibilityLabel("\(marker.member.alias), approximate location")
+                        }
                     }
                 }
                 UserAnnotation()
@@ -96,9 +163,36 @@ struct MapView: View {
         // Recreate MapKit's canvas when its viewport changes. The camera lives
         // in ContentView, so rotation preserves the user's map position.
         .id(viewportSize)
+        .onMapCameraChange(frequency: .continuous) { context in
+            if abs(context.camera.heading - cameraHeading) > 0.5 { cameraHeading = context.camera.heading }
+        }
+        #if DEBUG && targetEnvironment(simulator)
+        .overlay(alignment: .topLeading) {
+            if UITestFixtures.enabled, UITestFixtures.scenario == "people-granted-map",
+               let coordinate = people.markers.first?.coordinate,
+               let point = fixtureProxy?.convert(coordinate, to: .global) {
+                Text("Map avatar projection").font(.caption2)
+                    .accessibilityIdentifier("ui.people-pin-projection")
+                    .accessibilityValue("\(people.markers.count),\(point.x),\(point.y)")
+                    .padding(2).background(.regularMaterial)
+                    .allowsHitTesting(false)
+            }
+        }
+        #endif
         .task(id: filteredFestivals.map(\.id)) {
             await resolveMissingCoordinates()
         }
+        .onChange(of: locationManager.userLocation) { _, location in
+            if waitingToCenter, location != nil {
+                waitingToCenter = false
+                centerOnUser()
+            }
+        }
+        .onChange(of: locationManager.requestingLocation) { _, requesting in
+            if !requesting && locationManager.catalogCoordinate == nil { waitingToCenter = false }
+        }
+        .onAppear { locationManager.refreshLocation() }
+        .onDisappear { waitingToCenter = false }
         .if(showsSearch) { view in
             view.searchable(text: $searchText)
                 .searchToolbarBehavior(.minimize)
@@ -115,20 +209,33 @@ struct MapView: View {
                         sheetGeometry: mapSheetGeometry,
                         wideMapLayout: wideMapLayout,
                         mapButtons: mapButtons,
-                        checkInButton: checkInButton
+                        checkInButton: checkInButton,
+                        friendsButton: friendsButton
                     )
                 } else {
-                    VStack(spacing: 12) {
+                    VStack(alignment: .trailing, spacing: 12) {
                         mapButtons
-                        checkInButton
+                        HStack(spacing: 12) { friendsButton; checkInButton }
                     }
                     .padding(.top, 15)
                     .padding(.trailing, 10)
                 }
             }
+            .overlay(alignment: .top) {
+                if meetups.sharing || people.hasActiveOrPendingSharing {
+                    Button("Stop Sharing", systemImage: "location.slash") { meetups.stopSharing(); people.stop() }
+                        .buttonStyle(.glass).accessibilityIdentifier("festival-map.stop-sharing").padding(8)
+                }
+            }
             .sheet(isPresented: $showCheckIn) {
                 FestivalCheckInView(festivals: dataManager.festivals, selectedFestivalID: selectedFestival?.id)
             }
+            .sheet(item: $peoplePresentation) { presentation in
+                MeetupHomeView(store: meetups, people: people, presentation: presentation)
+                    .presentationDetents([.medium, .large])
+                    .presentationDragIndicator(.visible)
+            }
+
             .onChange(of: mapPosition) { _, newMapPosition in
                 //            withAnimation {
                 updateCenteredOnUser()
@@ -143,6 +250,7 @@ struct MapView: View {
             //        }
             .onChange(of: selectedFestival) { oldFestival, newFestival in
                 if let festival = newFestival {
+                    waitingToCenter = false
                     centerOnFestival(festival) // Only call when a festival is selected
                 }
             }
@@ -167,7 +275,13 @@ struct MapView: View {
                     if isCenteredOnUser {
                         mapPosition = .automatic
                     } else {
-                        centerOnUser()
+                        if locationManager.catalogCoordinate != nil {
+                            centerOnUser()
+                        } else {
+                            locationManager.refreshLocation(allowPrompt: true)
+                            waitingToCenter = locationManager.requestingLocation
+                            if locationManager.catalogCoordinate != nil { centerOnUser() }
+                        }
                     }
                     selectedFestival = nil
                 }
@@ -193,6 +307,17 @@ struct MapView: View {
         .accessibilityIdentifier("festival-map.check-in")
         .accessibilityLabel("Festival check-in")
         .accessibilityHint("Check in at a festival to earn a badge")
+    }
+
+    @ViewBuilder private var friendsButton: some View {
+        if pilotOwner != nil && pilotOwner == sessionStore.userID {
+            Button { peoplePresentation = .home } label: {
+                Image(systemName: "person.2").font(.system(size: 20, weight: .medium)).frame(width: 48, height: 48)
+            }
+            .glassEffect()
+            .accessibilityIdentifier("festival-map.friends")
+            .accessibilityLabel("People")
+        }
     }
 
     // MARK: - Map Position Functions
@@ -241,7 +366,7 @@ struct MapView: View {
 
 /// Anchor controls to the native sheet's rendered top in the same window.
 @available(iOS 27.1, *)
-private struct MapSheetControlPlacement<MapButtons: View, CheckInButton: View>: View {
+private struct MapSheetControlPlacement<MapButtons: View, CheckInButton: View, FriendsButton: View>: View {
     @Environment(\.toolbarVerticalEdge) private var presentingToolbarEdge
     @Environment(\.layoutDirection) private var layoutDirection
 
@@ -249,6 +374,7 @@ private struct MapSheetControlPlacement<MapButtons: View, CheckInButton: View>: 
     let wideMapLayout: WidePhoneMapLayout?
     let mapButtons: MapButtons
     let checkInButton: CheckInButton
+    let friendsButton: FriendsButton
 
     var body: some View {
         GeometryReader { proxy in
@@ -271,6 +397,10 @@ private struct MapSheetControlPlacement<MapButtons: View, CheckInButton: View>: 
                                 .opacity(visibility)
                                 .allowsHitTesting(visibility > 0.5)
                                 .accessibilityHidden(visibility <= 0.5)
+                            friendsButton.position(x: viewport.size.width - rail.centerX + (onLeft ? -60 : 60), y: bottom - 22)
+                                .opacity(visibility)
+                                .allowsHitTesting(visibility > 0.5)
+                                .accessibilityHidden(visibility <= 0.5)
                             checkInButton.position(x: viewport.size.width - rail.centerX, y: bottom - 22)
                                 .opacity(visibility)
                                 .allowsHitTesting(visibility > 0.5)
@@ -283,9 +413,9 @@ private struct MapSheetControlPlacement<MapButtons: View, CheckInButton: View>: 
                 .ignoresSafeArea(.container, edges: .horizontal)
                 .transaction { $0.animation = nil }
             } else {
-                VStack(spacing: 12) {
+                VStack(alignment: .trailing, spacing: 12) {
                     mapButtons
-                    checkInButton
+                    HStack(spacing: 12) { friendsButton; checkInButton }
                 }
                 .padding(.top, 15)
                 .padding(.trailing, 10)
@@ -312,6 +442,7 @@ private struct MapSheetControlPlacement<MapButtons: View, CheckInButton: View>: 
                     // The sheet bottom stays fixed as its top moves. Use the
                     // compact toolbar’s centerline, not the live Account row.
                     checkInButton.position(x: checkInX, y: sheet.maxY - 40)
+                    if sheet.maxY - 100 >= 24 { friendsButton.position(x: checkInX, y: sheet.maxY - 100) }
                 }
                 mapButtons.position(
                     x: layout.mapControlsCenterX(in: width, onLeft: !panelOnLeft),
@@ -330,6 +461,10 @@ private struct MapSheetControlPlacement<MapButtons: View, CheckInButton: View>: 
                         x: layout.mapControlsCenterX(in: width, onLeft: layoutDirection == .rightToLeft),
                         y: bottom - 48
                     )
+                        .opacity(visibility)
+                        .allowsHitTesting(visibility > 0.5)
+                        .accessibilityHidden(visibility <= 0.5)
+                    friendsButton.position(x: layoutDirection == .leftToRight ? left + 60 : right - 60, y: bottom - 22)
                         .opacity(visibility)
                         .allowsHitTesting(visibility > 0.5)
                         .accessibilityHidden(visibility <= 0.5)
@@ -369,6 +504,34 @@ private struct MapSheetControlPlacement<MapButtons: View, CheckInButton: View>: 
         let centerX = min(max(island?.midX ?? fallbackX, 22), max(22, width - 22))
         let clearanceTop = regions.map(\.maxY).max() ?? 0
         return (centerX, clearanceTop + 8)
+    }
+}
+
+/// Decorative local compass fan; the native UserAnnotation remains the dot.
+private struct LocalMapHeadingBeam: View {
+    let reading: MapHeadingReading
+    let cameraHeading: Double
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            if let angle = reading.relativeAngle(cameraHeading: cameraHeading, now: context.date) {
+                BeamShape()
+                    .fill(RadialGradient(colors: [.blue.opacity(0.28), .blue.opacity(0.04), .clear], center: .center, startRadius: 7, endRadius: 35))
+                    .frame(width: 70, height: 70)
+                    .rotationEffect(.degrees(angle))
+            } else { Color.clear.frame(width: 70, height: 70) }
+        }
+    }
+    private struct BeamShape: Shape {
+        func path(in rect: CGRect) -> Path {
+            let center = CGPoint(x: rect.midX, y: rect.midY)
+            let radius = min(rect.width, rect.height) / 2
+            var path = Path()
+            path.move(to: CGPoint(x: center.x - 4, y: center.y - 7))
+            path.addArc(center: center, radius: radius, startAngle: .degrees(-120), endAngle: .degrees(-60), clockwise: false)
+            path.addLine(to: CGPoint(x: center.x + 4, y: center.y - 7))
+            path.closeSubpath()
+            return path
+        }
     }
 }
 
