@@ -296,17 +296,124 @@ final class RenfoUITests: XCTestCase {
         launch("friends-meetups-map")
         let button = app.buttons["festival-map.friends"]
         XCTAssertTrue(button.waitForExistence(timeout: 10)); button.tap()
+        XCTAssertTrue(app.navigationBars["People"].waitForExistence(timeout: 10))
+        XCTAssertEqual(app.buttons.matching(identifier: "people.close").count, 1, "People owns its single close control")
+        XCTAssertFalse(app.buttons["festival-map.stop-sharing"].exists)
+        let create = app.buttons["parties.create.open"]
+        scrollTo(create); create.tap()
         let name = app.textFields["meetups.name"]
         XCTAssertTrue(name.waitForExistence(timeout: 10)); name.tap(); name.typeText("Fixture Meetup")
+        let friend = app.buttons["parties.select.22222222-2222-4222-8222-222222222222"]
+        scrollTo(friend); friend.tap()
         app.buttons["meetups.create"].tap()
         let start = app.buttons["meetups.start"]
-        XCTAssertTrue(start.waitForExistence(timeout: 10)); start.tap()
+        XCTAssertTrue(start.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["meetups.sharing"].exists, "Creating a party may not share location")
+        scrollTo(start); start.tap()
+        let sharingConsent = app.alerts["Share your location?"]
+        XCTAssertTrue(sharingConsent.waitForExistence(timeout: 10))
+        tapNativeAlertAction(sharingConsent, label: "Share Location")
         XCTAssertTrue(app.staticTexts["meetups.sharing"].waitForExistence(timeout: 10))
+        let member = app.buttons["parties.member.44444444-4444-4444-8444-444444444444"]
+        scrollTo(member); member.tap()
         let precision = app.buttons["meetups.find-nearby.44444444-4444-4444-8444-444444444444"]
         scrollTo(precision); XCTAssertFalse(precision.isEnabled, "Simulator must not claim actual UWB")
+        let back = app.navigationBars.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@", "BackButton", "Back")).firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 10)); back.tap()
         let stop = app.buttons["meetups.stop"]
         scrollTo(stop); stop.tap()
         XCTAssertTrue(start.waitForExistence(timeout: 10)); XCTAssertFalse(app.buttons["festival-map.stop-sharing"].exists)
+    }
+
+    func testPeopleMapPinOpensPersonAtDefaultForeground() {
+        launch("people-granted-map")
+        // MapKit's complete AX snapshot can stall in hosted simulators. Read
+        // only the DEBUG fixture's actual MapProxy projection, then tap the
+        // rendered map coordinate. No test-only button/action opens the sheet.
+        let marker = app.staticTexts["ui.people-pin-projection"]
+        XCTAssertTrue(marker.waitForExistence(timeout: 10), "An incoming grant must render a single map annotation before opening People")
+        guard let value = marker.value as? String else { XCTFail("Missing real MapKit projection"); return }
+        let points = value.split(separator: ",").compactMap { Double($0) }
+        guard points.count == 3 else { XCTFail("Invalid real MapKit projection: \(value)"); return }
+        XCTAssertEqual(points[0], 1, "Exactly one actual incoming-grant marker")
+        let x = CGFloat(points[1]), y = CGFloat(points[2])
+        XCTAssertTrue(app.frame.contains(CGPoint(x: x, y: y)), "Projected annotation must be visible in app viewport")
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Native map with default friend avatar projection"
+        shot.lifetime = .keepAlways; add(shot)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
+            .withOffset(CGVector(dx: x - app.frame.minX, dy: y - app.frame.minY)).tap()
+        XCTAssertTrue(app.navigationBars["Friend"].waitForExistence(timeout: 10), "Tapping the map avatar must open the person detail, not just the People list")
+        XCTAssertTrue(app.staticTexts["Fixture Friend"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Approximate location live"].exists)
+        XCTAssertFalse(app.buttons["people.stop"].exists)
+        let precision = app.buttons["people.find-nearby"]
+        scrollTo(precision, requiresFullVisibility: false)
+        XCTAssertTrue(precision.exists)
+        XCTAssertFalse(precision.isEnabled)
+    }
+
+    func testPeopleShowsGrantedFriendWithoutStartingLocationAndLetsMeStop() {
+        launch("people-granted-map")
+        let button = app.buttons["festival-map.friends"]
+        XCTAssertTrue(button.waitForExistence(timeout: 10)); button.tap()
+        let person = app.buttons["people.person.22222222-2222-4222-8222-222222222222"]
+        XCTAssertTrue(person.waitForExistence(timeout: 10)); scrollTo(person); person.tap()
+        XCTAssertTrue(app.staticTexts["Approximate location live"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["people.stop"].exists, "Receiving a grant is not outgoing sharing")
+        XCTAssertFalse(app.buttons["people.find-nearby"].isEnabled, "Receiving a grant alone is not mutual precision consent")
+        let share = app.buttons["people.share"]
+        XCTAssertTrue(share.waitForExistence(timeout: 10)); scrollTo(share); share.tap()
+        let consent = app.alerts["Share your location?"]
+        XCTAssertTrue(consent.waitForExistence(timeout: 10))
+        tapNativeAlertAction(consent, label: "Share Location")
+        let stop = app.buttons["people.stop"]
+        XCTAssertTrue(stop.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["people.find-nearby"].isEnabled, "Simulator must never claim actual direct Nearby Interaction")
+        scrollTo(stop); stop.tap()
+        XCTAssertTrue(share.waitForExistence(timeout: 10))
+    }
+
+    func testPeopleLocationPermissionDeniedStillAllowsViewingFriends() {
+        launch("people-denied-map", light: true)
+        let button = app.buttons["festival-map.friends"]
+        XCTAssertTrue(button.waitForExistence(timeout: 10)); button.tap()
+        let person = app.buttons["people.person.22222222-2222-4222-8222-222222222222"]
+        XCTAssertTrue(person.waitForExistence(timeout: 10)); scrollTo(person); person.tap()
+        let share = app.buttons["people.share"]
+        XCTAssertTrue(share.waitForExistence(timeout: 10)); scrollTo(share); share.tap()
+        let consent = app.alerts["Share your location?"]
+        XCTAssertTrue(consent.waitForExistence(timeout: 10)); tapNativeAlertAction(consent, label: "Share Location")
+        let denial = app.staticTexts["people.error"]
+        // The medium People sheet lazily renders offscreen list rows.
+        // Bring the inline error into view before asserting its actual copy.
+        scrollTo(denial, requiresFullVisibility: false)
+        XCTAssertTrue(denial.exists && denial.isHittable)
+        XCTAssertTrue(denial.label.contains("Location permission is denied"), "Show the actual recoverable location denial")
+        XCTAssertFalse(app.buttons["people.stop"].exists)
+        let precision = app.buttons["people.find-nearby"]
+        scrollTo(precision, requiresFullVisibility: false)
+        XCTAssertTrue(precision.exists)
+        XCTAssertFalse(precision.isEnabled)
+        scrollTo(share, requiresFullVisibility: false)
+        XCTAssertTrue(share.exists && share.isHittable && share.isEnabled)
+    }
+
+    func testPartyJoinPreviewDoesNotJoinOrShareUntilExplicitAccept() {
+        launch("party-invite-preview")
+        let button = app.buttons["festival-map.friends"]
+        XCTAssertTrue(button.waitForExistence(timeout: 10)); button.tap()
+        let join = app.buttons["parties.join.open"]
+        scrollTo(join); join.tap()
+        let invitation = app.buttons["parties.preview.55555555-5555-4555-8555-555555555555"]
+        XCTAssertTrue(invitation.waitForExistence(timeout: 10)); scrollTo(invitation); invitation.tap()
+        XCTAssertTrue(app.staticTexts["Fixture Party"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Fixture Friend"].exists)
+        XCTAssertFalse(app.staticTexts["meetups.sharing"].exists)
+        let accept = app.buttons["parties.join.confirm"]
+        XCTAssertTrue(accept.waitForExistence(timeout: 10)); scrollTo(accept); accept.tap()
+        XCTAssertTrue(app.buttons["meetups.start"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["meetups.sharing"].exists, "Joining is not location consent")
     }
 
     func testFriendsPilotUnavailableForUnenrolledSignedInAccount() {

@@ -1231,7 +1231,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = Renfo;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.reference";
-				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Renfo uses your location to show nearby festivals and check in. Private meetups share an approximate location only if you choose to share.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Renfo uses your location to show nearby festivals and check in. Share your approximate location with selected friends or a party only if you choose to share.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "\"Granting access allows you to save a picture to your library.\"";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -1273,7 +1273,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = Renfo;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.reference";
-				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Renfo uses your location to show nearby festivals and check in. Private meetups share an approximate location only if you choose to share.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Renfo uses your location to show nearby festivals and check in. Share your approximate location with selected friends or a party only if you choose to share.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "\"Granting access allows you to save a picture to your library.\"";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;

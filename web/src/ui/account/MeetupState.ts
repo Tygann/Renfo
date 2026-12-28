@@ -17,6 +17,11 @@ export type Meetup = MeetupSummary & {
   serverNow: string;
   members: MeetupMember[];
 };
+type InvitationPreview = MeetupSummary & {
+  inviteId: string;
+  members: { id: string; alias: string }[];
+  deadline: number;
+};
 type Marker = MeetupMember & { deadline: number };
 type Snapshot = {
   groups: MeetupSummary[] | null;
@@ -28,6 +33,7 @@ type Snapshot = {
   error: string;
   inviteLink: string;
   invitationToken: string;
+  preview: InvitationPreview | null;
 };
 const empty = (): Snapshot => ({
   groups: null,
@@ -39,6 +45,7 @@ const empty = (): Snapshot => ({
   error: "",
   inviteLink: "",
   invitationToken: "",
+  preview: null,
 });
 let state = empty(),
   owner: string | null = null,
@@ -84,7 +91,7 @@ export function syncMeetupOwner(next: string | null) {
   publish({ ...empty(), invitationToken: incoming });
 }
 export function setInvitationToken(token: string) {
-  if (/^[a-f0-9]{32}$/i.test(token)) publish({ invitationToken: token });
+  if (/^[a-f0-9]{32}$/i.test(token)) publish({ invitationToken: token, preview: null });
 }
 function clearTimers() {
   if (timer !== undefined) window.clearTimeout(timer);
@@ -109,7 +116,7 @@ function clearLive() {
         })),
       }
     : null;
-  publish({ sharing: false, busy: false, markers: [], current });
+  publish({ sharing: false, busy: false, markers: [], current, preview: null });
 }
 async function post(
   body: Record<string, unknown>,
@@ -252,9 +259,56 @@ export function createMeetup(name: string, groupId: string) {
     publish({ current: validateMeetup(data) }),
   );
 }
-export function joinMeetup(inviteId?: string, inviteToken?: string) {
-  return action({ op: "join", ...(inviteId ? { inviteId } : { inviteToken }) }, (data) =>
-    publish({ current: validateMeetup(data), invitationToken: "" }),
+export function previewInvitation(inviteId?: string, inviteToken?: string) {
+  if (state.busy || state.sharing) return;
+  publish({ preview: null });
+  const started = performance.now();
+  return action(
+    { op: "preview", ...(inviteId ? { inviteId } : { inviteToken }) },
+    (data) => {
+      const remaining =
+        Date.parse(data?.expiresAt) -
+        Date.parse(data?.serverNow) -
+        (performance.now() - started);
+      if (
+        !data ||
+        typeof data.id !== "string" ||
+        typeof data.inviteId !== "string" ||
+        typeof data.name !== "string" ||
+        !Array.isArray(data.members) ||
+        !Number.isFinite(remaining) ||
+        remaining <= 0
+      )
+        throw new Error("Invitation unavailable. Preview it again.");
+      const members = data.members.map((member: MeetupMember) => {
+        if (typeof member?.id !== "string" || typeof member.alias !== "string")
+          throw new Error("Could not confirm invitation members.");
+        return { id: member.id, alias: member.alias };
+      });
+      publish({
+        preview: {
+          id: data.id,
+          inviteId: data.inviteId,
+          name: data.name,
+          expiresAt: data.expiresAt,
+          members,
+          deadline: performance.now() + Math.min(600000, remaining),
+        },
+      });
+    },
+  );
+}
+export function clearInvitationPreview() {
+  if (!state.busy) publish({ preview: null });
+}
+export function acceptInvitationPreview() {
+  const preview = state.preview;
+  if (!preview || performance.now() >= preview.deadline) {
+    publish({ preview: null, error: "Invitation expired. Review a fresh invitation." });
+    return;
+  }
+  return action({ op: "join", inviteId: preview.inviteId }, (data) =>
+    publish({ current: validateMeetup(data), invitationToken: "", preview: null }),
   );
 }
 export function inviteFriend(targetId: string, inviteToken: string) {

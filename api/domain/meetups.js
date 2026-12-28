@@ -6,3 +6,5 @@ export async function meetupRpc(env, name, payload) {
   return response.status===204 ? null : response.json();
 }
 export function purgeMeetups(env) { return meetupRpc(env,"renfo_purge_meetups",{}); }
+
+export function purgePeople(env) { return meetupRpc(env,"renfo_purge_people",{}); }

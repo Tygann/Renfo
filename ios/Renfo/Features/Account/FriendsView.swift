@@ -26,6 +26,7 @@ struct FriendResponse: Decodable, Sendable {
     let blocked: [FriendPerson]?
     let candidate: FriendPerson?
     let enabled: Bool?
+    let peopleEnabled: Bool?
 }
 
 // No shared account cache, no background queries, and no location permission.
@@ -261,7 +262,7 @@ struct FriendsView: View {
                 ContentUnavailableView {
                     Label("Friends Unavailable", systemImage: "person.2")
                 } description: {
-                    Text("Friends and meetups are not available for this account.")
+                    Text("Friends and parties are not available for this account.")
                 } actions: {
                     Button("Retry") { store.reload() }.buttonStyle(.glassProminent).disabled(store.busy)
                 }.listRowSeparator(.hidden)
@@ -380,7 +381,7 @@ struct FriendsView: View {
             if store.retry != nil {
                 Button("Retry") { store.retryCommand() }.disabled(store.busy).accessibilityIdentifier("friends.retry")
             }
-            Button("Refresh") { store.reload() }.disabled(store.busy)
+            if store.retry == nil { Button("Refresh") { store.reload() }.disabled(store.busy) }
         }
     }
 
@@ -442,6 +443,7 @@ private struct AddFriendSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var blocking: FriendPerson?
+    @State private var searching = false
 
     var body: some View {
         List {
@@ -505,15 +507,17 @@ private struct AddFriendSheet: View {
         .listStyle(.plain)
         .navigationTitle("Add Friend")
         .navigationBarTitleDisplayMode(.inline)
-        .searchable(text: $store.query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Exact username")
+        .searchable(text: $store.query, isPresented: $searching, placement: .navigationBarDrawer(displayMode: .always), prompt: "Exact username")
         .onSubmit(of: .search) { store.search() }
         .onChange(of: store.query) { _, _ in store.queryChanged() }
         .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-                Button("Close", systemImage: "xmark") { dismiss() }
-                    .labelStyle(.iconOnly)
-                    .disabled(store.busy)
-                    .accessibilityIdentifier("friends.add.close")
+            if !searching {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Close", systemImage: "xmark") { dismiss() }
+                        .labelStyle(.iconOnly)
+                        .disabled(store.busy)
+                        .accessibilityIdentifier("friends.add.close")
+                }
             }
         }
         .interactiveDismissDisabled(store.busy)
@@ -521,7 +525,7 @@ private struct AddFriendSheet: View {
             Button("Block \(person.username)", role: .destructive) { store.action("block", person); blocking = nil }
             Button("Cancel", role: .cancel) { blocking = nil }
         } message: { _ in
-            Text("This account won't be able to send you friend requests or share its location with you through a private meetup.")
+            Text("This account won't be able to send you friend requests or share its location with you through a private party.")
         }
     }
 
@@ -579,7 +583,7 @@ private struct FriendDetailView: View {
                     Section { Label(notice, systemImage: "checkmark.circle").foregroundStyle(.secondary).accessibilityIdentifier("friends.notice") }
                 }
                 if person.status == .friend {
-                    Section { Text("Friendship does not share your location. You can invite an accepted friend into a private meetup separately.").font(.footnote).foregroundStyle(.secondary) }
+                    Section { Text("Friendship does not share your location. You can invite an accepted friend into a private party separately.").font(.footnote).foregroundStyle(.secondary) }
                 }
                 if store.busy { ProgressView().frame(maxWidth: .infinity).listRowSeparator(.hidden) }
             } else {
@@ -610,7 +614,7 @@ private struct FriendDetailView: View {
             }
             Button("Cancel", role: .cancel) { confirmation = nil }
         } message: { _ in
-            Text(confirmation == "block" ? "Blocking ends this friendship and prevents location sharing through private meetups." : "Removing this friend ends your connection and shared meetup access.")
+            Text(confirmation == "block" ? "Blocking ends this friendship and prevents location sharing through private partys." : "Removing this friend ends your connection and shared party access.")
         }
         .onChange(of: person?.status) { _, new in
             if new == nil && store.people != nil { dismiss() }

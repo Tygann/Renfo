@@ -18,8 +18,7 @@ import UIKit
     private var authorizationDeadline: ContinuousClock.Instant?
     private var lastUpdate: ContinuousClock.Instant?
     private var near = false
-    private weak var store: MeetupStore?
-    private var expectedPeer: MeetupMember?
+    private var stopRemote: (() -> Void)?
     static var supported: Bool {
         #if targetEnvironment(simulator)
         false
@@ -29,13 +28,28 @@ import UIKit
     }
     func start(store: MeetupStore, peer: MeetupMember) {
         guard !running, Self.supported else { message = "Precision finding is not supported on this device. Use the approximate map instead."; return }
-        guard store.sharing else { message = "Start sharing in this meetup first."; return }
-        self.store = store; expectedPeer = peer
+        guard store.sharing else { message = "Start sharing in this party first."; return }
+        start(peerName: peer.alias, request: { [weak store] op, token in
+            guard let store else { throw APIError.invalidResponse }
+            let response = try await store.nearby(op, peer: peer, token: token)
+            return NearbyTokenResponse(token: response.token, serverNow: response.serverNow, expiresAt: response.expiresAt)
+        }, stopRemote: { [weak store] in store?.stopNearby() })
+    }
+    func start(people: PeopleStore, id: String, name: String) {
+        guard people.canFindNearby(id) else { message = "Both friends must actively share with each other before starting nearby finding."; return }
+        start(peerName: name, request: { [weak people] op, token in
+            guard let people else { throw APIError.invalidResponse }
+            return try await people.nearby(op, id: id, token: token)
+        }, stopRemote: { [weak people] in people?.stopNearby(id) })
+    }
+    private func start(peerName: String, request: @escaping (String, String?) async throws -> NearbyTokenResponse, stopRemote: @escaping () -> Void) {
+        guard !running, Self.supported else { message = "Precision finding is not supported on this device. Use the approximate map instead."; return }
+        self.stopRemote = stopRemote
         let active = NISession(); active.delegate = self; active.delegateQueue = .main
         guard let token = active.discoveryToken, let data = try? NSKeyedArchiver.archivedData(withRootObject: token, requiringSecureCoding: true) else {
             active.invalidate(); message = "Nearby Interaction is unavailable. Try again."; return
         }
-        session = active; running = true; message = "Waiting for \(peer.alias) to start finding you…"
+        session = active; running = true; message = "Waiting for \(peerName) to start finding you…"
         task = Task { [weak self, weak active] in
             guard let self, let active else { return }
             let waitDeadline = self.clock.now.advanced(by: .seconds(60))
@@ -44,7 +58,7 @@ import UIKit
                 while !Task.isCancelled, self.session === active {
                     if self.peerToken == nil, self.clock.now >= waitDeadline { self.stop(message: "Your friend hasn’t started finding you. Try again."); return }
                     let requested = self.clock.now
-                    let result = try await store.nearby(first ? "nearby_start" : "nearby_state", peer: peer, token: first ? data.base64EncodedString() : nil)
+                    let result = try await request(first ? "nearby_start" : "nearby_state", first ? data.base64EncodedString() : nil)
                     first = false
                     guard !Task.isCancelled, self.session === active else { return }
                     if let encoded = result.token {
@@ -85,8 +99,8 @@ import UIKit
         let old = session; session = nil; old?.delegate = nil; old?.invalidate(); peerToken = nil
         authorizationDeadline = nil; lastUpdate = nil; distance = nil; direction = nil; near = false; running = false
         self.message = message
-        if wasRunning { store?.stopNearby() }
-        store = nil; expectedPeer = nil
+        if wasRunning { stopRemote?() }
+        stopRemote = nil
     }
     func session(_ session: NISession, didUpdate nearbyObjects: [NINearbyObject]) {
         guard self.session === session, running, let deadline = authorizationDeadline, deadline > clock.now,
@@ -117,6 +131,26 @@ import UIKit
 struct NearbyFriendView: View {
     @ObservedObject var store: MeetupStore
     let peer: MeetupMember
+    var body: some View {
+        NearbyFindingView(name: peer.alias, allowed: store.sharing && store.markers.contains(where: { $0.id == peer.id })) { finder in
+            finder.start(store: store, peer: peer)
+        }
+    }
+}
+struct NearbyPersonView: View {
+    @ObservedObject var people: PeopleStore
+    let id: String
+    let name: String
+    var body: some View {
+        NearbyFindingView(name: name, allowed: people.canFindNearby(id)) { finder in
+            finder.start(people: people, id: id, name: name)
+        }
+    }
+}
+private struct NearbyFindingView: View {
+    let name: String
+    let allowed: Bool
+    let begin: (NearbyFriendFinder) -> Void
     @StateObject private var finder = NearbyFriendFinder()
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
@@ -128,7 +162,7 @@ struct NearbyFriendView: View {
         GeometryReader { geometry in
             ScrollView {
                 VStack(spacing: 24) {
-                    Text(peer.alias).font(.title2.weight(.semibold)).multilineTextAlignment(.center)
+                    Text(name).font(.title2.weight(.semibold)).multilineTextAlignment(.center)
                     ZStack {
                         Circle().fill(Color.accentColor.opacity(0.10))
                         Circle().strokeBorder(Color.accentColor.opacity(0.18), lineWidth: 1).padding(12)
@@ -143,15 +177,16 @@ struct NearbyFriendView: View {
                     if let distance = finder.distance { Text(distance.formatted(.number.precision(.fractionLength(1))) + " m").font(.system(.largeTitle, design: .rounded, weight: .semibold)).monospacedDigit() }
                     Text(!portrait && finder.direction != nil ? "Hold your device upright for directional guidance." : finder.message).foregroundStyle(.secondary).multilineTextAlignment(.center)
                     if !finder.running {
-                        Button("Start Finding", systemImage: "location.north.line") { finder.start(store: store, peer: peer) }.buttonStyle(.glassProminent).disabled(!NearbyFriendFinder.supported || !store.sharing)
+                        Button("Start Finding", systemImage: "location.north.line") { begin(finder) }.buttonStyle(.glassProminent).disabled(!NearbyFriendFinder.supported || !allowed)
                         if !NearbyFriendFinder.supported { Text("Precision finding is not available on this device. The approximate map still works.").font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center) }
+                        else if !allowed { Text("Both friends need fresh, mutual location sharing to find each other nearby.").font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center) }
                     } else { Button("Stop Finding") { finder.stop() }.buttonStyle(.glass) }
                 }.padding(24).frame(maxWidth: .infinity)
             }
         }.navigationTitle("Find Nearby").navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark") { finder.stop(); dismiss() } } }
         .onChange(of: scenePhase) { _, phase in if phase == .background { finder.stop() } }
-        .onChange(of: store.sharing) { _, sharing in if !sharing { finder.stop() } }
+        .onChange(of: allowed) { _, allowed in if !allowed { finder.stop() } }
         .onDisappear { finder.stop() }
     }
 }

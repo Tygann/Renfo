@@ -74,7 +74,17 @@ private struct FestivalContentView: View {
             ? compactSheetDetent : browsingSheetDetent)
     }
     @State private var mapSheetGeometry = FestivalMapSheetGeometry()
-    @State private var mapPosition = MapCameraPosition.automatic
+    @State private var mapPosition: MapCameraPosition = {
+        #if DEBUG && targetEnvironment(simulator)
+        // Camera-only fixture: ensure the synthetic granted avatar is in view
+        // without asking for a real location or modifying MapKit hit testing.
+        if UITestFixtures.enabled, UITestFixtures.scenario == "people-granted-map" {
+            return .region(MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: 30.001, longitude: -97.001),
+                                           span: MKCoordinateSpan(latitudeDelta: 0.05, longitudeDelta: 0.05)))
+        }
+        #endif
+        return .automatic
+    }()
     @State private var selectedTab = 0
     @State private var festivalLink: FestivalLink?
 

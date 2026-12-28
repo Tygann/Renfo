@@ -15,13 +15,14 @@ struct MapView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var cameraHeading: Double = 0
     @StateObject private var meetups = MeetupStore()
+    @StateObject private var people = PeopleStore()
     @ObservedObject private var favoritesManager = FavoritesManager.shared
     
     // Local UI State
     @ObservedObject private var locationManager = LocationManager.shared
     @State private var waitingToCenter = false
     @State private var showCheckIn = false
-    @State private var showFriends = false
+    @State private var peoplePresentation: PeoplePresentation?
     @State private var pilotOwner: String?
     @Binding var mapPosition: MapCameraPosition
     var showsSearch = true
@@ -49,24 +50,36 @@ struct MapView: View {
                     Task { @MainActor in await Task.yield(); locationManager.updateHeadingOrientation() }
                 }
         }
-        .onAppear { cameraHeading = mapPosition.camera?.heading ?? 0; locationManager.setHeadingActive(scenePhase == .active) }
+        .onAppear { cameraHeading = mapPosition.camera?.heading ?? 0; locationManager.setHeadingActive(scenePhase == .active); people.refresh() }
         .task(id: "\(sessionStore.userID ?? ""):\(scenePhase == .background)") {
             pilotOwner = nil
-            showFriends = false
+            peoplePresentation = nil
             meetups.setOwner(nil)
+            people.setOwner(nil)
             guard scenePhase != .background, let owner = sessionStore.userID else { return }
-            let enabled = await FriendsService.available(owner: owner)
+            let availability = try? await FriendsService.execute(FriendCommand(op: "availability"), owner: owner)
             guard !Task.isCancelled, sessionStore.userID == owner, scenePhase != .background else { return }
-            if enabled { pilotOwner = owner; meetups.setOwner(owner) }
+            if availability?.enabled == true {
+                pilotOwner = owner; meetups.setOwner(owner)
+                if availability?.peopleEnabled == true { people.setOwner(owner) }
+            }
         }
         .onChange(of: scenePhase) { _, phase in
             locationManager.setHeadingActive(phase == .active)
-            if phase == .background { meetups.stopSharing() }
+            if phase == .background { meetups.stopSharing(); people.suspend() }
         }
-        .onDisappear { locationManager.setHeadingActive(false); meetups.stopSharing() }
+        .onDisappear { locationManager.setHeadingActive(false); meetups.stopSharing(); people.suspend() }
     }
 
     private func mapContent(viewportSize: CGSize) -> some View {
+        #if DEBUG && targetEnvironment(simulator)
+        MapReader { proxy in mapCanvas(viewportSize: viewportSize, fixtureProxy: proxy) }
+        #else
+        mapCanvas(viewportSize: viewportSize, fixtureProxy: nil)
+        #endif
+    }
+
+    private func mapCanvas(viewportSize: CGSize, fixtureProxy: MapProxy?) -> some View {
         Map(position: $mapPosition, selection: $selectedFestival) {
                 ForEach(filteredFestivals) { fest in
                     if let coordinate = coordinate(for: fest) {
@@ -86,10 +99,21 @@ struct MapView: View {
                             .allowsHitTesting(false).accessibilityHidden(true)
                     }
                 }
+                ForEach(people.markers) { marker in
+                    if let coordinate = marker.coordinate {
+                        Annotation(marker.member.alias, coordinate: coordinate, anchor: .center) {
+                            Button { peoplePresentation = .person(marker.id) } label: {
+                                MeetupPortrait(member: marker.member).frame(width: 42, height: 42)
+                                    .overlay(Circle().strokeBorder(.white, lineWidth: 2))
+                            }.buttonStyle(.plain).accessibilityLabel("\(marker.member.alias), approximate location")
+                                .accessibilityIdentifier("people.pin.\(marker.id)")
+                        }
+                    }
+                }
                 ForEach(meetups.markers) { marker in
                     if let coordinate = marker.coordinate {
                         Annotation(marker.member.alias, coordinate: coordinate, anchor: .center) {
-                            Button { showFriends = true } label: {
+                            Button { peoplePresentation = .partyPerson(marker.id) } label: {
                                 MeetupPortrait(member: marker.member).frame(width: 38, height: 38)
                                     .overlay(Circle().strokeBorder(.white, lineWidth: 2))
                             }.buttonStyle(.plain).accessibilityLabel("\(marker.member.alias), approximate location")
@@ -142,6 +166,19 @@ struct MapView: View {
         .onMapCameraChange(frequency: .continuous) { context in
             if abs(context.camera.heading - cameraHeading) > 0.5 { cameraHeading = context.camera.heading }
         }
+        #if DEBUG && targetEnvironment(simulator)
+        .overlay(alignment: .topLeading) {
+            if UITestFixtures.enabled, UITestFixtures.scenario == "people-granted-map",
+               let coordinate = people.markers.first?.coordinate,
+               let point = fixtureProxy?.convert(coordinate, to: .global) {
+                Text("Map avatar projection").font(.caption2)
+                    .accessibilityIdentifier("ui.people-pin-projection")
+                    .accessibilityValue("\(people.markers.count),\(point.x),\(point.y)")
+                    .padding(2).background(.regularMaterial)
+                    .allowsHitTesting(false)
+            }
+        }
+        #endif
         .task(id: filteredFestivals.map(\.id)) {
             await resolveMissingCoordinates()
         }
@@ -185,21 +222,20 @@ struct MapView: View {
                 }
             }
             .overlay(alignment: .top) {
-                if meetups.sharing {
-                    Button("Stop Sharing", systemImage: "location.slash") { meetups.stopSharing() }
+                if meetups.sharing || people.hasActiveOrPendingSharing {
+                    Button("Stop Sharing", systemImage: "location.slash") { meetups.stopSharing(); people.stop() }
                         .buttonStyle(.glass).accessibilityIdentifier("festival-map.stop-sharing").padding(8)
                 }
             }
             .sheet(isPresented: $showCheckIn) {
                 FestivalCheckInView(festivals: dataManager.festivals, selectedFestivalID: selectedFestival?.id)
             }
-            .sheet(isPresented: $showFriends) {
-                NavigationStack {
-                    MeetupHomeView(store: meetups).toolbar {
-                        ToolbarItem(placement: .cancellationAction) { Button("Done", systemImage: "xmark") { showFriends = false } }
-                    }
-                }
+            .sheet(item: $peoplePresentation) { presentation in
+                MeetupHomeView(store: meetups, people: people, presentation: presentation)
+                    .presentationDetents([.medium, .large])
+                    .presentationDragIndicator(.visible)
             }
+
             .onChange(of: mapPosition) { _, newMapPosition in
                 //            withAnimation {
                 updateCenteredOnUser()
@@ -275,12 +311,12 @@ struct MapView: View {
 
     @ViewBuilder private var friendsButton: some View {
         if pilotOwner != nil && pilotOwner == sessionStore.userID {
-            Button { showFriends = true } label: {
+            Button { peoplePresentation = .home } label: {
                 Image(systemName: "person.2").font(.system(size: 20, weight: .medium)).frame(width: 48, height: 48)
             }
             .glassEffect()
             .accessibilityIdentifier("festival-map.friends")
-            .accessibilityLabel("Friends")
+            .accessibilityLabel("People")
         }
     }
 

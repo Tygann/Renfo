@@ -271,3 +271,115 @@ test("a short-height meetup dialog keeps its scroll body and invite hit target i
   await dialog.getByRole("button", { name: "Close Friends" }).click();
   await expect(dialog).toBeHidden();
 });
+
+test("private invite link previews actual members and accepts only on explicit confirmation", async ({
+  page,
+}) => {
+  const counts = await fixture(page);
+  const inviteId = "00000000-0000-4000-8000-000000000005";
+  const groupId = "00000000-0000-4000-8000-000000000006";
+  const inviteToken = "abcdef0123456789abcdef0123456789";
+  let previews = 0,
+    joins = 0;
+  await page.route("**/api/meetups", async (route) => {
+    const body = route.request().postDataJSON();
+    const now = new Date();
+    const expiresAt = new Date(now.getTime() + 600000).toISOString();
+    const members = [
+      { id: person, alias: "Fixture Friend", sharing: false, location: null },
+    ];
+    if (body.op === "preview") {
+      expect(body).toEqual({ op: "preview", inviteToken });
+      previews++;
+      return route.fulfill({
+        json: {
+          id: groupId,
+          inviteId,
+          name: "Fixture Party",
+          expiresAt,
+          serverNow: now.toISOString(),
+          members,
+        },
+      });
+    }
+    if (body.op === "join") {
+      expect(previews).toBe(1);
+      expect(body).toEqual({ op: "join", inviteId });
+      joins++;
+      return route.fulfill({
+        json: {
+          id: groupId,
+          name: "Fixture Party",
+          isOwner: false,
+          memberId: member,
+          revision,
+          nearbyRevision: revision,
+          expiresAt,
+          serverNow: now.toISOString(),
+          leaseUntil: null,
+          members,
+        },
+      });
+    }
+    return route.fallback();
+  });
+  await page.goto("/#meetup=" + inviteToken);
+  const dialog = page.getByRole("dialog", { name: "Friends" });
+  await expect(
+    dialog.getByRole("button", { name: "Review Invitation", exact: true }),
+  ).toBeVisible();
+  expect(joins).toBe(0);
+  await dialog.getByRole("button", { name: "Review Invitation", exact: true }).click();
+  await expect(dialog.getByRole("heading", { name: "Fixture Party" })).toBeVisible();
+  await expect(dialog.getByText("Fixture Friend", { exact: true })).toBeVisible();
+  expect(previews).toBe(1);
+  expect(joins).toBe(0);
+  expect(await page.evaluate(() => globalThis.meetupLocationRequests)).toBe(0);
+  await dialog.getByRole("button", { name: "Accept Invitation" }).click();
+  await expect(
+    dialog.getByRole("button", { name: "Share My Approximate Location" }),
+  ).toBeVisible();
+  expect(joins).toBe(1);
+  expect(counts.start).toBe(0);
+  expect(counts.location).toBe(0);
+  expect(await page.evaluate(() => globalThis.meetupLocationRequests)).toBe(0);
+});
+
+test("unavailable private invitation has no join action and never starts sharing", async ({
+  page,
+}) => {
+  await fixture(page);
+  const inviteToken = "abcdef0123456789abcdef0123456789";
+  let joins = 0;
+  await page.route("**/api/meetups", async (route) => {
+    const body = route.request().postDataJSON();
+    if (body.op === "preview")
+      return route.fulfill({ status: 404, json: { message: "Invitation unavailable." } });
+    if (body.op === "join") joins++;
+    return route.fallback();
+  });
+  await page.goto("/#meetup=" + inviteToken);
+  const dialog = page.getByRole("dialog", { name: "Friends" });
+  await dialog.getByRole("button", { name: "Review Invitation", exact: true }).click();
+  await expect(dialog.getByRole("alert")).toContainText("Invitation unavailable.");
+  await expect(dialog.getByRole("button", { name: "Accept Invitation" })).toHaveCount(0);
+  expect(joins).toBe(0);
+  expect(await page.evaluate(() => globalThis.meetupLocationRequests)).toBe(0);
+});
+
+test("pasted invitation only accepts a Renfo URL or exact invitation code", async ({
+  page,
+}) => {
+  await fixture(page);
+  await page.goto("/");
+  await page.locator("#mapFriendsBtn").click();
+  const dialog = page.getByRole("dialog", { name: "Friends" });
+  const input = dialog.getByLabel("Invitation link or code");
+  const review = dialog.getByRole("button", { name: "Preview Invitation", exact: true });
+  await input.fill("https://example.invalid/#meetup=abcdef0123456789abcdef0123456789");
+  await expect(review).toBeDisabled();
+  await input.fill("https://web.renfo.app/#meetup=abcdef0123456789abcdef0123456789");
+  await expect(review).toBeEnabled();
+  await input.fill("abcdef0123456789abcdef0123456789");
+  await expect(review).toBeEnabled();
+});

@@ -46,6 +46,10 @@ jobs:
             RenfoUITests/RenfoUITests/testFriendsAcceptedRowOpensNativeDetailsAtAccessibilitySize
             RenfoUITests/RenfoUITests/testFriendsIncomingRequestAcceptsAndMovesToFriendList
             RenfoUITests/RenfoUITests/testMeetupMapExplicitSharingStopsAndUnavailablePrecision
+            RenfoUITests/RenfoUITests/testPeopleMapPinOpensPersonAtDefaultForeground
+            RenfoUITests/RenfoUITests/testPeopleShowsGrantedFriendWithoutStartingLocationAndLetsMeStop
+            RenfoUITests/RenfoUITests/testPeopleLocationPermissionDeniedStillAllowsViewingFriends
+            RenfoUITests/RenfoUITests/testPartyJoinPreviewDoesNotJoinOrShareUntilExplicitAccept
             RenfoUITests/RenfoUITests/testFestivalDetailsCanBeReopenedAfterGoingBack
             RenfoUITests/RenfoUITests/testFestivalCatalogFailureOffersRetryAndSearchHasAnEmptyState
             RenfoUITests/RenfoUITests/testCachedCatalogRemainsVisibleWhenRefreshFails

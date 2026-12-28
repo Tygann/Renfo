@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import {
   createMeetup,
   inviteFriend,
-  joinMeetup,
+  previewInvitation,
+  clearInvitationPreview,
+  acceptInvitationPreview,
   leaveMeetup,
   loadMeetups,
   refreshMeetup,
@@ -18,6 +20,23 @@ function token() {
   return [...crypto.getRandomValues(new Uint8Array(16))]
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");
+}
+function partyToken(raw: string): string | null {
+  const value = raw.trim();
+  if (/^[a-f0-9]{32}$/i.test(value)) return value.toLowerCase();
+  try {
+    const url = new URL(value);
+    if (
+      url.origin !== "https://web.renfo.app" ||
+      url.username ||
+      url.password ||
+      url.pathname !== "/"
+    )
+      return null;
+    return url.hash.match(/^#meetup=([a-f0-9]{32})$/i)?.[1]?.toLowerCase() ?? null;
+  } catch {
+    return null;
+  }
 }
 export function MeetupStopButton() {
   const state = useMeetups();
@@ -63,9 +82,8 @@ export function MeetupsContent({
   }, [state.current?.id, state.current?.isOwner]);
   const disabled = state.busy || state.sharing;
   function joinCode(value: string) {
-    const trimmed = value.trim();
-    const match = trimmed.match(/(?:^|#meetup=)([a-f0-9]{32})$/i);
-    if (match) void joinMeetup(undefined, match[1]);
+    const parsed = partyToken(value);
+    if (parsed) void previewInvitation(undefined, parsed);
   }
   const current = state.current;
   return (
@@ -275,7 +293,52 @@ export function MeetupsContent({
               )}
             </section>
           )}
-          {state.invitations.length > 0 && (
+          {state.preview ? (
+            <section aria-label="Invitation Preview">
+              <h3>{state.preview.name}</h3>
+              <p>
+                Invitation expires{" "}
+                {new Date(state.preview.expiresAt).toLocaleTimeString([], {
+                  hour: "numeric",
+                  minute: "2-digit",
+                })}
+                .
+              </p>
+              <h4>Members you know</h4>
+              <ul className="friendsList">
+                {state.preview.members.map((person) => (
+                  <li className="friendsRow" key={person.id}>
+                    <span className="friendsAvatar" aria-hidden="true">
+                      {person.alias.slice(0, 1).toUpperCase()}
+                    </span>
+                    <span className="friendsName">{person.alias}</span>
+                  </li>
+                ))}
+              </ul>
+              <p>
+                Joining never shares your location. Choose whether to share after joining.
+              </p>
+              <div className="friendsActions">
+                <button
+                  type="button"
+                  className="toolbarButton toolbarButton--text"
+                  disabled={state.busy}
+                  onClick={() => void acceptInvitationPreview()}
+                >
+                  Accept Invitation
+                </button>
+                <button
+                  type="button"
+                  className="toolbarButton toolbarButton--text"
+                  disabled={state.busy}
+                  onClick={clearInvitationPreview}
+                >
+                  Cancel
+                </button>
+              </div>
+            </section>
+          ) : null}
+          {!state.preview && state.invitations.length > 0 && (
             <section>
               <h3>Invitations</h3>
               <ul className="friendsList">
@@ -288,17 +351,17 @@ export function MeetupsContent({
                       className="toolbarButton toolbarButton--text"
                       type="button"
                       disabled={state.busy}
-                      aria-label={`Join ${i.name}`}
-                      onClick={() => void joinMeetup(i.id)}
+                      aria-label={`Review ${i.name}`}
+                      onClick={() => void previewInvitation(i.id)}
                     >
-                      Join
+                      Review
                     </button>
                   </li>
                 ))}
               </ul>
             </section>
           )}
-          {state.invitationToken && (
+          {!state.preview && state.invitationToken && (
             <section>
               <p>
                 You opened a private meetup invitation. Join only if you recognize the
@@ -308,66 +371,70 @@ export function MeetupsContent({
                 className="toolbarButton toolbarButton--text"
                 type="button"
                 disabled={state.busy}
-                onClick={() => void joinMeetup(undefined, state.invitationToken)}
+                onClick={() => void previewInvitation(undefined, state.invitationToken)}
               >
-                Accept Invitation
+                Review Invitation
               </button>
             </section>
           )}
-          <form
-            className="friendsSearch"
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (!createKey.current) createKey.current = crypto.randomUUID();
-              void createMeetup(name.trim(), createKey.current);
-            }}
-          >
-            <label htmlFor="meetupName">Meetup name</label>
-            <div>
-              <input
-                id="meetupName"
-                value={name}
-                maxLength={60}
-                onChange={(event) => {
-                  setName(event.target.value);
-                  createKey.current = null;
-                }}
-                disabled={state.busy}
-              />
-              <button
-                type="submit"
-                className="toolbarButton toolbarButton--text"
-                disabled={state.busy || !name.trim()}
-              >
-                Create Meetup
-              </button>
-            </div>
-          </form>
-          <form
-            className="friendsSearch"
-            onSubmit={(event) => {
-              event.preventDefault();
-              joinCode(code);
-            }}
-          >
-            <label htmlFor="meetupCode">Invitation link or code</label>
-            <div>
-              <input
-                id="meetupCode"
-                value={code}
-                maxLength={200}
-                onChange={(event) => setCode(event.target.value)}
-                disabled={state.busy}
-              />
-              <button
-                className="toolbarButton toolbarButton--text"
-                type="submit"
-                disabled={state.busy || !/(?:^|#meetup=)[a-f0-9]{32}$/i.test(code.trim())}
-              >
-                Join
-              </button>
-            </div>
-          </form>
+          {!state.preview && (
+            <form
+              className="friendsSearch"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (!createKey.current) createKey.current = crypto.randomUUID();
+                void createMeetup(name.trim(), createKey.current);
+              }}
+            >
+              <label htmlFor="meetupName">Meetup name</label>
+              <div>
+                <input
+                  id="meetupName"
+                  value={name}
+                  maxLength={60}
+                  onChange={(event) => {
+                    setName(event.target.value);
+                    createKey.current = null;
+                  }}
+                  disabled={state.busy}
+                />
+                <button
+                  type="submit"
+                  className="toolbarButton toolbarButton--text"
+                  disabled={state.busy || !name.trim()}
+                >
+                  Create Meetup
+                </button>
+              </div>
+            </form>
+          )}
+          {!state.preview && (
+            <form
+              className="friendsSearch"
+              onSubmit={(event) => {
+                event.preventDefault();
+                joinCode(code);
+              }}
+            >
+              <label htmlFor="meetupCode">Invitation link or code</label>
+              <div>
+                <input
+                  id="meetupCode"
+                  value={code}
+                  maxLength={200}
+                  onChange={(event) => setCode(event.target.value)}
+                  disabled={state.busy}
+                />
+                <button
+                  className="toolbarButton toolbarButton--text"
+                  type="submit"
+                  disabled={state.busy || !partyToken(code)}
+                >
+                  Preview Invitation
+                </button>
+              </div>
+            </form>
+          )}
         </>
       )}
     </div>
