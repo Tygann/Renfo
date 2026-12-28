@@ -36,8 +36,8 @@ export async function handlePeopleRequest(request,env,corsHeaders) {
     const auth=await requireAuthenticatedUser(request,env,corsHeaders);
     if(auth.errorResponse)return auth.errorResponse;
     if(!validID(auth.user.id)||auth.user.is_anonymous===true)return jsonResponse(401,{message:"Sign in to use People."},corsHeaders);
-    if(env.RENFO_FRIENDS_PILOT_ENABLED!=="true")return jsonResponse(403,{message:"People is not available for this account."},corsHeaders);
-    const body=await readBounded(request);
+    if(env.RENFO_FRIENDS_ENABLED==="false")return jsonResponse(403,{message:"People is not available for this account."},corsHeaders);
+    const body=await readBounded(request,12288);
     if(!ops.has(body?.op))return invalid(corsHeaders);
     const {op}=body,args={};
     if(["start","location","stop","nearby_start","nearby_state","nearby_stop"].includes(op)){

@@ -24,7 +24,7 @@ export async function handleMeetupsRequest(request,env,corsHeaders) {
   try {
     const auth=await requireAuthenticatedUser(request,env,corsHeaders);if(auth.errorResponse)return auth.errorResponse;
     if(!uuid.test(auth.user.id)||auth.user.is_anonymous===true)return jsonResponse(401,{message:"Sign in to use meetups."},corsHeaders);
-    if(env.RENFO_FRIENDS_PILOT_ENABLED!=="true")return jsonResponse(403,{message:"Meetups are not available for this account."},corsHeaders);
+    if(env.RENFO_FRIENDS_ENABLED==="false")return jsonResponse(403,{message:"Meetups are not available for this account."},corsHeaders);
     const body=await readBounded(request,12288);if(!ops.has(body?.op))return invalid(corsHeaders);
     const {op}=body;const args={};
     if(!["list","join","preview"].includes(op)){if(!uuid.test(body.groupId))return invalid(corsHeaders);args.groupId=body.groupId;}

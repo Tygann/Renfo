@@ -1,11 +1,11 @@
 import { afterEach, expect, test, vi } from "vitest";
 import worker from "../../worker.js";
 const actor="00000000-0000-4000-8000-000000000001", peer="00000000-0000-4000-8000-000000000002", revision="00000000-0000-4000-8000-000000000003";
-const env={SUPABASE_URL:"https://example.invalid",SUPABASE_API_KEY:"fixture-public",SUPABASE_SERVICE_ROLE_KEY:"fixture-server",RENFO_FRIENDS_PILOT_ENABLED:"true"};
+const env={SUPABASE_URL:"https://example.invalid",SUPABASE_API_KEY:"fixture-public",SUPABASE_SERVICE_ROLE_KEY:"fixture-server"};
 const json=(body,status=200)=>new Response(JSON.stringify(body),{status});
 const req=(body,endpoint="people",token="fixture-token")=>new Request(`https://renfo.app/api/${endpoint}`,{method:"POST",headers:{...(token?{Authorization:`Bearer ${token}`}:{}),"Content-Type":"application/json"},body:JSON.stringify(body)});
 afterEach(()=>vi.unstubAllGlobals());
-test("People requires authenticated pilot, ignores spoofed actor, rejects precise or stale samples, projects no internal data",async()=>{
+test("People requires authenticated identity, ignores spoofed actor, rejects precise or stale samples, projects no internal data",async()=>{
   const fetch=vi.fn().mockResolvedValueOnce(json({id:actor})).mockResolvedValueOnce(json({id:actor})).mockResolvedValueOnce(json({id:actor})).mockResolvedValueOnce(json({serverNow:"2026-12-27T00:00:00Z",members:[{id:peer,alias:"Friend",revision,sharing:false,location:{latitude:31.123,longitude:-98.123,expiresAt:"2026-12-27T00:00:20Z"},email:"secret",grantUntil:null,leaseUntil:null}]}));
   vi.stubGlobal("fetch",fetch);
   expect((await worker.fetch(req({op:"state"},"people",""),env)).status).toBe(401);
@@ -19,10 +19,10 @@ test("People requires authenticated pilot, ignores spoofed actor, rejects precis
   expect(JSON.stringify(body)).not.toContain("secret");
   expect(JSON.parse(fetch.mock.calls[3][1].body)).toEqual({actor,op:"location",args:{targetId:peer,revision,latitude:31.123,longitude:-98.123,ageMs:0}});
 });
-test("closed pilot rejects all People operations; capability probe is fail closed without hiding existing Friends",async()=>{
+test("maintenance switch rejects all People operations; capability probe is fail closed without hiding existing Friends",async()=>{
   let fetch=vi.fn().mockImplementation(async()=>json({id:actor}));vi.stubGlobal("fetch",fetch);
-  const disabled={...env,RENFO_FRIENDS_PILOT_ENABLED:undefined};
-  for(const op of ["state","start","location","stop","stop_all"])expect((await worker.fetch(req({op}),disabled)).status).toBe(403);
+  const disabled={...env,RENFO_FRIENDS_ENABLED:"false"};
+  for(const op of ["state","start","location","stop","stop_all","nearby_start","nearby_state","nearby_stop"])expect((await worker.fetch(req({op}),disabled)).status).toBe(403);
   expect(fetch.mock.calls.every(([url])=>url.endsWith("/auth/v1/user"))).toBe(true);
   fetch=vi.fn().mockResolvedValueOnce(json({id:actor})).mockResolvedValueOnce(json({enabled:true})).mockResolvedValueOnce(json({},404));vi.stubGlobal("fetch",fetch);
   expect(await (await worker.fetch(req({op:"availability"},"friends"),env)).json()).toEqual({enabled:true});
@@ -51,4 +51,16 @@ test("direct Nearby projects only requested peer token, validates pair revisions
   expect(await res.json()).toEqual({token:"REVG",serverNow:"2026-12-27T00:00:00Z",expiresAt:"2026-12-27T00:00:20Z"});
   expect(fetch.mock.calls[3][0]).toContain("renfo_people_nearby_command");
   expect(JSON.parse(fetch.mock.calls[3][1].body)).toEqual({actor,op:"nearby_start",args:{targetId:peer,revision,nearbyRevision:revision,token:"QUJD"}});
+});
+
+test("ordinary signed-in user gets no locations until consent, and Nearby accepts bounded real token size", async()=>{
+  const fetch=vi.fn().mockResolvedValueOnce(json({id:actor,is_anonymous:true})).mockResolvedValueOnce(json({id:actor})).mockResolvedValueOnce(json({serverNow:"2026-12-27T00:00:00Z",members:[]})).mockResolvedValueOnce(json({id:actor})).mockResolvedValueOnce(json({token:null,serverNow:"2026-12-27T00:00:00Z",expiresAt:null}));
+  vi.stubGlobal("fetch",fetch);
+  expect((await worker.fetch(req({op:"state"}),env)).status).toBe(401);
+  expect(await (await worker.fetch(req({op:"state"}),env)).json()).toEqual({serverNow:"2026-12-27T00:00:00Z",members:[]});
+  const token="QUJD".repeat(1024);
+  const result=await worker.fetch(req({op:"nearby_start",targetId:peer,revision,nearbyRevision:revision,token}),env);
+  expect(result.status).toBe(200);
+  expect(await result.json()).toEqual({token:null,serverNow:"2026-12-27T00:00:00Z",expiresAt:null});
+  expect(JSON.parse(fetch.mock.calls[4][1].body).args.token).toBe(token);
 });

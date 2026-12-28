@@ -45,7 +45,7 @@ export async function handleFriendsRequest(request, env, corsHeaders) {
     const body = await readBounded(request);
     if (!ops.has(body?.op)) return jsonResponse(400, { message: "Invalid Friends request." }, corsHeaders);
     const { op } = body;
-    if (env.RENFO_FRIENDS_PILOT_ENABLED !== "true") {
+    if (env.RENFO_FRIENDS_ENABLED === "false") {
       return op === "availability" ? jsonResponse(200, { enabled: false }, corsHeaders) :
         jsonResponse(403, { message: "Friends are not available for this account." }, corsHeaders);
     }
