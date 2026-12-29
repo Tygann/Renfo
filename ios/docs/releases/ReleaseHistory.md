@@ -80,6 +80,28 @@ Major source changes covered, comparison range, and any known uncertainty.
 
 ## Entries
 
+## Version 2.4 (Build 170)
+
+- Status: Uploaded / available in internal TestFlight (user confirmed)
+- Channel: TestFlight
+- Date: 2026-12-29 (Apple processing completed at 20:06 UTC; upload time unknown)
+- Source Commit: Expected `3d595ee9ba0358083c9521b318b616c49516f760` (exact preview branch source; App Store Connect source lookup not independently available)
+- Compared From: Build 169; expected preview source `c5d355beb8aa111a5fd9608645537fe51860ebe1`
+
+### User-Facing Release Notes
+
+Intended build delta: private Guild activity feed with posts, comments, pinned announcements and reporting. Focus testing on privacy after sign-out or loss of membership, and retrying interrupted updates without duplicate content.
+
+### Internal Summary
+
+The user confirmed Build 170 is available after Apple's processing notice. The preview source's
+`ios/TestFlight/WhatToTest.en-US.txt` contained 329 words, including cumulative prior-build
+notes; the user reported that earlier changes repeated. The exact source note file is preserved
+at the expected source commit, not represented above as a verified readback of the existing
+build's notes. Use the latest available build's expected source as this Events comparison
+boundary, with the source association explicitly unverified until an authoritative lookup.
+Keep future notes specific to the upcoming tested batch; do not repeat older available features.
+
 ## Version 2.3 (Build 104)
 
 - Status: Draft
