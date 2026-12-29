@@ -1,3 +1,4 @@
+import { glassControlThemes } from "@tygann/glasskit/theme";
 import { GlassSegmented, GlassSegmentedItem } from "@tygann/glasskit/react";
 import { useSyncExternalStore, type CSSProperties } from "react";
 
@@ -49,7 +50,12 @@ export function StatusFilter({ kind }: { kind: FilterKind }) {
       id={kind + "FilterTabs"}
       kind="tabs"
       labelsInGlass={false}
-      style={{ "--lg-segment-selected-color": "currentColor" } as CSSProperties}
+      style={
+        {
+          ...glassControlThemes.touchSegmented,
+          "--lg-segment-selected-color": "currentColor",
+        } as CSSProperties
+      }
       aria-label={
         kind === "review" ? "Review submission filter" : "Submission status filter"
       }

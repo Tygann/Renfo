@@ -1,8 +1,4 @@
 import { expect, test } from "@playwright/test";
-let glassControlTheme;
-test.beforeAll(async () => {
-  ({ glassControlTheme } = await import("@tygann/glasskit/theme"));
-});
 import { stubMobileApp } from "./fixtures/app-fixture.js";
 import { assertRenderedStockText } from "./fixtures/stock-visible-text.js";
 
@@ -55,11 +51,15 @@ for (const width of [390, 1280]) {
       for (const selector of ["#settingsAccountBackBtn", "#settingsAccountEditBtn"]) {
         const control = page.locator(selector);
         await expect(control).toBeVisible();
-        await expect(control).toHaveAttribute("data-lg-button", "");
+        await expect(control).toHaveAttribute("data-lg-toolbar-item", "");
+        const surface = control.locator("xpath=ancestor::*[@data-lg-toolbar][1]");
+        const bounds = await control.boundingBox();
+        expect(bounds.width).toBe(44);
+        expect(bounds.height).toBe(44);
         await expect
           .poll(
             () =>
-              control.evaluate(
+              surface.evaluate(
                 (node) =>
                   node.hasAttribute("data-lg-entered") ||
                   node.hasAttribute("data-lg-fallback"),
@@ -274,14 +274,14 @@ for (const width of [390, 1280]) {
         expect(toolbarPhoto.y).toBeCloseTo(avatarContent.y, 0);
         await expect(page.locator("#accountOpenBtn")).toHaveCSS(
           "padding-inline-start",
-          glassControlTheme["--lg-button-padding"],
+          "0px",
         );
         await expect(page.locator("#accountOpenBtn")).toHaveCSS(
           "padding-inline-end",
-          glassControlTheme["--lg-button-padding"],
+          "0px",
         );
-        expect(toolbarButton.width).toBeGreaterThanOrEqual(44);
-        expect(toolbarButton.height).toBeGreaterThanOrEqual(44);
+        expect(toolbarButton.width).toBe(44);
+        expect(toolbarButton.height).toBe(44);
         expect(toolbarPhoto.x + toolbarPhoto.width / 2).toBeCloseTo(
           toolbarButton.x + toolbarButton.width / 2,
           0,

@@ -361,9 +361,9 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
   const toggle = page.getByRole("switch", { name: "Schedule Existing Festival Checks" });
   await expect(find).toHaveClass(/\bsectionRow\b/);
   await expect(toggle).toHaveClass(/\bfieldRowToggleInput\b/);
-  await expect(page.locator("#settingsMonitorBackBtn")).toHaveClass(
-    /\bsettingsHeaderBackBtn\b/,
-  );
+  await expect(
+    page.locator("[data-lg-toolbar]:has(#settingsMonitorBackBtn)"),
+  ).toHaveClass(/\bsettingsHeaderBackBtn\b/);
   await expect(page.locator("#monitorScheduleStatus")).toHaveText(
     "No scheduled runs yet",
   );

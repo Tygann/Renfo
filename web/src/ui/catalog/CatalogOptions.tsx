@@ -1,7 +1,9 @@
+import { TouchToolbar } from "../shared/TouchToolbar";
 import { StockToolbarGlyph } from "../shared/StockToolbarGlyph";
 import {
   GlassMenu,
   GlassMenuTrigger,
+  GlassToolbarButton,
   GlassMenuPopup,
   GlassMenuSubmenu,
   GlassMenuSubmenuTrigger,
@@ -129,87 +131,98 @@ export function CatalogMenu({ disabled }: { disabled: boolean }) {
     () => false,
   );
   return (
-    <GlassMenu open={open} onOpenChange={setCatalogMenuOpen}>
-      <GlassMenuTrigger
-        data-renfo-control="optionsBtn"
-        aria-label="Display grouping and sorting options"
-        title="Options"
-        disabled={disabled}
-      >
-        <StockToolbarGlyph name="more-horizontal" />
-      </GlassMenuTrigger>
-      <GlassMenuPopup
-        data-renfo-menu="optionsMenu"
-        side="auto"
-        align="end"
-        aria-label="Display grouping and sorting options"
-      >
-        <GlassMenuSubmenu>
-          <GlassMenuSubmenuTrigger
-            data-renfo-control="groupMenuRow"
-            aria-label="Group by setting"
-            icon={<Icon name="layout-list" />}
-            detail={groups[current.group]}
-          >
-            Group By
-          </GlassMenuSubmenuTrigger>
-          <GlassMenuSubmenuPopup data-renfo-menu="groupChoices" aria-label="Group By">
-            {Object.entries(groups).map(([value, label]) => (
-              <GlassMenuItem
-                key={value}
-                data-select="group"
-                data-value={value}
-                role="menuitemradio"
-                checked={current.group === value}
-                onSelect={() => actions.group(value as Group)}
-              >
-                {label}
-              </GlassMenuItem>
-            ))}
-          </GlassMenuSubmenuPopup>
-        </GlassMenuSubmenu>
-        <GlassMenuSubmenu>
-          <GlassMenuSubmenuTrigger
-            data-renfo-control="sortMenuRow"
-            aria-label="Sort by setting"
-            icon={<Icon name="arrow-up-down" />}
-            detail={sorts[current.sort]}
-          >
-            Sort By
-          </GlassMenuSubmenuTrigger>
-          <GlassMenuSubmenuPopup data-renfo-menu="sortChoices" aria-label="Sort By">
-            {Object.entries(sorts).map(([value, label]) => (
-              <GlassMenuItem
-                key={value}
-                data-select="sort"
-                data-value={value}
-                role="menuitemradio"
-                checked={current.sort === value}
-                onSelect={() => actions.sort(value as Sort)}
-              >
-                {label}
-              </GlassMenuItem>
-            ))}
-          </GlassMenuSubmenuPopup>
-        </GlassMenuSubmenu>
-        <GlassMenuSeparator />
-        <GlassMenuItem
-          id="daysUntilToggleRow"
-          aria-label="Toggle status badges"
-          icon={<Icon name="badge-info" />}
-          onSelect={() => actions.toggleStatus()}
+    <TouchToolbar aria-label="Catalog options">
+      <GlassMenu open={open} onOpenChange={setCatalogMenuOpen}>
+        <GlassMenuTrigger
+          render={<GlassToolbarButton />}
+          data-renfo-control="optionsBtn"
+          aria-label="Display grouping and sorting options"
+          title="Options"
+          disabled={disabled}
         >
-          {current.showStatus ? "Hide Status Badges" : "Show Status Badges"}
-        </GlassMenuItem>
-        <GlassMenuItem
-          id="discontinuedToggleRow"
-          aria-label="Toggle discontinued festivals"
-          icon={<Icon name="circle-off" />}
-          onSelect={() => actions.toggleDiscontinued()}
+          <StockToolbarGlyph name="more-horizontal" />
+        </GlassMenuTrigger>
+        <GlassMenuPopup
+          data-renfo-menu="optionsMenu"
+          side="auto"
+          align="end"
+          aria-label="Display grouping and sorting options"
         >
-          {current.hideDiscontinued ? "Show Discontinued" : "Hide Discontinued"}
-        </GlassMenuItem>
-      </GlassMenuPopup>
-    </GlassMenu>
+          <GlassMenuSubmenu>
+            <GlassMenuSubmenuTrigger
+              data-renfo-control="groupMenuRow"
+              aria-label="Group by setting"
+              icon={<Icon name="layout-list" />}
+              detail={groups[current.group]}
+            >
+              Group By
+            </GlassMenuSubmenuTrigger>
+            <GlassMenuSubmenuPopup
+              data-renfo-menu="groupChoices"
+              aria-label="Group By"
+              width={220}
+            >
+              {Object.entries(groups).map(([value, label]) => (
+                <GlassMenuItem
+                  key={value}
+                  data-select="group"
+                  data-value={value}
+                  role="menuitemradio"
+                  checked={current.group === value}
+                  onSelect={() => actions.group(value as Group)}
+                >
+                  {label}
+                </GlassMenuItem>
+              ))}
+            </GlassMenuSubmenuPopup>
+          </GlassMenuSubmenu>
+          <GlassMenuSubmenu>
+            <GlassMenuSubmenuTrigger
+              data-renfo-control="sortMenuRow"
+              aria-label="Sort by setting"
+              icon={<Icon name="arrow-up-down" />}
+              detail={sorts[current.sort]}
+            >
+              Sort By
+            </GlassMenuSubmenuTrigger>
+            <GlassMenuSubmenuPopup
+              data-renfo-menu="sortChoices"
+              aria-label="Sort By"
+              width={220}
+            >
+              {Object.entries(sorts).map(([value, label]) => (
+                <GlassMenuItem
+                  key={value}
+                  data-select="sort"
+                  data-value={value}
+                  role="menuitemradio"
+                  checked={current.sort === value}
+                  onSelect={() => actions.sort(value as Sort)}
+                >
+                  {label}
+                </GlassMenuItem>
+              ))}
+            </GlassMenuSubmenuPopup>
+          </GlassMenuSubmenu>
+          <GlassMenuSeparator />
+          <GlassMenuItem
+            id="daysUntilToggleRow"
+            aria-label="Toggle status badges"
+            icon={<Icon name="badge-info" />}
+            onSelect={() => actions.toggleStatus()}
+          >
+            {current.showStatus ? "Hide Status Badges" : "Show Status Badges"}
+          </GlassMenuItem>
+          <GlassMenuItem
+            id="discontinuedToggleRow"
+            aria-label="Toggle discontinued festivals"
+            icon={<Icon name="circle-off" />}
+            onSelect={() => actions.toggleDiscontinued()}
+          >
+            {current.hideDiscontinued ? "Show Discontinued" : "Hide Discontinued"}
+          </GlassMenuItem>
+        </GlassMenuPopup>
+      </GlassMenu>
+    </TouchToolbar>
   );
 }

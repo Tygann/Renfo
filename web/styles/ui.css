@@ -850,8 +850,8 @@ body.list-collapsed #detailPanel {
 }
 
 .detailActionIcon {
-  width: 21px;
-  height: 21px;
+  width: 23px;
+  height: 23px;
   display: block;
 }
 
@@ -965,8 +965,8 @@ body.list-collapsed #detailPanel {
 }
 
 .detailSocialBtn {
-  width: 42px;
-  height: 42px;
+  width: 44px;
+  height: 44px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -978,8 +978,8 @@ body.list-collapsed #detailPanel {
 }
 
 .detailSocialIcon {
-  width: 24px;
-  height: 24px;
+  width: 23px;
+  height: 23px;
   display: block;
 }
 
@@ -1899,7 +1899,7 @@ body.list-collapsed #detailPanel {
 }
 
 /* Expand button (shown when the list panel is collapsed) */
-#expandPill {
+.expandToolbar {
   position: absolute;
   top: calc(10px + env(safe-area-inset-top, 0px));
   left: calc(10px + env(safe-area-inset-left, 0px));
@@ -1907,7 +1907,7 @@ body.list-collapsed #detailPanel {
   display: none;
 }
 
-#expandPill.show {
+.expandToolbar:has(#expandPill.show) {
   display: inline-flex;
 }
 
@@ -3472,7 +3472,7 @@ body.list-collapsed #detailPanel {
   grid-column: 2;
   grid-row: 1;
 }
-.avatarCropPanel .settingsPageHeader button {
+.avatarCropPanel .settingsPageHeader .dialogCloseToolbar {
   grid-column: 3;
   grid-row: 1;
   justify-self: end;

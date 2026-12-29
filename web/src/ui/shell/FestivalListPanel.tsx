@@ -1,4 +1,6 @@
-import { GlassButton } from "@tygann/glasskit/react";
+import { IconToolbarButton } from "../shared/TouchToolbar";
+import { StockToolbarGlyph } from "../shared/StockToolbarGlyph";
+import { FestivalSearchField } from "../catalog/FestivalSearchField";
 import { useShellControlsReady } from "./ControlReadiness";
 import { CatalogMenu, useCatalogFolded } from "../catalog/CatalogOptions";
 import { AccountAvatar } from "../account/AccountPresentation";
@@ -25,52 +27,29 @@ export function FestivalListPanel() {
           </a>
           <div id="headerActions">
             {!folded && <CatalogMenu key="catalog" disabled={!controlsReady} />}
-            <GlassButton
+            <IconToolbarButton
               key="account"
               id="accountOpenBtn"
               type="button"
-              className="toolbarButton toolbarButton--icon"
               aria-label="Open settings"
               title="Settings"
               disabled={!controlsReady}
             >
               <AccountAvatar kind="account" />
-            </GlassButton>
+            </IconToolbarButton>
             {folded && <CatalogMenu key="catalog" disabled={!controlsReady} />}
-            <GlassButton
+            <IconToolbarButton
               id="collapseBtn"
-              className="toolbarButton toolbarButton--icon"
+              toolbarClassName="collapseToolbar"
               aria-label="Collapse list panel"
               title="Collapse"
               disabled={!controlsReady}
             >
-              <span className="icon" aria-hidden="true">
-                <i data-lucide="panel-left-close" />
-              </span>
-            </GlassButton>
+              <StockToolbarGlyph name="panel-left-close" />
+            </IconToolbarButton>
           </div>
         </div>
-        <div id="searchWrap">
-          <span id="searchIcon" aria-hidden="true">
-            <i data-lucide="search" />
-          </span>
-          <input
-            id="search"
-            aria-label="Search festivals"
-            type="search"
-            placeholder="Search"
-            autoComplete="off"
-          />
-          <button
-            id="searchClearBtn"
-            type="button"
-            aria-label="Clear search"
-            title="Clear search"
-            hidden
-          >
-            <i data-lucide="x" aria-hidden="true" />
-          </button>
-        </div>
+        <FestivalSearchField />
         <div id="controlsRow" hidden>
           <div className="selectWrap">
             <div className="label">{"Group"}</div>

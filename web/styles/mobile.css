@@ -41,14 +41,14 @@
     }
 
     #mobileMapControls > .mobileMapControlGroup,
-    #mapCheckInBtn {
+    .mapCheckInToolbar {
       pointer-events: auto;
       grid-row: 1;
     }
     #mobileMapControls > .mobileMapControlGroup {
       grid-column: 2;
     }
-    #mapCheckInBtn {
+    .mapCheckInToolbar {
       grid-column: 1;
     }
 
@@ -99,8 +99,8 @@
     }
   }
 
-  #expandPill,
-  #collapseBtn {
+  .expandToolbar,
+  .collapseToolbar {
     display: none !important;
   }
 

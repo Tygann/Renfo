@@ -1,3 +1,7 @@
+import { glassControlThemes } from "@tygann/glasskit/theme";
+import type { CSSProperties } from "react";
+import { IconToolbarButton } from "../shared/TouchToolbar";
+import { StockToolbarGlyph } from "../shared/StockToolbarGlyph";
 import { DetailMenu } from "../detail/DetailMenu";
 import { GlassButton } from "@tygann/glasskit/react";
 import { PublicSchedule } from "../detail/PublicSchedule";
@@ -22,6 +26,7 @@ export function FestivalDetailPanel() {
         <div id="detailGrabber" aria-hidden="true" />
         <GlassButton
           id="detailEditCancelBtn"
+          style={glassControlThemes.touchButton as CSSProperties}
           type="button"
           className="toolbarButton toolbarButton--text toolbarButton--compact"
           hidden
@@ -35,17 +40,14 @@ export function FestivalDetailPanel() {
         </p>
         <div id="detailHeaderActions">
           <DetailMenu />
-          <GlassButton
+          <IconToolbarButton
             id="detailCloseBtn"
             type="button"
-            className="toolbarButton toolbarButton--icon"
             aria-label="Close festival details"
             title="Close details"
           >
-            <span className="icon" aria-hidden="true">
-              <i data-lucide="x" />
-            </span>
-          </GlassButton>
+            <StockToolbarGlyph name="x" />
+          </IconToolbarButton>
         </div>
       </div>
       <div id="detailBody">

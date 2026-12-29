@@ -1,4 +1,5 @@
-import { GlassButton, GlassToolbar, GlassToolbarButton } from "@tygann/glasskit/react";
+import { IconToolbarButton, TouchToolbar } from "../shared/TouchToolbar";
+import { GlassToolbarButton } from "@tygann/glasskit/react";
 import { glassToolbarGlyphSize } from "@tygann/glasskit/theme";
 import { StockToolbarGlyph } from "../shared/StockToolbarGlyph";
 import { invokeMapControl, useMapControlState } from "../map/MapControlState";
@@ -7,7 +8,7 @@ export function MapControls() {
   const state = useMapControlState();
   return (
     <div id="mobileMapControls" aria-label="Map controls" hidden={state.hidden}>
-      <GlassToolbar className="mobileMapControlGroup" orientation="vertical">
+      <TouchToolbar className="mobileMapControlGroup" orientation="vertical">
         <GlassToolbarButton
           id="mobileMapStyleBtn"
           type="button"
@@ -41,9 +42,10 @@ export function MapControls() {
             />
           </svg>
         </GlassToolbarButton>
-      </GlassToolbar>
-      <GlassButton
+      </TouchToolbar>
+      <IconToolbarButton
         id="mapCheckInBtn"
+        toolbarClassName="mapCheckInToolbar"
         className={state.checkingIn ? "is-disabled" : undefined}
         type="button"
         aria-label={state.checkingIn ? "Checking in nearby" : "Check in nearby"}
@@ -52,7 +54,7 @@ export function MapControls() {
         onClick={() => invokeMapControl("checkIn")}
       >
         <StockToolbarGlyph name="map-pin-check" />
-      </GlassButton>
+      </IconToolbarButton>
     </div>
   );
 }

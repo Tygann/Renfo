@@ -1,7 +1,9 @@
+import { TouchToolbar } from "../shared/TouchToolbar";
 import { StockToolbarGlyph } from "../shared/StockToolbarGlyph";
 import {
   GlassMenu,
   GlassMenuTrigger,
+  GlassToolbarButton,
   GlassMenuPopup,
   GlassMenuItem,
 } from "@tygann/glasskit/react";
@@ -82,70 +84,73 @@ function Icon({ name }: { name: string }) {
 export function DetailMenu() {
   const current = useSyncExternalStore(subscribe, readDetailMenu, readDetailMenu);
   return (
-    <GlassMenu open={current.open} onOpenChange={setDetailMenuOpen}>
-      <GlassMenuTrigger
-        data-renfo-control="detailMoreBtn"
-        aria-label="Open festival actions"
-        title="Festival actions"
-        disabled={current.editBusy}
-      >
-        <StockToolbarGlyph name="ellipsis" />
-      </GlassMenuTrigger>
-      <GlassMenuPopup
-        data-renfo-menu="detailOptionsMenu"
-        aria-label="Festival actions"
-        side="auto"
-        align="end"
-      >
-        {current.checkInVisible && (
-          <GlassMenuItem
-            id="detailOptionsCheckInBtn"
-            aria-label={current.checkInLabel}
-            disabled={current.checkInBusy}
-            icon={<Icon name="map-pin-check" />}
-            onSelect={() => actions.checkIn()}
-          >
-            {current.checkInBusy ? "Checking In" : "Check In"}
-          </GlassMenuItem>
-        )}
-        <GlassMenuItem
-          id="detailShareBtn"
-          aria-label="Share festival"
-          disabled={!current.shareUrl}
-          icon={<Icon name="share-2" />}
-          onSelect={() => actions.share()}
-        >
-          Share
-        </GlassMenuItem>
-        {current.mapsUrl && (
-          <GlassMenuItem
-            id="detailAppleOpenBtn"
-            aria-label="Open in Apple Maps"
-            icon={<Icon name="map-pinned" />}
-            onSelect={() => actions.maps()}
-          >
-            Open in Apple Maps
-          </GlassMenuItem>
-        )}
-        {current.badgeVisible && (
-          <GlassMenuItem
-            id="detailOptionsBadgeBtn"
-            icon={<Icon name="award" />}
-            onSelect={() => actions.badge()}
-          >
-            View Festival Badge
-          </GlassMenuItem>
-        )}
-        <GlassMenuItem
-          id="detailOptionsEditBtn"
-          aria-label="Edit festival"
+    <TouchToolbar aria-label="Festival actions">
+      <GlassMenu open={current.open} onOpenChange={setDetailMenuOpen}>
+        <GlassMenuTrigger
+          render={<GlassToolbarButton />}
+          data-renfo-control="detailMoreBtn"
+          aria-label="Open festival actions"
+          title="Festival actions"
           disabled={current.editBusy}
-          icon={<Icon name="square-pen" />}
-          onSelect={() => actions.edit()}
         >
-          {current.editLabel}
-        </GlassMenuItem>
-      </GlassMenuPopup>
-    </GlassMenu>
+          <StockToolbarGlyph name="ellipsis" />
+        </GlassMenuTrigger>
+        <GlassMenuPopup
+          data-renfo-menu="detailOptionsMenu"
+          aria-label="Festival actions"
+          side="auto"
+          align="end"
+        >
+          {current.checkInVisible && (
+            <GlassMenuItem
+              id="detailOptionsCheckInBtn"
+              aria-label={current.checkInLabel}
+              disabled={current.checkInBusy}
+              icon={<Icon name="map-pin-check" />}
+              onSelect={() => actions.checkIn()}
+            >
+              {current.checkInBusy ? "Checking In" : "Check In"}
+            </GlassMenuItem>
+          )}
+          <GlassMenuItem
+            id="detailShareBtn"
+            aria-label="Share festival"
+            disabled={!current.shareUrl}
+            icon={<Icon name="share-2" />}
+            onSelect={() => actions.share()}
+          >
+            Share
+          </GlassMenuItem>
+          {current.mapsUrl && (
+            <GlassMenuItem
+              id="detailAppleOpenBtn"
+              aria-label="Open in Apple Maps"
+              icon={<Icon name="map-pinned" />}
+              onSelect={() => actions.maps()}
+            >
+              Open in Apple Maps
+            </GlassMenuItem>
+          )}
+          {current.badgeVisible && (
+            <GlassMenuItem
+              id="detailOptionsBadgeBtn"
+              icon={<Icon name="award" />}
+              onSelect={() => actions.badge()}
+            >
+              View Festival Badge
+            </GlassMenuItem>
+          )}
+          <GlassMenuItem
+            id="detailOptionsEditBtn"
+            aria-label="Edit festival"
+            disabled={current.editBusy}
+            icon={<Icon name="square-pen" />}
+            onSelect={() => actions.edit()}
+          >
+            {current.editLabel}
+          </GlassMenuItem>
+        </GlassMenuPopup>
+      </GlassMenu>
+    </TouchToolbar>
   );
 }
