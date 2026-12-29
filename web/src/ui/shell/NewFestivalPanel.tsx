@@ -1,3 +1,4 @@
+import { NewFestivalBack } from "../account/HeaderActions";
 import { SubmissionFields } from "../submissions/SubmissionFields";
 import { SettingsPage } from "../settings/SettingsRoute";
 // React owns this stable structural panel; stateful child hosts are migrated independently.
@@ -12,15 +13,7 @@ export function NewFestivalPanel() {
       aria-labelledby="settingsNewFestivalTitle"
     >
       <header className="settingsPageHeader">
-        <button
-          id="settingsNewFestivalBackBtn"
-          type="button"
-          className="settingsHeaderBackBtn toolbarButton toolbarButton--icon"
-          aria-label="Back to settings"
-          title="Back"
-        >
-          <i data-lucide="chevron-left" aria-hidden="true" />
-        </button>
+        <NewFestivalBack />
         <p id="settingsNewFestivalTitle" className="settingsPageTitle">
           {"\n                Add New Festival\n              "}
         </p>

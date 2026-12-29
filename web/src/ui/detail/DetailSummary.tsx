@@ -1,3 +1,4 @@
+import { GlassSurface } from "@tygann/glasskit/react";
 import {
   useState,
   useSyncExternalStore,
@@ -249,7 +250,9 @@ export function DetailActions() {
       }
     >
       {items.map((item) => (
-        <a
+        <GlassSurface
+          as="a"
+          radius="capsule"
           key={item.key}
           id={"detailAction" + item.key}
           className={"detailAction" + (!item.href ? " is-disabled" : "")}
@@ -262,7 +265,7 @@ export function DetailActions() {
           rel={item.href && item.external ? "noopener noreferrer" : undefined}
         >
           <DetailActionGlyph name={item.icon} />
-        </a>
+        </GlassSurface>
       ))}
     </section>
   );

@@ -1,3 +1,4 @@
+import { GlassButton } from "@tygann/glasskit/react";
 // One stable React shell. Child controllers attach only after the first commit.
 import { AvatarCropDialog } from "./shell/AvatarCropDialog";
 import { FestivalSheetHost } from "./shell/FestivalSheetHost";
@@ -9,11 +10,11 @@ import { SettingsDialog } from "./shell/SettingsDialog";
 export function AppShell() {
   return (
     <>
-      <button id="expandPill" type="button" aria-label="Expand list panel">
+      <GlassButton id="expandPill" type="button" aria-label="Expand list panel">
         <span className="icon" aria-hidden="true">
           <i data-lucide="panel-left-open" />
         </span>
-      </button>
+      </GlassButton>
       <FestivalSheetHost />
       <MapSurface />
       <MapControls />

@@ -37,7 +37,8 @@ test("inline schedule and listing changes submit once and retain the draft on re
   });
   await page.goto("/");
   await page.locator('[data-id="1"]').click();
-  await page.locator("#detailOptionsEditBtn").dispatchEvent("click");
+  await page.locator("[data-renfo-control=detailMoreBtn]").click();
+  await page.locator("#detailOptionsEditBtn").click();
   await expect(page.locator("#detailScheduleEditor [data-openings] button")).toHaveCount(
     17,
   );
@@ -74,7 +75,8 @@ test("inline schedule and listing changes submit once and retain the draft on re
   expect(metadata[0].scheduleProposal.dates[0].id).toBe(1);
   expect(metadata[0].scheduleProposal.dates[0].closingTime).toBe("18:00:00");
   expect(metadata[0].scheduleProposal.dates[1].closingTime).toBe("19:00");
-  await page.locator("#detailOptionsEditBtn").dispatchEvent("click");
+  await page.locator("[data-renfo-control=detailMoreBtn]").click();
+  await page.locator("#detailOptionsEditBtn").click();
   await expect(page.locator("#detailScheduleEditor #detailEditDateBegin")).toHaveCount(1);
   await expect(
     page.locator("[data-react-schedule-date-section] #detailEditDateBegin"),
@@ -530,14 +532,14 @@ test("checks into a festival and opens the earned badge detail", async ({ page }
   await expect(page.locator("#detailTitle")).toHaveText("Mock Festival One");
 
   await expect(page.locator("#detailActionCheckIn")).toHaveCount(0);
-  await page.locator("#detailMoreBtn").click();
+  await page.locator("[data-renfo-control=detailMoreBtn]").click();
   const checkInButton = page.locator("#detailOptionsCheckInBtn");
   await expect(checkInButton).toBeVisible();
   await checkInButton.click();
 
   await expect(page.locator("#appToast")).toHaveText("Festival badge earned.");
   expect(badgeApp.getCheckInPayloads()[0]).toMatchObject({ accuracyMeters: 18 });
-  await page.locator("#detailMoreBtn").click();
+  await page.locator("[data-renfo-control=detailMoreBtn]").click();
   await expect(checkInButton).toContainText("Check In");
   await checkInButton.click();
   await expect(page.locator("#appToast")).toHaveText(
@@ -570,7 +572,7 @@ test("rapid check-in activations submit only once and preserve the confirmed rec
   const badgeApp = await stubBadgeApp(page, { failBadgeRefresh: true });
   await page.goto("/");
   await page.locator('[data-id="1"]').click();
-  await page.locator("#detailMoreBtn").click();
+  await page.locator("[data-renfo-control=detailMoreBtn]").click();
   const checkIn = page.locator("#detailOptionsCheckInBtn");
   await checkIn.evaluate((button) => {
     button.dispatchEvent(new globalThis.MouseEvent("click", { bubbles: true }));
@@ -830,8 +832,8 @@ test("guest previews artwork without earning a badge and returns to the festival
   });
   await page.goto("/");
   await page.locator('[data-id="1"]').click();
-  await page.locator("#detailMoreBtn").click();
-  await page.getByRole("button", { name: "View Festival Badge", exact: true }).click();
+  await page.locator("[data-renfo-control=detailMoreBtn]").click();
+  await page.getByRole("menuitem", { name: "View Festival Badge", exact: true }).click();
   await expect(page.locator("#badgeDetailTitle")).toHaveText("Badge Preview");
   await expect(page.locator("#badgeDetailYearsCard")).toBeHidden();
   await expect(page.locator("#badgeDetailYears")).toHaveText(
@@ -917,7 +919,7 @@ test("normal users cannot open the admin badge gallery", async ({ page }) => {
   await expect(page.locator("#settingsBadgeGallerySection")).toBeHidden();
   await page.locator("#authCloseBtn").click();
   await page.locator('[data-id="1"]').click();
-  await page.locator("#detailMoreBtn").click();
+  await page.locator("[data-renfo-control=detailMoreBtn]").click();
   await expect(page.locator("#detailOptionsBadgeBtn")).toBeHidden();
 });
 
@@ -967,13 +969,13 @@ test("previews a dev-only festival badge on localhost", async ({ page }) => {
   await page.locator('[data-id="1"]').click();
   await expect(page.locator("#detailTitle")).toHaveText("Mock Festival One");
 
-  await page.locator("#detailMoreBtn").click();
+  await page.locator("[data-renfo-control=detailMoreBtn]").click();
   const checkInButton = page.locator("#detailOptionsCheckInBtn");
   await expect(checkInButton).toContainText("Check In");
   await checkInButton.click();
 
   await expect(page.locator("#appToast")).toHaveText("Preview badge earned.");
-  await page.locator("#detailMoreBtn").click();
+  await page.locator("[data-renfo-control=detailMoreBtn]").click();
   await expect(checkInButton).toContainText("Check In");
   await checkInButton.click();
   await expect(page.locator("#appToast")).toHaveText(
@@ -1026,7 +1028,7 @@ test("check-in refuses a denied fresh location even while the map has a valid lo
   await expect(page.locator("#appToast")).toContainText("Allow location access");
   await expect(page.locator("#nearbyCheckInModal")).toBeHidden();
   await page.locator('[data-id="1"]').click();
-  await page.locator("#detailMoreBtn").click();
+  await page.locator("[data-renfo-control=detailMoreBtn]").click();
   await page.locator("#detailOptionsCheckInBtn").click();
   await expect(page.locator("#appToast")).toContainText("Allow location access");
   expect(badgeApp.getCheckInRequestCount()).toBe(0);

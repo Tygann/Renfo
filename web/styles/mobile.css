@@ -27,16 +27,15 @@
   &.folded-rail-mode {
     --mobile-map-control-gap: 14px;
     --mobile-sheet-minimum-peek-height: 134px;
-    --folded-rail-edge-inset: max(
-      10px,
-      calc((var(--mobile-sheet-safe-right) - 44px) / 2 + 6px)
-    );
+    --folded-rail-edge-inset: 6px;
 
     #mobileMapControls {
       left: calc(var(--folded-rail-edge-inset) + var(--mobile-sheet-safe-left));
       right: var(--folded-rail-edge-inset);
-      flex-direction: row-reverse;
-      align-items: flex-end;
+      display: grid;
+      grid-template-columns: var(--mobile-sheet-safe-right) var(--mobile-sheet-safe-right);
+      align-items: end;
+      justify-items: center;
       justify-content: space-between;
       pointer-events: none;
     }
@@ -44,6 +43,13 @@
     #mobileMapControls > .mobileMapControlGroup,
     #mapCheckInBtn {
       pointer-events: auto;
+      grid-row: 1;
+    }
+    #mobileMapControls > .mobileMapControlGroup {
+      grid-column: 2;
+    }
+    #mapCheckInBtn {
+      grid-column: 1;
     }
 
     #mobileSheetShell > #listPanel {
@@ -83,6 +89,8 @@
       top: 18px;
       right: calc(var(--folded-rail-edge-inset) - var(--mobile-sheet-inline-gap));
       flex-direction: column;
+      align-items: center;
+      width: var(--mobile-sheet-safe-right);
       gap: 16px;
     }
 
@@ -158,10 +166,6 @@
       border-radius 220ms ease,
       box-shadow 220ms ease,
       background-color 220ms ease;
-  }
-
-  #mobileSheetShell.has-floating-menu {
-    overflow: visible;
   }
 
   #mobileSheetShell.is-dragging {
@@ -253,20 +257,6 @@
 
   #brandTitle {
     margin-left: 0;
-  }
-
-  #optionsMenu,
-  #detailOptionsMenu {
-    width: min(212px, calc(100% - 20px));
-    padding: 6px;
-    border-radius: 22px;
-    transform: translateY(0);
-    transform-origin: top right;
-  }
-
-  #optionsMenu.options-menu-up {
-    transform: translateY(-100%);
-    transform-origin: bottom right;
   }
 
   .searchBarInput {
@@ -653,11 +643,6 @@
 
   .detailResourceBtn {
     gap: 12px;
-  }
-
-  #mobileSheetShell > #listPanel.options-open,
-  #mobileSheetShell > #detailPanel.options-open {
-    overflow: visible;
   }
 
   .row.panelRow.sectionRow {

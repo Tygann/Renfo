@@ -1,4 +1,19 @@
-import { initializePanelMaterial } from "./features/panel-material.js";
+import { publishHeaderActions } from "./ui/account/HeaderActions.tsx";
+import {
+  bindQueueMenuAction,
+  closeQueueMenu,
+  focusQueueMenu,
+  queueMenuAdapter,
+  updateQueueMenu,
+} from "./ui/submissions/QueueMenu.tsx";
+import {
+  bindDetailMenuAction,
+  bindDetailMenuOpen,
+  readDetailMenu,
+  setDetailMenuOpen,
+  updateDetailMenu,
+} from "./ui/detail/DetailMenu.tsx";
+import { bindStatusFilter, publishStatusFilter } from "./ui/submissions/StatusFilter.tsx";
 import {
   bindThemePicker,
   publishThemePickerPreference,
@@ -23,7 +38,10 @@ import { clearDetailSummary, updateDetailSummary } from "./ui/detail/DetailSumma
 import {
   bindCatalogOptions,
   setCatalogOptions,
-  dismissCatalogChoices,
+  bindCatalogMenu,
+  catalogMenuOpen,
+  setCatalogMenuOpen,
+  setCatalogFolded,
 } from "./ui/catalog/CatalogOptions.tsx";
 import { publishSettingsRoute } from "./ui/settings/SettingsRoute.tsx";
 import { mountMapKit } from "./ui/map/MapLifecycle.ts";
@@ -74,13 +92,11 @@ import {
   requestRoutineFestivalMonitor,
 } from "./features/submission-api.js";
 import { createReviewQueueCache, filterReviewQueue } from "./features/review-queue.js";
-import { createSubmissionsMenu } from "./features/submissions-menu.js";
 import {
   sortReviewSubmissions,
   readReviewSort,
   saveReviewSort,
 } from "./features/review-sort.js";
-import { createReviewMenu } from "./features/review-menu.js";
 import { initializeSearchBar } from "./features/search-bar.js";
 import { createBulkReviewController } from "./features/bulk-review-ui.js";
 import { createInlineSchedule } from "./features/schedule-inline.js";
@@ -143,7 +159,7 @@ import {
   getCheckInLocation,
 } from "./lib/location.js";
 import { normalizeRole, isReviewerRole, formatAuthError } from "./features/auth.js";
-import { sanitizeNavigationHref, setDetailOptionAction } from "./features/detail.js";
+import { sanitizeNavigationHref } from "./features/detail.js";
 import {
   loadFestivals,
   normalizeApplePlaceId,
@@ -394,51 +410,19 @@ function dismissAuthModalToTarget(returnFocusTarget) {
 }
 
 function syncAccountHeaderAction() {
-  if (!$settingsAccountBackBtn) return;
-
   const isEditingAccount = Boolean(authSession?.user) && authAccountEditMode;
   const isDismissMode = accountEntryMode === "dismiss" && !authSession?.user;
-  $settingsAccountBackBtn.setAttribute(
-    "aria-label",
-    isDismissMode ? "Close" : isEditingAccount ? "Cancel editing" : "Back to settings",
-  );
-  $settingsAccountBackBtn.title = isDismissMode
-    ? "Close"
-    : isEditingAccount
-      ? "Cancel"
-      : "Back";
-  $settingsAccountBackBtn.innerHTML = getLucideIconMarkup(
-    isDismissMode ? "x" : "chevron-left",
-  );
-
-  if ($settingsAccountEditBtn) {
-    const showEditAction = Boolean(authSession?.user);
-    $settingsAccountEditBtn.hidden = !showEditAction;
-    if (showEditAction) {
-      $settingsAccountEditBtn.classList.toggle("toolbarButton--text", !isEditingAccount);
-      $settingsAccountEditBtn.classList.toggle("toolbarButton--icon", isEditingAccount);
-      $settingsAccountEditBtn.classList.toggle(
-        "toolbarButton--prominent",
-        isEditingAccount,
-      );
-
-      if (isEditingAccount) {
-        $settingsAccountEditBtn.innerHTML = getLucideIconMarkup("check");
-        $settingsAccountEditBtn.setAttribute("aria-label", "Save account changes");
-        $settingsAccountEditBtn.title = "Save";
-        $settingsAccountEditBtn.setAttribute("type", "submit");
-        $settingsAccountEditBtn.setAttribute("form", "authAccountEditForm");
-      } else {
-        $settingsAccountEditBtn.textContent = "Edit";
-        $settingsAccountEditBtn.setAttribute("aria-label", "Edit account");
-        $settingsAccountEditBtn.title = "Edit";
-        $settingsAccountEditBtn.setAttribute("type", "button");
-        $settingsAccountEditBtn.removeAttribute("form");
-      }
-    }
-  }
-
-  refreshLucideIcons();
+  publishHeaderActions({
+    accountBackLabel: isDismissMode
+      ? "Close"
+      : isEditingAccount
+        ? "Cancel editing"
+        : "Back to settings",
+    accountBackTitle: isDismissMode ? "Close" : isEditingAccount ? "Cancel" : "Back",
+    accountBackIcon: isDismissMode ? "x" : "chevron",
+    editVisible: Boolean(authSession?.user),
+    editing: isEditingAccount,
+  });
 }
 
 function setAccountEntryContext(entryMode, returnFocusTarget = null) {
@@ -457,20 +441,14 @@ function normalizePostAuthRoute(value) {
 }
 
 function syncNewFestivalHeaderAction() {
-  if (!$settingsNewFestivalBackBtn) return;
-
   const isDismissMode = newFestivalEntryMode === "dismiss";
   const backLabel =
     newFestivalEntryMode === "settings" ? "Back to settings" : "Back to account";
-  $settingsNewFestivalBackBtn.setAttribute(
-    "aria-label",
-    isDismissMode ? "Close" : backLabel,
-  );
-  $settingsNewFestivalBackBtn.title = isDismissMode ? "Close" : "Back";
-  $settingsNewFestivalBackBtn.innerHTML = getLucideIconMarkup(
-    isDismissMode ? "x" : "chevron-left",
-  );
-  refreshLucideIcons();
+  publishHeaderActions({
+    newBackLabel: isDismissMode ? "Close" : backLabel,
+    newBackTitle: isDismissMode ? "Close" : "Back",
+    newBackIcon: isDismissMode ? "x" : "chevron",
+  });
 }
 
 function setNewFestivalEntryContext(entryMode, returnFocusTarget = null) {
@@ -516,8 +494,7 @@ const $listGrabber = document.getElementById("listGrabber");
 const $brandHomeLink = document.getElementById("brandHomeLink");
 const $collapseBtn = document.getElementById("collapseBtn");
 const $expandPill = document.getElementById("expandPill");
-const $optionsBtn = document.getElementById("optionsBtn");
-const $optionsMenu = document.getElementById("optionsMenu");
+
 const $detailPanel = document.getElementById("detailPanel");
 const $detailHeader = document.getElementById("detailHeader");
 const $detailGrabber = document.getElementById("detailGrabber");
@@ -525,19 +502,14 @@ const $detailHeaderLogo = document.getElementById("detailHeaderLogo");
 const $detailHeaderTitle = document.getElementById("detailHeaderTitle");
 const $detailHeaderEditTitle = document.getElementById("detailHeaderEditTitle");
 const $detailHeaderActions = document.getElementById("detailHeaderActions");
-const $detailMoreBtn = document.getElementById("detailMoreBtn");
+const $detailMoreBtn = document.querySelector("[data-renfo-control=detailMoreBtn]");
 const $detailCloseBtn = document.getElementById("detailCloseBtn");
-const $detailOptionsMenu = document.getElementById("detailOptionsMenu");
-const $detailOptionsCheckInBtn = document.getElementById("detailOptionsCheckInBtn");
-const $detailOptionsEditBtn = document.getElementById("detailOptionsEditBtn");
 const $detailBody = document.getElementById("detailBody");
 const $detailContentView = document.getElementById("detailContentView");
 const $detailEditView = document.getElementById("detailEditView");
 const $detailTitle = document.getElementById("detailTitle");
 const $detailSocialCard = document.getElementById("detailSocialCard");
 const $detailSocials = document.getElementById("detailSocials");
-const $detailShareBtn = document.getElementById("detailShareBtn");
-const $detailAppleOpenBtn = document.getElementById("detailAppleOpenBtn");
 const $detailLookAroundCard = document.getElementById("detailLookAroundCard");
 const $detailLookAroundViewport = document.getElementById("detailLookAroundViewport");
 const $detailResourcesCard = document.getElementById("detailResourcesCard");
@@ -646,7 +618,6 @@ const $settingsBadgeGalleryView = document.getElementById("settingsBadgeGalleryV
 const $badgeGalleryBackBtn = document.getElementById("badgeGalleryBackBtn");
 const $badgeGalleryGrid = document.getElementById("badgeGalleryGrid");
 const $badgeGalleryEmpty = document.getElementById("badgeGalleryEmpty");
-const $detailOptionsBadgeBtn = document.getElementById("detailOptionsBadgeBtn");
 let badgePreviewFestival = null;
 let badgePreviewReturnRoute = "account";
 const $badgeDetailTitle = document.getElementById("badgeDetailTitle");
@@ -696,7 +667,6 @@ const $newFestivalAdvancedToggleBtn = document.getElementById(
 const $newFestivalAdvancedSection = document.getElementById("newFestivalAdvancedSection");
 const $newFestivalSubmitBtn = document.getElementById("newFestivalSubmitBtn");
 const $newFestivalStatus = document.getElementById("newFestivalStatus");
-const $submissionsRefreshBtn = document.getElementById("submissionsRefreshBtn");
 const $submissionsStatus = document.getElementById("submissionsStatus");
 const $submissionsEmptyState = document.getElementById("submissionsEmptyState");
 const $submissionsList = document.getElementById("submissionsList");
@@ -710,7 +680,6 @@ const $submissionsFilterApprovedBtn = document.getElementById(
 const $submissionsFilterRejectedBtn = document.getElementById(
   "submissionsFilterRejectedBtn",
 );
-const $reviewRefreshBtn = document.getElementById("reviewRefreshBtn");
 const $reviewStatus = document.getElementById("reviewStatus");
 const $reviewMonitorProgress = document.getElementById("reviewMonitorProgress");
 const $reviewEmptyState = document.getElementById("reviewEmptyState");
@@ -993,105 +962,21 @@ function syncOptionsMenuState() {
     showStatus: showStatusIndicators,
   });
 }
-function syncOptionsMenuDirection() {
-  if (!isMobileViewport()) {
-    $optionsMenu.classList.remove("options-menu-up");
-    $optionsMenu.classList.add("options-menu-down");
-    return;
-  }
-
-  const sheetTop = ($mobileSheetShell ?? $listPanel).getBoundingClientRect().top;
-  const openDown = sheetTop <= window.innerHeight * 0.5;
-  $optionsMenu.classList.toggle("options-menu-down", openDown);
-  $optionsMenu.classList.toggle("options-menu-up", !openDown);
-}
-
-function positionOptionsMenu() {
-  const headerRect = $listHeader.getBoundingClientRect();
-  const btnRect = $optionsBtn.getBoundingClientRect();
-  const right = Math.max(8, Math.round(headerRect.right - btnRect.right));
-  const openUp = isMobileViewport() && $optionsMenu.classList.contains("options-menu-up");
-  const top = openUp
-    ? Math.round(btnRect.bottom - headerRect.top)
-    : Math.round(btnRect.top - headerRect.top);
-
-  $optionsMenu.style.right = `${right}px`;
-  $optionsMenu.style.top = `${top}px`;
-}
-
 function closeOptionsMenu() {
-  listMenu.close();
-}
-function toggleOptionsMenu() {
-  listMenu.toggle();
+  setCatalogMenuOpen(false);
 }
 
 function closeDetailOptionsMenu() {
-  detailMenu.close();
+  setDetailMenuOpen(false);
 }
-
 function setDetailShareAction(url) {
-  if (!$detailShareBtn) return;
-  const shareUrl = sanitizeNavigationHref(url);
-
-  if (!shareUrl) {
-    delete $detailShareBtn.dataset.shareUrl;
-    $detailShareBtn.setAttribute("aria-disabled", "true");
-    $detailShareBtn.classList.add("is-disabled");
-    return;
-  }
-
-  $detailShareBtn.dataset.shareUrl = shareUrl;
-  $detailShareBtn.removeAttribute("aria-disabled");
-  $detailShareBtn.classList.remove("is-disabled");
+  updateDetailMenu({ shareUrl: sanitizeNavigationHref(url) || null });
 }
-
-function positionDetailOptionsMenu() {
-  if (!$detailOptionsMenu || !$detailMoreBtn || !$detailHeader) return;
-
-  const headerRect = $detailHeader.getBoundingClientRect();
-  const btnRect = $detailMoreBtn.getBoundingClientRect();
-  const right = Math.max(0, Math.round(headerRect.right - btnRect.right));
-  const top = Math.max(0, Math.round(btnRect.top - headerRect.top));
-
-  $detailOptionsMenu.style.right = `${right}px`;
-  $detailOptionsMenu.style.top = `${top}px`;
-}
-
-function toggleDetailOptionsMenu() {
-  if (!selectedFestival || detailEditExpanded) return;
-  detailMenu.toggle();
-}
-const listMenu = createSubmissionsMenu($optionsBtn, $optionsMenu, {
-  bindTrigger: false,
-  sharedPresentation: false,
-  onOpen() {
-    syncOptionsMenuState();
-    syncOptionsMenuDirection();
-    positionOptionsMenu();
-    $listPanel.classList.add("options-open");
-    syncMobileFloatingMenuState();
-  },
-  onClose() {
-    $listPanel.classList.remove("options-open");
-    dismissCatalogChoices();
-    syncMobileFloatingMenuState();
-  },
+bindCatalogMenu((open) => {
+  if (open) syncOptionsMenuState();
+  syncMobileSheetUiState();
 });
-const detailMenu = createSubmissionsMenu($detailMoreBtn, $detailOptionsMenu, {
-  bindTrigger: false,
-  sharedPresentation: false,
-  onOpen() {
-    positionDetailOptionsMenu();
-    $detailPanel.classList.add("options-open");
-    syncMobileFloatingMenuState();
-    refreshLucideIcons();
-  },
-  onClose() {
-    $detailPanel.classList.remove("options-open");
-    syncMobileFloatingMenuState();
-  },
-});
+bindDetailMenuOpen(() => syncMobileSheetUiState());
 const authModalController = createModalController($authModal);
 const nearbyModalController = createModalController($nearbyCheckInModal);
 
@@ -1113,7 +998,7 @@ const avatarEditor = createAvatarEditor({
   status: setAuthStatus,
   setBusy: setAuthBusy,
   onCropChange(active) {
-    $settingsAccountEditBtn.disabled = active || authBusy;
+    publishHeaderActions({ editDisabled: active || authBusy });
   },
   async save(file) {
     const userId = authSession?.user?.id;
@@ -1326,8 +1211,7 @@ function setDetailEditBusy(nextBusy, busyLabel = detailEditBusyLabel) {
     });
   setSubmissionAssetInputsBusy(DETAIL_EDIT_ASSET_INPUTS, detailEditBusy);
   $detailEditSubmissionNotes?.toggleAttribute("disabled", detailEditBusy);
-  $detailMoreBtn?.toggleAttribute("disabled", detailEditBusy);
-  $detailOptionsEditBtn?.toggleAttribute("disabled", detailEditBusy);
+  updateDetailMenu({ editBusy: detailEditBusy });
   $detailEditCancelBtn?.toggleAttribute("disabled", detailEditBusy);
   $detailEditSubmitBtn?.toggleAttribute("disabled", detailEditBusy);
   $detailEditSubmitBtn?.classList.toggle("is-loading", detailEditBusy);
@@ -1398,14 +1282,11 @@ function syncDetailEditUi() {
   $detailContentView.hidden = detailEditExpanded;
   $detailEditView.hidden = !detailEditExpanded;
 
-  if ($detailOptionsEditBtn) {
-    $detailOptionsEditBtn.disabled = detailEditBusy;
-    const $detailOptionsEditTitle = $detailOptionsEditBtn.querySelector(".optionsTitle");
-    if ($detailOptionsEditTitle) {
-      $detailOptionsEditTitle.textContent = canEdit ? "Edit Festival" : "Sign In to Edit";
-    }
-  }
-  if ($detailOptionsBadgeBtn) $detailOptionsBadgeBtn.hidden = !selectedFestival?.badgeKey;
+  updateDetailMenu({
+    editBusy: detailEditBusy,
+    editLabel: canEdit ? "Edit Festival" : "Sign In to Edit",
+    badgeVisible: Boolean(selectedFestival?.badgeKey),
+  });
 
   if (!detailEditBusy) {
     setDetailEditBusy(false);
@@ -1520,20 +1401,10 @@ function setSubmissionsStatus(message = "", variant = "default") {
 
 function setSubmissionsBusy(nextBusy) {
   submissionsBusy = Boolean(nextBusy);
-  $submissionsRefreshBtn?.toggleAttribute("disabled", submissionsBusy);
-  $submissionsRefreshBtn.classList.toggle("is-refreshing", submissionsBusy);
-  $submissionsRefreshBtn.setAttribute("aria-busy", String(submissionsBusy));
-  $submissionsRefreshBtn.querySelector(".optionsTitle").textContent = submissionsBusy
-    ? "Refreshing…"
-    : "Refresh";
-  for (const button of [
-    $submissionsFilterAllBtn,
-    $submissionsFilterPendingBtn,
-    $submissionsFilterApprovedBtn,
-    $submissionsFilterRejectedBtn,
-  ]) {
-    button?.toggleAttribute("disabled", submissionsBusy && userSubmissions === null);
-  }
+  updateQueueMenu("submissions", { busy: submissionsBusy, refreshing: submissionsBusy });
+  publishStatusFilter("submissions", {
+    disabled: submissionsBusy && userSubmissions === null,
+  });
 }
 
 let userSubmissions = null;
@@ -1551,9 +1422,7 @@ const userQueue = createSubmissionQueueView({
   tools: document.getElementById("submissionsSearchTools"),
   clear: document.getElementById("submissionsSearchClear"),
   count: document.getElementById("submissionsSearchCount"),
-  menuButton: document.getElementById("submissionsMenuBtn"),
-  menu: document.getElementById("submissionsOptionsMenu"),
-  toggle: document.getElementById("submissionsSearchToggle"),
+  menuAdapter: queueMenuAdapter("submissions"),
   cancel: document.getElementById("submissionsSearchCancel"),
   getItems: () => userSubmissions,
   getFilter: () => submissionsFilter,
@@ -1584,7 +1453,7 @@ const bulkReview = createBulkReviewController({
   $reviewBulkActions: document.getElementById("reviewBulkActions"),
   $reviewSelectAll: document.getElementById("reviewSelectAll"),
   $reviewSourceFilter: document.getElementById("reviewSourceFilter"),
-  $reviewSelectMode: document.getElementById("reviewSelectMode"),
+  menuAdapter: queueMenuAdapter("review"),
   $reviewSelectionTools: document.getElementById("reviewSelectionTools"),
   $reviewCancelSelection: document.getElementById("reviewCancelSelection"),
   $reviewApprovalBar: document.getElementById("reviewApprovalBar"),
@@ -1599,29 +1468,53 @@ const bulkReview = createBulkReviewController({
   loadReviewQueue,
 });
 
-const sortRow = document.getElementById("reviewSortMenuRow");
-const sortChoices = document.getElementById("reviewSortChoices");
+const reviewSource = document.getElementById("reviewSourceFilter");
+const reviewActiveSubmitter = document.getElementById("reviewActiveSubmitter");
 function syncReviewSort() {
-  document.getElementById("reviewSortSummary").textContent = sortChoices.querySelector(
-    '[data-sort="' + reviewSort + '"]',
-  ).textContent;
-  for (const option of sortChoices.querySelectorAll("[data-sort]")) {
-    option.classList.toggle("is-active", option.dataset.sort === reviewSort);
-    option.setAttribute("aria-pressed", String(option.dataset.sort === reviewSort));
-  }
+  updateQueueMenu("review", { sort: reviewSort });
 }
-sortRow.addEventListener("click", () => {
-  sortChoices.hidden = !sortChoices.hidden;
-  sortRow.classList.toggle("is-open", !sortChoices.hidden);
-  sortRow.setAttribute("aria-expanded", String(!sortChoices.hidden));
+function syncReviewMenu() {
+  const sourceLabel = reviewSource.selectedOptions[0]?.textContent || "All";
+  reviewActiveSubmitter.hidden = reviewSource.value === "all";
+  reviewActiveSubmitter.disabled = reviewSource.disabled;
+  reviewActiveSubmitter.querySelector(".reviewSubmitterName").textContent = sourceLabel;
+  reviewActiveSubmitter.setAttribute(
+    "aria-label",
+    `Clear submitted by filter: ${sourceLabel}`,
+  );
+  updateQueueMenu("review", {
+    source: reviewSource.value,
+    sources: [...reviewSource.options].map((item) => ({
+      value: item.value,
+      label: item.textContent,
+    })),
+    sourceDisabled: reviewSource.disabled,
+  });
+}
+reviewSource.addEventListener("change", syncReviewMenu);
+reviewActiveSubmitter.addEventListener("click", () => {
+  if (reviewSource.disabled) return;
+  reviewSource.value = "all";
+  reviewSource.dispatchEvent(new Event("change", { bubbles: true }));
+  focusQueueMenu("review");
 });
-sortChoices.addEventListener("click", (event) => {
-  const choice = event.target.closest("[data-sort]");
-  if (!choice || (reviewBusy && !reviewRefreshing)) return;
-  reviewSort = choice.dataset.sort;
+bindQueueMenuAction("review", "source", (value) => {
+  if (
+    reviewSource.disabled ||
+    ![...reviewSource.options].some((item) => item.value === value)
+  )
+    return;
+  reviewSource.value = value;
+  reviewSource.dispatchEvent(new Event("change", { bubbles: true }));
+  focusQueueMenu("review");
+});
+bindQueueMenuAction("review", "sort", (value) => {
+  if (reviewBusy && !reviewRefreshing) return;
+  if (!["newest", "oldest", "reviewed"].includes(value)) return;
+  reviewSort = value;
   saveReviewSort(reviewSort);
   syncReviewSort();
-  reviewMenu.close(true);
+  focusQueueMenu("review");
   const cached = reviewQueueCache.read(authSession?.user?.id);
   if (cached) {
     renderReviewList(filterReviewQueue(cached, reviewFilter));
@@ -1629,27 +1522,17 @@ sortChoices.addEventListener("click", (event) => {
   }
 });
 syncReviewSort();
-const reviewMenu = createReviewMenu({
-  activeSubmitter: document.getElementById("reviewActiveSubmitter"),
-  button: document.getElementById("reviewMenuBtn"),
-  menu: document.getElementById("reviewOptionsMenu"),
-  source: document.getElementById("reviewSourceFilter"),
-  filterRow: document.getElementById("reviewSourceMenuRow"),
-  choices: document.getElementById("reviewSourceChoices"),
-  summary: document.getElementById("reviewSourceSummary"),
-  select: document.getElementById("reviewSelectMode"),
-  refresh: $reviewRefreshBtn,
-});
+const reviewMenu = {
+  close: (focus = false) => closeQueueMenu("review", focus),
+  sync: syncReviewMenu,
+};
 
 function setReviewBusy(nextBusy) {
   reviewBusy = Boolean(nextBusy);
   bulkReview.sync();
   reviewMenu.sync();
-  $reviewRefreshBtn?.toggleAttribute("disabled", reviewBusy);
-  $reviewFilterPendingBtn?.toggleAttribute("disabled", reviewBusy && !reviewRefreshing);
-  $reviewFilterAllBtn?.toggleAttribute("disabled", reviewBusy && !reviewRefreshing);
-  $reviewFilterApprovedBtn?.toggleAttribute("disabled", reviewBusy && !reviewRefreshing);
-  $reviewFilterRejectedBtn?.toggleAttribute("disabled", reviewBusy && !reviewRefreshing);
+  updateQueueMenu("review", { busy: reviewBusy, refreshing: reviewRefreshing });
+  publishStatusFilter("review", { disabled: reviewBusy && !reviewRefreshing });
   const actionButtons = $reviewList?.querySelectorAll(
     ".reviewApproveBtn, .reviewRejectBtn, textarea",
   );
@@ -1705,19 +1588,7 @@ function sortReviewSubmissionsByCreatedAt(submissions) {
 }
 
 function syncReviewFilterUi() {
-  const filters = [
-    [$reviewFilterPendingBtn, "pending"],
-    [$reviewFilterAllBtn, "all"],
-    [$reviewFilterApprovedBtn, "approved"],
-    [$reviewFilterRejectedBtn, "rejected"],
-  ];
-
-  for (const [button, value] of filters) {
-    if (!button) continue;
-    const isActive = reviewFilter === value;
-    button.classList.toggle("is-active", isActive);
-    button.setAttribute("aria-selected", isActive ? "true" : "false");
-  }
+  publishStatusFilter("review", { active: reviewFilter });
 }
 
 async function fetchReviewSubmissions() {
@@ -2362,9 +2233,6 @@ function hasCurrentYearBadge(festivalId) {
 }
 
 function syncDetailCheckInUi() {
-  if (!$detailOptionsCheckInBtn) return;
-  const label = $detailOptionsCheckInBtn.querySelector(".optionsTitle");
-  const icon = $detailOptionsCheckInBtn.querySelector(".optionsIcon");
   const hasFestival = Boolean(selectedFestival);
   const devPreview = isDevFestivalBadgePreviewEnabled();
   const festivalUnavailable =
@@ -2372,26 +2240,15 @@ function syncDetailCheckInUi() {
     isFestivalDiscontinued(selectedFestival) ||
     (!devPreview && !hasFestivalDistanceCoordinates(selectedFestival));
   const checkedInThisYear = hasFestival && hasCurrentYearBadge(selectedFestival.id);
-
-  $detailOptionsCheckInBtn.hidden = festivalUnavailable || !isAuthConfigured();
-  $detailOptionsCheckInBtn.disabled = festivalCheckInBusy;
-  $detailOptionsCheckInBtn.classList.toggle("is-disabled", festivalCheckInBusy);
-  $detailOptionsCheckInBtn.classList.remove("is-earned");
-  $detailOptionsCheckInBtn.setAttribute(
-    "aria-label",
-    checkedInThisYear
+  updateDetailMenu({
+    checkInVisible: !festivalUnavailable && isAuthConfigured(),
+    checkInBusy: festivalCheckInBusy,
+    checkInLabel: checkedInThisYear
       ? "Check in to festival again"
       : devPreview
         ? "Preview festival badge check-in"
         : "Check in to festival",
-  );
-  if (label) {
-    label.textContent = festivalCheckInBusy ? "Checking In" : "Check In";
-  }
-  if (icon) {
-    icon.innerHTML = getLucideIconMarkup("map-pin-check");
-  }
-  refreshLucideIcons();
+  });
 }
 
 function syncMapCheckInUi() {
@@ -2754,9 +2611,7 @@ async function loadReviewQueue() {
   if (cached === null) bulkReview.updateCounts(null);
   setReviewStatus("", "default");
   setReviewBusy(true);
-  $reviewRefreshBtn?.classList.add("is-refreshing");
-  $reviewRefreshBtn.querySelector(".optionsTitle").textContent = "Refreshing…";
-  $reviewRefreshBtn?.setAttribute("aria-busy", "true");
+  updateQueueMenu("review", { refreshing: true });
   syncReviewFilterUi();
   if (cached === null) renderReviewListLoading();
   try {
@@ -2780,9 +2635,7 @@ async function loadReviewQueue() {
     return false;
   } finally {
     reviewRefreshing = false;
-    $reviewRefreshBtn?.classList.remove("is-refreshing");
-    $reviewRefreshBtn.querySelector(".optionsTitle").textContent = "Refresh";
-    $reviewRefreshBtn?.setAttribute("aria-busy", "false");
+    updateQueueMenu("review", { refreshing: false });
     setReviewBusy(false);
   }
 }
@@ -2837,7 +2690,6 @@ function setAuthBusy(nextBusy) {
     $authEmail,
     $authPassword,
     $authSubmitBtn,
-    $settingsAccountEditBtn,
     $authAccountUsername,
     $settingsSubmissionsOpenBtn,
     $settingsNewFestivalOpenBtn,
@@ -2848,6 +2700,7 @@ function setAuthBusy(nextBusy) {
     if (!el) continue;
     el.disabled = disabled;
   }
+  publishHeaderActions({ editDisabled: disabled });
   setNewFestivalBusy(disabled);
 }
 
@@ -3244,16 +3097,7 @@ function syncFoldedRailMode() {
     window.innerHeight > window.innerWidth &&
     readPxCustomProperty(document.body, "--mobile-sheet-safe-right") >= 60;
   document.body.classList.toggle("folded-rail-mode", active);
-  const actions = $optionsBtn?.parentElement;
-  if (!actions || !$accountOpenBtn) return;
-  const first = active ? $accountOpenBtn : $optionsBtn;
-  if (actions.firstElementChild !== first) {
-    const focused = document.activeElement;
-    actions.prepend(first);
-    if (focused === first && document.activeElement !== focused) {
-      focused.focus({ preventScroll: true });
-    }
-  }
+  setCatalogFolded(active);
 }
 
 function getMobileSheetBottomGap() {
@@ -3297,13 +3141,6 @@ function getMobileSheetState() {
 
 function getMobileSheetVisibleHeight() {
   return mobileSheetController.getVisibleHeight();
-}
-
-function syncMobileFloatingMenuState() {
-  if (!$mobileSheetShell) return;
-  const hasFloatingMenu =
-    isMobileViewport() && (!$optionsMenu.hidden || !$detailOptionsMenu.hidden);
-  $mobileSheetShell.classList.toggle("has-floating-menu", hasFloatingMenu);
 }
 
 function isTextInputLikeElement(element) {
@@ -3448,7 +3285,7 @@ function syncMobileSheetUiState() {
     mobileSheetState.mode === "detail" &&
     detailEditExpanded &&
     !$detailPanel.hidden;
-  const hasFloatingMenu = mobile && (!$optionsMenu.hidden || !$detailOptionsMenu.hidden);
+  const hasFloatingMenu = mobile && (catalogMenuOpen() || readDetailMenu().open);
   const nextSignature = [
     mobile ? "mobile" : "desktop",
     mobileSheetState.mode,
@@ -3465,7 +3302,6 @@ function syncMobileSheetUiState() {
 
   document.body.classList.toggle("mobile-detail-open", detailOpen);
   document.body.classList.toggle("mobile-sheet-peek", peekVisible);
-  syncMobileFloatingMenuState();
   syncMobileSheetA11yState();
 
   if (typeof syncMapChromeForViewport === "function") {
@@ -3488,11 +3324,7 @@ function syncMobileModeClasses() {
     document.body.classList.remove("mobile-detail-open");
     document.body.classList.remove("mobile-sheet-peek");
     mobileSheetUiStateSignature = "";
-    syncMobileFloatingMenuState();
     syncMobileSheetA11yState();
-    syncOptionsMenuDirection();
-    positionOptionsMenu();
-    if (!$detailOptionsMenu.hidden) positionDetailOptionsMenu();
     if (typeof syncMapChromeForViewport === "function") syncMapChromeForViewport();
     syncMobileDetailHistory?.();
     return;
@@ -3506,13 +3338,6 @@ function syncMobileModeClasses() {
   }
   syncMobileSheetLockState();
 
-  if (!$optionsMenu.hidden) {
-    syncOptionsMenuDirection();
-    positionOptionsMenu();
-  }
-  if (!$detailOptionsMenu.hidden) {
-    positionDetailOptionsMenu();
-  }
   syncMobileDetailHistory?.();
   mobileSheetUiStateSignature = "";
   syncMobileSheetUiState();
@@ -3562,10 +3387,6 @@ function setCollapsed(collapsed) {
 
 $collapseBtn.addEventListener("click", () => setCollapsed(true));
 $expandPill.addEventListener("click", () => setCollapsed(false));
-$optionsBtn.addEventListener("click", (event) => {
-  event.stopPropagation();
-  toggleOptionsMenu();
-});
 // Menu controllers already handle outside clicks during capture. Do not stop
 // native bubbling inside React-owned menus or the delegated handlers cannot run.
 $accountOpenBtn?.addEventListener("click", (event) => {
@@ -3596,7 +3417,7 @@ $settingsBadgeGalleryBtn?.addEventListener("click", () => {
   setSettingsRoute("badge-gallery");
 });
 $badgeGalleryBackBtn?.addEventListener("click", () => setSettingsRoute("settings"));
-$detailOptionsBadgeBtn?.addEventListener("click", () => {
+bindDetailMenuAction("badge", () => {
   closeDetailOptionsMenu();
   openFestivalBadgePreview(selectedFestival, "festival");
 });
@@ -3666,15 +3487,11 @@ $nearbyCheckInBackdrop?.addEventListener("click", () => {
 $nearbyCheckInCloseBtn?.addEventListener("click", () => {
   closeNearbyCheckInModal();
 });
-$detailMoreBtn?.addEventListener("click", (event) => {
-  event.stopPropagation();
-  toggleDetailOptionsMenu();
-});
-$detailShareBtn?.addEventListener("click", async () => {
+bindDetailMenuAction("share", async () => {
   closeDetailOptionsMenu();
   if (!selectedFestival) return;
 
-  const shareUrl = sanitizeNavigationHref($detailShareBtn.dataset.shareUrl);
+  const shareUrl = sanitizeNavigationHref(readDetailMenu().shareUrl);
   if (!shareUrl) return;
 
   const shareTitle = String(selectedFestival.name ?? "").trim() || "Festival";
@@ -3703,18 +3520,13 @@ $detailShareBtn?.addEventListener("click", async () => {
 
   showAppToast("Sharing is not available right now.", "error");
 });
-$detailAppleOpenBtn?.addEventListener("click", () => {
+bindDetailMenuAction("maps", () => {
   closeDetailOptionsMenu();
-  const href = sanitizeNavigationHref($detailAppleOpenBtn.dataset.href);
+  const href = sanitizeNavigationHref(readDetailMenu().mapsUrl);
   if (!href) return;
-  const openInNewTab = $detailAppleOpenBtn.dataset.openInNewTab !== "false";
-  if (openInNewTab) {
-    window.open(href, "_blank", "noopener,noreferrer");
-    return;
-  }
-  window.location.assign(href);
+  window.open(href, "_blank", "noopener,noreferrer");
 });
-$detailOptionsCheckInBtn?.addEventListener("click", () => {
+bindDetailMenuAction("checkIn", () => {
   closeDetailOptionsMenu();
   void handleFestivalCheckIn();
 });
@@ -3775,7 +3587,7 @@ $badgeDetailMedallion?.addEventListener("keydown", (event) => {
     resetBadgeDetailRotation();
   }
 });
-$detailOptionsEditBtn?.addEventListener("click", async () => {
+bindDetailMenuAction("edit", async () => {
   closeDetailOptionsMenu();
   if (detailEditBusy || !selectedFestival) return;
   if (!isAuthConfigured()) {
@@ -5284,47 +5096,22 @@ bindMonitorActiveActions({
   },
 });
 
-$reviewRefreshBtn?.addEventListener("click", async () => {
+bindQueueMenuAction("review", "refresh", async () => {
   if (reviewBusy) return;
   await loadReviewQueue();
 });
-$reviewFilterPendingBtn?.addEventListener("click", async () => {
+bindStatusFilter("review", (value) => {
   if (reviewBusy && !reviewRefreshing) return;
-  await setReviewFilter("pending");
+  void setReviewFilter(value);
 });
-$reviewFilterApprovedBtn?.addEventListener("click", async () => {
-  if (reviewBusy && !reviewRefreshing) return;
-  await setReviewFilter("approved");
-});
-
-$reviewFilterRejectedBtn?.addEventListener("click", async () => {
-  if (reviewBusy && !reviewRefreshing) return;
-  await setReviewFilter("rejected");
-});
-$reviewFilterAllBtn?.addEventListener("click", async () => {
-  if (reviewBusy && !reviewRefreshing) return;
-  await setReviewFilter("all");
-});
-$submissionsRefreshBtn?.addEventListener("click", async () => {
+bindQueueMenuAction("submissions", "refresh", async () => {
   if (submissionsBusy) return;
   userQueue.closeMenu(true);
   await loadUserSubmissions();
 });
-$submissionsFilterAllBtn?.addEventListener("click", async () => {
+bindStatusFilter("submissions", (value) => {
   if (submissionsBusy && userSubmissions === null) return;
-  await setSubmissionsFilter("all");
-});
-$submissionsFilterPendingBtn?.addEventListener("click", async () => {
-  if (submissionsBusy && userSubmissions === null) return;
-  await setSubmissionsFilter("pending");
-});
-$submissionsFilterApprovedBtn?.addEventListener("click", async () => {
-  if (submissionsBusy && userSubmissions === null) return;
-  await setSubmissionsFilter("approved");
-});
-$submissionsFilterRejectedBtn?.addEventListener("click", async () => {
-  if (submissionsBusy && userSubmissions === null) return;
-  await setSubmissionsFilter("rejected");
+  void setSubmissionsFilter(value);
 });
 $authModeSignInBtn?.addEventListener("click", () => {
   if (authBusy) return;
@@ -5770,10 +5557,7 @@ function clearDetailApplePanels() {
   destroyDetailAppleEmbeds();
   $detailLookAroundCard.hidden = true;
   setDetailShareAction(null);
-  if ($detailAppleOpenBtn) {
-    $detailAppleOpenBtn.hidden = true;
-  }
-  setDetailOptionAction($detailAppleOpenBtn, null, true);
+  updateDetailMenu({ mapsUrl: null });
 }
 
 function buildAppleMapsHref(f) {
@@ -6087,10 +5871,7 @@ async function renderDetailAppleMaps(f, renderVersion) {
 
   const mapsHref = buildAppleMapsHref(f);
   setDetailShareAction(buildFestivalShareUrl(f));
-  if ($detailAppleOpenBtn) {
-    $detailAppleOpenBtn.hidden = false;
-  }
-  setDetailOptionAction($detailAppleOpenBtn, mapsHref, true);
+  updateDetailMenu({ mapsUrl: sanitizeNavigationHref(mapsHref) || null });
 
   if (
     typeof window.mapkit?.LookAround !== "function" ||
@@ -7340,7 +7121,6 @@ async function main() {
   warmFestivalMarkerResolutionQueue();
 }
 
-initializePanelMaterial();
 publishShellControlsReady();
 registerServiceWorker();
 

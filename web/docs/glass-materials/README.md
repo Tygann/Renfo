@@ -1,26 +1,13 @@
-# Stationary optical materials
+# Renfo Web glass
 
-Shared with Screenshot Studio: schemaVersion 1, upstream MIT Liquid Glass UI
-commit `38ed8b9b2792e80cc6878230f395318a9c1d4d61`, exact frosted face and
-shader hashes in `../../assets/materials/manifest.json`, DPR 2, 27px top/right/left
-and 34px bottom padded render, cropped at the native control boundary. License
-and upstream frosted notices are in `../../assets/licenses/`.
+Renfo uses the thin GlassKit v0.2.1 stock re-export from immutable commit `0a249b66180523473781fd457a78d4a85f9431ab` (original moerat Liquid Glass v0.1.0-ba3c57d7, MIT). The old baked-material assets are retired from the active client; prior source and deployment retain them for rollback.
 
-These WebP files are lossless actual shader outputs, not CSS gradients. They
-contain only flat neutral colors and no text, account content, maps, or
-screenshots. There is no runtime WebGL or DOM sampling. Static outputs do not
-refract moving content. Native CSS backdrop blur continues for live map and panel
-surfaces; the page's own theme, sizing, interaction and accessibility govern
-the controls.
+Use actual upstream GlassScene, GlassButton, GlassToolbar, GlassMenu, GlassSegmented, and GlassSurface for native anchors. The site owns data, responsive placement and app-level theme, not component padding, optics, renderer or fallback. The built-in worker/fallback status distinguishes genuine `data-lg-entered` from `data-lg-fallback`. MapKit remains unchanged, with no custom registration or invalidation. A genuine frame is not proof that opaque or continuously drawn MapKit content is faithfully captured. Verify actual physical Safari/Firefox map panning, rotation and resumption before release.
 
-To regenerate in an isolated scratch directory, copy this directory's
-`generate.ts` and `generate.html`, check out the public upstream at that exact
-commit, then copy its `src/components/liquid-glass/{engine.ts,glass-surface.tsx,glass-layer.tsx,glass-adapt.ts,dom-snapshot.ts}`
-into your scratch directory's `original/`. Verify engine and glass-surface
-SHA256 against the manifest. Serve scratch with Vite (React and React DOM
-installed), open `generate.html` in WebKit at device scale factor 2, then call
-`window.generate()` to receive the padded PNG data and geometry. Crop by 54
-physical pixels from the top and left to exactly two times host width/height,
-encode lossless WebP preserving RGBA, and verify decoded-pixel hashes against
-the manifest. The initial generation used Playwright 1.58.2, WebKit WPE 26.0.
-Two independent runs produced identical PNG and manifest bytes.
+The single scene uses the official regular-material `tintAmount="tinted"` variant. This is an upstream semantic prop, not a custom surface or separate map setting. The stock adaptive material deliberately replaces the former baked-material custom icon contrast target of 4.5:1 with the standard [WCAG 2.2 SC 1.4.11 non-text contrast](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast) minimum of 3:1 for actual icon-only glyphs. Ordinary visible text labels retain [SC 1.4.3](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html) 4.5:1. Same-frame actual pixel, transmission, accessible naming, focus and native hit assertions remain. In the isolated synthetic cyan/white map fixture, default stock dark Map Style minimum was 3.151:1, max stock tint 4.006:1; light minima improved from 4.944 to 7.391. Dark social glyph minimum improved 3.399 to 4.735. This is an intentional stock component visual contract, not a wider contrast exception. Verify both themes and actual interaction before release; software-rendered Chromium and WebKit fallback observations are not physical phone or real MapKit proof.
+
+Count/status segments use the documented `labelsInGlass={false}` stock mode for crisp small text, and the documented `--lg-segment-selected-color: currentColor` token so the selected content inherits adaptive foreground rather than the default low-contrast blue on a light glass face. The stock selected pill, controlled state, keyboard behavior, and layout are unchanged. Actual text contrast remains 4.5:1 in both themes. No widget styling internals or geometry overrides are used.
+
+GlassKit v0.2.1 opts the entire Renfo document into the shared touch-friendly upstream sizing context through `applyGlassControlTheme(document.documentElement)`. Stock components still own their own dimensions, padding, spacing, material and fallback; the shared preset provides 44px controls and the shared 23px consumer-owned toolbar glyph hint. The existing 32px account avatar content is a semantic image slot, not a stock button override. Actual folded/regular map rail geometry follows rendered controls and must be tested at every supported viewport.
+
+Forced colors preserve the upstream stock system Canvas/CanvasText face and hidden optics. An engine may retain a computed backdrop filter behind a completely opaque system-colored face; the actual pixel, opacity, contrast and keyboard assertions are authoritative. Local Chromium observed 21:1 and 100% matching opaque center pixels, not merely a CSS property.
