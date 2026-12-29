@@ -6,7 +6,12 @@ import expectedIds from "./react-shell-ids.json";
 
 it("renders the real app structure and preserves stable entry-point controls", () => {
   const markup = renderToStaticMarkup(<AppShell />);
-  expect([...markup.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]).sort()).toEqual(
+  expect(
+    [...markup.matchAll(/\bid="([^"]+)"/g)]
+      .map((match) => match[1])
+      .filter((id) => !/^_[rR]_[a-z0-9]+_-trigger$/.test(id))
+      .sort(),
+  ).toEqual(
     [
       ...expectedIds,
       ...["basic", "advanced"].flatMap((placement) =>
@@ -46,5 +51,10 @@ it("renders the real app structure and preserves stable entry-point controls", (
   expect(markup).toMatch(/id="list"[^>]*><\/div>/);
   expect(markup).toContain('aria-live="polite"');
   expect(markup).toContain('aria-label="Check in nearby"');
+  expect(markup).toContain('data-renfo-control="optionsBtn"');
+  expect(markup).toContain('data-renfo-control="detailMoreBtn"');
+  expect(markup).toContain('data-renfo-control="reviewMenuBtn"');
+  expect(markup).toContain('data-renfo-control="submissionsMenuBtn"');
+  expect(markup.match(/id="_[rR]_[a-z0-9]+_-trigger"/g)).toHaveLength(4);
   expect(markup).toContain('aria-label="Go to Renfo home"');
 });

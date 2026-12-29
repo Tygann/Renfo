@@ -1,3 +1,4 @@
+import { readStatusFilter } from "../ui/submissions/StatusFilter.tsx";
 import { reviewKey, findOverlappingReviews } from "./bulk-review.js";
 import { reviewSubmitters, submitterId } from "./review-submitters.js";
 import {
@@ -25,6 +26,7 @@ export function createBulkReviewController({
   setReviewStatus,
   getCurrentAccessToken,
   loadReviewQueue,
+  menuAdapter,
 }) {
   const reviewSelections = new Set();
   const reviewEntries = new Map();
@@ -60,13 +62,16 @@ export function createBulkReviewController({
   function resetScroll() {
     if (scrollBody) scrollBody.scrollTop = 0;
   }
-  searchToggle.addEventListener("click", () => {
+  const openSearch = () => {
     if (isBusy() && !isRefreshing()) return;
-    panel.querySelector("#reviewMenuBtn").click();
+    if (menuAdapter) menuAdapter.close();
+    else panel.querySelector("#reviewMenuBtn").click();
     searchTools.hidden = false;
     syncReviewSelection();
     searchInput.focus();
-  });
+  };
+  if (menuAdapter) menuAdapter.bindSearch(openSearch);
+  else searchToggle.addEventListener("click", openSearch);
   searchInput.addEventListener("input", () => {
     reviewSelections.clear();
     syncReviewSelection();
@@ -78,7 +83,8 @@ export function createBulkReviewController({
     reviewSelections.clear();
     syncReviewSelection();
     resetScroll();
-    panel.querySelector("#reviewMenuBtn").focus();
+    if (menuAdapter) menuAdapter.focus();
+    else panel.querySelector("#reviewMenuBtn").focus();
   });
   let countSubmissions = null;
   let selectionMode = false;
@@ -95,9 +101,14 @@ export function createBulkReviewController({
       countSubmissions == null
         ? null
         : submissionStatusCounts(countSubmissions.filter(matchesSource));
-    const active = Object.entries($reviewFilterButtons).find(
-      ([, button]) => button?.getAttribute("aria-selected") === "true",
-    )?.[0];
+    const stock = Object.values($reviewFilterButtons).some((button) =>
+      button?.closest?.("[data-lg-segmented]"),
+    );
+    const active = stock
+      ? readStatusFilter("review").active
+      : Object.entries($reviewFilterButtons).find(
+          ([, button]) => button?.getAttribute("aria-selected") === "true",
+        )?.[0];
     updateSubmissionStatusPicker($reviewFilterButtons, active, counts);
   }
 
@@ -113,8 +124,12 @@ export function createBulkReviewController({
     ).length;
     $reviewBulkActions.hidden = false;
     $reviewList?.classList.toggle("is-selecting", selectionMode);
-    $reviewSelectMode.hidden = selectionMode;
-    $reviewSelectMode.disabled = isBusy() || entries.length === 0;
+    if (menuAdapter)
+      menuAdapter.update({ selectionMode, canSelect: !isBusy() && entries.length > 0 });
+    else {
+      $reviewSelectMode.hidden = selectionMode;
+      $reviewSelectMode.disabled = isBusy() || entries.length === 0;
+    }
     $reviewSelectionTools.hidden = !selectionMode;
     $reviewApprovalBar.hidden = !selectionMode;
     $reviewSourceFilter.closest("label").hidden = selectionMode;
@@ -128,7 +143,8 @@ export function createBulkReviewController({
     $reviewSourceFilter.disabled = isBusy() && !isRefreshing();
     searchInput.disabled = $reviewSourceFilter.disabled;
     searchCancel.disabled = $reviewSourceFilter.disabled;
-    searchToggle.disabled = $reviewSourceFilter.disabled;
+    if (menuAdapter) menuAdapter.update({ sourceDisabled: $reviewSourceFilter.disabled });
+    else searchToggle.disabled = $reviewSourceFilter.disabled;
     searchClear.disabled = $reviewSourceFilter.disabled;
     searchClear.hidden = !searchInput.value;
     const matching = all.filter(({ submission, card }) =>
@@ -210,18 +226,21 @@ export function createBulkReviewController({
     });
   }
 
-  $reviewSelectMode.addEventListener("click", () => {
+  const beginSelection = () => {
     if (isBusy()) return;
     selectionMode = true;
     syncReviewSelection();
     $reviewSelectAll.focus();
-  });
+  };
+  if (menuAdapter) menuAdapter.bindSelect(beginSelection);
+  else $reviewSelectMode.addEventListener("click", beginSelection);
   $reviewCancelSelection.addEventListener("click", () => {
     if (isBusy()) return;
     selectionMode = false;
     reviewSelections.clear();
     syncReviewSelection();
-    $reviewSelectMode.focus();
+    if (menuAdapter) menuAdapter.focus();
+    else $reviewSelectMode.focus();
   });
   $reviewSelectAll.addEventListener("change", () => {
     for (const { submission, card } of reviewEntries.values()) {

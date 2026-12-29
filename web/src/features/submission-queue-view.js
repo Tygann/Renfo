@@ -23,10 +23,11 @@ export function createSubmissionQueueView({
   festivalName,
   renderCards,
   emptyMessage,
+  menuAdapter,
 }) {
   let renderedItems = null;
   const body = list.closest(".settingsPageBody");
-  const toolbar = createSubmissionsMenu(menuButton, menu);
+  const toolbar = menuAdapter || createSubmissionsMenu(menuButton, menu);
   initializeSearchBar(search.parentElement, search, clear, {
     onEscape: () => cancel.click(),
   });
@@ -66,18 +67,21 @@ export function createSubmissionQueueView({
     count.hidden = tools.hidden || !query;
     count.textContent = `${items.length} matching submission${items.length === 1 ? "" : "s"}`;
   }
-  toggle.addEventListener("click", () => {
+  const openSearch = () => {
     toolbar.close();
     tools.hidden = false;
     search.focus();
-  });
+  };
+  if (menuAdapter) menuAdapter.bindSearch(openSearch);
+  else toggle.addEventListener("click", openSearch);
   search.addEventListener("input", () => {
     render();
     body.scrollTop = 0;
   });
   cancel.addEventListener("click", () => {
     resetSearch();
-    menuButton.focus();
+    if (menuAdapter) menuAdapter.focus();
+    else menuButton.focus();
   });
   function resetSearch() {
     toolbar.close();

@@ -1,3 +1,4 @@
+import { GlassButton } from "@tygann/glasskit/react";
 import { SettingsPage } from "../settings/SettingsRoute";
 // React owns this stable structural panel; stateful child hosts are migrated independently.
 
@@ -11,7 +12,7 @@ export function BadgeDetailPanel() {
       aria-labelledby="badgeDetailTitle"
     >
       <header className="settingsPageHeader">
-        <button
+        <GlassButton
           id="badgeDetailBackBtn"
           type="button"
           className="settingsHeaderBackBtn toolbarButton toolbarButton--icon"
@@ -19,7 +20,7 @@ export function BadgeDetailPanel() {
           title="Back"
         >
           <i data-lucide="chevron-left" aria-hidden="true" />
-        </button>
+        </GlassButton>
         <p id="badgeDetailTitle" className="settingsPageTitle">
           {"Festival Badge"}
         </p>

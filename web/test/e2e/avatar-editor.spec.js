@@ -1,5 +1,10 @@
 import { expect, test } from "@playwright/test";
+let glassControlTheme;
+test.beforeAll(async () => {
+  ({ glassControlTheme } = await import("@tygann/glasskit/theme"));
+});
 import { stubMobileApp } from "./fixtures/app-fixture.js";
+import { assertRenderedStockText } from "./fixtures/stock-visible-text.js";
 
 async function createPhoto(page, transparent = false) {
   const encoded = await page.evaluate((transparent) => {
@@ -47,46 +52,43 @@ for (const width of [390, 1280]) {
       await page.goto("/");
       await page.getByRole("button", { name: "Open settings", exact: true }).click();
       await page.getByRole("button", { name: "Open account", exact: true }).click();
-      for (const [selector, shape] of [
-        ["#settingsAccountBackBtn", "circle-44"],
-        ["#settingsAccountEditBtn", "pill-94x36"],
-      ]) {
+      for (const selector of ["#settingsAccountBackBtn", "#settingsAccountEditBtn"]) {
         const control = page.locator(selector);
         await expect(control).toBeVisible();
+        await expect(control).toHaveAttribute("data-lg-button", "");
+        await expect
+          .poll(
+            () =>
+              control.evaluate(
+                (node) =>
+                  node.hasAttribute("data-lg-entered") ||
+                  node.hasAttribute("data-lg-fallback"),
+              ),
+            { timeout: 20000 },
+          )
+          .toBe(true);
         const appearance = await control.evaluate((node) => {
-          const css = globalThis.getComputedStyle(node);
           const face = globalThis.getComputedStyle(node, "::before");
-          return {
-            surface: css.backgroundColor,
-            filter: css.backdropFilter || css.webkitBackdropFilter,
-            faceOpacity: Number(face.opacity),
-            shadow: css.boxShadow,
-            paint:
-              face.borderImageSource !== "none"
-                ? face.borderImageSource
-                : face.backgroundImage,
-          };
+          return { source: face.backgroundImage, border: face.borderImageSource };
         });
-        expect(appearance.surface).not.toBe("rgba(0, 0, 0, 0)");
-        expect(appearance.filter).toContain("blur(8px)");
-        expect(appearance.faceOpacity).toBeCloseTo(0.74, 2);
-        expect(appearance.shadow).toBe("none");
-        expect(appearance.paint).toContain(shape);
+        expect(appearance.source).toBe("none");
+        expect(appearance.border).toBe("none");
       }
     });
 
     test("avatar editing follows account Edit Mode", async ({ page }, info) => {
       for (const scheme of ["dark", "light"]) {
         await page.emulateMedia({ colorScheme: scheme });
-        await expect
-          .poll(() =>
-            page
-              .locator("#settingsAccountEditBtn")
-              .evaluate(
-                (node) => globalThis.getComputedStyle(node, "::before").borderImageSource,
-              ),
-          )
-          .toMatch(new RegExp("pill-94x36-" + scheme));
+        await expect(page.locator("#settingsAccountEditBtn")).toHaveAttribute(
+          "data-lg-appearance",
+          scheme,
+        );
+        await assertRenderedStockText(
+          page,
+          "#settingsAccountEditBtn",
+          info,
+          "stock-edit-label-" + scheme,
+        );
         await page.locator("#settingsAccountView .settingsPageHeader").screenshot({
           path: info.outputPath("account-toolbar-" + scheme + ".png"),
           animations: "disabled",
@@ -162,20 +164,51 @@ for (const width of [390, 1280]) {
         });
         await expect(page.locator("[data-avatar-crop]")).toBeVisible();
         await expect(page.locator("#authModal")).toHaveAttribute("inert", "");
-        await expect(page.locator("#renfoReactRoot > #avatarCropModal")).toBeVisible();
+        // The stock scene is the single new app wrapper. The modal must still
+        // be a top-level sibling of settings, not a descendant of its inert subtree.
+        await expect(
+          page.locator("#renfoReactRoot > .renfoGlassScene > #avatarCropModal"),
+        ).toBeVisible();
+        await expect(page.locator("#authModal #avatarCropModal")).toHaveCount(0);
+        await expect(
+          page.getByRole("dialog", { name: "Adjust Photo", exact: true }),
+        ).toBeVisible();
         await expect(page.locator("#settingsAccountEditBtn")).toBeDisabled();
         for (let step = 0; step < 4; step++)
           await page.getByRole("button", { name: "Zoom in", exact: true }).click();
         await expect(page.locator("[data-avatar-zoom-value]")).toHaveText("200%");
-        const preview = page.locator("#avatarCropModal canvas");
+        const preview = page
+          .locator("#avatarCropModal")
+          .getByLabel("Position photo", { exact: true });
+        await expect(preview).toHaveAttribute("data-avatar-canvas", "");
+        expect(
+          await preview.evaluate((canvas) => ({
+            width: canvas.width,
+            height: canvas.height,
+            ignored: Boolean(canvas.closest("[data-lg-ignore]")),
+            decoration: canvas.hasAttribute("data-lg-canvas"),
+            hasDrawingContext: Boolean(canvas.getContext("2d")),
+          })),
+        ).toEqual({
+          width: 512,
+          height: 512,
+          ignored: true,
+          decoration: false,
+          hasDrawingContext: true,
+        });
         const before = await page
-          .locator("#avatarCropModal canvas")
+          .locator("#avatarCropModal")
+          .getByLabel("Position photo", { exact: true })
           .evaluate((canvas) => canvas.toDataURL());
-        await page.locator("#avatarCropModal canvas").focus();
+        await page
+          .locator("#avatarCropModal")
+          .getByLabel("Position photo", { exact: true })
+          .focus();
         await page.keyboard.press("ArrowRight");
         expect(
           await page
-            .locator("#avatarCropModal canvas")
+            .locator("#avatarCropModal")
+            .getByLabel("Position photo", { exact: true })
             .evaluate((canvas) => canvas.toDataURL()),
         ).not.toBe(before);
         const corner = page.getByRole("button", {
@@ -227,12 +260,36 @@ for (const width of [390, 1280]) {
         await expect(
           page.locator('[data-avatar-host="hero"] .avatarPhoto'),
         ).toBeVisible();
-        const toolbarPhoto = await page
-          .locator("#accountOpenBtn .avatarPhoto")
-          .boundingBox();
+        const toolbarAvatar = page.locator(
+          '#accountOpenBtn [data-avatar-host="account"]',
+        );
+        const toolbarPhoto = await toolbarAvatar.locator(".avatarPhoto").boundingBox();
+        const avatarContent = await toolbarAvatar.boundingBox();
         const toolbarButton = await page.locator("#accountOpenBtn").boundingBox();
-        expect(toolbarPhoto.width).toBeCloseTo(toolbarButton.width, 0);
-        expect(toolbarPhoto.height).toBeCloseTo(toolbarButton.height, 0);
+        expect(avatarContent.width).toBe(32);
+        expect(avatarContent.height).toBe(32);
+        expect(toolbarPhoto.width).toBeCloseTo(avatarContent.width, 0);
+        expect(toolbarPhoto.height).toBeCloseTo(avatarContent.height, 0);
+        expect(toolbarPhoto.x).toBeCloseTo(avatarContent.x, 0);
+        expect(toolbarPhoto.y).toBeCloseTo(avatarContent.y, 0);
+        await expect(page.locator("#accountOpenBtn")).toHaveCSS(
+          "padding-inline-start",
+          glassControlTheme["--lg-button-padding"],
+        );
+        await expect(page.locator("#accountOpenBtn")).toHaveCSS(
+          "padding-inline-end",
+          glassControlTheme["--lg-button-padding"],
+        );
+        expect(toolbarButton.width).toBeGreaterThanOrEqual(44);
+        expect(toolbarButton.height).toBeGreaterThanOrEqual(44);
+        expect(toolbarPhoto.x + toolbarPhoto.width / 2).toBeCloseTo(
+          toolbarButton.x + toolbarButton.width / 2,
+          0,
+        );
+        expect(toolbarPhoto.y + toolbarPhoto.height / 2).toBeCloseTo(
+          toolbarButton.y + toolbarButton.height / 2,
+          0,
+        );
         await page.screenshot({ path: testInfo.outputPath("account-edit.png") });
         await page.getByRole("button", { name: "Remove photo", exact: true }).click();
         await expect(page.locator('[data-avatar-host="hero"] .avatarPhoto')).toHaveCount(
@@ -263,7 +320,9 @@ for (const width of [390, 1280]) {
         .locator("#avatarFile")
         .setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: png });
       await expect(page.locator("[data-avatar-crop]")).toBeVisible();
-      const cropPreview = page.locator("#avatarCropModal canvas");
+      const cropPreview = page
+        .locator("#avatarCropModal")
+        .getByLabel("Position photo", { exact: true });
       const initialCrop = await cropPreview.evaluate((canvas) => canvas.toDataURL());
       await expect(
         page.getByRole("button", { name: "Reset crop", exact: true }),

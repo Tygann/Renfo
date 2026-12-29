@@ -31,6 +31,12 @@ body {
   display: contents;
 }
 
+/* Layout host only; all visible glass belongs to stock components. */
+.renfoGlassScene {
+  width: 100%;
+  height: 100%;
+}
+
 #map {
   position: fixed;
   inset: 0;
@@ -250,7 +256,7 @@ body.auth-open {
   letter-spacing: -0.02em;
 }
 
-.toolbarButton {
+.toolbarButton:not([data-lg-button]) {
   --toolbar-button-height: 44px;
   --toolbar-button-padding: 0;
   --toolbar-button-min-width: 0px;
@@ -285,36 +291,39 @@ body.auth-open {
     background-color 120ms ease;
 }
 
-.toolbarButton:hover,
-.toolbarButton:focus-visible {
+.toolbarButton:not([data-lg-button]):hover,
+.toolbarButton:not([data-lg-button]):focus-visible {
   box-shadow: inset 0 0 0 999px var(--toolbar-button-highlight);
 }
 
-.toolbarButton:active {
+.toolbarButton:not([data-lg-button]):active {
   transform: translateY(0.5px);
 }
 
-.toolbarButton:disabled,
-.toolbarButton[aria-disabled="true"],
-.toolbarButton.is-disabled {
+.toolbarButton:not([data-lg-button]):disabled,
+.toolbarButton:not([data-lg-button])[aria-disabled="true"],
+.toolbarButton:not([data-lg-button]).is-disabled {
   opacity: 0.48;
   cursor: default;
   box-shadow: none;
 }
 
-.toolbarButton--icon {
+.toolbarButton--icon:not([data-lg-button]) {
   --toolbar-button-icon-size: 22px;
   width: var(--toolbar-button-height);
   flex: 0 0 auto;
 }
 
 .toolbarButton > .icon,
-.toolbarButton > svg {
+.toolbarButton [data-lg-button-face] > .icon,
+.toolbarButton > svg,
+.toolbarButton [data-lg-button-face] > svg {
   width: var(--toolbar-button-icon-size, 22px);
   height: var(--toolbar-button-icon-size, 22px);
 }
 
-.toolbarButton > .icon {
+.toolbarButton > .icon,
+.toolbarButton [data-lg-button-face] > .icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1077,14 +1086,17 @@ body.auth-open {
   display: none !important;
 }
 
-.settingsProfileAvatar--button {
+/* The account avatar is button content, not the generic mobile profile card.
+   Keep its intended existing 32px role across layouts; stock GlassButton owns
+   its own intrinsic padding and dimensions. */
+.settingsProfileAvatar.settingsProfileAvatar--button {
   width: 32px;
   height: 32px;
   background: transparent;
   color: inherit;
 }
 
-.settingsProfileAvatar--button svg {
+.settingsProfileAvatar.settingsProfileAvatar--button svg {
   width: 18px;
   height: 18px;
 }
@@ -1897,9 +1909,6 @@ body.auth-open {
 
 :is(#submissionsFilterTabs, #reviewFilterTabs) {
   margin-top: 14px;
-  box-shadow: none;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
 }
 
 .segmentedControlOption {
@@ -2421,75 +2430,8 @@ body.auth-open {
   gap: 10px;
 }
 
-.mobileMapControlGroup {
-  display: flex;
-  flex-direction: column;
-  border-radius: 999px;
-}
-
-.mobileMapControlGroup,
-#mapCheckInBtn {
-  overflow: hidden;
-}
-
 #mobileMapControls[hidden] {
   display: none !important;
-}
-
-#mapCheckInBtn {
-  border-radius: 50%;
-}
-
-.mobileMapControlBtn {
-  width: 44px;
-  height: 44px;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--text);
-  box-shadow: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  cursor: pointer;
-  transition:
-    color 140ms ease,
-    transform 120ms ease,
-    box-shadow 120ms ease;
-}
-
-#mobileMapStyleBtn {
-  border-top-left-radius: 22px;
-  border-top-right-radius: 22px;
-}
-
-#mobileUserLocationBtn {
-  margin-top: 0;
-  border-top-left-radius: 0;
-  border-top-right-radius: 0;
-  border-bottom-left-radius: 22px;
-  border-bottom-right-radius: 22px;
-}
-
-.mobileMapControlBtn:hover,
-.mobileMapControlBtn:focus-visible {
-  color: var(--text);
-  box-shadow: none;
-}
-
-.mobileMapControlBtn:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: -3px;
-}
-
-.mobileMapControlBtn:active {
-  transform: translateY(0.5px);
-}
-
-.mobileMapControlBtn svg {
-  width: 22px;
-  height: 22px;
 }
 
 #nearbyCheckInModal[hidden] {
@@ -2663,197 +2605,6 @@ a:focus-visible {
   outline-offset: -3px;
 }
 
-/* Baked original MIT Liquid Glass frosted optics, for stationary controls.
- * Every source frame is generated at 2x with no page content. Nine-slice
- * preserves the optical corners on variable-width controls without a second
- * reflection, shadow or blur. The real control owns focus/hover/click. */
-:root {
-  --panel-material-theme: light;
-  --panel-material-base: #fdfdfd;
-  --panel-material-pressed: brightness(0.95);
-  --panel-material-circle: url("/assets/materials/circle-44-light.webp");
-  --panel-material-map-group: url("/assets/materials/pill-44x88-light.webp");
-  --panel-material-pill: url("/assets/materials/pill-94x36-light.webp");
-  --panel-material-social: url("/assets/materials/circle-42-light.webp");
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-effective-theme]):not([data-theme="light"]):not([data-theme="dark"]) {
-    --panel-material-theme: dark;
-    --panel-material-base: #353535;
-    --panel-material-pressed: brightness(1.14);
-    --panel-material-circle: url("/assets/materials/circle-44-dark.webp");
-    --panel-material-map-group: url("/assets/materials/pill-44x88-dark.webp");
-    --panel-material-pill: url("/assets/materials/pill-94x36-dark.webp");
-    --panel-material-social: url("/assets/materials/circle-42-dark.webp");
-  }
-}
-:root[data-effective-theme="dark"],
-:root:not([data-effective-theme])[data-theme="dark"] {
-  --panel-material-theme: dark;
-  --panel-material-base: #353535;
-  --panel-material-pressed: brightness(1.14);
-  --panel-material-circle: url("/assets/materials/circle-44-dark.webp");
-  --panel-material-map-group: url("/assets/materials/pill-44x88-dark.webp");
-  --panel-material-pill: url("/assets/materials/pill-94x36-dark.webp");
-  --panel-material-social: url("/assets/materials/circle-42-dark.webp");
-}
-:root[data-effective-theme="dark"] body.mobile-mode,
-:root:not([data-effective-theme])[data-theme="dark"] body.mobile-mode {
-  --panel-material-theme: dark-raised;
-  --panel-material-base: #454545;
-  --panel-material-circle: url("/assets/materials/circle-44-dark-raised.webp");
-  --panel-material-map-group: url("/assets/materials/pill-44x88-dark-raised.webp");
-  --panel-material-pill: url("/assets/materials/pill-94x36-dark-raised.webp");
-  --panel-material-social: url("/assets/materials/circle-42-dark-raised.webp");
-}
-/* One neutral composition for every existing optical control geometry.
- * Use the current semantic neutral base (light, dark or dark-raised) as
- * the bounded translucent backing. The same original baked optical face
- * retains its geometry and highlights over native compositor blur.
- * Unsupported browsers keep the original opaque face. */
-@supports (color: color-mix(in srgb, white 42%, transparent)) and
-  ((backdrop-filter: blur(8px)) or (-webkit-backdrop-filter: blur(8px))) {
-  :root {
-    --panel-material-backing-strength: 42%;
-    --panel-material-backdrop: blur(8px) saturate(90%);
-    --panel-material-face-opacity: 0.74;
-  }
-}
-:is(
-  [data-panel-material],
-  .settingsPageHeader
-    .toolbarButton:not(.toolbarButton--primary):not(.toolbarButton--prominent),
-  #nearbyCheckInCloseBtn,
-  #detailEditCancelBtn,
-  :is(#submissionsFilterTabs, #reviewFilterTabs)
-    :where(.segmentedControlOption.is-active),
-  #detailPanel .detailAction,
-  #detailPanel .detailSocialBtn
-) {
-  background: var(--panel-material-base);
-  box-shadow: none;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}
-/* Paint the optical face on its own clipped layer, as Studio does. Applying
- * a nine-slice border-image directly to these rounded controls creates a
- * dark arc at the join in WebKit. A full circular bitmap has no slice joins;
- * variable-width faces preserve their curved cap with a nonzero center. */
-@supports (border-image-slice: fill 1) {
-  :where(:root[data-panel-material-state="ready"])
-    :is(
-      [data-panel-material],
-      .settingsPageHeader
-        .toolbarButton:not(.toolbarButton--primary):not(.toolbarButton--prominent),
-      #nearbyCheckInCloseBtn,
-      #detailEditCancelBtn,
-      :is(#submissionsFilterTabs, #reviewFilterTabs)
-        :where(.segmentedControlOption.is-active),
-      #detailPanel .detailAction,
-      #detailPanel .detailSocialBtn
-    ) {
-    isolation: isolate;
-    background: transparent;
-    background: color-mix(
-      in srgb,
-      var(--panel-material-base) var(--panel-material-backing-strength, 0%),
-      transparent
-    );
-    backdrop-filter: var(--panel-material-backdrop, none);
-    -webkit-backdrop-filter: var(--panel-material-backdrop, none);
-    border-image: none;
-  }
-  :where(:root[data-panel-material-state="ready"])
-    :is(
-      [data-panel-material],
-      .settingsPageHeader
-        .toolbarButton:not(.toolbarButton--primary):not(.toolbarButton--prominent),
-      #nearbyCheckInCloseBtn,
-      #detailEditCancelBtn,
-      :is(#submissionsFilterTabs, #reviewFilterTabs)
-        :where(.segmentedControlOption.is-active),
-      #detailPanel .detailAction,
-      #detailPanel .detailSocialBtn
-    ):not(.settingsHeaderCloseBtn):not(.settingsHeaderBackBtn),
-  :where(:root[data-panel-material-state="ready"])
-    .settingsPageHeader:not(.settingsPageHeader--root)
-    .settingsHeaderBackBtn {
-    position: relative;
-  }
-  :where(:root[data-panel-material-state="ready"])
-    :is(
-      [data-panel-material],
-      .settingsPageHeader
-        .toolbarButton:not(.toolbarButton--primary):not(.toolbarButton--prominent),
-      #nearbyCheckInCloseBtn,
-      #detailEditCancelBtn,
-      :is(#submissionsFilterTabs, #reviewFilterTabs)
-        :where(.segmentedControlOption.is-active),
-      #detailPanel .detailAction,
-      #detailPanel .detailSocialBtn
-    )::before {
-    content: "";
-    position: absolute;
-    inset: -1px;
-    z-index: -1;
-    pointer-events: none;
-    clip-path: inset(0 round 999px);
-    opacity: var(--panel-material-face-opacity, 1);
-    background: var(--panel-material-circle) center / 100% 100% no-repeat;
-  }
-  :where(:root[data-panel-material-state="ready"])
-    #mobileMapControls
-    > .mobileMapControlGroup[data-panel-material]::before {
-    background: var(--panel-material-map-group) center / 100% 100% no-repeat;
-  }
-  :where(:root[data-panel-material-state="ready"]) #detailPanel .detailSocialBtn::before {
-    background: var(--panel-material-social) center / 100% 100% no-repeat;
-  }
-  :where(:root[data-panel-material-state="ready"])
-    :is(
-      #settingsAccountEditBtn.toolbarButton--text,
-      #detailEditCancelBtn,
-      :is(#submissionsFilterTabs, #reviewFilterTabs) .segmentedControlOption.is-active
-    )::before {
-    background: none;
-    border: solid transparent;
-    border-width: 16px 18px;
-    border-image-source: var(--panel-material-pill);
-    border-image-slice: 32 36 fill;
-    border-image-repeat: stretch;
-  }
-}
-/* Existing hover inset would sit below the image. Use a momentary neutral
- * brightness response instead; no extra decorative surface is stacked. */
-@media (hover: hover) {
-  :is(
-      [data-panel-material],
-      .settingsPageHeader
-        .toolbarButton:not(.toolbarButton--primary):not(.toolbarButton--prominent),
-      #nearbyCheckInCloseBtn,
-      #detailEditCancelBtn,
-      :is(#submissionsFilterTabs, #reviewFilterTabs)
-        :where(.segmentedControlOption.is-active),
-      #detailPanel .detailAction,
-      #detailPanel .detailSocialBtn
-    ):hover:not(:disabled):not(.is-disabled):not(.mobileMapControlGroup) {
-    box-shadow: none;
-    filter: var(--panel-material-pressed);
-  }
-}
-:is(
-    [data-panel-material],
-    .settingsPageHeader
-      .toolbarButton:not(.toolbarButton--primary):not(.toolbarButton--prominent),
-    #nearbyCheckInCloseBtn,
-    #detailEditCancelBtn,
-    :is(#submissionsFilterTabs, #reviewFilterTabs)
-      :where(.segmentedControlOption.is-active),
-    #detailPanel .detailAction,
-    #detailPanel .detailSocialBtn
-  ):active:not(:disabled):not(.is-disabled):not(.mobileMapControlGroup) {
-  filter: var(--panel-material-pressed);
-}
 @supports ((backdrop-filter: blur(8px)) or (-webkit-backdrop-filter: blur(8px))) {
   .themeMenu {
     background-color: color-mix(in srgb, var(--app-shell-bg) 97%, transparent);
@@ -2864,42 +2615,8 @@ a:focus-visible {
 @media (prefers-reduced-transparency: reduce),
   (prefers-contrast: more),
   (forced-colors: active) {
-  :is(
-    [data-panel-material],
-    .settingsPageHeader
-      .toolbarButton:not(.toolbarButton--primary):not(.toolbarButton--prominent),
-    #nearbyCheckInCloseBtn,
-    #detailEditCancelBtn,
-    :is(#submissionsFilterTabs, #reviewFilterTabs)
-      :where(.segmentedControlOption.is-active),
-    #detailPanel .detailAction,
-    #detailPanel .detailSocialBtn,
-    .themeMenu
-  ) {
+  .themeMenu {
     background: var(--app-shell-bg);
-    border-image-source: none;
-    --panel-material-pressed: none;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-  }
-  :is(
-    [data-panel-material],
-    .settingsPageHeader
-      .toolbarButton:not(.toolbarButton--primary):not(.toolbarButton--prominent),
-    #nearbyCheckInCloseBtn,
-    #detailEditCancelBtn,
-    :is(#submissionsFilterTabs, #reviewFilterTabs)
-      :where(.segmentedControlOption.is-active),
-    #detailPanel .detailAction,
-    #detailPanel .detailSocialBtn
-  )::before {
-    content: none;
-  }
-  [data-panel-material]:focus-visible {
-    outline: 2px solid currentColor;
-  }
-  :is(#optionsMenu, #detailOptionsMenu) {
-    background: var(--panel-bg);
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
   }

@@ -1,3 +1,4 @@
+import { GlassButton } from "@tygann/glasskit/react";
 // Stable sibling overlay: no moving nodes belonging to React's component tree.
 export function AvatarCropDialog() {
   return (
@@ -18,14 +19,14 @@ export function AvatarCropDialog() {
           <p id="avatarCropTitle" className="settingsPageTitle">
             {"Adjust Photo"}
           </p>
-          <button
+          <GlassButton
             type="button"
             className="toolbarButton toolbarButton--icon"
             data-avatar-cancel=""
             aria-label="Close photo editor"
           >
             <i data-lucide="x" aria-hidden="true" />
-          </button>
+          </GlassButton>
         </header>
         <div className="avatarCropBody">
           <p id="avatarCropHelp" className="avatarCropHint">
@@ -33,8 +34,9 @@ export function AvatarCropDialog() {
               "\n                          Drag to position. Use the corners or zoom buttons to adjust.\n                        "
             }
           </p>
-          <div className="avatarCropStage">
+          <div className="avatarCropStage" data-lg-ignore>
             <canvas
+              data-avatar-canvas=""
               width={512}
               height={512}
               tabIndex={0}

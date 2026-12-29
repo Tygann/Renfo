@@ -9,7 +9,9 @@ export function createAvatarEditor({
   onCropChange = () => {},
 }) {
   const file = root.querySelector('input[type="file"]');
-  const canvas = crop.querySelector("canvas");
+  // Own the photo preview, never a decorative stock glass canvas that may
+  // be transferred to an optical worker and cannot provide a 2D context.
+  const canvas = crop.querySelector(".avatarCropStage > canvas[data-avatar-canvas]");
   const cropInset = 0.1;
   const cropFraction = 1 - cropInset * 2;
   crop

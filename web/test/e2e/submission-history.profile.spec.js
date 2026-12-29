@@ -120,7 +120,7 @@ for (const size of [100, 500, 2000]) {
       pending,
     );
     expect(requests).toBe(beforeFilters);
-    await page.locator("#reviewMenuBtn").click();
+    await page.locator("[data-renfo-control=reviewMenuBtn]").click();
     await page.locator("#reviewSelectMode").click();
     await page.locator("#reviewSelectAll").click();
     await expect(page.locator("#reviewList input:checked")).toHaveCount(pending);

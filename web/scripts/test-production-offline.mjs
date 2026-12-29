@@ -126,25 +126,27 @@ try {
     if (/content security policy/i.test(message.text()))
       policyViolations.push(message.text());
   });
-  async function expectBakedLightMaterial(selector) {
-    const pixel = await page.locator(selector).evaluate(async (element) => {
-      const source = globalThis.getComputedStyle(element, "::before").backgroundImage;
-      if (!source.includes("data:image/webp"))
-        throw new Error("Missing bundled glass frame");
-      const image = new globalThis.Image();
-      image.src = source.slice(4, -1).replace(/^["']|["']$/g, "");
-      await image.decode();
-      const canvas = globalThis.document.createElement("canvas");
-      canvas.width = image.naturalWidth;
-      canvas.height = image.naturalHeight;
-      const context = canvas.getContext("2d");
-      context.drawImage(image, 0, 0);
-      return Array.from(
-        context.getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data,
-      );
-    });
-    if (pixel.join(",") !== "253,253,253,255")
-      throw new Error("Unexpected baked light material");
+  async function expectStockLightMaterial(selector) {
+    const control = page.locator(selector);
+    await expect(control).toHaveAttribute("data-lg-button", "");
+    await expect
+      .poll(
+        () =>
+          control.evaluate(
+            (node) =>
+              node.hasAttribute("data-lg-entered") ||
+              node.hasAttribute("data-lg-fallback"),
+          ),
+        { timeout: 20000 },
+      )
+      .toBe(true);
+    await expect(control).toHaveAttribute("data-lg-appearance", "light");
+    if (
+      (await control.evaluate(
+        (node) => globalThis.getComputedStyle(node, "::before").backgroundImage,
+      )) !== "none"
+    )
+      throw new Error("Unexpected legacy optical surface");
   }
   await page.goto(origin);
   await expect(page.locator("#list .rowTitle")).toHaveCount(2, { timeout: 20000 });
@@ -172,7 +174,7 @@ try {
   await page.getByRole("option", { name: "Light", exact: true }).click();
   await page.locator("#authCloseBtn").click();
   await expect(page.locator("html")).toHaveAttribute("data-effective-theme", "light");
-  await expectBakedLightMaterial("#accountOpenBtn");
+  await expectStockLightMaterial("#accountOpenBtn");
   const expected = fs
     .readdirSync(path.join(dist, "build-assets"))
     .map((name) => "/build-assets/" + name);
@@ -223,7 +225,7 @@ try {
       "content",
       buildNumber,
     );
-  await expectBakedLightMaterial("#detailCloseBtn");
+  await expectStockLightMaterial("#detailCloseBtn");
   if (policyViolations.length)
     throw new Error("Unexpected policy violation: " + policyViolations.join("; "));
   if (process.env.RENFO_OFFLINE_SCREENSHOT)

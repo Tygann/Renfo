@@ -1,3 +1,4 @@
+import { GlassButton } from "@tygann/glasskit/react";
 // React owns this stable structural panel; stateful child hosts are migrated independently.
 
 export function NearbyCheckInDialog() {
@@ -20,7 +21,7 @@ export function NearbyCheckInDialog() {
             <p id="nearbyCheckInEyebrow">{"Nearby Check In"}</p>
             <h2 id="nearbyCheckInTitle">{"Choose a Festival"}</h2>
           </div>
-          <button
+          <GlassButton
             id="nearbyCheckInCloseBtn"
             type="button"
             className="toolbarButton toolbarButton--icon"
@@ -28,7 +29,7 @@ export function NearbyCheckInDialog() {
             title="Close"
           >
             <i data-lucide="x" aria-hidden="true" />
-          </button>
+          </GlassButton>
         </header>
         <p id="nearbyCheckInDescription" />
         <div id="nearbyCheckInList" />

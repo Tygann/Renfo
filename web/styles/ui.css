@@ -224,38 +224,6 @@
   filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.12));
 }
 
-#optionsBtn {
-  width: 44px;
-  height: 44px;
-}
-
-#accountOpenBtn {
-  width: 44px;
-  height: 44px;
-  position: relative;
-}
-
-#optionsBtn.is-menu-open {
-  opacity: 0;
-  transform: scale(0.84);
-  pointer-events: none;
-}
-
-#detailMoreBtn.is-menu-open {
-  opacity: 0;
-  transform: scale(0.84);
-  pointer-events: none;
-}
-
-#collapseBtn,
-#detailCloseBtn,
-#detailMoreBtn {
-  width: 44px;
-  height: 44px;
-}
-
-#optionsMenu,
-#detailOptionsMenu,
 .submissionOptionsMenu {
   padding: 8px 8px 10px 8px;
   border-radius: 24px;
@@ -268,16 +236,6 @@
   transform-origin: top right;
 }
 
-#optionsMenu {
-  position: absolute;
-  top: 56px;
-  right: 14px;
-  z-index: 40;
-  width: min(212px, calc(100% - 28px));
-}
-
-#optionsMenu[hidden],
-#detailOptionsMenu[hidden],
 .submissionOptionsMenu[hidden] {
   display: none !important;
 }
@@ -346,8 +304,6 @@
   display: block;
 }
 
-#optionsMenu .optionsIcon svg,
-#detailOptionsMenu .optionsIcon svg,
 .submissionOptionsMenu .optionsIcon svg {
   stroke-width: 1.8;
 }
@@ -364,9 +320,6 @@
   line-height: 1.1;
 }
 
-#optionsMenu > .optionsRow .optionsTitle,
-#optionsMenu > .optionsChoices > .optionsRow .optionsTitle,
-#detailOptionsMenu > .optionsRow .optionsTitle,
 .submissionOptionsMenu > .optionsRow .optionsTitle {
   font-weight: 500;
 }
@@ -397,14 +350,6 @@
   transform: rotate(90deg);
 }
 
-#optionsMenu.options-menu-down {
-  animation: optionsMenuInDown 170ms ease;
-}
-
-#optionsMenu.options-menu-up {
-  animation: optionsMenuInUp 170ms ease;
-}
-
 @keyframes optionsMenuInDown {
   from {
     opacity: 0;
@@ -416,24 +361,9 @@
   }
 }
 
-@keyframes optionsMenuInUp {
-  from {
-    opacity: 0;
-    transform: translateY(calc(-100% + 6px)) scale(0.94);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(-100%) scale(1);
-  }
-}
-
 .optionsChoices {
   display: block;
   padding: 2px 0 8px 0;
-}
-
-#optionsMenu > .optionsChoices:last-child {
-  padding-bottom: 0;
 }
 
 .optionsChoices::before {
@@ -811,18 +741,9 @@ body.list-collapsed #detailPanel {
   flex: 0 0 auto;
 }
 
-#detailMoreBtn,
+[data-renfo-control="detailMoreBtn"],
 #detailCloseBtn {
   flex: 0 0 auto;
-}
-
-#detailOptionsMenu {
-  position: absolute;
-  top: 0;
-  right: 0;
-  z-index: 4;
-  width: min(238px, calc(100% - 24px));
-  animation: optionsMenuInDown 170ms ease;
 }
 
 #detailBody {
@@ -893,7 +814,6 @@ body.list-collapsed #detailPanel {
 
 .detailAction {
   border: 0;
-  background: var(--toolbar-button-bg, var(--control-surface-bg));
   border-radius: 50%;
   padding: 0;
   width: 44px;
@@ -905,26 +825,10 @@ body.list-collapsed #detailPanel {
   align-items: center;
   justify-content: center;
   min-height: 44px;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-  transition:
-    box-shadow 150ms ease,
-    transform 120ms ease,
-    background-color 120ms ease;
 }
 
 .detailAction[hidden] {
   display: none !important;
-}
-
-.detailAction:hover,
-.detailAction:focus-visible {
-  box-shadow: inset 0 0 0 999px
-    var(--toolbar-button-highlight, var(--interactive-highlight));
-}
-
-.detailAction:active {
-  transform: translateY(0.5px);
 }
 
 .detailAction.is-disabled {
@@ -1069,25 +973,8 @@ body.list-collapsed #detailPanel {
   text-decoration: none;
   color: var(--text);
   border: 0;
-  background: var(--toolbar-button-bg, var(--control-surface-bg));
   border-radius: 999px;
   padding: 0;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-  transition:
-    box-shadow 150ms ease,
-    transform 120ms ease,
-    background-color 120ms ease;
-}
-
-.detailSocialBtn:hover,
-.detailSocialBtn:focus-visible {
-  box-shadow: inset 0 0 0 999px
-    var(--toolbar-button-highlight, var(--interactive-highlight));
-}
-
-.detailSocialBtn:active {
-  transform: translateY(0.5px);
 }
 
 .detailSocialIcon {
@@ -2018,29 +1905,6 @@ body.list-collapsed #detailPanel {
   left: calc(10px + env(safe-area-inset-left, 0px));
   z-index: 21;
   display: none;
-  border: 0;
-  background: var(--control-surface-bg);
-  color: var(--text);
-  border-radius: 999px;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  box-shadow: var(--shadow);
-  cursor: pointer;
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  align-items: center;
-  justify-content: center;
-  transition:
-    box-shadow 150ms ease,
-    transform 120ms ease;
-}
-
-#expandPill:hover,
-#expandPill:focus-visible {
-  box-shadow:
-    var(--shadow),
-    inset 0 0 0 999px var(--interactive-highlight);
 }
 
 #expandPill.show {
@@ -3614,13 +3478,6 @@ body.list-collapsed #detailPanel {
   justify-self: end;
 }
 
-#accountOpenBtn:has(.avatarPhoto) .settingsProfileAvatar--button {
-  width: 100%;
-  height: var(--toolbar-button-height);
-}
-#accountOpenBtn:has(.avatarPhoto) {
-  overflow: hidden;
-}
 #avatarEditor .avatarRemovePhoto {
   --toolbar-button-bg: transparent;
   --toolbar-button-color: var(--danger-text);

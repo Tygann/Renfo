@@ -68,6 +68,7 @@ export function AccountAvatar({ kind }: { kind: "account" | "settings" | "hero" 
     <span
       className={`settingsProfileAvatar${variant}${initial ? " has-initial" : ""}`}
       data-avatar-host={kind}
+      data-lg-ignore
       aria-hidden="true"
     >
       <span className="avatarInitial" hidden={!initial}>

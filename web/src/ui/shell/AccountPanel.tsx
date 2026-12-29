@@ -1,3 +1,4 @@
+import { AccountBack, AccountEdit } from "../account/HeaderActions";
 import { SettingsPage } from "../settings/SettingsRoute";
 import {
   AccountAvatar,
@@ -16,28 +17,13 @@ export function AccountPanel() {
       aria-labelledby="settingsAccountTitle"
     >
       <header className="settingsPageHeader">
-        <button
-          id="settingsAccountBackBtn"
-          type="button"
-          className="settingsHeaderBackBtn toolbarButton toolbarButton--icon"
-          aria-label="Back to settings"
-          title="Back"
-        >
-          <i data-lucide="chevron-left" aria-hidden="true" />
-        </button>
+        <AccountBack />
         <p id="settingsAccountTitle" className="settingsPageTitle">
           <AccountTitle />
         </p>
-        <button
-          id="settingsAccountEditBtn"
-          type="button"
-          className="settingsHeaderActionBtn toolbarButton"
-          hidden
-        >
-          {"\n                Edit\n              "}
-        </button>
+        <AccountEdit />
       </header>
-      <div className="settingsPageBody">
+      <div className="settingsPageBody" data-lg-ignore>
         <div id="authAccountHero">
           <div id="avatarEditor">
             <div className="avatarEditTarget">

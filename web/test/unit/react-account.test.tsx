@@ -14,6 +14,7 @@ it("server shell displays guest identity and no retained account photo or role",
     </>,
   );
   expect(markup).toContain('data-avatar-host="account"');
+  expect(markup).toContain('data-lg-ignore="true"');
   expect(markup).toContain('id="authUserRole" hidden=""');
   expect(markup).toContain(">Guest<");
   expect(markup).not.toContain("avatarPhoto");
