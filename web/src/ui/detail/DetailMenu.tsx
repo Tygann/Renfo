@@ -7,7 +7,9 @@ import {
   GlassMenuPopup,
   GlassMenuItem,
 } from "@tygann/glasskit/react";
-import { useSyncExternalStore } from "react";
+import { glassMenuProfiles } from "@tygann/glasskit/theme";
+import { useSyncExternalStore, type CSSProperties } from "react";
+const actionProfile = glassMenuProfiles.actions;
 type State = {
   open: boolean;
   editBusy: boolean;
@@ -69,6 +71,7 @@ export function bindDetailMenuAction(key: keyof typeof actions, handler: () => v
 
 export function DetailMenu() {
   const current = useSyncExternalStore(subscribe, readDetailMenu, readDetailMenu);
+  const checkInText = current.checkInBusy ? "Checking In" : "Check In";
   return (
     <TouchToolbar menuTrigger aria-label="Festival actions">
       <GlassMenu open={current.open} onOpenChange={setDetailMenuOpen}>
@@ -82,6 +85,7 @@ export function DetailMenu() {
           <StockMenuTriggerGlyph name="ellipsis" />
         </GlassMenuTrigger>
         <GlassMenuPopup
+          style={actionProfile.popup as CSSProperties}
           data-renfo-menu="detailOptionsMenu"
           aria-label="Festival actions"
           side="auto"
@@ -90,50 +94,60 @@ export function DetailMenu() {
           {current.checkInVisible && (
             <GlassMenuItem
               id="detailOptionsCheckInBtn"
+              style={actionProfile.row}
+              label={checkInText}
               aria-label={current.checkInLabel}
               disabled={current.checkInBusy}
               icon={<StockMenuGlyph name="map-pin-check" />}
               onSelect={() => actions.checkIn()}
             >
-              {current.checkInBusy ? "Checking In" : "Check In"}
+              <span style={actionProfile.label}>{checkInText}</span>
             </GlassMenuItem>
           )}
           <GlassMenuItem
             id="detailShareBtn"
+            style={actionProfile.row}
+            label="Share"
             aria-label="Share festival"
             disabled={!current.shareUrl}
             icon={<StockMenuGlyph name="share-2" />}
             onSelect={() => actions.share()}
           >
-            Share
+            <span style={actionProfile.label}>Share</span>
           </GlassMenuItem>
           {current.mapsUrl && (
             <GlassMenuItem
               id="detailAppleOpenBtn"
+              style={actionProfile.row}
+              label="Open in Apple Maps"
               aria-label="Open in Apple Maps"
               icon={<StockMenuGlyph name="map-pinned" />}
               onSelect={() => actions.maps()}
             >
-              Open in Apple Maps
+              <span style={actionProfile.label}>Open in Apple Maps</span>
             </GlassMenuItem>
           )}
           {current.badgeVisible && (
             <GlassMenuItem
               id="detailOptionsBadgeBtn"
+              style={actionProfile.row}
+              label="View Festival Badge"
               icon={<StockMenuGlyph name="award" />}
               onSelect={() => actions.badge()}
             >
-              View Festival Badge
+              <span style={actionProfile.label}>View Festival Badge</span>
             </GlassMenuItem>
           )}
           <GlassMenuItem
             id="detailOptionsEditBtn"
+            style={actionProfile.row}
+            label={current.editLabel}
             aria-label="Edit festival"
             disabled={current.editBusy}
             icon={<StockMenuGlyph name="square-pen" />}
             onSelect={() => actions.edit()}
           >
-            {current.editLabel}
+            <span style={actionProfile.label}>{current.editLabel}</span>
           </GlassMenuItem>
         </GlassMenuPopup>
       </GlassMenu>
