@@ -105,8 +105,8 @@ filtered by the shared community moderation policy and reports use the existing
 support response workflow. Moderators see only flagged report-time text, even
 if the item changes or disappears. The existing cleanup clears reviewed report
 text after 30 days, while pending evidence remains available. The private feed
-adds text posts and comments; no open chat, attachments or event feature is
-introduced in this batch.
+adds text posts and comments, and guilds can create events linked to a faire.
+No open chat or attachments are introduced.
 
 Guild lists page 20 at a time, and member lists page 50 at a time, with
 explicit continuation flags. There is no fixed cap on guilds joined or guild
@@ -131,3 +131,16 @@ revision checks for edits, and digest-only short-lived command receipts.
 The existing private report queue can review and remove reported posts/comments.
 No private response is cached or persisted in the browser, and no streaming
 or periodic polling is required.
+
+The authenticated POST /api/guild-events command links a guild event to a
+published faire, a start/end instant, the selected IANA timezone, and a
+meeting spot. Events appear in the member-only feed, with separate upcoming
+event pages and one changeable RSVP per member (Going, Maybe or Not Going).
+Members must remain authorized; counts exclude blocked or removed members.
+Hosts and owners/admins may edit or cancel their events; cancellation remains
+visible, and an active event may update its meeting spot without changing its
+past start. Event reports cover both title and meeting spot, and the existing
+moderation queue can remove the reported event. Dates are explicit instants
+so overnight events and different faire timezones remain accurate.
+No live notification subscription, public attendance roster, or paid service
+is required.

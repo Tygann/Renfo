@@ -41,6 +41,7 @@ export function routeApiRequest({ request, url, env, ctx, corsHeaders, handlers 
   if (url.pathname === "/api/people") return handlePeopleRequest(request, env, corsHeaders);
   if (url.pathname === "/api/meetups") return handleMeetupsRequest(request, env, corsHeaders);
   if (url.pathname === "/api/guild-feed") return handleGuildContentRequest(request, env, corsHeaders);
+  if (url.pathname === "/api/guild-events") return handleGuildContentRequest(request, env, corsHeaders, true);
   if (url.pathname === "/api/guild-report") return handleGuildReportRequest(request, env, corsHeaders);
   if (url.pathname === "/api/guilds") return handleGuildsRequest(request, env, corsHeaders);
   if (url.pathname === "/api/friends") return handleFriendsRequest(request, env, corsHeaders);
