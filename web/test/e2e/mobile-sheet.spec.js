@@ -1,8 +1,9 @@
 import { stubMobileApp } from "./fixtures/app-fixture.js";
 import { expect, test } from "@playwright/test";
-let glassControlTheme, glassToolbarGlyphSize;
+let glassControlThemes, glassToolbarGlyphSize;
 test.beforeAll(async () => {
-  ({ glassControlTheme, glassToolbarGlyphSize } = await import("@tygann/glasskit/theme"));
+  ({ glassControlThemes, glassToolbarGlyphSize } =
+    await import("@tygann/glasskit/theme"));
 });
 import trf from "./fixtures/trf-2026-schedule.json";
 import { festivalsPayload } from "./fixtures/app-fixture-data.mjs";
@@ -78,7 +79,7 @@ test("submission views share counted status tabs, search menus, and review sorti
     "[data-renfo-control=submissionsMenuBtn]",
   ]) {
     const control = page.locator(selector);
-    await expect(control).toHaveAttribute("data-lg-button", "");
+    await expect(control).toHaveAttribute("data-lg-toolbar-item", "");
     expect((await getButtonStyle(page, selector)).material).toBe("none");
   }
   const tabs = page.locator("#submissionsFilterTabs");
@@ -86,7 +87,7 @@ test("submission views share counted status tabs, search menus, and review sorti
   await expect(tabs).toHaveAttribute("data-lg-native-labels", "true");
   await expect(page.locator("#submissionsFilterAllBtn")).toHaveCSS(
     "min-height",
-    glassControlTheme["--lg-segment-height"],
+    glassControlThemes.touchSegmented["--lg-segment-height"],
   );
   await expect(tabs).toHaveCSS("--lg-segment-selected-color", "currentColor");
   const selectedMaterial = async (id) => {
@@ -149,6 +150,16 @@ test("submission views share counted status tabs, search menus, and review sorti
   await expect(
     page.locator("[data-renfo-menu=submissionsOptionsMenu]:not([inert])"),
   ).toHaveAttribute("data-lg-menu-popup", "");
+  await expect
+    .poll(
+      async () =>
+        (
+          await page
+            .locator("[data-renfo-menu=submissionsOptionsMenu]:not([inert])")
+            .boundingBox()
+        ).width,
+    )
+    .toBeCloseTo(220, 0);
   await page.keyboard.press("Escape");
   await expect(page.locator("#settingsSubmissionsView")).toBeVisible();
   await expect(page.locator("[data-renfo-control=submissionsMenuBtn]")).toBeFocused();
@@ -499,7 +510,7 @@ async function assertMapMaterialAtViewport(page, info, width, height) {
         async () => {
           const controls = await getElementBounds(page, "#mobileMapControls");
           const group = await getElementBounds(page, ".mobileMapControlGroup");
-          const checkIn = await getElementBounds(page, "#mapCheckInBtn");
+          const checkIn = await getElementBounds(page, ".mapCheckInToolbar");
           const sheet = await getElementBounds(page, "#mobileSheetShell");
           if (width === 1280) return Math.abs(controls.top - 10);
           if (width === 461) {
@@ -519,29 +530,29 @@ async function assertMapMaterialAtViewport(page, info, width, height) {
     await expect(group).toHaveAttribute("data-lg-toolbar", "");
     await expect(group).toHaveAttribute("data-orientation", "vertical");
     await expect(group).toHaveCSS("gap", "4px");
-    await expect(group).toHaveCSS(
-      "padding-top",
-      glassControlTheme["--lg-toolbar-padding"],
-    );
-    await expect(checkIn).toHaveAttribute("data-lg-button", "");
+    await expect(group).toHaveCSS("padding-top", "3px");
+    await expect(checkIn).toHaveAttribute("data-lg-toolbar-item", "");
     await expect(checkIn).toHaveCSS(
-      "min-height",
-      glassControlTheme["--lg-button-height"],
+      "height",
+      glassControlThemes.touchToolbar["--lg-toolbar-item-size"],
     );
-    await expect(checkIn).toHaveCSS(
-      "padding-left",
-      glassControlTheme["--lg-button-padding"],
-    );
-    const checkInTarget = await checkIn.boundingBox();
-    expect(checkInTarget.width).toBeGreaterThanOrEqual(44);
-    expect(checkInTarget.height).toBeGreaterThanOrEqual(44);
+    await expect(checkIn).toHaveCSS("padding-left", "0px");
+    expect(
+      await checkIn.evaluate((node) => [node.offsetWidth, node.offsetHeight]),
+    ).toEqual([44, 44]);
+    await expect
+      .poll(async () => {
+        const target = await checkIn.boundingBox();
+        return Math.max(Math.abs(target.width - 44), Math.abs(target.height - 44));
+      })
+      .toBeLessThanOrEqual(0.1);
     await expect
       .poll(
         () =>
           checkIn.evaluate(
             (node) =>
-              node.hasAttribute("data-lg-entered") ||
-              node.hasAttribute("data-lg-fallback"),
+              node.closest("[data-lg-toolbar]").hasAttribute("data-lg-entered") ||
+              node.closest("[data-lg-toolbar]").hasAttribute("data-lg-fallback"),
           ),
         { timeout: 20000 },
       )
@@ -549,7 +560,10 @@ async function assertMapMaterialAtViewport(page, info, width, height) {
     for (const selector of ["#mobileMapStyleBtn", "#mobileUserLocationBtn"]) {
       const item = page.locator(selector);
       await expect(item).toHaveAttribute("data-lg-toolbar-item", "");
-      await expect(item).toHaveCSS("height", glassControlTheme["--lg-toolbar-item-size"]);
+      await expect(item).toHaveCSS(
+        "height",
+        glassControlThemes.touchToolbar["--lg-toolbar-item-size"],
+      );
       const target = await item.boundingBox();
       expect(target.width).toBeGreaterThanOrEqual(44);
       expect(target.height).toBeGreaterThanOrEqual(44);
@@ -1087,7 +1101,7 @@ for (const [width, height] of mapMaterialViewports) {
         await expect
           .poll(async () => {
             const group = await getElementBounds(page, ".mobileMapControlGroup");
-            const checkIn = await getElementBounds(page, "#mapCheckInBtn");
+            const checkIn = await getElementBounds(page, ".mapCheckInToolbar");
             const sheet = await getElementBounds(page, "#mobileSheetShell");
             const host = await getElementBounds(page, "#mobileMapControls");
             if (width === 1280) return Math.abs(host.top - 10);
@@ -1107,9 +1121,7 @@ for (const [width, height] of mapMaterialViewports) {
   });
 }
 
-test("standalone mobile map controls follow the sheet above the safe rail", async ({
-  page,
-}, info) => {
+async function openFoldedRailFixture(page) {
   await page.setViewportSize({ width: 461, height: 678 });
   await gotoMobileApp(page, "/", { standaloneApp: true });
   await expect.poll(() => page.evaluate(() => globalThis.innerWidth)).toBe(461);
@@ -1122,74 +1134,176 @@ test("standalone mobile map controls follow the sheet above the safe rail", asyn
   const controls = page.locator("#mobileMapControls");
   await page.evaluate(() => globalThis.dispatchEvent(new Event("resize")));
   await expect(page.locator("body")).toHaveClass(/folded-rail-mode/);
+  const readRailGeometry = () =>
+    page.evaluate(() => {
+      const doc = globalThis.document;
+      const box = (selector) => {
+        const r = doc.querySelector(selector).getBoundingClientRect();
+        return {
+          top: r.top,
+          right: r.right,
+          bottom: r.bottom,
+          left: r.left,
+          width: r.width,
+          height: r.height,
+        };
+      };
+      const groupElement = doc.querySelector(".mobileMapControlGroup");
+      const groupStyle = globalThis.getComputedStyle(groupElement);
+      const list = doc.querySelector("#list");
+      return {
+        sheet: box("#mobileSheetShell"),
+        group: box(".mobileMapControlGroup"),
+        checkIn: box(".mapCheckInToolbar"),
+        mode: doc.querySelector("#mobileSheetShell").dataset.mode,
+        detail: box("#detailPanel"),
+        search: box("#searchWrap"),
+        profile: box("#headerActions [data-lg-toolbar]:has(#accountOpenBtn)"),
+        menu: box(
+          "#headerActions [data-lg-toolbar]:has([data-renfo-control=optionsBtn])",
+        ),
+        padding: groupStyle.paddingTop,
+        gap: groupStyle.gap,
+        checkHeight: globalThis.getComputedStyle(doc.querySelector("#mapCheckInBtn"))
+          .height,
+        menuHeight: globalThis.getComputedStyle(
+          doc.querySelector("[data-renfo-control=optionsBtn]"),
+        ).height,
+        firstControl: doc.querySelector("#headerActions [data-lg-toolbar-item]").id,
+        listWidth:
+          list.clientWidth - parseFloat(globalThis.getComputedStyle(list).paddingRight),
+      };
+    });
   const assertAboveSheet = async () => {
     await expect(controls).toBeVisible();
     await expect
       .poll(async () => {
-        const sheet = await getElementBounds(page, "#mobileSheetShell");
-        const group = await getElementBounds(page, ".mobileMapControlGroup");
-        const checkIn = await getElementBounds(page, "#mapCheckInBtn");
+        const { sheet, group, checkIn } = await readRailGeometry();
         return Math.max(
           Math.abs(sheet.top - group.bottom - 14),
           Math.abs(group.bottom - checkIn.bottom),
         );
       })
       .toBeLessThanOrEqual(1);
-    const sheet = await getElementBounds(page, "#mobileSheetShell");
-    const group = await getElementBounds(page, ".mobileMapControlGroup");
-    const checkIn = await getElementBounds(page, "#mapCheckInBtn");
+    // After returning from a detail sheet, the map gap may settle one frame
+    // before the list header. Wait for the same precise existing right rail
+    // boundary; do not widen the permitted content or round its viewport box.
+    await expect
+      .poll(async () => {
+        const geometry = await readRailGeometry();
+        return geometry.mode === "detail" ? geometry.detail.right : geometry.search.right;
+      })
+      .toBeLessThanOrEqual(377.25);
+    const {
+      sheet,
+      group,
+      checkIn,
+      mode,
+      search,
+      profile,
+      menu,
+      padding,
+      gap,
+      checkHeight,
+      menuHeight,
+      firstControl,
+      listWidth,
+    } = await readRailGeometry();
     expect(sheet.right).toBeGreaterThanOrEqual(452);
     expect(Math.abs((group.left + group.width / 2) / 461 - 0.896)).toBeLessThan(0.02);
     expect(Math.abs((checkIn.left + checkIn.width / 2) / 461 - 0.103)).toBeLessThan(0.02);
-    await expect(page.locator(".mobileMapControlGroup")).toHaveCSS(
-      "padding-top",
-      glassControlTheme["--lg-toolbar-padding"],
-    );
-    await expect(page.locator(".mobileMapControlGroup")).toHaveCSS("gap", "4px");
-    expect(group.height).toBe(92);
-    await expect(page.locator("#mapCheckInBtn")).toHaveCSS(
-      "min-height",
-      glassControlTheme["--lg-button-height"],
-    );
+    expect(padding).toBe("3px");
+    expect(gap).toBe("4px");
+    expect(group.height).toBe(98);
+    expect(checkHeight).toBe(glassControlThemes.touchToolbar["--lg-toolbar-item-size"]);
     expect(checkIn.width).toBeGreaterThan(0);
     expect(group.top).toBeGreaterThanOrEqual(10);
-    if ((await shell.getAttribute("data-mode")) === "detail") {
+    if (mode === "detail") {
       await expect
-        .poll(async () => (await getElementBounds(page, "#detailPanel")).right)
+        .poll(async () => (await readRailGeometry()).detail.right)
         .toBeLessThanOrEqual(377.25);
     } else {
       await expect(page.locator("#brandHomeLink")).toBeHidden();
-      const search = await getElementBounds(page, "#searchWrap");
-      const profile = await getElementBounds(page, "#accountOpenBtn");
-      const menu = await getElementBounds(page, "[data-renfo-control=optionsBtn]");
       expect(search.right).toBeLessThanOrEqual(377.25);
       expect(search.right).toBeGreaterThanOrEqual(370);
       expect(search.top - sheet.top).toBeLessThanOrEqual(25);
       expect(profile.width).toBeGreaterThan(0);
       expect(menu.width).toBeGreaterThan(0);
-      await expect(page.locator("[data-renfo-control=optionsBtn]")).toHaveCSS(
-        "min-height",
-        glassControlTheme["--lg-button-height"],
-      );
+      expect(menuHeight).toBe(glassControlThemes.touchToolbar["--lg-toolbar-item-size"]);
       expect(
         Math.abs(profile.left + profile.width / 2 - (group.left + group.width / 2)),
       ).toBeLessThanOrEqual(1);
       expect(Math.abs(profile.top - sheet.top - 18)).toBeLessThanOrEqual(1);
       expect(Math.abs(menu.top - profile.bottom - 16)).toBeLessThanOrEqual(1);
       expect(menu.bottom).toBeLessThanOrEqual(sheet.bottom);
-      expect(
-        await page.locator("#headerActions > button").first().getAttribute("id"),
-      ).toBe("accountOpenBtn");
-      expect(
-        await page
-          .locator("#list")
-          .evaluate(
-            (e) =>
-              e.clientWidth - parseFloat(globalThis.getComputedStyle(e).paddingRight),
-          ),
-      ).toBeLessThanOrEqual(377);
+      expect(firstControl).toBe("accountOpenBtn");
+      expect(listWidth).toBeLessThanOrEqual(377);
     }
   };
+  const dragFoldedGrabber = async (delta, hold = false) => {
+    const grabber = await page.locator("#listGrabber").boundingBox();
+    if (!grabber) throw new Error("Grabber unavailable");
+    const x = grabber.x + grabber.width / 2,
+      y = grabber.y + grabber.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y + delta, { steps: 20 });
+    if (!hold) await page.mouse.up();
+    return { x, y: y + delta };
+  };
+  return { shell, controls, assertAboveSheet, dragFoldedGrabber };
+}
+
+async function settleFoldedList(page, info, fixture) {
+  const { shell, assertAboveSheet, dragFoldedGrabber } = fixture;
+  // The grabber is the explicit drag affordance (the compact header center
+  // is now search, not the former blank brand row).
+  const held = await dragFoldedGrabber(-170, true);
+  await assertAboveSheet();
+  if (info.project.name === "chromium") {
+    await page.screenshot({
+      path: info.outputPath("duo-folded-native-list.png"),
+      animations: "disabled",
+    });
+  }
+  // A final one-pixel movement after the layout checks models a settled
+  // drag rather than flinging with the previous synthetic movement velocity.
+  await page.mouse.move(held.x, held.y + 1);
+  await page.mouse.up();
+  await expect(shell).toHaveAttribute("data-snap", "mid");
+  await expect
+    .poll(async () =>
+      Math.abs((await getElementBounds(page, "#mobileSheetShell")).top / 678 - 0.518),
+    )
+    .toBeLessThanOrEqual(0.005);
+  await expect
+    .poll(async () => {
+      const bounds = await getElementBounds(page, ".mapCheckInToolbar");
+      const sheetBounds = await getElementBounds(page, "#mobileSheetShell");
+      return (
+        Math.abs(
+          bounds.top + bounds.height / 2 - (sheetBounds.top - 14 - bounds.height / 2),
+        ) / 678
+      );
+    })
+    .toBeLessThanOrEqual(0.005);
+  await assertAboveSheet();
+  if (info.project.name === "chromium") {
+    await page.screenshot({
+      path: info.outputPath("duo-folded-native-list-settled.png"),
+      animations: "disabled",
+    });
+  }
+}
+
+// Each independent user journey has a fresh Home Screen context. Retain the
+// full geometry, actual native hits, snap, and return transitions, without
+// putting unrelated menu/Settings interactions into a single 15s watchdog.
+test("standalone mobile map controls follow the sheet above the safe rail", async ({
+  page,
+}, info) => {
+  const fixture = await openFoldedRailFixture(page);
+  const { shell, controls, assertAboveSheet } = fixture;
   await expect(shell).toHaveAttribute("data-snap", "peek");
   await assertAboveSheet();
   // The visible rail is actually interactive, while the full-width map
@@ -1236,55 +1350,29 @@ test("standalone mobile map controls follow the sheet above the safe rail", asyn
   await expect(page.locator("#authModal")).toBeHidden();
   await page.locator("#accountOpenBtn").blur();
   await assertAboveSheet();
-  // The grabber is the explicit drag affordance (the compact header center
-  // is now search, not the former blank brand row).
-  const dragFoldedGrabber = async (delta, hold = false) => {
-    const grabber = await page.locator("#listGrabber").boundingBox();
-    if (!grabber) throw new Error("Grabber unavailable");
-    const x = grabber.x + grabber.width / 2,
-      y = grabber.y + grabber.height / 2;
-    await page.mouse.move(x, y);
-    await page.mouse.down();
-    await page.mouse.move(x, y + delta, { steps: 20 });
-    if (!hold) await page.mouse.up();
-    return { x, y: y + delta };
-  };
-  const held = await dragFoldedGrabber(-170, true);
-  await assertAboveSheet();
-  if (info.project.name === "chromium") {
-    await page.screenshot({
-      path: info.outputPath("duo-folded-native-list.png"),
-      animations: "disabled",
-    });
-  }
-  // A final one-pixel movement after the layout checks models a settled
-  // drag rather than flinging with the previous synthetic movement velocity.
+  await settleFoldedList(page, info, fixture);
+});
+
+async function moveFoldedListToMid(page, fixture) {
+  const held = await fixture.dragFoldedGrabber(-170, true);
   await page.mouse.move(held.x, held.y + 1);
   await page.mouse.up();
-  await expect(shell).toHaveAttribute("data-snap", "mid");
+  await expect(fixture.shell).toHaveAttribute("data-snap", "mid");
   await expect
     .poll(async () =>
       Math.abs((await getElementBounds(page, "#mobileSheetShell")).top / 678 - 0.518),
     )
     .toBeLessThanOrEqual(0.005);
-  await expect
-    .poll(async () => {
-      const bounds = await getElementBounds(page, "#mapCheckInBtn");
-      const sheetBounds = await getElementBounds(page, "#mobileSheetShell");
-      return (
-        Math.abs(
-          bounds.top + bounds.height / 2 - (sheetBounds.top - 14 - bounds.height / 2),
-        ) / 678
-      );
-    })
-    .toBeLessThanOrEqual(0.005);
+}
+
+test("folded detail drag and back preserve native rail geometry", async ({
+  page,
+}, info) => {
+  const fixture = await openFoldedRailFixture(page);
+  const { shell, controls, assertAboveSheet } = fixture;
+  await expect(shell).toHaveAttribute("data-snap", "peek");
   await assertAboveSheet();
-  if (info.project.name === "chromium") {
-    await page.screenshot({
-      path: info.outputPath("duo-folded-native-list-settled.png"),
-      animations: "disabled",
-    });
-  }
+  await moveFoldedListToMid(page, fixture);
   await page.locator('[data-id="1"]').dispatchEvent("click");
   await expect(shell).toHaveAttribute("data-mode", "detail");
   await expect(shell).toHaveAttribute("data-snap", "mid");
@@ -1334,17 +1422,30 @@ test("standalone mobile map controls follow the sheet above the safe rail", asyn
   await page.locator("#detailCloseBtn").click();
   await expect(shell).toHaveAttribute("data-snap", "mid");
   await assertAboveSheet();
+});
 
-  // Chromium's mobile emulation supports live viewport changes. WebKit's
-  // mobile emulation retains its initial CSS viewport after setViewportSize;
-  // the independent fresh-context wide test below runs on both engines.
-  if (info.project.name === "chromium") {
-    await page.setViewportSize({ width: 951, height: 669 });
-    await assertUnfoldedRailGeometry(page, "mid");
-    await page.setViewportSize({ width: 461, height: 678 });
-    await expect.poll(() => page.evaluate(() => globalThis.innerWidth)).toBe(461);
-    await assertAboveSheet();
-  }
+test("folded detail back then live unfold and refold retain native rail geometry", async ({
+  page,
+}, info) => {
+  test.skip(
+    info.project.name !== "chromium",
+    "WebKit mobile emulation retains its initial CSS viewport; the fresh unfolded context tests both engines.",
+  );
+  const fixture = await openFoldedRailFixture(page);
+  const { shell, assertAboveSheet } = fixture;
+  await moveFoldedListToMid(page, fixture);
+  await page.locator('[data-id="1"]').dispatchEvent("click");
+  await expect(shell).toHaveAttribute("data-mode", "detail");
+  await expect(shell).toHaveAttribute("data-snap", "mid");
+  await page.locator("#detailCloseBtn").click();
+  await expect(shell).toHaveAttribute("data-mode", "list");
+  await expect(shell).toHaveAttribute("data-snap", "mid");
+  await assertAboveSheet();
+  await page.setViewportSize({ width: 951, height: 669 });
+  await assertUnfoldedRailGeometry(page, "mid");
+  await page.setViewportSize({ width: 461, height: 678 });
+  await expect.poll(() => page.evaluate(() => globalThis.innerWidth)).toBe(461);
+  await assertAboveSheet();
 });
 
 async function assertUnfoldedRailGeometry(page, expectedSnap = "peek") {
@@ -1747,7 +1848,10 @@ test("matches detail action and social button surfaces to the header controls", 
 
   await expect(page.locator(".detailSocialBtn")).toHaveCount(2);
 
-  await expect(page.locator("#detailCloseBtn")).toHaveAttribute("data-lg-button", "");
+  await expect(page.locator("#detailCloseBtn")).toHaveAttribute(
+    "data-lg-toolbar-item",
+    "",
+  );
   for (const selector of [
     "#detailActionDirections",
     "#detailSocials .detailSocialBtn:first-child",
@@ -1999,12 +2103,11 @@ test.describe("keyboard accessibility", () => {
     await row.focus();
     await row.press("Enter");
     await expect(page.locator("#detailPanel")).toBeVisible();
-    await page.locator("#search").focus();
-    expect(
-      await page
-        .locator("#search")
-        .evaluate((e) => globalThis.getComputedStyle(e).outlineStyle),
-    ).toBe("solid");
+    const search = page.locator("#search");
+    await search.focus();
+    await expect(search).toBeFocused();
+    const field = search.locator("xpath=ancestor::*[@data-lg-field='search'][1]");
+    await expect(field.locator("[data-lg-search-ring]")).toHaveCSS("opacity", "1");
   });
   test("account modes use arrow keys and descriptions have explicit names", async ({
     page,
@@ -2099,6 +2202,17 @@ test("catalog group and sort options activate through React event delegation", a
   await page.locator("[data-renfo-control=optionsBtn]").click();
   await page.locator("[data-renfo-control=groupMenuRow]").click();
   await expect(page.locator("[data-renfo-menu=groupChoices]:not([inert])")).toBeVisible();
+  await expect
+    .poll(() =>
+      page.locator("[data-renfo-menu=groupChoices]:not([inert])").evaluate((node) => {
+        const parent = globalThis.document.querySelector("[data-renfo-menu=optionsMenu]");
+        const expected = node.hasAttribute("data-lg-menu-stacked")
+          ? parent.offsetWidth
+          : 220;
+        return Math.abs(node.offsetWidth - expected);
+      }),
+    )
+    .toBe(0);
   await page
     .locator('[data-renfo-menu=groupChoices]:not([inert]) [data-value="state"]')
     .click();
@@ -2107,6 +2221,17 @@ test("catalog group and sort options activate through React event delegation", a
   await page.locator("[data-renfo-control=optionsBtn]").click();
   await page.locator("[data-renfo-control=sortMenuRow]").click();
   await expect(page.locator("[data-renfo-menu=sortChoices]:not([inert])")).toBeVisible();
+  await expect
+    .poll(() =>
+      page.locator("[data-renfo-menu=sortChoices]:not([inert])").evaluate((node) => {
+        const parent = globalThis.document.querySelector("[data-renfo-menu=optionsMenu]");
+        const expected = node.hasAttribute("data-lg-menu-stacked")
+          ? parent.offsetWidth
+          : 220;
+        return Math.abs(node.offsetWidth - expected);
+      }),
+    )
+    .toBe(0);
   await page
     .locator('[data-renfo-menu=sortChoices]:not([inert]) [data-value="startDate"]')
     .click();

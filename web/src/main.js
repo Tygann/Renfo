@@ -97,7 +97,7 @@ import {
   readReviewSort,
   saveReviewSort,
 } from "./features/review-sort.js";
-import { initializeSearchBar } from "./features/search-bar.js";
+import { bindCatalogSearch, catalogSearchValue } from "./ui/catalog/FestivalSearchField";
 import { createBulkReviewController } from "./features/bulk-review-ui.js";
 import { createInlineSchedule } from "./features/schedule-inline.js";
 import {
@@ -477,12 +477,6 @@ window.addEventListener("load", refreshLucideIcons);
 
 // ---------- UI elements ----------
 const $search = document.getElementById("search");
-const $searchClearBtn = document.getElementById("searchClearBtn");
-const festivalSearch = initializeSearchBar(
-  document.getElementById("searchWrap"),
-  $search,
-  $searchClearBtn,
-);
 const $list = document.getElementById("list");
 const $group = document.getElementById("groupSelect");
 const $sort = document.getElementById("sortSelect");
@@ -3364,10 +3358,6 @@ function syncMobileDetailSheetState(isOpen, options = {}) {
 
   mobileSheetController.setMode("list", { animate });
   syncMobileSheetLockState();
-}
-
-function updateSearchClearVisibility() {
-  festivalSearch.sync();
 }
 
 function isPlainPrimaryActivation(event) {
@@ -6850,7 +6840,7 @@ async function main() {
   }
 
   function getFilteredAndSorted() {
-    const q = normalize($search.value).trim();
+    const q = normalize(catalogSearchValue()).trim();
     const groupMode = $group.value;
     const sortMode = $sort.value;
     const visibleFestivals = hideDiscontinuedFestivals
@@ -6922,10 +6912,7 @@ async function main() {
   });
 
   // Controls
-  $search.addEventListener("input", () => {
-    updateSearchClearVisibility();
-    scheduleSearchRerender();
-  });
+  bindCatalogSearch(scheduleSearchRerender);
   $search.addEventListener("focus", () => {
     syncMobileSearchFocusState();
   });
@@ -6983,7 +6970,6 @@ async function main() {
 
   rerender();
   syncOptionsMenuState();
-  updateSearchClearVisibility();
   if (initialFestival) {
     selectFestival(initialFestival, { syncHistory: false });
     replaceFestivalHistoryEntry(initialFestival, {

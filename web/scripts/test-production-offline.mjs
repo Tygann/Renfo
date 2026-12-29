@@ -128,11 +128,14 @@ try {
   });
   async function expectStockLightMaterial(selector) {
     const control = page.locator(selector);
-    await expect(control).toHaveAttribute("data-lg-button", "");
+    await expect(control).toHaveAttribute("data-lg-toolbar-item", "");
+    await expect(control).toHaveCSS("height", "44px");
+    const surface = control.locator("xpath=ancestor::*[@data-lg-toolbar][1]");
+    await expect(surface).toHaveAttribute("data-lg-toolbar", "");
     await expect
       .poll(
         () =>
-          control.evaluate(
+          surface.evaluate(
             (node) =>
               node.hasAttribute("data-lg-entered") ||
               node.hasAttribute("data-lg-fallback"),
@@ -140,9 +143,9 @@ try {
         { timeout: 20000 },
       )
       .toBe(true);
-    await expect(control).toHaveAttribute("data-lg-appearance", "light");
+    await expect(surface).toHaveAttribute("data-lg-appearance", "light");
     if (
-      (await control.evaluate(
+      (await surface.evaluate(
         (node) => globalThis.getComputedStyle(node, "::before").backgroundImage,
       )) !== "none"
     )

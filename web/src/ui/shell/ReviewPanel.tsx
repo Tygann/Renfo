@@ -1,6 +1,7 @@
 import { QueueMenu } from "../submissions/QueueMenu";
 import { StatusFilter } from "../submissions/StatusFilter";
-import { GlassButton } from "@tygann/glasskit/react";
+import { IconToolbarButton } from "../shared/TouchToolbar";
+import { StockToolbarGlyph } from "../shared/StockToolbarGlyph";
 import { SettingsPage } from "../settings/SettingsRoute";
 // React owns this stable structural panel; stateful child hosts are migrated independently.
 
@@ -14,15 +15,15 @@ export function ReviewPanel() {
       aria-labelledby="settingsReviewTitle"
     >
       <header className="settingsPageHeader">
-        <GlassButton
+        <IconToolbarButton
           id="settingsReviewBackBtn"
           type="button"
-          className="settingsHeaderBackBtn toolbarButton toolbarButton--icon"
+          toolbarClassName="settingsHeaderBackBtn"
           aria-label="Back to settings"
           title="Back"
         >
-          <i data-lucide="chevron-left" aria-hidden="true" />
-        </GlassButton>
+          <StockToolbarGlyph name="chevron-left" />
+        </IconToolbarButton>
         <p id="settingsReviewTitle" className="settingsPageTitle">
           {"Review Submissions"}
         </p>

@@ -1,5 +1,4 @@
 import { GlassScene, preloadGlassEngine } from "@tygann/glasskit/react";
-import { applyGlassControlTheme } from "@tygann/glasskit/theme";
 import { useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
@@ -9,7 +8,6 @@ import { renderStartupError } from "./features/startup-feedback";
 
 const container = document.getElementById("renfoReactRoot");
 if (!container) throw new Error("Renfo's application mount is missing.");
-applyGlassControlTheme(document.documentElement);
 const root = createRoot(container);
 preloadGlassEngine();
 function subscribeAppearance(listener: () => void) {
@@ -26,9 +24,7 @@ function appearance() {
 function RenfoGlassScene() {
   const theme = useSyncExternalStore(subscribeAppearance, appearance, appearance);
   return (
-    // The upstream tinted regular variant keeps one stock material across all controls.
-    // Its default tint left dark icon controls below Renfo's existing contrast gate.
-    <GlassScene className="renfoGlassScene" appearance={theme} tintAmount="tinted">
+    <GlassScene className="renfoGlassScene" appearance={theme}>
       <AppShell />
       <SurfacePortals />
     </GlassScene>

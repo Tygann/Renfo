@@ -1,4 +1,5 @@
-import { GlassButton } from "@tygann/glasskit/react";
+import { IconToolbarButton } from "../shared/TouchToolbar";
+import { StockToolbarGlyph } from "../shared/StockToolbarGlyph";
 // Stable sibling overlay: no moving nodes belonging to React's component tree.
 export function AvatarCropDialog() {
   return (
@@ -19,14 +20,14 @@ export function AvatarCropDialog() {
           <p id="avatarCropTitle" className="settingsPageTitle">
             {"Adjust Photo"}
           </p>
-          <GlassButton
+          <IconToolbarButton
             type="button"
-            className="toolbarButton toolbarButton--icon"
+            toolbarClassName="dialogCloseToolbar"
             data-avatar-cancel=""
             aria-label="Close photo editor"
           >
-            <i data-lucide="x" aria-hidden="true" />
-          </GlassButton>
+            <StockToolbarGlyph name="x" />
+          </IconToolbarButton>
         </header>
         <div className="avatarCropBody">
           <p id="avatarCropHelp" className="avatarCropHint">

@@ -8,7 +8,7 @@ import {
   GlassToolbar,
 } from "@tygann/glasskit/react";
 import {
-  glassControlTheme,
+  glassControlThemes,
   glassToolbarGlyphSize,
   applyGlassControlTheme,
 } from "@tygann/glasskit/theme";
@@ -18,9 +18,9 @@ describe("stock optical material provenance", () => {
       readFileSync(new URL("../../package-lock.json", import.meta.url), "utf8"),
     );
     expect(root.packages["web"].dependencies["@tygann/glasskit"]).toBe(
-      "github:Tygann/GlassKit#0a249b66180523473781fd457a78d4a85f9431ab",
+      "github:Tygann/GlassKit#fd693861219d13af23ecd0a8768d771506ea0b0a",
     );
-    expect(root.packages["node_modules/@tygann/glasskit"].version).toBe("0.2.1");
+    expect(root.packages["node_modules/@tygann/glasskit"].version).toBe("0.2.2");
     expect(
       root.packages["node_modules/@tygann/glasskit/node_modules/@moerat/liquid-glass"]
         .version,
@@ -38,12 +38,19 @@ describe("stock optical material provenance", () => {
     expect(css).not.toContain("--lg-button-padding:");
     expect(css).not.toContain("--lg-toolbar-gap:");
     const properties = new Map();
-    applyGlassControlTheme({
+    const props = {
       style: { setProperty: (name, value) => properties.set(name, value) },
-    });
-    expect(Object.fromEntries(properties)).toEqual(glassControlTheme);
-    expect(glassControlTheme["--lg-button-height"]).toBe("44px");
-    expect(glassControlTheme["--lg-toolbar-item-size"]).toBe("44px");
+    };
+    applyGlassControlTheme(props, "touchToolbar");
+    expect(Object.fromEntries(properties)).toEqual(glassControlThemes.touchToolbar);
+    expect(glassControlThemes.touchToolbar).toEqual({ "--lg-toolbar-item-size": "44px" });
+    expect(glassControlThemes.touchButton).toEqual({ "--lg-button-height": "44px" });
+    expect(glassControlThemes.touchSegmented).toEqual({ "--lg-segment-height": "44px" });
+    const entry = readFileSync(
+      new URL("../src/react-entry.tsx", import.meta.url),
+      "utf8",
+    );
+    expect(entry).not.toContain("applyGlassControlTheme(document.documentElement)");
     expect(glassToolbarGlyphSize).toBe(23);
   });
 });
