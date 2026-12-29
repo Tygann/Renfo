@@ -1,4 +1,5 @@
 import { GlassScene, preloadGlassEngine } from "@tygann/glasskit/react";
+import { applyGlassControlTheme } from "@tygann/glasskit/theme";
 import { useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
@@ -8,6 +9,7 @@ import { renderStartupError } from "./features/startup-feedback";
 
 const container = document.getElementById("renfoReactRoot");
 if (!container) throw new Error("Renfo's application mount is missing.");
+applyGlassControlTheme(document.documentElement);
 const root = createRoot(container);
 preloadGlassEngine();
 function subscribeAppearance(listener: () => void) {

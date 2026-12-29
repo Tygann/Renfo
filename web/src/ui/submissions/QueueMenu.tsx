@@ -1,3 +1,4 @@
+import { StockToolbarGlyph } from "../shared/StockToolbarGlyph";
 import {
   GlassMenu,
   GlassMenuTrigger,
@@ -122,7 +123,7 @@ export function QueueMenu({ kind }: { kind: FilterKind }) {
         aria-label={review ? "Review options" : "Submission options"}
         title={review ? "Review options" : "Submission options"}
       >
-        <Icon name="ellipsis" />
+        <StockToolbarGlyph name="ellipsis" />
       </GlassMenuTrigger>
       <GlassMenuPopup
         container={

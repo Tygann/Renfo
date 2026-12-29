@@ -1,4 +1,8 @@
 import { expect, test } from "@playwright/test";
+let glassControlTheme;
+test.beforeAll(async () => {
+  ({ glassControlTheme } = await import("@tygann/glasskit/theme"));
+});
 import { stubMobileApp } from "./fixtures/app-fixture.js";
 import { assertRenderedStockText } from "./fixtures/stock-visible-text.js";
 
@@ -48,6 +52,16 @@ test("actual header controls use stock glass and retain menu, settings, and them
   await page.locator("#authCloseBtn").click();
   await assertStock(page, "#accountOpenBtn", "data-lg-button");
   await assertStock(page, "[data-renfo-control=optionsBtn]", "data-lg-button");
+  for (const selector of ["#accountOpenBtn", "[data-renfo-control=optionsBtn]"]) {
+    const control = page.locator(selector);
+    await expect(control).toHaveCSS(
+      "min-height",
+      glassControlTheme["--lg-button-height"],
+    );
+    const rect = await control.boundingBox();
+    expect(rect.width).toBeGreaterThanOrEqual(44);
+    expect(rect.height).toBeGreaterThanOrEqual(44);
+  }
   await page.locator("[data-renfo-control=optionsBtn]").click();
   await expect(page.locator("[data-renfo-menu=optionsMenu]:not([inert])")).toBeVisible();
   await page.keyboard.press("Escape");

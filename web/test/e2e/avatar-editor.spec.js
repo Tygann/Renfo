@@ -1,4 +1,8 @@
 import { expect, test } from "@playwright/test";
+let glassControlTheme;
+test.beforeAll(async () => {
+  ({ glassControlTheme } = await import("@tygann/glasskit/theme"));
+});
 import { stubMobileApp } from "./fixtures/app-fixture.js";
 import { assertRenderedStockText } from "./fixtures/stock-visible-text.js";
 
@@ -270,12 +274,14 @@ for (const width of [390, 1280]) {
         expect(toolbarPhoto.y).toBeCloseTo(avatarContent.y, 0);
         await expect(page.locator("#accountOpenBtn")).toHaveCSS(
           "padding-inline-start",
-          "10px",
+          glassControlTheme["--lg-button-padding"],
         );
         await expect(page.locator("#accountOpenBtn")).toHaveCSS(
           "padding-inline-end",
-          "10px",
+          glassControlTheme["--lg-button-padding"],
         );
+        expect(toolbarButton.width).toBeGreaterThanOrEqual(44);
+        expect(toolbarButton.height).toBeGreaterThanOrEqual(44);
         expect(toolbarPhoto.x + toolbarPhoto.width / 2).toBeCloseTo(
           toolbarButton.x + toolbarButton.width / 2,
           0,

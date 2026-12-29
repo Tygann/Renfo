@@ -336,7 +336,7 @@ test("stock panel controls never block navigation while worker starts", async ({
 
 test("forced colors use an opaque accessible panel material without losing focus", async ({
   page,
-}) => {
+}, info) => {
   await stubMobileApp(page);
   await page.emulateMedia({ forcedColors: "active" });
   await page.goto("/");
@@ -344,11 +344,85 @@ test("forced colors use an opaque accessible panel material without losing focus
     () => globalThis.matchMedia("(forced-colors: active)").matches,
   );
   if (supported) {
-    await expect(page.locator("#accountOpenBtn")).toHaveCSS("backdrop-filter", "none");
-    await expect(page.locator("[data-renfo-control=optionsBtn]")).toHaveCSS(
-      "backdrop-filter",
-      "none",
-    );
+    // The stock fallback may retain a computed blur declaration behind its
+    // forced-colors opaque system face (not visible). Verify actual opaque
+    // Canvas/CanvasText paint and hidden optics instead of dictating its CSS.
+    for (const selector of ["#accountOpenBtn", "[data-renfo-control=optionsBtn]"]) {
+      const control = page.locator(selector);
+      await expect(control).toBeVisible();
+      const paint = await control.evaluate((node) => {
+        const style = globalThis.getComputedStyle(node);
+        const canvas = globalThis.document.createElement("canvas");
+        canvas.width = canvas.height = 1;
+        const ctx = canvas.getContext("2d");
+        const parse = (value) => {
+          ctx.clearRect(0, 0, 1, 1);
+          ctx.fillStyle = value;
+          ctx.fillRect(0, 0, 1, 1);
+          return [...ctx.getImageData(0, 0, 1, 1).data];
+        };
+        const fg = parse(style.color),
+          bg = parse(style.backgroundColor);
+        const lum = (rgb) =>
+          rgb.slice(0, 3).reduce((sum, c, i) => {
+            const x = c / 255;
+            return (
+              sum +
+              [0.2126, 0.7152, 0.0722][i] *
+                (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)
+            );
+          }, 0);
+        return {
+          fg,
+          bg,
+          expectedBg: parse("Canvas"),
+          expectedFg: parse("CanvasText"),
+          contrast:
+            (Math.max(lum(fg), lum(bg)) + 0.05) / (Math.min(lum(fg), lum(bg)) + 0.05),
+          filter: style.backdropFilter,
+          canvases: [...node.querySelectorAll("[data-lg-canvas]")].map(
+            (c) => globalThis.getComputedStyle(c).visibility,
+          ),
+        };
+      });
+      const frame = await control.screenshot({ animations: "disabled" });
+      const matched = await page.evaluate(
+        async ({ png, bg }) => {
+          const image = new globalThis.Image();
+          image.src = "data:image/png;base64," + png;
+          await image.decode();
+          const canvas = globalThis.document.createElement("canvas");
+          canvas.width = image.width;
+          canvas.height = image.height;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(image, 0, 0);
+          const { data } = ctx.getImageData(0, 0, image.width, image.height);
+          let match = 0,
+            count = 0;
+          for (let y = Math.ceil(image.height * 0.25); y < image.height * 0.75; y++)
+            for (let x = Math.ceil(image.width * 0.25); x < image.width * 0.75; x++) {
+              const i = (y * image.width + x) * 4;
+              if (bg.slice(0, 3).every((v, c) => Math.abs(v - data[i + c]) <= 3)) match++;
+              count++;
+            }
+          return match / count;
+        },
+        { png: frame.toString("base64"), bg: paint.bg },
+      );
+      await info.attach(
+        "forced-colors-" + (selector === "#accountOpenBtn" ? "account" : "options"),
+        { body: frame, contentType: "image/png" },
+      );
+      console.log("STOCK_FORCED_COLORS", JSON.stringify({ selector, paint, matched }));
+      expect(paint.bg).toEqual(paint.expectedBg);
+      expect(paint.bg[3]).toBe(255);
+      expect(paint.fg).toEqual(paint.expectedFg);
+      expect(paint.contrast).toBeGreaterThanOrEqual(4.5);
+      expect(paint.canvases.every((v) => v === "hidden")).toBe(true);
+      expect(matched, selector + " actual opaque system face pixels").toBeGreaterThan(
+        0.3,
+      );
+    }
     await expect(page.locator("[data-renfo-control=optionsBtn]")).toHaveCSS(
       "border-image-source",
       "none",

@@ -1,3 +1,4 @@
+import { StockToolbarGlyph } from "../shared/StockToolbarGlyph";
 import {
   GlassMenu,
   GlassMenuTrigger,
@@ -88,7 +89,7 @@ export function DetailMenu() {
         title="Festival actions"
         disabled={current.editBusy}
       >
-        <Icon name="ellipsis" />
+        <StockToolbarGlyph name="ellipsis" />
       </GlassMenuTrigger>
       <GlassMenuPopup
         data-renfo-menu="detailOptionsMenu"

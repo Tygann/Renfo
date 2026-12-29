@@ -1,3 +1,4 @@
+import { StockToolbarGlyph } from "../shared/StockToolbarGlyph";
 import {
   GlassMenu,
   GlassMenuTrigger,
@@ -135,7 +136,7 @@ export function CatalogMenu({ disabled }: { disabled: boolean }) {
         title="Options"
         disabled={disabled}
       >
-        <Icon name="more-horizontal" />
+        <StockToolbarGlyph name="more-horizontal" />
       </GlassMenuTrigger>
       <GlassMenuPopup
         data-renfo-menu="optionsMenu"

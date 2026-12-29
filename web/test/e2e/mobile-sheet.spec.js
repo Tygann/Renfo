@@ -1,5 +1,9 @@
 import { stubMobileApp } from "./fixtures/app-fixture.js";
 import { expect, test } from "@playwright/test";
+let glassControlTheme, glassToolbarGlyphSize;
+test.beforeAll(async () => {
+  ({ glassControlTheme, glassToolbarGlyphSize } = await import("@tygann/glasskit/theme"));
+});
 import trf from "./fixtures/trf-2026-schedule.json";
 import { festivalsPayload } from "./fixtures/app-fixture-data.mjs";
 import { assertRenderedStockText } from "./fixtures/stock-visible-text.js";
@@ -80,6 +84,10 @@ test("submission views share counted status tabs, search menus, and review sorti
   const tabs = page.locator("#submissionsFilterTabs");
   await expect(tabs).toHaveAttribute("data-lg-segmented", "");
   await expect(tabs).toHaveAttribute("data-lg-native-labels", "true");
+  await expect(page.locator("#submissionsFilterAllBtn")).toHaveCSS(
+    "min-height",
+    glassControlTheme["--lg-segment-height"],
+  );
   await expect(tabs).toHaveCSS("--lg-segment-selected-color", "currentColor");
   const selectedMaterial = async (id) => {
     const selected = page.locator(id);
@@ -511,10 +519,22 @@ async function assertMapMaterialAtViewport(page, info, width, height) {
     await expect(group).toHaveAttribute("data-lg-toolbar", "");
     await expect(group).toHaveAttribute("data-orientation", "vertical");
     await expect(group).toHaveCSS("gap", "4px");
-    await expect(group).toHaveCSS("padding-top", "3px");
+    await expect(group).toHaveCSS(
+      "padding-top",
+      glassControlTheme["--lg-toolbar-padding"],
+    );
     await expect(checkIn).toHaveAttribute("data-lg-button", "");
-    await expect(checkIn).toHaveCSS("min-height", "28px");
-    await expect(checkIn).toHaveCSS("padding-left", "10px");
+    await expect(checkIn).toHaveCSS(
+      "min-height",
+      glassControlTheme["--lg-button-height"],
+    );
+    await expect(checkIn).toHaveCSS(
+      "padding-left",
+      glassControlTheme["--lg-button-padding"],
+    );
+    const checkInTarget = await checkIn.boundingBox();
+    expect(checkInTarget.width).toBeGreaterThanOrEqual(44);
+    expect(checkInTarget.height).toBeGreaterThanOrEqual(44);
     await expect
       .poll(
         () =>
@@ -529,7 +549,10 @@ async function assertMapMaterialAtViewport(page, info, width, height) {
     for (const selector of ["#mobileMapStyleBtn", "#mobileUserLocationBtn"]) {
       const item = page.locator(selector);
       await expect(item).toHaveAttribute("data-lg-toolbar-item", "");
-      await expect(item).toHaveCSS("height", "22px");
+      await expect(item).toHaveCSS("height", glassControlTheme["--lg-toolbar-item-size"]);
+      const target = await item.boundingBox();
+      expect(target.width).toBeGreaterThanOrEqual(44);
+      expect(target.height).toBeGreaterThanOrEqual(44);
     }
     for (const id of ["#mobileMapStyleBtn", "#mobileUserLocationBtn", "#mapCheckInBtn"]) {
       await expect(page.locator(id)).toBeVisible();
@@ -1028,7 +1051,7 @@ for (const [width, height] of mapMaterialViewports) {
       // The existing local Lucide stub intentionally leaves its two external
       // placeholders blank. Render synthetic currentColor 2.1px test glyphs
       // in those SDK-owned hosts; Location retains its real inline path.
-      await page.evaluate(() => {
+      await page.evaluate((glyphSize) => {
         for (const id of ["mobileMapStyleBtn", "mapCheckInBtn"]) {
           const host = globalThis.document.getElementById(id);
           const placeholder = host.querySelector("i[data-lucide]");
@@ -1036,8 +1059,8 @@ for (const [width, height] of mapMaterialViewports) {
           const ns = "http://www.w3.org/2000/svg";
           const svg = globalThis.document.createElementNS(ns, "svg");
           svg.setAttribute("viewBox", "0 0 24 24");
-          svg.setAttribute("width", "20");
-          svg.setAttribute("height", "20");
+          svg.setAttribute("width", String(glyphSize));
+          svg.setAttribute("height", String(glyphSize));
           svg.setAttribute("aria-hidden", "true");
           const path = globalThis.document.createElementNS(ns, "path");
           path.setAttribute(
@@ -1051,7 +1074,7 @@ for (const [width, height] of mapMaterialViewports) {
           svg.append(path);
           placeholder.replaceWith(svg);
         }
-      });
+      }, glassToolbarGlyphSize);
       const selectors = [
         "#mobileMapStyleBtn",
         "#mobileUserLocationBtn",
@@ -1118,10 +1141,16 @@ test("standalone mobile map controls follow the sheet above the safe rail", asyn
     expect(sheet.right).toBeGreaterThanOrEqual(452);
     expect(Math.abs((group.left + group.width / 2) / 461 - 0.896)).toBeLessThan(0.02);
     expect(Math.abs((checkIn.left + checkIn.width / 2) / 461 - 0.103)).toBeLessThan(0.02);
-    await expect(page.locator(".mobileMapControlGroup")).toHaveCSS("padding-top", "3px");
+    await expect(page.locator(".mobileMapControlGroup")).toHaveCSS(
+      "padding-top",
+      glassControlTheme["--lg-toolbar-padding"],
+    );
     await expect(page.locator(".mobileMapControlGroup")).toHaveCSS("gap", "4px");
-    expect(group.height).toBe(54);
-    await expect(page.locator("#mapCheckInBtn")).toHaveCSS("min-height", "28px");
+    expect(group.height).toBe(92);
+    await expect(page.locator("#mapCheckInBtn")).toHaveCSS(
+      "min-height",
+      glassControlTheme["--lg-button-height"],
+    );
     expect(checkIn.width).toBeGreaterThan(0);
     expect(group.top).toBeGreaterThanOrEqual(10);
     if ((await shell.getAttribute("data-mode")) === "detail") {
@@ -1140,7 +1169,7 @@ test("standalone mobile map controls follow the sheet above the safe rail", asyn
       expect(menu.width).toBeGreaterThan(0);
       await expect(page.locator("[data-renfo-control=optionsBtn]")).toHaveCSS(
         "min-height",
-        "28px",
+        glassControlTheme["--lg-button-height"],
       );
       expect(
         Math.abs(profile.left + profile.width / 2 - (group.left + group.width / 2)),
@@ -1274,10 +1303,9 @@ test("standalone mobile map controls follow the sheet above the safe rail", asyn
   const gy = detailGrabber.y + detailGrabber.height / 2;
   await page.mouse.move(gx, gy);
   await page.mouse.down();
-  // The stock vertical toolbar is 54px tall, not the retired 88px face.
-  // Cross the actual top edge of the reserved folded status rail before
-  // releasing the drag; a fixed 100px displacement can now legitimately
-  // keep the controls below that rail. Use observed geometry, and retain
+  // The shared stock theme sets actual 44px toolbar items. Cross the actual
+  // top edge of the reserved folded status rail before releasing the drag;
+  // a fixed displacement would depend on control geometry. Use observed geometry, and retain
   // the exact independent upper-quarter rail and 14px sheet-gap contract.
   const railTop = Math.round(678 * 0.26);
   const initialGroup = await getElementBounds(page, ".mobileMapControlGroup");

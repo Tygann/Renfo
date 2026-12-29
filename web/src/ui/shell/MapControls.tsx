@@ -1,23 +1,8 @@
 import { GlassButton, GlassToolbar, GlassToolbarButton } from "@tygann/glasskit/react";
-import { useLayoutEffect, useRef } from "react";
+import { glassToolbarGlyphSize } from "@tygann/glasskit/theme";
+import { StockToolbarGlyph } from "../shared/StockToolbarGlyph";
 import { invokeMapControl, useMapControlState } from "../map/MapControlState";
 
-function Icon({ name }: { name: "map" | "layers-3" | "map-pin-check" }) {
-  const host = useRef<HTMLSpanElement>(null);
-  useLayoutEffect(() => {
-    const icon = document.createElement("i");
-    icon.dataset.lucide = name;
-    icon.setAttribute("aria-hidden", "true");
-    host.current?.replaceChildren(icon);
-    const sdk = (
-      window as Window & {
-        lucide?: { createIcons: (options: { attrs: Record<string, string> }) => void };
-      }
-    ).lucide;
-    sdk?.createIcons({ attrs: { "stroke-width": "2.1" } });
-  }, [name]);
-  return <span ref={host} style={{ display: "contents" }} />;
-}
 export function MapControls() {
   const state = useMapControlState();
   return (
@@ -30,7 +15,7 @@ export function MapControls() {
           title="Map style"
           onClick={() => invokeMapControl("toggleStyle")}
         >
-          <Icon name={state.style === "hybrid" ? "layers-3" : "map"} />
+          <StockToolbarGlyph name={state.style === "hybrid" ? "layers-3" : "map"} />
         </GlassToolbarButton>
         <GlassToolbarButton
           id="mobileUserLocationBtn"
@@ -40,7 +25,12 @@ export function MapControls() {
           title="Location"
           onClick={() => invokeMapControl("toggleLocation")}
         >
-          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <svg
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+            focusable="false"
+            style={{ width: glassToolbarGlyphSize, height: glassToolbarGlyphSize }}
+          >
             <path
               fill={state.tracking ? "currentColor" : "none"}
               stroke={state.tracking ? undefined : "currentColor"}
@@ -61,7 +51,7 @@ export function MapControls() {
         disabled={state.checkingIn}
         onClick={() => invokeMapControl("checkIn")}
       >
-        <Icon name="map-pin-check" />
+        <StockToolbarGlyph name="map-pin-check" />
       </GlassButton>
     </div>
   );
