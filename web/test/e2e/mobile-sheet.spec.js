@@ -334,6 +334,72 @@ async function dragSheet(page, deltaY, options = {}) {
   await page.mouse.up();
 }
 
+async function readSheetOffset(shell) {
+  return shell.evaluate((element) =>
+    Number.parseFloat(element.style.getPropertyValue("--mobile-sheet-offset")),
+  );
+}
+
+async function dragListSheetToFull(page) {
+  const shell = page.locator("#mobileSheetShell");
+  await expect(shell).toHaveAttribute("data-snap", "peek");
+  const offset = await readSheetOffset(shell);
+  expect(offset).toBeGreaterThan(12);
+  // The starting list drag is setup for the detail flow, not a fling test.
+  // Drag close to the full geometry so whichever real frame cadence the runner
+  // delivers, the nearest snap is full. Retain actual pointer movement and
+  // wait for the actual settled offset before interacting with the detail.
+  await dragSheet(page, 12 - offset);
+  await expect(shell).toHaveAttribute("data-snap", "full");
+  await expect(shell).not.toHaveClass(/is-animating/);
+  await expect.poll(() => readSheetOffset(shell)).toBe(0);
+}
+
+async function measureListDrag(page, deltas, intervalMs) {
+  const shell = page.locator("#mobileSheetShell");
+  const header = page.locator("#listHeader");
+  const box = await header.boundingBox();
+  if (!box) throw new Error("List header is not visible.");
+  const x = box.x + box.width / 2;
+  const y = box.y + Math.min(40, box.height / 2);
+  const initialOffset = await readSheetOffset(shell);
+  await page.evaluate(() => {
+    const samples = [];
+    globalThis.__renfoListDragSamples = samples;
+    globalThis.addEventListener(
+      "pointermove",
+      (event) => {
+        if (event.buttons === 1)
+          samples.push({ y: event.clientY, time: event.timeStamp });
+      },
+      { capture: true, passive: true },
+    );
+  });
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await expect(shell).toHaveClass(/is-dragging/);
+  for (const delta of deltas) {
+    // Intentional cadence for a slow physical drag; actual event timestamps
+    // are measured below so the test never assumes scheduler speed.
+    if (intervalMs > 0) await page.waitForTimeout(intervalMs);
+    await page.mouse.move(x, y + delta);
+  }
+  const heldOffset = await readSheetOffset(shell);
+  const heldSnap = await shell.getAttribute("data-snap");
+  await page.mouse.up();
+  await expect(shell).not.toHaveClass(/is-dragging|is-animating/);
+  const finalOffset = await readSheetOffset(shell);
+  const finalSnap = await shell.getAttribute("data-snap");
+  const samples = await page.evaluate(() => globalThis.__renfoListDragSamples);
+  expect(samples.length).toBeGreaterThanOrEqual(2);
+  const last = samples.at(-1);
+  const previous = samples.at(-2);
+  // Measure the actual last two pointermove events used by the controller,
+  // without altering test/browser clocks or programmatically changing snaps.
+  const velocity = (last.y - previous.y) / Math.max(1, last.time - previous.time);
+  return { initialOffset, heldOffset, heldSnap, finalOffset, finalSnap, velocity };
+}
+
 async function dragDetailSheet(page, deltaY) {
   const header = page.locator("#detailHeader");
   const box = await header.boundingBox();
@@ -1749,7 +1815,7 @@ test("opens detail mode in the shared shell without forcing modal semantics", as
   await gotoMobileApp(page);
 
   const shell = page.locator("#mobileSheetShell");
-  await dragSheet(page, -420);
+  await dragListSheetToFull(page);
   await expect(shell).toHaveAttribute("data-snap", "full");
   await page.locator('[data-id="1"]').dispatchEvent("click");
 
@@ -1951,13 +2017,57 @@ test("matches detail action and social button surfaces to the header controls", 
   ).toHaveAttribute("target", "_blank");
 });
 
+for (const scenario of [
+  {
+    name: "slow short list drag settles at the nearest mid snap",
+    deltas: Array.from({ length: 12 }, (_, i) => -35 * (i + 1)),
+    intervalMs: 150,
+    heldSnap: "mid",
+    finalSnap: "mid",
+    flings: false,
+  },
+  {
+    name: "slow long list drag crosses the nearest full midpoint",
+    deltas: Array.from({ length: 10 }, (_, i) => -65 * (i + 1)),
+    intervalMs: 230,
+    heldSnap: "full",
+    finalSnap: "full",
+    flings: false,
+  },
+  {
+    name: "fast short list fling advances past the nearest mid snap",
+    deltas: [-220, -420],
+    intervalMs: 0,
+    heldSnap: "mid",
+    finalSnap: "full",
+    flings: true,
+  },
+]) {
+  test(scenario.name, async ({ page }) => {
+    test.setTimeout(60000); // includes intentionally paced native pointer input
+    await gotoMobileApp(page);
+    const proof = await measureListDrag(page, scenario.deltas, scenario.intervalMs);
+    expect(proof.heldOffset).toBe(proof.initialOffset + scenario.deltas.at(-1));
+    expect(proof.heldSnap).toBe(scenario.heldSnap);
+    if (scenario.flings) expect(proof.velocity).toBeLessThan(-0.35);
+    else expect(Math.abs(proof.velocity)).toBeLessThan(0.35);
+    expect(proof.finalSnap).toBe(scenario.finalSnap);
+    if (scenario.finalSnap === "full") expect(proof.finalOffset).toBe(0);
+    else expect(proof.finalOffset).toBeGreaterThan(proof.heldOffset);
+    console.log(
+      "LIST_GESTURE_PROOF",
+      JSON.stringify({ scenario: scenario.name, ...proof }),
+    );
+  });
+}
+
 test("drags the detail sheet between full and mid, then dismisses it downward", async ({
   page,
 }) => {
   await gotoMobileApp(page);
 
   const shell = page.locator("#mobileSheetShell");
-  await dragSheet(page, -420);
+  await dragListSheetToFull(page);
   await expect(shell).toHaveAttribute("data-snap", "full");
   await page.locator('[data-id="1"]').dispatchEvent("click");
 
@@ -2009,7 +2119,7 @@ test("browser back closes mobile detail before leaving the page", async ({ page 
   await gotoMobileApp(page);
 
   const shell = page.locator("#mobileSheetShell");
-  await dragSheet(page, -420);
+  await dragListSheetToFull(page);
   await expect(shell).toHaveAttribute("data-snap", "full");
   await page.locator('[data-id="1"]').click();
   await expect(shell).toHaveAttribute("data-mode", "detail");
