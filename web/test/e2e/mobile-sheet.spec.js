@@ -1300,8 +1300,17 @@ async function openFoldedRailFixture(page) {
       expect(search.right).toBeGreaterThanOrEqual(370);
       expect(search.top - sheet.top).toBeLessThanOrEqual(25);
       expect(profile.width).toBeGreaterThan(0);
-      expect(menu.width).toBeGreaterThan(0);
+      expect(menu.width).toBe(44);
+      expect(profile.width).toBe(menu.width);
       expect(menuHeight).toBe(glassControlThemes.touchToolbar["--lg-toolbar-item-size"]);
+      await expect(
+        page.locator("[data-renfo-control=optionsBtn] [data-renfo-glyph=toolbar]"),
+      ).toHaveCSS("width", "23px");
+      await expect(
+        page.locator(
+          "#headerActions [data-lg-toolbar]:has([data-renfo-control=optionsBtn])",
+        ),
+      ).not.toHaveAttribute("data-renfo-menu-trigger-toolbar");
       expect(
         Math.abs(profile.left + profile.width / 2 - (group.left + group.width / 2)),
       ).toBeLessThanOrEqual(1);
