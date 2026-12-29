@@ -9,11 +9,24 @@ struct GuildSummary: Decodable, Identifiable, Sendable {
     let description: String
     var role: String?
     var expiresAt: String?
+    var tag: String?
+    var crest: GuildCrest?
+    var tagChangedAt: String?
+    var identityBadge: GuildBadgeValue? {
+        guard let tag, let crest else { return nil }
+        return GuildBadgeValue(tag:tag,crest:crest)
+    }
 }
 struct GuildMember: Decodable, Identifiable, Sendable {
     let id: String
     let username: String
     var role: String?
+    var avatarURL:String?
+    enum CodingKeys:String,CodingKey { case id,username,role; case avatarURL="avatar_url" }
+    var photoURL:URL? {
+        guard let avatarURL,avatarURL=="/api/avatars/\(id)",UUID(uuidString:id) != nil else { return nil }
+        return URL(string:avatarURL,relativeTo:RenfoAPIConfig.apiBaseURL)?.absoluteURL
+    }
 }
 struct GuildCommand: Encodable, Sendable {
     let op: String
@@ -24,6 +37,10 @@ struct GuildCommand: Encodable, Sendable {
     var description: String? = nil
     var token: String? = nil
     var after: String? = nil
+    var tag: String? = nil
+    var crest: GuildCrest? = nil
+    var visible: Bool? = nil
+    var expectedTag: String? = nil
 }
 struct GuildResponse: Decodable, Sendable {
     var guilds: [GuildSummary]?
@@ -37,6 +54,10 @@ struct GuildResponse: Decodable, Sendable {
     var hasMoreMembers: Bool?
     var ok: Bool?
     var guildId: String?
+    var primaryGuildId: String?
+    var badgeVisible: Bool?
+    var available: Bool?
+    var badge: GuildBadgeValue?
 }
 struct GuildsService {
     static func execute(_ command: GuildCommand, owner: String) async throws -> GuildResponse {
@@ -58,18 +79,22 @@ private final class GuildScreenStore: ObservableObject {
     @Published private(set) var previewToken: UUID?
     @Published var friends: [FriendPerson] = []
     @Published var friendError = false
+    @Published private(set) var friendsLoaded = false
     @Published var busy = false
     @Published var error: String?
-    @Published var notice: String?
+    @Published private(set) var notice: String?
+    private var noticeGeneration=UUID()
+    private var noticeTask:Task<Void,Never>?
     @Published var retry: GuildCommand?
     @Published var shareCode: String?
     private var owner: String?
     private var generation = UUID()
     private var activeMutation: GuildCommand?
+    var mutationLocked:Bool { activeMutation != nil || retry != nil }
     @Published private(set) var selectedID: String?
     func reset(_ next: String? = nil) {
         generation = UUID(); owner = next; list = nil; detail = nil; preview = nil; previewToken = nil; friends = []
-        friendError = false; busy = false; error = nil; notice = nil; retry = nil
+        friendError = false; friendsLoaded=false; busy = false; error = nil; dismissNotice(); retry = nil
         shareCode = nil; selectedID = nil; activeMutation = nil
     }
     // Hide private content when backgrounded, but keep a same-owner interrupted
@@ -87,7 +112,7 @@ private final class GuildScreenStore: ObservableObject {
     }
     func beginSheet() {
         guard !busy, retry == nil else { return }
-        clearPreview(); notice = nil
+        clearPreview(); dismissNotice()
     }
     func invalidateOwner(_ next: String?) {
         if owner != next { reset(next) }
@@ -135,20 +160,20 @@ private final class GuildScreenStore: ObservableObject {
     }
     func select(_ id: String) async {
         guard !busy, owner != nil else { return }
-        selectedID = id; detail = nil; shareCode = nil; friends = []; friendError = false
+        selectedID = id; detail = nil; shareCode = nil; friends = []; friendError = false; friendsLoaded=false; dismissNotice()
         await refresh()
     }
     func closeDetail() {
-        selectedID = nil; detail = nil; shareCode = nil; friends = []; friendError = false
+        selectedID = nil; detail = nil; shareCode = nil; friends = []; friendError = false; friendsLoaded=false; dismissNotice()
     }
     func loadFriends() async {
         guard let owner, !busy else { return }
         let current = generation
-        busy = true; friendError = false
+        busy = true; friendError = false; friendsLoaded=false
         defer { if current == generation { busy = false } }
         do {
             let response = try await FriendsService.execute(FriendCommand(op: "list"), owner: owner)
-            if current == generation, !Task.isCancelled { friends = (response.people ?? []).filter { $0.status == .friend } }
+            if current == generation, !Task.isCancelled { friends = (response.people ?? []).filter { $0.status == .friend }; friendsLoaded=true }
         } catch { if current == generation && !Task.isCancelled { friendError = true } }
     }
     func lookup(_ code: String) async {
@@ -190,26 +215,55 @@ private final class GuildScreenStore: ObservableObject {
             detail?.hasMoreMembers = page.hasMoreMembers
         } catch { if current == generation && !Task.isCancelled { self.error = "Unable to load more members." } }
     }
+    func dismissNotice() {
+        noticeTask?.cancel(); noticeTask=nil; noticeGeneration=UUID()
+        notice=nil
+    }
+    private func showNotice(_ message:String) {
+        noticeTask?.cancel()
+        let token=UUID();noticeGeneration=token
+        let animation:Animation = UIAccessibility.isReduceMotionEnabled ? .easeOut(duration:0.15) : .snappy
+        withAnimation(animation) { notice=message }
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        UIAccessibility.post(notification:.announcement,argument:message)
+        noticeTask=Task { [weak self] in
+            do { try await Task.sleep(for:.seconds(3)) } catch { return }
+            guard let self,!Task.isCancelled,self.noticeGeneration==token else { return }
+            withAnimation(animation) { self.dismissNotice() }
+        }
+    }
     @discardableResult
     func mutate(_ command: GuildCommand) async -> Bool {
         guard let owner, !busy, retry == nil || retry?.requestId == command.requestId else { return false }
         let current = generation
         let wasRetry = retry != nil
-        busy = true; error = nil; notice = nil; activeMutation = command
+        busy = true; error = nil; dismissNotice(); activeMutation = command
         defer { if current == generation { busy = false; activeMutation = nil } }
         do {
             let response = try await GuildsService.execute(command, owner: owner)
             guard current == generation else { return false }
             guard !Task.isCancelled, response.ok == true else { throw APIError.invalidResponse }
             retry = nil; activeMutation = nil
-            notice = command.op == "create" ? "Guild created." : command.op == "accept_link" ? "Guild joined." : "Guild updated."
+            let message: String
+            switch command.op {
+            case "create": message="Guild created."
+            case "accept_link": message="Guild joined."
+            case "set_primary": message=command.guildId == nil ? "Primary guild removed." : "Primary guild selected."
+            case "set_badge_visibility": message=command.visible == true ? "Guild badge shared." : "Guild badge hidden."
+            case "set_identity": message="Guild identity updated."
+            case "invite": message="Invitation sent."
+            case "create_link": message="Invitation link created."
+            default: message="Guild updated."
+            }
             if command.op == "create_link" { shareCode = command.token }
             if command.op == "revoke_link" { shareCode = nil }
             if command.op == "accept_link" { clearPreview() }
             if command.op == "leave" || command.op == "resign" { closeDetail() }
             busy = false
             await refresh()
-            return current == generation
+            guard current == generation else { return false }
+            showNotice(message)
+            return true
         } catch {
             guard current == generation else { return false }
             switch error as? APIError {
@@ -234,16 +288,32 @@ private final class GuildScreenStore: ObservableObject {
     func clearRetry() { retry = nil; error = nil }
 }
 
+// Navigation destinations subscribe directly to the shared private screen
+// store. They must not depend on the off-screen list re-rendering after a write.
+private struct GuildObservedDestination<Content:View>:View {
+    @ObservedObject var store:GuildScreenStore
+    @ViewBuilder var content:() -> Content
+    var body: some View { content() }
+}
+
 struct GuildsView: View {
     @EnvironmentObject private var sessionStore: SessionStore
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var store = GuildScreenStore()
     @State private var name = ""
     @State private var description = ""
+    @State private var tag = ""
+    private var canonicalTag: String { tag.uppercased() }
+    @State private var crest: GuildCrest = .oak
+    @State private var identity = false
+    @State private var renameConfirmation = false
     @State private var code = ""
     @State private var landingSheet: LandingSheet?
     @State private var preserveLandingFeedback = false
     @State private var edit = false
+    @State private var manage = false
+    @State private var memberManage = false
+    @State private var inviteTarget:FriendPerson?
     @State private var selected: String?
     @State private var confirmCommand: GuildCommand?
     @State private var confirmTitle = ""
@@ -263,16 +333,13 @@ struct GuildsView: View {
     var body: some View {
         VStack(spacing: 0) {
             if centeredEmpty {
-                if landingSheet == nil, let notice = store.notice {
-                    Label(notice, systemImage: "checkmark.circle")
-                        .foregroundStyle(.secondary).padding()
-                }
                 CenteredAccountPlaceholder(identifier: "guild.empty.viewport") { emptyPlaceholder }
             } else {
                 guildList
             }
         }
         .accessibilityHidden(landingSheet != nil || selected != nil)
+        .overlay { successOverlay(visible:landingSheet == nil && selected == nil) }
         .navigationTitle("Guilds")
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
@@ -291,8 +358,7 @@ struct GuildsView: View {
             if sheet == .join { joinSheet }
             else { editor(isEditing: false) }
         }
-        .navigationDestination(isPresented: Binding(get: { selected != nil }, set: { if !$0 { selected=nil; store.closeDetail() } })) { detailView }
-        .refreshable { await store.refresh() }
+                .refreshable { await store.refresh() }
         .task(id: "\(sessionStore.userID ?? ""):\(scenePhase)") {
             if scenePhase == .active { await store.load(sessionStore.userID) }
             else if scenePhase == .background { suspendPrivateScreen() }
@@ -301,15 +367,15 @@ struct GuildsView: View {
         // background phase. Invalidate it synchronously before suspension,
         // while retaining only the same-owner mutation receipt for recovery.
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in
-            if landingSheet != nil || edit { suspendPrivateScreen() }
+            if landingSheet != nil || edit || identity || manage || memberManage { suspendPrivateScreen() }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .background || (phase == .inactive && (landingSheet != nil || edit)) {
+            if phase == .background || (phase == .inactive && (landingSheet != nil || edit || identity || manage || memberManage)) {
                 suspendPrivateScreen()
             }
         }
         .onChange(of: sessionStore.userID) { _, next in
-            selected = nil; landingSheet = nil; edit = false; clearLandingDraft(); store.invalidateOwner(next)
+            selected = nil; landingSheet = nil; edit = false; identity = false; manage = false; memberManage = false; inviteTarget=nil; clearLandingDraft(); store.invalidateOwner(next)
         }
         .onChange(of: code) { _, _ in if landingSheet == .join { store.clearPreview() } }
         .onChange(of: store.selectedID) { _, next in if next == nil { selected = nil } }
@@ -350,6 +416,7 @@ struct GuildsView: View {
                         ForEach(invitations) { invite in
                             VStack(alignment: .leading, spacing: 8) {
                                 Text(invite.name).font(.headline)
+                                if let badge = invite.identityBadge { GuildBadgeView(badge: badge) }
                                 if !invite.description.isEmpty { Text(invite.description).foregroundStyle(.secondary) }
                                 ViewThatFits(in: .horizontal) {
                                     HStack { invitationActions(invite) }
@@ -362,12 +429,24 @@ struct GuildsView: View {
                 if let guilds = snapshot.guilds, !guilds.isEmpty {
                     Section {
                         ForEach(guilds) { guild in
-                            Button { selected = guild.id; Task { await store.select(guild.id) } } label: {
-                                VStack(alignment: .leading) {
-                                    Text(guild.name)
-                                    Text(guild.role?.capitalized ?? "").font(.caption).foregroundStyle(.secondary)
+                            NavigationLink(isActive: Binding(get:{ selected == guild.id },set:{ active in
+                                if active {
+                                    selected = guild.id
+                                    Task { await store.select(guild.id) }
+                                } else if selected == guild.id { selected = nil; store.closeDetail() }
+                            })) { GuildObservedDestination(store:store) { detailView } } label: {
+                                GuildIdentityRow(guild:guild,isPrimary:snapshot.primaryGuildId == guild.id)
+                            }.disabled(!canAct && selected != guild.id)
+                                .contextMenu {
+                                    if snapshot.primaryGuildId == guild.id {
+                                        Button("Remove as Primary Guild",systemImage:"checkmark.circle") { updatePrimary(nil) }
+                                            .disabled(!canAct).accessibilityIdentifier("guild.primary.context.clear")
+                                    } else {
+                                        Button("Set as Primary Guild",systemImage:"checkmark.circle") { updatePrimary(guild.id) }
+                                            .disabled(!canAct).accessibilityIdentifier("guild.primary.context.set")
+                                    }
                                 }
-                            }.disabled(!canAct).accessibilityIdentifier("guild.row.\(guild.id)")
+                                .accessibilityIdentifier("guild.row.\(guild.id)")
                         }
                         if snapshot.hasMoreGuilds == true {
                             Button("Load More Guilds") { Task { await store.moreGuilds() } }.disabled(!canAct)
@@ -394,7 +473,7 @@ struct GuildsView: View {
 
     private func suspendPrivateScreen() {
         preserveLandingFeedback = true
-        selected = nil; landingSheet = nil; edit = false
+        selected = nil; landingSheet = nil; edit = false; identity = false; manage = false; memberManage = false; inviteTarget=nil
         clearLandingDraft(); store.suspend()
     }
 
@@ -403,7 +482,7 @@ struct GuildsView: View {
         preserveLandingFeedback = false; clearLandingDraft(); store.beginSheet(); landingSheet = sheet
     }
     private func clearLandingDraft() {
-        name = ""; description = ""; code = ""; store.clearPreview(clearError: false)
+        name = ""; description = ""; code = ""; resetIdentityFields(); store.clearPreview(clearError: false)
     }
     private func landingDismissed() {
         clearLandingDraft()
@@ -418,20 +497,24 @@ struct GuildsView: View {
             Section {
                 Text(store.error ?? "The update couldn’t be confirmed. Retry the same request.").foregroundStyle(.secondary)
                 if let retry = store.retry {
-                    Button("Retry Update") { Task { await store.mutate(retry) } }
+                    Button("Retry Update") { Task { await store.mutate(retry) } }.accessibilityIdentifier("guild.retry")
                 }
-                if store.retry == nil || !["create", "accept_link"].contains(store.retry?.op ?? "") {
+                if store.retry == nil || !["create","accept_link","invite","create_link","set_identity","set_primary","set_badge_visibility"].contains(store.retry?.op ?? "") {
                     Button("Refresh") { store.clearRetry(); Task { await store.refresh() } }
                         .accessibilityIdentifier("guild.refresh")
                 }
             }.disabled(store.busy)
         }
-        if let notice=store.notice { Label(notice,systemImage:"checkmark.circle").foregroundStyle(.secondary) }
+    }
+    @ViewBuilder private func successOverlay(visible:Bool=true) -> some View {
+        if visible,let notice=store.notice {
+            TransientSuccessHUD(message:notice,accessibilityID:"guild.notice")
+        }
     }
 
-    @ViewBuilder private func sheetFeedback(isEditing: Bool = false) -> some View {
+    @ViewBuilder private func sheetFeedback(isEditing: Bool = false, showsTagErrors:Bool = false) -> some View {
         if store.busy { ProgressView("Working…").frame(maxWidth: .infinity).accessibilityIdentifier("guild.sheet.busy") }
-        if store.error != nil || store.retry != nil {
+        if (store.error != nil || store.retry != nil) && !(showsTagErrors && tagError != nil && store.retry == nil) {
             Section {
                 Text(store.error ?? "The update couldn’t be confirmed. Retry the same request.")
                     .foregroundStyle(.secondary)
@@ -485,108 +568,320 @@ struct GuildsView: View {
     private func submitSheet(_ command: GuildCommand, isEditing: Bool = false) {
         Task {
             if await store.mutate(command) {
-                if isEditing { edit = false } else { preserveLandingFeedback = true; landingSheet = nil }
+                if command.op == "set_identity" { identity = false; resetIdentityFields() }
+                else if isEditing { edit = false } else { preserveLandingFeedback = true; landingSheet = nil }
             }
         }
     }
     private var detailView: some View {
         List {
-            if !edit { status }
-            if let snapshot=store.detail,let guild=snapshot.guild {
+            if let snapshot = store.detail, let guild = snapshot.guild {
                 Section {
-                    Text(guild.description.isEmpty ? "No description" : guild.description)
-                    if guild.role != "owner", let owner = sessionStore.userID { GuildReportButton(guildId:guild.id,kind:"guild",targetId:guild.id,owner:owner) }
-                }
+                    VStack(spacing:8) {
+                        GuildCrestMark(crest:guild.crest,size:60)
+                        Text(guild.name).font(.title2.weight(.semibold)).multilineTextAlignment(.center)
+                        let metadata=[guild.tag,guild.role?.capitalized,snapshot.primaryGuildId == guild.id ? "Primary" : nil]
+                            .compactMap { $0 }.joined(separator:" · ")
+                        Text(metadata).font(.subheadline).foregroundStyle(.secondary)
+                        if !guild.description.isEmpty {
+                            Text(guild.description).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                        }
+                    }.frame(maxWidth:.infinity).padding(.vertical,16)
+                }.listRowBackground(Color.clear).listRowSeparator(.hidden)
+                if !edit && !manage { status }
                 if let owner=sessionStore.userID {
                     Section {
-                        NavigationLink { GuildFeedView(guild:guild,owner:owner) } label: { Label("Guild Feed",systemImage:"text.bubble") }
-                        NavigationLink { GuildEventsView(guild:guild,owner:owner) } label: { Label("Guild Events",systemImage:"calendar") }
+                        NavigationLink { GuildFeedView(guild:guild,owner:owner) } label: {
+                            Label { Text("Guild Feed") } icon: { SettingsRowIcon(systemImage:"text.bubble",tint:.blue) }
+                        }
+                        NavigationLink { GuildEventsView(guild:guild,owner:owner) } label: {
+                            Label { Text("Guild Events") } icon: { SettingsRowIcon(systemImage:"calendar",tint:.orange) }
+                        }
+                        NavigationLink { GuildObservedDestination(store:store) { membersView } } label: {
+                            Label { Text("Members") } icon: { SettingsRowIcon(systemImage:"person.2",tint:.purple) }
+                        }
+                            .accessibilityIdentifier("guild.members")
                     }
                 }
-                Section("Members") {
-                    ForEach(snapshot.members ?? []) { member in
-                        VStack(alignment:.leading) {
-                        HStack {
-                            VStack(alignment:.leading) { Text(member.username); Text(member.role?.capitalized ?? "").font(.caption).foregroundStyle(.secondary) }
-                            Spacer()
-                            if ["owner","admin"].contains(guild.role ?? ""), member.id.lowercased() != sessionStore.userID?.lowercased(), member.role != "owner" {
-                                Menu {
-                                    if guild.role == "owner" {
-                                        Button(member.role == "admin" ? "Demote to Member" : "Promote to Admin") { issue(member.role == "admin" ? "demote":"promote",guild:guild.id,target:member.id) }
-                                        Button("Transfer Ownership") { confirm("Transfer ownership to \(member.username)?", "transfer", guild.id,member.id) }
-                                    }
-                                    if guild.role == "owner" || member.role != "admin" {
-                                        Button("Remove Member",role:.destructive) { confirm("Remove \(member.username)?","remove",guild.id,member.id) }
-                                    }
-                                } label: { Image(systemName:"ellipsis.circle") }.disabled(!canAct).accessibilityLabel("Manage \(member.username)")
-                            }
-                        }
-                        if let owner = sessionStore.userID, member.id.lowercased() != owner.lowercased() {
-                            HStack {
-                                GuildReportButton(guildId:guild.id,kind:"member",targetId:member.id,owner:owner,targetLabel:member.username)
-                                Button("Block \(member.username)",role:.destructive) {
-                                    confirm("Block \(member.username)? This removes any friendship and stops direct shared location. You can unblock in Friends.","block_member",guild.id,member.id)
-                                }.disabled(!canAct)
-                            }.buttonStyle(.borderless).font(.caption)
-                        }
-                        }
-                    }
-                    if snapshot.hasMoreMembers == true { Button("Load More") { Task { await store.moreMembers() } }.disabled(!canAct) }
-                }
-                if ["owner","admin"].contains(guild.role ?? "") {
-                    Section("Invite Members") {
-                        Button("Load Friends") { Task { await store.loadFriends() } }.disabled(!canAct)
-                        if store.friendError { Text("Friends unavailable. Try again."); }
-                        ForEach(store.friends) { friend in
-                            Button { issue("invite",guild:guild.id,target:friend.id) } label: { Label(friend.username,systemImage:"person.badge.plus") }.disabled(!canAct)
-                        }
-                        ForEach(snapshot.pendingInvites ?? []) { invite in
-                            HStack { Text(invite.username); Spacer(); Button("Cancel Invite",role:.destructive) { issue("cancel_invite",guild:guild.id,target:invite.id) }.disabled(!canAct) }
-                        }
-                        Button("Create One-Time Invitation") { issue("create_link",guild:guild.id,token:UUID().uuidString) }.disabled(!canAct)
-                        if let share=store.shareCode {
-                            if let url=URL(string:"https://web.renfo.app/#guild=\(share)") {
-                                if let image=guildQRCode(url.absoluteString) {
-                                    Image(uiImage:image).interpolation(.none).resizable().scaledToFit().frame(maxWidth:180).accessibilityHidden(true)
-                                }
-                                ShareLink(item:url) { Label("Share Invitation",systemImage:"square.and.arrow.up") }
-                            }
-                            Text("Expires in 24 hours or after one person joins.").font(.caption)
-                            Button("Revoke Code",role:.destructive) { issue("revoke_link",guild:guild.id,token:share) }.disabled(!canAct)
-                        }
-                    }
-                    Section { Button("Edit Guild") { store.beginSheet(); name=guild.name; description=guild.description; edit=true }.disabled(!canAct) }
-                }
-                Section {
-                    if snapshot.canClaim == true { Button("Claim Ownership") { confirm("Claim ownership of this guild?","claim",guild.id,nil) }.disabled(!canAct) }
-                    if guild.role != "owner" { Button("Leave Guild",role:.destructive) { confirm("Leave this guild?","leave",guild.id,nil) }.disabled(!canAct) }
-                    else {
-                        Text("Transfer ownership to another member, or relinquish ownership when leaving. An eligible member may claim it.").font(.caption).foregroundStyle(.secondary)
-                        Button("Leave & Relinquish Ownership",role:.destructive) { confirm("Leave and relinquish ownership? An empty guild will be deleted.","resign",guild.id,nil) }.disabled(!canAct)
-                    }
-                }
-            } else if store.busy { ProgressView("Loading Guild") } else { ContentUnavailableView("Guild Unavailable", systemImage: "shield", description: Text("This guild is no longer available. Return to Guilds to refresh.")) }
+            } else if store.busy { ProgressView("Loading Guild").frame(maxWidth:.infinity) }
+            else { ContentUnavailableView("Guild Unavailable",systemImage:"shield",description:Text("This guild is no longer available. Return to Guilds to refresh.")) }
         }
-        .navigationTitle(store.detail?.guild?.name ?? "Guild")
+        .navigationTitle("Guild")
+        .navigationBarTitleDisplayMode(.inline)
+        .overlay { successOverlay(visible:!edit && !manage) }
+        .onDisappear { store.dismissNotice() }
         .refreshable { await store.refresh() }
-        .sheet(isPresented:$edit) { editor(isEditing:true) }
+        .toolbar {
+            if let guild=store.detail?.guild {
+                ToolbarItem(placement:.primaryAction) {
+                    Menu {
+                        if ["owner","admin"].contains(guild.role ?? "") {
+                            Button("Edit Guild",systemImage:"pencil") {
+                                store.beginSheet(); name=guild.name; description=guild.description
+                                resetIdentityFields(guild); edit=true
+                            }.accessibilityIdentifier("guild.detail.edit")
+                        }
+                        if store.detail?.primaryGuildId == guild.id {
+                            Button("Remove as Primary Guild",systemImage:"checkmark.circle") {
+                                updatePrimary(nil)
+                            }.accessibilityIdentifier("guild.primary.clear")
+                        } else {
+                            Button("Set as Primary Guild",systemImage:"checkmark.circle") {
+                                updatePrimary(guild.id)
+                            }.accessibilityIdentifier("guild.primary.set")
+                        }
+                        Button("Manage Guild",systemImage:"gearshape") { store.beginSheet(); manage=true }
+                            .accessibilityIdentifier("guild.manage.open")
+                    } label: {
+                        Image(systemName:"ellipsis")
+                    }.accessibilityLabel("More").disabled(!canAct).accessibilityIdentifier("guild.detail.manage")
+                }
+            }
+        }
+        .sheet(isPresented:$edit, onDismiss:{ resetIdentityFields() }) { editor(isEditing:true) }
+        .sheet(isPresented:$manage) { manageSheet }
+    }
+
+    private var membersView: some View {
+        List {
+            status
+            if let snapshot=store.detail, let guild=snapshot.guild {
+                if ["owner","admin"].contains(guild.role ?? "") {
+                    Button("Add Members",systemImage:"person.badge.plus") {
+                        store.beginSheet(); memberManage=true
+                    }.disabled(!canAct).accessibilityIdentifier("guild.members.add")
+                }
+                if snapshot.members?.isEmpty == true {
+                    ContentUnavailableView("No Members",systemImage:"person.2")
+                }
+                ForEach(snapshot.members ?? []) { member in
+                    NavigationLink { GuildObservedDestination(store:store) { memberDetail(member.id) } } label: {
+                        HStack(spacing:12) {
+                            PersonPortrait(name:member.username,url:member.photoURL)
+                            VStack(alignment:.leading,spacing:3) {
+                                Text(member.username).font(.body).foregroundStyle(.primary)
+                                Text(member.role?.capitalized ?? "").font(.subheadline).foregroundStyle(.secondary)
+                            }
+                        }.padding(.vertical,3)
+                    }.accessibilityIdentifier("guild.member.\(member.id)")
+                }
+                if snapshot.hasMoreMembers == true {
+                    Button("Load More") { Task { await store.moreMembers() } }.disabled(!canAct)
+                }
+            } else if store.busy { ProgressView("Loading Members") }
+            else { ContentUnavailableView("Members Unavailable",systemImage:"person.2") }
+        }
+        .navigationTitle("Members").navigationBarTitleDisplayMode(.inline)
+        .overlay { successOverlay(visible:!memberManage) }
+        .onDisappear { store.dismissNotice() }
+        .refreshable { await store.refresh() }
+        .sheet(isPresented:$memberManage) { memberInviteSheet }
+    }
+
+    private func memberDetail(_ id:String) -> some View {
+        List {
+            if let snapshot=store.detail,let guild=snapshot.guild,
+               let member=snapshot.members?.first(where:{ $0.id == id }) {
+                Section {
+                    VStack(spacing:12) {
+                        PersonPortrait(name:member.username,url:member.photoURL,size:96)
+                        Text(member.username).font(.title2.weight(.semibold)).multilineTextAlignment(.center)
+                        Text(member.role?.capitalized ?? "").font(.subheadline).foregroundStyle(.secondary)
+                    }.frame(maxWidth:.infinity).padding(.vertical,20)
+                }.listRowBackground(Color.clear).listRowSeparator(.hidden)
+                status
+                if let owner=sessionStore.userID,member.id.lowercased() != owner.lowercased() {
+                    if ["owner","admin"].contains(guild.role ?? ""),member.role != "owner" {
+                        Section {
+                            if guild.role == "owner" {
+                                Button(member.role == "admin" ? "Demote to Member" : "Promote to Admin") {
+                                    issue(member.role == "admin" ? "demote":"promote",guild:guild.id,target:member.id)
+                                }.disabled(!canAct)
+                                Button("Transfer Ownership") { confirm("Transfer ownership to \(member.username)?","transfer",guild.id,member.id) }.disabled(!canAct)
+                            }
+                            if guild.role == "owner" || member.role != "admin" {
+                                Button("Remove Member",role:.destructive) { confirm("Remove \(member.username)?","remove",guild.id,member.id) }.disabled(!canAct)
+                            }
+                        }
+                    }
+                    Section {
+                        GuildReportButton(guildId:guild.id,kind:"member",targetId:member.id,owner:owner,targetLabel:member.username)
+                        Button("Block \(member.username)",role:.destructive) {
+                            confirm("Block \(member.username)? This removes any friendship and stops direct shared location. You can unblock in Friends.","block_member",guild.id,member.id)
+                        }.disabled(!canAct)
+                    }
+                }
+            } else { status; ContentUnavailableView("Member Unavailable",systemImage:"person.crop.circle.badge.questionmark") }
+        }
+        .navigationTitle("Member").navigationBarTitleDisplayMode(.inline)
+        .overlay { successOverlay() }
+        .onDisappear { store.dismissNotice() }
+        .refreshable { await store.refresh() }
         .confirmationDialog(confirmTitle,isPresented:Binding(get:{confirmCommand != nil},set:{if !$0 { confirmCommand=nil }}),titleVisibility:.visible) {
             Button("Confirm",role:.destructive) { if let command=confirmCommand { Task { await store.mutate(command) } };confirmCommand=nil }
         }
     }
+
+    private func inviteFriendsView(_ guild:GuildSummary) -> some View {
+        List {
+            status
+            if store.friendError {
+                Section {
+                    Text("Couldn't load friends.").foregroundStyle(.secondary)
+                    Button("Retry") { Task { await store.loadFriends() } }.disabled(store.busy)
+                }
+            } else if !store.friendsLoaded || store.busy {
+                ProgressView("Loading Friends…").frame(maxWidth:.infinity)
+            }
+            if store.friendsLoaded {
+                if store.friends.isEmpty {
+                    ContentUnavailableView("No Friends Yet",systemImage:"person.2",description:Text("Add friends from Account before inviting them to a guild."))
+                } else {
+                    ForEach(store.friends) { friend in
+                        let pending=store.detail?.pendingInvites?.contains(where:{$0.id==friend.id}) == true
+                        let member=store.detail?.members?.contains(where:{$0.id==friend.id}) == true
+                        Button {
+                            inviteTarget=friend
+                        } label: {
+                            HStack {
+                                FriendIdentityRow(person:friend)
+                                if pending || member {
+                                    Spacer()
+                                    Text(member ? "Member" : "Invited").font(.subheadline).foregroundStyle(.secondary)
+                                }
+                            }.contentShape(Rectangle())
+                        }.buttonStyle(.plain).disabled(!canAct || pending || member)
+                            .accessibilityIdentifier("guild.invite.friend.\(friend.id)")
+                    }
+                }
+            }
+        }.navigationTitle("Invite Friends").navigationBarTitleDisplayMode(.inline)
+            .overlay { successOverlay() }
+            .onDisappear { store.dismissNotice() }
+            .task { if !store.friendsLoaded && !store.busy { await store.loadFriends() } }
+            .refreshable { await store.loadFriends() }
+            .alert(inviteTarget.map { "Invite \($0.username) to \(guild.name)?" } ?? "Send Invitation",
+                isPresented:Binding(get:{inviteTarget != nil},set:{if !$0 { inviteTarget=nil }})) {
+                if let target=inviteTarget {
+                    Button("Send Invitation") { issue("invite",guild:guild.id,target:target.id); inviteTarget=nil }
+                }
+                Button("Cancel",role:.cancel) { inviteTarget=nil }
+            }
+    }
+
+    private func invitationSection(guild:GuildSummary,snapshot:GuildResponse) -> some View {
+        Section {
+            NavigationLink { GuildObservedDestination(store:store) { inviteFriendsView(guild) } } label: {
+                Label("Invite Friends",systemImage:"person.badge.plus")
+            }.accessibilityIdentifier("guild.manage.invite-friends")
+            ForEach(snapshot.pendingInvites ?? []) { invite in
+                HStack { Text(invite.username); Spacer(); Button("Cancel Invite",role:.destructive) { issue("cancel_invite",guild:guild.id,target:invite.id) }.disabled(!canAct) }
+            }
+            Button {
+                issue("create_link",guild:guild.id,token:UUID().uuidString)
+            } label: {
+                Label { Text("Create Invitation Link").foregroundStyle(.primary) } icon: {
+                    Image(systemName:"link").foregroundStyle(.tint)
+                }.frame(maxWidth:.infinity,alignment:.leading).contentShape(Rectangle())
+            }.buttonStyle(.plain).disabled(!canAct).accessibilityIdentifier("guild.manage.create-link")
+            if let share=store.shareCode {
+                if let url=URL(string:"https://web.renfo.app/#guild=\(share)") {
+                    if let image=guildQRCode(url.absoluteString) {
+                        Image(uiImage:image).interpolation(.none).resizable().scaledToFit().frame(maxWidth:180).accessibilityHidden(true)
+                    }
+                    ShareLink(item:url) { Label("Share Invitation",systemImage:"square.and.arrow.up") }
+                }
+                Button("Revoke Link",role:.destructive) { issue("revoke_link",guild:guild.id,token:share) }.disabled(!canAct)
+            }
+        } header: { Text("Invite Members") } footer: { Text("Each link expires after 24 hours or when one person joins.") }
+    }
+
+
+    private var memberInviteSheet: some View {
+        NavigationStack {
+            Form {
+                status
+                if let snapshot=store.detail,let guild=snapshot.guild,["owner","admin"].contains(guild.role ?? "") {
+                    invitationSection(guild:guild,snapshot:snapshot)
+                } else if store.busy { ProgressView("Loading Guild…") }
+                else { ContentUnavailableView("Invitations Unavailable",systemImage:"person.badge.plus") }
+            }
+            .navigationTitle("Add Members").navigationBarTitleDisplayMode(.inline)
+            .overlay { successOverlay() }
+            .toolbar {
+                ToolbarItem(placement:.cancellationAction) {
+                    Button("Close",systemImage:"xmark") { memberManage=false; inviteTarget=nil; store.dismissNotice() }
+                        .labelStyle(.iconOnly).disabled(store.busy).accessibilityIdentifier("guild.members.add.close")
+                }
+            }
+        }.interactiveDismissDisabled(store.busy)
+    }
+
+    private var manageSheet: some View {
+        NavigationStack {
+            Form {
+                status
+                if let snapshot=store.detail,let guild=snapshot.guild {
+                    if ["owner","admin"].contains(guild.role ?? "") {
+                        invitationSection(guild:guild,snapshot:snapshot)
+                    }
+                    if guild.role != "owner",let owner=sessionStore.userID {
+                        Section { GuildReportButton(guildId:guild.id,kind:"guild",targetId:guild.id,owner:owner) }
+                    }
+                Section {
+                    if snapshot.canClaim == true { Button("Claim Ownership") { confirm("Claim ownership of this guild?","claim",guild.id,nil) }.disabled(!canAct) }
+                    if guild.role != "owner" {
+                        Button(role:.destructive) { confirm("Leave this guild?","leave",guild.id,nil) } label: {
+                            Text("Leave Guild").frame(maxWidth:.infinity,alignment:.center)
+                        }.disabled(!canAct)
+                    } else {
+                        Button(role:.destructive) { confirm("Leave and relinquish ownership? An empty guild will be deleted.","resign",guild.id,nil) } label: {
+                            Text("Leave & Relinquish Ownership").frame(maxWidth:.infinity,alignment:.center)
+                        }.disabled(!canAct)
+                    }
+                } footer: {
+                    if guild.role == "owner" { Text("Transfer ownership in Members, or relinquish it when leaving. An eligible member can claim ownership.") }
+                }
+                }
+            }.navigationTitle("Manage Guild").navigationBarTitleDisplayMode(.inline)
+                .overlay { successOverlay() }
+                .toolbar {
+                    ToolbarItem(placement:.cancellationAction) {
+                        Button("Close",systemImage:"xmark") { manage=false; memberManage=false; inviteTarget=nil; store.dismissNotice() }
+                            .labelStyle(.iconOnly).disabled(store.busy).accessibilityIdentifier("guild.manage.close")
+                    }
+                }
+                .confirmationDialog(confirmTitle,isPresented:Binding(get:{confirmCommand != nil},set:{if !$0 { confirmCommand=nil }}),titleVisibility:.visible) {
+                    Button("Confirm",role:.destructive) { if let command=confirmCommand { Task { await store.mutate(command) } };confirmCommand=nil }
+                }
+        }.interactiveDismissDisabled(store.busy)
+    }
     private func editor(isEditing: Bool) -> some View {
         NavigationStack {
             Form {
-                sheetFeedback(isEditing: isEditing)
+                sheetFeedback(isEditing:isEditing,showsTagErrors:!isEditing)
                 Section {
                     TextField("Guild Name", text: $name).disabled(sheetLocked)
                     TextField("Description", text: $description, axis: .vertical).lineLimit(2...5).disabled(sheetLocked)
                 } footer: {
                     Text("Guilds are private, and membership never shares location.")
                 }
+                if !isEditing { identitySection(currentTag:nil) }
+                else if let guild=store.detail?.guild,guild.role == "owner" {
+                    Section {
+                        NavigationLink(isActive:$identity) { identityEditor } label: {
+                            HStack {
+                                Text("Tag & Crest")
+                                Spacer()
+                                if let badge=guild.identityBadge { GuildBadgeView(badge:badge) }
+                            }
+                        }.disabled(sheetLocked).accessibilityIdentifier("guild.identity.open")
+                    }
+                }
             }
             .navigationTitle(isEditing ? "Edit Guild" : "Create Guild")
             .navigationBarTitleDisplayMode(.inline)
+            .overlay { successOverlay(visible:isEditing && !identity) }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel", systemImage: "xmark") { landingSheet = nil; edit = false }
@@ -595,14 +890,86 @@ struct GuildsView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
                         submitSheet(GuildCommand(op: isEditing ? "edit" : "create", guildId: isEditing ? selected : nil,
-                            requestId: UUID(), name: name, description: description), isEditing: isEditing)
+                            requestId: UUID(), name: name, description: description, tag: isEditing ? nil : canonicalTag, crest: isEditing ? nil : crest), isEditing: isEditing)
                     }
-                    .disabled(!canAct || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || name.count > 80 || description.count > 500 || name.contains(where: { $0.isNewline }) || description.contains(where: { $0.isNewline }))
+                    .disabled(!canAct || (isEditing && name == store.detail?.guild?.name && description == store.detail?.guild?.description) || (!isEditing && !validGuildTag(tag)) || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || name.count > 80 || description.count > 500 || name.contains(where: { $0.isNewline }) || description.contains(where: { $0.isNewline }))
                     .accessibilityIdentifier("guild.editor.save")
                 }
             }
         }
         .interactiveDismissDisabled(sheetLocked)
+    }
+    private func resetIdentityFields(_ guild: GuildSummary? = nil) {
+        renameConfirmation=false
+        tag=guild?.tag ?? ""; crest=guild?.crest ?? .oak
+    }
+    private var tagError:String? {
+        guard store.retry == nil,let message=store.error else { return nil }
+        let normalized=message.lowercased()
+        return normalized.contains("tag is unavailable") || normalized.contains("different tag") ||
+            normalized.contains("tag can be changed") ? message : nil
+    }
+    private func identitySection(currentTag:String?) -> some View {
+        Section {
+            HStack {
+                Text("Tag")
+                TextField("Required",text:$tag)
+                    .multilineTextAlignment(.trailing).textInputAutocapitalization(.characters)
+                    .autocorrectionDisabled().accessibilityIdentifier("Guild Tag").accessibilityLabel("Guild Tag")
+                    .onChange(of:tag) { _,_ in if tagError != nil { store.error=nil } }
+            }
+            Picker("Crest",selection:$crest) {
+                ForEach(GuildCrest.allCases) { choice in Text(choice.title).tag(choice) }
+            }.accessibilityIdentifier("guild.crest")
+            LabeledContent("Badge") {
+                GuildBadgeView(badge:GuildBadgeValue(tag:validGuildTag(tag) ? canonicalTag:"TAG",crest:crest))
+            }
+        } header: { Text("Identity") }
+          footer: {
+              VStack(alignment:.leading,spacing:4) {
+                  if let tagError {
+                      Text(tagError).foregroundStyle(.red).accessibilityIdentifier("guild.tag.error")
+                  } else if !tag.isEmpty && !validGuildTag(tag) {
+                      Text("Enter 3–6 letters or digits, starting with a letter.").foregroundStyle(.secondary)
+                          .accessibilityIdentifier("guild.tag.format")
+                  } else {
+                      Text("3–6 letters or digits, starting with a letter. Tags are unique and separate from invitations.")
+                  }
+              }
+          }
+          .disabled(sheetLocked)
+    }
+    private var identityEditor: some View {
+        Form {
+            sheetFeedback(showsTagErrors:true)
+            identitySection(currentTag:store.detail?.guild?.tag)
+            Section { } footer: {
+                Text("Only owners can edit identity. Tags can change once every 24 hours. Invitations and membership stay the same.")
+            }
+        }.navigationTitle("Tag & Crest").navigationBarTitleDisplayMode(.inline)
+            .navigationBarBackButtonHidden(sheetLocked)
+            .toolbar {
+                ToolbarItem(placement:.confirmationAction) {
+                    Button("Save") {
+                        if let old=store.detail?.guild?.tag,old != canonicalTag { renameConfirmation=true }
+                        else { saveIdentity() }
+                    }.disabled(!canAct || !validGuildTag(tag) || (canonicalTag==store.detail?.guild?.tag && crest==store.detail?.guild?.crest))
+                        .accessibilityIdentifier("guild.identity.save")
+                }
+            }
+            .confirmationDialog("Change this guild tag? The old tag is released immediately. Invitations and membership stay the same.",isPresented:$renameConfirmation,titleVisibility:.visible) {
+                Button("Change Tag",role:.destructive) { saveIdentity() }
+            }
+            .onAppear { if store.retry == nil { resetIdentityFields(store.detail?.guild) } }
+    }
+    private func saveIdentity() {
+        guard let id=selected,validGuildTag(tag) else{return}
+        let command=GuildCommand(op:"set_identity",guildId:id,requestId:UUID(),tag:canonicalTag,crest:crest,expectedTag:store.detail?.guild?.tag ?? "")
+        submitSheet(command)
+    }
+    private func updatePrimary(_ id:String?) {
+        guard canAct, id != store.list?.primaryGuildId else { return }
+        Task { await store.mutate(GuildCommand(op:"set_primary",guildId:id,requestId:UUID())) }
     }
     private func issue(_ op:String,guild:String,target:String?=nil,token:String?=nil) {
         let command=GuildCommand(op:op,guildId:guild,targetId:target,requestId:UUID(),token:token)
@@ -613,6 +980,80 @@ struct GuildsView: View {
     }
 }
 
+
+// Own account preferences are independent of the guild's administration.
+struct GuildProfileSettingsView: View {
+    @EnvironmentObject private var sessionStore:SessionStore
+    @Environment(\.scenePhase) private var scenePhase
+    @StateObject private var store=GuildScreenStore()
+    private var enabled: Bool { sessionStore.userID != nil && store.list != nil && !store.busy && store.retry == nil }
+    @State private var selectedFallback:GuildSummary?
+    @State private var selectedFallbackOwner:String?
+    private var chosen: GuildSummary? {
+        let id=store.list?.primaryGuildId
+        return store.list?.guilds?.first(where:{$0.id==id}) ??
+            (selectedFallbackOwner==sessionStore.userID && selectedFallback?.id==id ? selectedFallback : nil)
+    }
+    var body: some View {
+        Form {
+            feedback
+            if let snapshot=store.list {
+                if let id=snapshot.primaryGuildId {
+                    Section {
+                        if let badge=chosen?.identityBadge {
+                            LabeledContent("Badge") { GuildBadgeView(badge:badge) }
+                        } else if chosen != nil {
+                            Text("This guild needs a claimed tag before it can display a badge.").font(.subheadline).foregroundStyle(.secondary)
+                        } else if snapshot.badgeVisible == false {
+                            Text("Badge unavailable").foregroundStyle(.secondary)
+                        }
+                        Toggle("Show to Friends",isOn:Binding(get:{ snapshot.badgeVisible == true },set:{value in
+                            let command=GuildCommand(op:"set_badge_visibility",guildId:id,requestId:UUID(),visible:value)
+                            Task { await store.mutate(command) }
+                        })).disabled(!enabled || (chosen?.tag == nil && snapshot.badgeVisible != true))
+                    } footer: {
+                        Text("Only accepted friends can see your badge. Sharing is off until you turn it on, and switches off if you change your primary guild. Membership and location sharing are unchanged.")
+                    }
+                } else {
+                    ContentUnavailableView("No Primary Guild",systemImage:"shield",description:Text("Set a primary guild from its More menu in Guilds to choose your profile badge."))
+                }
+            } else if store.busy || store.error == nil {
+                ProgressView("Loading Guilds…").frame(maxWidth:.infinity)
+            }
+        }.navigationTitle("Guild Badge").navigationBarTitleDisplayMode(.inline)
+            .overlay { if let notice=store.notice { TransientSuccessHUD(message:notice,accessibilityID:"guild.notice") } }
+            .navigationBarBackButtonHidden(store.mutationLocked)
+            .refreshable { await store.refresh() }
+            .task(id:"\(sessionStore.userID ?? ""):\(scenePhase)") {
+                if scenePhase == .active { await store.load(sessionStore.userID) }
+                else if scenePhase == .background { store.suspend() }
+            }
+            .onChange(of:sessionStore.userID) { _,owner in store.invalidateOwner(owner); selectedFallback=nil; selectedFallbackOwner=nil }
+            .task(id:"\(sessionStore.userID ?? ""):\(store.list?.primaryGuildId ?? ""):\(scenePhase)") {
+                selectedFallback=nil; selectedFallbackOwner=nil
+                guard scenePhase == .active,let owner=sessionStore.userID,let id=store.list?.primaryGuildId,
+                      !((store.list?.guilds ?? []).contains(where:{$0.id==id})) else { return }
+                let response=try? await GuildsService.execute(GuildCommand(op:"detail",guildId:id),owner:owner)
+                guard !Task.isCancelled,sessionStore.userID==owner,store.list?.primaryGuildId==id else { return }
+                selectedFallback=response?.guild;selectedFallbackOwner=owner
+            }
+    }
+    @ViewBuilder private var feedback: some View {
+        if let error=store.error {
+            Section {
+                Text(error).foregroundStyle(.secondary)
+                if let command=store.retry {
+                    Button("Retry Update") { Task { await store.mutate(command) } }.disabled(store.busy)
+                } else {
+                    Button("Refresh") { Task { await store.refresh() } }.disabled(store.busy)
+                }
+            }
+        }
+        if store.busy && store.list != nil {
+            ProgressView("Updating…").frame(maxWidth:.infinity)
+        }
+    }
+}
 
 private func guildInviteToken(_ text:String) -> UUID? {
     let raw=text.trimmingCharacters(in:.whitespacesAndNewlines)

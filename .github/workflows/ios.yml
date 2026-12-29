@@ -44,6 +44,9 @@ jobs:
             RenfoUITests/RenfoUITests/testFriendsPilotUnavailableForUnenrolledSignedInAccount
             RenfoUITests/RenfoUITests/testFriendsManagementRetriesSameRequestAndShowsBlockedState
             RenfoUITests/RenfoUITests/testGuildCreationRetryIsIdempotent
+            RenfoUITests/RenfoUITests/testGuildIdentityPrimaryBadgeConsent
+            RenfoUITests/RenfoUITests/testGuildIdentityHUDAtAccessibilitySize
+            RenfoUITests/RenfoUITests/testFriendGuildBadgeReportRetriesWithoutGuildDisclosure
             RenfoUITests/RenfoUITests/testGuildCodeRequiresExplicitPreviewAndJoin
             RenfoUITests/RenfoUITests/testGuildLandingCentersAndJoinValidation
             RenfoUITests/RenfoUITests/testGuildPendingInvitationAndRefreshRecovery

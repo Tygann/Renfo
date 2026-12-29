@@ -1,6 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import type { ContentRun } from "./GuildFeed";
 import { GuildActivity } from "./GuildEvents";
+import {
+  GuildBadge,
+  GuildIdentityFields,
+  validGuildTag,
+  type GuildCrest,
+  type GuildBadgeValue,
+} from "./GuildIdentity";
 import { GuildReportButton, type GuildReportRun } from "./GuildReports";
 export type GuildCommand = {
   op: string;
@@ -11,6 +18,10 @@ export type GuildCommand = {
   description?: string;
   token?: string;
   after?: string;
+  tag?: string;
+  crest?: GuildCrest;
+  visible?: boolean;
+  expectedTag?: string | null;
 };
 type Guild = {
   id: string;
@@ -18,6 +29,9 @@ type Guild = {
   description: string;
   role?: "owner" | "admin" | "member";
   expiresAt?: string;
+  tag?: string;
+  crest?: GuildCrest;
+  tagChangedAt?: string;
 };
 type Member = { id: string; username: string; role?: string };
 export type GuildResponse = {
@@ -32,6 +46,10 @@ export type GuildResponse = {
   hasMoreMembers?: boolean;
   ok?: boolean;
   guildId?: string;
+  primaryGuildId?: string;
+  badgeVisible?: boolean;
+  available?: boolean;
+  badge?: GuildBadgeValue | null;
 };
 export class GuildRequestError extends Error {
   constructor(
@@ -90,6 +108,13 @@ export function GuildsContent({
   const [selected, setSelected] = useState<string | null>(null),
     [name, setName] = useState(""),
     [description, setDescription] = useState("");
+  const [tag, setTag] = useState(""),
+    [crest, setCrest] = useState<GuildCrest>("oak"),
+    [availability, setAvailability] = useState("");
+  const updateTag = (value: string) => {
+    setTag(value);
+    setAvailability("");
+  };
   const [code, setCode] = useState(""),
     [preview, setPreview] = useState<Guild | null>(null),
     [shareCode, setShareCode] = useState<string | null>(null);
@@ -223,7 +248,11 @@ export function GuildsContent({
       if (command.op === "create") {
         setName("");
         setDescription("");
+        setTag("");
+        setCrest("oak");
+        setAvailability("");
       }
+      if (command.op === "set_identity") setAvailability("");
       if (command.op === "create_link") setShareCode(command.token ?? null);
       if (command.op === "revoke_link") setShareCode(null);
       if (command.op === "leave" || command.op === "resign") {
@@ -251,6 +280,23 @@ export function GuildsContent({
     });
   }
   const guild = detail?.guild;
+  const checkTag = () =>
+    void work(async (signal) => {
+      const result = await runRef.current({ op: "tag_availability", tag }, signal);
+      if (alive(signal))
+        setAvailability(result.available ? "Tag is available." : "Tag is unavailable.");
+    });
+  const identityFields = (
+    <GuildIdentityFields
+      tag={tag}
+      crest={crest}
+      setTag={updateTag}
+      setCrest={setCrest}
+      busy={!canAct}
+      onCheck={tag !== guild?.tag ? checkTag : undefined}
+      availability={availability}
+    />
+  );
   const manager = guild?.role === "owner" || guild?.role === "admin";
   return (
     <div className="friendsContent" aria-busy={busy}>
@@ -293,6 +339,9 @@ export function GuildsContent({
               setConfirm(null);
               setName("");
               setDescription("");
+              setTag("");
+              setCrest("oak");
+              setAvailability("");
             }}
           >
             Back to Guilds
@@ -300,6 +349,88 @@ export function GuildsContent({
           {guild && (
             <>
               <h3>{guild.name}</h3>
+              {guild.tag && guild.crest && (
+                <GuildBadge badge={{ tag: guild.tag, crest: guild.crest }} />
+              )}
+              <section aria-label="Primary guild">
+                <button
+                  className="toolbarButton"
+                  disabled={!canAct}
+                  onClick={() =>
+                    issue(
+                      "set_primary",
+                      detail?.primaryGuildId === guild.id ? undefined : guild.id,
+                    )
+                  }
+                >
+                  {detail?.primaryGuildId === guild.id
+                    ? "Clear Primary Guild"
+                    : "Make Primary Guild"}
+                </button>
+                {detail?.primaryGuildId === guild.id && (
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={detail?.badgeVisible === true}
+                      disabled={!canAct || (!guild.tag && !detail?.badgeVisible)}
+                      onChange={(e) =>
+                        void mutate({
+                          op: "set_badge_visibility",
+                          guildId: guild.id,
+                          visible: e.target.checked,
+                          requestId: crypto.randomUUID(),
+                        })
+                      }
+                    />{" "}
+                    Show guild badge to accepted friends
+                  </label>
+                )}
+                {detail?.primaryGuildId === guild.id && !guild.tag && (
+                  <p className="detailEditHelpText">
+                    This guild needs a claimed tag before it can display a badge.
+                  </p>
+                )}
+                <p className="detailEditHelpText">
+                  Selecting a primary guild never changes membership or location sharing.
+                  Badge visibility is private by default.
+                </p>
+              </section>
+              {guild.role === "owner" && (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const command: GuildCommand = {
+                      op: "set_identity",
+                      guildId: guild.id,
+                      expectedTag: guild.tag ?? null,
+                      tag,
+                      crest,
+                      requestId: crypto.randomUUID(),
+                    };
+                    if (guild.tag && tag !== guild.tag)
+                      setConfirm({
+                        prompt:
+                          "Change this guild tag? The old tag is released immediately. Invitations and membership do not change. Tags can be changed once every 24 hours.",
+                        command,
+                      });
+                    else void mutate(command);
+                  }}
+                >
+                  <h4>Guild Identity</h4>
+                  {identityFields}
+                  <button
+                    className="toolbarButton"
+                    disabled={
+                      !canAct ||
+                      !validGuildTag(tag) ||
+                      (tag === guild.tag && crest === guild.crest)
+                    }
+                    type="submit"
+                  >
+                    Save Guild Identity
+                  </button>
+                </form>
+              )}
               <p>{guild.description}</p>
               {guild.role !== "owner" && (
                 <GuildReportButton
@@ -600,12 +731,19 @@ export function GuildsContent({
                       setSelected(g.id);
                       setName(g.name);
                       setDescription(g.description);
+                      setTag(g.tag ?? "");
+                      setCrest(g.crest ?? "oak");
+                      setAvailability("");
                       setDetail(null);
                       void work((s) => refresh(s, g.id));
                     }}
                   >
                     {g.name}
                   </button>
+                  {g.tag && g.crest && (
+                    <GuildBadge badge={{ tag: g.tag, crest: g.crest }} />
+                  )}
+                  {data.primaryGuildId === g.id && <span>Primary</span>}
                   <span>{g.role}</span>
                 </li>
               ))}
@@ -671,6 +809,8 @@ export function GuildsContent({
                   requestId: crypto.randomUUID(),
                   name,
                   description,
+                  tag,
+                  crest,
                 });
               }}
             >
@@ -691,8 +831,9 @@ export function GuildsContent({
                   onChange={(e) => setDescription(e.target.value)}
                 />
               </label>
+              {identityFields}
               <button
-                disabled={!canAct || !name.trim()}
+                disabled={!canAct || !name.trim() || !validGuildTag(tag)}
                 className="toolbarButton"
                 type="submit"
               >

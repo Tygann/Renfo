@@ -1,13 +1,14 @@
 import { useRef, useState } from "react";
-export type ReportKind = "guild" | "member" | "post" | "comment" | "event";
+export type ReportKind = "guild" | "member" | "post" | "comment" | "event" | "badge";
 type Reason = "harassment" | "objectionable" | "spam" | "other";
 export type GuildReportCommand = {
-  op?: "report" | "list" | "resolve";
+  op?: "report" | "report_badge" | "list" | "resolve";
   guildId?: string;
   kind?: ReportKind;
   targetId?: string;
   requestId?: string;
   reason?: Reason;
+  observedTag?: string;
   reportId?: string;
   action?: "dismiss" | "remove";
 };
@@ -18,6 +19,7 @@ export type GuildReportItem = {
   createdAt: string;
   guildName: string;
   content: string | null;
+  badgeOnly?: boolean;
 };
 type Result = { ok?: boolean; id?: string; items?: GuildReportItem[] };
 export type GuildReportRun = (
@@ -35,12 +37,14 @@ export function GuildReportButton({
   kind,
   targetId,
   targetLabel,
+  observedTag,
   run,
 }: {
-  guildId: string;
+  guildId?: string;
   kind: ReportKind;
   targetId: string;
   targetLabel?: string;
+  observedTag?: string;
   run: GuildReportRun;
 }) {
   const [opened, setOpened] = useState(false),
@@ -56,8 +60,9 @@ export function GuildReportButton({
     setBusy(true);
     setError("");
     const command = pending.current ?? {
-      op: "report",
+      op: kind === "badge" ? "report_badge" : "report",
       guildId,
+      observedTag,
       kind,
       targetId,
       requestId: crypto.randomUUID(),
@@ -121,24 +126,28 @@ export function GuildReportButton({
           aria-label={targetLabel ? `Report ${targetLabel}` : undefined}
           onClick={() => setOpened(true)}
         >
-          Report {kind}
+          Report {kind === "badge" ? "guild badge" : kind}
         </button>
       )}
     </div>
   );
 }
-const moderationAction = (kind: ReportKind) =>
-  kind === "guild"
-    ? "Clear Flagged Guild Text"
-    : kind === "member"
-      ? "Remove Member from Guild"
-      : `Remove Reported ${kind}`;
-const moderationConfirmation = (kind: ReportKind) =>
-  kind === "guild"
-    ? "Clear the reported guild name and description? The guild and its members will remain."
-    : kind === "member"
-      ? "Remove the reported member from this guild and revoke their guild invitations?"
-      : `Remove the reported ${kind}? This affects everyone in that guild.`;
+const moderationAction = (kind: ReportKind, badgeOnly?: boolean) =>
+  badgeOnly
+    ? "Clear Reported Guild Tag"
+    : kind === "guild"
+      ? "Clear Flagged Guild Text"
+      : kind === "member"
+        ? "Remove Member from Guild"
+        : `Remove Reported ${kind}`;
+const moderationConfirmation = (kind: ReportKind, badgeOnly?: boolean) =>
+  badgeOnly
+    ? "Clear only the reported guild tag and its badge visibility if it is still current? Guild text, content and membership stay unchanged."
+    : kind === "guild"
+      ? "Clear the reported guild name and description, and the flagged tag if it is still current? The guild and its members will remain."
+      : kind === "member"
+        ? "Remove the reported member from this guild and revoke their guild invitations?"
+        : `Remove the reported ${kind}? This affects everyone in that guild.`;
 export function GuildModerationQueue({ run }: { run: GuildReportRun }) {
   const [items, setItems] = useState<GuildReportItem[] | null>(null),
     [busy, setBusy] = useState(false),
@@ -186,7 +195,7 @@ export function GuildModerationQueue({ run }: { run: GuildReportRun }) {
       {items?.map((r) => (
         <article key={r.id}>
           <h5>
-            {r.guildName} · {r.kind}
+            {r.guildName} · {r.badgeOnly ? "guild badge" : r.kind}
           </h5>
           <p>{reasons[r.reason]}</p>
           <p>Reported text at the time of the report</p>
@@ -202,20 +211,24 @@ export function GuildModerationQueue({ run }: { run: GuildReportRun }) {
             Dismiss Report
           </button>
           <button disabled={busy} onClick={() => setConfirm(r)}>
-            {moderationAction(r.kind)}
+            {moderationAction(r.kind, r.badgeOnly)}
           </button>
         </article>
       ))}
       {confirm && (
         <div role="group" aria-label="Confirm moderation">
-          <p>{moderationConfirmation(confirm.kind)}</p>
+          <p>{moderationConfirmation(confirm.kind, confirm.badgeOnly)}</p>
           <button
             disabled={busy}
             onClick={() =>
               void work({ op: "resolve", reportId: confirm.id, action: "remove" })
             }
           >
-            {confirm.kind === "guild" ? "Confirm Clearing Text" : "Confirm Removal"}
+            {confirm.badgeOnly
+              ? "Confirm Clearing Tag"
+              : confirm.kind === "guild"
+                ? "Confirm Clearing Text"
+                : "Confirm Removal"}
           </button>
           <button disabled={busy} onClick={() => setConfirm(null)}>
             Cancel

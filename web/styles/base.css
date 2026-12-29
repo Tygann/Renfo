@@ -3093,3 +3093,16 @@ a:focus-visible {
 #mapFriendsBtn[hidden] {
   display: none;
 }
+
+.guildBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-weight: 600;
+  font-size: 0.82em;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.guildBadge svg {
+  flex: none;
+}

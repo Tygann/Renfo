@@ -99,3 +99,19 @@ test("discoverability is private and accepts only the signed-in account's explic
   expect(JSON.parse(fetch.mock.calls[4][1].body)).toEqual({actor,op:"set_discoverability",args:{discoverable:true}});
   expect(await (await worker.fetch(req({op:"set_discoverability",discoverable:false}),env)).json()).toEqual({discoverable:false});
 });
+
+test("accepted friend badges are consent-projected only; discovery and pending never receive affiliation",async()=>{
+ const friend={id:other,username:"Example",status:"friend"};
+ const blocked={id:actor,username:"Blocked",status:"blocked"};
+ const fetch=vi.fn().mockResolvedValueOnce(json({id:actor})).mockResolvedValueOnce(json({people:[friend],blocked:[blocked]}))
+ .mockResolvedValueOnce(json({[other]:{tag:"OAK",crest:"oak",guildId:"secret"},[actor]:{tag:"BAD",crest:"moon"}}))
+ .mockResolvedValueOnce(json({id:actor})).mockResolvedValueOnce(json({candidates:[{...friend,status:"none",guildBadge:{tag:"BAD",crest:"oak"}}]}));
+ vi.stubGlobal("fetch",fetch);
+ const data=await (await worker.fetch(req({op:"list"}),env)).json();
+ expect(data.people[0].guildBadge).toEqual({tag:"OAK",crest:"oak"});
+ expect(data.blocked[0]).not.toHaveProperty("guildBadge");
+ expect(JSON.parse(fetch.mock.calls[2][1].body)).toEqual({actor,targets:[other]});
+ const search=await (await worker.fetch(req({op:"search",username:"E"}),env)).json();
+ expect(search.candidates[0]).not.toHaveProperty("guildBadge");
+ expect(fetch).toHaveBeenCalledTimes(5);
+});

@@ -1,3 +1,4 @@
+import { AccountGuildBadge } from "./Friends";
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 
@@ -124,6 +125,7 @@ export function AccountHeroIdentity() {
       <p id="authUserEmail" hidden={!state.signedIn || state.editing || !state.email}>
         {state.signedIn ? state.email : ""}
       </p>
+      {state.signedIn && !state.editing && <AccountGuildBadge />}
       <p id="authHeroSubtitle" hidden />
     </>
   );

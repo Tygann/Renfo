@@ -29,3 +29,16 @@ test("report API verifies identity, bounds operations, and projects private mode
   expect(queue.status).toBe(200);
   expect(await queue.json()).toEqual({items:[{id:rid,kind:"member",reason:"harassment",createdAt:"2026-12-29T12:00:00Z",guildName:"Fixture",content:"Member"}]});
 });
+
+test("accepted-friend badge reports accept only displayed tag and target, with scoped moderator queue",async()=>{
+ const fetch=vi.fn().mockResolvedValueOnce(json({id:actor})).mockResolvedValueOnce(json({id:actor}))
+  .mockResolvedValueOnce(json({ok:true,id:rid,guildId:guild,owner:target}))
+  .mockResolvedValueOnce(json({id:actor})).mockResolvedValueOnce(json({items:[{id:rid,kind:"guild",reason:"objectionable",createdAt:"2026-12-29T12:00:00Z",guildName:"Fixture",content:"Guild tag: OAK",badgeOnly:true}]}));
+ vi.stubGlobal("fetch",fetch);
+ expect((await worker.fetch(request({op:"report_badge",guildId:guild,targetId:target,requestId:rid,observedTag:"OAK",reason:"objectionable"}),env)).status).toBe(400);
+ const response=await worker.fetch(request({op:"report_badge",targetId:target,requestId:rid,observedTag:"oak",reason:"objectionable",actor:guild}),env);
+ expect(await response.json()).toEqual({ok:true,id:rid});
+ expect(fetch.mock.calls[2][0]).toContain("renfo_guild_badge_report");
+ expect(JSON.parse(fetch.mock.calls[2][1].body)).toEqual({actor,op:"report_badge",args:{targetId:target,requestId:rid,observedTag:"OAK",reason:"objectionable"}});
+ expect((await (await worker.fetch(request({op:"list"}),env)).json()).items[0]).toMatchObject({kind:"guild",badgeOnly:true,content:"Guild tag: OAK"});
+});

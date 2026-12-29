@@ -524,6 +524,7 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(create.waitForExistence(timeout:10)); create.tap()
         let name = app.textFields["Guild Name"]
         XCTAssertTrue(name.waitForExistence(timeout:10)); name.tap(); name.typeText("Fixture Guild")
+        let tag=app.textFields["Guild Tag"];XCTAssertTrue(tag.waitForExistence(timeout:10));tag.tap();tag.typeText("FIX1")
         app.buttons["guild.editor.save"].tap()
         XCTAssertTrue(app.staticTexts["Fixture connection interrupted"].waitForExistence(timeout:10))
         XCTAssertTrue(name.exists, "Create must stay open after ambiguous response")
@@ -547,6 +548,7 @@ final class RenfoUITests: XCTestCase {
         scrollTo(guilds);guilds.tap()
         let create=app.buttons["guild.empty.create"];XCTAssertTrue(create.waitForExistence(timeout:10));create.tap()
         let name=app.textFields["Guild Name"];XCTAssertTrue(name.waitForExistence(timeout:10));name.tap();name.typeText("Fixture Guild")
+        let tag=app.textFields["Guild Tag"];XCTAssertTrue(tag.waitForExistence(timeout:10));tag.tap();tag.typeText("FIX1")
         app.buttons["guild.editor.save"].tap();XCTAssertTrue(app.buttons["guild.sheet.retry"].waitForExistence(timeout:10));app.buttons["guild.sheet.retry"].tap()
         let guild=app.buttons.containing(.staticText,identifier:"Fixture Guild").firstMatch
         XCTAssertTrue(guild.waitForExistence(timeout:10));guild.tap()
@@ -561,6 +563,7 @@ final class RenfoUITests: XCTestCase {
         let guilds=app.buttons["account.guilds"];scrollTo(guilds);guilds.tap()
         let create=app.buttons["guild.empty.create"];XCTAssertTrue(create.waitForExistence(timeout:10));create.tap()
         let name=app.textFields["Guild Name"];XCTAssertTrue(name.waitForExistence(timeout:10));name.tap();name.typeText("Fixture Guild")
+        let tag=app.textFields["Guild Tag"];XCTAssertTrue(tag.waitForExistence(timeout:10));tag.tap();tag.typeText("FIX1")
         app.buttons["guild.editor.save"].tap();XCTAssertTrue(app.buttons["guild.sheet.retry"].waitForExistence(timeout:10));app.buttons["guild.sheet.retry"].tap()
         let guild=app.buttons.containing(.staticText,identifier:"Fixture Guild").firstMatch
         XCTAssertTrue(guild.waitForExistence(timeout:10));guild.tap()
@@ -570,6 +573,215 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Camp pavilion"].waitForExistence(timeout:10))
         XCTAssertTrue(app.staticTexts["America/Chicago"].exists)
         XCTAssertTrue(app.buttons["Going"].exists)
+    }
+    private func guildHUD(_ message:String) -> XCUIElement {
+        app.descendants(matching:.any).matching(NSPredicate(format:"identifier == %@ AND label == %@","guild.notice",message)).firstMatch
+    }
+    private func guildShot(_ title:String) {
+        let attachment=XCTAttachment(screenshot:XCUIScreen.main.screenshot())
+        attachment.name=title; attachment.lifetime = .keepAlways; add(attachment)
+    }
+    private func guildBack() {
+        // Renfo's native Duo side rail exposes Back outside NavigationBar.
+        let backs=app.buttons.matching(identifier:"BackButton")
+        XCTAssertTrue(backs.firstMatch.waitForExistence(timeout:10))
+        guard let back=backs.allElementsBoundByIndex.last(where:{$0.isHittable}) else { XCTFail("No visible native Back button");return }
+        back.tap()
+    }
+    func testGuildIdentityPrimaryBadgeConsent() {
+        launch("friends-management")
+        openAccount()
+        let guilds=app.buttons["account.guilds"];scrollTo(guilds);guilds.tap()
+        let create=app.buttons["guild.empty.create"];XCTAssertTrue(create.waitForExistence(timeout:10));create.tap()
+        let name=app.textFields["Guild Name"];XCTAssertTrue(name.waitForExistence(timeout:10))
+        guildShot("Guild creation form")
+        name.tap();name.typeText("Fixture Guild")
+        XCTAssertFalse(app.buttons["guild.editor.save"].isEnabled)
+        let tag=app.textFields["Guild Tag"];XCTAssertTrue(tag.waitForExistence(timeout:10));scrollTo(tag);tag.tap();tag.typeText("t")
+        XCTAssertFalse(app.buttons["guild.editor.save"].isEnabled)
+        tag.typeText("aken")
+        let canonicalPreview=app.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS %@","Guild tag TAKEN, Forest Oak crest")).firstMatch
+        XCTAssertTrue(canonicalPreview.waitForExistence(timeout:10))
+        XCTAssertFalse(app.buttons["Check Tag"].exists)
+        app.buttons["guild.editor.save"].tap()
+        let duplicate=app.staticTexts["guild.tag.error"]
+        XCTAssertTrue(duplicate.waitForExistence(timeout:10))
+        XCTAssertTrue(duplicate.label.contains("That tag is unavailable"))
+        XCTAssertTrue(name.exists && tag.exists && app.buttons["guild.editor.save"].isEnabled)
+        XCTAssertFalse(app.buttons["guild.sheet.retry"].exists,"A rejected tag is not an ambiguous write")
+        tag.coordinate(withNormalizedOffset:CGVector(dx:0.99,dy:0.5)).tap()
+        for _ in 0..<8 { if tag.value as? String == "Required" { break }; tag.typeText(XCUIKeyboardKey.delete.rawValue) }
+        XCTAssertEqual(tag.value as? String,"Required");tag.typeText("FIX1")
+        XCTAssertFalse(duplicate.exists)
+        app.buttons["guild.editor.save"].tap();XCTAssertTrue(app.buttons["guild.sheet.retry"].waitForExistence(timeout:10));app.buttons["guild.sheet.retry"].tap()
+        let row=app.buttons["guild.row.33333333-3333-4333-8333-333333333333"]
+        XCTAssertTrue(row.waitForExistence(timeout:10))
+        XCTAssertTrue(row.label.contains("FIX1"));guildShot("Guild membership list");row.tap()
+        let members=app.buttons["guild.members"]
+        XCTAssertTrue(members.waitForExistence(timeout:10))
+        XCTAssertTrue(app.buttons["Guild Feed"].exists && app.buttons["Guild Events"].exists)
+        XCTAssertFalse(app.buttons["Make Primary Guild"].exists)
+        XCTAssertFalse(app.buttons["guild.manage.invite-friends"].exists)
+        guildShot("Guild overview")
+        let manage=app.buttons["guild.detail.manage"];XCTAssertTrue(manage.waitForExistence(timeout:10))
+        XCTAssertEqual(app.buttons.matching(identifier:"guild.detail.manage").count,1)
+        XCTAssertFalse(app.buttons["guild.detail.edit"].exists,"Edit must live inside More, not beside the native menu")
+        members.tap()
+        let addMember=app.buttons["guild.members.add"]
+        let ownerRow=app.buttons["guild.member.11111111-1111-4111-8111-111111111111"]
+        XCTAssertTrue(addMember.waitForExistence(timeout:10) && addMember.isHittable)
+        XCTAssertTrue(ownerRow.waitForExistence(timeout:10))
+        XCTAssertTrue(ownerRow.label.contains("Fixture User") && ownerRow.label.contains("Owner"))
+        XCTAssertLessThan(addMember.frame.minY,ownerRow.frame.minY,"Add Members should precede membership rows")
+        guildShot("Owner members and Add Members")
+        addMember.tap()
+        XCTAssertTrue(app.buttons["guild.manage.invite-friends"].waitForExistence(timeout:10))
+        XCTAssertTrue(app.buttons["guild.manage.create-link"].exists)
+        XCTAssertFalse(app.buttons["Leave & Relinquish Ownership"].exists,"Add Members is invitation-only")
+        guildShot("Add Members invitation sheet")
+        app.buttons["guild.members.add.close"].tap()
+        XCTAssertTrue(ownerRow.waitForExistence(timeout:10));guildBack()
+        XCTAssertTrue(manage.waitForExistence(timeout:10));manage.tap()
+        XCTAssertTrue(app.buttons["guild.detail.edit"].waitForExistence(timeout:10))
+        let manageAction=app.buttons["guild.manage.open"]
+        XCTAssertTrue(manageAction.waitForExistence(timeout:10));manageAction.tap()
+        let inviteFriends=app.buttons["guild.manage.invite-friends"]
+        XCTAssertTrue(inviteFriends.waitForExistence(timeout:10))
+        let createLink=app.buttons["guild.manage.create-link"]
+        XCTAssertTrue(createLink.exists && createLink.isHittable)
+        let leave=app.buttons["Leave & Relinquish Ownership"]
+        XCTAssertTrue(leave.exists && leave.isHittable)
+        XCTAssertEqual(leave.frame.midX,createLink.frame.midX,accuracy:1)
+        let leaveLabel=leave.staticTexts["Leave & Relinquish Ownership"]
+        if leaveLabel.exists { XCTAssertEqual(leaveLabel.frame.midX,leave.frame.midX,accuracy:2) }
+        guildShot("Manage guild sheet");inviteFriends.tap()
+        let invitePeer=app.buttons["guild.invite.friend.22222222-2222-4222-8222-222222222222"]
+        XCTAssertTrue(invitePeer.waitForExistence(timeout:10));guildShot("Invite friends chooser");invitePeer.tap()
+        let prompt=app.alerts["Invite Fixture Friend to Fixture Guild?"]
+        XCTAssertTrue(prompt.waitForExistence(timeout:10))
+        XCTAssertTrue(prompt.buttons["Send Invitation"].exists)
+        tapNativeAlertAction(prompt,label:"Cancel")
+        XCTAssertTrue(invitePeer.waitForExistence(timeout:10) && invitePeer.isEnabled)
+        invitePeer.tap();XCTAssertTrue(prompt.waitForExistence(timeout:10))
+        tapNativeAlertAction(prompt,label:"Send Invitation")
+        XCTAssertTrue(app.staticTexts["Fixture invitation interrupted"].waitForExistence(timeout:10))
+        XCTAssertFalse(invitePeer.isEnabled)
+        XCTAssertFalse(app.buttons["guild.refresh"].exists,"Ambiguous invitation must retain the original receipt")
+        let retryInvite=app.buttons["guild.retry"]
+        XCTAssertTrue(retryInvite.waitForExistence(timeout:10));retryInvite.tap()
+        XCTAssertTrue(guildHUD("Invitation sent.").waitForExistence(timeout:10))
+        expectation(for:NSPredicate(format:"label CONTAINS %@","Invited"),evaluatedWith:invitePeer);waitForExpectations(timeout:10)
+        XCTAssertFalse(invitePeer.isEnabled,"Confirmed pending invitations cannot be duplicated")
+        guildShot("Confirmed pending invitation")
+        guildBack();XCTAssertTrue(inviteFriends.waitForExistence(timeout:10))
+        app.buttons["guild.manage.close"].tap()
+        XCTAssertTrue(manage.waitForExistence(timeout:10));manage.tap()
+        let edit=app.buttons["guild.detail.edit"];XCTAssertTrue(edit.waitForExistence(timeout:10));edit.tap()
+        let editIdentity=app.buttons["guild.identity.open"];XCTAssertTrue(editIdentity.waitForExistence(timeout:10))
+        XCTAssertFalse(app.buttons["guild.editor.save"].isEnabled);guildShot("Guild edit form");scrollTo(editIdentity);editIdentity.tap()
+        let rename=app.textFields["Guild Tag"];XCTAssertTrue(rename.waitForExistence(timeout:10))
+        XCTAssertEqual(rename.value as? String,"FIX1")
+        guildShot("Guild identity form")
+        // The tag is right-aligned; tap the trailing text edge once, then
+        // delete in a continuous native editing session.
+        rename.coordinate(withNormalizedOffset:CGVector(dx:0.99,dy:0.5)).tap()
+        for _ in 0..<8 {
+            if (rename.value as? String ?? "") == "Required" { break }
+            rename.typeText(XCUIKeyboardKey.delete.rawValue)
+        }
+        XCTAssertEqual(rename.value as? String,"Required")
+        rename.typeText("RUNE")
+        XCTAssertEqual(rename.value as? String,"RUNE")
+        app.buttons["guild.identity.save"].tap()
+        let change=app.buttons["Change Tag"];XCTAssertTrue(change.waitForExistence(timeout:10));change.tap()
+        XCTAssertTrue(app.staticTexts["Fixture identity interrupted"].waitForExistence(timeout:10))
+        XCTAssertTrue(rename.exists);XCTAssertEqual(rename.value as? String,"RUNE")
+        XCTAssertFalse(app.buttons["guild.identity.save"].isEnabled)
+        XCTAssertFalse(app.navigationBars["Tag & Crest"].buttons.matching(identifier:"BackButton").firstMatch.exists)
+        app.buttons["guild.sheet.retry"].tap()
+        XCTAssertTrue(editIdentity.waitForExistence(timeout:10))
+        XCTAssertFalse(rename.exists)
+        app.buttons["guild.editor.close"].tap()
+        XCTAssertTrue(members.waitForExistence(timeout:10))
+        let beforeToast=members.frame
+        manage.tap()
+        let setPrimary=app.buttons["guild.primary.set"]
+        XCTAssertTrue(setPrimary.waitForExistence(timeout:10));guildShot("Choose primary in Guild More menu");setPrimary.tap()
+        let success=guildHUD("Primary guild selected.")
+        XCTAssertTrue(success.waitForExistence(timeout:10))
+        XCTAssertEqual(members.frame.minY,beforeToast.minY,accuracy:2,"Confirmation HUD must not reflow Guild content")
+        XCTAssertTrue(members.isHittable,"Confirmation must not intercept navigation")
+        guildShot("Confirmed primary selection HUD")
+        XCTAssertTrue(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate(format:"exists == false"),object:success)],timeout:5) == .completed)
+        guildBack();XCTAssertTrue(row.waitForExistence(timeout:10))
+        XCTAssertFalse(success.exists,"Success must not persist as a list row")
+        expectation(for:NSPredicate(format:"label CONTAINS %@", "Primary"),evaluatedWith:row);waitForExpectations(timeout:10)
+        guildShot("Primary marker in Guild list");guildBack()
+        let profile=app.buttons["account.guild-badge"];XCTAssertTrue(profile.waitForExistence(timeout:10));scrollTo(profile);profile.tap()
+        let visible=app.switches["Show to Friends"];XCTAssertTrue(visible.waitForExistence(timeout:10))
+        XCTAssertEqual(visible.value as? String,"0")
+        guildShot("Profile badge visibility off")
+        let actualSwitch=visible.switches.firstMatch
+        XCTAssertTrue(actualSwitch.waitForExistence(timeout:10)&&actualSwitch.isHittable);actualSwitch.tap()
+        expectation(for:NSPredicate(format:"value == %@","1"),evaluatedWith:visible);waitForExpectations(timeout:10)
+        guildShot("Profile badge visibility on")
+        guildBack();XCTAssertTrue(profile.waitForExistence(timeout:10))
+        let ownBadge=app.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS %@","Guild tag RUNE, Forest Oak crest")).firstMatch
+        for _ in 0..<3 { if ownBadge.isHittable { break }; app.swipeDown() }
+        XCTAssertTrue(ownBadge.waitForExistence(timeout:10));guildShot("Own profile badge")
+        scrollTo(guilds);guilds.tap()
+        let add=app.buttons["guild.add"];XCTAssertTrue(add.waitForExistence(timeout:10));add.tap()
+        let joinMenu=app.buttons["guild.menu.join"];XCTAssertTrue(joinMenu.waitForExistence(timeout:10));joinMenu.tap()
+        let code=app.textFields["guild.join.code"];XCTAssertTrue(code.waitForExistence(timeout:10));code.tap();code.typeText("55555555-5555-4555-8555-555555555555")
+        app.buttons["guild.join.preview"].tap()
+        let join=app.buttons["guild.join.confirm"];XCTAssertTrue(join.waitForExistence(timeout:10));join.tap()
+        XCTAssertTrue(app.buttons["guild.sheet.retry"].waitForExistence(timeout:10));app.buttons["guild.sheet.retry"].tap()
+        let travel=app.buttons["guild.row.44444444-4444-4444-8444-444444444444"]
+        XCTAssertTrue(travel.waitForExistence(timeout:10));travel.tap()
+        XCTAssertTrue(manage.waitForExistence(timeout:10))
+        manage.tap()
+        XCTAssertTrue(setPrimary.waitForExistence(timeout:10))
+        XCTAssertFalse(app.buttons["guild.detail.edit"].exists,"Ordinary members cannot edit guild identity")
+        setPrimary.tap()
+        XCTAssertTrue(guildHUD("Primary guild selected.").waitForExistence(timeout:10));guildBack()
+        expectation(for:NSPredicate(format:"label CONTAINS %@","Primary"),evaluatedWith:travel);waitForExpectations(timeout:10)
+        XCTAssertFalse(row.label.contains("Primary"))
+        guildShot("Switched primary within multiple memberships");guildBack()
+        scrollTo(profile);profile.tap();XCTAssertTrue(visible.waitForExistence(timeout:10))
+        XCTAssertEqual(visible.value as? String,"0","Switching primary must reset visibility")
+        let travelBadge=app.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS %@","Guild tag TRVL, Midnight Moon crest")).firstMatch
+        XCTAssertTrue(travelBadge.waitForExistence(timeout:10));guildShot("Changed badge remains private")
+        guildBack();scrollTo(guilds);guilds.tap();XCTAssertTrue(travel.waitForExistence(timeout:10))
+        scrollTo(travel);travel.press(forDuration:0.8)
+        let clear=app.buttons["guild.primary.context.clear"]
+        XCTAssertTrue(clear.waitForExistence(timeout:10));guildShot("Primary action in Guild row context menu");clear.tap()
+        XCTAssertTrue(guildHUD("Primary guild removed.").waitForExistence(timeout:10))
+        expectation(for:NSPredicate(format:"NOT (label CONTAINS %@)","Primary"),evaluatedWith:travel);waitForExpectations(timeout:10)
+        guildBack();scrollTo(profile);profile.tap()
+        XCTAssertTrue(app.staticTexts["No Primary Guild"].waitForExistence(timeout:10));XCTAssertFalse(visible.exists)
+    }
+    func testGuildIdentityHUDAtAccessibilitySize() {
+        launch("guild-pending",largeText:true)
+        openAccount()
+        let guilds=app.buttons["account.guilds"];scrollTo(guilds);guilds.tap()
+        let refresh=app.buttons["guild.refresh"]
+        XCTAssertTrue(refresh.waitForExistence(timeout:10));scrollTo(refresh);refresh.tap()
+        let accept=app.buttons["guild.invite.accept.44444444-4444-4444-8444-444444444444"]
+        XCTAssertTrue(accept.waitForExistence(timeout:10));scrollTo(accept);accept.tap()
+        let travel=app.buttons["guild.row.44444444-4444-4444-8444-444444444444"]
+        XCTAssertTrue(travel.waitForExistence(timeout:10));scrollTo(travel);travel.tap()
+        let manage=app.buttons["guild.detail.manage"];XCTAssertTrue(manage.waitForExistence(timeout:10));manage.tap()
+        let setPrimary=app.buttons["guild.primary.set"]
+        XCTAssertTrue(setPrimary.waitForExistence(timeout:10))
+        XCTAssertFalse(app.buttons["guild.detail.edit"].exists)
+        setPrimary.tap()
+        let hud=guildHUD("Primary guild selected.")
+        XCTAssertTrue(hud.waitForExistence(timeout:10))
+        XCTAssertTrue(app.frame.contains(hud.frame),"Accessibility-sized HUD should fit entirely within screen")
+        guildShot("Confirmed primary selection HUD at accessibility size")
+        XCTAssertTrue(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate(format:"exists == false"),object:hud)],timeout:6) == .completed)
+        guildBack()
+        expectation(for:NSPredicate(format:"label CONTAINS %@","Primary"),evaluatedWith:travel);waitForExpectations(timeout:10)
     }
     func testGuildCodeRequiresExplicitPreviewAndJoin() {
         launch("friends-management")
@@ -596,6 +808,13 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(row.label.contains("Travel Guild"))
         XCTAssertFalse(code.exists, "Dismiss only after confirmed join")
         row.tap()
+        let members=app.buttons["guild.members"]
+        XCTAssertTrue(members.waitForExistence(timeout:10));members.tap()
+        let peer=app.buttons["guild.member.66666666-6666-4666-8666-666666666666"]
+        XCTAssertTrue(peer.waitForExistence(timeout:10))
+        XCTAssertFalse(app.buttons["guild.members.add"].exists,"Ordinary members cannot issue invitations")
+        XCTAssertTrue(peer.label.contains("Fixture Peer") && peer.label.contains("Owner"))
+        guildShot("Guild members list");peer.tap()
         let report = app.buttons["guild.report.member.66666666-6666-4666-8666-666666666666"]
         scrollTo(report); report.tap()
         let submit = app.buttons["Submit Report"]
@@ -925,6 +1144,20 @@ final class RenfoUITests: XCTestCase {
         app.buttons["Unblock"].tap()
         XCTAssertTrue(app.staticTexts["No Friends Yet"].waitForExistence(timeout: 10))
         XCTAssertFalse(cancel.exists)
+    }
+
+    func testFriendGuildBadgeReportRetriesWithoutGuildDisclosure() {
+        launch("friends-guild-badge")
+        openAccount()
+        let friends=app.buttons["account.friends"];scrollTo(friends);friends.tap()
+        let row=app.buttons["friends.person.22222222-2222-4222-8222-222222222222"]
+        XCTAssertTrue(row.waitForExistence(timeout:10));scrollTo(row);row.tap()
+        let report=app.buttons["guild.report.badge.22222222-2222-4222-8222-222222222222"]
+        XCTAssertTrue(report.waitForExistence(timeout:10));guildShot("Accepted friend badge");scrollTo(report);report.tap()
+        let submit=app.buttons["Submit Report"];XCTAssertTrue(submit.waitForExistence(timeout:10));submit.tap()
+        XCTAssertTrue(app.staticTexts["Fixture report interrupted"].waitForExistence(timeout:10))
+        app.buttons["Retry Report"].tap()
+        XCTAssertTrue(app.staticTexts["Report submitted for review"].waitForExistence(timeout:10))
     }
 
     func testFriendsAcceptedRowOpensNativeDetailsAtAccessibilitySize() {

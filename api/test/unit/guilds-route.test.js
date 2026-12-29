@@ -26,3 +26,26 @@ test("Guilds rejects malformed and oversized requests before RPC dispatch",async
  expect((await worker.fetch(req({op:"preview_link",token:"00000000-0000-0000-0000-000000000000"}),env)).status).toBe(400);
  expect(fetch).toHaveBeenCalledTimes(3);
 });
+
+test("identity commands normalize tag, reject malformed tag/crest, never leak availability owner",async()=>{
+ const fetch=vi.fn().mockResolvedValueOnce(json({id:actor})).mockResolvedValueOnce(json({id:actor}))
+  .mockResolvedValueOnce(json({id:actor})).mockResolvedValueOnce(json({available:false,owner:guild}))
+  .mockResolvedValueOnce(json({id:actor})).mockResolvedValueOnce(json({ok:true,guildId:guild}));
+ vi.stubGlobal("fetch",fetch);
+ expect((await worker.fetch(req({op:"tag_availability",tag:"a-2"}),env)).status).toBe(400);
+ expect((await worker.fetch(req({op:"create",tag:"AB2",crest:"unknown",name:"Guild",requestId:guild}),env)).status).toBe(400);
+ const availability=await worker.fetch(req({op:"tag_availability",tag:"aB2",actor:guild}),env);
+ expect(await availability.json()).toEqual({available:false});
+ expect(fetch.mock.calls.at(-1)[0]).toContain("renfo_guild_identity_command");
+ expect(JSON.parse(fetch.mock.calls.at(-1)[1].body)).toEqual({actor,op:"tag_availability",args:{tag:"AB2"}});
+ const create=await worker.fetch(req({op:"create",tag:"aB2",crest:"oak",name:"Guild",requestId:guild}),env);
+ expect(await create.json()).toEqual({ok:true,guildId:guild});
+ expect(JSON.parse(fetch.mock.calls.at(-1)[1].body)).toEqual({actor,op:"create",args:{requestId:guild,name:"Guild",description:"",tag:"AB2",crest:"oak"}});
+});
+
+test("own badge exposes only the claimed tag and preset, never guild membership details",async()=>{
+ const fetch=vi.fn().mockResolvedValueOnce(json({id:actor})).mockResolvedValueOnce(json({badge:{tag:"FIX1",crest:"oak",guildId:guild,owner:actor}}));
+ vi.stubGlobal("fetch",fetch);
+ expect(await (await worker.fetch(req({op:"own_badge",targetId:guild}),env)).json()).toEqual({badge:{tag:"FIX1",crest:"oak"}});
+ expect(JSON.parse(fetch.mock.calls.at(-1)[1].body)).toEqual({actor,op:"own_badge",args:{}});
+});

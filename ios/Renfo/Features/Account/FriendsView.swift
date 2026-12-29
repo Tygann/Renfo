@@ -7,7 +7,8 @@ struct FriendPerson: Decodable, Identifiable, Sendable {
     let username: String
     let status: Status
     let avatarURL: String?
-    enum CodingKeys: String, CodingKey { case id, username, status; case avatarURL = "avatar_url" }
+    var guildBadge: GuildBadgeValue? = nil
+    enum CodingKeys: String, CodingKey { case id, username, status, guildBadge; case avatarURL = "avatar_url" }
     var photoURL: URL? {
         guard let avatarURL, avatarURL == "/api/avatars/\(id)", UUID(uuidString: id) != nil else { return nil }
         return URL(string: avatarURL, relativeTo: RenfoAPIConfig.apiBaseURL)?.absoluteURL
@@ -192,6 +193,8 @@ private final class FriendsScreenStore: ObservableObject {
         busyCommand = command
         error = nil
         notice = nil
+        // Never retain an affiliation through a failed refresh or mutation.
+        people = people?.map { var person=$0; person.guildBadge=nil; return person }
         defer { if generation == expected { busy = false; busyCommand = nil } }
         do {
             let result = try await FriendsService.execute(command, owner: owner)
@@ -203,10 +206,12 @@ private final class FriendsScreenStore: ObservableObject {
                 if let updated = list.first(where: { $0.id == target }), !cleanQuery.isEmpty {
                     if let results = candidates, let index = results.firstIndex(where: { $0.id == target }) {
                         var changed = results
-                        changed[index] = updated
+                        var searchPerson=updated; searchPerson.guildBadge=nil
+                        changed[index] = searchPerson
                         candidates = changed
                     } else if updated.username.lowercased().hasPrefix(cleanQuery.lowercased()) {
-                        candidates = [updated]
+                        var searchPerson=updated; searchPerson.guildBadge=nil
+                        candidates = [searchPerson]
                     }
                 } else if let results = candidates {
                     candidates = results.filter { $0.id != target }
@@ -280,10 +285,21 @@ struct FriendIdentityRow: View {
     var body: some View {
         HStack(spacing: 12) {
             PersonPortrait(name: person.username, url: person.photoURL)
-            Text(person.username)
-                .font(.body)
-                .foregroundStyle(.primary)
-                .fixedSize(horizontal: false, vertical: true)
+            if person.status == .friend, let badge=person.guildBadge {
+                ViewThatFits(in:.horizontal) {
+                    HStack {
+                        Text(person.username).font(.body).foregroundStyle(.primary)
+                        Spacer(minLength:8)
+                        GuildBadgeView(badge:badge)
+                    }
+                    VStack(alignment:.leading,spacing:3) {
+                        Text(person.username).font(.body).foregroundStyle(.primary).fixedSize(horizontal:false,vertical:true)
+                        GuildBadgeView(badge:badge)
+                    }
+                }
+            } else {
+                Text(person.username).font(.body).foregroundStyle(.primary).fixedSize(horizontal:false,vertical:true)
+            }
         }
         .padding(.vertical, 3)
     }
@@ -731,6 +747,7 @@ struct FriendDiscoverySettingsView: View {
 }
 
 private struct FriendDetailView: View {
+    @EnvironmentObject private var sessionStore: SessionStore
     @ObservedObject var store: FriendsScreenStore
     let id: String
     @Environment(\.dismiss) private var dismiss
@@ -747,6 +764,7 @@ private struct FriendDetailView: View {
                         Text(person.username)
                             .font(.title2.weight(.semibold))
                             .multilineTextAlignment(.center)
+                        if person.status == .friend, let badge=person.guildBadge { GuildBadgeView(badge:badge) }
                         Text(status(person.status))
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
@@ -766,6 +784,7 @@ private struct FriendDetailView: View {
                     Section { Label(notice, systemImage: "checkmark.circle").foregroundStyle(.secondary).accessibilityIdentifier("friends.notice") }
                 }
                 if person.status == .friend {
+                    if let badge=person.guildBadge, let owner=sessionStore.userID { Section { GuildReportButton(guildId:nil,kind:"badge",targetId:person.id,owner:owner,targetLabel:"Guild Badge",observedTag:badge.tag).id(badge.tag) } }
                     Section { Text("Friendship does not share your location. You can invite an accepted friend into a private party separately.").font(.footnote).foregroundStyle(.secondary) }
                 }
                 if store.busy { ProgressView().frame(maxWidth: .infinity).listRowSeparator(.hidden) }

@@ -9,6 +9,9 @@ struct AccountView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.scenePhase) private var scenePhase
     @State private var pilotOwner: String?
+    @State private var ownGuildBadge: GuildBadgeValue?
+    @State private var guildBadgeOwner: String?
+    @State private var guildBadgeRevision = UUID()
     @State private var selectedBadge: EarnedFestivalBadge?
     @State private var showDeleteAlert = false
     @State private var isEditing = false
@@ -60,6 +63,8 @@ struct AccountView: View {
                     Section {
                         NavigationLink { GuildsView() } label: { Label("Guilds", systemImage: "shield") }
                             .accessibilityIdentifier("account.guilds")
+                        NavigationLink { GuildProfileSettingsView() } label: { Label("Guild Badge", systemImage: "person.crop.circle.badge.checkmark") }
+                            .accessibilityIdentifier("account.guild-badge")
                     }
                 }
                 if sessionStore.isSignedIn && pilotOwner == sessionStore.userID && pilotOwner != nil {
@@ -85,6 +90,15 @@ struct AccountView: View {
             let enabled = await FriendsService.available(owner: owner)
             guard !Task.isCancelled, sessionStore.userID == owner, scenePhase != .background else { return }
             pilotOwner = enabled ? owner : nil
+        }
+        .onAppear { guildBadgeRevision = UUID() }
+        .onDisappear { ownGuildBadge=nil;guildBadgeOwner=nil }
+        .task(id:"\(sessionStore.userID ?? ""):\(scenePhase == .background):\(guildBadgeRevision)") {
+            ownGuildBadge=nil;guildBadgeOwner=nil
+            guard scenePhase != .background, let owner=sessionStore.userID else{return}
+            let response=try? await GuildsService.execute(GuildCommand(op:"own_badge"),owner:owner)
+            guard !Task.isCancelled,sessionStore.userID==owner,scenePhase != .background else{return}
+            ownGuildBadge=response?.badge;guildBadgeOwner=owner
         }
         .scrollDismissesKeyboard(.interactively)
         .safeAreaBar(edge: .bottom, spacing: 0) {
@@ -227,6 +241,7 @@ struct AccountView: View {
                             .font(.title.bold()).fontDesign(.rounded)
 
                     }
+                    if guildBadgeOwner==sessionStore.userID,let badge=ownGuildBadge { GuildBadgeView(badge:badge) }
                     if let email = sessionStore.userEmail { Text(email).foregroundStyle(.secondary).multilineTextAlignment(.center) }
                 }
                 if busy { ProgressView() }

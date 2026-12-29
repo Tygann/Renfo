@@ -88,6 +88,8 @@ test("Guilds list retry, creation and explicit code preview in actual Friends di
     const b = r.request().postDataJSON();
     expect(r.request().headers().authorization).toBe("Bearer fixture-token");
     expect(b).not.toHaveProperty("location");
+    if (b.op === "own_badge") return r.fulfill({ json: { badge: null } });
+    if (b.op === "tag_availability") return r.fulfill({ json: { available: true } });
     if (b.op === "list") {
       if (!failed) {
         failed = true;
@@ -97,7 +99,16 @@ test("Guilds list retry, creation and explicit code preview in actual Friends di
         json: {
           guilds: [
             ...(created
-              ? [{ id: gid, name: "Silver Guild", description: "", role: "owner" }]
+              ? [
+                  {
+                    id: gid,
+                    name: "Silver Guild",
+                    description: "",
+                    role: "owner",
+                    tag: "SLVR",
+                    crest: "oak",
+                  },
+                ]
               : []),
             ...(joins
               ? [
@@ -157,6 +168,8 @@ test("Guilds list retry, creation and explicit code preview in actual Friends di
       return r.fulfill({ json: { ok: true, guildId: joinedId } });
     }
     if (b.op === "create") {
+      expect(b.tag).toBe("SLVR");
+      expect(b.crest).toBe("oak");
       writes++;
       requestId ??= b.requestId;
       expect(b.requestId).toBe(requestId);
@@ -181,6 +194,12 @@ test("Guilds list retry, creation and explicit code preview in actual Friends di
   await page.getByRole("button", { name: "Refresh Guilds" }).click();
   await expect(page.getByText("No guilds yet")).toBeVisible();
   await page.getByLabel("Guild name").fill("Silver Guild");
+  await expect(
+    page.getByRole("button", { name: "Create Guild", exact: true }),
+  ).toBeDisabled();
+  await page.getByLabel("Guild tag", { exact: true }).fill("slvr");
+  await page.getByRole("button", { name: "Check Tag" }).click();
+  await expect(page.getByText("Tag is available.")).toBeVisible();
   await page.getByRole("button", { name: "Create Guild", exact: true }).click();
   await expect(page.getByText("Connection interrupted")).toBeVisible();
   await page.getByRole("button", { name: "Retry Update" }).click();
@@ -242,6 +261,7 @@ test("Guild invitation link enters private preview without relying on Friends av
   let commands = [];
   await page.route("**/api/guilds", (r) => {
     const request = r.request().postDataJSON();
+    if (request.op === "own_badge") return r.fulfill({ json: { badge: null } });
     commands.push(request.op);
     expect(r.request().headers().authorization).toBe("Bearer fixture-token");
     if (request.op === "list")
@@ -304,7 +324,9 @@ test("existing administrator can resolve a private guild moderation report only 
     r.fulfill({ json: { guilds: [], invites: [], hasMoreGuilds: false } }),
   );
   const id = "00000000-0000-4000-8000-000000000130";
+  const badgeID = "00000000-0000-4000-8000-000000000131";
   let removed = false,
+    badgeRemoved = false,
     writes = 0;
   await page.route("**/api/guild-report", (r) => {
     const b = r.request().postDataJSON();
@@ -312,24 +334,44 @@ test("existing administrator can resolve a private guild moderation report only 
     if (b.op === "list")
       return r.fulfill({
         json: {
-          items: removed
-            ? []
-            : [
-                {
-                  id,
-                  kind: "guild",
-                  reason: "spam",
-                  createdAt: "2026-12-28T00:00:00Z",
-                  guildName: "Fixture Guild",
-                  content: "Fixture report content",
-                },
-              ],
+          items: [
+            ...(removed
+              ? []
+              : [
+                  {
+                    id,
+                    kind: "guild",
+                    reason: "spam",
+                    createdAt: "2026-12-28T00:00:00Z",
+                    guildName: "Fixture Guild",
+                    content: "Fixture report content",
+                  },
+                ]),
+            ...(badgeRemoved
+              ? []
+              : [
+                  {
+                    id: badgeID,
+                    kind: "guild",
+                    badgeOnly: true,
+                    reason: "objectionable",
+                    createdAt: "2026-12-28T00:00:00Z",
+                    guildName: "Fixture Guild",
+                    content: "Guild tag: OAK",
+                  },
+                ]),
+          ],
         },
       });
-    expect(b).toEqual({ op: "resolve", reportId: id, action: "remove" });
+    expect(b).toEqual({
+      op: "resolve",
+      reportId: removed ? badgeID : id,
+      action: "remove",
+    });
     writes++;
-    removed = true;
-    return r.fulfill({ json: { ok: true, id } });
+    if (removed) badgeRemoved = true;
+    else removed = true;
+    return r.fulfill({ json: { ok: true, id: b.reportId } });
   });
   await page.goto("/");
   await page.locator("#accountOpenBtn").click();
@@ -345,6 +387,13 @@ test("existing administrator can resolve a private guild moderation report only 
   expect(writes).toBe(0);
   await queue.getByRole("button", { name: "Confirm Clearing Text" }).click();
   await expect(queue.getByText("Report resolved.")).toBeVisible();
-  await expect(queue.getByText("No pending reports.")).toBeVisible();
   expect(writes).toBe(1);
+  await queue.getByRole("button", { name: "Clear Reported Guild Tag" }).click();
+  await expect(
+    queue.getByText(/Guild text, content and membership stay unchanged/),
+  ).toBeVisible();
+  expect(writes).toBe(1);
+  await queue.getByRole("button", { name: "Confirm Clearing Tag" }).click();
+  await expect(queue.getByText("No pending reports.")).toBeVisible();
+  expect(writes).toBe(2);
 });

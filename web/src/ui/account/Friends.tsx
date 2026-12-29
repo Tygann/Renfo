@@ -1,3 +1,4 @@
+import { GuildBadge, type GuildBadgeValue } from "./GuildIdentity";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { FormEvent } from "react";
 import {
@@ -7,12 +8,22 @@ import {
   type GuildResponse,
 } from "./Guilds";
 import { GuildContentError, type ContentRun } from "./GuildFeed";
-import { GuildModerationQueue, type GuildReportRun } from "./GuildReports";
+import {
+  GuildModerationQueue,
+  GuildReportButton,
+  type GuildReportRun,
+} from "./GuildReports";
 import { MeetupsContent } from "./Meetups";
 import { syncMeetupOwner } from "./MeetupState";
 
 type Status = "friend" | "incoming" | "outgoing" | "none" | "blocked";
-type Person = { id: string; username: string; status: Status; avatar_url?: string };
+type Person = {
+  id: string;
+  username: string;
+  status: Status;
+  avatar_url?: string;
+  guildBadge?: GuildBadgeValue;
+};
 type Command = {
   op: string;
   username?: string;
@@ -300,6 +311,66 @@ export function AccountFriendsButton() {
     </button>
   );
 }
+export function AccountGuildBadge() {
+  const snapshot = useFriends();
+  const [shown, setShown] = useState<{ owner: string; badge: GuildBadgeValue } | null>(
+    null,
+  );
+  useEffect(() => {
+    const owner = snapshot.owner;
+    const controller = new AbortController();
+    let generation = 0;
+    setShown(null);
+    if (!owner || snapshot.opened || snapshot.editing) return () => controller.abort();
+    const refresh = () => {
+      setShown(null);
+      const current = ++generation;
+      void guildCommand(
+        owner,
+        { op: "own_badge" },
+        AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]),
+      )
+        .then((result) => {
+          if (
+            !controller.signal.aborted &&
+            state.owner === owner &&
+            current === generation &&
+            document.visibilityState === "visible" &&
+            navigator.onLine
+          )
+            setShown(result.badge ? { owner, badge: result.badge } : null);
+        })
+        .catch(() => {});
+    };
+    refresh();
+    const visible = () => {
+      if (document.visibilityState === "visible") refresh();
+      else {
+        generation++;
+        setShown(null);
+      }
+    };
+    const offline = () => {
+      generation++;
+      setShown(null);
+    };
+    document.addEventListener("visibilitychange", visible);
+    window.addEventListener("offline", offline);
+    window.addEventListener("online", refresh);
+    return () => {
+      controller.abort();
+      document.removeEventListener("visibilitychange", visible);
+      window.removeEventListener("offline", offline);
+      window.removeEventListener("online", refresh);
+    };
+  }, [snapshot.owner, snapshot.opened, snapshot.editing]);
+  return snapshot.owner &&
+    !snapshot.opened &&
+    !snapshot.editing &&
+    shown?.owner === snapshot.owner ? (
+    <GuildBadge badge={shown.badge} />
+  ) : null;
+}
 export function AccountGuildsButton() {
   const snapshot = useFriends();
   if (!snapshot.owner || snapshot.editing) return null;
@@ -566,10 +637,18 @@ function FriendsContent({ owner }: { owner: string }) {
     setBusy(true);
     setError("");
     setNotice("");
+    setPeople(
+      (old) => old?.map((person) => ({ ...person, guildBadge: undefined })) ?? null,
+    );
     try {
       const result = await command(owner, body, controller.signal);
       if (!active.current || state.owner !== owner) return;
-      setPeople(result.people ?? []);
+      const rows = result.people ?? [];
+      setPeople(
+        document.visibilityState === "visible" && navigator.onLine
+          ? rows
+          : rows.map((person) => ({ ...person, guildBadge: undefined })),
+      );
       setBlocked(result.blocked ?? []);
       cancelSearch();
       setCandidates(null);
@@ -596,7 +675,22 @@ function FriendsContent({ owner }: { owner: string }) {
   useEffect(() => {
     active.current = true;
     void run({ op: "list" });
+    const stripBadges = () =>
+      setPeople(
+        (old) => old?.map((person) => ({ ...person, guildBadge: undefined })) ?? null,
+      );
+    const resume = () => {
+      stripBadges();
+      if (document.visibilityState === "visible" && navigator.onLine)
+        void run({ op: "list" });
+    };
+    document.addEventListener("visibilitychange", resume);
+    window.addEventListener("online", resume);
+    window.addEventListener("offline", stripBadges);
     return () => {
+      document.removeEventListener("visibilitychange", resume);
+      window.removeEventListener("online", resume);
+      window.removeEventListener("offline", stripBadges);
       active.current = false;
       pending.current?.abort();
       cancelSearch(false);
@@ -742,7 +836,22 @@ function FriendsContent({ owner }: { owner: string }) {
     return (
       <li className="friendsRow" key={person.id}>
         <Portrait person={person} />
-        <span className="friendsName">{person.username}</span>
+        <div className="friendsName">
+          {person.username}{" "}
+          {person.status === "friend" && person.guildBadge && (
+            <>
+              <GuildBadge badge={person.guildBadge} />
+              <GuildReportButton
+                key={person.guildBadge.tag}
+                kind="badge"
+                targetId={person.id}
+                targetLabel={`Guild Badge of ${person.username}`}
+                observedTag={person.guildBadge.tag}
+                run={guildReportRun(owner)}
+              />
+            </>
+          )}
+        </div>
         {actions(person)}
       </li>
     );

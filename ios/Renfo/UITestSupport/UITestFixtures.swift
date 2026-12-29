@@ -172,6 +172,16 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
     private static var friendRequestID: String?
     private static var guildRequestID: String?
     private static var guildRequests = 0
+    private static var guildRejectedRequestID:String?
+    private static var guildPrimary: String?
+    private static var guildBadgeVisible = false
+    private static var guildTag = "FIX1"
+    private static var guildInviteRequestID:String?
+    private static var guildInviteRequests=0
+    private static var guildInvitePending=false
+    private static var guildIdentityRequestID: String?
+    private static var guildIdentityRequests = 0
+    private static var guildCrest = "oak"
     private static var guildJoined = false
     private static var guildListReads = 0
     private static var guildPostCreateRefreshFailed = false
@@ -400,15 +410,55 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
             let result: [String: Any] = ["id":id,"name":name,"isOwner":scenario != "party-invite-preview","memberId":mine,"revision":revision,"nearbyRevision":revision,"serverNow":formatter.string(from:now),"expiresAt":formatter.string(from:now.addingTimeInterval(14400)),"leaseUntil":Self.meetupSharing ? formatter.string(from:now.addingTimeInterval(35)) as Any : NSNull(),"members":members]
             return (200,String(decoding:try! JSONSerialization.data(withJSONObject:result),as:UTF8.self))
         }
+        // Account loads its own badge across all signed-in UI scenarios. Most
+        // fixtures have no selected/visible guild, so return the real empty shape.
+        if path == "/api/guilds", method == "POST",
+           let object=try? JSONSerialization.jsonObject(with:requestData()) as? [String:Any],
+           object["op"] as? String == "own_badge", Set(object.keys) == ["op"] {
+            Self.lock.lock();defer {Self.lock.unlock()}
+            let badge:Any = Self.guildBadgeVisible
+                ? (Self.guildPrimary=="44444444-4444-4444-8444-444444444444"
+                    ? ["tag":"TRVL","crest":"moon"] : ["tag":Self.guildTag,"crest":Self.guildCrest]) as Any
+                : NSNull()
+            return (200,String(decoding:try! JSONSerialization.data(withJSONObject:["badge":badge]),as:UTF8.self))
+        }
         if ["friends-management", "guild-pending", "guild-empty", "guild-create-recovery", "guild-interrupt"].contains(scenario), path == "/api/guilds", method == "POST" {
             guard let object = try? JSONSerialization.jsonObject(with: requestData()) as? [String: Any],
                   let op = object["op"] as? String, object["location"] == nil else { return (599, "{}") }
             Self.lock.lock(); defer { Self.lock.unlock() }
             let id = "33333333-3333-4333-8333-333333333333"
-            let guild: [String:Any] = ["id":id,"name":"Fixture Guild","description":"","role":"owner"]
+            let guild: [String:Any] = ["id":id,"name":"Fixture Guild","description":"","role":"owner","tag":Self.guildTag,"crest":Self.guildCrest]
             let joinID = "44444444-4444-4444-8444-444444444444"
             let joinCode = "55555555-5555-4555-8555-555555555555"
-            let joinGuild: [String:Any] = ["id":joinID,"name":"Travel Guild","description":"Across fairs","role":"member"]
+            let joinGuild: [String:Any] = ["id":joinID,"name":"Travel Guild","description":"Across fairs","role":"member","tag":"TRVL","crest":"moon"]
+            if op == "set_primary" {
+                let chosen = object["guildId"] as? String
+                guard chosen == nil || (chosen == id && Self.guildRequests>0) || (chosen==joinID && Self.guildJoined) else { return (599,"{}") }
+                Self.guildPrimary=chosen; Self.guildBadgeVisible=false
+                return (200,String(decoding:try! JSONSerialization.data(withJSONObject:["ok":true,"guildId":id]),as:UTF8.self))
+            }
+            if op == "set_badge_visibility", let primary=Self.guildPrimary, object["guildId"] as? String==primary, let visible=object["visible"] as? Bool {
+                Self.guildBadgeVisible=visible
+                return (200,String(decoding:try! JSONSerialization.data(withJSONObject:["ok":true,"guildId":id]),as:UTF8.self))
+            }
+            if op == "invite" {
+                guard object["guildId"] as? String==id, object["targetId"] as? String=="22222222-2222-4222-8222-222222222222",
+                      let rid=object["requestId"] as? String,UUID(uuidString:rid) != nil,
+                      Self.guildInviteRequestID == nil || Self.guildInviteRequestID == rid else{return (599,"{}")}
+                Self.guildInviteRequestID=rid;Self.guildInviteRequests += 1;Self.guildInvitePending=true
+                if Self.guildInviteRequests==1{return (503,#"{"message":"Fixture invitation interrupted"}"#)}
+                return (200,String(decoding:try! JSONSerialization.data(withJSONObject:["ok":true,"guildId":id]),as:UTF8.self))
+            }
+            if op == "set_identity" {
+                guard object["guildId"] as? String == id, object["expectedTag"] as? String == "FIX1",
+                      object["tag"] as? String == "RUNE", object["crest"] as? String == "oak",
+                      let rid=object["requestId"] as? String, UUID(uuidString:rid) != nil,
+                      Self.guildIdentityRequestID == nil || Self.guildIdentityRequestID == rid else { return (599,"{}") }
+                Self.guildIdentityRequestID=rid; Self.guildIdentityRequests += 1
+                Self.guildTag="RUNE"; Self.guildCrest="oak"
+                if Self.guildIdentityRequests == 1 { return (503,#"{"message":"Fixture identity interrupted"}"#) }
+                return (200,String(decoding:try! JSONSerialization.data(withJSONObject:["ok":true,"guildId":id]),as:UTF8.self))
+            }
             if op == "list" {
                 Self.guildListReads += 1
                 if scenario == "guild-pending", Self.guildListReads == 1 {
@@ -422,7 +472,7 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
                 if Self.guildJoined { rows.append(joinGuild) }
                 let pending: [[String:Any]] = scenario == "guild-pending" && !Self.guildDirectResponded
                     ? [["id":joinID,"name":"Travel Guild","description":"Across fairs"]] : []
-                return (200,String(decoding:try! JSONSerialization.data(withJSONObject:["guilds":rows,"invites":pending,"hasMoreGuilds":false]),as:UTF8.self))
+                return (200,String(decoding:try! JSONSerialization.data(withJSONObject:["guilds":rows,"invites":pending,"hasMoreGuilds":false,"primaryGuildId":Self.guildPrimary.map { $0 as Any } ?? NSNull(),"badgeVisible":Self.guildBadgeVisible]),as:UTF8.self))
             }
             if op == "preview_link" {
                 let token = (object["token"] as? String)?.lowercased()
@@ -450,25 +500,43 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
                 return (200,String(decoding:try! JSONSerialization.data(withJSONObject:["ok":true,"guildId":joinID]),as:UTF8.self))
             }
             if op == "create" {
-                guard let rid=object["requestId"] as? String, UUID(uuidString:rid) != nil, object["name"] as? String == "Fixture Guild",
+                guard let rid=object["requestId"] as? String, UUID(uuidString:rid) != nil,
+                      object["name"] as? String=="Fixture Guild",object["crest"] as? String=="oak" else { return (599,"{}") }
+                if object["tag"] as? String=="TAKEN", Self.guildRequests == 0 {
+                    Self.guildRejectedRequestID=rid
+                    return (409,#"{"message":"That tag is unavailable. Choose another."}"#)
+                }
+                guard object["tag"] as? String=="FIX1", Self.guildRejectedRequestID != rid,
                       Self.guildRequestID == nil || Self.guildRequestID == rid else { return (599,"{}") }
                 Self.guildRequestID=rid;Self.guildRequests += 1
                 if Self.guildRequests == 1 { return (503, #"{"message":"Fixture connection interrupted"}"#) }
                 return (200,String(decoding:try! JSONSerialization.data(withJSONObject:["ok":true,"guildId":id]),as:UTF8.self))
             }
             if op == "detail", object["guildId"] as? String == id {
-                return (200,String(decoding:try! JSONSerialization.data(withJSONObject:["guild":guild,"members":[] as [String],"pendingInvites":[] as [String],"canClaim":false]),as:UTF8.self))
+                return (200,String(decoding:try! JSONSerialization.data(withJSONObject:["guild":guild,"members":[["id":UITestFixtures.userID,"username":"Fixture User","role":"owner"]],"pendingInvites":Self.guildInvitePending ? [["id":"22222222-2222-4222-8222-222222222222","username":"Fixture Friend"]] : [],"canClaim":false,"primaryGuildId":Self.guildPrimary.map { $0 as Any } ?? NSNull(),"badgeVisible":Self.guildBadgeVisible]),as:UTF8.self))
             }
             let peer = "66666666-6666-4666-8666-666666666666"
             if op == "detail", object["guildId"] as? String == joinID, Self.guildJoined {
                 let members: [[String:Any]] = Self.guildPeerBlocked ? [] : [["id":peer,"username":"Fixture Peer","role":"owner"]]
-                return (200,String(decoding:try! JSONSerialization.data(withJSONObject:["guild":joinGuild,"members":members,"pendingInvites":[] as [String],"canClaim":false,"hasMoreMembers":false]),as:UTF8.self))
+                return (200,String(decoding:try! JSONSerialization.data(withJSONObject:["guild":joinGuild,"members":members,"pendingInvites":[] as [String],"canClaim":false,"hasMoreMembers":false,"primaryGuildId":Self.guildPrimary.map { $0 as Any } ?? NSNull(),"badgeVisible":Self.guildBadgeVisible]),as:UTF8.self))
             }
             if op == "block_member", object["guildId"] as? String == joinID, object["targetId"] as? String == peer, Self.guildJoined {
                 Self.guildPeerBlocked = true
                 return (200,String(decoding:try! JSONSerialization.data(withJSONObject:["ok":true,"guildId":joinID]),as:UTF8.self))
             }
             return (599,"{}")
+        }
+        if scenario=="friends-guild-badge",path=="/api/guild-report",method=="POST" {
+            guard let object=try? JSONSerialization.jsonObject(with:requestData()) as? [String:Any],
+                  object["op"] as? String=="report_badge",object["guildId"]==nil,
+                  object["targetId"] as? String=="22222222-2222-4222-8222-222222222222",
+                  object["observedTag"] as? String=="ALLY",object["reason"] as? String=="harassment",
+                  let rid=object["requestId"] as? String,UUID(uuidString:rid) != nil else{return (599,"{}")}
+            Self.lock.lock();defer {Self.lock.unlock()}
+            guard Self.guildReportRequestID==nil || Self.guildReportRequestID==rid else{return (599,"{}")}
+            Self.guildReportRequestID=rid;Self.guildReportRequests += 1
+            if Self.guildReportRequests==1{return (503,#"{"message":"Fixture report interrupted"}"#)}
+            return (200,String(decoding:try! JSONSerialization.data(withJSONObject:["ok":true,"id":rid]),as:UTF8.self))
         }
         if scenario == "friends-management", path == "/api/guild-report", method == "POST" {
             guard let object = try? JSONSerialization.jsonObject(with: requestData()) as? [String: Any],
@@ -503,20 +571,27 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
            let object = try? JSONSerialization.jsonObject(with: requestData()) as? [String: Any],
            object["op"] as? String == "availability" {
             let people = ["friends-meetups-map", "people-granted-map", "people-denied-map", "party-invite-preview"].contains(scenario)
-            return (200, people ? "{\"enabled\":true,\"peopleEnabled\":true}" : (["friends-management", "friends-accepted", "friends-incoming"].contains(scenario) ? "{\"enabled\":true}" : "{\"enabled\":false}"))
+            return (200, people ? "{\"enabled\":true,\"peopleEnabled\":true}" : (["friends-management", "friends-accepted", "friends-incoming", "friends-guild-badge"].contains(scenario) ? "{\"enabled\":true}" : "{\"enabled\":false}"))
         }
         if ["friends-meetups-map", "people-granted-map", "people-denied-map", "party-invite-preview"].contains(scenario), path == "/api/friends", method == "POST" {
             return (200, "{\"people\":[{\"id\":\"22222222-2222-4222-8222-222222222222\",\"username\":\"Fixture Friend\",\"status\":\"friend\"}],\"blocked\":[]}")
         }
-        if ["friends-management", "friends-accepted", "friends-incoming"].contains(scenario), path == "/api/friends", method == "POST" {
+        if ["friends-management", "friends-accepted", "friends-incoming", "friends-guild-badge"].contains(scenario), path == "/api/friends", method == "POST" {
             guard let object = try? JSONSerialization.jsonObject(with: requestData()) as? [String: Any],
                   let operation = object["op"] as? String else { return (599, "{}") }
             let id = "22222222-2222-4222-8222-222222222222"
             Self.lock.lock(); defer { Self.lock.unlock() }
-            func person(_ status: String) -> [String: Any] { ["id": id, "username": "Fixture Friend", "status": status] }
-            if ["friends-accepted", "friends-incoming"].contains(scenario) && Self.friendRequests == 0 {
+            func person(_ status: String) -> [String: Any] {
+                var result:[String:Any] = ["id":id,"username":"Fixture Friend","status":status]
+                if scenario=="friends-guild-badge" && status=="friend" && operation != "search" { result["guildBadge"]=["tag":"ALLY","crest":"moon"] }
+                return result
+            }
+            if ["friends-accepted", "friends-incoming", "friends-guild-badge"].contains(scenario) && Self.friendRequests == 0 {
                 Self.friendStatus = scenario == "friends-incoming" ? "incoming" : "friend"
                 Self.friendRequests = 1
+            }
+            if scenario=="friends-management",Self.guildRequests>0,operation=="list",Self.friendRequests==0 {
+                Self.friendStatus="friend";Self.friendRequests=1
             }
             if operation == "discoverability" {
                 return (200, "{\"discoverable\":\(Self.friendDiscoverable)}")

@@ -2,19 +2,21 @@ import SwiftUI
 
 struct GuildReportCommand: Encodable, Sendable {
     var op = "report"
-    let guildId: String
+    let guildId: String?
     let kind: String
     let targetId: String
     let requestId: UUID
     let reason: String
+    var observedTag: String? = nil
 }
 private struct GuildReportResponse: Decodable { let ok: Bool; let id: String }
 struct GuildReportButton: View {
-    let guildId: String
+    let guildId: String?
     let kind: String
     let targetId: String
     let owner: String
     var targetLabel: String? = nil
+    var observedTag: String? = nil
     @EnvironmentObject private var sessionStore: SessionStore
     @State private var opened = false
     @State private var busy = false
@@ -53,7 +55,7 @@ struct GuildReportButton: View {
     }
     @MainActor private func send() async {
         guard !busy, sessionStore.userID == owner else { return }
-        let command = pending ?? GuildReportCommand(guildId: guildId, kind: kind, targetId: targetId, requestId: UUID(), reason: reason)
+        let command = pending ?? GuildReportCommand(op:kind == "badge" ? "report_badge":"report",guildId: guildId, kind: kind, targetId: targetId, requestId: UUID(), reason: reason,observedTag:observedTag)
         pending = command; busy = true; error = nil
         defer { busy = false }
         do {
