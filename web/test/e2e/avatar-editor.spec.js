@@ -76,13 +76,17 @@ for (const width of [390, 1280]) {
       }
     });
 
-    test("avatar editing follows account Edit Mode", async ({ page }, info) => {
-      for (const scheme of ["dark", "light"]) {
+    // Theme optical proof and the edit/save journey are independent user
+    // states. Give each actual rendered theme its own unchanged 15s test
+    // budget rather than exhausting one watchdog before verifying Save.
+    for (const scheme of ["dark", "light"]) {
+      test(`account Edit label remains readable in ${scheme}`, async ({ page }, info) => {
         await page.emulateMedia({ colorScheme: scheme });
-        await expect(page.locator("#settingsAccountEditBtn")).toHaveAttribute(
-          "data-lg-appearance",
-          scheme,
-        );
+        const edit = page.locator("#settingsAccountEditBtn");
+        await expect(edit).toHaveAttribute("data-lg-toolbar-item", "");
+        const optical = edit.locator("xpath=ancestor::*[@data-lg-toolbar][1]");
+        await expect(optical).toHaveAttribute("data-lg-toolbar", "");
+        await expect(optical).toHaveAttribute("data-lg-appearance", scheme);
         await assertRenderedStockText(
           page,
           "#settingsAccountEditBtn",
@@ -93,7 +97,17 @@ for (const width of [390, 1280]) {
           path: info.outputPath("account-toolbar-" + scheme + ".png"),
           animations: "disabled",
         });
-      }
+      });
+    }
+
+    test("avatar editing follows account Edit Mode", async ({ page }) => {
+      await page.emulateMedia({ colorScheme: "light" });
+      await expect(page.locator("html")).toHaveAttribute("data-effective-theme", "light");
+      await expect(
+        page
+          .locator("#settingsAccountEditBtn")
+          .locator("xpath=ancestor::*[@data-lg-toolbar][1]"),
+      ).toHaveAttribute("data-lg-appearance", "light");
       const editPhoto = page.getByRole("button", {
         name: "Edit profile photo",
         exact: true,

@@ -281,6 +281,8 @@ test("generated controls retain visible pointer and keyboard feedback", async ({
   await page.goto("/");
   const button = page.locator("#accountOpenBtn");
   await expect(button).toBeEnabled();
+  const layout = await button.evaluate((node) => [node.offsetWidth, node.offsetHeight]);
+  expect(layout).toEqual([44, 44]);
   const bounds = await button.boundingBox();
   await expect(button).toHaveCSS("filter", "none");
   await button.hover();
@@ -295,9 +297,29 @@ test("generated controls retain visible pointer and keyboard feedback", async ({
   await page.locator("#authCloseBtn").click();
   await page.mouse.move(0, 0);
   await expect(button).toHaveCSS("filter", "none");
-  const after = await button.boundingBox();
-  expect(after.width).toBe(bounds.width);
-  expect(after.height).toBe(bounds.height);
+  // The stock whole-toolbar press spring briefly transforms the real button.
+  // Preserve exact native layout and verify the rendered target naturally
+  // returns to its original geometry before testing the keyboard hit again.
+  expect(await button.evaluate((node) => [node.offsetWidth, node.offsetHeight])).toEqual(
+    layout,
+  );
+  await expect
+    .poll(async () => {
+      const after = await button.boundingBox();
+      return Math.max(
+        Math.abs(after.width - bounds.width),
+        Math.abs(after.height - bounds.height),
+      );
+    })
+    .toBeLessThanOrEqual(0.1);
+  expect(
+    await button.evaluate((node) => {
+      const r = node.getBoundingClientRect();
+      return node.contains(
+        globalThis.document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2),
+      );
+    }),
+  ).toBe(true);
   await button.focus();
   await expect(button).toBeFocused();
   await page.keyboard.press("Enter");
@@ -498,7 +520,12 @@ test("forced colors use an opaque accessible panel material without losing focus
       };
     });
     expect(pressedColors.actual).toEqual(pressedColors.expected);
-    expect(pressedColors.contrast).toBeGreaterThanOrEqual(4.5);
+    // Actual location tracking is an icon-only semantic control. Respect the
+    // OS-supplied Highlight/HighlightText palette and the established WCAG
+    // non-text contrast minimum (3:1), not the 4.5:1 ordinary-text minimum.
+    expect(await location.evaluate((node) => node.textContent.trim())).toBe("");
+    await expect(location).toHaveAccessibleName("Toggle user location tracking");
+    expect(pressedColors.contrast).toBeGreaterThanOrEqual(3);
     const pressedFrame = await location.screenshot({ animations: "disabled" });
     const pressedMatch = await page.evaluate(
       async ({ png, color }) => {

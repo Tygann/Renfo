@@ -1185,6 +1185,15 @@ async function openFoldedRailFixture(page) {
         );
       })
       .toBeLessThanOrEqual(1);
+    // After returning from a detail sheet, the map gap may settle one frame
+    // before the list header. Wait for the same precise existing right rail
+    // boundary; do not widen the permitted content or round its viewport box.
+    await expect
+      .poll(async () => {
+        const geometry = await readRailGeometry();
+        return geometry.mode === "detail" ? geometry.detail.right : geometry.search.right;
+      })
+      .toBeLessThanOrEqual(377.25);
     const {
       sheet,
       group,
