@@ -1,5 +1,5 @@
 import { TouchToolbar } from "../shared/TouchToolbar";
-import { StockToolbarGlyph } from "../shared/StockToolbarGlyph";
+import { StockMenuGlyph, StockMenuTriggerGlyph } from "../shared/StockToolbarGlyph";
 import {
   GlassMenu,
   GlassMenuTrigger,
@@ -11,7 +11,7 @@ import {
   GlassMenuItem,
   GlassMenuSeparator,
 } from "@tygann/glasskit/react";
-import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 type Group = "none" | "state" | "status";
 type Sort = "name" | "startDate";
@@ -60,22 +60,7 @@ let actions: Actions = {
 export function bindCatalogOptions(next: Actions) {
   actions = next;
 }
-function Icon({ name }: { name: string }) {
-  const host = useRef<HTMLSpanElement>(null);
-  useLayoutEffect(() => {
-    const icon = document.createElement("i");
-    icon.dataset.lucide = name;
-    icon.setAttribute("aria-hidden", "true");
-    host.current?.replaceChildren(icon);
-    const sdk = (
-      window as Window & {
-        lucide?: { createIcons: (options: { attrs: Record<string, string> }) => void };
-      }
-    ).lucide;
-    sdk?.createIcons({ attrs: { "stroke-width": "2.1" } });
-  }, [name]);
-  return <span aria-hidden="true" ref={host} />;
-}
+
 const groups: Record<Group, string> = { none: "None", state: "State", status: "Status" };
 const sorts: Record<Sort, string> = { name: "Name", startDate: "Start Date" };
 let opened = false;
@@ -131,7 +116,7 @@ export function CatalogMenu({ disabled }: { disabled: boolean }) {
     () => false,
   );
   return (
-    <TouchToolbar aria-label="Catalog options">
+    <TouchToolbar menuTrigger aria-label="Catalog options">
       <GlassMenu open={open} onOpenChange={setCatalogMenuOpen}>
         <GlassMenuTrigger
           render={<GlassToolbarButton />}
@@ -140,7 +125,7 @@ export function CatalogMenu({ disabled }: { disabled: boolean }) {
           title="Options"
           disabled={disabled}
         >
-          <StockToolbarGlyph name="more-horizontal" />
+          <StockMenuTriggerGlyph name="more-horizontal" />
         </GlassMenuTrigger>
         <GlassMenuPopup
           data-renfo-menu="optionsMenu"
@@ -152,7 +137,7 @@ export function CatalogMenu({ disabled }: { disabled: boolean }) {
             <GlassMenuSubmenuTrigger
               data-renfo-control="groupMenuRow"
               aria-label="Group by setting"
-              icon={<Icon name="layout-list" />}
+              icon={<StockMenuGlyph name="layout-list" />}
               detail={groups[current.group]}
             >
               Group By
@@ -180,7 +165,7 @@ export function CatalogMenu({ disabled }: { disabled: boolean }) {
             <GlassMenuSubmenuTrigger
               data-renfo-control="sortMenuRow"
               aria-label="Sort by setting"
-              icon={<Icon name="arrow-up-down" />}
+              icon={<StockMenuGlyph name="arrow-up-down" />}
               detail={sorts[current.sort]}
             >
               Sort By
@@ -208,7 +193,7 @@ export function CatalogMenu({ disabled }: { disabled: boolean }) {
           <GlassMenuItem
             id="daysUntilToggleRow"
             aria-label="Toggle status badges"
-            icon={<Icon name="badge-info" />}
+            icon={<StockMenuGlyph name="badge-info" />}
             onSelect={() => actions.toggleStatus()}
           >
             {current.showStatus ? "Hide Status Badges" : "Show Status Badges"}
@@ -216,7 +201,7 @@ export function CatalogMenu({ disabled }: { disabled: boolean }) {
           <GlassMenuItem
             id="discontinuedToggleRow"
             aria-label="Toggle discontinued festivals"
-            icon={<Icon name="circle-off" />}
+            icon={<StockMenuGlyph name="circle-off" />}
             onSelect={() => actions.toggleDiscontinued()}
           >
             {current.hideDiscontinued ? "Show Discontinued" : "Hide Discontinued"}

@@ -282,7 +282,7 @@ test("generated controls retain visible pointer and keyboard feedback", async ({
   const button = page.locator("#accountOpenBtn");
   await expect(button).toBeEnabled();
   const layout = await button.evaluate((node) => [node.offsetWidth, node.offsetHeight]);
-  expect(layout).toEqual([44, 44]);
+  expect(layout).toEqual([36, 36]);
   const bounds = await button.boundingBox();
   await expect(button).toHaveCSS("filter", "none");
   await button.hover();

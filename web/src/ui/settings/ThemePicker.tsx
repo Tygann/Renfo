@@ -133,6 +133,7 @@ export function ThemePicker() {
           className="appThemeTrigger"
           style={
             {
+              // Layout: fit the existing settings row at narrow widths.
               "--lg-select-width": "112px",
             } as CSSProperties
           }

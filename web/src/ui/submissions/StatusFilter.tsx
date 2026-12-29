@@ -1,4 +1,5 @@
 import { glassControlThemes } from "@tygann/glasskit/theme";
+import { useTouchControls } from "../shared/ControlDensity";
 import { GlassSegmented, GlassSegmentedItem } from "@tygann/glasskit/react";
 import { useSyncExternalStore, type CSSProperties } from "react";
 
@@ -40,6 +41,7 @@ export function bindStatusFilter(kind: FilterKind, handler: (value: Status) => v
   choose[kind] = handler;
 }
 export function StatusFilter({ kind }: { kind: FilterKind }) {
+  const touch = useTouchControls();
   const current = useSyncExternalStore(
     subscribe,
     () => states[kind],
@@ -52,9 +54,11 @@ export function StatusFilter({ kind }: { kind: FilterKind }) {
       labelsInGlass={false}
       style={
         {
-          ...glassControlThemes.touchSegmented,
+          ...(touch
+            ? glassControlThemes.touchSegmented
+            : glassControlThemes.desktopSegmented),
           "--lg-segment-selected-color": "currentColor",
-        } as CSSProperties
+        } as CSSProperties & Record<`--lg-${string}`, string>
       }
       aria-label={
         kind === "review" ? "Review submission filter" : "Submission status filter"

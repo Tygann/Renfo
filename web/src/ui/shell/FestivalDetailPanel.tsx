@@ -1,4 +1,5 @@
 import { glassControlThemes } from "@tygann/glasskit/theme";
+import { useTouchControls } from "../shared/ControlDensity";
 import type { CSSProperties } from "react";
 import { IconToolbarButton } from "../shared/TouchToolbar";
 import { StockToolbarGlyph } from "../shared/StockToolbarGlyph";
@@ -20,13 +21,18 @@ import { DetailWeatherCard } from "../detail/DetailWeather";
 // React owns this stable structural panel; stateful child hosts are migrated independently.
 
 export function FestivalDetailPanel() {
+  const touch = useTouchControls();
   return (
     <div id="detailPanel" className="glassOutline" hidden>
       <div id="detailHeader">
         <div id="detailGrabber" aria-hidden="true" />
         <GlassButton
           id="detailEditCancelBtn"
-          style={glassControlThemes.touchButton as CSSProperties}
+          style={
+            (touch
+              ? glassControlThemes.bodyButton
+              : glassControlThemes.desktopButton) as CSSProperties
+          }
           type="button"
           className="toolbarButton toolbarButton--text toolbarButton--compact"
           hidden

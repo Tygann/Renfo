@@ -27,6 +27,7 @@ const mime = {
   ".svg": "image/svg+xml",
   ".ico": "image/x-icon",
   ".webp": "image/webp",
+  ".woff2": "font/woff2",
 };
 const requestLog = [];
 function response(res, status, type, body, extra = {}) {
@@ -151,6 +152,18 @@ try {
     )
       throw new Error("Unexpected legacy optical surface");
   }
+  async function expectSharedSearchFont() {
+    const search = page.getByRole("searchbox", { name: "Search festivals" });
+    await expect(search).toHaveCSS("font-size", "16px");
+    await expect(search).toHaveCSS("font-weight", "460");
+    await expect(search).toHaveCSS("font-family", /Inter Variable/);
+    const loaded = await search.evaluate(async () =>
+      (await globalThis.document.fonts.load('460 16px "Inter Variable"', "Search")).some(
+        (entry) => entry.status === "loaded" && entry.family.includes("Inter Variable"),
+      ),
+    );
+    if (!loaded) throw new Error("Shared search font did not load");
+  }
   await page.goto(origin);
   await expect(page.locator("#list .rowTitle")).toHaveCount(2, { timeout: 20000 });
   await page.waitForFunction(
@@ -178,9 +191,12 @@ try {
   await page.locator("#authCloseBtn").click();
   await expect(page.locator("html")).toHaveAttribute("data-effective-theme", "light");
   await expectStockLightMaterial("#accountOpenBtn");
+  await expectSharedSearchFont();
   const expected = fs
     .readdirSync(path.join(dist, "build-assets"))
     .map((name) => "/build-assets/" + name);
+  if (!expected.some((entry) => entry.endsWith(".woff2")))
+    throw new Error("Shared self-hosted font missing from built assets");
   const available = await page.evaluate(
     async (paths) =>
       Promise.all(paths.map(async (p) => !!(await globalThis.caches.match(p)))),
@@ -202,6 +218,7 @@ try {
   await context.setOffline(true);
   await page.reload();
   await expect(page.locator("#list .rowTitle")).toHaveCount(2, { timeout: 20000 });
+  await expectSharedSearchFont();
   const state = await page.evaluate(async () =>
     (await globalThis.fetch("/api/festivals")).headers.get("X-Renfo-Data-State"),
   );
@@ -240,7 +257,7 @@ try {
   console.log(
     "Production bundle, worker registration, " +
       expected.length +
-      " exact cached chunks, offline catalog/stale notice and deep link passed; no writes.",
+      " exact cached assets (including the self-hosted search font), offline catalog/stale notice and deep link passed; no writes.",
   );
 } finally {
   await browser?.close();

@@ -1,4 +1,6 @@
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, resolve } from "node:path";
 import { expect, it } from "vitest";
 import production from "../../scripts/prepare-production.cjs";
 
@@ -13,6 +15,7 @@ it("warms the complete production chunk graph instead of unbuilt source URLs", (
       "/build-assets/index-fixture.js",
       "/build-assets/runtime-fixture.js",
       "/build-assets/index-fixture.css",
+      "/build-assets/search-font-fixture.woff2",
     ],
     "fixture-revision",
   );
@@ -20,6 +23,7 @@ it("warms the complete production chunk graph instead of unbuilt source URLs", (
   expect(paths).toContain("/build-assets/index-fixture.js");
   expect(paths).toContain("/build-assets/runtime-fixture.js");
   expect(paths).toContain("/build-assets/index-fixture.css");
+  expect(paths).toContain("/build-assets/search-font-fixture.woff2");
   expect(paths).not.toContain("/src/");
   expect(paths).toContain("/site.webmanifest");
   expect(paths).toContain("/config.js");
@@ -38,10 +42,22 @@ it("does not activate an incomplete or wrong-content-type compiled app shell", a
   );
   const worker = production.generatedWorker(
     source,
-    ["/build-assets/main-example.js", "/build-assets/index-example.css"],
+    [
+      "/build-assets/main-example.js",
+      "/build-assets/index-example.css",
+      "/build-assets/search-font-example.woff2",
+    ],
     "test",
+    ["/build-assets/main-example.js", "/build-assets/index-example.css"],
   );
-  for (const badType of ["not-found", "text/html", "wrong-shell", null]) {
+  for (const badType of [
+    "not-found",
+    "text/html",
+    "wrong-shell",
+    "bad-font",
+    "missing-font",
+    null,
+  ]) {
     const handlers = new Map(),
       stores = new Map();
     let activated = false,
@@ -76,10 +92,19 @@ it("does not activate an incomplete or wrong-content-type compiled app shell", a
         requests++;
         if (offline) throw new Error("offline");
         const pathname = new URL(request.url).pathname;
-        if (pathname === "/build-assets/main-example.js" && badType === "not-found")
+        if (
+          (pathname === "/build-assets/main-example.js" && badType === "not-found") ||
+          (pathname.endsWith(".woff2") && badType === "missing-font")
+        )
           return new Response("missing", { status: 404 });
-        const type =
-          pathname === "/build-assets/main-example.js" && badType
+        const type = pathname.endsWith(".woff2")
+          ? badType === "bad-font"
+            ? "text/html"
+            : "font/woff2"
+          : pathname === "/build-assets/main-example.js" &&
+              badType &&
+              badType !== "bad-font" &&
+              badType !== "missing-font"
             ? badType
             : pathname.endsWith(".js")
               ? "application/javascript"
@@ -231,4 +256,12 @@ it("an installed worker rejects later HTML with the same chunks but a different 
   expect(await check(response(graph, "412.2"))).toBe(false);
   expect(await check(response("11111111111111111111", "413"))).toBe(false);
   expect(await check(response(graph, null))).toBe(false);
+});
+
+it("retains the exact self-hosted Inter font license in the public assets", () => {
+  const require = createRequire(import.meta.url);
+  const css = require.resolve("@tygann/glasskit/search-font.css");
+  const license = resolve(dirname(css), "../../licenses/inter-OFL.txt");
+  const publicLicense = new URL("../../assets/licenses/inter-OFL.txt", import.meta.url);
+  expect(readFileSync(publicLicense)).toEqual(readFileSync(license));
 });
