@@ -498,6 +498,53 @@ final class RenfoUITests: XCTestCase {
         shot.lifetime = .keepAlways; add(shot)
     }
 
+    func testGuildCreationRetryIsIdempotent() {
+        launch("friends-management")
+        openAccount()
+        let guilds = app.buttons["account.guilds"]
+        scrollTo(guilds); guilds.tap()
+        XCTAssertTrue(app.staticTexts["No Guilds Yet"].waitForExistence(timeout:10))
+        let create = app.buttons["Create Guild"]
+        XCTAssertTrue(create.waitForExistence(timeout:10)); create.tap()
+        let name = app.textFields["Guild Name"]
+        XCTAssertTrue(name.waitForExistence(timeout:10)); name.tap(); name.typeText("Fixture Guild")
+        app.buttons["Save"].tap()
+        XCTAssertTrue(app.staticTexts["Fixture connection interrupted"].waitForExistence(timeout:10))
+        app.buttons["Retry Update"].tap()
+        let row = app.buttons["guild.row.33333333-3333-4333-8333-333333333333"]
+        XCTAssertTrue(row.waitForExistence(timeout:10))
+        XCTAssertTrue(row.label.contains("Fixture Guild"))
+        XCTAssertEqual(app.buttons.matching(identifier:"guild.row.33333333-3333-4333-8333-333333333333").count,1)
+    }
+    func testGuildCodeRequiresExplicitPreviewAndJoin() {
+        launch("friends-management")
+        openAccount()
+        let guilds = app.buttons["account.guilds"]
+        scrollTo(guilds); guilds.tap()
+        let code = app.textFields["Invitation code"]
+        scrollTo(code); code.tap(); code.typeText("55555555-5555-4555-8555-555555555555")
+        let preview = app.buttons["Preview Invitation"]
+        XCTAssertTrue(preview.waitForExistence(timeout:10)); preview.tap()
+        let join = app.buttons["Join Guild"]
+        XCTAssertTrue(join.waitForExistence(timeout:10))
+        XCTAssertTrue(app.staticTexts["Travel Guild"].exists)
+        join.tap()
+        let row = app.buttons["guild.row.44444444-4444-4444-8444-444444444444"]
+        XCTAssertTrue(row.waitForExistence(timeout:10))
+        XCTAssertTrue(row.label.contains("Travel Guild"))
+        row.tap()
+        let report = app.buttons["guild.report.member.66666666-6666-4666-8666-666666666666"]
+        scrollTo(report); report.tap()
+        let submit = app.buttons["Submit Report"]
+        XCTAssertTrue(submit.waitForExistence(timeout:10)); submit.tap()
+        XCTAssertTrue(app.staticTexts["Fixture report interrupted"].waitForExistence(timeout:10))
+        app.buttons["Retry Report"].tap()
+        XCTAssertTrue(app.staticTexts["Report submitted for review"].waitForExistence(timeout:10))
+        let block = app.buttons["Block Fixture Peer"]
+        scrollTo(block); block.tap()
+        app.buttons["Confirm"].tap()
+        XCTAssertTrue(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate(format:"exists == false"),object:block)],timeout:10) == .completed)
+    }
     func testFriendsManagementRetriesSameRequestAndShowsBlockedState() {
         launch("friends-management")
         openAccount()

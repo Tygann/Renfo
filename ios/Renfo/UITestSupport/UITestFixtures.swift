@@ -170,6 +170,12 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
     private static var historyReads = 0
     private static var checkInPosts = 0
     private static var friendRequestID: String?
+    private static var guildRequestID: String?
+    private static var guildRequests = 0
+    private static var guildJoined = false
+    private static var guildPeerBlocked = false
+    private static var guildReportRequests = 0
+    private static var guildReportRequestID: String?
     private static var friendRequests = 0
     private static var friendStatus: String?
     private static var friendDiscoverable = false
@@ -385,6 +391,63 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
             let members: [[String: Any]] = [["id":mine,"alias":"Fixture User","sharing":Self.meetupSharing,"location":NSNull()],["id":peer,"alias":"Fixture Friend","sharing":Self.meetupSharing,"location":location]]
             let result: [String: Any] = ["id":id,"name":name,"isOwner":scenario != "party-invite-preview","memberId":mine,"revision":revision,"nearbyRevision":revision,"serverNow":formatter.string(from:now),"expiresAt":formatter.string(from:now.addingTimeInterval(14400)),"leaseUntil":Self.meetupSharing ? formatter.string(from:now.addingTimeInterval(35)) as Any : NSNull(),"members":members]
             return (200,String(decoding:try! JSONSerialization.data(withJSONObject:result),as:UTF8.self))
+        }
+        if scenario == "friends-management", path == "/api/guilds", method == "POST" {
+            guard let object = try? JSONSerialization.jsonObject(with: requestData()) as? [String: Any],
+                  let op = object["op"] as? String, object["location"] == nil else { return (599, "{}") }
+            Self.lock.lock(); defer { Self.lock.unlock() }
+            let id = "33333333-3333-4333-8333-333333333333"
+            let guild: [String:Any] = ["id":id,"name":"Fixture Guild","description":"","role":"owner"]
+            let joinID = "44444444-4444-4444-8444-444444444444"
+            let joinCode = "55555555-5555-4555-8555-555555555555"
+            let joinGuild: [String:Any] = ["id":joinID,"name":"Travel Guild","description":"Across fairs","role":"member"]
+            if op == "list" {
+                var rows = Self.guildRequests == 0 ? [] : [guild]
+                if Self.guildJoined { rows.append(joinGuild) }
+                return (200,String(decoding:try! JSONSerialization.data(withJSONObject:["guilds":rows,"invites":[] as [String],"hasMoreGuilds":false]),as:UTF8.self))
+            }
+            if op == "preview_link" {
+                guard (object["token"] as? String)?.lowercased() == joinCode else { return (599,"{}") }
+                return (200,String(decoding:try! JSONSerialization.data(withJSONObject:["invite":["id":joinID,"name":"Travel Guild","description":"Across fairs","expiresAt":"2027-01-01T00:00:00Z"]]),as:UTF8.self))
+            }
+            if op == "accept_link" {
+                guard (object["token"] as? String)?.lowercased() == joinCode, object["guildId"] as? String == joinID, !Self.guildJoined else { return (599,"{}") }
+                Self.guildJoined = true
+                return (200,String(decoding:try! JSONSerialization.data(withJSONObject:["ok":true,"guildId":joinID]),as:UTF8.self))
+            }
+            if op == "create" {
+                guard let rid=object["requestId"] as? String, UUID(uuidString:rid) != nil, object["name"] as? String == "Fixture Guild",
+                      Self.guildRequestID == nil || Self.guildRequestID == rid else { return (599,"{}") }
+                Self.guildRequestID=rid;Self.guildRequests += 1
+                if Self.guildRequests == 1 { return (503, #"{"message":"Fixture connection interrupted"}"#) }
+                return (200,String(decoding:try! JSONSerialization.data(withJSONObject:["ok":true,"guildId":id]),as:UTF8.self))
+            }
+            if op == "detail", object["guildId"] as? String == id {
+                return (200,String(decoding:try! JSONSerialization.data(withJSONObject:["guild":guild,"members":[] as [String],"pendingInvites":[] as [String],"canClaim":false]),as:UTF8.self))
+            }
+            let peer = "66666666-6666-4666-8666-666666666666"
+            if op == "detail", object["guildId"] as? String == joinID, Self.guildJoined {
+                let members: [[String:Any]] = Self.guildPeerBlocked ? [] : [["id":peer,"username":"Fixture Peer","role":"owner"]]
+                return (200,String(decoding:try! JSONSerialization.data(withJSONObject:["guild":joinGuild,"members":members,"pendingInvites":[] as [String],"canClaim":false,"hasMoreMembers":false]),as:UTF8.self))
+            }
+            if op == "block_member", object["guildId"] as? String == joinID, object["targetId"] as? String == peer, Self.guildJoined {
+                Self.guildPeerBlocked = true
+                return (200,String(decoding:try! JSONSerialization.data(withJSONObject:["ok":true,"guildId":joinID]),as:UTF8.self))
+            }
+            return (599,"{}")
+        }
+        if scenario == "friends-management", path == "/api/guild-report", method == "POST" {
+            guard let object = try? JSONSerialization.jsonObject(with: requestData()) as? [String: Any],
+                  object["guildId"] as? String == "44444444-4444-4444-8444-444444444444",
+                  object["kind"] as? String == "member", object["targetId"] as? String == "66666666-6666-4666-8666-666666666666",
+                  object["reason"] as? String == "harassment",
+                  let rid = object["requestId"] as? String, UUID(uuidString:rid) != nil
+            else { return (599,"{}") }
+            Self.lock.lock(); defer { Self.lock.unlock() }
+            guard Self.guildReportRequestID == nil || Self.guildReportRequestID == rid else { return (599,"{}") }
+            Self.guildReportRequestID = rid; Self.guildReportRequests += 1
+            if Self.guildReportRequests == 1 { return (503,#"{"message":"Fixture report interrupted"}"#) }
+            return (200,#"{"ok":true,"id":"77777777-7777-4777-8777-777777777777"}"#)
         }
         if path == "/api/friends", method == "POST",
            let object = try? JSONSerialization.jsonObject(with: requestData()) as? [String: Any],

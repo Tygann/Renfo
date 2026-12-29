@@ -56,6 +56,12 @@ struct AccountView: View {
                             .listRowSeparator(.hidden)
                     }
                 }
+                if sessionStore.isSignedIn {
+                    Section {
+                        NavigationLink { GuildsView() } label: { Label("Guilds", systemImage: "shield") }
+                            .accessibilityIdentifier("account.guilds")
+                    }
+                }
                 if sessionStore.isSignedIn && pilotOwner == sessionStore.userID && pilotOwner != nil {
                     Section {
                         NavigationLink { FriendsView() } label: { Label("Friends", systemImage: "person.2") }

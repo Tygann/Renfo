@@ -1,0 +1,754 @@
+import { useEffect, useRef, useState } from "react";
+import { GuildReportButton, type GuildReportRun } from "./GuildReports";
+export type GuildCommand = {
+  op: string;
+  guildId?: string;
+  targetId?: string;
+  requestId?: string;
+  name?: string;
+  description?: string;
+  token?: string;
+  after?: string;
+};
+type Guild = {
+  id: string;
+  name: string;
+  description: string;
+  role?: "owner" | "admin" | "member";
+  expiresAt?: string;
+};
+type Member = { id: string; username: string; role?: string };
+export type GuildResponse = {
+  guilds?: Guild[];
+  invites?: Guild[];
+  invite?: Guild;
+  guild?: Guild;
+  members?: Member[];
+  pendingInvites?: Member[];
+  canClaim?: boolean;
+  hasMoreGuilds?: boolean;
+  hasMoreMembers?: boolean;
+  ok?: boolean;
+  guildId?: string;
+};
+export class GuildRequestError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+const validCode = (s: string) =>
+  /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(s.trim());
+export function guildToken(value: string): string | null {
+  const trimmed = value.trim();
+  if (validCode(trimmed)) return trimmed.toLowerCase();
+  try {
+    const url = new URL(trimmed);
+    const token = url.hash.match(/^#guild=([a-f0-9-]+)$/i)?.[1];
+    return url.origin === "https://web.renfo.app" &&
+      url.pathname === "/" &&
+      !url.username &&
+      !url.password &&
+      !url.search &&
+      token &&
+      validCode(token)
+      ? token.toLowerCase()
+      : null;
+  } catch {
+    return null;
+  }
+}
+let incomingGuildCode: string | null = null;
+export function setGuildInvitation(token: string) {
+  incomingGuildCode = guildToken(token);
+}
+function takeGuildInvitation() {
+  const token = incomingGuildCode;
+  incomingGuildCode = null;
+  return token ?? "";
+}
+export function GuildsContent({
+  run,
+  loadFriends,
+  owner,
+  report,
+}: {
+  owner: string;
+  report: GuildReportRun;
+  run: (body: GuildCommand, signal: AbortSignal) => Promise<GuildResponse>;
+  loadFriends: (signal: AbortSignal) => Promise<Member[]>;
+}) {
+  const [data, setData] = useState<GuildResponse | null>(null),
+    [detail, setDetail] = useState<GuildResponse | null>(null);
+  const [selected, setSelected] = useState<string | null>(null),
+    [name, setName] = useState(""),
+    [description, setDescription] = useState("");
+  const [code, setCode] = useState(""),
+    [preview, setPreview] = useState<Guild | null>(null),
+    [shareCode, setShareCode] = useState<string | null>(null);
+  const [friends, setFriends] = useState<Member[]>([]),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState(""),
+    [notice, setNotice] = useState("");
+  const [retry, setRetry] = useState<GuildCommand | null>(null),
+    [confirm, setConfirm] = useState<{ prompt: string; command: GuildCommand } | null>(
+      null,
+    );
+  const active = useRef<AbortController | null>(null),
+    mounted = useRef(true),
+    locked = useRef(false),
+    selectedRef = useRef<string | null>(null);
+  const runRef = useRef(run),
+    friendsRef = useRef(loadFriends);
+  runRef.current = run;
+  friendsRef.current = loadFriends;
+  async function work(action: (signal: AbortSignal) => Promise<void>) {
+    if (locked.current || !mounted.current) return;
+    locked.current = true;
+    const controller = new AbortController();
+    active.current = controller;
+    setBusy(true);
+    setError("");
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]);
+    try {
+      await action(signal);
+    } catch (err) {
+      if (mounted.current && !controller.signal.aborted) {
+        if (err instanceof GuildRequestError && [401, 403].includes(err.status)) {
+          setData(null);
+          setDetail(null);
+          setPreview(null);
+          setShareCode(null);
+          setFriends([]);
+          setRetry(null);
+          setConfirm(null);
+          selectedRef.current = null;
+          setSelected(null);
+        }
+        setError(err instanceof Error ? err.message : "Guilds unavailable. Try again.");
+      }
+    } finally {
+      if (mounted.current && active.current === controller) {
+        locked.current = false;
+        active.current = null;
+        setBusy(false);
+      }
+    }
+  }
+  function alive(signal: AbortSignal) {
+    return mounted.current && !signal.aborted;
+  }
+  async function refresh(signal: AbortSignal, id = selectedRef.current) {
+    const result = await runRef.current({ op: "list" }, signal);
+    if (!alive(signal)) return;
+    setData(result);
+    if (id) {
+      try {
+        const next = await runRef.current({ op: "detail", guildId: id }, signal);
+        if (alive(signal)) setDetail(next);
+      } catch (err) {
+        // A revoked membership is not a normal transient refresh failure.
+        if (
+          alive(signal) &&
+          err instanceof GuildRequestError &&
+          [401, 404].includes(err.status)
+        ) {
+          selectedRef.current = null;
+          setSelected(null);
+          setDetail(null);
+          setShareCode(null);
+          setFriends([]);
+        }
+        throw err;
+      }
+    }
+  }
+  useEffect(() => {
+    mounted.current = true;
+    const incoming = takeGuildInvitation();
+    if (incoming) setCode(incoming);
+    void work((s) => refresh(s, null));
+    const resume = () => {
+      if (document.visibilityState === "visible") void work((s) => refresh(s));
+    };
+    window.addEventListener("online", resume);
+    document.addEventListener("visibilitychange", resume);
+    return () => {
+      window.removeEventListener("online", resume);
+      document.removeEventListener("visibilitychange", resume);
+      mounted.current = false;
+      active.current?.abort();
+      active.current = null;
+      locked.current = false;
+    };
+    // The parent keys this view by account identity and mounts only while open.
+  }, []);
+  async function mutate(command: GuildCommand) {
+    if (retry && retry.requestId !== command.requestId) return;
+    await work(async (signal) => {
+      setNotice("");
+      try {
+        const result = await runRef.current(command, signal);
+        if (result.ok !== true) throw new Error("Could not confirm the update.");
+      } catch (err) {
+        if (mounted.current && !active.current?.signal.aborted) {
+          // Only an uncertain acknowledgement needs its original idempotency key.
+          if (
+            !(err instanceof GuildRequestError) ||
+            err.status >= 500 ||
+            err.status === 408
+          )
+            setRetry(command);
+          else if ([401, 404].includes(err.status)) {
+            setDetail(null);
+            setShareCode(null);
+            setFriends([]);
+            selectedRef.current = null;
+            setSelected(null);
+          }
+        }
+        throw err;
+      }
+      if (!alive(signal)) return;
+      setRetry(null);
+      setNotice("Guild updated.");
+      if (command.op === "create") {
+        setName("");
+        setDescription("");
+      }
+      if (command.op === "create_link") setShareCode(command.token ?? null);
+      if (command.op === "revoke_link") setShareCode(null);
+      if (command.op === "leave" || command.op === "resign") {
+        selectedRef.current = null;
+        setSelected(null);
+        setDetail(null);
+        setShareCode(null);
+        setFriends([]);
+      }
+      if (command.op === "accept_link") {
+        setPreview(null);
+        setCode("");
+      }
+      await refresh(signal);
+    });
+  }
+  const canAct = !busy && !retry;
+  function issue(op: string, guildId?: string, targetId?: string, token?: string) {
+    void mutate({ op, guildId, targetId, token, requestId: crypto.randomUUID() });
+  }
+  function confirmAction(prompt: string, op: string, guildId: string, targetId?: string) {
+    setConfirm({
+      prompt,
+      command: { op, guildId, targetId, requestId: crypto.randomUUID() },
+    });
+  }
+  const guild = detail?.guild;
+  const manager = guild?.role === "owner" || guild?.role === "admin";
+  return (
+    <div className="friendsContent" aria-busy={busy}>
+      <p className="detailEditHelpText">
+        Guilds are private communities across festivals. Joining never shares location.
+      </p>
+      {error && <p role="alert">{error}</p>}
+      {notice && <p role="status">{notice}</p>}
+      {retry && (
+        <button
+          disabled={busy}
+          className="toolbarButton toolbarButton--text"
+          onClick={() => void mutate(retry)}
+        >
+          Retry Update
+        </button>
+      )}
+      <button
+        disabled={busy}
+        className="toolbarButton toolbarButton--text"
+        onClick={() => {
+          setRetry(null);
+          void work((s) => refresh(s));
+        }}
+      >
+        Refresh Guilds
+      </button>
+      {busy && <p role="status">Loading Guilds…</p>}
+      {selected ? (
+        <>
+          <button
+            disabled={busy}
+            className="toolbarButton"
+            onClick={() => {
+              selectedRef.current = null;
+              setSelected(null);
+              setDetail(null);
+              setShareCode(null);
+              setFriends([]);
+              setConfirm(null);
+              setName("");
+              setDescription("");
+            }}
+          >
+            Back to Guilds
+          </button>
+          {guild && (
+            <>
+              <h3>{guild.name}</h3>
+              <p>{guild.description}</p>
+              {guild.role !== "owner" && (
+                <GuildReportButton
+                  key={guild.id}
+                  guildId={guild.id}
+                  kind="guild"
+                  targetId={guild.id}
+                  run={report}
+                />
+              )}
+              <h4>Members</h4>
+              <ul className="friendsList">
+                {detail.members?.map((member) => (
+                  <li className="friendsRow" key={member.id}>
+                    <span>
+                      {member.username} · {member.role}
+                    </span>
+                    {member.id.toLowerCase() !== owner.toLowerCase() && (
+                      <>
+                        <GuildReportButton
+                          guildId={guild.id}
+                          kind="member"
+                          targetId={member.id}
+                          run={report}
+                        />
+                        <button
+                          disabled={!canAct}
+                          className="toolbarButton"
+                          aria-label={`Block ${member.username}`}
+                          onClick={() =>
+                            confirmAction(
+                              `Block ${member.username}? This removes any friendship and stops direct shared location. You can unblock in Friends.`,
+                              "block_member",
+                              guild.id,
+                              member.id,
+                            )
+                          }
+                        >
+                          Block
+                        </button>
+                      </>
+                    )}
+                    {manager && member.role !== "owner" && (
+                      <div className="friendsActions">
+                        {guild.role === "owner" && (
+                          <>
+                            <button
+                              disabled={!canAct}
+                              className="toolbarButton"
+                              onClick={() =>
+                                issue(
+                                  member.role === "admin" ? "demote" : "promote",
+                                  guild.id,
+                                  member.id,
+                                )
+                              }
+                            >
+                              {member.role === "admin" ? "Demote" : "Promote"}
+                            </button>
+                            <button
+                              disabled={!canAct}
+                              className="toolbarButton"
+                              onClick={() =>
+                                confirmAction(
+                                  "Transfer ownership?",
+                                  "transfer",
+                                  guild.id,
+                                  member.id,
+                                )
+                              }
+                            >
+                              Transfer
+                            </button>
+                          </>
+                        )}
+                        {(guild.role === "owner" || member.role !== "admin") && (
+                          <button
+                            disabled={!canAct}
+                            className="toolbarButton"
+                            onClick={() =>
+                              confirmAction(
+                                "Remove this member?",
+                                "remove",
+                                guild.id,
+                                member.id,
+                              )
+                            }
+                          >
+                            Remove
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              {detail.hasMoreMembers && (
+                <button
+                  disabled={!canAct}
+                  className="toolbarButton"
+                  onClick={() =>
+                    void work(async (s) => {
+                      const page = await runRef.current(
+                        {
+                          op: "detail",
+                          guildId: guild.id,
+                          after: detail.members?.at(-1)?.id,
+                        },
+                        s,
+                      );
+                      if (alive(s))
+                        setDetail((old) =>
+                          old
+                            ? {
+                                ...old,
+                                members: [
+                                  ...(old.members ?? []),
+                                  ...(page.members ?? []),
+                                ],
+                                hasMoreMembers: page.hasMoreMembers,
+                              }
+                            : old,
+                        );
+                    })
+                  }
+                >
+                  Load More
+                </button>
+              )}
+              {manager && (
+                <>
+                  <h4>Manage Guild</h4>
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void mutate({
+                        op: "edit",
+                        guildId: guild.id,
+                        name,
+                        description,
+                        requestId: crypto.randomUUID(),
+                      });
+                    }}
+                  >
+                    <label>
+                      Guild name
+                      <input
+                        value={name}
+                        maxLength={80}
+                        required
+                        onChange={(e) => setName(e.target.value)}
+                      />
+                    </label>
+                    <label>
+                      Description
+                      <input
+                        value={description}
+                        maxLength={500}
+                        onChange={(e) => setDescription(e.target.value)}
+                      />
+                    </label>
+                    <button
+                      disabled={!canAct || !name.trim()}
+                      className="toolbarButton"
+                      type="submit"
+                    >
+                      Save Guild
+                    </button>
+                  </form>
+                  <button
+                    disabled={!canAct}
+                    className="toolbarButton"
+                    onClick={() =>
+                      void work(async (s) => {
+                        const list = await friendsRef.current(s);
+                        if (alive(s)) setFriends(list);
+                      })
+                    }
+                  >
+                    Load Friends
+                  </button>
+                  {friends.map((m) => (
+                    <button
+                      key={m.id}
+                      disabled={!canAct}
+                      className="toolbarButton"
+                      onClick={() => issue("invite", guild.id, m.id)}
+                    >
+                      Invite {m.username}
+                    </button>
+                  ))}
+                  {detail.pendingInvites?.map((m) => (
+                    <div key={m.id}>
+                      {m.username}{" "}
+                      <button
+                        disabled={!canAct}
+                        className="toolbarButton"
+                        onClick={() => issue("cancel_invite", guild.id, m.id)}
+                      >
+                        Cancel Invite
+                      </button>
+                    </div>
+                  ))}
+                  <button
+                    disabled={!canAct}
+                    className="toolbarButton"
+                    onClick={() =>
+                      issue("create_link", guild.id, undefined, crypto.randomUUID())
+                    }
+                  >
+                    Create One-Time Invitation
+                  </button>
+                  {shareCode && (
+                    <>
+                      <label>
+                        Invitation Code
+                        <input
+                          readOnly
+                          value={`https://web.renfo.app/#guild=${shareCode}`}
+                          onFocus={(e) => e.currentTarget.select()}
+                        />
+                      </label>
+                      <p>Expires in 24 hours or after one person joins.</p>
+                      <button
+                        disabled={!canAct}
+                        className="toolbarButton"
+                        onClick={() =>
+                          issue("revoke_link", guild.id, undefined, shareCode)
+                        }
+                      >
+                        Revoke Code
+                      </button>
+                    </>
+                  )}
+                </>
+              )}
+              {detail.canClaim && (
+                <button
+                  disabled={!canAct}
+                  className="toolbarButton"
+                  onClick={() => confirmAction("Claim ownership?", "claim", guild.id)}
+                >
+                  Claim Ownership
+                </button>
+              )}
+              {guild.role !== "owner" ? (
+                <button
+                  disabled={!canAct}
+                  className="toolbarButton"
+                  onClick={() => confirmAction("Leave this guild?", "leave", guild.id)}
+                >
+                  Leave Guild
+                </button>
+              ) : (
+                <>
+                  <p>
+                    Transfer ownership to another member, or relinquish ownership when
+                    leaving. An eligible member may claim it.
+                  </p>
+                  <button
+                    disabled={!canAct}
+                    className="toolbarButton"
+                    onClick={() =>
+                      confirmAction(
+                        "Leave and relinquish ownership? An empty guild will be deleted.",
+                        "resign",
+                        guild.id,
+                      )
+                    }
+                  >
+                    Leave &amp; Relinquish Ownership
+                  </button>
+                </>
+              )}
+            </>
+          )}
+        </>
+      ) : (
+        data && (
+          <>
+            <h3>Your Guilds</h3>
+            {data.guilds?.length === 0 && <p>No guilds yet.</p>}
+            <ul className="friendsList">
+              {data.guilds?.map((g) => (
+                <li className="friendsRow" key={g.id}>
+                  <button
+                    disabled={!canAct}
+                    className="toolbarButton"
+                    onClick={() => {
+                      selectedRef.current = g.id;
+                      setSelected(g.id);
+                      setName(g.name);
+                      setDescription(g.description);
+                      setDetail(null);
+                      void work((s) => refresh(s, g.id));
+                    }}
+                  >
+                    {g.name}
+                  </button>
+                  <span>{g.role}</span>
+                </li>
+              ))}
+            </ul>
+            {data.hasMoreGuilds && (
+              <button
+                disabled={!canAct}
+                className="toolbarButton"
+                onClick={() =>
+                  void work(async (signal) => {
+                    const page = await runRef.current(
+                      { op: "list", after: data.guilds?.at(-1)?.id },
+                      signal,
+                    );
+                    if (alive(signal))
+                      setData((previous) =>
+                        previous
+                          ? {
+                              ...previous,
+                              guilds: [
+                                ...(previous.guilds ?? []),
+                                ...(page.guilds ?? []),
+                              ],
+                              invites: page.invites,
+                              hasMoreGuilds: page.hasMoreGuilds,
+                            }
+                          : previous,
+                      );
+                  })
+                }
+              >
+                Load More Guilds
+              </button>
+            )}
+            <h3>Invitations</h3>
+            {data.invites?.length === 0 && <p>No invitations.</p>}
+            {data.invites?.map((g) => (
+              <div key={g.id}>
+                <strong>{g.name}</strong>
+                <p>{g.description}</p>
+                <button
+                  disabled={!canAct}
+                  className="toolbarButton"
+                  onClick={() => issue("accept", g.id)}
+                >
+                  Accept
+                </button>
+                <button
+                  disabled={!canAct}
+                  className="toolbarButton"
+                  onClick={() => issue("decline", g.id)}
+                >
+                  Decline
+                </button>
+              </div>
+            ))}
+            <h3>Create Guild</h3>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void mutate({
+                  op: "create",
+                  requestId: crypto.randomUUID(),
+                  name,
+                  description,
+                });
+              }}
+            >
+              <label>
+                Guild name
+                <input
+                  value={name}
+                  maxLength={80}
+                  required
+                  onChange={(e) => setName(e.target.value)}
+                />
+              </label>
+              <label>
+                Description
+                <input
+                  value={description}
+                  maxLength={500}
+                  onChange={(e) => setDescription(e.target.value)}
+                />
+              </label>
+              <button
+                disabled={!canAct || !name.trim()}
+                className="toolbarButton"
+                type="submit"
+              >
+                Create Guild
+              </button>
+            </form>
+            <h3>Join with Code</h3>
+            <label>
+              Invitation code
+              <input
+                value={code}
+                disabled={busy}
+                onChange={(e) => {
+                  setCode(e.target.value);
+                  setPreview(null);
+                }}
+              />
+            </label>
+            <button
+              disabled={!canAct || !guildToken(code)}
+              className="toolbarButton"
+              onClick={() =>
+                void work(async (s) => {
+                  const result = await runRef.current(
+                    { op: "preview_link", token: guildToken(code) ?? "" },
+                    s,
+                  );
+                  if (alive(s)) setPreview(result.invite ?? null);
+                })
+              }
+            >
+              Preview Invitation
+            </button>
+            {preview && (
+              <div>
+                <h4>{preview.name}</h4>
+                <p>{preview.description}</p>
+                <button
+                  disabled={!canAct}
+                  className="toolbarButton"
+                  onClick={() =>
+                    issue("accept_link", preview.id, undefined, guildToken(code) ?? "")
+                  }
+                >
+                  Join Guild
+                </button>
+              </div>
+            )}
+          </>
+        )
+      )}
+      {confirm && (
+        <section aria-label="Confirm Guild action">
+          <p>{confirm.prompt}</p>
+          <button
+            disabled={!canAct}
+            className="toolbarButton"
+            onClick={() => {
+              void mutate(confirm.command);
+              setConfirm(null);
+            }}
+          >
+            Confirm
+          </button>
+          <button className="toolbarButton" onClick={() => setConfirm(null)}>
+            Cancel
+          </button>
+        </section>
+      )}
+    </div>
+  );
+}

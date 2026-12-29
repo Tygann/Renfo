@@ -11,3 +11,5 @@ Friends: Find exact Renfo usernames, send and accept requests, and manage or blo
 Private Meetups: Create an expiring meetup, invite an accepted friend, and independently opt in to approximate location sharing. Stop sharing, backgrounding, expiry and connectivity failure must remove live markers. Find Nearby is available only on supported devices when both friends explicitly opt in; physical two-device verification is required. No background ranging or sharing.
 
 Festival distances: Sort by Distance on the native or web festival list and verify the nearest festival appears first when location is available. Open details to see the matching distance. Permission denial should retain the catalog with a clear fallback and retry.
+
+Guilds: Create a private persistent guild, join via accepted-friend invitation or a one-use code, and verify ownership, admin/member actions, duplicate retry, reporting and blocking. Transfer ownership or explicitly relinquish it before leaving, then verify an eligible member can claim an ownerless guild. Guild membership does not share location.

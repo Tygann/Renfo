@@ -1,3 +1,4 @@
+import { setGuildInvitation } from "./ui/account/Guilds";
 import { initializePanelMaterial } from "./features/panel-material.js";
 import {
   bindThemePicker,
@@ -764,6 +765,7 @@ let mobileSheetLockSyncRaf = null;
 let mobileSheetUiStateSignature = "";
 let authSession = null;
 let incomingMeetupPending = false;
+let incomingGuildPending = false;
 let authProfile = null;
 let authBusy = false;
 let authAccountEditMode = false;
@@ -2940,7 +2942,15 @@ function syncAccountButtonState() {
 function syncAuthUi() {
   bindFriendsToken(getBadgeAccountToken);
   bindMeetupToken(getBadgeAccountToken);
-  syncFriendsIdentity(authSession?.user?.id ?? null, authAccountEditMode);
+  syncFriendsIdentity(
+    authSession?.user?.id ?? null,
+    authAccountEditMode,
+    authProfile?.role === "admin",
+  );
+  if (incomingGuildPending && authSession?.user) {
+    incomingGuildPending = false;
+    openFriends("guilds");
+  }
   if (incomingMeetupPending && authSession?.user) {
     incomingMeetupPending = false;
     openFriends("meetups");
@@ -7502,6 +7512,19 @@ if (incomingMeetup) {
     window.location.pathname + window.location.search,
   );
   openFriends("meetups");
+}
+const incomingGuild = window.location.hash.match(
+  /^#guild=([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/i,
+);
+if (incomingGuild) {
+  setGuildInvitation(incomingGuild[1]);
+  incomingGuildPending = true;
+  history.replaceState(
+    history.state,
+    "",
+    window.location.pathname + window.location.search,
+  );
+  openFriends("guilds");
 }
 publishShellControlsReady();
 registerServiceWorker();

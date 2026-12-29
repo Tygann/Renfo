@@ -1,5 +1,12 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { FormEvent } from "react";
+import {
+  GuildsContent,
+  GuildRequestError,
+  type GuildCommand,
+  type GuildResponse,
+} from "./Guilds";
+import { GuildModerationQueue, type GuildReportRun } from "./GuildReports";
 import { MeetupsContent } from "./Meetups";
 import { syncMeetupOwner } from "./MeetupState";
 
@@ -23,13 +30,15 @@ type State = {
   owner: string | null;
   opened: boolean;
   editing: boolean;
+  moderator: boolean;
   available: boolean | null;
-  tab: "friends" | "meetups";
+  tab: "friends" | "meetups" | "guilds";
 };
 let state: State = {
   owner: null,
   opened: false,
   editing: false,
+  moderator: false,
   available: null,
   tab: "friends",
 };
@@ -97,18 +106,23 @@ async function refreshAvailability() {
 export function useFriendsAvailable() {
   return useFriends().available === true;
 }
-export function syncFriendsIdentity(owner: string | null, editing: boolean) {
-  if (state.owner === owner && state.editing === editing) return;
+export function syncFriendsIdentity(
+  owner: string | null,
+  editing: boolean,
+  moderator = false,
+) {
+  if (state.owner === owner && state.editing === editing && state.moderator === moderator)
+    return;
   const ownerChanged = state.owner !== owner;
   if (state.owner && ownerChanged && state.opened) closeFriends();
   if (ownerChanged) {
     availabilityGeneration++;
     syncMeetupOwner(null);
-    publish({ owner, editing, available: null });
+    publish({ owner, editing, moderator, available: null });
     void refreshAvailability();
-  } else publish({ editing });
+  } else publish({ editing, moderator });
 }
-export function openFriends(tab: "friends" | "meetups" = "friends") {
+export function openFriends(tab: "friends" | "meetups" | "guilds" = "friends") {
   if (state.opened) {
     publish({ tab });
     return;
@@ -159,6 +173,77 @@ async function command(
   if (!valid) throw new Error("Could not confirm Friends. Refresh and try again.");
   return data;
 }
+async function guildCommand(
+  owner: string,
+  body: GuildCommand,
+  signal: AbortSignal,
+): Promise<GuildResponse> {
+  const token = await getToken(owner);
+  if (!token || state.owner !== owner || signal.aborted)
+    throw new GuildRequestError("Sign in to use Guilds.", 401);
+  const response = await fetch("/api/guilds", {
+    method: "POST",
+    cache: "no-store",
+    signal,
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const data = await response.json();
+  if (!response.ok)
+    throw new GuildRequestError(
+      typeof data?.message === "string"
+        ? data.message
+        : "Guilds are unavailable. Try again.",
+      response.status,
+    );
+  if (state.owner !== owner || signal.aborted)
+    throw new GuildRequestError("Sign in to use Guilds.", 401);
+  if (
+    body.op === "list" &&
+    (!Array.isArray(data?.guilds) || !Array.isArray(data?.invites))
+  )
+    throw new Error("Invalid Guilds response.");
+  if (
+    body.op === "detail" &&
+    (!data?.guild ||
+      !Array.isArray(data?.members) ||
+      !Array.isArray(data?.pendingInvites))
+  )
+    throw new Error("Invalid guild detail.");
+  if (body.op === "preview_link" && !data?.invite)
+    throw new Error("Invitation unavailable.");
+  return data;
+}
+function guildReportRun(owner: string): GuildReportRun {
+  return async (command, signal) => {
+    const token = await getToken(owner);
+    if (!token || state.owner !== owner || signal.aborted)
+      throw new Error("Sign in to use Guilds.");
+    if ((command.op === "list" || command.op === "resolve") && !state.moderator)
+      throw Error("Moderator access required.");
+    const response = await fetch("/api/guild-report", {
+      method: "POST",
+      cache: "no-store",
+      signal,
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify(command),
+    });
+    const result = await response.json();
+    if (
+      state.owner !== owner ||
+      signal.aborted ||
+      ((command.op === "list" || command.op === "resolve") && !state.moderator)
+    )
+      throw Error("Guilds access changed.");
+    if (!response.ok)
+      throw Error(
+        typeof result?.message === "string"
+          ? result.message
+          : "Report unavailable. Try again.",
+      );
+    return result;
+  };
+}
 function Portrait({ person }: { person: Person }) {
   const [failed, setFailed] = useState(false);
   return (
@@ -189,6 +274,22 @@ export function AccountFriendsButton() {
     </button>
   );
 }
+export function AccountGuildsButton() {
+  const snapshot = useFriends();
+  if (!snapshot.owner || snapshot.editing) return null;
+  return (
+    <button
+      type="button"
+      className="row panelRow sectionRow friendsAccountRow"
+      onClick={() => openFriends("guilds")}
+    >
+      <span className="rowMain">
+        <span className="rowTitle">Guilds</span>
+      </span>
+      <span aria-hidden="true">›</span>
+    </button>
+  );
+}
 export function FriendsDialog() {
   const snapshot = useFriends();
   return (
@@ -196,7 +297,7 @@ export function FriendsDialog() {
       <button
         className="friendsBackdrop"
         type="button"
-        aria-label="Dismiss Friends"
+        aria-label={snapshot.tab === "guilds" ? "Dismiss Guilds" : "Dismiss Friends"}
         onClick={closeFriends}
       />
       <section
@@ -207,12 +308,12 @@ export function FriendsDialog() {
         tabIndex={-1}
       >
         <header className="friendsHeader">
-          <h2 id="friendsTitle">Friends</h2>
+          <h2 id="friendsTitle">{snapshot.tab === "guilds" ? "Guilds" : "Friends"}</h2>
           <button
             className="toolbarButton toolbarButton--icon"
             data-panel-material=""
             type="button"
-            aria-label="Close Friends"
+            aria-label={snapshot.tab === "guilds" ? "Close Guilds" : "Close Friends"}
             onClick={closeFriends}
           >
             ×
@@ -220,32 +321,64 @@ export function FriendsDialog() {
         </header>
         <div className="friendsScrollBody">
           {snapshot.opened &&
-            (snapshot.owner && snapshot.available === true ? (
+            (snapshot.owner &&
+            (snapshot.available === true || snapshot.tab === "guilds") ? (
               <>
-                <div
-                  className="friendsTabs segmentedControl"
-                  role="group"
-                  aria-label="Friends and meetups"
-                >
-                  <button
-                    type="button"
-                    className="segmentedControlOption"
-                    aria-pressed={snapshot.tab === "friends"}
-                    onClick={() => publish({ tab: "friends" })}
+                {snapshot.available === true && (
+                  <div
+                    className="friendsTabs segmentedControl"
+                    role="group"
+                    aria-label="Friends, meetups and guilds"
                   >
-                    Friends
-                  </button>
-                  <button
-                    type="button"
-                    className="segmentedControlOption"
-                    aria-pressed={snapshot.tab === "meetups"}
-                    onClick={() => publish({ tab: "meetups" })}
-                  >
-                    Meetups
-                  </button>
-                </div>
+                    <button
+                      type="button"
+                      className="segmentedControlOption"
+                      aria-pressed={snapshot.tab === "friends"}
+                      onClick={() => publish({ tab: "friends" })}
+                    >
+                      Friends
+                    </button>
+                    <button
+                      type="button"
+                      className="segmentedControlOption"
+                      aria-pressed={snapshot.tab === "meetups"}
+                      onClick={() => publish({ tab: "meetups" })}
+                    >
+                      Meetups
+                    </button>
+                    <button
+                      type="button"
+                      className="segmentedControlOption"
+                      aria-pressed={snapshot.tab === "guilds"}
+                      onClick={() => publish({ tab: "guilds" })}
+                    >
+                      Guilds
+                    </button>
+                  </div>
+                )}
                 {snapshot.tab === "friends" ? (
                   <FriendsContent key={snapshot.owner} owner={snapshot.owner} />
+                ) : snapshot.tab === "guilds" ? (
+                  <>
+                    <GuildsContent
+                      key={snapshot.owner}
+                      owner={snapshot.owner!}
+                      report={guildReportRun(snapshot.owner!)}
+                      run={(body, signal) => guildCommand(snapshot.owner!, body, signal)}
+                      loadFriends={async (signal) =>
+                        (
+                          (await command(snapshot.owner!, { op: "list" }, signal))
+                            .people ?? []
+                        ).filter((p) => p.status === "friend")
+                      }
+                    />
+                    {snapshot.moderator && (
+                      <GuildModerationQueue
+                        key={snapshot.owner + ":moderation"}
+                        run={guildReportRun(snapshot.owner!)}
+                      />
+                    )}
+                  </>
                 ) : (
                   <MeetupsContent
                     key={snapshot.owner}
@@ -268,8 +401,9 @@ export function FriendsDialog() {
               </p>
             ) : (
               <p>
-                Sign in to your Renfo account to add friends. Friendship does not share
-                your location.
+                {snapshot.tab === "guilds"
+                  ? "Sign in to your Renfo account to use Guilds. Membership does not share your location."
+                  : "Sign in to your Renfo account to add friends. Friendship does not share your location."}
               </p>
             ))}
         </div>
