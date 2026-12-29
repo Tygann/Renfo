@@ -54,8 +54,8 @@ for (const width of [390, 1280]) {
         await expect(control).toHaveAttribute("data-lg-toolbar-item", "");
         const surface = control.locator("xpath=ancestor::*[@data-lg-toolbar][1]");
         const bounds = await control.boundingBox();
-        expect(bounds.width).toBe(44);
-        expect(bounds.height).toBe(44);
+        expect(bounds.width).toBe(width === 390 ? 44 : 36);
+        expect(bounds.height).toBe(width === 390 ? 44 : 36);
         await expect
           .poll(
             () =>
@@ -294,8 +294,8 @@ for (const width of [390, 1280]) {
           "padding-inline-end",
           "0px",
         );
-        expect(toolbarButton.width).toBe(44);
-        expect(toolbarButton.height).toBe(44);
+        expect(toolbarButton.width).toBe(width === 390 ? 44 : 36);
+        expect(toolbarButton.height).toBe(width === 390 ? 44 : 36);
         expect(toolbarPhoto.x + toolbarPhoto.width / 2).toBeCloseTo(
           toolbarButton.x + toolbarButton.width / 2,
           0,

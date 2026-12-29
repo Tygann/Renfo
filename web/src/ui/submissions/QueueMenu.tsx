@@ -1,5 +1,5 @@
 import { TouchToolbar } from "../shared/TouchToolbar";
-import { StockToolbarGlyph } from "../shared/StockToolbarGlyph";
+import { StockMenuGlyph, StockMenuTriggerGlyph } from "../shared/StockToolbarGlyph";
 import {
   GlassMenu,
   GlassMenuTrigger,
@@ -11,7 +11,7 @@ import {
   GlassMenuSubmenuPopup,
   GlassMenuSeparator,
 } from "@tygann/glasskit/react";
-import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import type { FilterKind } from "./StatusFilter";
 type State = {
   open: boolean;
@@ -86,21 +86,7 @@ export function queueMenuAdapter(kind: FilterKind) {
     bindSelect: (callback: () => void) => bindQueueMenuAction(kind, "select", callback),
   };
 }
-function Icon({ name }: { name: string }) {
-  const host = useRef<HTMLSpanElement>(null);
-  useLayoutEffect(() => {
-    const icon = document.createElement("i");
-    icon.dataset.lucide = name;
-    icon.setAttribute("aria-hidden", "true");
-    host.current?.replaceChildren(icon);
-    (
-      window as Window & {
-        lucide?: { createIcons: (options: { attrs: Record<string, string> }) => void };
-      }
-    ).lucide?.createIcons({ attrs: { "stroke-width": "2.1" } });
-  }, [name]);
-  return <span aria-hidden="true" ref={host} />;
-}
+
 const sorts = {
   newest: "Newest Submitted",
   oldest: "Oldest Submitted",
@@ -119,6 +105,7 @@ export function QueueMenu({ kind }: { kind: FilterKind }) {
   };
   return (
     <TouchToolbar
+      menuTrigger
       className="settingsHeaderActionBtn"
       aria-label={review ? "Review options" : "Submission options"}
     >
@@ -132,7 +119,7 @@ export function QueueMenu({ kind }: { kind: FilterKind }) {
           aria-label={review ? "Review options" : "Submission options"}
           title={review ? "Review options" : "Submission options"}
         >
-          <StockToolbarGlyph name="ellipsis" />
+          <StockMenuTriggerGlyph name="ellipsis" />
         </GlassMenuTrigger>
         <GlassMenuPopup
           container={
@@ -148,7 +135,7 @@ export function QueueMenu({ kind }: { kind: FilterKind }) {
             id={kind + "RefreshBtn"}
             aria-busy={state.refreshing}
             disabled={state.busy}
-            icon={<Icon name="refresh-cw" />}
+            icon={<StockMenuGlyph name="refresh-cw" />}
             onSelect={() => {
               invoke("refresh");
               focusQueueMenu(kind);
@@ -159,7 +146,7 @@ export function QueueMenu({ kind }: { kind: FilterKind }) {
           <GlassMenuItem
             id={kind + "SearchToggle"}
             disabled={state.sourceDisabled}
-            icon={<Icon name="search" />}
+            icon={<StockMenuGlyph name="search" />}
             closeOnSelect={false}
             onSelect={() => invoke("search")}
           >
@@ -171,7 +158,7 @@ export function QueueMenu({ kind }: { kind: FilterKind }) {
                 <GlassMenuItem
                   id="reviewSelectMode"
                   disabled={!state.canSelect}
-                  icon={<Icon name="circle-check" />}
+                  icon={<StockMenuGlyph name="circle-check" />}
                   closeOnSelect={false}
                   onSelect={() => invoke("select")}
                 >
@@ -182,7 +169,7 @@ export function QueueMenu({ kind }: { kind: FilterKind }) {
               <GlassMenuSubmenu>
                 <GlassMenuSubmenuTrigger
                   data-renfo-control="reviewSourceMenuRow"
-                  icon={<Icon name="list-filter" />}
+                  icon={<StockMenuGlyph name="list-filter" />}
                   disabled={state.sourceDisabled}
                   detail={
                     state.sources.find((item) => item.value === state.source)?.label ??
@@ -212,7 +199,7 @@ export function QueueMenu({ kind }: { kind: FilterKind }) {
               <GlassMenuSubmenu>
                 <GlassMenuSubmenuTrigger
                   data-renfo-control="reviewSortMenuRow"
-                  icon={<Icon name="arrow-down-up" />}
+                  icon={<StockMenuGlyph name="arrow-down-up" />}
                   detail={sorts[state.sort as keyof typeof sorts]}
                   disabled={state.sourceDisabled}
                 >

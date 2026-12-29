@@ -1,22 +1,24 @@
 import { expect, test } from "@playwright/test";
-let glassControlThemes;
-test.beforeAll(async () => {
-  ({ glassControlThemes } = await import("@tygann/glasskit/theme"));
-});
 import { stubMobileApp } from "./fixtures/app-fixture.js";
 import { assertRenderedStockText } from "./fixtures/stock-visible-text.js";
 
-async function assertTouchGeometry(control) {
-  // Native layout is exactly 44px. The original press spring can report a
+async function assertContextGeometry(control) {
+  const size = await control.evaluate((node) =>
+    node.closest("[data-renfo-menu-trigger-toolbar]") ||
+    globalThis.matchMedia("(pointer: coarse), (max-width: 640px)").matches
+      ? 44
+      : 36,
+  );
+  // Contextual stock item layout is 44px touch or 36px mouse desktop. The original press spring can report a
   // fractional transformed paint rect while releasing; verify that it settles.
-  await expect(control).toHaveCSS("height", "44px");
+  await expect(control).toHaveCSS("height", `${size}px`);
   expect(await control.evaluate((node) => [node.offsetWidth, node.offsetHeight])).toEqual(
-    [44, 44],
+    [size, size],
   );
   await expect
     .poll(async () => {
       const rect = await control.boundingBox();
-      return Math.max(Math.abs(rect.width - 44), Math.abs(rect.height - 44));
+      return Math.max(Math.abs(rect.width - size), Math.abs(rect.height - size));
     })
     .toBeLessThanOrEqual(0.1);
 }
@@ -70,11 +72,7 @@ test("actual header controls use stock glass and retain menu, settings, and them
   await assertStock(page, "[data-renfo-control=optionsBtn]", "data-lg-toolbar-item");
   for (const selector of ["#accountOpenBtn", "[data-renfo-control=optionsBtn]"]) {
     const control = page.locator(selector);
-    await expect(control).toHaveCSS(
-      "height",
-      glassControlThemes.touchToolbar["--lg-toolbar-item-size"],
-    );
-    await assertTouchGeometry(control);
+    await assertContextGeometry(control);
   }
   await page.locator("[data-renfo-control=optionsBtn]").click();
   await expect(page.locator("[data-renfo-menu=optionsMenu]:not([inert])")).toBeVisible();
@@ -244,7 +242,7 @@ test("icon actions use stock toolbar geometry while external detail actions rema
   ]) {
     const item = page.locator(selector);
     await expect(item).toHaveAttribute("data-lg-toolbar-item", "");
-    await assertTouchGeometry(item);
+    await assertContextGeometry(item);
     const optical = item.locator("xpath=ancestor::*[@data-lg-toolbar][1]");
     await expect(optical).toHaveAttribute("data-lg-toolbar", "");
     await expect
@@ -273,7 +271,7 @@ test("icon actions use stock toolbar geometry while external detail actions rema
   await expect(page.locator("#authDialog")).toBeVisible();
   const close = page.locator("#authCloseBtn");
   await expect(close).toHaveAttribute("data-lg-toolbar-item", "");
-  await assertTouchGeometry(close);
+  await assertContextGeometry(close);
   await close.click();
   await page.locator('[data-id="1"]').click();
   await expect(page.locator("#detailCloseBtn")).toHaveAttribute(
@@ -286,3 +284,115 @@ test("icon actions use stock toolbar geometry while external detail actions rema
   expect(a.width).toBe(44);
   expect(a.height).toBe(44);
 });
+
+for (const [width, hasTouch, expectedItem, expectedFace] of [
+  [390, true, 44, 44],
+  [640, false, 44, 44], // 200% desktop-equivalent viewport
+  [951, true, 44, 44],
+  [1280, false, 36, 42],
+]) {
+  test.describe(`contextual component geometry at ${width} with touch=${hasTouch}`, () => {
+    test.use({ viewport: { width, height: 720 }, hasTouch });
+    test("standalone circles, grouped tools and action menu retain stock proportions", async ({
+      page,
+    }) => {
+      test.setTimeout(60000); // actual font load plus nested Menu and Select interactions
+      await stubMobileApp(page, { standaloneApp: hasTouch });
+      await page.goto("/");
+      await expect(page.locator("#list .rowTitle")).toHaveCount(2);
+      expect(
+        await page.evaluate(() => globalThis.document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(width);
+      const button = page.locator("[data-renfo-control=optionsBtn]");
+      const face = button.locator("xpath=ancestor::*[@data-lg-toolbar][1]");
+      await expect(button).toHaveCSS("height", "44px");
+      await expect(face).toHaveCSS("height", "44px");
+      await expect(button.locator("[data-renfo-glyph=menuTrigger]")).toHaveCSS(
+        "width",
+        "24px",
+      );
+      const account = page.locator("#accountOpenBtn");
+      await expect(account).toHaveCSS("height", `${expectedItem}px`);
+      await expect(account.locator("xpath=ancestor::*[@data-lg-toolbar][1]")).toHaveCSS(
+        "height",
+        `${expectedFace}px`,
+      );
+      expect(
+        await button.evaluate((node) => {
+          const r = node.getBoundingClientRect();
+          return node.contains(
+            globalThis.document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2),
+          );
+        }),
+      ).toBe(true);
+      const grouped = page.locator(".mobileMapControlGroup");
+      await expect(grouped).toHaveCSS("padding-top", "3px");
+      await expect(page.locator("#mobileMapStyleBtn")).toHaveCSS(
+        "height",
+        `${expectedItem}px`,
+      );
+      const search = page.getByRole("searchbox", { name: "Search festivals" });
+      await expect(
+        search.locator("xpath=ancestor::*[@data-lg-field='search'][1]"),
+      ).toHaveCSS("height", "46px");
+      await expect(search).toHaveCSS("font-size", "16px");
+      await expect(search).toHaveCSS("font-weight", "460");
+      await expect(search).toHaveCSS("letter-spacing", "normal");
+      const font = await search.evaluate(async (input) => {
+        const face = await globalThis.document.fonts.load(
+          '460 16px "Inter Variable"',
+          "Search",
+        );
+        return {
+          family: globalThis.getComputedStyle(input).fontFamily,
+          bodyFamily: globalThis.getComputedStyle(globalThis.document.body).fontFamily,
+          loaded: face.some(
+            (entry) =>
+              entry.status === "loaded" && entry.family.includes("Inter Variable"),
+          ),
+          resources: globalThis.performance
+            .getEntriesByType("resource")
+            .filter((entry) => /\.woff2(?:\?|$)/.test(entry.name))
+            .map((entry) => new URL(entry.name).origin),
+          origin: globalThis.location.origin,
+        };
+      });
+      expect(font.family).toContain("Inter Variable");
+      expect(font.bodyFamily).not.toContain("Inter Variable");
+      expect(font.loaded).toBe(true);
+      expect(font.resources.length).toBeGreaterThan(0);
+      expect(font.resources.every((origin) => origin === font.origin)).toBe(true);
+      await button.click();
+      const menu = page.locator("[data-renfo-menu=optionsMenu]:not([inert])");
+      const row = menu.locator("[data-renfo-control=groupMenuRow]");
+      await expect(row).toHaveCSS("min-height", "36px");
+      await expect(row).toHaveCSS("font-size", "15px");
+      await expect(row).toHaveCSS("line-height", "20px");
+      expect(await row.evaluate((node) => node.offsetHeight)).toBe(36);
+      await expect(row.locator("[data-renfo-glyph=menu]")).toHaveCSS("width", "16px");
+      await expect(row.locator("[data-renfo-glyph=menu]")).toHaveCSS("height", "16px");
+      await row.click();
+      const subChoice = page.locator(
+        "[data-renfo-menu=groupChoices]:not([inert]) [data-value=state]",
+      );
+      await expect(subChoice).toHaveCSS("min-height", "36px");
+      await expect(subChoice).toHaveCSS("font-size", "15px");
+      expect(await subChoice.evaluate((node) => node.offsetHeight)).toBe(36);
+      await subChoice.click();
+      await expect(menu).toBeHidden();
+
+      // A true Select's popup shares its native 36px density with Menu on
+      // both pointer types, while its
+      // checked option, trigger and choice behavior remain native Select.
+      await account.click();
+      await page.getByRole("combobox", { name: "App theme" }).click();
+      const themeChoice = page.getByRole("option", { name: "Light", exact: true });
+      await expect(themeChoice).toHaveCSS("min-height", "36px");
+      await expect(themeChoice).toHaveCSS("font-size", "15px");
+      await expect(themeChoice).toHaveCSS("line-height", "20px");
+      expect(await themeChoice.evaluate((node) => node.offsetHeight)).toBe(36);
+      await themeChoice.click();
+      await expect(page.locator("html")).toHaveAttribute("data-effective-theme", "light");
+    });
+  });
+}

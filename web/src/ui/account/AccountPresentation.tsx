@@ -1,4 +1,11 @@
-import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+} from "react";
+import { useToolbarGlyphSize } from "../shared/ControlDensity";
 import { flushSync } from "react-dom";
 
 interface AccountState {
@@ -55,6 +62,7 @@ function AvatarIcon() {
 }
 export function AccountAvatar({ kind }: { kind: "account" | "settings" | "hero" }) {
   const state = useAccount();
+  const glyphSize = useToolbarGlyphSize();
   const initial = state.signedIn
     ? (state.displayName.match(/[a-z0-9]/i)?.[0]?.toUpperCase() ?? "")
     : "";
@@ -68,6 +76,11 @@ export function AccountAvatar({ kind }: { kind: "account" | "settings" | "hero" 
     <span
       className={`settingsProfileAvatar${variant}${initial ? " has-initial" : ""}`}
       data-avatar-host={kind}
+      style={
+        kind === "account"
+          ? ({ "--renfo-avatar-glyph": `${glyphSize}px` } as CSSProperties)
+          : undefined
+      }
       data-lg-ignore
       aria-hidden="true"
     >

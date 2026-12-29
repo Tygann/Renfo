@@ -83,3 +83,38 @@ Production uses `RENFO_MONITOR_SOURCES=bundled` to load
 Each festival and scope can have multiple sources. The runner records byte-level changes
 and retry outcomes. A changed fingerprint is a research lead and does not
 publish or submit a festival change.
+
+[Private Friends](contracts/private-friends.md) documents the authenticated friendship lifecycle, private schema, retry, abuse and deployment boundaries. No location access is granted by a friendship.
+
+[Private Meetups and Nearby Interaction](contracts/private-meetups.md) defines separate mutual consent, targeted expiring invite, foreground coarse-sharing and native peer-ranging privacy boundaries. This is source-only pending migration, hosted and physical review.
+
+### Guilds (private)
+The authenticated POST /api/guilds command manages persistent guilds across
+festivals, without membership-derived location sharing or a public directory.
+Guilds are invite-only. Accepted friends receive private invitations; any
+signed-in nonanonymous user can explicitly preview and accept an expiring,
+single-use code. Only the hash of the code is stored; membership is not created
+by preview. Owner/admin/member permissions are enforced in the service-only
+security-invoker RPC; an owner transfers or explicitly relinquishes ownership before leaving. Auth account
+deletion cascades membership and makes a surviving ownerless guild claimable
+by an admin (or any member if no admins). Empty orphan guilds are deleted.
+Existing account blocks hide blocked identities and prevent new directed
+invites/acceptance. Invitations are revoked when the issuer loses their
+management role; preview and acceptance recheck authority. Guild text is
+filtered by the shared community moderation policy and reports use the existing
+support response workflow. Moderators see only flagged report-time text, even if the item changes or disappears. The existing cleanup clears reviewed report text after 30 days, while pending evidence remains available. No guild chat/posts/events
+are introduced by this migration.
+
+Guild lists page 20 at a time, and member lists page 50 at a time, with
+explicit continuation flags. There is no fixed cap on guilds joined or guild
+membership. Anti-abuse protections include five guild creations per day,
+30 commands per 15 minutes, 20 pending incoming invites per account, 100
+pending directed invites per guild and ten active single-use links. Writes
+carry idempotency IDs and are scoped by actor and guild locks. Expired receipts, quotas, invitations and links are cleaned by
+the existing hourly privacy-maintenance RPC, not a new scheduled Worker or
+polling stream. An independent real PostgreSQL concurrency proof is available
+as `python3 api/scripts/verify-guild-concurrency.py --bin-dir /path/to/postgresql/bin`;
+it creates and removes an isolated synthetic loopback database and never uses
+a project connection. The feature adds a small number of indexed PostgreSQL rows and
+one existing Worker endpoint on the current free infrastructure. No media
+bucket, realtime channel, or paid service is required.

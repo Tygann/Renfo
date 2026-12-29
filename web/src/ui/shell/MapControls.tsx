@@ -1,11 +1,12 @@
 import { IconToolbarButton, TouchToolbar } from "../shared/TouchToolbar";
 import { GlassToolbarButton } from "@tygann/glasskit/react";
-import { glassToolbarGlyphSize } from "@tygann/glasskit/theme";
+import { useToolbarGlyphSize } from "../shared/ControlDensity";
 import { StockToolbarGlyph } from "../shared/StockToolbarGlyph";
 import { invokeMapControl, useMapControlState } from "../map/MapControlState";
 
 export function MapControls() {
   const state = useMapControlState();
+  const glyphSize = useToolbarGlyphSize();
   return (
     <div id="mobileMapControls" aria-label="Map controls" hidden={state.hidden}>
       <TouchToolbar className="mobileMapControlGroup" orientation="vertical">
@@ -30,7 +31,7 @@ export function MapControls() {
             viewBox="0 0 24 24"
             aria-hidden="true"
             focusable="false"
-            style={{ width: glassToolbarGlyphSize, height: glassToolbarGlyphSize }}
+            style={{ width: glyphSize, height: glyphSize }}
           >
             <path
               fill={state.tracking ? "currentColor" : "none"}

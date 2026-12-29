@@ -137,6 +137,7 @@ function isValidShellResponse(pathname, response) {
   if (pathname.endsWith(".js") || pathname.endsWith(".mjs"))
     return type.includes("javascript") || type.includes("ecmascript");
   if (pathname.endsWith(".css")) return type.includes("text/css");
+  if (pathname.endsWith(".woff2")) return type.includes("font/woff2");
   return true;
 }
 async function isCurrentNavigationResponse(response) {

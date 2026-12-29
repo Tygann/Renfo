@@ -1,4 +1,5 @@
 import { GlassScene, preloadGlassEngine } from "@tygann/glasskit/react";
+import "@tygann/glasskit/search-font.css";
 import { useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
