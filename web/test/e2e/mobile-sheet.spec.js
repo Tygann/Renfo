@@ -1,8 +1,8 @@
 import { stubMobileApp } from "./fixtures/app-fixture.js";
 import { expect, test } from "@playwright/test";
-let glassControlThemes, glassToolbarGlyphSize;
+let glassControlThemes, glassControlGlyphSizes;
 test.beforeAll(async () => {
-  ({ glassControlThemes, glassToolbarGlyphSize } =
+  ({ glassControlThemes, glassControlGlyphSizes } =
     await import("@tygann/glasskit/theme"));
 });
 import trf from "./fixtures/trf-2026-schedule.json";
@@ -525,6 +525,10 @@ async function assertMapMaterialAtViewport(page, info, width, height) {
       )
       .toBeLessThanOrEqual(1);
     await expect(page.locator("html")).toHaveAttribute("data-effective-theme", theme);
+    const touchContext = await page.evaluate(
+      () => globalThis.matchMedia("(pointer: coarse), (max-width: 640px)").matches,
+    );
+    const itemSize = touchContext ? 44 : 36;
     const group = page.locator(".mobileMapControlGroup");
     const checkIn = page.locator("#mapCheckInBtn");
     await expect(group).toHaveAttribute("data-lg-toolbar", "");
@@ -532,18 +536,18 @@ async function assertMapMaterialAtViewport(page, info, width, height) {
     await expect(group).toHaveCSS("gap", "4px");
     await expect(group).toHaveCSS("padding-top", "3px");
     await expect(checkIn).toHaveAttribute("data-lg-toolbar-item", "");
-    await expect(checkIn).toHaveCSS(
-      "height",
-      glassControlThemes.touchToolbar["--lg-toolbar-item-size"],
-    );
+    await expect(checkIn).toHaveCSS("height", `${itemSize}px`);
     await expect(checkIn).toHaveCSS("padding-left", "0px");
     expect(
       await checkIn.evaluate((node) => [node.offsetWidth, node.offsetHeight]),
-    ).toEqual([44, 44]);
+    ).toEqual([itemSize, itemSize]);
     await expect
       .poll(async () => {
         const target = await checkIn.boundingBox();
-        return Math.max(Math.abs(target.width - 44), Math.abs(target.height - 44));
+        return Math.max(
+          Math.abs(target.width - itemSize),
+          Math.abs(target.height - itemSize),
+        );
       })
       .toBeLessThanOrEqual(0.1);
     await expect
@@ -560,13 +564,10 @@ async function assertMapMaterialAtViewport(page, info, width, height) {
     for (const selector of ["#mobileMapStyleBtn", "#mobileUserLocationBtn"]) {
       const item = page.locator(selector);
       await expect(item).toHaveAttribute("data-lg-toolbar-item", "");
-      await expect(item).toHaveCSS(
-        "height",
-        glassControlThemes.touchToolbar["--lg-toolbar-item-size"],
-      );
+      await expect(item).toHaveCSS("height", `${itemSize}px`);
       const target = await item.boundingBox();
-      expect(target.width).toBeGreaterThanOrEqual(44);
-      expect(target.height).toBeGreaterThanOrEqual(44);
+      expect(target.width).toBeGreaterThanOrEqual(itemSize);
+      expect(target.height).toBeGreaterThanOrEqual(itemSize);
     }
     for (const id of ["#mobileMapStyleBtn", "#mobileUserLocationBtn", "#mapCheckInBtn"]) {
       await expect(page.locator(id)).toBeVisible();
@@ -1065,30 +1066,35 @@ for (const [width, height] of mapMaterialViewports) {
       // The existing local Lucide stub intentionally leaves its two external
       // placeholders blank. Render synthetic currentColor 2.1px test glyphs
       // in those SDK-owned hosts; Location retains its real inline path.
-      await page.evaluate((glyphSize) => {
-        for (const id of ["mobileMapStyleBtn", "mapCheckInBtn"]) {
-          const host = globalThis.document.getElementById(id);
-          const placeholder = host.querySelector("i[data-lucide]");
-          if (!placeholder) continue;
-          const ns = "http://www.w3.org/2000/svg";
-          const svg = globalThis.document.createElementNS(ns, "svg");
-          svg.setAttribute("viewBox", "0 0 24 24");
-          svg.setAttribute("width", String(glyphSize));
-          svg.setAttribute("height", String(glyphSize));
-          svg.setAttribute("aria-hidden", "true");
-          const path = globalThis.document.createElementNS(ns, "path");
-          path.setAttribute(
-            "d",
-            id === "mapCheckInBtn" ? "M4 12l5 5L20 6" : "M4 6h16M4 12h16M4 18h16",
-          );
-          path.setAttribute("fill", "none");
-          path.setAttribute("stroke", "currentColor");
-          path.setAttribute("stroke-width", "2.1");
-          path.setAttribute("stroke-linecap", "round");
-          svg.append(path);
-          placeholder.replaceWith(svg);
-        }
-      }, glassToolbarGlyphSize);
+      await page.evaluate(
+        (glyphSize) => {
+          for (const id of ["mobileMapStyleBtn", "mapCheckInBtn"]) {
+            const host = globalThis.document.getElementById(id);
+            const placeholder = host.querySelector("i[data-lucide]");
+            if (!placeholder) continue;
+            const ns = "http://www.w3.org/2000/svg";
+            const svg = globalThis.document.createElementNS(ns, "svg");
+            svg.setAttribute("viewBox", "0 0 24 24");
+            svg.setAttribute("width", String(glyphSize));
+            svg.setAttribute("height", String(glyphSize));
+            svg.setAttribute("aria-hidden", "true");
+            const path = globalThis.document.createElementNS(ns, "path");
+            path.setAttribute(
+              "d",
+              id === "mapCheckInBtn" ? "M4 12l5 5L20 6" : "M4 6h16M4 12h16M4 18h16",
+            );
+            path.setAttribute("fill", "none");
+            path.setAttribute("stroke", "currentColor");
+            path.setAttribute("stroke-width", "2.1");
+            path.setAttribute("stroke-linecap", "round");
+            svg.append(path);
+            placeholder.replaceWith(svg);
+          }
+        },
+        width === 1280
+          ? glassControlGlyphSizes.compactToolbar
+          : glassControlGlyphSizes.touchToolbar,
+      );
       const selectors = [
         "#mobileMapStyleBtn",
         "#mobileUserLocationBtn",

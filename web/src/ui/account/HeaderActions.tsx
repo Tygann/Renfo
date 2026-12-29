@@ -1,5 +1,5 @@
 import { IconToolbarButton } from "../shared/TouchToolbar";
-import { glassToolbarGlyphSize } from "@tygann/glasskit/theme";
+import { useToolbarGlyphSize } from "../shared/ControlDensity";
 import { useSyncExternalStore } from "react";
 type State = {
   accountBackLabel: string;
@@ -38,9 +38,10 @@ export function publishHeaderActions(patch: Partial<State>) {
   listeners.forEach((listener) => listener());
 }
 function Icon({ kind }: { kind: "x" | "chevron" | "check" }) {
+  const glyphSize = useToolbarGlyphSize();
   return (
     <svg
-      style={{ width: glassToolbarGlyphSize, height: glassToolbarGlyphSize }}
+      style={{ width: glyphSize, height: glyphSize }}
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"

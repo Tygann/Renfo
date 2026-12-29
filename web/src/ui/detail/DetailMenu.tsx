@@ -1,5 +1,5 @@
 import { TouchToolbar } from "../shared/TouchToolbar";
-import { StockToolbarGlyph } from "../shared/StockToolbarGlyph";
+import { StockMenuGlyph, StockMenuTriggerGlyph } from "../shared/StockToolbarGlyph";
 import {
   GlassMenu,
   GlassMenuTrigger,
@@ -7,7 +7,7 @@ import {
   GlassMenuPopup,
   GlassMenuItem,
 } from "@tygann/glasskit/react";
-import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 type State = {
   open: boolean;
   editBusy: boolean;
@@ -66,25 +66,11 @@ export function setDetailMenuOpen(open: boolean) {
 export function bindDetailMenuAction(key: keyof typeof actions, handler: () => void) {
   actions[key] = handler;
 }
-function Icon({ name }: { name: string }) {
-  const host = useRef<HTMLSpanElement>(null);
-  useLayoutEffect(() => {
-    const el = document.createElement("i");
-    el.dataset.lucide = name;
-    el.setAttribute("aria-hidden", "true");
-    host.current?.replaceChildren(el);
-    (
-      window as Window & {
-        lucide?: { createIcons: (options: { attrs: Record<string, string> }) => void };
-      }
-    ).lucide?.createIcons({ attrs: { "stroke-width": "2.1" } });
-  }, [name]);
-  return <span aria-hidden="true" ref={host} />;
-}
+
 export function DetailMenu() {
   const current = useSyncExternalStore(subscribe, readDetailMenu, readDetailMenu);
   return (
-    <TouchToolbar aria-label="Festival actions">
+    <TouchToolbar menuTrigger aria-label="Festival actions">
       <GlassMenu open={current.open} onOpenChange={setDetailMenuOpen}>
         <GlassMenuTrigger
           render={<GlassToolbarButton />}
@@ -93,7 +79,7 @@ export function DetailMenu() {
           title="Festival actions"
           disabled={current.editBusy}
         >
-          <StockToolbarGlyph name="ellipsis" />
+          <StockMenuTriggerGlyph name="ellipsis" />
         </GlassMenuTrigger>
         <GlassMenuPopup
           data-renfo-menu="detailOptionsMenu"
@@ -106,7 +92,7 @@ export function DetailMenu() {
               id="detailOptionsCheckInBtn"
               aria-label={current.checkInLabel}
               disabled={current.checkInBusy}
-              icon={<Icon name="map-pin-check" />}
+              icon={<StockMenuGlyph name="map-pin-check" />}
               onSelect={() => actions.checkIn()}
             >
               {current.checkInBusy ? "Checking In" : "Check In"}
@@ -116,7 +102,7 @@ export function DetailMenu() {
             id="detailShareBtn"
             aria-label="Share festival"
             disabled={!current.shareUrl}
-            icon={<Icon name="share-2" />}
+            icon={<StockMenuGlyph name="share-2" />}
             onSelect={() => actions.share()}
           >
             Share
@@ -125,7 +111,7 @@ export function DetailMenu() {
             <GlassMenuItem
               id="detailAppleOpenBtn"
               aria-label="Open in Apple Maps"
-              icon={<Icon name="map-pinned" />}
+              icon={<StockMenuGlyph name="map-pinned" />}
               onSelect={() => actions.maps()}
             >
               Open in Apple Maps
@@ -134,7 +120,7 @@ export function DetailMenu() {
           {current.badgeVisible && (
             <GlassMenuItem
               id="detailOptionsBadgeBtn"
-              icon={<Icon name="award" />}
+              icon={<StockMenuGlyph name="award" />}
               onSelect={() => actions.badge()}
             >
               View Festival Badge
@@ -144,7 +130,7 @@ export function DetailMenu() {
             id="detailOptionsEditBtn"
             aria-label="Edit festival"
             disabled={current.editBusy}
-            icon={<Icon name="square-pen" />}
+            icon={<StockMenuGlyph name="square-pen" />}
             onSelect={() => actions.edit()}
           >
             {current.editLabel}
