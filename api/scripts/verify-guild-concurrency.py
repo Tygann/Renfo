@@ -152,6 +152,43 @@ with tempfile.TemporaryDirectory(prefix="renfo-guild-proof-") as directory:
         assert sql("select has_function_privilege('authenticated','public.renfo_guild_command(uuid,text,jsonb)','execute');").strip()=="f"
         assert sql("select has_function_privilege('anon','public.renfo_guild_report_command(uuid,text,jsonb)','execute');").strip()=="f"
         print("PASS exact schema RLS and RPC grants")
+        # The preceding moderator race intentionally deletes its fixture guild.
+        # Start a distinct legitimate member group for feed/events tests.
+        g=uid(210)
+        assert call(owner,"create",{"requestId":g,"name":"Fixture Activity Guild","description":""})["ok"]
+        for i,user in enumerate((member,f),211):
+            code_id=uid(i+4)
+            assert call(owner,"create_link",{"guildId":g,"requestId":uid(i),"token":code_id})["ok"]
+            assert call(user,"accept_link",{"guildId":g,"requestId":uid(i+2),"token":code_id})["ok"]
+        file, = migrations.glob("*_private_guild_feed.sql")
+        sql(file.read_text())
+        feed="renfo_guild_feed_command"
+        post={"guildId":g,"itemId":uid(220),"requestId":uid(221),"body":"Fixture post"}
+        r1,r2=together((owner,"create",post,feed),(owner,"create",post,feed))
+        assert r1==r2=={"ok":True,"id":post["itemId"]}
+        assert sql(f"select count(*) from renfo_guilds_private.posts where id='{post['itemId']}';").strip()=="1"
+        assert call(member,"create",{**post,"requestId":uid(222)},feed)=={"error":"refresh_required"}
+        print("PASS concurrent retry creates one post; another member cannot hijack its ID")
+        comment={"guildId":g,"postId":post["itemId"],"itemId":uid(223),"requestId":uid(224),"body":"Fixture reply"}
+        r1,r2=together((member,"comment",comment,feed),(member,"comment",comment,feed))
+        assert r1==r2=={"ok":True,"id":comment["itemId"]}
+        assert sql(f"select count(*) from renfo_guilds_private.comments where id='{comment['itemId']}';").strip()=="1"
+        print("PASS concurrent retry creates one comment")
+        remove=command(owner,"remove",{"guildId":g,"targetId":member,"requestId":uid(225)})
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            pending=pool.submit(sql,"begin;set role service_role;"+remove+"select pg_sleep(1);commit;")
+            deadline=time.monotonic()+5
+            while int(sql("select count(*) from pg_locks where locktype='advisory' and granted;").strip())<1:
+                assert time.monotonic()<deadline, "member removal lock not observed"
+                time.sleep(.02)
+            write=pool.submit(call,member,"create",{"guildId":g,"itemId":uid(226),"requestId":uid(227),"body":"Late post"},feed)
+            assert json.loads(pending.result().strip().splitlines()[0])["ok"]
+            assert write.result()=={"error":"unavailable"}
+        assert call(member,"list",{"guildId":g},feed)=={"error":"unavailable"}
+        print("PASS membership removal wins over concurrent post and read is revoked")
+        assert sql("select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='renfo_guilds_private' and c.relkind='r' and c.relrowsecurity;").strip()=="9"
+        assert sql("select has_function_privilege('authenticated','public.renfo_guild_feed_command(uuid,text,jsonb)','execute');").strip()=="f"
+        print("PASS feed schema RLS and RPC privilege")
         print(sql("select version();").strip())
     finally:
         run("pg_ctl", "-D", data, "-m", "fast", "-w", "stop")
