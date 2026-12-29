@@ -317,6 +317,7 @@ export function GuildsContent({
                           guildId={guild.id}
                           kind="member"
                           targetId={member.id}
+                          targetLabel={member.username}
                           run={report}
                         />
                         <button

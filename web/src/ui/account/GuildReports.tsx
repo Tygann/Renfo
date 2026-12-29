@@ -34,11 +34,13 @@ export function GuildReportButton({
   guildId,
   kind,
   targetId,
+  targetLabel,
   run,
 }: {
   guildId: string;
   kind: ReportKind;
   targetId: string;
+  targetLabel?: string;
   run: GuildReportRun;
 }) {
   const [opened, setOpened] = useState(false),
@@ -115,11 +117,28 @@ export function GuildReportButton({
           </button>
         </div>
       ) : (
-        <button onClick={() => setOpened(true)}>Report {kind}</button>
+        <button
+          aria-label={targetLabel ? `Report ${targetLabel}` : undefined}
+          onClick={() => setOpened(true)}
+        >
+          Report {kind}
+        </button>
       )}
     </div>
   );
 }
+const moderationAction = (kind: ReportKind) =>
+  kind === "guild"
+    ? "Clear Flagged Guild Text"
+    : kind === "member"
+      ? "Remove Member from Guild"
+      : `Remove Reported ${kind}`;
+const moderationConfirmation = (kind: ReportKind) =>
+  kind === "guild"
+    ? "Clear the reported guild name and description? The guild and its members will remain."
+    : kind === "member"
+      ? "Remove the reported member from this guild and revoke their guild invitations?"
+      : `Remove the reported ${kind}? This affects everyone in that guild.`;
 export function GuildModerationQueue({ run }: { run: GuildReportRun }) {
   const [items, setItems] = useState<GuildReportItem[] | null>(null),
     [busy, setBusy] = useState(false),
@@ -170,6 +189,7 @@ export function GuildModerationQueue({ run }: { run: GuildReportRun }) {
             {r.guildName} · {r.kind}
           </h5>
           <p>{reasons[r.reason]}</p>
+          <p>Reported text at the time of the report</p>
           <p style={{ overflowWrap: "anywhere", whiteSpace: "pre-wrap" }}>
             {r.content ?? "Content no longer available"}
           </p>
@@ -182,20 +202,20 @@ export function GuildModerationQueue({ run }: { run: GuildReportRun }) {
             Dismiss Report
           </button>
           <button disabled={busy} onClick={() => setConfirm(r)}>
-            Remove Reported {r.kind}
+            {moderationAction(r.kind)}
           </button>
         </article>
       ))}
       {confirm && (
         <div role="group" aria-label="Confirm moderation">
-          <p>Remove the reported {confirm.kind}? This affects everyone in that guild.</p>
+          <p>{moderationConfirmation(confirm.kind)}</p>
           <button
             disabled={busy}
             onClick={() =>
               void work({ op: "resolve", reportId: confirm.id, action: "remove" })
             }
           >
-            Confirm Removal
+            {confirm.kind === "guild" ? "Confirm Clearing Text" : "Confirm Removal"}
           </button>
           <button disabled={busy} onClick={() => setConfirm(null)}>
             Cancel

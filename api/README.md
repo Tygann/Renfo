@@ -102,7 +102,7 @@ Existing account blocks hide blocked identities and prevent new directed
 invites/acceptance. Invitations are revoked when the issuer loses their
 management role; preview and acceptance recheck authority. Guild text is
 filtered by the shared community moderation policy and reports use the existing
-support response workflow. No guild chat/posts/events
+support response workflow. Moderators see only flagged report-time text, even if the item changes or disappears. The existing cleanup clears reviewed report text after 30 days, while pending evidence remains available. No guild chat/posts/events
 are introduced by this migration.
 
 Guild lists page 20 at a time, and member lists page 50 at a time, with

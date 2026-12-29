@@ -21,8 +21,12 @@ test("private moderation validates membership and application admin, filters sev
  expect(await call(c,"report",data)).toEqual({error:"unavailable"});
  expect(await call(a,"report",data)).toEqual({ok:true,id:uid(200)});
  expect(await call(a,"report",{...data,requestId:uid(201)})).toEqual({ok:true,id:uid(200)});
+ // Editing the profile after reporting cannot alter moderator evidence.
+ await db.exec("reset role");
+ await db.query("update public.profiles set username='Updated Member' where id=$1",[b]);
+ await db.exec("set role service_role");
  expect(await call(b,"list",{})).toEqual({error:"not_authorized"});
- expect((await call(admin,"list",{})).items).toMatchObject([{id:uid(200),kind:"member",reason:"harassment"}]);
+ expect((await call(admin,"list",{})).items).toMatchObject([{id:uid(200),kind:"member",reason:"harassment",content:"member"}]);
  expect(await call(b,"resolve",{reportId:uid(200),action:"remove"})).toEqual({error:"not_authorized"});
  expect(await call(admin,"resolve",{reportId:uid(200),action:"remove"})).toEqual({ok:true,id:uid(200)});
  expect(await call(admin,"resolve",{reportId:uid(200),action:"remove"})).toEqual({ok:true,id:uid(200)});
@@ -30,5 +34,18 @@ test("private moderation validates membership and application admin, filters sev
  expect(await call(a,"report",data)).toEqual({ok:true,id:uid(200)});
  expect(await call(a,"report",{...data,requestId:uid(201)})).toEqual({ok:true,id:uid(200)});
  expect(await call(admin,"list",{})).toEqual({items:[]});
+ // Removing a reported member before moderator review keeps the snapshot,
+ // while reviewed text expires without deleting pending evidence.
+ await db.query("insert into renfo_guilds_private.members(guild_id,user_id) values($1,$2)",[g,c]);
+ expect(await call(a,"report",{...data,targetId:c,requestId:uid(202),reason:"spam"})).toEqual({ok:true,id:uid(202)});
+ await db.query("delete from renfo_guilds_private.members where guild_id=$1 and user_id=$2",[g,c]);
+ expect((await call(admin,"list",{})).items).toMatchObject([{id:uid(202),kind:"member",content:"member"}]);
+ await db.query("update renfo_guilds_private.reports set reviewed_at=now()-interval '31 days' where id=$1",[uid(200)]);
+ await db.query("update renfo_guilds_private.reports set created_at=now()-interval '60 days' where id=$1",[uid(202)]);
+ await db.query("select public.renfo_purge_friend_receipts()");
+ expect((await db.query("select id,reported_text from renfo_guilds_private.reports order by id")).rows).toEqual([
+   {id:uid(200),reported_text:null},{id:uid(202),reported_text:"member"}
+ ]);
+ expect(await call(admin,"resolve",{reportId:uid(202),action:"dismiss"})).toEqual({ok:true,id:uid(202)});
  }finally{await db.close();}
 },30000);

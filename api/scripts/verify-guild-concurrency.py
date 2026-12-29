@@ -134,6 +134,20 @@ with tempfile.TemporaryDirectory(prefix="renfo-guild-proof-") as directory:
             assert call(f,"report",{**report,"requestId":request_id},"renfo_guild_report_command")==r1
         assert call(admin,"list",{}, "renfo_guild_report_command")=={"items":[]}
         print("PASS concurrent report retries and resolved replay do not reopen")
+        # Simulate a guild being removed while its moderator action waits for
+        # the same guild lock. A stale pre-lock report reference is not success.
+        assert call(f,"report",{**report,"requestId":uid(192)},"renfo_guild_report_command")["ok"]
+        deletion=f"begin;select pg_advisory_xact_lock(hashtextextended('{g}',32));delete from renfo_guilds_private.guilds where id='{g}';select pg_sleep(1);commit;"
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            pending=pool.submit(sql,deletion)
+            deadline=time.monotonic()+5
+            while int(sql("select count(*) from pg_locks where locktype='advisory' and granted;").strip())<1:
+                assert time.monotonic()<deadline, "deletion lock not observed"
+                time.sleep(.02)
+            resolution=pool.submit(call,admin,"resolve",{"reportId":r1["id"],"action":"remove"},"renfo_guild_report_command")
+            pending.result()
+            assert resolution.result()=={"error":"unavailable"}
+        print("PASS deleted report cannot produce false moderator acknowledgement")
         assert sql("select count(*) from pg_class c join pg_namespace n on c.relnamespace=n.oid where n.nspname='renfo_guilds_private' and c.relkind='r' and c.relrowsecurity;").strip()=="7"
         assert sql("select has_function_privilege('authenticated','public.renfo_guild_command(uuid,text,jsonb)','execute');").strip()=="f"
         assert sql("select has_function_privilege('anon','public.renfo_guild_report_command(uuid,text,jsonb)','execute');").strip()=="f"

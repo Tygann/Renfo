@@ -267,6 +267,11 @@ begin
   delete from renfo_guilds_private.quota where until_at<=now();
   delete from renfo_guilds_private.invites where expires_at<=now();
   delete from renfo_guilds_private.links where expires_at<=now();
+  -- Moderation follows this migration. The conditional preserves cleanup
+  -- if the existing scheduled job runs between the two migrations.
+  if to_regprocedure('renfo_guilds_private.purge_report_snapshots()') is not null then
+    perform renfo_guilds_private.purge_report_snapshots();
+  end if;
   -- A deleted account cascades the membership and nulls ownership. Empty
   -- communities have no remaining users; retain all surviving communities.
   delete from renfo_guilds_private.guilds g where g.owner_id is null

@@ -174,7 +174,7 @@ test("Guilds list retry, creation and explicit code preview in actual Friends di
   expect(joins).toBe(1);
   await dialog.getByRole("button", { name: "Travel Guild" }).click();
   await expect(dialog.getByText("Fixture Peer · owner")).toBeVisible();
-  await dialog.getByRole("button", { name: "Report member" }).click();
+  await dialog.getByRole("button", { name: "Report Fixture Peer" }).click();
   const report = dialog.getByRole("group", { name: "Report member" });
   expect(reports).toBe(0);
   await report.getByRole("button", { name: "Submit Report" }).click();
@@ -313,9 +313,9 @@ test("existing administrator can resolve a private guild moderation report only 
   const queue = page.getByRole("region", { name: "Guild moderation" });
   await queue.getByRole("button", { name: "Load Reports" }).click();
   await expect(queue.getByText("Fixture report content")).toBeVisible();
-  await queue.getByRole("button", { name: "Remove Reported guild" }).click();
+  await queue.getByRole("button", { name: "Clear Flagged Guild Text" }).click();
   expect(writes).toBe(0);
-  await queue.getByRole("button", { name: "Confirm Removal" }).click();
+  await queue.getByRole("button", { name: "Confirm Clearing Text" }).click();
   await expect(queue.getByText("Report resolved.")).toBeVisible();
   await expect(queue.getByText("No pending reports.")).toBeVisible();
   expect(writes).toBe(1);
