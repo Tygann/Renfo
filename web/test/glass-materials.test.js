@@ -12,6 +12,7 @@ import {
 import { GlassInlineSettingsPicker } from "@tygann/glasskit/settings";
 import {
   glassControlThemes,
+  glassMenuProfiles,
   glassControlGlyphSizes,
   glassControlTypography,
   glassToolbarGlyphSize,
@@ -23,11 +24,11 @@ describe("stock optical material provenance", () => {
       readFileSync(new URL("../../package-lock.json", import.meta.url), "utf8"),
     );
     expect(root.packages["web"].dependencies["@tygann/glasskit"]).toBe(
-      "github:Tygann/GlassKit#843c228992bd6db373fe8e895f47c10e0d7da3ad",
+      "github:Tygann/GlassKit#d5aab13a1f0c937c9aac4e50b7280edfc026215a",
     );
-    expect(root.packages["node_modules/@tygann/glasskit"].version).toBe("0.2.4");
+    expect(root.packages["node_modules/@tygann/glasskit"].version).toBe("0.2.5");
     expect(root.packages["node_modules/@tygann/glasskit"].resolved).toBe(
-      "git+ssh://git@github.com/Tygann/GlassKit.git#843c228992bd6db373fe8e895f47c10e0d7da3ad",
+      "git+ssh://git@github.com/Tygann/GlassKit.git#d5aab13a1f0c937c9aac4e50b7280edfc026215a",
     );
     expect(
       root.packages["node_modules/@tygann/glasskit/node_modules/@moerat/liquid-glass"]
@@ -67,6 +68,9 @@ describe("stock optical material provenance", () => {
     expect(entry).toContain('import "@tygann/glasskit/search-font.css"');
     expect(glassToolbarGlyphSize).toBe(23);
     expect(glassControlGlyphSizes.menuTrigger).toBe(24);
+    expect(glassMenuProfiles.actions.popup).toEqual({ "--lg-menu-width": "max-content" });
+    expect(glassMenuProfiles.actions.row).toEqual({ paddingInlineStart: "16px" });
+    expect(glassMenuProfiles.submenu.row).toEqual({});
     expect(glassControlGlyphSizes.menu).toBe(16);
     expect(glassControlThemes.menu["--lg-menu-row"]).toBe("36px");
     expect(glassControlTypography.searchField).toMatchObject({
