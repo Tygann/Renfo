@@ -1229,9 +1229,8 @@ body.auth-open {
   cursor: pointer;
 }
 
-/* Layout only: the stock select owns its trigger and optical popup. */
+/* Layout only: the shared inline picker owns its value and stock popup. */
 .appThemeTrigger {
-  margin-left: auto;
   flex: 0 0 auto;
 }
 

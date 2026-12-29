@@ -61,6 +61,6 @@ it("renders the real app structure and preserves stable entry-point controls", (
   // preserved #search controller ID at mount, covered in the real browser.
   expect(markup).toContain('data-lg-field="search"');
   expect(markup).toContain('aria-label="Search festivals"');
-  expect(markup).toContain('data-lg-select-trigger=""');
-  expect(markup).toContain('aria-label="App theme"');
+  expect(markup).toContain('data-glasskit-inline-picker-trigger=""');
+  expect(markup).toContain('aria-label="App theme: System"');
 });

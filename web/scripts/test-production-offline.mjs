@@ -186,8 +186,8 @@ try {
     buildLabel,
   );
   await page.locator("#accountOpenBtn").click();
-  await page.getByRole("combobox", { name: "App theme" }).click();
-  await page.getByRole("option", { name: "Light", exact: true }).click();
+  await page.getByRole("button", { name: /^App theme:/ }).click();
+  await page.getByRole("menuitemradio", { name: "Light", exact: true }).click();
   await page.locator("#authCloseBtn").click();
   await expect(page.locator("html")).toHaveAttribute("data-effective-theme", "light");
   await expectStockLightMaterial("#accountOpenBtn");
@@ -246,6 +246,20 @@ try {
       buildNumber,
     );
   await expectStockLightMaterial("#detailCloseBtn");
+  // The persisted preference, plain native trigger and stock radio menu
+  // must remain usable using only the exact offline production assets.
+  await page.locator("#detailCloseBtn").click();
+  await page.locator("#accountOpenBtn").click();
+  const offlineTheme = page.getByRole("button", { name: "App theme: Light" });
+  await offlineTheme.click();
+  const offlineMenu = page.getByRole("menu", { name: "App theme" });
+  await expect(offlineMenu.getByRole("menuitemradio", { checked: true })).toHaveText(
+    "Light",
+  );
+  await offlineMenu.getByRole("menuitemradio", { name: "Dark", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-effective-theme", "dark");
+  await expect(page.getByRole("button", { name: "App theme: Dark" })).toBeVisible();
+  await page.locator("#authCloseBtn").click();
   if (policyViolations.length)
     throw new Error("Unexpected policy violation: " + policyViolations.join("; "));
   if (process.env.RENFO_OFFLINE_SCREENSHOT)

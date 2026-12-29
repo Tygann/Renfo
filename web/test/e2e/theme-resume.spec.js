@@ -26,15 +26,15 @@ async function expectTheme(page, preference, effective) {
   );
 }
 async function chooseTheme(page, preference) {
-  await page.getByRole("combobox", { name: "App theme" }).click();
-  await expect(page.getByRole("listbox", { name: "App theme" })).toBeVisible();
+  await page.getByRole("button", { name: /^App theme:/ }).click();
+  await expect(page.getByRole("menu", { name: "App theme" })).toBeVisible();
   await page
-    .getByRole("option", {
+    .getByRole("menuitemradio", {
       name: preference[0].toUpperCase() + preference.slice(1),
       exact: true,
     })
     .click();
-  await expect(page.getByRole("listbox", { name: "App theme" })).toBeHidden();
+  await expect(page.getByRole("menu", { name: "App theme" })).toBeHidden();
 }
 async function selectTheme(page, preference) {
   await page.locator("#accountOpenBtn").click();
@@ -86,7 +86,23 @@ test("manual light on a dark device survives a resume and a real back navigation
   await expectTheme(page, "system", "dark");
   await page.emulateMedia({ colorScheme: "light" });
   await expectTheme(page, "system", "light");
+});
+
+test("manual dark on a light device overrides OS changes and survives reload", async ({
+  page,
+}) => {
+  test.setTimeout(45000); // isolate the independent full document reload
+  await page.emulateMedia({ colorScheme: "light" });
+  await stubMobileApp(page, { standaloneApp: true });
+  await page.goto("/");
+  await expect(page.locator("#list .rowTitle")).toHaveCount(2);
+  // A fresh fixture is in the same System/light state as the prior test's
+  // endpoint, without depending on its stored preference or watchdog.
+  await expectTheme(page, "system", "light");
   await selectTheme(page, "dark");
+  expect(await page.evaluate(() => globalThis.localStorage.getItem("renfo.theme"))).toBe(
+    "dark",
+  );
   await expectTheme(page, "dark", "dark");
   await page.emulateMedia({ colorScheme: "dark" });
   await expectTheme(page, "dark", "dark");
@@ -131,12 +147,12 @@ test("site Light on a dark device reopens a Light theme menu, with keyboard and 
   await stubMobileApp(page, { standaloneApp: true });
   await page.goto("/");
   await page.locator("#accountOpenBtn").click();
-  const control = page.getByRole("combobox", { name: "App theme" });
-  const menu = page.getByRole("listbox", { name: "App theme" });
+  const control = page.getByRole("button", { name: /^App theme:/ });
+  const menu = page.getByRole("menu", { name: "App theme" });
   await control.click();
   await expect(menu).toBeVisible();
   await expect(menu).toHaveCSS("color-scheme", "dark");
-  await page.getByRole("option", { name: "Light", exact: true }).click();
+  await page.getByRole("menuitemradio", { name: "Light", exact: true }).click();
   await expectTheme(page, "light", "light");
   await control.click();
   await expect(menu).toBeVisible();
@@ -147,13 +163,12 @@ test("site Light on a dark device reopens a Light theme menu, with keyboard and 
     .evaluate((node) => node.dispatchEvent(new Event("scroll")));
   await expect(menu).toBeVisible();
   await expect(menu).toHaveAttribute("data-lg-appearance", "light");
-  await expect(page.getByRole("option", { name: "Light", exact: true })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
+  await expect(
+    page.getByRole("menuitemradio", { name: "Light", exact: true }),
+  ).toHaveAttribute("aria-checked", "true");
   await assertRenderedStockText(
     page,
-    "[data-lg-menu-popup]:not([inert]) [role=option][aria-selected=true]",
+    "[data-lg-menu-popup]:not([inert]) [role=menuitemradio][aria-checked=true]",
     info,
     "light-theme-selected-option",
   );
@@ -193,10 +208,9 @@ test("site Light on a dark device reopens a Light theme menu, with keyboard and 
   await control.click();
   await expect(menu).toBeVisible();
   await expect(menu).toHaveCSS("color-scheme", "light");
-  await expect(page.getByRole("option", { name: "Light", exact: true })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
+  await expect(
+    page.getByRole("menuitemradio", { name: "Light", exact: true }),
+  ).toHaveAttribute("aria-checked", "true");
   await page.locator("#authCloseBtn").click();
   await expect(menu).toBeHidden();
   await expect(page.locator("#authModal")).toBeHidden();
@@ -618,7 +632,7 @@ test("initial toolbar cannot lose user taps while the controller module is still
 });
 
 for (const width of [390, 1024]) {
-  test(`Theme uses stock double-chevron disclosure and preserves themed picker at ${width}px`, async ({
+  test(`Theme uses a plain inline double-chevron value and stock glass radio popup at ${width}px`, async ({
     page,
   }, info) => {
     test.setTimeout(45000);
@@ -626,19 +640,18 @@ for (const width of [390, 1024]) {
     await stubMobileApp(page, { standaloneApp: true });
     await page.goto("/");
     await expect(page.locator("#list .rowTitle")).toHaveCount(2);
-    const control = page.getByRole("combobox", { name: "App theme" });
+    const control = page.getByRole("button", { name: /^App theme:/ });
     const row = page.locator("#settingsThemeRow");
-    const menu = page.getByRole("listbox", { name: "App theme" });
+    const menu = page.getByRole("menu", { name: "App theme" });
     await page.locator("#accountOpenBtn").click();
     await expect(row).toBeVisible();
     for (const scheme of ["light", "dark"]) {
       await page.emulateMedia({ colorScheme: scheme });
       await expect(control).toHaveText("System");
       await expect(control).not.toHaveAttribute("data-panel-material");
-      await expect(control.locator("[data-lg-select-chevron] path")).toHaveAttribute(
-        "d",
-        "M7.5 9.5L12 5L16.5 9.5M7.5 14.5L12 19L16.5 14.5",
-      );
+      await expect(
+        control.locator("[data-glasskit-inline-picker-chevron] path"),
+      ).toHaveAttribute("d", "M7.5 9.5L12 5L16.5 9.5M7.5 14.5L12 19L16.5 14.5");
       const appearance = await control.evaluate((node) => {
         const css = globalThis.getComputedStyle(node);
         const before = globalThis.getComputedStyle(node, "::before");
@@ -653,6 +666,12 @@ for (const width of [390, 1024]) {
           before: before.content,
           after: after.content,
           rowHeight: rowBox.height,
+          adjacentRowHeight: rowNode.nextElementSibling.getBoundingClientRect().height,
+          border: css.borderWidth,
+          padding: css.padding,
+          optics:
+            node.matches("[data-lg-button],[data-lg-select-trigger],[data-lg-surface]") ||
+            Boolean(node.querySelector("[data-lg-canvas],[data-lg-surface]")),
           triggerHeight: box.height,
           triggerWidth: box.width,
           rightInset: rowBox.right - box.right,
@@ -661,15 +680,23 @@ for (const width of [390, 1024]) {
           ),
         };
       });
-      await expect(control).toHaveAttribute("data-lg-select-trigger", "");
+      await expect(control).toHaveAttribute("data-glasskit-inline-picker-trigger", "");
       expect(appearance.borderImage).toBe("none");
       expect(appearance.before).toBe("none");
       expect(appearance.after).toBe("none");
+      expect(appearance.background).toBe("rgba(0, 0, 0, 0)");
+      expect(appearance.shadow).toBe("none");
+      expect(appearance.border).toBe("0px");
+      expect(appearance.padding).toBe("0px");
+      expect(appearance.optics).toBe(false);
       expect(appearance.rowHeight).toBeGreaterThanOrEqual(44);
-      expect(appearance.triggerHeight).toBeGreaterThanOrEqual(36);
-      expect(appearance.triggerHeight).toBeLessThanOrEqual(40);
-      expect(appearance.triggerWidth).toBeGreaterThanOrEqual(112);
-      expect(appearance.triggerWidth).toBeLessThanOrEqual(132);
+      expect(appearance.rowHeight).toBeCloseTo(appearance.adjacentRowHeight, 1);
+      expect(appearance.triggerHeight).toBeGreaterThanOrEqual(24);
+      expect(appearance.triggerHeight).toBeLessThan(36);
+      expect(appearance.triggerWidth).toBeGreaterThanOrEqual(44);
+      expect(appearance.triggerWidth).toBeLessThan(112);
+      await expect(control).toHaveAccessibleName("App theme: System");
+      await expect(control).toHaveAttribute("aria-haspopup", "menu");
       expect(appearance.rightInset).toBeCloseTo(appearance.rowPadding, 0);
       await control.evaluate((node) => node.blur());
       await row.screenshot({
@@ -679,13 +706,43 @@ for (const width of [390, 1024]) {
       if (width === 390)
         await assertRenderedStockText(
           page,
-          "[data-lg-select-trigger] [data-lg-select-text]",
+          "[data-glasskit-inline-picker-trigger] [data-glasskit-inline-picker-value]",
           info,
           `compact-theme-trigger-${scheme}`,
         );
       await row.getByText("Theme", { exact: true }).click();
       await expect(menu).toBeVisible();
       await expect(menu).toHaveCSS("color-scheme", scheme);
+      await expect(menu).toHaveAttribute("data-lg-menu-popup", "");
+      await expect(menu).toHaveAttribute("data-lg-surface");
+      expect(await menu.evaluate((node) => Boolean(node.closest("#authDialog")))).toBe(
+        true,
+      );
+      await expect
+        .poll(
+          () =>
+            menu.evaluate(
+              (node) =>
+                node.hasAttribute("data-lg-entered") ||
+                node.hasAttribute("data-lg-fallback"),
+            ),
+          { timeout: 20000 },
+        )
+        .toBe(true);
+      await expect(menu.getByRole("menuitemradio")).toHaveCount(3);
+      const checked = menu.getByRole("menuitemradio", { checked: true });
+      await expect(checked).toHaveCount(1);
+      await expect(checked).toHaveAccessibleName("System");
+      const mark = await checked.evaluate((node) => {
+        const check = node.querySelector("[data-lg-menu-check]").getBoundingClientRect();
+        const label = node.querySelector("[data-lg-menu-label]").getBoundingClientRect();
+        return {
+          leading: check.right < label.left,
+          trailing: Boolean(node.querySelector("[data-lg-select-check]")),
+          rowHeight: node.offsetHeight,
+        };
+      });
+      expect(mark).toEqual({ leading: true, trailing: false, rowHeight: 36 });
       await expect
         .poll(() =>
           menu.evaluate((node) => node.contains(globalThis.document.activeElement)),
@@ -699,6 +756,7 @@ for (const width of [390, 1024]) {
       await page.keyboard.press("End");
       await page.keyboard.press("Enter");
       await expect(control).toHaveText("Dark");
+      await expect(control).toHaveAccessibleName("App theme: Dark");
       await expectTheme(page, "dark", "dark");
       const rowAfter = await row.boundingBox();
       expect(rowAfter.height).toBeCloseTo(appearance.rowHeight, 1);
@@ -741,10 +799,10 @@ test("stock settings close has no legacy optical layers and preserves keyboard d
       (node) => globalThis.getComputedStyle(node, "::before").borderImageSource,
     ),
   ).toBe("none");
-  await page.getByRole("combobox", { name: "App theme" }).click();
-  await expect(page.getByRole("listbox", { name: "App theme" })).toBeVisible();
+  await page.getByRole("button", { name: /^App theme:/ }).click();
+  await expect(page.getByRole("menu", { name: "App theme" })).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("listbox", { name: "App theme" })).toBeHidden();
+  await expect(page.getByRole("menu", { name: "App theme" })).toBeHidden();
   await page.locator("#authCloseBtn").click();
   await expect(page.locator("#authModal")).toBeHidden();
 });
@@ -761,7 +819,7 @@ test("compact Theme selector reflows at 200% desktop-equivalent viewport", async
   await expect(page.locator("#list .rowTitle")).toHaveCount(2);
   await page.locator("#accountOpenBtn").click();
   const row = page.locator("#settingsThemeRow");
-  const trigger = page.getByRole("combobox", { name: "App theme" });
+  const trigger = page.getByRole("button", { name: /^App theme:/ });
   await expect(row).toBeVisible();
   await row.scrollIntoViewIfNeeded();
   const geometry = await row.evaluate((node) => {
@@ -780,9 +838,9 @@ test("compact Theme selector reflows at 200% desktop-equivalent viewport", async
     const parts = [
       ".settingsRowIcon",
       ".settingsRowLabel",
-      "[role=combobox]",
-      "[data-lg-select-text]",
-      "[data-lg-select-chevron]",
+      "[data-glasskit-inline-picker-trigger]",
+      "[data-glasskit-inline-picker-value]",
+      "[data-glasskit-inline-picker-chevron]",
     ].map((selector) => ({ selector, ...rect(node.querySelector(selector)) }));
     return {
       row: rect(node),
@@ -800,9 +858,8 @@ test("compact Theme selector reflows at 200% desktop-equivalent viewport", async
   });
   console.log("COMPACT_THEME_REFLOW", JSON.stringify(geometry));
   expect(geometry.documentWidth).toBeLessThanOrEqual(geometry.viewport + 1);
-  // Optical canvases intentionally bleed beyond the select host. They are not
-  // layout content: verify real labels/glyph/trigger remain inside the row,
-  // no horizontal document scroll, and native pointer targeting is preserved.
+  // The inline trigger has no glass canvas. Verify actual value, glyph,
+  // native button and row remain inside the layout without horizontal scroll.
   for (const part of geometry.parts) {
     expect(part.width).toBeGreaterThan(0);
     expect(part.height).toBeGreaterThan(0);
@@ -811,13 +868,9 @@ test("compact Theme selector reflows at 200% desktop-equivalent viewport", async
     expect(part.top).toBeGreaterThanOrEqual(geometry.row.top - 1);
     expect(part.bottom).toBeLessThanOrEqual(geometry.row.bottom + 1);
   }
-  expect(
-    geometry.optics.every(
-      (canvas) => canvas.pointerEvents === "none" && canvas.hidden === "true",
-    ),
-  ).toBe(true);
+  expect(geometry.optics).toHaveLength(0);
   await row.getByText("Theme", { exact: true }).click();
-  await expect(page.getByRole("listbox", { name: "App theme" })).toBeVisible();
+  await expect(page.getByRole("menu", { name: "App theme" })).toBeVisible();
   await page.keyboard.press("End");
   await page.keyboard.press("Enter");
   await expect(trigger).toHaveText("Dark");

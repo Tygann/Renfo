@@ -49,7 +49,7 @@
     "vitest": "^4.0.18"
   },
   "dependencies": {
-    "@tygann/glasskit": "github:Tygann/GlassKit#741bedad0f2c18e59b9a22eff022c8c4702b1067",
+    "@tygann/glasskit": "github:Tygann/GlassKit#843c228992bd6db373fe8e895f47c10e0d7da3ad",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   }
