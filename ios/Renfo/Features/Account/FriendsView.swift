@@ -292,7 +292,7 @@ struct FriendIdentityRow: View {
 /// A genuinely empty screen owns its viewport, instead of a single top-aligned
 /// List cell. The flexible minimum height centers short content while larger
 /// accessibility text can still scroll within the safe area or keyboard pane.
-private struct CenteredFriendsPlaceholder<Content: View>: View {
+struct CenteredAccountPlaceholder<Content: View>: View {
     let identifier: String
     @ViewBuilder var content: Content
 
@@ -330,7 +330,7 @@ struct FriendsView: View {
                         .padding()
                         .accessibilityIdentifier("friends.notice")
                 }
-                CenteredFriendsPlaceholder(identifier: "friends.empty.viewport") {
+                CenteredAccountPlaceholder(identifier: "friends.empty.viewport") {
                     noFriendsPlaceholder
                 }
             } else {
@@ -550,7 +550,7 @@ private struct AddFriendSheet: View {
                         .padding()
                         .accessibilityIdentifier("friends.notice")
                 }
-                CenteredFriendsPlaceholder(identifier: "friends.search.empty.viewport") {
+                CenteredAccountPlaceholder(identifier: "friends.search.empty.viewport") {
                     searchPlaceholder
                 }
             } else {

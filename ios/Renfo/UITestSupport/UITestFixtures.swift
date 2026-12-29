@@ -173,6 +173,12 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
     private static var guildRequestID: String?
     private static var guildRequests = 0
     private static var guildJoined = false
+    private static var guildListReads = 0
+    private static var guildPostCreateRefreshFailed = false
+    private static var guildPreviewed = false
+    private static var guildAcceptRequestID: String?
+    private static var guildAcceptRequests = 0
+    private static var guildDirectResponded = false
     private static var guildPeerBlocked = false
     private static var guildReportRequests = 0
     private static var guildReportRequestID: String?
@@ -310,7 +316,9 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
         }
         if status == 599 { Task { @MainActor in UITestNetworkMonitor.shared.unexpectedRequests += 1 } }
         // Give loading-state assertions a deterministic window without contacting a server.
-        let delay = UITestFixtures.scenario == "slow-history" && path.contains("festival-edits") ? 2.0 : 0.1
+        let delay = UITestFixtures.scenario == "guild-interrupt" && path == "/api/guilds" && status == 503 ? 5.0
+            : UITestFixtures.scenario == "guild-pending" && path == "/api/guilds" && status == 503 ? 2.0
+            : UITestFixtures.scenario == "slow-history" && path.contains("festival-edits") ? 2.0 : 0.1
         let resultStatus = status, resultBody = body
         let item = DispatchWorkItem { [weak self] in
             guard let self else { return }
@@ -392,7 +400,7 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
             let result: [String: Any] = ["id":id,"name":name,"isOwner":scenario != "party-invite-preview","memberId":mine,"revision":revision,"nearbyRevision":revision,"serverNow":formatter.string(from:now),"expiresAt":formatter.string(from:now.addingTimeInterval(14400)),"leaseUntil":Self.meetupSharing ? formatter.string(from:now.addingTimeInterval(35)) as Any : NSNull(),"members":members]
             return (200,String(decoding:try! JSONSerialization.data(withJSONObject:result),as:UTF8.self))
         }
-        if scenario == "friends-management", path == "/api/guilds", method == "POST" {
+        if ["friends-management", "guild-pending", "guild-empty", "guild-create-recovery", "guild-interrupt"].contains(scenario), path == "/api/guilds", method == "POST" {
             guard let object = try? JSONSerialization.jsonObject(with: requestData()) as? [String: Any],
                   let op = object["op"] as? String, object["location"] == nil else { return (599, "{}") }
             Self.lock.lock(); defer { Self.lock.unlock() }
@@ -402,17 +410,43 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
             let joinCode = "55555555-5555-4555-8555-555555555555"
             let joinGuild: [String:Any] = ["id":joinID,"name":"Travel Guild","description":"Across fairs","role":"member"]
             if op == "list" {
+                Self.guildListReads += 1
+                if scenario == "guild-pending", Self.guildListReads == 1 {
+                    return (503, #"{"message":"Fixture guild list interrupted"}"#)
+                }
+                if scenario == "guild-create-recovery", Self.guildRequests >= 2, !Self.guildPostCreateRefreshFailed {
+                    Self.guildPostCreateRefreshFailed = true
+                    return (503, #"{"message":"Fixture guild list interrupted after confirmation"}"#)
+                }
                 var rows = Self.guildRequests == 0 ? [] : [guild]
                 if Self.guildJoined { rows.append(joinGuild) }
-                return (200,String(decoding:try! JSONSerialization.data(withJSONObject:["guilds":rows,"invites":[] as [String],"hasMoreGuilds":false]),as:UTF8.self))
+                let pending: [[String:Any]] = scenario == "guild-pending" && !Self.guildDirectResponded
+                    ? [["id":joinID,"name":"Travel Guild","description":"Across fairs"]] : []
+                return (200,String(decoding:try! JSONSerialization.data(withJSONObject:["guilds":rows,"invites":pending,"hasMoreGuilds":false]),as:UTF8.self))
             }
             if op == "preview_link" {
-                guard (object["token"] as? String)?.lowercased() == joinCode else { return (599,"{}") }
+                let token = (object["token"] as? String)?.lowercased()
+                if token == "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" {
+                    Self.guildPreviewed = false
+                    return (404, #"{"message":"Fixture invitation unavailable"}"#)
+                }
+                guard token == joinCode else { return (599,"{}") }
+                Self.guildPreviewed = true
                 return (200,String(decoding:try! JSONSerialization.data(withJSONObject:["invite":["id":joinID,"name":"Travel Guild","description":"Across fairs","expiresAt":"2027-01-01T00:00:00Z"]]),as:UTF8.self))
             }
             if op == "accept_link" {
-                guard (object["token"] as? String)?.lowercased() == joinCode, object["guildId"] as? String == joinID, !Self.guildJoined else { return (599,"{}") }
-                Self.guildJoined = true
+                guard Self.guildPreviewed, (object["token"] as? String)?.lowercased() == joinCode,
+                      object["guildId"] as? String == joinID,
+                      let rid=object["requestId"] as? String, UUID(uuidString:rid) != nil,
+                      Self.guildAcceptRequestID == nil || Self.guildAcceptRequestID == rid else { return (599,"{}") }
+                Self.guildAcceptRequestID = rid; Self.guildAcceptRequests += 1; Self.guildJoined = true
+                if Self.guildAcceptRequests == 1 { return (503, #"{"message":"Fixture join interrupted"}"#) }
+                return (200,String(decoding:try! JSONSerialization.data(withJSONObject:["ok":true,"guildId":joinID]),as:UTF8.self))
+            }
+            if op == "accept" || op == "decline" {
+                guard scenario == "guild-pending", !Self.guildDirectResponded, object["guildId"] as? String == joinID,
+                      let rid=object["requestId"] as? String, UUID(uuidString:rid) != nil else { return (599,"{}") }
+                Self.guildDirectResponded = true; Self.guildJoined = op == "accept"
                 return (200,String(decoding:try! JSONSerialization.data(withJSONObject:["ok":true,"guildId":joinID]),as:UTF8.self))
             }
             if op == "create" {
@@ -703,6 +737,10 @@ struct UITestRootView: View {
                 }
             }
         }.font(.caption2)
+            // Debug-only instrumentation should not occupy an AX5-sized third
+            // of the app viewport. The actual tested app retains AX5 text;
+            // other fixtures keep their existing layout.
+            .if(UITestFixtures.scenario.hasPrefix("guild-")) { $0.dynamicTypeSize(.large) }
     }
 }
 #endif

@@ -80,6 +80,31 @@ Major source changes covered, comparison range, and any known uncertainty.
 
 ## Entries
 
+## Version 2.4 (Build 171)
+
+- Status: Uploaded / available in internal TestFlight (Apple Ready to Test, verified)
+- Channel: TestFlight
+- Date: 2026-12-29 (Apple processing completed at 21:59:07 UTC; upload time unknown)
+- Source Commit: `2e5eedaeca6887c80b60c0c2ea4c857ffe56992e` (Xcode Cloud source verified)
+- Compared From: Build 170; expected preview source `3d595ee9ba0358083c9521b318b616c49516f760`
+
+### User-Facing Release Notes
+
+Private guilds can now plan faire-linked events.
+
+• Create an event with a faire, start and end dates, local timezone and meeting spot. Open it from Guild Events or the guild feed and verify the details match.
+• If authorized, edit or cancel an event. RSVP Going, Maybe or Not Going, or clear your response. Check the counts update and cancelled events stop accepting new RSVPs.
+• Retry an interrupted update without creating duplicates. Verify event details and RSVP counts are member-only and disappear after sign-out or loss of membership.
+
+### Internal Summary
+
+The Events-only batch was archived by Xcode Cloud's Fast Preview internal-only
+workflow from the exact source above; the archive succeeded, Apple processing
+completed, and App Store Connect confirmed Ready to Test in the existing internal
+tester group. The actual 90-word What to Test notes matched the Events-only
+copy above. This is the latest confirmed available internal build and the comparison
+boundary for the next Guilds UI polish notes. No external TestFlight or App Store release occurred.
+
 ## Version 2.4 (Build 170)
 
 - Status: Uploaded / available in internal TestFlight (user confirmed)

@@ -45,6 +45,10 @@ jobs:
             RenfoUITests/RenfoUITests/testFriendsManagementRetriesSameRequestAndShowsBlockedState
             RenfoUITests/RenfoUITests/testGuildCreationRetryIsIdempotent
             RenfoUITests/RenfoUITests/testGuildCodeRequiresExplicitPreviewAndJoin
+            RenfoUITests/RenfoUITests/testGuildLandingCentersAndJoinValidation
+            RenfoUITests/RenfoUITests/testGuildPendingInvitationAndRefreshRecovery
+            RenfoUITests/RenfoUITests/testGuildInterruptedJoinResumesSameRequestAfterBackground
+            RenfoUITests/RenfoUITests/testGuildLandingAtAccessibilitySize
             RenfoUITests/RenfoUITests/testGuildFeedLoadsFromGuildDetailAndCommentsOpen
             RenfoUITests/RenfoUITests/testGuildEventsShowLinkedFaireAndEventDetails
             RenfoUITests/RenfoUITests/testFriendsAcceptedRowOpensNativeDetailsAtAccessibilitySize

@@ -1,4 +1,5 @@
 import XCTest
+import UIKit
 
 @MainActor
 final class RenfoUITests: XCTestCase {
@@ -32,6 +33,21 @@ final class RenfoUITests: XCTestCase {
         app.launchEnvironment["RENFO_UI_TEST_RUN_ID"] = UUID().uuidString
         app.launch()
         XCTAssertTrue(app.staticTexts["ui.fixture-transport"].waitForExistence(timeout: 10), "The isolated test entry point did not launch")
+    }
+    private func backgroundRenfoAndResume() {
+        // The unfolded Duo simulator's Home button can leave a landscape app
+        // foreground. Open a built-in app instead, without changing settings,
+        // and explicitly prove that Renfo actually moved into the background.
+        if ProcessInfo.processInfo.environment["SIMULATOR_DEVICE_NAME"]?.contains("Duo") == true && app.frame.width > app.frame.height {
+            XCUIApplication(bundleIdentifier: "com.apple.Preferences").activate()
+        } else {
+            XCUIDevice.shared.press(.home)
+        }
+        expectation(for: NSPredicate { _, _ in
+            self.app.state == .runningBackground || self.app.state == .runningBackgroundSuspended
+        }, evaluatedWith: app)
+        waitForExpectations(timeout: 10)
+        app.activate()
     }
     private func openAccount(signedIn: Bool = true) {
         let button = app.buttons["settings.account"]
@@ -437,7 +453,7 @@ final class RenfoUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts["ui.fixture-transport"].value as? String, "0")
     }
 
-    private func assertCenteredFriendsPlaceholder(viewportID: String, title: String, description: String, action: XCUIElement? = nil) {
+    private func assertCenteredAccountPlaceholder(viewportID: String, title: String, description: String, action: XCUIElement? = nil) {
         let viewport = app.scrollViews[viewportID]
         let heading = app.staticTexts[title]
         let copy = app.staticTexts[description]
@@ -459,7 +475,7 @@ final class RenfoUITests: XCTestCase {
         // The fixture footer is centered in the same safe-area pane as Friends;
         // the Add Friend sheet's native search field is independently centered
         // in its own pane (the background fixture footer may be inaccessible).
-        if viewportID == "friends.empty.viewport" && !app.navigationBars.buttons.matching(identifier: "BackButton").firstMatch.exists {
+        if ["friends.empty.viewport", "guild.empty.viewport"].contains(viewportID) && !app.navigationBars.buttons.matching(identifier: "BackButton").firstMatch.exists {
             let railBack = app.buttons.matching(identifier: "BackButton")
             if railBack.count == 1 && railBack.firstMatch.isHittable {
                 let footer = app.staticTexts["ui.fixture-transport"]
@@ -499,20 +515,28 @@ final class RenfoUITests: XCTestCase {
     }
 
     func testGuildCreationRetryIsIdempotent() {
-        launch("friends-management")
+        launch("guild-create-recovery")
         openAccount()
         let guilds = app.buttons["account.guilds"]
         scrollTo(guilds); guilds.tap()
         XCTAssertTrue(app.staticTexts["No Guilds Yet"].waitForExistence(timeout:10))
-        let create = app.buttons["Create Guild"]
+        let create = app.buttons["guild.empty.create"]
         XCTAssertTrue(create.waitForExistence(timeout:10)); create.tap()
         let name = app.textFields["Guild Name"]
         XCTAssertTrue(name.waitForExistence(timeout:10)); name.tap(); name.typeText("Fixture Guild")
-        app.buttons["Save"].tap()
+        app.buttons["guild.editor.save"].tap()
         XCTAssertTrue(app.staticTexts["Fixture connection interrupted"].waitForExistence(timeout:10))
-        app.buttons["Retry Update"].tap()
+        XCTAssertTrue(name.exists, "Create must stay open after ambiguous response")
+        XCTAssertEqual(name.value as? String, "Fixture Guild")
+        XCTAssertFalse(app.buttons["guild.editor.save"].isEnabled)
+        XCTAssertFalse(app.buttons["guild.editor.close"].isEnabled)
+        app.buttons["guild.sheet.retry"].tap()
+        XCTAssertTrue(app.staticTexts["Guilds couldn’t refresh. Try again."].waitForExistence(timeout:10))
+        XCTAssertFalse(name.exists, "Server confirmed create despite list refresh failure")
+        app.buttons["guild.refresh"].tap()
         let row = app.buttons["guild.row.33333333-3333-4333-8333-333333333333"]
         XCTAssertTrue(row.waitForExistence(timeout:10))
+        XCTAssertFalse(name.exists, "Dismiss only after confirmed create")
         XCTAssertTrue(row.label.contains("Fixture Guild"))
         XCTAssertEqual(app.buttons.matching(identifier:"guild.row.33333333-3333-4333-8333-333333333333").count,1)
     }
@@ -521,9 +545,9 @@ final class RenfoUITests: XCTestCase {
         openAccount()
         let guilds=app.buttons["account.guilds"]
         scrollTo(guilds);guilds.tap()
-        let create=app.buttons["Create Guild"];XCTAssertTrue(create.waitForExistence(timeout:10));create.tap()
+        let create=app.buttons["guild.empty.create"];XCTAssertTrue(create.waitForExistence(timeout:10));create.tap()
         let name=app.textFields["Guild Name"];XCTAssertTrue(name.waitForExistence(timeout:10));name.tap();name.typeText("Fixture Guild")
-        app.buttons["Save"].tap();XCTAssertTrue(app.buttons["Retry Update"].waitForExistence(timeout:10));app.buttons["Retry Update"].tap()
+        app.buttons["guild.editor.save"].tap();XCTAssertTrue(app.buttons["guild.sheet.retry"].waitForExistence(timeout:10));app.buttons["guild.sheet.retry"].tap()
         let guild=app.buttons.containing(.staticText,identifier:"Fixture Guild").firstMatch
         XCTAssertTrue(guild.waitForExistence(timeout:10));guild.tap()
         let feed=app.buttons["Guild Feed"];XCTAssertTrue(feed.waitForExistence(timeout:10));feed.tap()
@@ -535,9 +559,9 @@ final class RenfoUITests: XCTestCase {
         launch("friends-management")
         openAccount()
         let guilds=app.buttons["account.guilds"];scrollTo(guilds);guilds.tap()
-        let create=app.buttons["Create Guild"];XCTAssertTrue(create.waitForExistence(timeout:10));create.tap()
+        let create=app.buttons["guild.empty.create"];XCTAssertTrue(create.waitForExistence(timeout:10));create.tap()
         let name=app.textFields["Guild Name"];XCTAssertTrue(name.waitForExistence(timeout:10));name.tap();name.typeText("Fixture Guild")
-        app.buttons["Save"].tap();XCTAssertTrue(app.buttons["Retry Update"].waitForExistence(timeout:10));app.buttons["Retry Update"].tap()
+        app.buttons["guild.editor.save"].tap();XCTAssertTrue(app.buttons["guild.sheet.retry"].waitForExistence(timeout:10));app.buttons["guild.sheet.retry"].tap()
         let guild=app.buttons.containing(.staticText,identifier:"Fixture Guild").firstMatch
         XCTAssertTrue(guild.waitForExistence(timeout:10));guild.tap()
         let events=app.buttons["Guild Events"];XCTAssertTrue(events.waitForExistence(timeout:10));events.tap()
@@ -552,17 +576,25 @@ final class RenfoUITests: XCTestCase {
         openAccount()
         let guilds = app.buttons["account.guilds"]
         scrollTo(guilds); guilds.tap()
-        let code = app.textFields["Invitation code"]
-        scrollTo(code); code.tap(); code.typeText("55555555-5555-4555-8555-555555555555")
-        let preview = app.buttons["Preview Invitation"]
+        let start = app.buttons["guild.empty.join"]
+        XCTAssertTrue(start.waitForExistence(timeout:10)); start.tap()
+        let code = app.textFields["guild.join.code"]
+        XCTAssertTrue(code.waitForExistence(timeout:10)); code.tap(); code.typeText("55555555-5555-4555-8555-555555555555")
+        let preview = app.buttons["guild.join.preview"]
         XCTAssertTrue(preview.waitForExistence(timeout:10)); preview.tap()
-        let join = app.buttons["Join Guild"]
+        let join = app.buttons["guild.join.confirm"]
         XCTAssertTrue(join.waitForExistence(timeout:10))
         XCTAssertTrue(app.staticTexts["Travel Guild"].exists)
         join.tap()
+        XCTAssertTrue(app.staticTexts["Fixture join interrupted"].waitForExistence(timeout:10))
+        XCTAssertTrue(code.exists && app.staticTexts["Travel Guild"].exists, "Join sheet retains preview and original request on interruption")
+        XCTAssertFalse(join.isEnabled)
+        XCTAssertFalse(app.buttons["guild.join.close"].isEnabled)
+        app.buttons["guild.sheet.retry"].tap()
         let row = app.buttons["guild.row.44444444-4444-4444-8444-444444444444"]
         XCTAssertTrue(row.waitForExistence(timeout:10))
         XCTAssertTrue(row.label.contains("Travel Guild"))
+        XCTAssertFalse(code.exists, "Dismiss only after confirmed join")
         row.tap()
         let report = app.buttons["guild.report.member.66666666-6666-4666-8666-666666666666"]
         scrollTo(report); report.tap()
@@ -576,6 +608,214 @@ final class RenfoUITests: XCTestCase {
         app.buttons["Confirm"].tap()
         XCTAssertTrue(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate(format:"exists == false"),object:block)],timeout:10) == .completed)
     }
+    // Observe the rendered blue native pill, not just its accessibility or
+    // layout frame: expanding the latter should not restyle the glass face.
+    private func nativeBluePillHeight(_ button: XCUIElement) -> CGFloat {
+        XCTAssertTrue(button.exists && button.isHittable)
+        let screen = XCUIScreen.main.screenshot().image
+        let crop = CGRect(x: button.frame.midX - 35, y: button.frame.midY - 32, width: 70, height: 64)
+        let format = UIGraphicsImageRendererFormat(); format.scale = 1; format.opaque = true
+        let image = UIGraphicsImageRenderer(size: crop.size, format: format).image { _ in
+            screen.draw(in: CGRect(x: -crop.minX, y: -crop.minY, width: app.frame.width, height: app.frame.height))
+        }
+        guard let cg = image.cgImage else { XCTFail("Missing actual screenshot pixels"); return 0 }
+        let width = cg.width, height = cg.height
+        var bytes = [UInt8](repeating: 0, count: width * height * 4)
+        let drew = bytes.withUnsafeMutableBytes { raw -> Bool in
+            guard let context = CGContext(data: raw.baseAddress, width: width, height: height, bitsPerComponent: 8,
+                bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue) else { return false }
+            context.draw(cg, in: CGRect(x: 0, y: 0, width: width, height: height)); return true
+        }
+        XCTAssertTrue(drew)
+        let blueRows = (0..<height).filter { y in
+            (0..<width).filter { x in
+                let i = (y * width + x) * 4
+                let r = Int(bytes[i]), g = Int(bytes[i+1]), b = Int(bytes[i+2])
+                return b > 160 && g > 65 && b - r > 55 && g - r > 35
+            }.count >= 4
+        }
+        guard let first = blueRows.first, let last = blueRows.last else { XCTFail("No rendered blue native pill"); return 0 }
+        let measured = CGFloat(last - first + 1)
+        XCTAssertGreaterThan(measured, 15)
+        let attachment = XCTAttachment(string: "\(button.identifier): rendered blue height \(measured) pt, AX frame \(button.frame)")
+        attachment.name = "Native glass visual geometry"; attachment.lifetime = .keepAlways; add(attachment)
+        return measured
+    }
+
+    private func assertGuildOuterHitRegion(_ join: XCUIElement) {
+        // Tap near both edges of the 44pt target, outside a compact 28pt
+        // glass face, and verify exactly one actual sheet opens each time.
+        for offset: CGFloat in [-21, 21] {
+            XCTAssertTrue(join.waitForExistence(timeout:10) && join.isHittable)
+            join.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                .withOffset(CGVector(dx: 0, dy: offset)).tap()
+            let code = app.textFields["guild.join.code"]
+            XCTAssertTrue(code.waitForExistence(timeout:10), "Expected outer hit at y-offset \(offset) to open Join Guild")
+            XCTAssertEqual(app.buttons.matching(identifier: "guild.join.close").count, 1)
+            app.buttons["guild.join.close"].tap()
+            XCTAssertTrue(join.waitForExistence(timeout:10))
+            XCTAssertFalse(code.exists)
+        }
+    }
+
+    private func assertGuildCompactActionStack(_ join: XCUIElement, _ create: XCUIElement) {
+        XCTAssertTrue(join.isHittable && create.isHittable)
+        XCTAssertGreaterThanOrEqual(join.frame.height, 43.9)
+        XCTAssertGreaterThanOrEqual(create.frame.height, 43.9)
+        let gap = create.frame.minY - join.frame.maxY
+        XCTAssertGreaterThanOrEqual(gap, -0.1, "Native action hit regions must not overlap")
+        XCTAssertLessThanOrEqual(gap, 4, "Keep secondary action adjacent without excess vertical space")
+        XCTAssertEqual(join.frame.midX, create.frame.midX, accuracy: 1)
+        let attachment = XCTAttachment(string: "Join AX frame \(join.frame); Create AX frame \(create.frame); target gap \(gap) pt")
+        attachment.name = "Native compact action geometry"; attachment.lifetime = .keepAlways; add(attachment)
+        assertGuildOuterHitRegion(join)
+        for offset: CGFloat in [-21, 21] {
+            XCTAssertTrue(create.waitForExistence(timeout:10) && create.isHittable)
+            create.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                .withOffset(CGVector(dx: 0, dy: offset)).tap()
+            let name = app.textFields["Guild Name"]
+            XCTAssertTrue(name.waitForExistence(timeout:10), "Expected outer hit at y-offset \(offset) to open Create Guild")
+            XCTAssertEqual(app.buttons.matching(identifier: "guild.editor.close").count, 1)
+            app.buttons["guild.editor.close"].tap()
+            XCTAssertTrue(create.waitForExistence(timeout:10))
+            XCTAssertFalse(name.exists)
+        }
+    }
+
+    func testGuildLandingCentersAndJoinValidation() {
+        launch("friends-management")
+        openAccount()
+        let friends = app.buttons["account.friends"]; scrollTo(friends); friends.tap()
+        let friendAction = app.buttons["friends.empty.add"]
+        XCTAssertTrue(friendAction.waitForExistence(timeout:10))
+        let stockPillHeight = nativeBluePillHeight(friendAction)
+        let friendBack = app.navigationBars.buttons.matching(identifier: "BackButton").firstMatch
+        let back = friendBack.exists ? friendBack : app.buttons.matching(identifier: "BackButton").firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout:10) && back.isHittable); back.tap()
+        let guilds = app.buttons["account.guilds"]; scrollTo(guilds); guilds.tap()
+        let join = app.buttons["guild.empty.join"]
+        let description = "Join with an invitation or create your own guild. Guild membership doesn’t share your location."
+        assertCenteredAccountPlaceholder(viewportID: "guild.empty.viewport", title: "No Guilds Yet", description: description, action: join)
+        XCTAssertFalse(app.staticTexts["Invitations"].exists)
+        XCTAssertFalse(app.staticTexts["No pending invitations"].exists)
+        XCTAssertFalse(app.textFields["guild.join.code"].exists)
+        let add = app.buttons["guild.add"]
+        XCTAssertTrue(add.exists && add.isHittable)
+        XCTAssertTrue(app.buttons["guild.empty.create"].isHittable)
+        XCTAssertEqual(nativeBluePillHeight(join), stockPillHeight, accuracy: 2, "Join must render at the stock Add Friend height")
+        assertGuildCompactActionStack(join, app.buttons["guild.empty.create"])
+        let duo = ProcessInfo.processInfo.environment["SIMULATOR_DEVICE_NAME"]?.contains("Duo") == true
+        defer { XCUIDevice.shared.orientation = .portrait }
+        if duo {
+            XCUIDevice.shared.orientation = .landscapeLeft
+            expectation(for: NSPredicate { _, _ in self.app.frame.width > self.app.frame.height }, evaluatedWith: app)
+            waitForExpectations(timeout: 10)
+            assertCenteredAccountPlaceholder(viewportID: "guild.empty.viewport", title: "No Guilds Yet", description: description, action: join)
+            XCTAssertEqual(nativeBluePillHeight(join), stockPillHeight, accuracy: 2)
+            assertGuildCompactActionStack(join, app.buttons["guild.empty.create"])
+        }
+        add.tap()
+        let menuCreate = app.buttons.matching(NSPredicate(format: "label == %@ AND identifier != %@", "Create Guild", "guild.empty.create"))
+        XCTAssertTrue(menuCreate.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertEqual(menuCreate.count, 1, "Select the actual native menu row, not the background action")
+        XCTAssertTrue(menuCreate.firstMatch.isHittable); menuCreate.firstMatch.tap()
+        XCTAssertTrue(app.textFields["Guild Name"].waitForExistence(timeout:10))
+        XCTAssertFalse(app.buttons["guild.editor.save"].isEnabled)
+        app.buttons["guild.editor.close"].tap()
+        XCTAssertTrue(join.waitForExistence(timeout:10)); join.tap()
+        let code = app.textFields["guild.join.code"], preview = app.buttons["guild.join.preview"]
+        XCTAssertTrue(code.waitForExistence(timeout:10)); XCTAssertFalse(preview.isEnabled)
+        code.tap(); code.typeText("invalid")
+        XCTAssertFalse(preview.isEnabled)
+        XCTAssertFalse(app.buttons["guild.join.confirm"].exists)
+        app.buttons["guild.join.close"].tap(); XCTAssertTrue(join.waitForExistence(timeout:10)); join.tap()
+        XCTAssertTrue(code.waitForExistence(timeout:10)); code.tap(); code.typeText("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
+        XCTAssertTrue(preview.isEnabled); preview.tap()
+        XCTAssertTrue(app.staticTexts["That invitation is unavailable. Check the code or ask for a new invitation."].waitForExistence(timeout:10))
+        XCTAssertFalse(app.buttons["guild.join.confirm"].exists)
+        app.buttons["guild.join.close"].tap(); XCTAssertTrue(join.waitForExistence(timeout:10)); join.tap()
+        XCTAssertTrue(code.waitForExistence(timeout:10)); XCTAssertEqual(code.value as? String, "Invitation code")
+        code.tap(); code.typeText("https://web.renfo.app/#guild=55555555-5555-4555-8555-555555555555")
+        preview.tap(); XCTAssertTrue(app.staticTexts["Travel Guild"].waitForExistence(timeout:10))
+        XCTAssertTrue(app.buttons["guild.join.confirm"].exists)
+        XCTAssertFalse(app.buttons["guild.row.44444444-4444-4444-8444-444444444444"].exists)
+        code.tap(); code.typeText("x")
+        XCTAssertFalse(preview.isEnabled)
+        XCTAssertFalse(app.buttons["guild.join.confirm"].exists, "Editing a code invalidates an old preview")
+        app.buttons["guild.join.close"].tap(); XCTAssertTrue(join.waitForExistence(timeout:10)); join.tap()
+        XCTAssertTrue(code.waitForExistence(timeout:10)); XCTAssertFalse(app.buttons["guild.join.confirm"].exists)
+        code.tap(); code.typeText("55555555-5555-4555-8555-555555555555")
+        preview.tap(); XCTAssertTrue(app.buttons["guild.join.confirm"].waitForExistence(timeout:10))
+        backgroundRenfoAndResume()
+        XCTAssertTrue(join.waitForExistence(timeout:10), "Backgrounding must clear private invitation preview")
+        XCTAssertFalse(app.buttons["guild.join.confirm"].exists)
+        XCTAssertFalse(app.textFields["guild.join.code"].exists)
+    }
+
+    func testGuildPendingInvitationAndRefreshRecovery() {
+        launch("guild-pending")
+        openAccount(); let guilds = app.buttons["account.guilds"]; scrollTo(guilds); guilds.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["guild.loading"].waitForExistence(timeout:10))
+        XCTAssertFalse(app.staticTexts["No Guilds Yet"].exists)
+        XCTAssertTrue(app.staticTexts["Guilds couldn’t refresh. Try again."].waitForExistence(timeout:10))
+        XCTAssertFalse(app.staticTexts["No Guilds Yet"].exists)
+        app.buttons["guild.refresh"].tap()
+        let accept = app.buttons["guild.invite.accept.44444444-4444-4444-8444-444444444444"]
+        XCTAssertTrue(accept.waitForExistence(timeout:10) && accept.isHittable)
+        XCTAssertTrue(app.staticTexts["Invitations"].exists)
+        XCTAssertTrue(app.staticTexts["Travel Guild"].exists)
+        XCTAssertTrue(app.buttons["guild.invite.decline.44444444-4444-4444-8444-444444444444"].exists)
+        XCTAssertFalse(app.buttons["guild.row.44444444-4444-4444-8444-444444444444"].exists)
+        accept.tap()
+        XCTAssertTrue(app.buttons["guild.row.44444444-4444-4444-8444-444444444444"].waitForExistence(timeout:10))
+        XCTAssertFalse(app.staticTexts["Invitations"].exists)
+    }
+
+    func testGuildInterruptedJoinResumesSameRequestAfterBackground() {
+        launch("guild-interrupt")
+        openAccount(); let guilds = app.buttons["account.guilds"]; scrollTo(guilds); guilds.tap()
+        let join = app.buttons["guild.empty.join"]
+        XCTAssertTrue(join.waitForExistence(timeout:10)); join.tap()
+        let code = app.textFields["guild.join.code"]
+        XCTAssertTrue(code.waitForExistence(timeout:10)); code.tap(); code.typeText("55555555-5555-4555-8555-555555555555")
+        app.buttons["guild.join.preview"].tap()
+        let confirm = app.buttons["guild.join.confirm"]
+        XCTAssertTrue(confirm.waitForExistence(timeout:10)); confirm.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["guild.sheet.busy"].waitForExistence(timeout:10))
+        XCTAssertFalse(confirm.isEnabled)
+        XCTAssertFalse(app.buttons["guild.join.close"].isEnabled)
+        XCTAssertFalse(app.buttons["guild.sheet.retry"].exists, "Interrupt before the response, not after a known failure")
+        backgroundRenfoAndResume()
+        let retry = app.buttons["Retry Update"]
+        XCTAssertTrue(retry.waitForExistence(timeout:10), "Same-owner recovery retains interrupted receipt")
+        XCTAssertFalse(code.exists, "An old private preview must not return from background")
+        XCTAssertFalse(app.buttons["guild.add"].isEnabled, "Do not allow another mutation before receipt recovery")
+        retry.tap()
+        let row = app.buttons["guild.row.44444444-4444-4444-8444-444444444444"]
+        XCTAssertTrue(row.waitForExistence(timeout:10))
+        XCTAssertTrue(row.isEnabled)
+        XCTAssertEqual(app.buttons.matching(identifier:row.identifier).count,1)
+        XCTAssertFalse(retry.exists)
+    }
+
+    func testGuildLandingAtAccessibilitySize() {
+        launch("guild-empty", largeText: true)
+        openAccount(); let guilds = app.buttons["account.guilds"]; scrollTo(guilds); guilds.tap()
+        let join = app.buttons["guild.empty.join"]
+        XCTAssertTrue(join.waitForExistence(timeout:10)); scrollTo(join)
+        XCTAssertTrue(join.isHittable)
+        let screenshot = XCTAttachment(screenshot: app.screenshot()); screenshot.name = "Guilds accessibility empty state"; screenshot.lifetime = .keepAlways; add(screenshot)
+        join.tap()
+        let code = app.textFields["guild.join.code"]
+        XCTAssertTrue(code.waitForExistence(timeout:10)); scrollTo(code)
+        XCTAssertTrue(code.isHittable)
+        XCTAssertFalse(app.buttons["guild.join.preview"].isEnabled)
+        XCTAssertTrue(app.buttons["guild.join.close"].isHittable)
+        app.buttons["guild.join.close"].tap()
+        XCTAssertTrue(join.waitForExistence(timeout:10))
+    }
+
     func testFriendsManagementRetriesSameRequestAndShowsBlockedState() {
         launch("friends-management")
         openAccount()
@@ -610,7 +850,7 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["No Friends Yet"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.staticTexts["Incoming Requests"].exists)
         XCTAssertFalse(app.staticTexts["Sent Requests"].exists)
-        assertCenteredFriendsPlaceholder(viewportID: "friends.empty.viewport", title: "No Friends Yet",
+        assertCenteredAccountPlaceholder(viewportID: "friends.empty.viewport", title: "No Friends Yet",
             description: "Search by username. Adding a friend doesn't share your location.",
             action: app.buttons["friends.empty.add"])
         let duo = ProcessInfo.processInfo.environment["SIMULATOR_DEVICE_NAME"]?.contains("Duo") == true
@@ -619,7 +859,7 @@ final class RenfoUITests: XCTestCase {
             XCUIDevice.shared.orientation = .landscapeLeft
             expectation(for: NSPredicate { _, _ in self.app.frame.width > self.app.frame.height }, evaluatedWith: app)
             waitForExpectations(timeout: 10)
-            assertCenteredFriendsPlaceholder(viewportID: "friends.empty.viewport", title: "No Friends Yet",
+            assertCenteredAccountPlaceholder(viewportID: "friends.empty.viewport", title: "No Friends Yet",
                 description: "Search by username. Adding a friend doesn't share your location.",
                 action: app.buttons["friends.empty.add"])
         }
@@ -627,13 +867,13 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Add Friend"].waitForExistence(timeout: 10))
         let username = app.searchFields.firstMatch
         XCTAssertTrue(username.waitForExistence(timeout: 10))
-        assertCenteredFriendsPlaceholder(viewportID: "friends.search.empty.viewport", title: "Find a Friend",
+        assertCenteredAccountPlaceholder(viewportID: "friends.search.empty.viewport", title: "Find a Friend",
             description: "Enter a Renfo username to search.")
         if duo {
             XCUIDevice.shared.orientation = .portrait
             expectation(for: NSPredicate { _, _ in self.app.frame.height >= self.app.frame.width }, evaluatedWith: app)
             waitForExpectations(timeout: 10)
-            assertCenteredFriendsPlaceholder(viewportID: "friends.search.empty.viewport", title: "Find a Friend",
+            assertCenteredAccountPlaceholder(viewportID: "friends.search.empty.viewport", title: "Find a Friend",
                 description: "Enter a Renfo username to search.")
         }
         XCTAssertTrue(username.waitForExistence(timeout: 10)); username.tap(); username.typeText("F")

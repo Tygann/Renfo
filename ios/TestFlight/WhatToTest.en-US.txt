@@ -1,5 +1,6 @@
-Private guilds can now plan faire-linked events.
+Guilds has a cleaner native layout and simpler ways to join or create a guild.
 
-• Create an event with a faire, start and end dates, local timezone and meeting spot. Open it from Guild Events or the guild feed and verify the details match.
-• If authorized, edit or cancel an event. RSVP Going, Maybe or Not Going, or clear your response. Check the counts update and cancelled events stop accepting new RSVPs.
-• Retry an interrupted update without creating duplicates. Verify event details and RSVP counts are member-only and disappear after sign-out or loss of membership.
+• Check the centered empty state, compact blue Join Guild button, separate Create Guild action and pending invitations only when present. Both actions should be easy to tap.
+• Open Join or Create in its own sheet and use Close or Cancel. Try an invalid code, then preview a valid invitation before joining. Joining never shares location.
+• Interrupt a join, create or edit and retry without duplicates. The sheet stays open until confirmed success; use Refresh if the guild list cannot reload.
+• Verify larger accessibility text and folded/unfolded Duo layouts.
