@@ -15,7 +15,16 @@ test("guild content uses authenticated actor, bounded request and no-store ackno
  expect(response.status).toBe(200);expect(response.headers.get("Cache-Control")).toBe("no-store");
  expect(await response.json()).toEqual({ok:true,id:post});
  expect(JSON.parse(fetch.mock.calls.at(-1)[1].body)).toEqual({actor,op:"create",args:{guildId:g,itemId:post,requestId:reqId,body:"hi"}});
- expect((await worker.fetch(req("feed",{op:"comments",guildId:g,postId:post}),env)).status).toBe(404);
+ expect((await worker.fetch(req("events",{op:"detail",guildId:g,itemId:post}),env)).status).toBe(404);
+});
+test("guild event detail exposes only linked-faire, schedule and own RSVP/counts, never a private roster",async()=>{
+ const event={id:post,title:"Fixture Campfire",festivalId:42,festivalName:"Fixture Faire",startsAt:"2027-04-02T04:00:00Z",endsAt:"2027-04-02T07:00:00Z",timezone:"America/Chicago",meetingSpot:"Camp pavilion",cancelled:false,revision:1,canManage:false,canReport:true,response:"going",counts:{going:1,maybe:0,notGoing:0}};
+ const fetch=vi.fn().mockResolvedValueOnce(json({id:actor})).mockResolvedValueOnce(json({event:{...event,roster:[id(99)],private:"ignore"}}));
+ vi.stubGlobal("fetch",fetch);
+ const response=await worker.fetch(req("events",{op:"detail",guildId:g,itemId:post}),env);
+ expect(response.status).toBe(200);expect(response.headers.get("Cache-Control")).toBe("no-store");
+ expect(await response.json()).toEqual({event});
+ expect(JSON.parse(fetch.mock.calls.at(-1)[1].body)).toEqual({actor,op:"detail",args:{guildId:g,itemId:post}});
 });
 test("guild content rejection is an actionable private error",async()=>{
  const fetch=vi.fn().mockResolvedValueOnce(json({id:actor})).mockResolvedValueOnce(json({error:"content_rejected",private:"ignore"}));

@@ -8,6 +8,7 @@ No project connection URL, credentials, Supabase data, or persistent DB is used.
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import json
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import socket
 import subprocess
@@ -189,6 +190,42 @@ with tempfile.TemporaryDirectory(prefix="renfo-guild-proof-") as directory:
         assert sql("select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='renfo_guilds_private' and c.relkind='r' and c.relrowsecurity;").strip()=="9"
         assert sql("select has_function_privilege('authenticated','public.renfo_guild_feed_command(uuid,text,jsonb)','execute');").strip()=="f"
         print("PASS feed schema RLS and RPC privilege")
+        sql("create table public.festivals(id integer primary key,name text,is_published boolean);insert into public.festivals values(1,'Fixture Faire',true),(2,'Other Faire',true);grant select on public.festivals to service_role;")
+        file, = migrations.glob("*_private_guild_events.sql")
+        sql(file.read_text())
+        events="renfo_guild_event_command"
+        start=datetime.now(timezone.utc)+timedelta(days=1)
+        event={"guildId":g,"itemId":uid(300),"requestId":uid(301),"title":"Fixture Gathering","festivalId":1,
+               "startsAt":start.isoformat(),"endsAt":(start+timedelta(hours=4)).isoformat(),"timezone":"America/Chicago","meetingSpot":"Camp pavilion"}
+        r1,r2=together((owner,"create",event,events),(owner,"create",event,events))
+        assert r1==r2=={"ok":True,"id":event["itemId"]}
+        assert sql(f"select count(*) from renfo_guilds_private.events where id='{event['itemId']}';").strip()=="1"
+        print("PASS simultaneous event retry creates one feed entry and one event")
+        response={"guildId":g,"itemId":event["itemId"],"requestId":uid(302),"response":"going"}
+        r1,r2=together((f,"rsvp",response,events),(f,"rsvp",response,events))
+        assert r1==r2=={"ok":True,"id":event["itemId"]}
+        assert call(owner,"detail",{"guildId":g,"itemId":event["itemId"]},events)["event"]["counts"]=={"going":1,"maybe":0,"notGoing":0}
+        r1,r2=together((f,"rsvp",{**response,"requestId":uid(303),"response":"maybe"},events),
+                       (f,"rsvp",{**response,"requestId":uid(304),"response":"not_going"},events))
+        assert r1==r2=={"ok":True,"id":event["itemId"]}
+        counts=call(owner,"detail",{"guildId":g,"itemId":event["itemId"]},events)["event"]["counts"]
+        assert sum(counts.values())==1 and counts["going"]==0
+        print("PASS repeated concurrent RSVP retains one member response")
+        cancellation=command(owner,"cancel",{"guildId":g,"itemId":event["itemId"],"requestId":uid(305),"revision":1},events)
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            pending=pool.submit(sql,"begin;set role service_role;"+cancellation+"select pg_sleep(1);commit;")
+            deadline=time.monotonic()+5
+            while int(sql("select count(*) from pg_locks where locktype='advisory' and granted;").strip())<1:
+                assert time.monotonic()<deadline, "event cancellation lock not observed"
+                time.sleep(.02)
+            late=pool.submit(call,f,"rsvp",{**response,"requestId":uid(306)},events)
+            assert json.loads(pending.result().strip().splitlines()[0])["ok"]
+            assert late.result()=={"error":"unavailable"}
+        assert call(f,"detail",{"guildId":g,"itemId":event["itemId"]},events)["event"]["cancelled"] is True
+        print("PASS cancellation wins over concurrent RSVP; cancelled event remains visible")
+        assert sql("select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='renfo_guilds_private' and c.relkind='r' and c.relrowsecurity;").strip()=="11"
+        assert sql("select has_function_privilege('authenticated','public.renfo_guild_event_command(uuid,text,jsonb)','execute');").strip()=="f"
+        print("PASS event schema RLS and RPC privilege")
         print(sql("select version();").strip())
     finally:
         run("pg_ctl", "-D", data, "-m", "fast", "-w", "stop")
