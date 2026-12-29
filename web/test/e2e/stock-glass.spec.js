@@ -63,8 +63,8 @@ test("actual header controls use stock glass and retain menu, settings, and them
   await expect(page.locator("#list .rowTitle")).toHaveCount(2);
   await page.locator("#accountOpenBtn").click();
   await expect(page.locator("#authDialog")).toBeVisible();
-  await page.getByRole("combobox", { name: "App theme" }).click();
-  await page.getByRole("option", { name: "Light", exact: true }).click();
+  await page.getByRole("button", { name: /^App theme:/ }).click();
+  await page.getByRole("menuitemradio", { name: "Light", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("data-effective-theme", "light");
   await assertStock(page, "#authCloseBtn", "data-lg-toolbar-item");
   await page.locator("#authCloseBtn").click();
@@ -296,7 +296,7 @@ for (const [width, hasTouch, expectedItem, expectedFace] of [
     test("standalone circles, grouped tools and action menu retain stock proportions", async ({
       page,
     }) => {
-      test.setTimeout(60000); // actual font load plus nested Menu and Select interactions
+      test.setTimeout(60000); // actual font load plus nested Menu and inline picker interactions
       await stubMobileApp(page, { standaloneApp: hasTouch });
       await page.goto("/");
       await expect(page.locator("#list .rowTitle")).toHaveCount(2);
@@ -381,17 +381,28 @@ for (const [width, hasTouch, expectedItem, expectedFace] of [
       await subChoice.click();
       await expect(menu).toBeHidden();
 
-      // A true Select's popup shares its native 36px density with Menu on
-      // both pointer types, while its
-      // checked option, trigger and choice behavior remain native Select.
+      // The inline settings picker uses native glass Menu radio rows and
+      // keeps stock 36px density across both pointer types.
       await account.click();
-      await page.getByRole("combobox", { name: "App theme" }).click();
-      const themeChoice = page.getByRole("option", { name: "Light", exact: true });
+      const themeTrigger = page.getByRole("button", { name: "App theme: System" });
+      if (hasTouch) await themeTrigger.tap();
+      else await themeTrigger.click();
+      const themeMenu = page.getByRole("menu", { name: "App theme" });
+      await expect(themeMenu.getByRole("menuitemradio", { checked: true })).toHaveText(
+        "System",
+      );
+      const themeChoice = themeMenu.getByRole("menuitemradio", {
+        name: "Light",
+        exact: true,
+      });
       await expect(themeChoice).toHaveCSS("min-height", "36px");
       await expect(themeChoice).toHaveCSS("font-size", "15px");
       await expect(themeChoice).toHaveCSS("line-height", "20px");
       expect(await themeChoice.evaluate((node) => node.offsetHeight)).toBe(36);
-      await themeChoice.click();
+      if (hasTouch) await themeChoice.tap();
+      else await themeChoice.click();
+      await expect(themeMenu).toBeHidden();
+      await expect(page.getByRole("button", { name: "App theme: Light" })).toBeVisible();
       await expect(page.locator("html")).toHaveAttribute("data-effective-theme", "light");
     });
   });

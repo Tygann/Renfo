@@ -1,16 +1,5 @@
-import {
-  GlassSelect,
-  GlassSelectOption,
-  GlassSelectPopup,
-  GlassSelectTrigger,
-} from "@tygann/glasskit/react";
-import {
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type CSSProperties,
-} from "react";
+import { GlassInlineSettingsPicker } from "@tygann/glasskit/settings";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 type ThemePreference = "system" | "light" | "dark";
 const choices: { value: ThemePreference; label: string }[] = [
@@ -42,7 +31,7 @@ export function publishThemePickerPreference(value: string) {
   subscribers.forEach((listener) => listener());
 }
 
-/** Stock select with its original up/down chevron and menu animation. Keep
+/** Plain inline settings value with stock glass radio menu and chevrons. Keep
  * the popup within the settings modal's focus boundary; its controller owns
  * saved appearance. Close on actual page/viewport interruption, not scroll
  * events from revealing the selected row. */
@@ -121,46 +110,32 @@ export function ThemePicker() {
       <span className="settingsRowCopy panelRowCopy sectionRowBody">
         <span className="settingsRowLabel panelRowLabel sectionRowTitle">Theme</span>
       </span>
-      <GlassSelect
+      <GlassInlineSettingsPicker
+        label="App theme"
+        ref={trigger}
         open={open}
         onOpenChange={setOpen}
         value={selected}
+        options={choices}
         onValueChange={(value) => onSelect(valid(value))}
-      >
-        <GlassSelectTrigger
-          ref={trigger}
-          aria-label="App theme"
-          className="appThemeTrigger"
-          style={
-            {
-              // Layout: fit the existing settings row at narrow widths.
-              "--lg-select-width": "112px",
-            } as CSSProperties
-          }
-          onKeyDown={(event) => {
+        container={container}
+        triggerProps={{
+          className: "appThemeTrigger",
+          style: { color: "var(--subtext)" },
+          onKeyDown: (event) => {
             if (event.key === "Escape" && open) {
               event.preventDefault();
               event.stopPropagation();
               setOpen(false);
               trigger.current?.focus({ preventScroll: true });
             }
-          }}
-        />
-        <GlassSelectPopup
-          container={container}
-          aria-label="App theme"
-          side="auto"
-          align="end"
-          width={184}
-          onClick={(event) => event.stopPropagation()}
-        >
-          {choices.map(({ value, label }) => (
-            <GlassSelectOption key={value} value={value}>
-              {label}
-            </GlassSelectOption>
-          ))}
-        </GlassSelectPopup>
-      </GlassSelect>
+          },
+        }}
+        popupProps={{
+          width: 184,
+          onClick: (event) => event.stopPropagation(),
+        }}
+      />
     </div>
   );
 }
