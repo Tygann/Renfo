@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { GuildFeed, type ContentRun } from "./GuildFeed";
 import { GuildReportButton, type GuildReportRun } from "./GuildReports";
 export type GuildCommand = {
   op: string;
@@ -74,12 +75,15 @@ export function GuildsContent({
   loadFriends,
   owner,
   report,
+  activity,
 }: {
   owner: string;
   report: GuildReportRun;
+  activity: ContentRun;
   run: (body: GuildCommand, signal: AbortSignal) => Promise<GuildResponse>;
   loadFriends: (signal: AbortSignal) => Promise<Member[]>;
 }) {
+  const [activityGeneration, setActivityGeneration] = useState(0);
   const [data, setData] = useState<GuildResponse | null>(null),
     [detail, setDetail] = useState<GuildResponse | null>(null);
   const [selected, setSelected] = useState<string | null>(null),
@@ -214,6 +218,7 @@ export function GuildsContent({
       if (!alive(signal)) return;
       setRetry(null);
       setNotice("Guild updated.");
+      setActivityGeneration((n) => n + 1);
       if (command.op === "create") {
         setName("");
         setDescription("");
@@ -304,6 +309,12 @@ export function GuildsContent({
                   run={report}
                 />
               )}
+              <GuildFeed
+                key={`${guild.id}:${activityGeneration}`}
+                guildId={guild.id}
+                run={activity}
+                report={report}
+              />
               <h4>Members</h4>
               <ul className="friendsList">
                 {detail.members?.map((member) => (

@@ -278,6 +278,9 @@ struct GuildsView: View {
                     Text(guild.description.isEmpty ? "No description" : guild.description)
                     if guild.role != "owner", let owner = sessionStore.userID { GuildReportButton(guildId:guild.id,kind:"guild",targetId:guild.id,owner:owner) }
                 }
+                if let owner=sessionStore.userID {
+                    Section { NavigationLink { GuildFeedView(guild:guild,owner:owner) } label: { Label("Guild Feed",systemImage:"text.bubble") } }
+                }
                 Section("Members") {
                     ForEach(snapshot.members ?? []) { member in
                         VStack(alignment:.leading) {

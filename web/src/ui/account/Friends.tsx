@@ -6,6 +6,7 @@ import {
   type GuildCommand,
   type GuildResponse,
 } from "./Guilds";
+import { GuildContentError, type ContentRun } from "./GuildFeed";
 import { GuildModerationQueue, type GuildReportRun } from "./GuildReports";
 import { MeetupsContent } from "./Meetups";
 import { syncMeetupOwner } from "./MeetupState";
@@ -214,6 +215,31 @@ async function guildCommand(
     throw new Error("Invitation unavailable.");
   return data;
 }
+function guildContentRun(owner: string): ContentRun {
+  return async (endpoint, command, signal) => {
+    const token = await getToken(owner);
+    if (!token || state.owner !== owner || signal.aborted)
+      throw new GuildContentError("Sign in to use Guilds.", 401);
+    const response = await fetch("/api/guild-" + endpoint, {
+      method: "POST",
+      cache: "no-store",
+      signal,
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify(command),
+    });
+    const result = await response.json();
+    if (state.owner !== owner || signal.aborted)
+      throw new GuildContentError("Guild access changed.", 401);
+    if (!response.ok)
+      throw new GuildContentError(
+        typeof result?.message === "string"
+          ? result.message
+          : "Activity unavailable. Try again.",
+        response.status,
+      );
+    return result;
+  };
+}
 function guildReportRun(owner: string): GuildReportRun {
   return async (command, signal) => {
     const token = await getToken(owner);
@@ -364,6 +390,7 @@ export function FriendsDialog() {
                       key={snapshot.owner}
                       owner={snapshot.owner!}
                       report={guildReportRun(snapshot.owner!)}
+                      activity={guildContentRun(snapshot.owner!)}
                       run={(body, signal) => guildCommand(snapshot.owner!, body, signal)}
                       loadFriends={async (signal) =>
                         (

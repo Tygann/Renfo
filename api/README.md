@@ -102,8 +102,11 @@ Existing account blocks hide blocked identities and prevent new directed
 invites/acceptance. Invitations are revoked when the issuer loses their
 management role; preview and acceptance recheck authority. Guild text is
 filtered by the shared community moderation policy and reports use the existing
-support response workflow. Moderators see only flagged report-time text, even if the item changes or disappears. The existing cleanup clears reviewed report text after 30 days, while pending evidence remains available. No guild chat/posts/events
-are introduced by this migration.
+support response workflow. Moderators see only flagged report-time text, even
+if the item changes or disappears. The existing cleanup clears reviewed report
+text after 30 days, while pending evidence remains available. The private feed
+adds text posts and comments; no open chat, attachments or event feature is
+introduced in this batch.
 
 Guild lists page 20 at a time, and member lists page 50 at a time, with
 explicit continuation flags. There is no fixed cap on guilds joined or guild
@@ -118,3 +121,13 @@ it creates and removes an isolated synthetic loopback database and never uses
 a project connection. The feature adds a small number of indexed PostgreSQL rows and
 one existing Worker endpoint on the current free infrastructure. No media
 bucket, realtime channel, or paid service is required.
+
+The authenticated POST /api/guild-feed command provides paged member-only
+posts and comments. Signed-in members can write and edit their own posts and
+comments; owners/admins can pin announcements and remove abuse. The membership
+and both directions of account blocks are rechecked at the RPC boundary.
+The feed and comments use indexed 20-row keyset pages, stable item UUIDs,
+revision checks for edits, and digest-only short-lived command receipts.
+The existing private report queue can review and remove reported posts/comments.
+No private response is cached or persisted in the browser, and no streaming
+or periodic polling is required.

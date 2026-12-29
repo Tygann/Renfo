@@ -37,6 +37,32 @@ test("Guilds list retry, creation and explicit code preview in actual Friends di
     blocks = 0,
     reports = 0,
     reportRequest;
+  await page.route("**/api/guild-feed", (r) => {
+    const body = r.request().postDataJSON();
+    expect(r.request().headers().authorization).toBe("Bearer fixture-token");
+    expect(body).toEqual({ op: "list", guildId: joinedId });
+    return r.fulfill({
+      json: {
+        items: blocks
+          ? []
+          : [
+              {
+                id: "00000000-0000-4000-8000-000000000131",
+                authorId: peer,
+                username: "Fixture Peer",
+                body: "Fixture peer announcement",
+                createdAt: "2026-12-29T16:00:00Z",
+                revision: 1,
+                kind: "post",
+                pinned: false,
+                canEdit: false,
+                canDelete: false,
+                canPin: false,
+              },
+            ],
+      },
+    });
+  });
   await page.route("**/api/guild-report", (r) => {
     const b = r.request().postDataJSON();
     expect(r.request().headers().authorization).toBe("Bearer fixture-token");
@@ -174,6 +200,7 @@ test("Guilds list retry, creation and explicit code preview in actual Friends di
   expect(joins).toBe(1);
   await dialog.getByRole("button", { name: "Travel Guild" }).click();
   await expect(dialog.getByText("Fixture Peer · owner")).toBeVisible();
+  await expect(dialog.getByText("Fixture peer announcement")).toBeVisible();
   await dialog.getByRole("button", { name: "Report Fixture Peer" }).click();
   const report = dialog.getByRole("group", { name: "Report member" });
   expect(reports).toBe(0);
@@ -186,6 +213,7 @@ test("Guilds list retry, creation and explicit code preview in actual Friends di
   expect(blocks).toBe(0);
   await dialog.getByRole("button", { name: "Confirm", exact: true }).click();
   await expect(dialog.getByText("Fixture Peer · owner")).toHaveCount(0);
+  await expect(dialog.getByText("Fixture peer announcement")).toHaveCount(0);
   expect(blocks).toBe(1);
 });
 

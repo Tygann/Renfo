@@ -449,6 +449,15 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
             if Self.guildReportRequests == 1 { return (503,#"{"message":"Fixture report interrupted"}"#) }
             return (200,#"{"ok":true,"id":"77777777-7777-4777-8777-777777777777"}"#)
         }
+        if scenario == "friends-management", path == "/api/guild-feed", method == "POST" {
+            guard let object=try? JSONSerialization.jsonObject(with:requestData()) as? [String:Any], let op=object["op"] as? String,
+                  object["guildId"] as? String=="33333333-3333-4333-8333-333333333333" else{return (599,"{}")}
+            if op=="list" {
+                return (200,#"{"items":[{"id":"66666666-6666-4666-8666-666666666666","authorId":"22222222-2222-4222-8222-222222222222","username":"Fixture Member","body":"Meet at the pavilion","createdAt":"2026-12-29T16:00:00Z","revision":1,"canEdit":false,"canDelete":true,"canPin":true,"kind":"post","pinned":true}]}"#)
+            }
+            if op=="comments" { return (200,#"{"items":[]}"#) }
+            return (599,"{}")
+        }
         if path == "/api/friends", method == "POST",
            let object = try? JSONSerialization.jsonObject(with: requestData()) as? [String: Any],
            object["op"] as? String == "availability" {

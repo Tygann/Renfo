@@ -13,3 +13,5 @@ Private Meetups: Create an expiring meetup, invite an accepted friend, and indep
 Festival distances: Sort by Distance on the native or web festival list and verify the nearest festival appears first when location is available. Open details to see the matching distance. Permission denial should retain the catalog with a clear fallback and retry.
 
 Guilds: Create a private persistent guild, join via accepted-friend invitation or a one-use code, and verify ownership, admin/member actions, duplicate retry, reporting and blocking. Transfer ownership or explicitly relinquish it before leaving, then verify an eligible member can claim an ownerless guild. Guild membership does not share location.
+
+• Guild activity feed: create posts, comments, pin announcements, report abuse, and test retry/privacy after sign-out or lost membership.

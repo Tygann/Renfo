@@ -516,6 +516,21 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(row.label.contains("Fixture Guild"))
         XCTAssertEqual(app.buttons.matching(identifier:"guild.row.33333333-3333-4333-8333-333333333333").count,1)
     }
+    func testGuildFeedLoadsFromGuildDetailAndCommentsOpen() {
+        launch("friends-management")
+        openAccount()
+        let guilds=app.buttons["account.guilds"]
+        scrollTo(guilds);guilds.tap()
+        let create=app.buttons["Create Guild"];XCTAssertTrue(create.waitForExistence(timeout:10));create.tap()
+        let name=app.textFields["Guild Name"];XCTAssertTrue(name.waitForExistence(timeout:10));name.tap();name.typeText("Fixture Guild")
+        app.buttons["Save"].tap();XCTAssertTrue(app.buttons["Retry Update"].waitForExistence(timeout:10));app.buttons["Retry Update"].tap()
+        let guild=app.buttons.containing(.staticText,identifier:"Fixture Guild").firstMatch
+        XCTAssertTrue(guild.waitForExistence(timeout:10));guild.tap()
+        let feed=app.buttons["Guild Feed"];XCTAssertTrue(feed.waitForExistence(timeout:10));feed.tap()
+        let post=app.staticTexts["Meet at the pavilion"];XCTAssertTrue(post.waitForExistence(timeout:10))
+        let comments=app.buttons["Comments"];scrollTo(comments);comments.tap()
+        XCTAssertTrue(app.staticTexts["No comments yet."].waitForExistence(timeout:10))
+    }
     func testGuildCodeRequiresExplicitPreviewAndJoin() {
         launch("friends-management")
         openAccount()
