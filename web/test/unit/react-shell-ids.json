@@ -213,9 +213,6 @@
   "reviewSelectionTools",
   "reviewSourceFilter",
   "reviewStatus",
-  "search",
-  "searchClearBtn",
-  "searchIcon",
   "searchWrap",
   "settingsAboutBackBtn",
   "settingsAboutBtn",
@@ -274,6 +271,5 @@
   "submissionsSearchClear",
   "submissionsSearchCount",
   "submissionsSearchTools",
-  "submissionsStatus",
-  "themeSelect"
+  "submissionsStatus"
 ]

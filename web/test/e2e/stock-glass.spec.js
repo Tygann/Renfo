@@ -1,15 +1,31 @@
 import { expect, test } from "@playwright/test";
-let glassControlTheme;
+let glassControlThemes;
 test.beforeAll(async () => {
-  ({ glassControlTheme } = await import("@tygann/glasskit/theme"));
+  ({ glassControlThemes } = await import("@tygann/glasskit/theme"));
 });
 import { stubMobileApp } from "./fixtures/app-fixture.js";
 import { assertRenderedStockText } from "./fixtures/stock-visible-text.js";
 
+async function assertTouchGeometry(control) {
+  // Native layout is exactly 44px. The original press spring can report a
+  // fractional transformed paint rect while releasing; verify that it settles.
+  await expect(control).toHaveCSS("height", "44px");
+  expect(await control.evaluate((node) => [node.offsetWidth, node.offsetHeight])).toEqual(
+    [44, 44],
+  );
+  await expect
+    .poll(async () => {
+      const rect = await control.boundingBox();
+      return Math.max(Math.abs(rect.width - 44), Math.abs(rect.height - 44));
+    })
+    .toBeLessThanOrEqual(0.1);
+}
+
 async function assertStock(page, selector, attribute) {
-  const control = page.locator(selector);
-  await expect(control).toBeVisible();
-  await expect(control).toHaveAttribute(attribute, "");
+  const button = page.locator(selector);
+  await expect(button).toBeVisible();
+  await expect(button).toHaveAttribute(attribute, "");
+  const control = button.locator("xpath=ancestor::*[@data-lg-toolbar][1]");
   const observed = await control.evaluate((node) => ({
     oldFace: globalThis.getComputedStyle(node, "::before").backgroundImage,
     oldBorder: globalThis.getComputedStyle(node, "::before").borderImageSource,
@@ -48,19 +64,17 @@ test("actual header controls use stock glass and retain menu, settings, and them
   await page.getByRole("combobox", { name: "App theme" }).click();
   await page.getByRole("option", { name: "Light", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("data-effective-theme", "light");
-  await assertStock(page, "#authCloseBtn", "data-lg-button");
+  await assertStock(page, "#authCloseBtn", "data-lg-toolbar-item");
   await page.locator("#authCloseBtn").click();
-  await assertStock(page, "#accountOpenBtn", "data-lg-button");
-  await assertStock(page, "[data-renfo-control=optionsBtn]", "data-lg-button");
+  await assertStock(page, "#accountOpenBtn", "data-lg-toolbar-item");
+  await assertStock(page, "[data-renfo-control=optionsBtn]", "data-lg-toolbar-item");
   for (const selector of ["#accountOpenBtn", "[data-renfo-control=optionsBtn]"]) {
     const control = page.locator(selector);
     await expect(control).toHaveCSS(
-      "min-height",
-      glassControlTheme["--lg-button-height"],
+      "height",
+      glassControlThemes.touchToolbar["--lg-toolbar-item-size"],
     );
-    const rect = await control.boundingBox();
-    expect(rect.width).toBeGreaterThanOrEqual(44);
-    expect(rect.height).toBeGreaterThanOrEqual(44);
+    await assertTouchGeometry(control);
   }
   await page.locator("[data-renfo-control=optionsBtn]").click();
   await expect(page.locator("[data-renfo-menu=optionsMenu]:not([inert])")).toBeVisible();
@@ -77,7 +91,7 @@ test("actual map uses stock vertical toolbar and standalone button, no map regis
   await stubMobileApp(page);
   await page.goto("/");
   await expect(page.locator("#list .rowTitle")).toHaveCount(2);
-  await assertStock(page, "#mapCheckInBtn", "data-lg-button");
+  await assertStock(page, "#mapCheckInBtn", "data-lg-toolbar-item");
   const toolbar = page.locator(".mobileMapControlGroup");
   await expect(toolbar).toHaveAttribute("data-lg-toolbar", "");
   await expect(toolbar).toHaveAttribute("data-orientation", "vertical");
@@ -87,7 +101,10 @@ test("actual map uses stock vertical toolbar and standalone button, no map regis
       await page.locator(id).evaluate((e) => {
         const r = e.getBoundingClientRect();
         return e.contains(
-          globalThis.document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2),
+          globalThis.globalThis.document.elementFromPoint(
+            r.x + r.width / 2,
+            r.y + r.height / 2,
+          ),
         );
       }),
     ).toBe(true);
@@ -141,23 +158,24 @@ test("stock renderer genuinely draws an actual Renfo header where worker GL2 is 
   await page.goto("/");
   await expect(page.locator("#list .rowTitle")).toHaveCount(2);
   const button = page.locator("#accountOpenBtn");
+  const surface = button.locator("xpath=ancestor::*[@data-lg-toolbar][1]");
   if (supported) {
-    await expect(button).toHaveAttribute("data-lg-entered", "");
-    await expect(button).not.toHaveAttribute("data-lg-fallback");
-    await expect(button.locator("[data-lg-canvas]").first()).toHaveCSS(
+    await expect(surface).toHaveAttribute("data-lg-entered", "");
+    await expect(surface).not.toHaveAttribute("data-lg-fallback");
+    await expect(surface.locator("[data-lg-canvas]").first()).toHaveCSS(
       "pointer-events",
       "none",
     );
   } else {
-    await expect(button).toHaveAttribute("data-lg-fallback", "");
-    await expect(button).not.toHaveAttribute("data-lg-entered");
+    await expect(surface).toHaveAttribute("data-lg-fallback", "");
+    await expect(surface).not.toHaveAttribute("data-lg-entered");
   }
   console.log(
     "RENFO_STOCK_FRAME",
     JSON.stringify({
       workerGL2: supported,
-      entered: (await button.getAttribute("data-lg-entered")) !== null,
-      fallback: (await button.getAttribute("data-lg-fallback")) !== null,
+      entered: (await surface.getAttribute("data-lg-entered")) !== null,
+      fallback: (await surface.getAttribute("data-lg-fallback")) !== null,
     }),
   );
   await button.click();
@@ -173,8 +191,9 @@ test("original upstream fallback remains interactive if browser workers are unav
   await stubMobileApp(page);
   await page.goto("/");
   const button = page.locator("#accountOpenBtn");
-  await expect(button).toHaveAttribute("data-lg-fallback", "");
-  await expect(button).not.toHaveAttribute("data-lg-entered");
+  const surface = button.locator("xpath=ancestor::*[@data-lg-toolbar][1]");
+  await expect(surface).toHaveAttribute("data-lg-fallback", "");
+  await expect(surface).not.toHaveAttribute("data-lg-entered");
   await button.click();
   await expect(page.locator("#authDialog")).toBeVisible();
   await page.locator("#authCloseBtn").click();
@@ -208,4 +227,62 @@ test("stock catalog menu ordinary text stays readable in both appearances", asyn
     await page.keyboard.press("Escape");
     await expect(popup).toBeHidden();
   }
+});
+
+test("icon actions use stock toolbar geometry while external detail actions remain links", async ({
+  page,
+}) => {
+  await stubMobileApp(page);
+  await page.goto("/");
+  await expect(page.locator("#list .rowTitle")).toHaveCount(2);
+  for (const selector of [
+    "#accountOpenBtn",
+    "[data-renfo-control=optionsBtn]",
+    "#mapCheckInBtn",
+    "#mobileMapStyleBtn",
+    "#mobileUserLocationBtn",
+  ]) {
+    const item = page.locator(selector);
+    await expect(item).toHaveAttribute("data-lg-toolbar-item", "");
+    await assertTouchGeometry(item);
+    const optical = item.locator("xpath=ancestor::*[@data-lg-toolbar][1]");
+    await expect(optical).toHaveAttribute("data-lg-toolbar", "");
+    await expect
+      .poll(() =>
+        item.evaluate((node) => {
+          const r = node.getBoundingClientRect();
+          return node.contains(
+            globalThis.document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2),
+          );
+        }),
+      )
+      .toBe(true);
+  }
+  const search = page.getByRole("searchbox", { name: "Search festivals" });
+  await expect(search).toBeVisible();
+  await expect(
+    search.locator("xpath=ancestor::*[@data-lg-field='search'][1]"),
+  ).toBeVisible();
+  await search.fill("Mock Festival One");
+  await expect(page.locator("#list .rowTitle")).toHaveCount(1);
+  await page.getByRole("button", { name: "Clear search" }).click();
+  await expect(search).toHaveValue("");
+  await expect(page.locator("#list .rowTitle")).toHaveCount(2);
+  await search.blur();
+  await page.locator("#accountOpenBtn").click();
+  await expect(page.locator("#authDialog")).toBeVisible();
+  const close = page.locator("#authCloseBtn");
+  await expect(close).toHaveAttribute("data-lg-toolbar-item", "");
+  await assertTouchGeometry(close);
+  await close.click();
+  await page.locator('[data-id="1"]').click();
+  await expect(page.locator("#detailCloseBtn")).toHaveAttribute(
+    "data-lg-toolbar-item",
+    "",
+  );
+  const directions = page.locator("#detailActionDirections");
+  await expect(directions).toHaveRole("link");
+  const a = await directions.boundingBox();
+  expect(a.width).toBe(44);
+  expect(a.height).toBe(44);
 });

@@ -1,4 +1,5 @@
-import { GlassButton } from "@tygann/glasskit/react";
+import { IconToolbarButton } from "../shared/TouchToolbar";
+import { glassToolbarGlyphSize } from "@tygann/glasskit/theme";
 import { useSyncExternalStore } from "react";
 type State = {
   accountBackLabel: string;
@@ -39,8 +40,7 @@ export function publishHeaderActions(patch: Partial<State>) {
 function Icon({ kind }: { kind: "x" | "chevron" | "check" }) {
   return (
     <svg
-      width="20"
-      height="20"
+      style={{ width: glassToolbarGlyphSize, height: glassToolbarGlyphSize }}
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -64,22 +64,22 @@ function Icon({ kind }: { kind: "x" | "chevron" | "check" }) {
 export function AccountBack() {
   const current = useSyncExternalStore(subscribe, read, read);
   return (
-    <GlassButton
+    <IconToolbarButton
       id="settingsAccountBackBtn"
-      className="settingsHeaderBackBtn"
+      toolbarClassName="settingsHeaderBackBtn"
       aria-label={current.accountBackLabel}
       title={current.accountBackTitle}
     >
       <Icon kind={current.accountBackIcon} />
-    </GlassButton>
+    </IconToolbarButton>
   );
 }
 export function AccountEdit() {
   const current = useSyncExternalStore(subscribe, read, read);
   return (
-    <GlassButton
+    <IconToolbarButton
       id="settingsAccountEditBtn"
-      className="settingsHeaderActionBtn"
+      toolbarClassName="settingsHeaderActionBtn"
       hidden={!current.editVisible}
       disabled={current.editDisabled}
       aria-label={current.editing ? "Save account changes" : "Edit account"}
@@ -88,19 +88,19 @@ export function AccountEdit() {
       form={current.editing ? "authAccountEditForm" : undefined}
     >
       {current.editing ? <Icon kind="check" /> : "Edit"}
-    </GlassButton>
+    </IconToolbarButton>
   );
 }
 export function NewFestivalBack() {
   const current = useSyncExternalStore(subscribe, read, read);
   return (
-    <GlassButton
+    <IconToolbarButton
       id="settingsNewFestivalBackBtn"
-      className="settingsHeaderBackBtn"
+      toolbarClassName="settingsHeaderBackBtn"
       aria-label={current.newBackLabel}
       title={current.newBackTitle}
     >
       <Icon kind={current.newBackIcon} />
-    </GlassButton>
+    </IconToolbarButton>
   );
 }

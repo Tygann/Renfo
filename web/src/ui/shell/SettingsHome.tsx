@@ -1,4 +1,5 @@
-import { GlassButton } from "@tygann/glasskit/react";
+import { IconToolbarButton } from "../shared/TouchToolbar";
+import { StockToolbarGlyph } from "../shared/StockToolbarGlyph";
 import { ThemePicker } from "../settings/ThemePicker";
 import { SettingsPage } from "../settings/SettingsRoute";
 import { AccountAvatar, SettingsProfileIdentity } from "../account/AccountPresentation";
@@ -14,15 +15,15 @@ export function SettingsHome() {
     >
       <header className="settingsPageHeader settingsPageHeader--root">
         <p className="settingsPageTitle">{"Settings"}</p>
-        <GlassButton
+        <IconToolbarButton
           id="authCloseBtn"
           type="button"
-          className="settingsHeaderCloseBtn toolbarButton toolbarButton--icon"
+          toolbarClassName="settingsHeaderCloseBtn"
           aria-label="Close settings"
           title="Close"
         >
-          <i data-lucide="x" aria-hidden="true" />
-        </GlassButton>
+          <StockToolbarGlyph name="x" />
+        </IconToolbarButton>
       </header>
       <div className="settingsPageBody">
         <button

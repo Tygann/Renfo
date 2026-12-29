@@ -1,8 +1,4 @@
 import { expect, test } from "@playwright/test";
-let glassControlTheme;
-test.beforeAll(async () => {
-  ({ glassControlTheme } = await import("@tygann/glasskit/theme"));
-});
 import { stubMobileApp } from "./fixtures/app-fixture.js";
 import { assertRenderedStockText } from "./fixtures/stock-visible-text.js";
 
@@ -55,11 +51,15 @@ for (const width of [390, 1280]) {
       for (const selector of ["#settingsAccountBackBtn", "#settingsAccountEditBtn"]) {
         const control = page.locator(selector);
         await expect(control).toBeVisible();
-        await expect(control).toHaveAttribute("data-lg-button", "");
+        await expect(control).toHaveAttribute("data-lg-toolbar-item", "");
+        const surface = control.locator("xpath=ancestor::*[@data-lg-toolbar][1]");
+        const bounds = await control.boundingBox();
+        expect(bounds.width).toBe(44);
+        expect(bounds.height).toBe(44);
         await expect
           .poll(
             () =>
-              control.evaluate(
+              surface.evaluate(
                 (node) =>
                   node.hasAttribute("data-lg-entered") ||
                   node.hasAttribute("data-lg-fallback"),
@@ -76,13 +76,17 @@ for (const width of [390, 1280]) {
       }
     });
 
-    test("avatar editing follows account Edit Mode", async ({ page }, info) => {
-      for (const scheme of ["dark", "light"]) {
+    // Theme optical proof and the edit/save journey are independent user
+    // states. Give each actual rendered theme its own unchanged 15s test
+    // budget rather than exhausting one watchdog before verifying Save.
+    for (const scheme of ["dark", "light"]) {
+      test(`account Edit label remains readable in ${scheme}`, async ({ page }, info) => {
         await page.emulateMedia({ colorScheme: scheme });
-        await expect(page.locator("#settingsAccountEditBtn")).toHaveAttribute(
-          "data-lg-appearance",
-          scheme,
-        );
+        const edit = page.locator("#settingsAccountEditBtn");
+        await expect(edit).toHaveAttribute("data-lg-toolbar-item", "");
+        const optical = edit.locator("xpath=ancestor::*[@data-lg-toolbar][1]");
+        await expect(optical).toHaveAttribute("data-lg-toolbar", "");
+        await expect(optical).toHaveAttribute("data-lg-appearance", scheme);
         await assertRenderedStockText(
           page,
           "#settingsAccountEditBtn",
@@ -93,7 +97,17 @@ for (const width of [390, 1280]) {
           path: info.outputPath("account-toolbar-" + scheme + ".png"),
           animations: "disabled",
         });
-      }
+      });
+    }
+
+    test("avatar editing follows account Edit Mode", async ({ page }) => {
+      await page.emulateMedia({ colorScheme: "light" });
+      await expect(page.locator("html")).toHaveAttribute("data-effective-theme", "light");
+      await expect(
+        page
+          .locator("#settingsAccountEditBtn")
+          .locator("xpath=ancestor::*[@data-lg-toolbar][1]"),
+      ).toHaveAttribute("data-lg-appearance", "light");
       const editPhoto = page.getByRole("button", {
         name: "Edit profile photo",
         exact: true,
@@ -274,14 +288,14 @@ for (const width of [390, 1280]) {
         expect(toolbarPhoto.y).toBeCloseTo(avatarContent.y, 0);
         await expect(page.locator("#accountOpenBtn")).toHaveCSS(
           "padding-inline-start",
-          glassControlTheme["--lg-button-padding"],
+          "0px",
         );
         await expect(page.locator("#accountOpenBtn")).toHaveCSS(
           "padding-inline-end",
-          glassControlTheme["--lg-button-padding"],
+          "0px",
         );
-        expect(toolbarButton.width).toBeGreaterThanOrEqual(44);
-        expect(toolbarButton.height).toBeGreaterThanOrEqual(44);
+        expect(toolbarButton.width).toBe(44);
+        expect(toolbarButton.height).toBe(44);
         expect(toolbarPhoto.x + toolbarPhoto.width / 2).toBeCloseTo(
           toolbarButton.x + toolbarButton.width / 2,
           0,

@@ -1,4 +1,5 @@
-import { GlassButton } from "@tygann/glasskit/react";
+import { IconToolbarButton } from "../shared/TouchToolbar";
+import { StockToolbarGlyph } from "../shared/StockToolbarGlyph";
 // React owns this stable structural panel; stateful child hosts are migrated independently.
 
 export function NearbyCheckInDialog() {
@@ -21,15 +22,15 @@ export function NearbyCheckInDialog() {
             <p id="nearbyCheckInEyebrow">{"Nearby Check In"}</p>
             <h2 id="nearbyCheckInTitle">{"Choose a Festival"}</h2>
           </div>
-          <GlassButton
+          <IconToolbarButton
             id="nearbyCheckInCloseBtn"
             type="button"
-            className="toolbarButton toolbarButton--icon"
+            toolbarClassName="dialogCloseToolbar"
             aria-label="Close nearby check-in"
             title="Close"
           >
-            <i data-lucide="x" aria-hidden="true" />
-          </GlassButton>
+            <StockToolbarGlyph name="x" />
+          </IconToolbarButton>
         </header>
         <p id="nearbyCheckInDescription" />
         <div id="nearbyCheckInList" />

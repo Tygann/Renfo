@@ -1,7 +1,9 @@
+import { TouchToolbar } from "../shared/TouchToolbar";
 import { StockToolbarGlyph } from "../shared/StockToolbarGlyph";
 import {
   GlassMenu,
   GlassMenuTrigger,
+  GlassToolbarButton,
   GlassMenuPopup,
   GlassMenuItem,
   GlassMenuSubmenu,
@@ -116,118 +118,127 @@ export function QueueMenu({ kind }: { kind: FilterKind }) {
     actions[kind][action]?.(value);
   };
   return (
-    <GlassMenu open={state.open} onOpenChange={(open) => updateQueueMenu(kind, { open })}>
-      <GlassMenuTrigger
-        className="settingsHeaderActionBtn"
-        data-renfo-control={kind + "MenuBtn"}
-        aria-label={review ? "Review options" : "Submission options"}
-        title={review ? "Review options" : "Submission options"}
+    <TouchToolbar
+      className="settingsHeaderActionBtn"
+      aria-label={review ? "Review options" : "Submission options"}
+    >
+      <GlassMenu
+        open={state.open}
+        onOpenChange={(open) => updateQueueMenu(kind, { open })}
       >
-        <StockToolbarGlyph name="ellipsis" />
-      </GlassMenuTrigger>
-      <GlassMenuPopup
-        container={
-          typeof document === "undefined" ? null : document.getElementById("authDialog")
-        }
-        aria-label={review ? "Review options" : "Submission options"}
-        data-renfo-menu={kind + "OptionsMenu"}
-        side="auto"
-        align="end"
-      >
-        <GlassMenuItem
-          id={kind + "RefreshBtn"}
-          aria-busy={state.refreshing}
-          disabled={state.busy}
-          icon={<Icon name="refresh-cw" />}
-          onSelect={() => {
-            invoke("refresh");
-            focusQueueMenu(kind);
-          }}
+        <GlassMenuTrigger
+          render={<GlassToolbarButton />}
+          data-renfo-control={kind + "MenuBtn"}
+          aria-label={review ? "Review options" : "Submission options"}
+          title={review ? "Review options" : "Submission options"}
         >
-          {state.refreshing ? "Refreshing…" : "Refresh"}
-        </GlassMenuItem>
-        <GlassMenuItem
-          id={kind + "SearchToggle"}
-          disabled={state.sourceDisabled}
-          icon={<Icon name="search" />}
-          closeOnSelect={false}
-          onSelect={() => invoke("search")}
+          <StockToolbarGlyph name="ellipsis" />
+        </GlassMenuTrigger>
+        <GlassMenuPopup
+          container={
+            typeof document === "undefined" ? null : document.getElementById("authDialog")
+          }
+          aria-label={review ? "Review options" : "Submission options"}
+          data-renfo-menu={kind + "OptionsMenu"}
+          width={review ? 256 : 220}
+          side="auto"
+          align="end"
         >
-          Search Festivals
-        </GlassMenuItem>
-        {review && (
-          <>
-            {!state.selectionMode && (
-              <GlassMenuItem
-                id="reviewSelectMode"
-                disabled={!state.canSelect}
-                icon={<Icon name="circle-check" />}
-                closeOnSelect={false}
-                onSelect={() => invoke("select")}
-              >
-                Select
-              </GlassMenuItem>
-            )}
-            <GlassMenuSeparator />
-            <GlassMenuSubmenu>
-              <GlassMenuSubmenuTrigger
-                data-renfo-control="reviewSourceMenuRow"
-                icon={<Icon name="list-filter" />}
-                disabled={state.sourceDisabled}
-                detail={
-                  state.sources.find((item) => item.value === state.source)?.label ??
-                  "All"
-                }
-              >
-                Submitted By
-              </GlassMenuSubmenuTrigger>
-              <GlassMenuSubmenuPopup
-                data-renfo-menu="reviewSourceChoices"
-                aria-label="Submitted By"
-              >
-                {state.sources.map((item) => (
-                  <GlassMenuItem
-                    key={item.value}
-                    data-source={item.value}
-                    role="menuitemradio"
-                    checked={state.source === item.value}
-                    disabled={state.sourceDisabled}
-                    onSelect={() => invoke("source", item.value)}
-                  >
-                    {item.label}
-                  </GlassMenuItem>
-                ))}
-              </GlassMenuSubmenuPopup>
-            </GlassMenuSubmenu>
-            <GlassMenuSubmenu>
-              <GlassMenuSubmenuTrigger
-                data-renfo-control="reviewSortMenuRow"
-                icon={<Icon name="arrow-down-up" />}
-                detail={sorts[state.sort as keyof typeof sorts]}
-                disabled={state.sourceDisabled}
-              >
-                Sort By
-              </GlassMenuSubmenuTrigger>
-              <GlassMenuSubmenuPopup
-                data-renfo-menu="reviewSortChoices"
-                aria-label="Sort By"
-              >
-                {Object.entries(sorts).map(([value, label]) => (
-                  <GlassMenuItem
-                    key={value}
-                    data-sort={value}
-                    role="menuitemradio"
-                    checked={state.sort === value}
-                    onSelect={() => invoke("sort", value)}
-                  >
-                    {label}
-                  </GlassMenuItem>
-                ))}
-              </GlassMenuSubmenuPopup>
-            </GlassMenuSubmenu>
-          </>
-        )}
-      </GlassMenuPopup>
-    </GlassMenu>
+          <GlassMenuItem
+            id={kind + "RefreshBtn"}
+            aria-busy={state.refreshing}
+            disabled={state.busy}
+            icon={<Icon name="refresh-cw" />}
+            onSelect={() => {
+              invoke("refresh");
+              focusQueueMenu(kind);
+            }}
+          >
+            {state.refreshing ? "Refreshing…" : "Refresh"}
+          </GlassMenuItem>
+          <GlassMenuItem
+            id={kind + "SearchToggle"}
+            disabled={state.sourceDisabled}
+            icon={<Icon name="search" />}
+            closeOnSelect={false}
+            onSelect={() => invoke("search")}
+          >
+            Search Festivals
+          </GlassMenuItem>
+          {review && (
+            <>
+              {!state.selectionMode && (
+                <GlassMenuItem
+                  id="reviewSelectMode"
+                  disabled={!state.canSelect}
+                  icon={<Icon name="circle-check" />}
+                  closeOnSelect={false}
+                  onSelect={() => invoke("select")}
+                >
+                  Select
+                </GlassMenuItem>
+              )}
+              <GlassMenuSeparator />
+              <GlassMenuSubmenu>
+                <GlassMenuSubmenuTrigger
+                  data-renfo-control="reviewSourceMenuRow"
+                  icon={<Icon name="list-filter" />}
+                  disabled={state.sourceDisabled}
+                  detail={
+                    state.sources.find((item) => item.value === state.source)?.label ??
+                    "All"
+                  }
+                >
+                  Submitted By
+                </GlassMenuSubmenuTrigger>
+                <GlassMenuSubmenuPopup
+                  data-renfo-menu="reviewSourceChoices"
+                  aria-label="Submitted By"
+                >
+                  {state.sources.map((item) => (
+                    <GlassMenuItem
+                      key={item.value}
+                      data-source={item.value}
+                      role="menuitemradio"
+                      checked={state.source === item.value}
+                      disabled={state.sourceDisabled}
+                      onSelect={() => invoke("source", item.value)}
+                    >
+                      {item.label}
+                    </GlassMenuItem>
+                  ))}
+                </GlassMenuSubmenuPopup>
+              </GlassMenuSubmenu>
+              <GlassMenuSubmenu>
+                <GlassMenuSubmenuTrigger
+                  data-renfo-control="reviewSortMenuRow"
+                  icon={<Icon name="arrow-down-up" />}
+                  detail={sorts[state.sort as keyof typeof sorts]}
+                  disabled={state.sourceDisabled}
+                >
+                  Sort By
+                </GlassMenuSubmenuTrigger>
+                <GlassMenuSubmenuPopup
+                  data-renfo-menu="reviewSortChoices"
+                  aria-label="Sort By"
+                >
+                  {Object.entries(sorts).map(([value, label]) => (
+                    <GlassMenuItem
+                      key={value}
+                      data-sort={value}
+                      role="menuitemradio"
+                      checked={state.sort === value}
+                      onSelect={() => invoke("sort", value)}
+                    >
+                      {label}
+                    </GlassMenuItem>
+                  ))}
+                </GlassMenuSubmenuPopup>
+              </GlassMenuSubmenu>
+            </>
+          )}
+        </GlassMenuPopup>
+      </GlassMenu>
+    </TouchToolbar>
   );
 }
