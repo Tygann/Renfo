@@ -246,6 +246,7 @@ struct GuildFeedView: View {
                 reply = ""; editingReply = nil
                 Task { await store.choose(item.id, guild: guild.id, owner: owner) }
             }.disabled(!canAct)
+            if item.kind == "event" { NavigationLink("View Event") { GuildEventsView(guild:guild,owner:owner,initialID:item.id) } }
             if !item.canEdit { GuildReportButton(guildId: guild.id, kind: item.kind == "event" ? "event" : "post", targetId: item.id, owner: owner, targetLabel: "\(item.kind == "event" ? "Event" : "Post") by \(item.username)") }
             if item.kind == "post" {
                 if item.canEdit { Button("Edit Post") { draft = item.body; editing = item }.disabled(!canAct) }

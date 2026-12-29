@@ -458,6 +458,13 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
             if op=="comments" { return (200,#"{"items":[]}"#) }
             return (599,"{}")
         }
+        if scenario=="friends-management",path=="/api/guild-events",method=="POST" {
+            guard let object=try? JSONSerialization.jsonObject(with:requestData()) as? [String:Any],let op=object["op"] as? String,object["guildId"] as? String=="33333333-3333-4333-8333-333333333333" else{return (599,"{}")}
+            let event:[String:Any]=["id":"77777777-7777-4777-8777-777777777777","title":"Campfire","festivalId":1,"festivalName":"Mock Festival One","startsAt":ISO8601DateFormatter().string(from:Date().addingTimeInterval(86400)),"endsAt":ISO8601DateFormatter().string(from:Date().addingTimeInterval(97200)),"timezone":"America/Chicago","meetingSpot":"Camp pavilion","cancelled":false,"revision":1,"canManage":true,"canReport":false,"response":NSNull(),"counts":["going":0,"maybe":0,"notGoing":0]]
+            if op=="list" {return (200,String(decoding:try! JSONSerialization.data(withJSONObject:["items":[event]]),as:UTF8.self))}
+            if op=="detail" {return (200,String(decoding:try! JSONSerialization.data(withJSONObject:["event":event]),as:UTF8.self))}
+            return (599,"{}")
+        }
         if path == "/api/friends", method == "POST",
            let object = try? JSONSerialization.jsonObject(with: requestData()) as? [String: Any],
            object["op"] as? String == "availability" {

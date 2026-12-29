@@ -46,6 +46,7 @@ jobs:
             RenfoUITests/RenfoUITests/testGuildCreationRetryIsIdempotent
             RenfoUITests/RenfoUITests/testGuildCodeRequiresExplicitPreviewAndJoin
             RenfoUITests/RenfoUITests/testGuildFeedLoadsFromGuildDetailAndCommentsOpen
+            RenfoUITests/RenfoUITests/testGuildEventsShowLinkedFaireAndEventDetails
             RenfoUITests/RenfoUITests/testFriendsAcceptedRowOpensNativeDetailsAtAccessibilitySize
             RenfoUITests/RenfoUITests/testFriendsIncomingRequestAcceptsAndMovesToFriendList
             RenfoUITests/RenfoUITests/testMeetupMapExplicitSharingStopsAndUnavailablePrecision

@@ -279,7 +279,10 @@ struct GuildsView: View {
                     if guild.role != "owner", let owner = sessionStore.userID { GuildReportButton(guildId:guild.id,kind:"guild",targetId:guild.id,owner:owner) }
                 }
                 if let owner=sessionStore.userID {
-                    Section { NavigationLink { GuildFeedView(guild:guild,owner:owner) } label: { Label("Guild Feed",systemImage:"text.bubble") } }
+                    Section {
+                        NavigationLink { GuildFeedView(guild:guild,owner:owner) } label: { Label("Guild Feed",systemImage:"text.bubble") }
+                        NavigationLink { GuildEventsView(guild:guild,owner:owner) } label: { Label("Guild Events",systemImage:"calendar") }
+                    }
                 }
                 Section("Members") {
                     ForEach(snapshot.members ?? []) { member in

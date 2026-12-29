@@ -15,3 +15,5 @@ Festival distances: Sort by Distance on the native or web festival list and veri
 Guilds: Create a private persistent guild, join via accepted-friend invitation or a one-use code, and verify ownership, admin/member actions, duplicate retry, reporting and blocking. Transfer ownership or explicitly relinquish it before leaving, then verify an eligible member can claim an ownerless guild. Guild membership does not share location.
 
 • Guild activity feed: create posts, comments, pin announcements, report abuse, and test retry/privacy after sign-out or lost membership.
+
+• Guild events: choose a faire and local timezone, create/adjust/cancel an event, RSVP Going/Maybe/Not Going, and open events directly from the guild feed.

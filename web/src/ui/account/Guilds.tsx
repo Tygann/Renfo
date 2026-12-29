@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { GuildFeed, type ContentRun } from "./GuildFeed";
+import type { ContentRun } from "./GuildFeed";
+import { GuildActivity } from "./GuildEvents";
 import { GuildReportButton, type GuildReportRun } from "./GuildReports";
 export type GuildCommand = {
   op: string;
@@ -309,7 +310,7 @@ export function GuildsContent({
                   run={report}
                 />
               )}
-              <GuildFeed
+              <GuildActivity
                 key={`${guild.id}:${activityGeneration}`}
                 guildId={guild.id}
                 run={activity}

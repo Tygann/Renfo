@@ -49,6 +49,7 @@ export type EventItem = {
   cancelled: boolean;
   revision: number;
   canManage?: boolean;
+  canReport?: boolean;
   response?: string | null;
   counts?: { going: number; maybe: number; notGoing: number };
 };
