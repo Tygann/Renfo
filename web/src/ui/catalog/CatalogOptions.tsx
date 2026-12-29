@@ -1,5 +1,5 @@
 import { TouchToolbar } from "../shared/TouchToolbar";
-import { StockMenuGlyph, StockMenuTriggerGlyph } from "../shared/StockToolbarGlyph";
+import { StockMenuGlyph, StockToolbarGlyph } from "../shared/StockToolbarGlyph";
 import {
   GlassMenu,
   GlassMenuTrigger,
@@ -116,7 +116,7 @@ export function CatalogMenu({ disabled }: { disabled: boolean }) {
     () => false,
   );
   return (
-    <TouchToolbar menuTrigger aria-label="Catalog options">
+    <TouchToolbar aria-label="Catalog options">
       <GlassMenu open={open} onOpenChange={setCatalogMenuOpen}>
         <GlassMenuTrigger
           render={<GlassToolbarButton />}
@@ -125,7 +125,7 @@ export function CatalogMenu({ disabled }: { disabled: boolean }) {
           title="Options"
           disabled={disabled}
         >
-          <StockMenuTriggerGlyph name="more-horizontal" />
+          <StockToolbarGlyph name="ellipsis" />
         </GlassMenuTrigger>
         <GlassMenuPopup
           data-renfo-menu="optionsMenu"
