@@ -9,6 +9,42 @@ import trf from "./fixtures/trf-2026-schedule.json";
 import { festivalsPayload } from "./fixtures/app-fixture-data.mjs";
 import { assertRenderedStockText } from "./fixtures/stock-visible-text.js";
 
+async function expectPureActionMenu(menu, previousWidth) {
+  await expect(menu).toBeVisible();
+  await expect(menu).toHaveAttribute("data-lg-menu-popup", "");
+  await expect(menu).toHaveCSS("--lg-menu-width", "max-content");
+  const commands = menu.getByRole("menuitem");
+  expect(await commands.count()).toBeGreaterThan(0);
+  await expect(menu.getByRole("menuitemradio")).toHaveCount(0);
+  await expect(menu.getByRole("menuitemcheckbox")).toHaveCount(0);
+  for (const command of await commands.all()) {
+    await expect(command).toHaveCSS("padding-inline-start", "16px");
+    await expect(command).toHaveCSS("min-height", "36px");
+    await expect(command).not.toHaveAttribute("aria-checked");
+    const label = command.locator("[data-lg-menu-label]");
+    await expect(label.locator("span")).toHaveCSS("white-space", "normal");
+    expect(await command.getAttribute("data-lg-label")).toBe(
+      (await label.textContent()).trim(),
+    );
+  }
+  await expect
+    .poll(async () => {
+      const metrics = await menu.evaluate((node, previousWidth) => {
+        const box = node.getBoundingClientRect();
+        const width = globalThis.innerWidth;
+        return {
+          within: box.left >= -1 && box.right <= width + 1,
+          fit: node.offsetWidth < Math.min(width - 15, previousWidth),
+          rowOverflow: [...node.querySelectorAll("[data-lg-menu-item]")].some(
+            (row) => row.scrollWidth > row.clientWidth + 1,
+          ),
+        };
+      }, previousWidth);
+      return metrics;
+    })
+    .toEqual({ within: true, fit: true, rowOverflow: false });
+}
+
 test("submission views share counted status tabs, search menus, and review sorting", async ({
   page,
 }, info) => {
@@ -147,19 +183,13 @@ test("submission views share counted status tabs, search menus, and review sorti
   ).toHaveAttribute("open", "");
   await expect(page.locator("#submissionsList .reviewCard:visible")).toHaveCount(1);
   await page.locator("[data-renfo-control=submissionsMenuBtn]").click();
+  const submissionsMenu = page.getByRole("menu", { name: "Submission options" });
+  await expectPureActionMenu(submissionsMenu, 220);
+  await expect(submissionsMenu.getByRole("menuitem")).toHaveCount(2);
+  await page.keyboard.press("s");
   await expect(
-    page.locator("[data-renfo-menu=submissionsOptionsMenu]:not([inert])"),
-  ).toHaveAttribute("data-lg-menu-popup", "");
-  await expect
-    .poll(
-      async () =>
-        (
-          await page
-            .locator("[data-renfo-menu=submissionsOptionsMenu]:not([inert])")
-            .boundingBox()
-        ).width,
-    )
-    .toBeCloseTo(220, 0);
+    submissionsMenu.getByRole("menuitem", { name: "Search Festivals" }),
+  ).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(page.locator("#settingsSubmissionsView")).toBeVisible();
   await expect(page.locator("[data-renfo-control=submissionsMenuBtn]")).toBeFocused();
@@ -217,6 +247,8 @@ test("submission views share counted status tabs, search menus, and review sorti
     });
   }
   await page.locator("[data-renfo-control=reviewMenuBtn]").click();
+  const reviewMenu = page.getByRole("menu", { name: "Review options" });
+  await expect(reviewMenu).toHaveCSS("width", "256px");
   await page.locator("[data-renfo-control=reviewSortMenuRow]").click();
   await expect(page.locator('[data-sort="oldest"]')).toHaveText("Oldest Submitted");
   await expect(
@@ -2310,6 +2342,10 @@ test.describe("overlay focus and dismissal", () => {
       "aria-expanded",
       "true",
     );
+    const actions = page.getByRole("menu", { name: "Festival actions" });
+    await expectPureActionMenu(actions, 256);
+    await page.keyboard.press("s");
+    await expect(actions.getByRole("menuitem", { name: "Share festival" })).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(
       page.locator("[data-renfo-menu=detailOptionsMenu]:not([inert])"),
@@ -2317,6 +2353,27 @@ test.describe("overlay focus and dismissal", () => {
     await expect(page.locator("[data-renfo-control=detailMoreBtn]")).toBeFocused();
     await expect(page.locator("#detailPanel")).toBeVisible();
   });
+});
+
+test("festival action menu fits its commands at narrow true-touch width", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await gotoMobileApp(page);
+  await page.locator('[data-id="1"]').tap();
+  const trigger = page.getByRole("button", { name: "Open festival actions" });
+  await expect(trigger).toHaveCSS("height", "44px");
+  await expect(trigger.locator("[data-renfo-glyph=menuTrigger]")).toHaveCSS(
+    "width",
+    "24px",
+  );
+  await trigger.tap();
+  const menu = page.getByRole("menu", { name: "Festival actions" });
+  await expectPureActionMenu(menu, 256);
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await expect(page.locator("#detailPanel")).toBeVisible();
 });
 
 // Exercise the actual React dropdown actions, not only menu visibility.

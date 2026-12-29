@@ -11,7 +11,8 @@ import {
   GlassMenuSubmenuPopup,
   GlassMenuSeparator,
 } from "@tygann/glasskit/react";
-import { useSyncExternalStore } from "react";
+import { glassMenuProfiles } from "@tygann/glasskit/theme";
+import { useSyncExternalStore, type CSSProperties } from "react";
 import type { FilterKind } from "./StatusFilter";
 type State = {
   open: boolean;
@@ -99,6 +100,9 @@ export function QueueMenu({ kind }: { kind: FilterKind }) {
     () => states[kind],
   );
   const review = kind === "review";
+  // Review includes radio submenus and retains its native stack width/check lane.
+  const actionProfile = review ? undefined : glassMenuProfiles.actions;
+  const refreshText = state.refreshing ? "Refreshing…" : "Refresh";
   const invoke = (action: Action, value?: string) => {
     closeQueueMenu(kind);
     actions[kind][action]?.(value);
@@ -127,12 +131,15 @@ export function QueueMenu({ kind }: { kind: FilterKind }) {
           }
           aria-label={review ? "Review options" : "Submission options"}
           data-renfo-menu={kind + "OptionsMenu"}
-          width={review ? 256 : 220}
+          width={review ? 256 : undefined}
+          style={actionProfile?.popup as CSSProperties | undefined}
           side="auto"
           align="end"
         >
           <GlassMenuItem
             id={kind + "RefreshBtn"}
+            style={actionProfile?.row}
+            label={actionProfile ? refreshText : undefined}
             aria-busy={state.refreshing}
             disabled={state.busy}
             icon={<StockMenuGlyph name="refresh-cw" />}
@@ -141,16 +148,26 @@ export function QueueMenu({ kind }: { kind: FilterKind }) {
               focusQueueMenu(kind);
             }}
           >
-            {state.refreshing ? "Refreshing…" : "Refresh"}
+            {actionProfile ? (
+              <span style={actionProfile.label}>{refreshText}</span>
+            ) : (
+              refreshText
+            )}
           </GlassMenuItem>
           <GlassMenuItem
             id={kind + "SearchToggle"}
+            style={actionProfile?.row}
+            label={actionProfile ? "Search Festivals" : undefined}
             disabled={state.sourceDisabled}
             icon={<StockMenuGlyph name="search" />}
             closeOnSelect={false}
             onSelect={() => invoke("search")}
           >
-            Search Festivals
+            {actionProfile ? (
+              <span style={actionProfile.label}>Search Festivals</span>
+            ) : (
+              "Search Festivals"
+            )}
           </GlassMenuItem>
           {review && (
             <>
