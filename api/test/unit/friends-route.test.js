@@ -108,10 +108,23 @@ test("accepted friend badges are consent-projected only; discovery and pending n
  .mockResolvedValueOnce(json({id:actor})).mockResolvedValueOnce(json({candidates:[{...friend,status:"none",guildBadge:{tag:"BAD",crest:"oak"}}]}));
  vi.stubGlobal("fetch",fetch);
  const data=await (await worker.fetch(req({op:"list"}),env)).json();
- expect(data.people[0].guildBadge).toEqual({tag:"OAK",crest:"oak"});
+ expect(data.people[0].guildBadge).toEqual({tag:"OAK",crest:"oak",emblemColor:"forest",emblemShape:"shield"});
  expect(data.blocked[0]).not.toHaveProperty("guildBadge");
  expect(JSON.parse(fetch.mock.calls[2][1].body)).toEqual({actor,targets:[other]});
  const search=await (await worker.fetch(req({op:"search",username:"E"}),env)).json();
  expect(search.candidates[0]).not.toHaveProperty("guildBadge");
  expect(fetch).toHaveBeenCalledTimes(5);
+});
+
+test("explicit independent emblem pair stays minimal on accepted friend cards and malformed pair fails closed",async()=>{
+ const friend={id:other,username:"Example",status:"friend"};
+ const fetch=vi.fn().mockResolvedValueOnce(json({id:actor})).mockResolvedValueOnce(json({candidate:friend}))
+  .mockResolvedValueOnce(json({[other]:{tag:"OAK",crest:"sun",emblemColor:"ocean",emblemShape:"hexagon",guildId:"private",members:[actor]}}))
+  .mockResolvedValueOnce(json({id:actor})).mockResolvedValueOnce(json({people:[friend],blocked:[]}))
+  .mockResolvedValueOnce(json({[other]:{tag:"OAK",crest:"sun",emblemColor:"ocean",emblemShape:"bad"}}));
+ vi.stubGlobal("fetch",fetch);
+ const lookup=await (await worker.fetch(req({op:"lookup",username:"Example"}),env)).json();
+ expect(lookup.candidate.guildBadge).toEqual({tag:"OAK",crest:"sun",emblemColor:"ocean",emblemShape:"hexagon"});
+ const list=await (await worker.fetch(req({op:"list"}),env)).json();
+ expect(list.people[0]).not.toHaveProperty("guildBadge");
 });

@@ -176,3 +176,60 @@ epoch. Moderators can clear only the current reported tag and its visibility;
 a newer corrected tag, guild name/content, and membership are unaffected by a
 badge-only report. Ordinary guild reports include the tag snapshot. Reviewed
 tag evidence follows the same 30-day retention as other reported text.
+
+### Independent Guild emblems
+
+The existing `crest` is the semantic symbol ID, not a color or shape. New
+clients use `create_with_emblem` and `set_identity_with_emblem` on the same
+authenticated `POST /api/guilds` endpoint. These require the same fields as
+`create` and `set_identity` (including an exact `expectedTag` on edit, `null`
+for an unclaimed tag), plus **both** `emblemColor` and `emblemShape`. Use the
+same request ID for an interrupted retry. The Worker maps new operations to
+canonical legacy command names internally, and the distinct service-only
+emblem RPC prevents a missing migration from falsely acknowledging a write.
+An older Worker rejects the new aliases instead of silently ignoring the pair.
+Ordinary existing operations omit both new fields; mixed operations or partial
+pairs are rejected. Legacy create and crest-only edits preserve their behavior.
+
+| Wire field | Exact allowlisted IDs |
+| --- | --- |
+| `crest` | `oak`, `crown`, `stag`, `rose`, `moon`, `sun` |
+| `emblemShape` | `shield`, `circle`, `hexagon` |
+| `emblemColor` | `forest`, `gold`, `russet`, `crimson`, `indigo`, `amber`, `ocean`, `slate` |
+
+The shared renderer uses the following fixed palette, white foreground symbols,
+and a shape whose symbol stays centered and legible at small badge sizes. Color
+is never the only selection cue; supply accessible names and a selection mark.
+Every symbol works with every color and shape. Clients should show a live mark
+preview beside the tag. No arbitrary artwork, URLs, CSS, or color values enter
+the API or database.
+
+| Color ID | Fill | Legacy symbol fallback |
+| --- | --- | --- |
+| `forest` | `#255B39` | `oak` |
+| `gold` | `#75520B` | `crown` |
+| `russet` | `#754530` | `stag` |
+| `crimson` | `#8C2F46` | `rose` |
+| `indigo` | `#3C427D` | `moon` |
+| `amber` | `#805116` | `sun` |
+| `ocean` | `#155B70` | — |
+| `slate` | `#4B5563` | — |
+
+The additive migration leaves existing Guild IDs, tag epochs, membership, and
+visibility unchanged. Both stored overrides are initially `NULL`; that means
+use the legacy symbol's color and `shield`. When present, the pair is explicit
+and independent of subsequent symbol changes, including edits by an older
+client. Only the current owner can change an emblem; a symbol/color/shape-only
+edit retains the tag epoch and does not incur the 24-hour tag rename cooldown.
+No existing valid invitation code or consent is changed. The existing receipt
+and ownership locks cover the complete request, including the pair.
+
+Claimed Guilds in member-authorized list/detail, one's own visible badge, and
+accepted-friend visible `guildBadge` return effective `crest`, `emblemColor`,
+`emblemShape` with their existing tag. Clients decoding an older server's
+missing pair derive the legacy color/shape locally; unclaimed Guilds retain the
+neutral unclaimed mark. Malformed or partial returned values fail closed.
+There is no additional profile, membership, invitation, public directory,
+People/location, moderation, storage, or notification surface. Badge reports
+continue to moderate only the exact reported tag epoch; the emblem is finite
+curated visual metadata and cannot contain arbitrary content.

@@ -2,13 +2,16 @@ import { requireAuthenticatedUser } from "../domain/auth.js";
 import { meetupRpc } from "../domain/meetups.js";
 import { jsonResponse } from "../lib/http.js";
 import { readBounded } from "./friends.js";
-import { guildCrests, validGuildTag, projectGuildBadge } from "../domain/guild-identity.js";
+import { guildCrests, guildEmblemColors, guildEmblemShapes, validGuildTag, projectGuildBadge, projectGuildEmblem } from "../domain/guild-identity.js";
 
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const validID=value=>typeof value==="string"&&uuid.test(value);
 const randomInvitation=value=>typeof value==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 const roles=new Set(["owner","admin","member"]);
 const ops=new Set(["list","detail","create","edit","invite","accept","decline","cancel_invite","leave","resign","block_member","remove","promote","demote","transfer","claim","create_link","preview_link","accept_link","revoke_link","tag_availability","set_identity","set_primary","set_badge_visibility","own_badge"]);
+// Explicit aliases keep new writes fail-closed on an older deployed Worker.
+// Only the internal command uses the stable legacy operation/receipt name.
+const emblemOps=new Map([["create_with_emblem","create"],["set_identity_with_emblem","set_identity"]]);
 const targetOps=new Set(["invite","cancel_invite","block_member","remove","promote","demote","transfer"]);
 const invalid=h=>jsonResponse(400,{message:"Invalid Guilds request."},h);
 const text=(v,max,min=0)=>typeof v==="string"&&v.length<=max&&v.trim().length>=min&&![...v].some(c=>c.charCodeAt(0)<32||c.charCodeAt(0)===127);
@@ -16,7 +19,7 @@ function guild(g,invite=false){
  if(!validID(g?.id)||!text(g.name,80,1)||!text(g.description,500)||(!invite&&!roles.has(g.role)))throw Error("Invalid Guild");
  if(invite){if(typeof g.expiresAt!=="string"||!Number.isFinite(Date.parse(g.expiresAt)))throw Error("Invalid invite");return {id:g.id,name:g.name,description:g.description,expiresAt:g.expiresAt};}
  const identity={};
- if(g.tag!==undefined&&g.tag!==null){if(!validGuildTag(g.tag)||g.tag!==g.tag.toUpperCase()||!guildCrests.has(g.crest))throw Error("Invalid Guild identity");identity.tag=g.tag;identity.crest=g.crest;}
+ if(g.tag!==undefined&&g.tag!==null){const emblem=projectGuildEmblem(g);if(!validGuildTag(g.tag)||g.tag!==g.tag.toUpperCase()||!emblem)throw Error("Invalid Guild identity");Object.assign(identity,{tag:g.tag,...emblem});}
  if(g.tagChangedAt!==undefined&&g.tagChangedAt!==null){if(!Number.isFinite(Date.parse(g.tagChangedAt)))throw Error("Invalid tag date");identity.tagChangedAt=g.tagChangedAt;}
  return {id:g.id,name:g.name,description:g.description,role:g.role,...identity};
 }
@@ -35,8 +38,12 @@ export async function handleGuildsRequest(request,env,corsHeaders){
   if(!validID(auth.user.id)||auth.user.is_anonymous===true)return jsonResponse(401,{message:"Sign in to use Guilds."},corsHeaders);
   let body;
   try { body=await readBounded(request,2048); } catch { return invalid(corsHeaders); }
-  if(!ops.has(body?.op))return invalid(corsHeaders);
-  const {op}=body,args={};
+  if(!ops.has(body?.op)&&!emblemOps.has(body?.op))return invalid(corsHeaders);
+  const emblemWrite=emblemOps.has(body.op),op=emblemOps.get(body.op)??body.op,args={};
+  if(emblemWrite){
+   if(!Object.hasOwn(body,"emblemColor")||!Object.hasOwn(body,"emblemShape")||!guildEmblemColors.has(body.emblemColor)||!guildEmblemShapes.has(body.emblemShape))return invalid(corsHeaders);
+   args.emblemColor=body.emblemColor;args.emblemShape=body.emblemShape;
+  }else if(Object.hasOwn(body,"emblemColor")||Object.hasOwn(body,"emblemShape"))return invalid(corsHeaders);
   if(!["list","create","preview_link","tag_availability","set_primary","set_badge_visibility","own_badge"].includes(op)){if(!validID(body.guildId))return invalid(corsHeaders);args.guildId=body.guildId;}
   if(!["list","detail","preview_link","tag_availability","own_badge"].includes(op)){if(!validID(body.requestId))return invalid(corsHeaders);args.requestId=body.requestId;}
   if(["create_link","preview_link","accept_link","revoke_link"].includes(op)){if(!randomInvitation(body.token))return invalid(corsHeaders);args.token=body.token;}
@@ -48,13 +55,13 @@ export async function handleGuildsRequest(request,env,corsHeaders){
   }
   if(op==="set_primary"&&body.guildId!==undefined&&body.guildId!==null){if(!validID(body.guildId))return invalid(corsHeaders);args.guildId=body.guildId;}
   if(op==="set_badge_visibility"){if(typeof body.visible!=="boolean"||(body.visible&&!validID(body.guildId)))return invalid(corsHeaders);args.visible=body.visible;if(validID(body.guildId))args.guildId=body.guildId;}
-  if(op==="tag_availability"||op==="set_identity"||(op==="create"&&body.tag!==undefined)){
+  if(op==="tag_availability"||op==="set_identity"||(op==="create"&&(emblemWrite||body.tag!==undefined))){
    if(!validGuildTag(body.tag))return invalid(corsHeaders);args.tag=body.tag.toUpperCase();
    if(op!=="tag_availability"){if(!guildCrests.has(body.crest))return invalid(corsHeaders);args.crest=body.crest;}
-   if(op==="set_identity"){if(body.expectedTag!==null&&body.expectedTag!==""&&!validGuildTag(body.expectedTag))return invalid(corsHeaders);args.expectedTag=body.expectedTag===null||body.expectedTag===""?null:body.expectedTag.toUpperCase();}
+   if(op==="set_identity"){if((emblemWrite&&body.expectedTag==="")||(body.expectedTag!==null&&body.expectedTag!==""&&!validGuildTag(body.expectedTag)))return invalid(corsHeaders);args.expectedTag=body.expectedTag===null||body.expectedTag===""?null:body.expectedTag.toUpperCase();}
   }
-  const result=await meetupRpc(env,"renfo_guild_identity_command",{actor:auth.user.id,op,args});
-  if(result?.error){const e={invalid_tag:[400,"Enter a different tag: 3–6 letters or digits, starting with a letter."],tag_unavailable:[409,"That tag is unavailable. Choose another."],tag_rename_wait:[409,"A tag can be changed once every 24 hours. Crest changes are still available."],tag_required:[409,"The primary guild needs a tag before you can display its badge."],not_signed_in:[401,"Sign in to use Guilds."],invalid_request:[400,"Invalid Guilds request."],unavailable:[404,"That guild or invitation is unavailable."],ownership_required:[409,"Transfer or explicitly relinquish ownership before leaving the guild."],content_rejected:[400,"That text does not meet Guild community standards. Revise it and try again."],limit_reached:[409,"Guild limit reached."],refresh_required:[409,"Refresh Guilds before trying again."],try_later:[429,"Please wait before trying again."]}[result.error]??[503,"Guilds are unavailable. Try again."];return jsonResponse(e[0],{message:e[1]},corsHeaders);}
+  const result=await meetupRpc(env,emblemWrite?"renfo_guild_emblem_command":"renfo_guild_identity_command",{actor:auth.user.id,op,args});
+  if(result?.error){const e={invalid_tag:[400,"Enter a different tag: 3–6 letters or digits, starting with a letter."],tag_unavailable:[409,"That tag is unavailable. Choose another."],tag_rename_wait:[409,"A tag can be changed once every 24 hours. Emblem changes are still available."],tag_required:[409,"The primary guild needs a tag before you can display its badge."],not_signed_in:[401,"Sign in to use Guilds."],invalid_request:[400,"Invalid Guilds request."],unavailable:[404,"That guild or invitation is unavailable."],ownership_required:[409,"Transfer or explicitly relinquish ownership before leaving the guild."],content_rejected:[400,"That text does not meet Guild community standards. Revise it and try again."],limit_reached:[409,"Guild limit reached."],refresh_required:[409,"Refresh Guilds before trying again."],try_later:[429,"Please wait before trying again."]}[result.error]??[503,"Guilds are unavailable. Try again."];return jsonResponse(e[0],{message:e[1]},corsHeaders);}
   if(op==="own_badge")return jsonResponse(200,{badge:projectGuildBadge(result.badge)},corsHeaders);
   if(op==="tag_availability"){if(typeof result.available!=="boolean")throw Error("Invalid availability");return jsonResponse(200,{available:result.available},corsHeaders);}
   const primary=result.primaryGuildId===null||result.primaryGuildId===undefined?null:result.primaryGuildId;
