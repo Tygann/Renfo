@@ -6,6 +6,7 @@ import { handleMeetupsRequest } from "./meetups.js";
 import { handleFriendsRequest } from "./friends.js";
 import { handleGuildContentRequest } from "./guild-content.js";
 import { handleGuildsRequest } from "./guilds.js";
+import { handleGuildDirectoryRequest } from "./guild-directory.js";
 import { handleGuildReportRequest } from "./guild-moderation.js";
 import { handlePeopleRequest } from "./people.js";
 import { handleProfileRequest } from "./profiles.js";
@@ -44,6 +45,7 @@ export function routeApiRequest({ request, url, env, ctx, corsHeaders, handlers 
   if (url.pathname === "/api/guild-events") return handleGuildContentRequest(request, env, corsHeaders, true);
   if (url.pathname === "/api/guild-report") return handleGuildReportRequest(request, env, corsHeaders);
   if (url.pathname === "/api/guilds") return handleGuildsRequest(request, env, corsHeaders);
+  if (url.pathname === "/api/guild-directory") return handleGuildDirectoryRequest(request, env, corsHeaders);
   if (url.pathname === "/api/friends") return handleFriendsRequest(request, env, corsHeaders);
   if (url.pathname === "/api/profile/avatar") return handleAvatarRequest(request, env, corsHeaders);
   const avatarMatch = url.pathname.match(/^\/api\/avatars\/([0-9a-f-]{36})$/i);
