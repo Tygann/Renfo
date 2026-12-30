@@ -148,6 +148,10 @@ private final class UITestMemoryStorage: AuthLocalStorage, @unchecked Sendable {
     @Published var unexpectedRequests = 0
     @Published var scheduleReads = 0
     @Published var actions = 0
+    @Published var socialFriendReads = 0
+    @Published var socialFriendCompleted = 0
+    @Published var socialGuildReads = 0
+    @Published var socialGuildCompleted = 0
     @Published var requests = "0:0:0:0"
     @Published var journalPending = UITestFixtures.savedContribution != nil
     @Published var contributionKey = UITestFixtures.savedContribution?.key.uuidString ?? "none"
@@ -196,6 +200,10 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
     private static var friendStatus: String?
     private static var friendDiscoverable = false
     private static var friendSearchErrors = 0
+    private static var socialFriendReads = 0
+    private static var socialGuildReads = 0
+    private static var socialSignIns = 0
+    private static let socialOtherOwner = "88888888-8888-4888-8888-888888888888"
     private static var meetupID: String?
     private static var meetupSharing = false
     private static var peopleSharing = false
@@ -207,6 +215,10 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
         lock.lock(); defer { lock.unlock() }
         var object = (try! JSONSerialization.jsonObject(with: Data(UITestFixtures.profileJSON.utf8))) as! [String: Any]
         object["username"] = username
+        if UITestFixtures.scenario.hasPrefix("social-navigation-"), socialSignIns > 1 {
+            object["id"] = socialOtherOwner
+            object["username"] = "Fixture Second Account"
+        }
         if hasAvatar {
             object["avatar_url"] = "https://assets.renfo.invalid/avatar.png"
         }
@@ -232,6 +244,8 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
         return String(decoding: try! JSONSerialization.data(withJSONObject: [row]), as: UTF8.self)
     }
     private var work: DispatchWorkItem?
+    private var socialRead: (path: String, number: Int)?
+    private var socialAvailability = false
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
@@ -247,7 +261,15 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
         var status = 200
         var body: String
         if url.host == "auth.renfo.invalid", path == "/auth/v1/token", method == "POST" {
-            body = UITestFixtures.sessionJSON
+            if UITestFixtures.scenario.hasPrefix("social-navigation-") {
+                Self.lock.lock()
+                if URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.contains(where: { $0.name == "grant_type" && $0.value == "password" }) == true {
+                    Self.socialSignIns += 1
+                }
+                let otherOwner = Self.socialSignIns > 1
+                Self.lock.unlock()
+                body = otherOwner ? UITestFixtures.sessionJSON.replacingOccurrences(of: UITestFixtures.userID, with: Self.socialOtherOwner) : UITestFixtures.sessionJSON
+            } else { body = UITestFixtures.sessionJSON }
         } else if url.host == "auth.renfo.invalid", path == "/auth/v1/logout", method == "POST" {
             body = "{}"
         } else if url.host == RenfoAPIConfig.apiBaseURL.host, path == "/api/profile", ["GET", "POST"].contains(method) {
@@ -326,15 +348,27 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
         }
         if status == 599 { Task { @MainActor in UITestNetworkMonitor.shared.unexpectedRequests += 1 } }
         // Give loading-state assertions a deterministic window without contacting a server.
-        let delay = UITestFixtures.scenario == "guild-interrupt" && path == "/api/guilds" && status == 503 ? 5.0
+        let delay = socialRead != nil ? (UITestFixtures.scenario == "social-navigation-cold" && socialRead?.number == 1 ? 8.0 : 6.0) : socialAvailability ? 3.0
+            : UITestFixtures.scenario == "guild-interrupt" && path == "/api/guilds" && status == 503 ? 5.0
             : UITestFixtures.scenario == "guild-pending" && path == "/api/guilds" && status == 503 ? 2.0
             : UITestFixtures.scenario == "slow-history" && path.contains("festival-edits") ? 2.0 : 0.1
         let resultStatus = status, resultBody = body
         let item = DispatchWorkItem { [weak self] in
             guard let self else { return }
-            self.client?.urlProtocol(self, didReceive: HTTPURLResponse(url: url, statusCode: resultStatus, httpVersion: nil, headerFields: ["Content-Type": "application/json"])!, cacheStoragePolicy: .notAllowed)
-            self.client?.urlProtocol(self, didLoad: Data(resultBody.utf8))
-            self.client?.urlProtocolDidFinishLoading(self)
+            if UITestFixtures.scenario == "social-navigation-cold", self.socialRead?.number == 1 {
+                self.client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
+            } else {
+                self.client?.urlProtocol(self, didReceive: HTTPURLResponse(url: url, statusCode: resultStatus, httpVersion: nil, headerFields: ["Content-Type": "application/json"])!, cacheStoragePolicy: .notAllowed)
+                self.client?.urlProtocol(self, didLoad: Data(resultBody.utf8))
+                self.client?.urlProtocolDidFinishLoading(self)
+            }
+            if let read = self.socialRead {
+                Task { @MainActor in
+                    let monitor = UITestNetworkMonitor.shared
+                    if read.path == "/api/friends" { monitor.socialFriendCompleted = max(monitor.socialFriendCompleted, read.number) }
+                    else { monitor.socialGuildCompleted = max(monitor.socialGuildCompleted, read.number) }
+                }
+            }
         }
         work = item
         DispatchQueue.global().asyncAfter(deadline: .now() + delay, execute: item)
@@ -409,6 +443,38 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
             let members: [[String: Any]] = [["id":mine,"alias":"Fixture User","sharing":Self.meetupSharing,"location":NSNull()],["id":peer,"alias":"Fixture Friend","sharing":Self.meetupSharing,"location":location]]
             let result: [String: Any] = ["id":id,"name":name,"isOwner":scenario != "party-invite-preview","memberId":mine,"revision":revision,"nearbyRevision":revision,"serverNow":formatter.string(from:now),"expiresAt":formatter.string(from:now.addingTimeInterval(14400)),"leaseUntil":Self.meetupSharing ? formatter.string(from:now.addingTimeInterval(35)) as Any : NSNull(),"members":members]
             return (200,String(decoding:try! JSONSerialization.data(withJSONObject:result),as:UTF8.self))
+        }
+        if scenario.hasPrefix("social-navigation-"), ["/api/friends", "/api/guilds"].contains(path), method == "POST",
+           let object = try? JSONSerialization.jsonObject(with: requestData()) as? [String: Any],
+           let op = object["op"] as? String, Set(object.keys) == ["op"] {
+            if path == "/api/friends", op == "availability" {
+                socialAvailability = true
+                return (200, #"{"enabled":true}"#)
+            }
+            if op == "list" {
+                Self.lock.lock()
+                let otherOwner = Self.socialSignIns > 1
+                let populated = scenario == "social-navigation-populated" && !otherOwner
+                let count: Int
+                if path == "/api/friends" { Self.socialFriendReads += 1; count = Self.socialFriendReads }
+                else { Self.socialGuildReads += 1; count = Self.socialGuildReads }
+                Self.lock.unlock()
+                socialRead = (path, count)
+                Task { @MainActor in
+                    let monitor = UITestNetworkMonitor.shared
+                    if path == "/api/friends" { monitor.socialFriendReads = max(monitor.socialFriendReads, count) }
+                    else { monitor.socialGuildReads = max(monitor.socialGuildReads, count) }
+                }
+                if count == 2 && !otherOwner && scenario != "social-navigation-cold" { return (503, #"{"message":"Fixture social refresh unavailable"}"#) }
+                if path == "/api/friends" {
+                    return (200, populated
+                        ? #"{"people":[{"id":"22222222-2222-4222-8222-222222222222","username":"Fixture Cached Friend","status":"friend"}],"blocked":[]}"#
+                        : #"{"people":[],"blocked":[]}"#)
+                }
+                return (200, populated
+                    ? #"{"guilds":[{"id":"33333333-3333-4333-8333-333333333333","name":"Fixture Cached Guild","description":"","role":"member","tag":"CACH","crest":"oak"}],"invites":[],"hasMoreGuilds":false}"#
+                    : #"{"guilds":[],"invites":[],"hasMoreGuilds":false}"#)
+            }
         }
         // Account loads its own badge across all signed-in UI scenarios. Most
         // fixtures have no selected/visible guild, so return the real empty shape.
@@ -537,6 +603,11 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
             Self.guildReportRequestID=rid;Self.guildReportRequests += 1
             if Self.guildReportRequests==1{return (503,#"{"message":"Fixture report interrupted"}"#)}
             return (200,String(decoding:try! JSONSerialization.data(withJSONObject:["ok":true,"id":rid]),as:UTF8.self))
+        }
+        if path == "/api/guilds", method == "POST",
+           let object = try? JSONSerialization.jsonObject(with: requestData()) as? [String: Any],
+           object["op"] as? String == "list", Set(object.keys) == ["op"] {
+            return (200, #"{"guilds":[],"invites":[],"hasMoreGuilds":false}"#)
         }
         if scenario == "friends-management", path == "/api/guild-report", method == "POST" {
             guard let object = try? JSONSerialization.jsonObject(with: requestData()) as? [String: Any],
@@ -803,6 +874,12 @@ struct UITestRootView: View {
             if ["schedule-display", "schedule-empty"].contains(UITestFixtures.scenario) { Text("Schedule reads").accessibilityIdentifier("ui.schedule-reads").accessibilityValue(String(monitor.scheduleReads)) }
             Text("Actions").accessibilityIdentifier("ui.action-count").accessibilityValue(String(monitor.actions))
             Text("Account state").accessibilityIdentifier("ui.account-state").accessibilityValue("\(sessionStore.userName ?? "guest"):\(sessionStore.avatarURL == nil ? 0 : 1)")
+            if UITestFixtures.scenario.hasPrefix("social-navigation-") {
+                HStack(spacing: 6) {
+                    Text("Friends reads").accessibilityIdentifier("ui.social-friends").accessibilityValue("\(monitor.socialFriendReads):\(monitor.socialFriendCompleted)")
+                    Text("Guild reads").accessibilityIdentifier("ui.social-guilds").accessibilityValue("\(monitor.socialGuildReads):\(monitor.socialGuildCompleted)")
+                }
+            }
             if contributions {
                 HStack {
                     Text("Requests").accessibilityIdentifier("ui.contribution-requests").accessibilityValue(monitor.requests)

@@ -2,12 +2,21 @@ import AuthenticationServices
 import PhotosUI
 import SwiftUI
 
+// Account owns only the currently signed-in owner's navigation snapshots.
+// Child updates must not invalidate the Account Form or its scroll identity.
+@MainActor
+private final class AccountSocialStores: ObservableObject {
+    let friends = FriendsScreenStore()
+    let guilds = GuildScreenStore()
+}
+
 struct AccountView: View {
     @EnvironmentObject private var sessionStore: SessionStore
     @EnvironmentObject private var badgeStore: FestivalBadgeStore
     @EnvironmentObject private var dataManager: DataManager
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.scenePhase) private var scenePhase
+    @StateObject private var social = AccountSocialStores()
     @State private var pilotOwner: String?
     @State private var ownGuildBadge: GuildBadgeValue?
     @State private var guildBadgeOwner: String?
@@ -61,15 +70,15 @@ struct AccountView: View {
                 }
                 if sessionStore.isSignedIn {
                     Section {
-                        NavigationLink { GuildsView() } label: { Label("Guilds", systemImage: "shield") }
+                        NavigationLink { GuildsView(store: social.guilds) } label: { Label("Guilds", systemImage: "shield") }
                             .accessibilityIdentifier("account.guilds")
-                        NavigationLink { GuildProfileSettingsView() } label: { Label("Guild Badge", systemImage: "person.crop.circle.badge.checkmark") }
+                        NavigationLink { GuildProfileSettingsView(store: social.guilds) } label: { Label("Guild Badge", systemImage: "person.crop.circle.badge.checkmark") }
                             .accessibilityIdentifier("account.guild-badge")
                     }
                 }
                 if sessionStore.isSignedIn && pilotOwner == sessionStore.userID && pilotOwner != nil {
                     Section {
-                        NavigationLink { FriendsView() } label: { Label("Friends", systemImage: "person.2") }
+                        NavigationLink { FriendsView(store: social.friends) } label: { Label("Friends", systemImage: "person.2") }
                             .accessibilityIdentifier("account.friends")
                         NavigationLink { FriendDiscoverySettingsView() } label: { Label("Friend Discovery", systemImage: "magnifyingglass") }
                             .accessibilityIdentifier("account.friend-discovery")
@@ -85,20 +94,55 @@ struct AccountView: View {
             }
         }
         .task(id: "\(sessionStore.userID ?? ""):\(scenePhase == .background)") {
-            pilotOwner = nil
             guard scenePhase != .background, let owner = sessionStore.userID else { return }
-            let enabled = await FriendsService.available(owner: owner)
-            guard !Task.isCancelled, sessionStore.userID == owner, scenePhase != .background else { return }
-            pilotOwner = enabled ? owner : nil
+            // Preload only once per owner/scope; the destination joins the
+            // same read if the user taps before the response arrives.
+            await social.guilds.preload(owner)
+        }
+        .task(id: "\(sessionStore.userID ?? ""):\(scenePhase == .background)") {
+            guard scenePhase != .background, let owner = sessionStore.userID else { return }
+            do {
+                let response = try await FriendsService.execute(FriendCommand(op: "availability"), owner: owner)
+                guard !Task.isCancelled, sessionStore.userID == owner, scenePhase != .background else { return }
+                // Never hide the same-owner rows while checking availability.
+                // An authoritative denial immediately invalidates the roster.
+                if response.enabled == true {
+                    pilotOwner = owner
+                    social.friends.confirmAvailability(owner, enabled: true)
+                    await social.friends.preload(owner)
+                } else {
+                    pilotOwner = nil
+                    social.friends.confirmAvailability(owner, enabled: false)
+                }
+            } catch {
+                guard !Task.isCancelled, sessionStore.userID == owner, scenePhase != .background else { return }
+                if let apiError = error as? APIError {
+                    switch apiError {
+                    case .http(401, _), .http(403, _), .missingAuthToken:
+                        pilotOwner = nil
+                        social.friends.confirmAvailability(owner, enabled: false)
+                    default: break
+                    }
+                }
+            }
         }
         .onAppear { guildBadgeRevision = UUID() }
-        .onDisappear { ownGuildBadge=nil;guildBadgeOwner=nil }
         .task(id:"\(sessionStore.userID ?? ""):\(scenePhase == .background):\(guildBadgeRevision)") {
-            ownGuildBadge=nil;guildBadgeOwner=nil
             guard scenePhase != .background, let owner=sessionStore.userID else{return}
-            let response=try? await GuildsService.execute(GuildCommand(op:"own_badge"),owner:owner)
-            guard !Task.isCancelled,sessionStore.userID==owner,scenePhase != .background else{return}
-            ownGuildBadge=response?.badge;guildBadgeOwner=owner
+            do {
+                let response=try await GuildsService.execute(GuildCommand(op:"own_badge"),owner:owner)
+                guard !Task.isCancelled,sessionStore.userID==owner,scenePhase != .background else{return}
+                ownGuildBadge=response.badge;guildBadgeOwner=owner
+            } catch {
+                guard !Task.isCancelled,sessionStore.userID==owner,scenePhase != .background else{return}
+                if let apiError=error as? APIError {
+                    switch apiError {
+                    case .http(401, _), .http(403, _), .missingAuthToken:
+                        ownGuildBadge=nil;guildBadgeOwner=nil
+                    default: break
+                    }
+                }
+            }
         }
         .scrollDismissesKeyboard(.interactively)
         .safeAreaBar(edge: .bottom, spacing: 0) {
@@ -172,8 +216,14 @@ struct AccountView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await sessionStore.reloadAccount() } }
+            else if phase == .background {
+                pilotOwner = nil; ownGuildBadge = nil; guildBadgeOwner = nil
+                social.friends.reset(); social.guilds.suspend()
+            }
         }
-        .onChange(of: sessionStore.userID) { _, _ in
+        .onChange(of: sessionStore.userID) { _, owner in
+            pilotOwner = nil; ownGuildBadge = nil; guildBadgeOwner = nil
+            social.friends.prepareOwner(owner); social.guilds.invalidateOwner(owner)
             selectedBadge = nil
             endEditing()
             signInEmail = ""

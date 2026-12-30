@@ -72,7 +72,7 @@ struct GuildsService {
 }
 
 @MainActor
-private final class GuildScreenStore: ObservableObject {
+final class GuildScreenStore: ObservableObject {
     @Published var list: GuildResponse?
     @Published var detail: GuildResponse?
     @Published var preview: GuildSummary?
@@ -87,13 +87,16 @@ private final class GuildScreenStore: ObservableObject {
     private var noticeTask:Task<Void,Never>?
     @Published var retry: GuildCommand?
     @Published var shareCode: String?
-    private var owner: String?
+    private(set) var owner: String?
+    private var landingWork: Task<Void, Never>?
+    private var landingEntered = false
     private var generation = UUID()
     private var activeMutation: GuildCommand?
     var mutationLocked:Bool { activeMutation != nil || retry != nil }
     @Published private(set) var selectedID: String?
     func reset(_ next: String? = nil) {
-        generation = UUID(); owner = next; list = nil; detail = nil; preview = nil; previewToken = nil; friends = []
+        generation = UUID(); landingWork?.cancel(); landingWork = nil; landingEntered = false
+        owner = next; list = nil; detail = nil; preview = nil; previewToken = nil; friends = []
         friendError = false; friendsLoaded=false; busy = false; error = nil; dismissNotice(); retry = nil
         shareCode = nil; selectedID = nil; activeMutation = nil
     }
@@ -117,13 +120,45 @@ private final class GuildScreenStore: ObservableObject {
     func invalidateOwner(_ next: String?) {
         if owner != next { reset(next) }
     }
-    func load(_ next: String?) async {
+    func preload(_ next: String?) async {
+        guard !Task.isCancelled else { return }
         invalidateOwner(next)
-        guard next != nil, !busy else { return }
-        await refresh()
+        guard next != nil, list == nil, error == nil, retry == nil else { return }
+        await loadLanding()
     }
-    func refresh() async {
-        guard let owner, !busy else { return }
+    func load(_ next: String?) async {
+        guard !Task.isCancelled else { return }
+        invalidateOwner(next)
+        guard next != nil else { return }
+        let alreadyEntered = landingEntered
+        landingEntered = true
+        if let pending = landingWork { await pending.value; return }
+        // Keep an explicit failed first read visible. A suspended mutation
+        // retains its receipt and may reload the same owner's landing state.
+        guard !busy, (error == nil || retry != nil), list == nil || alreadyEntered else { return }
+        await loadLanding()
+    }
+    private func loadLanding() async {
+        if let pending = landingWork { await pending.value; return }
+        guard !busy, let owner else { return }
+        let current = generation
+        busy = true
+        let task = Task { [weak self] in
+            guard let self, !Task.isCancelled, self.generation == current, self.owner == owner else { return }
+            await self.refresh(reserved: true)
+            if self.generation == current { self.landingWork = nil }
+        }
+        landingWork = task
+        await task.value
+    }
+    func leaveLanding() {
+        // Never retain private detail/preview or a share code across a pop.
+        // A pending mutation retains the existing same-owner receipt.
+        closeDetail()
+        clearPreview(clearError: false)
+    }
+    func refresh(reserved: Bool = false) async {
+        guard let owner, !busy || reserved else { return }
         let current = generation
         busy = true
         if retry == nil { error = nil }
@@ -131,6 +166,7 @@ private final class GuildScreenStore: ObservableObject {
         do {
             let response = try await GuildsService.execute(GuildCommand(op: "list"), owner: owner)
             guard current == generation, !Task.isCancelled else { return }
+            guard response.guilds != nil, response.invites != nil else { throw APIError.invalidResponse }
             list = response
             if let id = selectedID {
                 do {
@@ -299,7 +335,10 @@ private struct GuildObservedDestination<Content:View>:View {
 struct GuildsView: View {
     @EnvironmentObject private var sessionStore: SessionStore
     @Environment(\.scenePhase) private var scenePhase
-    @StateObject private var store = GuildScreenStore()
+    @StateObject private var store: GuildScreenStore
+    init(store: GuildScreenStore? = nil) {
+        _store = StateObject(wrappedValue: store ?? GuildScreenStore())
+    }
     @State private var name = ""
     @State private var description = ""
     @State private var tag = ""
@@ -322,17 +361,27 @@ struct GuildsView: View {
         case join, create
         var id: String { rawValue }
     }
-    private var canAct: Bool { sessionStore.userID != nil && store.list != nil && !store.busy && store.retry == nil }
+    private var currentOwner: Bool { sessionStore.userID != nil && store.owner == sessionStore.userID }
+    private var canAct: Bool { currentOwner && store.list != nil && !store.busy && store.retry == nil }
     private var canOpen: Bool { sessionStore.userID != nil && store.list != nil && canAct }
     private var centeredEmpty: Bool {
-        sessionStore.userID != nil && store.error == nil && store.retry == nil &&
-            store.list?.guilds?.isEmpty == true && store.list?.invites?.isEmpty == true
+        currentOwner && store.list?.guilds?.isEmpty == true && store.list?.invites?.isEmpty == true
+    }
+    private var initialLoading: Bool {
+        sessionStore.userID != nil && (!currentOwner || (store.list == nil && store.error == nil && store.retry == nil))
     }
     private var sheetLocked: Bool { store.busy || store.retry != nil }
 
     var body: some View {
         VStack(spacing: 0) {
-            if centeredEmpty {
+            if initialLoading {
+                CenteredAccountPlaceholder(identifier: "guild.loading.viewport") {
+                    ProgressView("Loading Guilds…").accessibilityIdentifier("guild.loading")
+                }
+            } else if centeredEmpty {
+                if landingSheet == nil && selected == nil && (store.error != nil || store.retry != nil) {
+                    VStack(spacing: 8) { statusContent }.padding().disabled(store.busy)
+                }
                 CenteredAccountPlaceholder(identifier: "guild.empty.viewport") { emptyPlaceholder }
             } else {
                 guildList
@@ -379,6 +428,9 @@ struct GuildsView: View {
         }
         .onChange(of: code) { _, _ in if landingSheet == .join { store.clearPreview() } }
         .onChange(of: store.selectedID) { _, next in if next == nil { selected = nil } }
+        .onDisappear {
+            if selected == nil && landingSheet == nil && !store.mutationLocked { store.leaveLanding() }
+        }
     }
 
     private var emptyPlaceholder: some View {
@@ -410,7 +462,7 @@ struct GuildsView: View {
             if landingSheet == nil && selected == nil { status }
             if sessionStore.userID == nil {
                 ContentUnavailableView("Sign In to Use Guilds", systemImage: "shield")
-            } else if let snapshot = store.list {
+            } else if currentOwner, let snapshot = store.list {
                 if let invitations = snapshot.invites, !invitations.isEmpty {
                     Section("Invitations") {
                         ForEach(invitations) { invite in
@@ -455,9 +507,6 @@ struct GuildsView: View {
                         if snapshot.invites?.isEmpty == false { Text("Your Guilds") }
                     }
                 }
-            } else if store.busy || store.error == nil {
-                ProgressView("Loading Guilds…").frame(maxWidth: .infinity).listRowSeparator(.hidden)
-                    .accessibilityIdentifier("guild.loading")
             }
         }
     }
@@ -493,17 +542,19 @@ struct GuildsView: View {
     }
 
     @ViewBuilder private var status: some View {
-        if store.error != nil || store.retry != nil {
-            Section {
-                Text(store.error ?? "The update couldn’t be confirmed. Retry the same request.").foregroundStyle(.secondary)
-                if let retry = store.retry {
-                    Button("Retry Update") { Task { await store.mutate(retry) } }.accessibilityIdentifier("guild.retry")
-                }
-                if store.retry == nil || !["create","accept_link","invite","create_link","set_identity","set_primary","set_badge_visibility"].contains(store.retry?.op ?? "") {
-                    Button("Refresh") { store.clearRetry(); Task { await store.refresh() } }
-                        .accessibilityIdentifier("guild.refresh")
-                }
-            }.disabled(store.busy)
+        if currentOwner && (store.error != nil || store.retry != nil) {
+            Section { statusContent }.disabled(store.busy)
+        }
+    }
+
+    @ViewBuilder private var statusContent: some View {
+        Text(store.error ?? "The update couldn’t be confirmed. Retry the same request.").foregroundStyle(.secondary)
+        if let retry = store.retry {
+            Button("Retry Update") { Task { await store.mutate(retry) } }.accessibilityIdentifier("guild.retry")
+        }
+        if store.retry == nil || !["create","accept_link","invite","create_link","set_identity","set_primary","set_badge_visibility"].contains(store.retry?.op ?? "") {
+            Button("Refresh") { store.clearRetry(); Task { await store.refresh() } }
+                .accessibilityIdentifier("guild.refresh")
         }
     }
     @ViewBuilder private func successOverlay(visible:Bool=true) -> some View {
@@ -985,8 +1036,12 @@ struct GuildsView: View {
 struct GuildProfileSettingsView: View {
     @EnvironmentObject private var sessionStore:SessionStore
     @Environment(\.scenePhase) private var scenePhase
-    @StateObject private var store=GuildScreenStore()
-    private var enabled: Bool { sessionStore.userID != nil && store.list != nil && !store.busy && store.retry == nil }
+    @StateObject private var store: GuildScreenStore
+    init(store: GuildScreenStore? = nil) {
+        _store = StateObject(wrappedValue: store ?? GuildScreenStore())
+    }
+    private var currentOwner: Bool { sessionStore.userID != nil && store.owner == sessionStore.userID }
+    private var enabled: Bool { currentOwner && store.list != nil && !store.busy && store.retry == nil }
     @State private var selectedFallback:GuildSummary?
     @State private var selectedFallbackOwner:String?
     private var chosen: GuildSummary? {
@@ -997,7 +1052,7 @@ struct GuildProfileSettingsView: View {
     var body: some View {
         Form {
             feedback
-            if let snapshot=store.list {
+            if currentOwner, let snapshot=store.list {
                 if let id=snapshot.primaryGuildId {
                     Section {
                         if let badge=chosen?.identityBadge {
@@ -1021,7 +1076,7 @@ struct GuildProfileSettingsView: View {
                 ProgressView("Loading Guilds…").frame(maxWidth:.infinity)
             }
         }.navigationTitle("Guild Badge").navigationBarTitleDisplayMode(.inline)
-            .overlay { if let notice=store.notice { TransientSuccessHUD(message:notice,accessibilityID:"guild.notice") } }
+            .overlay { if currentOwner, let notice=store.notice { TransientSuccessHUD(message:notice,accessibilityID:"guild.notice") } }
             .navigationBarBackButtonHidden(store.mutationLocked)
             .refreshable { await store.refresh() }
             .task(id:"\(sessionStore.userID ?? ""):\(scenePhase)") {
@@ -1039,7 +1094,7 @@ struct GuildProfileSettingsView: View {
             }
     }
     @ViewBuilder private var feedback: some View {
-        if let error=store.error {
+        if currentOwner, let error=store.error {
             Section {
                 Text(error).foregroundStyle(.secondary)
                 if let command=store.retry {

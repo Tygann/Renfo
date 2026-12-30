@@ -33,7 +33,7 @@ struct FriendResponse: Decodable, Sendable {
     let peopleEnabled: Bool?
 }
 
-// No shared account cache, no background queries, and no location permission.
+// Authenticated, no-store transport; no disk cache or location permission.
 struct FriendsService {
     static func available(owner: String) async -> Bool {
         (try? await execute(FriendCommand(op: "availability"), owner: owner).enabled) == true
@@ -52,7 +52,7 @@ struct FriendsService {
 // A failed mutation stays retryable with its original request ID; switching
 // accounts or backgrounding cancels the view's work and clears private state.
 @MainActor
-private final class FriendsScreenStore: ObservableObject {
+final class FriendsScreenStore: ObservableObject {
     @Published private(set) var owner: String?
     @Published private(set) var people: [FriendPerson]?
     @Published private(set) var blocked: [FriendPerson] = []
@@ -67,6 +67,10 @@ private final class FriendsScreenStore: ObservableObject {
     @Published private(set) var notice: String?
     @Published private(set) var retry: FriendCommand?
     private var work: Task<Void, Never>?
+    // A read started in Account may outlive that view's navigation task.
+    // Only this owner-scoped store owns the shared request and snapshot.
+    private var landingWork: Task<Void, Never>?
+    private var landingEntered = false
     private var generation = UUID()
     private var searchWork: Task<Void, Never>?
     private var searchGeneration = UUID()
@@ -81,18 +85,74 @@ private final class FriendsScreenStore: ObservableObject {
         (people ?? []).first { $0.id == id } ?? blocked.first { $0.id == id }
     }
 
+    func prepareOwner(_ next: String?) {
+        if owner != next { reset(); owner = next }
+    }
+
+    func confirmAvailability(_ owner: String, enabled: Bool) {
+        prepareOwner(owner)
+        if !enabled {
+            reset()
+            self.owner = owner
+            unavailable = true
+        } else if unavailable {
+            reset()
+            self.owner = owner
+        }
+    }
+
+    func preload(_ next: String?) async {
+        guard !Task.isCancelled else { return }
+        prepareOwner(next)
+        guard next != nil, people == nil, error == nil, !unavailable else { return }
+        await loadLanding()
+    }
+
     func syncOwner(_ next: String?) async {
         guard !Task.isCancelled else { return }
-        if owner == next && people != nil { return }
-        if owner != next { reset(); owner = next }
+        prepareOwner(next)
         guard next != nil else { return }
-        await perform(FriendCommand(op: "list"))
+        let alreadyEntered = landingEntered
+        landingEntered = true
+        // Consume the Account preload once; future actual entries refresh in
+        // place. An explicit failure or ambiguous mutation needs its Retry.
+        if let pending = landingWork { await pending.value; return }
+        guard error == nil, retry == nil, !unavailable,
+              people == nil || alreadyEntered else { return }
+        await loadLanding()
+    }
+
+    private func loadLanding() async {
+        if let pending = landingWork { await pending.value; return }
+        guard !busy, let owner else { return }
+        let expected = generation
+        let command = FriendCommand(op: "list")
+        busy = true
+        busyCommand = command
+        let task = Task { [weak self] in
+            guard let self, !Task.isCancelled, self.generation == expected, self.owner == owner else { return }
+            await self.perform(command, reserved: true)
+            if self.generation == expected { self.landingWork = nil }
+        }
+        landingWork = task
+        await task.value
+    }
+
+    func leaveLanding() {
+        clearSearch()
+        notice = nil
+        // An accepted friend's opt-in badge must be read again on reentry;
+        // keep the last known roster (including an empty one), not affiliation.
+        people = people?.map { var person = $0; person.guildBadge = nil; return person }
     }
 
     func reset() {
         generation = UUID()
         work?.cancel()
         work = nil
+        landingWork?.cancel()
+        landingWork = nil
+        landingEntered = false
         owner = nil
         busy = false
         busyCommand = nil
@@ -244,14 +304,19 @@ private final class FriendsScreenStore: ObservableObject {
             guard !Task.isCancelled, generation == expected, self.owner == owner else { return }
             self.error = error.localizedDescription
             candidates = nil
-            if let apiError = error as? APIError, case .http(403, _) = apiError {
-                unavailable = true
-                people = nil
-                blocked = []
-                retry = nil
-            } else {
-                retry = command
+            if let apiError = error as? APIError {
+                switch apiError {
+                case .http(403, _):
+                    unavailable = true
+                    people = nil; blocked = []
+                    retry = nil
+                    return
+                case .http(401, _), .missingAuthToken:
+                    people = nil; blocked = []
+                default: break
+                }
             }
+            retry = command
         }
     }
 }
@@ -328,18 +393,35 @@ struct FriendsView: View {
     @EnvironmentObject private var sessionStore: SessionStore
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var typeSize
-    @StateObject private var store = FriendsScreenStore()
+    @StateObject private var store: FriendsScreenStore
+    private let retainsLanding: Bool
+    init(store: FriendsScreenStore? = nil) {
+        _store = StateObject(wrappedValue: store ?? FriendsScreenStore())
+        retainsLanding = store != nil
+    }
     @State private var showAdd = false
     @State private var selectedID: String?
 
+    private var currentOwner: Bool {
+        sessionStore.userID != nil && store.owner == sessionStore.userID
+    }
     private var centeredEmpty: Bool {
-        sessionStore.userID != nil && !store.unavailable && store.error == nil &&
-            store.people?.isEmpty == true && store.blocked.isEmpty
+        currentOwner && !store.unavailable && store.people?.isEmpty == true && store.blocked.isEmpty
+    }
+    private var initialLoading: Bool {
+        sessionStore.userID != nil && (!currentOwner || (!store.unavailable && store.people == nil && store.error == nil))
     }
 
     var body: some View {
         VStack(spacing: 0) {
-            if centeredEmpty {
+            if initialLoading {
+                CenteredAccountPlaceholder(identifier: "friends.loading.viewport") {
+                    ProgressView("Loading Friends…").accessibilityIdentifier("friends.loading")
+                }
+            } else if centeredEmpty {
+                if !showAdd && selectedID == nil, let error = store.error {
+                    VStack(spacing: 8) { errorContent(error) }.padding()
+                }
                 if !showAdd && selectedID == nil, let notice = store.notice {
                     Label(notice, systemImage: "checkmark.circle")
                         .foregroundStyle(.secondary)
@@ -360,7 +442,7 @@ struct FriendsView: View {
             ToolbarItem(placement: .primaryAction) {
                 Button("Add Friend", systemImage: "plus") { openAdd() }
                     .labelStyle(.iconOnly)
-                    .disabled(!store.canAct)
+                    .disabled(!currentOwner || store.people == nil || !store.canAct)
                     .accessibilityIdentifier("friends.add")
             }
         }
@@ -393,7 +475,9 @@ struct FriendsView: View {
             }
         }
         .onDisappear {
-            if selectedID == nil && !showAdd { store.reset() }
+            if selectedID == nil && !showAdd {
+                if retainsLanding { store.leaveLanding() } else { store.reset() }
+            }
         }
     }
 
@@ -405,7 +489,7 @@ struct FriendsView: View {
         } actions: {
             Button("Add Friend") { openAdd() }
                 .buttonStyle(.glassProminent)
-                .disabled(!store.canAct)
+                .disabled(!currentOwner || !store.canAct)
                 .accessibilityIdentifier("friends.empty.add")
         }
     }
@@ -417,7 +501,7 @@ struct FriendsView: View {
                     ContentUnavailableView("Sign in to use Friends", systemImage: "person.2", description: Text("Open your Renfo account to sign in. Adding a friend never shares your location."))
                         .listRowSeparator(.hidden)
                 }
-            } else if store.unavailable {
+            } else if currentOwner && store.unavailable {
                 ContentUnavailableView {
                     Label("Friends Unavailable", systemImage: "person.2")
                 } description: {
@@ -435,7 +519,7 @@ struct FriendsView: View {
                             .listRowSeparator(.hidden)
                     }
                 }
-                if let people = store.people {
+                if currentOwner, let people = store.people {
                     let friends = people.filter { $0.status == .friend }
                     let incoming = people.filter { $0.status == .incoming }
                     let outgoing = people.filter { $0.status == .outgoing }
@@ -470,10 +554,6 @@ struct FriendsView: View {
                             ForEach(store.blocked) { personRow($0) }
                         }
                     }
-                } else if store.error == nil {
-                    ProgressView("Loading Friends…")
-                        .frame(maxWidth: .infinity)
-                        .listRowSeparator(.hidden)
                 }
             }
         }
@@ -481,18 +561,21 @@ struct FriendsView: View {
     }
 
     private func openAdd() {
-        guard store.canAct else { return }
+        guard currentOwner, store.people != nil, store.canAct else { return }
         store.clearSearch()
         showAdd = true
     }
 
     private func errorRow(_ error: String) -> some View {
-        Section {
-            Text(error).foregroundStyle(.secondary)
-            if store.retry != nil {
-                Button("Retry") { store.retryCommand() }.disabled(store.busy).accessibilityIdentifier("friends.retry")
-            }
-            if store.retry == nil { Button("Refresh") { store.reload() }.disabled(store.busy) }
+        Section { errorContent(error) }
+    }
+
+    @ViewBuilder private func errorContent(_ error: String) -> some View {
+        Text(error).foregroundStyle(.secondary)
+        if store.retry != nil {
+            Button("Retry") { store.retryCommand() }.disabled(store.busy).accessibilityIdentifier("friends.retry")
+        } else {
+            Button("Refresh") { store.reload() }.disabled(store.busy).accessibilityIdentifier("friends.refresh")
         }
     }
 

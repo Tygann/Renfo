@@ -45,6 +45,9 @@ jobs:
           selectors=(
             RenfoUITests/RenfoUITests/testSettingsRowsInLightAndDark
             RenfoUITests/RenfoUITests/testFriendsPilotUnavailableForUnenrolledSignedInAccount
+            RenfoUITests/RenfoUITests/testSocialNavigationRetainsEmptyAndAccountRowsDuringRefresh
+            RenfoUITests/RenfoUITests/testSocialNavigationKeepsPopulatedRowsAndInvalidatesOnAccountChange
+            RenfoUITests/RenfoUITests/testSocialNavigationColdLoadingAndOfflineRecovery
             RenfoUITests/RenfoUITests/testFriendsManagementRetriesSameRequestAndShowsBlockedState
             RenfoUITests/RenfoUITests/testGuildCreationRetryIsIdempotent
             RenfoUITests/RenfoUITests/testGuildIdentityPrimaryBadgeConsent

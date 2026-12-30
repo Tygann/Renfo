@@ -444,6 +444,136 @@ final class RenfoUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["meetups.sharing"].exists, "Joining is not location consent")
     }
 
+    func testSocialNavigationRetainsEmptyAndAccountRowsDuringRefresh() {
+        launch("social-navigation-empty")
+        openAccount()
+        let friends = app.buttons["account.friends"], discovery = app.buttons["account.friend-discovery"]
+        let guilds = app.buttons["account.guilds"]
+        XCTAssertTrue(friends.waitForExistence(timeout: 10)); scrollTo(discovery)
+        XCTAssertTrue(friends.isHittable && discovery.isHittable)
+        let friendsFrame = friends.frame, discoveryFrame = discovery.frame
+        let emptyFriends = app.scrollViews["friends.empty.viewport"]
+        friends.tap()
+        XCTAssertTrue(emptyFriends.waitForExistence(timeout: 12))
+        XCTAssertEqual(app.staticTexts["ui.social-friends"].value as? String, "1:1", "Account preload and first entry must share one read")
+        guildBack()
+        XCTAssertTrue(friends.waitForExistence(timeout: 5) && discovery.exists)
+        XCTAssertEqual(friends.frame.minY, friendsFrame.minY, accuracy: 2)
+        XCTAssertEqual(discovery.frame.minY, discoveryFrame.minY, accuracy: 2)
+        friends.tap()
+        XCTAssertTrue(emptyFriends.waitForExistence(timeout: 3), "The confirmed empty state must survive a delayed refresh")
+        XCTAssertFalse(app.scrollViews["friends.loading.viewport"].exists)
+        XCTAssertTrue(app.staticTexts["No Friends Yet"].exists)
+        let friendRetry = app.buttons["friends.retry"]
+        XCTAssertTrue(friendRetry.waitForExistence(timeout: 12))
+        XCTAssertTrue(emptyFriends.exists, "A failed refresh must not replace the last empty state")
+        friendRetry.tap()
+        waitValue("ui.social-friends", "3:3", timeout: 12)
+        XCTAssertFalse(friendRetry.exists)
+        XCTAssertTrue(emptyFriends.exists)
+        XCTAssertTrue(app.buttons["friends.empty.add"].isEnabled)
+        guildBack()
+        XCTAssertTrue(friends.waitForExistence(timeout:5) && discovery.exists)
+        XCTAssertEqual(friends.frame.minY, friendsFrame.minY, accuracy:2)
+        XCTAssertEqual(discovery.frame.minY, discoveryFrame.minY, accuracy:2)
+        scrollTo(guilds); guilds.tap()
+        let emptyGuild = app.scrollViews["guild.empty.viewport"]
+        XCTAssertTrue(emptyGuild.waitForExistence(timeout:12))
+        XCTAssertEqual(app.staticTexts["ui.social-guilds"].value as? String, "1:1")
+        guildBack(); XCTAssertTrue(guilds.waitForExistence(timeout:5)); guilds.tap()
+        XCTAssertTrue(emptyGuild.waitForExistence(timeout:3))
+        XCTAssertFalse(app.scrollViews["guild.loading.viewport"].exists)
+        XCTAssertTrue(app.staticTexts["No Guilds Yet"].exists)
+        let guildRetry = app.buttons["guild.refresh"]
+        XCTAssertTrue(guildRetry.waitForExistence(timeout:12))
+        XCTAssertTrue(emptyGuild.exists)
+        guildRetry.tap()
+        waitValue("ui.social-guilds", "3:3", timeout: 12)
+        XCTAssertFalse(guildRetry.exists)
+        XCTAssertTrue(emptyGuild.exists)
+        XCTAssertTrue(app.buttons["guild.empty.join"].isEnabled)
+        guildBack(); XCTAssertTrue(guilds.waitForExistence(timeout:5))
+        scrollTo(discovery); XCTAssertTrue(friends.exists && discovery.exists)
+        XCTAssertEqual(app.staticTexts["ui.social-friends"].value as? String,"3:3")
+        XCTAssertEqual(app.staticTexts["ui.social-guilds"].value as? String,"3:3")
+    }
+
+    func testSocialNavigationKeepsPopulatedRowsAndInvalidatesOnAccountChange() {
+        launch("social-navigation-populated")
+        openAccount()
+        let friends = app.buttons["account.friends"], guilds = app.buttons["account.guilds"]
+        let friend = app.buttons["friends.person.22222222-2222-4222-8222-222222222222"]
+        let guild = app.buttons["guild.row.33333333-3333-4333-8333-333333333333"]
+        XCTAssertTrue(friends.waitForExistence(timeout:10)); scrollTo(friends); friends.tap()
+        XCTAssertTrue(friend.waitForExistence(timeout:12))
+        XCTAssertTrue(friend.label.contains("Fixture Cached Friend"))
+        guildBack(); XCTAssertTrue(friends.waitForExistence(timeout:5)); friends.tap()
+        XCTAssertTrue(friend.waitForExistence(timeout:3))
+        XCTAssertFalse(app.staticTexts["No Friends Yet"].exists)
+        XCTAssertFalse(app.scrollViews["friends.loading.viewport"].exists)
+        let friendRetry=app.buttons["friends.retry"]
+        XCTAssertTrue(friendRetry.waitForExistence(timeout:12))
+        XCTAssertTrue(friend.exists)
+        friendRetry.tap()
+        waitValue("ui.social-friends","3:3",timeout:12)
+        XCTAssertFalse(friendRetry.exists)
+        XCTAssertTrue(friend.exists)
+        guildBack(); scrollTo(guilds); guilds.tap()
+        XCTAssertTrue(guild.waitForExistence(timeout:12))
+        XCTAssertTrue(guild.label.contains("Fixture Cached Guild"))
+        guildBack(); XCTAssertTrue(guilds.waitForExistence(timeout:5)); guilds.tap()
+        XCTAssertTrue(guild.waitForExistence(timeout:3))
+        XCTAssertFalse(app.staticTexts["No Guilds Yet"].exists)
+        XCTAssertFalse(app.scrollViews["guild.loading.viewport"].exists)
+        let guildRetry=app.buttons["guild.refresh"]
+        XCTAssertTrue(guildRetry.waitForExistence(timeout:12))
+        XCTAssertTrue(guild.exists)
+        guildRetry.tap()
+        waitValue("ui.social-guilds","3:3",timeout:12)
+        XCTAssertFalse(guildRetry.exists)
+        XCTAssertTrue(guild.exists)
+        guildBack()
+        let signOut=app.buttons["Sign Out"];scrollTo(signOut);signOut.tap()
+        let signInButton=app.buttons["account.sign-in"]
+        XCTAssertTrue(signInButton.waitForExistence(timeout:10))
+        XCTAssertFalse(friends.exists || guilds.exists)
+        signIn()
+        XCTAssertTrue(app.staticTexts["Fixture Second Account"].waitForExistence(timeout:10))
+        scrollTo(guilds); guilds.tap()
+        XCTAssertFalse(guild.exists,"Previous owner's guild must not render during the next owner's read")
+        XCTAssertTrue(app.scrollViews["guild.empty.viewport"].waitForExistence(timeout:12))
+        guildBack(); XCTAssertTrue(friends.waitForExistence(timeout:10));scrollTo(friends);friends.tap()
+        XCTAssertFalse(friend.exists,"Previous owner's friend must not render during the next owner's read")
+        XCTAssertTrue(app.scrollViews["friends.empty.viewport"].waitForExistence(timeout:12))
+    }
+
+    func testSocialNavigationColdLoadingAndOfflineRecovery() {
+        launch("social-navigation-cold")
+        openAccount()
+        let guilds=app.buttons["account.guilds"];scrollTo(guilds);guilds.tap()
+        let guildLoading=app.scrollViews["guild.loading.viewport"]
+        XCTAssertTrue(guildLoading.waitForExistence(timeout:5))
+        XCTAssertFalse(app.scrollViews["guild.empty.viewport"].exists, "Never show an empty guild state before a successful read")
+        XCTAssertFalse(app.buttons["guild.add"].isEnabled)
+        let guildRetry=app.buttons["guild.refresh"]
+        XCTAssertTrue(guildRetry.waitForExistence(timeout:12))
+        XCTAssertFalse(app.scrollViews["guild.empty.viewport"].exists)
+        guildRetry.tap()
+        XCTAssertTrue(app.scrollViews["guild.empty.viewport"].waitForExistence(timeout:12))
+        XCTAssertTrue(app.buttons["guild.empty.join"].isEnabled)
+        guildBack()
+        let friends=app.buttons["account.friends"];XCTAssertTrue(friends.waitForExistence(timeout:10));scrollTo(friends);friends.tap()
+        // Account may already have finished its opportunistic first read;
+        // the actual failure must remain visible until explicit Retry.
+        let friendRetry=app.buttons["friends.retry"]
+        XCTAssertTrue(friendRetry.waitForExistence(timeout:12))
+        XCTAssertTrue(app.staticTexts["You appear to be offline."].exists)
+        XCTAssertFalse(app.scrollViews["friends.empty.viewport"].exists)
+        friendRetry.tap()
+        XCTAssertTrue(app.scrollViews["friends.empty.viewport"].waitForExistence(timeout:12))
+        XCTAssertTrue(app.buttons["friends.empty.add"].isEnabled)
+    }
+
     func testFriendsPilotUnavailableForUnenrolledSignedInAccount() {
         launch("friends-pilot-disabled")
         openAccount()
