@@ -459,9 +459,11 @@ struct AccountView: View {
                     layout {
                         Text(sessionStore.isSignedIn ? sessionStore.userName ?? "User" : "Guest")
                             .font(.title.bold()).fontDesign(.rounded)
-
+                        if guildBadgeOwner==sessionStore.userID,let badge=ownGuildBadge { GuildBadgeView(badge:badge) }
                     }
-                    if guildBadgeOwner==sessionStore.userID,let badge=ownGuildBadge { GuildBadgeView(badge:badge) }
+                    if guildBadgeOwner==sessionStore.userID,let badge=ownGuildBadge {
+                        Text(badge.tag).font(.subheadline).foregroundStyle(.secondary).accessibilityHidden(true)
+                    }
                     if let email = sessionStore.userEmail { Text(email).foregroundStyle(.secondary).multilineTextAlignment(.center) }
                 }
                 if busy { ProgressView() }

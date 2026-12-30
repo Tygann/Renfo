@@ -1,4 +1,4 @@
-• Account uses consistent Settings-style row icons, with festival badges in a dedicated Badges screen.
-• Friend discovery and guild badge visibility now live together in Account privacy settings.
-• Create Guild uses a native Create button and keeps an unsent draft when you switch apps.
-• Add Friend keeps your search when switching apps and refreshes authorized results on return.
+• Customize your guild’s emblem with independent Symbol, Color and Shape options, with a live preview.
+• Guild profile badges use the emblem alone; tags remain part of guild identity.
+• Guild tag availability checks automatically as you type, with inline feedback.
+• Improved Create and Edit Guild form layout and large-text accessibility.

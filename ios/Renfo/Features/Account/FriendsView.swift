@@ -399,8 +399,8 @@ struct FriendIdentityRow: View {
                 ViewThatFits(in:.horizontal) {
                     HStack {
                         Text(person.username).font(.body).foregroundStyle(.primary)
-                        Spacer(minLength:8)
                         GuildBadgeView(badge:badge)
+                        Spacer(minLength:0)
                     }
                     VStack(alignment:.leading,spacing:3) {
                         Text(person.username).font(.body).foregroundStyle(.primary).fixedSize(horizontal:false,vertical:true)
@@ -893,10 +893,19 @@ private struct FriendDetailView: View {
                 Section {
                     VStack(spacing: 12) {
                         PersonPortrait(name: person.username, url: person.photoURL, size: 96)
-                        Text(person.username)
-                            .font(.title2.weight(.semibold))
-                            .multilineTextAlignment(.center)
-                        if person.status == .friend, let badge=person.guildBadge { GuildBadgeView(badge:badge) }
+                        ViewThatFits(in:.horizontal) {
+                            HStack(spacing:6) {
+                                Text(person.username).font(.title2.weight(.semibold)).multilineTextAlignment(.center)
+                                if person.status == .friend, let badge=person.guildBadge { GuildBadgeView(badge:badge) }
+                            }
+                            VStack(spacing:6) {
+                                Text(person.username).font(.title2.weight(.semibold)).multilineTextAlignment(.center)
+                                if person.status == .friend, let badge=person.guildBadge { GuildBadgeView(badge:badge) }
+                            }
+                        }
+                        if person.status == .friend, let badge=person.guildBadge {
+                            Text(badge.tag).font(.subheadline).foregroundStyle(.secondary).accessibilityHidden(true)
+                        }
                         Text(status(person.status))
                             .font(.subheadline)
                             .foregroundStyle(.secondary)

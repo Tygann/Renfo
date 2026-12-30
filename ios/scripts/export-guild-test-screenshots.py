@@ -9,6 +9,11 @@ import shutil
 # Do not upload full result bundles, debug descriptions, or arbitrary screenshots
 # from PRs. Pair each approved synthetic fixture with its literal attachment names.
 ALLOWED = {
+    "testGuildEmblemUnsupportedServerDoesNotFallbackWrite": ("Old service preserves emblem draft",),
+    "testGuildEmblemUnclaimedOwnerRoundTripAndSameReceipt": (
+        "Unclaimed emblem owner preview", "Claimed emblem round-trip",
+        "Native emblem symbol options", "Native emblem color options", "Native emblem shape options",
+    ),
     "testAddFriendQuerySurvivesAppSwitchWithoutStaleResults": ("Add Friend query after app switch",),
     "testAccountPrivacyAndBadgesEmptyRecovery": ("Account privacy no primary", "Account Badges empty"),
     "testAccountPrivacyToggleRecoveryAndOwnerIsolation": ("Account privacy enabled",),
@@ -33,7 +38,8 @@ ALLOWED = {
     ),
     "testGuildCodeRequiresExplicitPreviewAndJoin": ("Guild members list",),
     "testFriendGuildBadgeReportRetriesWithoutGuildDisclosure": ("Accepted friend badge",),
-    "testGuildLandingAtAccessibilitySize": ("Guilds accessibility empty state",),
+    "testGuildTagAvailabilityDebouncesAndRecovers": ("Inline guild tag availability",),
+    "testGuildLandingAtAccessibilitySize": ("Guilds accessibility empty state", "Guild labeled fields accessibility"),
 }
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 UUID = r"[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}"
