@@ -11,6 +11,7 @@ import { GuildActivity } from "./GuildEvents";
 import {
   GuildBadge,
   GuildTagField,
+  GuildTagStatus,
   GuildEmblemFields,
   GuildEmblem,
   effectiveEmblem,
@@ -21,6 +22,7 @@ import {
   type GuildBadgeValue,
 } from "./GuildIdentity";
 import { GuildReportButton, type GuildReportRun } from "./GuildReports";
+import { useGuildTagAvailability } from "./GuildTagAvailability";
 export type GuildCommand = {
   op: string;
   guildId?: string;
@@ -128,12 +130,7 @@ export function GuildsContent({
   const [tag, setTag] = useState(""),
     [crest, setCrest] = useState<GuildCrest>("oak"),
     [emblemColor, setEmblemColor] = useState<EmblemColor>("forest"),
-    [emblemShape, setEmblemShape] = useState<EmblemShape>("shield"),
-    [availability, setAvailability] = useState("");
-  const updateTag = (value: string) => {
-    setTag(value);
-    setAvailability("");
-  };
+    [emblemShape, setEmblemShape] = useState<EmblemShape>("shield");
   const [code, setCode] = useState(""),
     [preview, setPreview] = useState<Guild | null>(null),
     [shareCode, setShareCode] = useState<string | null>(null);
@@ -288,9 +285,7 @@ export function GuildsContent({
         setCrest("oak");
         setEmblemColor("forest");
         setEmblemShape("shield");
-        setAvailability("");
       }
-      if (command.op === "set_identity_with_emblem") setAvailability("");
       if (command.op === "create_link") setShareCode(command.token ?? null);
       if (command.op === "revoke_link") setShareCode(null);
       if (command.op === "leave" || command.op === "resign") {
@@ -319,19 +314,36 @@ export function GuildsContent({
     });
   }
   const guild = detail?.guild;
-  const checkTag = () =>
-    void work(async (signal) => {
-      const result = await runRef.current({ op: "tag_availability", tag }, signal);
-      if (alive(signal))
-        setAvailability(result.available ? "Tag is available." : "Tag is unavailable.");
-    });
+  const tagAvailability = useGuildTagAvailability({
+    tag,
+    existingTag: guild?.tag,
+    scope: `${owner}:${landing === "create" ? "create" : (selected ?? "none")}`,
+    active: canAct && !confirm && (landing === "create" || guild?.role === "owner"),
+    check: async (value, signal) => {
+      const response = await runRef.current(
+        { op: "tag_availability", tag: value },
+        signal,
+      );
+      if (typeof response.available !== "boolean")
+        throw new Error("Invalid availability response.");
+      return response.available;
+    },
+  });
+  const tagRejected =
+    tagAvailability.value.kind === "unavailable" ||
+    tagAvailability.value.kind === "invalid";
   const tagField = (
     <GuildTagField
       tag={tag}
-      setTag={updateTag}
+      setTag={setTag}
       busy={!canAct}
-      onCheck={tag !== guild?.tag ? checkTag : undefined}
-      availability={availability}
+      availability={tagAvailability.value}
+    />
+  );
+  const tagStatus = (
+    <GuildTagStatus
+      availability={tagAvailability.value}
+      onRetry={tagAvailability.retry}
     />
   );
   const emblemFields = (
@@ -361,7 +373,6 @@ export function GuildsContent({
       setCrest("oak");
       setEmblemColor("forest");
       setEmblemShape("shield");
-      setAvailability("");
       return;
     }
     if (selected) {
@@ -376,7 +387,6 @@ export function GuildsContent({
       setCrest("oak");
       setEmblemColor("forest");
       setEmblemShape("shield");
-      setAvailability("");
     }
   };
   useSocialBackAction(
@@ -467,6 +477,7 @@ export function GuildsContent({
                   className="socialEditor"
                   onSubmit={(e) => {
                     e.preventDefault();
+                    if (!canAct || !validGuildTag(tag) || tagRejected) return;
                     const command: GuildCommand = {
                       op: "set_identity_with_emblem",
                       guildId: guild.id,
@@ -487,13 +498,17 @@ export function GuildsContent({
                   }}
                 >
                   <h4>Guild Identity</h4>
-                  {tagField}
+                  <div className="panelSurface detailCard detailEditSectionCard sectionList guildIdentityCard">
+                    {tagField}
+                  </div>
+                  {tagStatus}
                   {emblemFields}
                   <button
                     className="toolbarButton"
                     disabled={
                       !canAct ||
                       !validGuildTag(tag) ||
+                      tagRejected ||
                       (tag === guild.tag &&
                         crest === effectiveEmblem(guild).crest &&
                         emblemColor === effectiveEmblem(guild).emblemColor &&
@@ -843,7 +858,6 @@ export function GuildsContent({
                           setCrest(emblem.crest);
                           setEmblemColor(emblem.emblemColor);
                           setEmblemShape(emblem.emblemShape);
-                          setAvailability("");
                           setDetail(null);
                           void work((s) => refresh(s, g.id, true));
                         }}
@@ -923,6 +937,8 @@ export function GuildsContent({
                 className="socialEditor"
                 onSubmit={(e) => {
                   e.preventDefault();
+                  if (!canAct || !name.trim() || !validGuildTag(tag) || tagRejected)
+                    return;
                   void mutate({
                     op: "create_with_emblem",
                     requestId: crypto.randomUUID(),
@@ -937,34 +953,40 @@ export function GuildsContent({
               >
                 <fieldset className="guildFormSection">
                   <legend>Identity</legend>
-                  <label>
-                    Guild name
-                    <input
-                      value={name}
-                      maxLength={80}
-                      required
-                      disabled={!canAct}
-                      onChange={(e) => setName(e.target.value)}
-                    />
-                  </label>
-                  {tagField}
+                  <div className="panelSurface detailCard detailEditSectionCard sectionList guildIdentityCard">
+                    <label className="detailEditRow">
+                      <span className="detailEditRowLabel">Guild name</span>
+                      <input
+                        value={name}
+                        maxLength={80}
+                        required
+                        disabled={!canAct}
+                        onChange={(e) => setName(e.target.value)}
+                      />
+                    </label>
+                    {tagField}
+                  </div>
+                  {tagStatus}
                 </fieldset>
                 <fieldset className="guildFormSection">
                   <legend>About</legend>
-                  <label>
-                    Description
-                    <textarea
-                      value={description}
-                      maxLength={500}
-                      disabled={!canAct}
-                      rows={3}
-                      onChange={(e) => setDescription(e.target.value)}
-                    />
-                  </label>
+                  <div className="panelSurface detailCard detailEditSectionCard sectionList detailEditSectionCard--textarea guildDescriptionCard">
+                    <label className="detailEditStackedField">
+                      <span className="detailEditRowLabel">Description</span>
+                      <textarea
+                        value={description}
+                        maxLength={500}
+                        disabled={!canAct}
+                        rows={3}
+                        placeholder="Optional"
+                        onChange={(e) => setDescription(e.target.value)}
+                      />
+                    </label>
+                  </div>
                 </fieldset>
                 {emblemFields}
                 <button
-                  disabled={!canAct || !name.trim() || !validGuildTag(tag)}
+                  disabled={!canAct || !name.trim() || !validGuildTag(tag) || tagRejected}
                   className="toolbarButton"
                   type="submit"
                 >

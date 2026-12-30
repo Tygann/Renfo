@@ -77,6 +77,7 @@ async function fixture(page) {
   let primary = null,
     visible = false,
     writes = 0;
+  const checks = [];
   await page.route("**/api/guilds", (r) => {
     const b = r.request().postDataJSON();
     expect(r.request().headers().authorization).toBe("Bearer fixture-token");
@@ -101,7 +102,10 @@ async function fixture(page) {
       return r.fulfill({
         json: { guild, members: [], pendingInvites: [], ...preference },
       });
-    if (b.op === "tag_availability") return r.fulfill({ json: { available: true } });
+    if (b.op === "tag_availability") {
+      checks.push(b.tag);
+      return r.fulfill({ json: { available: true } });
+    }
     if (b.op === "set_primary") {
       primary = b.guildId ?? null;
       visible = false;
@@ -125,7 +129,7 @@ async function fixture(page) {
     expect(b.requestId).toBeTruthy();
     return r.fulfill({ json: { ok: true, guildId: id } });
   });
-  return { writes: () => writes, visible: () => visible, reports: () => reports };
+  return { writes: () => writes, visible: () => visible, reports: () => reports, checks };
 }
 async function openAccount(page) {
   await page.goto("/");
@@ -167,7 +171,11 @@ test("owner identity, primary opt-in and rename confirmation on actual Guilds en
     dialog.getByRole("button", { name: "Save Guild Identity" }),
   ).toBeDisabled();
   expect(fixtureState.writes()).toBe(1);
+  expect(fixtureState.checks).toEqual([]);
+  await expect(dialog.getByRole("button", { name: "Check Tag" })).toHaveCount(0);
   await dialog.getByLabel("Guild tag", { exact: true }).fill("RUNE");
+  await expect(dialog.getByText("Tag is available.")).toBeVisible();
+  expect(fixtureState.checks).toEqual(["RUNE"]);
   await dialog.getByRole("button", { name: "Symbol: Oak" }).click();
   await page.getByRole("menuitemradio", { name: "Rose" }).click();
   await expect(dialog.getByRole("button", { name: "Color: Ocean" })).toBeVisible();

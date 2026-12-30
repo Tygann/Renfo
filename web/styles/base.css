@@ -2800,6 +2800,68 @@ a:focus-visible {
 .guildFormSection textarea {
   resize: vertical;
 }
+.guildIdentityCard {
+  padding: 0;
+}
+.guildIdentityCard .detailEditRow input {
+  min-height: 44px;
+}
+.guildDescriptionCard {
+  padding: 14px;
+}
+.guildDescriptionCard textarea {
+  min-height: 80px;
+}
+.guildTagFeedback {
+  padding-inline: var(--field-row-padding-x, 14px);
+}
+.guildTagFeedback .detailEditHelpText {
+  margin: 0;
+  color: var(--subtext);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.guildTagStatusLine {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  flex-wrap: wrap;
+}
+.guildTagStatusLine p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--text);
+}
+.guildTagStatusLine .socialTextButton {
+  font-size: 13px;
+  padding-inline: 0;
+  margin-left: auto;
+}
+.guildTagIndicator,
+.guildTagSpinner {
+  flex: none;
+}
+.guildTagIndicator[data-state="available"] {
+  color: var(--success, #25813f);
+}
+.guildTagIndicator[data-state="invalid"] {
+  color: var(--danger, #b52b3b);
+}
+.guildTagSpinner {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  animation: renfoSpin 0.85s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .guildTagSpinner {
+    animation: none;
+  }
+}
 
 /* Social routes share Settings navigation, grouped rows, and a stable body. */
 .socialPageBody {
@@ -2890,18 +2952,18 @@ a:focus-visible {
   gap: 12px;
   min-width: 0;
 }
-.socialEditor label,
-.socialContent form > label {
+.socialEditor label:not(.detailEditRow):not(.detailEditStackedField),
+.socialContent form > label:not(.detailEditRow):not(.detailEditStackedField) {
   display: flex;
   flex-direction: column;
   gap: 6px;
   font-weight: 600;
 }
-.socialEditor input:not([type="checkbox"]),
-.socialEditor select,
-.socialContent form input,
-.socialContent form select,
-.socialContent textarea {
+.socialEditor input:not([type="checkbox"]):not(.detailEditRow input),
+.socialEditor select:not(.detailEditRow select),
+.socialContent form input:not(.detailEditRow input),
+.socialContent form select:not(.detailEditRow select),
+.socialContent textarea:not(.detailEditStackedField textarea) {
   width: 100%;
   min-width: 0;
   box-sizing: border-box;
@@ -2913,7 +2975,7 @@ a:focus-visible {
   padding: 12px;
   min-height: 44px;
 }
-.socialEditor .sectionList {
+.socialEditor .sectionList:not(.detailEditSectionCard) {
   padding: 14px;
 }
 .socialEditor label:has(input[type="checkbox"]) {
@@ -3003,14 +3065,14 @@ a:focus-visible {
 .socialContent > :not(.socialEmpty) {
   flex-shrink: 0;
 }
-.socialContent label:has(input:not([type="checkbox"])),
-.socialContent label:has(select) {
+.socialContent label:not(.detailEditRow):has(input:not([type="checkbox"])),
+.socialContent label:not(.detailEditRow):has(select) {
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
-.socialContent label input:not([type="checkbox"]),
-.socialContent label select {
+.socialContent label:not(.detailEditRow) input:not([type="checkbox"]),
+.socialContent label:not(.detailEditRow) select {
   font: inherit;
   width: 100%;
   min-width: 0;

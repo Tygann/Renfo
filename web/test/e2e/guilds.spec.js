@@ -215,7 +215,7 @@ test("Guilds list retry, creation and explicit code preview in actual Friends di
     "aria-label",
     "Emblem preview: Oak symbol, Slate color, Circle shape",
   );
-  await page.getByRole("button", { name: "Check Tag" }).click();
+  await expect(page.getByRole("button", { name: "Check Tag" })).toHaveCount(0);
   await expect(page.getByText("Tag is available.")).toBeVisible();
   await page.getByRole("button", { name: "Create Guild", exact: true }).click();
   await expect(page.getByText("Connection interrupted")).toBeVisible();

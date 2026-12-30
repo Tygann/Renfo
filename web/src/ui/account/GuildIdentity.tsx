@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import { GlassInlineSettingsPicker } from "@tygann/glasskit/settings";
 import { useRef, useState } from "react";
+import type { TagAvailability } from "./GuildTagAvailability";
 
 // Symbol, color and shape are independent server-controlled identifiers.
 export const crestPresets = {
@@ -148,49 +149,92 @@ export function GuildTagField({
   tag,
   setTag,
   busy,
-  onCheck,
   availability,
 }: {
   tag: string;
-  setTag: (v: string) => void;
+  setTag: (value: string) => void;
   busy: boolean;
-  onCheck?: () => void;
-  availability: string;
+  availability: TagAvailability;
+}) {
+  const invalid = availability.kind === "invalid" || availability.kind === "unavailable";
+  return (
+    <label className="detailEditRow guildTagRow">
+      <span className="detailEditRowLabel">Guild tag</span>
+      <input
+        value={tag}
+        maxLength={6}
+        autoCapitalize="characters"
+        autoComplete="off"
+        spellCheck={false}
+        required
+        aria-invalid={invalid || undefined}
+        aria-describedby="guild-tag-help guild-tag-status"
+        onChange={(e) =>
+          setTag(e.target.value.replace(/[a-z]/g, (letter) => letter.toUpperCase()))
+        }
+        disabled={busy}
+        placeholder="Required"
+      />
+      {availability.kind === "checking" ? (
+        <span className="guildTagSpinner" aria-hidden="true" />
+      ) : availability.kind === "available" ? (
+        <svg
+          className="guildTagIndicator"
+          data-state="available"
+          aria-hidden="true"
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="m5 12 4 4L19 6" />
+        </svg>
+      ) : invalid ? (
+        <svg
+          className="guildTagIndicator"
+          data-state="invalid"
+          aria-hidden="true"
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+        >
+          <path d="M12 6v7m0 4h.01" />
+        </svg>
+      ) : null}
+    </label>
+  );
+}
+export function GuildTagStatus({
+  availability,
+  onRetry,
+}: {
+  availability: TagAvailability;
+  onRetry: () => void;
 }) {
   return (
-    <>
-      <label>
-        Guild tag
-        <input
-          value={tag}
-          maxLength={6}
-          autoCapitalize="characters"
-          autoComplete="off"
-          spellCheck={false}
-          required
-          aria-describedby="guild-tag-help"
-          onChange={(e) =>
-            setTag(e.target.value.replace(/[a-z]/g, (letter) => letter.toUpperCase()))
-          }
-          disabled={busy}
-        />
-      </label>
+    <div className="guildTagFeedback">
       <p id="guild-tag-help" className="detailEditHelpText">
-        3–6 letters or digits, starting with a letter. Unique globally. It is not an
-        invitation code.
+        3–6 letters or digits, starting with a letter. Not an invitation code.
       </p>
-      {onCheck && (
-        <button
-          type="button"
-          className="toolbarButton"
-          disabled={busy || !validGuildTag(tag)}
-          onClick={onCheck}
-        >
-          Check Tag
-        </button>
-      )}
-      {availability && <p role="status">{availability}</p>}
-    </>
+      <div className="guildTagStatusLine">
+        <p id="guild-tag-status" role="status" data-state={availability.kind}>
+          {availability.message}
+        </p>
+        {availability.retryable && (
+          <button type="button" className="socialTextButton" onClick={onRetry}>
+            Retry availability
+          </button>
+        )}
+      </div>
+    </div>
   );
 }
 function EmblemPicker<T extends string>({

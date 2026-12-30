@@ -55,6 +55,7 @@ for (const [width, height, theme] of [
     const mutations = [];
     await page.route("**/api/guilds", (r) => {
       const body = r.request().postDataJSON();
+      if (body.op === "tag_availability") return r.fulfill({ json: { available: true } });
       if (body.op === "create_with_emblem" || body.op === "create") {
         mutations.push(body);
         return r.fulfill({
@@ -175,6 +176,25 @@ for (const [width, height, theme] of [
     ).toBeVisible();
     await expect(page.getByRole("button", { name: "Refresh Guilds" })).toHaveCount(0);
     await page.getByLabel("Guild tag", { exact: true }).fill("TEST");
+    await expect(page.getByRole("button", { name: "Check Tag" })).toHaveCount(0);
+    await expect(page.getByText("Tag is available.")).toBeVisible();
+    const fieldLayout = await page.locator(".guildIdentityCard").evaluate((card) => {
+      const rows = [...card.querySelectorAll(".detailEditRow")].map((row) => {
+        const label = row.querySelector(".detailEditRowLabel").getBoundingClientRect(),
+          input = row.querySelector("input").getBoundingClientRect();
+        return {
+          sideBySide: label.right <= input.left + 1,
+          verticallyAligned:
+            Math.abs((label.top + label.bottom - input.top - input.bottom) / 2) <= 2,
+          border: globalThis.getComputedStyle(row.querySelector("input")).borderTopWidth,
+        };
+      });
+      return rows;
+    });
+    expect(fieldLayout).toEqual([
+      { sideBySide: true, verticallyAligned: true, border: "0px" },
+      { sideBySide: true, verticallyAligned: true, border: "0px" },
+    ]);
     await page.getByRole("button", { name: "Symbol: Oak" }).click();
     await page.getByRole("menuitemradio", { name: "Crown" }).click();
     await page.getByRole("button", { name: "Color: Forest" }).click();
