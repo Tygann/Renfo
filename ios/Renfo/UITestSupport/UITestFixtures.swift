@@ -146,6 +146,7 @@ private final class UITestMemoryStorage: AuthLocalStorage, @unchecked Sendable {
 @MainActor private final class UITestNetworkMonitor: ObservableObject {
     static let shared = UITestNetworkMonitor()
     @Published var unexpectedRequests = 0
+    @Published var tagChecks = ""
     @Published var scheduleReads = 0
     @Published var actions = 0
     @Published var socialFriendReads = 0
@@ -176,6 +177,7 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
     private static var friendRequestID: String?
     private static var guildRequestID: String?
     private static var guildRequests = 0
+    private static var guildTagChecks: [String:Int] = [:]
     private static var guildRejectedRequestID:String?
     private static var guildPrimary: String?
     private static var guildBadgeVisible = false
@@ -253,6 +255,7 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
     private var work: DispatchWorkItem?
     private var socialRead: (path: String, number: Int)?
     private var socialAvailability = false
+    private var tagCheckDelay: Double?
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
@@ -363,10 +366,10 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
         }
         if status == 599 { Task { @MainActor in UITestNetworkMonitor.shared.unexpectedRequests += 1 } }
         // Give loading-state assertions a deterministic window without contacting a server.
-        let delay = socialRead != nil ? (UITestFixtures.scenario == "social-navigation-cold" && socialRead?.number == 1 ? 8.0 : 6.0) : socialAvailability ? 3.0
+        let delay = tagCheckDelay ?? (socialRead != nil ? (UITestFixtures.scenario == "social-navigation-cold" && socialRead?.number == 1 ? 8.0 : 6.0) : socialAvailability ? 3.0
             : UITestFixtures.scenario == "guild-interrupt" && path == "/api/guilds" && status == 503 ? 5.0
             : UITestFixtures.scenario == "guild-pending" && path == "/api/guilds" && status == 503 ? 2.0
-            : UITestFixtures.scenario == "slow-history" && path.contains("festival-edits") ? 2.0 : 0.1
+            : UITestFixtures.scenario == "slow-history" && path.contains("festival-edits") ? 2.0 : 0.1)
         let resultStatus = status, resultBody = body
         let item = DispatchWorkItem { [weak self] in
             guard let self else { return }
@@ -491,6 +494,35 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
                     ? #"{"guilds":[{"id":"33333333-3333-4333-8333-333333333333","name":"Fixture Cached Guild","description":"","role":"member","tag":"CACH","crest":"oak"}],"invites":[],"hasMoreGuilds":false}"#
                     : #"{"guilds":[],"invites":[],"hasMoreGuilds":false}"#)
             }
+        }
+        if path == "/api/guilds", method == "POST",
+           let object=try? JSONSerialization.jsonObject(with:requestData()) as? [String:Any],
+           object["op"] as? String == "tag_availability" {
+            guard ["guild-emblem-old-server","guild-emblem-unclaimed","friends-management","guild-create-recovery","account-privacy-empty","guild-tag-availability"].contains(scenario),
+                  Set(object.keys) == ["op","tag"], let tag=object["tag"] as? String,
+                  validGuildTag(tag), tag == tag.uppercased() else { return (599,"{}") }
+            Self.lock.lock(); defer { Self.lock.unlock() }
+            // A current claimed tag must not spend shared quota on a check.
+            if scenario == "guild-emblem-unclaimed", Self.guildIdentityRequests > 0, tag == "CLAM" { return (599,"{}") }
+            Self.guildTagChecks[tag,default:0] += 1
+            if scenario == "guild-tag-availability" {
+                let reads = Self.guildTagChecks.sorted { $0.key < $1.key }.map { "\($0.key):\($0.value)" }.joined(separator:",")
+                Task { @MainActor in UITestNetworkMonitor.shared.tagChecks = reads }
+            }
+            if scenario == "guild-tag-availability" {
+                if tag == "SLOW" { tagCheckDelay = 8; return (200,#"{"available":false}"#) }
+                if tag == "FAIL", Self.guildTagChecks[tag] == 1 { return (503,#"{"message":"Fixture availability unavailable"}"#) }
+                if tag == "BUSY" { return (200,#"{"available":false}"#) }
+            }
+            // TAKEN is deliberately reported available here: another actor can
+            // claim the tag between the advisory check and authoritative create.
+            return (200,#"{"available":true}"#)
+        }
+        if scenario == "guild-tag-availability", path == "/api/guilds", method == "POST",
+           let object=try? JSONSerialization.jsonObject(with:requestData()) as? [String:Any] {
+            if object["op"] as? String == "list" { return (200,#"{"guilds":[],"invites":[],"hasMoreGuilds":false}"#) }
+            if object["op"] as? String == "own_badge" { return (200,#"{"badge":null}"#) }
+            return (599,"{}")
         }
         if scenario.hasPrefix("account-privacy-"), ["/api/friends", "/api/guilds"].contains(path), method == "POST",
            let object = try? JSONSerialization.jsonObject(with: requestData()) as? [String: Any],
@@ -981,6 +1013,7 @@ struct UITestRootView: View {
             Text("UI fixture transport").accessibilityIdentifier(editor ? "ui.editor-transport" : "ui.fixture-transport")
                 .accessibilityValue(String(monitor.unexpectedRequests))
             if ["schedule-display", "schedule-empty"].contains(UITestFixtures.scenario) { Text("Schedule reads").accessibilityIdentifier("ui.schedule-reads").accessibilityValue(String(monitor.scheduleReads)) }
+            if UITestFixtures.scenario == "guild-tag-availability" { Text("Tag checks").accessibilityIdentifier("ui.tag-checks").accessibilityValue(monitor.tagChecks) }
             Text("Actions").accessibilityIdentifier("ui.action-count").accessibilityValue(String(monitor.actions))
             Text("Account state").accessibilityIdentifier("ui.account-state").accessibilityValue("\(sessionStore.userName ?? "guest"):\(sessionStore.avatarURL == nil ? 0 : 1)")
             if UITestFixtures.scenario.hasPrefix("social-navigation-") {

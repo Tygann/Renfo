@@ -38,6 +38,7 @@ ALLOWED = {
     ),
     "testGuildCodeRequiresExplicitPreviewAndJoin": ("Guild members list",),
     "testFriendGuildBadgeReportRetriesWithoutGuildDisclosure": ("Accepted friend badge",),
+    "testGuildTagAvailabilityDebouncesAndRecovers": ("Inline guild tag availability",),
     "testGuildLandingAtAccessibilitySize": ("Guilds accessibility empty state", "Guild labeled fields accessibility"),
 }
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"

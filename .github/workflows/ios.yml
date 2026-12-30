@@ -50,6 +50,7 @@ jobs:
             RenfoUITests/RenfoUITests/testAccountBadgeAndRolePresentation
             RenfoUITests/RenfoUITests/testAccountPrivacyAndBadgesEmptyRecovery
             RenfoUITests/RenfoUITests/testAccountPrivacyToggleRecoveryAndOwnerIsolation
+            RenfoUITests/RenfoUITests/testGuildTagAvailabilityDebouncesAndRecovers
             RenfoUITests/RenfoUITests/testGuildCreateDraftSurvivesAppSwitchAndCancel
             RenfoUITests/RenfoUITests/testGuildEmblemUnsupportedServerDoesNotFallbackWrite
             RenfoUITests/RenfoUITests/testGuildEmblemUnclaimedOwnerRoundTripAndSameReceipt

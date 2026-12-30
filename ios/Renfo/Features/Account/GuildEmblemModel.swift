@@ -128,6 +128,21 @@ func validGuildTag(_ text: String) -> Bool {
     return letter(first) && text.utf8.allSatisfy { letter($0) || (48...57).contains($0) }
 }
 
+// Scope every advisory availability result to the signed-in owner, editor,
+// and exact normalized input. The final mutation remains authoritative.
+struct GuildTagCheckKey: Hashable, Sendable {
+    let owner: String
+    let guildID: String?
+    let tag: String
+
+    static func make(owner: String?, guildID: String?, input: String, currentTag: String?) -> Self? {
+        guard let owner, validGuildTag(input) else { return nil }
+        let canonical = input.uppercased()
+        guard canonical != currentTag else { return nil }
+        return Self(owner: owner, guildID: guildID, tag: canonical)
+    }
+}
+
 struct GuildSummary: Decodable, Identifiable, Sendable {
     let id: String
     let name: String

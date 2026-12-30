@@ -695,8 +695,65 @@ final class RenfoUITests: XCTestCase {
         row.tap();menu.tap();edit.tap();scrollTo(identity);identity.tap()
         XCTAssertTrue(tag.waitForExistence(timeout:10))
         XCTAssertEqual(tag.value as? String,"CLAM")
+        XCTAssertTrue(app.staticTexts["guild.tag.current"].waitForExistence(timeout:10))
+        XCTAssertFalse(app.descendants(matching:.any)["guild.tag.checking"].firstMatch.exists)
         XCTAssertFalse(save.isEnabled,"Reloaded identical custom emblem has no pending changes")
         XCTAssertTrue(preview.waitForExistence(timeout:10))
+    }
+
+    func testGuildTagAvailabilityDebouncesAndRecovers() {
+        launch("guild-tag-availability")
+        openAccount()
+        let guilds=app.buttons["account.guilds"];scrollTo(guilds);guilds.tap()
+        let create=app.buttons["guild.empty.create"]
+        XCTAssertTrue(create.waitForExistence(timeout:10));create.tap()
+        let name=app.textFields["Guild Name"],tag=app.textFields["Guild Tag"]
+        let action=app.buttons["guild.editor.save"]
+        XCTAssertTrue(name.waitForExistence(timeout:10));name.tap();name.typeText("Availability Fixture")
+        func replaceTag(_ value:String) {
+            scrollTo(tag);tag.coordinate(withNormalizedOffset:CGVector(dx:0.98,dy:0.5)).tap()
+            for _ in 0..<6 {
+                if tag.value as? String == "Required" { break }
+                tag.typeText(XCUIKeyboardKey.delete.rawValue)
+            }
+            tag.typeText(value)
+        }
+        let checking=app.descendants(matching:.any)["guild.tag.checking"].firstMatch
+        let available=app.descendants(matching:.any)["guild.tag.available"].firstMatch
+        let unavailable=app.descendants(matching:.any)["guild.tag.unavailable"].firstMatch
+        replaceTag("AB")
+        XCTAssertTrue(app.staticTexts["guild.tag.format"].waitForExistence(timeout:10))
+        XCTAssertFalse(checking.exists || available.exists || unavailable.exists)
+        XCTAssertFalse(action.isEnabled)
+        replaceTag("BUSY")
+        XCTAssertTrue(unavailable.waitForExistence(timeout:10));XCTAssertFalse(action.isEnabled)
+        replaceTag("FAIL")
+        let failure=app.staticTexts["guild.tag.check-error"]
+        XCTAssertTrue(failure.waitForExistence(timeout:10))
+        XCTAssertTrue(action.isEnabled,"An advisory check failure must not block authoritative creation")
+        let retry=app.buttons["guild.tag.check-retry"];scrollTo(retry,requiresFullVisibility:false);retry.tap()
+        XCTAssertTrue(available.waitForExistence(timeout:10));XCTAssertFalse(failure.exists)
+        replaceTag("SLOW")
+        XCTAssertTrue(checking.waitForExistence(timeout:10))
+        // Leave the valid input settled beyond debounce; fixture response is delayed 8s.
+        let pending=XCTNSPredicateExpectation(predicate:NSPredicate(format:"exists == false"),object:checking)
+        XCTAssertEqual(XCTWaiter.wait(for:[pending],timeout:1.2),.timedOut)
+        replaceTag("FAST")
+        XCTAssertTrue(available.waitForExistence(timeout:10))
+        let stale=XCTNSPredicateExpectation(predicate:NSPredicate(format:"exists == true"),object:unavailable)
+        XCTAssertEqual(XCTWaiter.wait(for:[stale],timeout:8.2),.timedOut,"Late unavailable response must not replace the valid new tag")
+        XCTAssertTrue(available.exists && action.isEnabled)
+        XCTAssertFalse(app.buttons["Check Tag"].exists)
+        XCTAssertLessThan(tag.frame.midY,available.frame.midY,"Availability stays directly below the Tag field")
+        guildShot("Inline guild tag availability")
+        app.buttons["guild.editor.close"].tap()
+        XCTAssertTrue(create.waitForExistence(timeout:10))
+        XCTAssertTrue(app.staticTexts["No Guilds Yet"].exists,"Availability performs no create")
+        let counts=app.staticTexts["ui.tag-checks"]
+        XCTAssertTrue(counts.waitForExistence(timeout:10))
+        let reads=counts.value as? String ?? ""
+        XCTAssertTrue(reads.contains("BUSY:1") && reads.contains("FAIL:2") && reads.contains("FAST:1") && reads.contains("SLOW:1"),reads)
+        XCTAssertFalse(reads.contains("AB:"),"Invalid format must not consume quota")
     }
 
     func testGuildCreateDraftSurvivesAppSwitchAndCancel() {

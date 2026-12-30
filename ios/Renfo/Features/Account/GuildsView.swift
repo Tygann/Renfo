@@ -202,6 +202,25 @@ final class GuildScreenStore: ObservableObject {
             }
         }
     }
+    func checkTag(_ key: GuildTagCheckKey) async throws -> Bool {
+        guard owner == key.owner, list != nil, !authorizationDenied, !mutationLocked else { throw CancellationError() }
+        let current = generation
+        do {
+            let response = try await GuildsService.execute(GuildCommand(op: "tag_availability", tag: key.tag), owner: key.owner)
+            guard current == generation, owner == key.owner, !Task.isCancelled else { throw CancellationError() }
+            guard let available = response.available else { throw APIError.invalidResponse }
+            return available
+        } catch {
+            guard current == generation, owner == key.owner, !Task.isCancelled else { throw CancellationError() }
+            switch error as? APIError {
+            case .missingAuthToken, .http(401, _), .http(403, _):
+                authorizationDenied = true; list = nil; closeDetail(); preview = nil; previewToken = nil
+                self.error = "Guilds couldn’t refresh. Try again."
+            default: break
+            }
+            throw error
+        }
+    }
     func moreGuilds() async {
         guard let owner, let last = list?.guilds?.last?.id, !busy else { return }
         let current = generation; busy = true
@@ -323,6 +342,11 @@ struct GuildsView: View {
     @State private var name = ""
     @State private var description = ""
     @State private var tag = ""
+    private enum TagCheckResult: Equatable { case available, unavailable, failed(String) }
+    private struct TagCheckTaskKey: Equatable { let scope: GuildTagCheckKey?; let retry: UUID }
+    @State private var tagCheckScope: GuildTagCheckKey?
+    @State private var tagCheckResult: TagCheckResult?
+    @State private var tagCheckRetry = UUID()
     private var canonicalTag: String { tag.uppercased() }
     @State private var emblem = GuildEmblem(legacy:.oak)
     @FocusState private var editorFocus: EditorFocus?
@@ -510,6 +534,7 @@ struct GuildsView: View {
     }
 
     private func suspendPrivateScreen() {
+        clearTagCheck()
         // An unsent create form contains only the owner's ordinary draft.
         // Keep it in place across app switches; discard remote/private
         // context and invitation secrets, and revalidate before submission.
@@ -919,7 +944,7 @@ struct GuildsView: View {
                     Section {
                         nameField
                         tagField.disabled(sheetLocked)
-                    } footer: { tagFooter }
+                    } footer: { tagFooter(editing:false) }
                     Section {
                         descriptionField
                     } footer: {
@@ -948,6 +973,9 @@ struct GuildsView: View {
                     }
                 }
             }
+            .task(id:tagTaskKey(editing:false)) {
+                if !isEditing { await checkTagAvailability(editing:false) }
+            }
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(isEditing ? "Edit Guild" : "Create Guild")
             .navigationBarTitleDisplayMode(.inline)
@@ -968,7 +996,7 @@ struct GuildsView: View {
                             crest: isEditing ? nil : emblem.crest,
                             emblemColor: isEditing ? nil : emblem.color, emblemShape: isEditing ? nil : emblem.shape), isEditing: isEditing)
                     }
-                    .disabled(!canAct || (isEditing && name == store.detail?.guild?.name && description == store.detail?.guild?.description) || (!isEditing && !validGuildTag(tag)) || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || name.count > 80 || description.count > 500 || name.contains(where: { $0.isNewline }) || description.contains(where: { $0.isNewline }))
+                    .disabled(!canAct || (isEditing && name == store.detail?.guild?.name && description == store.detail?.guild?.description) || (!isEditing && (!validGuildTag(tag) || tagKnownUnavailable(editing:false))) || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || name.count > 80 || description.count > 500 || name.contains(where: { $0.isNewline }) || description.contains(where: { $0.isNewline }))
                     .buttonStyle(.borderedProminent)
                     .accessibilityIdentifier("guild.editor.save")
                 }
@@ -978,6 +1006,7 @@ struct GuildsView: View {
     }
     private func resetIdentityFields(_ guild: GuildSummary? = nil) {
         renameConfirmation=false
+        clearTagCheck()
         tag=guild?.tag ?? ""; emblem=guild?.emblem ?? GuildEmblem(legacy:.oak)
     }
     private var tagError:String? {
@@ -1010,7 +1039,10 @@ struct GuildsView: View {
                 .autocorrectionDisabled().focused($editorFocus,equals:.tag).submitLabel(.done)
                 .onSubmit { finishGuildTextEntry() }
                 .accessibilityIdentifier("Guild Tag")
-                .onChange(of:tag) { _,_ in if tagError != nil { store.error=nil } }
+                .onChange(of:canonicalTag) { _,_ in
+                    if tagCheckScope?.tag != canonicalTag { clearTagCheck() }
+                    if tagError != nil { store.error=nil }
+                }
         }
     }
     @ViewBuilder private var emblemRows: some View {
@@ -1042,22 +1074,81 @@ struct GuildsView: View {
         }.accessibilityIdentifier("guild.emblem.shape")
             .onChange(of:emblem.shape) { _,_ in finishGuildTextEntry() }
     }
-    private var tagFooter: some View {
+    private func clearTagCheck() {
+        tagCheckScope = nil; tagCheckResult = nil
+    }
+    private func tagKey(editing: Bool) -> GuildTagCheckKey? {
+        guard scenePhase == .active, currentOwner, store.list != nil, !store.authorizationDenied,
+              !store.mutationLocked, !store.busy, tagError == nil else { return nil }
+        if editing {
+            guard edit, identity, let guild = store.detail?.guild, guild.role == "owner", selected == guild.id else { return nil }
+            return GuildTagCheckKey.make(owner:sessionStore.userID,guildID:guild.id,input:tag,currentTag:guild.tag)
+        }
+        guard landingSheet == .create else { return nil }
+        return GuildTagCheckKey.make(owner:sessionStore.userID,guildID:nil,input:tag,currentTag:nil)
+    }
+    private func tagTaskKey(editing: Bool) -> TagCheckTaskKey {
+        TagCheckTaskKey(scope:tagKey(editing:editing),retry:tagCheckRetry)
+    }
+    private func tagKnownUnavailable(editing: Bool) -> Bool {
+        guard let key = tagKey(editing:editing), tagCheckScope == key else { return false }
+        return tagCheckResult == .unavailable
+    }
+    private func checkTagAvailability(editing: Bool) async {
+        guard let key = tagKey(editing:editing), tagError == nil,
+              !(tagCheckScope == key && tagCheckResult != nil) else { return }
+        tagCheckScope = key; tagCheckResult = nil
+        do {
+            try await Task.sleep(for:.milliseconds(900))
+            guard !Task.isCancelled, tagKey(editing:editing) == key, !store.busy, tagError == nil else { return }
+            let available = try await store.checkTag(key)
+            guard !Task.isCancelled, tagKey(editing:editing) == key, tagCheckScope == key, tagError == nil else { return }
+            tagCheckResult = available ? .available : .unavailable
+        } catch {
+            guard !Task.isCancelled, tagKey(editing:editing) == key, tagCheckScope == key, tagError == nil else { return }
+            let message: String
+            switch error as? APIError {
+            case .http(429, _): message = "Too many checks. Try again later."
+            case .http(400, _): message = "Choose a different tag."
+            default: message = "Couldn’t check availability."
+            }
+            tagCheckResult = .failed(message)
+        }
+    }
+    @ViewBuilder private func tagFooter(editing: Bool) -> some View {
         VStack(alignment:.leading,spacing:4) {
+            Text("3–6 letters or digits, starting with a letter.")
             if let tagError {
                 Text(tagError).foregroundStyle(.red).accessibilityIdentifier("guild.tag.error")
             } else if !tag.isEmpty && !validGuildTag(tag) {
-                Text("Enter 3–6 letters or digits, starting with a letter.").foregroundStyle(.secondary)
-                    .accessibilityIdentifier("guild.tag.format")
+                Text("Enter a valid tag.").foregroundStyle(.secondary).accessibilityIdentifier("guild.tag.format")
+            } else if editing, validGuildTag(tag), canonicalTag == store.detail?.guild?.tag {
+                Text("Current tag").foregroundStyle(.secondary).accessibilityIdentifier("guild.tag.current")
+            } else if let key=tagKey(editing:editing) {
+                switch tagCheckScope == key ? tagCheckResult : nil {
+                case .available:
+                    Label("Tag available",systemImage:"checkmark.circle.fill").foregroundStyle(.green)
+                        .accessibilityIdentifier("guild.tag.available")
+                case .unavailable:
+                    Label("Tag unavailable",systemImage:"xmark.circle.fill").foregroundStyle(.red)
+                        .accessibilityIdentifier("guild.tag.unavailable")
+                case .failed(let message):
+                    Text(message).foregroundStyle(.secondary).accessibilityIdentifier("guild.tag.check-error")
+                    Button("Retry availability") { clearTagCheck(); tagCheckRetry=UUID() }
+                        .buttonStyle(.borderless).accessibilityIdentifier("guild.tag.check-retry")
+                case nil:
+                    HStack(spacing:6) { ProgressView().controlSize(.small); Text("Checking tag…") }
+                        .accessibilityElement(children:.combine).accessibilityIdentifier("guild.tag.checking")
+                }
             } else {
-                Text("3–6 letters or digits, starting with a letter. Tags are unique and separate from invitations.")
+                Text("Tags are unique and separate from invitations.")
             }
         }
     }
     @ViewBuilder private var identitySection: some View {
         Section {
             tagField
-        } footer: { tagFooter }
+        } footer: { tagFooter(editing:true) }
         .disabled(sheetLocked)
         Section("Emblem") {
             emblemRows
@@ -1070,7 +1161,8 @@ struct GuildsView: View {
             Section { } footer: {
                 Text("Only owners can edit identity. Tags can change once every 24 hours. Invitations and membership stay the same.")
             }
-        }.scrollDismissesKeyboard(.interactively)
+        }.task(id:tagTaskKey(editing:true)) { await checkTagAvailability(editing:true) }
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Tag & Emblem").navigationBarTitleDisplayMode(.inline)
             .navigationBarBackButtonHidden(sheetLocked)
             .toolbar {
@@ -1082,7 +1174,7 @@ struct GuildsView: View {
                     Button("Save") {
                         if let old=store.detail?.guild?.tag,old != canonicalTag { renameConfirmation=true }
                         else { saveIdentity() }
-                    }.disabled(!canAct || store.detail?.guild?.role != "owner" || !validGuildTag(tag) || (canonicalTag==store.detail?.guild?.tag && emblem==store.detail?.guild?.emblem))
+                    }.disabled(!canAct || store.detail?.guild?.role != "owner" || !validGuildTag(tag) || tagKnownUnavailable(editing:true) || (canonicalTag==store.detail?.guild?.tag && emblem==store.detail?.guild?.emblem))
                         .buttonStyle(.borderedProminent)
                         .accessibilityIdentifier("guild.identity.save")
                 }
