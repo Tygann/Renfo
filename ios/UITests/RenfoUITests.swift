@@ -1142,9 +1142,16 @@ final class RenfoUITests: XCTestCase {
     func testGuildPendingInvitationAndRefreshRecovery() {
         launch("guild-pending")
         openAccount(); let guilds = app.buttons["account.guilds"]; scrollTo(guilds); guilds.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["guild.loading"].waitForExistence(timeout:10))
+        // Account can finish this genuine failed preload before navigation.
+        // Either in-flight loading or the already-arrived error is valid, never
+        // a false empty state. The dedicated cold test requires actual loading.
+        let loading = app.scrollViews["guild.loading.viewport"]
+        let failure = app.staticTexts["Guilds couldn’t refresh. Try again."]
         XCTAssertFalse(app.staticTexts["No Guilds Yet"].exists)
-        XCTAssertTrue(app.staticTexts["Guilds couldn’t refresh. Try again."].waitForExistence(timeout:10))
+        expectation(for: NSPredicate { _, _ in loading.exists || failure.exists }, evaluatedWith: nil)
+        waitForExpectations(timeout: 10)
+        XCTAssertFalse(app.staticTexts["No Guilds Yet"].exists)
+        XCTAssertTrue(failure.waitForExistence(timeout:10))
         XCTAssertFalse(app.staticTexts["No Guilds Yet"].exists)
         app.buttons["guild.refresh"].tap()
         let accept = app.buttons["guild.invite.accept.44444444-4444-4444-8444-444444444444"]
