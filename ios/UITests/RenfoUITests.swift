@@ -797,6 +797,65 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["No Primary Guild"].waitForExistence(timeout:10))
         XCTAssertFalse(visibility.exists,"Removing primary must revoke badge visibility")
     }
+    func testGuildIdentityDuoFoldedAndUnfoldedLayout() {
+        let duo = ProcessInfo.processInfo.environment["SIMULATOR_DEVICE_NAME"]?.contains("Duo") == true
+        XCTAssertTrue(duo, "This focused layout test requires the actual iPhone Duo simulator")
+        guard duo else { return }
+        defer { XCUIDevice.shared.orientation = .portrait }
+        launch("guild-pending")
+        openAccount()
+        let guilds=app.buttons["account.guilds"];scrollTo(guilds);guilds.tap()
+        let refresh=app.buttons["guild.refresh"]
+        XCTAssertTrue(refresh.waitForExistence(timeout:10));scrollTo(refresh);refresh.tap()
+        let accept=app.buttons["guild.invite.accept.44444444-4444-4444-8444-444444444444"]
+        XCTAssertTrue(accept.waitForExistence(timeout:10));scrollTo(accept);accept.tap()
+        let travel=app.buttons["guild.row.44444444-4444-4444-8444-444444444444"]
+        XCTAssertTrue(travel.waitForExistence(timeout:10));scrollTo(travel);travel.tap()
+        let members=app.buttons["guild.members"]
+        let manage=app.buttons["guild.detail.manage"]
+        let feed=app.buttons["Guild Feed"], events=app.buttons["Guild Events"]
+        XCTAssertTrue(members.waitForExistence(timeout:10))
+        XCTAssertTrue(feed.isHittable && events.isHittable && members.isHittable)
+        XCTAssertTrue(manage.isHittable)
+        XCTAssertEqual(app.buttons.matching(identifier:"guild.detail.manage").count,1)
+        XCTAssertFalse(app.buttons["guild.detail.edit"].exists)
+        XCTAssertGreaterThanOrEqual(app.frame.height,app.frame.width)
+        guildShot("Duo folded Guild overview")
+        members.tap()
+        let peer=app.buttons["guild.member.66666666-6666-4666-8666-666666666666"]
+        XCTAssertTrue(peer.waitForExistence(timeout:10))
+        XCTAssertTrue(peer.isHittable && peer.label.contains("Fixture Peer") && peer.label.contains("Owner"))
+        XCTAssertFalse(app.buttons["guild.members.add"].exists)
+        guildShot("Duo folded Guild members")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        expectation(for:NSPredicate { _,_ in self.app.frame.width > self.app.frame.height },evaluatedWith:app)
+        waitForExpectations(timeout:10)
+        XCTAssertTrue(peer.waitForExistence(timeout:10) && peer.isHittable)
+        XCTAssertTrue(peer.label.contains("Fixture Peer") && peer.label.contains("Owner"))
+        XCTAssertFalse(app.buttons["guild.members.add"].exists)
+        guildShot("Duo unfolded Guild members")
+        guildBack()
+        XCTAssertTrue(members.waitForExistence(timeout:10))
+        XCTAssertTrue(feed.isHittable && events.isHittable && members.isHittable)
+        XCTAssertTrue(manage.isHittable)
+        XCTAssertEqual(app.buttons.matching(identifier:"guild.detail.manage").count,1)
+        XCTAssertFalse(app.buttons["guild.detail.edit"].exists)
+        guildShot("Duo unfolded Guild overview")
+        manage.tap()
+        let primary=app.buttons["guild.primary.set"]
+        XCTAssertTrue(primary.waitForExistence(timeout:10))
+        XCTAssertFalse(app.buttons["guild.detail.edit"].exists)
+        guildShot("Duo unfolded Guild More menu")
+        primary.tap()
+        let hud=guildHUD("Primary guild selected.")
+        XCTAssertTrue(hud.waitForExistence(timeout:10))
+        XCTAssertTrue(app.frame.contains(hud.frame))
+        XCTAssertTrue(members.isHittable,"Confirmation cannot block the unfolded Guild navigation")
+        guildShot("Duo unfolded primary HUD")
+        XCTAssertTrue(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate(format:"exists == false"),object:hud)],timeout:6) == .completed)
+        guildBack()
+        expectation(for:NSPredicate(format:"label CONTAINS %@","Primary"),evaluatedWith:travel);waitForExpectations(timeout:10)
+    }
     func testGuildIdentityHUDAtAccessibilitySize() {
         launch("guild-pending",largeText:true)
         openAccount()
@@ -964,12 +1023,14 @@ final class RenfoUITests: XCTestCase {
         let duo = ProcessInfo.processInfo.environment["SIMULATOR_DEVICE_NAME"]?.contains("Duo") == true
         defer { XCUIDevice.shared.orientation = .portrait }
         if duo {
+            guildShot("Duo folded Guild empty state")
             XCUIDevice.shared.orientation = .landscapeLeft
             expectation(for: NSPredicate { _, _ in self.app.frame.width > self.app.frame.height }, evaluatedWith: app)
             waitForExpectations(timeout: 10)
             assertCenteredAccountPlaceholder(viewportID: "guild.empty.viewport", title: "No Guilds Yet", description: description, action: join)
             XCTAssertEqual(nativeBluePillHeight(join), stockPillHeight, accuracy: 2)
             assertGuildCompactActionStack(join, app.buttons["guild.empty.create"])
+            guildShot("Duo unfolded Guild empty state")
         }
         add.tap()
         let menuCreate = app.buttons.matching(NSPredicate(format: "label == %@ AND identifier != %@", "Create Guild", "guild.empty.create"))

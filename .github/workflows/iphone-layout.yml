@@ -12,6 +12,12 @@ on:
         options: [regular, duo, both]
         default: duo
         required: true
+      suite:
+        description: Focused layout suite (Guilds requires Duo)
+        type: choice
+        options: [map, guild]
+        default: map
+        required: true
 
 permissions:
   contents: read
@@ -24,20 +30,26 @@ jobs:
   layout:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: xcode-27
-    timeout-minutes: 35
+    timeout-minutes: ${{ inputs.suite == 'guild' && 50 || 35 }}
     strategy:
       fail-fast: false
       max-parallel: 1
       matrix:
-        device: ${{ fromJSON(inputs.devices == 'regular' && '["regular"]' || inputs.devices == 'duo' && '["duo"]' || '["regular","duo"]') }}
+        device: ${{ fromJSON(inputs.suite == 'guild' && '["duo"]' || inputs.devices == 'regular' && '["regular"]' || inputs.devices == 'duo' && '["duo"]' || '["regular","duo"]') }}
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
       SIMULATOR_CHOICE: ${{ matrix.device }}
       SELECTOR: RenfoUITests/RenfoUITests/testMapAndFestivalHeaderLayoutCapture
+      LAYOUT_SUITE: ${{ inputs.suite || 'map' }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+      - name: Verify focused Guild fixture diagnostics
+        if: inputs.suite == 'guild'
+        run: |
+          python3 -B ios/scripts/test-verify-xcresult-tests.py
+          python3 -B ios/scripts/test-export-guild-test-screenshots.py
       - name: Select the exact iOS 27.2 simulator
         shell: bash
         run: |
@@ -70,14 +82,28 @@ jobs:
         timeout-minutes: 8
         run: xcrun simctl bootstatus "$SIMULATOR_ID" -b
       - name: Run focused layout smoke and verify execution
+        id: layout-tests
         shell: bash
         run: |
+          selectors=("$SELECTOR")
+          if [[ "$LAYOUT_SUITE" == guild ]]; then
+            selectors=(
+              RenfoUITests/RenfoUITests/testGuildLandingCentersAndJoinValidation
+              RenfoUITests/RenfoUITests/testGuildIdentityPrimaryBadgeConsent
+              RenfoUITests/RenfoUITests/testGuildContextMenuClearPrimaryHUD
+              RenfoUITests/RenfoUITests/testGuildIdentityHUDAtAccessibilitySize
+              RenfoUITests/RenfoUITests/testGuildCodeRequiresExplicitPreviewAndJoin
+              RenfoUITests/RenfoUITests/testGuildIdentityDuoFoldedAndUnfoldedLayout
+            )
+          fi
+          arguments=()
+          for selector in "${selectors[@]}"; do arguments+=("-only-testing:$selector"); done
           result="$RUNNER_TEMP/iPhoneLayout.xcresult"
           xcodebuild test-without-building -project ios/Renfo.xcodeproj -scheme Renfo -configuration Debug \
             -derivedDataPath "$RUNNER_TEMP/RenfoLayoutDerivedData" \
             -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
-            "-only-testing:$SELECTOR" -parallel-testing-enabled NO -resultBundlePath "$result"
-          python3 -B ios/scripts/verify-xcresult-tests.py "$result" "$SELECTOR"
+            "${arguments[@]}" -parallel-testing-enabled NO -resultBundlePath "$result"
+          python3 -B ios/scripts/verify-xcresult-tests.py "$result" "${selectors[@]}"
       - name: Export layout captures
         if: success() || failure()
         shell: bash
@@ -87,8 +113,31 @@ jobs:
               --path "$RUNNER_TEMP/iPhoneLayout.xcresult" \
               --output-path "$RUNNER_TEMP/iPhoneLayout"
           fi
+      - name: Filter focused synthetic Guild screenshot attachments
+        if: ${{ !cancelled() && inputs.suite == 'guild' }}
+        shell: bash
+        env:
+          LAYOUT_TEST_OUTCOME: ${{ steps.layout-tests.outcome }}
+        run: |
+          raw="$RUNNER_TEMP/iPhoneLayout"
+          if [[ -f "$raw/manifest.json" ]]; then
+            options=()
+            if [[ "$LAYOUT_TEST_OUTCOME" == success ]]; then options+=(--require-all); fi
+            python3 -B ios/scripts/export-guild-test-screenshots.py "$raw" "$RUNNER_TEMP/RenfoGuildDuoVisuals" --suite duo "${options[@]}"
+          elif [[ "$LAYOUT_TEST_OUTCOME" == success ]]; then
+            echo "Missing synthetic screenshot manifest after successful layout tests"
+            exit 1
+          fi
+      - name: Upload focused synthetic Guild visual proof
+        if: ${{ !cancelled() && inputs.suite == 'guild' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: RenfoGuildDuoVisuals
+          path: ${{ runner.temp }}/RenfoGuildDuoVisuals/*.png
+          retention-days: 3
+          if-no-files-found: ignore
       - name: Upload fixture screenshots
-        if: success() || failure()
+        if: ${{ (success() || failure()) && inputs.suite != 'guild' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: iphone-layout-${{ matrix.device }}

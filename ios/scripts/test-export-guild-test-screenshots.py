@@ -64,6 +64,22 @@ class ExportTests(unittest.TestCase):
         self.manifest(*rows)
         self.assertEqual(len(exporter.collect(self.raw, self.out, require_all=True)), i)
 
+    def test_duo_suite_requires_only_its_exact_subset(self):
+        rows = []
+        i = 0
+        for method, titles in exporter.DUO_ALLOWED.items():
+            attachments = []
+            for title in titles:
+                i += 1
+                attachments.append(self.attachment(title, i))
+            rows.append((method, attachments))
+        self.manifest(*rows)
+        self.assertEqual(len(exporter.collect(self.raw, self.out, True, exporter.DUO_ALLOWED)), i)
+        self.assertFalse((self.out / "Accepted friend badge.png").exists())
+        with self.assertRaises(ValueError):
+            exporter.collect(self.raw, self.out, True)
+        self.assertEqual(len(exporter.ALLOWED["testGuildIdentityHUDAtAccessibilitySize"]), 1)
+
     def test_duplicate_rejected(self):
         self.manifest(("testGuildIdentityPrimaryBadgeConsent", [
             self.attachment("Guild overview", 1), self.attachment("Guild overview", 2)]))

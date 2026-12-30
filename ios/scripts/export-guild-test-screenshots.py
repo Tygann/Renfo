@@ -29,13 +29,31 @@ ALLOWED = {
     "testFriendGuildBadgeReportRetriesWithoutGuildDisclosure": ("Accepted friend badge",),
     "testGuildLandingAtAccessibilitySize": ("Guilds accessibility empty state",),
 }
+# The focused Duo suite runs only these named fixtures. The regular suite
+# intentionally retains its original 25-image requirement.
+DUO_ALLOWED = {
+    method: ALLOWED[method] for method in (
+        "testGuildIdentityPrimaryBadgeConsent", "testGuildIdentityHUDAtAccessibilitySize",
+        "testGuildContextMenuClearPrimaryHUD", "testGuildCodeRequiresExplicitPreviewAndJoin",
+    )
+}
+DUO_ALLOWED.update({
+    "testGuildIdentityDuoFoldedAndUnfoldedLayout": (
+        "Duo folded Guild overview", "Duo folded Guild members",
+        "Duo unfolded Guild members", "Duo unfolded Guild overview",
+        "Duo unfolded Guild More menu", "Duo unfolded primary HUD",
+    ),
+    "testGuildLandingCentersAndJoinValidation": (
+        "Duo folded Guild empty state", "Duo unfolded Guild empty state",
+    ),
+})
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 UUID = r"[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}"
 NAME = re.compile(rf"(.+)_\d+_{UUID}\.png")
 FILE = re.compile(rf"{UUID}\.png")
 
 
-def collect(raw: Path, out: Path, require_all=False):
+def collect(raw: Path, out: Path, require_all=False, allowed=ALLOWED):
     manifest = json.loads((raw / "manifest.json").read_text())
     found = set()
     out.mkdir(parents=True, exist_ok=True)
@@ -43,7 +61,7 @@ def collect(raw: Path, out: Path, require_all=False):
         identifier = test.get("testIdentifier", "")
         if not isinstance(identifier, str):
             continue
-        for method, titles in ALLOWED.items():
+        for method, titles in allowed.items():
             if identifier != f"RenfoUITests/{method}()":
                 continue
             for attachment in test.get("attachments", []):
@@ -62,7 +80,7 @@ def collect(raw: Path, out: Path, require_all=False):
                     raise ValueError(f"Duplicate screenshot for {name[1]}")
                 found.add(key)
                 shutil.copyfile(source, out / f"{name[1]}.png")
-    missing = {(method, title) for method, titles in ALLOWED.items() for title in titles} - found
+    missing = {(method, title) for method, titles in allowed.items() for title in titles} - found
     if require_all and missing:
         raise ValueError("Missing synthetic screenshots: " + ", ".join(sorted(title for _, title in missing)))
     print(f"Collected {len(found)} named synthetic Guild screenshots.")
@@ -74,5 +92,6 @@ if __name__ == "__main__":
     parser.add_argument("raw", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--require-all", action="store_true")
+    parser.add_argument("--suite", choices=("regular", "duo"), default="regular")
     args = parser.parse_args()
-    collect(args.raw, args.output, args.require_all)
+    collect(args.raw, args.output, args.require_all, DUO_ALLOWED if args.suite == "duo" else ALLOWED)
