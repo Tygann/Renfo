@@ -45,7 +45,7 @@ describe("social icons", () => {
 
 describe("local Phosphor catalog", () => {
   it("every declared semantic and weight resolves to the exact published upstream vector", () => {
-    expect(appIconNames.length).toBeGreaterThanOrEqual(79);
+    expect(appIconNames.length).toBeGreaterThanOrEqual(80);
     for (const name of appIconNames) {
       for (const requested of ["regular", "bold", "fill", "duotone"]) {
         const def = getIconDefinition(name, requested);
@@ -77,6 +77,7 @@ describe("local Phosphor catalog", () => {
     const expected = {
       "map-pin-check": "seal-check",
       "corner-up-right": "arrow-bend-up-right",
+      "schedule-calendar": "calendar-dots",
       "badge-gallery": "seal-check",
       "layers-3": "globe-hemisphere-west",
       navigation: "navigation-arrow",

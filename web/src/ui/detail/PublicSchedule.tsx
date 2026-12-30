@@ -6,6 +6,7 @@ import {
   type PublicScheduleModel,
   type PublicScheduleFestival,
 } from "../../features/schedule-display.js";
+import { scheduleDisplayIconName } from "../../features/schedule-icons.js";
 import { DetailScheduleValue } from "./DetailSummary";
 
 let revision = 0;
@@ -41,7 +42,7 @@ export async function showPublicSchedule(festival: PublicScheduleFestival | null
 function Icon({ name, publicIcon = false }: { name: string; publicIcon?: boolean }) {
   return publicIcon ? (
     <span className="panelRowIcon sectionRowIcon">
-      <AppIcon name={name} className="publicScheduleIcon" />
+      <AppIcon name={scheduleDisplayIconName(name)} className="publicScheduleIcon" />
     </span>
   ) : (
     <span
@@ -121,7 +122,7 @@ export function PublicSchedule() {
           }
         }}
       >
-        <Icon name="calendar-days" />
+        <Icon name="schedule-calendar" />
         <DetailScheduleValue kind="date" />
         <span className="detailScheduleChevron" aria-hidden="true">
           <AppIcon name="chevron-right" width={16} height={16} />

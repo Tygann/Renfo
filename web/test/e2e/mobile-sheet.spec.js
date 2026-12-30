@@ -2619,3 +2619,99 @@ test.describe("desktop detail action glyphs", () => {
     }
   });
 });
+
+test("festival date header and ordinary opening dates use CalendarDots, preserve themed artwork and hours", async ({
+  page,
+}, info) => {
+  await page.clock.setFixedTime(new Date("2027-03-01T12:00:00Z"));
+  await page.route("**/api/v1/festivals/1/seasons?*", (r) =>
+    r.fulfill({
+      json: {
+        items: [
+          {
+            id: "fixture-dates",
+            label: "2027",
+            start_date: "2027-03-06",
+            end_date: "2027-03-20",
+            event_status: "scheduled",
+            schedule_completeness: "complete",
+            timezone: "America/Chicago",
+          },
+        ],
+        nextOffset: null,
+      },
+    }),
+  );
+  const opening = (date, icon, theme = null) => ({
+    start_date: date,
+    end_date: date,
+    opening_time: "10:00:00",
+    closing_time: "18:00:00",
+    event_type: "general_admission",
+    event_status: "scheduled",
+    admission_type: "unknown",
+    theme,
+    icon,
+  });
+  await page.route("**/api/v1/seasons/fixture-dates/dates?*", (r) =>
+    r.fulfill({
+      json: {
+        items: [
+          opening("2027-03-06", "calendar-days"),
+          opening("2027-03-07", "calendar-days"),
+          opening("2027-03-13", null),
+          opening("2027-03-14", null),
+          opening("2027-03-20", "beer", "Fixture Harvest"),
+        ],
+        nextOffset: null,
+      },
+    }),
+  );
+  await gotoMobileApp(page);
+  await page.locator('[data-id="1"]').dispatchEvent("click");
+  const header = page.locator("#detailDateRow");
+  await expect(header).toHaveAttribute("aria-expanded", "false");
+  await expect(header.locator(".detailInfoKey svg")).toHaveAttribute(
+    "data-phosphor-icon",
+    "calendar-dots",
+  );
+  await expect(header.locator(".detailInfoKey svg")).toHaveAttribute(
+    "data-phosphor-weight",
+    "regular",
+  );
+  const before = await page.locator("#detailTimeValue").textContent();
+  await header.click();
+  await expect(header).toHaveAttribute("aria-expanded", "true");
+  const rows = page.locator(".publicScheduleGroup");
+  await expect(rows).toHaveCount(3);
+  for (const index of [0, 1]) {
+    await expect(rows.nth(index).locator("svg")).toHaveAttribute(
+      "data-phosphor-icon",
+      "calendar-dots",
+    );
+    await expect(rows.nth(index).locator("svg")).toHaveAttribute(
+      "data-phosphor-weight",
+      "regular",
+    );
+    await expect(rows.nth(index)).toContainText("Opens 10:00 AM · Closes 6:00 PM");
+  }
+  await expect(rows.nth(0)).toContainText("Mar 6–7, 2027");
+  await expect(rows.nth(1)).toContainText("Mar 13–14, 2027");
+  await expect(rows.nth(2).locator("svg")).toHaveAttribute("data-renfo-icon", "beer");
+  await expect(rows.nth(2).locator("svg")).toHaveAttribute(
+    "data-phosphor-icon",
+    "beer-stein",
+  );
+  await expect(rows.nth(2)).toContainText("Fixture Harvest");
+  await expect(page.locator("#detailTimeValue")).toHaveText(before);
+  for (const theme of ["light", "dark"]) {
+    await page.emulateMedia({ colorScheme: theme });
+    await expect(page.locator("html")).toHaveAttribute("data-effective-theme", theme);
+    await page.locator("#detailInfoCard").screenshot({
+      path: info.outputPath("detail-schedule-calendar-" + theme + ".png"),
+      animations: "disabled",
+    });
+  }
+  await header.click();
+  await expect(page.locator("#detailScheduleCard")).toBeHidden();
+});

@@ -167,6 +167,9 @@ test("shows approved historical opening days as a labeled past season", async ({
   await expect(page.locator("#schedule")).toContainText("Past season");
   await expect(page.locator(".publicScheduleContext")).toContainText("2024 opening days");
   await expect(page.locator(".publicScheduleGroup")).toHaveCount(2);
+  await expect(
+    page.locator('.publicScheduleIcon[data-phosphor-icon="calendar-dots"]'),
+  ).toHaveCount(2);
   await expect(page.locator(".publicScheduleGroupTitle")).toHaveText([
     "Oct 5–6, 2024",
     "Saturday",

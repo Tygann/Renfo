@@ -1,5 +1,5 @@
 import { refreshAppIcons } from "./app-icons";
-import { scheduleIconName } from "./schedule-icons.js";
+import { scheduleIconName, scheduleDisplayIconName } from "./schedule-icons.js";
 // @ts-check
 import { readFestivalSeasons, readSeasonDates } from "./schedule-api.js";
 
@@ -246,7 +246,7 @@ export function createScheduleDisplay(
           group.length > 1 && !first.theme && first.event_type === "general_admission";
         const item = element("li", null, "publicScheduleGroup panelRow sectionRow");
         const icon = element("i", null, "publicScheduleIcon");
-        icon.setAttribute("data-renfo-icon", scheduleIconName(first.icon));
+        icon.setAttribute("data-renfo-icon", scheduleDisplayIconName(first.icon));
         icon.setAttribute("aria-hidden", "true");
         const iconSlot = element("span", null, "panelRowIcon sectionRowIcon");
         iconSlot.append(icon);

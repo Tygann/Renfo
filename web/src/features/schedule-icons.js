@@ -16,3 +16,9 @@ export const scheduleIcons = [
 export function scheduleIconName(value) {
   return scheduleIcons.includes(value) ? value : "calendar-days";
 }
+
+// Presentation-only mapping: retain API and editor icon IDs, plus explicit theme artwork.
+export function scheduleDisplayIconName(value) {
+  const name = scheduleIconName(value);
+  return name === "calendar-days" ? "schedule-calendar" : name;
+}

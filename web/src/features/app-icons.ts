@@ -212,6 +212,10 @@ const icons: Record<string, IconEntry> = {
     },
   },
   "calendar-days": { provider: "calendar", weights: { regular: svgCalendarRegular } },
+  "schedule-calendar": {
+    provider: "calendar-dots",
+    weights: { regular: svgCalendarDotsRegular },
+  },
   "calendar-search": {
     provider: "calendar",
     weights: {
