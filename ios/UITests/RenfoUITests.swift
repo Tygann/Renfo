@@ -1626,13 +1626,23 @@ final class RenfoUITests: XCTestCase {
         let create=app.buttons["guild.empty.create"]
         scrollTo(create);XCTAssertTrue(create.isHittable);create.tap()
         let name=app.textFields["Guild Name"], tag=app.textFields["Guild Tag"]
+        let description=app.textFields["guild.editor.description"]
         XCTAssertTrue(name.waitForExistence(timeout:10));scrollTo(name)
-        XCTAssertEqual(name.label,"Name")
-        XCTAssertGreaterThan(name.frame.width,app.frame.width*0.7,"Accessibility Name input shares the full row")
+        XCTAssertTrue(name.isHittable);XCTAssertEqual(name.label,"Name")
+        let nameFrame=name.frame
+        XCTAssertGreaterThanOrEqual(nameFrame.height,44,"The sheet must inherit real accessibility text size, not standard text")
         guildShot("Guild labeled fields accessibility")
         scrollTo(tag)
-        XCTAssertEqual(tag.label,"Tag")
-        XCTAssertGreaterThan(tag.frame.width,app.frame.width*0.7,"Accessibility Tag input shares the full row")
+        XCTAssertTrue(tag.isHittable);XCTAssertEqual(tag.label,"Tag")
+        let tagFrame=tag.frame
+        XCTAssertGreaterThanOrEqual(tagFrame.height,44)
+        scrollTo(description,requiresFullVisibility:false)
+        XCTAssertTrue(description.exists && description.isHittable)
+        let fullRow=description.frame
+        for frame in [nameFrame,tagFrame] {
+            XCTAssertEqual(frame.minX,fullRow.minX,accuracy:2,"Accessibility field starts at the same native Form inset as Description")
+            XCTAssertEqual(frame.width,fullRow.width,accuracy:2,"Accessibility input uses the full available Form row, not a horizontal label/input split")
+        }
         let preview=app.descendants(matching:.any)["guild.emblem.preview"].firstMatch
         scrollTo(preview,requiresFullVisibility:false)
         XCTAssertTrue(preview.exists && preview.label.contains("Oak symbol, Forest color, Shield shape"))

@@ -335,6 +335,7 @@ private struct GuildObservedDestination<Content:View>:View {
 struct GuildsView: View {
     @EnvironmentObject private var sessionStore: SessionStore
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var typeSize
     @StateObject private var store: GuildScreenStore
     init(store: GuildScreenStore? = nil) {
         _store = StateObject(wrappedValue: store ?? GuildScreenStore())
@@ -411,8 +412,8 @@ struct GuildsView: View {
             }
         }
         .sheet(item: $landingSheet, onDismiss: landingDismissed) { sheet in
-            if sheet == .join { joinSheet }
-            else { editor(isEditing: false) }
+            if sheet == .join { joinSheet.dynamicTypeSize(typeSize) }
+            else { editor(isEditing: false).dynamicTypeSize(typeSize) }
         }
                 .refreshable { await store.refresh() }
         .task(id: "\(sessionStore.userID ?? ""):\(scenePhase)") {
@@ -718,7 +719,7 @@ struct GuildsView: View {
                 }
             }
         }
-        .sheet(isPresented:$edit, onDismiss:{ resetIdentityFields() }) { editor(isEditing:true) }
+        .sheet(isPresented:$edit, onDismiss:{ resetIdentityFields() }) { editor(isEditing:true).dynamicTypeSize(typeSize) }
         .sheet(isPresented:$manage) { manageSheet }
     }
 
