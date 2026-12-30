@@ -35,7 +35,7 @@ struct FestivalBadgeContractTests {
         let store = FestivalBadgeStore(service: service, tokenProvider: { "token-\($0)" })
         AccountStubProtocol.reset(body: "[\(badge(2025))]")
         await store.setAccount("account-a")
-        try expect(store.badges.count == 1 && store.badges[0].years == [2025], "Earned list did not load")
+        try expect(store.hasLoaded && store.badges.count == 1 && store.badges[0].years == [2025], "Earned list did not load")
         let read = AccountStubProtocol.captured()[0]
         try expect(read.url?.path == "/api/festival-badges" && read.httpMethod == "GET", "Wrong badge endpoint")
         try expect(read.value(forHTTPHeaderField: "Authorization") == "Bearer token-account-a", "Read lost account-scoped token")
@@ -91,7 +91,7 @@ struct FestivalBadgeContractTests {
         AccountStubProtocol.reset(body: "[\(badge(2025))]")
         AccountStubProtocol.onRequest = { Task { @MainActor in await store.setAccount(nil) } }
         await store.load()
-        try expect(store.userID == nil && store.badges.isEmpty, "Late response repopulated signed-out history")
+        try expect(store.userID == nil && store.badges.isEmpty && !store.hasLoaded, "Late response repopulated signed-out history")
         AccountStubProtocol.reset(body: response(true))
         do {
             _ = try await store.checkIn(payload, expectedUserID: "account-a")
@@ -100,10 +100,26 @@ struct FestivalBadgeContractTests {
         try expect(AccountStubProtocol.captured().isEmpty, "Signed-out check-in sent network request")
         print("PASS: sign-out invalidates delayed reads and blocks check-in requests")
 
+        AccountStubProtocol.reset(status: 503, body: #"{"message":"Offline"}"#)
+        await store.setAccount("account-b")
+        try expect(!store.hasLoaded && store.badges.isEmpty && store.error != nil, "First failure must not masquerade as a confirmed empty list")
+        await store.loadIfNeeded()
+        try expect(AccountStubProtocol.captured().count == 1, "Opening a failed badge list must preserve explicit Retry")
+        AccountStubProtocol.reset(body: "[]")
+        await store.load()
+        try expect(store.hasLoaded && store.badges.isEmpty && store.error == nil, "Confirmed empty list must be distinguishable from cold failure")
+        AccountStubProtocol.reset(status: 503, body: #"{"message":"Offline"}"#)
+        await store.load()
+        try expect(store.hasLoaded && store.badges.isEmpty && store.error != nil, "Refresh failure lost confirmed empty snapshot")
+        AccountStubProtocol.reset(status: 401, body: "{}")
+        await store.load()
+        try expect(!store.hasLoaded && store.badges.isEmpty && store.error != nil, "Authorization denial must invalidate cached badge history")
+        print("PASS: confirmed empty badge snapshots, explicit recovery and authorization invalidation")
+
         AccountStubProtocol.reset(body: "not json")
         do { _ = try await service.badges(accessToken: "test"); throw ContractFailure(message: "Malformed list accepted") }
         catch APIError.decoding { }
         print("PASS: malformed successful badge response is rejected")
-        print("All 7 badge/check-in contract checks passed.")
+        print("All 8 badge/check-in contract checks passed.")
     }
 }

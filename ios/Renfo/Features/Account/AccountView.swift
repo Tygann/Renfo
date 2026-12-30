@@ -8,12 +8,167 @@ import SwiftUI
 private final class AccountSocialStores: ObservableObject {
     let friends = FriendsScreenStore()
     let guilds = GuildScreenStore()
+    let discovery = FriendDiscoveryStore()
+}
+
+// Native Account rows use the same stock icon tile as Settings and Guilds.
+private struct AccountSettingsLabel: View {
+    let title: LocalizedStringKey
+    let symbol: String
+    let tint: Color
+    var body: some View {
+        Label { Text(title) } icon: { SettingsRowIcon(systemImage: symbol, tint: tint) }
+    }
+}
+
+private struct AccountPrivacySection: View {
+    @EnvironmentObject private var sessionStore: SessionStore
+    @Environment(\.scenePhase) private var scenePhase
+    @ObservedObject var discovery: FriendDiscoveryStore
+    @ObservedObject var guilds: GuildScreenStore
+    let friendsAvailable: Bool
+    let onBadgeUpdated: () -> Void
+    @State private var selectedFallback: GuildSummary?
+    @State private var selectedFallbackOwner: String?
+    @State private var fallbackError = false
+    @State private var fallbackRevision = UUID()
+
+    private var owner: String? { sessionStore.userID }
+    private var guildOwner: Bool { owner != nil && guilds.owner == owner }
+    private var snapshot: GuildResponse? { guildOwner ? guilds.list : nil }
+    private var primaryID: String? { snapshot?.primaryGuildId }
+    private var chosen: GuildSummary? {
+        guard let id = primaryID else { return nil }
+        return snapshot?.guilds?.first(where: { $0.id == id }) ??
+            (selectedFallbackOwner == owner && selectedFallback?.id == id ? selectedFallback : nil)
+    }
+    private var canChangeBadge: Bool {
+        guildOwner && snapshot != nil && primaryID != nil && !guilds.busy && guilds.retry == nil &&
+            guilds.error == nil && (chosen?.identityBadge != nil || snapshot?.badgeVisible == true)
+    }
+    private var discoveryOwner: Bool { owner != nil && discovery.owner == owner }
+
+    var body: some View {
+        Section {
+            if friendsAvailable {
+                if discoveryOwner, let preference = discovery.preference {
+                    Toggle(isOn: Binding(get: { preference }, set: { discovery.save($0) })) {
+                        AccountSettingsLabel(title: "Allow Username Search", symbol: "magnifyingglass", tint: .teal)
+                    }
+                    .accessibilityIdentifier("friends.discovery.toggle")
+                    .disabled(discovery.busy || discovery.error != nil)
+                } else if discoveryOwner && discovery.error != nil {
+                    Toggle(isOn: .constant(false)) {
+                        AccountSettingsLabel(title: "Allow Username Search", symbol: "magnifyingglass", tint: .teal)
+                    }.disabled(true).accessibilityIdentifier("friends.discovery.unavailable")
+                } else {
+                    LabeledContent {
+                        ProgressView().controlSize(.small).accessibilityLabel("Loading username search preference")
+                    } label: {
+                        AccountSettingsLabel(title: "Allow Username Search", symbol: "magnifyingglass", tint: .teal)
+                    }.accessibilityIdentifier("friends.discovery.loading")
+                }
+                if discoveryOwner, let error = discovery.error {
+                    Text(error).foregroundStyle(.secondary)
+                    Button("Retry Username Search") { discovery.retry() }
+                        .disabled(discovery.busy).accessibilityIdentifier("friends.discovery.retry")
+                }
+            }
+
+            if snapshot == nil && (!guildOwner || guilds.error == nil) && guilds.retry == nil {
+                LabeledContent {
+                    ProgressView().controlSize(.small).accessibilityLabel("Loading guild badge preference")
+                } label: {
+                    AccountSettingsLabel(title: "Show Guild Badge", symbol: "person.crop.circle.badge.checkmark", tint: .indigo)
+                }.accessibilityIdentifier("account.guild-badge.loading")
+            } else {
+                Toggle(isOn: Binding(get: { snapshot?.badgeVisible == true }, set: { setBadgeVisibility($0) })) {
+                    AccountSettingsLabel(title: "Show Guild Badge", symbol: "person.crop.circle.badge.checkmark", tint: .indigo)
+                }
+                .accessibilityIdentifier("account.guild-badge.visibility")
+                .disabled(!canChangeBadge)
+            }
+
+            if guildOwner, let command = guilds.retry, command.op == "set_badge_visibility" {
+                Text(guilds.error ?? "The badge update couldn’t be confirmed. Retry the same request.").foregroundStyle(.secondary)
+                Button("Retry Badge Update") { performBadgeUpdate(command) }
+                    .disabled(guilds.busy).accessibilityIdentifier("account.guild-badge.retry")
+            } else if guildOwner && guilds.retry != nil {
+                Text("Finish the pending update in Guilds before changing your badge.").foregroundStyle(.secondary)
+            } else if guildOwner, let error = guilds.error {
+                Text(error).foregroundStyle(.secondary)
+                Button("Refresh Guild Badge") { Task { await guilds.refresh(); onBadgeUpdated() } }
+                    .disabled(guilds.busy).accessibilityIdentifier("account.guild-badge.refresh")
+            } else if fallbackError {
+                Button("Retry Badge Availability") { fallbackRevision = UUID() }
+                    .accessibilityIdentifier("account.guild-badge.availability-retry")
+            }
+        } header: {
+            Text("Privacy")
+        } footer: {
+            VStack(alignment: .leading, spacing: 6) {
+                if friendsAvailable {
+                    Text("Username search lets signed-in users find you by typing part of your username. Exact username lookup still works. This never shares your location.")
+                }
+                if snapshot != nil && primaryID == nil {
+                    Text("Choose a primary guild in Guilds before sharing your badge.")
+                        .accessibilityIdentifier("account.guild-badge.no-primary")
+                } else if primaryID != nil && chosen != nil && chosen?.identityBadge == nil {
+                    Text("Your primary guild needs a claimed tag and crest to display its badge.")
+                        .accessibilityIdentifier("account.guild-badge.no-identity")
+                } else if primaryID != nil && chosen == nil && !fallbackError {
+                    Text("Checking primary guild badge availability…")
+                }
+                Text("Only accepted friends can see your guild badge. Changing your primary guild turns sharing off.")
+            }
+        }
+        .task(id: "\(owner ?? ""):\(primaryID ?? ""):\(scenePhase == .background):\(fallbackRevision)") {
+            selectedFallback = nil; selectedFallbackOwner = nil; fallbackError = false
+            guard scenePhase != .background, let owner, let id = primaryID,
+                  !((snapshot?.guilds ?? []).contains(where: { $0.id == id })) else { return }
+            do {
+                let response = try await GuildsService.execute(GuildCommand(op: "detail", guildId: id), owner: owner)
+                guard !Task.isCancelled, sessionStore.userID == owner, primaryID == id else { return }
+                guard let guild = response.guild, guild.id == id else { throw APIError.invalidResponse }
+                selectedFallback = guild; selectedFallbackOwner = owner
+            } catch {
+                guard !Task.isCancelled, sessionStore.userID == owner, primaryID == id else { return }
+                fallbackError = true
+            }
+        }
+    }
+
+    private func setBadgeVisibility(_ value: Bool) {
+        guard canChangeBadge, let id = primaryID, snapshot?.badgeVisible != value else { return }
+        performBadgeUpdate(GuildCommand(op: "set_badge_visibility", guildId: id, requestId: UUID(), visible: value))
+    }
+
+    private func performBadgeUpdate(_ command: GuildCommand) {
+        guard guildOwner, let owner, !guilds.busy else { return }
+        Task {
+            let confirmed = await guilds.mutate(command)
+            guard confirmed, sessionStore.userID == owner else { return }
+            onBadgeUpdated()
+        }
+    }
+}
+
+// Observe only the transient badge success instead of invalidating the
+// entire Account Form each time a Guild store publishes a change.
+private struct AccountGuildBadgeHUD: View {
+    @ObservedObject var store: GuildScreenStore
+    let owner: String?
+    var body: some View {
+        if owner != nil, store.owner == owner, let notice = store.notice,
+           ["Guild badge shared.", "Guild badge hidden."].contains(notice) {
+            TransientSuccessHUD(message: notice, accessibilityID: "guild.notice")
+        }
+    }
 }
 
 struct AccountView: View {
     @EnvironmentObject private var sessionStore: SessionStore
     @EnvironmentObject private var badgeStore: FestivalBadgeStore
-    @EnvironmentObject private var dataManager: DataManager
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var social = AccountSocialStores()
@@ -21,7 +176,6 @@ struct AccountView: View {
     @State private var ownGuildBadge: GuildBadgeValue?
     @State private var guildBadgeOwner: String?
     @State private var guildBadgeRevision = UUID()
-    @State private var selectedBadge: EarnedFestivalBadge?
     @State private var showDeleteAlert = false
     @State private var isEditing = false
     @State private var newUsername = ""
@@ -45,6 +199,7 @@ struct AccountView: View {
     }
 
     private var busy: Bool { sessionStore.isLoading || loadingPhoto }
+    private var friendsAvailable: Bool { pilotOwner != nil && pilotOwner == sessionStore.userID }
 
     var body: some View {
         Form {
@@ -63,25 +218,31 @@ struct AccountView: View {
                 editSection
             } else {
                 if sessionStore.isSignedIn {
-                    Section("Festival Badges") {
-                        EarnedFestivalBadgeGallery { selectedBadge = $0 }
-                            .listRowSeparator(.hidden)
-                    }
-                }
-                if sessionStore.isSignedIn {
                     Section {
-                        NavigationLink { GuildsView(store: social.guilds) } label: { Label("Guilds", systemImage: "shield") }
-                            .accessibilityIdentifier("account.guilds")
-                        NavigationLink { GuildProfileSettingsView(store: social.guilds) } label: { Label("Guild Badge", systemImage: "person.crop.circle.badge.checkmark") }
-                            .accessibilityIdentifier("account.guild-badge")
+                        NavigationLink { FestivalBadgeView() } label: {
+                            HStack {
+                                AccountSettingsLabel(title: "Badges", symbol: "rosette", tint: .orange)
+                                Spacer()
+                                if badgeStore.userID == sessionStore.userID && badgeStore.hasLoaded {
+                                    Text(badgeStore.badges.count, format: .number).foregroundStyle(.secondary)
+                                        .accessibilityLabel("\(badgeStore.badges.count) earned \(badgeStore.badges.count == 1 ? "badge" : "badges")")
+                                }
+                            }
+                        }.accessibilityIdentifier("account.badges")
+                        NavigationLink { GuildsView(store: social.guilds) } label: {
+                            AccountSettingsLabel(title: "Guilds", symbol: "shield", tint: .purple)
+                        }.accessibilityIdentifier("account.guilds")
+                        if friendsAvailable {
+                            NavigationLink { FriendsView(store: social.friends) } label: {
+                                AccountSettingsLabel(title: "Friends", symbol: "person.2", tint: .blue)
+                            }.accessibilityIdentifier("account.friends")
+                        }
                     }
-                }
-                if sessionStore.isSignedIn && pilotOwner == sessionStore.userID && pilotOwner != nil {
-                    Section {
-                        NavigationLink { FriendsView(store: social.friends) } label: { Label("Friends", systemImage: "person.2") }
-                            .accessibilityIdentifier("account.friends")
-                        NavigationLink { FriendDiscoverySettingsView() } label: { Label("Friend Discovery", systemImage: "magnifyingglass") }
-                            .accessibilityIdentifier("account.friend-discovery")
+                    AccountPrivacySection(discovery: social.discovery, guilds: social.guilds, friendsAvailable: friendsAvailable) {
+                        if social.guilds.owner == sessionStore.userID && social.guilds.list?.badgeVisible == false {
+                            ownGuildBadge = nil
+                        }
+                        guildBadgeRevision = UUID()
                     }
                 }
                 authenticationSection
@@ -109,10 +270,13 @@ struct AccountView: View {
                 if response.enabled == true {
                     pilotOwner = owner
                     social.friends.confirmAvailability(owner, enabled: true)
-                    await social.friends.preload(owner)
+                    async let roster: Void = social.friends.preload(owner)
+                    async let preference: Void = social.discovery.load(owner)
+                    _ = await (roster, preference)
                 } else {
                     pilotOwner = nil
                     social.friends.confirmAvailability(owner, enabled: false)
+                    social.discovery.reset()
                 }
             } catch {
                 guard !Task.isCancelled, sessionStore.userID == owner, scenePhase != .background else { return }
@@ -121,6 +285,7 @@ struct AccountView: View {
                     case .http(401, _), .http(403, _), .missingAuthToken:
                         pilotOwner = nil
                         social.friends.confirmAvailability(owner, enabled: false)
+                        social.discovery.reset()
                     default: break
                     }
                 }
@@ -160,6 +325,7 @@ struct AccountView: View {
             }
         }
         .overlay {
+            AccountGuildBadgeHUD(store: social.guilds, owner: sessionStore.userID)
             if let bannerMessage {
                 AlertOverlay(message: bannerMessage)
                     .allowsHitTesting(false)
@@ -207,24 +373,28 @@ struct AccountView: View {
             AvatarCropView(selection: selection).environmentObject(sessionStore)
         }
         .task(id: selectedPhoto) { await loadSelectedPhoto() }
-        .navigationDestination(item: $selectedBadge) { badge in
-            FestivalBadgeDetailView(festival: EarnedFestivalBadgeGallery.festival(badge, festivals: dataManager.festivals), badge: badge)
-        }
         .refreshable {
             await sessionStore.reloadAccount()
             await badgeStore.load()
+            if let owner = sessionStore.userID {
+                await social.guilds.refresh()
+                if friendsAvailable { await social.discovery.load(owner, refresh: true) }
+                guildBadgeRevision = UUID()
+            }
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await sessionStore.reloadAccount() } }
             else if phase == .background {
-                pilotOwner = nil; ownGuildBadge = nil; guildBadgeOwner = nil
-                social.friends.reset(); social.guilds.suspend()
+                // The same-owner availability row is not private roster
+                // content. Preserve its navigation identity during suspension;
+                // the active-scene availability read still revokes a denial.
+                ownGuildBadge = nil; guildBadgeOwner = nil
+                social.friends.suspend(); social.guilds.suspend(); social.discovery.reset()
             }
         }
         .onChange(of: sessionStore.userID) { _, owner in
             pilotOwner = nil; ownGuildBadge = nil; guildBadgeOwner = nil
-            social.friends.prepareOwner(owner); social.guilds.invalidateOwner(owner)
-            selectedBadge = nil
+            social.friends.prepareOwner(owner); social.guilds.invalidateOwner(owner); social.discovery.reset(owner)
             endEditing()
             signInEmail = ""
             selectedPhoto = nil

@@ -87,6 +87,7 @@ final class GuildScreenStore: ObservableObject {
     private var noticeTask:Task<Void,Never>?
     @Published var retry: GuildCommand?
     @Published var shareCode: String?
+    @Published private(set) var authorizationDenied = false
     private(set) var owner: String?
     private var landingWork: Task<Void, Never>?
     private var landingEntered = false
@@ -98,7 +99,7 @@ final class GuildScreenStore: ObservableObject {
         generation = UUID(); landingWork?.cancel(); landingWork = nil; landingEntered = false
         owner = next; list = nil; detail = nil; preview = nil; previewToken = nil; friends = []
         friendError = false; friendsLoaded=false; busy = false; error = nil; dismissNotice(); retry = nil
-        shareCode = nil; selectedID = nil; activeMutation = nil
+        shareCode = nil; selectedID = nil; activeMutation = nil; authorizationDenied = false
     }
     // Hide private content when backgrounded, but keep a same-owner interrupted
     // mutation journal in memory so recovery cannot accidentally make a new guild.
@@ -168,6 +169,7 @@ final class GuildScreenStore: ObservableObject {
             guard current == generation, !Task.isCancelled else { return }
             guard response.guilds != nil, response.invites != nil else { throw APIError.invalidResponse }
             list = response
+            authorizationDenied = false
             if let id = selectedID {
                 do {
                     let next = try await GuildsService.execute(GuildCommand(op: "detail", guildId: id), owner: owner)
@@ -184,9 +186,9 @@ final class GuildScreenStore: ObservableObject {
                 if let apiError = error as? APIError {
                     switch apiError {
                     case .http(let status, _) where status == 401 || status == 403:
-                        list = nil; closeDetail(); preview = nil; previewToken = nil
+                        authorizationDenied = true; list = nil; closeDetail(); preview = nil; previewToken = nil
                     case .missingAuthToken:
-                        list = nil; closeDetail(); preview = nil; previewToken = nil
+                        authorizationDenied = true; list = nil; closeDetail(); preview = nil; previewToken = nil
                     default: break
                     }
                 }
@@ -307,10 +309,10 @@ final class GuildScreenStore: ObservableObject {
                 // No request was made; an already ambiguous earlier request must
                 // retain its receipt key until the same owner can retry.
                 retry = wasRetry ? command : nil
-                list = nil; closeDetail(); preview = nil; previewToken = nil
+                authorizationDenied = true; list = nil; closeDetail(); preview = nil; previewToken = nil
             case .http(let status, _) where status == 401 || status == 403:
                 retry = wasRetry ? command : nil
-                list = nil; closeDetail(); preview = nil; previewToken = nil
+                authorizationDenied = true; list = nil; closeDetail(); preview = nil; previewToken = nil
             case .http(let status, _) where status < 500 && status != 408:
                 retry = nil
                 if status == 404 { closeDetail() }
@@ -426,6 +428,12 @@ struct GuildsView: View {
         .onChange(of: sessionStore.userID) { _, next in
             selected = nil; landingSheet = nil; edit = false; identity = false; manage = false; memberManage = false; inviteTarget=nil; clearLandingDraft(); store.invalidateOwner(next)
         }
+        .onChange(of: store.authorizationDenied) { _, denied in
+            if denied && landingSheet == .create {
+                preserveLandingFeedback = true
+                landingSheet = nil; clearLandingDraft()
+            }
+        }
         .onChange(of: code) { _, _ in if landingSheet == .join { store.clearPreview() } }
         .onChange(of: store.selectedID) { _, next in if next == nil { selected = nil } }
         .onDisappear {
@@ -521,9 +529,20 @@ struct GuildsView: View {
     }
 
     private func suspendPrivateScreen() {
-        preserveLandingFeedback = true
-        selected = nil; landingSheet = nil; edit = false; identity = false; manage = false; memberManage = false; inviteTarget=nil
-        clearLandingDraft(); store.suspend()
+        // An unsent create form contains only the owner's ordinary draft.
+        // Keep it in place across app switches; discard remote/private
+        // context and invitation secrets, and revalidate before submission.
+        let keepCreate = landingSheet == .create && currentOwner && !store.mutationLocked
+        preserveLandingFeedback = !keepCreate
+        selected = nil; edit = false; identity = false; manage = false; memberManage = false; inviteTarget=nil
+        if keepCreate {
+            code = ""
+            store.clearPreview(clearError: false)
+        } else {
+            landingSheet = nil
+            clearLandingDraft()
+        }
+        store.suspend()
     }
 
     private func open(_ sheet: LandingSheet) {
@@ -573,6 +592,9 @@ struct GuildsView: View {
                 if let retry = store.retry {
                     Button("Retry Update") { submitSheet(retry, isEditing: isEditing) }
                         .disabled(store.busy).accessibilityIdentifier("guild.sheet.retry")
+                } else if store.list == nil {
+                    Button("Refresh Guilds") { Task { await store.refresh() } }
+                        .disabled(store.busy).accessibilityIdentifier("guild.sheet.refresh")
                 }
             }
         }
@@ -913,7 +935,7 @@ struct GuildsView: View {
                 sheetFeedback(isEditing:isEditing,showsTagErrors:!isEditing)
                 Section {
                     TextField("Guild Name", text: $name).disabled(sheetLocked)
-                    TextField("Description", text: $description, axis: .vertical).lineLimit(2...5).disabled(sheetLocked)
+                    TextField("Description", text: $description, axis: .vertical).lineLimit(2...5).disabled(sheetLocked).accessibilityIdentifier("guild.editor.description")
                 } footer: {
                     Text("Guilds are private, and membership never shares location.")
                 }
@@ -939,11 +961,12 @@ struct GuildsView: View {
                         .labelStyle(.iconOnly).disabled(sheetLocked).accessibilityIdentifier("guild.editor.close")
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
+                    Button(isEditing ? "Save" : "Create") {
                         submitSheet(GuildCommand(op: isEditing ? "edit" : "create", guildId: isEditing ? selected : nil,
                             requestId: UUID(), name: name, description: description, tag: isEditing ? nil : canonicalTag, crest: isEditing ? nil : crest), isEditing: isEditing)
                     }
                     .disabled(!canAct || (isEditing && name == store.detail?.guild?.name && description == store.detail?.guild?.description) || (!isEditing && !validGuildTag(tag)) || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || name.count > 80 || description.count > 500 || name.contains(where: { $0.isNewline }) || description.contains(where: { $0.isNewline }))
+                    .buttonStyle(.borderedProminent)
                     .accessibilityIdentifier("guild.editor.save")
                 }
             }
@@ -1031,84 +1054,6 @@ struct GuildsView: View {
     }
 }
 
-
-// Own account preferences are independent of the guild's administration.
-struct GuildProfileSettingsView: View {
-    @EnvironmentObject private var sessionStore:SessionStore
-    @Environment(\.scenePhase) private var scenePhase
-    @StateObject private var store: GuildScreenStore
-    init(store: GuildScreenStore? = nil) {
-        _store = StateObject(wrappedValue: store ?? GuildScreenStore())
-    }
-    private var currentOwner: Bool { sessionStore.userID != nil && store.owner == sessionStore.userID }
-    private var enabled: Bool { currentOwner && store.list != nil && !store.busy && store.retry == nil }
-    @State private var selectedFallback:GuildSummary?
-    @State private var selectedFallbackOwner:String?
-    private var chosen: GuildSummary? {
-        let id=store.list?.primaryGuildId
-        return store.list?.guilds?.first(where:{$0.id==id}) ??
-            (selectedFallbackOwner==sessionStore.userID && selectedFallback?.id==id ? selectedFallback : nil)
-    }
-    var body: some View {
-        Form {
-            feedback
-            if currentOwner, let snapshot=store.list {
-                if let id=snapshot.primaryGuildId {
-                    Section {
-                        if let badge=chosen?.identityBadge {
-                            LabeledContent("Badge") { GuildBadgeView(badge:badge) }
-                        } else if chosen != nil {
-                            Text("This guild needs a claimed tag before it can display a badge.").font(.subheadline).foregroundStyle(.secondary)
-                        } else if snapshot.badgeVisible == false {
-                            Text("Badge unavailable").foregroundStyle(.secondary)
-                        }
-                        Toggle("Show to Friends",isOn:Binding(get:{ snapshot.badgeVisible == true },set:{value in
-                            let command=GuildCommand(op:"set_badge_visibility",guildId:id,requestId:UUID(),visible:value)
-                            Task { await store.mutate(command) }
-                        })).disabled(!enabled || (chosen?.tag == nil && snapshot.badgeVisible != true))
-                    } footer: {
-                        Text("Only accepted friends can see your badge. Sharing is off until you turn it on, and switches off if you change your primary guild. Membership and location sharing are unchanged.")
-                    }
-                } else {
-                    ContentUnavailableView("No Primary Guild",systemImage:"shield",description:Text("Set a primary guild from its More menu in Guilds to choose your profile badge."))
-                }
-            } else if store.busy || store.error == nil {
-                ProgressView("Loading Guilds…").frame(maxWidth:.infinity)
-            }
-        }.navigationTitle("Guild Badge").navigationBarTitleDisplayMode(.inline)
-            .overlay { if currentOwner, let notice=store.notice { TransientSuccessHUD(message:notice,accessibilityID:"guild.notice") } }
-            .navigationBarBackButtonHidden(store.mutationLocked)
-            .refreshable { await store.refresh() }
-            .task(id:"\(sessionStore.userID ?? ""):\(scenePhase)") {
-                if scenePhase == .active { await store.load(sessionStore.userID) }
-                else if scenePhase == .background { store.suspend() }
-            }
-            .onChange(of:sessionStore.userID) { _,owner in store.invalidateOwner(owner); selectedFallback=nil; selectedFallbackOwner=nil }
-            .task(id:"\(sessionStore.userID ?? ""):\(store.list?.primaryGuildId ?? ""):\(scenePhase)") {
-                selectedFallback=nil; selectedFallbackOwner=nil
-                guard scenePhase == .active,let owner=sessionStore.userID,let id=store.list?.primaryGuildId,
-                      !((store.list?.guilds ?? []).contains(where:{$0.id==id})) else { return }
-                let response=try? await GuildsService.execute(GuildCommand(op:"detail",guildId:id),owner:owner)
-                guard !Task.isCancelled,sessionStore.userID==owner,store.list?.primaryGuildId==id else { return }
-                selectedFallback=response?.guild;selectedFallbackOwner=owner
-            }
-    }
-    @ViewBuilder private var feedback: some View {
-        if currentOwner, let error=store.error {
-            Section {
-                Text(error).foregroundStyle(.secondary)
-                if let command=store.retry {
-                    Button("Retry Update") { Task { await store.mutate(command) } }.disabled(store.busy)
-                } else {
-                    Button("Refresh") { Task { await store.refresh() } }.disabled(store.busy)
-                }
-            }
-        }
-        if store.busy && store.list != nil {
-            ProgressView("Updating…").frame(maxWidth:.infinity)
-        }
-    }
-}
 
 private func guildInviteToken(_ text:String) -> UUID? {
     let raw=text.trimmingCharacters(in:.whitespacesAndNewlines)

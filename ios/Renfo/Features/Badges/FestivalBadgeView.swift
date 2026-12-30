@@ -6,8 +6,16 @@ struct FestivalBadgeView: View {
     @EnvironmentObject private var badgeStore: FestivalBadgeStore
     @State private var selectedBadge: EarnedFestivalBadge?
     var body: some View {
-        ScrollView { EarnedFestivalBadgeGallery { selectedBadge = $0 }.padding() }
-            .navigationTitle("Festival Badges").navigationBarTitleDisplayMode(.inline)
+        Group {
+            if badgeStore.userID == sessionStore.userID && !badgeStore.badges.isEmpty {
+                ScrollView { EarnedFestivalBadgeGallery { selectedBadge = $0 }.padding() }
+            } else {
+                CenteredAccountPlaceholder(identifier: "account.badges.viewport") {
+                    EarnedFestivalBadgeGallery { selectedBadge = $0 }.padding()
+                }
+            }
+        }
+            .navigationTitle("Badges").navigationBarTitleDisplayMode(.large)
             .refreshable { await badgeStore.load() }
             .onChange(of: sessionStore.userID) { _, _ in selectedBadge = nil }
             .navigationDestination(item: $selectedBadge) { badge in
@@ -16,7 +24,7 @@ struct FestivalBadgeView: View {
     }
 }
 
-// Shared content fits either a native account Form section or a standalone gallery.
+// The earned gallery keeps its owner-scoped data and attendance details.
 struct EarnedFestivalBadgeGallery: View {
     @EnvironmentObject private var dataManager: DataManager
     @EnvironmentObject private var sessionStore: SessionStore
@@ -32,15 +40,18 @@ struct EarnedFestivalBadgeGallery: View {
             if !sessionStore.isSignedIn {
                 ContentUnavailableView("Sign In to View Badges", systemImage: "person.crop.circle",
                     description: Text("Festival check-ins and earned badges are saved to your account."))
+            } else if badgeStore.userID != sessionStore.userID {
+                ProgressView("Loading badges…").padding()
             } else {
                 if let error = badgeStore.error {
                     VStack {
                         Text(error).foregroundStyle(.secondary)
                         Button("Retry") { Task { await badgeStore.load() } }
+                            .disabled(badgeStore.isLoading).accessibilityIdentifier("account.badges.retry")
                     }.padding()
                 }
-                if badgeStore.isLoading && badgeStore.badges.isEmpty { ProgressView("Loading badges…").padding() }
-                else if badgeStore.badges.isEmpty && badgeStore.error == nil {
+                if !badgeStore.hasLoaded && badgeStore.error == nil { ProgressView("Loading badges…").padding() }
+                else if badgeStore.hasLoaded && badgeStore.badges.isEmpty {
                     ContentUnavailableView("No Earned Badges Yet", systemImage: "checkmark.seal",
                         description: Text("Check in at a festival using the map's check-in button to earn your first badge."))
                 }
@@ -61,7 +72,7 @@ struct EarnedFestivalBadgeGallery: View {
                 }
             }
         }
-        .task { await badgeStore.load() }
+        .task(id: sessionStore.userID) { await badgeStore.loadIfNeeded() }
         .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await badgeStore.load() } } }
     }
 

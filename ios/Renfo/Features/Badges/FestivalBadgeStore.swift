@@ -4,6 +4,7 @@ import SwiftUI
 final class FestivalBadgeStore: ObservableObject {
     @Published private(set) var badges: [EarnedFestivalBadge] = []
     @Published private(set) var isLoading = false
+    @Published private(set) var hasLoaded = false
     @Published private(set) var error: String?
     private(set) var userID: String?
     private var generation = 0
@@ -23,13 +24,18 @@ final class FestivalBadgeStore: ObservableObject {
     func setAccount(_ id: String?) async {
         if userID != id {
             generation += 1; loadRevision += 1
-            userID = id; badges = []; error = nil; isLoading = false
+            userID = id; badges = []; error = nil; isLoading = false; hasLoaded = false
         }
         if id != nil { await load() }
     }
 
+    func loadIfNeeded() async {
+        guard !hasLoaded, error == nil else { return }
+        await load()
+    }
+
     func load() async {
-        guard let id = userID else { return }
+        guard let id = userID, !isLoading else { return }
         let account = generation
         loadRevision += 1
         let revision = loadRevision
@@ -43,11 +49,21 @@ final class FestivalBadgeStore: ObservableObject {
             let loaded = try await service.badges(accessToken: token)
             guard userID == id, generation == account, loadRevision == revision, !Task.isCancelled else { return }
             badges = loaded.filter { !$0.years.isEmpty }
+            hasLoaded = true
             isLoading = false
         } catch {
             guard userID == id, generation == account, loadRevision == revision else { return }
             isLoading = false
-            if !Task.isCancelled { self.error = error.localizedDescription }
+            if !Task.isCancelled {
+                if let apiError = error as? APIError {
+                    switch apiError {
+                    case .http(401, _), .http(403, _), .missingAuthToken:
+                        badges = []; hasLoaded = false
+                    default: break
+                    }
+                }
+                self.error = error.localizedDescription
+            }
         }
     }
 

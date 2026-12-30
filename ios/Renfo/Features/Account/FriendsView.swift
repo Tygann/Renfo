@@ -60,6 +60,8 @@ final class FriendsScreenStore: ObservableObject {
     @Published private(set) var searchBusy = false
     @Published private(set) var searchError: String?
     @Published var query = ""
+    @Published private(set) var searchPresented = false
+    @Published private(set) var searchSuspended = false
     @Published private(set) var busy = false
     @Published private(set) var busyCommand: FriendCommand?
     @Published private(set) var error: String?
@@ -79,7 +81,7 @@ final class FriendsScreenStore: ObservableObject {
     private var cleanQuery: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var canAct: Bool { owner != nil && !busy && !unavailable && retry?.requestId == nil }
-    var canSearch: Bool { canAct && !cleanQuery.isEmpty && cleanQuery.count <= 100 }
+    var canSearch: Bool { canAct && people != nil && !searchSuspended && !cleanQuery.isEmpty && cleanQuery.count <= 100 }
 
     func person(_ id: String) -> FriendPerson? {
         (people ?? []).first { $0.id == id } ?? blocked.first { $0.id == id }
@@ -146,7 +148,25 @@ final class FriendsScreenStore: ObservableObject {
         people = people?.map { var person = $0; person.guildBadge = nil; return person }
     }
 
-    func reset() {
+    func suspend() {
+        let previousOwner = owner
+        let ordinaryQuery = searchPresented && busyCommand?.requestId == nil && retry?.requestId == nil ? query : nil
+        let interrupted = [retry, busyCommand].compactMap { $0 }.first(where: { $0.requestId != nil })
+        // Revoke old candidates and roster immediately. Only ordinary same-owner
+        // input and an interrupted command receipt are eligible for recovery.
+        reset(retainingSearch: ordinaryQuery != nil)
+        owner = previousOwner
+        if let ordinaryQuery, previousOwner != nil {
+            query = ordinaryQuery
+            searchSuspended = true
+        }
+        if let interrupted, previousOwner != nil {
+            retry = interrupted
+            error = "The update couldn’t be confirmed. Retry the same request."
+        }
+    }
+
+    func reset(retainingSearch: Bool = false) {
         generation = UUID()
         work?.cancel()
         work = nil
@@ -158,7 +178,8 @@ final class FriendsScreenStore: ObservableObject {
         busyCommand = nil
         people = nil
         blocked = []
-        clearSearch()
+        if retainingSearch { cancelSearch() }
+        else { clearSearch() }
         error = nil
         unavailable = false
         notice = nil
@@ -176,7 +197,14 @@ final class FriendsScreenStore: ObservableObject {
         searchError = nil
     }
 
+    func beginSearch() {
+        clearSearch()
+        searchPresented = true
+    }
+
     func clearSearch() {
+        searchPresented = false
+        searchSuspended = false
         cancelSearch()
         query = ""
         if retry == nil { notice = nil }
@@ -214,7 +242,14 @@ final class FriendsScreenStore: ObservableObject {
             } catch {
                 guard !Task.isCancelled, searchGeneration == expected, self.owner == owner, cleanQuery == clean else { return }
                 candidates = nil
-                searchError = error.localizedDescription
+                if let apiError = error as? APIError {
+                    switch apiError {
+                    case .http(401, _), .http(403, _), .missingAuthToken:
+                        clearSearch(); people = nil; blocked = []; unavailable = true
+                        self.error = apiError.localizedDescription
+                    default: searchError = error.localizedDescription
+                    }
+                } else { searchError = error.localizedDescription }
             }
             if searchGeneration == expected {
                 searchBusy = false
@@ -255,7 +290,15 @@ final class FriendsScreenStore: ObservableObject {
         notice = nil
         // Never retain an affiliation through a failed refresh or mutation.
         people = people?.map { var person=$0; person.guildBadge=nil; return person }
-        defer { if generation == expected { busy = false; busyCommand = nil } }
+        defer {
+            if generation == expected {
+                busy = false; busyCommand = nil
+                if searchPresented && searchSuspended && people != nil && error == nil {
+                    searchSuspended = false
+                    scheduleSearch(immediate: false)
+                }
+            }
+        }
         do {
             let result = try await FriendsService.execute(command, owner: owner)
             guard !Task.isCancelled, generation == expected, self.owner == owner else { return }
@@ -308,10 +351,12 @@ final class FriendsScreenStore: ObservableObject {
                 switch apiError {
                 case .http(403, _):
                     unavailable = true
+                    clearSearch()
                     people = nil; blocked = []
                     retry = nil
                     return
                 case .http(401, _), .missingAuthToken:
+                    clearSearch()
                     people = nil; blocked = []
                 default: break
                 }
@@ -455,9 +500,7 @@ struct FriendsView: View {
         .refreshable { await store.refresh() }
         .task(id: "\(sessionStore.userID ?? ""):\(scenePhase == .background)") {
             if scenePhase == .background {
-                showAdd = false
-                selectedID = nil
-                store.reset()
+                suspendFriendsScreen()
             } else {
                 await store.syncOwner(sessionStore.userID)
             }
@@ -469,10 +512,11 @@ struct FriendsView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background {
-                showAdd = false
-                selectedID = nil
-                store.reset()
+                suspendFriendsScreen()
             }
+        }
+        .onChange(of: store.searchPresented) { _, presented in
+            if !presented && scenePhase != .background { showAdd = false }
         }
         .onDisappear {
             if selectedID == nil && !showAdd {
@@ -560,9 +604,15 @@ struct FriendsView: View {
         .listStyle(.plain)
     }
 
+    private func suspendFriendsScreen() {
+        selectedID = nil
+        store.suspend()
+        if !store.searchPresented { showAdd = false }
+    }
+
     private func openAdd() {
         guard currentOwner, store.people != nil, store.canAct else { return }
-        store.clearSearch()
+        store.beginSearch()
         showAdd = true
     }
 
@@ -634,6 +684,7 @@ struct FriendsView: View {
 
 private struct AddFriendSheet: View {
     @ObservedObject var store: FriendsScreenStore
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var blocking: FriendPerson?
@@ -641,7 +692,7 @@ private struct AddFriendSheet: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if store.error == nil && store.searchError == nil && !store.busy && !store.searchBusy &&
+            if store.error == nil && store.searchError == nil && !store.busy && !store.searchBusy && !store.searchSuspended &&
                 (store.candidates == nil || store.candidates?.isEmpty == true) {
                 if let notice = store.notice {
                     Label(notice, systemImage: "checkmark.circle")
@@ -661,6 +712,7 @@ private struct AddFriendSheet: View {
         .searchable(text: $store.query, isPresented: $searching, placement: .navigationBarDrawer(displayMode: .always), prompt: "Username")
         .onSubmit(of: .search) { store.search() }
         .onChange(of: store.query) { _, _ in store.queryChanged() }
+        .onChange(of: scenePhase) { _, phase in if phase != .active { blocking = nil } }
         .toolbar {
             if !searching {
                 ToolbarItem(placement: .cancellationAction) {
@@ -704,7 +756,7 @@ private struct AddFriendSheet: View {
                     Text(error).foregroundStyle(.secondary)
                     Button("Retry") { store.search() }.disabled(!store.canSearch).accessibilityIdentifier("friends.search.retry")
                 }
-            } else if store.searchBusy || store.busy {
+            } else if store.searchBusy || store.busy || store.searchSuspended {
                 ProgressView(store.searchBusy ? "Searching…" : "Updating…").frame(maxWidth: .infinity).listRowSeparator(.hidden)
             } else if let results = store.candidates {
                 Section {
@@ -759,69 +811,66 @@ private struct AddFriendSheet: View {
     }
 }
 
-struct FriendDiscoverySettingsView: View {
-    @EnvironmentObject private var sessionStore: SessionStore
-    @Environment(\.scenePhase) private var scenePhase
-    @State private var preference: Bool?
-    @State private var error: String?
-    @State private var pending: Bool?
-    @State private var busy = false
-    @State private var generation = UUID()
-    @State private var work: Task<Void, Never>?
+// Account owns the preference for the current signed-in owner. A navigation
+// appearance does not erase a previously confirmed value or restart its write.
+@MainActor
+final class FriendDiscoveryStore: ObservableObject {
+    @Published private(set) var owner: String?
+    @Published private(set) var preference: Bool?
+    @Published private(set) var error: String?
+    @Published private(set) var pending: Bool?
+    @Published private(set) var busy = false
+    private var generation = UUID()
+    private var work: Task<Void, Never>?
 
-    var body: some View {
-        Form {
-            Section {
-                if let preference {
-                    Toggle("Allow username search", isOn: Binding(get: { preference }, set: { save($0) }))
-                        .accessibilityIdentifier("friends.discovery.toggle")
-                        .disabled(busy || error != nil)
-                } else if error == nil {
-                    ProgressView("Loading discovery preference…")
-                }
-                if busy && preference != nil { ProgressView("Updating…") }
-                if let error {
-                    Text(error).foregroundStyle(.secondary)
-                    Button("Retry") {
-                        if let pending { save(pending) } else { reload() }
-                    }.disabled(busy).accessibilityIdentifier("friends.discovery.retry")
-                }
-            } footer: {
-                Text("Allow other signed-in users to find you by typing part of your username. Anyone who knows your exact username can still find you. This never shares your location.")
-            }
-        }
-        .navigationTitle("Friend Discovery")
-        .navigationBarTitleDisplayMode(.inline)
-        .task(id: "\(sessionStore.userID ?? ""):\(scenePhase == .background)") {
-            reset()
-            if scenePhase != .background { reload() }
-        }
-        .onDisappear { reset() }
-    }
-
-    private func reset() {
+    func reset(_ next: String? = nil) {
         generation = UUID(); work?.cancel(); work = nil
-        preference = nil; pending = nil; error = nil; busy = false
+        owner = next; preference = nil; pending = nil; error = nil; busy = false
     }
-    private func reload() { request(FriendCommand(op: "discoverability")) }
-    private func save(_ value: Bool) {
-        guard !busy else { return }
+
+    func load(_ next: String?, refresh: Bool = false) async {
+        guard !Task.isCancelled else { return }
+        if owner != next { reset(next) }
+        guard next != nil else { return }
+        if let work { await work.value; return }
+        guard pending == nil, refresh || (preference == nil && error == nil) else { return }
+        request(FriendCommand(op: "discoverability"))
+        await work?.value
+    }
+
+    func save(_ value: Bool) {
+        guard !busy, preference != nil, preference != value, error == nil else { return }
         pending = value
         request(FriendCommand(op: "set_discoverability", discoverable: value))
     }
+
+    func retry() {
+        guard !busy else { return }
+        if let pending { request(FriendCommand(op: "set_discoverability", discoverable: pending)) }
+        else { request(FriendCommand(op: "discoverability")) }
+    }
+
     private func request(_ command: FriendCommand) {
-        guard !busy, let owner = sessionStore.userID, scenePhase != .background else { return }
+        guard !busy, let owner else { return }
         let expected = generation
         busy = true; error = nil
-        work = Task {
+        work = Task { [weak self] in
+            guard let self, !Task.isCancelled, generation == expected, self.owner == owner else { return }
             do {
                 let result = try await FriendsService.execute(command, owner: owner)
-                guard !Task.isCancelled, generation == expected, sessionStore.userID == owner else { return }
+                guard !Task.isCancelled, generation == expected, self.owner == owner else { return }
                 guard let confirmed = result.discoverable,
                       command.discoverable == nil || command.discoverable == confirmed else { throw APIError.invalidResponse }
                 preference = confirmed; pending = nil
             } catch {
-                guard !Task.isCancelled, generation == expected, sessionStore.userID == owner else { return }
+                guard !Task.isCancelled, generation == expected, self.owner == owner else { return }
+                if let apiError = error as? APIError {
+                    switch apiError {
+                    case .http(401, _), .http(403, _), .missingAuthToken:
+                        preference = nil; pending = nil
+                    default: break
+                    }
+                }
                 self.error = error.localizedDescription
             }
             if generation == expected { busy = false; work = nil }

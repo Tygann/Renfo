@@ -35,10 +35,10 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["ui.fixture-transport"].waitForExistence(timeout: 10), "The isolated test entry point did not launch")
     }
     private func backgroundRenfoAndResume() {
-        // The unfolded Duo simulator's Home button can leave a landscape app
-        // foreground. Open a built-in app instead, without changing settings,
+        // Duo simulator Home can leave a sheet foreground even in its folded
+        // posture. Open a built-in app instead, without changing settings,
         // and explicitly prove that Renfo actually moved into the background.
-        if ProcessInfo.processInfo.environment["SIMULATOR_DEVICE_NAME"]?.contains("Duo") == true && app.frame.width > app.frame.height {
+        if ProcessInfo.processInfo.environment["SIMULATOR_DEVICE_NAME"]?.contains("Duo") == true {
             XCUIApplication(bundleIdentifier: "com.apple.Preferences").activate()
         } else {
             XCUIDevice.shared.press(.home)
@@ -444,12 +444,170 @@ final class RenfoUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["meetups.sharing"].exists, "Joining is not location consent")
     }
 
+    func testAccountPrivacyAndBadgesEmptyRecovery() {
+        launch("account-privacy-empty")
+        openAccount()
+        let badges = app.buttons["account.badges"]
+        let discovery = app.switches["friends.discovery.toggle"]
+        let badge = app.switches["account.guild-badge.visibility"]
+        XCTAssertTrue(discovery.waitForExistence(timeout:10))
+        XCTAssertTrue(badge.waitForExistence(timeout:10))
+        scrollTo(badge)
+        XCTAssertEqual(discovery.value as? String,"0")
+        XCTAssertEqual(badge.value as? String,"0")
+        XCTAssertFalse(badge.isEnabled)
+        XCTAssertFalse(app.buttons["account.friend-discovery"].exists)
+        XCTAssertFalse(app.buttons["account.guild-badge"].exists)
+        guildShot("Account privacy no primary")
+        scrollTo(badges); badges.tap()
+        let retry = app.buttons["account.badges.retry"]
+        XCTAssertTrue(retry.waitForExistence(timeout:10))
+        XCTAssertFalse(app.staticTexts["No Earned Badges Yet"].exists)
+        retry.tap()
+        XCTAssertTrue(app.staticTexts["No Earned Badges Yet"].waitForExistence(timeout:10))
+        XCTAssertFalse(retry.exists)
+        guildShot("Account Badges empty")
+        guildBack()
+        XCTAssertTrue(badges.waitForExistence(timeout:10))
+        XCTAssertTrue(badge.exists || discovery.exists)
+        scrollTo(badges); badges.tap()
+        XCTAssertTrue(app.staticTexts["No Earned Badges Yet"].waitForExistence(timeout:3))
+    }
+
+    func testAccountPrivacyToggleRecoveryAndOwnerIsolation() {
+        launch("account-privacy-recovery")
+        openAccount()
+        let discovery = app.switches["friends.discovery.toggle"]
+        let badge = app.switches["account.guild-badge.visibility"]
+        XCTAssertTrue(discovery.waitForExistence(timeout:10))
+        scrollTo(discovery)
+        XCTAssertEqual(discovery.value as? String,"0")
+        XCTAssertTrue(badge.waitForExistence(timeout:10))
+        XCTAssertEqual(badge.value as? String,"0")
+        discovery.switches.firstMatch.tap()
+        let discoveryRetry = app.buttons["friends.discovery.retry"]
+        XCTAssertTrue(discoveryRetry.waitForExistence(timeout:10))
+        XCTAssertEqual(discovery.value as? String,"0")
+        XCTAssertFalse(discovery.isEnabled)
+        scrollTo(discoveryRetry); discoveryRetry.tap()
+        expectation(for:NSPredicate(format:"value == %@","1"),evaluatedWith:discovery); waitForExpectations(timeout:10)
+        scrollTo(badge); badge.switches.firstMatch.tap()
+        let badgeRetry = app.buttons["account.guild-badge.retry"]
+        XCTAssertTrue(badgeRetry.waitForExistence(timeout:10))
+        XCTAssertEqual(badge.value as? String,"0")
+        XCTAssertFalse(badge.isEnabled)
+        scrollTo(badgeRetry); badgeRetry.tap()
+        expectation(for:NSPredicate(format:"value == %@","1"),evaluatedWith:badge); waitForExpectations(timeout:10)
+        scrollTo(badge)
+        guildShot("Account privacy enabled")
+        let hero = app.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS %@","Guild tag PRIV, Forest Oak crest")).firstMatch
+        XCTAssertTrue(hero.waitForExistence(timeout:10))
+        badge.switches.firstMatch.tap()
+        expectation(for:NSPredicate(format:"value == %@","0"),evaluatedWith:badge); waitForExpectations(timeout:10)
+        XCTAssertFalse(hero.exists)
+        let out = app.buttons["Sign Out"]
+        scrollTo(out); out.tap()
+        XCTAssertTrue(app.buttons["account.sign-in"].waitForExistence(timeout:10))
+        XCTAssertFalse(badge.exists || discovery.exists)
+        signIn()
+        XCTAssertTrue(app.staticTexts["Fixture Second Account"].waitForExistence(timeout:10))
+        XCTAssertTrue(discovery.waitForExistence(timeout:10)); scrollTo(discovery)
+        XCTAssertEqual(discovery.value as? String,"0")
+        XCTAssertTrue(badge.waitForExistence(timeout:10)); scrollTo(badge)
+        XCTAssertEqual(badge.value as? String,"0")
+        XCTAssertFalse(badge.isEnabled)
+        XCTAssertFalse(hero.exists)
+        let badges = app.buttons["account.badges"];scrollTo(badges);badges.tap()
+        XCTAssertTrue(app.staticTexts["No Earned Badges Yet"].waitForExistence(timeout:10))
+        XCTAssertFalse(app.buttons["\(festival), attended 2026, 2025"].exists)
+    }
+
+    func testAddFriendQuerySurvivesAppSwitchWithoutStaleResults() {
+        launch("friends-search-resume")
+        openAccount()
+        let friends = app.buttons["account.friends"];scrollTo(friends);friends.tap()
+        let add = app.buttons["friends.empty.add"]
+        XCTAssertTrue(add.waitForExistence(timeout:10));add.tap()
+        let username = app.searchFields.firstMatch
+        XCTAssertTrue(username.waitForExistence(timeout:10));username.tap();username.typeText("F")
+        let oldResult = app.buttons["friends.request.22222222-2222-4222-8222-222222222222"]
+        let freshResult = app.buttons["friends.request.99999999-9999-4999-8999-999999999999"]
+        XCTAssertTrue(oldResult.waitForExistence(timeout:10))
+        XCTAssertFalse(freshResult.exists)
+        backgroundRenfoAndResume()
+        XCTAssertTrue(username.waitForExistence(timeout:10))
+        XCTAssertEqual(username.value as? String,"F")
+        XCTAssertFalse(oldResult.exists,"Stale private search candidates must be cleared on background")
+        XCTAssertTrue(freshResult.waitForExistence(timeout:10),"The same query must re-run using authorized fresh data")
+        XCTAssertFalse(oldResult.exists)
+        guildShot("Add Friend query after app switch")
+        closeAddFriendSheet()
+        XCTAssertTrue(add.waitForExistence(timeout:10));add.tap()
+        XCTAssertTrue(username.waitForExistence(timeout:10))
+        XCTAssertEqual(username.value as? String,"Username")
+        XCTAssertFalse(freshResult.exists || oldResult.exists)
+        XCTAssertTrue(app.staticTexts["Find a Friend"].waitForExistence(timeout:10))
+        closeAddFriendSheet()
+    }
+
+    func testGuildCreateDraftSurvivesAppSwitchAndCancel() {
+        launch("account-privacy-empty")
+        openAccount()
+        let guilds = app.buttons["account.guilds"];scrollTo(guilds);guilds.tap()
+        let create = app.buttons["guild.empty.create"]
+        XCTAssertTrue(create.waitForExistence(timeout:10));create.tap()
+        let name = app.textFields["Guild Name"], tag = app.textFields["Guild Tag"]
+        let action = app.buttons["guild.editor.save"]
+        XCTAssertTrue(name.waitForExistence(timeout:10))
+        XCTAssertEqual(action.label,"Create")
+        XCTAssertFalse(action.isEnabled)
+        guildShot("Create Guild toolbar disabled")
+        name.tap();name.typeText("Fixture Draft")
+        let description = app.descendants(matching:.any).matching(identifier:"guild.editor.description").firstMatch
+        scrollTo(description);description.tap();description.typeText("Unsent ordinary draft")
+        scrollTo(tag);tag.tap();tag.typeText("DRFT")
+        let crestPicker = app.buttons["guild.crest"]
+        scrollTo(crestPicker);crestPicker.tap()
+        let moon = app.buttons["Midnight Moon"]
+        XCTAssertTrue(moon.waitForExistence(timeout:10));moon.tap()
+        let preview = app.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS %@","Guild tag DRFT, Midnight Moon crest")).firstMatch
+        XCTAssertTrue(preview.waitForExistence(timeout:10))
+        XCTAssertTrue(action.isEnabled)
+        guildShot("Create Guild toolbar enabled")
+        backgroundRenfoAndResume()
+        XCTAssertTrue(name.waitForExistence(timeout:10))
+        XCTAssertEqual(name.value as? String,"Fixture Draft")
+        XCTAssertEqual(description.value as? String,"Unsent ordinary draft")
+        XCTAssertEqual(tag.value as? String,"DRFT")
+        XCTAssertTrue(preview.exists)
+        expectation(for:NSPredicate(format:"enabled == true"),evaluatedWith:action);waitForExpectations(timeout:10)
+        guildShot("Create Guild draft after app switch")
+        app.buttons["guild.editor.close"].tap()
+        XCTAssertTrue(create.waitForExistence(timeout:10));create.tap()
+        XCTAssertTrue(name.waitForExistence(timeout:10))
+        XCTAssertEqual(name.value as? String,"Guild Name")
+        XCTAssertEqual(tag.value as? String,"Required")
+        XCTAssertFalse(action.isEnabled)
+        app.buttons["guild.editor.close"].tap()
+        guildBack()
+        let out=app.buttons["Sign Out"];scrollTo(out);out.tap()
+        XCTAssertTrue(app.buttons["account.sign-in"].waitForExistence(timeout:10));signIn()
+        XCTAssertTrue(app.staticTexts["Fixture Second Account"].waitForExistence(timeout:10))
+        scrollTo(guilds);guilds.tap()
+        XCTAssertTrue(create.waitForExistence(timeout:10));create.tap()
+        XCTAssertTrue(name.waitForExistence(timeout:10))
+        XCTAssertEqual(name.value as? String,"Guild Name")
+        XCTAssertEqual(tag.value as? String,"Required")
+        XCTAssertFalse(action.isEnabled)
+    }
+
     func testSocialNavigationRetainsEmptyAndAccountRowsDuringRefresh() {
         launch("social-navigation-empty")
         openAccount()
-        let friends = app.buttons["account.friends"], discovery = app.buttons["account.friend-discovery"]
+        let friends = app.buttons["account.friends"], discovery = app.switches["friends.discovery.toggle"]
         let guilds = app.buttons["account.guilds"]
-        XCTAssertTrue(friends.waitForExistence(timeout: 10)); scrollTo(discovery)
+        XCTAssertTrue(friends.waitForExistence(timeout: 10))
+        XCTAssertTrue(discovery.waitForExistence(timeout: 10)); scrollTo(discovery)
         XCTAssertTrue(friends.isHittable && discovery.isHittable)
         let friendsFrame = friends.frame, discoveryFrame = discovery.frame
         let emptyFriends = app.scrollViews["friends.empty.viewport"]
@@ -579,6 +737,7 @@ final class RenfoUITests: XCTestCase {
         openAccount()
         XCTAssertTrue(app.staticTexts["Fixture User"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["account.friends"].exists)
+        XCTAssertFalse(app.switches["friends.discovery.toggle"].exists)
         XCTAssertTrue(app.buttons["Sign Out"].exists)
         XCTAssertEqual(app.staticTexts["ui.fixture-transport"].value as? String, "0")
     }
@@ -847,15 +1006,15 @@ final class RenfoUITests: XCTestCase {
         XCTAssertFalse(success.exists,"Success must not persist as a list row")
         expectation(for:NSPredicate(format:"label CONTAINS %@", "Primary"),evaluatedWith:row);waitForExpectations(timeout:10)
         guildShot("Primary marker in Guild list");guildBack()
-        let profile=app.buttons["account.guild-badge"];XCTAssertTrue(profile.waitForExistence(timeout:10));scrollTo(profile);profile.tap()
-        let visible=app.switches["Show to Friends"];XCTAssertTrue(visible.waitForExistence(timeout:10))
+        let visible=app.switches["account.guild-badge.visibility"]
+        XCTAssertTrue(visible.waitForExistence(timeout:10));scrollTo(visible)
+        XCTAssertTrue(visible.isEnabled)
         XCTAssertEqual(visible.value as? String,"0")
         guildShot("Profile badge visibility off")
         let actualSwitch=visible.switches.firstMatch
         XCTAssertTrue(actualSwitch.waitForExistence(timeout:10)&&actualSwitch.isHittable);actualSwitch.tap()
         expectation(for:NSPredicate(format:"value == %@","1"),evaluatedWith:visible);waitForExpectations(timeout:10)
         guildShot("Profile badge visibility on")
-        guildBack();XCTAssertTrue(profile.waitForExistence(timeout:10))
         let ownBadge=app.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS %@","Guild tag RUNE, Forest Oak crest")).firstMatch
         for _ in 0..<3 { if ownBadge.isHittable { break }; app.swipeDown() }
         XCTAssertTrue(ownBadge.waitForExistence(timeout:10));guildShot("Own profile badge")
@@ -877,11 +1036,13 @@ final class RenfoUITests: XCTestCase {
         expectation(for:NSPredicate(format:"label CONTAINS %@","Primary"),evaluatedWith:travel);waitForExpectations(timeout:10)
         XCTAssertFalse(row.label.contains("Primary"))
         guildShot("Switched primary within multiple memberships");guildBack()
-        scrollTo(profile);profile.tap();XCTAssertTrue(visible.waitForExistence(timeout:10))
+        XCTAssertTrue(visible.waitForExistence(timeout:10));scrollTo(visible)
+        XCTAssertTrue(visible.isEnabled)
         XCTAssertEqual(visible.value as? String,"0","Switching primary must reset visibility")
         let travelBadge=app.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS %@","Guild tag TRVL, Midnight Moon crest")).firstMatch
-        XCTAssertTrue(travelBadge.waitForExistence(timeout:10));guildShot("Changed badge remains private")
-        guildBack();scrollTo(guilds);guilds.tap();XCTAssertTrue(travel.waitForExistence(timeout:10))
+        XCTAssertFalse(travelBadge.exists,"Private selected badge must not appear in the Account hero")
+        guildShot("Changed badge remains private")
+        scrollTo(guilds);guilds.tap();XCTAssertTrue(travel.waitForExistence(timeout:10))
         scrollTo(travel);travel.press(forDuration:0.8)
         let clear=app.buttons["guild.primary.context.clear"]
         XCTAssertTrue(clear.waitForExistence(timeout:10));guildShot("Primary action in Guild row context menu");clear.tap()
@@ -889,8 +1050,11 @@ final class RenfoUITests: XCTestCase {
         // misses the three-second toast. A separate short scenario below
         // asserts the same context-menu removal's actual transient HUD.
         expectation(for:NSPredicate(format:"NOT (label CONTAINS %@)","Primary"),evaluatedWith:travel);waitForExpectations(timeout:10)
-        guildBack();scrollTo(profile);profile.tap()
-        XCTAssertTrue(app.staticTexts["No Primary Guild"].waitForExistence(timeout:10));XCTAssertFalse(visible.exists)
+        guildBack();XCTAssertTrue(visible.waitForExistence(timeout:10));scrollTo(visible)
+        XCTAssertEqual(visible.value as? String,"0")
+        XCTAssertFalse(visible.isEnabled)
+        let noPrimary=app.staticTexts["account.guild-badge.no-primary"]
+        scrollTo(noPrimary, requiresFullVisibility:false); XCTAssertTrue(noPrimary.exists)
     }
     func testGuildContextMenuClearPrimaryHUD() {
         launch("guild-pending")
@@ -906,13 +1070,13 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(set.waitForExistence(timeout:10));set.tap()
         expectation(for:NSPredicate(format:"label CONTAINS %@","Primary"),evaluatedWith:travel);waitForExpectations(timeout:10)
         guildBack()
-        let badge=app.buttons["account.guild-badge"];scrollTo(badge);badge.tap()
-        let visibility=app.switches["Show to Friends"]
-        XCTAssertTrue(visibility.waitForExistence(timeout:10));XCTAssertEqual(visibility.value as? String,"0")
+        let visibility=app.switches["account.guild-badge.visibility"]
+        XCTAssertTrue(visibility.waitForExistence(timeout:10));scrollTo(visibility)
+        XCTAssertTrue(visibility.isEnabled);XCTAssertEqual(visibility.value as? String,"0")
         let toggle=visibility.switches.firstMatch
         XCTAssertTrue(toggle.waitForExistence(timeout:10)&&toggle.isHittable);toggle.tap()
         expectation(for:NSPredicate(format:"value == %@","1"),evaluatedWith:visibility);waitForExpectations(timeout:10)
-        guildBack();scrollTo(guilds);guilds.tap();XCTAssertTrue(travel.waitForExistence(timeout:10))
+        scrollTo(guilds);guilds.tap();XCTAssertTrue(travel.waitForExistence(timeout:10))
         scrollTo(travel);travel.press(forDuration:0.8)
         let clear=app.buttons["guild.primary.context.clear"]
         XCTAssertTrue(clear.waitForExistence(timeout:10));clear.tap()
@@ -923,9 +1087,11 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate(format:"exists == false"),object:removed)],timeout:6) == .completed)
         expectation(for:NSPredicate(format:"NOT (label CONTAINS %@)","Primary"),evaluatedWith:travel);waitForExpectations(timeout:10)
         guildShot("After primary removal HUD disappears")
-        guildBack();scrollTo(badge);badge.tap()
-        XCTAssertTrue(app.staticTexts["No Primary Guild"].waitForExistence(timeout:10))
-        XCTAssertFalse(visibility.exists,"Removing primary must revoke badge visibility")
+        guildBack();XCTAssertTrue(visibility.waitForExistence(timeout:10));scrollTo(visibility)
+        XCTAssertEqual(visibility.value as? String,"0")
+        XCTAssertFalse(visibility.isEnabled,"Removing primary must revoke badge visibility")
+        let noPrimary=app.staticTexts["account.guild-badge.no-primary"]
+        scrollTo(noPrimary, requiresFullVisibility:false); XCTAssertTrue(noPrimary.exists)
     }
     func testGuildIdentityHUDAtAccessibilitySize() {
         launch("guild-pending",largeText:true)
@@ -1212,10 +1378,8 @@ final class RenfoUITests: XCTestCase {
     func testFriendsManagementRetriesSameRequestAndShowsBlockedState() {
         launch("friends-management")
         openAccount()
-        let discovery = app.buttons["account.friend-discovery"]
-        scrollTo(discovery); discovery.tap()
         let toggle = app.switches["friends.discovery.toggle"]
-        XCTAssertTrue(toggle.waitForExistence(timeout: 10))
+        XCTAssertTrue(toggle.waitForExistence(timeout: 10)); scrollTo(toggle)
         XCTAssertEqual(toggle.value as? String, "0", "Existing accounts must default to no partial discovery")
         // Native SwiftUI Toggle exposes its full AX row plus a separate
         // trailing UISwitch. Tap the real switch rather than the row center.
@@ -1228,15 +1392,6 @@ final class RenfoUITests: XCTestCase {
         actualSwitch.tap()
         expectation(for: NSPredicate(format: "value == %@", "0"), evaluatedWith: toggle)
         waitForExpectations(timeout: 10)
-        let navigationBack = app.navigationBars["Friend Discovery"].buttons.matching(
-            NSPredicate(format: "label IN %@ OR identifier IN %@", ["Back", "Account"], ["BackButton", "Back", "Account"])
-        ).firstMatch
-        // Duo puts the same native Back action in the separate system rail.
-        let railBack = app.buttons.matching(identifier: "BackButton")
-        let backFromDiscovery = navigationBack.exists ? navigationBack : railBack.firstMatch
-        XCTAssertTrue(backFromDiscovery.waitForExistence(timeout: 10) && backFromDiscovery.isHittable)
-        if !navigationBack.exists { XCTAssertEqual(railBack.count, 1) }
-        backFromDiscovery.tap()
         let friends = app.buttons["account.friends"]
         XCTAssertTrue(friends.waitForExistence(timeout: 10))
         scrollTo(friends); friends.tap()
@@ -1462,6 +1617,9 @@ final class RenfoUITests: XCTestCase {
         XCTAssertGreaterThan(email.frame.width, app.frame.width * 0.7, "Large text input should use the full row width")
         XCTAssertEqual(email.value as? String, "fixture@example.invalid")
         app.buttons["Cancel"].tap()
+        let badges = app.buttons["account.badges"]
+        XCTAssertTrue(badges.waitForExistence(timeout:10)); scrollTo(badges); badges.tap()
+        XCTAssertTrue(app.navigationBars["Badges"].waitForExistence(timeout:10))
         let badge = app.buttons["\(festival), attended 2026, 2025"]
         scrollTo(badge)
         XCTAssertGreaterThan(badge.frame.width, app.frame.width * 0.7, "Badge names should have a single full-width column")
@@ -2011,10 +2169,14 @@ final class RenfoUITests: XCTestCase {
         settingsShot.name = "Settings role and email"; settingsShot.lifetime = .keepAlways; add(settingsShot)
         openAccount()
         XCTAssertFalse(app.staticTexts["Editor"].isHittable)
-        XCTAssertTrue(app.staticTexts["Festival Badges"].exists)
+        XCTAssertTrue(app.buttons["account.badges"].exists)
+        XCTAssertFalse(app.buttons["\(festival), attended 2026, 2025"].exists)
         app.buttons["Edit"].tap()
         XCTAssertFalse(app.staticTexts["Account"].isHittable)
         app.buttons["Cancel"].tap()
+        let badges = app.buttons["account.badges"]
+        scrollTo(badges);badges.tap()
+        XCTAssertTrue(app.navigationBars["Badges"].waitForExistence(timeout:10))
         let badge = app.buttons["\(festival), attended 2026, 2025"]
         scrollTo(badge)
         XCTAssertTrue(app.staticTexts["2 years"].exists)

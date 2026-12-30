@@ -44,6 +44,12 @@ jobs:
         run: |
           selectors=(
             RenfoUITests/RenfoUITests/testSettingsRowsInLightAndDark
+            RenfoUITests/RenfoUITests/testLargeTextAccountRowsAndBadgeNavigation
+            RenfoUITests/RenfoUITests/testAccountBadgeAndRolePresentation
+            RenfoUITests/RenfoUITests/testAccountPrivacyAndBadgesEmptyRecovery
+            RenfoUITests/RenfoUITests/testAccountPrivacyToggleRecoveryAndOwnerIsolation
+            RenfoUITests/RenfoUITests/testGuildCreateDraftSurvivesAppSwitchAndCancel
+            RenfoUITests/RenfoUITests/testAddFriendQuerySurvivesAppSwitchWithoutStaleResults
             RenfoUITests/RenfoUITests/testFriendsPilotUnavailableForUnenrolledSignedInAccount
             RenfoUITests/RenfoUITests/testSocialNavigationRetainsEmptyAndAccountRowsDuringRefresh
             RenfoUITests/RenfoUITests/testSocialNavigationKeepsPopulatedRowsAndInvalidatesOnAccountChange

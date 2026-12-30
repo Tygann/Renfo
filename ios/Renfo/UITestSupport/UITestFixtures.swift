@@ -200,9 +200,14 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
     private static var friendStatus: String?
     private static var friendDiscoverable = false
     private static var friendSearchErrors = 0
+    private static var resumedSearches = 0
     private static var socialFriendReads = 0
     private static var socialGuildReads = 0
     private static var socialSignIns = 0
+    private static var privacyBadgeReads = 0
+    private static var privacyDiscoveryWrites = 0
+    private static var privacyBadgeWrites = 0
+    private static var privacyBadgeRequestID: String?
     private static let socialOtherOwner = "88888888-8888-4888-8888-888888888888"
     private static var meetupID: String?
     private static var meetupSharing = false
@@ -215,7 +220,7 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
         lock.lock(); defer { lock.unlock() }
         var object = (try! JSONSerialization.jsonObject(with: Data(UITestFixtures.profileJSON.utf8))) as! [String: Any]
         object["username"] = username
-        if UITestFixtures.scenario.hasPrefix("social-navigation-"), socialSignIns > 1 {
+        if (UITestFixtures.scenario.hasPrefix("social-navigation-") || UITestFixtures.scenario.hasPrefix("account-privacy-")), socialSignIns > 1 {
             object["id"] = socialOtherOwner
             object["username"] = "Fixture Second Account"
         }
@@ -261,7 +266,7 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
         var status = 200
         var body: String
         if url.host == "auth.renfo.invalid", path == "/auth/v1/token", method == "POST" {
-            if UITestFixtures.scenario.hasPrefix("social-navigation-") {
+            if UITestFixtures.scenario.hasPrefix("social-navigation-") || UITestFixtures.scenario.hasPrefix("account-privacy-") {
                 Self.lock.lock()
                 if URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.contains(where: { $0.name == "grant_type" && $0.value == "password" }) == true {
                     Self.socialSignIns += 1
@@ -325,7 +330,15 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
             }
         } else if method == "GET", url.host == RenfoAPIConfig.apiBaseURL.host {
             switch path {
-            case "/api/festival-badges": body = UITestFixtures.badgesJSON
+            case "/api/festival-badges":
+                Self.lock.lock(); Self.privacyBadgeReads += 1
+                let first = Self.privacyBadgeReads == 1, other = Self.socialSignIns > 1
+                Self.lock.unlock()
+                if UITestFixtures.scenario == "account-privacy-empty" {
+                    status = first ? 503 : 200
+                    body = first ? #"{"message":"Fixture badges unavailable"}"# : "[]"
+                } else if UITestFixtures.scenario == "account-privacy-recovery" && other { body = "[]" }
+                else { body = UITestFixtures.badgesJSON }
             case "/api/festival-edits", "/api/admin/festival-edits":
                 Self.lock.lock(); Self.historyReads += 1; let read = Self.historyReads; Self.lock.unlock()
                 if UITestFixtures.scenario == "history-retry", read == 1 { status = 503; body = "{\"message\":\"Fixture history unavailable\"}" }
@@ -447,6 +460,7 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
         if scenario.hasPrefix("social-navigation-"), ["/api/friends", "/api/guilds"].contains(path), method == "POST",
            let object = try? JSONSerialization.jsonObject(with: requestData()) as? [String: Any],
            let op = object["op"] as? String, Set(object.keys) == ["op"] {
+            if path == "/api/friends", op == "discoverability" { return (200, #"{"discoverable":false}"#) }
             if path == "/api/friends", op == "availability" {
                 socialAvailability = true
                 return (200, #"{"enabled":true}"#)
@@ -474,6 +488,51 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
                 return (200, populated
                     ? #"{"guilds":[{"id":"33333333-3333-4333-8333-333333333333","name":"Fixture Cached Guild","description":"","role":"member","tag":"CACH","crest":"oak"}],"invites":[],"hasMoreGuilds":false}"#
                     : #"{"guilds":[],"invites":[],"hasMoreGuilds":false}"#)
+            }
+        }
+        if scenario.hasPrefix("account-privacy-"), ["/api/friends", "/api/guilds"].contains(path), method == "POST",
+           let object = try? JSONSerialization.jsonObject(with: requestData()) as? [String: Any],
+           let op = object["op"] as? String {
+            Self.lock.lock(); defer { Self.lock.unlock() }
+            let other = Self.socialSignIns > 1
+            let populated = scenario == "account-privacy-recovery" && !other
+            let id = "33333333-3333-4333-8333-333333333333"
+            func response(_ value: [String:Any]) -> (Int,String) {
+                (200,String(decoding:try! JSONSerialization.data(withJSONObject:value),as:UTF8.self))
+            }
+            if path == "/api/friends" {
+                switch op {
+                case "availability": return response(["enabled":true])
+                case "list": return response(["people":[] as [String],"blocked":[] as [String]])
+                case "discoverability": return response(["discoverable":!other && Self.friendDiscoverable])
+                case "set_discoverability":
+                    guard !other, let value = object["discoverable"] as? Bool else { return (599,"{}") }
+                    Self.privacyDiscoveryWrites += 1
+                    Self.friendDiscoverable = value
+                    if Self.privacyDiscoveryWrites == 1 { return (503,#"{"message":"Fixture discovery interrupted"}"#) }
+                    return response(["discoverable":value])
+                default: return (599,"{}")
+                }
+            }
+            switch op {
+            case "list":
+                let guild: [String:Any] = ["id":id,"name":"Fixture Privacy Guild","description":"","role":"member","tag":"PRIV","crest":"oak"]
+                return response(["guilds":populated ? [guild] : [],"invites":[] as [String],
+                    "hasMoreGuilds":false,"primaryGuildId":populated ? id as Any : NSNull(),"badgeVisible":populated && Self.guildBadgeVisible])
+            case "own_badge":
+                return response(["badge":populated && Self.guildBadgeVisible ? ["tag":"PRIV","crest":"oak"] as Any : NSNull()])
+            case "set_badge_visibility":
+                guard populated, object["guildId"] as? String == id, let key = object["requestId"] as? String,
+                      UUID(uuidString:key) != nil, let visible = object["visible"] as? Bool else { return (599,"{}") }
+                Self.privacyBadgeWrites += 1
+                if Self.privacyBadgeWrites == 1 {
+                    Self.privacyBadgeRequestID = key; Self.guildBadgeVisible = visible
+                    return (503,#"{"message":"Fixture badge update interrupted"}"#)
+                }
+                guard Self.privacyBadgeWrites == 2 ? Self.privacyBadgeRequestID == key : Self.privacyBadgeRequestID != key else { return (599,"{}") }
+                Self.guildBadgeVisible = visible
+                return response(["ok":true])
+            default: return (599,"{}")
             }
         }
         // Account loads its own badge across all signed-in UI scenarios. Most
@@ -642,12 +701,12 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
            let object = try? JSONSerialization.jsonObject(with: requestData()) as? [String: Any],
            object["op"] as? String == "availability" {
             let people = ["friends-meetups-map", "people-granted-map", "people-denied-map", "party-invite-preview"].contains(scenario)
-            return (200, people ? "{\"enabled\":true,\"peopleEnabled\":true}" : (["friends-management", "friends-accepted", "friends-incoming", "friends-guild-badge"].contains(scenario) ? "{\"enabled\":true}" : "{\"enabled\":false}"))
+            return (200, people ? "{\"enabled\":true,\"peopleEnabled\":true}" : (["friends-management", "friends-accepted", "friends-incoming", "friends-guild-badge", "friends-search-resume"].contains(scenario) ? "{\"enabled\":true}" : "{\"enabled\":false}"))
         }
         if ["friends-meetups-map", "people-granted-map", "people-denied-map", "party-invite-preview"].contains(scenario), path == "/api/friends", method == "POST" {
             return (200, "{\"people\":[{\"id\":\"22222222-2222-4222-8222-222222222222\",\"username\":\"Fixture Friend\",\"status\":\"friend\"}],\"blocked\":[]}")
         }
-        if ["friends-management", "friends-accepted", "friends-incoming", "friends-guild-badge"].contains(scenario), path == "/api/friends", method == "POST" {
+        if ["friends-management", "friends-accepted", "friends-incoming", "friends-guild-badge", "friends-search-resume"].contains(scenario), path == "/api/friends", method == "POST" {
             guard let object = try? JSONSerialization.jsonObject(with: requestData()) as? [String: Any],
                   let operation = object["op"] as? String else { return (599, "{}") }
             let id = "22222222-2222-4222-8222-222222222222"
@@ -675,6 +734,13 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
             if operation == "search" {
                 guard let raw = object["username"] as? String, !raw.isEmpty, raw == raw.trimmingCharacters(in: .whitespacesAndNewlines) else { return (599, "{}") }
                 let query = raw.lowercased()
+                if scenario == "friends-search-resume" {
+                    guard query == "f" else { return (599,"{}") }
+                    Self.resumedSearches += 1
+                    return Self.resumedSearches == 1
+                        ? (200,#"{"candidates":[{"id":"22222222-2222-4222-8222-222222222222","username":"Fixture Friend","status":"none"}]}"#)
+                        : (200,#"{"candidates":[{"id":"99999999-9999-4999-8999-999999999999","username":"Fixture Other","status":"none"}]}"#)
+                }
                 if query == "err" {
                     Self.friendSearchErrors += 1
                     if Self.friendSearchErrors == 1 { return (503, "{\"message\":\"Fixture search unavailable\"}") }

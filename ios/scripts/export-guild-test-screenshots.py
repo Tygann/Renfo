@@ -9,6 +9,12 @@ import shutil
 # Do not upload full result bundles, debug descriptions, or arbitrary screenshots
 # from PRs. Pair each approved synthetic fixture with its literal attachment names.
 ALLOWED = {
+    "testAddFriendQuerySurvivesAppSwitchWithoutStaleResults": ("Add Friend query after app switch",),
+    "testAccountPrivacyAndBadgesEmptyRecovery": ("Account privacy no primary", "Account Badges empty"),
+    "testAccountPrivacyToggleRecoveryAndOwnerIsolation": ("Account privacy enabled",),
+    "testGuildCreateDraftSurvivesAppSwitchAndCancel": (
+        "Create Guild toolbar disabled", "Create Guild toolbar enabled", "Create Guild draft after app switch",
+    ),
     "testGuildIdentityPrimaryBadgeConsent": (
         "Guild creation form", "Guild membership list", "Guild overview",
         "Owner members and Add Members", "Add Members invitation sheet",
