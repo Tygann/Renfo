@@ -85,6 +85,14 @@ async function fixture(page, options = {}) {
   let staleNext = false,
     interruptNext = false,
     interrupted = null;
+  await page.route("**/api/guild-directory", (r) =>
+    r.fulfill({
+      json:
+        r.request().postDataJSON().op === "visibility"
+          ? { discoverable: false }
+          : { items: [], hasMore: false },
+    }),
+  );
   await page.route("**/api/guilds", (r) => {
     const b = r.request().postDataJSON();
     expect(r.request().headers().authorization).toBe("Bearer fixture-token");

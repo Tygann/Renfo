@@ -143,9 +143,13 @@ import svgInstagramLogoRegular from "@phosphor-icons/core/assets/regular/instagr
 import svgInstagramLogoBold from "@phosphor-icons/core/assets/bold/instagram-logo-bold.svg?raw";
 import svgXLogoRegular from "@phosphor-icons/core/assets/regular/x-logo.svg?raw";
 import svgYoutubeLogoFill from "@phosphor-icons/core/assets/fill/youtube-logo-fill.svg?raw";
+import svgKeyRegular from "@phosphor-icons/core/assets/regular/key.svg?raw";
+import svgEyeSlashRegular from "@phosphor-icons/core/assets/regular/eye-slash.svg?raw";
 export type IconWeight = "regular" | "bold" | "fill" | "duotone";
 type IconEntry = { provider: string; weights: Partial<Record<IconWeight, string>> };
 const icons: Record<string, IconEntry> = {
+  key: { provider: "key", weights: { regular: svgKeyRegular } },
+  "eye-off": { provider: "eye-slash", weights: { regular: svgEyeSlashRegular } },
   "social-facebook": {
     provider: "facebook-logo",
     weights: { fill: svgFacebookLogoFill },

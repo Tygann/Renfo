@@ -56,6 +56,14 @@ for (const [width, height, theme] of [
       });
     });
     const mutations = [];
+    await page.route("**/api/guild-directory", (r) =>
+      r.fulfill({
+        json:
+          r.request().postDataJSON().op === "visibility"
+            ? { discoverable: false }
+            : { items: [], hasMore: false },
+      }),
+    );
     await page.route("**/api/guilds", (r) => {
       const body = r.request().postDataJSON();
       if (body.op === "tag_availability") return r.fulfill({ json: { available: true } });
@@ -467,9 +475,13 @@ for (const [width, height, theme] of [
     await page.getByRole("button", { name: "Back", exact: true }).click();
     await expect(page.getByRole("dialog", { name: "Guilds" })).toBeVisible();
     await page.getByRole("button", { name: "Join Guild", exact: true }).click();
-    await expect(page.getByLabel("Invitation code")).toBeVisible();
     await expect(
       page.getByRole("dialog", { name: "Join Guild", exact: true }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Use Invitation Code", exact: true }).click();
+    await expect(page.getByLabel("Invitation code")).toBeVisible();
+    await expect(
+      page.getByRole("dialog", { name: "Join by Invitation", exact: true }),
     ).toBeVisible();
     await page.screenshot({
       path: info.outputPath(`Join-Guild-${width}-${theme}.png`),
@@ -478,6 +490,7 @@ for (const [width, height, theme] of [
     if (width === 501) {
       await page.keyboard.press("Escape");
       await page.getByRole("button", { name: "Back", exact: true }).click();
+      await page.keyboard.press("Escape");
       await page.keyboard.press("Escape");
       await page.keyboard.press("Escape");
       await expect(page.locator("#authModal")).toBeHidden();

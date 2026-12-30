@@ -30,6 +30,14 @@ test("automatic guild tag checks debounce, deduplicate, reject stale results and
   const hang = new Promise((resolve) => {
     releaseTimeout = resolve;
   });
+  await page.route("**/api/guild-directory", (r) =>
+    r.fulfill({
+      json:
+        r.request().postDataJSON().op === "visibility"
+          ? { discoverable: false }
+          : { items: [], hasMore: false },
+    }),
+  );
   await page.route("**/api/guilds", async (r) => {
     const body = r.request().postDataJSON();
     if (body.op === "tag_availability") {

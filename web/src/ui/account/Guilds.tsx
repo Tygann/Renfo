@@ -33,6 +33,12 @@ import {
   type GuildEditorSnapshot,
   type GuildEditIdentity,
 } from "./GuildEditor";
+import {
+  GuildDirectoryView,
+  GuildDirectoryManager,
+  GuildDirectoryQueue,
+} from "./GuildDirectory";
+import type { DirectoryRun } from "./GuildDirectoryApi";
 export type GuildCommand = {
   op: string;
   guildId?: string;
@@ -126,14 +132,19 @@ export function GuildsContent({
   owner,
   report,
   activity,
+  directory,
 }: {
   owner: string;
   report: GuildReportRun;
   activity: ContentRun;
+  directory: DirectoryRun;
   run: (body: GuildCommand, signal: AbortSignal) => Promise<GuildResponse>;
   loadFriends: (signal: AbortSignal) => Promise<Member[]>;
 }) {
-  const [landing, setLanding] = useState<"join" | "create" | null>(null);
+  const [landing, setLanding] = useState<"directory" | "join" | "create" | null>(null);
+  const [joinFromDirectory, setJoinFromDirectory] = useState(false);
+  const [managerQueue, setManagerQueue] = useState(false);
+  const [directoryManagerLocked, setDirectoryManagerLocked] = useState(false);
   const [editor, setEditor] = useState<GuildEditorSnapshot | null>(null);
   const [editorStaleFlag, setEditorStaleFlag] = useState(false);
   const [reloadConfirm, setReloadConfirm] = useState(false);
@@ -199,6 +210,21 @@ export function GuildsContent({
         setBusy(false);
       }
     }
+  }
+  function loseGuildDirectoryAccess() {
+    setData(null);
+    setDetail(null);
+    setPreview(null);
+    setShareCode(null);
+    setFriends([]);
+    setRetry(null);
+    setConfirm(null);
+    selectedRef.current = null;
+    setSelected(null);
+    setManagerQueue(false);
+    setDirectoryManagerLocked(false);
+    setLanding(null);
+    setError("Sign in to use Guilds.");
   }
   function alive(signal: AbortSignal) {
     return mounted.current && !signal.aborted;
@@ -329,6 +355,7 @@ export function GuildsContent({
         setFriends([]);
       }
       if (command.op === "accept_link") {
+        setJoinFromDirectory(false);
         setLanding(null);
         setPreview(null);
         setCode("");
@@ -336,7 +363,7 @@ export function GuildsContent({
       await refresh(signal);
     });
   }
-  const canAct = !busy && !retry;
+  const canAct = !busy && !retry && !directoryManagerLocked;
   function issue(op: string, guildId?: string, targetId?: string, token?: string) {
     void mutate({ op, guildId, targetId, token, requestId: crypto.randomUUID() });
   }
@@ -349,6 +376,9 @@ export function GuildsContent({
   const guild = detail?.guild;
   const manager = guild?.role === "owner" || guild?.role === "admin";
   const editing = !!editor && manager && guild?.id === editor.guildId;
+  useEffect(() => {
+    if (!manager || !selected) setManagerQueue(false);
+  }, [manager, selected]);
   const editingOwner = editing && guild?.role === "owner" && editor?.role === "owner";
   const draft = { name, description, tag, crest, emblemColor, emblemShape };
   const changes = editor ? guildEditorChanges(editor, draft) : null;
@@ -458,7 +488,7 @@ export function GuildsContent({
     />
   );
   const goBack = () => {
-    if (busy || retry) return;
+    if (busy || retry || directoryManagerLocked) return;
     if (confirm) {
       setConfirm(null);
       return;
@@ -472,7 +502,8 @@ export function GuildsContent({
       return;
     }
     if (landing) {
-      setLanding(null);
+      setLanding(landing === "join" && joinFromDirectory ? "directory" : null);
+      setJoinFromDirectory(false);
       setPreview(null);
       setCode("");
       setName("");
@@ -498,10 +529,10 @@ export function GuildsContent({
     }
   };
   useSocialBackAction(
-    !!(landing || selected || confirm),
+    landing !== "directory" && !managerQueue && !!(landing || selected || confirm),
     goBack,
     landing === "join"
-      ? "Join Guild"
+      ? "Join by Invitation"
       : landing === "create"
         ? "Create Guild"
         : editing
@@ -540,10 +571,11 @@ export function GuildsContent({
           Save
         </SocialPrimary>
       ) : (
-        !landing && (
+        !landing &&
+        !managerQueue && (
           <SocialRefresh
             label="Refresh Guilds"
-            disabled={busy || (!!landing && !error)}
+            disabled={busy || directoryManagerLocked || (!!landing && !error)}
             onClick={() => {
               setRetry(null);
               void work((s) => refresh(s));
@@ -552,7 +584,16 @@ export function GuildsContent({
         )
       )}
       {busy && <p role="status">{data ? "Updating Guilds…" : "Loading Guilds…"}</p>}
-      {editing && guild && editor ? (
+      {managerQueue && guild && manager ? (
+        <GuildDirectoryQueue
+          key={guild.id + ":" + guild.role}
+          guildId={guild.id}
+          run={directory}
+          onAuthLost={loseGuildDirectoryAccess}
+          onBack={() => setManagerQueue(false)}
+          onChanged={() => void work((s) => refresh(s))}
+        />
+      ) : editing && guild && editor ? (
         <form
           id="editGuildDetailsForm"
           className="socialEditor"
@@ -871,6 +912,16 @@ export function GuildsContent({
               {manager && (
                 <>
                   <h4>Manage Guild</h4>
+                  <GuildDirectoryManager
+                    key={guild.id + ":" + guild.role}
+                    guildId={guild.id}
+                    role={guild.role as "owner" | "admin"}
+                    tag={guild.tag}
+                    run={directory}
+                    onAuthLost={loseGuildDirectoryAccess}
+                    onLockChange={setDirectoryManagerLocked}
+                    onQueue={() => setManagerQueue(true)}
+                  />
                   <button
                     disabled={!canAct}
                     className="toolbarButton"
@@ -988,9 +1039,12 @@ export function GuildsContent({
                   <SocialEmpty
                     icon="shield"
                     title="No guilds yet."
-                    description="Join with an invitation or create your own guild. Guild membership never shares your location."
+                    description="Discover a guild, join with an invitation, or create your own. Guild membership never shares your location."
                   >
-                    <SocialAction disabled={!canAct} onClick={() => setLanding("join")}>
+                    <SocialAction
+                      disabled={!canAct}
+                      onClick={() => setLanding("directory")}
+                    >
                       Join Guild
                     </SocialAction>
                     <button
@@ -1003,7 +1057,10 @@ export function GuildsContent({
                   </SocialEmpty>
                 ) : (
                   <div className="socialListActions">
-                    <SocialAction disabled={!canAct} onClick={() => setLanding("join")}>
+                    <SocialAction
+                      disabled={!canAct}
+                      onClick={() => setLanding("directory")}
+                    >
                       Join Guild
                     </SocialAction>
                     <button
@@ -1106,6 +1163,20 @@ export function GuildsContent({
                   </div>
                 ))}
               </>
+            )}
+            {landing === "directory" && (
+              <GuildDirectoryView
+                run={directory}
+                onAuthLost={loseGuildDirectoryAccess}
+                onBack={() => {
+                  setLanding(null);
+                  void work((s) => refresh(s, null));
+                }}
+                onInvite={() => {
+                  setJoinFromDirectory(true);
+                  setLanding("join");
+                }}
+              />
             )}
             {landing === "create" && (
               <form

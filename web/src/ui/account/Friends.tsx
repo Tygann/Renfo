@@ -20,6 +20,11 @@ import {
   type GuildCommand,
   type GuildResponse,
 } from "./Guilds";
+import {
+  DirectoryError,
+  parseDirectoryResponse,
+  type DirectoryRun,
+} from "./GuildDirectoryApi";
 import { GuildContentError, type ContentRun } from "./GuildFeed";
 import {
   GuildModerationQueue,
@@ -238,6 +243,33 @@ async function guildCommand(
   if (body.op === "preview_link" && !data?.invite)
     throw new Error("Invitation unavailable.");
   return data;
+}
+function guildDirectoryRun(owner: string): DirectoryRun {
+  return async (body, signal) => {
+    const token = await getToken(owner);
+    if (!token || state.owner !== owner || signal.aborted)
+      throw new DirectoryError("Sign in to use Guilds.", 401);
+    const response = await fetch("/api/guild-directory", {
+      method: "POST",
+      cache: "no-store",
+      signal,
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (state.owner !== owner || signal.aborted)
+      throw new DirectoryError("Sign in to use Guilds.", 401);
+    const data = await response.json().catch(() => null);
+    if (state.owner !== owner || signal.aborted)
+      throw new DirectoryError("Sign in to use Guilds.", 401);
+    if (!response.ok)
+      throw new DirectoryError(
+        typeof data?.message === "string"
+          ? data.message
+          : "Guild directory is unavailable. Try again.",
+        response.status,
+      );
+    return parseDirectoryResponse(body, data);
+  };
 }
 function guildContentRun(owner: string): ContentRun {
   return async (endpoint, command, signal) => {
@@ -514,6 +546,7 @@ export function FriendsDialog() {
                 owner={snapshot.owner!}
                 report={guildReportRun(snapshot.owner!)}
                 activity={guildContentRun(snapshot.owner!)}
+                directory={guildDirectoryRun(snapshot.owner!)}
                 run={(body, signal) => guildCommand(snapshot.owner!, body, signal)}
                 loadFriends={async (signal) =>
                   (

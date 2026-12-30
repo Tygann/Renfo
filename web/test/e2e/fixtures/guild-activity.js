@@ -30,6 +30,14 @@ export async function enterGuild(page) {
     description: "Across faires",
     role: "owner",
   };
+  await page.route("**/api/guild-directory", (r) =>
+    r.fulfill({
+      json:
+        r.request().postDataJSON().op === "visibility"
+          ? { discoverable: false }
+          : { items: [], hasMore: false },
+    }),
+  );
   await page.route("**/api/guilds", (r) =>
     r.fulfill({
       json:

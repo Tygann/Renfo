@@ -84,6 +84,14 @@ test("Guilds list retry, creation and explicit code preview in actual Friends di
     writes = 0,
     created = false,
     requestId;
+  await page.route("**/api/guild-directory", (r) =>
+    r.fulfill({
+      json:
+        r.request().postDataJSON().op === "visibility"
+          ? { discoverable: false }
+          : { items: [], hasMore: false },
+    }),
+  );
   await page.route("**/api/guilds", (r) => {
     const b = r.request().postDataJSON();
     expect(r.request().headers().authorization).toBe("Bearer fixture-token");
@@ -235,6 +243,7 @@ test("Guilds list retry, creation and explicit code preview in actual Friends di
   await expect(dialog).toHaveAttribute("aria-label", "Guilds");
   await expect(dialog.getByRole("heading", { name: "Guild Reports" })).toHaveCount(0);
   await dialog.getByRole("button", { name: "Join Guild", exact: true }).click();
+  await dialog.getByRole("button", { name: "Use Invitation Code", exact: true }).click();
   await dialog.getByLabel("Invitation code").fill(code);
   await dialog.getByRole("button", { name: "Preview Invitation" }).click();
   await expect(dialog.getByRole("heading", { name: "Travel Guild" })).toBeVisible();
@@ -288,6 +297,14 @@ test("Guild invitation link enters private preview without relying on Friends av
   const token = "00000000-0000-4000-8000-000000000127";
   const target = "00000000-0000-4000-8000-000000000128";
   let commands = [];
+  await page.route("**/api/guild-directory", (r) =>
+    r.fulfill({
+      json:
+        r.request().postDataJSON().op === "visibility"
+          ? { discoverable: false }
+          : { items: [], hasMore: false },
+    }),
+  );
   await page.route("**/api/guilds", (r) => {
     const request = r.request().postDataJSON();
     if (request.op === "own_badge") return r.fulfill({ json: { badge: null } });
@@ -312,7 +329,7 @@ test("Guild invitation link enters private preview without relying on Friends av
   });
   await page.goto("/#guild=" + token);
   const dialog = page.locator("#authDialog");
-  await expect(dialog).toHaveAttribute("aria-label", "Join Guild");
+  await expect(dialog).toHaveAttribute("aria-label", "Join by Invitation");
   await expect(dialog.getByLabel("Invitation code")).toHaveValue(token);
   expect(new URL(page.url()).hash).toBe("");
   expect(commands).toEqual(["list"]);
@@ -352,6 +369,14 @@ test("existing administrator can resolve a private guild moderation report only 
   );
   await page.route("**/api/friends", (r) => r.fulfill({ json: { enabled: false } }));
   await page.route("**/api/festival-badges", (r) => r.fulfill({ json: [] }));
+  await page.route("**/api/guild-directory", (r) =>
+    r.fulfill({
+      json:
+        r.request().postDataJSON().op === "visibility"
+          ? { discoverable: false }
+          : { items: [], hasMore: false },
+    }),
+  );
   await page.route("**/api/guilds", (r) =>
     r.fulfill({ json: { guilds: [], invites: [], hasMoreGuilds: false } }),
   );
