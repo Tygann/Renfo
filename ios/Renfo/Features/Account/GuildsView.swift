@@ -60,6 +60,7 @@ final class GuildScreenStore: ObservableObject {
     @Published var retry: GuildCommand?
     @Published var shareCode: String?
     @Published private(set) var authorizationDenied = false
+    @Published private(set) var detailUnavailable = false
     private(set) var owner: String?
     private var landingWork: Task<Void, Never>?
     private var landingEntered = false
@@ -71,7 +72,7 @@ final class GuildScreenStore: ObservableObject {
         generation = UUID(); landingWork?.cancel(); landingWork = nil; landingEntered = false
         owner = next; list = nil; detail = nil; preview = nil; previewToken = nil; friends = []
         friendError = false; friendsLoaded=false; busy = false; error = nil; dismissNotice(); retry = nil
-        shareCode = nil; selectedID = nil; activeMutation = nil; authorizationDenied = false
+        shareCode = nil; selectedID = nil; activeMutation = nil; authorizationDenied = false; detailUnavailable = false
     }
     // Hide private content when backgrounded, but keep a same-owner interrupted
     // mutation journal in memory so recovery cannot accidentally make a new guild.
@@ -104,6 +105,14 @@ final class GuildScreenStore: ObservableObject {
         invalidateOwner(next)
         guard next != nil else { return }
         let alreadyEntered = landingEntered
+        #if DEBUG && targetEnvironment(simulator)
+        // Model an interrupted earlier edit entering landing recovery, without
+        // issuing a real mutation or bypassing the actual recovery controls.
+        if !alreadyEntered, UITestFixtures.enabled, UITestFixtures.scenario == "guild-unified-landing-recovery", next == UITestFixtures.userID {
+            retry = GuildCommand(op:"edit_guild_details",guildId:"33333333-3333-4333-8333-333333333333",requestId:UUID(uuidString:"55555555-5555-4555-8555-555555555555"),name:"Recovered Guild",description:"Recovered notes",expectedName:"Fixture Guild",expectedDescription:"" )
+            error = "The update couldn’t be confirmed. Retry the same request."
+        }
+        #endif
         landingEntered = true
         if let pending = landingWork { await pending.value; return }
         // Keep an explicit failed first read visible. A suspended mutation
@@ -146,10 +155,11 @@ final class GuildScreenStore: ObservableObject {
                 do {
                     let next = try await GuildsService.execute(GuildCommand(op: "detail", guildId: id), owner: owner)
                     guard current == generation, !Task.isCancelled, selectedID == id else { return }
-                    detail = next
-                } catch APIError.http(let status, _) where status == 401 || status == 404 {
+                    detail = next; detailUnavailable = false
+                } catch APIError.http(let status, _) where status == 401 || status == 403 || status == 404 {
                     guard current == generation else { return }
-                    closeDetail()
+                    closeDetail(); detailUnavailable = true
+                    if status == 401 { authorizationDenied = true; list = nil }
                     self.error = "That guild is no longer available."
                 }
             }
@@ -170,8 +180,33 @@ final class GuildScreenStore: ObservableObject {
     }
     func select(_ id: String) async {
         guard !busy, owner != nil else { return }
-        selectedID = id; detail = nil; shareCode = nil; friends = []; friendError = false; friendsLoaded=false; dismissNotice()
+        selectedID = id; detail = nil; detailUnavailable = false; shareCode = nil; friends = []; friendError = false; friendsLoaded=false; dismissNotice()
         await refresh()
+    }
+    // An open same-owner draft survives suspension, while all fetched private
+    // content is purged. Reauthorize the editor from a fresh scoped detail read.
+    func revalidateEdit(_ id: String) async {
+        guard let owner, list != nil, !busy, !authorizationDenied else { return }
+        let current = generation
+        busy = true; detail = nil; detailUnavailable = false
+        defer { if current == generation { busy = false } }
+        do {
+            let response = try await GuildsService.execute(GuildCommand(op:"detail",guildId:id),owner:owner)
+            guard current == generation, owner == self.owner, !Task.isCancelled else { return }
+            guard response.guild?.id == id else { throw APIError.invalidResponse }
+            selectedID=id; detail=response
+            if retry == nil { error=nil }
+        } catch {
+            guard current == generation, owner == self.owner, !Task.isCancelled else { return }
+            switch error as? APIError {
+            case .missingAuthToken, .http(401, _):
+                authorizationDenied=true;list=nil;closeDetail();detailUnavailable=true
+            case .http(403, _), .http(404, _):
+                closeDetail();detailUnavailable=true
+            default: break
+            }
+            if retry == nil { self.error="Guild details couldn’t refresh. Try again." }
+        }
     }
     func closeDetail() {
         selectedID = nil; detail = nil; shareCode = nil; friends = []; friendError = false; friendsLoaded=false; dismissNotice()
@@ -306,15 +341,15 @@ final class GuildScreenStore: ObservableObject {
                 authorizationDenied = true; list = nil; closeDetail(); preview = nil; previewToken = nil
             case .http(let status, _) where status < 500 && status != 408:
                 retry = nil
-                if status == 404 { closeDetail() }
+                if status == 404 { closeDetail(); detailUnavailable = true }
                 if command.op == "accept_link" { clearPreview() }
             default: retry = command
             }
-            if command.updatesEmblem, let apiError = error as? APIError, case .http(400, let message) = apiError,
+            if (command.updatesEmblem || command.op == "edit_guild_details"), let apiError = error as? APIError, case .http(400, let message) = apiError,
                message == "Invalid Guilds request." {
                 // A pre-emblem service rejects the explicit alias without a
                 // mutation. Never silently retry a legacy write.
-                self.error = "Guild emblem customization isn’t available yet. Your changes are still here; try again later."
+                self.error = command.op == "edit_guild_details" ? "Unified guild editing isn’t available yet. Your changes are still here; try again later." : "Guild emblem customization isn’t available yet. Your changes are still here; try again later."
             } else {
                 self.error = (error as? APIError)?.errorDescription ?? "The update couldn’t be confirmed. Retry the same request."
             }
@@ -322,6 +357,11 @@ final class GuildScreenStore: ObservableObject {
         }
     }
     func clearRetry() { retry = nil; error = nil }
+    func refreshAfterDiscardableFailure() async {
+        guard retry?.requiresExactReceiptRecovery != true else { return }
+        clearRetry()
+        await refresh()
+    }
 }
 
 // Navigation destinations subscribe directly to the shared private screen
@@ -352,7 +392,10 @@ struct GuildsView: View {
     @State private var emblem = GuildEmblem(legacy:.oak)
     @FocusState private var editorFocus: EditorFocus?
     private enum EditorFocus: Hashable { case name, description, tag }
-    @State private var identity = false
+    @State private var editSnapshot: GuildEditSnapshot?
+    @State private var editNeedsRevalidation = false
+    @State private var editConflict = false
+    @State private var reloadEditConfirmation = false
     @State private var renameConfirmation = false
     @State private var code = ""
     @State private var landingSheet: LandingSheet?
@@ -379,6 +422,17 @@ struct GuildsView: View {
         sessionStore.userID != nil && (!currentOwner || (store.list == nil && store.error == nil && store.retry == nil))
     }
     private var sheetLocked: Bool { store.busy || store.retry != nil }
+    private var editAuthorized: Bool {
+        guard edit, !editNeedsRevalidation, currentOwner, scenePhase == .active, !store.authorizationDenied,
+              let snapshot=editSnapshot, let guild=store.detail?.guild else { return false }
+        return snapshot.permits(guild)
+    }
+    private var editStale: Bool {
+        guard store.retry == nil, let snapshot=editSnapshot, let guild=store.detail?.guild else { return false }
+        return editConflict || !snapshot.matches(guild)
+    }
+    private var ownerEditor: Bool { editSnapshot?.role == "owner" }
+    private var editCanSave: Bool { editSnapshot?.canSave(name:name,description:description,tag:tag,emblem:emblem) == true }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -395,7 +449,7 @@ struct GuildsView: View {
                 guildList
             }
         }
-        .accessibilityHidden(landingSheet != nil || selected != nil)
+        .accessibilityHidden(landingSheet != nil || edit || selected != nil)
         .overlay { successOverlay(visible:landingSheet == nil && selected == nil) }
         .navigationTitle("Guilds")
         .navigationBarTitleDisplayMode(.large)
@@ -415,35 +469,44 @@ struct GuildsView: View {
             if sheet == .join { joinSheet.dynamicTypeSize(typeSize) }
             else { editor(isEditing: false).dynamicTypeSize(typeSize) }
         }
+        .sheet(isPresented:$edit,onDismiss:clearEditDraft) { editor(isEditing:true).dynamicTypeSize(typeSize) }
                 .refreshable { await store.refresh() }
         .task(id: "\(sessionStore.userID ?? ""):\(scenePhase)") {
-            if scenePhase == .active { await store.load(sessionStore.userID) }
+            if scenePhase == .active {
+                await store.load(sessionStore.userID)
+                if edit, editNeedsRevalidation { await refreshOpenEditor(refreshListIfNeeded:false) }
+            }
             else if scenePhase == .background { suspendPrivateScreen() }
         }
         // A sheet on unfolded Duo can outlive a task scheduled for the
         // background phase. Invalidate it synchronously before suspension,
         // while retaining only the same-owner mutation receipt for recovery.
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in
-            if landingSheet != nil || edit || identity || manage || memberManage { suspendPrivateScreen() }
+            if landingSheet != nil || edit || manage || memberManage { suspendPrivateScreen() }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .background || (phase == .inactive && (landingSheet != nil || edit || identity || manage || memberManage)) {
+            if phase == .background || (phase == .inactive && (landingSheet != nil || edit || manage || memberManage)) {
                 suspendPrivateScreen()
             }
         }
         .onChange(of: sessionStore.userID) { _, next in
-            selected = nil; landingSheet = nil; edit = false; identity = false; manage = false; memberManage = false; inviteTarget=nil; clearLandingDraft(); store.invalidateOwner(next)
+            selected = nil; landingSheet = nil; edit = false; manage = false; memberManage = false; inviteTarget=nil; clearEditDraft(); clearLandingDraft(); store.invalidateOwner(next)
         }
         .onChange(of: store.authorizationDenied) { _, denied in
+            if denied && edit { revokeEditor() }
             if denied && landingSheet == .create {
                 preserveLandingFeedback = true
                 landingSheet = nil; clearLandingDraft()
             }
         }
+        .onChange(of: store.detailUnavailable) { _, denied in if denied && edit { revokeEditor() } }
+        .onChange(of: store.detail?.guild?.role) { _, _ in
+            if edit, let snapshot=editSnapshot, let guild=store.detail?.guild, !snapshot.permits(guild) { revokeEditor() }
+        }
         .onChange(of: code) { _, _ in if landingSheet == .join { store.clearPreview() } }
         .onChange(of: store.selectedID) { _, next in if next == nil { selected = nil } }
         .onDisappear {
-            if selected == nil && landingSheet == nil && !store.mutationLocked { store.leaveLanding() }
+            if selected == nil && landingSheet == nil && !edit && !store.mutationLocked { store.leaveLanding() }
         }
     }
 
@@ -497,9 +560,10 @@ struct GuildsView: View {
                         ForEach(guilds) { guild in
                             NavigationLink(isActive: Binding(get:{ selected == guild.id },set:{ active in
                                 if active {
+                                    guard selected != guild.id || store.detail?.guild?.id != guild.id else { return }
                                     selected = guild.id
                                     Task { await store.select(guild.id) }
-                                } else if selected == guild.id { selected = nil; store.closeDetail() }
+                                } else if selected == guild.id { selected = nil; if !edit { store.closeDetail() } }
                             })) { GuildObservedDestination(store:store) { detailView } } label: {
                                 GuildIdentityRow(guild:guild,isPrimary:snapshot.primaryGuildId == guild.id)
                             }.disabled(!canAct && selected != guild.id)
@@ -540,18 +604,59 @@ struct GuildsView: View {
         // Keep it in place across app switches; discard remote/private
         // context and invitation secrets, and revalidate before submission.
         let keepCreate = landingSheet == .create && currentOwner && !store.mutationLocked
+        let keepEdit = edit && editSnapshot != nil && currentOwner && !store.authorizationDenied
         preserveLandingFeedback = !keepCreate
-        selected = nil; edit = false; identity = false; manage = false; memberManage = false; inviteTarget=nil
+        selected = nil; manage = false; memberManage = false; inviteTarget=nil
+        if keepEdit {
+            editNeedsRevalidation=true; renameConfirmation=false; reloadEditConfirmation=false
+            code=""
+        } else { edit=false; clearEditDraft() }
         if keepCreate {
             code = ""
             store.clearPreview(clearError: false)
         } else {
             landingSheet = nil
-            clearLandingDraft()
+            if !keepEdit { clearLandingDraft() }
         }
         store.suspend()
     }
 
+    private func beginEdit(_ guild: GuildSummary) {
+        guard let snapshot=GuildEditSnapshot(guild),currentOwner else { return }
+        store.beginSheet(); editSnapshot=snapshot; editNeedsRevalidation=false; editConflict=false
+        name=guild.name; description=guild.description; resetIdentityFields(guild); edit=true
+    }
+    private func clearEditDraft() {
+        guard editSnapshot != nil else { return }
+        editSnapshot=nil;editNeedsRevalidation=false;editConflict=false;reloadEditConfirmation=false
+        editorFocus=nil;name="";description="";resetIdentityFields()
+    }
+    private func revokeEditor() {
+        guard edit else { return }
+        if store.retry?.op == "edit_guild_details",store.retry?.guildId == editSnapshot?.id { store.clearRetry() }
+        edit=false;clearEditDraft()
+        store.error="You no longer have permission to edit this guild."
+    }
+    private func refreshOpenEditor(refreshListIfNeeded: Bool = true) async {
+        guard edit,let snapshot=editSnapshot,currentOwner else { return }
+        editNeedsRevalidation=true
+        if refreshListIfNeeded && store.list == nil { await store.refresh() }
+        guard edit,currentOwner,store.list != nil else { return }
+        await store.revalidateEdit(snapshot.id)
+        guard edit,editSnapshot == snapshot,currentOwner else { return }
+        guard let guild=store.detail?.guild else { return }
+        guard snapshot.permits(guild) else { revokeEditor();return }
+        editNeedsRevalidation=false
+        // Restore ordinary navigation if its row is still in the loaded list.
+        if store.list?.guilds?.contains(where:{$0.id==snapshot.id}) == true { selected=snapshot.id }
+    }
+    private func reloadEditor() {
+        Task {
+            await refreshOpenEditor()
+            guard editAuthorized,let guild=store.detail?.guild else { return }
+            beginEdit(guild)
+        }
+    }
     private func open(_ sheet: LandingSheet) {
         guard canOpen else { return }
         preserveLandingFeedback = false; clearLandingDraft(); store.beginSheet(); landingSheet = sheet
@@ -579,8 +684,8 @@ struct GuildsView: View {
         if let retry = store.retry {
             Button("Retry Update") { Task { await store.mutate(retry) } }.accessibilityIdentifier("guild.retry")
         }
-        if store.retry == nil || !["create","create_with_emblem","accept_link","invite","create_link","set_identity","set_identity_with_emblem","set_primary","set_badge_visibility"].contains(store.retry?.op ?? "") {
-            Button("Refresh") { store.clearRetry(); Task { await store.refresh() } }
+        if store.retry?.requiresExactReceiptRecovery != true {
+            Button("Refresh") { Task { await store.refreshAfterDiscardableFailure() } }
                 .accessibilityIdentifier("guild.refresh")
         }
     }
@@ -592,16 +697,18 @@ struct GuildsView: View {
 
     @ViewBuilder private func sheetFeedback(isEditing: Bool = false, showsTagErrors:Bool = false) -> some View {
         if store.busy { ProgressView("Working…").frame(maxWidth: .infinity).accessibilityIdentifier("guild.sheet.busy") }
-        if (store.error != nil || store.retry != nil) && !(showsTagErrors && tagError != nil && store.retry == nil) {
+        if (store.error != nil || store.retry != nil) && !(showsTagErrors && tagError != nil && store.retry == nil) &&
+            !(isEditing && editStale && store.error == "Refresh Guilds before trying again.") {
             Section {
                 Text(store.error ?? "The update couldn’t be confirmed. Retry the same request.")
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("guild.sheet.error")
                 if let retry = store.retry {
                     Button("Retry Update") { submitSheet(retry, isEditing: isEditing) }
-                        .disabled(store.busy).accessibilityIdentifier("guild.sheet.retry")
-                } else if store.list == nil {
-                    Button("Refresh Guilds") { Task { await store.refresh() } }
+                        .disabled(store.busy || (isEditing && !editAuthorized)).accessibilityIdentifier("guild.sheet.retry")
+                }
+                if (store.retry == nil && store.list == nil) || (isEditing && editNeedsRevalidation) {
+                    Button("Refresh Guilds") { Task { if isEditing { await refreshOpenEditor() } else { await store.refresh() } } }
                         .disabled(store.busy).accessibilityIdentifier("guild.sheet.refresh")
                 }
             }
@@ -648,9 +755,12 @@ struct GuildsView: View {
 
     private func submitSheet(_ command: GuildCommand, isEditing: Bool = false) {
         Task {
+            if isEditing && !editAuthorized { return }
             if await store.mutate(command) {
-                if command.updatesIdentity || command.op == "set_identity" { identity = false; resetIdentityFields() }
-                else if isEditing { edit = false } else { preserveLandingFeedback = true; landingSheet = nil }
+                if isEditing { edit = false }
+                else { preserveLandingFeedback = true; landingSheet = nil }
+            } else if isEditing && store.retry == nil && store.error == "Refresh Guilds before trying again." {
+                editConflict=true
             }
         }
     }
@@ -698,8 +808,7 @@ struct GuildsView: View {
                     Menu {
                         if ["owner","admin"].contains(guild.role ?? "") {
                             Button("Edit Guild",systemImage:"pencil") {
-                                store.beginSheet(); name=guild.name; description=guild.description
-                                resetIdentityFields(guild); edit=true
+                                beginEdit(guild)
                             }.accessibilityIdentifier("guild.detail.edit")
                         }
                         if store.detail?.primaryGuildId == guild.id {
@@ -719,7 +828,6 @@ struct GuildsView: View {
                 }
             }
         }
-        .sheet(isPresented:$edit, onDismiss:{ resetIdentityFields() }) { editor(isEditing:true).dynamicTypeSize(typeSize) }
         .sheet(isPresented:$manage) { manageSheet }
     }
 
@@ -938,49 +1046,38 @@ struct GuildsView: View {
         }.interactiveDismissDisabled(store.busy)
     }
     private func editor(isEditing: Bool) -> some View {
-        NavigationStack {
+        let showsIdentity = !isEditing || ownerEditor
+        return NavigationStack {
             Form {
-                sheetFeedback(isEditing:isEditing,showsTagErrors:!isEditing)
-                if !isEditing {
+                sheetFeedback(isEditing:isEditing,showsTagErrors:showsIdentity)
+                if isEditing && editNeedsRevalidation && store.error == nil && !store.busy {
+                    Section { ProgressView("Rechecking editing access…").accessibilityIdentifier("guild.editor.revalidating") }
+                }
+                if isEditing && editStale {
                     Section {
-                        nameField
-                        tagField.disabled(sheetLocked)
-                    } footer: { tagFooter(editing:false) }
-                    Section {
-                        descriptionField
-                    } footer: {
-                        Text("Guilds are private, and membership never shares location.")
-                    }
-                    Section("Emblem") {
-                        emblemRows
-                    }.disabled(sheetLocked)
-                } else {
-                    Section {
-                        nameField
-                        descriptionField
-                    } footer: {
-                        Text("Guilds are private, and membership never shares location.")
+                        Text("Guild details changed since you opened this editor. Reload the latest details before saving.")
+                            .foregroundStyle(.secondary).accessibilityIdentifier("guild.editor.conflict")
+                        Button("Reload Guild Details") { reloadEditConfirmation=true }
+                            .accessibilityIdentifier("guild.editor.reload")
                     }
                 }
-                if isEditing, let guild=store.detail?.guild,guild.role == "owner" {
-                    Section {
-                        NavigationLink(isActive:$identity) { identityEditor } label: {
-                            HStack {
-                                Text("Tag & Emblem")
-                                Spacer()
-                                if let badge=guild.identityBadge { GuildBadgeView(badge:badge, showsTag:true) }
-                            }
-                        }.disabled(sheetLocked).accessibilityIdentifier("guild.identity.open")
-                    }
+                Section {
+                    nameField
+                    if showsIdentity { tagField(editing:isEditing).disabled(sheetLocked) }
+                } footer: {
+                    if showsIdentity { tagFooter(editing:isEditing) }
+                }
+                Section { descriptionField } footer: {
+                    Text("Guilds are private, and membership never shares location.")
+                }
+                if showsIdentity {
+                    Section("Emblem") { emblemRows }.disabled(sheetLocked)
                 }
             }
-            .task(id:tagTaskKey(editing:false)) {
-                if !isEditing { await checkTagAvailability(editing:false) }
-            }
+            .task(id:tagTaskKey(editing:isEditing)) { await checkTagAvailability(editing:isEditing) }
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(isEditing ? "Edit Guild" : "Create Guild")
             .navigationBarTitleDisplayMode(.inline)
-            .overlay { successOverlay(visible:isEditing && !identity) }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel", systemImage: "xmark") { landingSheet = nil; edit = false }
@@ -992,18 +1089,33 @@ struct GuildsView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(isEditing ? "Save" : "Create") {
-                        submitSheet(GuildCommand(op: isEditing ? "edit" : "create_with_emblem", guildId: isEditing ? selected : nil,
-                            requestId: UUID(), name: name, description: description, tag: isEditing ? nil : canonicalTag,
-                            crest: isEditing ? nil : emblem.crest,
-                            emblemColor: isEditing ? nil : emblem.color, emblemShape: isEditing ? nil : emblem.shape), isEditing: isEditing)
+                        if isEditing {
+                            if let old=editSnapshot?.tag,old != canonicalTag,ownerEditor { renameConfirmation=true }
+                            else { saveUnifiedEditor() }
+                        } else {
+                            submitSheet(GuildCommand(op:"create_with_emblem",requestId:UUID(),name:name,description:description,
+                                tag:canonicalTag,crest:emblem.crest,emblemColor:emblem.color,emblemShape:emblem.shape))
+                        }
                     }
-                    .disabled(!canAct || (isEditing && name == store.detail?.guild?.name && description == store.detail?.guild?.description) || (!isEditing && (!validGuildTag(tag) || tagKnownUnavailable(editing:false))) || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || name.count > 80 || description.count > 500 || name.contains(where: { $0.isNewline }) || description.contains(where: { $0.isNewline }))
-                    .buttonStyle(.borderedProminent)
-                    .accessibilityIdentifier("guild.editor.save")
+                    .disabled(isEditing ? (!canAct || !editAuthorized || editStale || !editCanSave || tagKnownUnavailable(editing:true)) :
+                        (!canAct || !validGuildTag(tag) || tagKnownUnavailable(editing:false) || name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || name.count > 80 || description.count > 500 || name.contains(where:{$0.isNewline}) || description.contains(where:{$0.isNewline})))
+                    .buttonStyle(.borderedProminent).accessibilityIdentifier("guild.editor.save")
                 }
             }
+            .confirmationDialog("Change this guild tag? The old tag is released immediately. Invitations and membership stay the same.",isPresented:$renameConfirmation,titleVisibility:.visible) {
+                Button("Change Tag",role:.destructive) { saveUnifiedEditor() }
+            }
+            .alert("Reload Guild Details?",isPresented:$reloadEditConfirmation) {
+                Button("Reload",role:.destructive) { reloadEditor() }
+                Button("Keep Draft",role:.cancel) { }
+            } message: { Text("Reloading replaces your unsaved changes with the latest guild details.") }
         }
         .interactiveDismissDisabled(sheetLocked)
+    }
+    private func saveUnifiedEditor() {
+        guard editAuthorized,canAct,!editStale,!tagKnownUnavailable(editing:true),let snapshot=editSnapshot,
+              let command=snapshot.command(name:name,description:description,tag:tag,emblem:emblem,requestID:UUID()) else { return }
+        submitSheet(command,isEditing:true)
     }
     private func resetIdentityFields(_ guild: GuildSummary? = nil) {
         renameConfirmation=false
@@ -1033,17 +1145,23 @@ struct GuildsView: View {
         TextField("Description", text: $description, axis: .vertical)
             .lineLimit(2...5).focused($editorFocus,equals:.description).disabled(sheetLocked).accessibilityIdentifier("guild.editor.description")
     }
-    private var tagField: some View {
+    private func tagField(editing: Bool) -> some View {
         LabeledInputRow("Tag") {
-            TextField("Required",text:$tag)
+            HStack(spacing:6) {
+                TextField(editing && editSnapshot?.tag == nil ? "Optional" : "Required",text:$tag)
                 .textInputAutocapitalization(.characters)
                 .autocorrectionDisabled().focused($editorFocus,equals:.tag).submitLabel(.done)
                 .onSubmit { finishGuildTextEntry() }
-                .accessibilityIdentifier("Guild Tag")
+                .accessibilityLabel("Tag").accessibilityIdentifier("Guild Tag")
                 .onChange(of:canonicalTag) { _,_ in
                     if tagCheckScope?.tag != canonicalTag { clearTagCheck() }
                     if tagError != nil { store.error=nil }
                 }
+                if let key=tagKey(editing:editing),tagCheckScope == key,tagCheckResult == .available {
+                    Image(systemName:"checkmark.circle.fill").foregroundStyle(.green)
+                        .accessibilityLabel("Tag available").accessibilityIdentifier("guild.tag.available")
+                }
+            }
         }
     }
     @ViewBuilder private var emblemRows: some View {
@@ -1082,8 +1200,8 @@ struct GuildsView: View {
         guard scenePhase == .active, currentOwner, store.list != nil, !store.authorizationDenied,
               !store.mutationLocked, !store.busy, tagError == nil else { return nil }
         if editing {
-            guard edit, identity, let guild = store.detail?.guild, guild.role == "owner", selected == guild.id else { return nil }
-            return GuildTagCheckKey.make(owner:sessionStore.userID,guildID:guild.id,input:tag,currentTag:guild.tag)
+            guard editAuthorized, ownerEditor, !editStale, let snapshot=editSnapshot else { return nil }
+            return GuildTagCheckKey.make(owner:sessionStore.userID,guildID:snapshot.id,input:tag,currentTag:snapshot.tag)
         }
         guard landingSheet == .create else { return nil }
         return GuildTagCheckKey.make(owner:sessionStore.userID,guildID:nil,input:tag,currentTag:nil)
@@ -1105,6 +1223,9 @@ struct GuildsView: View {
             let available = try await store.checkTag(key)
             guard !Task.isCancelled, tagKey(editing:editing) == key, tagCheckScope == key, tagError == nil else { return }
             tagCheckResult = available ? .available : .unavailable
+            if UIAccessibility.isVoiceOverRunning {
+                UIAccessibility.post(notification:.announcement,argument:available ? "Tag available" : "Tag unavailable")
+            }
         } catch {
             guard !Task.isCancelled, tagKey(editing:editing) == key, tagCheckScope == key, tagError == nil else { return }
             let message: String
@@ -1123,13 +1244,12 @@ struct GuildsView: View {
                 Text(tagError).foregroundStyle(.red).accessibilityIdentifier("guild.tag.error")
             } else if !tag.isEmpty && !validGuildTag(tag) {
                 Text("Enter a valid tag.").foregroundStyle(.secondary).accessibilityIdentifier("guild.tag.format")
-            } else if editing, validGuildTag(tag), canonicalTag == store.detail?.guild?.tag {
+            } else if editing, validGuildTag(tag), canonicalTag == editSnapshot?.tag {
                 Text("Current tag").foregroundStyle(.secondary).accessibilityIdentifier("guild.tag.current")
             } else if let key=tagKey(editing:editing) {
                 switch tagCheckScope == key ? tagCheckResult : nil {
                 case .available:
-                    Label("Tag available",systemImage:"checkmark.circle.fill").foregroundStyle(.green)
-                        .accessibilityIdentifier("guild.tag.available")
+                    EmptyView()
                 case .unavailable:
                     Label("Tag unavailable",systemImage:"xmark.circle.fill").foregroundStyle(.red)
                         .accessibilityIdentifier("guild.tag.unavailable")
@@ -1141,55 +1261,13 @@ struct GuildsView: View {
                     HStack(spacing:6) { ProgressView().controlSize(.small); Text("Checking tag…") }
                         .accessibilityElement(children:.combine).accessibilityIdentifier("guild.tag.checking")
                 }
+            } else if editing && editSnapshot?.tag == nil && tag.isEmpty {
+                Text("A tag is optional unless you change the emblem.")
             } else {
                 Text("Tags are unique and separate from invitations.")
             }
+            if editing, editSnapshot?.tag != nil { Text("Tags can change once every 24 hours.") }
         }
-    }
-    @ViewBuilder private var identitySection: some View {
-        Section {
-            tagField
-        } footer: { tagFooter(editing:true) }
-        .disabled(sheetLocked)
-        Section("Emblem") {
-            emblemRows
-        }.disabled(sheetLocked)
-    }
-    private var identityEditor: some View {
-        Form {
-            sheetFeedback(showsTagErrors:true)
-            identitySection
-            Section { } footer: {
-                Text("Only owners can edit identity. Tags can change once every 24 hours. Invitations and membership stay the same.")
-            }
-        }.task(id:tagTaskKey(editing:true)) { await checkTagAvailability(editing:true) }
-            .scrollDismissesKeyboard(.interactively)
-            .navigationTitle("Tag & Emblem").navigationBarTitleDisplayMode(.inline)
-            .navigationBarBackButtonHidden(sheetLocked)
-            .toolbar {
-                ToolbarItemGroup(placement:.keyboard) {
-                    Spacer()
-                    Button("Done") { finishGuildTextEntry() }.accessibilityIdentifier("guild.editor.keyboard-done")
-                }
-                ToolbarItem(placement:.confirmationAction) {
-                    Button("Save") {
-                        if let old=store.detail?.guild?.tag,old != canonicalTag { renameConfirmation=true }
-                        else { saveIdentity() }
-                    }.disabled(!canAct || store.detail?.guild?.role != "owner" || !validGuildTag(tag) || tagKnownUnavailable(editing:true) || (canonicalTag==store.detail?.guild?.tag && emblem==store.detail?.guild?.emblem))
-                        .buttonStyle(.borderedProminent)
-                        .accessibilityIdentifier("guild.identity.save")
-                }
-            }
-            .confirmationDialog("Change this guild tag? The old tag is released immediately. Invitations and membership stay the same.",isPresented:$renameConfirmation,titleVisibility:.visible) {
-                Button("Change Tag",role:.destructive) { saveIdentity() }
-            }
-            .onAppear { if store.retry == nil { resetIdentityFields(store.detail?.guild) } }
-    }
-    private func saveIdentity() {
-        guard let id=selected, let guild=store.detail?.guild, guild.id==id, guild.role=="owner", validGuildTag(tag) else{return}
-        let command=GuildCommand(op:"set_identity_with_emblem",guildId:id,requestId:UUID(),tag:canonicalTag,
-            crest:emblem.crest,expectedTag:guild.tag,emblemColor:emblem.color,emblemShape:emblem.shape)
-        submitSheet(command)
     }
     private func updatePrimary(_ id:String?) {
         guard canAct, id != store.list?.primaryGuildId else { return }

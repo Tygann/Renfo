@@ -38,6 +38,10 @@ ALLOWED = {
     ),
     "testGuildCodeRequiresExplicitPreviewAndJoin": ("Guild members list",),
     "testFriendGuildBadgeReportRetriesWithoutGuildDisclosure": ("Accepted friend badge",),
+    "testGuildUnifiedOwnerDraftConflictAndAtomicSave": ("Unified owner draft after app switch", "Unified editor stale conflict", "Unified confirmed atomic edit"),
+    "testGuildUnifiedAdminMetadataAndRevokedDraft": ("Unified admin metadata editor",),
+    "testGuildUnifiedUnclaimedMetadataAndOldService": ("Unified edit unsupported service",),
+    "testGuildUnifiedLandingPreservesAmbiguousReceipt": ("Unified landing protected receipt", "Unified landing confirmed recovery"),
     "testGuildTagAvailabilityDebouncesAndRecovers": ("Inline guild tag availability",),
     "testGuildLandingAtAccessibilitySize": ("Guilds accessibility empty state", "Guild labeled fields accessibility"),
 }

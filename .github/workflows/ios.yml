@@ -50,6 +50,10 @@ jobs:
             RenfoUITests/RenfoUITests/testAccountBadgeAndRolePresentation
             RenfoUITests/RenfoUITests/testAccountPrivacyAndBadgesEmptyRecovery
             RenfoUITests/RenfoUITests/testAccountPrivacyToggleRecoveryAndOwnerIsolation
+            RenfoUITests/RenfoUITests/testGuildUnifiedOwnerDraftConflictAndAtomicSave
+            RenfoUITests/RenfoUITests/testGuildUnifiedAdminMetadataAndRevokedDraft
+            RenfoUITests/RenfoUITests/testGuildUnifiedUnclaimedMetadataAndOldService
+            RenfoUITests/RenfoUITests/testGuildUnifiedLandingPreservesAmbiguousReceipt
             RenfoUITests/RenfoUITests/testGuildTagAvailabilityDebouncesAndRecovers
             RenfoUITests/RenfoUITests/testGuildCreateDraftSurvivesAppSwitchAndCancel
             RenfoUITests/RenfoUITests/testGuildEmblemUnsupportedServerDoesNotFallbackWrite

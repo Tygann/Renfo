@@ -182,6 +182,11 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
     private static var guildPrimary: String?
     private static var guildBadgeVisible = false
     private static var guildTag = "FIX1"
+    private static var guildName = "Fixture Guild"
+    private static var guildDescription = ""
+    private static var guildEditReceiptBody: Data?
+    private static var unifiedPostWriteDetailReads = 0
+    private static var unifiedWrites = 0
     private static var guildInviteRequestID:String?
     private static var guildInviteRequests=0
     private static var guildInvitePending=false
@@ -498,12 +503,13 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
         if path == "/api/guilds", method == "POST",
            let object=try? JSONSerialization.jsonObject(with:requestData()) as? [String:Any],
            object["op"] as? String == "tag_availability" {
-            guard ["guild-emblem-old-server","guild-emblem-unclaimed","friends-management","guild-create-recovery","account-privacy-empty","guild-tag-availability"].contains(scenario),
+            guard ["guild-emblem-old-server","guild-emblem-unclaimed","friends-management","guild-create-recovery","account-privacy-empty","guild-tag-availability","guild-unified-owner","guild-unified-admin","guild-unified-unclaimed","guild-unified-old-server"].contains(scenario),
                   Set(object.keys) == ["op","tag"], let tag=object["tag"] as? String,
                   validGuildTag(tag), tag == tag.uppercased() else { return (599,"{}") }
             Self.lock.lock(); defer { Self.lock.unlock() }
             // A current claimed tag must not spend shared quota on a check.
             if scenario == "guild-emblem-unclaimed", Self.guildIdentityRequests > 0, tag == "CLAM" { return (599,"{}") }
+            if ["guild-unified-admin","guild-unified-old-server"].contains(scenario),tag == "FIX1" { return (599,"{}") }
             Self.guildTagChecks[tag,default:0] += 1
             if scenario == "guild-tag-availability" {
                 let reads = Self.guildTagChecks.sorted { $0.key < $1.key }.map { "\($0.key):\($0.value)" }.joined(separator:",")
@@ -598,15 +604,85 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
                 return response(["guild":guild,"members":[["id":UITestFixtures.userID,"username":"Fixture User","role":"owner"]],
                     "pendingInvites":[] as [String],"canClaim":false,"badgeVisible":false])
             }
-            guard op == "set_identity_with_emblem", object["guildId"] as? String == id,
-                  object["expectedTag"] is NSNull, object["tag"] as? String == "CLAM",
-                  object["crest"] as? String == "sun", object["emblemColor"] as? String == "crimson",
-                  object["emblemShape"] as? String == "circle",
+            guard op == "edit_guild_details", object["guildId"] as? String == id,
+                  Set(object.keys)==["op","guildId","requestId","name","description","expectedName","expectedDescription","identity"],
+                  object["name"] as? String == "Fixture Unclaimed Guild", object["description"] as? String == "",
+                  object["expectedName"] as? String == "Fixture Unclaimed Guild", object["expectedDescription"] as? String == "",
+                  let identity=object["identity"] as? [String:Any], Set(identity.keys)==["tag","crest","emblemColor","emblemShape","expectedTag"],
+                  identity["expectedTag"] is NSNull, identity["tag"] as? String == "CLAM",
+                  identity["crest"] as? String == "sun", identity["emblemColor"] as? String == "crimson", identity["emblemShape"] as? String == "circle",
                   let rid=object["requestId"] as? String, UUID(uuidString:rid) != nil,
-                  Self.guildIdentityRequestID == nil || Self.guildIdentityRequestID == rid else { return (599,"{}") }
+                  Self.guildIdentityRequestID == nil || Self.guildIdentityRequestID == rid,
+                  let requestBytes=try? JSONSerialization.data(withJSONObject:object,options:.sortedKeys),
+                  Self.guildEditReceiptBody == nil || Self.guildEditReceiptBody == requestBytes else { return (599,"{}") }
+            Self.guildEditReceiptBody=requestBytes
             Self.guildIdentityRequestID=rid; Self.guildIdentityRequests += 1
             if Self.guildIdentityRequests == 1 { return (503,#"{"message":"Fixture emblem claim interrupted"}"#) }
             return response(["ok":true,"guildId":id])
+        }
+        if ["guild-unified-owner","guild-unified-admin","guild-unified-unclaimed","guild-unified-old-server","guild-unified-landing-recovery"].contains(scenario),
+           path == "/api/guilds", method == "POST",
+           let object=try? JSONSerialization.jsonObject(with:requestData()) as? [String:Any],let op=object["op"] as? String {
+            Self.lock.lock(); defer { Self.lock.unlock() }
+            let id="33333333-3333-4333-8333-333333333333"
+            let admin=scenario == "guild-unified-admin"
+            let unclaimed=scenario == "guild-unified-unclaimed"
+            let oldServer=scenario == "guild-unified-old-server"
+            func response(_ value:[String:Any]) -> (Int,String) {
+                (200,String(decoding:try! JSONSerialization.data(withJSONObject:value),as:UTF8.self))
+            }
+            // Revocation happens on the next fresh detail read after the admin
+            // committed its first edit and reopened. List/detail never expose
+            // an unauthorized identity write.
+            if op == "detail" {
+                if Self.unifiedWrites > 0 { Self.unifiedPostWriteDetailReads += 1 }
+            }
+            let role=admin ? (Self.unifiedPostWriteDetailReads >= 2 ? "member" : "admin") : "owner"
+            var guild:[String:Any] = ["id":id,"name":Self.guildName,"description":Self.guildDescription,"role":role]
+            if !unclaimed {
+                guild["tag"]=Self.guildTag;guild["crest"]=Self.guildCrest;guild["emblemColor"]=Self.guildEmblemColor;guild["emblemShape"]=Self.guildEmblemShape
+            }
+            switch op {
+            case "list": return response(["guilds":[guild],"invites":[],"hasMoreGuilds":false,"badgeVisible":false])
+            case "detail": return response(["guild":guild,"members":[],"pendingInvites":[],"canClaim":false])
+            case "own_badge": return response(["badge":NSNull()])
+            case "edit_guild_details":
+                guard object["guildId"] as? String == id, role != "member",
+                      let rid=object["requestId"] as? String,UUID(uuidString:rid) != nil,
+                      let name=object["name"] as? String,let description=object["description"] as? String,
+                      let expectedName=object["expectedName"] as? String,let expectedDescription=object["expectedDescription"] as? String else { return (599,"{}") }
+                if scenario == "guild-unified-landing-recovery" {
+                    guard Set(object.keys)==["op","guildId","requestId","name","description","expectedName","expectedDescription"],
+                          rid.lowercased()=="55555555-5555-4555-8555-555555555555",expectedName=="Fixture Guild",expectedDescription=="",
+                          name=="Recovered Guild",description=="Recovered notes",Self.unifiedWrites==0 else { return (599,"{}") }
+                    Self.unifiedWrites += 1;Self.guildName=name;Self.guildDescription=description
+                    return response(["ok":true,"guildId":id])
+                }
+                if admin || unclaimed || oldServer {
+                    guard Set(object.keys)==["op","guildId","requestId","name","description","expectedName","expectedDescription"],
+                          expectedName==Self.guildName,expectedDescription==Self.guildDescription,
+                          name=="Fixture Guild Updated",description=="",Self.unifiedWrites==0 else { return (599,"{}") }
+                    Self.unifiedWrites += 1
+                    if oldServer { return (400,#"{"message":"Invalid Guilds request."}"#) }
+                    Self.guildName=name
+                    return response(["ok":true,"guildId":id])
+                }
+                guard Set(object.keys)==["op","guildId","requestId","name","description","expectedName","expectedDescription","identity"],
+                      let identity=object["identity"] as? [String:Any],Set(identity.keys)==["tag","crest","emblemColor","emblemShape","expectedTag","expectedCrest","expectedEmblemColor","expectedEmblemShape"],
+                      identity["expectedTag"] as? String=="FIX1",identity["expectedCrest"] as? String=="oak",identity["expectedEmblemColor"] as? String=="forest",identity["expectedEmblemShape"] as? String=="shield",
+                      identity["tag"] as? String=="RUNE",identity["crest"] as? String=="moon",identity["emblemColor"] as? String=="ocean",identity["emblemShape"] as? String=="hexagon",
+                      description=="Unified notes" else { return (599,"{}") }
+                Self.unifiedWrites += 1
+                if Self.unifiedWrites==1 {
+                    guard expectedName=="Fixture Guild",expectedDescription=="",name=="Fixture Guild Draft" else { return (599,"{}") }
+                    Self.guildName="Concurrent Guild";Self.guildDescription="Concurrent notes"
+                    return (409,#"{"message":"Refresh Guilds before trying again."}"#)
+                }
+                guard expectedName=="Concurrent Guild",expectedDescription=="Concurrent notes",name=="Fixture Guild Updated",Self.unifiedWrites==2 else { return (599,"{}") }
+                Self.guildName=name;Self.guildDescription=description;Self.guildTag="RUNE";Self.guildCrest="moon";Self.guildEmblemColor="ocean";Self.guildEmblemShape="hexagon"
+                return response(["ok":true,"guildId":id])
+            default: return (599,"{}")
+            }
         }
         // Account loads its own badge across all signed-in UI scenarios. Most
         // fixtures have no selected/visible guild, so return the real empty shape.
@@ -625,7 +701,7 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
                   let op = object["op"] as? String, object["location"] == nil else { return (599, "{}") }
             Self.lock.lock(); defer { Self.lock.unlock() }
             let id = "33333333-3333-4333-8333-333333333333"
-            let guild: [String:Any] = ["id":id,"name":"Fixture Guild","description":"","role":"owner","tag":Self.guildTag,"crest":Self.guildCrest,"emblemColor":Self.guildEmblemColor,"emblemShape":Self.guildEmblemShape]
+            let guild: [String:Any] = ["id":id,"name":Self.guildName,"description":Self.guildDescription,"role":"owner","tag":Self.guildTag,"crest":Self.guildCrest,"emblemColor":Self.guildEmblemColor,"emblemShape":Self.guildEmblemShape]
             let joinID = "44444444-4444-4444-8444-444444444444"
             let joinCode = "55555555-5555-4555-8555-555555555555"
             let joinGuild: [String:Any] = ["id":joinID,"name":"Travel Guild","description":"Across fairs","role":"member","tag":"TRVL","crest":"moon"]
@@ -647,13 +723,23 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
                 if Self.guildInviteRequests==1{return (503,#"{"message":"Fixture invitation interrupted"}"#)}
                 return (200,String(decoding:try! JSONSerialization.data(withJSONObject:["ok":true,"guildId":id]),as:UTF8.self))
             }
-            if op == "set_identity_with_emblem" {
-                guard object["guildId"] as? String == id, object["expectedTag"] as? String == "FIX1",
-                      object["tag"] as? String == "RUNE", object["crest"] as? String == "oak",
-                      object["emblemColor"] as? String == "slate", object["emblemShape"] as? String == "circle",
+            if op == "edit_guild_details" {
+                guard object["guildId"] as? String == id,
+                      Set(object.keys)==["op","guildId","requestId","name","description","expectedName","expectedDescription","identity"],
+                      object["expectedName"] as? String == "Fixture Guild", object["expectedDescription"] as? String == "",
+                      object["name"] as? String == "Fixture Guild", object["description"] as? String == "Updated guild notes",
+                      let identity=object["identity"] as? [String:Any], Set(identity.keys)==["tag","crest","emblemColor","emblemShape","expectedTag","expectedCrest","expectedEmblemColor","expectedEmblemShape"],
+                      identity["expectedTag"] as? String == "FIX1", identity["expectedCrest"] as? String == "oak",
+                      identity["expectedEmblemColor"] as? String == "forest", identity["expectedEmblemShape"] as? String == "shield",
+                      identity["tag"] as? String == "RUNE", identity["crest"] as? String == "oak",
+                      identity["emblemColor"] as? String == "slate", identity["emblemShape"] as? String == "circle",
                       let rid=object["requestId"] as? String, UUID(uuidString:rid) != nil,
-                      Self.guildIdentityRequestID == nil || Self.guildIdentityRequestID == rid else { return (599,"{}") }
+                      Self.guildIdentityRequestID == nil || Self.guildIdentityRequestID == rid,
+                      let requestBytes=try? JSONSerialization.data(withJSONObject:object,options:.sortedKeys),
+                      Self.guildEditReceiptBody == nil || Self.guildEditReceiptBody == requestBytes else { return (599,"{}") }
+                Self.guildEditReceiptBody=requestBytes
                 Self.guildIdentityRequestID=rid; Self.guildIdentityRequests += 1
+                Self.guildDescription="Updated guild notes"
                 Self.guildTag="RUNE"; Self.guildCrest="oak";Self.guildEmblemColor="slate";Self.guildEmblemShape="circle"
                 if Self.guildIdentityRequests == 1 { return (503,#"{"message":"Fixture identity interrupted"}"#) }
                 return (200,String(decoding:try! JSONSerialization.data(withJSONObject:["ok":true,"guildId":id]),as:UTF8.self))

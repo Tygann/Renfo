@@ -188,6 +188,82 @@ struct GuildSummary: Decodable, Identifiable, Sendable {
     }
 }
 
+// A unified edit carries the exact opened snapshot, not an optimistic
+// replacement captured just before Save. A metadata-only edit omits identity.
+struct GuildEditIdentity: Encodable, Equatable, Sendable {
+    let tag: String
+    let emblem: GuildEmblem
+    let expectedTag: String?
+    let expectedEmblem: GuildEmblem?
+
+    enum CodingKeys: String, CodingKey {
+        case tag, crest, emblemColor, emblemShape, expectedTag, expectedCrest, expectedEmblemColor, expectedEmblemShape
+    }
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy:CodingKeys.self)
+        guard validGuildTag(tag), (expectedTag == nil) == (expectedEmblem == nil) else {
+            throw EncodingError.invalidValue(tag,.init(codingPath:encoder.codingPath,debugDescription:"Invalid exact Guild identity snapshot"))
+        }
+        try c.encode(tag,forKey:.tag)
+        try c.encode(emblem.crest,forKey:.crest)
+        try c.encode(emblem.color,forKey:.emblemColor)
+        try c.encode(emblem.shape,forKey:.emblemShape)
+        if let expectedTag, let expectedEmblem {
+            try c.encode(expectedTag,forKey:.expectedTag)
+            try c.encode(expectedEmblem.crest,forKey:.expectedCrest)
+            try c.encode(expectedEmblem.color,forKey:.expectedEmblemColor)
+            try c.encode(expectedEmblem.shape,forKey:.expectedEmblemShape)
+        } else { try c.encodeNil(forKey:.expectedTag) }
+    }
+}
+
+struct GuildEditSnapshot: Equatable, Sendable {
+    let id: String
+    let name: String
+    let description: String
+    let role: String
+    let tag: String?
+    let emblem: GuildEmblem?
+
+    init?(_ guild: GuildSummary) {
+        guard let role=guild.role, ["owner","admin"].contains(role) else { return nil }
+        id=guild.id; name=guild.name; description=guild.description; self.role=role; tag=guild.tag; emblem=guild.emblem
+    }
+    var initialEmblem: GuildEmblem { emblem ?? GuildEmblem(legacy:.oak) }
+    func identityChanged(tag input: String, emblem next: GuildEmblem) -> Bool {
+        input.uppercased() != (tag ?? "") || next != initialEmblem
+    }
+    func permits(_ guild: GuildSummary) -> Bool {
+        id == guild.id && (guild.role == role || (role == "admin" && guild.role == "owner"))
+    }
+    func matches(_ guild: GuildSummary) -> Bool {
+        permits(guild) && name == guild.name && description == guild.description &&
+            (role != "owner" || (tag == guild.tag && emblem == guild.emblem))
+    }
+    private func proposal(name input: String, description details: String, tag nextTag: String, emblem nextEmblem: GuildEmblem) -> (String,String,GuildEditIdentity?)? {
+        let cleanName=input.trimmingCharacters(in:.whitespacesAndNewlines)
+        let cleanDescription=details.trimmingCharacters(in:.whitespacesAndNewlines)
+        guard !cleanName.isEmpty, input.count <= 80, details.count <= 500,
+              !input.contains(where:{$0.isNewline}), !details.contains(where:{$0.isNewline}) else { return nil }
+        let changedIdentity=identityChanged(tag:nextTag,emblem:nextEmblem)
+        guard cleanName != name || cleanDescription != description || changedIdentity else { return nil }
+        var identity: GuildEditIdentity?
+        if changedIdentity {
+            guard role == "owner", validGuildTag(nextTag), (tag == nil) == (emblem == nil) else { return nil }
+            identity=GuildEditIdentity(tag:nextTag.uppercased(),emblem:nextEmblem,expectedTag:tag,expectedEmblem:emblem)
+        }
+        return (cleanName,cleanDescription,identity)
+    }
+    func canSave(name: String, description: String, tag: String, emblem: GuildEmblem) -> Bool {
+        proposal(name:name,description:description,tag:tag,emblem:emblem) != nil
+    }
+    func command(name: String, description: String, tag: String, emblem: GuildEmblem, requestID: UUID) -> GuildCommand? {
+        guard let (proposedName,proposedDescription,identity)=proposal(name:name,description:description,tag:tag,emblem:emblem) else { return nil }
+        return GuildCommand(op:"edit_guild_details",guildId:id,requestId:requestID,name:proposedName,description:proposedDescription,
+            expectedName:self.name,expectedDescription:self.description,identity:identity)
+    }
+}
+
 // Keep the old read and non-identity mutation payloads identical. New
 // explicit aliases require both emblem fields and the claimed tag expectation
 // (JSON null, not an omitted field, for an unclaimed guild).
@@ -206,12 +282,19 @@ struct GuildCommand: Encodable, Sendable {
     var expectedTag: String? = nil
     var emblemColor: GuildEmblemColor? = nil
     var emblemShape: GuildEmblemShape? = nil
+    var expectedName: String? = nil
+    var expectedDescription: String? = nil
+    var identity: GuildEditIdentity? = nil
 
     var updatesEmblem: Bool { op == "create_with_emblem" || op == "set_identity_with_emblem" }
     var updatesIdentity: Bool { op == "set_identity_with_emblem" }
+    // A generic landing refresh must not discard an ambiguous mutation receipt.
+    var requiresExactReceiptRecovery: Bool {
+        ["create","create_with_emblem","accept_link","invite","create_link","set_identity","set_identity_with_emblem","edit_guild_details","set_primary","set_badge_visibility"].contains(op)
+    }
 
     enum CodingKeys: String, CodingKey {
-        case op, guildId, targetId, requestId, name, description, token, after, tag, crest, visible, expectedTag, emblemColor, emblemShape
+        case op, guildId, targetId, requestId, name, description, token, after, tag, crest, visible, expectedTag, emblemColor, emblemShape, expectedName, expectedDescription, identity
     }
     func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy:CodingKeys.self)
@@ -221,6 +304,17 @@ struct GuildCommand: Encodable, Sendable {
             }
         } else if emblemColor != nil || emblemShape != nil {
             throw EncodingError.invalidValue(op,.init(codingPath:encoder.codingPath,debugDescription:"Emblem requires an explicit operation"))
+        }
+        if op == "edit_guild_details" {
+            guard expectedName != nil, expectedDescription != nil, guildId != nil, requestId != nil, name != nil, description != nil,
+                  tag == nil, crest == nil, expectedTag == nil, targetId == nil, token == nil, after == nil, visible == nil else {
+                throw EncodingError.invalidValue(op,.init(codingPath:encoder.codingPath,debugDescription:"Missing or mixed unified edit snapshot"))
+            }
+            try c.encode(expectedName,forKey:.expectedName)
+            try c.encode(expectedDescription,forKey:.expectedDescription)
+            try c.encodeIfPresent(identity,forKey:.identity)
+        } else if expectedName != nil || expectedDescription != nil || identity != nil {
+            throw EncodingError.invalidValue(op,.init(codingPath:encoder.codingPath,debugDescription:"Unified edit snapshot requires explicit operation"))
         }
         try c.encode(op,forKey:.op)
         try c.encodeIfPresent(guildId,forKey:.guildId)

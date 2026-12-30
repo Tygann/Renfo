@@ -672,11 +672,11 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(menu.waitForExistence(timeout:10));menu.tap()
         let edit=app.buttons["guild.detail.edit"]
         XCTAssertTrue(edit.waitForExistence(timeout:10));edit.tap()
-        let identity=app.buttons["guild.identity.open"]
-        XCTAssertTrue(identity.waitForExistence(timeout:10));scrollTo(identity);identity.tap()
-        let tag=app.textFields["Guild Tag"],save=app.buttons["guild.identity.save"]
+        XCTAssertFalse(app.buttons["guild.identity.open"].exists)
+        let tag=app.textFields["Guild Tag"],save=app.buttons["guild.editor.save"]
         XCTAssertTrue(tag.waitForExistence(timeout:10))
         XCTAssertFalse(save.isEnabled)
+        XCTAssertEqual(tag.value as? String,"Optional")
         tag.tap();tag.typeText("CLAM")
         chooseEmblem("guild.emblem.symbol","Sun",menuShot:"Native emblem symbol options")
         chooseEmblem("guild.emblem.color","Crimson",menuShot:"Native emblem color options")
@@ -685,6 +685,7 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(preview.waitForExistence(timeout:10))
         XCTAssertLessThan(preview.frame.midY,app.buttons["guild.emblem.symbol"].frame.midY)
         XCTAssertFalse(app.staticTexts["Badge"].exists)
+        revealCreateAction(save)
         XCTAssertEqual(save.label,"Save");XCTAssertTrue(save.isEnabled && save.isHittable)
         guildShot("Unclaimed emblem owner preview")
         save.tap()
@@ -693,21 +694,152 @@ final class RenfoUITests: XCTestCase {
         XCTAssertFalse(save.isEnabled)
         XCTAssertTrue(preview.exists)
         scrollTo(retry);retry.tap()
-        XCTAssertTrue(identity.waitForExistence(timeout:10))
-        XCTAssertFalse(tag.exists)
-        app.buttons["guild.editor.close"].tap()
         XCTAssertTrue(menu.waitForExistence(timeout:10))
+        XCTAssertFalse(tag.exists,"One confirmed edit dismisses the entire editor")
         guildBack()
         expectation(for:NSPredicate(format:"label CONTAINS %@","Guild tag CLAM, Sun symbol, Crimson color, Circle shape"),evaluatedWith:row)
         waitForExpectations(timeout:10)
         guildShot("Claimed emblem round-trip")
-        row.tap();menu.tap();edit.tap();scrollTo(identity);identity.tap()
+        row.tap();menu.tap();edit.tap()
         XCTAssertTrue(tag.waitForExistence(timeout:10))
         XCTAssertEqual(tag.value as? String,"CLAM")
         XCTAssertTrue(app.staticTexts["guild.tag.current"].waitForExistence(timeout:10))
         XCTAssertFalse(app.descendants(matching:.any)["guild.tag.checking"].firstMatch.exists)
         XCTAssertFalse(save.isEnabled,"Reloaded identical custom emblem has no pending changes")
         XCTAssertTrue(preview.waitForExistence(timeout:10))
+    }
+
+    private func openUnifiedGuildEditor(_ scenario: String) -> (XCUIElement,XCUIElement) {
+        launch(scenario)
+        openAccount()
+        let guilds=app.buttons["account.guilds"];scrollTo(guilds);guilds.tap()
+        let row=app.buttons["guild.row.33333333-3333-4333-8333-333333333333"]
+        XCTAssertTrue(row.waitForExistence(timeout:10));row.tap()
+        let menu=app.buttons["guild.detail.manage"]
+        XCTAssertTrue(menu.waitForExistence(timeout:10));menu.tap()
+        let edit=app.buttons["guild.detail.edit"]
+        XCTAssertTrue(edit.waitForExistence(timeout:10));edit.tap()
+        let name=app.textFields["Guild Name"],save=app.buttons["guild.editor.save"]
+        XCTAssertTrue(name.waitForExistence(timeout:10))
+        XCTAssertFalse(save.isEnabled)
+        XCTAssertFalse(app.buttons["guild.identity.open"].exists)
+        return (name,save)
+    }
+    private func replaceGuildEditorField(_ field:XCUIElement,old:String,new:String) {
+        scrollTo(field);field.coordinate(withNormalizedOffset:CGVector(dx:0.98,dy:0.5)).tap()
+        field.typeText(String(repeating:XCUIKeyboardKey.delete.rawValue,count:old.count)+new)
+        XCTAssertEqual(field.value as? String,new)
+    }
+    func testGuildUnifiedOwnerDraftConflictAndAtomicSave() {
+        let (name,save)=openUnifiedGuildEditor("guild-unified-owner")
+        let tag=app.textFields["Guild Tag"],description=app.textFields["guild.editor.description"]
+        XCTAssertTrue(tag.exists && description.exists)
+        let preview=app.descendants(matching:.any).matching(NSPredicate(format:"identifier == %@ AND label CONTAINS %@","guild.emblem.preview","Moon symbol, Ocean color, Hexagon shape")).firstMatch
+        func changeFields(oldName:String,oldDescription:String,newName:String) {
+            replaceGuildEditorField(name,old:oldName,new:newName)
+            replaceGuildEditorField(tag,old:"FIX1",new:"RUNE")
+            replaceGuildEditorField(description,old:oldDescription,new:"Unified notes")
+            chooseEmblem("guild.emblem.symbol","Moon")
+            chooseEmblem("guild.emblem.color","Ocean")
+            chooseEmblem("guild.emblem.shape","Hexagon")
+            XCTAssertTrue(preview.waitForExistence(timeout:10))
+            revealCreateAction(save)
+        }
+        changeFields(oldName:"Fixture Guild",oldDescription:"",newName:"Fixture Guild Draft")
+        backgroundRenfoAndResume()
+        XCTAssertTrue(name.waitForExistence(timeout:10))
+        expectation(for:NSPredicate(format:"enabled == true"),evaluatedWith:save);waitForExpectations(timeout:15)
+        XCTAssertEqual(name.value as? String,"Fixture Guild Draft")
+        XCTAssertEqual(tag.value as? String,"RUNE")
+        XCTAssertEqual(description.value as? String,"Unified notes")
+        scrollTo(preview,requiresFullVisibility:false);XCTAssertTrue(preview.exists)
+        revealCreateAction(save);guildShot("Unified owner draft after app switch");save.tap()
+        let rename=app.buttons["Change Tag"];XCTAssertTrue(rename.waitForExistence(timeout:10));rename.tap()
+        let conflict=app.staticTexts["guild.editor.conflict"]
+        XCTAssertTrue(conflict.waitForExistence(timeout:10))
+        XCTAssertFalse(save.isEnabled);XCTAssertFalse(app.buttons["guild.sheet.retry"].exists)
+        XCTAssertEqual(name.value as? String,"Fixture Guild Draft")
+        XCTAssertEqual(tag.value as? String,"RUNE")
+        let reload=app.buttons["guild.editor.reload"];scrollTo(reload);reload.tap()
+        let alert=app.alerts["Reload Guild Details?"];XCTAssertTrue(alert.waitForExistence(timeout:10))
+        tapNativeAlertAction(alert,label:"Keep Draft")
+        XCTAssertEqual(name.value as? String,"Fixture Guild Draft")
+        guildShot("Unified editor stale conflict")
+        scrollTo(reload);reload.tap();XCTAssertTrue(alert.waitForExistence(timeout:10));tapNativeAlertAction(alert,label:"Reload")
+        expectation(for:NSPredicate(format:"value == %@","Concurrent Guild"),evaluatedWith:name);waitForExpectations(timeout:10)
+        XCTAssertFalse(save.isEnabled);XCTAssertFalse(conflict.exists)
+        XCTAssertEqual(description.value as? String,"Concurrent notes")
+        changeFields(oldName:"Concurrent Guild",oldDescription:"Concurrent notes",newName:"Fixture Guild Updated")
+        save.tap();XCTAssertTrue(rename.waitForExistence(timeout:10));rename.tap()
+        XCTAssertTrue(app.staticTexts["Fixture Guild Updated"].waitForExistence(timeout:10))
+        XCTAssertTrue(app.staticTexts["Unified notes"].exists)
+        XCTAssertFalse(name.exists)
+        guildShot("Unified confirmed atomic edit")
+    }
+    func testGuildUnifiedAdminMetadataAndRevokedDraft() {
+        let (name,save)=openUnifiedGuildEditor("guild-unified-admin")
+        XCTAssertFalse(app.textFields["Guild Tag"].exists)
+        XCTAssertFalse(app.buttons["guild.emblem.symbol"].exists)
+        guildShot("Unified admin metadata editor")
+        replaceGuildEditorField(name,old:"Fixture Guild",new:"Fixture Guild Updated")
+        revealCreateAction(save);backgroundRenfoAndResume()
+        XCTAssertTrue(name.waitForExistence(timeout:10))
+        expectation(for:NSPredicate(format:"enabled == true"),evaluatedWith:save);waitForExpectations(timeout:15)
+        XCTAssertEqual(name.value as? String,"Fixture Guild Updated")
+        revealCreateAction(save);save.tap()
+        XCTAssertTrue(app.staticTexts["Fixture Guild Updated"].waitForExistence(timeout:10))
+        let menu=app.buttons["guild.detail.manage"];XCTAssertTrue(menu.waitForExistence(timeout:10));menu.tap()
+        let edit=app.buttons["guild.detail.edit"];XCTAssertTrue(edit.waitForExistence(timeout:10));edit.tap()
+        replaceGuildEditorField(name,old:"Fixture Guild Updated",new:"Unsaved revoked edit")
+        revealCreateAction(save);backgroundRenfoAndResume()
+        let dismissed=XCTNSPredicateExpectation(predicate:NSPredicate(format:"exists == false"),object:name)
+        XCTAssertEqual(XCTWaiter.wait(for:[dismissed],timeout:15),.completed,"Actual role revocation clears the edit context")
+        if !menu.waitForExistence(timeout:5) {
+            let row=app.buttons["guild.row.33333333-3333-4333-8333-333333333333"]
+            XCTAssertTrue(row.waitForExistence(timeout:10));row.tap()
+            XCTAssertTrue(menu.waitForExistence(timeout:10))
+        }
+        menu.tap();XCTAssertFalse(edit.exists,"Revoked admin cannot reopen Edit Guild")
+    }
+    func testGuildUnifiedLandingPreservesAmbiguousReceipt() {
+        launch("guild-unified-landing-recovery")
+        openAccount()
+        let guilds=app.buttons["account.guilds"];scrollTo(guilds);guilds.tap()
+        let retry=app.buttons["guild.retry"],refresh=app.buttons["guild.refresh"]
+        XCTAssertTrue(retry.waitForExistence(timeout:10))
+        XCTAssertFalse(refresh.exists,"Generic Refresh must never discard the interrupted atomic edit receipt")
+        XCTAssertFalse(app.buttons["guild.add"].isEnabled)
+        let row=app.buttons["guild.row.33333333-3333-4333-8333-333333333333"]
+        XCTAssertTrue(row.waitForExistence(timeout:10));XCTAssertFalse(row.isEnabled)
+        guildShot("Unified landing protected receipt")
+        scrollTo(retry);retry.tap()
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format:"label CONTAINS %@","Recovered Guild")).firstMatch.waitForExistence(timeout:10))
+        XCTAssertFalse(retry.exists)
+        XCTAssertEqual(app.staticTexts["ui.fixture-transport"].value as? String,"0")
+        guildShot("Unified landing confirmed recovery")
+    }
+    func testGuildUnifiedUnclaimedMetadataAndOldService() {
+        let (name,save)=openUnifiedGuildEditor("guild-unified-unclaimed")
+        let tag=app.textFields["Guild Tag"]
+        XCTAssertTrue(tag.waitForExistence(timeout:10));XCTAssertEqual(tag.value as? String,"Optional")
+        XCTAssertFalse(app.descendants(matching:.any)["guild.tag.checking"].firstMatch.exists)
+        replaceGuildEditorField(name,old:"Fixture Guild",new:"Fixture Guild Updated")
+        revealCreateAction(save);XCTAssertTrue(save.isEnabled);save.tap()
+        XCTAssertTrue(app.staticTexts["Fixture Guild Updated"].waitForExistence(timeout:10));XCTAssertFalse(name.exists)
+        XCTAssertEqual(app.staticTexts["ui.fixture-transport"].value as? String,"0")
+        app.terminate()
+        let (oldName,oldSave)=openUnifiedGuildEditor("guild-unified-old-server")
+        replaceGuildEditorField(oldName,old:"Fixture Guild",new:"Fixture Guild Updated")
+        revealCreateAction(oldSave);oldSave.tap()
+        let error=app.staticTexts["guild.sheet.error"]
+        XCTAssertTrue(error.waitForExistence(timeout:10))
+        XCTAssertTrue(error.label.contains("Unified guild editing isn’t available yet"))
+        XCTAssertEqual(oldName.value as? String,"Fixture Guild Updated")
+        XCTAssertTrue(oldSave.isEnabled)
+        XCTAssertFalse(app.buttons["guild.sheet.retry"].exists,"Definitive rejection must not replay a mutation")
+        guildShot("Unified edit unsupported service")
+        app.buttons["guild.editor.close"].tap()
+        XCTAssertTrue(app.staticTexts["Fixture Guild"].waitForExistence(timeout:10))
     }
 
     func testGuildTagAvailabilityDebouncesAndRecovers() {
@@ -757,7 +889,9 @@ final class RenfoUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for:[stale],timeout:8.2),.timedOut,"Late unavailable response must not replace the valid new tag")
         XCTAssertTrue(available.exists && action.isEnabled)
         XCTAssertFalse(app.buttons["Check Tag"].exists)
-        XCTAssertLessThan(tag.frame.midY,available.frame.midY,"Availability stays directly below the Tag field")
+        XCTAssertEqual(tag.frame.midY,available.frame.midY,accuracy:8,"Available check stays inline with the Tag input")
+        XCTAssertGreaterThan(available.frame.midX,tag.frame.midX)
+        XCTAssertFalse(app.staticTexts["Tag available"].exists,"No redundant success footer line")
         guildShot("Inline guild tag availability")
         app.buttons["guild.editor.close"].tap()
         XCTAssertTrue(create.waitForExistence(timeout:10))
@@ -1206,16 +1340,18 @@ final class RenfoUITests: XCTestCase {
         app.buttons["guild.manage.close"].tap()
         XCTAssertTrue(manage.waitForExistence(timeout:10));manage.tap()
         let edit=app.buttons["guild.detail.edit"];XCTAssertTrue(edit.waitForExistence(timeout:10));edit.tap()
-        let editIdentity=app.buttons["guild.identity.open"];XCTAssertTrue(editIdentity.waitForExistence(timeout:10))
+        XCTAssertFalse(app.buttons["guild.identity.open"].exists,"One editor includes all owner fields")
         let editName=app.textFields["Guild Name"],editDescription=app.textFields["guild.editor.description"]
         XCTAssertTrue(editName.waitForExistence(timeout:10) && editDescription.exists)
         XCTAssertEqual(editName.label,"Name")
         XCTAssertGreaterThan(editName.frame.minX,editDescription.frame.minX+12)
-        XCTAssertFalse(app.buttons["guild.editor.save"].isEnabled);guildShot("Guild edit form");scrollTo(editIdentity);editIdentity.tap()
+        XCTAssertFalse(app.buttons["guild.editor.save"].isEnabled);guildShot("Guild edit form")
+        scrollTo(editDescription);editDescription.tap();editDescription.typeText("Updated guild notes")
         let rename=app.textFields["Guild Tag"];XCTAssertTrue(rename.waitForExistence(timeout:10))
         XCTAssertEqual(rename.value as? String,"FIX1")
         XCTAssertEqual(rename.label,"Tag")
-        guildShot("Guild identity form")
+        XCTAssertLessThan(editName.frame.midY,rename.frame.midY)
+        scrollTo(rename);guildShot("Guild identity form")
         // The tag is right-aligned; tap the trailing text edge once, then
         // delete in a continuous native editing session.
         rename.coordinate(withNormalizedOffset:CGVector(dx:0.99,dy:0.5)).tap()
@@ -1230,18 +1366,19 @@ final class RenfoUITests: XCTestCase {
         chooseEmblem("guild.emblem.shape","Circle")
         let editedPreview = app.descendants(matching:.any).matching(NSPredicate(format:"identifier == %@ AND label CONTAINS %@","guild.emblem.preview","Emblem preview, Oak symbol, Slate color, Circle shape")).firstMatch
         XCTAssertTrue(editedPreview.waitForExistence(timeout:10))
-        app.buttons["guild.identity.save"].tap()
+        let unifiedSave=app.buttons["guild.editor.save"]
+        revealCreateAction(unifiedSave);unifiedSave.tap()
         let change=app.buttons["Change Tag"];XCTAssertTrue(change.waitForExistence(timeout:10));change.tap()
         XCTAssertTrue(app.staticTexts["Fixture identity interrupted"].waitForExistence(timeout:10))
         XCTAssertTrue(rename.exists);XCTAssertEqual(rename.value as? String,"RUNE")
         XCTAssertTrue(editedPreview.exists,"Interrupted identity retains exact emblem fields")
-        XCTAssertFalse(app.buttons["guild.identity.save"].isEnabled)
-        XCTAssertFalse(app.navigationBars["Tag & Emblem"].buttons.matching(identifier:"BackButton").firstMatch.exists)
-        app.buttons["guild.sheet.retry"].tap()
-        XCTAssertTrue(editIdentity.waitForExistence(timeout:10))
-        XCTAssertFalse(rename.exists)
-        app.buttons["guild.editor.close"].tap()
+        XCTAssertFalse(unifiedSave.isEnabled)
+        XCTAssertEqual(editDescription.value as? String,"Updated guild notes","Atomic retry retains the metadata draft too")
+        XCTAssertFalse(app.navigationBars["Edit Guild"].buttons.matching(identifier:"BackButton").firstMatch.exists)
+        let unifiedRetry=app.buttons["guild.sheet.retry"];scrollTo(unifiedRetry);unifiedRetry.tap()
         XCTAssertTrue(members.waitForExistence(timeout:10))
+        XCTAssertFalse(rename.exists,"Atomic success dismisses the single editor")
+        XCTAssertTrue(app.staticTexts["Updated guild notes"].exists,"Metadata and identity were committed together")
         let beforeToast=members.frame
         manage.tap()
         let setPrimary=app.buttons["guild.primary.set"]
