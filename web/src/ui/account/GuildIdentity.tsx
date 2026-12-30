@@ -159,8 +159,9 @@ export function GuildTagField({
   const invalid = availability.kind === "invalid" || availability.kind === "unavailable";
   return (
     <label className="detailEditRow guildTagRow">
-      <span className="detailEditRowLabel">Guild tag</span>
+      <span className="detailEditRowLabel">Tag</span>
       <input
+        aria-label="Guild tag"
         value={tag}
         maxLength={6}
         autoCapitalize="characters"

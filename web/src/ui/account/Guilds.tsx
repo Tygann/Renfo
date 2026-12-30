@@ -522,13 +522,12 @@ export function GuildsContent({
             else void mutate(command);
           }}
         >
-          <fieldset className="guildFormSection">
-            <legend>Identity</legend>
+          <div className="guildFormSection">
             <div className="panelSurface detailCard detailEditSectionCard sectionList guildIdentityCard">
               {tagField}
             </div>
             {tagStatus}
-          </fieldset>
+          </div>
           {emblemFields}
         </form>
       ) : selected ? (
@@ -1029,12 +1028,12 @@ export function GuildsContent({
                   });
                 }}
               >
-                <fieldset className="guildFormSection">
-                  <legend>Identity</legend>
+                <div className="guildFormSection">
                   <div className="panelSurface detailCard detailEditSectionCard sectionList guildIdentityCard">
                     <label className="detailEditRow">
-                      <span className="detailEditRowLabel">Guild name</span>
+                      <span className="detailEditRowLabel">Name</span>
                       <input
+                        aria-label="Guild name"
                         value={name}
                         maxLength={80}
                         required
@@ -1045,13 +1044,18 @@ export function GuildsContent({
                     {tagField}
                   </div>
                   {tagStatus}
-                </fieldset>
-                <fieldset className="guildFormSection">
-                  <legend>About</legend>
+                </div>
+                <div className="guildFormSection">
+                  <label
+                    className="guildFormSectionHeading"
+                    htmlFor="createGuildDescription"
+                  >
+                    Description
+                  </label>
                   <div className="panelSurface detailCard detailEditSectionCard sectionList detailEditSectionCard--textarea guildDescriptionCard">
-                    <label className="detailEditStackedField">
-                      <span className="detailEditRowLabel">Description</span>
+                    <div className="detailEditStackedField">
                       <textarea
+                        id="createGuildDescription"
                         value={description}
                         maxLength={500}
                         disabled={!canAct}
@@ -1059,9 +1063,9 @@ export function GuildsContent({
                         placeholder="Optional"
                         onChange={(e) => setDescription(e.target.value)}
                       />
-                    </label>
+                    </div>
                   </div>
-                </fieldset>
+                </div>
                 {emblemFields}
               </form>
             )}

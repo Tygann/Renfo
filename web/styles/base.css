@@ -2763,13 +2763,15 @@ a:focus-visible {
   flex-direction: column;
   gap: 10px;
 }
-.guildFormSection legend,
+.guildFormSectionHeading,
 .guildEmblemFields legend {
   font-size: 13px;
   font-weight: 600;
   color: var(--subtext);
-  margin-bottom: 10px;
   padding: 0;
+}
+.guildEmblemFields legend {
+  margin-bottom: 10px;
 }
 .guildEmblemPreview {
   display: flex;

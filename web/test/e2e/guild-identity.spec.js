@@ -3,6 +3,13 @@ import { stubMobileApp } from "./fixtures/app-fixture.js";
 async function fixture(page) {
   await page.setViewportSize({ width: 390, height: 844 });
   await stubMobileApp(page, { standaloneApp: true });
+  if (process.env.RENFO_VISUAL_LUCIDE_FILE)
+    await page.route("https://unpkg.com/lucide@1.49.0/dist/umd/lucide.min.js", (route) =>
+      route.fulfill({
+        path: process.env.RENFO_VISUAL_LUCIDE_FILE,
+        contentType: "application/javascript",
+      }),
+    );
   await page.route("**/src/lib/auth.js", (r) =>
     r.fulfill({
       contentType: "text/javascript",
@@ -139,7 +146,7 @@ async function openAccount(page) {
 }
 test("owner identity, primary opt-in and rename confirmation on actual Guilds entry", async ({
   page,
-}) => {
+}, info) => {
   test.setTimeout(45000);
   const fixtureState = await fixture(page);
   await openAccount(page);
@@ -153,6 +160,27 @@ test("owner identity, primary opt-in and rename confirmation on actual Guilds en
   await expect(
     dialog.getByLabel("Guild tag OAK1, Oak symbol, Forest color, Shield shape").first(),
   ).toBeVisible();
+  await dialog.getByRole("button", { name: "Edit Guild Identity" }).click();
+  await expect(dialog).toHaveAttribute("aria-label", "Edit Guild");
+  const initialEditor = dialog.locator("#editGuildIdentityForm");
+  await expect(initialEditor.getByText("Identity", { exact: true })).toHaveCount(0);
+  await expect(
+    initialEditor.getByRole("textbox", { name: "Guild tag", exact: true }),
+  ).toHaveValue("OAK1");
+  await expect(
+    dialog.getByRole("button", { name: "Save Guild Identity" }),
+  ).toBeDisabled();
+  if (process.env.RENFO_VISUAL_LUCIDE_FILE)
+    await expect(
+      dialog.getByRole("button", { name: "Back", exact: true }).locator("svg").first(),
+    ).toBeVisible();
+  await page.screenshot({
+    path: info.outputPath("Edit-Guild.png"),
+    animations: "disabled",
+  });
+  await dialog.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(dialog).toHaveAttribute("aria-label", "Guilds");
+  expect(fixtureState.writes()).toBe(0);
   await dialog.getByRole("button", { name: "Make Primary Guild" }).click();
   const setting = dialog.getByLabel("Show guild badge to accepted friends");
   await expect(setting).not.toBeChecked();
@@ -161,6 +189,15 @@ test("owner identity, primary opt-in and rename confirmation on actual Guilds en
   await expect(dialog.getByRole("button", { name: "Refresh Guilds" })).toBeVisible();
   await dialog.getByRole("button", { name: "Edit Guild Identity" }).click();
   await expect(dialog).toHaveAttribute("aria-label", "Edit Guild");
+  const identityEditor = dialog.locator("#editGuildIdentityForm");
+  await expect(identityEditor.getByText("Identity", { exact: true })).toHaveCount(0);
+  await expect(
+    identityEditor.locator(".guildIdentityCard .detailEditRowLabel"),
+  ).toHaveText("Tag");
+  await expect(
+    identityEditor.getByRole("textbox", { name: "Guild tag", exact: true }),
+  ).toHaveValue("OAK1");
+  await expect(identityEditor.getByText("Emblem", { exact: true })).toBeVisible();
   await expect(
     dialog.getByRole("button", { name: "Save Guild Identity" }),
   ).toBeDisabled();

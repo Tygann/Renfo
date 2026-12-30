@@ -11,6 +11,19 @@ for (const [width, height, theme] of [
     browserName,
   }, info) => {
     await page.setViewportSize({ width, height });
+    const touch = width <= 501 && browserName === "chromium";
+    const touchSession = touch ? await page.context().newCDPSession(page) : null;
+    if (touchSession) {
+      await touchSession.send("Emulation.setTouchEmulationEnabled", {
+        enabled: true,
+        maxTouchPoints: 1,
+      });
+      await expect
+        .poll(() =>
+          page.evaluate(() => globalThis.matchMedia("(pointer: coarse)").matches),
+        )
+        .toBe(true);
+    }
     await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
     await stubMobileApp(page, { standaloneApp: true });
     // Visual evidence can use the exact existing public SDK bytes without external network during tests.
@@ -170,10 +183,53 @@ for (const [width, height, theme] of [
     await expect(page.getByLabel("Guild name")).toHaveCount(0);
     await expect(page.getByLabel("Invitation code")).toHaveCount(0);
     await page.getByRole("button", { name: "Create Guild", exact: true }).click();
-    await expect(page.getByLabel("Guild name")).toBeVisible();
+    await expect(page.getByLabel("Guild name", { exact: true })).toBeVisible();
     await expect(
       page.getByRole("dialog", { name: "Create Guild", exact: true }),
     ).toBeVisible();
+    const editor = page.locator("#createGuildForm");
+    await expect(editor.getByText("Identity", { exact: true })).toHaveCount(0);
+    await expect(editor.getByText("About", { exact: true })).toHaveCount(0);
+    await expect(editor.locator(".guildIdentityCard .detailEditRowLabel")).toHaveText([
+      "Name",
+      "Tag",
+    ]);
+    await expect(editor.getByText("Description", { exact: true })).toHaveCount(1);
+    await expect(
+      editor.getByRole("textbox", { name: "Description", exact: true }),
+    ).toHaveAttribute("placeholder", "Optional");
+    await expect(editor.locator(".guildDescriptionCard")).not.toContainText(
+      "Description",
+    );
+    await expect(editor.getByText("Emblem", { exact: true })).toBeVisible();
+    if (touchSession) {
+      const label = await editor.getByText("Description", { exact: true }).boundingBox();
+      const x = label.x + Math.min(label.width / 2, 50),
+        y = label.y + label.height / 2;
+      await touchSession.send("Input.dispatchTouchEvent", {
+        type: "touchStart",
+        touchPoints: [{ x, y }],
+      });
+      await touchSession.send("Input.dispatchTouchEvent", {
+        type: "touchEnd",
+        touchPoints: [],
+      });
+      await expect(
+        editor.getByRole("textbox", { name: "Description", exact: true }),
+      ).toBeFocused();
+    } else {
+      await editor.getByText("Description", { exact: true }).click();
+      await expect(
+        editor.getByRole("textbox", { name: "Description", exact: true }),
+      ).toBeFocused();
+    }
+    await editor
+      .getByRole("textbox", { name: "Description", exact: true })
+      .fill("A fictional guild.");
+    await expect(
+      editor.getByRole("textbox", { name: "Description", exact: true }),
+    ).toHaveValue("A fictional guild.");
+    await editor.getByRole("textbox", { name: "Description", exact: true }).fill("");
     await expect(page.getByRole("button", { name: "Refresh Guilds" })).toHaveCount(0);
     await page.getByLabel("Guild tag", { exact: true }).fill("TEST");
     await expect(page.getByRole("button", { name: "Check Tag" })).toHaveCount(0);
