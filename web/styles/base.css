@@ -2781,9 +2781,6 @@ a:focus-visible {
   width: 64px;
   height: 74px;
 }
-.socialEditor .guildEmblemPickers {
-  padding: 0;
-}
 .guildEmblemPicker {
   display: flex;
   align-items: center;
@@ -2975,7 +2972,7 @@ a:focus-visible {
   padding: 12px;
   min-height: 44px;
 }
-.socialEditor .sectionList:not(.detailEditSectionCard) {
+.socialEditor .sectionList:not(.detailEditSectionCard, .guildEmblemPickers) {
   padding: 14px;
 }
 .socialEditor label:has(input[type="checkbox"]) {
@@ -3095,6 +3092,12 @@ a:focus-visible {
 .socialPage .settingsPageHeader {
   grid-template-columns: 44px minmax(0, 1fr) 44px;
 }
+/* Text confirmation actions use the standard Settings header layout, keeping
+   the title centered without changing stock GlassButton dimensions. */
+.socialPage .settingsPageHeader:has([data-social-primary]) {
+  grid-template-columns: minmax(44px, 1fr) auto minmax(44px, 1fr);
+}
+
 #socialHeaderAction {
   justify-self: end;
 }

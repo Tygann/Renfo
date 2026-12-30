@@ -195,7 +195,11 @@ for (const [width, height, theme] of [
       { sideBySide: true, verticallyAligned: true, border: "0px" },
       { sideBySide: true, verticallyAligned: true, border: "0px" },
     ]);
-    await page.getByRole("button", { name: "Symbol: Oak" }).click();
+    await page
+      .locator(".guildEmblemPicker")
+      .filter({ hasText: "Symbol" })
+      .getByText("Symbol", { exact: true })
+      .click();
     await page.getByRole("menuitemradio", { name: "Crown" }).click();
     await page.getByRole("button", { name: "Color: Forest" }).click();
     await page.getByRole("menuitemradio", { name: "Ocean" }).click();
@@ -241,6 +245,23 @@ for (const [width, height, theme] of [
       );
       await page.emulateMedia({ forcedColors: "none" });
     }
+    const pickerGroup = await page.locator(".guildEmblemPickers").evaluate((el) => {
+      const r = el.getBoundingClientRect(),
+        rows = [...el.querySelectorAll(".guildEmblemPicker")].map((x) =>
+          x.getBoundingClientRect(),
+        );
+      return {
+        top: rows[0].top - r.top,
+        bottom: r.bottom - rows.at(-1).bottom,
+        minRow: Math.min(...rows.map((x) => x.height)),
+        paddingTop: globalThis.getComputedStyle(el).paddingTop,
+        paddingBottom: globalThis.getComputedStyle(el).paddingBottom,
+      };
+    });
+    expect(pickerGroup).toMatchObject({ paddingTop: "0px", paddingBottom: "0px" });
+    expect(Math.abs(pickerGroup.top)).toBeLessThanOrEqual(1);
+    expect(Math.abs(pickerGroup.bottom)).toBeLessThanOrEqual(1);
+    expect(pickerGroup.minRow).toBeGreaterThanOrEqual(44);
     await check("Create Guild");
     // Real viewport changes exercise the sheet's accessibility synchronization while
     // the foreground modal owns its background interactivity.
@@ -292,6 +313,18 @@ for (const [width, height, theme] of [
         );
       });
     expect(submitHit).toBe(true);
+    const primary = page.getByRole("button", { name: "Create Guild", exact: true });
+    await expect(primary).toHaveAttribute("data-lg-button", "");
+    await expect(primary).toHaveAttribute("form", "createGuildForm");
+    await expect(page.locator("#createGuildForm button[type=submit]")).toHaveCount(0);
+    const primaryGeometry = await primary.evaluate((el) => ({
+      height: el.getBoundingClientRect().height,
+      header: !!el.closest("#socialHeaderAction"),
+      form: el.form?.id,
+    }));
+    expect(primaryGeometry.header).toBe(true);
+    expect(primaryGeometry.form).toBe("createGuildForm");
+    expect(primaryGeometry.height).toBeGreaterThanOrEqual(width <= 640 ? 44 : 36);
     await page.screenshot({
       path: info.outputPath(`Create-Guild-${width}-${theme}.png`),
       animations: "disabled",
@@ -305,7 +338,7 @@ for (const [width, height, theme] of [
     });
     if (width === 320) {
       await page.getByLabel("Guild name").fill("Fixture Guild");
-      await page.getByRole("button", { name: "Create Guild", exact: true }).click();
+      await page.getByLabel("Guild tag", { exact: true }).press("Enter");
       await expect(page.getByRole("alert")).toHaveText(
         "Unsupported operation on legacy server",
       );

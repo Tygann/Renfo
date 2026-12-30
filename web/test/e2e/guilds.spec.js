@@ -241,6 +241,9 @@ test("Guilds list retry, creation and explicit code preview in actual Friends di
   expect(joins).toBe(1);
   await dialog.getByRole("button", { name: "Travel Guild" }).click();
   await expect(dialog.getByText("Fixture Peer · owner")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Edit Guild Identity" })).toHaveCount(
+    0,
+  );
   await expect(dialog.getByText("Fixture peer announcement")).toBeVisible();
   await dialog.getByRole("button", { name: "Report Fixture Peer" }).click();
   const report = dialog.getByRole("group", { name: "Report member" });

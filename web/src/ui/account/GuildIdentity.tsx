@@ -253,7 +253,13 @@ function EmblemPicker<T extends string>({
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   return (
-    <div className="guildEmblemPicker settingsRow panelRow sectionRow">
+    <div
+      className="guildEmblemPicker settingsRow panelRow panelRow--interactive sectionRow"
+      onClick={(event) => {
+        if (!disabled && !trigger.current?.contains(event.target as Node))
+          trigger.current?.click();
+      }}
+    >
       <span className="settingsRowLabel panelRowLabel sectionRowTitle">{label}</span>
       <GlassInlineSettingsPicker
         label={label}

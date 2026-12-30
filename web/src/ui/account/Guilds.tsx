@@ -2,6 +2,7 @@ import {
   SocialAction,
   SocialEmpty,
   SocialRefresh,
+  SocialPrimary,
   useSocialBackAction,
 } from "./SocialPresentation";
 import { invitationOrigin, isInvitationOrigin } from "./InvitationOrigin";
@@ -121,6 +122,7 @@ export function GuildsContent({
   loadFriends: (signal: AbortSignal) => Promise<Member[]>;
 }) {
   const [landing, setLanding] = useState<"join" | "create" | null>(null);
+  const [editingIdentity, setEditingIdentity] = useState(false);
   const [activityGeneration, setActivityGeneration] = useState(0);
   const [data, setData] = useState<GuildResponse | null>(null),
     [detail, setDetail] = useState<GuildResponse | null>(null);
@@ -286,6 +288,7 @@ export function GuildsContent({
         setEmblemColor("forest");
         setEmblemShape("shield");
       }
+      if (command.op === "set_identity_with_emblem") setEditingIdentity(false);
       if (command.op === "create_link") setShareCode(command.token ?? null);
       if (command.op === "revoke_link") setShareCode(null);
       if (command.op === "leave" || command.op === "resign") {
@@ -314,11 +317,46 @@ export function GuildsContent({
     });
   }
   const guild = detail?.guild;
+  const editing = editingIdentity && guild?.role === "owner";
+  const editTrigger = useRef<HTMLButtonElement>(null);
+  const wasEditing = useRef(false);
+  const restoreEditFocus = useRef(false);
+  useEffect(() => {
+    if (wasEditing.current && !editing) restoreEditFocus.current = true;
+    if (editing) restoreEditFocus.current = false;
+    wasEditing.current = editing;
+    if (restoreEditFocus.current && !busy && !retry) {
+      const frame = requestAnimationFrame(() => {
+        if (editTrigger.current && !editTrigger.current.disabled) {
+          editTrigger.current.focus({ preventScroll: true });
+          restoreEditFocus.current = false;
+        }
+      });
+      return () => cancelAnimationFrame(frame);
+    }
+  }, [editing, busy, retry]);
+  const identityChanged =
+    !!guild &&
+    (tag !== guild.tag ||
+      crest !== effectiveEmblem(guild).crest ||
+      emblemColor !== effectiveEmblem(guild).emblemColor ||
+      emblemShape !== effectiveEmblem(guild).emblemShape);
+  function resetIdentity() {
+    if (!guild) return;
+    const emblem = effectiveEmblem(guild);
+    setTag(guild.tag ?? "");
+    setCrest(emblem.crest);
+    setEmblemColor(emblem.emblemColor);
+    setEmblemShape(emblem.emblemShape);
+  }
+  useEffect(() => {
+    if (!selected || (guild && guild.role !== "owner")) setEditingIdentity(false);
+  }, [selected, guild]);
   const tagAvailability = useGuildTagAvailability({
     tag,
     existingTag: guild?.tag,
     scope: `${owner}:${landing === "create" ? "create" : (selected ?? "none")}`,
-    active: canAct && !confirm && (landing === "create" || guild?.role === "owner"),
+    active: canAct && !confirm && (landing === "create" || editing),
     check: async (value, signal) => {
       const response = await runRef.current(
         { op: "tag_availability", tag: value },
@@ -332,11 +370,19 @@ export function GuildsContent({
   const tagRejected =
     tagAvailability.value.kind === "unavailable" ||
     tagAvailability.value.kind === "invalid";
+  const createReady = canAct && !!name.trim() && validGuildTag(tag) && !tagRejected;
+  const identityReady =
+    canAct &&
+    editing &&
+    identityChanged &&
+    validGuildTag(tag) &&
+    !tagRejected &&
+    !confirm;
   const tagField = (
     <GuildTagField
       tag={tag}
       setTag={setTag}
-      busy={!canAct}
+      busy={!canAct || !!confirm}
       availability={tagAvailability.value}
     />
   );
@@ -354,13 +400,18 @@ export function GuildsContent({
       setCrest={setCrest}
       setEmblemColor={setEmblemColor}
       setEmblemShape={setEmblemShape}
-      busy={!canAct}
+      busy={!canAct || !!confirm}
     />
   );
   const goBack = () => {
     if (busy || retry) return;
     if (confirm) {
       setConfirm(null);
+      return;
+    }
+    if (editing) {
+      resetIdentity();
+      setEditingIdentity(false);
       return;
     }
     if (landing) {
@@ -392,7 +443,13 @@ export function GuildsContent({
   useSocialBackAction(
     !!(landing || selected || confirm),
     goBack,
-    landing === "join" ? "Join Guild" : landing === "create" ? "Create Guild" : null,
+    landing === "join"
+      ? "Join Guild"
+      : landing === "create"
+        ? "Create Guild"
+        : editing
+          ? "Edit Guild"
+          : null,
   );
   const manager = guild?.role === "owner" || guild?.role === "admin";
   return (
@@ -408,18 +465,73 @@ export function GuildsContent({
           Retry Update
         </button>
       )}
-      {!landing && (
-        <SocialRefresh
-          label="Refresh Guilds"
-          disabled={busy || (!!landing && !error)}
-          onClick={() => {
-            setRetry(null);
-            void work((s) => refresh(s));
-          }}
-        />
+      {landing === "create" ? (
+        <SocialPrimary
+          label="Create Guild"
+          form="createGuildForm"
+          disabled={!createReady}
+          busy={busy}
+        >
+          Create
+        </SocialPrimary>
+      ) : editing ? (
+        <SocialPrimary
+          label="Save Guild Identity"
+          form="editGuildIdentityForm"
+          disabled={!identityReady}
+          busy={busy}
+        >
+          Save
+        </SocialPrimary>
+      ) : (
+        !landing && (
+          <SocialRefresh
+            label="Refresh Guilds"
+            disabled={busy || (!!landing && !error)}
+            onClick={() => {
+              setRetry(null);
+              void work((s) => refresh(s));
+            }}
+          />
+        )
       )}
       {busy && <p role="status">{data ? "Updating Guilds…" : "Loading Guilds…"}</p>}
-      {selected ? (
+      {editing && guild ? (
+        <form
+          id="editGuildIdentityForm"
+          className="socialEditor"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!identityReady) return;
+            const command: GuildCommand = {
+              op: "set_identity_with_emblem",
+              guildId: guild.id,
+              expectedTag: guild.tag ?? null,
+              tag,
+              crest,
+              emblemColor,
+              emblemShape,
+              requestId: crypto.randomUUID(),
+            };
+            if (guild.tag && tag !== guild.tag)
+              setConfirm({
+                prompt:
+                  "Change this guild tag? The old tag is released immediately. Invitations and membership do not change. Tags can be changed once every 24 hours.",
+                command,
+              });
+            else void mutate(command);
+          }}
+        >
+          <fieldset className="guildFormSection">
+            <legend>Identity</legend>
+            <div className="panelSurface detailCard detailEditSectionCard sectionList guildIdentityCard">
+              {tagField}
+            </div>
+            {tagStatus}
+          </fieldset>
+          {emblemFields}
+        </form>
+      ) : selected ? (
         <>
           {guild && (
             <>
@@ -473,52 +585,18 @@ export function GuildsContent({
                 </p>
               </section>
               {guild.role === "owner" && (
-                <form
-                  className="socialEditor"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    if (!canAct || !validGuildTag(tag) || tagRejected) return;
-                    const command: GuildCommand = {
-                      op: "set_identity_with_emblem",
-                      guildId: guild.id,
-                      expectedTag: guild.tag ?? null,
-                      tag,
-                      crest,
-                      emblemColor,
-                      emblemShape,
-                      requestId: crypto.randomUUID(),
-                    };
-                    if (guild.tag && tag !== guild.tag)
-                      setConfirm({
-                        prompt:
-                          "Change this guild tag? The old tag is released immediately. Invitations and membership do not change. Tags can be changed once every 24 hours.",
-                        command,
-                      });
-                    else void mutate(command);
+                <button
+                  type="button"
+                  className="toolbarButton"
+                  ref={editTrigger}
+                  disabled={!canAct}
+                  onClick={() => {
+                    resetIdentity();
+                    setEditingIdentity(true);
                   }}
                 >
-                  <h4>Guild Identity</h4>
-                  <div className="panelSurface detailCard detailEditSectionCard sectionList guildIdentityCard">
-                    {tagField}
-                  </div>
-                  {tagStatus}
-                  {emblemFields}
-                  <button
-                    className="toolbarButton"
-                    disabled={
-                      !canAct ||
-                      !validGuildTag(tag) ||
-                      tagRejected ||
-                      (tag === guild.tag &&
-                        crest === effectiveEmblem(guild).crest &&
-                        emblemColor === effectiveEmblem(guild).emblemColor &&
-                        emblemShape === effectiveEmblem(guild).emblemShape)
-                    }
-                    type="submit"
-                  >
-                    Save Guild Identity
-                  </button>
-                </form>
+                  Edit Guild Identity
+                </button>
               )}
               <p>{guild.description}</p>
               {guild.role !== "owner" && (
@@ -934,11 +1012,11 @@ export function GuildsContent({
             )}
             {landing === "create" && (
               <form
+                id="createGuildForm"
                 className="socialEditor"
                 onSubmit={(e) => {
                   e.preventDefault();
-                  if (!canAct || !name.trim() || !validGuildTag(tag) || tagRejected)
-                    return;
+                  if (!createReady) return;
                   void mutate({
                     op: "create_with_emblem",
                     requestId: crypto.randomUUID(),
@@ -985,13 +1063,6 @@ export function GuildsContent({
                   </div>
                 </fieldset>
                 {emblemFields}
-                <button
-                  disabled={!canAct || !name.trim() || !validGuildTag(tag) || tagRejected}
-                  className="toolbarButton"
-                  type="submit"
-                >
-                  Create Guild
-                </button>
               </form>
             )}
             {landing === "join" && (

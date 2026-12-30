@@ -158,6 +158,16 @@ test("owner identity, primary opt-in and rename confirmation on actual Guilds en
   await expect(setting).not.toBeChecked();
   await setting.click();
   await expect(setting).toBeChecked();
+  await expect(dialog.getByRole("button", { name: "Refresh Guilds" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Edit Guild Identity" }).click();
+  await expect(dialog).toHaveAttribute("aria-label", "Edit Guild");
+  await expect(
+    dialog.getByRole("button", { name: "Save Guild Identity" }),
+  ).toBeDisabled();
+  await expect(dialog.getByRole("button", { name: "Refresh Guilds" })).toHaveCount(0);
+  await expect(
+    dialog.getByRole("button", { name: "Save Guild Identity" }),
+  ).toHaveAttribute("form", "editGuildIdentityForm");
   await dialog.getByRole("button", { name: "Color: Forest" }).click();
   await page.getByRole("menuitemradio", { name: "Ocean" }).click();
   await dialog.getByRole("button", { name: "Shape: Shield" }).click();
@@ -167,12 +177,23 @@ test("owner identity, primary opt-in and rename confirmation on actual Guilds en
   await expect(
     dialog.getByLabel("Guild tag OAK1, Oak symbol, Ocean color, Hexagon shape").first(),
   ).toBeVisible();
+  await expect(dialog).toHaveAttribute("aria-label", "Guilds");
+  await expect(dialog.getByRole("button", { name: "Edit Guild Identity" })).toBeFocused();
+  await expect(dialog.getByRole("button", { name: "Refresh Guilds" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Edit Guild Identity" }).click();
   await expect(
     dialog.getByRole("button", { name: "Save Guild Identity" }),
   ).toBeDisabled();
   expect(fixtureState.writes()).toBe(1);
   expect(fixtureState.checks).toEqual([]);
   await expect(dialog.getByRole("button", { name: "Check Tag" })).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Symbol: Oak" }).click();
+  await page.getByRole("menuitemradio", { name: "Crown" }).click();
+  await dialog.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(dialog).toHaveAttribute("aria-label", "Guilds");
+  expect(fixtureState.writes()).toBe(1);
+  await dialog.getByRole("button", { name: "Edit Guild Identity" }).click();
+  await expect(dialog.getByRole("button", { name: "Symbol: Oak" })).toBeVisible();
   await dialog.getByLabel("Guild tag", { exact: true }).fill("RUNE");
   await expect(dialog.getByText("Tag is available.")).toBeVisible();
   expect(fixtureState.checks).toEqual(["RUNE"]);

@@ -10,6 +10,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { IconToolbarButton } from "../shared/TouchToolbar";
+import { useTouchControls } from "../shared/ControlDensity";
 import { StockToolbarGlyph } from "../shared/StockToolbarGlyph";
 // Use the stock neutral body role: text remains readable during both genuine
 // worker readiness and upstream fallback, without adding a separate face.
@@ -147,6 +148,50 @@ export function SocialRefresh({
         >
           <StockToolbarGlyph name="refresh-cw" />
         </IconToolbarButton>,
+        host,
+      )
+    : null;
+}
+
+// Native form association is preserved even though the stock primary button is
+// portaled into the existing sheet header, outside the scrolling form.
+export function SocialPrimary({
+  label,
+  children,
+  form,
+  disabled,
+  busy,
+}: {
+  label: string;
+  children: ReactNode;
+  form: string;
+  disabled: boolean;
+  busy: boolean;
+}) {
+  const touch = useTouchControls();
+  const host =
+    typeof document === "undefined"
+      ? null
+      : document.getElementById("socialHeaderAction");
+  return host
+    ? createPortal(
+        <GlassButton
+          data-social-primary=""
+          type="submit"
+          form={form}
+          aria-label={label}
+          disabled={disabled}
+          aria-busy={busy || undefined}
+          // The stock tint renders lighter in light glass; this accessible blue retains the native primary role.
+          tint="#0059b8"
+          style={
+            (touch
+              ? glassControlThemes.touchHeaderButton
+              : glassControlThemes.headerButton) as CSSProperties
+          }
+        >
+          {children}
+        </GlassButton>,
         host,
       )
     : null;
