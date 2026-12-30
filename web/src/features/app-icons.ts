@@ -48,16 +48,6 @@ import svgUserCircleBold from "@phosphor-icons/core/assets/bold/user-circle-bold
 import svgUsersBold from "@phosphor-icons/core/assets/bold/users-bold.svg?raw";
 import svgWarningCircleBold from "@phosphor-icons/core/assets/bold/warning-circle-bold.svg?raw";
 import svgXBold from "@phosphor-icons/core/assets/bold/x-bold.svg?raw";
-import svgCloudDuotone from "@phosphor-icons/core/assets/duotone/cloud-duotone.svg?raw";
-import svgCloudFogDuotone from "@phosphor-icons/core/assets/duotone/cloud-fog-duotone.svg?raw";
-import svgCloudLightningDuotone from "@phosphor-icons/core/assets/duotone/cloud-lightning-duotone.svg?raw";
-import svgCloudMoonDuotone from "@phosphor-icons/core/assets/duotone/cloud-moon-duotone.svg?raw";
-import svgCloudRainDuotone from "@phosphor-icons/core/assets/duotone/cloud-rain-duotone.svg?raw";
-import svgCloudSunDuotone from "@phosphor-icons/core/assets/duotone/cloud-sun-duotone.svg?raw";
-import svgMoonDuotone from "@phosphor-icons/core/assets/duotone/moon-duotone.svg?raw";
-import svgSnowflakeDuotone from "@phosphor-icons/core/assets/duotone/snowflake-duotone.svg?raw";
-import svgSunDuotone from "@phosphor-icons/core/assets/duotone/sun-duotone.svg?raw";
-import svgWindDuotone from "@phosphor-icons/core/assets/duotone/wind-duotone.svg?raw";
 import svgChatDotsFill from "@phosphor-icons/core/assets/fill/chat-dots-fill.svg?raw";
 import svgCircleHalfFill from "@phosphor-icons/core/assets/fill/circle-half-fill.svg?raw";
 import svgCrownFill from "@phosphor-icons/core/assets/fill/crown-fill.svg?raw";
@@ -75,7 +65,8 @@ import svgNavigationArrowFill from "@phosphor-icons/core/assets/fill/navigation-
 import svgPhoneFill from "@phosphor-icons/core/assets/fill/phone-fill.svg?raw";
 import svgPlusFill from "@phosphor-icons/core/assets/fill/plus-fill.svg?raw";
 import svgPulseFill from "@phosphor-icons/core/assets/fill/pulse-fill.svg?raw";
-import svgSealFill from "@phosphor-icons/core/assets/fill/seal-fill.svg?raw";
+import svgSealCheckFill from "@phosphor-icons/core/assets/fill/seal-check-fill.svg?raw";
+import svgGuildsNavigationFill from "@phosphor-icons/core/assets/fill/shield-checkered-fill.svg?raw";
 import svgShieldCheckFill from "@phosphor-icons/core/assets/fill/shield-check-fill.svg?raw";
 import svgShieldFill from "@phosphor-icons/core/assets/fill/shield-fill.svg?raw";
 import svgSidebarSimpleFill from "@phosphor-icons/core/assets/fill/sidebar-simple-fill.svg?raw";
@@ -104,12 +95,6 @@ import svgCheckRegular from "@phosphor-icons/core/assets/regular/check.svg?raw";
 import svgCircleHalfRegular from "@phosphor-icons/core/assets/regular/circle-half.svg?raw";
 import svgClipboardTextRegular from "@phosphor-icons/core/assets/regular/clipboard-text.svg?raw";
 import svgClockRegular from "@phosphor-icons/core/assets/regular/clock.svg?raw";
-import svgCloudFogRegular from "@phosphor-icons/core/assets/regular/cloud-fog.svg?raw";
-import svgCloudLightningRegular from "@phosphor-icons/core/assets/regular/cloud-lightning.svg?raw";
-import svgCloudMoonRegular from "@phosphor-icons/core/assets/regular/cloud-moon.svg?raw";
-import svgCloudRainRegular from "@phosphor-icons/core/assets/regular/cloud-rain.svg?raw";
-import svgCloudSunRegular from "@phosphor-icons/core/assets/regular/cloud-sun.svg?raw";
-import svgCloudRegular from "@phosphor-icons/core/assets/regular/cloud.svg?raw";
 import svgCompassRegular from "@phosphor-icons/core/assets/regular/compass.svg?raw";
 import svgCrownRegular from "@phosphor-icons/core/assets/regular/crown.svg?raw";
 import svgDotsThreeRegular from "@phosphor-icons/core/assets/regular/dots-three.svg?raw";
@@ -128,7 +113,6 @@ import svgMapPinRegular from "@phosphor-icons/core/assets/regular/map-pin.svg?ra
 import svgMapTrifoldRegular from "@phosphor-icons/core/assets/regular/map-trifold.svg?raw";
 import svgMedalRegular from "@phosphor-icons/core/assets/regular/medal.svg?raw";
 import svgMinusRegular from "@phosphor-icons/core/assets/regular/minus.svg?raw";
-import svgMoonRegular from "@phosphor-icons/core/assets/regular/moon.svg?raw";
 import svgMusicNoteRegular from "@phosphor-icons/core/assets/regular/music-note.svg?raw";
 import svgNavigationArrowRegular from "@phosphor-icons/core/assets/regular/navigation-arrow.svg?raw";
 import svgNotePencilRegular from "@phosphor-icons/core/assets/regular/note-pencil.svg?raw";
@@ -138,13 +122,10 @@ import svgProhibitRegular from "@phosphor-icons/core/assets/regular/prohibit.svg
 import svgPulseRegular from "@phosphor-icons/core/assets/regular/pulse.svg?raw";
 import svgQuestionRegular from "@phosphor-icons/core/assets/regular/question.svg?raw";
 import svgSealCheckRegular from "@phosphor-icons/core/assets/regular/seal-check.svg?raw";
-import svgSealRegular from "@phosphor-icons/core/assets/regular/seal.svg?raw";
 import svgShieldCheckRegular from "@phosphor-icons/core/assets/regular/shield-check.svg?raw";
 import svgShieldRegular from "@phosphor-icons/core/assets/regular/shield.svg?raw";
 import svgSidebarSimpleRegular from "@phosphor-icons/core/assets/regular/sidebar-simple.svg?raw";
-import svgSnowflakeRegular from "@phosphor-icons/core/assets/regular/snowflake.svg?raw";
 import svgSparkleRegular from "@phosphor-icons/core/assets/regular/sparkle.svg?raw";
-import svgSunRegular from "@phosphor-icons/core/assets/regular/sun.svg?raw";
 import svgSwordRegular from "@phosphor-icons/core/assets/regular/sword.svg?raw";
 import svgTentRegular from "@phosphor-icons/core/assets/regular/tent.svg?raw";
 import svgTicketRegular from "@phosphor-icons/core/assets/regular/ticket.svg?raw";
@@ -154,7 +135,6 @@ import svgUserCircleRegular from "@phosphor-icons/core/assets/regular/user-circl
 import svgUsersRegular from "@phosphor-icons/core/assets/regular/users.svg?raw";
 import svgWarningCircleRegular from "@phosphor-icons/core/assets/regular/warning-circle.svg?raw";
 import svgWarningRegular from "@phosphor-icons/core/assets/regular/warning.svg?raw";
-import svgWindRegular from "@phosphor-icons/core/assets/regular/wind.svg?raw";
 import svgXRegular from "@phosphor-icons/core/assets/regular/x.svg?raw";
 
 export type IconWeight = "regular" | "bold" | "fill" | "duotone";
@@ -199,8 +179,8 @@ const icons: Record<string, IconEntry> = {
   },
   award: { provider: "medal", weights: { regular: svgMedalRegular, bold: svgMedalBold } },
   "badge-gallery": {
-    provider: "seal",
-    weights: { regular: svgSealRegular, fill: svgSealFill },
+    provider: "seal-check",
+    weights: { regular: svgSealCheckRegular, fill: svgSealCheckFill },
   },
   "badge-info": {
     provider: "info",
@@ -252,30 +232,6 @@ const icons: Record<string, IconEntry> = {
   "clock-3": {
     provider: "clock",
     weights: { regular: svgClockRegular, bold: svgClockBold },
-  },
-  cloud: {
-    provider: "cloud",
-    weights: { regular: svgCloudRegular, duotone: svgCloudDuotone },
-  },
-  "cloud-fog": {
-    provider: "cloud-fog",
-    weights: { regular: svgCloudFogRegular, duotone: svgCloudFogDuotone },
-  },
-  "cloud-lightning": {
-    provider: "cloud-lightning",
-    weights: { regular: svgCloudLightningRegular, duotone: svgCloudLightningDuotone },
-  },
-  "cloud-moon": {
-    provider: "cloud-moon",
-    weights: { regular: svgCloudMoonRegular, duotone: svgCloudMoonDuotone },
-  },
-  "cloud-rain": {
-    provider: "cloud-rain",
-    weights: { regular: svgCloudRainRegular, duotone: svgCloudRainDuotone },
-  },
-  "cloud-sun": {
-    provider: "cloud-sun",
-    weights: { regular: svgCloudSunRegular, duotone: svgCloudSunDuotone },
   },
   compass: {
     provider: "compass",
@@ -355,10 +311,6 @@ const icons: Record<string, IconEntry> = {
     },
   },
   minus: { provider: "minus", weights: { regular: svgMinusRegular, bold: svgMinusBold } },
-  moon: {
-    provider: "moon",
-    weights: { regular: svgMoonRegular, duotone: svgMoonDuotone },
-  },
   music: { provider: "music-note", weights: { regular: svgMusicNoteRegular } },
   navigation: {
     provider: "navigation-arrow",
@@ -402,6 +354,10 @@ const icons: Record<string, IconEntry> = {
     provider: "export",
     weights: { regular: svgExportRegular, bold: svgExportBold },
   },
+  "guilds-navigation": {
+    provider: "shield-checkered",
+    weights: { fill: svgGuildsNavigationFill },
+  },
   shield: {
     provider: "shield",
     weights: { regular: svgShieldRegular, bold: svgShieldBold, fill: svgShieldFill },
@@ -418,10 +374,6 @@ const icons: Record<string, IconEntry> = {
     provider: "question",
     weights: { regular: svgQuestionRegular },
   },
-  snowflake: {
-    provider: "snowflake",
-    weights: { regular: svgSnowflakeRegular, duotone: svgSnowflakeDuotone },
-  },
   sparkles: { provider: "sparkle", weights: { regular: svgSparkleRegular } },
   "square-pen": {
     provider: "note-pencil",
@@ -431,7 +383,6 @@ const icons: Record<string, IconEntry> = {
     provider: "tray-arrow-up",
     weights: { regular: svgTrayArrowUpRegular, fill: svgTrayArrowUpFill },
   },
-  sun: { provider: "sun", weights: { regular: svgSunRegular, duotone: svgSunDuotone } },
   swords: { provider: "sword", weights: { regular: svgSwordRegular } },
   tent: { provider: "tent", weights: { regular: svgTentRegular } },
   ticket: { provider: "ticket", weights: { regular: svgTicketRegular } },
@@ -451,10 +402,6 @@ const icons: Record<string, IconEntry> = {
   users: {
     provider: "users",
     weights: { regular: svgUsersRegular, bold: svgUsersBold, fill: svgUsersFill },
-  },
-  wind: {
-    provider: "wind",
-    weights: { regular: svgWindRegular, duotone: svgWindDuotone },
   },
   x: { provider: "x", weights: { regular: svgXRegular, bold: svgXBold } },
 };

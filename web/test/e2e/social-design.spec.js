@@ -178,7 +178,20 @@ for (const [width, height, theme] of [
     await expect(page.getByRole("searchbox", { name: "Username" })).toHaveCount(0);
     await page.getByRole("button", { name: "Back", exact: true }).click();
     await expect(account).toBeVisible();
-    await account.getByRole("button", { name: "Guilds", exact: true }).click();
+    const guildNavigation = account.getByRole("button", { name: "Guilds", exact: true });
+    const guildGlyph = guildNavigation.locator(".settingsRowIcon svg");
+    await expect(guildGlyph).toHaveAttribute("data-phosphor-icon", "shield-checkered");
+    await expect(guildGlyph).toHaveAttribute("data-phosphor-weight", "fill");
+    await expect(guildGlyph).toHaveCSS("width", "18px");
+    await expect(guildNavigation.locator(".settingsRowIcon")).toHaveAttribute(
+      "data-tint",
+      "purple",
+    );
+    await guildNavigation.locator(".settingsRowIcon").screenshot({
+      path: info.outputPath("Guilds-row-icon-" + width + "-" + theme + ".png"),
+      animations: "disabled",
+    });
+    await guildNavigation.click();
     await expect(page.getByText("No guilds yet.")).toBeVisible();
     await check("Guilds");
     await expect(page.getByLabel("Guild name")).toHaveCount(0);

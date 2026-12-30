@@ -845,6 +845,8 @@ test("web Settings renders native-style row glyphs in light and dark modes", asy
     settings.locator("#settingsThemeRow"),
     settings.getByRole("button", { name: "Open my submissions" }),
     settings.getByRole("button", { name: "Badge Gallery", exact: true }),
+    settings.locator("#settingsNewFestivalOpenBtn"),
+    settings.locator("#settingsMonitorOpenBtn"),
   ];
 
   for (const mode of ["light", "dark"]) {
@@ -860,16 +862,22 @@ test("web Settings renders native-style row glyphs in light and dark modes", asy
       const tile = row.locator(".settingsRowIcon");
       await expect(tile.locator("svg[data-phosphor-icon]")).toHaveAttribute(
         "data-phosphor-icon",
-        ["circle-half", "tray-arrow-up", "seal"][index],
+        ["circle-half", "tray-arrow-up", "seal-check", "plus", "pulse"][index],
       );
       await expect(tile.locator("svg[data-phosphor-icon]")).toHaveAttribute(
         "data-phosphor-weight",
-        "fill",
+        index < 3 ? "fill" : "regular",
       );
       await expect(tile).toHaveAttribute("aria-hidden", "true");
       await expect(tile).toHaveCSS("width", "28px");
       await expect(tile.locator("svg[focusable=false]")).toBeVisible();
       await expect(tile.locator("svg")).toHaveCSS("width", "18px");
+      if (index >= 3)
+        await row.screenshot({
+          path: info.outputPath(
+            (index === 3 ? "Add-New-Festival" : "Festival-Monitor") + "-" + mode + ".png",
+          ),
+        });
     }
     await settings.screenshot({ path: info.outputPath(`settings-glyphs-${mode}.png`) });
   }

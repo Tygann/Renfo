@@ -375,7 +375,12 @@ export function AccountSocialRows() {
               />
             </>
           )}
-          <SocialAccountRow tab="guilds" label="Guilds" icon="shield" tint="purple" />
+          <SocialAccountRow
+            tab="guilds"
+            label="Guilds"
+            icon="guilds-navigation"
+            tint="purple"
+          />
         </div>
       </section>
       {snapshot.available === true && (

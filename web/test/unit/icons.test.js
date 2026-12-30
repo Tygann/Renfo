@@ -35,7 +35,7 @@ describe("social icons", () => {
 
 describe("local Phosphor catalog", () => {
   it("every declared semantic and weight resolves to the exact published upstream vector", () => {
-    expect(appIconNames.length).toBeGreaterThanOrEqual(80);
+    expect(appIconNames.length).toBeGreaterThanOrEqual(74);
     for (const name of appIconNames) {
       for (const requested of ["regular", "bold", "fill", "duotone"]) {
         const def = getIconDefinition(name, requested);
@@ -66,10 +66,12 @@ describe("local Phosphor catalog", () => {
   it("uses iOS-aligned and state-specific glyphs, without changing legacy emblem IDs", () => {
     const expected = {
       "map-pin-check": "seal-check",
+      "badge-gallery": "seal-check",
       "layers-3": "globe-hemisphere-west",
       navigation: "navigation-arrow",
       "share-2": "export",
       "square-pen": "note-pencil",
+      "guilds-navigation": "shield-checkered",
       "crest-oak": "tree",
       "crest-crown": "crown",
       "crest-stag": "horse",
@@ -84,26 +86,36 @@ describe("local Phosphor catalog", () => {
     expect(getIconDefinition("navigation", "regular").weight).toBe("regular");
     expect(getIconDefinition("users", "fill").weight).toBe("fill");
   });
-  it("uses actual upstream duotone weather vectors, with stable theme color classes", () => {
-    for (const name of [
-      "sun",
-      "moon",
-      "cloud",
-      "cloud-sun",
-      "cloud-moon",
-      "cloud-rain",
-      "cloud-lightning",
-      "cloud-fog",
-      "wind",
-      "snowflake",
-    ]) {
+  it("uses local full-color decorative forecast artwork, not a second generic icon family", () => {
+    const colors = {
+      sun: "#ffd66b",
+      moon: "#dce2ff",
+      cloud: "#f8fbff",
+      "cloud-sun": "#ffd66b",
+      "cloud-moon": "#dce2ff",
+      "cloud-rain": "#6ab9ff",
+      "cloud-lightning": "#ffd65a",
+      "cloud-fog": "#ccd9eb",
+      wind: "#d3dff2",
+      snowflake: "#a8deff",
+    };
+    for (const [name, color] of Object.entries(colors)) {
       const result = getWeatherIconSvg(name);
-      expect(result).toContain('data-phosphor-icon="' + name + '"');
-      expect(result).toContain('data-phosphor-weight="duotone"');
-      expect(result).toContain("weatherIconSvg--" + name);
-      expect(result).not.toContain("http://unpkg");
+      expect(result).toContain(
+        '<svg class="weatherIconSvg" viewBox="0 0 24 24" aria-hidden="true">',
+      );
+      expect(result).toContain(color);
+      expect(result).not.toMatch(
+        /data-phosphor|data-renfo-icon|data-lucide|<script|href=/i,
+      );
+      expect(appIconNames).not.toContain(name);
     }
-    expect(getWeatherIconSvg("invalid")).toContain('data-phosphor-icon="cloud"');
+    expect(getWeatherIconSvg("  CLOUD-SUN  ")).toBe(getWeatherIconSvg("cloud-sun"));
+    for (const invalid of ["invalid", "", null, "<script>alert(1)</script>"]) {
+      expect(getWeatherIconSvg(invalid)).toBe(getWeatherIconSvg("cloud"));
+    }
+    expect(getIconDefinition("crest-sun", "fill").provider).toBe("sun");
+    expect(getIconDefinition("crest-moon", "fill").provider).toBe("moon");
   });
   it("retains the exact published MIT notice with normalized line endings", () => {
     const installedPackage = require.resolve("@phosphor-icons/core");

@@ -98,7 +98,7 @@ function WeatherSkeleton() {
     </>
   );
 }
-/** Markup is produced only by the pinned trusted local icon generator. */
+/** Markup is produced only by the trusted local decorative weather artwork generator. */
 function WeatherIcon({ markup }: { markup: string }) {
   return (
     <span

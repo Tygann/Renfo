@@ -1622,6 +1622,10 @@ body.list-collapsed #detailPanel {
   width: 100%;
   height: 100%;
   display: block;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .detailWeatherRow.has-precip .detailWeatherIcon {
@@ -3527,14 +3531,4 @@ body.list-collapsed #detailPanel {
 }
 #detailMetaRow[data-columns="4"] .detailMetaLabel {
   letter-spacing: 0.25px;
-}
-
-.weatherIconSvg--sun,
-.weatherIconSvg--cloud-sun,
-.weatherIconSvg--cloud-lightning {
-  color: var(--warning-text);
-}
-.weatherIconSvg--cloud-rain,
-.weatherIconSvg--snowflake {
-  color: var(--accent-text);
 }

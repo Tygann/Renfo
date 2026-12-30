@@ -82,7 +82,7 @@ export function SettingsHome() {
                 data-tint="blue"
                 aria-hidden="true"
               >
-                <AppIcon name="plus" weight="fill" />
+                <AppIcon name="plus" weight="regular" />
               </span>
               <span className="settingsRowCopy panelRowCopy sectionRowBody">
                 <span
@@ -170,7 +170,7 @@ export function SettingsHome() {
                 data-tint="green"
                 aria-hidden="true"
               >
-                <AppIcon name="activity" weight="fill" />
+                <AppIcon name="activity" weight="regular" />
               </span>
               <span className="settingsRowCopy panelRowCopy sectionRowBody">
                 <span className="settingsRowLabel panelRowLabel sectionRowTitle">
