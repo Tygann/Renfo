@@ -1,3 +1,9 @@
+import {
+  SocialAction,
+  SocialEmpty,
+  SocialRefresh,
+  useSocialBackAction,
+} from "./SocialPresentation";
 import { invitationOrigin, isInvitationOrigin } from "./InvitationOrigin";
 import { useEffect, useRef, useState } from "react";
 import type { ContentRun } from "./GuildFeed";
@@ -103,6 +109,7 @@ export function GuildsContent({
   run: (body: GuildCommand, signal: AbortSignal) => Promise<GuildResponse>;
   loadFriends: (signal: AbortSignal) => Promise<Member[]>;
 }) {
+  const [landing, setLanding] = useState<"join" | "create" | null>(null);
   const [activityGeneration, setActivityGeneration] = useState(0);
   const [data, setData] = useState<GuildResponse | null>(null),
     [detail, setDetail] = useState<GuildResponse | null>(null);
@@ -199,7 +206,10 @@ export function GuildsContent({
   useEffect(() => {
     mounted.current = true;
     const incoming = takeGuildInvitation();
-    if (incoming) setCode(incoming);
+    if (incoming) {
+      setCode(incoming);
+      setLanding("join");
+    }
     void work((s) => refresh(s, null));
     const resume = () => {
       if (document.visibilityState === "visible") void work((s) => refresh(s));
@@ -247,6 +257,7 @@ export function GuildsContent({
       setNotice("Guild updated.");
       setActivityGeneration((n) => n + 1);
       if (command.op === "create") {
+        setLanding(null);
         setName("");
         setDescription("");
         setTag("");
@@ -264,6 +275,7 @@ export function GuildsContent({
         setFriends([]);
       }
       if (command.op === "accept_link") {
+        setLanding(null);
         setPreview(null);
         setCode("");
       }
@@ -298,12 +310,44 @@ export function GuildsContent({
       availability={availability}
     />
   );
+  const goBack = () => {
+    if (busy || retry) return;
+    if (confirm) {
+      setConfirm(null);
+      return;
+    }
+    if (landing) {
+      setLanding(null);
+      setPreview(null);
+      setCode("");
+      setName("");
+      setDescription("");
+      setTag("");
+      setCrest("oak");
+      setAvailability("");
+      return;
+    }
+    if (selected) {
+      selectedRef.current = null;
+      setSelected(null);
+      setDetail(null);
+      setShareCode(null);
+      setFriends([]);
+      setName("");
+      setDescription("");
+      setTag("");
+      setCrest("oak");
+      setAvailability("");
+    }
+  };
+  useSocialBackAction(
+    !!(landing || selected || confirm),
+    goBack,
+    landing === "join" ? "Join Guild" : landing === "create" ? "Create Guild" : null,
+  );
   const manager = guild?.role === "owner" || guild?.role === "admin";
   return (
-    <div className="friendsContent" aria-busy={busy}>
-      <p className="detailEditHelpText">
-        Guilds are private communities across festivals. Joining never shares location.
-      </p>
+    <div className="friendsContent socialContent" aria-busy={busy}>
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
       {retry && (
@@ -315,38 +359,19 @@ export function GuildsContent({
           Retry Update
         </button>
       )}
-      <button
-        disabled={busy}
-        className="toolbarButton toolbarButton--text"
-        onClick={() => {
-          setRetry(null);
-          void work((s) => refresh(s));
-        }}
-      >
-        Refresh Guilds
-      </button>
-      {busy && <p role="status">Loading Guilds…</p>}
+      {!landing && (
+        <SocialRefresh
+          label="Refresh Guilds"
+          disabled={busy || (!!landing && !error)}
+          onClick={() => {
+            setRetry(null);
+            void work((s) => refresh(s));
+          }}
+        />
+      )}
+      {busy && <p role="status">{data ? "Updating Guilds…" : "Loading Guilds…"}</p>}
       {selected ? (
         <>
-          <button
-            disabled={busy}
-            className="toolbarButton"
-            onClick={() => {
-              selectedRef.current = null;
-              setSelected(null);
-              setDetail(null);
-              setShareCode(null);
-              setFriends([]);
-              setConfirm(null);
-              setName("");
-              setDescription("");
-              setTag("");
-              setCrest("oak");
-              setAvailability("");
-            }}
-          >
-            Back to Guilds
-          </button>
           {guild && (
             <>
               <h3>{guild.name}</h3>
@@ -719,169 +744,216 @@ export function GuildsContent({
       ) : (
         data && (
           <>
-            <h3>Your Guilds</h3>
-            {data.guilds?.length === 0 && <p>No guilds yet.</p>}
-            <ul className="friendsList">
-              {data.guilds?.map((g) => (
-                <li className="friendsRow" key={g.id}>
+            {!landing && (
+              <>
+                {!(data.guilds?.length || data.invites?.length) ? (
+                  <SocialEmpty
+                    icon="shield"
+                    title="No guilds yet."
+                    description="Join with an invitation or create your own guild. Guild membership never shares your location."
+                  >
+                    <SocialAction disabled={!canAct} onClick={() => setLanding("join")}>
+                      Join Guild
+                    </SocialAction>
+                    <button
+                      disabled={!canAct}
+                      className="socialTextButton"
+                      onClick={() => setLanding("create")}
+                    >
+                      Create Guild
+                    </button>
+                  </SocialEmpty>
+                ) : (
+                  <div className="socialListActions">
+                    <SocialAction disabled={!canAct} onClick={() => setLanding("join")}>
+                      Join Guild
+                    </SocialAction>
+                    <button
+                      disabled={!canAct}
+                      className="socialTextButton"
+                      onClick={() => setLanding("create")}
+                    >
+                      Create Guild
+                    </button>
+                  </div>
+                )}
+                {!!data.guilds?.length && <h3>Your Guilds</h3>}
+
+                <ul className="friendsList">
+                  {data.guilds?.map((g) => (
+                    <li className="friendsRow" key={g.id}>
+                      <button
+                        disabled={!canAct}
+                        className="toolbarButton"
+                        onClick={() => {
+                          selectedRef.current = g.id;
+                          setSelected(g.id);
+                          setName(g.name);
+                          setDescription(g.description);
+                          setTag(g.tag ?? "");
+                          setCrest(g.crest ?? "oak");
+                          setAvailability("");
+                          setDetail(null);
+                          void work((s) => refresh(s, g.id));
+                        }}
+                      >
+                        {g.name}
+                      </button>
+                      {g.tag && g.crest && (
+                        <GuildBadge badge={{ tag: g.tag, crest: g.crest }} />
+                      )}
+                      {data.primaryGuildId === g.id && <span>Primary</span>}
+                      <span>{g.role}</span>
+                    </li>
+                  ))}
+                </ul>
+                {data.hasMoreGuilds && (
                   <button
                     disabled={!canAct}
                     className="toolbarButton"
-                    onClick={() => {
-                      selectedRef.current = g.id;
-                      setSelected(g.id);
-                      setName(g.name);
-                      setDescription(g.description);
-                      setTag(g.tag ?? "");
-                      setCrest(g.crest ?? "oak");
-                      setAvailability("");
-                      setDetail(null);
-                      void work((s) => refresh(s, g.id));
-                    }}
+                    onClick={() =>
+                      void work(async (signal) => {
+                        const page = await runRef.current(
+                          { op: "list", after: data.guilds?.at(-1)?.id },
+                          signal,
+                        );
+                        if (alive(signal))
+                          setData((previous) =>
+                            previous
+                              ? {
+                                  ...previous,
+                                  guilds: [
+                                    ...(previous.guilds ?? []),
+                                    ...(page.guilds ?? []),
+                                  ],
+                                  invites: page.invites,
+                                  hasMoreGuilds: page.hasMoreGuilds,
+                                }
+                              : previous,
+                          );
+                      })
+                    }
                   >
-                    {g.name}
+                    Load More Guilds
                   </button>
-                  {g.tag && g.crest && (
-                    <GuildBadge badge={{ tag: g.tag, crest: g.crest }} />
-                  )}
-                  {data.primaryGuildId === g.id && <span>Primary</span>}
-                  <span>{g.role}</span>
-                </li>
-              ))}
-            </ul>
-            {data.hasMoreGuilds && (
-              <button
-                disabled={!canAct}
-                className="toolbarButton"
-                onClick={() =>
-                  void work(async (signal) => {
-                    const page = await runRef.current(
-                      { op: "list", after: data.guilds?.at(-1)?.id },
-                      signal,
-                    );
-                    if (alive(signal))
-                      setData((previous) =>
-                        previous
-                          ? {
-                              ...previous,
-                              guilds: [
-                                ...(previous.guilds ?? []),
-                                ...(page.guilds ?? []),
-                              ],
-                              invites: page.invites,
-                              hasMoreGuilds: page.hasMoreGuilds,
-                            }
-                          : previous,
-                      );
-                  })
-                }
-              >
-                Load More Guilds
-              </button>
+                )}
+                {!!data.invites?.length && <h3>Invitations</h3>}
+                {data.invites?.map((g) => (
+                  <div key={g.id}>
+                    <strong>{g.name}</strong>
+                    <p>{g.description}</p>
+                    <button
+                      disabled={!canAct}
+                      className="toolbarButton"
+                      onClick={() => issue("accept", g.id)}
+                    >
+                      Accept
+                    </button>
+                    <button
+                      disabled={!canAct}
+                      className="toolbarButton"
+                      onClick={() => issue("decline", g.id)}
+                    >
+                      Decline
+                    </button>
+                  </div>
+                ))}
+              </>
             )}
-            <h3>Invitations</h3>
-            {data.invites?.length === 0 && <p>No invitations.</p>}
-            {data.invites?.map((g) => (
-              <div key={g.id}>
-                <strong>{g.name}</strong>
-                <p>{g.description}</p>
-                <button
-                  disabled={!canAct}
-                  className="toolbarButton"
-                  onClick={() => issue("accept", g.id)}
-                >
-                  Accept
-                </button>
-                <button
-                  disabled={!canAct}
-                  className="toolbarButton"
-                  onClick={() => issue("decline", g.id)}
-                >
-                  Decline
-                </button>
-              </div>
-            ))}
-            <h3>Create Guild</h3>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                void mutate({
-                  op: "create",
-                  requestId: crypto.randomUUID(),
-                  name,
-                  description,
-                  tag,
-                  crest,
-                });
-              }}
-            >
-              <label>
-                Guild name
-                <input
-                  value={name}
-                  maxLength={80}
-                  required
-                  onChange={(e) => setName(e.target.value)}
-                />
-              </label>
-              <label>
-                Description
-                <input
-                  value={description}
-                  maxLength={500}
-                  onChange={(e) => setDescription(e.target.value)}
-                />
-              </label>
-              {identityFields}
-              <button
-                disabled={!canAct || !name.trim() || !validGuildTag(tag)}
-                className="toolbarButton"
-                type="submit"
-              >
-                Create Guild
-              </button>
-            </form>
-            <h3>Join with Code</h3>
-            <label>
-              Invitation code
-              <input
-                value={code}
-                disabled={busy}
-                onChange={(e) => {
-                  setCode(e.target.value);
-                  setPreview(null);
+            {landing === "create" && (
+              <form
+                className="socialEditor"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void mutate({
+                    op: "create",
+                    requestId: crypto.randomUUID(),
+                    name,
+                    description,
+                    tag,
+                    crest,
+                  });
                 }}
-              />
-            </label>
-            <button
-              disabled={!canAct || !guildToken(code)}
-              className="toolbarButton"
-              onClick={() =>
-                void work(async (s) => {
-                  const result = await runRef.current(
-                    { op: "preview_link", token: guildToken(code) ?? "" },
-                    s,
-                  );
-                  if (alive(s)) setPreview(result.invite ?? null);
-                })
-              }
-            >
-              Preview Invitation
-            </button>
-            {preview && (
-              <div>
-                <h4>{preview.name}</h4>
-                <p>{preview.description}</p>
+              >
+                <label>
+                  Guild name
+                  <input
+                    value={name}
+                    maxLength={80}
+                    required
+                    onChange={(e) => setName(e.target.value)}
+                  />
+                </label>
+                <label>
+                  Description
+                  <input
+                    value={description}
+                    maxLength={500}
+                    onChange={(e) => setDescription(e.target.value)}
+                  />
+                </label>
+                {identityFields}
                 <button
-                  disabled={!canAct}
+                  disabled={!canAct || !name.trim() || !validGuildTag(tag)}
+                  className="toolbarButton"
+                  type="submit"
+                >
+                  Create Guild
+                </button>
+              </form>
+            )}
+            {landing === "join" && (
+              <section className="socialEditor">
+                <p className="detailEditHelpText">
+                  Enter an invitation link or code, then review the guild before joining.
+                </p>
+                <label>
+                  Invitation code
+                  <input
+                    value={code}
+                    disabled={busy}
+                    onChange={(e) => {
+                      setCode(e.target.value);
+                      setPreview(null);
+                    }}
+                  />
+                </label>
+                <button
+                  disabled={!canAct || !guildToken(code)}
                   className="toolbarButton"
                   onClick={() =>
-                    issue("accept_link", preview.id, undefined, guildToken(code) ?? "")
+                    void work(async (s) => {
+                      const result = await runRef.current(
+                        { op: "preview_link", token: guildToken(code) ?? "" },
+                        s,
+                      );
+                      if (alive(s)) setPreview(result.invite ?? null);
+                    })
                   }
                 >
-                  Join Guild
+                  Preview Invitation
                 </button>
-              </div>
+                {preview && (
+                  <div>
+                    <h4>{preview.name}</h4>
+                    <p>{preview.description}</p>
+                    <button
+                      disabled={!canAct}
+                      className="toolbarButton"
+                      onClick={() =>
+                        issue(
+                          "accept_link",
+                          preview.id,
+                          undefined,
+                          guildToken(code) ?? "",
+                        )
+                      }
+                    >
+                      Join Guild
+                    </button>
+                  </div>
+                )}
+              </section>
             )}
           </>
         )

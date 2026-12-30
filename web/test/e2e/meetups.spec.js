@@ -128,9 +128,11 @@ for (const viewport of [
     const counts = await fixture(page);
     await page.goto("/");
     await page.locator("#mapFriendsBtn").click();
-    const dialog = page.getByRole("dialog", { name: "Friends" });
+    const dialog = page.locator("#authDialog");
+    await expect(dialog).toHaveAttribute("aria-label", "Meetups");
     await expect(dialog.getByText("No active meetups.")).toBeVisible();
     expect(await page.evaluate(() => globalThis.meetupLocationRequests)).toBe(0);
+    await dialog.getByRole("button", { name: "Create Meetup", exact: true }).click();
     await dialog.getByLabel("Meetup name").fill("Fixture Meetup");
     await dialog.getByRole("button", { name: "Create Meetup" }).click();
     await dialog.getByRole("button", { name: "Invite Fixture Friend" }).click();
@@ -142,7 +144,7 @@ for (const viewport of [
     await expect(dialog.getByText("Sharing approximate location.")).toBeVisible();
     expect(counts.start).toBe(1);
     expect(counts.location).toBe(1);
-    await dialog.getByRole("button", { name: "Close Friends" }).click();
+    await dialog.getByRole("button", { name: "Back", exact: true }).click();
     await expect(
       page.getByRole("button", { name: "Stop Sharing", exact: true }),
     ).toBeVisible();
@@ -175,7 +177,9 @@ test("denied location permission never starts server sharing", async ({ page }) 
   const counts = await fixture(page, true);
   await page.goto("/");
   await page.locator("#mapFriendsBtn").click();
-  const dialog = page.getByRole("dialog", { name: "Friends" });
+  const dialog = page.locator("#authDialog");
+  await expect(dialog).toHaveAttribute("aria-label", "Meetups");
+  await dialog.getByRole("button", { name: "Create Meetup", exact: true }).click();
   await dialog.getByLabel("Meetup name").fill("Fixture Meetup");
   await dialog.getByRole("button", { name: "Create Meetup" }).click();
   await dialog.getByRole("button", { name: "Share My Approximate Location" }).click();
@@ -188,11 +192,20 @@ test("meetup entry appears only after verified session restoration", async ({ pa
   await page.goto("/");
   await expect(page.locator("#mapFriendsBtn")).toBeHidden();
   await page.locator("#mapFriendsBtn").click();
-  const dialog = page.getByRole("dialog", { name: "Friends" });
+  const dialog = page.locator("#authDialog");
+  await expect(dialog).toHaveAttribute("aria-label", "Meetups");
   await expect(dialog.getByText("No active meetups.")).toBeVisible();
-  await dialog.getByRole("button", { name: "Friends", exact: true }).click();
+  await dialog.getByRole("button", { name: "Back", exact: true }).click();
+  await page.locator("#accountOpenBtn").click();
+  await page.getByRole("button", { name: "Open account", exact: true }).click();
+  await page
+    .locator("#settingsAccountView")
+    .getByRole("button", { name: "Friends", exact: true })
+    .click();
   await expect(
-    dialog.getByRole("button", { name: "Remove Fixture Friend" }),
+    page
+      .getByRole("dialog", { name: "Friends" })
+      .getByRole("button", { name: "Remove Fixture Friend" }),
   ).toBeVisible();
 });
 
@@ -202,7 +215,9 @@ test("expired peer marker disappears locally before refresh without inventing a 
   await fixture(page, false, 0, 2500);
   await page.goto("/");
   await page.locator("#mapFriendsBtn").click();
-  const dialog = page.getByRole("dialog", { name: "Friends" });
+  const dialog = page.locator("#authDialog");
+  await expect(dialog).toHaveAttribute("aria-label", "Meetups");
+  await dialog.getByRole("button", { name: "Create Meetup", exact: true }).click();
   await dialog.getByLabel("Meetup name").fill("Fixture Meetup");
   await dialog.getByRole("button", { name: "Create Meetup" }).click();
   await dialog.getByRole("button", { name: "Share My Approximate Location" }).click();
@@ -228,7 +243,9 @@ test("a short-height meetup dialog keeps its scroll body and invite hit target i
   const counts = await fixture(page);
   await page.goto("/");
   await page.locator("#mapFriendsBtn").click();
-  const dialog = page.getByRole("dialog", { name: "Friends" });
+  const dialog = page.locator("#authDialog");
+  await expect(dialog).toHaveAttribute("aria-label", "Meetups");
+  await dialog.getByRole("button", { name: "Create Meetup", exact: true }).click();
   await dialog.getByLabel("Meetup name").fill("Fixture Meetup");
   await dialog.getByRole("button", { name: "Create Meetup" }).click();
   const invite = dialog.getByRole("button", { name: "Invite Fixture Friend" });
@@ -236,8 +253,8 @@ test("a short-height meetup dialog keeps its scroll body and invite hit target i
   await invite.scrollIntoViewIfNeeded();
   const hit = await invite.evaluate((el) => {
     const r = el.getBoundingClientRect();
-    const body = el.closest(".friendsScrollBody"),
-      panel = el.closest(".friendsDialog");
+    const body = el.closest(".socialPageBody"),
+      panel = el.closest("#authDialog");
     const b = body?.getBoundingClientRect(),
       p = panel?.getBoundingClientRect();
     const target = globalThis.document.elementFromPoint(
@@ -268,7 +285,7 @@ test("a short-height meetup dialog keeps its scroll body and invite hit target i
   await expect(dialog.getByLabel("Invite link")).toHaveValue(
     /^https:\/\/web\.renfo\.app\/#meetup=[a-f0-9]{32}$/,
   );
-  await dialog.getByRole("button", { name: "Close Friends" }).click();
+  await dialog.getByRole("button", { name: "Back", exact: true }).click();
   await expect(dialog).toBeHidden();
 });
 
@@ -324,7 +341,8 @@ test("private invite link previews actual members and accepts only on explicit c
     return route.fallback();
   });
   await page.goto("/#meetup=" + inviteToken);
-  const dialog = page.getByRole("dialog", { name: "Friends" });
+  const dialog = page.locator("#authDialog");
+  await expect(dialog).toHaveAttribute("aria-label", "Meetups");
   await expect(
     dialog.getByRole("button", { name: "Review Invitation", exact: true }),
   ).toBeVisible();
@@ -359,7 +377,8 @@ test("unavailable private invitation has no join action and never starts sharing
     return route.fallback();
   });
   await page.goto("/#meetup=" + inviteToken);
-  const dialog = page.getByRole("dialog", { name: "Friends" });
+  const dialog = page.locator("#authDialog");
+  await expect(dialog).toHaveAttribute("aria-label", "Meetups");
   await dialog.getByRole("button", { name: "Review Invitation", exact: true }).click();
   await expect(dialog.getByRole("alert")).toContainText("Invitation unavailable.");
   await expect(dialog.getByRole("button", { name: "Accept Invitation" })).toHaveCount(0);
@@ -373,7 +392,9 @@ test("pasted invitation only accepts a Renfo URL or exact invitation code", asyn
   await fixture(page);
   await page.goto("/");
   await page.locator("#mapFriendsBtn").click();
-  const dialog = page.getByRole("dialog", { name: "Friends" });
+  const dialog = page.locator("#authDialog");
+  await expect(dialog).toHaveAttribute("aria-label", "Meetups");
+  await dialog.getByRole("button", { name: "Join Meetup", exact: true }).click();
   const input = dialog.getByLabel("Invitation link or code");
   const review = dialog.getByRole("button", { name: "Preview Invitation", exact: true });
   await input.fill("https://example.invalid/#meetup=abcdef0123456789abcdef0123456789");

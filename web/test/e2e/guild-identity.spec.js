@@ -114,7 +114,8 @@ test("owner identity, primary opt-in and rename confirmation on actual Guilds en
     .getByRole("button", { name: "Guilds", exact: true })
     .click();
   await page.getByRole("button", { name: "Fixture Guild", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Guilds" });
+  const dialog = page.locator("#authDialog");
+  await expect(dialog).toHaveAttribute("aria-label", "Guilds");
   await expect(
     dialog.getByLabel("Guild tag OAK1, Forest Oak crest").first(),
   ).toBeVisible();
@@ -131,7 +132,11 @@ test("owner identity, primary opt-in and rename confirmation on actual Guilds en
   await dialog.getByRole("button", { name: "Confirm", exact: true }).click();
   await expect(dialog.locator(".guildBadge").first()).toHaveText("RUNE");
   expect(writes).toBe(1);
-  await dialog.getByRole("button", { name: "Close Guilds" }).click();
+  await dialog.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(
+    dialog.getByRole("button", { name: "Fixture Guild", exact: true }),
+  ).toBeVisible();
+  await dialog.getByRole("button", { name: "Back", exact: true }).click();
   const account = page.locator("#settingsAccountView");
   await expect(account.getByLabel("Guild tag RUNE, Crimson Rose crest")).toBeVisible();
   await account.getByRole("button", { name: "Guilds", exact: true }).click();
@@ -139,7 +144,11 @@ test("owner identity, primary opt-in and rename confirmation on actual Guilds en
   await dialog.getByRole("button", { name: "Clear Primary Guild" }).click();
   await expect(setting).toHaveCount(0);
   expect(visible).toBe(false);
-  await dialog.getByRole("button", { name: "Close Guilds" }).click();
+  await dialog.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(
+    dialog.getByRole("button", { name: "Fixture Guild", exact: true }),
+  ).toBeVisible();
+  await dialog.getByRole("button", { name: "Back", exact: true }).click();
   await expect(account.getByLabel("Guild tag RUNE, Crimson Rose crest")).toHaveCount(0);
   await account.getByRole("button", { name: "Friends", exact: true }).click();
   const friends = page.getByRole("dialog", { name: "Friends" });

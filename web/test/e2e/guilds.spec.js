@@ -184,15 +184,15 @@ test("Guilds list retry, creation and explicit code preview in actual Friends di
   await page.getByRole("button", { name: "Open account", exact: true }).click();
   await page
     .locator("#settingsAccountView")
-    .getByRole("button", { name: "Friends", exact: true })
-    .click();
-  await page
-    .getByRole("dialog", { name: "Friends" })
     .getByRole("button", { name: "Guilds", exact: true })
     .click();
   await expect(page.getByText("Fixture offline")).toBeVisible();
   await page.getByRole("button", { name: "Refresh Guilds" }).click();
   await expect(page.getByText("No guilds yet")).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(1);
+  await expect(page.getByLabel("Guild name")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Invitations" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Create Guild", exact: true }).click();
   await page.getByLabel("Guild name").fill("Silver Guild");
   await expect(
     page.getByRole("button", { name: "Create Guild", exact: true }),
@@ -207,8 +207,10 @@ test("Guilds list retry, creation and explicit code preview in actual Friends di
     page.getByRole("button", { name: "Silver Guild", exact: true }),
   ).toBeVisible();
   expect(writes).toBe(2);
-  const dialog = page.getByRole("dialog", { name: "Guilds" });
+  const dialog = page.locator("#authDialog");
+  await expect(dialog).toHaveAttribute("aria-label", "Guilds");
   await expect(dialog.getByRole("heading", { name: "Guild Reports" })).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Join Guild", exact: true }).click();
   await dialog.getByLabel("Invitation code").fill(code);
   await dialog.getByRole("button", { name: "Preview Invitation" }).click();
   await expect(dialog.getByRole("heading", { name: "Travel Guild" })).toBeVisible();
@@ -282,14 +284,17 @@ test("Guild invitation link enters private preview without relying on Friends av
     throw Error("Unexpected mutation during preview");
   });
   await page.goto("/#guild=" + token);
-  const dialog = page.getByRole("dialog", { name: "Guilds" });
+  const dialog = page.locator("#authDialog");
+  await expect(dialog).toHaveAttribute("aria-label", "Join Guild");
   await expect(dialog.getByLabel("Invitation code")).toHaveValue(token);
   expect(new URL(page.url()).hash).toBe("");
   expect(commands).toEqual(["list"]);
   await dialog.getByRole("button", { name: "Preview Invitation" }).click();
   await expect(dialog.getByRole("heading", { name: "Fixture Travelers" })).toBeVisible();
   expect(commands).toEqual(["list", "preview_link"]);
-  await dialog.getByRole("button", { name: "Close Guilds" }).click();
+  await dialog.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(dialog).toHaveAttribute("aria-label", "Guilds");
+  await dialog.getByRole("button", { name: "Back", exact: true }).click();
   await page.locator("#accountOpenBtn").click();
   await page.getByRole("button", { name: "Open account", exact: true }).click();
   await page
@@ -378,7 +383,7 @@ test("existing administrator can resolve a private guild moderation report only 
   await page.getByRole("button", { name: "Open account", exact: true }).click();
   await page
     .locator("#settingsAccountView")
-    .getByRole("button", { name: "Guilds", exact: true })
+    .getByRole("button", { name: "Guild Reports", exact: true })
     .click();
   const queue = page.getByRole("region", { name: "Guild moderation" });
   await queue.getByRole("button", { name: "Load Reports" }).click();

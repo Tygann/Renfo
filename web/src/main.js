@@ -1,3 +1,4 @@
+import { backSocialSubpage } from "./ui/account/SocialPresentation";
 import { publishHeaderActions } from "./ui/account/HeaderActions.tsx";
 import {
   bindQueueMenuAction,
@@ -1012,15 +1013,24 @@ bindCatalogMenu((open) => {
 });
 bindDetailMenuOpen(() => syncMobileSheetUiState());
 const authModalController = createModalController($authModal);
-const friendsModalController = createModalController(
-  document.getElementById("friendsModal"),
-);
+let socialReturnToAccount = false;
+let socialReturnFocus = null;
 bindFriendsModal({
   open: () => {
-    friendsModalController.open();
-    document.querySelector("#friendsModal .friendsDialog").focus();
+    socialReturnToAccount = isAuthModalOpen();
+    socialReturnFocus = document.activeElement;
+    if (socialReturnToAccount) setSettingsRoute("social");
+    else openAuthModal({ route: "social" });
   },
-  close: () => friendsModalController.close(),
+  close: () => {
+    if (socialReturnToAccount && isAuthModalOpen()) {
+      setSettingsRoute("account", { focus: false });
+      const previous = socialReturnFocus;
+      requestAnimationFrame(() => previous?.focus());
+    } else closeAuthModal();
+    socialReturnToAccount = false;
+    socialReturnFocus = null;
+  },
 });
 const nearbyModalController = createModalController($nearbyCheckInModal);
 
@@ -1064,7 +1074,10 @@ function syncAccountAvatars() {
     configured: isAuthConfigured(),
     signedIn,
     editing: authAccountEditMode,
-    displayName: getAuthDisplayName(),
+    displayName:
+      String(authSession?.user?.user_metadata?.display_name ?? "").trim() ||
+      getAuthDisplayName(),
+    username: signedIn ? String(authProfile?.username ?? "").trim() : "",
     email: getCurrentAuthEmail(),
     role: authProfile?.role ? normalizeRole(authProfile.role) : null,
     photo: signedIn ? (authProfile?.avatar_url ?? null) : null,
@@ -1076,6 +1089,7 @@ const settingsNavigation = createSettingsNavigation({
   views: {
     settings: $settingsRootView,
     account: $settingsAccountView,
+    social: document.getElementById("friendsModal"),
     "badge-detail": $settingsBadgeDetailView,
     "badge-gallery": $settingsBadgeGalleryView,
     about: $settingsAboutView,
@@ -1108,6 +1122,7 @@ const settingsNavigation = createSettingsNavigation({
     }
     return {
       settings: $authCloseBtn,
+      social: document.getElementById("socialBackBtn"),
       "badge-detail": $badgeDetailBackBtn,
       "badge-gallery": $badgeGalleryBackBtn,
       review: $settingsReviewBackBtn,
@@ -2961,6 +2976,7 @@ function openAuthModal(options = {}) {
 function closeAuthModal(options = {}) {
   const { restoreFocus = true } = options;
   if (!$authModal || $authModal.hidden) return;
+  closeFriends(false);
   accountSecurityFields.reset();
   authAccountEditMode = false;
   if (!authSession?.user) {
@@ -5449,7 +5465,7 @@ $newFestivalForm?.addEventListener("submit", async (event) => {
 document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape") return;
   if (isFriendsOpen()) {
-    closeFriends();
+    if (!backSocialSubpage()) closeFriends();
     return;
   }
   if (isNearbyCheckInModalOpen()) {

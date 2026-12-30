@@ -3,6 +3,7 @@ import { flushSync } from "react-dom";
 export type SettingsRoute =
   | "settings"
   | "account"
+  | "social"
   | "badge-detail"
   | "badge-gallery"
   | "about"
@@ -27,7 +28,7 @@ export function publishSettingsRoute(next: SettingsRoute) {
     for (const listener of subscribers) listener();
   });
 }
-function useRoute() {
+export function useRoute() {
   return useSyncExternalStore(
     subscribe,
     () => route,

@@ -186,6 +186,17 @@ try {
     buildLabel,
   );
   await page.locator("#accountOpenBtn").click();
+  await page.locator("#settingsAboutBtn").click();
+  await expect(page.locator("#settingsAboutView")).toBeVisible();
+  await expect(page.locator("#aboutBrandName + .aboutBuildIdentifier")).toBeVisible();
+  await expect(page.locator("#aboutBrandName + .aboutBuildIdentifier")).toHaveAttribute(
+    "title",
+    buildRevision,
+  );
+  console.log("Visible About:", buildLabel, buildRevision);
+  await page.locator("#settingsAboutBackBtn").click();
+  await page.locator("#authCloseBtn").click();
+  await page.locator("#accountOpenBtn").click();
   await page.getByRole("button", { name: /^App theme:/ }).click();
   await page.getByRole("menuitemradio", { name: "Light", exact: true }).click();
   await page.locator("#authCloseBtn").click();
@@ -249,6 +260,17 @@ try {
   // The persisted preference, plain native trigger and stock radio menu
   // must remain usable using only the exact offline production assets.
   await page.locator("#detailCloseBtn").click();
+  await page.locator("#accountOpenBtn").click();
+  await page.locator("#settingsAboutBtn").click();
+  await expect(page.locator("#settingsAboutView")).toBeVisible();
+  await expect(page.locator("#aboutBrandName + .aboutBuildIdentifier")).toBeVisible();
+  await expect(page.locator("#aboutBrandName + .aboutBuildIdentifier")).toHaveAttribute(
+    "title",
+    buildRevision,
+  );
+  console.log("Visible About:", buildLabel, buildRevision);
+  await page.locator("#settingsAboutBackBtn").click();
+  await page.locator("#authCloseBtn").click();
   await page.locator("#accountOpenBtn").click();
   const offlineTheme = page.getByRole("button", { name: "App theme: Light" });
   await offlineTheme.click();

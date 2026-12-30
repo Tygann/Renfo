@@ -94,7 +94,8 @@ async function friendsFixture(page, viewport) {
     .locator("#settingsAccountView")
     .getByRole("button", { name: "Friends", exact: true })
     .click();
-  const dialog = page.getByRole("dialog", { name: "Friends" });
+  const dialog = page.locator("#authDialog");
+  await expect(dialog).toHaveAttribute("aria-label", "Friends");
   return { dialog, searches: () => searches, writes: () => writes };
 }
 for (const viewport of [
@@ -104,14 +105,29 @@ for (const viewport of [
   test(`Friends discovery and search recovery at ${viewport.width}`, async ({ page }) => {
     const { dialog, searches } = await friendsFixture(page, viewport);
     await expect(dialog.getByText("No friends yet.")).toBeVisible();
-    await dialog.getByText("Friend Discovery", { exact: true }).click();
-    const discovery = dialog.getByRole("checkbox", { name: "Allow username search" });
+    await expect(page.getByRole("dialog")).toHaveCount(1);
+    await expect(dialog.getByRole("heading", { name: "Incoming Requests" })).toHaveCount(
+      0,
+    );
+    await expect(dialog.getByRole("searchbox")).toHaveCount(0);
+    await dialog.getByRole("button", { name: "Back", exact: true }).click();
+    await page
+      .locator("#settingsAccountView")
+      .getByRole("button", { name: "Friend Discovery", exact: true })
+      .click();
+    const privacy = page.getByRole("dialog", { name: "Friend Discovery" });
+    const discovery = privacy.getByRole("switch", { name: "Allow username search" });
     await expect(discovery).not.toBeChecked();
     await discovery.click();
     await expect(discovery).toBeChecked();
     await discovery.click();
     await expect(discovery).not.toBeChecked();
-    await dialog.getByText("Friend Discovery", { exact: true }).click();
+    await privacy.getByRole("button", { name: "Back", exact: true }).click();
+    await page
+      .locator("#settingsAccountView")
+      .getByRole("button", { name: "Friends", exact: true })
+      .click();
+    await dialog.getByRole("button", { name: "Add Friend", exact: true }).click();
     const username = dialog.getByRole("searchbox", { name: "Username", exact: true });
     await username.fill("F");
     await expect(
@@ -148,6 +164,7 @@ for (const viewport of [
   }) => {
     const { dialog, writes } = await friendsFixture(page, viewport);
     await expect(dialog.getByText("No friends yet.")).toBeVisible();
+    await dialog.getByRole("button", { name: "Add Friend", exact: true }).click();
     const username = dialog.getByRole("searchbox", { name: "Username", exact: true });
     await username.fill("Faire Friend");
     await dialog.getByRole("button", { name: "Search", exact: true }).click();
@@ -167,8 +184,8 @@ for (const viewport of [
     await expect(
       dialog.getByRole("button", { name: "Unblock Faire Friend" }),
     ).toBeVisible();
-    await dialog.getByRole("button", { name: "Close Friends" }).click();
-    await expect(dialog).toBeHidden();
+    await dialog.getByRole("button", { name: "Back", exact: true }).click();
+    await expect(page.locator("#friendsModal")).toBeHidden();
     await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
     await expect(page.locator("#authModal")).toBeHidden();
@@ -177,8 +194,15 @@ for (const viewport of [
       "",
     );
     await page.locator("#mapFriendsBtn").click();
-    await expect(dialog.getByText("No active meetups.")).toBeVisible();
-    await dialog.getByRole("button", { name: "Friends", exact: true }).click();
+    const meetup = page.getByRole("dialog", { name: "Meetups" });
+    await expect(meetup.getByText("No active meetups.")).toBeVisible();
+    await meetup.getByRole("button", { name: "Back", exact: true }).click();
+    await page.locator("#accountOpenBtn").click();
+    await page.getByRole("button", { name: "Open account", exact: true }).click();
+    await page
+      .locator("#settingsAccountView")
+      .getByRole("button", { name: "Friends", exact: true })
+      .click();
     await expect(
       dialog.getByRole("button", { name: "Unblock Faire Friend" }),
     ).toBeVisible();
@@ -218,14 +242,15 @@ test("non-enrolled signed-in account cannot open or use Friends; deep link repor
     return r.fulfill({ status: 403, json: { message: "Unavailable" } });
   });
   await page.goto("/#meetup=" + "a".repeat(32));
-  const dialog = page.getByRole("dialog", { name: "Friends" });
+  const dialog = page.locator("#authDialog");
+  await expect(dialog).toHaveAttribute("aria-label", "Meetups");
   await expect(
     dialog.getByText("Friends and meetups are not available for this account."),
   ).toBeVisible();
   await expect(page.locator("#mapFriendsBtn")).toBeHidden();
   expect(availability).toBeGreaterThan(0);
   expect(dataCalls).toBe(0);
-  await dialog.getByRole("button", { name: "Close Friends" }).click();
+  await dialog.getByRole("button", { name: "Back", exact: true }).click();
   await page.locator("#accountOpenBtn").click();
   await page.getByRole("button", { name: "Open account", exact: true }).click();
   await expect(
@@ -263,7 +288,7 @@ for (const [kind, token] of [
     );
     await page.goto(`/#${kind}=${token}`);
     const dialog = page.getByRole("dialog", {
-      name: kind === "guild" ? "Guilds" : "Friends",
+      name: kind === "guild" ? "Guilds" : "Meetups",
     });
     await expect(dialog.getByText(/Sign in to your Renfo account/)).toBeVisible();
     await expect(page.locator("#mapFriendsBtn")).toBeHidden();
@@ -271,10 +296,8 @@ for (const [kind, token] of [
       dialog.getByRole("button", { name: /Accept Invitation|Join Guild/ }),
     ).toHaveCount(0);
     expect(privateRequests).toBe(0);
-    await dialog
-      .getByRole("button", { name: kind === "guild" ? "Close Guilds" : "Close Friends" })
-      .click();
-    await expect(dialog).toBeHidden();
+    await dialog.getByRole("button", { name: "Back", exact: true }).click();
+    await expect(page.locator("#friendsModal")).toBeHidden();
     expect(privateRequests).toBe(0);
   });
 }

@@ -14,6 +14,7 @@ interface AccountState {
   signedIn: boolean;
   editing: boolean;
   displayName: string;
+  username?: string;
   email: string;
   role: string | null;
   photo: string | null;
@@ -136,6 +137,12 @@ export function AccountHeroIdentity() {
       <p id="authHeroName" hidden={state.signedIn && state.editing}>
         {state.signedIn ? state.displayName : "Guest"}
       </p>
+      {state.signedIn &&
+        !state.editing &&
+        state.username &&
+        state.username !== state.displayName && (
+          <p className="accountHeroUsername">{state.username}</p>
+        )}
       <p id="authUserEmail" hidden={!state.signedIn || state.editing || !state.email}>
         {state.signedIn ? state.email : ""}
       </p>

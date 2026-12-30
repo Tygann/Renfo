@@ -1,7 +1,6 @@
 import { IconToolbarButton } from "./shared/TouchToolbar";
 import { StockToolbarGlyph } from "./shared/StockToolbarGlyph";
 // One stable React shell. Child controllers attach only after the first commit.
-import { FriendsDialog } from "./account/Friends";
 import { AvatarCropDialog } from "./shell/AvatarCropDialog";
 import { FestivalSheetHost } from "./shell/FestivalSheetHost";
 import { MapControls } from "./shell/MapControls";
@@ -26,7 +25,6 @@ export function AppShell() {
       <NearbyCheckInDialog />
       <SettingsDialog />
       <AvatarCropDialog />
-      <FriendsDialog />
       <p id="appFeedNotice" aria-live="polite" hidden />
       <p id="appToast" aria-live="polite" hidden />
     </>

@@ -1,3 +1,13 @@
+import { SettingsPage } from "../settings/SettingsRoute";
+import { GlassSwitch } from "@tygann/glasskit/react";
+import {
+  SocialAction,
+  SocialEmpty,
+  SocialRefresh,
+  useSocialBackAction,
+  backSocialSubpage,
+  useSocialSubpageTitle,
+} from "./SocialPresentation";
 import { IconToolbarButton } from "../shared/TouchToolbar";
 import { StockToolbarGlyph } from "../shared/StockToolbarGlyph";
 import { GuildBadge, type GuildBadgeValue } from "./GuildIdentity";
@@ -46,7 +56,7 @@ type State = {
   editing: boolean;
   moderator: boolean;
   available: boolean | null;
-  tab: "friends" | "meetups" | "guilds";
+  tab: "friends" | "meetups" | "guilds" | "discovery" | "reports";
 };
 let state: State = {
   owner: null,
@@ -136,18 +146,18 @@ export function syncFriendsIdentity(
     void refreshAvailability();
   } else publish({ editing, moderator });
 }
-export function openFriends(tab: "friends" | "meetups" | "guilds" = "friends") {
+export function openFriends(tab: State["tab"] = "friends") {
   if (state.opened) {
     publish({ tab });
     return;
   }
-  modal.open();
   publish({ opened: true, tab });
+  modal.open();
 }
-export function closeFriends() {
+export function closeFriends(navigate = true) {
   if (!state.opened) return;
   publish({ opened: false });
-  modal.close();
+  if (navigate) modal.close();
 }
 
 async function command(
@@ -297,20 +307,101 @@ function Portrait({ person }: { person: Person }) {
     </span>
   );
 }
-export function AccountFriendsButton() {
+const socialTitles = {
+  friends: "Friends",
+  meetups: "Meetups",
+  guilds: "Guilds",
+  discovery: "Friend Discovery",
+  reports: "Guild Reports",
+} as const;
+export function useSocialTitle() {
   const snapshot = useFriends();
-  if (!snapshot.owner || snapshot.editing || snapshot.available !== true) return null;
+  const subpage = useSocialSubpageTitle();
+  return (snapshot.opened && subpage) || socialTitles[snapshot.tab];
+}
+function SocialAccountRow({
+  tab,
+  label,
+  icon,
+  tint = "blue",
+}: {
+  tab: State["tab"];
+  label: string;
+  icon: string;
+  tint?: string;
+}) {
   return (
     <button
       type="button"
-      className="row panelRow sectionRow friendsAccountRow"
-      onClick={() => openFriends("friends")}
+      className="settingsRow panelRow panelRow--interactive sectionRow"
+      onClick={() => openFriends(tab)}
     >
-      <span className="rowMain">
-        <span className="rowTitle">Friends</span>
+      <span
+        className="settingsRowIcon panelRowIcon sectionRowIcon"
+        data-tint={tint}
+        aria-hidden="true"
+      >
+        <StockToolbarGlyph name={icon} />
       </span>
-      <span aria-hidden="true">›</span>
+      <span className="settingsRowCopy panelRowCopy sectionRowBody">
+        <span className="settingsRowLabel panelRowLabel sectionRowTitle">{label}</span>
+      </span>
+      <span
+        className="settingsChevron panelRowTrailing sectionRowTrailing"
+        aria-hidden="true"
+      >
+        <StockToolbarGlyph name="chevron-right" />
+      </span>
     </button>
+  );
+}
+export function AccountSocialRows() {
+  const snapshot = useFriends();
+  if (!snapshot.owner || snapshot.editing) return null;
+  return (
+    <>
+      <section className="settingsSection socialAccountSection" aria-label="Social">
+        <p className="panelSectionHeading">Social</p>
+        <div className="sectionList panelSurface detailCard">
+          {snapshot.available === true && (
+            <>
+              <SocialAccountRow tab="friends" label="Friends" icon="users" />
+              <SocialAccountRow
+                tab="meetups"
+                label="Meetups"
+                icon="map-pin"
+                tint="green"
+              />
+            </>
+          )}
+          <SocialAccountRow tab="guilds" label="Guilds" icon="shield" tint="purple" />
+        </div>
+      </section>
+      {snapshot.available === true && (
+        <section className="settingsSection socialAccountSection" aria-label="Privacy">
+          <p className="panelSectionHeading">Privacy</p>
+          <div className="sectionList panelSurface detailCard">
+            <SocialAccountRow tab="discovery" label="Friend Discovery" icon="search" />
+          </div>
+        </section>
+      )}
+      {snapshot.moderator && (
+        <section
+          className="settingsSection socialAccountSection"
+          aria-label="Administration"
+        >
+          <p className="panelSectionHeading">Administration</p>
+          <div className="sectionList panelSurface detailCard">
+            <SocialAccountRow
+              tab="reports"
+              label="Guild Reports"
+              icon="flag"
+              tint="orange"
+            />
+          </div>
+        </section>
+      )}
+    </>
   );
 }
 export function AccountGuildBadge() {
@@ -373,145 +464,96 @@ export function AccountGuildBadge() {
     <GuildBadge badge={shown.badge} />
   ) : null;
 }
-export function AccountGuildsButton() {
-  const snapshot = useFriends();
-  if (!snapshot.owner || snapshot.editing) return null;
-  return (
-    <button
-      type="button"
-      className="row panelRow sectionRow friendsAccountRow"
-      onClick={() => openFriends("guilds")}
-    >
-      <span className="rowMain">
-        <span className="rowTitle">Guilds</span>
-      </span>
-      <span aria-hidden="true">›</span>
-    </button>
-  );
-}
 export function FriendsDialog() {
   const snapshot = useFriends();
+  const title = useSocialTitle();
+  const permitted =
+    snapshot.owner &&
+    (snapshot.tab === "reports"
+      ? snapshot.moderator
+      : snapshot.tab === "guilds" || snapshot.available === true);
   return (
-    <div id="friendsModal" hidden>
-      <button
-        className="friendsBackdrop"
-        type="button"
-        aria-label={snapshot.tab === "guilds" ? "Dismiss Guilds" : "Dismiss Friends"}
-        onClick={closeFriends}
-      />
-      <section
-        className="friendsDialog"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="friendsTitle"
-        tabIndex={-1}
-      >
-        <header className="friendsHeader">
-          <h2 id="friendsTitle">{snapshot.tab === "guilds" ? "Guilds" : "Friends"}</h2>
-          <IconToolbarButton
-            toolbarClassName="dialogCloseToolbar"
-            type="button"
-            aria-label={snapshot.tab === "guilds" ? "Close Guilds" : "Close Friends"}
-            onClick={closeFriends}
-          >
-            <StockToolbarGlyph name="x" />
-          </IconToolbarButton>
-        </header>
-        <div className="friendsScrollBody">
-          {snapshot.opened &&
-            (snapshot.owner &&
-            (snapshot.available === true || snapshot.tab === "guilds") ? (
-              <>
-                {snapshot.available === true && (
-                  <div
-                    className="friendsTabs segmentedControl"
-                    role="group"
-                    aria-label="Friends, meetups and guilds"
-                  >
-                    <button
-                      type="button"
-                      className="segmentedControlOption"
-                      aria-pressed={snapshot.tab === "friends"}
-                      onClick={() => publish({ tab: "friends" })}
-                    >
-                      Friends
-                    </button>
-                    <button
-                      type="button"
-                      className="segmentedControlOption"
-                      aria-pressed={snapshot.tab === "meetups"}
-                      onClick={() => publish({ tab: "meetups" })}
-                    >
-                      Meetups
-                    </button>
-                    <button
-                      type="button"
-                      className="segmentedControlOption"
-                      aria-pressed={snapshot.tab === "guilds"}
-                      onClick={() => publish({ tab: "guilds" })}
-                    >
-                      Guilds
-                    </button>
-                  </div>
-                )}
-                {snapshot.tab === "friends" ? (
-                  <FriendsContent key={snapshot.owner} owner={snapshot.owner} />
-                ) : snapshot.tab === "guilds" ? (
-                  <>
-                    <GuildsContent
-                      key={snapshot.owner}
-                      owner={snapshot.owner!}
-                      report={guildReportRun(snapshot.owner!)}
-                      activity={guildContentRun(snapshot.owner!)}
-                      run={(body, signal) => guildCommand(snapshot.owner!, body, signal)}
-                      loadFriends={async (signal) =>
-                        (
-                          (await command(snapshot.owner!, { op: "list" }, signal))
-                            .people ?? []
-                        ).filter((p) => p.status === "friend")
-                      }
-                    />
-                    {snapshot.moderator && (
-                      <GuildModerationQueue
-                        key={snapshot.owner + ":moderation"}
-                        run={guildReportRun(snapshot.owner!)}
-                      />
-                    )}
-                  </>
-                ) : (
-                  <MeetupsContent
-                    key={snapshot.owner}
-                    loadFriends={async () => {
-                      const result = await command(
-                        snapshot.owner!,
-                        { op: "list" },
-                        AbortSignal.timeout(8000),
-                      );
-                      return result.people ?? [];
-                    }}
-                  />
-                )}
-              </>
-            ) : snapshot.owner ? (
-              <p role="status">
-                {snapshot.available === null
-                  ? "Checking Friends availability…"
-                  : "Friends and meetups are not available for this account."}
-              </p>
+    <SettingsPage
+      route="social"
+      id="friendsModal"
+      className="settingsPage socialPage"
+      aria-labelledby="friendsTitle"
+    >
+      <header className="settingsPageHeader">
+        <IconToolbarButton
+          id="socialBackBtn"
+          toolbarClassName="settingsHeaderBackBtn"
+          type="button"
+          aria-label="Back"
+          title="Back"
+          onClick={() => {
+            if (!backSocialSubpage()) closeFriends();
+          }}
+        >
+          <StockToolbarGlyph name="chevron-left" />
+        </IconToolbarButton>
+        <h2 className="settingsPageTitle" id="friendsTitle">
+          {title}
+        </h2>
+        <span id="socialHeaderAction" />
+      </header>
+      <div className="settingsPageBody socialPageBody" data-lg-ignore>
+        {snapshot.opened &&
+          (permitted ? (
+            snapshot.tab === "friends" ? (
+              <FriendsContent key={snapshot.owner} owner={snapshot.owner!} />
+            ) : snapshot.tab === "guilds" ? (
+              <GuildsContent
+                key={snapshot.owner}
+                owner={snapshot.owner!}
+                report={guildReportRun(snapshot.owner!)}
+                activity={guildContentRun(snapshot.owner!)}
+                run={(body, signal) => guildCommand(snapshot.owner!, body, signal)}
+                loadFriends={async (signal) =>
+                  (
+                    (await command(snapshot.owner!, { op: "list" }, signal)).people ?? []
+                  ).filter((p) => p.status === "friend")
+                }
+              />
+            ) : snapshot.tab === "discovery" ? (
+              <FriendDiscoverability key={snapshot.owner} owner={snapshot.owner!} />
+            ) : snapshot.tab === "reports" ? (
+              <GuildModerationQueue
+                key={snapshot.owner + ":moderation"}
+                run={guildReportRun(snapshot.owner!)}
+              />
             ) : (
-              <p>
-                {snapshot.tab === "guilds"
-                  ? "Sign in to your Renfo account to use Guilds. Membership does not share your location."
-                  : "Sign in to your Renfo account to add friends. Friendship does not share your location."}
+              <MeetupsContent
+                key={snapshot.owner}
+                loadFriends={async () =>
+                  (
+                    await command(
+                      snapshot.owner!,
+                      { op: "list" },
+                      AbortSignal.timeout(8000),
+                    )
+                  ).people ?? []
+                }
+              />
+            )
+          ) : (
+            <div className="socialEmpty">
+              <StockToolbarGlyph name={snapshot.tab === "guilds" ? "shield" : "users"} />
+              <h3>{snapshot.owner ? "Unavailable" : "Sign In"}</h3>
+              <p role="status">
+                {snapshot.owner
+                  ? snapshot.available === null
+                    ? "Checking Friends availability…"
+                    : "Friends and meetups are not available for this account."
+                  : "Sign in to your Renfo account to use this feature. Membership does not share your location."}
               </p>
-            ))}
-        </div>
-      </section>
-    </div>
+            </div>
+          ))}
+      </div>
+    </SettingsPage>
   );
 }
 function FriendDiscoverability({ owner }: { owner: string }) {
-  const [expanded, setExpanded] = useState(false);
   const [preference, setPreference] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -555,7 +597,6 @@ function FriendDiscoverability({ owner }: { owner: string }) {
     }
   }
   useEffect(() => {
-    if (!expanded) return;
     active.current = true;
     setPreference(null);
     setRetry(undefined);
@@ -567,21 +608,20 @@ function FriendDiscoverability({ owner }: { owner: string }) {
     };
     // The confirmed server preference is re-read whenever this surface opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [owner, expanded]);
+  }, [owner]);
   return (
-    <details onToggle={(event) => setExpanded(event.currentTarget.open)}>
-      <summary>Friend Discovery</summary>
-      <div aria-busy={busy}>
+    <section className="socialEditor" aria-busy={busy}>
+      <div className="sectionList panelSurface detailCard">
         {preference !== null && (
-          <label>
-            <input
-              type="checkbox"
+          <div className="socialPreferenceRow">
+            <span id="friendDiscoveryLabel">Allow username search</span>
+            <GlassSwitch
+              aria-labelledby="friendDiscoveryLabel"
               checked={preference}
               disabled={busy || !!error}
-              onChange={(event) => void readOrSave(event.currentTarget.checked)}
-            />{" "}
-            Allow username search
-          </label>
+              onCheckedChange={(next) => void readOrSave(next)}
+            />
+          </div>
         )}
         {busy && (
           <p role="status">
@@ -607,11 +647,12 @@ function FriendDiscoverability({ owner }: { owner: string }) {
           location.
         </p>
       </div>
-    </details>
+    </section>
   );
 }
 
 function FriendsContent({ owner }: { owner: string }) {
+  const [adding, setAdding] = useState(false);
   const [people, setPeople] = useState<Person[] | null>(null);
   const [blocked, setBlocked] = useState<Person[]>([]);
   const [username, setUsername] = useState("");
@@ -654,7 +695,10 @@ function FriendsContent({ owner }: { owner: string }) {
       cancelSearch();
       setCandidates(null);
       setRetry(null);
-      if (body.requestId) setNotice("Friends updated.");
+      if (body.requestId) {
+        setNotice("Friends updated.");
+        if (body.op === "request") setAdding(false);
+      }
     } catch (err) {
       if (!active.current || state.owner !== owner) return;
       cancelSearch();
@@ -777,6 +821,16 @@ function FriendsContent({ owner }: { owner: string }) {
       searchTimer.current = window.setTimeout(() => void runSearch(query), 400);
     }
   }
+  useSocialBackAction(
+    adding,
+    () => {
+      if (!busy && !retry?.requestId) {
+        setAdding(false);
+        changeUsername("");
+      }
+    },
+    "Add Friend",
+  );
   function search(event: FormEvent) {
     event.preventDefault();
     const clean = username.trim();
@@ -858,53 +912,63 @@ function FriendsContent({ owner }: { owner: string }) {
     );
   }
   return (
-    <div className="friendsContent" aria-busy={busy}>
-      <p className="detailEditHelpText">
-        Search by username. Adding a friend does not share your location.
-      </p>
-      <form className="friendsSearch" onSubmit={search}>
-        <label htmlFor="friendsUsername">Username</label>
-        <div>
-          <input
-            id="friendsUsername"
-            type="search"
-            autoComplete="off"
-            autoCapitalize="none"
-            maxLength={100}
-            value={username}
-            disabled={busy || !!retry?.requestId}
-            onChange={(event) => changeUsername(event.target.value)}
-          />
-          <button
-            type="submit"
-            className="toolbarButton toolbarButton--text"
-            disabled={busy || !username.trim() || !!retry?.requestId}
-          >
-            Search
-          </button>
-        </div>
-      </form>
-      {searchBusy && <p role="status">Searching…</p>}
-      {searchError && (
-        <div role="alert">
-          <p>{searchError}</p>
-          <button
-            type="button"
-            className="toolbarButton toolbarButton--text"
-            disabled={busy}
-            onClick={() => void runSearch(queryRef.current)}
-          >
-            Retry search
-          </button>
-        </div>
+    <div className="friendsContent socialContent" aria-busy={busy}>
+      {!adding && !error && (
+        <SocialRefresh
+          label="Refresh"
+          disabled={busy}
+          onClick={() => void run({ op: "list" })}
+        />
       )}
-      {candidates &&
-        (candidates.length ? (
-          <ul className="friendsList">{candidates.map(row)}</ul>
-        ) : (
-          <p role="status">No matching usernames.</p>
-        ))}
-      <FriendDiscoverability key={owner} owner={owner} />
+      {adding ? (
+        <>
+          <p className="detailEditHelpText">
+            Search by username. Adding a friend does not share your location.
+          </p>
+          <form className="friendsSearch" onSubmit={search}>
+            <label htmlFor="friendsUsername">Username</label>
+            <div>
+              <input
+                id="friendsUsername"
+                type="search"
+                autoComplete="off"
+                autoCapitalize="none"
+                maxLength={100}
+                value={username}
+                disabled={busy || !!retry?.requestId}
+                onChange={(event) => changeUsername(event.target.value)}
+              />
+              <button
+                type="submit"
+                className="toolbarButton toolbarButton--text"
+                disabled={busy || !username.trim() || !!retry?.requestId}
+              >
+                Search
+              </button>
+            </div>
+          </form>
+          {searchBusy && <p role="status">Searching…</p>}
+          {searchError && (
+            <div role="alert">
+              <p>{searchError}</p>
+              <button
+                type="button"
+                className="toolbarButton toolbarButton--text"
+                disabled={busy}
+                onClick={() => void runSearch(queryRef.current)}
+              >
+                Retry search
+              </button>
+            </div>
+          )}
+          {candidates &&
+            (candidates.length ? (
+              <ul className="friendsList">{candidates.map(row)}</ul>
+            ) : (
+              <p role="status">No matching usernames.</p>
+            ))}
+        </>
+      ) : null}
       {error && (
         <div role="alert">
           <p>{error}</p>
@@ -929,46 +993,64 @@ function FriendsContent({ owner }: { owner: string }) {
         </div>
       )}
       {notice && <p role="status">{notice}</p>}
-      {people === null ? (
-        !error && <p role="status">Loading Friends…</p>
-      ) : (
-        <>
-          {[
-            ["Friends", "friend"],
-            ["Incoming Requests", "incoming"],
-            ["Sent Requests", "outgoing"],
-          ].map(([label, status]) => (
-            <section key={status}>
-              <h3>{label}</h3>
-              {people.filter((p) => p.status === status).length ? (
-                <ul className="friendsList">
-                  {people.filter((p) => p.status === status).map(row)}
-                </ul>
-              ) : (
-                <p className="detailEditHelpText">
-                  {status === "friend" ? "No friends yet." : "No requests."}
-                </p>
-              )}
-            </section>
-          ))}
-          {blocked.length > 0 && (
-            <section>
-              <h3>Blocked</h3>
-              <ul className="friendsList">{blocked.map(row)}</ul>
-            </section>
-          )}
-          {!error && (
-            <button
-              type="button"
-              className="toolbarButton toolbarButton--text"
-              disabled={busy}
-              onClick={() => void run({ op: "list" })}
-            >
-              Refresh
-            </button>
-          )}
-        </>
-      )}
+      {!adding &&
+        (people === null ? (
+          !error && <p role="status">Loading Friends…</p>
+        ) : (
+          <>
+            {people.length === 0 && blocked.length === 0 ? (
+              <SocialEmpty
+                icon="users"
+                title="No friends yet."
+                description="Find people you know by username. Adding a friend never shares your location."
+              >
+                <SocialAction
+                  type="button"
+                  disabled={busy || !!retry?.requestId}
+                  onClick={() => setAdding(true)}
+                >
+                  Add Friend
+                </SocialAction>
+              </SocialEmpty>
+            ) : (
+              <div className="socialListActions">
+                <SocialAction
+                  type="button"
+                  disabled={busy || !!retry?.requestId}
+                  onClick={() => setAdding(true)}
+                >
+                  Add Friend
+                </SocialAction>
+              </div>
+            )}
+            {[
+              ["Friends", "friend"],
+              ["Incoming Requests", "incoming"],
+              ["Sent Requests", "outgoing"],
+            ]
+              .filter(([, status]) => people.some((p) => p.status === status))
+              .map(([label, status]) => (
+                <section key={status}>
+                  <h3>{label}</h3>
+                  {people.filter((p) => p.status === status).length ? (
+                    <ul className="friendsList">
+                      {people.filter((p) => p.status === status).map(row)}
+                    </ul>
+                  ) : (
+                    <p className="detailEditHelpText">
+                      {status === "friend" ? "No friends yet." : "No requests."}
+                    </p>
+                  )}
+                </section>
+              ))}
+            {blocked.length > 0 && (
+              <section>
+                <h3>Blocked</h3>
+                <ul className="friendsList">{blocked.map(row)}</ul>
+              </section>
+            )}
+          </>
+        ))}
     </div>
   );
 }

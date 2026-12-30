@@ -1,3 +1,4 @@
+import { SocialAction, SocialEmpty, useSocialBackAction } from "./SocialPresentation";
 import { isInvitationOrigin } from "./InvitationOrigin";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -58,6 +59,7 @@ export function MeetupsContent({
   loadFriends: () => Promise<Friend[]>;
 }) {
   const state = useMeetups();
+  const [landing, setLanding] = useState<"create" | "join" | null>(null);
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
   const [friends, setFriends] = useState<Friend[]>([]);
@@ -88,13 +90,36 @@ export function MeetupsContent({
     if (parsed) void previewInvitation(undefined, parsed);
   }
   const current = state.current;
+  useSocialBackAction(
+    !current && !!(landing || state.preview),
+    () => {
+      if (state.busy) return;
+      if (state.preview) {
+        clearInvitationPreview();
+        return;
+      }
+      setLanding(null);
+      setCode("");
+      setName("");
+      createKey.current = null;
+    },
+    state.preview
+      ? "Invitation"
+      : landing === "create"
+        ? "Create Meetup"
+        : landing === "join"
+          ? "Join Meetup"
+          : null,
+  );
   return (
-    <div className="friendsContent" aria-busy={state.busy}>
-      <p className="detailEditHelpText">
-        Meetups are private and expire in four hours. Only accepted friends who both
-        actively share can see each other’s approximate location. Sharing stops when you
-        leave Renfo or go offline.
-      </p>
+    <div className="friendsContent socialContent" aria-busy={state.busy}>
+      {(current || landing || state.preview) && (
+        <p className="detailEditHelpText">
+          Meetups are private and expire in four hours. Only accepted friends who both
+          actively share can see each other’s approximate location. Sharing stops when you
+          leave Renfo or go offline.
+        </p>
+      )}
       {state.error && (
         <div role="alert">
           <p>{state.error}</p>
@@ -115,7 +140,10 @@ export function MeetupsContent({
               className="toolbarButton toolbarButton--text"
               type="button"
               disabled={state.busy}
-              onClick={showMeetupList}
+              onClick={() => {
+                setLanding(null);
+                showMeetupList();
+              }}
             >
               All Meetups
             </button>
@@ -272,28 +300,69 @@ export function MeetupsContent({
           {state.groups === null && !state.error ? (
             <p role="status">Loading meetups…</p>
           ) : (
-            <section>
-              <h3>My Meetups</h3>
-              {!state.groups?.length ? (
-                <p>No active meetups.</p>
-              ) : (
-                <ul className="friendsList">
-                  {state.groups.map((g) => (
-                    <li key={g.id} className="friendsRow">
-                      <span className="friendsName">{g.name}</span>
-                      <button
-                        className="toolbarButton toolbarButton--text"
-                        type="button"
-                        disabled={state.busy}
-                        onClick={() => void selectMeetup(g.id)}
-                      >
-                        Open
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
+            !landing &&
+            !state.preview && (
+              <section className="socialLanding">
+                {!state.groups?.length &&
+                !state.invitations.length &&
+                !state.invitationToken ? (
+                  <SocialEmpty
+                    icon="map-pin"
+                    title="No active meetups."
+                    description="Create a private meetup or join with an invitation. Location sharing is always optional."
+                  >
+                    <SocialAction
+                      disabled={disabled}
+                      onClick={() => setLanding("create")}
+                    >
+                      Create Meetup
+                    </SocialAction>
+                    <button
+                      className="socialTextButton"
+                      disabled={disabled}
+                      onClick={() => setLanding("join")}
+                    >
+                      Join Meetup
+                    </button>
+                  </SocialEmpty>
+                ) : (
+                  <ul className="friendsList">
+                    {state.groups?.map((g) => (
+                      <li key={g.id} className="friendsRow">
+                        <span className="friendsName">{g.name}</span>
+                        <button
+                          className="toolbarButton toolbarButton--text"
+                          type="button"
+                          disabled={state.busy}
+                          onClick={() => void selectMeetup(g.id)}
+                        >
+                          Open
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {(!!state.groups?.length ||
+                  !!state.invitations.length ||
+                  !!state.invitationToken) && (
+                  <div className="socialListActions">
+                    <SocialAction
+                      disabled={disabled}
+                      onClick={() => setLanding("create")}
+                    >
+                      Create Meetup
+                    </SocialAction>
+                    <button
+                      className="socialTextButton"
+                      disabled={disabled}
+                      onClick={() => setLanding("join")}
+                    >
+                      Join Meetup
+                    </button>
+                  </div>
+                )}
+              </section>
+            )
           )}
           {state.preview ? (
             <section aria-label="Invitation Preview">
@@ -379,9 +448,9 @@ export function MeetupsContent({
               </button>
             </section>
           )}
-          {!state.preview && (
+          {!state.preview && landing === "create" && (
             <form
-              className="friendsSearch"
+              className="socialEditor"
               onSubmit={(event) => {
                 event.preventDefault();
                 if (!createKey.current) createKey.current = crypto.randomUUID();
@@ -410,9 +479,9 @@ export function MeetupsContent({
               </div>
             </form>
           )}
-          {!state.preview && (
+          {!state.preview && landing === "join" && (
             <form
-              className="friendsSearch"
+              className="socialEditor"
               onSubmit={(event) => {
                 event.preventDefault();
                 joinCode(code);
