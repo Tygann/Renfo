@@ -457,7 +457,7 @@ struct GuildsView: View {
                         ForEach(invitations) { invite in
                             VStack(alignment: .leading, spacing: 8) {
                                 Text(invite.name).font(.headline)
-                                if let badge = invite.identityBadge { GuildBadgeView(badge: badge) }
+                                if let badge = invite.identityBadge { GuildBadgeView(badge: badge, showsTag: true) }
                                 if !invite.description.isEmpty { Text(invite.description).foregroundStyle(.secondary) }
                                 ViewThatFits(in: .horizontal) {
                                     HStack { invitationActions(invite) }
@@ -942,7 +942,7 @@ struct GuildsView: View {
                             HStack {
                                 Text("Tag & Emblem")
                                 Spacer()
-                                if let badge=guild.identityBadge { GuildBadgeView(badge:badge) }
+                                if let badge=guild.identityBadge { GuildBadgeView(badge:badge, showsTag:true) }
                             }
                         }.disabled(sheetLocked).accessibilityIdentifier("guild.identity.open")
                     }
@@ -1014,6 +1014,7 @@ struct GuildsView: View {
         }
     }
     @ViewBuilder private var emblemRows: some View {
+        GuildEmblemPreview(emblem:emblem)
         Picker("Symbol",selection:$emblem.crest) {
             ForEach(GuildCrest.allCases) { choice in
                 if choice == .stag {
@@ -1040,9 +1041,6 @@ struct GuildsView: View {
             }
         }.accessibilityIdentifier("guild.emblem.shape")
             .onChange(of:emblem.shape) { _,_ in finishGuildTextEntry() }
-        LabeledContent("Badge") {
-            GuildBadgeView(badge:GuildBadgeValue(tag:validGuildTag(tag) ? canonicalTag:"TAG",emblem:emblem))
-        }
     }
     private var tagFooter: some View {
         VStack(alignment:.leading,spacing:4) {

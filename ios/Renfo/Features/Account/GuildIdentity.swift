@@ -65,15 +65,30 @@ struct GuildCrestMark: View {
 
 struct GuildBadgeView: View {
     let badge: GuildBadgeValue
+    var showsTag = false
     @ScaledMetric(relativeTo:.subheadline) private var markSize: CGFloat = 20
     var body: some View {
         if validGuildTag(badge.tag) {
             HStack(spacing:4) {
                 GuildCrestMark(emblem:badge.emblem,size:markSize)
-                Text(badge.tag).font(.subheadline.weight(.semibold)).monospaced()
+                if showsTag { Text(badge.tag).font(.subheadline.weight(.semibold)).monospaced() }
             }.accessibilityElement(children:.ignore)
                 .accessibilityLabel(badge.accessibilityDescription)
+                .accessibilityIdentifier("guild.profile.emblem")
         }
+    }
+}
+
+struct GuildEmblemPreview: View {
+    let emblem: GuildEmblem
+    @ScaledMetric(relativeTo: .title) private var markSize: CGFloat = 60
+    var body: some View {
+        GuildCrestMark(emblem: emblem, size: markSize)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 8)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Emblem preview, \(emblem.accessibilityDescription)")
+            .accessibilityIdentifier("guild.emblem.preview")
     }
 }
 

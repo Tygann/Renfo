@@ -631,7 +631,7 @@ final class RenfoUITests: XCTestCase {
         name.tap();name.typeText("Fixture Old Server")
         scrollTo(tag);tag.tap();tag.typeText("OLD1\n")
         XCTAssertEqual(tag.value as? String,"OLD1")
-        let preview=app.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS %@","Guild tag OLD1, Moon symbol, Ocean color, Hexagon shape")).firstMatch
+        let preview=app.descendants(matching:.any).matching(NSPredicate(format:"identifier == %@ AND label CONTAINS %@","guild.emblem.preview","Emblem preview, Moon symbol, Ocean color, Hexagon shape")).firstMatch
         scrollTo(preview,requiresFullVisibility:false);XCTAssertTrue(preview.exists)
         revealCreateAction(createAction)
         XCTAssertTrue(createAction.isEnabled);createAction.tap()
@@ -672,8 +672,10 @@ final class RenfoUITests: XCTestCase {
         chooseEmblem("guild.emblem.symbol","Sun",menuShot:"Native emblem symbol options")
         chooseEmblem("guild.emblem.color","Crimson",menuShot:"Native emblem color options")
         chooseEmblem("guild.emblem.shape","Circle",menuShot:"Native emblem shape options")
-        let preview=app.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS %@","Guild tag CLAM, Sun symbol, Crimson color, Circle shape")).firstMatch
+        let preview=app.descendants(matching:.any).matching(NSPredicate(format:"identifier == %@ AND label CONTAINS %@","guild.emblem.preview","Emblem preview, Sun symbol, Crimson color, Circle shape")).firstMatch
         XCTAssertTrue(preview.waitForExistence(timeout:10))
+        XCTAssertLessThan(preview.frame.midY,app.buttons["guild.emblem.symbol"].frame.midY)
+        XCTAssertFalse(app.staticTexts["Badge"].exists)
         XCTAssertEqual(save.label,"Save");XCTAssertTrue(save.isEnabled && save.isHittable)
         guildShot("Unclaimed emblem owner preview")
         save.tap()
@@ -719,17 +721,23 @@ final class RenfoUITests: XCTestCase {
         XCTAssertLessThan(name.frame.midY,tag.frame.midY)
         XCTAssertLessThan(tag.frame.midY,description.frame.midY)
         XCTAssertLessThan(description.frame.midY,emblem.frame.midY)
-        XCTAssertLessThan(emblem.frame.midY,crestPicker.frame.midY)
+        let initialPreview=app.descendants(matching:.any)["guild.emblem.preview"].firstMatch
+        XCTAssertTrue(initialPreview.exists)
+        XCTAssertLessThan(emblem.frame.midY,initialPreview.frame.midY)
+        XCTAssertLessThan(initialPreview.frame.midY,crestPicker.frame.midY)
+        XCTAssertEqual(initialPreview.frame.midX,app.frame.midX,accuracy:8,"Live preview is centered above native pickers")
+        XCTAssertFalse(app.staticTexts["Badge"].exists,"No redundant trailing badge row")
+        XCTAssertFalse(initialPreview.label.contains("tag"),"Preview describes the emblem only")
         guildShot("Create Guild toolbar disabled")
         name.tap();name.typeText("Fixture Draft")
         scrollTo(tag);tag.tap();tag.typeText("DRFT")
         scrollTo(description);description.tap();description.typeText("Unsent ordinary draft")
         chooseEmblem("guild.emblem.color","Ocean")
         chooseEmblem("guild.emblem.shape","Hexagon")
-        let customOak = app.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS %@","Guild tag DRFT, Oak symbol, Ocean color, Hexagon shape")).firstMatch
+        let customOak = app.descendants(matching:.any).matching(NSPredicate(format:"identifier == %@ AND label CONTAINS %@","guild.emblem.preview","Emblem preview, Oak symbol, Ocean color, Hexagon shape")).firstMatch
         XCTAssertTrue(customOak.waitForExistence(timeout:10))
         chooseEmblem("guild.emblem.symbol","Moon")
-        let preview = app.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS %@","Guild tag DRFT, Moon symbol, Ocean color, Hexagon shape")).firstMatch
+        let preview = app.descendants(matching:.any).matching(NSPredicate(format:"identifier == %@ AND label CONTAINS %@","guild.emblem.preview","Emblem preview, Moon symbol, Ocean color, Hexagon shape")).firstMatch
         XCTAssertTrue(preview.waitForExistence(timeout:10))
         revealCreateAction(action)
         XCTAssertTrue(action.isEnabled)
@@ -1051,7 +1059,7 @@ final class RenfoUITests: XCTestCase {
         let tag=app.textFields["Guild Tag"];XCTAssertTrue(tag.waitForExistence(timeout:10));scrollTo(tag);tag.tap();tag.typeText("t")
         XCTAssertFalse(app.buttons["guild.editor.save"].isEnabled)
         tag.typeText("aken")
-        let canonicalPreview=app.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS %@","Guild tag TAKEN, Oak symbol, Forest color, Shield shape")).firstMatch
+        let canonicalPreview=app.descendants(matching:.any).matching(NSPredicate(format:"identifier == %@ AND label CONTAINS %@","guild.emblem.preview","Emblem preview, Oak symbol, Forest color, Shield shape")).firstMatch
         XCTAssertTrue(canonicalPreview.waitForExistence(timeout:10))
         XCTAssertFalse(app.buttons["Check Tag"].exists)
         app.buttons["guild.editor.save"].tap()
@@ -1150,7 +1158,7 @@ final class RenfoUITests: XCTestCase {
         XCTAssertEqual(rename.value as? String,"RUNE")
         chooseEmblem("guild.emblem.color","Slate")
         chooseEmblem("guild.emblem.shape","Circle")
-        let editedPreview = app.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS %@","Guild tag RUNE, Oak symbol, Slate color, Circle shape")).firstMatch
+        let editedPreview = app.descendants(matching:.any).matching(NSPredicate(format:"identifier == %@ AND label CONTAINS %@","guild.emblem.preview","Emblem preview, Oak symbol, Slate color, Circle shape")).firstMatch
         XCTAssertTrue(editedPreview.waitForExistence(timeout:10))
         app.buttons["guild.identity.save"].tap()
         let change=app.buttons["Change Tag"];XCTAssertTrue(change.waitForExistence(timeout:10));change.tap()
@@ -1555,6 +1563,10 @@ final class RenfoUITests: XCTestCase {
         scrollTo(tag)
         XCTAssertEqual(tag.label,"Tag")
         XCTAssertGreaterThan(tag.frame.width,app.frame.width*0.7,"Accessibility Tag input shares the full row")
+        let preview=app.descendants(matching:.any)["guild.emblem.preview"].firstMatch
+        scrollTo(preview,requiresFullVisibility:false)
+        XCTAssertTrue(preview.exists && preview.label.contains("Oak symbol, Forest color, Shield shape"))
+        XCTAssertFalse(preview.label.contains("tag"))
         XCTAssertFalse(app.buttons["guild.editor.save"].isEnabled)
         app.buttons["guild.editor.close"].tap()
         XCTAssertTrue(join.waitForExistence(timeout:10))
@@ -1665,11 +1677,16 @@ final class RenfoUITests: XCTestCase {
         openAccount()
         let friends=app.buttons["account.friends"];scrollTo(friends);friends.tap()
         let row=app.buttons["friends.person.22222222-2222-4222-8222-222222222222"]
-        XCTAssertTrue(row.waitForExistence(timeout:10));scrollTo(row);row.tap()
+        XCTAssertTrue(row.waitForExistence(timeout:10));scrollTo(row)
+        XCTAssertTrue(row.label.contains("Guild tag ALLY"),"Compact emblem keeps its accessible guild identity")
+        XCTAssertFalse(app.staticTexts["ALLY"].exists,"Compact friend row shows emblem only")
+        row.tap()
         let report=app.buttons["guild.report.badge.22222222-2222-4222-8222-222222222222"]
         XCTAssertTrue(report.waitForExistence(timeout:10))
-        let acceptedBadge=app.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS %@","Guild tag ALLY, Moon symbol, Ocean color, Hexagon shape")).firstMatch
+        let acceptedBadge=app.descendants(matching:.any).matching(NSPredicate(format:"identifier == %@ AND label CONTAINS %@","guild.profile.emblem","Guild tag ALLY, Moon symbol, Ocean color, Hexagon shape")).firstMatch
         XCTAssertTrue(acceptedBadge.waitForExistence(timeout:10))
+        XCTAssertEqual(acceptedBadge.identifier,"guild.profile.emblem")
+        XCTAssertLessThanOrEqual(acceptedBadge.frame.width,44,"Compact badge contains the emblem, not trailing tag text")
         guildShot("Accepted friend badge");scrollTo(report);report.tap()
         let submit=app.buttons["Submit Report"];XCTAssertTrue(submit.waitForExistence(timeout:10));submit.tap()
         XCTAssertTrue(app.staticTexts["Fixture report interrupted"].waitForExistence(timeout:10))
