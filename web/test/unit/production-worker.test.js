@@ -272,3 +272,140 @@ it("sets noindex only on the exact preview custom hostname", () => {
   const noindex = blocks.filter((block) => /X-Robots-Tag: noindex/i.test(block));
   expect(noindex).toEqual(["https://dev.renfo.app/*\n  X-Robots-Tag: noindex"]);
 });
+
+it("overrides compiled browser caching only on the exact dev custom host, with Pages detach order", () => {
+  const headers = readFileSync(new URL("../../_headers", import.meta.url), "utf8");
+  const blocks = headers.trim().split(/\n\s*\n/);
+  expect(blocks).toContain(
+    "/build-assets/*\n  Cache-Control: public, max-age=31536000, immutable",
+  );
+  const exactDev =
+    "https://dev.renfo.app/build-assets/*\n  ! Cache-Control\n  Cache-Control: no-store";
+  expect(blocks).toContain(exactDev);
+  expect(blocks.indexOf(exactDev)).toBeGreaterThan(
+    blocks.indexOf(
+      "/build-assets/*\n  Cache-Control: public, max-age=31536000, immutable",
+    ),
+  );
+  // Pages applies matching header rules in file order, with explicit detach before replacement.
+  const cacheFor = (url) => {
+    const target = new URL(url);
+    let value;
+    for (const block of blocks) {
+      const [pattern, ...rules] = block.split("\n");
+      const absolute = pattern.startsWith("https://");
+      const matches = absolute ? target.origin + target.pathname : target.pathname;
+      const matched = pattern.endsWith("*")
+        ? matches.startsWith(pattern.slice(0, -1))
+        : matches === pattern;
+      if (!matched) continue;
+      for (const rule of rules.map((r) => r.trim())) {
+        if (rule === "! Cache-Control") value = undefined;
+        else if (rule.startsWith("Cache-Control: "))
+          value = value ? value + ", " + rule.slice(15) : rule.slice(15);
+      }
+    }
+    return value;
+  };
+  expect(cacheFor("https://dev.renfo.app/build-assets/index-fixture.js")).toBe(
+    "no-store",
+  );
+  expect(cacheFor("https://dev.renfo.app/build-assets/style-fixture.css")).toBe(
+    "no-store",
+  );
+  expect(cacheFor("https://dev.renfo.app/config.js")).toBe(
+    "public, max-age=0, must-revalidate",
+  );
+  expect(cacheFor("https://web.renfo.app/build-assets/index-fixture.js")).toBe(
+    "public, max-age=31536000, immutable",
+  );
+  expect(cacheFor("https://renfo.pages.dev/build-assets/index-fixture.js")).toBe(
+    "public, max-age=31536000, immutable",
+  );
+  expect(cacheFor("https://dev.renfo.app.evil.test/build-assets/index-fixture.js")).toBe(
+    "public, max-age=31536000, immutable",
+  );
+});
+
+it("recovers once from a cached HTTP 200 wrong-MIME compiled asset and retains only verified bytes", async () => {
+  const { runInNewContext } = await import("node:vm");
+  const source = readFileSync(
+    new URL("../../service-worker.js", import.meta.url),
+    "utf8",
+  );
+  const worker = production.generatedWorker(
+    source,
+    [
+      "/build-assets/main-fixture.js",
+      "/build-assets/index-fixture.css",
+      "/build-assets/font-fixture.woff2",
+    ],
+    "fixture",
+  );
+  const stores = new Map(),
+    calls = [];
+  let mode = "bad-then-good";
+  const handler = runInNewContext(worker + "\nhandleAppShellRequest", {
+    Request,
+    Response,
+    URL,
+    Headers,
+    Date,
+    Promise,
+    self: { location: { origin: "https://dev.renfo.app" }, addEventListener() {} },
+    caches: {
+      open: async (name) => {
+        if (!stores.has(name)) stores.set(name, new Map());
+        const cache = stores.get(name);
+        return {
+          match: async (request) => cache.get(request.url)?.clone(),
+          put: async (request, response) => cache.set(request.url, response.clone()),
+        };
+      },
+    },
+    fetch: async (request, options) => {
+      calls.push({ url: request.url, cache: options.cache });
+      if (mode === "offline") throw new Error("offline");
+      if (mode === "not-found") return new Response("missing", { status: 404 });
+      if (
+        mode === "always-bad" ||
+        (mode === "bad-then-good" && options.cache === "default")
+      )
+        return new Response("<html>fallback</html>", {
+          headers: { "Content-Type": "text/html" },
+        });
+      const type = request.url.endsWith(".css")
+        ? "text/css"
+        : request.url.endsWith(".woff2")
+          ? "font/woff2"
+          : "application/javascript";
+      return new Response("correct bytes", { headers: { "Content-Type": type } });
+    },
+  });
+  for (const path of ["main-fixture.js", "index-fixture.css", "font-fixture.woff2"]) {
+    const request = new Request("https://dev.renfo.app/build-assets/" + path);
+    calls.length = 0;
+    mode = "bad-then-good";
+    const response = await handler(request);
+    expect(await response.text()).toBe("correct bytes");
+    expect(calls.map((c) => c.cache)).toEqual(["default", "reload"]);
+    mode = "offline";
+    calls.length = 0;
+    expect(await (await handler(request)).text()).toBe("correct bytes");
+    expect(calls).toEqual([]);
+  }
+  const missing = new Request("https://dev.renfo.app/build-assets/missing.js");
+  mode = "always-bad";
+  calls.length = 0;
+  expect((await handler(missing)).status).toBe(503);
+  expect(calls.map((c) => c.cache)).toEqual(["default", "reload"]);
+  expect([...stores.values()].every((cache) => !cache.has(missing.url))).toBe(true);
+  mode = "not-found";
+  calls.length = 0;
+  expect((await handler(missing)).status).toBe(503);
+  expect(calls.map((c) => c.cache)).toEqual(["default"]);
+  mode = "good";
+  calls.length = 0;
+  expect(await (await handler(missing)).text()).toBe("correct bytes");
+  expect(calls.map((c) => c.cache)).toEqual(["default"]);
+});

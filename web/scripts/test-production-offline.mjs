@@ -6,6 +6,7 @@ import fs from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import http from "node:http";
+import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { chromium, expect } from "@playwright/test";
 import {
@@ -29,6 +30,8 @@ const mime = {
   ".woff2": "font/woff2",
 };
 const requestLog = [];
+let badCompiledPath = null,
+  badCompiledResponses = 0;
 function response(res, status, type, body, extra = {}) {
   res.writeHead(status, { "content-type": type, "cache-control": "no-store", ...extra });
   res.end(body);
@@ -42,6 +45,16 @@ const app = http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://127.0.0.2");
   requestLog.push([req.method, url.pathname]);
   if (req.method !== "GET") return response(res, 405, "text/plain", "Read-only fixture");
+  if (url.pathname === badCompiledPath && badCompiledResponses++ === 0)
+    return response(
+      res,
+      200,
+      "text/html",
+      "<html>stale SPA fallback, not a compiled asset</html>",
+      {
+        "cache-control": "public, max-age=31536000, immutable",
+      },
+    );
   if (url.pathname === "/api/festivals")
     return response(res, 200, "application/json", JSON.stringify(festivalsPayload), {
       "X-Renfo-Data-State": "live",
@@ -225,6 +238,43 @@ try {
     throw new Error(
       "Missing exact bundled offline chunk: " + JSON.stringify({ expected, available }),
     );
+  // Recreate the dev custom-domain failure in an actual controlled browser:
+  // evict only a synthetic test chunk from Cache Storage, return immutable HTML
+  // once under its real URL, then return its exact compiled bytes.
+  badCompiledPath = expected.find((entry) => /\/index-[^/]+\.js$/.test(entry));
+  if (!badCompiledPath)
+    throw new Error("Missing exact compiled entry for recovery proof");
+  await page.evaluate(async (entry) => {
+    for (const key of await globalThis.caches.keys()) {
+      const cache = await globalThis.caches.open(key);
+      await cache.delete(entry);
+    }
+  }, badCompiledPath);
+  const recovery = await page.evaluate(async (entry) => {
+    const res = await globalThis.fetch(entry);
+    const bytes = await res.arrayBuffer();
+    const digest = await globalThis.crypto.subtle.digest("SHA-256", bytes);
+    return {
+      status: res.status,
+      mime: res.headers.get("content-type"),
+      sha: Array.from(new Uint8Array(digest), (value) =>
+        value.toString(16).padStart(2, "0"),
+      ).join(""),
+      recached: !!(await globalThis.caches.match(entry)),
+    };
+  }, badCompiledPath);
+  const exactSha = createHash("sha256")
+    .update(await readFile(path.join(dist, badCompiledPath.slice(1))))
+    .digest("hex");
+  expect(recovery.status).toBe(200);
+  expect(recovery.mime).toBe("application/javascript");
+  expect(recovery.sha).toBe(exactSha);
+  expect(recovery.recached).toBe(true);
+  expect(badCompiledResponses).toBe(2);
+  console.log(
+    "Compiled wrong-MIME recovery: exactly two requests, exact SHA and Cache Storage restored.",
+  );
+  badCompiledPath = null;
   // Browser-level offline emulation varies for service-worker network requests
   // across Chromium releases. Close the actual fixture origin and existing
   // sockets as well, so the test cannot accidentally receive live data.

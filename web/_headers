@@ -45,5 +45,9 @@
 /build-assets/*
   Cache-Control: public, max-age=31536000, immutable
 
+https://dev.renfo.app/build-assets/*
+  ! Cache-Control
+  Cache-Control: no-store
+
 https://dev.renfo.app/*
   X-Robots-Tag: noindex

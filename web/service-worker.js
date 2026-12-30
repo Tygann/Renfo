@@ -280,7 +280,12 @@ async function handleAppShellRequest(request) {
     if (isValidShellResponse(pathname, cached)) return cached;
   }
   try {
-    const response = await fetch(request, { cache: immutable ? "default" : "no-cache" });
+    let response = await fetch(request, { cache: immutable ? "default" : "no-cache" });
+    // Pages fallback HTML can enter the browser HTTP cache under an immutable
+    // compiled URL. Bypass that cached response once, never cache wrong MIME.
+    // Ordinary network/status failures and valid immutable responses are unchanged.
+    if (immutable && response.ok && !isValidShellResponse(pathname, response))
+      response = await fetch(request, { cache: "reload" });
     if (immutable && !isValidShellResponse(pathname, response)) {
       return new Response("Compiled asset unavailable.", {
         status: 503,
