@@ -121,11 +121,13 @@ export function GuildTagField({
   setTag,
   busy,
   availability,
+  required = true,
 }: {
   tag: string;
   setTag: (value: string) => void;
   busy: boolean;
   availability: TagAvailability;
+  required?: boolean;
 }) {
   const invalid = availability.kind === "invalid" || availability.kind === "unavailable";
   return (
@@ -138,14 +140,14 @@ export function GuildTagField({
         autoCapitalize="characters"
         autoComplete="off"
         spellCheck={false}
-        required
+        required={required}
         aria-invalid={invalid || undefined}
         aria-describedby="guild-tag-help guild-tag-status"
         onChange={(e) =>
           setTag(e.target.value.replace(/[a-z]/g, (letter) => letter.toUpperCase()))
         }
         disabled={busy}
-        placeholder="Required"
+        placeholder={required ? "Required" : "Optional"}
       />
       {availability.kind === "checking" ? (
         <span className="guildTagSpinner" aria-hidden="true" />

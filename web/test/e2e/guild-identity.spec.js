@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { stubMobileApp } from "./fixtures/app-fixture.js";
-async function fixture(page) {
-  await page.setViewportSize({ width: 390, height: 844 });
+async function fixture(page, options = {}) {
+  await page.setViewportSize(options.viewport ?? { width: 390, height: 844 });
   await stubMobileApp(page, { standaloneApp: true });
   await page.route("**/src/lib/auth.js", (r) =>
     r.fulfill({
@@ -73,11 +73,18 @@ async function fixture(page) {
     role: "owner",
     tag: "OAK1",
     crest: "oak",
+    ...options.guild,
   };
   let primary = null,
     visible = false,
     writes = 0;
-  const checks = [];
+  const checks = [],
+    commands = [];
+  let denyDetail = false;
+  let detailReads = 0;
+  let staleNext = false,
+    interruptNext = false,
+    interrupted = null;
   await page.route("**/api/guilds", (r) => {
     const b = r.request().postDataJSON();
     expect(r.request().headers().authorization).toBe("Bearer fixture-token");
@@ -98,6 +105,9 @@ async function fixture(page) {
       });
     if (b.op === "list")
       return r.fulfill({ json: { guilds: [guild], invites: [], ...preference } });
+    if (b.op === "detail") detailReads++;
+    if (b.op === "detail" && denyDetail)
+      return r.fulfill({ status: 401, json: { message: "Sign in to use Guilds." } });
     if (b.op === "detail")
       return r.fulfill({
         json: { guild, members: [], pendingInvites: [], ...preference },
@@ -113,23 +123,79 @@ async function fixture(page) {
       expect(primary).toBe(id);
       expect(b.guildId).toBe(id);
       visible = b.visible;
-    } else if (b.op === "set_identity_with_emblem") {
-      expect(b.expectedTag).toBe(guild.tag);
+    } else if (b.op === "edit_guild_details") {
+      commands.push(b);
+      if (interrupted?.requestId === b.requestId) {
+        expect(b).toEqual(interrupted);
+        return r.fulfill({ json: { ok: true, guildId: id } });
+      }
+      if (options.unsupported)
+        return r.fulfill({ status: 400, json: { message: "Invalid Guilds request." } });
+      if (staleNext) {
+        staleNext = false;
+        guild = { ...guild, name: "Server changed" };
+        return r.fulfill({
+          status: 409,
+          json: { message: "Refresh Guilds before trying again." },
+        });
+      }
+      expect(b.expectedName).toBe(guild.name);
+      expect(b.expectedDescription).toBe(guild.description);
+      expect(b).not.toHaveProperty("tag");
+      if (b.identity) {
+        expect(guild.role).toBe("owner");
+        expect(b.identity.expectedTag).toBe(guild.tag ?? null);
+        if (guild.tag) {
+          expect(b.identity.expectedCrest).toBe(guild.crest);
+          expect(b.identity.expectedEmblemColor).toBe(guild.emblemColor ?? "forest");
+          expect(b.identity.expectedEmblemShape).toBe(guild.emblemShape ?? "shield");
+        } else {
+          expect(b.identity).not.toHaveProperty("expectedCrest");
+          expect(b.identity).not.toHaveProperty("expectedEmblemColor");
+          expect(b.identity).not.toHaveProperty("expectedEmblemShape");
+        }
+        guild = {
+          ...guild,
+          tag: b.identity.tag,
+          crest: b.identity.crest,
+          emblemColor: b.identity.emblemColor,
+          emblemShape: b.identity.emblemShape,
+        };
+      }
+      guild = { ...guild, name: b.name, description: b.description };
       writes++;
-      expect(b.emblemColor).toBe("ocean");
-      expect(b.emblemShape).toBe("hexagon");
-      guild = {
-        ...guild,
-        tag: b.tag,
-        crest: b.crest,
-        emblemColor: b.emblemColor,
-        emblemShape: b.emblemShape,
-      };
+      if (interruptNext) {
+        interruptNext = false;
+        interrupted = b;
+        return r.fulfill({
+          status: 503,
+          json: { message: "Could not confirm the update." },
+        });
+      }
     } else throw Error("Unexpected operation " + b.op);
     expect(b.requestId).toBeTruthy();
     return r.fulfill({ json: { ok: true, guildId: id } });
   });
-  return { writes: () => writes, visible: () => visible, reports: () => reports, checks };
+  return {
+    writes: () => writes,
+    visible: () => visible,
+    reports: () => reports,
+    checks,
+    commands,
+    staleNext: () => {
+      staleNext = true;
+    },
+    interruptNext: () => {
+      interruptNext = true;
+    },
+    detailReads: () => detailReads,
+    revokeAccess: () => {
+      denyDetail = true;
+    },
+    changeRole: (role) => {
+      guild = { ...guild, role };
+    },
+  };
 }
 async function openAccount(page) {
   await page.goto("/");
@@ -153,16 +219,23 @@ test("owner identity, primary opt-in and rename confirmation on actual Guilds en
   await expect(
     dialog.getByLabel("Guild tag OAK1, Oak symbol, Forest color, Shield shape").first(),
   ).toBeVisible();
-  await dialog.getByRole("button", { name: "Edit Guild Identity" }).click();
+  await dialog.getByRole("button", { name: "Edit Guild" }).click();
   await expect(dialog).toHaveAttribute("aria-label", "Edit Guild");
-  const initialEditor = dialog.locator("#editGuildIdentityForm");
+  const initialEditor = dialog.locator("#editGuildDetailsForm");
   await expect(initialEditor.getByText("Identity", { exact: true })).toHaveCount(0);
+  await expect(
+    initialEditor.getByRole("textbox", { name: "Guild name", exact: true }),
+  ).toHaveValue("Fixture Guild");
+  await expect(
+    initialEditor.getByRole("textbox", { name: "Description", exact: true }),
+  ).toHaveValue("");
+  await expect(
+    dialog.getByRole("button", { name: "Save Guild", exact: true }),
+  ).toHaveCount(1);
   await expect(
     initialEditor.getByRole("textbox", { name: "Guild tag", exact: true }),
   ).toHaveValue("OAK1");
-  await expect(
-    dialog.getByRole("button", { name: "Save Guild Identity" }),
-  ).toBeDisabled();
+  await expect(dialog.getByRole("button", { name: "Save Guild" })).toBeDisabled();
   await expect(
     dialog
       .getByRole("button", { name: "Back", exact: true })
@@ -181,50 +254,80 @@ test("owner identity, primary opt-in and rename confirmation on actual Guilds en
   await setting.click();
   await expect(setting).toBeChecked();
   await expect(dialog.getByRole("button", { name: "Refresh Guilds" })).toBeVisible();
-  await dialog.getByRole("button", { name: "Edit Guild Identity" }).click();
+  await dialog.getByRole("button", { name: "Edit Guild" }).click();
   await expect(dialog).toHaveAttribute("aria-label", "Edit Guild");
-  const identityEditor = dialog.locator("#editGuildIdentityForm");
+  const identityEditor = dialog.locator("#editGuildDetailsForm");
   await expect(identityEditor.getByText("Identity", { exact: true })).toHaveCount(0);
   await expect(
     identityEditor.locator(".guildIdentityCard .detailEditRowLabel"),
-  ).toHaveText("Tag");
+  ).toHaveText(["Name", "Tag"]);
   await expect(
     identityEditor.getByRole("textbox", { name: "Guild tag", exact: true }),
   ).toHaveValue("OAK1");
   await expect(identityEditor.getByText("Emblem", { exact: true })).toBeVisible();
-  await expect(
-    dialog.getByRole("button", { name: "Save Guild Identity" }),
-  ).toBeDisabled();
+  await expect(dialog.getByRole("button", { name: "Save Guild" })).toBeDisabled();
   await expect(dialog.getByRole("button", { name: "Refresh Guilds" })).toHaveCount(0);
-  await expect(
-    dialog.getByRole("button", { name: "Save Guild Identity" }),
-  ).toHaveAttribute("form", "editGuildIdentityForm");
+  await expect(dialog.getByRole("button", { name: "Save Guild" })).toHaveAttribute(
+    "form",
+    "editGuildDetailsForm",
+  );
+  await identityEditor
+    .getByRole("textbox", { name: "Guild name", exact: true })
+    .fill("Updated Guild");
+  await identityEditor
+    .getByRole("textbox", { name: "Description", exact: true })
+    .fill("A fictional description");
   await dialog.getByRole("button", { name: "Color: Forest" }).click();
   await page.getByRole("menuitemradio", { name: "Ocean" }).click();
   await dialog.getByRole("button", { name: "Shape: Shield" }).click();
   await page.getByRole("menuitemradio", { name: "Hexagon" }).click();
   await expect(dialog.getByRole("button", { name: "Symbol: Oak" })).toBeVisible();
-  await dialog.getByRole("button", { name: "Save Guild Identity" }).click();
+  await dialog.getByRole("button", { name: "Save Guild" }).click();
   await expect(
     dialog.getByLabel("Guild tag OAK1, Oak symbol, Ocean color, Hexagon shape").first(),
   ).toBeVisible();
   await expect(dialog).toHaveAttribute("aria-label", "Guilds");
-  await expect(dialog.getByRole("button", { name: "Edit Guild Identity" })).toBeFocused();
-  await expect(dialog.getByRole("button", { name: "Refresh Guilds" })).toBeVisible();
-  await dialog.getByRole("button", { name: "Edit Guild Identity" }).click();
+  await expect(dialog.getByRole("heading", { name: "Updated Guild" })).toBeVisible();
   await expect(
-    dialog.getByRole("button", { name: "Save Guild Identity" }),
-  ).toBeDisabled();
+    dialog.getByText("A fictional description", { exact: true }),
+  ).toBeVisible();
+  expect(fixtureState.commands).toHaveLength(1);
+  expect(fixtureState.commands[0]).toMatchObject({
+    op: "edit_guild_details",
+    name: "Updated Guild",
+    description: "A fictional description",
+    expectedName: "Fixture Guild",
+    expectedDescription: "",
+    identity: {
+      tag: "OAK1",
+      expectedTag: "OAK1",
+      crest: "oak",
+      emblemColor: "ocean",
+      emblemShape: "hexagon",
+    },
+  });
+  await expect(dialog.getByRole("button", { name: "Edit Guild" })).toBeFocused();
+  await expect(dialog.getByRole("button", { name: "Refresh Guilds" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Edit Guild" }).click();
+  await expect(dialog.getByRole("button", { name: "Save Guild" })).toBeDisabled();
   expect(fixtureState.writes()).toBe(1);
   expect(fixtureState.checks).toEqual([]);
   await expect(dialog.getByRole("button", { name: "Check Tag" })).toHaveCount(0);
   await dialog.getByRole("button", { name: "Symbol: Oak" }).click();
   await page.getByRole("menuitemradio", { name: "Crown" }).click();
+  await dialog
+    .getByRole("textbox", { name: "Guild name", exact: true })
+    .fill("Discard me");
+
   await dialog.getByRole("button", { name: "Back", exact: true }).click();
   await expect(dialog).toHaveAttribute("aria-label", "Guilds");
   expect(fixtureState.writes()).toBe(1);
-  await dialog.getByRole("button", { name: "Edit Guild Identity" }).click();
+  await dialog.getByRole("button", { name: "Edit Guild" }).click();
   await expect(dialog.getByRole("button", { name: "Symbol: Oak" })).toBeVisible();
+  await expect(
+    dialog.getByRole("textbox", { name: "Guild name", exact: true }),
+  ).toHaveValue("Updated Guild");
+
   await dialog.getByLabel("Guild tag", { exact: true }).fill("RUNE");
   await expect(dialog.locator("#guild-tag-status")).toHaveText("Tag is available.");
   await expect(dialog.locator(".guildTagStatusLine")).toHaveCSS("height", "0px");
@@ -237,7 +340,7 @@ test("owner identity, primary opt-in and rename confirmation on actual Guilds en
     "aria-label",
     "Emblem preview: Rose symbol, Ocean color, Hexagon shape",
   );
-  await dialog.getByRole("button", { name: "Save Guild Identity" }).click();
+  await dialog.getByRole("button", { name: "Save Guild" }).click();
   expect(fixtureState.writes()).toBe(1);
   await expect(dialog.getByText(/old tag is released immediately/)).toBeVisible();
   await dialog.getByRole("button", { name: "Confirm", exact: true }).click();
@@ -245,7 +348,7 @@ test("owner identity, primary opt-in and rename confirmation on actual Guilds en
   expect(fixtureState.writes()).toBe(2);
   await dialog.getByRole("button", { name: "Back", exact: true }).click();
   await expect(
-    dialog.getByRole("button", { name: "Fixture Guild", exact: true }),
+    dialog.getByRole("button", { name: "Updated Guild", exact: true }),
   ).toBeVisible();
   await dialog.getByRole("button", { name: "Back", exact: true }).click();
   const account = page.locator("#settingsAccountView");
@@ -265,13 +368,13 @@ test("owner identity, primary opt-in and rename confirmation on actual Guilds en
     animations: "disabled",
   });
   await account.getByRole("button", { name: "Guilds", exact: true }).click();
-  await page.getByRole("button", { name: "Fixture Guild", exact: true }).click();
+  await page.getByRole("button", { name: "Updated Guild", exact: true }).click();
   await dialog.getByRole("button", { name: "Clear Primary Guild" }).click();
   await expect(setting).toHaveCount(0);
   expect(fixtureState.visible()).toBe(false);
   await dialog.getByRole("button", { name: "Back", exact: true }).click();
   await expect(
-    dialog.getByRole("button", { name: "Fixture Guild", exact: true }),
+    dialog.getByRole("button", { name: "Updated Guild", exact: true }),
   ).toBeVisible();
   await dialog.getByRole("button", { name: "Back", exact: true }).click();
   await expect(
@@ -321,4 +424,261 @@ test("accepted friend emblem reports retain private eligibility and idempotent r
   await report.getByRole("button", { name: "Retry Report" }).click();
   await expect(friends.getByText("Report submitted for review.")).toBeVisible();
   expect(fixtureState.reports()).toBe(2);
+});
+
+async function openGuildEditor(page, name = "Fixture Guild") {
+  const account = await openAccount(page);
+  await account.getByRole("button", { name: "Guilds", exact: true }).click();
+  await page.getByRole("button", { name, exact: true }).click();
+  const dialog = page.locator("#authDialog");
+  await dialog.getByRole("button", { name: "Edit Guild", exact: true }).click();
+  await expect(dialog).toHaveAttribute("aria-label", "Edit Guild");
+  return dialog;
+}
+test("admin edits only metadata without identity or duplicate Manage form", async ({
+  page,
+}, info) => {
+  const f = await fixture(page, { guild: { role: "admin" } });
+  const dialog = await openGuildEditor(page);
+  await expect(
+    dialog.getByRole("textbox", { name: "Guild tag", exact: true }),
+  ).toHaveCount(0);
+  await expect(dialog.locator(".guildEmblemPreview")).toHaveCount(0);
+  await dialog
+    .getByRole("textbox", { name: "Guild name", exact: true })
+    .fill("Admin Guild");
+  await dialog
+    .getByRole("textbox", { name: "Description", exact: true })
+    .fill("Updated description");
+  await page.screenshot({
+    path: info.outputPath("Admin-Edit-Guild.png"),
+    animations: "disabled",
+  });
+  await dialog.getByRole("button", { name: "Save Guild", exact: true }).click();
+  await expect(dialog.getByRole("heading", { name: "Admin Guild" })).toBeVisible();
+  expect(f.commands).toHaveLength(1);
+  expect(f.commands[0]).not.toHaveProperty("identity");
+  expect(f.commands[0]).toMatchObject({
+    name: "Admin Guild",
+    description: "Updated description",
+    expectedName: "Fixture Guild",
+    expectedDescription: "",
+  });
+  expect(f.writes()).toBe(1);
+  await expect(
+    dialog.getByRole("textbox", { name: "Guild name", exact: true }),
+  ).toHaveCount(0);
+});
+test("unclaimed owner saves metadata without an identity claim; old server fails closed", async ({
+  page,
+}) => {
+  const f = await fixture(page, {
+    guild: {
+      tag: undefined,
+      crest: undefined,
+      emblemColor: undefined,
+      emblemShape: undefined,
+    },
+    unsupported: true,
+  });
+  const dialog = await openGuildEditor(page);
+  await expect(
+    dialog.getByRole("textbox", { name: "Guild tag", exact: true }),
+  ).toHaveValue("");
+  await dialog
+    .getByRole("textbox", { name: "Guild name", exact: true })
+    .fill("Unclaimed Guild");
+  await dialog.getByRole("button", { name: "Save Guild", exact: true }).click();
+  await expect(dialog.getByRole("alert")).toHaveText("Invalid Guilds request.");
+  expect(f.commands).toHaveLength(1);
+  expect(f.commands[0]).not.toHaveProperty("identity");
+  expect(f.writes()).toBe(0);
+  expect(f.checks).toEqual([]);
+  await expect(
+    dialog.getByRole("textbox", { name: "Guild name", exact: true }),
+  ).toHaveValue("Unclaimed Guild");
+  await expect(dialog.getByRole("button", { name: "Retry Update" })).toHaveCount(0);
+});
+test("stale atomic edit preserves draft, explicit reload and idempotent retry", async ({
+  page,
+}) => {
+  test.setTimeout(45000);
+  const f = await fixture(page);
+  const dialog = await openGuildEditor(page);
+  const input = dialog.getByRole("textbox", { name: "Guild name", exact: true });
+  await input.fill("Unsaved draft");
+  f.staleNext();
+  await dialog.getByRole("button", { name: "Save Guild", exact: true }).click();
+  await expect(dialog.getByRole("alert")).toHaveText(
+    "Refresh Guilds before trying again.",
+  );
+  await expect(input).toHaveValue("Unsaved draft");
+  await expect(
+    dialog.getByRole("button", { name: "Save Guild", exact: true }),
+  ).toBeDisabled();
+  await dialog.getByRole("button", { name: "Reload latest guild" }).click();
+  await dialog.getByRole("button", { name: "Keep my draft" }).click();
+  await expect(input).toHaveValue("Unsaved draft");
+  await dialog.getByRole("button", { name: "Reload latest guild" }).click();
+  await dialog.getByRole("button", { name: "Discard and reload" }).click();
+  await expect(input).toHaveValue("Server changed");
+  expect(f.writes()).toBe(0);
+  await input.fill("Recovered Guild");
+  f.interruptNext();
+  await dialog.getByRole("button", { name: "Save Guild", exact: true }).click();
+  await expect(dialog.getByRole("button", { name: "Retry Update" })).toBeVisible();
+  await expect(
+    dialog.getByRole("button", { name: "Save Guild", exact: true }),
+  ).toBeDisabled();
+  await expect(input).toBeDisabled();
+  await dialog.getByRole("button", { name: "Retry Update" }).click();
+  await expect(dialog.getByRole("heading", { name: "Recovered Guild" })).toBeVisible();
+  expect(f.writes()).toBe(1);
+  expect(f.commands).toHaveLength(3);
+  expect(f.commands[1]).toEqual(f.commands[2]);
+});
+test("owner demotion clears identity authority and requires explicit reload before metadata edit", async ({
+  page,
+}) => {
+  const f = await fixture(page);
+  const dialog = await openGuildEditor(page);
+  await dialog
+    .getByRole("textbox", { name: "Guild name", exact: true })
+    .fill("Metadata draft");
+  await dialog.getByRole("button", { name: "Color: Forest" }).click();
+  await page.getByRole("menuitemradio", { name: "Ocean" }).click();
+  f.changeRole("admin");
+  await page.evaluate(() => globalThis.dispatchEvent(new Event("online")));
+  await expect(dialog.locator(".guildEmblemPreview")).toHaveCount(0);
+  await expect(
+    dialog.getByRole("button", { name: "Save Guild", exact: true }),
+  ).toBeDisabled();
+  await expect(
+    dialog.getByRole("textbox", { name: "Guild name", exact: true }),
+  ).toHaveValue("Metadata draft");
+  await dialog.getByRole("button", { name: "Reload latest guild" }).click();
+  await dialog.getByRole("button", { name: "Discard and reload" }).click();
+  await expect(
+    dialog.getByRole("textbox", { name: "Guild name", exact: true }),
+  ).toHaveValue("Fixture Guild");
+  await dialog
+    .getByRole("textbox", { name: "Guild name", exact: true })
+    .fill("Admin safe");
+  await dialog.getByRole("button", { name: "Save Guild", exact: true }).click();
+  await expect(dialog.getByRole("heading", { name: "Admin safe" })).toBeVisible();
+  expect(f.commands).toHaveLength(1);
+  expect(f.commands[0]).not.toHaveProperty("identity");
+});
+
+for (const viewport of [
+  { width: 320, height: 720 },
+  { width: 1280, height: 900 },
+]) {
+  test(
+    "unified owner editor stays in bounds and provides accessible validation at " +
+      viewport.width,
+    async ({ page }, info) => {
+      if (viewport.width === 320) {
+        const cdp = await page.context().newCDPSession(page);
+        await cdp.send("Emulation.setTouchEmulationEnabled", {
+          enabled: true,
+          maxTouchPoints: 1,
+        });
+        await expect
+          .poll(() =>
+            page.evaluate(() => globalThis.matchMedia("(pointer: coarse)").matches),
+          )
+          .toBe(true);
+      }
+      await page.emulateMedia({
+        colorScheme: viewport.width === 1280 ? "dark" : "light",
+        reducedMotion: "reduce",
+      });
+      const f = await fixture(page, { viewport });
+      const dialog = await openGuildEditor(page);
+      const name = dialog.getByRole("textbox", { name: "Guild name", exact: true });
+      const description = dialog.getByRole("textbox", {
+        name: "Description",
+        exact: true,
+      });
+      const save = dialog.getByRole("button", { name: "Save Guild", exact: true });
+      await expect(save).toBeDisabled();
+      await name.fill(" ");
+      await expect(name).toHaveAttribute("aria-invalid", "true");
+      await expect(
+        dialog.getByText("Enter a name without line breaks or control characters."),
+      ).toBeVisible();
+      await name.fill("Responsive Guild");
+      await description.fill("First\nSecond");
+      await expect(description).toHaveAttribute("aria-invalid", "true");
+      await expect(save).toBeDisabled();
+      await description.fill("Single line description");
+      await expect(description).not.toHaveAttribute("aria-invalid", "true");
+      await expect(save).toBeEnabled();
+      const geometry = await dialog.locator("#editGuildDetailsForm").evaluate((form) => ({
+        width: form.clientWidth,
+        scroll: form.scrollWidth,
+        viewport: globalThis.document.documentElement.clientWidth,
+      }));
+      expect(geometry.scroll).toBeLessThanOrEqual(geometry.width + 1);
+      await page.screenshot({
+        path: info.outputPath("Unified-Editor-" + viewport.width + ".png"),
+        animations: "disabled",
+      });
+      await save.focus();
+      await page.keyboard.press("Enter");
+      await expect(
+        dialog.getByRole("heading", { name: "Responsive Guild" }),
+      ).toBeVisible();
+      expect(f.commands).toHaveLength(1);
+      expect(f.commands[0]).not.toHaveProperty("identity");
+    },
+  );
+}
+
+test("auth loss discards private guild editor and cannot submit retained draft", async ({
+  page,
+}) => {
+  const f = await fixture(page);
+  const dialog = await openGuildEditor(page);
+  await dialog
+    .getByRole("textbox", { name: "Guild name", exact: true })
+    .fill("Private unsaved draft");
+  f.revokeAccess();
+  await page.evaluate(() => globalThis.dispatchEvent(new Event("online")));
+  await expect(dialog.getByRole("alert")).toHaveText("Sign in to use Guilds.");
+  await expect(dialog.locator("#editGuildDetailsForm")).toHaveCount(0);
+  await expect(dialog.getByText("Private unsaved draft")).toHaveCount(0);
+  await expect(
+    dialog.getByRole("button", { name: "Save Guild", exact: true }),
+  ).toHaveCount(0);
+  expect(f.commands).toHaveLength(0);
+});
+
+test("admin promotion preserves metadata draft but never grants new identity controls until reopen", async ({
+  page,
+}) => {
+  const f = await fixture(page, { guild: { role: "admin" } });
+  const dialog = await openGuildEditor(page);
+  const input = dialog.getByRole("textbox", { name: "Guild name", exact: true });
+  await input.fill("Promoted metadata");
+  const before = f.detailReads();
+  f.changeRole("owner");
+  await page.evaluate(() => globalThis.dispatchEvent(new Event("online")));
+  await expect.poll(f.detailReads).toBeGreaterThan(before);
+  await expect(
+    dialog.getByRole("button", { name: "Save Guild", exact: true }),
+  ).toBeEnabled();
+  await expect(input).toHaveValue("Promoted metadata");
+  await expect(dialog.locator(".guildEmblemPreview")).toHaveCount(0);
+  await expect(
+    dialog.getByRole("textbox", { name: "Guild tag", exact: true }),
+  ).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Save Guild", exact: true }).click();
+  await expect(dialog.getByRole("heading", { name: "Promoted metadata" })).toBeVisible();
+  expect(f.commands[0]).not.toHaveProperty("identity");
+  await dialog.getByRole("button", { name: "Edit Guild", exact: true }).click();
+  await expect(
+    dialog.getByRole("textbox", { name: "Guild tag", exact: true }),
+  ).toHaveValue("OAK1");
 });

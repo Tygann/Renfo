@@ -24,6 +24,15 @@ import {
 } from "./GuildIdentity";
 import { GuildReportButton, type GuildReportRun } from "./GuildReports";
 import { useGuildTagAvailability } from "./GuildTagAvailability";
+import {
+  createGuildEditorSnapshot,
+  draftFromGuildSnapshot,
+  guildEditorChanges,
+  guildSnapshotMatches,
+  buildGuildEditCommand,
+  type GuildEditorSnapshot,
+  type GuildEditIdentity,
+} from "./GuildEditor";
 export type GuildCommand = {
   op: string;
   guildId?: string;
@@ -39,6 +48,9 @@ export type GuildCommand = {
   emblemShape?: EmblemShape;
   visible?: boolean;
   expectedTag?: string | null;
+  expectedName?: string;
+  expectedDescription?: string;
+  identity?: GuildEditIdentity;
 };
 type Guild = {
   id: string;
@@ -122,7 +134,10 @@ export function GuildsContent({
   loadFriends: (signal: AbortSignal) => Promise<Member[]>;
 }) {
   const [landing, setLanding] = useState<"join" | "create" | null>(null);
-  const [editingIdentity, setEditingIdentity] = useState(false);
+  const [editor, setEditor] = useState<GuildEditorSnapshot | null>(null);
+  const [editorStaleFlag, setEditorStaleFlag] = useState(false);
+  const [reloadConfirm, setReloadConfirm] = useState(false);
+  const [editorVersion, setEditorVersion] = useState(0);
   const [activityGeneration, setActivityGeneration] = useState(0);
   const [data, setData] = useState<GuildResponse | null>(null),
     [detail, setDetail] = useState<GuildResponse | null>(null);
@@ -192,6 +207,7 @@ export function GuildsContent({
     signal: AbortSignal,
     id = selectedRef.current,
     hydrateIdentity = false,
+    onDetail?: (guild: Guild) => void,
   ) {
     const result = await runRef.current({ op: "list" }, signal);
     if (!alive(signal)) return;
@@ -201,6 +217,7 @@ export function GuildsContent({
         const next = await runRef.current({ op: "detail", guildId: id }, signal);
         if (alive(signal)) {
           setDetail(next);
+          if (next.guild) onDetail?.(next.guild);
           if (hydrateIdentity && next.guild) {
             const emblem = effectiveEmblem(next.guild);
             setTag(next.guild.tag ?? "");
@@ -255,7 +272,11 @@ export function GuildsContent({
       setNotice("");
       try {
         const result = await runRef.current(command, signal);
-        if (result.ok !== true) throw new Error("Could not confirm the update.");
+        if (
+          result.ok !== true ||
+          (command.op === "edit_guild_details" && result.guildId !== command.guildId)
+        )
+          throw new Error("Could not confirm the update.");
       } catch (err) {
         if (mounted.current && !active.current?.signal.aborted) {
           // Only an uncertain acknowledgement needs its original idempotency key.
@@ -265,12 +286,21 @@ export function GuildsContent({
             err.status === 408
           )
             setRetry(command);
-          else if ([401, 404].includes(err.status)) {
-            setDetail(null);
-            setShareCode(null);
-            setFriends([]);
-            selectedRef.current = null;
-            setSelected(null);
+          else {
+            setRetry(null);
+            if (
+              command.op === "edit_guild_details" &&
+              err.status === 409 &&
+              err.message === "Refresh Guilds before trying again."
+            )
+              setEditorStaleFlag(true);
+            if ([401, 404].includes(err.status)) {
+              setDetail(null);
+              setShareCode(null);
+              setFriends([]);
+              selectedRef.current = null;
+              setSelected(null);
+            }
           }
         }
         throw err;
@@ -288,7 +318,7 @@ export function GuildsContent({
         setEmblemColor("forest");
         setEmblemShape("shield");
       }
-      if (command.op === "set_identity_with_emblem") setEditingIdentity(false);
+      if (command.op === "edit_guild_details") closeEditor();
       if (command.op === "create_link") setShareCode(command.token ?? null);
       if (command.op === "revoke_link") setShareCode(null);
       if (command.op === "leave" || command.op === "resign") {
@@ -317,7 +347,13 @@ export function GuildsContent({
     });
   }
   const guild = detail?.guild;
-  const editing = editingIdentity && guild?.role === "owner";
+  const manager = guild?.role === "owner" || guild?.role === "admin";
+  const editing = !!editor && manager && guild?.id === editor.guildId;
+  const editingOwner = editing && guild?.role === "owner" && editor?.role === "owner";
+  const draft = { name, description, tag, crest, emblemColor, emblemShape };
+  const changes = editor ? guildEditorChanges(editor, draft) : null;
+  const editorStale =
+    !!editor && (editorStaleFlag || !guild || !guildSnapshotMatches(editor, guild));
   const editTrigger = useRef<HTMLButtonElement>(null);
   const wasEditing = useRef(false);
   const restoreEditFocus = useRef(false);
@@ -335,28 +371,42 @@ export function GuildsContent({
       return () => cancelAnimationFrame(frame);
     }
   }, [editing, busy, retry]);
-  const identityChanged =
-    !!guild &&
-    (tag !== guild.tag ||
-      crest !== effectiveEmblem(guild).crest ||
-      emblemColor !== effectiveEmblem(guild).emblemColor ||
-      emblemShape !== effectiveEmblem(guild).emblemShape);
-  function resetIdentity() {
-    if (!guild) return;
-    const emblem = effectiveEmblem(guild);
-    setTag(guild.tag ?? "");
-    setCrest(emblem.crest);
-    setEmblemColor(emblem.emblemColor);
-    setEmblemShape(emblem.emblemShape);
+  function closeEditor() {
+    setEditor(null);
+    setEditorStaleFlag(false);
+    setReloadConfirm(false);
+    setConfirm(null);
+    setName("");
+    setDescription("");
+    setTag("");
+    setCrest("oak");
+    setEmblemColor("forest");
+    setEmblemShape("shield");
+  }
+  function beginEditor(source: Guild) {
+    const snapshot = createGuildEditorSnapshot(source);
+    if (!snapshot) return;
+    const next = draftFromGuildSnapshot(snapshot);
+    setName(next.name);
+    setDescription(next.description);
+    setTag(next.tag);
+    setCrest(next.crest);
+    setEmblemColor(next.emblemColor);
+    setEmblemShape(next.emblemShape);
+    setEditor(snapshot);
+    setEditorStaleFlag(false);
+    setReloadConfirm(false);
+    setConfirm(null);
+    setEditorVersion((n) => n + 1);
   }
   useEffect(() => {
-    if (!selected || (guild && guild.role !== "owner")) setEditingIdentity(false);
-  }, [selected, guild]);
+    if (editor && (!selected || !guild || !manager)) closeEditor();
+  }, [editor, selected, guild, manager]);
   const tagAvailability = useGuildTagAvailability({
     tag,
-    existingTag: guild?.tag,
-    scope: `${owner}:${landing === "create" ? "create" : (selected ?? "none")}`,
-    active: canAct && !confirm && (landing === "create" || editing),
+    existingTag: editor ? (editor.tag ?? undefined) : guild?.tag,
+    scope: `${owner}:${landing === "create" ? "create" : (selected ?? "none")}:${editorVersion}`,
+    active: canAct && !confirm && !editorStale && (landing === "create" || editingOwner),
     check: async (value, signal) => {
       const response = await runRef.current(
         { op: "tag_availability", tag: value },
@@ -371,19 +421,23 @@ export function GuildsContent({
     tagAvailability.value.kind === "unavailable" ||
     tagAvailability.value.kind === "invalid";
   const createReady = canAct && !!name.trim() && validGuildTag(tag) && !tagRejected;
-  const identityReady =
+  const editReady =
     canAct &&
     editing &&
-    identityChanged &&
-    validGuildTag(tag) &&
-    !tagRejected &&
-    !confirm;
+    !editorStale &&
+    !reloadConfirm &&
+    !confirm &&
+    !!changes?.valid &&
+    (changes.metadata || changes.identity) &&
+    (!changes.identity || !tagRejected);
+  const editorBusy = !canAct || !!confirm || editorStale;
   const tagField = (
     <GuildTagField
       tag={tag}
       setTag={setTag}
-      busy={!canAct || !!confirm}
+      busy={editorBusy}
       availability={tagAvailability.value}
+      required={landing === "create" || !!editor?.tag || !!changes?.identity}
     />
   );
   const tagStatus = (
@@ -400,7 +454,7 @@ export function GuildsContent({
       setCrest={setCrest}
       setEmblemColor={setEmblemColor}
       setEmblemShape={setEmblemShape}
-      busy={!canAct || !!confirm}
+      busy={editorBusy}
     />
   );
   const goBack = () => {
@@ -409,9 +463,12 @@ export function GuildsContent({
       setConfirm(null);
       return;
     }
+    if (reloadConfirm) {
+      setReloadConfirm(false);
+      return;
+    }
     if (editing) {
-      resetIdentity();
-      setEditingIdentity(false);
+      closeEditor();
       return;
     }
     if (landing) {
@@ -451,7 +508,6 @@ export function GuildsContent({
           ? "Edit Guild"
           : null,
   );
-  const manager = guild?.role === "owner" || guild?.role === "admin";
   return (
     <div className="friendsContent socialContent" aria-busy={busy}>
       {error && <p role="alert">{error}</p>}
@@ -476,9 +532,9 @@ export function GuildsContent({
         </SocialPrimary>
       ) : editing ? (
         <SocialPrimary
-          label="Save Guild Identity"
-          form="editGuildIdentityForm"
-          disabled={!identityReady}
+          label="Save Guild"
+          form="editGuildDetailsForm"
+          disabled={!editReady}
           busy={busy}
         >
           Save
@@ -496,24 +552,19 @@ export function GuildsContent({
         )
       )}
       {busy && <p role="status">{data ? "Updating Guilds…" : "Loading Guilds…"}</p>}
-      {editing && guild ? (
+      {editing && guild && editor ? (
         <form
-          id="editGuildIdentityForm"
+          id="editGuildDetailsForm"
           className="socialEditor"
           onSubmit={(e) => {
             e.preventDefault();
-            if (!identityReady) return;
-            const command: GuildCommand = {
-              op: "set_identity_with_emblem",
-              guildId: guild.id,
-              expectedTag: guild.tag ?? null,
-              tag,
-              crest,
-              emblemColor,
-              emblemShape,
-              requestId: crypto.randomUUID(),
-            };
-            if (guild.tag && tag !== guild.tag)
+            if (!editReady) return;
+            const command = buildGuildEditCommand(editor, draft, crypto.randomUUID());
+            if (!command) return;
+            if (
+              command.identity?.expectedTag &&
+              command.identity.tag !== command.identity.expectedTag
+            )
               setConfirm({
                 prompt:
                   "Change this guild tag? The old tag is released immediately. Invitations and membership do not change. Tags can be changed once every 24 hours.",
@@ -522,13 +573,100 @@ export function GuildsContent({
             else void mutate(command);
           }}
         >
+          {editorStale && (
+            <section aria-label="Guild changed">
+              <p role="status">
+                Guild changed since you opened it. Your unsaved changes are preserved.
+              </p>
+              {!reloadConfirm ? (
+                <button
+                  type="button"
+                  className="toolbarButton"
+                  disabled={!canAct}
+                  onClick={() => setReloadConfirm(true)}
+                >
+                  Reload latest guild
+                </button>
+              ) : (
+                <>
+                  <p>Discard your unsaved changes and load the latest guild?</p>
+                  <button
+                    type="button"
+                    className="toolbarButton"
+                    disabled={!canAct}
+                    onClick={() =>
+                      void work((s) => refresh(s, editor.guildId, false, beginEditor))
+                    }
+                  >
+                    Discard and reload
+                  </button>
+                  <button
+                    type="button"
+                    className="toolbarButton"
+                    onClick={() => setReloadConfirm(false)}
+                  >
+                    Keep my draft
+                  </button>
+                </>
+              )}
+            </section>
+          )}
           <div className="guildFormSection">
             <div className="panelSurface detailCard detailEditSectionCard sectionList guildIdentityCard">
-              {tagField}
+              <label className="detailEditRow">
+                <span className="detailEditRowLabel">Name</span>
+                <input
+                  aria-label="Guild name"
+                  value={name}
+                  maxLength={80}
+                  aria-invalid={!changes?.validName || undefined}
+                  aria-describedby={
+                    !changes?.validName ? "guild-edit-name-error" : undefined
+                  }
+                  required
+                  disabled={editorBusy}
+                  onChange={(e) => setName(e.target.value)}
+                />
+              </label>
+              {editingOwner && tagField}
             </div>
-            {tagStatus}
+            {!changes?.validName && (
+              <p id="guild-edit-name-error" className="detailEditHelpText">
+                Enter a name without line breaks or control characters.
+              </p>
+            )}
+            {editingOwner && tagStatus}
           </div>
-          {emblemFields}
+          <div className="guildFormSection">
+            <label className="guildFormSectionHeading" htmlFor="editGuildDescription">
+              Description
+            </label>
+            <div className="panelSurface detailCard detailEditSectionCard sectionList detailEditSectionCard--textarea guildDescriptionCard">
+              <div className="detailEditStackedField">
+                <textarea
+                  id="editGuildDescription"
+                  value={description}
+                  maxLength={500}
+                  aria-invalid={!changes?.validDescription || undefined}
+                  aria-describedby={
+                    !changes?.validDescription
+                      ? "guild-edit-description-error"
+                      : undefined
+                  }
+                  disabled={editorBusy}
+                  rows={3}
+                  placeholder="Optional"
+                  onChange={(e) => setDescription(e.target.value)}
+                />
+              </div>
+            </div>
+          </div>
+          {!changes?.validDescription && (
+            <p id="guild-edit-description-error" className="detailEditHelpText">
+              Description cannot contain line breaks or control characters.
+            </p>
+          )}
+          {editingOwner && emblemFields}
         </form>
       ) : selected ? (
         <>
@@ -583,18 +721,15 @@ export function GuildsContent({
                   Badge visibility is private by default.
                 </p>
               </section>
-              {guild.role === "owner" && (
+              {manager && (
                 <button
                   type="button"
                   className="toolbarButton"
                   ref={editTrigger}
                   disabled={!canAct}
-                  onClick={() => {
-                    resetIdentity();
-                    setEditingIdentity(true);
-                  }}
+                  onClick={() => beginEditor(guild)}
                 >
-                  Edit Guild Identity
+                  Edit Guild
                 </button>
               )}
               <p>{guild.description}</p>
@@ -736,43 +871,6 @@ export function GuildsContent({
               {manager && (
                 <>
                   <h4>Manage Guild</h4>
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      void mutate({
-                        op: "edit",
-                        guildId: guild.id,
-                        name,
-                        description,
-                        requestId: crypto.randomUUID(),
-                      });
-                    }}
-                  >
-                    <label>
-                      Guild name
-                      <input
-                        value={name}
-                        maxLength={80}
-                        required
-                        onChange={(e) => setName(e.target.value)}
-                      />
-                    </label>
-                    <label>
-                      Description
-                      <input
-                        value={description}
-                        maxLength={500}
-                        onChange={(e) => setDescription(e.target.value)}
-                      />
-                    </label>
-                    <button
-                      disabled={!canAct || !name.trim()}
-                      className="toolbarButton"
-                      type="submit"
-                    >
-                      Save Guild
-                    </button>
-                  </form>
                   <button
                     disabled={!canAct}
                     className="toolbarButton"
@@ -1136,7 +1234,9 @@ export function GuildsContent({
         <section aria-label="Confirm Guild action">
           <p>{confirm.prompt}</p>
           <button
-            disabled={!canAct}
+            disabled={
+              !canAct || (confirm.command.op === "edit_guild_details" && editorStale)
+            }
             className="toolbarButton"
             onClick={() => {
               void mutate(confirm.command);
