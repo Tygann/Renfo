@@ -357,6 +357,106 @@ with tempfile.TemporaryDirectory(prefix="renfo-guild-proof-") as directory:
         assert sql("select has_function_privilege('service_role','public.renfo_guild_emblem_command(uuid,text,jsonb)','execute');").strip()=="t"
         assert sql("select relrowsecurity from pg_class where oid='renfo_guilds_private.guilds'::regclass;").strip()=="t"
         print("PASS emblem schema RLS and service-only RPC privileges")
+        file, = migrations.glob("*_private_guild_edit_details.sql")
+        sql(file.read_text())
+        editor="renfo_guild_edit_details"
+        ed_owner,ed_admin,ed_member,ed_other=[uid(n) for n in (10,11,12,13)]
+        for person in (ed_owner,ed_admin,ed_member,ed_other):
+            sql(f"insert into auth.users values('{person}',false);insert into public.profiles(id,username) values('{person}','Fixture editor');")
+        edit_gid,other_gid=uid(980),uid(981)
+        assert call(ed_owner,"create",{"requestId":edit_gid,"name":"Original","description":"Before","tag":"EDIT","crest":"oak","emblemColor":"forest","emblemShape":"shield"},emblem)["ok"]
+        assert call(ed_other,"create",{"requestId":other_gid,"name":"Other","description":"Other before","tag":"DUP1","crest":"moon","emblemColor":"indigo","emblemShape":"circle"},emblem)["ok"]
+        sql(f"insert into renfo_guilds_private.members(guild_id,user_id,admin) values('{edit_gid}','{ed_admin}',true),('{edit_gid}','{ed_member}',false),('{edit_gid}','{ed_other}',false);")
+        assert call(ed_member,"set_primary",{"guildId":edit_gid,"requestId":uid(982)},identity)["ok"]
+        assert call(ed_member,"set_badge_visibility",{"guildId":edit_gid,"visible":True,"requestId":uid(983)},identity)["ok"]
+        def edit_snapshot(actor,gid,rid,**changes):
+            row=call(actor,"detail",{"guildId":gid},identity)["guild"]
+            return {"guildId":gid,"requestId":rid,"name":row["name"],"description":row["description"],"expectedName":row["name"],"expectedDescription":row["description"],**changes}
+        def edit_visual(actor,gid,**changes):
+            row=call(actor,"detail",{"guildId":gid},identity)["guild"]
+            return {"tag":row["tag"],"crest":row["crest"],"emblemColor":row["emblemColor"],"emblemShape":row["emblemShape"],"expectedTag":row["tag"],"expectedCrest":row["crest"],"expectedEmblemColor":row["emblemColor"],"expectedEmblemShape":row["emblemShape"],**changes}
+        def raw_edit(gid):
+            return sql(f"select row_to_json(x)::text from (select name,description,tag,crest,emblem_color,emblem_shape,tag_changed_at from renfo_guilds_private.guilds where id='{gid}') x;")
+        attempted=edit_snapshot(ed_owner,edit_gid,uid(984),name="Should not save",identity=edit_visual(ed_owner,edit_gid,tag="DUP1"))
+        before=raw_edit(edit_gid)
+        assert call(ed_owner,"edit_guild_details",attempted,editor)=={"error":"tag_rename_wait"}
+        assert raw_edit(edit_gid)==before
+        sql(f"update renfo_guilds_private.guilds set tag_changed_at=now()-interval '25 hours' where id in ('{edit_gid}','{other_gid}');")
+        before=raw_edit(edit_gid)
+        assert call(ed_owner,"edit_guild_details",attempted,editor)=={"error":"tag_unavailable"}
+        assert raw_edit(edit_gid)==before
+        assert call(ed_owner,"edit_guild_details",{**attempted,"name":"I will kill you"},editor)=={"error":"content_rejected"}
+        assert raw_edit(edit_gid)==before
+        assert sql(f"select count(*) from renfo_guilds_private.receipts where actor_id='{ed_owner}' and request_id='{attempted['requestId']}';").strip()=="0"
+        print("PASS unified edit cooldown, collision and content rejection never partially save metadata or receipt")
+        first=edit_snapshot(ed_owner,edit_gid,uid(985),name="First",identity=edit_visual(ed_owner,edit_gid,crest="sun",emblemColor="ocean",emblemShape="hexagon"))
+        second={**first,"name":"Second","identity":{**first["identity"],"crest":"rose","emblemColor":"crimson","emblemShape":"circle"}}
+        r1,r2=together((ed_owner,"edit_guild_details",first,editor),(ed_owner,"edit_guild_details",second,editor))
+        once(r1,r2)
+        assert (r2 if r1.get("ok") else r1)=={"error":"refresh_required"}
+        winner=first if r1.get("ok") else second
+        assert call(ed_owner,"edit_guild_details",winner,editor)=={"ok":True,"guildId":edit_gid}
+        row=call(ed_owner,"detail",{"guildId":edit_gid},identity)["guild"]
+        assert (row["name"],row["crest"],row["emblemColor"],row["emblemShape"])==(winner["name"],winner["identity"]["crest"],winner["identity"]["emblemColor"],winner["identity"]["emblemShape"])
+        assert sql(f"select count(*) from renfo_guilds_private.receipts where actor_id='{ed_owner}' and request_id='{first['requestId']}' and args ? 'digest';").strip()=="1"
+        print("PASS concurrent unified edit same request ID commits one complete snapshot; exact replay is idempotent")
+        owner_edit=edit_snapshot(ed_owner,edit_gid,uid(986),name="Owner changed",identity=edit_visual(ed_owner,edit_gid,crest="stag",emblemColor="slate",emblemShape="shield"))
+        admin_edit=edit_snapshot(ed_admin,edit_gid,uid(987),name="Admin changed")
+        r1,r2=together((ed_owner,"edit_guild_details",owner_edit,editor),(ed_admin,"edit_guild_details",admin_edit,editor))
+        once(r1,r2)
+        assert (r2 if r1.get("ok") else r1)=={"error":"refresh_required"}
+        saved=call(ed_owner,"detail",{"guildId":edit_gid},identity)["guild"]
+        if r1.get("ok"):
+            assert (saved["name"],saved["crest"],saved["emblemColor"],saved["emblemShape"])==("Owner changed","stag","slate","shield")
+        else:
+            assert saved["name"]=="Admin changed" and (saved["crest"],saved["emblemColor"],saved["emblemShape"])==(row["crest"],row["emblemColor"],row["emblemShape"])
+        print("PASS concurrent owner identity and admin metadata edit serialize; stale form never overwrites or partially saves")
+        before1,before2=raw_edit(edit_gid),raw_edit(other_gid)
+        race1=edit_snapshot(ed_owner,edit_gid,uid(988),name="Race one",identity=edit_visual(ed_owner,edit_gid,tag="RACE"))
+        race2=edit_snapshot(ed_other,other_gid,uid(989),name="Race two",identity=edit_visual(ed_other,other_gid,tag="RACE"))
+        r1,r2=together((ed_owner,"edit_guild_details",race1,editor),(ed_other,"edit_guild_details",race2,editor))
+        once(r1,r2)
+        assert (r2 if r1.get("ok") else r1)=={"error":"tag_unavailable"}
+        assert raw_edit(other_gid if r1.get("ok") else edit_gid)==(before2 if r1.get("ok") else before1)
+        assert sql("select count(*) from renfo_guilds_private.guilds where tag='RACE';").strip()=="1"
+        print("PASS concurrent unified tag claim has one winner; losing metadata and identity remain exactly unchanged")
+        pending_admin=edit_snapshot(ed_admin,edit_gid,uid(990),name="Was admin")
+        demote=command(ed_owner,"demote",{"guildId":edit_gid,"targetId":ed_admin,"requestId":uid(991)})
+        before=raw_edit(edit_gid)
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            pending=pool.submit(sql,"begin;set role service_role;"+demote+"select pg_sleep(1);commit;")
+            deadline=time.monotonic()+5
+            while int(sql("select count(*) from pg_locks where locktype='advisory' and granted;").strip())<1:
+                assert time.monotonic()<deadline,"editor demotion lock not observed"
+                time.sleep(.02)
+            late=pool.submit(call,ed_admin,"edit_guild_details",pending_admin,editor)
+            assert json.loads(pending.result().strip().splitlines()[0])["ok"]
+            assert late.result()=={"error":"unavailable"}
+        assert raw_edit(edit_gid)==before
+        pending_owner=edit_snapshot(ed_owner,edit_gid,uid(992),name="Was owner",identity=edit_visual(ed_owner,edit_gid,crest="crown"))
+        transfer=command(ed_owner,"transfer",{"guildId":edit_gid,"targetId":ed_other,"requestId":uid(993)})
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            pending=pool.submit(sql,"begin;set role service_role;"+transfer+"select pg_sleep(1);commit;")
+            deadline=time.monotonic()+5
+            while int(sql("select count(*) from pg_locks where locktype='advisory' and granted;").strip())<1:
+                assert time.monotonic()<deadline,"editor transfer lock not observed"
+                time.sleep(.02)
+            late=pool.submit(call,ed_owner,"edit_guild_details",pending_owner,editor)
+            assert json.loads(pending.result().strip().splitlines()[0])["ok"]
+            assert late.result()=={"error":"unavailable"}
+        assert raw_edit(edit_gid)==before
+        print("PASS concurrent demotion and ownership transfer revoke pending unified edit authority before any write")
+        new_owner_edit=edit_snapshot(ed_other,edit_gid,uid(994),name="New owner saved",identity=edit_visual(ed_other,edit_gid,crest="moon",emblemColor="amber",emblemShape="circle"))
+        r1,r2=together((ed_other,"edit_guild_details",new_owner_edit,editor),(ed_member,"set_badge_visibility",{"guildId":edit_gid,"visible":False,"requestId":uid(995)},identity))
+        assert r1["ok"] and r2["ok"]
+        assert call(ed_member,"own_badge",{},identity)["badge"] is None
+        assert call(ed_member,"list",{},identity)["badgeVisible"] is False
+        print("PASS unified owner edit cannot restore concurrently revoked badge visibility")
+        for role in ("anon","authenticated"):
+            assert sql(f"select has_function_privilege('{role}','public.renfo_guild_edit_details(uuid,text,jsonb)','execute');").strip()=="f"
+        assert sql("select has_function_privilege('service_role','public.renfo_guild_edit_details(uuid,text,jsonb)','execute');").strip()=="t"
+        assert sql("select relrowsecurity from pg_class where oid='renfo_guilds_private.guilds'::regclass;").strip()=="t"
+        print("PASS unified editor remains RLS/private service-only RPC")
         print(sql("select version();").strip())
     finally:
         run("pg_ctl", "-D", data, "-m", "fast", "-w", "stop")
