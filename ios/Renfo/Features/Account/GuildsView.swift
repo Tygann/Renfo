@@ -917,7 +917,7 @@ struct GuildsView: View {
                 sheetFeedback(isEditing:isEditing,showsTagErrors:!isEditing)
                 if !isEditing {
                     Section {
-                        TextField("Guild Name", text: $name).focused($editorFocus,equals:.name).disabled(sheetLocked)
+                        nameField
                         tagField.disabled(sheetLocked)
                     } footer: { tagFooter }
                     Section {
@@ -930,7 +930,7 @@ struct GuildsView: View {
                     }.disabled(sheetLocked)
                 } else {
                     Section {
-                        TextField("Guild Name", text: $name).focused($editorFocus,equals:.name).disabled(sheetLocked)
+                        nameField
                         descriptionField
                     } footer: {
                         Text("Guilds are private, and membership never shares location.")
@@ -992,18 +992,24 @@ struct GuildsView: View {
         // UIKit responder as well using the app's existing keyboard helper.
         dismissKeyboard()
     }
+    private var nameField: some View {
+        LabeledInputRow("Name") {
+            TextField("Required",text:$name)
+                .focused($editorFocus,equals:.name)
+                .accessibilityIdentifier("Guild Name")
+        }.disabled(sheetLocked)
+    }
     private var descriptionField: some View {
         TextField("Description", text: $description, axis: .vertical)
             .lineLimit(2...5).focused($editorFocus,equals:.description).disabled(sheetLocked).accessibilityIdentifier("guild.editor.description")
     }
     private var tagField: some View {
-        HStack {
-            Text("Tag")
+        LabeledInputRow("Tag") {
             TextField("Required",text:$tag)
-                .multilineTextAlignment(.trailing).textInputAutocapitalization(.characters)
+                .textInputAutocapitalization(.characters)
                 .autocorrectionDisabled().focused($editorFocus,equals:.tag).submitLabel(.done)
                 .onSubmit { finishGuildTextEntry() }
-                .accessibilityIdentifier("Guild Tag").accessibilityLabel("Guild Tag")
+                .accessibilityIdentifier("Guild Tag")
                 .onChange(of:tag) { _,_ in if tagError != nil { store.error=nil } }
         }
     }

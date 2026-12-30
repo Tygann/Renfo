@@ -38,7 +38,7 @@ ALLOWED = {
     ),
     "testGuildCodeRequiresExplicitPreviewAndJoin": ("Guild members list",),
     "testFriendGuildBadgeReportRetriesWithoutGuildDisclosure": ("Accepted friend badge",),
-    "testGuildLandingAtAccessibilitySize": ("Guilds accessibility empty state",),
+    "testGuildLandingAtAccessibilitySize": ("Guilds accessibility empty state", "Guild labeled fields accessibility"),
 }
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 UUID = r"[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}"

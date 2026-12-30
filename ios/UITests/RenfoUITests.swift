@@ -712,6 +712,10 @@ final class RenfoUITests: XCTestCase {
         let crestPicker = app.buttons["guild.emblem.symbol"]
         let emblem = app.staticTexts["Emblem"]
         XCTAssertTrue(tag.exists && description.exists && emblem.exists && crestPicker.exists)
+        XCTAssertEqual(name.label,"Name")
+        XCTAssertEqual(tag.label,"Tag")
+        XCTAssertGreaterThan(name.frame.minX,description.frame.minX+12,"Name uses the native trailing-input row")
+        XCTAssertGreaterThan(tag.frame.minX,description.frame.minX+12,"Tag uses the native trailing-input row")
         XCTAssertLessThan(name.frame.midY,tag.frame.midY)
         XCTAssertLessThan(tag.frame.midY,description.frame.midY)
         XCTAssertLessThan(description.frame.midY,emblem.frame.midY)
@@ -743,7 +747,7 @@ final class RenfoUITests: XCTestCase {
         app.buttons["guild.editor.close"].tap()
         XCTAssertTrue(create.waitForExistence(timeout:10));create.tap()
         XCTAssertTrue(name.waitForExistence(timeout:10))
-        XCTAssertEqual(name.value as? String,"Guild Name")
+        XCTAssertEqual(name.value as? String,"Required")
         XCTAssertEqual(tag.value as? String,"Required")
         XCTAssertFalse(action.isEnabled)
         app.buttons["guild.editor.close"].tap()
@@ -754,7 +758,7 @@ final class RenfoUITests: XCTestCase {
         scrollTo(guilds);guilds.tap()
         XCTAssertTrue(create.waitForExistence(timeout:10));create.tap()
         XCTAssertTrue(name.waitForExistence(timeout:10))
-        XCTAssertEqual(name.value as? String,"Guild Name")
+        XCTAssertEqual(name.value as? String,"Required")
         XCTAssertEqual(tag.value as? String,"Required")
         XCTAssertFalse(action.isEnabled)
     }
@@ -1125,9 +1129,14 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(manage.waitForExistence(timeout:10));manage.tap()
         let edit=app.buttons["guild.detail.edit"];XCTAssertTrue(edit.waitForExistence(timeout:10));edit.tap()
         let editIdentity=app.buttons["guild.identity.open"];XCTAssertTrue(editIdentity.waitForExistence(timeout:10))
+        let editName=app.textFields["Guild Name"],editDescription=app.textFields["guild.editor.description"]
+        XCTAssertTrue(editName.waitForExistence(timeout:10) && editDescription.exists)
+        XCTAssertEqual(editName.label,"Name")
+        XCTAssertGreaterThan(editName.frame.minX,editDescription.frame.minX+12)
         XCTAssertFalse(app.buttons["guild.editor.save"].isEnabled);guildShot("Guild edit form");scrollTo(editIdentity);editIdentity.tap()
         let rename=app.textFields["Guild Tag"];XCTAssertTrue(rename.waitForExistence(timeout:10))
         XCTAssertEqual(rename.value as? String,"FIX1")
+        XCTAssertEqual(rename.label,"Tag")
         guildShot("Guild identity form")
         // The tag is right-aligned; tap the trailing text edge once, then
         // delete in a continuous native editing session.
@@ -1535,6 +1544,19 @@ final class RenfoUITests: XCTestCase {
         XCTAssertFalse(app.buttons["guild.join.preview"].isEnabled)
         XCTAssertTrue(app.buttons["guild.join.close"].isHittable)
         app.buttons["guild.join.close"].tap()
+        XCTAssertTrue(join.waitForExistence(timeout:10))
+        let create=app.buttons["guild.empty.create"]
+        scrollTo(create);create.tap()
+        let name=app.textFields["Guild Name"], tag=app.textFields["Guild Tag"]
+        XCTAssertTrue(name.waitForExistence(timeout:10));scrollTo(name)
+        XCTAssertEqual(name.label,"Name")
+        XCTAssertGreaterThan(name.frame.width,app.frame.width*0.7,"Accessibility Name input shares the full row")
+        guildShot("Guild labeled fields accessibility")
+        scrollTo(tag)
+        XCTAssertEqual(tag.label,"Tag")
+        XCTAssertGreaterThan(tag.frame.width,app.frame.width*0.7,"Accessibility Tag input shares the full row")
+        XCTAssertFalse(app.buttons["guild.editor.save"].isEnabled)
+        app.buttons["guild.editor.close"].tap()
         XCTAssertTrue(join.waitForExistence(timeout:10))
     }
 
