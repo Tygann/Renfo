@@ -7,7 +7,7 @@ async function fixture(page) {
     r.fulfill({
       contentType: "text/javascript",
       body: `
- const session={user:{id:"owner",email:"fixture@example.invalid"},access_token:"fixture-token"};
+ const session={user:{id:"owner",email:"fixture@example.invalid",user_metadata:{display_name:"Fixture Display"}},access_token:"fixture-token"};
  export const isAuthConfigured=()=>true;export const getCurrentSession=async()=>session;
  export const getCurrentProfile=async()=>({username:"Fixture",role:"user"});export const onAuthStateChange=()=>{};
  export const signInWithPassword=async()=>{};export const signOut=async()=>{};export const signUpWithPassword=async()=>{};
@@ -171,9 +171,9 @@ test("owner identity, primary opt-in and rename confirmation on actual Guilds en
   await dialog.getByRole("button", { name: "Symbol: Oak" }).click();
   await page.getByRole("menuitemradio", { name: "Rose" }).click();
   await expect(dialog.getByRole("button", { name: "Color: Ocean" })).toBeVisible();
-  await expect(dialog.locator(".guildEmblemPreview .guildBadge")).toHaveAttribute(
+  await expect(dialog.locator(".guildEmblemPreview")).toHaveAttribute(
     "aria-label",
-    "Guild tag RUNE, Rose symbol, Ocean color, Hexagon shape",
+    "Emblem preview: Rose symbol, Ocean color, Hexagon shape",
   );
   await dialog.getByRole("button", { name: "Save Guild Identity" }).click();
   expect(fixtureState.writes()).toBe(1);
@@ -190,6 +190,18 @@ test("owner identity, primary opt-in and rename confirmation on actual Guilds en
   await expect(
     account.getByLabel("Guild tag RUNE, Rose symbol, Ocean color, Hexagon shape"),
   ).toBeVisible();
+  const ownCompact = account.locator(".accountHeroUsername .guildBadge--compact");
+  await expect(ownCompact).toHaveAttribute(
+    "aria-label",
+    "Guild tag RUNE, Rose symbol, Ocean color, Hexagon shape",
+  );
+  await expect(ownCompact).toHaveText("");
+  await expect(account.locator(".accountHeroUsername")).toHaveText("Fixture");
+  await expect(account.locator("#authHeroName")).toHaveText("Fixture Display");
+  await page.screenshot({
+    path: test.info().outputPath("own-compact-badge.png"),
+    animations: "disabled",
+  });
   await account.getByRole("button", { name: "Guilds", exact: true }).click();
   await page.getByRole("button", { name: "Fixture Guild", exact: true }).click();
   await dialog.getByRole("button", { name: "Clear Primary Guild" }).click();
@@ -208,6 +220,19 @@ test("owner identity, primary opt-in and rename confirmation on actual Guilds en
   await expect(
     friends.getByLabel("Guild tag ALLY, Moon symbol, Ocean color, Hexagon shape"),
   ).toBeVisible();
+  await expect(friends.locator(".guildBadge--compact")).toHaveText("");
+  await page.screenshot({
+    path: test.info().outputPath("friend-compact-badge.png"),
+    animations: "disabled",
+  });
+  const compact = friends.locator(
+    ".friendsName .accountIdentityLine .guildBadge--compact",
+  );
+  await expect(compact).toHaveText("");
+  await expect(compact.locator("svg")).toHaveCSS("width", "18px");
+  await expect(
+    friends.locator(".friendsName .accountIdentityLine:has(.guildBadge--compact)"),
+  ).toHaveText("Accepted Friend");
   await expect(
     friends.getByLabel("Guild tag HIDE, Sun symbol, Amber color, Shield shape"),
   ).toHaveCount(0);

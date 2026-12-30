@@ -132,21 +132,28 @@ export function SettingsProfileIdentity() {
 }
 export function AccountHeroIdentity() {
   const state = useAccount();
+  const showBadge = state.signedIn && !state.editing;
+  const distinctUsername =
+    showBadge && state.username && state.username !== state.displayName;
   return (
     <>
       <p id="authHeroName" hidden={state.signedIn && state.editing}>
-        {state.signedIn ? state.displayName : "Guest"}
+        <span className="accountIdentityLine">
+          <span>{state.signedIn ? state.displayName : "Guest"}</span>
+          {showBadge && !distinctUsername && <AccountGuildBadge />}
+        </span>
       </p>
-      {state.signedIn &&
-        !state.editing &&
-        state.username &&
-        state.username !== state.displayName && (
-          <p className="accountHeroUsername">{state.username}</p>
-        )}
+      {distinctUsername && (
+        <p className="accountHeroUsername">
+          <span className="accountIdentityLine">
+            <span>{state.username}</span>
+            <AccountGuildBadge />
+          </span>
+        </p>
+      )}
       <p id="authUserEmail" hidden={!state.signedIn || state.editing || !state.email}>
         {state.signedIn ? state.email : ""}
       </p>
-      {state.signedIn && !state.editing && <AccountGuildBadge />}
       <p id="authHeroSubtitle" hidden />
     </>
   );

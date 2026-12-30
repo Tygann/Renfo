@@ -336,7 +336,6 @@ export function GuildsContent({
   );
   const emblemFields = (
     <GuildEmblemFields
-      tag={tag}
       crest={crest}
       emblemColor={emblemColor}
       emblemShape={emblemShape}

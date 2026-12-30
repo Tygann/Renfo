@@ -119,7 +119,13 @@ export function GuildEmblem({
     </svg>
   );
 }
-export function GuildBadge({ badge }: { badge: GuildBadgeValue }) {
+export function GuildBadge({
+  badge,
+  compact = false,
+}: {
+  badge: GuildBadgeValue;
+  compact?: boolean;
+}) {
   if (
     !badge.crest ||
     !Object.hasOwn(crestPresets, badge.crest) ||
@@ -129,12 +135,12 @@ export function GuildBadge({ badge }: { badge: GuildBadgeValue }) {
   const { crest, emblemColor, emblemShape } = effectiveEmblem(badge);
   return (
     <span
-      className="guildBadge"
+      className={compact ? "guildBadge guildBadge--compact" : "guildBadge"}
       role="img"
       aria-label={`Guild tag ${badge.tag}, ${crestPresets[crest].name} symbol, ${emblemColors[emblemColor].label} color, ${emblemShapes[emblemShape].label} shape`}
     >
       <GuildEmblem emblem={badge} />
-      <span>{badge.tag}</span>
+      {!compact && <span>{badge.tag}</span>}
     </span>
   );
 }
@@ -233,7 +239,6 @@ function EmblemPicker<T extends string>({
   );
 }
 export function GuildEmblemFields({
-  tag,
   crest,
   emblemColor,
   emblemShape,
@@ -242,7 +247,6 @@ export function GuildEmblemFields({
   setEmblemShape,
   busy,
 }: {
-  tag: string;
   crest: GuildCrest;
   emblemColor: EmblemColor;
   emblemShape: EmblemShape;
@@ -254,15 +258,12 @@ export function GuildEmblemFields({
   return (
     <fieldset className="guildEmblemFields">
       <legend>Emblem</legend>
-      <div className="guildEmblemPreview" aria-label="Emblem preview">
-        <GuildBadge
-          badge={{
-            tag: validGuildTag(tag) ? tag : "TAG",
-            crest,
-            emblemColor,
-            emblemShape,
-          }}
-        />
+      <div
+        className="guildEmblemPreview"
+        role="img"
+        aria-label={`Emblem preview: ${crestPresets[crest].name} symbol, ${emblemColors[emblemColor].label} color, ${emblemShapes[emblemShape].label} shape`}
+      >
+        <GuildEmblem emblem={{ crest, emblemColor, emblemShape }} />
       </div>
       <div className="sectionList panelSurface detailCard guildEmblemPickers">
         <EmblemPicker

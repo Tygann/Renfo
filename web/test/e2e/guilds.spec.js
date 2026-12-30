@@ -211,9 +211,9 @@ test("Guilds list retry, creation and explicit code preview in actual Friends di
   await page.getByRole("menuitemradio", { name: "Slate" }).click();
   await page.getByRole("button", { name: "Shape: Shield" }).click();
   await page.getByRole("menuitemradio", { name: "Circle" }).click();
-  await expect(page.locator(".guildEmblemPreview .guildBadge")).toHaveAttribute(
+  await expect(page.locator(".guildEmblemPreview")).toHaveAttribute(
     "aria-label",
-    "Guild tag SLVR, Oak symbol, Slate color, Circle shape",
+    "Emblem preview: Oak symbol, Slate color, Circle shape",
   );
   await page.getByRole("button", { name: "Check Tag" }).click();
   await expect(page.getByText("Tag is available.")).toBeVisible();

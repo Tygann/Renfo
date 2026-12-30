@@ -461,7 +461,7 @@ export function AccountGuildBadge() {
     !snapshot.opened &&
     !snapshot.editing &&
     shown?.owner === snapshot.owner ? (
-    <GuildBadge badge={shown.badge} />
+    <GuildBadge badge={shown.badge} compact />
   ) : null;
 }
 export function FriendsDialog() {
@@ -892,10 +892,14 @@ function FriendsContent({ owner }: { owner: string }) {
       <li className="friendsRow" key={person.id}>
         <Portrait person={person} />
         <div className="friendsName">
-          {person.username}{" "}
+          <span className="accountIdentityLine">
+            <span>{person.username}</span>
+            {person.status === "friend" && person.guildBadge && (
+              <GuildBadge badge={person.guildBadge} compact />
+            )}
+          </span>
           {person.status === "friend" && person.guildBadge && (
             <>
-              <GuildBadge badge={person.guildBadge} />
               <GuildReportButton
                 key={person.guildBadge.tag}
                 kind="badge"

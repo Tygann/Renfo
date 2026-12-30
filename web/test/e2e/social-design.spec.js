@@ -6,7 +6,10 @@ for (const [width, height, theme] of [
   [1280, 900, "dark"],
   [320, 720, "light"],
 ]) {
-  test(`integrated social routes fit ${width}px ${theme}`, async ({ page }, info) => {
+  test(`integrated social routes fit ${width}px ${theme}`, async ({
+    page,
+    browserName,
+  }, info) => {
     await page.setViewportSize({ width, height });
     await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
     await stubMobileApp(page, { standaloneApp: true });
@@ -189,10 +192,35 @@ for (const [width, height, theme] of [
     await expect(page.getByRole("menu", { name: "Shape" })).toHaveCount(0);
     await page.getByRole("button", { name: "Shape: Shield" }).click();
     await page.getByRole("menuitemradio", { name: "Hexagon" }).click();
-    await expect(page.locator(".guildEmblemPreview .guildBadge")).toHaveAttribute(
+    await expect(page.locator(".guildEmblemPreview")).toHaveAttribute(
       "aria-label",
-      "Guild tag TEST, Crown symbol, Ocean color, Hexagon shape",
+      "Emblem preview: Crown symbol, Ocean color, Hexagon shape",
     );
+    const preview = page.locator(".guildEmblemPreview");
+    await expect(preview).toHaveText("");
+    const geometry = await preview.evaluate((el) => {
+      const r = el.getBoundingClientRect(),
+        svg = el.querySelector("svg").getBoundingClientRect(),
+        picker = el.nextElementSibling.getBoundingClientRect();
+      return {
+        width: svg.width,
+        height: svg.height,
+        center: Math.abs((r.left + r.right - svg.left - svg.right) / 2),
+        above: r.bottom <= picker.top + 1,
+      };
+    });
+    expect(geometry).toMatchObject({ width: 64, height: 74, above: true });
+    expect(geometry.center).toBeLessThanOrEqual(1);
+    if (width === 320 && browserName === "chromium") {
+      await page.emulateMedia({ forcedColors: "active" });
+      await expect(preview.locator("svg > path")).toHaveCSS("fill", "rgb(21, 91, 112)");
+      await expect(preview.locator("svg > g")).toHaveCSS("stroke", "rgb(255, 255, 255)");
+      await expect(preview).toHaveAttribute(
+        "aria-label",
+        "Emblem preview: Crown symbol, Ocean color, Hexagon shape",
+      );
+      await page.emulateMedia({ forcedColors: "none" });
+    }
     await check("Create Guild");
     // Real viewport changes exercise the sheet's accessibility synchronization while
     // the foreground modal owns its background interactivity.
