@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+"""Export only named PNGs from the synthetic Guild XCTest fixtures."""
+import argparse
+import json
+from pathlib import Path
+import re
+import shutil
+
+# Do not upload full result bundles, debug descriptions, or arbitrary screenshots
+# from PRs. Pair each approved synthetic fixture with its literal attachment names.
+ALLOWED = {
+    "testGuildIdentityPrimaryBadgeConsent": (
+        "Guild creation form", "Guild membership list", "Guild overview",
+        "Owner members and Add Members", "Add Members invitation sheet",
+        "Manage guild sheet", "Invite friends chooser", "Confirmed pending invitation",
+        "Guild edit form", "Guild identity form", "Choose primary in Guild More menu",
+        "Confirmed primary selection HUD", "Primary marker in Guild list",
+        "Profile badge visibility off", "Profile badge visibility on", "Own profile badge",
+        "Switched primary within multiple memberships", "Changed badge remains private",
+        "Primary action in Guild row context menu",
+    ),
+    "testGuildIdentityHUDAtAccessibilitySize": (
+        "Confirmed primary selection HUD at accessibility size",
+    ),
+    "testGuildContextMenuClearPrimaryHUD": (
+        "Confirmed primary removal HUD", "After primary removal HUD disappears",
+    ),
+    "testGuildCodeRequiresExplicitPreviewAndJoin": ("Guild members list",),
+    "testFriendGuildBadgeReportRetriesWithoutGuildDisclosure": ("Accepted friend badge",),
+    "testGuildLandingAtAccessibilitySize": ("Guilds accessibility empty state",),
+}
+PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
+UUID = r"[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}"
+NAME = re.compile(rf"(.+)_\d+_{UUID}\.png")
+FILE = re.compile(rf"{UUID}\.png")
+
+
+def collect(raw: Path, out: Path, require_all=False):
+    manifest = json.loads((raw / "manifest.json").read_text())
+    found = set()
+    out.mkdir(parents=True, exist_ok=True)
+    for test in manifest:
+        identifier = test.get("testIdentifier", "")
+        if not isinstance(identifier, str):
+            continue
+        for method, titles in ALLOWED.items():
+            if identifier != f"RenfoUITests/{method}()":
+                continue
+            for attachment in test.get("attachments", []):
+                name = NAME.fullmatch(attachment.get("suggestedHumanReadableName", ""))
+                file = attachment.get("exportedFileName", "")
+                if not name or name[1] not in titles or not FILE.fullmatch(file):
+                    continue
+                key = (method, name[1])
+                source = raw / file
+                if source.is_symlink() or not source.is_file():
+                    raise ValueError(f"Missing regular screenshot for {name[1]}")
+                with source.open("rb") as handle:
+                    if handle.read(8) != PNG_MAGIC:
+                        raise ValueError(f"Not PNG data for {name[1]}")
+                if key in found:
+                    raise ValueError(f"Duplicate screenshot for {name[1]}")
+                found.add(key)
+                shutil.copyfile(source, out / f"{name[1]}.png")
+    missing = {(method, title) for method, titles in ALLOWED.items() for title in titles} - found
+    if require_all and missing:
+        raise ValueError("Missing synthetic screenshots: " + ", ".join(sorted(title for _, title in missing)))
+    print(f"Collected {len(found)} named synthetic Guild screenshots.")
+    return found
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("raw", type=Path)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--require-all", action="store_true")
+    args = parser.parse_args()
+    collect(args.raw, args.output, args.require_all)

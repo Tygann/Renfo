@@ -755,10 +755,47 @@ final class RenfoUITests: XCTestCase {
         scrollTo(travel);travel.press(forDuration:0.8)
         let clear=app.buttons["guild.primary.context.clear"]
         XCTAssertTrue(clear.waitForExistence(timeout:10));guildShot("Primary action in Guild row context menu");clear.tap()
-        XCTAssertTrue(guildHUD("Primary guild removed.").waitForExistence(timeout:10))
+        // Durable confirmation remains mandatory even if a slow AX snapshot
+        // misses the three-second toast. A separate short scenario below
+        // asserts the same context-menu removal's actual transient HUD.
         expectation(for:NSPredicate(format:"NOT (label CONTAINS %@)","Primary"),evaluatedWith:travel);waitForExpectations(timeout:10)
         guildBack();scrollTo(profile);profile.tap()
         XCTAssertTrue(app.staticTexts["No Primary Guild"].waitForExistence(timeout:10));XCTAssertFalse(visible.exists)
+    }
+    func testGuildContextMenuClearPrimaryHUD() {
+        launch("guild-pending")
+        openAccount()
+        let guilds=app.buttons["account.guilds"];scrollTo(guilds);guilds.tap()
+        let refresh=app.buttons["guild.refresh"]
+        XCTAssertTrue(refresh.waitForExistence(timeout:10));refresh.tap()
+        let accept=app.buttons["guild.invite.accept.44444444-4444-4444-8444-444444444444"]
+        XCTAssertTrue(accept.waitForExistence(timeout:10));accept.tap()
+        let travel=app.buttons["guild.row.44444444-4444-4444-8444-444444444444"]
+        XCTAssertTrue(travel.waitForExistence(timeout:10));scrollTo(travel);travel.press(forDuration:0.8)
+        let set=app.buttons["guild.primary.context.set"]
+        XCTAssertTrue(set.waitForExistence(timeout:10));set.tap()
+        expectation(for:NSPredicate(format:"label CONTAINS %@","Primary"),evaluatedWith:travel);waitForExpectations(timeout:10)
+        guildBack()
+        let badge=app.buttons["account.guild-badge"];scrollTo(badge);badge.tap()
+        let visibility=app.switches["Show to Friends"]
+        XCTAssertTrue(visibility.waitForExistence(timeout:10));XCTAssertEqual(visibility.value as? String,"0")
+        let toggle=visibility.switches.firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout:10)&&toggle.isHittable);toggle.tap()
+        expectation(for:NSPredicate(format:"value == %@","1"),evaluatedWith:visibility);waitForExpectations(timeout:10)
+        guildBack();scrollTo(guilds);guilds.tap();XCTAssertTrue(travel.waitForExistence(timeout:10))
+        scrollTo(travel);travel.press(forDuration:0.8)
+        let clear=app.buttons["guild.primary.context.clear"]
+        XCTAssertTrue(clear.waitForExistence(timeout:10));clear.tap()
+        let removed=guildHUD("Primary guild removed.")
+        XCTAssertTrue(removed.waitForExistence(timeout:10),"Context-menu removal must show actual confirmed HUD")
+        XCTAssertTrue(app.frame.contains(removed.frame))
+        guildShot("Confirmed primary removal HUD")
+        XCTAssertTrue(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate(format:"exists == false"),object:removed)],timeout:6) == .completed)
+        expectation(for:NSPredicate(format:"NOT (label CONTAINS %@)","Primary"),evaluatedWith:travel);waitForExpectations(timeout:10)
+        guildShot("After primary removal HUD disappears")
+        guildBack();scrollTo(badge);badge.tap()
+        XCTAssertTrue(app.staticTexts["No Primary Guild"].waitForExistence(timeout:10))
+        XCTAssertFalse(visibility.exists,"Removing primary must revoke badge visibility")
     }
     func testGuildIdentityHUDAtAccessibilitySize() {
         launch("guild-pending",largeText:true)
