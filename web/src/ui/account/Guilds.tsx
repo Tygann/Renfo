@@ -10,7 +10,12 @@ import type { ContentRun } from "./GuildFeed";
 import { GuildActivity } from "./GuildEvents";
 import {
   GuildBadge,
-  GuildIdentityFields,
+  GuildTagField,
+  GuildEmblemFields,
+  GuildEmblem,
+  effectiveEmblem,
+  type EmblemColor,
+  type EmblemShape,
   validGuildTag,
   type GuildCrest,
   type GuildBadgeValue,
@@ -27,6 +32,8 @@ export type GuildCommand = {
   after?: string;
   tag?: string;
   crest?: GuildCrest;
+  emblemColor?: EmblemColor;
+  emblemShape?: EmblemShape;
   visible?: boolean;
   expectedTag?: string | null;
 };
@@ -38,6 +45,8 @@ type Guild = {
   expiresAt?: string;
   tag?: string;
   crest?: GuildCrest;
+  emblemColor?: EmblemColor;
+  emblemShape?: EmblemShape;
   tagChangedAt?: string;
 };
 type Member = { id: string; username: string; role?: string };
@@ -118,6 +127,8 @@ export function GuildsContent({
     [description, setDescription] = useState("");
   const [tag, setTag] = useState(""),
     [crest, setCrest] = useState<GuildCrest>("oak"),
+    [emblemColor, setEmblemColor] = useState<EmblemColor>("forest"),
+    [emblemShape, setEmblemShape] = useState<EmblemShape>("shield"),
     [availability, setAvailability] = useState("");
   const updateTag = (value: string) => {
     setTag(value);
@@ -178,14 +189,27 @@ export function GuildsContent({
   function alive(signal: AbortSignal) {
     return mounted.current && !signal.aborted;
   }
-  async function refresh(signal: AbortSignal, id = selectedRef.current) {
+  async function refresh(
+    signal: AbortSignal,
+    id = selectedRef.current,
+    hydrateIdentity = false,
+  ) {
     const result = await runRef.current({ op: "list" }, signal);
     if (!alive(signal)) return;
     setData(result);
     if (id) {
       try {
         const next = await runRef.current({ op: "detail", guildId: id }, signal);
-        if (alive(signal)) setDetail(next);
+        if (alive(signal)) {
+          setDetail(next);
+          if (hydrateIdentity && next.guild) {
+            const emblem = effectiveEmblem(next.guild);
+            setTag(next.guild.tag ?? "");
+            setCrest(emblem.crest);
+            setEmblemColor(emblem.emblemColor);
+            setEmblemShape(emblem.emblemShape);
+          }
+        }
       } catch (err) {
         // A revoked membership is not a normal transient refresh failure.
         if (
@@ -256,15 +280,17 @@ export function GuildsContent({
       setRetry(null);
       setNotice("Guild updated.");
       setActivityGeneration((n) => n + 1);
-      if (command.op === "create") {
+      if (command.op === "create_with_emblem") {
         setLanding(null);
         setName("");
         setDescription("");
         setTag("");
         setCrest("oak");
+        setEmblemColor("forest");
+        setEmblemShape("shield");
         setAvailability("");
       }
-      if (command.op === "set_identity") setAvailability("");
+      if (command.op === "set_identity_with_emblem") setAvailability("");
       if (command.op === "create_link") setShareCode(command.token ?? null);
       if (command.op === "revoke_link") setShareCode(null);
       if (command.op === "leave" || command.op === "resign") {
@@ -299,15 +325,25 @@ export function GuildsContent({
       if (alive(signal))
         setAvailability(result.available ? "Tag is available." : "Tag is unavailable.");
     });
-  const identityFields = (
-    <GuildIdentityFields
+  const tagField = (
+    <GuildTagField
       tag={tag}
-      crest={crest}
       setTag={updateTag}
-      setCrest={setCrest}
       busy={!canAct}
       onCheck={tag !== guild?.tag ? checkTag : undefined}
       availability={availability}
+    />
+  );
+  const emblemFields = (
+    <GuildEmblemFields
+      tag={tag}
+      crest={crest}
+      emblemColor={emblemColor}
+      emblemShape={emblemShape}
+      setCrest={setCrest}
+      setEmblemColor={setEmblemColor}
+      setEmblemShape={setEmblemShape}
+      busy={!canAct}
     />
   );
   const goBack = () => {
@@ -324,6 +360,8 @@ export function GuildsContent({
       setDescription("");
       setTag("");
       setCrest("oak");
+      setEmblemColor("forest");
+      setEmblemShape("shield");
       setAvailability("");
       return;
     }
@@ -337,6 +375,8 @@ export function GuildsContent({
       setDescription("");
       setTag("");
       setCrest("oak");
+      setEmblemColor("forest");
+      setEmblemShape("shield");
       setAvailability("");
     }
   };
@@ -375,8 +415,10 @@ export function GuildsContent({
           {guild && (
             <>
               <h3>{guild.name}</h3>
-              {guild.tag && guild.crest && (
-                <GuildBadge badge={{ tag: guild.tag, crest: guild.crest }} />
+              {guild.tag && guild.crest ? (
+                <GuildBadge badge={{ ...guild, tag: guild.tag, crest: guild.crest }} />
+              ) : (
+                <GuildEmblem emblem={{}} generic />
               )}
               <section aria-label="Primary guild">
                 <button
@@ -423,14 +465,17 @@ export function GuildsContent({
               </section>
               {guild.role === "owner" && (
                 <form
+                  className="socialEditor"
                   onSubmit={(e) => {
                     e.preventDefault();
                     const command: GuildCommand = {
-                      op: "set_identity",
+                      op: "set_identity_with_emblem",
                       guildId: guild.id,
                       expectedTag: guild.tag ?? null,
                       tag,
                       crest,
+                      emblemColor,
+                      emblemShape,
                       requestId: crypto.randomUUID(),
                     };
                     if (guild.tag && tag !== guild.tag)
@@ -443,13 +488,17 @@ export function GuildsContent({
                   }}
                 >
                   <h4>Guild Identity</h4>
-                  {identityFields}
+                  {tagField}
+                  {emblemFields}
                   <button
                     className="toolbarButton"
                     disabled={
                       !canAct ||
                       !validGuildTag(tag) ||
-                      (tag === guild.tag && crest === guild.crest)
+                      (tag === guild.tag &&
+                        crest === effectiveEmblem(guild).crest &&
+                        emblemColor === effectiveEmblem(guild).emblemColor &&
+                        emblemShape === effectiveEmblem(guild).emblemShape)
                     }
                     type="submit"
                   >
@@ -791,16 +840,21 @@ export function GuildsContent({
                           setName(g.name);
                           setDescription(g.description);
                           setTag(g.tag ?? "");
-                          setCrest(g.crest ?? "oak");
+                          const emblem = effectiveEmblem(g);
+                          setCrest(emblem.crest);
+                          setEmblemColor(emblem.emblemColor);
+                          setEmblemShape(emblem.emblemShape);
                           setAvailability("");
                           setDetail(null);
-                          void work((s) => refresh(s, g.id));
+                          void work((s) => refresh(s, g.id, true));
                         }}
                       >
                         {g.name}
                       </button>
-                      {g.tag && g.crest && (
-                        <GuildBadge badge={{ tag: g.tag, crest: g.crest }} />
+                      {g.tag && g.crest ? (
+                        <GuildBadge badge={{ ...g, tag: g.tag, crest: g.crest }} />
+                      ) : (
+                        <GuildEmblem emblem={{}} generic />
                       )}
                       {data.primaryGuildId === g.id && <span>Primary</span>}
                       <span>{g.role}</span>
@@ -841,6 +895,11 @@ export function GuildsContent({
                 {data.invites?.map((g) => (
                   <div key={g.id}>
                     <strong>{g.name}</strong>
+                    {g.tag && g.crest ? (
+                      <GuildBadge badge={{ ...g, tag: g.tag, crest: g.crest }} />
+                    ) : (
+                      <GuildEmblem emblem={{}} generic />
+                    )}
                     <p>{g.description}</p>
                     <button
                       disabled={!canAct}
@@ -866,33 +925,45 @@ export function GuildsContent({
                 onSubmit={(e) => {
                   e.preventDefault();
                   void mutate({
-                    op: "create",
+                    op: "create_with_emblem",
                     requestId: crypto.randomUUID(),
                     name,
                     description,
                     tag,
                     crest,
+                    emblemColor,
+                    emblemShape,
                   });
                 }}
               >
-                <label>
-                  Guild name
-                  <input
-                    value={name}
-                    maxLength={80}
-                    required
-                    onChange={(e) => setName(e.target.value)}
-                  />
-                </label>
-                <label>
-                  Description
-                  <input
-                    value={description}
-                    maxLength={500}
-                    onChange={(e) => setDescription(e.target.value)}
-                  />
-                </label>
-                {identityFields}
+                <fieldset className="guildFormSection">
+                  <legend>Identity</legend>
+                  <label>
+                    Guild name
+                    <input
+                      value={name}
+                      maxLength={80}
+                      required
+                      disabled={!canAct}
+                      onChange={(e) => setName(e.target.value)}
+                    />
+                  </label>
+                  {tagField}
+                </fieldset>
+                <fieldset className="guildFormSection">
+                  <legend>About</legend>
+                  <label>
+                    Description
+                    <textarea
+                      value={description}
+                      maxLength={500}
+                      disabled={!canAct}
+                      rows={3}
+                      onChange={(e) => setDescription(e.target.value)}
+                    />
+                  </label>
+                </fieldset>
+                {emblemFields}
                 <button
                   disabled={!canAct || !name.trim() || !validGuildTag(tag)}
                   className="toolbarButton"
@@ -936,6 +1007,13 @@ export function GuildsContent({
                 {preview && (
                   <div>
                     <h4>{preview.name}</h4>
+                    {preview.tag && preview.crest ? (
+                      <GuildBadge
+                        badge={{ ...preview, tag: preview.tag, crest: preview.crest }}
+                      />
+                    ) : (
+                      <GuildEmblem emblem={{}} generic />
+                    )}
                     <p>{preview.description}</p>
                     <button
                       disabled={!canAct}

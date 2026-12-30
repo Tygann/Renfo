@@ -49,9 +49,20 @@ for (const [width, height, theme] of [
               : { people: [], blocked: [], candidates: [] },
       });
     });
-    await page.route("**/api/guilds", (r) =>
-      r.fulfill({ json: { guilds: [], invites: [], hasMoreGuilds: false, badge: null } }),
-    );
+    const mutations = [];
+    await page.route("**/api/guilds", (r) => {
+      const body = r.request().postDataJSON();
+      if (body.op === "create_with_emblem" || body.op === "create") {
+        mutations.push(body);
+        return r.fulfill({
+          status: 400,
+          json: { message: "Unsupported operation on legacy server" },
+        });
+      }
+      return r.fulfill({
+        json: { guilds: [], invites: [], hasMoreGuilds: false, badge: null },
+      });
+    });
     const account = page.locator("#settingsAccountView");
     async function check(label) {
       await expect(page.getByRole("dialog", { name: label, exact: true })).toBeVisible();
@@ -160,10 +171,107 @@ for (const [width, height, theme] of [
       page.getByRole("dialog", { name: "Create Guild", exact: true }),
     ).toBeVisible();
     await expect(page.getByRole("button", { name: "Refresh Guilds" })).toHaveCount(0);
+    await page.getByLabel("Guild tag", { exact: true }).fill("TEST");
+    await page.getByRole("button", { name: "Symbol: Oak" }).click();
+    await page.getByRole("menuitemradio", { name: "Crown" }).click();
+    await page.getByRole("button", { name: "Color: Forest" }).click();
+    await page.getByRole("menuitemradio", { name: "Ocean" }).click();
+    await page.getByRole("button", { name: "Shape: Shield" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("menuitemradio", { name: "Shield" })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+    await page.keyboard.press("Escape");
+    await expect(
+      page.getByRole("dialog", { name: "Create Guild", exact: true }),
+    ).toBeVisible();
+    await expect(page.getByRole("menu", { name: "Shape" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Shape: Shield" }).click();
+    await page.getByRole("menuitemradio", { name: "Hexagon" }).click();
+    await expect(page.locator(".guildEmblemPreview .guildBadge")).toHaveAttribute(
+      "aria-label",
+      "Guild tag TEST, Crown symbol, Ocean color, Hexagon shape",
+    );
+    await check("Create Guild");
+    // Real viewport changes exercise the sheet's accessibility synchronization while
+    // the foreground modal owns its background interactivity.
+    await page.setViewportSize({ width: width + 1, height });
+    await page.setViewportSize({ width, height });
+    await expect(page.locator("#mobileMapControls")).toHaveAttribute("inert", "");
+    const modalProof = await page.locator("#authDialog").evaluate((dialog) => {
+      const title = dialog.querySelector("#friendsTitle");
+      const body = dialog.querySelector("#friendsModal .settingsPageBody");
+      const controls = [
+        ...globalThis.document.querySelectorAll(
+          "#mapFriendsBtn, #accountOpenBtn, #search",
+        ),
+      ];
+      const bgInert =
+        controls.length >= 2 && controls.every((el) => Boolean(el.closest("[inert]")));
+      const box = title.getBoundingClientRect();
+      return {
+        titleHeight: box.height,
+        lineHeight: parseFloat(globalThis.getComputedStyle(title).lineHeight),
+        bgInert,
+        scrollable: body.scrollHeight > body.clientHeight,
+      };
+    });
+    expect(modalProof.titleHeight).toBeLessThanOrEqual(modalProof.lineHeight + 1);
+    expect(modalProof.bgInert).toBe(true);
+    const picker = page.getByRole("button", { name: "Shape: Hexagon" });
+    const primaryColor = await page
+      .locator("#authDialog")
+      .evaluate((el) => globalThis.getComputedStyle(el).color);
+    await expect(picker).toHaveCSS("color", primaryColor);
+    if (width === 320) expect(modalProof.scrollable).toBe(true);
+    await page.getByLabel("Guild name").fill("Fixture Guild");
+    await expect(
+      page.getByRole("button", { name: "Create Guild", exact: true }),
+    ).toBeEnabled();
+    await page
+      .getByRole("button", { name: "Create Guild", exact: true })
+      .scrollIntoViewIfNeeded();
+    await expect(
+      page.getByRole("button", { name: "Create Guild", exact: true }),
+    ).toBeInViewport();
+    const submitHit = await page
+      .getByRole("button", { name: "Create Guild", exact: true })
+      .evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return el.contains(
+          globalThis.document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2),
+        );
+      });
+    expect(submitHit).toBe(true);
     await page.screenshot({
       path: info.outputPath(`Create-Guild-${width}-${theme}.png`),
       animations: "disabled",
     });
+    await page.locator("#friendsModal .settingsPageBody").evaluate((el) => {
+      el.scrollTop = 0;
+    });
+    await page.screenshot({
+      path: info.outputPath(`Create-Guild-Top-${width}-${theme}.png`),
+      animations: "disabled",
+    });
+    if (width === 320) {
+      await page.getByLabel("Guild name").fill("Fixture Guild");
+      await page.getByRole("button", { name: "Create Guild", exact: true }).click();
+      await expect(page.getByRole("alert")).toHaveText(
+        "Unsupported operation on legacy server",
+      );
+      expect(mutations).toHaveLength(1);
+      expect(mutations[0]).toMatchObject({
+        op: "create_with_emblem",
+        tag: "TEST",
+        crest: "crown",
+        emblemColor: "ocean",
+        emblemShape: "hexagon",
+      });
+      await expect(page.getByText("Guild updated.")).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Retry Update" })).toHaveCount(0);
+    }
     await page.getByRole("button", { name: "Back", exact: true }).click();
     await expect(page.getByRole("dialog", { name: "Guilds" })).toBeVisible();
     await page.getByRole("button", { name: "Join Guild", exact: true }).click();
@@ -181,6 +289,7 @@ for (const [width, height, theme] of [
       await page.keyboard.press("Escape");
       await page.keyboard.press("Escape");
       await expect(page.locator("#authModal")).toBeHidden();
+      await expect(page.locator("#mobileMapControls")).not.toHaveAttribute("inert", "");
       await page.locator("#list [data-id='1']").click();
       await expect(page.locator("#detailPanel")).toBeVisible();
       await page.locator("#detailCloseBtn").click();

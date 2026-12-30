@@ -107,6 +107,8 @@ test("Guilds list retry, creation and explicit code preview in actual Friends di
                     role: "owner",
                     tag: "SLVR",
                     crest: "oak",
+                    emblemColor: "slate",
+                    emblemShape: "circle",
                   },
                 ]
               : []),
@@ -167,9 +169,11 @@ test("Guilds list retry, creation and explicit code preview in actual Friends di
       blocks++;
       return r.fulfill({ json: { ok: true, guildId: joinedId } });
     }
-    if (b.op === "create") {
+    if (b.op === "create_with_emblem") {
       expect(b.tag).toBe("SLVR");
       expect(b.crest).toBe("oak");
+      expect(b.emblemColor).toBe("slate");
+      expect(b.emblemShape).toBe("circle");
       writes++;
       requestId ??= b.requestId;
       expect(b.requestId).toBe(requestId);
@@ -198,6 +202,19 @@ test("Guilds list retry, creation and explicit code preview in actual Friends di
     page.getByRole("button", { name: "Create Guild", exact: true }),
   ).toBeDisabled();
   await page.getByLabel("Guild tag", { exact: true }).fill("slvr");
+  await page.getByRole("button", { name: "Color: Forest" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menuitemradio", { name: "Forest" })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  await page.getByRole("menuitemradio", { name: "Slate" }).click();
+  await page.getByRole("button", { name: "Shape: Shield" }).click();
+  await page.getByRole("menuitemradio", { name: "Circle" }).click();
+  await expect(page.locator(".guildEmblemPreview .guildBadge")).toHaveAttribute(
+    "aria-label",
+    "Guild tag SLVR, Oak symbol, Slate color, Circle shape",
+  );
   await page.getByRole("button", { name: "Check Tag" }).click();
   await expect(page.getByText("Tag is available.")).toBeVisible();
   await page.getByRole("button", { name: "Create Guild", exact: true }).click();
@@ -207,6 +224,9 @@ test("Guilds list retry, creation and explicit code preview in actual Friends di
     page.getByRole("button", { name: "Silver Guild", exact: true }),
   ).toBeVisible();
   expect(writes).toBe(2);
+  await expect(
+    page.getByLabel("Guild tag SLVR, Oak symbol, Slate color, Circle shape"),
+  ).toBeVisible();
   const dialog = page.locator("#authDialog");
   await expect(dialog).toHaveAttribute("aria-label", "Guilds");
   await expect(dialog.getByRole("heading", { name: "Guild Reports" })).toHaveCount(0);

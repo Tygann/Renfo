@@ -1,6 +1,16 @@
 const modals = [];
 const background = new Map();
 
+// The sheet also owns its resting inert state. During an actual modal, retain
+// the modal's foreground isolation and save the latest resting state for close.
+export function setModalAwareInert(element, inert) {
+  if (!element) return;
+  if (background.has(element)) {
+    background.set(element, inert);
+    element.inert = true;
+  } else element.inert = inert;
+}
+
 function syncBackground() {
   for (const [element, inert] of background) element.inert = inert;
   background.clear();

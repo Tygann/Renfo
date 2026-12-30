@@ -1,9 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { stubMobileApp } from "./fixtures/app-fixture.js";
-test("owner identity, primary opt-in and rename confirmation on actual Guilds entry", async ({
-  page,
-}) => {
-  test.setTimeout(45000);
+async function fixture(page) {
   await page.setViewportSize({ width: 390, height: 844 });
   await stubMobileApp(page, { standaloneApp: true });
   await page.route("**/src/lib/auth.js", (r) =>
@@ -30,7 +27,12 @@ test("owner identity, primary opt-in and rename confirmation on actual Guilds en
                   id: "00000000-0000-4000-8000-000000000211",
                   username: "Accepted Friend",
                   status: "friend",
-                  guildBadge: { tag: "ALLY", crest: "moon" },
+                  guildBadge: {
+                    tag: "ALLY",
+                    crest: "moon",
+                    emblemColor: "ocean",
+                    emblemShape: "hexagon",
+                  },
                 },
                 {
                   id: "00000000-0000-4000-8000-000000000212",
@@ -82,7 +84,16 @@ test("owner identity, primary opt-in and rename confirmation on actual Guilds en
     const preference = { primaryGuildId: primary, badgeVisible: visible };
     if (b.op === "own_badge")
       return r.fulfill({
-        json: { badge: visible ? { tag: guild.tag, crest: guild.crest } : null },
+        json: {
+          badge: visible
+            ? {
+                tag: guild.tag,
+                crest: guild.crest,
+                emblemColor: guild.emblemColor,
+                emblemShape: guild.emblemShape,
+              }
+            : null,
+        },
       });
     if (b.op === "list")
       return r.fulfill({ json: { guilds: [guild], invites: [], ...preference } });
@@ -98,17 +109,36 @@ test("owner identity, primary opt-in and rename confirmation on actual Guilds en
       expect(primary).toBe(id);
       expect(b.guildId).toBe(id);
       visible = b.visible;
-    } else if (b.op === "set_identity") {
+    } else if (b.op === "set_identity_with_emblem") {
       expect(b.expectedTag).toBe(guild.tag);
       writes++;
-      guild = { ...guild, tag: b.tag, crest: b.crest };
+      expect(b.emblemColor).toBe("ocean");
+      expect(b.emblemShape).toBe("hexagon");
+      guild = {
+        ...guild,
+        tag: b.tag,
+        crest: b.crest,
+        emblemColor: b.emblemColor,
+        emblemShape: b.emblemShape,
+      };
     } else throw Error("Unexpected operation " + b.op);
     expect(b.requestId).toBeTruthy();
     return r.fulfill({ json: { ok: true, guildId: id } });
   });
+  return { writes: () => writes, visible: () => visible, reports: () => reports };
+}
+async function openAccount(page) {
   await page.goto("/");
   await page.locator("#accountOpenBtn").click();
   await page.getByRole("button", { name: "Open account", exact: true }).click();
+  return page.locator("#settingsAccountView");
+}
+test("owner identity, primary opt-in and rename confirmation on actual Guilds entry", async ({
+  page,
+}) => {
+  test.setTimeout(45000);
+  const fixtureState = await fixture(page);
+  await openAccount(page);
   await page
     .locator("#settingsAccountView")
     .getByRole("button", { name: "Guilds", exact: true })
@@ -117,43 +147,84 @@ test("owner identity, primary opt-in and rename confirmation on actual Guilds en
   const dialog = page.locator("#authDialog");
   await expect(dialog).toHaveAttribute("aria-label", "Guilds");
   await expect(
-    dialog.getByLabel("Guild tag OAK1, Forest Oak crest").first(),
+    dialog.getByLabel("Guild tag OAK1, Oak symbol, Forest color, Shield shape").first(),
   ).toBeVisible();
   await dialog.getByRole("button", { name: "Make Primary Guild" }).click();
   const setting = dialog.getByLabel("Show guild badge to accepted friends");
   await expect(setting).not.toBeChecked();
   await setting.click();
   await expect(setting).toBeChecked();
-  await dialog.getByLabel("Guild tag", { exact: true }).fill("RUNE");
-  await dialog.getByLabel("Guild crest").selectOption("rose");
+  await dialog.getByRole("button", { name: "Color: Forest" }).click();
+  await page.getByRole("menuitemradio", { name: "Ocean" }).click();
+  await dialog.getByRole("button", { name: "Shape: Shield" }).click();
+  await page.getByRole("menuitemradio", { name: "Hexagon" }).click();
+  await expect(dialog.getByRole("button", { name: "Symbol: Oak" })).toBeVisible();
   await dialog.getByRole("button", { name: "Save Guild Identity" }).click();
-  expect(writes).toBe(0);
+  await expect(
+    dialog.getByLabel("Guild tag OAK1, Oak symbol, Ocean color, Hexagon shape").first(),
+  ).toBeVisible();
+  await expect(
+    dialog.getByRole("button", { name: "Save Guild Identity" }),
+  ).toBeDisabled();
+  expect(fixtureState.writes()).toBe(1);
+  await dialog.getByLabel("Guild tag", { exact: true }).fill("RUNE");
+  await dialog.getByRole("button", { name: "Symbol: Oak" }).click();
+  await page.getByRole("menuitemradio", { name: "Rose" }).click();
+  await expect(dialog.getByRole("button", { name: "Color: Ocean" })).toBeVisible();
+  await expect(dialog.locator(".guildEmblemPreview .guildBadge")).toHaveAttribute(
+    "aria-label",
+    "Guild tag RUNE, Rose symbol, Ocean color, Hexagon shape",
+  );
+  await dialog.getByRole("button", { name: "Save Guild Identity" }).click();
+  expect(fixtureState.writes()).toBe(1);
   await expect(dialog.getByText(/old tag is released immediately/)).toBeVisible();
   await dialog.getByRole("button", { name: "Confirm", exact: true }).click();
   await expect(dialog.locator(".guildBadge").first()).toHaveText("RUNE");
-  expect(writes).toBe(1);
+  expect(fixtureState.writes()).toBe(2);
   await dialog.getByRole("button", { name: "Back", exact: true }).click();
   await expect(
     dialog.getByRole("button", { name: "Fixture Guild", exact: true }),
   ).toBeVisible();
   await dialog.getByRole("button", { name: "Back", exact: true }).click();
   const account = page.locator("#settingsAccountView");
-  await expect(account.getByLabel("Guild tag RUNE, Crimson Rose crest")).toBeVisible();
+  await expect(
+    account.getByLabel("Guild tag RUNE, Rose symbol, Ocean color, Hexagon shape"),
+  ).toBeVisible();
   await account.getByRole("button", { name: "Guilds", exact: true }).click();
   await page.getByRole("button", { name: "Fixture Guild", exact: true }).click();
   await dialog.getByRole("button", { name: "Clear Primary Guild" }).click();
   await expect(setting).toHaveCount(0);
-  expect(visible).toBe(false);
+  expect(fixtureState.visible()).toBe(false);
   await dialog.getByRole("button", { name: "Back", exact: true }).click();
   await expect(
     dialog.getByRole("button", { name: "Fixture Guild", exact: true }),
   ).toBeVisible();
   await dialog.getByRole("button", { name: "Back", exact: true }).click();
-  await expect(account.getByLabel("Guild tag RUNE, Crimson Rose crest")).toHaveCount(0);
+  await expect(
+    account.getByLabel("Guild tag RUNE, Rose symbol, Ocean color, Hexagon shape"),
+  ).toHaveCount(0);
   await account.getByRole("button", { name: "Friends", exact: true }).click();
   const friends = page.getByRole("dialog", { name: "Friends" });
-  await expect(friends.getByLabel("Guild tag ALLY, Midnight Moon crest")).toBeVisible();
-  await expect(friends.getByLabel("Guild tag HIDE, Golden Sun crest")).toHaveCount(0);
+  await expect(
+    friends.getByLabel("Guild tag ALLY, Moon symbol, Ocean color, Hexagon shape"),
+  ).toBeVisible();
+  await expect(
+    friends.getByLabel("Guild tag HIDE, Sun symbol, Amber color, Shield shape"),
+  ).toHaveCount(0);
+});
+test("accepted friend emblem reports retain private eligibility and idempotent retry", async ({
+  page,
+}) => {
+  const fixtureState = await fixture(page);
+  const account = await openAccount(page);
+  await account.getByRole("button", { name: "Friends", exact: true }).click();
+  const friends = page.getByRole("dialog", { name: "Friends" });
+  await expect(
+    friends.getByLabel("Guild tag ALLY, Moon symbol, Ocean color, Hexagon shape"),
+  ).toBeVisible();
+  await expect(
+    friends.getByLabel("Guild tag HIDE, Sun symbol, Amber color, Shield shape"),
+  ).toHaveCount(0);
   await friends
     .getByRole("button", { name: "Report Guild Badge of Accepted Friend" })
     .click();
@@ -162,5 +233,5 @@ test("owner identity, primary opt-in and rename confirmation on actual Guilds en
   await expect(report.getByText("Fixture report interrupted")).toBeVisible();
   await report.getByRole("button", { name: "Retry Report" }).click();
   await expect(friends.getByText("Report submitted for review.")).toBeVisible();
-  expect(reports).toBe(2);
+  expect(fixtureState.reports()).toBe(2);
 });

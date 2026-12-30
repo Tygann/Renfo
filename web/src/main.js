@@ -91,7 +91,7 @@ import {
   loadFestivalFeedWithRetry,
   renderStartupError,
 } from "./features/startup-feedback.tsx";
-import { createModalController } from "./features/modal.js";
+import { createModalController, setModalAwareInert } from "./features/modal.js";
 import {
   fetchScheduleSubmissions,
   seasonToForm,
@@ -3262,11 +3262,11 @@ function syncMobileSheetA11yState() {
     detailEditExpanded &&
     !$detailPanel.hidden;
 
-  $map?.toggleAttribute("inert", detailModal);
-  $mobileMapControls?.toggleAttribute("inert", detailModal);
-  $listPanel.toggleAttribute("inert", mobile && mobileSheetState.mode !== "list");
-  $detailPanel.toggleAttribute(
-    "inert",
+  setModalAwareInert($map, detailModal);
+  setModalAwareInert($mobileMapControls, detailModal);
+  setModalAwareInert($listPanel, mobile && mobileSheetState.mode !== "list");
+  setModalAwareInert(
+    $detailPanel,
     mobile && (mobileSheetState.mode !== "detail" || $detailPanel.hidden),
   );
 
