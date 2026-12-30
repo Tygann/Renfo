@@ -1,3 +1,4 @@
-• Friends and Guilds now show their settled empty or populated state without flashing a loading panel on repeat visits.
-• Returning to Account keeps Friends and Discovery rows in place instead of jumping.
-• Try first-time loading, offline recovery, refresh, and switching accounts. Previously loaded content stays within the correct signed-in account.
+• Account uses consistent Settings-style row icons, with festival badges in a dedicated Badges screen.
+• Friend discovery and guild badge visibility now live together in Account privacy settings.
+• Create Guild uses a native Create button and keeps an unsent draft when you switch apps.
+• Add Friend keeps your search when switching apps and refreshes authorized results on return.
