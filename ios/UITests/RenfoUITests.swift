@@ -586,15 +586,24 @@ final class RenfoUITests: XCTestCase {
         // shorter Duo form can expose the system confirmation action again.
         let keyboard=app.keyboards.firstMatch
         let done=app.buttons["guild.editor.keyboard-done"]
-        if keyboard.exists {
-            let initial=XCTNSPredicateExpectation(predicate:NSPredicate(format:"exists == false"),object:keyboard)
-            if XCTWaiter.wait(for:[initial],timeout:2) != .completed {
-                XCTAssertTrue(done.waitForExistence(timeout:5) && done.isHittable,"Native text editing must expose keyboard Done when needed")
-                done.tap()
+        // After real Home/activate, iOS may restore the keyboard only after
+        // the first accessibility snapshot. Re-evaluate if that happens;
+        // completion still requires a genuinely closed keyboard and action.
+        var keyboardSettled=false
+        for _ in 0..<3 {
+            if keyboard.exists {
+                let initial=XCTNSPredicateExpectation(predicate:NSPredicate(format:"exists == false"),object:keyboard)
+                if XCTWaiter.wait(for:[initial],timeout:2) != .completed {
+                    XCTAssertTrue(done.waitForExistence(timeout:5) && done.isHittable,"Native text editing must expose keyboard Done when needed")
+                    done.tap()
+                }
+            }
+            let dismissed=XCTNSPredicateExpectation(predicate:NSPredicate(format:"exists == false"),object:keyboard)
+            if XCTWaiter.wait(for:[dismissed],timeout:5) == .completed && !keyboard.exists {
+                keyboardSettled=true;break
             }
         }
-        let keyboardDismissed=XCTNSPredicateExpectation(predicate:NSPredicate(format:"exists == false"),object:keyboard)
-        XCTAssertEqual(XCTWaiter.wait(for:[keyboardDismissed],timeout:5),.completed)
+        XCTAssertTrue(keyboardSettled,"Native keyboard must actually dismiss before confirmation")
         let name=app.textFields["Guild Name"]
         for _ in 0..<5 {
             if action.exists && action.isHittable && name.exists && name.isHittable { break }
@@ -710,35 +719,39 @@ final class RenfoUITests: XCTestCase {
         let name=app.textFields["Guild Name"],tag=app.textFields["Guild Tag"]
         let action=app.buttons["guild.editor.save"]
         XCTAssertTrue(name.waitForExistence(timeout:10));name.tap();name.typeText("Availability Fixture")
-        func replaceTag(_ value:String) {
-            scrollTo(tag);tag.coordinate(withNormalizedOffset:CGVector(dx:0.98,dy:0.5)).tap()
-            for _ in 0..<6 {
-                if tag.value as? String == "Required" { break }
-                tag.typeText(XCUIKeyboardKey.delete.rawValue)
+        func replaceTag(_ previous:String,with value:String) {
+            XCTAssertEqual(tag.value as? String,previous,"Verify actual input before the next availability check")
+            if !app.keyboards.firstMatch.exists {
+                scrollTo(tag);tag.coordinate(withNormalizedOffset:CGVector(dx:0.98,dy:0.5)).tap()
             }
-            tag.typeText(value)
+            // Keep one native typing session so a slow AX query cannot move
+            // the insertion point or turn individual deletes into new checks.
+            tag.typeText(String(repeating:XCUIKeyboardKey.delete.rawValue,count:previous.count)+value)
+            XCTAssertEqual(tag.value as? String,value,"Availability must correspond to the actual typed tag")
         }
         let checking=app.descendants(matching:.any)["guild.tag.checking"].firstMatch
         let available=app.descendants(matching:.any)["guild.tag.available"].firstMatch
         let unavailable=app.descendants(matching:.any)["guild.tag.unavailable"].firstMatch
-        replaceTag("AB")
+        scrollTo(tag);tag.tap();tag.typeText("AB")
+        XCTAssertEqual(tag.value as? String,"AB")
         XCTAssertTrue(app.staticTexts["guild.tag.format"].waitForExistence(timeout:10))
         XCTAssertFalse(checking.exists || available.exists || unavailable.exists)
         XCTAssertFalse(action.isEnabled)
-        replaceTag("BUSY")
+        tag.typeText("USY")
+        XCTAssertEqual(tag.value as? String,"ABUSY")
         XCTAssertTrue(unavailable.waitForExistence(timeout:10));XCTAssertFalse(action.isEnabled)
-        replaceTag("FAIL")
+        replaceTag("ABUSY",with:"FAIL")
         let failure=app.staticTexts["guild.tag.check-error"]
         XCTAssertTrue(failure.waitForExistence(timeout:10))
         XCTAssertTrue(action.isEnabled,"An advisory check failure must not block authoritative creation")
         let retry=app.buttons["guild.tag.check-retry"];scrollTo(retry,requiresFullVisibility:false);retry.tap()
         XCTAssertTrue(available.waitForExistence(timeout:10));XCTAssertFalse(failure.exists)
-        replaceTag("SLOW")
+        replaceTag("FAIL",with:"SLOW")
         XCTAssertTrue(checking.waitForExistence(timeout:10))
         // Leave the valid input settled beyond debounce; fixture response is delayed 8s.
         let pending=XCTNSPredicateExpectation(predicate:NSPredicate(format:"exists == false"),object:checking)
         XCTAssertEqual(XCTWaiter.wait(for:[pending],timeout:1.2),.timedOut)
-        replaceTag("FAST")
+        replaceTag("SLOW",with:"FAST")
         XCTAssertTrue(available.waitForExistence(timeout:10))
         let stale=XCTNSPredicateExpectation(predicate:NSPredicate(format:"exists == true"),object:unavailable)
         XCTAssertEqual(XCTWaiter.wait(for:[stale],timeout:8.2),.timedOut,"Late unavailable response must not replace the valid new tag")
@@ -752,7 +765,7 @@ final class RenfoUITests: XCTestCase {
         let counts=app.staticTexts["ui.tag-checks"]
         XCTAssertTrue(counts.waitForExistence(timeout:10))
         let reads=counts.value as? String ?? ""
-        XCTAssertTrue(reads.contains("BUSY:1") && reads.contains("FAIL:2") && reads.contains("FAST:1") && reads.contains("SLOW:1"),reads)
+        XCTAssertTrue(reads.contains("ABUSY:1") && reads.contains("FAIL:2") && reads.contains("FAST:1") && reads.contains("SLOW:1"),reads)
         XCTAssertFalse(reads.contains("AB:"),"Invalid format must not consume quota")
     }
 
@@ -1611,7 +1624,7 @@ final class RenfoUITests: XCTestCase {
         app.buttons["guild.join.close"].tap()
         XCTAssertTrue(join.waitForExistence(timeout:10))
         let create=app.buttons["guild.empty.create"]
-        scrollTo(create);create.tap()
+        scrollTo(create);XCTAssertTrue(create.isHittable);create.tap()
         let name=app.textFields["Guild Name"], tag=app.textFields["Guild Tag"]
         XCTAssertTrue(name.waitForExistence(timeout:10));scrollTo(name)
         XCTAssertEqual(name.label,"Name")
@@ -1637,13 +1650,16 @@ final class RenfoUITests: XCTestCase {
         XCTAssertEqual(toggle.value as? String, "0", "Existing accounts must default to no partial discovery")
         // Native SwiftUI Toggle exposes its full AX row plus a separate
         // trailing UISwitch. Tap the real switch rather than the row center.
-        let actualSwitch = toggle.switches.firstMatch
-        XCTAssertTrue(actualSwitch.waitForExistence(timeout: 10) && actualSwitch.isHittable)
-        actualSwitch.tap()
+        // The standard native switch occupies the trailing part of this AX
+        // row. Use its real physical target rather than the nested AX query
+        // that stayed blocked on the hosted simulator for over 90 seconds.
+        XCTAssertTrue(toggle.isEnabled && toggle.isHittable)
+        let switchTarget=toggle.coordinate(withNormalizedOffset:CGVector(dx:0.87,dy:0.5))
+        switchTarget.tap()
         expectation(for: NSPredicate(format: "value == %@", "1"), evaluatedWith: toggle)
         waitForExpectations(timeout: 10)
-        XCTAssertTrue(actualSwitch.isHittable)
-        actualSwitch.tap()
+        XCTAssertTrue(toggle.isEnabled && toggle.isHittable)
+        switchTarget.tap()
         expectation(for: NSPredicate(format: "value == %@", "0"), evaluatedWith: toggle)
         waitForExpectations(timeout: 10)
         let friends = app.buttons["account.friends"]

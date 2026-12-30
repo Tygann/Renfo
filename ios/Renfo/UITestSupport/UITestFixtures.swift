@@ -512,7 +512,7 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
             if scenario == "guild-tag-availability" {
                 if tag == "SLOW" { tagCheckDelay = 8; return (200,#"{"available":false}"#) }
                 if tag == "FAIL", Self.guildTagChecks[tag] == 1 { return (503,#"{"message":"Fixture availability unavailable"}"#) }
-                if tag == "BUSY" { return (200,#"{"available":false}"#) }
+                if tag == "ABUSY" { return (200,#"{"available":false}"#) }
             }
             // TAKEN is deliberately reported available here: another actor can
             // claim the tag between the advisory check and authoritative create.
@@ -1014,8 +1014,13 @@ struct UITestRootView: View {
                 .accessibilityValue(String(monitor.unexpectedRequests))
             if ["schedule-display", "schedule-empty"].contains(UITestFixtures.scenario) { Text("Schedule reads").accessibilityIdentifier("ui.schedule-reads").accessibilityValue(String(monitor.scheduleReads)) }
             if UITestFixtures.scenario == "guild-tag-availability" { Text("Tag checks").accessibilityIdentifier("ui.tag-checks").accessibilityValue(monitor.tagChecks) }
-            Text("Actions").accessibilityIdentifier("ui.action-count").accessibilityValue(String(monitor.actions))
-            Text("Account state").accessibilityIdentifier("ui.account-state").accessibilityValue("\(sessionStore.userName ?? "guest"):\(sessionStore.avatarURL == nil ? 0 : 1)")
+            // The AX5 Guild empty fixture uses only the transport invariant.
+            // Two unrelated counters visually covered the bottom Create action
+            // on hosted iPhone; preserve the actual native viewport and check.
+            if !(UITestFixtures.scenario == "guild-empty" && ProcessInfo.processInfo.arguments.contains("--renfo-ui-large-text")) {
+                Text("Actions").accessibilityIdentifier("ui.action-count").accessibilityValue(String(monitor.actions))
+                Text("Account state").accessibilityIdentifier("ui.account-state").accessibilityValue("\(sessionStore.userName ?? "guest"):\(sessionStore.avatarURL == nil ? 0 : 1)")
+            }
             if UITestFixtures.scenario.hasPrefix("social-navigation-") {
                 HStack(spacing: 6) {
                     Text("Friends reads").accessibilityIdentifier("ui.social-friends").accessibilityValue("\(monitor.socialFriendReads):\(monitor.socialFriendCompleted)")
