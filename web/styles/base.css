@@ -1225,6 +1225,12 @@ body.auth-open {
   --panel-nav-row-trailing-color: var(--subtext);
 }
 
+/* Preserve the larger profile-card chevron while using the shared centered slot. */
+.settingsProfileCard > .settingsChevron {
+  --panel-nav-row-trailing-size: 24px;
+  --panel-nav-row-trailing-icon-size: 24px;
+}
+
 .settingsRow--select {
   cursor: pointer;
 }

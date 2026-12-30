@@ -36,7 +36,7 @@ export function SettingsHome() {
         >
           <AccountAvatar kind="settings" />
           <SettingsProfileIdentity />
-          <span className="settingsChevron" aria-hidden="true">
+          <span className="settingsChevron panelRowTrailing" aria-hidden="true">
             <AppIcon name="chevron-right" />
           </span>
         </button>
