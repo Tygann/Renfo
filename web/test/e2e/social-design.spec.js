@@ -26,16 +26,6 @@ for (const [width, height, theme] of [
     }
     await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
     await stubMobileApp(page, { standaloneApp: true });
-    // Visual evidence can use the exact existing public SDK bytes without external network during tests.
-    if (process.env.RENFO_VISUAL_LUCIDE_FILE)
-      await page.route(
-        "https://unpkg.com/lucide@1.49.0/dist/umd/lucide.min.js",
-        (route) =>
-          route.fulfill({
-            path: process.env.RENFO_VISUAL_LUCIDE_FILE,
-            contentType: "application/javascript",
-          }),
-      );
     await page.route("**/src/lib/auth.js", (r) =>
       r.fulfill({
         contentType: "text/javascript",
@@ -79,6 +69,11 @@ for (const [width, height, theme] of [
       return r.fulfill({
         json: { guilds: [], invites: [], hasMoreGuilds: false, badge: null },
       });
+    });
+    const iconNetworkRequests = [];
+    page.on("request", (request) => {
+      if (/https:\/\/(?:unpkg\.com|phosphoricons\.com)\//i.test(request.url()))
+        iconNetworkRequests.push(request.url());
     });
     const account = page.locator("#settingsAccountView");
     async function check(label) {
@@ -164,6 +159,12 @@ for (const [width, height, theme] of [
       account.getByRole("button", { name: "Guild Reports", exact: true }),
     ).toHaveCount(0);
     await check("Settings");
+    await expect(
+      account
+        .getByRole("button", { name: "Friends", exact: true })
+        .locator("svg[data-phosphor-icon=users]"),
+    ).toHaveAttribute("data-phosphor-weight", "fill");
+
     await account.getByRole("button", { name: "Friends", exact: true }).click();
     await expect(page.getByText("No friends yet.")).toBeVisible();
     await check("Friends");
@@ -233,7 +234,11 @@ for (const [width, height, theme] of [
     await expect(page.getByRole("button", { name: "Refresh Guilds" })).toHaveCount(0);
     await page.getByLabel("Guild tag", { exact: true }).fill("TEST");
     await expect(page.getByRole("button", { name: "Check Tag" })).toHaveCount(0);
-    await expect(page.getByText("Tag is available.")).toBeVisible();
+    await expect(page.locator("#guild-tag-status")).toHaveText("Tag is available.");
+    await expect(page.locator("#guild-tag-status")).toHaveAttribute("role", "status");
+    await expect(page.locator("#guild-tag-status")).toHaveCSS("position", "absolute");
+    await expect(page.locator(".guildTagStatusLine")).toHaveCSS("height", "0px");
+    await expect(page.locator(".guildTagIndicator[data-state=available]")).toBeVisible();
     const fieldLayout = await page.locator(".guildIdentityCard").evaluate((card) => {
       const rows = [...card.querySelectorAll(".detailEditRow")].map((row) => {
         const label = row.querySelector(".detailEditRowLabel").getBoundingClientRect(),
@@ -251,6 +256,37 @@ for (const [width, height, theme] of [
       { sideBySide: true, verticallyAligned: true, border: "0px" },
       { sideBySide: true, verticallyAligned: true, border: "0px" },
     ]);
+    if (width === 390) {
+      const emblem = editor.locator(".guildEmblemPreview .guildEmblem");
+      let current = "Oak";
+      const representations = [
+        ["Crown", "crown", "crown"],
+        ["Stag", "stag", "horse"],
+        ["Rose", "rose", "flower"],
+        ["Moon", "moon", "moon"],
+        ["Sun", "sun", "sun"],
+        ["Oak", "oak", "tree"],
+      ];
+      for (const [label, storedId, provider] of representations) {
+        await editor
+          .getByRole("button", { name: "Symbol: " + current, exact: true })
+          .click();
+        await page.getByRole("menuitemradio", { name: label, exact: true }).click();
+        await expect(emblem).toHaveAttribute("data-emblem-symbol", storedId);
+        await expect(
+          emblem.locator("svg[data-renfo-icon='crest-" + storedId + "']"),
+        ).toHaveAttribute("data-phosphor-icon", provider);
+        await expect(
+          emblem.locator("svg[data-renfo-icon='crest-" + storedId + "']"),
+        ).toHaveAttribute("data-phosphor-weight", "fill");
+        await emblem.screenshot({
+          path: info.outputPath("crest-" + storedId + ".png"),
+          animations: "disabled",
+        });
+        current = label;
+      }
+      expect(mutations).toHaveLength(0);
+    }
     await page
       .locator(".guildEmblemPicker")
       .filter({ hasText: "Symbol" })
@@ -293,8 +329,14 @@ for (const [width, height, theme] of [
     expect(geometry.center).toBeLessThanOrEqual(1);
     if (width === 320 && browserName === "chromium") {
       await page.emulateMedia({ forcedColors: "active" });
-      await expect(preview.locator("svg > path")).toHaveCSS("fill", "rgb(21, 91, 112)");
-      await expect(preview.locator("svg > g")).toHaveCSS("stroke", "rgb(255, 255, 255)");
+      await expect(preview.locator(".guildEmblem > path")).toHaveCSS(
+        "fill",
+        "rgb(21, 91, 112)",
+      );
+      await expect(preview.locator("svg[data-renfo-icon=crest-crown]")).toHaveCSS(
+        "fill",
+        "rgb(255, 255, 255)",
+      );
       await expect(preview).toHaveAttribute(
         "aria-label",
         "Emblem preview: Crown symbol, Ocean color, Hexagon shape",
@@ -434,5 +476,6 @@ for (const [width, height, theme] of [
       await expect(page.getByText("No active meetups.")).toBeVisible();
       await check("Meetups");
     }
+    expect(iconNetworkRequests).toEqual([]);
   });
 }

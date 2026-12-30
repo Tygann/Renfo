@@ -1,3 +1,4 @@
+import { AppIcon } from "../shared/AppIcon";
 import { GlassSurface } from "@tygann/glasskit/react";
 import { useLayoutEffect, useRef } from "react";
 import { publishSurface } from "../SurfaceRegistry";
@@ -70,11 +71,12 @@ export function DetailLinks({
             />
             <>
               <span className="detailResourceLabel sectionRowTitle">{link.label}</span>
-              <LinkIcon
+              <span
                 className="detailResourceChevron panelRowTrailing sectionRowTrailing"
-                markup='<i data-lucide="chevron-right" aria-hidden="true"></i>'
-                refresh={refresh}
-              />
+                aria-hidden="true"
+              >
+                <AppIcon name="chevron-right" />
+              </span>
             </>
           </a>
         ),

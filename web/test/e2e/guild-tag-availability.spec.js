@@ -83,6 +83,16 @@ test("automatic guild tag checks debounce, deduplicate, reject stale results and
   await tag.fill("ab3");
   await expect(tag).toHaveValue("AB3");
   await expect(status).toHaveText("Tag is available.");
+  await expect(status).toHaveAttribute("role", "status");
+  await expect(status).toHaveCSS("position", "absolute");
+  await expect(status).toHaveCSS("clip-path", "inset(50%)");
+  await expect(page.locator(".guildTagStatusLine")).toHaveCSS("height", "0px");
+  await expect(page.locator(".guildTagIndicator[data-state=available]")).toBeVisible();
+  await expect(tag).toHaveAttribute(
+    "aria-describedby",
+    "guild-tag-help guild-tag-status",
+  );
+
   expect(checks).toEqual(["AB3"]);
   await tag.blur();
   await tag.focus();

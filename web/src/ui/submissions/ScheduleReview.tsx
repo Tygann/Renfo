@@ -1,3 +1,4 @@
+import { AppIcon } from "../shared/AppIcon";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 type Value = string | number | null | undefined;
 interface Season {
@@ -449,7 +450,9 @@ function ScheduleNotes({
         <details className="reviewNotesDisclosure panelSurface detailCard">
           <summary className="fieldRow">
             <span>{title}</span>
-            <span className="reviewNotesChevron" aria-hidden="true" />
+            <span className="reviewNotesChevron" aria-hidden="true">
+              <AppIcon name="chevron-right" width={16} height={16} />
+            </span>
           </summary>
           <div className="sectionContent reviewNotesBody">
             <p className="sectionContentText">{normalized}</p>

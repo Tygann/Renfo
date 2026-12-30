@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { AppIcon } from "../shared/AppIcon";
+import { useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 
 export interface WeatherDay {
@@ -97,46 +98,29 @@ function WeatherSkeleton() {
     </>
   );
 }
-/** Dedicated immutable icon slot: only existing trusted icon generator markup. */
-function WeatherIcon({
-  markup,
-  refreshIcons,
-}: {
-  markup: string;
-  refreshIcons: () => void;
-}) {
-  const ref = useRef<HTMLSpanElement>(null);
-  useLayoutEffect(() => {
-    if (ref.current) ref.current.innerHTML = markup;
-    refreshIcons();
-  }, [markup, refreshIcons]);
-  return <span className="detailWeatherIcon" aria-hidden="true" ref={ref} />;
+/** Markup is produced only by the pinned trusted local icon generator. */
+function WeatherIcon({ markup }: { markup: string }) {
+  return (
+    <span
+      className="detailWeatherIcon"
+      aria-hidden="true"
+      dangerouslySetInnerHTML={{ __html: markup }}
+    />
+  );
 }
-function Chevron({ refreshIcons }: { refreshIcons: () => void }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  useLayoutEffect(() => {
-    const icon = document.createElement("i");
-    icon.dataset.lucide = "chevron-right";
-    icon.setAttribute("aria-hidden", "true");
-    ref.current?.replaceChildren(icon);
-    refreshIcons();
-  }, [refreshIcons]);
+function Chevron() {
   return (
     <span
       className="detailWeatherToggle panelRowTrailing sectionRowTrailing"
       aria-hidden="true"
     >
-      <span className="sectionDisclosureIndicator" aria-hidden="true" ref={ref} />
+      <span className="sectionDisclosureIndicator" aria-hidden="true">
+        <AppIcon name="chevron-right" />
+      </span>
     </span>
   );
 }
-export function Forecast({
-  days,
-  refreshIcons,
-}: {
-  days: WeatherDay[];
-  refreshIcons: () => void;
-}) {
+export function Forecast({ days }: { days: WeatherDay[]; refreshIcons: () => void }) {
   const [expanded, setExpanded] = useState(false);
   return (
     <div
@@ -174,7 +158,7 @@ export function Forecast({
             }
           >
             <span className="detailWeatherIconWrap panelRowIcon sectionRowIcon">
-              <WeatherIcon markup={day.iconMarkup} refreshIcons={refreshIcons} />
+              <WeatherIcon markup={day.iconMarkup} />
               {precip && (
                 <span className="detailWeatherPrecip">
                   {Math.round(day.precipChancePercent!)}%
@@ -201,7 +185,7 @@ export function Forecast({
               <span className="detailWeatherTempDivider"> / </span>
               <span className="detailWeatherTempLow">{day.tempLow}</span>
             </p>
-            {expandable && <Chevron refreshIcons={refreshIcons} />}
+            {expandable && <Chevron />}
           </div>
         );
       })}

@@ -51,12 +51,6 @@ const weatherPayload = {
   },
 };
 
-const lucideStubScript = `
-  window.lucide = {
-    createIcons() {},
-  };
-`;
-
 const mapkitStubScript = `
   (() => {
     const listenerStore = new WeakMap();
@@ -182,4 +176,4 @@ const mapkitStubScript = `
   })();
 `;
 
-export { festivalsPayload, weatherPayload, lucideStubScript, mapkitStubScript };
+export { festivalsPayload, weatherPayload, mapkitStubScript };

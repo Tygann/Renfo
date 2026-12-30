@@ -1,3 +1,4 @@
+import { AppIcon } from "../shared/AppIcon";
 import { IconToolbarButton } from "../shared/TouchToolbar";
 import { StockToolbarGlyph } from "../shared/StockToolbarGlyph";
 import { MonitorActiveBody } from "../monitor/Active";
@@ -43,7 +44,7 @@ export function WorkflowMonitorPanel() {
                 data-tint="green"
                 aria-hidden="true"
               >
-                <i data-lucide="activity" />
+                <AppIcon name="activity" weight="fill" />
               </span>
               <span className="settingsRowCopy panelRowCopy sectionRowBody">
                 <span className="sectionRowTitle">{"Run Routine Monitor"}</span>
@@ -65,7 +66,7 @@ export function WorkflowMonitorPanel() {
               </span>
               <span className="panelRowTrailing sectionRowTrailing" aria-hidden="true">
                 <span className="sectionDisclosureIndicator">
-                  <i data-lucide="chevron-right" />
+                  <AppIcon name="chevron-right" />
                 </span>
               </span>
             </summary>
@@ -82,7 +83,7 @@ export function WorkflowMonitorPanel() {
                   data-tint="blue"
                   aria-hidden="true"
                 >
-                  <i data-lucide="calendar-search" />
+                  <AppIcon name="calendar-search" weight="fill" />
                 </span>
                 <span className="settingsRowCopy panelRowCopy sectionRowBody">
                   <span className="settingsRowLabel panelRowLabel sectionRowTitle">
@@ -105,7 +106,7 @@ export function WorkflowMonitorPanel() {
                   data-tint="blue"
                   aria-hidden="true"
                 >
-                  <i data-lucide="compass" />
+                  <AppIcon name="compass" weight="fill" />
                 </span>
                 <span className="settingsRowCopy panelRowCopy sectionRowBody">
                   <span className="settingsRowLabel panelRowLabel sectionRowTitle">
@@ -125,7 +126,7 @@ export function WorkflowMonitorPanel() {
                 disabled
               >
                 <span className="panelRowIcon sectionRowIcon" aria-hidden="true">
-                  <i data-lucide="clipboard-list" />
+                  <AppIcon name="clipboard-list" />
                 </span>
                 <span className="panelRowCopy sectionRowBody">
                   <span id="reviewMonitorAuditTaskTitle" className="sectionRowTitle">
@@ -136,7 +137,7 @@ export function WorkflowMonitorPanel() {
                   </span>
                 </span>
                 <span className="panelRowTrailing sectionRowTrailing" aria-hidden="true">
-                  <i data-lucide="chevron-right" />
+                  <AppIcon name="chevron-right" />
                 </span>
               </button>
             </div>
@@ -188,7 +189,7 @@ export function WorkflowMonitorPanel() {
                 data-tint="orange"
                 aria-hidden="true"
               >
-                <i data-lucide="calendar-clock" />
+                <AppIcon name="calendar-clock" weight="fill" />
               </span>
               <span className="settingsRowCopy panelRowCopy sectionRowBody">
                 <span className="settingsRowLabel panelRowLabel sectionRowTitle">

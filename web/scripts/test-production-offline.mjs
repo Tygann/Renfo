@@ -11,7 +11,6 @@ import { chromium, expect } from "@playwright/test";
 import {
   festivalsPayload,
   weatherPayload,
-  lucideStubScript,
   mapkitStubScript,
 } from "../test/e2e/fixtures/app-fixture-data.mjs";
 
@@ -36,7 +35,6 @@ function response(res, status, type, body, extra = {}) {
 }
 const scripts = {
   "/fixture/mapkit.js": mapkitStubScript,
-  "/fixture/lucide.js": lucideStubScript,
   "/fixture/supabase.js": "/* signed-out fixture */",
   "/fixture/analytics.js": "",
 };
@@ -74,10 +72,6 @@ const app = http.createServer(async (req, res) => {
         .replaceAll(
           "https://cdn.apple-mapkit.com/mk/5.81.65/mapkit.core.js",
           "/fixture/mapkit.js",
-        )
-        .replaceAll(
-          "https://unpkg.com/lucide@1.49.0/dist/umd/lucide.min.js",
-          "/fixture/lucide.js",
         )
         .replaceAll(
           "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2",
@@ -166,6 +160,20 @@ try {
   }
   await page.goto(origin);
   await expect(page.locator("#list .rowTitle")).toHaveCount(2, { timeout: 20000 });
+  await expect(page.locator("#accountOpenBtn svg[data-phosphor-icon]")).toBeVisible();
+  await expect(page.locator("#mobileMapStyleBtn svg[data-phosphor-icon]")).toBeVisible();
+  await expect(
+    page.locator("#mobileUserLocationBtn svg[data-phosphor-icon=navigation-arrow]"),
+  ).toBeVisible();
+  await expect(
+    page.locator("#mapCheckInBtn svg[data-phosphor-icon=seal-check]"),
+  ).toBeVisible();
+  for (const file of ["index.html", "service-worker.js"]) {
+    const text = await readFile(path.join(dist, file), "utf8");
+    if (text.includes("unpkg.com/lucide"))
+      throw Error("External icon SDK in production " + file);
+  }
+
   await page.waitForFunction(
     () => Boolean(globalThis.navigator.serviceWorker.controller),
     null,
@@ -228,6 +236,15 @@ try {
   const requestsBeforeOffline = requestLog.length;
   await context.setOffline(true);
   await page.reload();
+  await expect(page.locator("#accountOpenBtn svg[data-phosphor-icon]")).toBeVisible();
+  await expect(page.locator("#mobileMapStyleBtn svg[data-phosphor-icon]")).toHaveCount(1);
+  await expect(
+    page.locator("#mobileUserLocationBtn svg[data-phosphor-icon=navigation-arrow]"),
+  ).toHaveCount(1);
+  await expect(
+    page.locator("#mapCheckInBtn svg[data-phosphor-icon=seal-check]"),
+  ).toHaveCount(1);
+
   await expect(page.locator("#list .rowTitle")).toHaveCount(2, { timeout: 20000 });
   await expectSharedSearchFont();
   const state = await page.evaluate(async () =>

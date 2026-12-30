@@ -1,3 +1,4 @@
+import { AppIcon } from "../shared/AppIcon";
 import { QueueMenu } from "../submissions/QueueMenu";
 import { StatusFilter } from "../submissions/StatusFilter";
 import { IconToolbarButton } from "../shared/TouchToolbar";
@@ -43,7 +44,7 @@ export function ReviewPanel() {
         <div id="reviewSearchTools" className="reviewSearchTools" hidden>
           <div className="reviewSearchField">
             <span className="reviewSearchIcon" aria-hidden="true">
-              <i data-lucide="search" />
+              <AppIcon name="search" />
             </span>
             <input
               id="reviewFestivalSearch"
@@ -58,7 +59,7 @@ export function ReviewPanel() {
               title="Clear search"
               hidden
             >
-              <i data-lucide="x" aria-hidden="true" />
+              <AppIcon name="x" />
             </button>
           </div>
           <button id="reviewSearchCancel" type="button" className="reviewModeBtn">

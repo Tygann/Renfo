@@ -10,6 +10,7 @@ import {
 } from "./SocialPresentation";
 import { IconToolbarButton } from "../shared/TouchToolbar";
 import { StockToolbarGlyph } from "../shared/StockToolbarGlyph";
+import { AppIcon } from "../shared/AppIcon";
 import { GuildBadge, type GuildBadgeValue } from "./GuildIdentity";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { FormEvent } from "react";
@@ -341,7 +342,7 @@ function SocialAccountRow({
         data-tint={tint}
         aria-hidden="true"
       >
-        <StockToolbarGlyph name={icon} />
+        <AppIcon name={icon} weight="fill" width={18} height={18} />
       </span>
       <span className="settingsRowCopy panelRowCopy sectionRowBody">
         <span className="settingsRowLabel panelRowLabel sectionRowTitle">{label}</span>

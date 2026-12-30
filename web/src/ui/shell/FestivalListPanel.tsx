@@ -45,7 +45,7 @@ export function FestivalListPanel() {
               title="Collapse"
               disabled={!controlsReady}
             >
-              <StockToolbarGlyph name="panel-left-close" />
+              <StockToolbarGlyph name="panel-left-close" weight="fill" />
             </IconToolbarButton>
           </div>
         </div>

@@ -1,3 +1,4 @@
+import { getIconMarkup } from "./app-icons";
 // Enhances an input and clear button with the shared search-field presentation.
 // Consumers own filtering and can dispatch input after changing the value.
 const controllers = new WeakMap();
@@ -8,15 +9,15 @@ export function initializeSearchBar(root, input, clear, { onEscape } = {}) {
   clear.classList.add("searchBarClear");
   let icon =
     root.querySelector(".searchBarIcon") ||
-    root.querySelector('[data-lucide="search"]')?.parentElement;
+    root.querySelector('[data-renfo-icon="search"]')?.parentElement;
   if (!icon) {
     icon = document.createElement("span");
-    icon.innerHTML = '<i data-lucide="search"></i>';
+    icon.innerHTML = getIconMarkup("search");
     root.prepend(icon);
   }
   icon.className = "searchBarIcon";
   icon.setAttribute("aria-hidden", "true");
-  clear.innerHTML = '<i data-lucide="x" aria-hidden="true"></i>';
+  clear.innerHTML = getIconMarkup("x");
   const sync = () => {
     clear.hidden = !input.value;
   };

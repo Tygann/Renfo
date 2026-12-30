@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from "react";
+import { AppIcon } from "../shared/AppIcon";
 import { publishSurface } from "../SurfaceRegistry";
 
 export interface NearbyOption {
@@ -9,22 +9,17 @@ export interface NearbyOption {
   select: () => void;
 }
 
-function PinIcon({ refresh }: { refresh: () => void }) {
-  const slot = useRef<HTMLSpanElement>(null);
-  useLayoutEffect(() => {
-    const icon = document.createElement("i");
-    icon.dataset.lucide = "map-pin-check";
-    icon.setAttribute("aria-hidden", "true");
-    slot.current?.replaceChildren(icon);
-    refresh();
-  }, [refresh]);
-  return <span className="nearbyCheckInOptionIcon" aria-hidden="true" ref={slot} />;
+function PinIcon() {
+  return (
+    <span className="nearbyCheckInOptionIcon" aria-hidden="true">
+      <AppIcon name="map-pin-check" />
+    </span>
+  );
 }
 
 export function NearbyOptions({
   options,
   busy,
-  refresh,
 }: {
   options: NearbyOption[];
   busy: boolean;
@@ -52,7 +47,7 @@ export function NearbyOptions({
             <span className="nearbyCheckInOptionTitle">{option.name}</span>
             <span className="nearbyCheckInOptionSubtitle">{option.distance} away</span>
           </span>
-          <PinIcon refresh={refresh} />
+          <PinIcon />
         </button>
       ))}
     </>

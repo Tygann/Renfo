@@ -1,3 +1,4 @@
+import { AppIcon } from "../shared/AppIcon";
 import { GlassButton } from "@tygann/glasskit/react";
 import { glassControlThemes } from "@tygann/glasskit/theme";
 import {
@@ -36,30 +37,11 @@ export function SocialEmpty({
   return (
     <div className="socialEmpty">
       <span className="socialEmptyIcon" aria-hidden="true">
-        <svg
-          width="44"
-          height="44"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.7"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          {icon === "shield" ? (
-            <path d="M12 22s8-3 8-10V5l-8-3-8 3v7c0 7 8 10 8 10Z" />
-          ) : icon === "map-pin" ? (
-            <>
-              <path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z" />
-              <circle cx="12" cy="10" r="2.5" />
-            </>
-          ) : (
-            <>
-              <circle cx="9" cy="7" r="3" />
-              <path d="M3 19v-2a6 6 0 0 1 12 0v2M16 4a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 4v2" />
-            </>
-          )}
-        </svg>
+        <AppIcon
+          name={icon === "shield" || icon === "map-pin" ? icon : "users"}
+          width={44}
+          height={44}
+        />
       </span>
       <h3>{title}</h3>
       <p>{description}</p>

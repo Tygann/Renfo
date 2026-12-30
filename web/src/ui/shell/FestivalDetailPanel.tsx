@@ -1,3 +1,4 @@
+import { AppIcon } from "../shared/AppIcon";
 import { glassControlThemes } from "@tygann/glasskit/theme";
 import { useTouchControls } from "../shared/ControlDensity";
 import type { CSSProperties } from "react";
@@ -74,7 +75,7 @@ export function FestivalDetailPanel() {
                 aria-hidden="true"
                 title="Hours"
               >
-                <i data-lucide="clock-3" />
+                <AppIcon name="clock-3" />
               </span>
               <DetailScheduleValue kind="time" />
             </div>
@@ -157,7 +158,7 @@ export function FestivalDetailPanel() {
                         className="submissionAssetSelectionPreviewChevron"
                         aria-hidden="true"
                       >
-                        <i data-lucide="chevron-right" />
+                        <AppIcon name="chevron-right" />
                       </span>
                     </button>
                     <button
@@ -165,7 +166,7 @@ export function FestivalDetailPanel() {
                       className="submissionAssetSelectionClear"
                       aria-label="Remove selected logo file"
                     >
-                      <i data-lucide="x" aria-hidden="true" />
+                      <AppIcon name="x" />
                     </button>
                   </div>
                 </div>
@@ -214,7 +215,7 @@ export function FestivalDetailPanel() {
                         className="submissionAssetSelectionPreviewChevron"
                         aria-hidden="true"
                       >
-                        <i data-lucide="chevron-right" />
+                        <AppIcon name="chevron-right" />
                       </span>
                     </button>
                     <button
@@ -222,7 +223,7 @@ export function FestivalDetailPanel() {
                       className="submissionAssetSelectionClear"
                       aria-label="Remove selected festival map file"
                     >
-                      <i data-lucide="x" aria-hidden="true" />
+                      <AppIcon name="x" />
                     </button>
                   </div>
                 </div>
@@ -271,7 +272,7 @@ export function FestivalDetailPanel() {
                         className="submissionAssetSelectionPreviewChevron"
                         aria-hidden="true"
                       >
-                        <i data-lucide="chevron-right" />
+                        <AppIcon name="chevron-right" />
                       </span>
                     </button>
                     <button
@@ -279,7 +280,7 @@ export function FestivalDetailPanel() {
                       className="submissionAssetSelectionClear"
                       aria-label="Remove selected campground map file"
                     >
-                      <i data-lucide="x" aria-hidden="true" />
+                      <AppIcon name="x" />
                     </button>
                   </div>
                 </div>

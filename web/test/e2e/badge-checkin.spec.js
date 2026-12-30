@@ -122,12 +122,6 @@ const festival = {
   logoKey: "festivals/1/logo.webp",
 };
 
-const lucideStubScript = `
-  window.lucide = {
-    createIcons() {},
-  };
-`;
-
 const supabaseStubScript = `
   (() => {
     const session = {
@@ -391,17 +385,6 @@ async function stubBadgeApp(page, options = {}) {
       body: mapkitStubScript,
     });
   });
-
-  await page.route(
-    "https://unpkg.com/lucide@1.49.0/dist/umd/lucide.min.js",
-    async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: "application/javascript",
-        body: lucideStubScript,
-      });
-    },
-  );
 
   await page.route(
     "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2",
@@ -873,8 +856,16 @@ test("web Settings renders native-style row glyphs in light and dark modes", asy
       })
       .click();
     await expect(page.locator("html")).toHaveAttribute("data-effective-theme", mode);
-    for (const row of rows) {
+    for (const [index, row] of rows.entries()) {
       const tile = row.locator(".settingsRowIcon");
+      await expect(tile.locator("svg[data-phosphor-icon]")).toHaveAttribute(
+        "data-phosphor-icon",
+        ["circle-half", "tray-arrow-up", "seal"][index],
+      );
+      await expect(tile.locator("svg[data-phosphor-icon]")).toHaveAttribute(
+        "data-phosphor-weight",
+        "fill",
+      );
       await expect(tile).toHaveAttribute("aria-hidden", "true");
       await expect(tile).toHaveCSS("width", "28px");
       await expect(tile.locator("svg[focusable=false]")).toBeVisible();
@@ -1000,9 +991,15 @@ test("checks into a nearby festival from the map floating control", async ({ pag
   await page.goto("/");
 
   await expect(page.locator('[data-id="1"]')).toBeVisible();
+  await expect(
+    page.locator("#mapCheckInBtn svg[data-phosphor-icon=seal-check]"),
+  ).toBeVisible();
   await page.locator("#mapCheckInBtn").click();
 
   await expect(page.locator("#nearbyCheckInModal")).toBeVisible();
+  await expect(
+    page.locator(".nearbyCheckInOption svg[data-phosphor-icon=seal-check]").first(),
+  ).toBeVisible();
   await expect(page.locator("#nearbyCheckInTitle")).toHaveText("Confirm Festival");
   await expect(page.locator("#nearbyCheckInDescription")).toContainText(
     "Mock Festival One",

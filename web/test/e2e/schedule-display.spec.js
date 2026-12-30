@@ -17,7 +17,7 @@ test("TRF presents eight compact themes without admission cutoffs", async ({
   await expect(page.locator(".publicScheduleGroup")).toHaveCount(8);
   await expect(page.locator(".publicScheduleIcon")).toHaveCount(8);
   await expect(page.locator(".publicScheduleIcon").first()).toHaveAttribute(
-    "data-lucide",
+    "data-renfo-icon",
     "beer",
   );
   await expect(page.getByLabel("Festival season")).toHaveCount(0);

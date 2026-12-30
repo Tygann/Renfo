@@ -1,3 +1,4 @@
+import { AppIcon } from "../shared/AppIcon";
 import { AccountBack, AccountEdit } from "../account/HeaderActions";
 import { AccountSocialRows } from "../account/Friends";
 import { SettingsPage } from "../settings/SettingsRoute";
@@ -36,7 +37,7 @@ export function AccountPanel() {
                 aria-label="Edit profile photo"
                 hidden
               >
-                <i data-lucide="camera" aria-hidden="true" />
+                <AppIcon name="camera" />
               </button>
             </div>
             <input

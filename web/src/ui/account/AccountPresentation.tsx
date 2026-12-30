@@ -1,10 +1,5 @@
-import {
-  useLayoutEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type CSSProperties,
-} from "react";
+import { AppIcon } from "../shared/AppIcon";
+import { useState, useSyncExternalStore, type CSSProperties } from "react";
 import { useToolbarGlyphSize } from "../shared/ControlDensity";
 import { AccountGuildBadge } from "./Friends";
 import { flushSync } from "react-dom";
@@ -46,21 +41,7 @@ export function setAccountPresentation(state: AccountState) {
   });
 }
 function AvatarIcon() {
-  const ref = useRef<HTMLSpanElement>(null);
-  useLayoutEffect(() => {
-    const element = document.createElement("i");
-    element.className = "avatarIcon";
-    element.dataset.lucide = "user-round";
-    ref.current?.replaceChildren(element);
-    // The startup controller also hydrates icons after the CDN has loaded.
-    const sdk = (
-      window as Window & {
-        lucide?: { createIcons: (options: { attrs: Record<string, string> }) => void };
-      }
-    ).lucide;
-    sdk?.createIcons({ attrs: { "stroke-width": "2.1" } });
-  }, []);
-  return <span ref={ref} style={{ display: "contents" }} />;
+  return <AppIcon name="user-round" className="avatarIcon" weight="fill" />;
 }
 export function AccountAvatar({ kind }: { kind: "account" | "settings" | "hero" }) {
   const state = useAccount();

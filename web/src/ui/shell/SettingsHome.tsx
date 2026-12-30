@@ -1,3 +1,4 @@
+import { AppIcon } from "../shared/AppIcon";
 import { IconToolbarButton } from "../shared/TouchToolbar";
 import { StockToolbarGlyph } from "../shared/StockToolbarGlyph";
 import { ThemePicker } from "../settings/ThemePicker";
@@ -36,7 +37,7 @@ export function SettingsHome() {
           <AccountAvatar kind="settings" />
           <SettingsProfileIdentity />
           <span className="settingsChevron" aria-hidden="true">
-            <i data-lucide="chevron-right" />
+            <AppIcon name="chevron-right" />
           </span>
         </button>
         <section id="settingsContributeSection" className="settingsSection" hidden>
@@ -53,21 +54,7 @@ export function SettingsHome() {
                 data-tint="blue"
                 aria-hidden="true"
               >
-                <svg viewBox="0 0 24 24" fill="none" focusable="false">
-                  <path
-                    fill="currentColor"
-                    d="M11 13.5V6.8L8.7 9.1 7.3 7.7 12 3l4.7 4.7-1.4 1.4L13 6.8v6.7z"
-                  />
-                  <path
-                    d={
-                      "M7.5 11.5H6l-2.8 4.4V20h17.6v-4.1L18 11.5h-1.5M3.5 16h5l1.5 1.5h4l1.5-1.5h5"
-                    }
-                    stroke="currentColor"
-                    strokeWidth="1.8"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
+                <AppIcon name="submissions" weight="fill" />
               </span>
               <span className="settingsRowCopy panelRowCopy sectionRowBody">
                 <span
@@ -81,7 +68,7 @@ export function SettingsHome() {
                 className="settingsChevron panelRowTrailing sectionRowTrailing"
                 aria-hidden="true"
               >
-                <i data-lucide="chevron-right" />
+                <AppIcon name="chevron-right" />
               </span>
             </button>
             <button
@@ -95,7 +82,7 @@ export function SettingsHome() {
                 data-tint="blue"
                 aria-hidden="true"
               >
-                <i data-lucide="plus" />
+                <AppIcon name="plus" weight="fill" />
               </span>
               <span className="settingsRowCopy panelRowCopy sectionRowBody">
                 <span
@@ -109,7 +96,7 @@ export function SettingsHome() {
                 className="settingsChevron panelRowTrailing sectionRowTrailing"
                 aria-hidden="true"
               >
-                <i data-lucide="chevron-right" />
+                <AppIcon name="chevron-right" />
               </span>
             </button>
           </div>
@@ -126,15 +113,7 @@ export function SettingsHome() {
                 className="settingsRowIcon panelRowIcon sectionRowIcon"
                 aria-hidden="true"
               >
-                <svg viewBox="0 0 24 24" fill="currentColor" focusable="false">
-                  <path
-                    fillRule="evenodd"
-                    d={
-                      "M12 2.5c1.2 0 2.05.8 2.75 1.8 1.2-.2 2.4-.1 3.25.75.85.85.95 2.05.75 3.25 1 .7 1.8 1.55 1.8 2.75s-.8 2.05-1.8 2.75c.2 1.2.1 2.4-.75 3.25-.85.85-2.05.95-3.25.75-.7 1-1.55 1.8-2.75 1.8s-2.05-.8-2.75-1.8c-1.2.2-2.4.1-3.25-.75-.85-.85-.95-2.05-.75-3.25-1-.7-1.8-1.55-1.8-2.75s.8-2.05 1.8-2.75c-.2-1.2-.1-2.4.75-3.25.85-.85 2.05-.95 3.25-.75.7-1 1.55-1.8 2.75-1.8Zm0 5.1a3.45 3.45 0 1 0 0 6.9 3.45 3.45 0 0 0 0-6.9Z"
-                    }
-                    transform="translate(0 0.95)"
-                  />
-                </svg>
+                <AppIcon name="badge-gallery" weight="fill" />
               </span>
               <span className="settingsRowCopy panelRowCopy sectionRowBody">
                 <span className="settingsRowLabel panelRowLabel sectionRowTitle">
@@ -145,7 +124,7 @@ export function SettingsHome() {
                 className="settingsChevron panelRowTrailing sectionRowTrailing"
                 aria-hidden="true"
               >
-                <i data-lucide="chevron-right" />
+                <AppIcon name="chevron-right" />
               </span>
             </button>
           </div>
@@ -164,7 +143,7 @@ export function SettingsHome() {
                 data-tint="green"
                 aria-hidden="true"
               >
-                <i data-lucide="shield-check" />
+                <AppIcon name="shield-check" weight="fill" />
               </span>
               <span className="settingsRowCopy panelRowCopy sectionRowBody">
                 <span className="settingsRowLabel panelRowLabel sectionRowTitle">
@@ -178,7 +157,7 @@ export function SettingsHome() {
                 className="settingsChevron panelRowTrailing sectionRowTrailing"
                 aria-hidden="true"
               >
-                <i data-lucide="chevron-right" />
+                <AppIcon name="chevron-right" />
               </span>
             </button>
             <button
@@ -191,7 +170,7 @@ export function SettingsHome() {
                 data-tint="green"
                 aria-hidden="true"
               >
-                <i data-lucide="activity" />
+                <AppIcon name="activity" weight="fill" />
               </span>
               <span className="settingsRowCopy panelRowCopy sectionRowBody">
                 <span className="settingsRowLabel panelRowLabel sectionRowTitle">
@@ -202,7 +181,7 @@ export function SettingsHome() {
                 className="settingsChevron panelRowTrailing sectionRowTrailing"
                 aria-hidden="true"
               >
-                <i data-lucide="chevron-right" />
+                <AppIcon name="chevron-right" />
               </span>
             </button>
           </div>
@@ -224,7 +203,7 @@ export function SettingsHome() {
                 data-tint="purple"
                 aria-hidden="true"
               >
-                <i data-lucide="message-square-more" />
+                <AppIcon name="message-square-more" weight="fill" />
               </span>
               <span className="settingsRowCopy panelRowCopy sectionRowBody">
                 <span className="settingsRowLabel panelRowLabel sectionRowTitle">
@@ -235,7 +214,7 @@ export function SettingsHome() {
                 className="settingsChevron panelRowTrailing sectionRowTrailing"
                 aria-hidden="true"
               >
-                <i data-lucide="arrow-up-right" />
+                <AppIcon name="arrow-up-right" />
               </span>
             </a>
             <button
@@ -248,7 +227,7 @@ export function SettingsHome() {
                 className="settingsRowIcon panelRowIcon sectionRowIcon"
                 aria-hidden="true"
               >
-                <i data-lucide="info" />
+                <AppIcon name="info" weight="fill" />
               </span>
               <span className="settingsRowCopy panelRowCopy sectionRowBody">
                 <span className="settingsRowLabel panelRowLabel sectionRowTitle">
@@ -259,7 +238,7 @@ export function SettingsHome() {
                 className="settingsChevron panelRowTrailing sectionRowTrailing"
                 aria-hidden="true"
               >
-                <i data-lucide="chevron-right" />
+                <AppIcon name="chevron-right" />
               </span>
             </button>
           </div>

@@ -1,4 +1,5 @@
-import { useState, useSyncExternalStore, useLayoutEffect, useRef } from "react";
+import { AppIcon } from "../shared/AppIcon";
+import { useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import {
   loadPublicScheduleModel,
@@ -38,29 +39,18 @@ export async function showPublicSchedule(festival: PublicScheduleFestival | null
   }
 }
 function Icon({ name, publicIcon = false }: { name: string; publicIcon?: boolean }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  useLayoutEffect(() => {
-    const icon = document.createElement("i");
-    icon.dataset.lucide = name;
-    icon.setAttribute("aria-hidden", "true");
-    if (publicIcon) icon.className = "publicScheduleIcon";
-    ref.current?.replaceChildren(icon);
-    const sdk = (
-      window as Window & {
-        lucide?: { createIcons: (options: { attrs: Record<string, string> }) => void };
-      }
-    ).lucide;
-    sdk?.createIcons({ attrs: { "stroke-width": "2.1" } });
-  }, [name, publicIcon]);
   return publicIcon ? (
-    <span className="panelRowIcon sectionRowIcon" ref={ref} />
+    <span className="panelRowIcon sectionRowIcon">
+      <AppIcon name={name} className="publicScheduleIcon" />
+    </span>
   ) : (
     <span
       className="detailInfoKey panelRowIcon sectionRowIcon"
       aria-hidden="true"
       title="Dates"
-      ref={ref}
-    />
+    >
+      <AppIcon name={name} />
+    </span>
   );
 }
 export function PublicScheduleCard({ model }: { model: PublicScheduleModel }) {
@@ -133,7 +123,9 @@ export function PublicSchedule() {
       >
         <Icon name="calendar-days" />
         <DetailScheduleValue kind="date" />
-        <span className="detailScheduleChevron" aria-hidden="true" />
+        <span className="detailScheduleChevron" aria-hidden="true">
+          <AppIcon name="chevron-right" width={16} height={16} />
+        </span>
       </div>
       <div id="detailScheduleCard" className="detailScheduleSection" hidden={!expanded}>
         {state.model && <PublicScheduleCard model={state.model} />}

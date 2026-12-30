@@ -1,7 +1,6 @@
 import {
   festivalsPayload,
   weatherPayload,
-  lucideStubScript,
   mapkitStubScript,
 } from "./app-fixture-data.mjs";
 
@@ -57,17 +56,6 @@ export async function stubMobileApp(page, options = {}) {
       body: mapkitStubScript,
     });
   });
-
-  await page.route(
-    "https://unpkg.com/lucide@1.49.0/dist/umd/lucide.min.js",
-    async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: "application/javascript",
-        body: lucideStubScript,
-      });
-    },
-  );
 
   await page.route("**/api/festivals", async (route) => {
     if (festivalResponseDelayMs > 0) {

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { AppIcon } from "../shared/AppIcon";
 
 import { GlassInlineSettingsPicker } from "@tygann/glasskit/settings";
 import { useRef, useState } from "react";
@@ -54,34 +54,6 @@ export function effectiveEmblem(value: Partial<GuildEmblemValue>) {
 }
 export const validGuildTag = (value: string) =>
   /^[A-Za-z][A-Za-z0-9]{2,5}$/.test(value) && !/[^A-Za-z0-9]/.test(value);
-const crestGlyphs: Record<GuildCrest, ReactNode> = {
-  oak: (
-    <>
-      <path d="M12 18V7M12 13l-4-4M12 15l4-5" />
-      <path d="M12 4C8 3 5 6 6 10c-2 4 2 7 6 5 4 2 8-1 6-5 1-4-2-7-6-6Z" />
-    </>
-  ),
-  crown: <path d="m5 8 4 4 3-6 3 6 4-4-2 9H7Z" />,
-  stag: (
-    <>
-      <path d="M12 18V9M12 10 7 7V4M7 7 4 6M12 10l5-3V4m0 3 3-1" />
-      <path d="M9 13l3 3 3-3" />
-    </>
-  ),
-  rose: (
-    <>
-      <circle cx="12" cy="11" r="2" />
-      <path d="M12 9c-6-8-11 2-4 3-5 7 5 9 5 3 7 4 10-5 4-5 1-7-7-8-5-1Z" />
-    </>
-  ),
-  moon: <path d="M16 5a7 7 0 1 0 3 11A8 8 0 0 1 16 5Z" />,
-  sun: (
-    <>
-      <circle cx="12" cy="11" r="4" />
-      <path d="M12 4V2M12 20v-2M5 11H3m18 0h-2M7 6 5 4m12 2 2-2M7 16l-2 2m12-2 2 2" />
-    </>
-  ),
-};
 export function GuildEmblem({
   emblem,
   generic = false,
@@ -106,16 +78,15 @@ export function GuildEmblem({
         d={emblemShapes[generic ? "shield" : emblemShape].path}
       />
       {!generic && (
-        <g
-          transform="translate(3.6 4.5) scale(.7)"
-          stroke="#fff"
-          strokeWidth="1.8"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          fill="none"
-        >
-          {crestGlyphs[crest]}
-        </g>
+        <AppIcon
+          name={`crest-${crest}`}
+          weight="fill"
+          x={3.6}
+          y={4.5}
+          width={16.8}
+          height={16.8}
+          style={{ color: "#fff" }}
+        />
       )}
     </svg>
   );
@@ -179,36 +150,23 @@ export function GuildTagField({
       {availability.kind === "checking" ? (
         <span className="guildTagSpinner" aria-hidden="true" />
       ) : availability.kind === "available" ? (
-        <svg
+        <AppIcon
+          name="check"
+          weight="bold"
           className="guildTagIndicator"
           data-state="available"
-          aria-hidden="true"
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="m5 12 4 4L19 6" />
-        </svg>
+          width={16}
+          height={16}
+        />
       ) : invalid ? (
-        <svg
+        <AppIcon
+          name="invalid"
+          weight="bold"
           className="guildTagIndicator"
           data-state="invalid"
-          aria-hidden="true"
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.5"
-          strokeLinecap="round"
-        >
-          <path d="M12 6v7m0 4h.01" />
-        </svg>
+          width={16}
+          height={16}
+        />
       ) : null}
     </label>
   );

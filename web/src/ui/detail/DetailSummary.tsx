@@ -1,11 +1,6 @@
+import { AppIcon } from "../shared/AppIcon";
 import { GlassSurface } from "@tygann/glasskit/react";
-import {
-  useState,
-  useSyncExternalStore,
-  useLayoutEffect,
-  useRef,
-  type CSSProperties,
-} from "react";
+import { useState, useSyncExternalStore, type CSSProperties } from "react";
 import { flushSync } from "react-dom";
 interface Summary {
   title: string;
@@ -165,23 +160,13 @@ export function DetailScheduleValue({ kind }: { kind: "date" | "time" }) {
   );
 }
 function Glyph({ name, className }: { name: string; className: string }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  useLayoutEffect(() => {
-    const icon = document.createElement("i");
-    icon.dataset.lucide = name;
-    ref.current?.replaceChildren(icon);
-    const sdk = (
-      window as Window & {
-        lucide?: { createIcons: (options: { attrs: Record<string, string> }) => void };
-      }
-    ).lucide;
-    sdk?.createIcons({ attrs: { "stroke-width": "2.1" } });
-  }, [name]);
-  return <span className={className} aria-hidden="true" ref={ref} />;
+  return (
+    <span className={className} aria-hidden="true">
+      <AppIcon name={name} />
+    </span>
+  );
 }
-// Icon-only actions must remain visible when the optional CDN icon library
-// is not loaded (including installed/offline web apps). Keep these simple
-// line glyphs local and the same stroke/size as the existing toolbar icons.
+// Native inspired filled detail actions use the same pinned local icon family.
 function DetailActionGlyph({
   name,
 }: {
@@ -189,31 +174,7 @@ function DetailActionGlyph({
 }) {
   return (
     <span className="detailActionIcon" aria-hidden="true">
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2.1"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        focusable="false"
-      >
-        {name === "navigation" ? (
-          <path d="m3 11 18-8-8 18-2-8-8-2Z" />
-        ) : name === "phone" ? (
-          <path d="M8 3H5a2 2 0 0 0-2 2c0 8.8 7.2 16 16 16a2 2 0 0 0 2-2v-3l-5-2-2 3a12 12 0 0 1-7-7l3-2-2-5Z" />
-        ) : name === "mail" ? (
-          <>
-            <rect x="3" y="5" width="18" height="14" rx="2" />
-            <path d="m3 7 9 6 9-6" />
-          </>
-        ) : (
-          <>
-            <circle cx="12" cy="12" r="9" />
-            <path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18" />
-          </>
-        )}
-      </svg>
+      <AppIcon name={name} weight="fill" />
     </span>
   );
 }

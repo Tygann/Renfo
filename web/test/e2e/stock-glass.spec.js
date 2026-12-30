@@ -56,13 +56,20 @@ async function assertStock(page, selector, attribute) {
 
 test("actual header controls use stock glass and retain menu, settings, and theme behavior", async ({
   page,
-}) => {
+}, info) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await stubMobileApp(page);
   await page.goto("/");
   await expect(page.locator("#list .rowTitle")).toHaveCount(2);
   await page.locator("#accountOpenBtn").click();
   await expect(page.locator("#authDialog")).toBeVisible();
+  await expect(
+    page.locator("#settingsThemeRow svg[data-phosphor-icon=circle-half]"),
+  ).toBeVisible();
+  await page.screenshot({
+    path: info.outputPath("Phosphor-Settings-dark.png"),
+    animations: "disabled",
+  });
   await page.getByRole("button", { name: /^App theme:/ }).click();
   await page.getByRole("menuitemradio", { name: "Light", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("data-effective-theme", "light");
@@ -74,8 +81,27 @@ test("actual header controls use stock glass and retain menu, settings, and them
     const control = page.locator(selector);
     await assertContextGeometry(control);
   }
+  await expect(
+    page.locator("[data-renfo-control=optionsBtn] svg[data-phosphor-icon=dots-three]"),
+  ).toBeVisible();
+  await expect(
+    page.locator("#accountOpenBtn svg[data-phosphor-icon=user-circle]"),
+  ).toBeVisible();
+  await page.screenshot({
+    path: info.outputPath("Phosphor-Header-light.png"),
+    animations: "disabled",
+  });
   await page.locator("[data-renfo-control=optionsBtn]").click();
   await expect(page.locator("[data-renfo-menu=optionsMenu]:not([inert])")).toBeVisible();
+  await expect(
+    page
+      .locator("[data-renfo-menu=optionsMenu]:not([inert]) svg[data-phosphor-icon]")
+      .first(),
+  ).toBeVisible();
+  await page.screenshot({
+    path: info.outputPath("Phosphor-Menu-light.png"),
+    animations: "disabled",
+  });
   await page.keyboard.press("Escape");
   await expect(page.locator("[data-renfo-menu=optionsMenu]:not([inert])")).toBeHidden();
   await page.locator("#accountOpenBtn").focus();
@@ -86,6 +112,29 @@ test("actual header controls use stock glass and retain menu, settings, and them
 test("actual map uses stock vertical toolbar and standalone button, no map registration", async ({
   page,
 }) => {
+  // A synthetic provider verifies selected location state without granting device location.
+  await page.addInitScript(() => {
+    const position = {
+      coords: { latitude: 45.1977, longitude: -93.3872 },
+      timestamp: Date.now(),
+    };
+    Object.defineProperty(globalThis.Navigator.prototype, "permissions", {
+      configurable: true,
+      get: () => ({ query: async () => ({ state: "granted" }) }),
+    });
+    Object.defineProperty(globalThis.Navigator.prototype, "geolocation", {
+      configurable: true,
+      get: () => ({
+        getCurrentPosition: (success) =>
+          globalThis.setTimeout(() => success(position), 0),
+        watchPosition: (success) => {
+          globalThis.setTimeout(() => success(position), 0);
+          return 1;
+        },
+        clearWatch: () => {},
+      }),
+    });
+  });
   await stubMobileApp(page);
   await page.goto("/");
   await expect(page.locator("#list .rowTitle")).toHaveCount(2);
@@ -107,8 +156,23 @@ test("actual map uses stock vertical toolbar and standalone button, no map regis
       }),
     ).toBe(true);
   }
+  const styleGlyph = page.locator("#mobileMapStyleBtn svg[data-phosphor-icon]");
+  await expect(styleGlyph).toHaveAttribute("data-phosphor-icon", "map-trifold");
   await page.locator("#mobileMapStyleBtn").click();
+  await expect(styleGlyph).toHaveAttribute("data-phosphor-icon", "globe-hemisphere-west");
+  await expect(styleGlyph).toHaveAttribute("data-phosphor-weight", "fill");
   await page.locator("#mobileMapStyleBtn").click();
+  await expect(styleGlyph).toHaveAttribute("data-phosphor-icon", "map-trifold");
+  const location = page.locator("#mobileUserLocationBtn");
+  const locationGlyph = location.locator("svg[data-phosphor-icon=navigation-arrow]");
+  await expect(location).toHaveAttribute("aria-pressed", "false");
+  await expect(locationGlyph).toHaveAttribute("data-phosphor-weight", "regular");
+  await location.click();
+  await expect(location).toHaveAttribute("aria-pressed", "true");
+  await expect(locationGlyph).toHaveAttribute("data-phosphor-weight", "fill");
+  await location.click();
+  await expect(location).toHaveAttribute("aria-pressed", "false");
+  await expect(locationGlyph).toHaveAttribute("data-phosphor-weight", "regular");
   await expect(page.locator("#map")).toBeVisible();
 });
 
@@ -308,6 +372,21 @@ test("header More stays in the contextual toolbar across resize and keyboard act
   const more = page.getByRole("button", { name: "Display grouping and sorting options" });
   const settings = page.getByRole("button", { name: "Open settings" });
   const collapse = page.getByRole("button", { name: "Collapse list panel" });
+  const expand = page.getByRole("button", { name: "Expand list panel" });
+  await expect(
+    collapse.locator("svg[data-phosphor-icon=sidebar-simple]"),
+  ).toHaveAttribute("data-phosphor-weight", "fill");
+  await collapse.click();
+  await expect(expand).toBeVisible();
+  await expect(expand.locator("svg[data-phosphor-icon=sidebar-simple]")).toHaveAttribute(
+    "data-phosphor-weight",
+    "bold",
+  );
+  await expand.click();
+  await expect(collapse).toBeVisible();
+  await expect(
+    collapse.locator("svg[data-phosphor-icon=sidebar-simple]"),
+  ).toHaveAttribute("data-phosphor-weight", "fill");
   const menu = page.getByRole("menu", { name: "Display grouping and sorting options" });
   const read = async (control) =>
     control.evaluate((node) => {
@@ -397,7 +476,7 @@ for (const [width, hasTouch, expectedItem, expectedFace] of [
         "height",
         `${expectedGlyph}px`,
       );
-      await expect(button.locator("[data-lucide=ellipsis]")).toHaveCount(1);
+      await expect(button.locator("[data-renfo-icon=ellipsis]")).toHaveCount(1);
       const account = page.locator("#accountOpenBtn");
       await expect(account).toHaveCSS("height", `${expectedItem}px`);
       await expect(account.locator("xpath=ancestor::*[@data-lg-toolbar][1]")).toHaveCSS(

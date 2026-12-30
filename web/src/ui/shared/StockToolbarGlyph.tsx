@@ -1,6 +1,7 @@
 import { useToolbarGlyphSize } from "./ControlDensity";
 import { glassControlGlyphSizes } from "@tygann/glasskit/theme";
-import { useLayoutEffect, useRef } from "react";
+import { AppIcon } from "./AppIcon";
+import type { IconWeight } from "../../features/app-icons";
 
 // App-owned icon content uses GlassKit's shared public glyph hint. Stock
 // buttons and toolbar items still own all of their material and hit geometry.
@@ -8,29 +9,15 @@ function StockGlyph({
   name,
   glyphSize,
   role,
+  weight,
 }: {
   name: string;
   glyphSize: number;
   role: "toolbar" | "menu" | "menuTrigger";
+  weight?: IconWeight;
 }) {
-  const host = useRef<HTMLSpanElement>(null);
-  useLayoutEffect(() => {
-    const icon = document.createElement("i");
-    icon.dataset.lucide = name;
-    icon.setAttribute("aria-hidden", "true");
-    icon.style.width = `${glyphSize}px`;
-    icon.style.height = `${glyphSize}px`;
-    host.current?.replaceChildren(icon);
-    const sdk = (
-      window as Window & {
-        lucide?: { createIcons: (options: { attrs: Record<string, string> }) => void };
-      }
-    ).lucide;
-    sdk?.createIcons({ attrs: { "stroke-width": "2.1" } });
-  }, [name, glyphSize]);
   return (
     <span
-      ref={host}
       data-renfo-glyph={role}
       aria-hidden="true"
       style={{
@@ -41,17 +28,40 @@ function StockGlyph({
         alignItems: "center",
         justifyContent: "center",
       }}
-    />
+    >
+      <AppIcon
+        name={name}
+        weight={
+          weight ??
+          (role === "menuTrigger" || (role === "toolbar" && glyphSize <= 18)
+            ? "bold"
+            : "regular")
+        }
+        width={glyphSize}
+        height={glyphSize}
+      />
+    </span>
   );
 }
-
-export function StockToolbarGlyph({ name }: { name: string }) {
-  return <StockGlyph name={name} role="toolbar" glyphSize={useToolbarGlyphSize()} />;
+export function StockToolbarGlyph({
+  name,
+  weight,
+}: {
+  name: string;
+  weight?: IconWeight;
+}) {
+  return (
+    <StockGlyph
+      name={name}
+      weight={weight}
+      role="toolbar"
+      glyphSize={useToolbarGlyphSize()}
+    />
+  );
 }
 export function StockMenuGlyph({ name }: { name: string }) {
   return <StockGlyph name={name} role="menu" glyphSize={glassControlGlyphSizes.menu} />;
 }
-
 export function StockMenuTriggerGlyph({ name }: { name: string }) {
   return (
     <StockGlyph

@@ -29,7 +29,6 @@ module.exports = [
       globals: {
         ...globals.browser,
         mapkit: "readonly",
-        lucide: "readonly",
       },
     },
     rules: commonRules,

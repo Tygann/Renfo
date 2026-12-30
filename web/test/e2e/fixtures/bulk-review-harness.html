@@ -22,7 +22,7 @@
           aria-label="Back to settings"
           title="Back"
         >
-          <i data-lucide="chevron-left" aria-hidden="true"></i>
+          <i data-renfo-icon="chevron-left" aria-hidden="true"></i>
         </button>
         <p id="settingsReviewTitle" class="settingsPageTitle">Review Submissions</p>
         <button
@@ -35,7 +35,7 @@
           title="Review options"
         >
           <span class="icon" aria-hidden="true">
-            <i data-lucide="ellipsis"></i>
+            <i data-renfo-icon="ellipsis"></i>
           </span>
         </button>
 
@@ -47,17 +47,17 @@
         >
           <button id="reviewRefreshBtn" type="button" class="optionsRow">
             <span class="optionsIcon" aria-hidden="true"
-              ><i data-lucide="refresh-cw"></i></span
+              ><i data-renfo-icon="refresh-cw"></i></span
             ><span class="optionsText"><p class="optionsTitle">Refresh</p></span>
           </button>
           <button id="reviewSearchToggle" type="button" class="optionsRow">
             <span class="optionsIcon" aria-hidden="true"
-              ><i data-lucide="search"></i></span
+              ><i data-renfo-icon="search"></i></span
             ><span class="optionsText"><p class="optionsTitle">Search Festivals</p></span>
           </button>
           <button id="reviewSelectMode" type="button" class="optionsRow">
             <span class="optionsIcon" aria-hidden="true"
-              ><i data-lucide="circle-check"></i></span
+              ><i data-renfo-icon="circle-check"></i></span
             ><span class="optionsText"><p class="optionsTitle">Select</p></span>
           </button>
           <button
@@ -68,12 +68,12 @@
             aria-controls="reviewSourceChoices"
           >
             <span class="optionsIcon" aria-hidden="true"
-              ><i data-lucide="list-filter"></i></span
+              ><i data-renfo-icon="list-filter"></i></span
             ><span class="optionsText"
               ><p class="optionsTitle">Submitted By</p>
               <p id="reviewSourceSummary" class="optionsValue">All</p></span
             ><span class="optionsChevron" aria-hidden="true"
-              ><i data-lucide="chevron-right"></i
+              ><i data-renfo-icon="chevron-right"></i
             ></span>
           </button>
           <div id="reviewSourceChoices" class="optionsChoices" hidden>
@@ -157,7 +157,7 @@
         <div id="reviewSearchTools" class="reviewSearchTools" hidden>
           <div class="reviewSearchField">
             <span class="reviewSearchIcon" aria-hidden="true"
-              ><i data-lucide="search"></i
+              ><i data-renfo-icon="search"></i
             ></span>
             <input
               id="reviewFestivalSearch"
@@ -171,7 +171,7 @@
               title="Clear search"
               hidden
             >
-              <i data-lucide="x" aria-hidden="true"></i>
+              <i data-renfo-icon="x" aria-hidden="true"></i>
             </button>
           </div>
           <button id="reviewSearchCancel" type="button" class="reviewModeBtn">
@@ -215,6 +215,8 @@
       </div>
     </section>
     <script type="module">
+      import { refreshAppIcons } from "/src/features/app-icons.ts";
+      refreshAppIcons();
       import { createReviewMenu } from "/src/features/review-menu.js";
       import { enhanceReviewCardDisplay } from "/src/features/review-card-display.js";
       import { createBulkReviewController } from "/src/features/bulk-review-ui.js";

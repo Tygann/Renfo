@@ -1,3 +1,4 @@
+import { AppIcon } from "../shared/AppIcon";
 import {
   ScheduleContent,
   ScheduleReviewCard,
@@ -104,7 +105,9 @@ function CardSection({ section }: { section: Section }) {
         <details className="reviewNotesDisclosure panelSurface detailCard">
           <summary className="fieldRow">
             <span>{section.title}</span>
-            <span className="reviewNotesChevron" aria-hidden="true" />
+            <span className="reviewNotesChevron" aria-hidden="true">
+              <AppIcon name="chevron-right" width={16} height={16} />
+            </span>
           </summary>
           <section className="sectionContent reviewNotesBody">
             <p className="sectionContentText submissionCardTextBody">{text}</p>

@@ -1,3 +1,4 @@
+import { AppIcon } from "../shared/AppIcon";
 import { NewFestivalBack } from "../account/HeaderActions";
 import { SubmissionFields } from "../submissions/SubmissionFields";
 import { SettingsPage } from "../settings/SettingsRoute";
@@ -103,7 +104,7 @@ export function NewFestivalPanel() {
                         className="submissionAssetSelectionPreviewChevron"
                         aria-hidden="true"
                       >
-                        <i data-lucide="chevron-right" />
+                        <AppIcon name="chevron-right" />
                       </span>
                     </button>
                     <button
@@ -111,7 +112,7 @@ export function NewFestivalPanel() {
                       className="submissionAssetSelectionClear"
                       aria-label="Remove selected logo file"
                     >
-                      <i data-lucide="x" aria-hidden="true" />
+                      <AppIcon name="x" />
                     </button>
                   </div>
                 </div>
@@ -160,7 +161,7 @@ export function NewFestivalPanel() {
                         className="submissionAssetSelectionPreviewChevron"
                         aria-hidden="true"
                       >
-                        <i data-lucide="chevron-right" />
+                        <AppIcon name="chevron-right" />
                       </span>
                     </button>
                     <button
@@ -168,7 +169,7 @@ export function NewFestivalPanel() {
                       className="submissionAssetSelectionClear"
                       aria-label="Remove selected festival map file"
                     >
-                      <i data-lucide="x" aria-hidden="true" />
+                      <AppIcon name="x" />
                     </button>
                   </div>
                 </div>
@@ -217,7 +218,7 @@ export function NewFestivalPanel() {
                         className="submissionAssetSelectionPreviewChevron"
                         aria-hidden="true"
                       >
-                        <i data-lucide="chevron-right" />
+                        <AppIcon name="chevron-right" />
                       </span>
                     </button>
                     <button
@@ -225,7 +226,7 @@ export function NewFestivalPanel() {
                       className="submissionAssetSelectionClear"
                       aria-label="Remove selected campground map file"
                     >
-                      <i data-lucide="x" aria-hidden="true" />
+                      <AppIcon name="x" />
                     </button>
                   </div>
                 </div>

@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import { AppIcon } from "../shared/AppIcon";
+import { useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 interface Retry {
   waiting: boolean;
@@ -62,30 +63,15 @@ export function bindMonitorActiveActions(next: typeof actions) {
   actions = next;
 }
 function Icon({ name, className, id }: { name: string; className: string; id?: string }) {
-  const host = useRef<HTMLSpanElement>(null);
-  useLayoutEffect(() => {
-    if (!name) {
-      host.current?.replaceChildren();
-      return;
-    }
-    const icon = document.createElement("i");
-    icon.dataset.lucide = name;
-    host.current?.replaceChildren(icon);
-    const sdk = (
-      window as Window & {
-        lucide?: { createIcons: (options: { attrs: Record<string, string> }) => void };
-      }
-    ).lucide;
-    sdk?.createIcons({ attrs: { "stroke-width": "2.1" } });
-  }, [name]);
   return (
     <span
       id={id}
       className={className}
       aria-hidden="true"
       data-icon={id ? name : undefined}
-      ref={host}
-    />
+    >
+      {name && <AppIcon name={name} />}
+    </span>
   );
 }
 export function MonitorActiveBody() {

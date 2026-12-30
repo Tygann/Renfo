@@ -1,3 +1,4 @@
+import { AppIcon } from "../shared/AppIcon";
 import { IconToolbarButton } from "../shared/TouchToolbar";
 import { StockToolbarGlyph } from "../shared/StockToolbarGlyph";
 // Stable sibling overlay: no moving nodes belonging to React's component tree.
@@ -78,7 +79,7 @@ export function AvatarCropDialog() {
               data-avatar-zoom="out"
               aria-label="Zoom out"
             >
-              <i data-lucide="minus" aria-hidden="true" />
+              <AppIcon name="minus" />
             </button>
             <output data-avatar-zoom-value="" aria-live="polite">
               {"100%"}
@@ -89,7 +90,7 @@ export function AvatarCropDialog() {
               data-avatar-zoom="in"
               aria-label="Zoom in"
             >
-              <i data-lucide="plus" aria-hidden="true" />
+              <AppIcon name="plus" />
             </button>
           </div>
           <div className="avatarPositionControls">
@@ -109,7 +110,7 @@ export function AvatarCropDialog() {
                 data-avatar-pan="left"
                 aria-label="Move photo left"
               >
-                <i data-lucide="arrow-left" aria-hidden="true" />
+                <AppIcon name="arrow-left" />
               </button>
               <button
                 type="button"
@@ -117,7 +118,7 @@ export function AvatarCropDialog() {
                 data-avatar-pan="up"
                 aria-label="Move photo up"
               >
-                <i data-lucide="arrow-up" aria-hidden="true" />
+                <AppIcon name="arrow-up" />
               </button>
               <button
                 type="button"
@@ -125,7 +126,7 @@ export function AvatarCropDialog() {
                 data-avatar-pan="down"
                 aria-label="Move photo down"
               >
-                <i data-lucide="arrow-down" aria-hidden="true" />
+                <AppIcon name="arrow-down" />
               </button>
               <button
                 type="button"
@@ -133,7 +134,7 @@ export function AvatarCropDialog() {
                 data-avatar-pan="right"
                 aria-label="Move photo right"
               >
-                <i data-lucide="arrow-right" aria-hidden="true" />
+                <AppIcon name="arrow-right" />
               </button>
             </div>
             <button

@@ -310,6 +310,10 @@ test("themed schedule matches the mobile detail card surfaces", async ({
   await expect(page.locator(".publicScheduleGroup")).toHaveCount(8);
   const toggle = page.locator("#detailDateRow");
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(
+    toggle.locator(".detailScheduleChevron svg[data-phosphor-icon=caret-right]"),
+  ).toBeVisible();
+
   await expect(page.locator("#detailScheduleCard")).toBeHidden();
   await expect(page.locator("#detailTimeValue")).toBeVisible();
   await toggle.click();
@@ -1161,44 +1165,36 @@ for (const [width, height] of mapMaterialViewports) {
         },
         width === 461 || width === 951 ? "84px" : "0px",
       );
-      // The existing local Lucide stub intentionally leaves its two external
-      // placeholders blank. Render synthetic currentColor 2.1px test glyphs
-      // in those SDK-owned hosts; Location retains its real inline path.
-      await page.evaluate(
-        (glyphSize) => {
-          for (const id of ["mobileMapStyleBtn", "mapCheckInBtn"]) {
-            const host = globalThis.document.getElementById(id);
-            const placeholder = host.querySelector("i[data-lucide]");
-            if (!placeholder) continue;
-            const ns = "http://www.w3.org/2000/svg";
-            const svg = globalThis.document.createElementNS(ns, "svg");
-            svg.setAttribute("viewBox", "0 0 24 24");
-            svg.setAttribute("width", String(glyphSize));
-            svg.setAttribute("height", String(glyphSize));
-            svg.setAttribute("aria-hidden", "true");
-            const path = globalThis.document.createElementNS(ns, "path");
-            path.setAttribute(
-              "d",
-              id === "mapCheckInBtn" ? "M4 12l5 5L20 6" : "M4 6h16M4 12h16M4 18h16",
-            );
-            path.setAttribute("fill", "none");
-            path.setAttribute("stroke", "currentColor");
-            path.setAttribute("stroke-width", "2.1");
-            path.setAttribute("stroke-linecap", "round");
-            svg.append(path);
-            placeholder.replaceWith(svg);
-          }
-        },
-        width === 1280
-          ? glassControlGlyphSizes.compactToolbar
-          : glassControlGlyphSizes.touchToolbar,
-      );
+      // Measure actual shipped Phosphor glyphs, not synthetic stand-ins.
+      await expect(
+        page.locator("#mobileMapStyleBtn svg[data-phosphor-icon]"),
+      ).toBeVisible();
+      await expect(
+        page.locator("#mobileUserLocationBtn svg[data-phosphor-icon=navigation-arrow]"),
+      ).toBeVisible();
+      await expect(
+        page.locator("#mapCheckInBtn svg[data-phosphor-icon=seal-check]"),
+      ).toBeVisible();
       const selectors = [
         "#mobileMapStyleBtn",
         "#mobileUserLocationBtn",
         "#mapCheckInBtn",
       ];
-      for (const id of selectors) await expect(page.locator(id)).toBeVisible();
+      const expectedGlyphSize =
+        width === 1280
+          ? glassControlGlyphSizes.compactToolbar
+          : glassControlGlyphSizes.touchToolbar;
+      for (const id of selectors) {
+        await expect(page.locator(id)).toBeVisible();
+        await expect(page.locator(id + " svg[data-phosphor-icon]")).toHaveCSS(
+          "width",
+          expectedGlyphSize + "px",
+        );
+        await expect(page.locator(id + " svg[data-phosphor-icon]")).toHaveCSS(
+          "height",
+          expectedGlyphSize + "px",
+        );
+      }
       for (const theme of ["light", "dark"]) {
         await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
         await expect(page.locator("html")).toHaveAttribute("data-effective-theme", theme);
@@ -2005,8 +2001,8 @@ test("matches detail action and social button surfaces to the header controls", 
     "Email festival",
     "Open website",
   ]);
-  // All four inline glyphs remain visible with the stubbed/offline Lucide SDK.
-  await expect(actions.locator("svg")).toHaveCount(4);
+  // All four exact local native-style Phosphor glyphs remain visible without any icon SDK.
+  await expect(actions.locator("svg[data-phosphor-weight=fill]")).toHaveCount(4);
   for (const glyph of await actions.locator("svg").all())
     await expect(glyph).toBeVisible();
   for (const action of actionNames) {

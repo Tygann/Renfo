@@ -1,3 +1,4 @@
+import { refreshAppIcons } from "./features/app-icons";
 import { backSocialSubpage } from "./ui/account/SocialPresentation";
 import { publishHeaderActions } from "./ui/account/HeaderActions.tsx";
 import {
@@ -251,7 +252,7 @@ import {
 } from "./features/map.js";
 import { createMobileSheetController } from "./features/mobile-sheet.js";
 import {
-  getLucideIconMarkup,
+  getIconMarkup,
   getResourceIconSvg,
   getSocialIconSvg,
   getWeatherIconSvg,
@@ -405,13 +406,6 @@ function setMapStylePreference(nextStyle) {
   writeStoredSetting(SETTINGS_STORAGE_KEYS.mapStyle, mapStylePreference);
 }
 
-function refreshLucideIcons() {
-  if (!window.lucide?.createIcons || !document.querySelector("i[data-lucide]")) return;
-  window.lucide.createIcons({
-    attrs: { "stroke-width": "2.1" },
-  });
-}
-
 function normalizeAccountEntryMode(value) {
   return value === "dismiss" ? "dismiss" : "settings";
 }
@@ -491,7 +485,7 @@ function completePostAuthRoute(route = pendingPostAuthRoute || "account") {
   setSettingsRoute(route);
 }
 
-window.addEventListener("load", refreshLucideIcons);
+window.addEventListener("load", () => refreshAppIcons());
 
 // ---------- UI elements ----------
 const $search = document.getElementById("search");
@@ -2062,7 +2056,7 @@ function renderReviewList(submissions) {
   );
   bulkReview.sync();
   scrollBody.scrollTop = previousScroll;
-  refreshLucideIcons();
+  refreshAppIcons();
 }
 function renderSubmissionsList(submissions) {
   if (!$submissionsList || !$submissionsEmptyState) return;
@@ -2074,7 +2068,7 @@ function renderSubmissionsList(submissions) {
     $submissionsList,
     submissions.map((submission) => buildQueueCard(submission, false, comparisonReader)),
   );
-  refreshLucideIcons();
+  refreshAppIcons();
 }
 
 async function loadUserSubmissions() {
@@ -2366,7 +2360,7 @@ function closeNearbyCheckInModal(options = {}) {
 let nearbyOptions = [];
 function setNearbyCheckInOptionsBusy(isBusy) {
   if ($nearbyCheckInList)
-    renderNearbyOptions($nearbyCheckInList, nearbyOptions, isBusy, refreshLucideIcons);
+    renderNearbyOptions($nearbyCheckInList, nearbyOptions, isBusy, refreshAppIcons);
 }
 function renderNearbyCheckInModal(candidates, onSelect) {
   if (
@@ -2393,7 +2387,7 @@ function renderNearbyCheckInModal(candidates, onSelect) {
   }));
   setNearbyCheckInOptionsBusy(false);
   nearbyModalController.open(nearbyCheckInReturnFocusTarget || document.activeElement);
-  refreshLucideIcons();
+  refreshAppIcons();
   $nearbyCheckInList.querySelector("button")?.focus();
 }
 
@@ -2967,7 +2961,7 @@ function openAuthModal(options = {}) {
   authModalController.open(returnFocusTarget || document.activeElement);
   document.body.classList.add("auth-open");
   setSettingsRoute(route, { focus: false });
-  refreshLucideIcons();
+  refreshAppIcons();
   setSettingsRoute(route);
   void fetchPendingReviewSubmissions().catch(() => {});
   void ensureAuthInitialized();
@@ -3840,7 +3834,7 @@ function openMonitorRunDetails(row, ...sections) {
   $settingsAuditDetailsBody.replaceChildren(...sections);
   setSettingsRoute("audit-details");
   $settingsAuditDetailsBody.scrollTop = 0;
-  refreshLucideIcons();
+  refreshAppIcons();
 }
 
 function appendMonitorMeta(row, text) {
@@ -3861,7 +3855,7 @@ function prependMonitorIcon(row, name, festival) {
     image.loading = "lazy";
     setImageWithFallback(image, festival.logoAssetUrl);
     icon.append(image);
-  } else icon.innerHTML = getLucideIconMarkup(name);
+  } else icon.innerHTML = getIconMarkup(name);
   row.prepend(icon);
   return icon;
 }
@@ -4043,7 +4037,7 @@ async function loadMonitorCheckHistory(account, offset = 0) {
             page += jobs.length;
             renderMonitorProposalLinks(proposalLinks, [...proposalIds]);
             proposalSection.hidden = proposalIds.size === 0;
-            refreshLucideIcons();
+            refreshAppIcons();
             more.hidden = jobs.length < 25 && page > 0;
             more.style.display = more.hidden ? "none" : "";
             more.querySelector(".sectionRowTitle").textContent = page
@@ -4095,7 +4089,7 @@ async function loadMonitorCheckHistory(account, offset = 0) {
 
   sortMonitorRunRows();
   updateCompletedCheckSummary();
-  refreshLucideIcons();
+  refreshAppIcons();
 }
 
 function updateCompletedCheckSummary() {
@@ -4236,7 +4230,7 @@ function renderMonitorDiscoveryRuns() {
     });
   }
   sortMonitorRunRows();
-  refreshLucideIcons();
+  refreshAppIcons();
 }
 async function loadReviewMonitorAudits(account) {
   $reviewMonitorAuditPromptPanel.hidden = true;
@@ -4343,7 +4337,7 @@ async function loadReviewMonitorAudits(account) {
     ? `Use the Renfo Monitor skill in the Renfo Cloud environment. Check the Cloud journal and resume full catalog audit ${openAudit.id} if it is still active. Finish both scopes, record organizer evidence and verification gaps, and submit verified changes for review. Keep recurring scheduling off.`
     : "Use the Renfo Monitor skill in the Renfo Cloud environment to run a full catalog audit. Check the Cloud journal first and resume an active full audit if one exists. Verify schedules and editable listing fields against organizer evidence, record gaps, and submit verified changes for review. Keep recurring scheduling off.";
   sortMonitorRunRows();
-  refreshLucideIcons();
+  refreshAppIcons();
 }
 
 $settingsAuditDetailsBackBtn.addEventListener("click", () => {
@@ -4455,7 +4449,7 @@ function createAuditDetailSections(audit, readyCount, getProposals) {
 function appendAuditDisclosureChevron(summary) {
   const indicator = document.createElement("span");
   indicator.className = "sectionDisclosureIndicator";
-  indicator.innerHTML = getLucideIconMarkup("chevron-right");
+  indicator.innerHTML = getIconMarkup("chevron-right");
   const trailing = document.createElement("span");
   trailing.className = "panelRowTrailing sectionRowTrailing";
   trailing.setAttribute("aria-hidden", "true");
@@ -4565,7 +4559,7 @@ function createAuditGapDisclosure(runId, count) {
       if (!gaps.length)
         list.append(createAuditGapRow("No saved gap details for this audit."));
       if (gaps.length > 10) addAuditGapSearch(list);
-      refreshLucideIcons();
+      refreshAppIcons();
       loaded = true;
     } catch {
       message.querySelector(".sectionRowTitle").textContent =
@@ -5090,7 +5084,7 @@ function renderRoutineMonitor(account, routine) {
   });
 
   sortMonitorRunRows();
-  refreshLucideIcons();
+  refreshAppIcons();
 }
 $reviewRunRoutine.addEventListener("click", async () => {
   if ($reviewRunMonitor.disabled || $reviewRunDiscovery.disabled) return;
@@ -5572,7 +5566,7 @@ function renderListGrouped(items, groupMode, onSelect) {
           },
         }
       : undefined,
-    refreshIcons: refreshLucideIcons,
+    refreshIcons: refreshAppIcons,
   });
 }
 
@@ -5983,7 +5977,7 @@ async function renderDetailWeather(f, renderVersion) {
         ...day,
         iconMarkup: getWeatherIconSvg(day.icon),
       })),
-      refreshIcons: refreshLucideIcons,
+      refreshIcons: refreshAppIcons,
     });
   } catch (error) {
     if (renderVersion !== detailRenderVersion) return;
@@ -6121,7 +6115,7 @@ function checkImageAssetExists(url) {
 async function renderDetailResources(f, renderVersion) {
   const resourceEntries = getResourceEntries(f);
   if (resourceEntries.length === 0) {
-    renderDetailLinks($detailResources, [], "resource", refreshLucideIcons);
+    renderDetailLinks($detailResources, [], "resource", refreshAppIcons);
     $detailResourcesCard.hidden = true;
     return;
   }
@@ -6147,7 +6141,7 @@ async function renderDetailResources(f, renderVersion) {
       },
     ];
   });
-  renderDetailLinks($detailResources, links, "resource", refreshLucideIcons);
+  renderDetailLinks($detailResources, links, "resource", refreshAppIcons);
   $detailResourcesCard.hidden = links.length === 0;
 }
 
@@ -6164,7 +6158,7 @@ function updateDetailPanel(f, options = {}) {
     closeDetailOptionsMenu();
     setWeatherState({ kind: "hidden" });
     clearDetailApplePanels();
-    renderDetailLinks($detailResources, [], "resource", refreshLucideIcons);
+    renderDetailLinks($detailResources, [], "resource", refreshAppIcons);
     $detailResourcesCard.hidden = true;
     clearDetailSummary();
     setDetailHeaderTitleProgress(0);
@@ -6227,10 +6221,10 @@ function updateDetailPanel(f, options = {}) {
     external: true,
     iconMarkup: getSocialIconSvg(social.platform),
   }));
-  renderDetailLinks($detailSocials, socials, "social", refreshLucideIcons);
+  renderDetailLinks($detailSocials, socials, "social", refreshAppIcons);
   $detailSocialCard.hidden = socials.length === 0;
 
-  renderDetailLinks($detailResources, [], "resource", refreshLucideIcons);
+  renderDetailLinks($detailResources, [], "resource", refreshAppIcons);
   $detailResourcesCard.hidden = true;
   renderDetailWeather(f, renderVersion);
   renderDetailAppleMaps(f, renderVersion);
@@ -6245,7 +6239,7 @@ function updateDetailPanel(f, options = {}) {
 // ---------- Main ----------
 async function main() {
   applyStoredUiSettings();
-  refreshLucideIcons();
+  refreshAppIcons();
   renderFestivalListLoading();
   syncMobileModeClasses();
 

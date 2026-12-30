@@ -1,4 +1,5 @@
-import { Fragment, useLayoutEffect, useRef, useState } from "react";
+import { AppIcon } from "../shared/AppIcon";
+import { Fragment, useState } from "react";
 import { publishSurface } from "../SurfaceRegistry";
 
 export interface FestivalCard {
@@ -51,26 +52,15 @@ function FestivalLogo({ url }: { url?: string }) {
   );
 }
 
-/** Lucide mutates its icon DOM, so it receives an isolated child slot. */
-function IconSlot({ name, refreshIcons }: { name: string; refreshIcons: () => void }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  useLayoutEffect(() => {
-    const icon = document.createElement("i");
-    icon.dataset.lucide = name;
-    icon.setAttribute("aria-hidden", "true");
-    ref.current?.replaceChildren(icon);
-    refreshIcons();
-  }, [name, refreshIcons]);
-  return <span className="rowStatusIndicatorIcon" ref={ref} />;
+function IconSlot({ name }: { name: string }) {
+  return (
+    <span className="rowStatusIndicatorIcon">
+      <AppIcon name={name} weight="bold" />
+    </span>
+  );
 }
 
-function Indicator({
-  indicator,
-  refreshIcons,
-}: {
-  indicator: ListIndicator;
-  refreshIcons: () => void;
-}) {
+function Indicator({ indicator }: { indicator: ListIndicator }) {
   if (!indicator) return null;
   if (indicator.type === "days") {
     const label = indicator.daysUntilStart === 1 ? "day" : "days";
@@ -90,7 +80,7 @@ function Indicator({
       aria-label={indicator.ariaLabel}
     >
       {indicator.icon ? (
-        <IconSlot name={indicator.icon} refreshIcons={refreshIcons} />
+        <IconSlot name={indicator.icon} />
       ) : (
         <span className="rowStatusIndicatorText">{indicator.text}</span>
       )}
@@ -209,7 +199,7 @@ export function Catalog<T extends FestivalCard>({ state }: { state: CatalogState
                     {festival.name ?? "Untitled"}
                   </p>
                 </div>
-                <Indicator indicator={indicator} refreshIcons={state.refreshIcons} />
+                <Indicator indicator={indicator} />
               </button>
             ))}
           </div>

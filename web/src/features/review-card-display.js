@@ -1,3 +1,4 @@
+import { getIconMarkup } from "./app-icons";
 export function enhanceReviewCardDisplay(card, submission) {
   for (const row of card.querySelectorAll(".reviewField")) {
     const label = row.querySelector(".reviewFieldLabel")?.textContent.trim();
@@ -42,6 +43,7 @@ export function enhanceReviewCardDisplay(card, submission) {
     const chevron = document.createElement("span");
     chevron.className = "reviewNotesChevron";
     chevron.setAttribute("aria-hidden", "true");
+    chevron.innerHTML = getIconMarkup("chevron-right");
     summary.append(label, chevron);
     content.classList.remove("panelSurface", "detailCard");
     content.classList.add("reviewNotesBody");

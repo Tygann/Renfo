@@ -1,3 +1,4 @@
+import { AppIcon } from "../shared/AppIcon";
 import { GlassInlineSettingsPicker } from "@tygann/glasskit/settings";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
@@ -95,17 +96,7 @@ export function ThemePicker() {
         data-tint="graphite"
         aria-hidden="true"
       >
-        <svg viewBox="0 0 24 24" fill="currentColor" focusable="false">
-          <path d="M12 3a9 9 0 1 1 0 18z" />
-          <circle
-            cx="12"
-            cy="12"
-            r="9"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-          />
-        </svg>
+        <AppIcon name="appearance" weight="fill" />
       </span>
       <span className="settingsRowCopy panelRowCopy sectionRowBody">
         <span className="settingsRowLabel panelRowLabel sectionRowTitle">Theme</span>

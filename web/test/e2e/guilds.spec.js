@@ -216,7 +216,11 @@ test("Guilds list retry, creation and explicit code preview in actual Friends di
     "Emblem preview: Oak symbol, Slate color, Circle shape",
   );
   await expect(page.getByRole("button", { name: "Check Tag" })).toHaveCount(0);
-  await expect(page.getByText("Tag is available.")).toBeVisible();
+  await expect(page.locator("#guild-tag-status")).toHaveText("Tag is available.");
+  await expect(page.locator("#guild-tag-status")).toHaveAttribute("role", "status");
+  await expect(page.locator("#guild-tag-status")).toHaveCSS("position", "absolute");
+  await expect(page.locator(".guildTagStatusLine")).toHaveCSS("height", "0px");
+  await expect(page.locator(".guildTagIndicator[data-state=available]")).toBeVisible();
   await page.getByRole("button", { name: "Create Guild", exact: true }).click();
   await expect(page.getByText("Connection interrupted")).toBeVisible();
   await page.getByRole("button", { name: "Retry Update" }).click();

@@ -3,13 +3,6 @@ import { stubMobileApp } from "./fixtures/app-fixture.js";
 async function fixture(page) {
   await page.setViewportSize({ width: 390, height: 844 });
   await stubMobileApp(page, { standaloneApp: true });
-  if (process.env.RENFO_VISUAL_LUCIDE_FILE)
-    await page.route("https://unpkg.com/lucide@1.49.0/dist/umd/lucide.min.js", (route) =>
-      route.fulfill({
-        path: process.env.RENFO_VISUAL_LUCIDE_FILE,
-        contentType: "application/javascript",
-      }),
-    );
   await page.route("**/src/lib/auth.js", (r) =>
     r.fulfill({
       contentType: "text/javascript",
@@ -170,10 +163,11 @@ test("owner identity, primary opt-in and rename confirmation on actual Guilds en
   await expect(
     dialog.getByRole("button", { name: "Save Guild Identity" }),
   ).toBeDisabled();
-  if (process.env.RENFO_VISUAL_LUCIDE_FILE)
-    await expect(
-      dialog.getByRole("button", { name: "Back", exact: true }).locator("svg").first(),
-    ).toBeVisible();
+  await expect(
+    dialog
+      .getByRole("button", { name: "Back", exact: true })
+      .locator("svg[data-phosphor-icon='caret-left']"),
+  ).toBeVisible();
   await page.screenshot({
     path: info.outputPath("Edit-Guild.png"),
     animations: "disabled",
@@ -232,7 +226,9 @@ test("owner identity, primary opt-in and rename confirmation on actual Guilds en
   await dialog.getByRole("button", { name: "Edit Guild Identity" }).click();
   await expect(dialog.getByRole("button", { name: "Symbol: Oak" })).toBeVisible();
   await dialog.getByLabel("Guild tag", { exact: true }).fill("RUNE");
-  await expect(dialog.getByText("Tag is available.")).toBeVisible();
+  await expect(dialog.locator("#guild-tag-status")).toHaveText("Tag is available.");
+  await expect(dialog.locator(".guildTagStatusLine")).toHaveCSS("height", "0px");
+  await expect(dialog.locator(".guildTagIndicator[data-state=available]")).toBeVisible();
   expect(fixtureState.checks).toEqual(["RUNE"]);
   await dialog.getByRole("button", { name: "Symbol: Oak" }).click();
   await page.getByRole("menuitemradio", { name: "Rose" }).click();
@@ -295,7 +291,7 @@ test("owner identity, primary opt-in and rename confirmation on actual Guilds en
     ".friendsName .accountIdentityLine .guildBadge--compact",
   );
   await expect(compact).toHaveText("");
-  await expect(compact.locator("svg")).toHaveCSS("width", "18px");
+  await expect(compact.locator(".guildEmblem")).toHaveCSS("width", "18px");
   await expect(
     friends.locator(".friendsName .accountIdentityLine:has(.guildBadge--compact)"),
   ).toHaveText("Accepted Friend");

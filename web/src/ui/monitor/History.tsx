@@ -1,10 +1,5 @@
-import {
-  Fragment,
-  useLayoutEffect,
-  useRef,
-  useSyncExternalStore,
-  type ReactNode,
-} from "react";
+import { AppIcon } from "../shared/AppIcon";
+import { Fragment, useSyncExternalStore, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 export interface MonitorRun {
   key: string;
@@ -88,19 +83,11 @@ export function organizeMonitorRuns(runs: MonitorRun[], activeTime: string) {
   });
 }
 function Icon({ name, className }: { name: string; className: string }) {
-  const host = useRef<HTMLSpanElement>(null);
-  useLayoutEffect(() => {
-    const icon = document.createElement("i");
-    icon.dataset.lucide = name;
-    host.current?.replaceChildren(icon);
-    const sdk = (
-      window as Window & {
-        lucide?: { createIcons: (options: { attrs: Record<string, string> }) => void };
-      }
-    ).lucide;
-    sdk?.createIcons({ attrs: { "stroke-width": "2.1" } });
-  }, [name]);
-  return <span className={className} aria-hidden="true" ref={host} />;
+  return (
+    <span className={className} aria-hidden="true">
+      <AppIcon name={name} />
+    </span>
+  );
 }
 function Chevron() {
   return (

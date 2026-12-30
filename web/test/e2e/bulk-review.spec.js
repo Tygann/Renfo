@@ -50,6 +50,9 @@ test("resource domains preserve destinations and reviewed notes expand on demand
       .locator("summary")
       .evaluate((row) => row.getBoundingClientRect().height);
     expect(notesHeight).toBe(rowHeight);
+    await expect(
+      card.locator("summary .reviewNotesChevron svg[data-phosphor-icon=caret-right]"),
+    ).toBeVisible();
     await expect(card.locator("details.panelSurface > .reviewNotesBody")).toHaveCount(1);
     await expect(card.locator(".reviewNotesBody.panelSurface")).toHaveCount(0);
     await expect(card.locator(".sectionContent")).toBeHidden();

@@ -398,8 +398,8 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
     "1 directory checked",
   );
   await expect(retry).toBeVisible();
-  await expect(disclosure.locator(".sectionRowIcon [data-lucide]")).toHaveAttribute(
-    "data-lucide",
+  await expect(disclosure.locator(".sectionRowIcon [data-renfo-icon]")).toHaveAttribute(
+    "data-renfo-icon",
     "compass",
   );
   const surface = await page.locator(".reviewMonitorBody").boundingBox();
@@ -467,9 +467,8 @@ test("monitor disclosures keep leads out of the pending queue and link new propo
   await expect(page.locator("#reviewMonitorProgress")).toHaveText(
     "2 festivals checked · 3 checks complete",
   );
-  await expect(page.locator("#reviewMonitorStatusIcon [data-lucide]")).toHaveAttribute(
-    "data-lucide",
-    "circle-check",
-  );
+  await expect(
+    page.locator("#reviewMonitorStatusIcon [data-renfo-icon]"),
+  ).toHaveAttribute("data-renfo-icon", "circle-check");
   expect(batchResumed).toBe(true);
 });
