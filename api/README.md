@@ -233,3 +233,41 @@ There is no additional profile, membership, invitation, public directory,
 People/location, moderation, storage, or notification surface. Badge reports
 continue to moderate only the exact reported tag epoch; the emblem is finite
 curated visual metadata and cannot contain arbitrary content.
+
+### Atomic Edit Guild details
+
+New clients use one explicit `edit_guild_details` operation on authenticated
+`POST /api/guilds`, not two sequential `edit`/`set_identity_with_emblem` saves.
+The request requires `requestId`, `guildId`, `name`, `description`,
+`expectedName`, and `expectedDescription`. The expected strings are exact
+values from the editor's original readback; proposed strings are trimmed and
+retain existing limits (name 1–80, description 0–500, no control characters,
+community content validation). Description is required even when empty. The
+new command has an 8192-byte hard cap to fit both Unicode metadata snapshots;
+all previous commands retain the exact 2048-byte acceptance limit.
+
+Omit `identity` for metadata-only changes, including an owner or admin editing
+an unclaimed guild. Only the current owner can include the optional nested
+identity object. It contains proposed `tag`, `crest`, `emblemColor` and
+`emblemShape`, using the existing allowlists and tag rules. It also requires
+`expectedTag` (exact uppercase tag, or JSON `null` if unclaimed). For a claimed
+tag include the exact original effective `expectedCrest`,
+`expectedEmblemColor`, `expectedEmblemShape`; for an unclaimed tag omit all
+three expected visual fields. Unknown/mixed fields or incomplete snapshots
+are rejected. Clients confirm tag changes before sending the single save.
+
+An additive service-only `renfo_guild_edit_details` RPC validates the whole
+submission, locks actor/guild/tag in the existing order, verifies permission
+and the exact metadata/identity snapshots, and updates the row once. One
+shared quota and digest-only 24-hour receipt apply; exact interrupted retry
+returns the same acknowledgement, changed request-ID reuse or stale snapshots
+return refresh-required, and domain errors never leave a partial edit. Tag
+renames retain global uniqueness and 24-hour cooldown. A metadata or tag-only
+edit preserves legacy visual fallback storage. Membership, primary selection,
+badge visibility, invitations, reports, and public discovery are unchanged.
+
+The response remains `{ "ok": true, "guildId": "…" }`; clients refresh the
+existing authorized detail/list after confirmed success. Older clients retain
+the old RPCs and operations. An older Worker rejects the explicit new operation
+and a new Worker on an older database fails closed because the new RPC is absent;
+there is no fallback to two separate saves.
