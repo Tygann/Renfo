@@ -14,7 +14,7 @@ import {
 import { useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 type Group = "none" | "state" | "status";
-type Sort = "name" | "startDate";
+type Sort = "name" | "startDate" | "distance";
 type State = {
   group: Group;
   sort: Sort;
@@ -62,7 +62,11 @@ export function bindCatalogOptions(next: Actions) {
 }
 
 const groups: Record<Group, string> = { none: "None", state: "State", status: "Status" };
-const sorts: Record<Sort, string> = { name: "Name", startDate: "Start Date" };
+const sorts: Record<Sort, string> = {
+  name: "Name",
+  startDate: "Start Date",
+  distance: "Distance",
+};
 let opened = false;
 let folded = false;
 let onMenuChange: (open: boolean) => void = () => {};

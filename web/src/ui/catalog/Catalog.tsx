@@ -29,6 +29,7 @@ type CatalogState<T extends FestivalCard> =
       groups: Group<T>[];
       groupMode: string;
       selectedId: string | number | null;
+      distanceSort?: { message: string; pending: boolean; retry: () => void };
       onSelect: (festival: T) => void;
       addFestival?: { signedIn: boolean; open: () => void };
       refreshIcons: () => void;
@@ -164,6 +165,18 @@ export function Catalog<T extends FestivalCard>({ state }: { state: CatalogState
   const empty = state.groups.every((group) => !group.rows.length);
   return (
     <>
+      {state.distanceSort && (
+        <div className="catalogDistanceNotice">
+          <span role="status">{state.distanceSort.message}</span>
+          <button
+            type="button"
+            disabled={state.distanceSort.pending}
+            onClick={state.distanceSort.retry}
+          >
+            Refresh location
+          </button>
+        </div>
+      )}
       {empty && (
         <p className="reviewEmptyState" role="status">
           No festivals match your filters.

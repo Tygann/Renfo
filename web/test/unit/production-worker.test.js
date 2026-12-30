@@ -265,3 +265,10 @@ it("retains the exact self-hosted Inter font license in the public assets", () =
   const publicLicense = new URL("../../assets/licenses/inter-OFL.txt", import.meta.url);
   expect(readFileSync(publicLicense)).toEqual(readFileSync(license));
 });
+
+it("sets noindex only on the exact preview custom hostname", () => {
+  const headers = readFileSync(new URL("../../_headers", import.meta.url), "utf8");
+  const blocks = headers.trim().split(/\n\s*\n/);
+  const noindex = blocks.filter((block) => /X-Robots-Tag: noindex/i.test(block));
+  expect(noindex).toEqual(["https://dev.renfo.app/*\n  X-Robots-Tag: noindex"]);
+});

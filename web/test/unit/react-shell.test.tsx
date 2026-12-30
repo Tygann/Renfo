@@ -35,6 +35,8 @@ it("renders the real app structure and preserves stable entry-point controls", (
     "map",
     "mobileMapControls",
     "mapCheckInBtn",
+    "mapFriendsBtn",
+    "friendsModal",
     "nearbyCheckInModal",
     "authModal",
     "settingsPages",
@@ -56,6 +58,7 @@ it("renders the real app structure and preserves stable entry-point controls", (
   expect(markup).toContain('data-renfo-control="reviewMenuBtn"');
   expect(markup).toContain('data-renfo-control="submissionsMenuBtn"');
   expect(markup.match(/id="_[rR]_[a-z0-9]+_-trigger"/g)).toHaveLength(5);
+  expect(markup).toContain('aria-label="Friends"');
   expect(markup).toContain('aria-label="Go to Renfo home"');
   // The stock field owns its clear action and input; the input ref supplies the
   // preserved #search controller ID at mount, covered in the real browser.

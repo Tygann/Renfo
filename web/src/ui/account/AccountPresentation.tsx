@@ -6,6 +6,7 @@ import {
   type CSSProperties,
 } from "react";
 import { useToolbarGlyphSize } from "../shared/ControlDensity";
+import { AccountGuildBadge } from "./Friends";
 import { flushSync } from "react-dom";
 
 interface AccountState {
@@ -138,6 +139,7 @@ export function AccountHeroIdentity() {
       <p id="authUserEmail" hidden={!state.signedIn || state.editing || !state.email}>
         {state.signedIn ? state.email : ""}
       </p>
+      {state.signedIn && !state.editing && <AccountGuildBadge />}
       <p id="authHeroSubtitle" hidden />
     </>
   );

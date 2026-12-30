@@ -14,6 +14,7 @@ import {
   updateDetailMenu,
 } from "./ui/detail/DetailMenu.tsx";
 import { bindStatusFilter, publishStatusFilter } from "./ui/submissions/StatusFilter.tsx";
+import { setGuildInvitation } from "./ui/account/Guilds";
 import {
   bindThemePicker,
   publishThemePickerPreference,
@@ -46,6 +47,20 @@ import {
 import { publishSettingsRoute } from "./ui/settings/SettingsRoute.tsx";
 import { mountMapKit } from "./ui/map/MapLifecycle.ts";
 import { mountSheetController } from "./ui/map/SheetLifecycle.ts";
+import {
+  bindMeetupMap,
+  bindMeetupToken,
+  initializeMeetupLifecycle,
+  setInvitationToken,
+} from "./ui/account/MeetupState.ts";
+import {
+  bindFriendsToken,
+  syncFriendsIdentity,
+  bindFriendsModal,
+  isFriendsOpen,
+  closeFriends,
+  openFriends,
+} from "./ui/account/Friends.tsx";
 import { bindMapControls, updateMapControls } from "./ui/map/MapControlState.ts";
 import { getSubmissionAssetLabel } from "./features/submission-assets.js";
 import { renderQueue, renderQueueLoading } from "./ui/submissions/Queue.tsx";
@@ -149,6 +164,7 @@ import { getWeatherForecast } from "./lib/weather.js";
 import {
   calculateDistanceMiles,
   formatDistanceMiles,
+  formatCatalogDistance,
   getGeolocationPermissionState,
   getSessionLocationGrant,
   resolveEffectiveGeolocationPermission,
@@ -242,6 +258,7 @@ import {
 import { normalizeEditStateInput, normalizeEditTextInput } from "./features/editing.js";
 import {
   bootstrapAppShell,
+  allowLocalBadgePreview,
   getMapFeatureVisibility,
   registerServiceWorker,
   waitForMapKit,
@@ -711,6 +728,8 @@ let detailHeaderTitleSyncRaf = null;
 let mobileSheetLockSyncRaf = null;
 let mobileSheetUiStateSignature = "";
 let authSession = null;
+let incomingMeetupPending = false;
+let incomingGuildPending = false;
 let authProfile = null;
 let authBusy = false;
 let authAccountEditMode = false;
@@ -750,6 +769,27 @@ let activeMap = null;
 let submissionsFilter = "all";
 let festivalFeedMetadata = null;
 let rerenderFestivalList = null;
+let catalogDistanceLocation = null;
+let catalogDistancePending = false;
+let catalogDistanceGeneration = 0;
+
+async function refreshCatalogDistance(allowPrompt = false) {
+  if ($sort.value !== "distance" || catalogDistancePending) return;
+  const generation = ++catalogDistanceGeneration;
+  catalogDistancePending = true;
+  rerenderFestivalList?.();
+  let location = null;
+  try {
+    location = await getCurrentUserLocation({ allowPrompt, forceRefresh: allowPrompt });
+  } catch (_) {}
+  if (generation !== catalogDistanceGeneration) return;
+  catalogDistancePending = false;
+  catalogDistanceLocation = location;
+  if ($sort.value === "distance") {
+    rerenderFestivalList?.();
+    if (allowPrompt) refreshSelectedFestivalDistance(false);
+  }
+}
 let listNewFestivalCtaVisible = false;
 let listNewFestivalCtaSignedIn = false;
 let accountEntryMode = "settings";
@@ -972,6 +1012,16 @@ bindCatalogMenu((open) => {
 });
 bindDetailMenuOpen(() => syncMobileSheetUiState());
 const authModalController = createModalController($authModal);
+const friendsModalController = createModalController(
+  document.getElementById("friendsModal"),
+);
+bindFriendsModal({
+  open: () => {
+    friendsModalController.open();
+    document.querySelector("#friendsModal .friendsDialog").focus();
+  },
+  close: () => friendsModalController.close(),
+});
 const nearbyModalController = createModalController($nearbyCheckInModal);
 
 function getAuthDisplayName() {
@@ -1645,37 +1695,12 @@ async function submitFestivalCheckIn(payload, owner) {
   return submitFestivalCheckInRequest(() => getBadgeAccountToken(owner), payload);
 }
 
-function isDevPreviewHost() {
-  const hostname = String(window.location.hostname ?? "")
-    .trim()
-    .toLowerCase();
-  return (
-    hostname === "localhost" ||
-    hostname.endsWith(".localhost") ||
-    hostname === "127.0.0.1" ||
-    hostname === "::1" ||
-    hostname === "dev.renfo.app"
-  );
-}
-
 function isDevFestivalBadgePreviewEnabled() {
-  if (window.__RENFO_DISABLE_DEV_BADGES === true) return false;
-  const explicitValue = window.RENFO_CONFIG?.DEV_BADGES_ENABLED;
-  if (explicitValue === false) return false;
-  if (
-    String(explicitValue ?? "")
-      .trim()
-      .toLowerCase() === "false"
-  )
-    return false;
-  if (explicitValue === true) return true;
-  if (
-    String(explicitValue ?? "")
-      .trim()
-      .toLowerCase() === "true"
-  )
-    return true;
-  return isDevPreviewHost();
+  return allowLocalBadgePreview(
+    window.location.hostname,
+    window.RENFO_CONFIG?.DEV_BADGES_ENABLED,
+    window.__RENFO_DISABLE_DEV_BADGES === true,
+  );
 }
 
 function getDevFestivalBadgesUserKey() {
@@ -2738,6 +2763,21 @@ function syncAccountButtonState() {
 }
 
 function syncAuthUi() {
+  bindFriendsToken(getBadgeAccountToken);
+  bindMeetupToken(getBadgeAccountToken);
+  syncFriendsIdentity(
+    authSession?.user?.id ?? null,
+    authAccountEditMode,
+    authProfile?.role === "admin",
+  );
+  if (incomingGuildPending && authSession?.user) {
+    incomingGuildPending = false;
+    openFriends("guilds");
+  }
+  if (incomingMeetupPending && authSession?.user) {
+    incomingMeetupPending = false;
+    openFriends("meetups");
+  }
   syncFestivalBadgeOwner();
   accountSecurityFields.syncUser(authSession?.user?.id ?? null);
   if (!authAccountEditMode) accountSecurityFields.reset();
@@ -5408,6 +5448,10 @@ $newFestivalForm?.addEventListener("submit", async (event) => {
 });
 document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape") return;
+  if (isFriendsOpen()) {
+    closeFriends();
+    return;
+  }
   if (isNearbyCheckInModalOpen()) {
     closeNearbyCheckInModal();
     return;
@@ -5489,6 +5533,20 @@ function renderListGrouped(items, groupMode, onSelect) {
       })),
     })),
     selectedId: selectedFestivalId,
+    distanceSort:
+      $sort.value === "distance"
+        ? {
+            message: catalogDistanceLocation
+              ? "Nearest first · Unknown distances last"
+              : catalogDistancePending
+                ? "Locating… · Showing name order"
+                : "Location unavailable · Showing name order",
+            pending: catalogDistancePending,
+            retry: () => {
+              void refreshCatalogDistance(true);
+            },
+          }
+        : undefined,
     onSelect,
     addFestival: shouldShowListNewFestivalCta()
       ? {
@@ -5953,9 +6011,9 @@ async function renderDetailDistance(festival, renderVersion, options = {}) {
   const { allowPrompt = false, retryCount = 0 } = options;
   const festivalLatitude = normalizeFestivalCoordinateValue(festival?.lat, -90, 90);
   const festivalLongitude = normalizeFestivalCoordinateValue(festival?.lng, -180, 180);
-  updateDetailSummary({ distance: "" });
 
   if (festivalLatitude == null || festivalLongitude == null) {
+    updateDetailSummary({ distance: "" });
     syncSharedLocationWatchLifecycle();
     return;
   }
@@ -5968,12 +6026,14 @@ async function renderDetailDistance(festival, renderVersion, options = {}) {
     effectivePermission === "denied" ||
     (effectivePermission === "prompt" && !hasSessionGrant)
   ) {
+    updateDetailSummary({ distance: "—" });
     syncSharedLocationWatchLifecycle();
     return;
   }
 
   const handleSharedLocationWatchUpdate = () => {
     refreshSelectedFestivalDistance(false);
+    void refreshCatalogDistance(false);
   };
   await startSharedUserLocationWatch({
     allowPrompt,
@@ -5985,6 +6045,7 @@ async function renderDetailDistance(festival, renderVersion, options = {}) {
   const userLocation = await getCurrentUserLocation({ allowPrompt });
   if (renderVersion !== detailRenderVersion) return;
   if (!userLocation) {
+    updateDetailSummary({ distance: "—" });
     const nextPermissionState = await getGeolocationPermissionState();
     if (renderVersion !== detailRenderVersion) return;
     const nextEffectivePermission =
@@ -6013,7 +6074,7 @@ async function renderDetailDistance(festival, renderVersion, options = {}) {
     festivalLatitude,
     festivalLongitude,
   );
-  updateDetailSummary({ distance: formatDistanceMiles(distanceMiles) ?? "" });
+  updateDetailSummary({ distance: formatCatalogDistance(distanceMiles) || "—" });
 }
 
 function refreshSelectedFestivalDistance(allowPrompt = false) {
@@ -6125,7 +6186,7 @@ function updateDetailPanel(f, options = {}) {
     status: String(f.status ?? "").trim(),
     established: established ? String(established) : "",
     attendance: formatAttendance(f.attendance) ?? "",
-    distance: "",
+    distance: hasFestivalDistanceCoordinates(f) ? "—" : "",
     date: formatDateRange(f),
     time: formatTimeRange(f),
     address: f.address || "Address unavailable",
@@ -6855,7 +6916,7 @@ async function main() {
           return hay.includes(q);
         });
 
-    const sorted = sortFestivals(filtered, sortMode);
+    const sorted = sortFestivals(filtered, sortMode, catalogDistanceLocation);
 
     return { items: sorted, groupMode };
   }
@@ -6933,6 +6994,13 @@ async function main() {
   });
   $sort.addEventListener("change", () => {
     writeStoredSetting(SETTINGS_STORAGE_KEYS.sort, $sort.value);
+    if ($sort.value === "distance") {
+      void refreshCatalogDistance(true);
+    } else {
+      ++catalogDistanceGeneration;
+      catalogDistancePending = false;
+      catalogDistanceLocation = null;
+    }
     syncOptionsMenuState();
     closeOptionsMenu();
     rerender();
@@ -6943,6 +7011,8 @@ async function main() {
       closeOptionsMenu();
     },
     sort: (value) => {
+      if ($sort.value === value && value === "distance")
+        void refreshCatalogDistance(true);
       setSelectValue($sort, value);
       closeOptionsMenu();
     },
@@ -6969,6 +7039,24 @@ async function main() {
   });
 
   rerender();
+  if ($sort.value === "distance") void refreshCatalogDistance(false);
+  const refreshVisibleLocations = () => {
+    void refreshCatalogDistance(false);
+    refreshSelectedFestivalDistance(false);
+  };
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) refreshVisibleLocations();
+  });
+  window.addEventListener("pageshow", refreshVisibleLocations);
+  window.addEventListener("online", refreshVisibleLocations);
+  // Browsers with the Permissions API notify immediately when access changes.
+  // Other browsers still recheck on returning to the visible app.
+  navigator.permissions
+    ?.query?.({ name: "geolocation" })
+    ?.then((permission) => {
+      permission.addEventListener?.("change", refreshVisibleLocations);
+    })
+    .catch(() => {});
   syncOptionsMenuState();
   if (initialFestival) {
     selectFestival(initialFestival, { syncHistory: false });
@@ -7033,6 +7121,7 @@ async function main() {
       if (map.tracksUserLocation) {
         const handleSharedLocationWatchUpdate = () => {
           refreshSelectedFestivalDistance(false);
+          void refreshCatalogDistance(false);
         };
         void startSharedUserLocationWatch({
           allowPrompt: true,
@@ -7049,6 +7138,48 @@ async function main() {
   syncMapCheckInUi();
 
   activeMap = map;
+  let meetupAnnotations = [];
+  bindMeetupMap((markers) => {
+    if (meetupAnnotations.length) map.removeAnnotations(meetupAnnotations);
+    meetupAnnotations = markers.map((person) => {
+      const coordinate = new mapkit.Coordinate(
+        person.location.latitude,
+        person.location.longitude,
+      );
+      if (typeof mapkit.Annotation === "function") {
+        return new mapkit.Annotation(
+          coordinate,
+          () => {
+            const badge = document.createElement("div");
+            badge.className = "meetupMapAvatar";
+            badge.textContent = person.alias.slice(0, 1).toUpperCase();
+            badge.setAttribute("aria-label", `${person.alias}, approximate location`);
+            if (person.avatar_url) {
+              const img = document.createElement("img");
+              img.alt = "";
+              img.src = person.avatar_url;
+              img.onerror = () => img.remove();
+              badge.append(img);
+            }
+            return badge;
+          },
+          {
+            title: person.alias,
+            subtitle: "Approximate location",
+            data: { meetupMemberId: person.id },
+          },
+        );
+      }
+      return new mapkit.MarkerAnnotation(coordinate, {
+        title: person.alias,
+        subtitle: "Approximate location",
+        glyphText: person.alias.slice(0, 1),
+        color: "#3463a3",
+        data: { meetupMemberId: person.id },
+      });
+    });
+    if (meetupAnnotations.length) map.addAnnotations(meetupAnnotations);
+  });
   applyThemePreference();
 
   for (const festival of allFestivals) {
@@ -7094,6 +7225,11 @@ async function main() {
       return;
     }
 
+    if (a?.data?.meetupMemberId) {
+      openFriends("meetups");
+      map.deselectAnnotation(a);
+      return;
+    }
     const festivalId = a?.data?.id;
     if (festivalId == null || !byId.has(String(festivalId))) {
       // Ignore non-festival annotations (for example user location).
@@ -7107,6 +7243,31 @@ async function main() {
   warmFestivalMarkerResolutionQueue();
 }
 
+initializeMeetupLifecycle();
+const incomingMeetup = window.location.hash.match(/^#meetup=([a-f0-9]{32})$/i);
+if (incomingMeetup) {
+  setInvitationToken(incomingMeetup[1]);
+  incomingMeetupPending = true;
+  history.replaceState(
+    history.state,
+    "",
+    window.location.pathname + window.location.search,
+  );
+  openFriends("meetups");
+}
+const incomingGuild = window.location.hash.match(
+  /^#guild=([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/i,
+);
+if (incomingGuild) {
+  setGuildInvitation(incomingGuild[1]);
+  incomingGuildPending = true;
+  history.replaceState(
+    history.state,
+    "",
+    window.location.pathname + window.location.search,
+  );
+  openFriends("guilds");
+}
 publishShellControlsReady();
 registerServiceWorker();
 

@@ -1,0 +1,9 @@
+# Persistent web development preview
+
+Use the `dev` branch of the existing Renfo Pages project (`renfo-web`) for staged web review. Build and verify the exact branch locally or via the normal Quality checks before deploying its compiled `web/dist` with explicit `--branch dev`; never use `--branch main` for preview work. Pages assigns a stable `dev.renfo.pages.dev` branch alias. The working application hostname is `dev.renfo.app` when its proxied Pages custom domain and exact `/api/*` route are configured. The former `dev.renfo.app` local tunnel ingress remains configured and can be restored by reverting its proxied DNS target if necessary; the normal hosted development URL now points to the Pages branch. Use `npm run dev:web` on `http://127.0.0.1:4173` for local-only Vite development. A Vite development build may still bypass the service worker and use explicit local badge fixtures; a compiled hosted build does neither.
+
+Preview uses the same real API/authentication and account privacy boundaries as production. It has a separate origin/session/PWA cache, but it does not use a separate database. Real signed-in operations are real writes; automated verification must use synthetic fixtures only. Existing-user password sign-in does not require an email redirect. Verify sign-up email redirect configuration separately before recommending it. No browser location permission is requested automatically by the preview.
+
+The production and preview invite origins are fixed first-party URLs. Links generated on the preview point back to the preview, while production links retain the canonical production host. The token is still validated and joining requires explicit authenticated confirmation.
+
+Only the exact preview hostname receives the explicit `X-Robots-Tag: noindex` rule; this is not access control. Pages' branch preview aliases already add noindex. Do not promote the branch to production without separate review and approval.

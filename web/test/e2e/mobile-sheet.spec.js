@@ -2419,3 +2419,104 @@ test("catalog group and sort options activate through React event delegation", a
     .click();
   await expect(page.locator("#sortSelect")).toHaveValue("startDate");
 });
+
+test("catalog Distance uses explicit location, unknown-last ordering, fallback and stable detail metadata", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    globalThis.__distanceFixture = { state: "prompt", calls: 0, fail: true };
+    Object.defineProperty(Navigator.prototype, "permissions", {
+      configurable: true,
+      get: () => ({
+        query: async () => ({ state: globalThis.__distanceFixture.state }),
+      }),
+    });
+    Object.defineProperty(Navigator.prototype, "language", {
+      configurable: true,
+      get: () => "en-US",
+    });
+    Object.defineProperty(Navigator.prototype, "geolocation", {
+      configurable: true,
+      get: () => ({
+        getCurrentPosition(success, failure) {
+          globalThis.__distanceFixture.calls += 1;
+          setTimeout(() => {
+            if (globalThis.__distanceFixture.fail) failure({ code: 2 });
+            else {
+              globalThis.__distanceFixture.state = "granted";
+              success({
+                coords: { latitude: 45.1977, longitude: -93.3872 },
+                timestamp: Date.now(),
+              });
+            }
+          }, 250);
+        },
+      }),
+    });
+  });
+  await stubMobileApp(page);
+  await page.route("**/api/festivals", (route) =>
+    route.fulfill({
+      json: [
+        festivalsPayload[0],
+        { ...festivalsPayload[1], attendance: 12000, established: 1995 },
+        {
+          ...festivalsPayload[0],
+          id: 3,
+          slug: "zz-unlocated",
+          name: "A Unlocated",
+          latitude: null,
+          longitude: null,
+          address: null,
+          city: null,
+        },
+      ],
+    }),
+  );
+  await page.goto("/");
+  const ids = () =>
+    page
+      .locator("#list [data-id]")
+      .evaluateAll((rows) => rows.map((row) => row.dataset.id));
+  await expect.poll(ids).toEqual(["3", "1", "2"]);
+  expect(await page.evaluate(() => globalThis.__distanceFixture.calls)).toBe(0);
+  await page.locator("[data-renfo-control=optionsBtn]").click();
+  await page.locator("[data-renfo-control=sortMenuRow]").click();
+  await page
+    .locator('[data-renfo-menu=sortChoices]:not([inert]) [data-value="distance"]')
+    .click();
+  const notice = page.locator(".catalogDistanceNotice");
+  await expect(notice).toContainText("Location unavailable");
+  await expect.poll(ids).toEqual(["3", "1", "2"]);
+  const bounds = await notice.boundingBox();
+  await page.evaluate(() => {
+    globalThis.__distanceFixture.fail = false;
+  });
+  await page.getByRole("button", { name: "Refresh location" }).click();
+  await expect(notice).toContainText("Nearest first");
+  await expect.poll(ids).toEqual(["2", "1", "3"]);
+  expect((await notice.boundingBox()).height).toBe(bounds.height);
+  await page.locator('#list [data-id="2"]').click();
+  await expect(page.locator("#detailMetaDistanceValue")).toHaveText("<0.1 mi");
+  await expect(page.locator("#detailMetaDistanceValue")).toHaveAttribute(
+    "aria-label",
+    "Straight-line distance: <0.1 mi",
+  );
+  const meta = page.locator("#detailMetaRow");
+  await expect(meta.locator(".detailMetaItem:not([hidden])")).toHaveCount(4);
+  const metaHeight = (await meta.boundingBox()).height;
+  await page.evaluate(() => {
+    globalThis.__distanceFixture.state = "denied";
+    globalThis.dispatchEvent(new Event("pageshow"));
+  });
+  await expect(page.locator("#detailMetaDistanceValue")).toHaveText("—");
+  await expect(page.locator("#detailMetaDistanceValue")).toHaveAttribute(
+    "aria-label",
+    "Distance unavailable",
+  );
+  expect((await meta.boundingBox()).height).toBe(metaHeight);
+  await page.reload();
+  await expect(page.locator("#sortSelect")).toHaveValue("distance");
+  // The persisted sort must not ask permission again on page load.
+  expect(await page.evaluate(() => globalThis.__distanceFixture.calls)).toBe(0);
+});

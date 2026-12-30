@@ -131,6 +131,11 @@ for (const width of [390, 1280]) {
       expect(await page.evaluate(() => globalThis.profileSaves || 0)).toBe(0);
       await page.getByRole("button", { name: "Edit account", exact: true }).click();
       await expect(editPhoto).toBeVisible();
+      await expect(
+        page
+          .locator("#settingsAccountView")
+          .getByRole("button", { name: "Friends", exact: true }),
+      ).toHaveCount(0);
       await expect(page.locator("#authAccountUsername")).toBeFocused();
       await page.keyboard.press("Shift+Tab");
       await expect(editPhoto).toBeFocused();
@@ -329,6 +334,11 @@ for (const width of [390, 1280]) {
       });
       const png = await createPhoto(page);
       await expect(editPhoto).toBeVisible();
+      await expect(
+        page
+          .locator("#settingsAccountView")
+          .getByRole("button", { name: "Friends", exact: true }),
+      ).toHaveCount(0);
       await expect(page.locator("#authAccountUsername")).toBeFocused();
       await page
         .locator("#avatarFile")

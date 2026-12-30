@@ -1,0 +1,49 @@
+/* Guild forms and cards use the existing toolbar controls; this only lays out content. */
+.guildActivity {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin-block: 12px;
+}
+.guildActivity h4,
+.guildActivity h5,
+.guildActivity p {
+  margin-block: 0.35rem;
+  overflow-wrap: anywhere;
+}
+.guildActivity form {
+  display: grid;
+  gap: 8px;
+}
+.guildActivity label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.guildActivity input,
+.guildActivity textarea,
+.guildActivity select {
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+  min-height: 44px;
+  font: inherit;
+  background: var(--control-bg);
+  color: var(--text);
+  border: 1px solid currentColor;
+  border-radius: 10px;
+  padding: 8px;
+}
+.guildActivity textarea {
+  min-height: 5rem;
+  resize: vertical;
+}
+.guildActivity article {
+  min-width: 0;
+  border-top: 1px solid color-mix(in srgb, var(--text) 18%, transparent);
+  padding-block: 8px;
+}
+.guildActivity article > :where(button, div[role="group"]) {
+  margin-inline-end: 4px;
+  margin-block: 4px;
+}

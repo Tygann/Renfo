@@ -40,17 +40,40 @@ function isMapLibraryLoaded() {
   return Boolean(libs.map || libs["map"] || libs["full-map"]);
 }
 
-export function shouldBypassServiceWorkerForHost(hostname = window.location.hostname) {
+// The old local tunnel and new hosted preview share a hostname. A compiled
+// production build must retain normal service-worker and real-data behavior.
+export function isLocalDevelopmentHost(hostname, developmentBuild = import.meta.env.DEV) {
   const normalizedHostname = String(hostname ?? "")
     .trim()
     .toLowerCase();
-
   return (
-    normalizedHostname === "dev.renfo.app" ||
+    (normalizedHostname === "dev.renfo.app" && developmentBuild) ||
     normalizedHostname === "127.0.0.1" ||
     normalizedHostname === "localhost" ||
     normalizedHostname === "[::1]" ||
+    normalizedHostname === "::1" ||
     normalizedHostname.endsWith(".localhost")
+  );
+}
+
+export function shouldBypassServiceWorkerForHost(
+  hostname = window.location.hostname,
+  developmentBuild = import.meta.env.DEV,
+) {
+  return isLocalDevelopmentHost(hostname, developmentBuild);
+}
+
+export function allowLocalBadgePreview(
+  hostname,
+  explicitValue,
+  disabled = false,
+  developmentBuild = import.meta.env.DEV,
+) {
+  if (disabled || !isLocalDevelopmentHost(hostname, developmentBuild)) return false;
+  return (
+    String(explicitValue ?? "")
+      .trim()
+      .toLowerCase() !== "false"
   );
 }
 
@@ -88,10 +111,10 @@ async function disableServiceWorkerForPreview() {
   window.location.reload();
 }
 
-export async function registerServiceWorker() {
+export async function registerServiceWorker(developmentBuild = import.meta.env.DEV) {
   if (!("serviceWorker" in navigator)) return;
 
-  if (shouldBypassServiceWorkerForHost()) {
+  if (shouldBypassServiceWorkerForHost(window.location.hostname, developmentBuild)) {
     try {
       await disableServiceWorkerForPreview();
     } catch (error) {
