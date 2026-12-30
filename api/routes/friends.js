@@ -2,6 +2,7 @@ import { requireAuthenticatedUser } from "../domain/auth.js";
 import { runFriendCommand } from "../domain/friends.js";
 import { meetupRpc } from "../domain/meetups.js";
 import { jsonResponse } from "../lib/http.js";
+import { enrichFriendGuildBadges } from "../domain/guild-identity.js";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ops = new Set(["availability", "list", "lookup", "search", "discoverability", "set_discoverability", "request", "accept", "decline", "cancel", "remove", "block", "unblock"]);
@@ -93,6 +94,7 @@ export async function handleFriendsRequest(request, env, corsHeaders) {
     const projected = op === "lookup" ? { candidate: projectPerson(result.candidate) } : {
       people: result.people.map(projectPerson), blocked: result.blocked.map(projectPerson),
     };
+    await enrichFriendGuildBadges(env, auth.user.id, projected.people ?? [projected.candidate]);
     return jsonResponse(200, projected, corsHeaders);
   } catch {
     return jsonResponse(503, { message: "Friends are unavailable. Try again." }, corsHeaders);
