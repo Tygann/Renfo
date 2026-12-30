@@ -933,14 +933,28 @@ struct GuildsView: View {
         NavigationStack {
             Form {
                 sheetFeedback(isEditing:isEditing,showsTagErrors:!isEditing)
-                Section {
-                    TextField("Guild Name", text: $name).disabled(sheetLocked)
-                    TextField("Description", text: $description, axis: .vertical).lineLimit(2...5).disabled(sheetLocked).accessibilityIdentifier("guild.editor.description")
-                } footer: {
-                    Text("Guilds are private, and membership never shares location.")
+                if !isEditing {
+                    Section {
+                        TextField("Guild Name", text: $name).disabled(sheetLocked)
+                        tagField.disabled(sheetLocked)
+                    } footer: { tagFooter }
+                    Section {
+                        descriptionField
+                    } footer: {
+                        Text("Guilds are private, and membership never shares location.")
+                    }
+                    Section("Emblem") {
+                        emblemRows
+                    }.disabled(sheetLocked)
+                } else {
+                    Section {
+                        TextField("Guild Name", text: $name).disabled(sheetLocked)
+                        descriptionField
+                    } footer: {
+                        Text("Guilds are private, and membership never shares location.")
+                    }
                 }
-                if !isEditing { identitySection(currentTag:nil) }
-                else if let guild=store.detail?.guild,guild.role == "owner" {
+                if isEditing, let guild=store.detail?.guild,guild.role == "owner" {
                     Section {
                         NavigationLink(isActive:$identity) { identityEditor } label: {
                             HStack {
@@ -983,40 +997,51 @@ struct GuildsView: View {
         return normalized.contains("tag is unavailable") || normalized.contains("different tag") ||
             normalized.contains("tag can be changed") ? message : nil
     }
-    private func identitySection(currentTag:String?) -> some View {
+    private var descriptionField: some View {
+        TextField("Description", text: $description, axis: .vertical)
+            .lineLimit(2...5).disabled(sheetLocked).accessibilityIdentifier("guild.editor.description")
+    }
+    private var tagField: some View {
+        HStack {
+            Text("Tag")
+            TextField("Required",text:$tag)
+                .multilineTextAlignment(.trailing).textInputAutocapitalization(.characters)
+                .autocorrectionDisabled().accessibilityIdentifier("Guild Tag").accessibilityLabel("Guild Tag")
+                .onChange(of:tag) { _,_ in if tagError != nil { store.error=nil } }
+        }
+    }
+    @ViewBuilder private var emblemRows: some View {
+        Picker("Crest",selection:$crest) {
+            ForEach(GuildCrest.allCases) { choice in Text(choice.title).tag(choice) }
+        }.accessibilityIdentifier("guild.crest")
+        LabeledContent("Badge") {
+            GuildBadgeView(badge:GuildBadgeValue(tag:validGuildTag(tag) ? canonicalTag:"TAG",crest:crest))
+        }
+    }
+    private var tagFooter: some View {
+        VStack(alignment:.leading,spacing:4) {
+            if let tagError {
+                Text(tagError).foregroundStyle(.red).accessibilityIdentifier("guild.tag.error")
+            } else if !tag.isEmpty && !validGuildTag(tag) {
+                Text("Enter 3–6 letters or digits, starting with a letter.").foregroundStyle(.secondary)
+                    .accessibilityIdentifier("guild.tag.format")
+            } else {
+                Text("3–6 letters or digits, starting with a letter. Tags are unique and separate from invitations.")
+            }
+        }
+    }
+    private var identitySection: some View {
         Section {
-            HStack {
-                Text("Tag")
-                TextField("Required",text:$tag)
-                    .multilineTextAlignment(.trailing).textInputAutocapitalization(.characters)
-                    .autocorrectionDisabled().accessibilityIdentifier("Guild Tag").accessibilityLabel("Guild Tag")
-                    .onChange(of:tag) { _,_ in if tagError != nil { store.error=nil } }
-            }
-            Picker("Crest",selection:$crest) {
-                ForEach(GuildCrest.allCases) { choice in Text(choice.title).tag(choice) }
-            }.accessibilityIdentifier("guild.crest")
-            LabeledContent("Badge") {
-                GuildBadgeView(badge:GuildBadgeValue(tag:validGuildTag(tag) ? canonicalTag:"TAG",crest:crest))
-            }
+            tagField
+            emblemRows
         } header: { Text("Identity") }
-          footer: {
-              VStack(alignment:.leading,spacing:4) {
-                  if let tagError {
-                      Text(tagError).foregroundStyle(.red).accessibilityIdentifier("guild.tag.error")
-                  } else if !tag.isEmpty && !validGuildTag(tag) {
-                      Text("Enter 3–6 letters or digits, starting with a letter.").foregroundStyle(.secondary)
-                          .accessibilityIdentifier("guild.tag.format")
-                  } else {
-                      Text("3–6 letters or digits, starting with a letter. Tags are unique and separate from invitations.")
-                  }
-              }
-          }
+          footer: { tagFooter }
           .disabled(sheetLocked)
     }
     private var identityEditor: some View {
         Form {
             sheetFeedback(showsTagErrors:true)
-            identitySection(currentTag:store.detail?.guild?.tag)
+            identitySection
             Section { } footer: {
                 Text("Only owners can edit identity. Tags can change once every 24 hours. Invitations and membership stay the same.")
             }

@@ -108,7 +108,7 @@ private struct AccountPrivacySection: View {
         } footer: {
             VStack(alignment: .leading, spacing: 6) {
                 if friendsAvailable {
-                    Text("Username search lets signed-in users find you by typing part of your username. Exact username lookup still works. This never shares your location.")
+                    Text("Exact usernames always work, even when search is off.")
                 }
                 if snapshot != nil && primaryID == nil {
                     Text("Choose a primary guild in Guilds before sharing your badge.")
@@ -119,7 +119,7 @@ private struct AccountPrivacySection: View {
                 } else if primaryID != nil && chosen == nil && !fallbackError {
                     Text("Checking primary guild badge availability…")
                 }
-                Text("Only accepted friends can see your guild badge. Changing your primary guild turns sharing off.")
+                Text("Only accepted friends can see your badge. Changing your primary guild turns sharing off.")
             }
         }
         .task(id: "\(owner ?? ""):\(primaryID ?? ""):\(scenePhase == .background):\(fallbackRevision)") {

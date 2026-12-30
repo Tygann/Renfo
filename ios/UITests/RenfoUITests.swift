@@ -458,6 +458,9 @@ final class RenfoUITests: XCTestCase {
         XCTAssertFalse(badge.isEnabled)
         XCTAssertFalse(app.buttons["account.friend-discovery"].exists)
         XCTAssertFalse(app.buttons["account.guild-badge"].exists)
+        XCTAssertTrue(app.staticTexts["Exact usernames always work, even when search is off."].exists)
+        XCTAssertTrue(app.staticTexts["Only accepted friends can see your badge. Changing your primary guild turns sharing off."].exists)
+        XCTAssertTrue(app.staticTexts["account.guild-badge.no-primary"].exists)
         guildShot("Account privacy no primary")
         scrollTo(badges); badges.tap()
         let retry = app.buttons["account.badges.retry"]
@@ -499,6 +502,9 @@ final class RenfoUITests: XCTestCase {
         scrollTo(badgeRetry); badgeRetry.tap()
         expectation(for:NSPredicate(format:"value == %@","1"),evaluatedWith:badge); waitForExpectations(timeout:10)
         scrollTo(badge)
+        XCTAssertTrue(app.staticTexts["Exact usernames always work, even when search is off."].exists)
+        XCTAssertTrue(app.staticTexts["Only accepted friends can see your badge. Changing your primary guild turns sharing off."].exists)
+        XCTAssertFalse(app.staticTexts["account.guild-badge.no-primary"].exists)
         guildShot("Account privacy enabled")
         let hero = app.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS %@","Guild tag PRIV, Forest Oak crest")).firstMatch
         XCTAssertTrue(hero.waitForExistence(timeout:10))
@@ -561,12 +567,18 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(name.waitForExistence(timeout:10))
         XCTAssertEqual(action.label,"Create")
         XCTAssertFalse(action.isEnabled)
+        let description = app.textFields["guild.editor.description"]
+        let crestPicker = app.buttons["guild.crest"]
+        let emblem = app.staticTexts["Emblem"]
+        XCTAssertTrue(tag.exists && description.exists && emblem.exists && crestPicker.exists)
+        XCTAssertLessThan(name.frame.midY,tag.frame.midY)
+        XCTAssertLessThan(tag.frame.midY,description.frame.midY)
+        XCTAssertLessThan(description.frame.midY,emblem.frame.midY)
+        XCTAssertLessThan(emblem.frame.midY,crestPicker.frame.midY)
         guildShot("Create Guild toolbar disabled")
         name.tap();name.typeText("Fixture Draft")
-        let description = app.descendants(matching:.any).matching(identifier:"guild.editor.description").firstMatch
-        scrollTo(description);description.tap();description.typeText("Unsent ordinary draft")
         scrollTo(tag);tag.tap();tag.typeText("DRFT")
-        let crestPicker = app.buttons["guild.crest"]
+        scrollTo(description);description.tap();description.typeText("Unsent ordinary draft")
         scrollTo(crestPicker);crestPicker.tap()
         let moon = app.buttons["Midnight Moon"]
         XCTAssertTrue(moon.waitForExistence(timeout:10));moon.tap()
