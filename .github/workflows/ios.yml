@@ -36,6 +36,8 @@ jobs:
         run: python3 -B ios/scripts/test-export-guild-test-screenshots.py
       - name: Test festival feed failure and recovery contracts
         run: bash ios/scripts/test-festival-feed.sh
+      - name: Test exact guild emblem and alias wire contracts
+        run: bash ios/scripts/test-guild-emblem.sh
       - name: Test local map heading validity and camera compensation
         run: bash ios/scripts/test-map-heading.sh
       - name: Build Renfo and smoke-test Settings and festival navigation
@@ -49,6 +51,8 @@ jobs:
             RenfoUITests/RenfoUITests/testAccountPrivacyAndBadgesEmptyRecovery
             RenfoUITests/RenfoUITests/testAccountPrivacyToggleRecoveryAndOwnerIsolation
             RenfoUITests/RenfoUITests/testGuildCreateDraftSurvivesAppSwitchAndCancel
+            RenfoUITests/RenfoUITests/testGuildEmblemUnsupportedServerDoesNotFallbackWrite
+            RenfoUITests/RenfoUITests/testGuildEmblemUnclaimedOwnerRoundTripAndSameReceipt
             RenfoUITests/RenfoUITests/testAddFriendQuerySurvivesAppSwitchWithoutStaleResults
             RenfoUITests/RenfoUITests/testFriendsPilotUnavailableForUnenrolledSignedInAccount
             RenfoUITests/RenfoUITests/testSocialNavigationRetainsEmptyAndAccountRowsDuringRefresh

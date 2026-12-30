@@ -1,0 +1,228 @@
+import Foundation
+
+// Wire identifiers stay independent of presentation, including the six
+// established legacy crest identifiers.
+enum GuildCrest: String, Codable, CaseIterable, Identifiable, Sendable {
+    case oak, crown, stag, rose, moon, sun
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .oak: "Oak"
+        case .crown: "Crown"
+        case .stag: "Stag"
+        case .rose: "Rose"
+        case .moon: "Moon"
+        case .sun: "Sun"
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .oak: "leaf.fill"
+        case .crown: "crown.fill"
+        case .stag: "shield.fill" // Stag uses the existing antler path.
+        case .rose: "rosette"
+        case .moon: "moon.fill"
+        case .sun: "sun.max.fill"
+        }
+    }
+    var legacyColor: GuildEmblemColor {
+        switch self {
+        case .oak: .forest
+        case .crown: .gold
+        case .stag: .russet
+        case .rose: .crimson
+        case .moon: .indigo
+        case .sun: .amber
+        }
+    }
+}
+
+enum GuildEmblemColor: String, Codable, CaseIterable, Identifiable, Sendable {
+    case forest, gold, russet, crimson, indigo, amber, ocean, slate
+    var id: String { rawValue }
+    var title: String { rawValue.capitalized }
+    var rgb: UInt32 {
+        switch self {
+        case .forest: 0x255B39
+        case .gold: 0x75520B
+        case .russet: 0x754530
+        case .crimson: 0x8C2F46
+        case .indigo: 0x3C427D
+        case .amber: 0x805116
+        case .ocean: 0x155B70
+        case .slate: 0x4B5563
+        }
+    }
+}
+
+enum GuildEmblemShape: String, Codable, CaseIterable, Identifiable, Sendable {
+    case shield, circle, hexagon
+    var id: String { rawValue }
+    var title: String { rawValue.capitalized }
+    var symbol: String {
+        switch self {
+        case .shield: "shield.fill"
+        case .circle: "circle.fill"
+        case .hexagon: "hexagon.fill"
+        }
+    }
+}
+
+// Effective appearance, not nullable overrides. Legacy reads synthesize
+// exactly the former crest color and shield. A partial pair is malformed.
+struct GuildEmblem: Equatable, Sendable {
+    var crest: GuildCrest
+    var color: GuildEmblemColor
+    var shape: GuildEmblemShape
+
+    init(crest: GuildCrest, color: GuildEmblemColor, shape: GuildEmblemShape) {
+        self.crest = crest; self.color = color; self.shape = shape
+    }
+
+    init(legacy crest: GuildCrest) {
+        self.init(crest: crest, color: crest.legacyColor, shape: .shield)
+    }
+
+    static func decode(crest: GuildCrest?, color: GuildEmblemColor?, shape: GuildEmblemShape?,
+                       codingPath: [CodingKey]) throws -> GuildEmblem? {
+        if color == nil && shape == nil { return crest.map { GuildEmblem(legacy:$0) } }
+        guard let crest, let color, let shape else {
+            throw DecodingError.dataCorrupted(.init(codingPath:codingPath, debugDescription:"Incomplete guild emblem"))
+        }
+        return GuildEmblem(crest:crest,color:color,shape:shape)
+    }
+
+    var accessibilityDescription: String {
+        "\(crest.title) symbol, \(color.title) color, \(shape.title) shape"
+    }
+}
+
+struct GuildBadgeValue: Decodable, Sendable {
+    let tag: String
+    let emblem: GuildEmblem
+
+    init(tag: String, emblem: GuildEmblem) {
+        self.tag = tag; self.emblem = emblem
+    }
+
+    enum CodingKeys: String, CodingKey { case tag, crest, emblemColor, emblemShape }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy:CodingKeys.self)
+        let decodedTag = try c.decode(String.self,forKey:.tag)
+        tag = decodedTag
+        let crest = try c.decode(GuildCrest.self,forKey:.crest)
+        let color = try c.decodeIfPresent(GuildEmblemColor.self,forKey:.emblemColor)
+        let shape = try c.decodeIfPresent(GuildEmblemShape.self,forKey:.emblemShape)
+        guard validGuildTag(decodedTag), let emblem = try GuildEmblem.decode(crest:crest,color:color,shape:shape,codingPath:decoder.codingPath) else {
+            throw DecodingError.dataCorrupted(.init(codingPath:decoder.codingPath,debugDescription:"Invalid guild badge"))
+        }
+        self.emblem = emblem
+    }
+
+    var accessibilityDescription: String { "Guild tag \(tag), \(emblem.accessibilityDescription)" }
+}
+
+func validGuildTag(_ text: String) -> Bool {
+    guard (3...6).contains(text.utf8.count), let first=text.utf8.first else { return false }
+    func letter(_ value: UInt8) -> Bool { (65...90).contains(value) || (97...122).contains(value) }
+    return letter(first) && text.utf8.allSatisfy { letter($0) || (48...57).contains($0) }
+}
+
+struct GuildSummary: Decodable, Identifiable, Sendable {
+    let id: String
+    let name: String
+    let description: String
+    var role: String?
+    var expiresAt: String?
+    var tag: String?
+    var tagChangedAt: String?
+    let emblem: GuildEmblem?
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, description, role, expiresAt, tag, tagChangedAt, crest, emblemColor, emblemShape
+    }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy:CodingKeys.self)
+        id = try c.decode(String.self,forKey:.id)
+        name = try c.decode(String.self,forKey:.name)
+        description = try c.decode(String.self,forKey:.description)
+        role = try c.decodeIfPresent(String.self,forKey:.role)
+        expiresAt = try c.decodeIfPresent(String.self,forKey:.expiresAt)
+        let decodedTag = try c.decodeIfPresent(String.self,forKey:.tag)
+        tag = decodedTag
+        tagChangedAt = try c.decodeIfPresent(String.self,forKey:.tagChangedAt)
+        let crest = try c.decodeIfPresent(GuildCrest.self,forKey:.crest)
+        let color = try c.decodeIfPresent(GuildEmblemColor.self,forKey:.emblemColor)
+        let shape = try c.decodeIfPresent(GuildEmblemShape.self,forKey:.emblemShape)
+        let decoded = try GuildEmblem.decode(crest:crest,color:color,shape:shape,codingPath:decoder.codingPath)
+        if let decodedTag, validGuildTag(decodedTag) {
+            emblem = decoded
+        } else {
+            // Untagged guilds show the generic shield, never private or
+            // malformed emblem values.
+            guard color == nil && shape == nil else {
+                throw DecodingError.dataCorrupted(.init(codingPath:decoder.codingPath,debugDescription:"Unclaimed guild has an emblem"))
+            }
+            emblem = nil
+        }
+    }
+
+    var identityBadge: GuildBadgeValue? {
+        guard let tag, validGuildTag(tag), let emblem else { return nil }
+        return GuildBadgeValue(tag:tag,emblem:emblem)
+    }
+}
+
+// Keep the old read and non-identity mutation payloads identical. New
+// explicit aliases require both emblem fields and the claimed tag expectation
+// (JSON null, not an omitted field, for an unclaimed guild).
+struct GuildCommand: Encodable, Sendable {
+    let op: String
+    var guildId: String? = nil
+    var targetId: String? = nil
+    var requestId: UUID? = nil
+    var name: String? = nil
+    var description: String? = nil
+    var token: String? = nil
+    var after: String? = nil
+    var tag: String? = nil
+    var crest: GuildCrest? = nil
+    var visible: Bool? = nil
+    var expectedTag: String? = nil
+    var emblemColor: GuildEmblemColor? = nil
+    var emblemShape: GuildEmblemShape? = nil
+
+    var updatesEmblem: Bool { op == "create_with_emblem" || op == "set_identity_with_emblem" }
+    var updatesIdentity: Bool { op == "set_identity_with_emblem" }
+
+    enum CodingKeys: String, CodingKey {
+        case op, guildId, targetId, requestId, name, description, token, after, tag, crest, visible, expectedTag, emblemColor, emblemShape
+    }
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy:CodingKeys.self)
+        if updatesEmblem {
+            guard crest != nil, emblemColor != nil, emblemShape != nil else {
+                throw EncodingError.invalidValue(op,.init(codingPath:encoder.codingPath,debugDescription:"Missing explicit emblem selection"))
+            }
+        } else if emblemColor != nil || emblemShape != nil {
+            throw EncodingError.invalidValue(op,.init(codingPath:encoder.codingPath,debugDescription:"Emblem requires an explicit operation"))
+        }
+        try c.encode(op,forKey:.op)
+        try c.encodeIfPresent(guildId,forKey:.guildId)
+        try c.encodeIfPresent(targetId,forKey:.targetId)
+        try c.encodeIfPresent(requestId,forKey:.requestId)
+        try c.encodeIfPresent(name,forKey:.name)
+        try c.encodeIfPresent(description,forKey:.description)
+        try c.encodeIfPresent(token,forKey:.token)
+        try c.encodeIfPresent(after,forKey:.after)
+        try c.encodeIfPresent(tag,forKey:.tag)
+        try c.encodeIfPresent(crest,forKey:.crest)
+        try c.encodeIfPresent(visible,forKey:.visible)
+        if updatesIdentity {
+            if let expectedTag { try c.encode(expectedTag,forKey:.expectedTag) }
+            else { try c.encodeNil(forKey:.expectedTag) }
+        } else { try c.encodeIfPresent(expectedTag,forKey:.expectedTag) }
+        try c.encodeIfPresent(emblemColor,forKey:.emblemColor)
+        try c.encodeIfPresent(emblemShape,forKey:.emblemShape)
+    }
+}

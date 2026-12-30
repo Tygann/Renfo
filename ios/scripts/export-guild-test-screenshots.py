@@ -9,6 +9,11 @@ import shutil
 # Do not upload full result bundles, debug descriptions, or arbitrary screenshots
 # from PRs. Pair each approved synthetic fixture with its literal attachment names.
 ALLOWED = {
+    "testGuildEmblemUnsupportedServerDoesNotFallbackWrite": ("Old service preserves emblem draft",),
+    "testGuildEmblemUnclaimedOwnerRoundTripAndSameReceipt": (
+        "Unclaimed emblem owner preview", "Claimed emblem round-trip",
+        "Native emblem symbol options", "Native emblem color options", "Native emblem shape options",
+    ),
     "testAddFriendQuerySurvivesAppSwitchWithoutStaleResults": ("Add Friend query after app switch",),
     "testAccountPrivacyAndBadgesEmptyRecovery": ("Account privacy no primary", "Account Badges empty"),
     "testAccountPrivacyToggleRecoveryAndOwnerIsolation": ("Account privacy enabled",),

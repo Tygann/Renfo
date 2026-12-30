@@ -3,20 +3,6 @@ import Supabase
 import UIKit
 import CoreImage.CIFilterBuiltins
 
-struct GuildSummary: Decodable, Identifiable, Sendable {
-    let id: String
-    let name: String
-    let description: String
-    var role: String?
-    var expiresAt: String?
-    var tag: String?
-    var crest: GuildCrest?
-    var tagChangedAt: String?
-    var identityBadge: GuildBadgeValue? {
-        guard let tag, let crest else { return nil }
-        return GuildBadgeValue(tag:tag,crest:crest)
-    }
-}
 struct GuildMember: Decodable, Identifiable, Sendable {
     let id: String
     let username: String
@@ -27,20 +13,6 @@ struct GuildMember: Decodable, Identifiable, Sendable {
         guard let avatarURL,avatarURL=="/api/avatars/\(id)",UUID(uuidString:id) != nil else { return nil }
         return URL(string:avatarURL,relativeTo:RenfoAPIConfig.apiBaseURL)?.absoluteURL
     }
-}
-struct GuildCommand: Encodable, Sendable {
-    let op: String
-    var guildId: String? = nil
-    var targetId: String? = nil
-    var requestId: UUID? = nil
-    var name: String? = nil
-    var description: String? = nil
-    var token: String? = nil
-    var after: String? = nil
-    var tag: String? = nil
-    var crest: GuildCrest? = nil
-    var visible: Bool? = nil
-    var expectedTag: String? = nil
 }
 struct GuildResponse: Decodable, Sendable {
     var guilds: [GuildSummary]?
@@ -284,11 +256,11 @@ final class GuildScreenStore: ObservableObject {
             retry = nil; activeMutation = nil
             let message: String
             switch command.op {
-            case "create": message="Guild created."
+            case "create", "create_with_emblem": message="Guild created."
             case "accept_link": message="Guild joined."
             case "set_primary": message=command.guildId == nil ? "Primary guild removed." : "Primary guild selected."
             case "set_badge_visibility": message=command.visible == true ? "Guild badge shared." : "Guild badge hidden."
-            case "set_identity": message="Guild identity updated."
+            case "set_identity", "set_identity_with_emblem": message="Guild identity updated."
             case "invite": message="Invitation sent."
             case "create_link": message="Invitation link created."
             default: message="Guild updated."
@@ -319,7 +291,14 @@ final class GuildScreenStore: ObservableObject {
                 if command.op == "accept_link" { clearPreview() }
             default: retry = command
             }
-            self.error = (error as? APIError)?.errorDescription ?? "The update couldn’t be confirmed. Retry the same request."
+            if command.updatesEmblem, let apiError = error as? APIError, case .http(400, let message) = apiError,
+               message == "Invalid Guilds request." {
+                // A pre-emblem service rejects the explicit alias without a
+                // mutation. Never silently retry a legacy write.
+                self.error = "Guild emblem customization isn’t available yet. Your changes are still here; try again later."
+            } else {
+                self.error = (error as? APIError)?.errorDescription ?? "The update couldn’t be confirmed. Retry the same request."
+            }
             return false
         }
     }
@@ -345,7 +324,9 @@ struct GuildsView: View {
     @State private var description = ""
     @State private var tag = ""
     private var canonicalTag: String { tag.uppercased() }
-    @State private var crest: GuildCrest = .oak
+    @State private var emblem = GuildEmblem(legacy:.oak)
+    @FocusState private var editorFocus: EditorFocus?
+    private enum EditorFocus: Hashable { case name, description, tag }
     @State private var identity = false
     @State private var renameConfirmation = false
     @State private var code = ""
@@ -550,6 +531,7 @@ struct GuildsView: View {
         preserveLandingFeedback = false; clearLandingDraft(); store.beginSheet(); landingSheet = sheet
     }
     private func clearLandingDraft() {
+        editorFocus=nil
         name = ""; description = ""; code = ""; resetIdentityFields(); store.clearPreview(clearError: false)
     }
     private func landingDismissed() {
@@ -571,7 +553,7 @@ struct GuildsView: View {
         if let retry = store.retry {
             Button("Retry Update") { Task { await store.mutate(retry) } }.accessibilityIdentifier("guild.retry")
         }
-        if store.retry == nil || !["create","accept_link","invite","create_link","set_identity","set_primary","set_badge_visibility"].contains(store.retry?.op ?? "") {
+        if store.retry == nil || !["create","create_with_emblem","accept_link","invite","create_link","set_identity","set_identity_with_emblem","set_primary","set_badge_visibility"].contains(store.retry?.op ?? "") {
             Button("Refresh") { store.clearRetry(); Task { await store.refresh() } }
                 .accessibilityIdentifier("guild.refresh")
         }
@@ -641,7 +623,7 @@ struct GuildsView: View {
     private func submitSheet(_ command: GuildCommand, isEditing: Bool = false) {
         Task {
             if await store.mutate(command) {
-                if command.op == "set_identity" { identity = false; resetIdentityFields() }
+                if command.updatesIdentity || command.op == "set_identity" { identity = false; resetIdentityFields() }
                 else if isEditing { edit = false } else { preserveLandingFeedback = true; landingSheet = nil }
             }
         }
@@ -651,7 +633,7 @@ struct GuildsView: View {
             if let snapshot = store.detail, let guild = snapshot.guild {
                 Section {
                     VStack(spacing:8) {
-                        GuildCrestMark(crest:guild.crest,size:60)
+                        GuildCrestMark(emblem:guild.emblem,size:60,describesEmblem:true)
                         Text(guild.name).font(.title2.weight(.semibold)).multilineTextAlignment(.center)
                         let metadata=[guild.tag,guild.role?.capitalized,snapshot.primaryGuildId == guild.id ? "Primary" : nil]
                             .compactMap { $0 }.joined(separator:" · ")
@@ -935,7 +917,7 @@ struct GuildsView: View {
                 sheetFeedback(isEditing:isEditing,showsTagErrors:!isEditing)
                 if !isEditing {
                     Section {
-                        TextField("Guild Name", text: $name).disabled(sheetLocked)
+                        TextField("Guild Name", text: $name).focused($editorFocus,equals:.name).disabled(sheetLocked)
                         tagField.disabled(sheetLocked)
                     } footer: { tagFooter }
                     Section {
@@ -948,7 +930,7 @@ struct GuildsView: View {
                     }.disabled(sheetLocked)
                 } else {
                     Section {
-                        TextField("Guild Name", text: $name).disabled(sheetLocked)
+                        TextField("Guild Name", text: $name).focused($editorFocus,equals:.name).disabled(sheetLocked)
                         descriptionField
                     } footer: {
                         Text("Guilds are private, and membership never shares location.")
@@ -958,7 +940,7 @@ struct GuildsView: View {
                     Section {
                         NavigationLink(isActive:$identity) { identityEditor } label: {
                             HStack {
-                                Text("Tag & Crest")
+                                Text("Tag & Emblem")
                                 Spacer()
                                 if let badge=guild.identityBadge { GuildBadgeView(badge:badge) }
                             }
@@ -966,6 +948,7 @@ struct GuildsView: View {
                     }
                 }
             }
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle(isEditing ? "Edit Guild" : "Create Guild")
             .navigationBarTitleDisplayMode(.inline)
             .overlay { successOverlay(visible:isEditing && !identity) }
@@ -974,10 +957,16 @@ struct GuildsView: View {
                     Button("Cancel", systemImage: "xmark") { landingSheet = nil; edit = false }
                         .labelStyle(.iconOnly).disabled(sheetLocked).accessibilityIdentifier("guild.editor.close")
                 }
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Done") { finishGuildTextEntry() }.accessibilityIdentifier("guild.editor.keyboard-done")
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(isEditing ? "Save" : "Create") {
-                        submitSheet(GuildCommand(op: isEditing ? "edit" : "create", guildId: isEditing ? selected : nil,
-                            requestId: UUID(), name: name, description: description, tag: isEditing ? nil : canonicalTag, crest: isEditing ? nil : crest), isEditing: isEditing)
+                        submitSheet(GuildCommand(op: isEditing ? "edit" : "create_with_emblem", guildId: isEditing ? selected : nil,
+                            requestId: UUID(), name: name, description: description, tag: isEditing ? nil : canonicalTag,
+                            crest: isEditing ? nil : emblem.crest,
+                            emblemColor: isEditing ? nil : emblem.color, emblemShape: isEditing ? nil : emblem.shape), isEditing: isEditing)
                     }
                     .disabled(!canAct || (isEditing && name == store.detail?.guild?.name && description == store.detail?.guild?.description) || (!isEditing && !validGuildTag(tag)) || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || name.count > 80 || description.count > 500 || name.contains(where: { $0.isNewline }) || description.contains(where: { $0.isNewline }))
                     .buttonStyle(.borderedProminent)
@@ -989,7 +978,7 @@ struct GuildsView: View {
     }
     private func resetIdentityFields(_ guild: GuildSummary? = nil) {
         renameConfirmation=false
-        tag=guild?.tag ?? ""; crest=guild?.crest ?? .oak
+        tag=guild?.tag ?? ""; emblem=guild?.emblem ?? GuildEmblem(legacy:.oak)
     }
     private var tagError:String? {
         guard store.retry == nil,let message=store.error else { return nil }
@@ -997,25 +986,56 @@ struct GuildsView: View {
         return normalized.contains("tag is unavailable") || normalized.contains("different tag") ||
             normalized.contains("tag can be changed") ? message : nil
     }
+    private func finishGuildTextEntry() {
+        editorFocus=nil
+        // The editor is hosted in a separate native sheet scene. Clear its
+        // UIKit responder as well using the app's existing keyboard helper.
+        dismissKeyboard()
+    }
     private var descriptionField: some View {
         TextField("Description", text: $description, axis: .vertical)
-            .lineLimit(2...5).disabled(sheetLocked).accessibilityIdentifier("guild.editor.description")
+            .lineLimit(2...5).focused($editorFocus,equals:.description).disabled(sheetLocked).accessibilityIdentifier("guild.editor.description")
     }
     private var tagField: some View {
         HStack {
             Text("Tag")
             TextField("Required",text:$tag)
                 .multilineTextAlignment(.trailing).textInputAutocapitalization(.characters)
-                .autocorrectionDisabled().accessibilityIdentifier("Guild Tag").accessibilityLabel("Guild Tag")
+                .autocorrectionDisabled().focused($editorFocus,equals:.tag).submitLabel(.done)
+                .onSubmit { finishGuildTextEntry() }
+                .accessibilityIdentifier("Guild Tag").accessibilityLabel("Guild Tag")
                 .onChange(of:tag) { _,_ in if tagError != nil { store.error=nil } }
         }
     }
     @ViewBuilder private var emblemRows: some View {
-        Picker("Crest",selection:$crest) {
-            ForEach(GuildCrest.allCases) { choice in Text(choice.title).tag(choice) }
-        }.accessibilityIdentifier("guild.crest")
+        Picker("Symbol",selection:$emblem.crest) {
+            ForEach(GuildCrest.allCases) { choice in
+                if choice == .stag {
+                    if let image=GuildPickerIcons.stag {
+                        Label { Text(choice.title) } icon: { Image(uiImage:image).renderingMode(.template) }.tag(choice)
+                    } else { Text(choice.title).tag(choice) }
+                } else {
+                    Label(choice.title,systemImage:choice.symbol).tag(choice)
+                }
+            }
+        }.accessibilityIdentifier("guild.emblem.symbol")
+            .onChange(of:emblem.crest) { _,_ in finishGuildTextEntry() }
+        Picker("Color",selection:$emblem.color) {
+            ForEach(GuildEmblemColor.allCases) { choice in
+                if let image=GuildPickerIcons.swatch(choice) {
+                    Label { Text(choice.title) } icon: { Image(uiImage:image).renderingMode(.original) }.tag(choice)
+                } else { Text(choice.title).tag(choice) }
+            }
+        }.accessibilityIdentifier("guild.emblem.color")
+            .onChange(of:emblem.color) { _,_ in finishGuildTextEntry() }
+        Picker("Shape",selection:$emblem.shape) {
+            ForEach(GuildEmblemShape.allCases) { choice in
+                Label(choice.title,systemImage:choice.symbol).tag(choice)
+            }
+        }.accessibilityIdentifier("guild.emblem.shape")
+            .onChange(of:emblem.shape) { _,_ in finishGuildTextEntry() }
         LabeledContent("Badge") {
-            GuildBadgeView(badge:GuildBadgeValue(tag:validGuildTag(tag) ? canonicalTag:"TAG",crest:crest))
+            GuildBadgeView(badge:GuildBadgeValue(tag:validGuildTag(tag) ? canonicalTag:"TAG",emblem:emblem))
         }
     }
     private var tagFooter: some View {
@@ -1030,13 +1050,14 @@ struct GuildsView: View {
             }
         }
     }
-    private var identitySection: some View {
+    @ViewBuilder private var identitySection: some View {
         Section {
             tagField
+        } footer: { tagFooter }
+        .disabled(sheetLocked)
+        Section("Emblem") {
             emblemRows
-        } header: { Text("Identity") }
-          footer: { tagFooter }
-          .disabled(sheetLocked)
+        }.disabled(sheetLocked)
     }
     private var identityEditor: some View {
         Form {
@@ -1045,14 +1066,20 @@ struct GuildsView: View {
             Section { } footer: {
                 Text("Only owners can edit identity. Tags can change once every 24 hours. Invitations and membership stay the same.")
             }
-        }.navigationTitle("Tag & Crest").navigationBarTitleDisplayMode(.inline)
+        }.scrollDismissesKeyboard(.interactively)
+            .navigationTitle("Tag & Emblem").navigationBarTitleDisplayMode(.inline)
             .navigationBarBackButtonHidden(sheetLocked)
             .toolbar {
+                ToolbarItemGroup(placement:.keyboard) {
+                    Spacer()
+                    Button("Done") { finishGuildTextEntry() }.accessibilityIdentifier("guild.editor.keyboard-done")
+                }
                 ToolbarItem(placement:.confirmationAction) {
                     Button("Save") {
                         if let old=store.detail?.guild?.tag,old != canonicalTag { renameConfirmation=true }
                         else { saveIdentity() }
-                    }.disabled(!canAct || !validGuildTag(tag) || (canonicalTag==store.detail?.guild?.tag && crest==store.detail?.guild?.crest))
+                    }.disabled(!canAct || store.detail?.guild?.role != "owner" || !validGuildTag(tag) || (canonicalTag==store.detail?.guild?.tag && emblem==store.detail?.guild?.emblem))
+                        .buttonStyle(.borderedProminent)
                         .accessibilityIdentifier("guild.identity.save")
                 }
             }
@@ -1062,8 +1089,9 @@ struct GuildsView: View {
             .onAppear { if store.retry == nil { resetIdentityFields(store.detail?.guild) } }
     }
     private func saveIdentity() {
-        guard let id=selected,validGuildTag(tag) else{return}
-        let command=GuildCommand(op:"set_identity",guildId:id,requestId:UUID(),tag:canonicalTag,crest:crest,expectedTag:store.detail?.guild?.tag ?? "")
+        guard let id=selected, let guild=store.detail?.guild, guild.id==id, guild.role=="owner", validGuildTag(tag) else{return}
+        let command=GuildCommand(op:"set_identity_with_emblem",guildId:id,requestId:UUID(),tag:canonicalTag,
+            crest:emblem.crest,expectedTag:guild.tag,emblemColor:emblem.color,emblemShape:emblem.shape)
         submitSheet(command)
     }
     private func updatePrimary(_ id:String?) {

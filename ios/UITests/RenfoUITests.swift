@@ -506,7 +506,7 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Only accepted friends can see your badge. Changing your primary guild turns sharing off."].exists)
         XCTAssertFalse(app.staticTexts["account.guild-badge.no-primary"].exists)
         guildShot("Account privacy enabled")
-        let hero = app.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS %@","Guild tag PRIV, Forest Oak crest")).firstMatch
+        let hero = app.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS %@","Guild tag PRIV, Oak symbol, Forest color, Shield shape")).firstMatch
         XCTAssertTrue(hero.waitForExistence(timeout:10))
         badge.switches.firstMatch.tap()
         expectation(for:NSPredicate(format:"value == %@","0"),evaluatedWith:badge); waitForExpectations(timeout:10)
@@ -556,6 +556,147 @@ final class RenfoUITests: XCTestCase {
         closeAddFriendSheet()
     }
 
+    private func chooseEmblem(_ identifier:String,_ value:String, menuShot:String?=nil) {
+        let picker=app.buttons[identifier]
+        // Emblem choices extend below the software keyboard after typing.
+        // Gesture only inside the actual visible Form, never in the keyboard.
+        for _ in 0..<10 {
+            let keyboard=app.keyboards.firstMatch
+            if !keyboard.exists { break }
+            let top=max(app.frame.minY,app.navigationBars.allElementsBoundByIndex.last?.frame.maxY ?? app.frame.minY)+12
+            let bottom=min(app.frame.maxY,keyboard.frame.minY)-12
+            if picker.exists && picker.isHittable && picker.frame.minY>=top && picker.frame.maxY<=bottom { break }
+            guard bottom-top>44 else { break }
+            let directionDown = !picker.exists || picker.frame.maxY>bottom
+            let begin=top+(bottom-top)*(directionDown ? 0.80 : 0.20)
+            let end=top+(bottom-top)*(directionDown ? 0.20 : 0.80)
+            let start=app.coordinate(withNormalizedOffset:CGVector(dx:0.45,dy:(begin-app.frame.minY)/app.frame.height))
+            let finish=app.coordinate(withNormalizedOffset:CGVector(dx:0.45,dy:(end-app.frame.minY)/app.frame.height))
+            start.press(forDuration:0.01,thenDragTo:finish)
+        }
+        scrollTo(picker); XCTAssertTrue(picker.isHittable);picker.tap()
+        let choice=app.buttons[value]
+        XCTAssertTrue(choice.waitForExistence(timeout:10))
+        if let menuShot { guildShot(menuShot) }
+        choice.tap()
+    }
+
+    private func revealCreateAction(_ action:XCUIElement) {
+        // A genuine native option change leaves ordinary text focus, so the
+        // shorter Duo form can expose the system confirmation action again.
+        let keyboard=app.keyboards.firstMatch
+        let done=app.buttons["guild.editor.keyboard-done"]
+        if keyboard.exists {
+            let initial=XCTNSPredicateExpectation(predicate:NSPredicate(format:"exists == false"),object:keyboard)
+            if XCTWaiter.wait(for:[initial],timeout:2) != .completed {
+                XCTAssertTrue(done.waitForExistence(timeout:5) && done.isHittable,"Native text editing must expose keyboard Done when needed")
+                done.tap()
+            }
+        }
+        let keyboardDismissed=XCTNSPredicateExpectation(predicate:NSPredicate(format:"exists == false"),object:keyboard)
+        XCTAssertEqual(XCTWaiter.wait(for:[keyboardDismissed],timeout:5),.completed)
+        let name=app.textFields["Guild Name"]
+        for _ in 0..<5 {
+            if action.exists && action.isHittable && name.exists && name.isHittable { break }
+            let start=app.coordinate(withNormalizedOffset:CGVector(dx:0.42,dy:0.25))
+            let finish=app.coordinate(withNormalizedOffset:CGVector(dx:0.42,dy:0.75))
+            start.press(forDuration:0.01,thenDragTo:finish)
+        }
+        XCTAssertTrue(action.waitForExistence(timeout:10) && action.isHittable)
+        XCTAssertTrue(name.waitForExistence(timeout:10) && name.isHittable)
+    }
+
+    func testGuildEmblemUnsupportedServerDoesNotFallbackWrite() {
+        launch("guild-emblem-old-server")
+        openAccount()
+        let guilds=app.buttons["account.guilds"];scrollTo(guilds);guilds.tap()
+        let create=app.buttons["guild.empty.create"]
+        XCTAssertTrue(create.waitForExistence(timeout:10));create.tap()
+        let name=app.textFields["Guild Name"],tag=app.textFields["Guild Tag"]
+        let createAction=app.buttons["guild.editor.save"]
+        XCTAssertTrue(name.waitForExistence(timeout:10))
+        // This fixture tests definitive rejection, not keyboard scrolling
+        // (the separate Create draft test exercises every picker after text).
+        // Selecting the appearance first is an equally valid real entry path.
+        chooseEmblem("guild.emblem.symbol","Moon")
+        chooseEmblem("guild.emblem.color","Ocean")
+        chooseEmblem("guild.emblem.shape","Hexagon")
+        for _ in 0..<5 {
+            if name.exists && name.isHittable { break }
+            let start=app.coordinate(withNormalizedOffset:CGVector(dx:0.42,dy:0.25))
+            let finish=app.coordinate(withNormalizedOffset:CGVector(dx:0.42,dy:0.75))
+            start.press(forDuration:0.01,thenDragTo:finish)
+        }
+        XCTAssertTrue(name.waitForExistence(timeout:10) && name.isHittable)
+        name.tap();name.typeText("Fixture Old Server")
+        scrollTo(tag);tag.tap();tag.typeText("OLD1\n")
+        XCTAssertEqual(tag.value as? String,"OLD1")
+        let preview=app.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS %@","Guild tag OLD1, Moon symbol, Ocean color, Hexagon shape")).firstMatch
+        scrollTo(preview,requiresFullVisibility:false);XCTAssertTrue(preview.exists)
+        revealCreateAction(createAction)
+        XCTAssertTrue(createAction.isEnabled);createAction.tap()
+        let failure=app.staticTexts["guild.sheet.error"]
+        XCTAssertTrue(failure.waitForExistence(timeout:10))
+        XCTAssertTrue(failure.label.contains("Guild emblem customization isn’t available yet"))
+        XCTAssertEqual(name.value as? String,"Fixture Old Server")
+        XCTAssertEqual(tag.value as? String,"OLD1")
+        scrollTo(preview,requiresFullVisibility:false)
+        XCTAssertTrue(preview.exists,"Old service rejection must not erase the unsent selection")
+        revealCreateAction(createAction)
+        XCTAssertFalse(app.buttons["guild.sheet.retry"].exists,"Definitive rejected operation is not an ambiguous write")
+        XCTAssertTrue(createAction.isEnabled)
+        guildShot("Old service preserves emblem draft")
+        app.buttons["guild.editor.close"].tap()
+        XCTAssertTrue(create.waitForExistence(timeout:10))
+        XCTAssertTrue(app.staticTexts["No Guilds Yet"].exists,"No fallback guild was created")
+    }
+
+    func testGuildEmblemUnclaimedOwnerRoundTripAndSameReceipt() {
+        launch("guild-emblem-unclaimed", light:true)
+        openAccount()
+        let guilds=app.buttons["account.guilds"];scrollTo(guilds);guilds.tap()
+        let row=app.buttons["guild.row.33333333-3333-4333-8333-333333333333"]
+        XCTAssertTrue(row.waitForExistence(timeout:10))
+        XCTAssertFalse(row.label.contains("Guild tag"),"An unclaimed guild has a generic shield")
+        row.tap()
+        let menu=app.buttons["guild.detail.manage"]
+        XCTAssertTrue(menu.waitForExistence(timeout:10));menu.tap()
+        let edit=app.buttons["guild.detail.edit"]
+        XCTAssertTrue(edit.waitForExistence(timeout:10));edit.tap()
+        let identity=app.buttons["guild.identity.open"]
+        XCTAssertTrue(identity.waitForExistence(timeout:10));scrollTo(identity);identity.tap()
+        let tag=app.textFields["Guild Tag"],save=app.buttons["guild.identity.save"]
+        XCTAssertTrue(tag.waitForExistence(timeout:10))
+        XCTAssertFalse(save.isEnabled)
+        tag.tap();tag.typeText("CLAM")
+        chooseEmblem("guild.emblem.symbol","Sun",menuShot:"Native emblem symbol options")
+        chooseEmblem("guild.emblem.color","Crimson",menuShot:"Native emblem color options")
+        chooseEmblem("guild.emblem.shape","Circle",menuShot:"Native emblem shape options")
+        let preview=app.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS %@","Guild tag CLAM, Sun symbol, Crimson color, Circle shape")).firstMatch
+        XCTAssertTrue(preview.waitForExistence(timeout:10))
+        XCTAssertEqual(save.label,"Save");XCTAssertTrue(save.isEnabled && save.isHittable)
+        guildShot("Unclaimed emblem owner preview")
+        save.tap()
+        let retry=app.buttons["guild.sheet.retry"]
+        XCTAssertTrue(retry.waitForExistence(timeout:10))
+        XCTAssertFalse(save.isEnabled)
+        XCTAssertTrue(preview.exists)
+        scrollTo(retry);retry.tap()
+        XCTAssertTrue(identity.waitForExistence(timeout:10))
+        XCTAssertFalse(tag.exists)
+        app.buttons["guild.editor.close"].tap()
+        XCTAssertTrue(menu.waitForExistence(timeout:10))
+        guildBack()
+        expectation(for:NSPredicate(format:"label CONTAINS %@","Guild tag CLAM, Sun symbol, Crimson color, Circle shape"),evaluatedWith:row)
+        waitForExpectations(timeout:10)
+        guildShot("Claimed emblem round-trip")
+        row.tap();menu.tap();edit.tap();scrollTo(identity);identity.tap()
+        XCTAssertTrue(tag.waitForExistence(timeout:10))
+        XCTAssertEqual(tag.value as? String,"CLAM")
+        XCTAssertFalse(save.isEnabled,"Reloaded identical custom emblem has no pending changes")
+        XCTAssertTrue(preview.waitForExistence(timeout:10))
+    }
+
     func testGuildCreateDraftSurvivesAppSwitchAndCancel() {
         launch("account-privacy-empty")
         openAccount()
@@ -568,7 +709,7 @@ final class RenfoUITests: XCTestCase {
         XCTAssertEqual(action.label,"Create")
         XCTAssertFalse(action.isEnabled)
         let description = app.textFields["guild.editor.description"]
-        let crestPicker = app.buttons["guild.crest"]
+        let crestPicker = app.buttons["guild.emblem.symbol"]
         let emblem = app.staticTexts["Emblem"]
         XCTAssertTrue(tag.exists && description.exists && emblem.exists && crestPicker.exists)
         XCTAssertLessThan(name.frame.midY,tag.frame.midY)
@@ -579,19 +720,24 @@ final class RenfoUITests: XCTestCase {
         name.tap();name.typeText("Fixture Draft")
         scrollTo(tag);tag.tap();tag.typeText("DRFT")
         scrollTo(description);description.tap();description.typeText("Unsent ordinary draft")
-        scrollTo(crestPicker);crestPicker.tap()
-        let moon = app.buttons["Midnight Moon"]
-        XCTAssertTrue(moon.waitForExistence(timeout:10));moon.tap()
-        let preview = app.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS %@","Guild tag DRFT, Midnight Moon crest")).firstMatch
+        chooseEmblem("guild.emblem.color","Ocean")
+        chooseEmblem("guild.emblem.shape","Hexagon")
+        let customOak = app.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS %@","Guild tag DRFT, Oak symbol, Ocean color, Hexagon shape")).firstMatch
+        XCTAssertTrue(customOak.waitForExistence(timeout:10))
+        chooseEmblem("guild.emblem.symbol","Moon")
+        let preview = app.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS %@","Guild tag DRFT, Moon symbol, Ocean color, Hexagon shape")).firstMatch
         XCTAssertTrue(preview.waitForExistence(timeout:10))
+        revealCreateAction(action)
         XCTAssertTrue(action.isEnabled)
         guildShot("Create Guild toolbar enabled")
         backgroundRenfoAndResume()
+        revealCreateAction(action)
         XCTAssertTrue(name.waitForExistence(timeout:10))
         XCTAssertEqual(name.value as? String,"Fixture Draft")
         XCTAssertEqual(description.value as? String,"Unsent ordinary draft")
         XCTAssertEqual(tag.value as? String,"DRFT")
-        XCTAssertTrue(preview.exists)
+        scrollTo(preview,requiresFullVisibility:false);XCTAssertTrue(preview.exists)
+        revealCreateAction(action)
         expectation(for:NSPredicate(format:"enabled == true"),evaluatedWith:action);waitForExpectations(timeout:10)
         guildShot("Create Guild draft after app switch")
         app.buttons["guild.editor.close"].tap()
@@ -901,7 +1047,7 @@ final class RenfoUITests: XCTestCase {
         let tag=app.textFields["Guild Tag"];XCTAssertTrue(tag.waitForExistence(timeout:10));scrollTo(tag);tag.tap();tag.typeText("t")
         XCTAssertFalse(app.buttons["guild.editor.save"].isEnabled)
         tag.typeText("aken")
-        let canonicalPreview=app.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS %@","Guild tag TAKEN, Forest Oak crest")).firstMatch
+        let canonicalPreview=app.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS %@","Guild tag TAKEN, Oak symbol, Forest color, Shield shape")).firstMatch
         XCTAssertTrue(canonicalPreview.waitForExistence(timeout:10))
         XCTAssertFalse(app.buttons["Check Tag"].exists)
         app.buttons["guild.editor.save"].tap()
@@ -993,12 +1139,17 @@ final class RenfoUITests: XCTestCase {
         XCTAssertEqual(rename.value as? String,"Required")
         rename.typeText("RUNE")
         XCTAssertEqual(rename.value as? String,"RUNE")
+        chooseEmblem("guild.emblem.color","Slate")
+        chooseEmblem("guild.emblem.shape","Circle")
+        let editedPreview = app.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS %@","Guild tag RUNE, Oak symbol, Slate color, Circle shape")).firstMatch
+        XCTAssertTrue(editedPreview.waitForExistence(timeout:10))
         app.buttons["guild.identity.save"].tap()
         let change=app.buttons["Change Tag"];XCTAssertTrue(change.waitForExistence(timeout:10));change.tap()
         XCTAssertTrue(app.staticTexts["Fixture identity interrupted"].waitForExistence(timeout:10))
         XCTAssertTrue(rename.exists);XCTAssertEqual(rename.value as? String,"RUNE")
+        XCTAssertTrue(editedPreview.exists,"Interrupted identity retains exact emblem fields")
         XCTAssertFalse(app.buttons["guild.identity.save"].isEnabled)
-        XCTAssertFalse(app.navigationBars["Tag & Crest"].buttons.matching(identifier:"BackButton").firstMatch.exists)
+        XCTAssertFalse(app.navigationBars["Tag & Emblem"].buttons.matching(identifier:"BackButton").firstMatch.exists)
         app.buttons["guild.sheet.retry"].tap()
         XCTAssertTrue(editIdentity.waitForExistence(timeout:10))
         XCTAssertFalse(rename.exists)
@@ -1027,7 +1178,7 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(actualSwitch.waitForExistence(timeout:10)&&actualSwitch.isHittable);actualSwitch.tap()
         expectation(for:NSPredicate(format:"value == %@","1"),evaluatedWith:visible);waitForExpectations(timeout:10)
         guildShot("Profile badge visibility on")
-        let ownBadge=app.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS %@","Guild tag RUNE, Forest Oak crest")).firstMatch
+        let ownBadge=app.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS %@","Guild tag RUNE, Oak symbol, Slate color, Circle shape")).firstMatch
         for _ in 0..<3 { if ownBadge.isHittable { break }; app.swipeDown() }
         XCTAssertTrue(ownBadge.waitForExistence(timeout:10));guildShot("Own profile badge")
         scrollTo(guilds);guilds.tap()
@@ -1051,7 +1202,7 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(visible.waitForExistence(timeout:10));scrollTo(visible)
         XCTAssertTrue(visible.isEnabled)
         XCTAssertEqual(visible.value as? String,"0","Switching primary must reset visibility")
-        let travelBadge=app.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS %@","Guild tag TRVL, Midnight Moon crest")).firstMatch
+        let travelBadge=app.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS %@","Guild tag TRVL, Moon symbol, Indigo color, Shield shape")).firstMatch
         XCTAssertFalse(travelBadge.exists,"Private selected badge must not appear in the Account hero")
         guildShot("Changed badge remains private")
         scrollTo(guilds);guilds.tap();XCTAssertTrue(travel.waitForExistence(timeout:10))
@@ -1494,7 +1645,10 @@ final class RenfoUITests: XCTestCase {
         let row=app.buttons["friends.person.22222222-2222-4222-8222-222222222222"]
         XCTAssertTrue(row.waitForExistence(timeout:10));scrollTo(row);row.tap()
         let report=app.buttons["guild.report.badge.22222222-2222-4222-8222-222222222222"]
-        XCTAssertTrue(report.waitForExistence(timeout:10));guildShot("Accepted friend badge");scrollTo(report);report.tap()
+        XCTAssertTrue(report.waitForExistence(timeout:10))
+        let acceptedBadge=app.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS %@","Guild tag ALLY, Moon symbol, Ocean color, Hexagon shape")).firstMatch
+        XCTAssertTrue(acceptedBadge.waitForExistence(timeout:10))
+        guildShot("Accepted friend badge");scrollTo(report);report.tap()
         let submit=app.buttons["Submit Report"];XCTAssertTrue(submit.waitForExistence(timeout:10));submit.tap()
         XCTAssertTrue(app.staticTexts["Fixture report interrupted"].waitForExistence(timeout:10))
         app.buttons["Retry Report"].tap()
