@@ -43,9 +43,9 @@ test("identity commands normalize tag, reject malformed tag/crest, never leak av
  expect(JSON.parse(fetch.mock.calls.at(-1)[1].body)).toEqual({actor,op:"create",args:{requestId:guild,name:"Guild",description:"",tag:"AB2",crest:"oak"}});
 });
 
-test("own badge exposes only the claimed tag and preset, never guild membership details",async()=>{
+test("own badge exposes only the claimed tag and emblem, never guild membership details",async()=>{
  const fetch=vi.fn().mockResolvedValueOnce(json({id:actor})).mockResolvedValueOnce(json({badge:{tag:"FIX1",crest:"oak",guildId:guild,owner:actor}}));
  vi.stubGlobal("fetch",fetch);
- expect(await (await worker.fetch(req({op:"own_badge",targetId:guild}),env)).json()).toEqual({badge:{tag:"FIX1",crest:"oak"}});
+ expect(await (await worker.fetch(req({op:"own_badge",targetId:guild}),env)).json()).toEqual({badge:{tag:"FIX1",crest:"oak",emblemColor:"forest",emblemShape:"shield"}});
  expect(JSON.parse(fetch.mock.calls.at(-1)[1].body)).toEqual({actor,op:"own_badge",args:{}});
 });

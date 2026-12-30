@@ -298,6 +298,65 @@ with tempfile.TemporaryDirectory(prefix="renfo-guild-proof-") as directory:
             for proc in ("renfo_guild_identity_command(uuid,text,jsonb)","renfo_guild_badges(uuid,uuid[])","renfo_guild_badge_report(uuid,text,jsonb)"):
                 assert sql(f"select has_function_privilege('{role}','public.{proc}','execute');").strip()=="f"
         print("PASS identity RLS and service-only RPC privileges")
+        file, = migrations.glob("*_private_guild_emblem.sql")
+        sql(file.read_text())
+        emblem="renfo_guild_emblem_command"
+        custom_id=uid(960)
+        custom={"requestId":custom_id,"name":"Fixture Emblem","tag":"NEWX","crest":"oak","emblemColor":"ocean","emblemShape":"hexagon"}
+        different={**custom,"emblemColor":"gold","emblemShape":"circle"}
+        r1,r2=together((u,"create",custom,emblem),(u,"create",different,emblem))
+        once(r1,r2)
+        assert (r2 if r1.get("ok") else r1)=={"error":"refresh_required"}
+        winner=custom if r1.get("ok") else different
+        assert call(u,"create",winner,emblem)=={"ok":True,"guildId":custom_id}
+        current=call(u,"detail",{"guildId":custom_id},identity)["guild"]
+        assert (current["emblemColor"],current["emblemShape"])==(winner["emblemColor"],winner["emblemShape"])
+        assert sql(f"select count(*) from renfo_guilds_private.guilds where id='{custom_id}';").strip()=="1"
+        print("PASS concurrent emblem create: changed payload rejected, matching replay one guild")
+        epoch=current["tagChangedAt"]
+        change={"guildId":custom_id,"requestId":uid(961),"expectedTag":"NEWX","tag":"NEWX","crest":"moon","emblemColor":"slate","emblemShape":"shield"}
+        alternate={**change,"emblemColor":"crimson","emblemShape":"circle"}
+        r1,r2=together((u,"set_identity",change,emblem),(u,"set_identity",alternate,emblem))
+        once(r1,r2)
+        assert (r2 if r1.get("ok") else r1)=={"error":"refresh_required"}
+        winner=change if r1.get("ok") else alternate
+        current=call(u,"detail",{"guildId":custom_id},identity)["guild"]
+        assert (current["emblemColor"],current["emblemShape"],current["tagChangedAt"])==(winner["emblemColor"],winner["emblemShape"],epoch)
+        same={**change,"requestId":uid(962)}
+        r1,r2=together((u,"set_identity",same,emblem),(u,"set_identity",same,emblem))
+        assert r1==r2=={"ok":True,"guildId":custom_id}
+        assert call(u,"set_identity",{"guildId":custom_id,"requestId":uid(963),"expectedTag":"NEWX","tag":"NEWX","crest":"sun"},identity)["ok"]
+        current=call(u,"detail",{"guildId":custom_id},identity)["guild"]
+        assert (current["crest"],current["emblemColor"],current["emblemShape"],current["tagChangedAt"])==("sun","slate","shield",epoch)
+        print("PASS concurrent emblem edits are atomic/idempotent, old crest change preserves explicit pair and tag epoch")
+        sql(f"insert into renfo_guilds_private.members(guild_id,user_id) values('{custom_id}','{v}'),('{custom_id}','{a}');")
+        transfer=command(u,"transfer",{"guildId":custom_id,"targetId":v,"requestId":uid(964)})
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            pending=pool.submit(sql,"begin;set role service_role;"+transfer+"select pg_sleep(1);commit;")
+            deadline=time.monotonic()+5
+            while int(sql("select count(*) from pg_locks where locktype='advisory' and granted;").strip())<1:
+                assert time.monotonic()<deadline,"emblem transfer lock not observed"
+                time.sleep(.02)
+            late=pool.submit(call,u,"set_identity",{**alternate,"requestId":uid(965)},emblem)
+            assert json.loads(pending.result().strip().splitlines()[0])["ok"]
+            assert late.result()=={"error":"unavailable"}
+        assert call(v,"set_identity",{**alternate,"requestId":uid(966)},emblem)["ok"]
+        print("PASS ownership transfer beats stale owner emblem edit; new owner can edit")
+        assert call(a,"set_primary",{"guildId":custom_id,"requestId":uid(967)},identity)["ok"]
+        assert call(a,"set_badge_visibility",{"guildId":custom_id,"visible":True,"requestId":uid(968)},identity)["ok"]
+        assert call(a,"own_badge",{},identity)["badge"]=={"tag":"NEWX","crest":"moon","emblemColor":"crimson","emblemShape":"circle"}
+        r1,r2=together((a,"set_badge_visibility",{"guildId":custom_id,"visible":False,"requestId":uid(969)},identity),
+                       (v,"set_identity",{**change,"requestId":uid(970)},emblem))
+        assert r1["ok"] and r2["ok"]
+        assert call(a,"own_badge",{},identity)["badge"] is None
+        assert call(a,"list",{},identity)["badgeVisible"] is False
+        print("PASS concurrent emblem edit cannot restore revoked primary badge visibility")
+        for role in ("anon","authenticated"):
+            assert sql(f"select has_function_privilege('{role}','public.renfo_guild_emblem_command(uuid,text,jsonb)','execute');").strip()=="f"
+            assert sql(f"select has_function_privilege('{role}','renfo_guilds_private.valid_emblem(text,text)','execute');").strip()=="f"
+        assert sql("select has_function_privilege('service_role','public.renfo_guild_emblem_command(uuid,text,jsonb)','execute');").strip()=="t"
+        assert sql("select relrowsecurity from pg_class where oid='renfo_guilds_private.guilds'::regclass;").strip()=="t"
+        print("PASS emblem schema RLS and service-only RPC privileges")
         print(sql("select version();").strip())
     finally:
         run("pg_ctl", "-D", data, "-m", "fast", "-w", "stop")
