@@ -144,3 +144,35 @@ moderation queue can remove the reported event. Dates are explicit instants
 so overnight events and different faire timezones remain accurate.
 No live notification subscription, public attendance roster, or paid service
 is required.
+
+### Guild identity and primary badge
+
+Identity-capable clients create a guild with a display name plus a globally unique
+3–6 ASCII-character tag (letter first, uppercase canonical) and one curated crest
+(`oak`, `crown`, `stag`, `rose`, `moon`, `sun`). Older clients may still create
+unclaimed guilds; the additive migration assigns no tag or visibility to existing
+guilds. No public directory or new storage is introduced. The owner may claim a
+legacy tag or edit a crest; tag changes release the old tag immediately, have a
+24-hour cooldown, and do not change IDs, codes, membership or location consent.
+
+The authenticated Guild endpoint supports `tag_availability`, `set_identity`
+(with expected current tag and confirmation on clients), `set_primary` (null or
+omitted guild ID clears primary), `set_badge_visibility` (explicit current guild
+ID for opt-in), and `own_badge`. Availability is a bounded boolean, never owner
+or guild data. Primary selection and badge visibility are different actions;
+switching primary turns visibility off. Membership removal cascades the choice.
+A badge is projected only into accepted Friends list/details or one's own profile,
+not username search, map/People, invitations or public profile tables. The
+database independently checks both block directions, active accounts, current
+membership and consent. Lost acknowledgements reuse the same request ID; stale
+owner or stale primary consent returns a refresh-required response. Existing
+Guilds, Feed, Events and Friends behavior is otherwise unchanged.
+
+Accepted friends can flag an actually displayed badge through the existing
+private report queue, without a guild ID. The report command independently
+rechecks the exact observed tag, current opted-in membership, accepted Friend
+edge and both block directions, and deduplicates by the immutable identity
+epoch. Moderators can clear only the current reported tag and its visibility;
+a newer corrected tag, guild name/content, and membership are unaffected by a
+badge-only report. Ordinary guild reports include the tag snapshot. Reviewed
+tag evidence follows the same 30-day retention as other reported text.

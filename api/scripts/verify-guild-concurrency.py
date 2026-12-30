@@ -226,6 +226,78 @@ with tempfile.TemporaryDirectory(prefix="renfo-guild-proof-") as directory:
         assert sql("select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='renfo_guilds_private' and c.relkind='r' and c.relrowsecurity;").strip()=="11"
         assert sql("select has_function_privilege('authenticated','public.renfo_guild_event_command(uuid,text,jsonb)','execute');").strip()=="f"
         print("PASS event schema RLS and RPC privilege")
+        file, = migrations.glob("*_private_guild_identity.sql")
+        sql(file.read_text())
+        identity="renfo_guild_identity_command"
+        u,v=uid(7),uid(8)
+        create1={"requestId":uid(400),"name":"Fixture duplicate name","tag":"OAK1","crest":"oak"}
+        create2={"requestId":uid(401),"name":"Fixture duplicate name","tag":"oak1","crest":"moon"}
+        r1,r2=together((u,"create",create1,identity),(v,"create",create2,identity))
+        once(r1,r2)
+        loser=v if r1.get("ok") else u
+        loser_create=create2 if r1.get("ok") else create1
+        assert (r2 if r1.get("ok") else r1)=={"error":"tag_unavailable"}
+        assert sql("select count(*) from renfo_guilds_private.guilds where tag='OAK1';").strip()=="1"
+        assert sql(f"select count(*) from renfo_guilds_private.guilds where id='{loser_create['requestId']}';").strip()=="0"
+        assert call(loser,"create",{**loser_create,"tag":"MOON1"},identity)["ok"]
+        print("PASS simultaneous case-insensitive tag claim creates only one guild, loser can retry safely")
+        sql(f"update renfo_guilds_private.guilds set tag_changed_at=now()-interval '25 hours' where id in ('{create1['requestId']}','{create2['requestId']}');")
+        tag1=sql(f"select tag from renfo_guilds_private.guilds where id='{create1['requestId']}';").strip()
+        tag2=sql(f"select tag from renfo_guilds_private.guilds where id='{create2['requestId']}';").strip()
+        r1,r2=together((u,"set_identity",{"guildId":create1["requestId"],"requestId":uid(402),"expectedTag":tag1,"tag":"RUNE","crest":"rose"},identity),
+                       (v,"set_identity",{"guildId":create2["requestId"],"requestId":uid(403),"expectedTag":tag2,"tag":"rune","crest":"sun"},identity))
+        once(r1,r2)
+        assert (r2 if r1.get("ok") else r1)=={"error":"tag_unavailable"}
+        assert sql("select count(*) from renfo_guilds_private.guilds where tag='RUNE';").strip()=="1"
+        print("PASS concurrent rename enforces global uniqueness without losing either guild")
+        assert call(owner,"set_identity",{"guildId":g,"requestId":uid(404),"expectedTag":None,"tag":"FAIRE","crest":"sun"},identity)["ok"]
+        assert call(f,"set_primary",{"guildId":g,"requestId":uid(405)},identity)["ok"]
+        assert call(f,"set_badge_visibility",{"guildId":g,"visible":True,"requestId":uid(406)},identity)["ok"]
+        sql(f"insert into renfo_friends_private.edges(low_id,high_id,requester,accepted) values(least('{a}'::uuid,'{f}'::uuid),greatest('{a}'::uuid,'{f}'::uuid),'{a}',true);")
+        badge=lambda:json.loads(sql(f"set role service_role;select public.renfo_guild_badges('{a}',array['{f}'::uuid]);").strip())
+        assert badge()=={f:{"tag":"FAIRE","crest":"sun"}}
+        report_badge="renfo_guild_badge_report"
+        badge_args={"targetId":f,"observedTag":"FAIRE","reason":"objectionable","requestId":uid(410)}
+        revocation=command(f,"set_badge_visibility",{"guildId":g,"visible":False,"requestId":uid(411)},identity)
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            pending=pool.submit(sql,"begin;set role service_role;"+revocation+"select pg_sleep(1);commit;")
+            deadline=time.monotonic()+5
+            while int(sql("select count(*) from pg_locks where locktype='advisory' and granted;").strip())<1:
+                assert time.monotonic()<deadline,"badge revocation lock not observed"
+                time.sleep(.02)
+            report_wait=pool.submit(call,a,"report_badge",badge_args,report_badge)
+            assert json.loads(pending.result().strip().splitlines()[0])["ok"]
+            assert report_wait.result()=={"error":"unavailable"}
+        assert badge()=={}
+        assert call(f,"set_badge_visibility",{"guildId":g,"visible":True,"requestId":uid(412)},identity)["ok"]
+        r1,r2=together((a,"report_badge",badge_args,report_badge),(a,"report_badge",{**badge_args,"requestId":uid(413)},report_badge))
+        assert r1==r2 and r1["ok"]
+        assert sql(f"select count(*) from renfo_guilds_private.reports where guild_id='{g}' and badge_only;").strip()=="1"
+        print("PASS badge revocation beats concurrent report; visible accepted-friend report deduplicates")
+        remove=command(owner,"remove",{"guildId":g,"targetId":f,"requestId":uid(407)})
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            pending=pool.submit(sql,"begin;set role service_role;"+remove+"select pg_sleep(1);commit;")
+            deadline=time.monotonic()+5
+            while int(sql("select count(*) from pg_locks where locktype='advisory' and granted;").strip())<1:
+                assert time.monotonic()<deadline,"primary member removal lock not observed"
+                time.sleep(.02)
+            selection=pool.submit(call,f,"set_primary",{"guildId":g,"requestId":uid(408)},identity)
+            assert json.loads(pending.result().strip().splitlines()[0])["ok"]
+            assert selection.result()=={"error":"unavailable"}
+        assert badge()=={}
+        assert sql(f"select count(*) from renfo_guilds_private.primary_guilds where user_id='{f}';").strip()=="0"
+        print("PASS member removal wins over concurrent primary selection; opted-in badge and preference cascade away")
+        assert call(a,"report_badge",{**badge_args,"requestId":uid(414)},report_badge)=={"error":"unavailable"}
+        assert call(a,"report_badge",badge_args,report_badge)==r1
+        assert call(admin,"resolve",{"reportId":r1["id"],"action":"remove"},"renfo_guild_report_command")["ok"]
+        assert sql(f"select name||':'||coalesce(tag,'') from renfo_guilds_private.guilds where id='{g}';").strip()=="Fixture Activity Guild:"
+        assert sql(f"select count(*) from renfo_guilds_private.posts where guild_id='{g}';").strip()=="2"
+        print("PASS moderator clears exact reported tag only, keeps guild name/activity and no new report after removal")
+        assert sql("select count(*) from pg_class c join pg_namespace n on c.relnamespace=n.oid where n.nspname='renfo_guilds_private' and c.relkind='r' and c.relrowsecurity;").strip()=="12"
+        for role in ("anon","authenticated"):
+            for proc in ("renfo_guild_identity_command(uuid,text,jsonb)","renfo_guild_badges(uuid,uuid[])","renfo_guild_badge_report(uuid,text,jsonb)"):
+                assert sql(f"select has_function_privilege('{role}','public.{proc}','execute');").strip()=="f"
+        print("PASS identity RLS and service-only RPC privileges")
         print(sql("select version();").strip())
     finally:
         run("pg_ctl", "-D", data, "-m", "fast", "-w", "stop")
