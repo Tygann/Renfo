@@ -1946,7 +1946,13 @@ test("matches detail action and social button surfaces to the header controls", 
   await page.route("**/api/festivals", (route) =>
     route.fulfill({
       json: [
-        { ...festivalsPayload[0], phone: "+15550100123", email: "fixture@example.test" },
+        {
+          ...festivalsPayload[0],
+          phone: "+15550100123",
+          email: "fixture@example.test",
+          x: "mockfestivalone",
+          youtube: "@mockfestivalone",
+        },
         festivalsPayload[1],
       ],
     }),
@@ -1955,7 +1961,38 @@ test("matches detail action and social button surfaces to the header controls", 
   await expect(page.locator('[data-id="1"]')).toBeVisible();
   await page.locator('[data-id="1"]').click();
 
-  await expect(page.locator(".detailSocialBtn")).toHaveCount(2);
+  const address = page.getByRole("link", { name: "Open address in maps", exact: true });
+  await expect(address).toHaveAttribute("href", /^https:\/\/maps\.apple\.com\//);
+  await expect(address).toHaveAttribute("target", "_blank");
+  await expect(address).toHaveAttribute("rel", "noopener noreferrer");
+  await expect(address.locator("#detailAddressLine1")).toHaveText("123 Test Lane");
+  const addressGlyph = address.locator(".detailAddressChevron svg");
+  await expect(addressGlyph).toHaveAttribute("data-phosphor-icon", "arrow-bend-up-right");
+  await expect(addressGlyph).toHaveAttribute("data-phosphor-weight", "regular");
+  await expect(addressGlyph).toHaveCSS("width", "18px");
+  await expect(addressGlyph).toBeVisible();
+  await expect(page.locator(".detailSocialBtn")).toHaveCount(4);
+  const socialMarks = [
+    ["Facebook", "https://facebook.com/mockfestivalone", "facebook-logo", "fill"],
+    ["Instagram", "https://instagram.com/mockfestivalone", "instagram-logo", "bold"],
+    ["X", "https://x.com/mockfestivalone", "x-logo", "regular"],
+    ["YouTube", "https://youtube.com/@mockfestivalone", "youtube-logo", "fill"],
+  ];
+  for (const [label, href, provider, weight] of socialMarks) {
+    const link = page.getByRole("link", { name: label, exact: true });
+    await expect(link).toHaveAttribute("href", href);
+    await expect(link).toHaveAttribute("target", "_blank");
+    await expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    await expect(link).toHaveCSS("width", "44px");
+    await expect(link).toHaveCSS("height", "44px");
+    const svg = link.locator("svg");
+    await expect(svg).toHaveAttribute("data-phosphor-icon", provider);
+    await expect(svg).toHaveAttribute("data-phosphor-weight", weight);
+    await expect(svg).toHaveAttribute("aria-hidden", "true");
+    await expect(svg).toHaveCSS("width", "23px");
+    await expect(svg).toHaveCSS("height", "23px");
+    await expect(svg).toHaveCSS("stroke", "none");
+  }
 
   await expect(page.locator("#detailCloseBtn")).toHaveAttribute(
     "data-lg-toolbar-item",
@@ -2002,7 +2039,14 @@ test("matches detail action and social button surfaces to the header controls", 
     "Open website",
   ]);
   // All four exact local native-style Phosphor glyphs remain visible without any icon SDK.
-  await expect(actions.locator("svg[data-phosphor-weight=fill]")).toHaveCount(4);
+  await expect(actions.locator("svg[data-phosphor-weight=regular]")).toHaveCount(4);
+  const actionProviders = ["navigation-arrow", "phone", "envelope", "globe"];
+  for (const [index, provider] of actionProviders.entries()) {
+    const glyph = actions.nth(index).locator("svg");
+    await expect(glyph).toHaveAttribute("data-phosphor-icon", provider);
+    await expect(glyph).toHaveCSS("width", "23px");
+    await expect(glyph).toHaveCSS("height", "23px");
+  }
   for (const glyph of await actions.locator("svg").all())
     await expect(glyph).toBeVisible();
   for (const action of actionNames) {
@@ -2031,18 +2075,33 @@ test("matches detail action and social button surfaces to the header controls", 
     await expect(page.locator("html")).toHaveAttribute("data-effective-theme", scheme);
     await assertSharedNeutralTransmission(
       page,
-      ["#detailActionDirections"],
+      [
+        "#detailActionDirections",
+        "#detailActionCall",
+        "#detailActionEmail",
+        "#detailActionWebsite",
+      ],
       "#detailActions",
       info,
       scheme,
     );
     await assertSharedNeutralTransmission(
       page,
-      ["#detailSocials .detailSocialBtn:first-child"],
+      socialMarks.map(
+        ([label]) => `#detailSocials .detailSocialBtn[aria-label="${label}"]`,
+      ),
       "#detailSocials",
       info,
       scheme,
     );
+    await page.locator("#detailSocials").screenshot({
+      path: info.outputPath("festival-social-" + scheme + ".png"),
+      animations: "disabled",
+    });
+    await address.screenshot({
+      path: info.outputPath("festival-address-" + scheme + ".png"),
+      animations: "disabled",
+    });
     await page.locator("#detailActions").screenshot({
       path: info.outputPath("festival-action-circles-" + scheme + ".png"),
       animations: "disabled",
@@ -2515,4 +2574,48 @@ test("catalog Distance uses explicit location, unknown-last ordering, fallback a
   await expect(page.locator("#sortSelect")).toHaveValue("distance");
   // The persisted sort must not ask permission again on page load.
   expect(await page.evaluate(() => globalThis.__distanceFixture.calls)).toBe(0);
+});
+
+test.describe("desktop detail action glyphs", () => {
+  test.use({ viewport: { width: 1280, height: 900 }, isMobile: false, hasTouch: false });
+  test("four detail actions use regular 23px glyphs in desktop light and dark", async ({
+    page,
+  }, info) => {
+    await stubMobileApp(page);
+    await page.route("**/api/festivals", (route) =>
+      route.fulfill({
+        json: [
+          {
+            ...festivalsPayload[0],
+            phone: "+15550100123",
+            email: "fixture@example.test",
+          },
+          festivalsPayload[1],
+        ],
+      }),
+    );
+    await page.goto("/f/wi-mock-festival-one");
+    await expect(page.locator("#detailTitle")).toHaveText("Mock Festival One");
+    await expect
+      .poll(() => page.evaluate(() => globalThis.matchMedia("(pointer: fine)").matches))
+      .toBe(true);
+    const actions = page.locator("#detailActions .detailAction:visible");
+    await expect(actions).toHaveCount(4);
+    for (const theme of ["light", "dark"]) {
+      await page.emulateMedia({ colorScheme: theme });
+      await expect(page.locator("html")).toHaveAttribute("data-effective-theme", theme);
+      for (const action of await actions.all()) {
+        await expect(action).toHaveCSS("width", "44px");
+        await expect(action).toHaveCSS("height", "44px");
+        const glyph = action.locator("svg");
+        await expect(glyph).toHaveAttribute("data-phosphor-weight", "regular");
+        await expect(glyph).toHaveCSS("width", "23px");
+        await expect(glyph).toBeVisible();
+      }
+      await page.locator("#detailActions").screenshot({
+        path: info.outputPath("desktop-action-circles-" + theme + ".png"),
+        animations: "disabled",
+      });
+    }
+  });
 });

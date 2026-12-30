@@ -11,31 +11,41 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 
 describe("social icons", () => {
-  it.each(["facebook", "instagram", "twitter", "youtube"])(
-    "renders a self-contained %s SVG",
-    (platform) => {
+  it.each([
+    ["facebook", "facebook-logo", "fill"],
+    ["instagram", "instagram-logo", "bold"],
+    ["x", "x-logo", "regular"],
+    ["youtube", "youtube-logo", "fill"],
+  ])(
+    "renders %s from the exact pinned official %s vector",
+    (platform, provider, weight) => {
       const markup = getSocialIconSvg(platform);
-
-      expect(markup).toContain('<svg viewBox="0 0 24 24"');
-      expect(markup).not.toContain("data-renfo-icon");
-      expect(markup).toMatch(/<(path|rect|circle)\b/);
-      expect(markup).toContain('fill="currentColor"');
-      expect(markup).toContain('stroke="none"');
+      const suffix = weight === "regular" ? "" : "-" + weight;
+      const official = readFileSync(
+        require.resolve(
+          "@phosphor-icons/core/assets/" + weight + "/" + provider + suffix + ".svg",
+        ),
+        "utf8",
+      )
+        .replace(/^\s*<svg\b[^>]*>/, "")
+        .replace(/<\/svg>\s*$/, "");
+      expect(markup).toContain('data-phosphor-icon="' + provider + '"');
+      expect(markup).toContain('data-phosphor-weight="' + weight + '"');
+      expect(markup).toContain(official);
+      expect(markup).toContain('aria-hidden="true"');
+      expect(markup).toContain('focusable="false"');
+      expect(markup).not.toMatch(/<script|data-lucide|href=/i);
     },
   );
-
-  it("uses the X mark for the legacy twitter data field", () => {
-    const markup = getSocialIconSvg("twitter");
-
-    expect(markup).toContain("M18.9 1.2h3.7");
-    expect(markup).not.toContain("M23.4 4.8");
-    expect(markup).toContain("scale(.82)");
+  it("retains legacy Twitter and unknown icon fallback as the official current X mark", () => {
+    expect(getSocialIconSvg("twitter")).toBe(getSocialIconSvg("x"));
+    expect(getSocialIconSvg("<script>")).toBe(getSocialIconSvg("x"));
   });
 });
 
 describe("local Phosphor catalog", () => {
   it("every declared semantic and weight resolves to the exact published upstream vector", () => {
-    expect(appIconNames.length).toBeGreaterThanOrEqual(74);
+    expect(appIconNames.length).toBeGreaterThanOrEqual(79);
     for (const name of appIconNames) {
       for (const requested of ["regular", "bold", "fill", "duotone"]) {
         const def = getIconDefinition(name, requested);
@@ -66,6 +76,7 @@ describe("local Phosphor catalog", () => {
   it("uses iOS-aligned and state-specific glyphs, without changing legacy emblem IDs", () => {
     const expected = {
       "map-pin-check": "seal-check",
+      "corner-up-right": "arrow-bend-up-right",
       "badge-gallery": "seal-check",
       "layers-3": "globe-hemisphere-west",
       navigation: "navigation-arrow",

@@ -166,7 +166,7 @@ function Glyph({ name, className }: { name: string; className: string }) {
     </span>
   );
 }
-// Native inspired filled detail actions use the same pinned local icon family.
+// Native-inspired regular detail actions use the same pinned local icon family.
 function DetailActionGlyph({
   name,
 }: {
@@ -174,7 +174,7 @@ function DetailActionGlyph({
 }) {
   return (
     <span className="detailActionIcon" aria-hidden="true">
-      <AppIcon name={name} weight="fill" />
+      <AppIcon name={name} weight="regular" />
     </span>
   );
 }

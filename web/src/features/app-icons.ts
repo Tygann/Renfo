@@ -80,6 +80,7 @@ import svgArrowClockwiseRegular from "@phosphor-icons/core/assets/regular/arrow-
 import svgArrowDownRegular from "@phosphor-icons/core/assets/regular/arrow-down.svg?raw";
 import svgArrowLeftRegular from "@phosphor-icons/core/assets/regular/arrow-left.svg?raw";
 import svgArrowRightRegular from "@phosphor-icons/core/assets/regular/arrow-right.svg?raw";
+import svgArrowBendUpRightRegular from "@phosphor-icons/core/assets/regular/arrow-bend-up-right.svg?raw";
 import svgArrowUpRightRegular from "@phosphor-icons/core/assets/regular/arrow-up-right.svg?raw";
 import svgArrowUpRegular from "@phosphor-icons/core/assets/regular/arrow-up.svg?raw";
 import svgArrowsDownUpRegular from "@phosphor-icons/core/assets/regular/arrows-down-up.svg?raw";
@@ -137,9 +138,24 @@ import svgWarningCircleRegular from "@phosphor-icons/core/assets/regular/warning
 import svgWarningRegular from "@phosphor-icons/core/assets/regular/warning.svg?raw";
 import svgXRegular from "@phosphor-icons/core/assets/regular/x.svg?raw";
 
+import svgFacebookLogoFill from "@phosphor-icons/core/assets/fill/facebook-logo-fill.svg?raw";
+import svgInstagramLogoRegular from "@phosphor-icons/core/assets/regular/instagram-logo.svg?raw";
+import svgInstagramLogoBold from "@phosphor-icons/core/assets/bold/instagram-logo-bold.svg?raw";
+import svgXLogoRegular from "@phosphor-icons/core/assets/regular/x-logo.svg?raw";
+import svgYoutubeLogoFill from "@phosphor-icons/core/assets/fill/youtube-logo-fill.svg?raw";
 export type IconWeight = "regular" | "bold" | "fill" | "duotone";
 type IconEntry = { provider: string; weights: Partial<Record<IconWeight, string>> };
 const icons: Record<string, IconEntry> = {
+  "social-facebook": {
+    provider: "facebook-logo",
+    weights: { fill: svgFacebookLogoFill },
+  },
+  "social-instagram": {
+    provider: "instagram-logo",
+    weights: { regular: svgInstagramLogoRegular, bold: svgInstagramLogoBold },
+  },
+  "social-x": { provider: "x-logo", weights: { regular: svgXLogoRegular } },
+  "social-youtube": { provider: "youtube-logo", weights: { fill: svgYoutubeLogoFill } },
   activity: {
     provider: "pulse",
     weights: { regular: svgPulseRegular, bold: svgPulseBold, fill: svgPulseFill },
@@ -232,6 +248,10 @@ const icons: Record<string, IconEntry> = {
   "clock-3": {
     provider: "clock",
     weights: { regular: svgClockRegular, bold: svgClockBold },
+  },
+  "corner-up-right": {
+    provider: "arrow-bend-up-right",
+    weights: { regular: svgArrowBendUpRightRegular },
   },
   compass: {
     provider: "compass",
