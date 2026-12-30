@@ -1,6 +1,3 @@
-Guilds introduces unique tags, crest presets, and a more native layout.
-
-• Create a guild with a 3–6-character tag using uppercase letters/digits, beginning with a letter. Try an invalid or taken tag; owners can edit details and confirm tag changes from More.
-• Explore Members, Feed and Events, invite friends, and check brief confirmation feedback after successful changes.
-• Choose, change or clear your Primary Guild from the Guilds context menu or a guild’s More menu. In Account → Guild Badge, preview and optionally show it to accepted friends. Visibility is off by default; there is no public guild directory.
-• Check interrupted actions and retries, larger accessibility text, and folded/unfolded Duo.
+• Friends and Guilds now show their settled empty or populated state without flashing a loading panel on repeat visits.
+• Returning to Account keeps Friends and Discovery rows in place instead of jumping.
+• Try first-time loading, offline recovery, refresh, and switching accounts. Previously loaded content stays within the correct signed-in account.
