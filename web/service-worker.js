@@ -1,4 +1,4 @@
-const APP_SHELL_CACHE_NAME = "renfo-app-shell-v56";
+const APP_SHELL_CACHE_NAME = "renfo-app-shell-v57";
 const FESTIVAL_FEED_CACHE_NAME = "renfo-festival-feed-v1";
 const EXTERNAL_ASSET_CACHE_NAME = "renfo-external-assets-v3";
 const ACTIVE_CACHE_NAMES = [
@@ -71,6 +71,8 @@ const APP_SHELL_URLS = [
   "/src/features/submission-ui.js",
   "/src/features/submissions-menu.js",
   "/src/lib/auth.js",
+  "/src/lib/account-actions.js",
+  "/src/lib/account-capabilities.js",
   "/src/lib/authenticated-request.js",
   "/src/lib/festival-utils.js",
   "/src/lib/location.js",
@@ -87,6 +89,8 @@ const APP_SHELL_URLS = [
   "/assets/images/renfo-logo.png",
   "/assets/images/crown.png",
   "/assets/images/favorite-heart.png",
+  "/assets/images/sign-in-with-apple-black.png",
+  "/assets/images/sign-in-with-apple-white.png",
   "/assets/licenses/phosphor-MIT.txt",
 ];
 
@@ -441,6 +445,12 @@ self.addEventListener("fetch", (event) => {
 
   const requestUrl = new URL(event.request.url);
   const isSameOrigin = requestUrl.origin === self.location.origin;
+
+  // Authentication callbacks are network-only, never stored or served offline.
+  if (isSameOrigin && requestUrl.pathname === "/auth/callback") {
+    event.respondWith(fetch(event.request, { cache: "no-store" }));
+    return;
+  }
 
   if (isSameOrigin && requestUrl.pathname === FESTIVAL_FEED_URL) {
     event.respondWith(handleFestivalFeedRequest(event.request));

@@ -4,6 +4,7 @@ import { requestAuthenticatedJson } from "./authenticated-request.js";
 /** @typedef {import("@supabase/supabase-js").Session | null} Session */
 
 let authClient = null;
+const deletedOwners = new Set();
 const PROFILE_SYNC_EVENTS = new Set(["SIGNED_IN", "USER_UPDATED"]);
 
 function normalizeEmail(value) {
@@ -73,12 +74,12 @@ async function getCurrentSession() {
 
   const { data, error } = await client.auth.getSession();
   if (error) throw error;
-  return data.session ?? null;
+  return deletedOwners.has(data.session?.user?.id) ? null : (data.session ?? null);
 }
 
-async function getCurrentProfile() {
+async function getCurrentProfile(expectedOwner) {
   const session = await getCurrentSession();
-  if (!session?.user) return null;
+  if (!session?.user || (expectedOwner && session.user.id !== expectedOwner)) return null;
   const pending = profileInitializations.get(session.access_token);
   if (pending) return pending;
   const profile = await profileRequest("GET", undefined, session);
@@ -97,6 +98,7 @@ function onAuthStateChange(callback) {
     const normalizedEvent = String(event ?? "")
       .trim()
       .toUpperCase();
+    if (deletedOwners.has(session?.user?.id)) return;
     if (session?.user && PROFILE_SYNC_EVENTS.has(normalizedEvent)) {
       ensureProfile(session.user, session).catch((error) => {
         console.error("Failed to ensure auth profile.", error);
@@ -105,7 +107,23 @@ function onAuthStateChange(callback) {
     callback(session);
   });
 
-  return data.subscription;
+  const storageChange = (event) => {
+    if (event.key !== "renfo.auth" || event.newValue !== null || !event.oldValue) return;
+    try {
+      const formerOwner = JSON.parse(event.oldValue)?.user?.id;
+      const current = JSON.parse(window.localStorage.getItem("renfo.auth") || "null");
+      if (formerOwner && !current) callback(null);
+    } catch {
+      /* inaccessible storage */
+    }
+  };
+  window.addEventListener?.("storage", storageChange);
+  return {
+    unsubscribe() {
+      window.removeEventListener?.("storage", storageChange);
+      data.subscription.unsubscribe();
+    },
+  };
 }
 
 function getAuthRedirectUrl() {
@@ -169,6 +187,39 @@ async function signOut() {
 
   const { error } = await client.auth.signOut();
   if (error) throw error;
+}
+
+// Delete only the revoked owner's persisted auth state. A network sign-out
+// failure must not resurrect a confirmed deleted account or touch a new owner.
+export function discardDeletedAccount(expectedOwner, clearUnscoped = true) {
+  if (!expectedOwner) return;
+  deletedOwners.add(expectedOwner);
+  // The server already deleted/revoked this owner. Remove local session directly:
+  // a second SDK logout can race a new account in another tab or fail offline.
+  try {
+    const key = "renfo.auth";
+    const stored = JSON.parse(window.localStorage.getItem(key) || "null");
+    if (stored?.user?.id === expectedOwner) {
+      window.localStorage.removeItem(key);
+      window.localStorage.removeItem(key + "-code-verifier");
+      window.localStorage.removeItem(key + "-user");
+    }
+  } catch {
+    /* unavailable storage cannot be cleared */
+  }
+  try {
+    const storage = window.sessionStorage;
+    for (const key of Object.keys(storage)) {
+      if (
+        key.startsWith(`renfo.editReceipt.${expectedOwner}.`) ||
+        key.startsWith(`renfo.inlineSchedule.${expectedOwner}.`) ||
+        (clearUnscoped && key.startsWith("renfo.schedule.retry."))
+      )
+        storage.removeItem(key);
+    }
+  } catch {
+    /* no session storage */
+  }
 }
 
 async function updateCurrentProfile(updates) {

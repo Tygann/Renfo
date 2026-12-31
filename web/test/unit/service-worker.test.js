@@ -53,7 +53,7 @@ it("warms every runtime module on installation and serves it on the first offlin
   });
   await installation;
   // A Home Screen layout update must install a new coherent shell cache.
-  expect(stores.has("renfo-app-shell-v56")).toBe(true);
+  expect(stores.has("renfo-app-shell-v57")).toBe(true);
   const styleAssets = ["/styles.css", "/styles/ui.css", "/styles/mobile.css"];
   offline = true;
   for (const path of ["/index.html", ...styleAssets, ...modules]) {
@@ -69,6 +69,25 @@ it("warms every runtime module on installation and serves it on the first offlin
   }
   expect(reloads).toHaveLength(modules.length + styleAssets.length + 1);
   expect(new Set(reloads)).toEqual(new Set(["no-cache"]));
+  let callback;
+  handlers.get("fetch")({
+    request: new Request(origin + "/auth/callback?code=fictional"),
+    respondWith: (promise) => {
+      callback = promise;
+    },
+  });
+  await expect(callback).rejects.toThrow("offline");
+  expect(reloads.at(-1)).toBe("no-store");
+  offline = false;
+  handlers.get("fetch")({
+    request: new Request(origin + "/auth/callback?code=fictional"),
+    respondWith: (promise) => {
+      callback = promise;
+    },
+  });
+  expect((await callback).status).toBe(200);
+  for (const cache of stores.values())
+    expect([...cache.keys()].some((url) => url.includes("/auth/callback"))).toBe(false);
 });
 
 it("keeps a usable offline catalog when a successful HTTP response is malformed", async () => {

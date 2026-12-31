@@ -6,6 +6,35 @@
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
+    <script>
+      // Keep authorization codes and provider errors out of subsequent requests,
+      // analytics and history. Legacy implicit email links use other paths.
+      if (location.pathname === "/auth/callback") {
+        const params = new URLSearchParams(location.search);
+        const fragment = new URLSearchParams(location.hash.slice(1));
+        window.__renfoAppleCallback = {
+          code: params.getAll("code").length === 1 ? params.get("code") : null,
+          cancelled:
+            params.get("error") === "access_denied" ||
+            fragment.get("error") === "access_denied",
+          failed: params.has("error") || params.has("error_code") || !!location.hash,
+        };
+        let path = "/";
+        try {
+          const intent = JSON.parse(
+            sessionStorage.getItem("renfo.apple.intent") || "null",
+          );
+          if (
+            intent?.origin === location.origin &&
+            Date.now() - intent.created >= 0 &&
+            Date.now() - intent.created <= 600000 &&
+            /^\/f\/[a-z0-9-]+\/?$/i.test(intent.path || "")
+          )
+            path = intent.path;
+        } catch (_) {}
+        history.replaceState(history.state, "", path);
+      }
+    </script>
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#f1f1f1" />
     <script>

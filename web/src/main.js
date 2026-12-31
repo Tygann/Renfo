@@ -163,6 +163,15 @@ import {
   updateCurrentEmail,
   updateCurrentAvatar,
 } from "./lib/auth.js";
+import * as accountAuth from "./lib/auth.js";
+import {
+  appleWebSignInEnabled,
+  accountDeletionEnabled,
+  beginAppleSignIn,
+  cancelAppleSignIn,
+  finishAppleSignIn,
+  deleteAccount,
+} from "./lib/account-actions.js";
 import { getWeatherForecast } from "./lib/weather.js";
 import {
   calculateDistanceMiles,
@@ -640,6 +649,12 @@ const $authAccountUsername = document.getElementById("authAccountUsername");
 const $authAccountActions = document.getElementById("authAccountActions");
 const $authStatus = document.getElementById("authStatus");
 const $authSignOutBtn = document.getElementById("authSignOutBtn");
+const $authAppleBtn = document.getElementById("authAppleBtn");
+const $authDeleteBtn = document.getElementById("authDeleteBtn");
+const $deleteDialog = document.getElementById("accountDeleteDialog");
+const $deleteCancel = document.getElementById("accountDeleteCancel");
+const $deleteConfirm = document.getElementById("accountDeleteConfirm");
+const $deleteStatus = document.getElementById("accountDeleteStatus");
 const $newFestivalForm = document.getElementById("newFestivalForm");
 const $newFestivalName = document.getElementById("newFestivalName");
 const $newFestivalCity = document.getElementById("newFestivalCity");
@@ -725,7 +740,17 @@ let detailHeaderTitleSyncRaf = null;
 let mobileSheetLockSyncRaf = null;
 let mobileSheetUiStateSignature = "";
 let authSession = null;
+let authOwnerEpoch = 0;
+let profileRevision = 0;
+let deleteOwner = null;
+let deletePending = false;
+let deleteEpoch = 0;
+let deleteReauthRequired = null;
+let appleRedirectPending = false;
+const deletedAccountOwners = new Set();
 let incomingMeetupPending = false;
+let appleMeetupIntent = "";
+let appleGuildIntent = "";
 let incomingGuildPending = false;
 let authProfile = null;
 let authBusy = false;
@@ -1356,10 +1381,11 @@ async function getCurrentAccessToken() {
   const currentToken = String(authSession?.access_token ?? "").trim();
   if (currentToken) return currentToken;
 
+  const epoch = authOwnerEpoch;
   const session = await getCurrentSession();
-  authSession = session;
-  syncAuthUi();
-  return String(session?.access_token ?? "").trim();
+  if (epoch !== authOwnerEpoch) return String(authSession?.access_token ?? "").trim();
+  applyAuthSession(session);
+  return String(authSession?.access_token ?? "").trim();
 }
 
 function buildFestivalEditPayload(options = {}) {
@@ -1666,7 +1692,10 @@ async function refreshAuthProfile() {
     return;
   }
 
-  authProfile = await getCurrentProfile();
+  const epoch = authOwnerEpoch;
+  const revision = ++profileRevision;
+  const profile = await getCurrentProfile(authSession.user.id);
+  if (epoch === authOwnerEpoch && revision === profileRevision) authProfile = profile;
 }
 
 async function fetchAdminFestivalEdits(status = "pending") {
@@ -2076,6 +2105,7 @@ function renderSubmissionsList(submissions) {
 async function loadUserSubmissions() {
   if (!$submissionsList || !$submissionsEmptyState) return;
   const owner = authSession?.user?.id;
+  const epoch = authOwnerEpoch;
 
   setSubmissionsBusy(true);
   syncSubmissionsFilterUi();
@@ -2103,18 +2133,19 @@ async function loadUserSubmissions() {
       if (!Number.isFinite(bTime)) return -1;
       return bTime - aTime;
     });
-    if (owner !== authSession?.user?.id) return;
+    if (owner !== authSession?.user?.id || epoch !== authOwnerEpoch) return;
     userSubmissions = submissions;
     renderUserQueue();
     setSubmissionsStatus("", "default");
   } catch (error) {
+    if (epoch !== authOwnerEpoch) return;
     if (userSubmissions === null) renderSubmissionsList([]);
     setSubmissionsStatus(
       String(error?.message ?? "Unable to load your submissions."),
       "error",
     );
   } finally {
-    setSubmissionsBusy(false);
+    if (epoch === authOwnerEpoch) setSubmissionsBusy(false);
   }
 }
 
@@ -2636,6 +2667,7 @@ async function setReviewFilter(nextFilter) {
 async function loadReviewQueue() {
   if (!$reviewList || !$reviewEmptyState || reviewRefreshing) return false;
   const userId = authSession?.user?.id;
+  const epoch = authOwnerEpoch;
   const cached = reviewQueueCache.read(userId);
   reviewRefreshing = true;
   if (cached === null) bulkReview.updateCounts(null);
@@ -2646,7 +2678,12 @@ async function loadReviewQueue() {
   if (cached === null) renderReviewListLoading();
   try {
     const submissions = await reviewQueueCache.refresh(userId, fetchReviewSubmissions);
-    if (userId !== authSession?.user?.id || submissions === null) return false;
+    if (
+      userId !== authSession?.user?.id ||
+      epoch !== authOwnerEpoch ||
+      submissions === null
+    )
+      return false;
     const pending = filterReviewQueue(submissions, "pending");
     pendingReviewCache.replace(pending);
     setSettingsReviewPendingCount(pending.length);
@@ -2655,6 +2692,7 @@ async function loadReviewQueue() {
     setReviewStatus("", "default");
     return true;
   } catch (error) {
+    if (epoch !== authOwnerEpoch) return false;
     if (cached === null) renderReviewList([]);
     setReviewStatus(
       String(
@@ -2664,9 +2702,11 @@ async function loadReviewQueue() {
     );
     return false;
   } finally {
-    reviewRefreshing = false;
-    updateQueueMenu("review", { refreshing: false });
-    setReviewBusy(false);
+    if (epoch === authOwnerEpoch) {
+      reviewRefreshing = false;
+      updateQueueMenu("review", { refreshing: false });
+      setReviewBusy(false);
+    }
   }
 }
 
@@ -2725,11 +2765,13 @@ function setAuthBusy(nextBusy) {
     $settingsNewFestivalOpenBtn,
     $settingsReviewOpenBtn,
     $authSignOutBtn,
+    $authAppleBtn,
     ...document.querySelectorAll("#authAccountEditForm input"),
   ]) {
     if (!el) continue;
     el.disabled = disabled;
   }
+  $authDeleteBtn.disabled = disabled || Boolean(deleteReauthRequired);
   publishHeaderActions({ editDisabled: disabled });
   setNewFestivalBusy(disabled);
 }
@@ -2773,6 +2815,42 @@ function syncAccountButtonState() {
   $accountOpenBtn.title = configured ? "Settings" : "Settings unavailable";
 }
 
+function applyAuthSession(next) {
+  if (deletedAccountOwners.has(next?.user?.id)) return;
+  const before = authSession?.user?.id ?? null;
+  const after = next?.user?.id ?? null;
+  authSession = next;
+  if (
+    deleteReauthRequired &&
+    (deleteReauthRequired.owner !== after ||
+      deleteReauthRequired.token !== next?.access_token)
+  )
+    deleteReauthRequired = null;
+  if (before !== after) {
+    authOwnerEpoch++;
+    profileRevision++;
+    authProfile = null;
+    authAccountEditMode = false;
+    if (deleteOwner && deleteOwner !== after && $deleteDialog.open) $deleteDialog.close();
+    userSubmissions = null;
+    userSubmissionsOwner = null;
+    setSubmissionsBusy(false);
+    reviewQueueCache.clear();
+    reviewRefreshing = false;
+    setReviewBusy(false);
+    setReviewStatus("", "default");
+    renderSubmissionsList([]);
+    renderReviewList([]);
+    // Reset private editor state, not the selected public festival or map.
+    if (before) {
+      detailEditExpanded = false;
+      resetDetailEditForm();
+      resetNewFestivalForm();
+    }
+  }
+  syncAuthUi();
+}
+
 function syncAuthUi() {
   bindFriendsToken(getBadgeAccountToken);
   bindMeetupToken(getBadgeAccountToken);
@@ -2783,10 +2861,12 @@ function syncAuthUi() {
   );
   if (incomingGuildPending && authSession?.user) {
     incomingGuildPending = false;
+    appleGuildIntent = "";
     openFriends("guilds");
   }
   if (incomingMeetupPending && authSession?.user) {
     incomingMeetupPending = false;
+    appleMeetupIntent = "";
     openFriends("meetups");
   }
   syncFestivalBadgeOwner();
@@ -2794,6 +2874,9 @@ function syncAuthUi() {
   if (!authAccountEditMode) accountSecurityFields.reset();
   const configured = isAuthConfigured();
   const signedIn = Boolean(authSession?.user);
+  $authAppleBtn.hidden = !configured || signedIn || !appleWebSignInEnabled();
+  $authDeleteBtn.hidden = !configured || !signedIn || !accountDeletionEnabled();
+  $authDeleteBtn.disabled = authBusy || Boolean(deleteReauthRequired);
   const reviewer = isReviewerRole(authProfile?.role);
   const nextMonitorOwner = signedIn && reviewer ? authSession.user.id : null;
   if (monitorPresentationOwner !== nextMonitorOwner) {
@@ -2996,30 +3079,73 @@ async function initializeAuth() {
     return;
   }
 
+  const callback = window.__renfoAppleCallback;
+  delete window.__renfoAppleCallback;
+  if (callback) setAuthBusy(true);
+  else cancelAppleSignIn();
+  let appleResult = null;
   try {
-    authSession = await getCurrentSession();
-    if (authSession?.user) {
-      await refreshAuthProfile();
+    if (callback) {
+      appleResult = await finishAppleSignIn(callback);
+      const intent = appleResult.intent;
+      if (intent?.guild) {
+        appleGuildIntent = intent.guild;
+        setGuildInvitation(intent.guild);
+        incomingGuildPending = true;
+      }
+      if (intent?.meetup) {
+        appleMeetupIntent = intent.meetup;
+        setInvitationToken(intent.meetup);
+        incomingMeetupPending = true;
+      }
     }
-    syncAuthUi();
-  } catch (error) {
-    console.error("Failed to initialize auth session.", error);
+    applyAuthSession(await getCurrentSession());
+  } catch {
     setAuthStatus("Account unavailable right now.", "error");
   }
-
+  // Subscribe before a potentially slow profile request, even after a
+  // temporary failure to initialize. Old requests never populate new owners.
   onAuthStateChange(async (session) => {
-    authSession = session;
-    syncFestivalBadgeOwner();
-    pendingReviewCache.setOwner(session?.user?.id ?? null);
+    if (deletedAccountOwners.has(session?.user?.id)) return;
+    applyAuthSession(session);
+    const epoch = authOwnerEpoch;
     try {
       await refreshAuthProfile();
-    } catch (error) {
-      console.error("Failed to refresh auth profile.", error);
-      authProfile = null;
+    } catch {
+      /* retain only same-owner profile */
     }
-    syncAuthUi();
+    if (epoch === authOwnerEpoch) syncAuthUi();
   });
-
+  const profileEpoch = authOwnerEpoch;
+  try {
+    if (authSession?.user) await refreshAuthProfile();
+  } catch {
+    if (profileEpoch === authOwnerEpoch)
+      setAuthStatus("Account profile unavailable right now.", "error");
+  }
+  if (profileEpoch === authOwnerEpoch) syncAuthUi();
+  if (callback) {
+    setAuthBusy(false);
+    const intent = appleResult?.intent;
+    if (
+      appleResult?.outcome === "success" &&
+      authSession?.user &&
+      profileEpoch === authOwnerEpoch
+    ) {
+      if (!intent?.guild && !intent?.meetup) {
+        openAuthModal({ route: "account" });
+        completePostAuthRoute(intent?.route || "account");
+      }
+    } else {
+      openAuthModal({ route: "account", postAuthRoute: intent?.route });
+      setAuthStatus(
+        appleResult?.outcome === "cancelled"
+          ? "Apple sign-in cancelled."
+          : "Apple sign-in couldn’t be confirmed. Try again or use email.",
+        "error",
+      );
+    }
+  }
   authInitialized = true;
 }
 
@@ -5189,6 +5315,7 @@ $authForm?.addEventListener("submit", async (event) => {
   try {
     const email = $authEmail.value;
     const password = $authPassword.value;
+    const invitationPending = incomingGuildPending || incomingMeetupPending;
     if (accountForm.mode === "signUp") {
       const data = await signUpWithPassword({
         email,
@@ -5197,10 +5324,9 @@ $authForm?.addEventListener("submit", async (event) => {
       });
       if (data.session) {
         const postAuthRoute = pendingPostAuthRoute || "account";
-        authSession = data.session;
-        syncAuthUi();
+        applyAuthSession(data.session);
         pendingPostAuthRoute = "";
-        completePostAuthRoute(postAuthRoute);
+        if (!invitationPending) completePostAuthRoute(postAuthRoute);
       } else {
         setAuthStatus(
           "Account created. Check your email to confirm your account before signing in.",
@@ -5211,10 +5337,9 @@ $authForm?.addEventListener("submit", async (event) => {
     } else {
       const postAuthRoute = pendingPostAuthRoute || "account";
       const data = await signInWithPassword({ email, password });
-      authSession = data.session ?? authSession;
-      syncAuthUi();
+      applyAuthSession(data.session ?? authSession);
       pendingPostAuthRoute = "";
-      completePostAuthRoute(postAuthRoute);
+      if (!invitationPending) completePostAuthRoute(postAuthRoute);
     }
     $authPassword.value = "";
   } catch (error) {
@@ -5223,14 +5348,136 @@ $authForm?.addEventListener("submit", async (event) => {
     setAuthBusy(false);
   }
 });
+$authAppleBtn?.addEventListener("click", async () => {
+  if (authBusy || authSession?.user || !appleWebSignInEnabled()) return;
+  setAuthBusy(true);
+  appleRedirectPending = true;
+  setAuthStatus("Opening Apple sign-in…");
+  try {
+    await beginAppleSignIn({
+      route: pendingPostAuthRoute,
+      path: location.pathname,
+      guild: incomingGuildPending ? appleGuildIntent : "",
+      meetup: incomingMeetupPending ? appleMeetupIntent : "",
+    });
+  } catch {
+    appleRedirectPending = false;
+    setAuthBusy(false);
+    setAuthStatus(
+      navigator.onLine === false
+        ? "Apple sign-in requires an internet connection."
+        : "Apple sign-in could not start. Try again or use email.",
+      "error",
+    );
+  }
+});
+// Returning from the provider with the browser Back button can restore the
+// pre-navigation document from BFCache rather than run initialization again.
+window.addEventListener("pageshow", (event) => {
+  if (!event.persisted || !appleRedirectPending) return;
+  appleRedirectPending = false;
+  cancelAppleSignIn();
+  setAuthBusy(false);
+  setAuthStatus("Apple sign-in cancelled.", "error");
+});
+
+function setDeleteStatus(message) {
+  $deleteStatus.textContent = message;
+  $deleteStatus.hidden = !message;
+}
+$authDeleteBtn?.addEventListener("click", () => {
+  if (authBusy || deletePending || !authSession?.user || !accountDeletionEnabled())
+    return;
+  deleteOwner = authSession.user.id;
+  deleteEpoch = authOwnerEpoch;
+  setDeleteStatus("");
+  $deleteConfirm.textContent = "Delete Account";
+  $deleteConfirm.disabled = false;
+  $deleteCancel.disabled = false;
+  $deleteDialog.showModal();
+  $deleteCancel.focus();
+});
+$deleteDialog?.addEventListener("cancel", (event) => {
+  event.preventDefault();
+  if (!deletePending) $deleteDialog.close();
+});
+$deleteCancel?.addEventListener("click", () => {
+  if (!deletePending) $deleteDialog.close();
+});
+$deleteDialog?.addEventListener("close", () => {
+  if (!deletePending) deleteOwner = null;
+  if (!$authDeleteBtn.hidden && !$authDeleteBtn.disabled) $authDeleteBtn.focus();
+});
+$deleteConfirm?.addEventListener("click", async () => {
+  if (deletePending || !deleteOwner || !accountDeletionEnabled()) return;
+  const owner = deleteOwner;
+  const epoch = deleteEpoch;
+  const current = () => authSession?.user?.id === owner && epoch === authOwnerEpoch;
+  if (!current()) {
+    $deleteDialog.close();
+    return;
+  }
+  deletePending = true;
+  $deleteCancel.disabled = $deleteConfirm.disabled = true;
+  setAuthBusy(true);
+  setDeleteStatus("Deleting your account…");
+  const result = await deleteAccount(owner, current);
+  if (result.outcome === "confirmed") {
+    deletedAccountOwners.add(owner);
+    const sameOwner = current();
+    if (sameOwner) {
+      pendingPostAuthRoute = "";
+      incomingGuildPending = incomingMeetupPending = false;
+      appleGuildIntent = appleMeetupIntent = "";
+      applyAuthSession(null);
+      setAuthMode("signIn");
+      setSettingsRoute("account");
+    }
+    // Clear UI immediately, even if Supabase's subsequent sign-out fails.
+    await accountAuth.discardDeletedAccount(owner, sameOwner);
+    if (sameOwner && !authSession?.user) {
+      const message =
+        "Your account was deleted." +
+        (result.cleanupPending ? " Some cleanup is still processing." : "") +
+        (result.appleRevocationRequired
+          ? " To revoke Apple access on iPhone, open Settings > [your name] > Sign in with Apple > Renfo > Delete."
+          : "");
+      setAuthStatus(message, "success");
+    }
+    if ($deleteDialog.open) $deleteDialog.close();
+  } else if (current() && $deleteDialog.open) {
+    if (result.outcome === "unauthorized") {
+      deleteReauthRequired = { owner, token: authSession?.access_token };
+      setDeleteStatus(
+        "Your session is no longer authorized. Sign in again. Deletion was not confirmed.",
+      );
+      setAuthStatus(
+        "Sign in again to retry account deletion. Deletion was not confirmed.",
+        "error",
+      );
+      $deleteConfirm.textContent = "Delete Account";
+    } else if (result.outcome === "rejected") {
+      setDeleteStatus("The deletion request was rejected. Nothing has been confirmed.");
+    } else {
+      setDeleteStatus("Deletion could not be confirmed. You can retry safely.");
+      $deleteConfirm.textContent = "Retry Delete Account";
+    }
+  }
+  deletePending = false;
+  setAuthBusy(false);
+  $deleteCancel.disabled = false;
+  $deleteConfirm.disabled =
+    result.outcome === "unauthorized" || result.outcome === "rejected";
+  if (!$deleteDialog.open) deleteOwner = null;
+});
+
 $authSignOutBtn?.addEventListener("click", async () => {
   if (authBusy) return;
   setAuthStatus("", "default");
   setAuthBusy(true);
   try {
     await signOut();
-    authSession = null;
-    authProfile = null;
+    applyAuthSession(null);
     authAccountEditMode = false;
     pendingPostAuthRoute = "";
     setAuthMode("signIn");
@@ -5287,7 +5534,9 @@ $authAccountEditForm?.addEventListener("submit", async (event) => {
   let usernameChanged = false;
   try {
     if (username !== authProfile?.username) {
-      authProfile = await updateCurrentProfile({ username });
+      const profile = await updateCurrentProfile({ username });
+      if (authSession?.user?.id !== userId) return;
+      authProfile = profile;
       usernameChanged = true;
     }
     const security = await accountSecurityFields.save(userId);
@@ -5468,7 +5717,7 @@ $newFestivalForm?.addEventListener("submit", async (event) => {
   }
 });
 document.addEventListener("keydown", (event) => {
-  if (event.key !== "Escape") return;
+  if (event.key !== "Escape" || document.querySelector("dialog[open]")) return;
   if (isFriendsOpen()) {
     if (!backSocialSubpage()) closeFriends();
     return;
@@ -7286,6 +7535,7 @@ async function main() {
 initializeMeetupLifecycle();
 const incomingMeetup = window.location.hash.match(/^#meetup=([a-f0-9]{32})$/i);
 if (incomingMeetup) {
+  appleMeetupIntent = incomingMeetup[1];
   setInvitationToken(incomingMeetup[1]);
   incomingMeetupPending = true;
   history.replaceState(
@@ -7299,6 +7549,7 @@ const incomingGuild = window.location.hash.match(
   /^#guild=([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/i,
 );
 if (incomingGuild) {
+  appleGuildIntent = incomingGuild[1];
   setGuildInvitation(incomingGuild[1]);
   incomingGuildPending = true;
   history.replaceState(

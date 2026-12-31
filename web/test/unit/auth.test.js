@@ -120,3 +120,53 @@ it("initializes a missing profile and sends only username when editing", async (
   ).rejects.toThrow("already taken");
   expect(JSON.parse(fetch.mock.calls[2][1].body)).toEqual({ username: "Taken" });
 });
+
+it("does not retain a confirmed-deleted owner even when SDK still reports the old session", async () => {
+  const data = new Map([
+    ["renfo.auth", JSON.stringify(session)],
+    ["renfo.theme", "dark"],
+  ]);
+  globalThis.window.localStorage = {
+    getItem: (key) => data.get(key),
+    removeItem: (key) => data.delete(key),
+  };
+  globalThis.window.sessionStorage = {};
+  globalThis.window.supabase.createClient = () => ({
+    auth: {
+      getSession: async () => ({ data: { session } }),
+      signOut: async () => {
+        throw new Error("offline");
+      },
+    },
+  });
+  await auth.discardDeletedAccount("owner");
+  expect(await auth.getCurrentSession()).toBeNull();
+  expect(data.has("renfo.auth")).toBe(false);
+  expect(data.get("renfo.theme")).toBe("dark");
+});
+
+it("keeps the existing email sign-up redirect and implicit URL session detection", async () => {
+  globalThis.window.location = {
+    origin: "https://www.renfo.app",
+    pathname: "/f/fair",
+    search: "?source=email",
+  };
+  const signUp = vi.fn(async () => ({ data: { user: null, session: null } }));
+  const create = vi.fn(() => ({ auth: { signUp } }));
+  globalThis.window.supabase.createClient = create;
+  await auth.signUpWithPassword({
+    email: " TEST@example.com ",
+    password: "test-password",
+  });
+  expect(create.mock.calls[0][2].auth).toMatchObject({
+    detectSessionInUrl: true,
+    persistSession: true,
+    storageKey: "renfo.auth",
+  });
+  expect(create.mock.calls[0][2].auth.flowType).toBeUndefined();
+  expect(signUp).toHaveBeenCalledWith({
+    email: "test@example.com",
+    password: "test-password",
+    options: { emailRedirectTo: "https://www.renfo.app/f/fair?source=email" },
+  });
+});

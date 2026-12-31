@@ -3231,3 +3231,77 @@ button.directoryCardButton:disabled {
 .directoryError > p {
   margin: 0 0 4px;
 }
+
+/* Platform identity control; intentionally not a glass surface. */
+.appleSignInButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 48px;
+  padding: 0;
+  margin-top: 12px;
+  border: 1px solid #000;
+  border-radius: 12px;
+  color: white;
+  background: black;
+  cursor: pointer;
+}
+.appleSignInButton img {
+  display: block;
+  max-width: 100%;
+  width: 360px;
+  height: 48px;
+  object-fit: contain;
+}
+.appleSignInButton .appleButtonWhite {
+  display: none;
+}
+html[data-effective-theme="dark"] .appleSignInButton {
+  color: black;
+  background: white;
+  border-color: white;
+}
+html[data-effective-theme="dark"] .appleSignInButton .appleButtonWhite {
+  display: block;
+}
+html[data-effective-theme="dark"] .appleSignInButton .appleButtonBlack {
+  display: none;
+}
+.appleSignInButton[hidden],
+#authDeleteBtn[hidden] {
+  display: none;
+}
+.appleSignInButton:disabled,
+#accountDeleteConfirm:disabled,
+#accountDeleteCancel:disabled,
+#authDeleteBtn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+#authDeleteBtn,
+.accountDeleteActions > button {
+  min-height: 48px;
+  border: 0;
+  border-radius: 18px;
+  padding: 8px 16px;
+  font: inherit;
+  font-size: 15px;
+  background: color-mix(in srgb, var(--row-hover) 74%, transparent);
+  cursor: pointer;
+}
+#authDeleteBtn,
+#accountDeleteConfirm {
+  color: var(--danger-text);
+}
+#accountDeleteCancel {
+  color: var(--text);
+}
+.accountDeleteActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.accountDeleteActions > button {
+  flex: 1 1 110px;
+}

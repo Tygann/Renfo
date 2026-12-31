@@ -14,17 +14,24 @@ export function filterReviewQueue(items, filter) {
 export function createReviewQueueCache() {
   let owner;
   let items = null;
+  let generation = 0;
   return {
+    clear() {
+      owner = undefined;
+      items = null;
+      generation++;
+    },
     read(userId) {
       return owner === userId ? items : null;
     },
     async refresh(userId, fetchQueue) {
+      const current = ++generation;
       if (owner !== userId) {
         owner = userId;
         items = null;
       }
       const next = await fetchQueue();
-      if (owner !== userId) return null;
+      if (owner !== userId || current !== generation) return null;
       items = next;
       return items;
     },

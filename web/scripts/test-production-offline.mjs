@@ -312,6 +312,17 @@ try {
     "Compiled wrong-MIME recovery: exactly two requests, exact SHA and Cache Storage restored.",
   );
   badCompiledPath = null;
+  // Callback responses are intentionally network-only. No authorization material
+  // may be placed in Cache Storage even if the network returned a valid shell.
+  const callbackPath = "/auth/callback?code=fictional-offline-test";
+  const callbackOnline = await page.evaluate(
+    async (url) => ({
+      status: (await fetch(url)).status,
+      cached: !!(await globalThis.caches.match(url)),
+    }),
+    callbackPath,
+  );
+  expect(callbackOnline).toEqual({ status: 200, cached: false });
   // Browser-level offline emulation varies for service-worker network requests
   // across Chromium releases. Close the actual fixture origin and existing
   // sockets as well, so the test cannot accidentally receive live data.
@@ -322,6 +333,15 @@ try {
   if (app.listening) throw new Error("The fixture origin must be offline");
   const requestsBeforeOffline = requestLog.length;
   await context.setOffline(true);
+  const callbackOffline = await page.evaluate(async (url) => {
+    try {
+      await fetch(url);
+      return false;
+    } catch {
+      return true;
+    }
+  }, callbackPath);
+  expect(callbackOffline).toBe(true);
   await page.reload();
   await expect(page.locator("#accountOpenBtn svg[data-phosphor-icon]")).toBeVisible();
   await expect(page.locator("#mobileMapStyleBtn svg[data-phosphor-icon]")).toHaveCount(1);

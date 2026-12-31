@@ -37,7 +37,14 @@ document.addEventListener(
   "keydown",
   (event) => {
     const top = modals.at(-1);
-    if (!top || top.root.hidden || event.key !== "Tab") return;
+    // Browser owns focus containment while a native dialog is top-layer.
+    if (
+      document.querySelector("dialog[open]") ||
+      !top ||
+      top.root.hidden ||
+      event.key !== "Tab"
+    )
+      return;
     const controls = [
       ...top.dialog.querySelectorAll(
         "button, a[href], input, select, textarea, [tabindex]",

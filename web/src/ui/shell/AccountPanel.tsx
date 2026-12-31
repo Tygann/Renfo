@@ -120,6 +120,28 @@ export function AccountPanel() {
               {"Sign In"}
             </button>
           </form>
+          <button
+            id="authAppleBtn"
+            className="appleSignInButton"
+            type="button"
+            aria-label="Sign in with Apple"
+            hidden
+          >
+            <img
+              className="appleButtonBlack"
+              src="/assets/images/sign-in-with-apple-black.png"
+              alt=""
+              width={360}
+              height={48}
+            />
+            <img
+              className="appleButtonWhite"
+              src="/assets/images/sign-in-with-apple-white.png"
+              alt=""
+              width={360}
+              height={48}
+            />
+          </button>
           <p id="authHelperText" hidden />
         </div>
         <div id="authSignedInView" hidden>
@@ -199,8 +221,33 @@ export function AccountPanel() {
             <button id="authSignOutBtn" type="button">
               {"Sign Out"}
             </button>
+            <button id="authDeleteBtn" type="button" hidden>
+              Delete Account
+            </button>
           </div>
         </div>
+        <dialog
+          id="accountDeleteDialog"
+          className="guildComposeDialog"
+          aria-labelledby="accountDeleteTitle"
+          aria-describedby="accountDeleteDescription"
+        >
+          <h3 id="accountDeleteTitle">Delete Account?</h3>
+          <p id="accountDeleteDescription">
+            This permanently deletes your Renfo account and associated personal data. This
+            cannot be undone. Your public festival browsing preferences on this device are
+            not affected.
+          </p>
+          <p id="accountDeleteStatus" role="status" aria-live="polite" hidden />
+          <div className="accountDeleteActions">
+            <button id="accountDeleteCancel" type="button" autoFocus>
+              Cancel
+            </button>
+            <button id="accountDeleteConfirm" type="button">
+              Delete Account
+            </button>
+          </div>
+        </dialog>
         <p id="authStatus" role="status" aria-live="polite" aria-atomic="true" hidden />
       </div>
     </SettingsPage>

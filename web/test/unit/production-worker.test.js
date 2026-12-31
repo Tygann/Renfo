@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 import { expect, it } from "vitest";
@@ -266,11 +267,14 @@ it("retains the exact self-hosted Inter font license in the public assets", () =
   expect(readFileSync(publicLicense)).toEqual(readFileSync(license));
 });
 
-it("sets noindex only on the exact preview custom hostname", () => {
+it("sets noindex only on the exact preview hostname and private auth callback", () => {
   const headers = readFileSync(new URL("../../_headers", import.meta.url), "utf8");
   const blocks = headers.trim().split(/\n\s*\n/);
   const noindex = blocks.filter((block) => /X-Robots-Tag: noindex/i.test(block));
-  expect(noindex).toEqual(["https://dev.renfo.app/*\n  X-Robots-Tag: noindex"]);
+  expect(noindex).toEqual([
+    "https://dev.renfo.app/*\n  X-Robots-Tag: noindex",
+    "/auth/callback\n  Cache-Control: no-store\n  Referrer-Policy: no-referrer\n  X-Robots-Tag: noindex",
+  ]);
 });
 
 it("overrides compiled browser caching only on the exact dev custom host, with Pages detach order", () => {
@@ -408,4 +412,31 @@ it("recovers once from a cached HTTP 200 wrong-MIME compiled asset and retains o
   calls.length = 0;
   expect(await (await handler(missing)).text()).toBe("correct bytes");
   expect(calls.map((c) => c.cache)).toEqual(["default"]);
+});
+
+it("retains the self-hosted official Apple sign-in artwork for both appearances", () => {
+  const hashes = {
+    black: "7ab105a93e00e5257e86caca8666819aa6392eab74405b71573a26e85c813307",
+    white: "f411928d5d428444778480cde2d09f03d826d493a1ba8b7020c0032363b365ab",
+  };
+  for (const theme of ["black", "white"]) {
+    const path = new URL(
+      `../../assets/images/sign-in-with-apple-${theme}.png`,
+      import.meta.url,
+    );
+    const data = readFileSync(path);
+    expect(data.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
+    expect(data.readUInt32BE(16)).toBe(1080);
+    expect(data.readUInt32BE(20)).toBe(144);
+    expect(createHash("sha256").update(data).digest("hex")).toBe(hashes[theme]);
+  }
+});
+
+it("current capability configuration enables verified Apple sign-in only, leaving unready deletion disabled", () => {
+  const config = readFileSync(
+    new URL("../../src/lib/account-capabilities.js", import.meta.url),
+    "utf8",
+  );
+  expect(config).toMatch(/appleWebSignInEnabled:\s*true/);
+  expect(config).toMatch(/accountDeletionEnabled:\s*false/);
 });
