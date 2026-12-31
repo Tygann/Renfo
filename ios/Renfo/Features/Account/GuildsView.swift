@@ -1139,7 +1139,9 @@ struct GuildsView: View {
                         Label {
                             Text("Add Members")
                         } icon: {
-                            Image(systemName:"person.badge.plus").font(.system(size:22))
+                            // The badge extends asymmetrically: use a smaller native body-size glyph,
+                            // centered by the same artwork slot as the portrait.
+                            Image(systemName:"person.badge.plus").font(.system(size:17))
                                 .frame(width:Self.memberPortraitSize,height:Self.memberPortraitSize)
                                 .accessibilityHidden(true)
                         }

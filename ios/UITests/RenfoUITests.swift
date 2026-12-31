@@ -1655,12 +1655,15 @@ final class RenfoUITests: XCTestCase {
                 XCTAssertLessThanOrEqual(owner.frame.height,72,"Native member row should avoid previous oversized List rows")
             }
             let actionInk=guildMemberLeadingArtwork(action),avatarInk=guildMemberLeadingArtwork(owner)
+            // Capture the actual native row before optical assertions so a
+            // failure still preserves the exact rendered geometry for review.
+            guildShot(large ? "Guild members aligned accessibility" : "Guild members aligned regular")
             XCTAssertGreaterThan(actionInk.width,15)
+            XCTAssertLessThanOrEqual(actionInk.width,29,"The native action glyph remains visually smaller than a 34pt portrait")
             XCTAssertGreaterThanOrEqual(avatarInk.width,30)
             XCTAssertLessThanOrEqual(avatarInk.width,37)
             XCTAssertEqual(actionInk.midX,avatarInk.midX,accuracy:3,"Action and member artwork must share one optical center")
             XCTAssertGreaterThan(avatarInk.width,actionInk.width,"The member portrait stays visually larger than the action glyph")
-            guildShot(large ? "Guild members aligned accessibility" : "Guild members aligned regular")
             action.tap()
             XCTAssertTrue(app.buttons["guild.manage.invite-friends"].waitForExistence(timeout:10))
             app.buttons["guild.members.add.close"].tap()
