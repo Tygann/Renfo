@@ -1,3 +1,3 @@
-• Browse and search discoverable guilds, request to join, or withdraw a pending request.
-• Guild owners and managers can manage join requests and directory visibility.
-• Refined the native Join Guild screen, including accessibility text sizes.
+• Guilds now opens your primary guild directly, with Back navigation to the full guild list.
+• Improved Guild Events and Create Event layouts, plus Guild Feed’s native new-post and edit sheets.
+• Refined Guild Members row alignment, invite actions, and draft recovery when switching apps.
