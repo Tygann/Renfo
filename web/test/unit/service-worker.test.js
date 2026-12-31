@@ -53,10 +53,15 @@ it("warms every runtime module on installation and serves it on the first offlin
   });
   await installation;
   // A Home Screen layout update must install a new coherent shell cache.
-  expect(stores.has("renfo-app-shell-v57")).toBe(true);
+  expect(stores.has("renfo-app-shell-v59")).toBe(true);
   const styleAssets = ["/styles.css", "/styles/ui.css", "/styles/mobile.css"];
+  const newReactAssets = [
+    "/src/ui/submissions/ContributionRecovery.tsx",
+    "/src/ui/account/PeopleState.ts",
+    "/src/ui/account/People.tsx",
+  ];
   offline = true;
-  for (const path of ["/index.html", ...styleAssets, ...modules]) {
+  for (const path of ["/index.html", ...styleAssets, ...modules, ...newReactAssets]) {
     let response;
     handlers.get("fetch")({
       request: new Request(`${origin}${path}`),
@@ -67,7 +72,9 @@ it("warms every runtime module on installation and serves it on the first offlin
     expect((await response).status, path).toBe(200);
     expect(await (await response).text()).toBe(`${origin}${path}`);
   }
-  expect(reloads).toHaveLength(modules.length + styleAssets.length + 1);
+  expect(reloads).toHaveLength(
+    modules.length + styleAssets.length + newReactAssets.length + 1,
+  );
   expect(new Set(reloads)).toEqual(new Set(["no-cache"]));
   let callback;
   handlers.get("fetch")({
@@ -86,8 +93,25 @@ it("warms every runtime module on installation and serves it on the first offlin
     },
   });
   expect((await callback).status).toBe(200);
+  for (const path of ["/api/people", "/api/account/delete"]) {
+    let intercepted = false;
+    handlers.get("fetch")({
+      request: new Request(origin + path, { method: "POST" }),
+      respondWith: () => {
+        intercepted = true;
+      },
+    });
+    expect(intercepted).toBe(false);
+  }
   for (const cache of stores.values())
-    expect([...cache.keys()].some((url) => url.includes("/auth/callback"))).toBe(false);
+    expect(
+      [...cache.keys()].some(
+        (url) =>
+          url.includes("/auth/callback") ||
+          url.includes("/api/people") ||
+          url.includes("/api/account/delete"),
+      ),
+    ).toBe(false);
 });
 
 it("keeps a usable offline catalog when a successful HTTP response is malformed", async () => {

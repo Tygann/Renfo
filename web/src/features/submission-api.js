@@ -180,24 +180,37 @@ async function submitFestivalCreateReview(
   });
 }
 
-async function submitFestivalEdit(getAccessToken, payload, key = null) {
+async function submitFestivalEdit(
+  getAccessToken,
+  payload,
+  key = null,
+  signal = undefined,
+) {
   return requestAuthenticatedJson({
     getAccessToken,
     missingTokenMessage: "Sign in again before submitting an edit suggestion.",
     url: "/api/festival-edits",
     method: "POST",
     headers: key ? { "Idempotency-Key": key } : {},
+    signal,
     body: payload,
     errorMessage: "Festival edit submission failed with status",
   });
 }
 
-async function submitFestivalCreate(getAccessToken, payload) {
+async function submitFestivalCreate(
+  getAccessToken,
+  payload,
+  key = null,
+  signal = undefined,
+) {
   return requestAuthenticatedJson({
     getAccessToken,
     missingTokenMessage: "Sign in again before submitting a new festival.",
     url: "/api/festival-creates",
     method: "POST",
+    headers: key ? { "Idempotency-Key": key } : {},
+    signal,
     body: payload,
     errorMessage: "Festival submission failed with status",
   });
@@ -214,6 +227,7 @@ async function uploadSubmissionAsset(
   submissionId,
   assetType,
   file,
+  signal = undefined,
 ) {
   const formData = new FormData();
   formData.set("assetType", String(assetType ?? ""));
@@ -225,6 +239,7 @@ async function uploadSubmissionAsset(
     url: buildSubmissionAssetUploadUrl(submissionType, submissionId),
     method: "POST",
     body: formData,
+    signal,
     errorMessage: "Festival asset upload failed with status",
   });
 }

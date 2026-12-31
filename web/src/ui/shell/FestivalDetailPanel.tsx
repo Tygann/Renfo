@@ -1,3 +1,4 @@
+import { ContributionRecovery } from "../submissions/ContributionRecovery";
 import { AppIcon } from "../shared/AppIcon";
 import { glassControlThemes } from "@tygann/glasskit/theme";
 import { useTouchControls } from "../shared/ControlDensity";
@@ -102,6 +103,7 @@ export function FestivalDetailPanel() {
           <DetailUpdated />
         </div>
         <section id="detailEditView" hidden>
+          <ContributionRecovery prefix="detailEdit" />
           <form id="detailEditForm">
             <div id="detailEditFieldSections">
               <SubmissionFields mode="edit" />
@@ -314,6 +316,10 @@ export function FestivalDetailPanel() {
               aria-atomic="true"
               hidden
             />
+            <p className="detailEditHelpText">
+              Submitted changes and selected files are saved in this browser for recovery
+              until confirmed or discarded.
+            </p>
             <div className="detailEditActions">
               <button
                 id="detailEditSubmitBtn"

@@ -1,3 +1,4 @@
+import { ContributionRecovery } from "../submissions/ContributionRecovery";
 import { AppIcon } from "../shared/AppIcon";
 import { NewFestivalBack } from "../account/HeaderActions";
 import { SubmissionFields } from "../submissions/SubmissionFields";
@@ -21,6 +22,7 @@ export function NewFestivalPanel() {
         <span className="settingsHeaderSpacer" aria-hidden="true" />
       </header>
       <div className="settingsPageBody">
+        <ContributionRecovery prefix="newFestival" />
         <form
           id="newFestivalForm"
           className="detailEditPanel detailEditPanel--newFestival"
@@ -254,6 +256,10 @@ export function NewFestivalPanel() {
               </section>
             </div>
           </div>
+          <p className="detailEditHelpText">
+            Submitted changes and selected files are saved in this browser for recovery
+            until confirmed or discarded.
+          </p>
           <div className="detailEditActions">
             <button
               id="newFestivalSubmitBtn"

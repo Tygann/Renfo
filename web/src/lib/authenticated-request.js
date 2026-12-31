@@ -59,6 +59,7 @@ async function requestAuthenticated(options) {
       String(parsed?.message ?? parsed?.error ?? `${errorMessage} ${response.status}.`),
     );
     error.status = response.status;
+    error.code = typeof parsed?.error === "string" ? parsed.error : undefined;
     throw error;
   }
 

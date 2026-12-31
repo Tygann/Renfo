@@ -25,14 +25,18 @@ test("inline schedule and listing changes submit once and retain the draft on re
     r.fulfill({ json: { items: days, nextOffset: null } }),
   );
   const metadata = [];
+  const keys = [];
   await page.route("**/api/festival-edits", (r) => {
     metadata.push(r.request().postDataJSON());
+    const key = r.request().headers()["idempotency-key"];
+    expect(key).toMatch(/^[0-9a-f-]{36}$/i);
+    keys.push(key);
     return r.fulfill({
       status: metadata.length === 1 ? 400 : 200,
       json:
         metadata.length === 1
-          ? { error: "Please retry metadata" }
-          : { id: "edit-receipt" },
+          ? { error: "invalid_proposed_changes", message: "Please retry metadata" }
+          : { id: key, status: "pending" },
     });
   });
   await page.goto("/");
@@ -42,7 +46,9 @@ test("inline schedule and listing changes submit once and retain the draft on re
   await expect(page.locator("#detailScheduleEditor [data-openings] button")).toHaveCount(
     17,
   );
-  await expect(page.locator("dialog")).toHaveCount(0);
+  // The always-mounted, closed account deletion dialog is part of the app shell.
+  await expect(page.locator("dialog:not(#accountDeleteDialog)")).toHaveCount(0);
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
   await expect(page.locator("#detailScheduleEditor #detailEditDateBegin")).toHaveCount(1);
   await expect(
     page.locator("[data-react-schedule-date-section] #detailEditDateBegin"),
@@ -66,6 +72,8 @@ test("inline schedule and listing changes submit once and retain the draft on re
   await page.locator("#detailEditSubmitBtn").click();
   await expect(page.locator("#detailEditView")).toBeHidden();
   expect(metadata).toHaveLength(2);
+  expect(keys[0]).not.toBe(keys[1]);
+  expect(metadata[1]).toEqual(metadata[0]);
   expect(metadata[0].proposedChanges).toEqual({ name: "Updated name" });
   expect(metadata[0].scheduleProposal.dates).toHaveLength(17);
   expect(metadata[0].scheduleProposal.dates.slice(0, 2).map((row) => row.icon)).toEqual([

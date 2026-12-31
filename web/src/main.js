@@ -63,7 +63,13 @@ import {
   isFriendsOpen,
   closeFriends,
   openFriends,
+  openPeople,
 } from "./ui/account/Friends.tsx";
+import {
+  bindPeopleMap,
+  initializePeopleLifecycle,
+  stopPeopleBeforeSignOut,
+} from "./ui/account/PeopleState.ts";
 import { bindMapControls, updateMapControls } from "./ui/map/MapControlState.ts";
 import { getSubmissionAssetLabel } from "./features/submission-assets.js";
 import { renderQueue, renderQueueLoading } from "./ui/submissions/Queue.tsx";
@@ -118,14 +124,16 @@ import {
 import { bindCatalogSearch, catalogSearchValue } from "./ui/catalog/FestivalSearchField";
 import { createBulkReviewController } from "./features/bulk-review-ui.js";
 import { createInlineSchedule } from "./features/schedule-inline.js";
-import {
-  submitMetadataOnce,
-  clearMetadataReceipt,
-} from "./features/edit-submission-receipt.js";
+import { clearMetadataReceipt } from "./features/edit-submission-receipt.js";
 let inlineSchedule = null;
 let inlineScheduleLoading = false;
 let inlineScheduleLoadGeneration = 0;
-let editMetadataReceipt = null;
+import {
+  contributionScope,
+  createContributionRecovery,
+} from "./features/contribution-receipt.js";
+const contributionRecovery = createContributionRecovery();
+const contributionViews = { create: null, edit: null };
 import { createScheduleComparisonReader } from "./features/schedule-review.js";
 import { showPublicSchedule } from "./ui/detail/PublicSchedule.tsx";
 // @ts-check
@@ -1400,10 +1408,6 @@ function buildFestivalEditPayload(options = {}) {
   });
 }
 
-async function submitFestivalEdit(payload, key) {
-  return submitFestivalEditRequest(getCurrentAccessToken, payload, key);
-}
-
 function buildFestivalCreatePayload() {
   return buildFestivalCreatePayloadFromForm({
     fields: NEW_FESTIVAL_FIELDS,
@@ -1411,51 +1415,207 @@ function buildFestivalCreatePayload() {
   });
 }
 
-async function submitFestivalCreate(payload) {
-  return submitFestivalCreateRequest(getCurrentAccessToken, payload);
-}
-
-async function uploadFestivalSubmissionAsset(
-  submissionType,
-  submissionId,
-  assetType,
-  file,
-) {
-  return uploadSubmissionAssetRequest(
-    getCurrentAccessToken,
-    submissionType,
-    submissionId,
-    assetType,
-    file,
-  );
-}
-
 async function fetchSubmissionAssetBlob(previewPath) {
   return fetchSubmissionAssetBlobRequest(getCurrentAccessToken, previewPath);
 }
 
-async function uploadFestivalSubmissionAssets(
-  submissionType,
-  submissionId,
-  assetUploads,
-) {
-  const normalizedSubmissionId = String(submissionId ?? "").trim();
-  if (!normalizedSubmissionId) {
-    throw new Error(
-      "The submission was created, but its id was missing before asset upload.",
-    );
-  }
-
-  return Promise.all(
-    (Array.isArray(assetUploads) ? assetUploads : []).map((upload) =>
-      uploadFestivalSubmissionAsset(
-        submissionType,
-        normalizedSubmissionId,
-        upload.assetType,
-        upload.file,
-      ),
-    ),
+function contributionControls(kind) {
+  const prefix = kind === "create" ? "newFestival" : "detailEdit";
+  return {
+    form: document.getElementById(`${prefix}Form`),
+    panel: document.getElementById(`${prefix}Recovery`),
+    status: document.getElementById(`${prefix}RecoveryStatus`),
+    resume: document.getElementById(`${prefix}Resume`),
+    discard: document.getElementById(`${prefix}Discard`),
+  };
+}
+function resetRecoveryView(kind) {
+  contributionViews[kind]?.controller.abort();
+  contributionViews[kind] = null;
+  const controls = contributionControls(kind);
+  controls.panel.hidden = true;
+  controls.status.textContent = "";
+  controls.form.hidden = false;
+}
+function recoveryCurrent(view) {
+  return (
+    Boolean(view) &&
+    contributionViews[view.kind] === view &&
+    view.owner === authSession?.user?.id &&
+    view.epoch === authOwnerEpoch &&
+    (view.kind !== "edit" || view.festivalId === selectedFestival?.id)
   );
+}
+function legacyContributionReceipt(view) {
+  return view.kind === "edit"
+    ? JSON.parse(
+        sessionStorage.getItem(`renfo.editReceipt.${view.owner}.${view.festivalId}`) ||
+          "null",
+      )
+    : null;
+}
+function renderRecovery(view, journal, message = "") {
+  if (!recoveryCurrent(view)) return;
+  const controls = contributionControls(view.kind);
+  const legacy = !journal && Boolean(legacyContributionReceipt(view));
+  controls.form.hidden = Boolean(journal);
+  controls.panel.hidden = !journal && !legacy;
+  controls.resume.hidden = !journal;
+  controls.discard.hidden = !journal && !legacy;
+  controls.resume.disabled = controls.discard.disabled = view.busy;
+  if (journal)
+    controls.status.textContent = `${journal.kind === "create" && journal.payload?.proposedFestival?.name ? journal.payload.proposedFestival.name + ": " : ""}${message ? message + " " : ""}${journal.receipt ? "The submission was received." : "The result has not been confirmed."} ${journal.uploads.length} selected file(s) remaining. Resume sends only the original submission or remaining files. Discard only removes local recovery; it cannot undo a submitted request.`;
+  else if (legacy)
+    controls.status.textContent = `${message ? message + " " : ""} An older edit is unresolved. Restore the original unchanged edit and select the original files, or check My Submissions before discarding local recovery.`;
+}
+async function openRecoveryView(kind) {
+  resetRecoveryView(kind);
+  const owner = authSession?.user?.id;
+  if (!owner) return;
+  const festivalId = kind === "edit" ? selectedFestival?.id : 0;
+  const view = {
+    owner,
+    kind,
+    festivalId,
+    epoch: authOwnerEpoch,
+    scope: contributionScope(owner, kind, festivalId),
+    controller: new AbortController(),
+    busy: false,
+  };
+  contributionViews[kind] = view;
+  const controls = contributionControls(kind);
+  controls.form.hidden = true;
+  controls.panel.hidden = false;
+  controls.resume.hidden = controls.discard.hidden = true;
+  controls.status.textContent = "Checking saved submission…";
+  try {
+    const journal = await contributionRecovery.read(view.scope);
+    renderRecovery(view, journal);
+  } catch (_) {
+    if (recoveryCurrent(view)) {
+      renderRecovery(view, null);
+      (kind === "create" ? setNewFestivalStatus : setDetailEditStatus)(
+        "Recovery storage is unavailable. No submission has been sent.",
+        "error",
+      );
+    }
+  }
+}
+async function finishContribution(view, proposal = null) {
+  if (!recoveryCurrent(view) || view.busy) return;
+  const kind = view.kind;
+  const setBusy = kind === "create" ? setNewFestivalBusy : setDetailEditBusy;
+  const setStatus = kind === "create" ? setNewFestivalStatus : setDetailEditStatus;
+  const current = () => recoveryCurrent(view) && !view.controller.signal.aborted;
+  const token = async () => {
+    if (!current()) return "";
+    const value = await getCurrentAccessToken();
+    return current() ? value : "";
+  };
+  const signal = () =>
+    AbortSignal.any([view.controller.signal, AbortSignal.timeout(45000)]);
+  view.busy = true;
+  setBusy(true);
+  const controls = contributionControls(kind);
+  controls.resume.disabled = controls.discard.disabled = true;
+  try {
+    const legacy = proposal ? legacyContributionReceipt(view) : null;
+    await contributionRecovery.submit({
+      scope: view.scope,
+      kind,
+      current,
+      proposal,
+      legacy,
+      metadata: (payload, key) =>
+        (kind === "create" ? submitFestivalCreateRequest : submitFestivalEditRequest)(
+          token,
+          payload,
+          key,
+          signal(),
+        ),
+      upload: (id, assetType, file) =>
+        uploadSubmissionAssetRequest(token, kind, id, assetType, file, signal()),
+      progress: (label) => {
+        if (current()) {
+          setBusy(true, label);
+          controls.status.textContent = label;
+        }
+      },
+    });
+    if (!current()) return;
+    renderRecovery(view, null);
+    if (kind === "edit") {
+      clearMetadataReceipt(view.festivalId, view.owner);
+      sessionStorage.removeItem(`renfo.inlineSchedule.${view.owner}.${view.festivalId}`);
+      detailEditExpanded = false;
+      resetDetailEditForm();
+    } else resetNewFestivalForm();
+    setStatus("", "default");
+    showAppToast(
+      kind === "create"
+        ? "Festival submission sent for review. Approved listings will appear after approval."
+        : "Update sent for review. Approved changes will appear automatically.",
+      "success",
+    );
+  } catch (error) {
+    if (!current()) return;
+    const message = String(error?.message ?? "Could not confirm the submission.");
+    try {
+      const journal = await contributionRecovery.read(view.scope);
+      if (current()) {
+        if (
+          !journal &&
+          kind === "edit" &&
+          [400, 422].includes(error?.status) &&
+          !legacyContributionReceipt(view)
+        )
+          inlineSchedule?.forgetAttempt();
+        renderRecovery(view, journal, message);
+      }
+    } catch (_) {
+      /* storage failure is fail-closed */
+    }
+    if (current()) setStatus(message, "error");
+  } finally {
+    view.busy = false;
+    if (current()) {
+      setBusy(false);
+      controls.resume.disabled = controls.discard.disabled = false;
+      if (kind === "edit") syncDetailEditUi();
+    }
+  }
+}
+for (const kind of ["create", "edit"]) {
+  const controls = contributionControls(kind);
+  controls.resume.addEventListener(
+    "click",
+    () => void finishContribution(contributionViews[kind]),
+  );
+  controls.discard.addEventListener("click", async () => {
+    const view = contributionViews[kind];
+    if (
+      !view ||
+      !recoveryCurrent(view) ||
+      view.busy ||
+      !window.confirm(
+        "Discard local recovery? Check My Submissions first; this cannot undo an existing submission.",
+      )
+    )
+      return;
+    try {
+      await contributionRecovery.discard(view.scope);
+      if (!recoveryCurrent(view)) return;
+      if (kind === "edit") {
+        clearMetadataReceipt(view.festivalId, view.owner);
+        sessionStorage.removeItem(
+          `renfo.inlineSchedule.${view.owner}.${view.festivalId}`,
+        );
+      }
+      renderRecovery(view, null);
+    } catch (error) {
+      if (recoveryCurrent(view)) controls.status.textContent = error.message;
+    }
+  });
 }
 
 function isReviewViewOpen() {
@@ -2635,6 +2795,7 @@ function prepareNewFestivalView(options = {}) {
   resetNewFestivalForm();
   setNewFestivalStatus("", "default");
   setNewFestivalBusy(false);
+  void openRecoveryView("create");
 }
 
 async function setSubmissionsFilter(nextFilter) {
@@ -2819,6 +2980,7 @@ function applyAuthSession(next) {
   if (deletedAccountOwners.has(next?.user?.id)) return;
   const before = authSession?.user?.id ?? null;
   const after = next?.user?.id ?? null;
+  if (before && before !== after) stopPeopleBeforeSignOut();
   authSession = next;
   if (
     deleteReauthRequired &&
@@ -2828,6 +2990,10 @@ function applyAuthSession(next) {
     deleteReauthRequired = null;
   if (before !== after) {
     authOwnerEpoch++;
+    resetRecoveryView("create");
+    resetRecoveryView("edit");
+    setNewFestivalBusy(false);
+    setDetailEditBusy(false);
     profileRevision++;
     authProfile = null;
     authAccountEditMode = false;
@@ -3784,7 +3950,8 @@ bindDetailMenuAction("edit", async () => {
   detailEditExpanded = true;
   resetDetailEditForm();
   inlineSchedule = null;
-  editMetadataReceipt = null;
+  void openRecoveryView("edit");
+  const scheduleView = contributionViews.edit;
   inlineScheduleLoading = true;
   syncDetailEditUi();
   const editingFestivalId = selectedFestival.id;
@@ -3799,9 +3966,13 @@ bindDetailMenuAction("edit", async () => {
         open: $detailEditTimeBegin,
         close: $detailEditTimeEnd,
       },
-      getCurrentAccessToken,
+      () =>
+        recoveryCurrent(scheduleView)
+          ? getBadgeAccountToken(scheduleView.owner)
+          : Promise.resolve(""),
       () =>
         loadGeneration === inlineScheduleLoadGeneration &&
+        recoveryCurrent(scheduleView) &&
         detailEditExpanded &&
         selectedFestival?.id === editingFestivalId,
       authSession.user.id,
@@ -5435,6 +5606,18 @@ $deleteConfirm?.addEventListener("click", async () => {
     }
     // Clear UI immediately, even if Supabase's subsequent sign-out fails.
     await accountAuth.discardDeletedAccount(owner, sameOwner);
+    try {
+      await contributionRecovery.deleteOwner(owner);
+      for (const key of Object.keys(sessionStorage)) {
+        if (
+          key.startsWith(`renfo.editReceipt.${owner}.`) ||
+          key.startsWith(`renfo.inlineSchedule.${owner}.`)
+        )
+          sessionStorage.removeItem(key);
+      }
+    } catch (_) {
+      /* Recovery is never accessible to another account. */
+    }
     if (sameOwner && !authSession?.user) {
       const message =
         "Your account was deleted." +
@@ -5476,6 +5659,7 @@ $authSignOutBtn?.addEventListener("click", async () => {
   setAuthStatus("", "default");
   setAuthBusy(true);
   try {
+    stopPeopleBeforeSignOut();
     await signOut();
     applyAuthSession(null);
     authAccountEditMode = false;
@@ -5608,60 +5792,12 @@ $detailEditForm?.addEventListener("submit", async (event) => {
     return;
   }
 
-  setDetailEditStatus("", "default");
-  setDetailEditBusy(true, "Submitting...");
-
   try {
     const scheduleProposal = inlineSchedule.prepare($detailEditSubmissionNotes?.value);
     if (scheduleProposal) payload.scheduleProposal = scheduleProposal;
-    let submission = editMetadataReceipt?.submission;
-    const metadataKey = JSON.stringify(payload);
-    if (editMetadataReceipt && editMetadataReceipt.key !== metadataKey)
-      throw new Error(
-        "Your metadata was already submitted. Retry the attachments unchanged before editing again.",
-      );
-    if (
-      !submission &&
-      (Object.keys(payload.proposedChanges).length ||
-        assetUploads.length ||
-        scheduleProposal)
-    ) {
-      submission = await submitMetadataOnce(payload, authSession.user.id, {
-        submit: submitFestivalEdit,
-        list: () => fetchUserFestivalEditsRequest(getCurrentAccessToken, ""),
-      });
-      editMetadataReceipt = { key: metadataKey, submission };
-    }
-    if (assetUploads.length > 0) {
-      setDetailEditBusy(true, "Uploading...");
-      await uploadFestivalSubmissionAssets("edit", submission?.id, assetUploads);
-    }
-    inlineSchedule.complete();
-    clearMetadataReceipt(selectedFestival.id, authSession.user.id);
-    detailEditExpanded = false;
-    resetDetailEditForm();
-    setDetailEditStatus("", "default");
-    showAppToast(
-      "Update sent for review. Approved changes will appear automatically.",
-      "success",
-    );
-  } catch (submissionError) {
-    if (
-      submissionError?.status >= 400 &&
-      submissionError?.status < 500 &&
-      ![408, 429].includes(submissionError.status)
-    )
-      inlineSchedule.forgetAttempt();
-    const message = String(
-      submissionError?.message ?? "Unable to submit your edit suggestion right now.",
-    );
-    setDetailEditStatus(
-      `${message} Your draft is retained. Retry the same submission or check My Submissions if the result is uncertain.`,
-      "error",
-    );
-  } finally {
-    setDetailEditBusy(false);
-    syncDetailEditUi();
+    await finishContribution(contributionViews.edit, { payload, uploads: assetUploads });
+  } catch (error) {
+    setDetailEditStatus(error.message, "error");
   }
 });
 $newFestivalForm?.addEventListener("submit", async (event) => {
@@ -5685,36 +5821,7 @@ $newFestivalForm?.addEventListener("submit", async (event) => {
     return;
   }
 
-  setNewFestivalStatus("", "default");
-  setNewFestivalBusy(true, "Submitting...");
-
-  try {
-    const submission = await submitFestivalCreate(payload);
-    if (assetUploads.length > 0) {
-      setNewFestivalBusy(true, "Uploading...");
-      await uploadFestivalSubmissionAssets("create", submission?.id, assetUploads);
-    }
-    resetNewFestivalForm();
-    showAppToast(
-      "Festival submission sent for review. Approved listings will appear after approval.",
-      "success",
-    );
-  } catch (submissionError) {
-    const message = String(
-      submissionError?.message ?? "Unable to submit this festival right now.",
-    );
-    if (/asset upload/i.test(message) || /submission asset/i.test(message)) {
-      resetNewFestivalForm();
-      showAppToast(
-        `Your festival submission was sent for review, but one of the selected files could not be attached. ${message}`,
-        "error",
-      );
-    } else {
-      setNewFestivalStatus(message, "error");
-    }
-  } finally {
-    setNewFestivalBusy(false);
-  }
+  await finishContribution(contributionViews.create, { payload, uploads: assetUploads });
 });
 document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape" || document.querySelector("dialog[open]")) return;
@@ -7469,6 +7576,48 @@ async function main() {
     });
     if (meetupAnnotations.length) map.addAnnotations(meetupAnnotations);
   });
+  let peopleAnnotations = [];
+  bindPeopleMap((markers) => {
+    if (peopleAnnotations.length) map.removeAnnotations(peopleAnnotations);
+    peopleAnnotations = markers.map((person) => {
+      const coordinate = new mapkit.Coordinate(
+        person.location.latitude,
+        person.location.longitude,
+      );
+      if (typeof mapkit.Annotation === "function") {
+        return new mapkit.Annotation(
+          coordinate,
+          () => {
+            const badge = document.createElement("div");
+            badge.className = "meetupMapAvatar";
+            badge.textContent = person.alias.slice(0, 1).toUpperCase();
+            badge.setAttribute("aria-label", `${person.alias}, approximate location`);
+            if (person.avatar_url) {
+              const img = document.createElement("img");
+              img.alt = "";
+              img.src = person.avatar_url;
+              img.onerror = () => img.remove();
+              badge.append(img);
+            }
+            return badge;
+          },
+          {
+            title: person.alias,
+            subtitle: "Approximate location",
+            data: { peopleMemberId: person.id },
+          },
+        );
+      }
+      return new mapkit.MarkerAnnotation(coordinate, {
+        title: person.alias,
+        subtitle: "Approximate location",
+        glyphText: person.alias.slice(0, 1),
+        color: "#3463a3",
+        data: { peopleMemberId: person.id },
+      });
+    });
+    if (peopleAnnotations.length) map.addAnnotations(peopleAnnotations);
+  });
   applyThemePreference();
 
   for (const festival of allFestivals) {
@@ -7514,6 +7663,11 @@ async function main() {
       return;
     }
 
+    if (a?.data?.peopleMemberId) {
+      openPeople(a.data.peopleMemberId);
+      map.deselectAnnotation(a);
+      return;
+    }
     if (a?.data?.meetupMemberId) {
       openFriends("meetups");
       map.deselectAnnotation(a);
@@ -7533,6 +7687,7 @@ async function main() {
 }
 
 initializeMeetupLifecycle();
+initializePeopleLifecycle();
 const incomingMeetup = window.location.hash.match(/^#meetup=([a-f0-9]{32})$/i);
 if (incomingMeetup) {
   appleMeetupIntent = incomingMeetup[1];

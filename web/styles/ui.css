@@ -1374,7 +1374,12 @@ body.list-collapsed #detailPanel {
   min-height: 40px;
 }
 
-#detailEditForm[hidden] {
+#detailEditForm[hidden],
+#newFestivalForm[hidden],
+#newFestivalRecovery[hidden],
+#detailEditRecovery[hidden],
+#newFestivalRecovery button[hidden],
+#detailEditRecovery button[hidden] {
   display: none !important;
 }
 

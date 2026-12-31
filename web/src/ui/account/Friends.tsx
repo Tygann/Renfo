@@ -38,6 +38,8 @@ import {
 } from "./GuildReports";
 import { MeetupsContent } from "./Meetups";
 import { syncMeetupOwner } from "./MeetupState";
+import { PeopleContent } from "./People";
+import { bindPeopleToken, syncPeopleOwner, selectPeopleMember } from "./PeopleState";
 
 type Status = "friend" | "incoming" | "outgoing" | "none" | "blocked";
 type Person = {
@@ -67,7 +69,15 @@ type State = {
   editing: boolean;
   moderator: boolean;
   available: boolean | null;
-  tab: "friends" | "meetups" | "guilds" | "discovery" | "reports" | "guild-badge";
+  peopleAvailable: boolean;
+  tab:
+    | "friends"
+    | "people"
+    | "meetups"
+    | "guilds"
+    | "discovery"
+    | "reports"
+    | "guild-badge";
 };
 let state: State = {
   owner: null,
@@ -75,11 +85,13 @@ let state: State = {
   editing: false,
   moderator: false,
   available: null,
+  peopleAvailable: false,
   tab: "friends",
 };
 let getToken: (owner: string) => Promise<string> = async () => "";
 const listeners = new Set<() => void>();
 let modal = { open: () => {}, close: () => {} };
+let returnToPeople = false;
 export function bindFriendsModal(next: typeof modal) {
   modal = next;
 }
@@ -106,6 +118,7 @@ let availabilityGeneration = 0;
 let lifecycleBound = false;
 export function bindFriendsToken(provider: (owner: string) => Promise<string>) {
   getToken = provider;
+  bindPeopleToken(provider);
   if (!lifecycleBound && typeof document !== "undefined") {
     lifecycleBound = true;
     document.addEventListener("visibilitychange", () => {
@@ -119,6 +132,7 @@ async function refreshAvailability() {
   if (!owner) return;
   const generation = ++availabilityGeneration;
   let available = false;
+  let peopleAvailable = false;
   try {
     const token = await getToken(owner);
     if (token) {
@@ -126,20 +140,33 @@ async function refreshAvailability() {
         method: "POST",
         cache: "no-store",
         signal: AbortSignal.timeout(8000),
-        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
         body: JSON.stringify({ op: "availability" }),
       });
-      available = reply.ok && (await reply.json())?.enabled === true;
+      const data = reply.ok ? await reply.json() : null;
+      available = data?.enabled === true;
+      peopleAvailable = available && data?.peopleEnabled === true;
     }
   } catch {
     /* fail closed */
   }
   if (generation !== availabilityGeneration || state.owner !== owner) return;
   syncMeetupOwner(available ? owner : null);
-  publish({ available });
+  syncPeopleOwner(peopleAvailable ? owner : null);
+  publish({ available, peopleAvailable });
 }
 export function useFriendsAvailable() {
   return useFriends().available === true;
+}
+export function usePeopleAvailable() {
+  return useFriends().peopleAvailable;
+}
+export function openPeople(id: string | null = null) {
+  selectPeopleMember(id);
+  openFriends("people");
 }
 export function syncFriendsIdentity(
   owner: string | null,
@@ -153,11 +180,19 @@ export function syncFriendsIdentity(
   if (ownerChanged) {
     availabilityGeneration++;
     syncMeetupOwner(null);
-    publish({ owner, editing, moderator, available: null });
+    syncPeopleOwner(null);
+    publish({
+      owner,
+      editing,
+      moderator,
+      available: null,
+      peopleAvailable: false,
+    });
     void refreshAvailability();
   } else publish({ editing, moderator });
 }
 export function openFriends(tab: State["tab"] = "friends") {
+  returnToPeople = false;
   if (state.opened) {
     publish({ tab });
     return;
@@ -167,6 +202,7 @@ export function openFriends(tab: State["tab"] = "friends") {
 }
 export function closeFriends(navigate = true) {
   if (!state.opened) return;
+  returnToPeople = false;
   publish({ opened: false });
   if (navigate) modal.close();
 }
@@ -347,6 +383,7 @@ function Portrait({ person }: { person: Person }) {
 }
 const socialTitles = {
   friends: "Friends",
+  people: "People",
   meetups: "Meetups",
   guilds: "Guilds",
   discovery: "Friend Discovery",
@@ -523,7 +560,9 @@ export function FriendsDialog() {
       ? snapshot.moderator
       : snapshot.tab === "guilds" ||
         snapshot.tab === "guild-badge" ||
-        snapshot.available === true);
+        (snapshot.tab === "people"
+          ? snapshot.peopleAvailable
+          : snapshot.available === true));
   return (
     <SettingsPage
       route="social"
@@ -539,7 +578,12 @@ export function FriendsDialog() {
           aria-label="Back"
           title="Back"
           onClick={() => {
-            if (!backSocialSubpage()) closeFriends();
+            if (backSocialSubpage()) return;
+            if (returnToPeople && snapshot.peopleAvailable) {
+              openPeople();
+              return;
+            }
+            closeFriends();
           }}
         >
           <StockToolbarGlyph name="chevron-left" />
@@ -554,6 +598,18 @@ export function FriendsDialog() {
           (permitted ? (
             snapshot.tab === "friends" ? (
               <FriendsContent key={snapshot.owner} owner={snapshot.owner!} />
+            ) : snapshot.tab === "people" ? (
+              <PeopleContent
+                key={snapshot.owner}
+                friends={() => {
+                  openFriends("friends");
+                  returnToPeople = true;
+                }}
+                parties={() => {
+                  openFriends("meetups");
+                  returnToPeople = true;
+                }}
+              />
             ) : snapshot.tab === "guilds" ? (
               <GuildsContent
                 key={snapshot.owner}

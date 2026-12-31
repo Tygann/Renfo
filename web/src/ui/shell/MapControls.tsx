@@ -4,8 +4,13 @@ import { glassControlThemes } from "@tygann/glasskit/theme";
 import { useSyncExternalStore, type ComponentProps, type CSSProperties } from "react";
 import { useTouchControls } from "../shared/ControlDensity";
 import { StockToolbarGlyph, StockMapLocationGlyph } from "../shared/StockToolbarGlyph";
-import { MeetupStopButton } from "../account/Meetups";
-import { openFriends, useFriendsAvailable } from "../account/Friends";
+import { PeopleStopButton } from "../account/People";
+import {
+  openFriends,
+  openPeople,
+  useFriendsAvailable,
+  usePeopleAvailable,
+} from "../account/Friends";
 import { invokeMapControl, useMapControlState } from "../map/MapControlState";
 
 function subscribeAppearance(listener: () => void) {
@@ -80,9 +85,10 @@ function MapIconToolbarButton({
 export function MapControls() {
   const state = useMapControlState();
   const friendsAvailable = useFriendsAvailable();
+  const peopleAvailable = usePeopleAvailable();
   return (
     <>
-      <MeetupStopButton />
+      <PeopleStopButton />
       <div id="mobileMapControls" aria-label="Map controls" hidden={state.hidden}>
         <MapControlToolbar className="mobileMapControlGroup" orientation="vertical">
           <GlassLiveToolbarButton
@@ -113,10 +119,10 @@ export function MapControls() {
             id="mapFriendsBtn"
             toolbarClassName="mapFriendsToolbar"
             hidden={!friendsAvailable}
-            aria-label="Friends"
-            title="Friends"
+            aria-label={peopleAvailable ? "People" : "Friends"}
+            title={peopleAvailable ? "People" : "Friends"}
             type="button"
-            onClick={() => openFriends("meetups")}
+            onClick={() => (peopleAvailable ? openPeople() : openFriends("meetups"))}
           >
             <StockToolbarGlyph name="users" />
           </MapIconToolbarButton>

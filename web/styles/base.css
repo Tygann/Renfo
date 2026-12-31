@@ -3305,3 +3305,29 @@ html[data-effective-theme="dark"] .appleSignInButton .appleButtonBlack {
 .accountDeleteActions > button {
   flex: 1 1 110px;
 }
+
+/* People shares existing settings rows and the social panel, with a compact
+   identity header rather than an empty-state-sized profile. */
+.peopleIdentity {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  padding-block: 16px;
+}
+.peopleIdentity .friendsAvatar {
+  width: 76px;
+  height: 76px;
+}
+.peopleIdentity h3 {
+  margin: 0;
+  font-size: 20px;
+  overflow-wrap: anywhere;
+}
+.peopleIdentity p,
+.peopleNote {
+  margin: 0;
+  color: var(--subtext);
+  white-space: normal;
+}
