@@ -1032,6 +1032,36 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
             if Self.guildReportRequests == 1 { return (503,#"{"message":"Fixture report interrupted"}"#) }
             return (200,#"{"ok":true,"id":"77777777-7777-4777-8777-777777777777"}"#)
         }
+        // Feed is now the default activity on every authorized Guild hub.
+        // Only the explicit synthetic guild IDs and the read-only list op
+        // are accepted in the other existing test scenarios.
+        if path == "/api/guild-feed",method == "POST",scenario != "friends-management",
+           let object=try? JSONSerialization.jsonObject(with:requestData()) as? [String:Any],
+           Set(object.keys)==["op","guildId"],object["op"] as? String=="list",
+           let id=object["guildId"] as? String {
+            let first="33333333-3333-4333-8333-333333333333",second="44444444-4444-4444-8444-444444444444"
+            if scenario=="guild-primary-route-paginated",[first,second].contains(id) {return (200,#"{"items":[]}"#)}
+            if scenario=="guild-primary-route-revoked",id==first {return (200,#"{"items":[]}"#)}
+            if ["guild-directory-owner","guild-directory-admin","guild-emblem-unclaimed",
+                "guild-unified-owner","guild-unified-admin","guild-unified-unclaimed","guild-unified-revalidation",
+                "guild-unified-old-server","guild-unified-landing-recovery"].contains(scenario), id==first {
+                return (200,#"{"items":[]}"#)
+            }
+            if ["guild-pending","guild-create-recovery","guild-interrupt","guild-empty"].contains(scenario) {
+                Self.lock.lock();defer{Self.lock.unlock()}
+                if (id==first && Self.guildRequests>0)||(id==second && Self.guildJoined) {
+                    return (200,#"{"items":[]}"#)
+                }
+            }
+            return (599,"{}")
+        }
+        if scenario == "friends-management", path == "/api/guild-feed", method == "POST",
+           let object=try? JSONSerialization.jsonObject(with:requestData()) as? [String:Any],
+           Set(object.keys)==["op","guildId"], object["op"] as? String=="list",
+           object["guildId"] as? String=="44444444-4444-4444-8444-444444444444" {
+            Self.lock.lock();defer{Self.lock.unlock()}
+            return Self.guildJoined ? (200,#"{"items":[]}"#):(599,"{}")
+        }
         if scenario == "friends-management", path == "/api/guild-feed", method == "POST" {
             guard let object=try? JSONSerialization.jsonObject(with:requestData()) as? [String:Any], let op=object["op"] as? String,
                   object["guildId"] as? String=="33333333-3333-4333-8333-333333333333" else{return (599,"{}")}
@@ -1045,6 +1075,14 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
                     return (200,#"{"items":[]}"#)
                 }
                 var posts:[[String:Any]] = [ ["id":"66666666-6666-4666-8666-666666666666","authorId":"22222222-2222-4222-8222-222222222222","username":"Fixture Member","body":"Meet at the pavilion","createdAt":"2026-12-29T16:00:00Z","revision":1,"canEdit":false,"canDelete":true,"canPin":true,"kind":"post","pinned":true] ]
+                if ProcessInfo.processInfo.environment["RENFO_UI_GUILD_HUB_SCROLL"] == "1" {
+                    for index in 1...8 {
+                        let id=String(format:"88888888-8888-4888-8888-%012d",index)
+                        posts.append(["id":id,"authorId":"22222222-2222-4222-8222-222222222222","username":"Fixture Member",
+                            "body":"Fixture guild update \(index)","createdAt":"2026-12-29T16:00:00Z","revision":1,
+                            "canEdit":false,"canDelete":true,"canPin":true,"kind":"post","pinned":false])
+                    }
+                }
                 if Self.guildFeedCreateRequests == 2, let id=Self.guildFeedCreateID {
                     posts.append(["id":id,"authorId":"11111111-1111-4111-8111-111111111111","username":"Fixture User","body":"Fixture new post","createdAt":"2026-12-29T17:00:00Z","revision":1,"canEdit":true,"canDelete":true,"canPin":true,"kind":"post","pinned":false])
                 }

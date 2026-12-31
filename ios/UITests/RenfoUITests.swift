@@ -1335,45 +1335,28 @@ final class RenfoUITests: XCTestCase {
         app.buttons["guild.editor.save"].tap(); XCTAssertTrue(app.buttons["guild.sheet.retry"].waitForExistence(timeout:10)); app.buttons["guild.sheet.retry"].tap()
         let guild=app.buttons.containing(.staticText,identifier:"Fixture Guild").firstMatch
         XCTAssertTrue(guild.waitForExistence(timeout:10)); guild.tap()
-        let feed=app.buttons["Guild Feed"]; XCTAssertTrue(feed.waitForExistence(timeout:10)); scrollTo(feed); feed.tap()
-        let loading=app.scrollViews["guild.feed.loading.viewport"]
-        let empty=app.scrollViews["guild.feed.empty.viewport"]
+        let feed=guildSegment("Feed"); XCTAssertTrue(feed.waitForExistence(timeout:10)); XCTAssertTrue(feed.isSelected)
+        let loading=guildHubPlaceholder("guild.feed.loading.viewport")
+        let empty=guildHubPlaceholder("guild.feed.empty.viewport")
         let retry=app.buttons["guild.feed.retry"]
         let newPost=app.buttons["guild.feed.new-post"]
-        func visiblePane(_ viewport:XCUIElement)->CGRect {
-            // SwiftUI's ScrollView accessibility frame extends beneath the
-            // navigation bar and the test-only diagnostic footer. Measure the
-            // independently observable usable pane, not the window center.
-            var pane=viewport.frame.intersection(app.frame)
-            let nav=app.navigationBars["Guild Feed"]
-            let footer=app.staticTexts["ui.fixture-transport"]
-            XCTAssertTrue(footer.exists)
-            if nav.exists,nav.frame.intersects(pane) {
-                let top=max(pane.minY,nav.frame.maxY)
-                pane.size.height=pane.maxY-top;pane.origin.y=top
-            }
-            let bottom=min(pane.maxY,footer.frame.minY)
-            pane.size.height=bottom-pane.minY
-            XCTAssertGreaterThan(pane.height,100)
-            return pane
-        }
-        XCTAssertTrue(loading.waitForExistence(timeout:4), "Initial loading owns the viewport, not a list cell")
+        XCTAssertTrue(loading.waitForExistence(timeout:4), "Initial loading owns the activity viewport below the hub header")
         let spinner=app.descendants(matching:.any)["guild.feed.loading"].firstMatch
         XCTAssertTrue(spinner.exists)
-        let loadingPane=visiblePane(loading)
+        let loadingPane=guildHubVisiblePane()
         XCTAssertTrue(loadingPane.contains(spinner.frame))
         XCTAssertEqual(spinner.frame.midY,loadingPane.midY,accuracy:38)
         XCTAssertFalse(empty.exists, "Never show empty before a confirmed read")
-        XCTAssertFalse(app.descendants(matching:.any)["guild.feed.list"].firstMatch.exists)
+        XCTAssertFalse(app.staticTexts["Meet at the pavilion"].exists)
         XCTAssertFalse(newPost.isEnabled)
         guildShot("Guild feed centered loading")
         XCTAssertTrue(retry.waitForExistence(timeout:10))
-        let errorViewport=app.scrollViews["guild.feed.error.viewport"]
+        let errorViewport=guildHubPlaceholder("guild.feed.error.viewport")
         let errorTitle=app.staticTexts["Guild Feed Unavailable"]
         let errorCopy=app.staticTexts["Fixture feed temporarily unavailable"]
         XCTAssertTrue(errorViewport.exists)
         XCTAssertTrue(errorTitle.exists && errorCopy.exists)
-        let errorPane=visiblePane(errorViewport)
+        let errorPane=guildHubVisiblePane()
         let errorContent=errorTitle.frame.union(errorCopy.frame).union(retry.frame)
         XCTAssertTrue(errorPane.contains(errorContent))
         XCTAssertEqual(errorContent.midY,errorPane.midY,accuracy:56)
@@ -1382,24 +1365,93 @@ final class RenfoUITests: XCTestCase {
         guildShot("Guild feed centered error")
         retry.tap()
         let title="No Guild Activity Yet", description="Share the first post with your guild."
-        assertCenteredAccountPlaceholder(viewportID:"guild.feed.empty.viewport",title:title,description:description)
-        let emptyPane=visiblePane(empty)
+        XCTAssertTrue(empty.waitForExistence(timeout:10))
+        XCTAssertTrue(app.staticTexts[title].exists && app.staticTexts[description].exists)
+        let emptyPane=guildHubVisiblePane()
         let emptyContent=app.staticTexts[title].frame.union(app.staticTexts[description].frame)
         XCTAssertTrue(emptyPane.contains(emptyContent))
         XCTAssertEqual(emptyContent.midY,emptyPane.midY,accuracy:56)
+        guildShot("Centered No Guild Activity Yet")
         XCTAssertTrue(newPost.isEnabled)
-        guildBack()
-        XCTAssertTrue(feed.waitForExistence(timeout:10)); scrollTo(feed); feed.tap()
+        selectGuildSegment("Members")
+        selectGuildSegment("Feed")
         // The third fixture read is delayed. The previously confirmed empty
         // result should stay visible while a same-owner revalidation runs.
         XCTAssertTrue(empty.waitForExistence(timeout:4))
         XCTAssertFalse(loading.exists,"Warm reentry must not switch to loading")
-        XCTAssertFalse(app.scrollViews["guild.feed.error.viewport"].exists)
+        XCTAssertFalse(guildHubPlaceholder("guild.feed.error.viewport").exists)
         XCTAssertTrue(app.staticTexts[title].exists)
         guildShot("Guild feed retained empty on reentry")
         expectation(for:NSPredicate(format:"enabled == true"),evaluatedWith:newPost)
         waitForExpectations(timeout:10)
         XCTAssertTrue(empty.exists)
+    }
+
+    func testGuildHubNativeSegmentsPinnedHeaderAndSectionActions() {
+        XCUIDevice.shared.orientation = .portrait
+        app=XCUIApplication()
+        app.launchArguments=["--renfo-ui-tests","-AppleLanguages","(en)","-AppleLocale","en_US"]
+        app.launchEnvironment["RENFO_UI_TEST_SCENARIO"]="friends-management"
+        app.launchEnvironment["RENFO_UI_TEST_RUN_ID"]=UUID().uuidString
+        app.launchEnvironment["RENFO_UI_GUILD_HUB_SCROLL"]="1"
+        app.launch()
+        XCTAssertTrue(app.staticTexts["ui.fixture-transport"].waitForExistence(timeout:10))
+        openAccount()
+        let guilds=app.buttons["account.guilds"];scrollTo(guilds);guilds.tap()
+        let create=app.buttons["guild.empty.create"];XCTAssertTrue(create.waitForExistence(timeout:10));create.tap()
+        let name=app.textFields["Guild Name"];XCTAssertTrue(name.waitForExistence(timeout:10));name.tap();name.typeText("Fixture Guild")
+        let tag=app.textFields["Guild Tag"];XCTAssertTrue(tag.waitForExistence(timeout:10));tag.tap();tag.typeText("FIX1")
+        app.buttons["guild.editor.save"].tap();XCTAssertTrue(app.buttons["guild.sheet.retry"].waitForExistence(timeout:10));app.buttons["guild.sheet.retry"].tap()
+        let guild=app.buttons.containing(.staticText,identifier:"Fixture Guild").firstMatch
+        XCTAssertTrue(guild.waitForExistence(timeout:10));guild.tap()
+        let segments=app.segmentedControls.firstMatch
+        XCTAssertTrue(segments.waitForExistence(timeout:10))
+        XCTAssertEqual(app.segmentedControls.count,1)
+        XCTAssertEqual(segments.buttons.count,3)
+        XCTAssertTrue(guildSegment("Feed").isSelected,"Feed is the initial native segment")
+        let header=guildHeader("Fixture Guild")
+        XCTAssertTrue(header.exists && header.isHittable)
+        XCTAssertEqual(header.label,"Fixture Guild")
+        XCTAssertFalse(app.navigationBars["Guild"].exists,"Do not repeat a generic Guild title")
+        XCTAssertFalse(app.navigationBars["Fixture Guild"].exists,"The identity is already visible, so do not repeat it in the toolbar")
+        XCTAssertFalse(app.staticTexts["Owner · Primary"].exists)
+        XCTAssertFalse(app.staticTexts["FIX1 · Owner"].exists)
+        let post=app.staticTexts["Meet at the pavilion"]
+        XCTAssertTrue(post.waitForExistence(timeout:10))
+        XCTAssertTrue(app.buttons["guild.feed.new-post"].exists)
+        XCTAssertTrue(app.buttons["guild.detail.manage"].exists)
+        XCTAssertFalse(app.buttons["guild.event.create"].exists)
+        guildShot("Guild hub initial Feed")
+        // Scroll the actual native List; the identity should move away while
+        // the segmented control pins and the guild name appears in the bar.
+        app.swipeUp()
+        app.swipeUp()
+        XCTAssertTrue(app.navigationBars["Fixture Guild"].waitForExistence(timeout:5))
+        XCTAssertTrue(segments.exists && segments.isHittable)
+        let bar=app.navigationBars["Fixture Guild"].frame
+        XCTAssertLessThanOrEqual(abs(segments.frame.minY-bar.maxY),60)
+        guildShot("Guild hub pinned segments and compact title")
+        selectGuildSegment("Events")
+        XCTAssertTrue(guildSegment("Events").isSelected)
+        XCTAssertTrue(app.buttons["guild.event.create"].waitForExistence(timeout:10))
+        XCTAssertFalse(app.buttons["guild.feed.new-post"].exists)
+        XCTAssertTrue(app.buttons["guild.detail.manage"].exists)
+        guildShot("Guild hub inline Events")
+        selectGuildSegment("Members")
+        XCTAssertTrue(guildSegment("Members").isSelected)
+        let member=app.buttons["guild.members.add"]
+        scrollTo(member,requiresFullVisibility:false)
+        XCTAssertTrue(member.waitForExistence(timeout:10))
+        XCTAssertFalse(app.buttons["guild.event.create"].exists)
+        XCTAssertTrue(app.buttons["guild.detail.manage"].exists)
+        guildShot("Guild hub inline Members")
+        selectGuildSegment("Feed")
+        XCTAssertTrue(guildSegment("Feed").isSelected)
+        XCTAssertTrue(app.buttons["guild.feed.new-post"].waitForExistence(timeout:10))
+        guildBack()
+        XCTAssertTrue(guild.waitForExistence(timeout:10),"One native Back from any segment returns to the guild list")
+        XCTAssertFalse(segments.exists)
+        XCTAssertEqual(app.staticTexts["ui.fixture-transport"].value as? String,"0")
     }
 
     func testGuildFeedLoadsFromGuildDetailAndCommentsOpen() {
@@ -1413,7 +1465,7 @@ final class RenfoUITests: XCTestCase {
         app.buttons["guild.editor.save"].tap();XCTAssertTrue(app.buttons["guild.sheet.retry"].waitForExistence(timeout:10));app.buttons["guild.sheet.retry"].tap()
         let guild=app.buttons.containing(.staticText,identifier:"Fixture Guild").firstMatch
         XCTAssertTrue(guild.waitForExistence(timeout:10));guild.tap()
-        let feed=app.buttons["Guild Feed"];XCTAssertTrue(feed.waitForExistence(timeout:10));feed.tap()
+        let feed=guildSegment("Feed");XCTAssertTrue(feed.waitForExistence(timeout:10));XCTAssertTrue(feed.isSelected)
         let post=app.staticTexts["Meet at the pavilion"];XCTAssertTrue(post.waitForExistence(timeout:10))
         guildShot("Guild feed toolbar composer")
         let comments=app.buttons["Comments"];scrollTo(comments);comments.tap()
@@ -1471,7 +1523,7 @@ final class RenfoUITests: XCTestCase {
         app.buttons["guild.editor.save"].tap();XCTAssertTrue(app.buttons["guild.sheet.retry"].waitForExistence(timeout:10));app.buttons["guild.sheet.retry"].tap()
         let guild=app.buttons.containing(.staticText,identifier:"Fixture Guild").firstMatch
         XCTAssertTrue(guild.waitForExistence(timeout:10));scrollTo(guild);guild.tap()
-        let events=app.buttons["Guild Events"];XCTAssertTrue(events.waitForExistence(timeout:10));scrollTo(events);events.tap()
+        selectGuildSegment("Events")
     }
     func testGuildEventsShowLinkedFaireAndEventDetails() {
         openGuildEventsForTesting()
@@ -1486,9 +1538,9 @@ final class RenfoUITests: XCTestCase {
     }
     func testGuildEventsRetainCenteredEmptyStateAndRecoverAcrossNavigation() {
         openGuildEventsForTesting(transitionFixture:true)
-        let loading=app.scrollViews["guild.events.loading.viewport"]
-        let empty=app.scrollViews["guild.events.empty.viewport"]
-        let error=app.scrollViews["guild.events.error.viewport"]
+        let loading=guildHubPlaceholder("guild.events.loading.viewport")
+        let empty=guildHubPlaceholder("guild.events.empty.viewport")
+        let error=guildHubPlaceholder("guild.events.error.viewport")
         let emptyTitle=app.staticTexts["No Upcoming Guild Events"]
         let retry=app.buttons["guild.events.retry"]
         let create=app.buttons["guild.event.create"]
@@ -1503,12 +1555,13 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(empty.waitForExistence(timeout:12))
         XCTAssertTrue(emptyTitle.exists)
         XCTAssertTrue(create.isEnabled)
-        XCTAssertLessThan(abs(emptyTitle.frame.midY-empty.frame.midY),80,"The native empty content must be centered in its viewport")
+        let pane=guildHubVisiblePane()
+        XCTAssertTrue(pane.contains(emptyTitle.frame))
+        XCTAssertLessThan(abs(emptyTitle.frame.midY-pane.midY),80,"The native empty content must be centered beneath the hub selector")
         guildShot("Guild events centered empty")
         let centeredY=emptyTitle.frame.midY
-        guildBack()
-        let row=app.buttons["Guild Events"]
-        XCTAssertTrue(row.waitForExistence(timeout:10));scrollTo(row);row.tap()
+        selectGuildSegment("Members")
+        selectGuildSegment("Events")
         XCTAssertTrue(empty.waitForExistence(timeout:3),"Returning to the same authorized guild retains its settled list")
         XCTAssertFalse(loading.exists,"Refresh must not flash a loading panel on warm navigation")
         XCTAssertEqual(emptyTitle.frame.midY,centeredY,accuracy:5)
@@ -1522,8 +1575,8 @@ final class RenfoUITests: XCTestCase {
         waitForExpectations(timeout:12)
         XCTAssertFalse(retry.exists)
         XCTAssertTrue(empty.exists)
-        guildBack()
-        XCTAssertTrue(row.waitForExistence(timeout:10));scrollTo(row);row.tap()
+        selectGuildSegment("Members")
+        selectGuildSegment("Events")
         XCTAssertTrue(error.waitForExistence(timeout:12))
         XCTAssertFalse(empty.exists,"Revoked access must invalidate cached event content")
         XCTAssertTrue(app.staticTexts["Guild Unavailable"].exists)
@@ -1568,6 +1621,33 @@ final class RenfoUITests: XCTestCase {
     }
     private func guildHUD(_ message:String) -> XCUIElement {
         app.descendants(matching:.any).matching(NSPredicate(format:"identifier == %@ AND label == %@","guild.notice",message)).firstMatch
+    }
+    private func guildHeader(_ name:String)->XCUIElement {
+        app.staticTexts.matching(NSPredicate(format:"identifier == %@ AND label == %@","guild.hub.name",name)).firstMatch
+    }
+    private func guildSegment(_ title:String)->XCUIElement {
+        app.segmentedControls.firstMatch.buttons[title]
+    }
+    private func selectGuildSegment(_ title:String) {
+        let segment=guildSegment(title)
+        scrollTo(segment,requiresFullVisibility:false)
+        XCTAssertTrue(segment.waitForExistence(timeout:10) && segment.isHittable)
+        XCTAssertTrue(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate(format:"enabled == true"),object:segment)],timeout:12) == .completed)
+        segment.tap()
+    }
+    private func guildHubPlaceholder(_ id:String)->XCUIElement {
+        app.descendants(matching:.any).matching(identifier:id).firstMatch
+    }
+    private func guildHubVisiblePane()->CGRect {
+        // List AX frame may extend behind the glass nav bar and debug footer.
+        // The actual native segmented control and footer independently bound
+        // the available activity region.
+        let segments=app.segmentedControls.firstMatch
+        let footer=app.staticTexts["ui.fixture-transport"]
+        XCTAssertTrue(segments.exists && footer.exists)
+        let top=segments.frame.maxY,bottom=footer.frame.minY
+        XCTAssertGreaterThan(bottom-top,100)
+        return CGRect(x:app.frame.minX,y:top,width:app.frame.width,height:bottom-top)
     }
     private func guildShot(_ title:String) {
         let attachment=XCTAttachment(screenshot:XCUIScreen.main.screenshot())
@@ -1643,17 +1723,17 @@ final class RenfoUITests: XCTestCase {
             let guilds=app.buttons["account.guilds"];scrollTo(guilds);guilds.tap()
             let guild=app.buttons["guild.row.33333333-3333-4333-8333-333333333333"]
             XCTAssertTrue(guild.waitForExistence(timeout:10));scrollTo(guild);guild.tap()
-            let members=app.buttons["guild.members"]
+            let members=guildSegment("Members")
             // At AX5 the last real row is fully reachable but overlaps
             // the test-only diagnostic footer by 20 points at bottom scroll.
             // Navigation requires a hittable action; artwork/touch geometry
             // remains strictly asserted on the actual Members screen below.
             XCTAssertTrue(members.waitForExistence(timeout:10));scrollTo(members,requiresFullVisibility:false)
-            XCTAssertTrue(members.isHittable);members.tap()
+            XCTAssertTrue(members.isHittable);selectGuildSegment("Members")
             let action=app.buttons["guild.members.add"]
             let owner=app.buttons["guild.member.11111111-1111-4111-8111-111111111111"]
             XCTAssertTrue(action.waitForExistence(timeout:10));scrollTo(action)
-            XCTAssertTrue(owner.waitForExistence(timeout:10))
+            XCTAssertTrue(owner.waitForExistence(timeout:10));scrollTo(owner,requiresFullVisibility:false)
             XCTAssertTrue(action.isHittable && owner.isHittable)
             XCTAssertTrue(owner.label.contains("Fixture User") && owner.label.contains("Owner"))
             // Preserve the actual screen even if a later geometry check fails.
@@ -1745,9 +1825,9 @@ final class RenfoUITests: XCTestCase {
         let row=app.buttons["guild.row.33333333-3333-4333-8333-333333333333"]
         XCTAssertTrue(row.waitForExistence(timeout:10))
         XCTAssertTrue(row.label.contains("FIX1"));guildShot("Guild membership list");row.tap()
-        let members=app.buttons["guild.members"]
+        let members=guildSegment("Members")
         XCTAssertTrue(members.waitForExistence(timeout:10))
-        XCTAssertTrue(app.buttons["Guild Feed"].exists && app.buttons["Guild Events"].exists)
+        XCTAssertTrue(guildSegment("Feed").exists && guildSegment("Events").exists)
         XCTAssertFalse(app.buttons["Make Primary Guild"].exists)
         XCTAssertFalse(app.buttons["guild.manage.invite-friends"].exists)
         guildShot("Guild overview")
@@ -1758,7 +1838,7 @@ final class RenfoUITests: XCTestCase {
         let addMember=app.buttons["guild.members.add"]
         let ownerRow=app.buttons["guild.member.11111111-1111-4111-8111-111111111111"]
         XCTAssertTrue(addMember.waitForExistence(timeout:10) && addMember.isHittable)
-        XCTAssertTrue(ownerRow.waitForExistence(timeout:10))
+        XCTAssertTrue(ownerRow.waitForExistence(timeout:10));scrollTo(ownerRow,requiresFullVisibility:false)
         XCTAssertTrue(ownerRow.label.contains("Fixture User") && ownerRow.label.contains("Owner"))
         XCTAssertLessThan(addMember.frame.minY,ownerRow.frame.minY,"Add Members should precede membership rows")
         guildShot("Owner members and Add Members")
@@ -1768,7 +1848,8 @@ final class RenfoUITests: XCTestCase {
         XCTAssertFalse(app.buttons["Leave & Relinquish Ownership"].exists,"Add Members is invitation-only")
         guildShot("Add Members invitation sheet")
         app.buttons["guild.members.add.close"].tap()
-        XCTAssertTrue(ownerRow.waitForExistence(timeout:10));guildBack()
+        XCTAssertTrue(ownerRow.waitForExistence(timeout:10))
+        selectGuildSegment("Feed")
         XCTAssertTrue(manage.waitForExistence(timeout:10));manage.tap()
         XCTAssertTrue(app.buttons["guild.detail.edit"].waitForExistence(timeout:10))
         let manageAction=app.buttons["guild.manage.open"]
@@ -1898,7 +1979,7 @@ final class RenfoUITests: XCTestCase {
         let travelBadge=app.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS %@","Guild tag TRVL, Moon symbol, Indigo color, Shield shape")).firstMatch
         XCTAssertFalse(travelBadge.exists,"Private selected badge must not appear in the Account hero")
         guildShot("Changed badge remains private")
-        scrollTo(guilds);guilds.tap();XCTAssertTrue(app.buttons["guild.members"].waitForExistence(timeout:10))
+        scrollTo(guilds);guilds.tap();XCTAssertTrue(guildSegment("Members").waitForExistence(timeout:10))
         openMyGuilds();XCTAssertTrue(travel.waitForExistence(timeout:10))
         scrollTo(travel);travel.press(forDuration:0.8)
         let clear=app.buttons["guild.primary.context.clear"]
@@ -1931,7 +2012,7 @@ final class RenfoUITests: XCTestCase {
         let badge=app.switches["account.guild-badge.visibility"]
         XCTAssertTrue(badge.waitForExistence(timeout:10));XCTAssertEqual(badge.value as? String,"0")
         scrollTo(guilds);guilds.tap()
-        let members=app.buttons["guild.members"]
+        let members=guildSegment("Members")
         XCTAssertTrue(members.waitForExistence(timeout:10),"Account should directly reach the selected guild")
         XCTAssertTrue(app.staticTexts["Travel Guild"].exists)
         openMyGuilds()
@@ -1954,7 +2035,7 @@ final class RenfoUITests: XCTestCase {
             launch(scenario)
             openAccount()
             let guilds=app.buttons["account.guilds"];scrollTo(guilds);guilds.tap()
-            let members=app.buttons["guild.members"]
+            let members=guildSegment("Members")
             let first=app.buttons["guild.row.33333333-3333-4333-8333-333333333333"]
             XCTAssertTrue(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate(format:"value == %@ AND enabled == false","Loading Guilds"),object:guilds)],timeout:5) == .completed,
                           "Account remains visible while resolving primary guild")
@@ -1963,7 +2044,7 @@ final class RenfoUITests: XCTestCase {
             guildShot(scenario=="guild-primary-route-paginated" ? "Account remains visible while primary resolves" : "Account remains visible before unavailable fallback")
             if scenario=="guild-primary-route-paginated" {
                 XCTAssertTrue(members.waitForExistence(timeout:10),"Primary does not have to be in first page")
-                XCTAssertTrue(app.staticTexts["Selected Guild"].exists)
+                XCTAssertTrue(guildHeader("Selected Guild").exists)
                 waitValue("ui.account-path-depths","0,1,2",timeout:10)
                 guildShot("Primary Guild after one native stack update")
                 // Exercise actual native edge Back, not a replacement button.
@@ -1989,15 +2070,15 @@ final class RenfoUITests: XCTestCase {
             launch("guild-primary-route-paginated",largeText:large)
             openAccount()
             let guilds=app.buttons["account.guilds"];scrollTo(guilds);guilds.tap()
-            let members=app.buttons["guild.members"]
+            let members=guildSegment("Members")
             XCTAssertTrue(app.buttons["guild.detail.manage"].waitForExistence(timeout:10))
-            XCTAssertTrue(app.staticTexts["Selected Guild"].exists)
+            XCTAssertTrue(guildHeader("Selected Guild").exists)
             // The detail accessibility tree confirms Members is initially
             // outside the viewport at AX5. Test the actual scroll reachability.
             scrollTo(members,requiresFullVisibility:false)
             XCTAssertTrue(members.exists && members.isHittable)
-            for _ in 0..<3 where !app.staticTexts["Selected Guild"].isHittable { app.swipeDown() }
-            XCTAssertTrue(app.staticTexts["Selected Guild"].exists)
+            for _ in 0..<3 where !guildHeader("Selected Guild").isHittable { app.swipeDown() }
+            XCTAssertTrue(guildHeader("Selected Guild").exists)
             openMyGuilds()
             let first=app.buttons["guild.row.33333333-3333-4333-8333-333333333333"]
             XCTAssertTrue(first.waitForExistence(timeout:10));scrollTo(first)
@@ -2007,8 +2088,8 @@ final class RenfoUITests: XCTestCase {
             first.tap()
             XCTAssertTrue(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate(format:"enabled == false"),object:first)],timeout:3) == .completed)
             closeMyGuilds()
-            XCTAssertTrue(app.staticTexts["Selected Guild"].exists)
-            let changed=app.staticTexts["First page Guild"]
+            XCTAssertTrue(guildHeader("Selected Guild").exists)
+            let changed=guildHeader("First page Guild")
             XCTAssertEqual(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate(format:"exists == true"),object:changed)],timeout:4),.timedOut)
             openMyGuilds();XCTAssertTrue(first.waitForExistence(timeout:10));scrollTo(first);first.tap()
             // The target label also exists inside the picker while the delayed
@@ -2040,7 +2121,7 @@ final class RenfoUITests: XCTestCase {
             XCTAssertTrue(app.buttons["guild.detail.manage"].waitForExistence(timeout:10))
             guildBack();XCTAssertTrue(guilds.waitForExistence(timeout:10))
             scrollTo(guilds);guilds.tap()
-            XCTAssertTrue(app.staticTexts["Selected Guild"].waitForExistence(timeout:10),"New Account entry still selects unchanged primary")
+            XCTAssertTrue(guildHeader("Selected Guild").waitForExistence(timeout:10),"New Account entry still selects unchanged primary")
             XCTAssertTrue(app.buttons["guild.detail.manage"].waitForExistence(timeout:10))
             guildBack();XCTAssertTrue(guilds.waitForExistence(timeout:10))
             app.terminate()
@@ -2067,7 +2148,7 @@ final class RenfoUITests: XCTestCase {
         let toggle=visibility.switches.firstMatch
         XCTAssertTrue(toggle.waitForExistence(timeout:10)&&toggle.isHittable);toggle.tap()
         expectation(for:NSPredicate(format:"value == %@","1"),evaluatedWith:visibility);waitForExpectations(timeout:10)
-        scrollTo(guilds);guilds.tap();XCTAssertTrue(app.buttons["guild.members"].waitForExistence(timeout:10))
+        scrollTo(guilds);guilds.tap();XCTAssertTrue(guildSegment("Members").waitForExistence(timeout:10))
         openMyGuilds();XCTAssertTrue(travel.waitForExistence(timeout:10))
         scrollTo(travel);travel.press(forDuration:0.8)
         let clear=app.buttons["guild.primary.context.clear"]
@@ -2158,7 +2239,7 @@ final class RenfoUITests: XCTestCase {
         guildShot("Discoverable guild detail")
         XCTAssertGreaterThanOrEqual(request.frame.height,44,"The native capsule retains a genuine touch region")
         XCTAssertLessThanOrEqual(request.frame.height,50,"Standard text does not inflate the action")
-        XCTAssertFalse(app.buttons["Guild Feed"].exists || app.buttons["Guild Events"].exists || app.buttons["guild.members"].exists)
+        XCTAssertFalse(guildSegment("Feed").exists || guildSegment("Events").exists || guildSegment("Members").exists)
         XCTAssertFalse(app.descendants(matching:.any)["guild.directory.pending"].firstMatch.exists)
         scrollTo(request);request.tap()
         let retry=app.buttons["guild.directory.retry"];XCTAssertTrue(retry.waitForExistence(timeout:10));XCTAssertTrue(app.staticTexts["guild.directory.action-error"].exists)
@@ -2237,7 +2318,7 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(request.waitForExistence(timeout:10) && request.isHittable && request.isEnabled);XCTAssertGreaterThanOrEqual(request.frame.height,44)
         XCTAssertEqual(request.frame.midX,app.frame.midX,accuracy:5,"The centered action remains accessible when text grows")
         XCTAssertTrue(request.frame.minX>=app.frame.minX && request.frame.maxX<=app.frame.maxX)
-        XCTAssertFalse(app.buttons["Guild Feed"].exists || app.buttons["guild.members"].exists)
+        XCTAssertFalse(guildSegment("Feed").exists || guildSegment("Members").exists)
         guildShot("Guild directory accessibility request")
         guildBack();XCTAssertTrue(app.buttons["guild.directory.close"].waitForExistence(timeout:10))
     }
@@ -2347,7 +2428,7 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(row.label.contains("Travel Guild"))
         XCTAssertFalse(code.exists, "Dismiss only after confirmed join")
         row.tap()
-        let members=app.buttons["guild.members"]
+        let members=guildSegment("Members")
         XCTAssertTrue(members.waitForExistence(timeout:10));members.tap()
         let peer=app.buttons["guild.member.66666666-6666-4666-8666-666666666666"]
         XCTAssertTrue(peer.waitForExistence(timeout:10))

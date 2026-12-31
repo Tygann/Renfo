@@ -50,6 +50,7 @@ ALLOWED = {
     "testGuildCodeRequiresExplicitPreviewAndJoin": ("Guild members list",),
     "testGuildMembersArtworkAlignedAtRegularAndAccessibilitySize": ("Guild members aligned regular", "Guild members aligned accessibility"),
     "testGuildFeedCenteredLoadingErrorEmptyAndWarmReentry": ("Guild feed centered loading", "Guild feed centered error", "Centered No Guild Activity Yet", "Guild feed retained empty on reentry"),
+    "testGuildHubNativeSegmentsPinnedHeaderAndSectionActions": ("Guild hub initial Feed", "Guild hub pinned segments and compact title", "Guild hub inline Events", "Guild hub inline Members"),
     "testGuildFeedLoadsFromGuildDetailAndCommentsOpen": ("Guild feed toolbar composer", "Guild new post sheet", "Guild post ambiguous receipt"),
     "testGuildEventsRetainCenteredEmptyStateAndRecoverAcrossNavigation": ("Guild events centered loading", "Guild events centered empty", "Guild events empty refresh error"),
     "testGuildEventsShowLinkedFaireAndEventDetails": ("Guild event details refreshed",),

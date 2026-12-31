@@ -501,6 +501,134 @@ final class GuildActivityDraftJournal: ObservableObject {
     }
 }
 
+// One native segmented control is shared by the three inline activities.
+enum GuildHubTab: String, CaseIterable, Identifiable, Hashable {
+    case feed = "Feed", events = "Events", members = "Members"
+    var id: String { rawValue }
+}
+
+@MainActor
+struct GuildHubContext {
+    let guild: GuildSummary
+    let selection: Binding<GuildHubTab>
+    let compactTitle: Binding<Bool>
+    let store: GuildScreenStore
+    let showsFeedback: Bool
+}
+
+/// Keep the identity and activity in a single native List so the segment
+/// header pins naturally as the identity scrolls, rather than nesting scroll
+/// views or inserting another navigation destination.
+@MainActor
+struct GuildHubList<Rows: View>: View {
+    let hub: GuildHubContext
+    let switchLocked: Bool
+    let rows: (CGFloat) -> Rows
+    @State private var headerHeight: CGFloat = 180
+    @State private var pickerHeight: CGFloat = 44
+    @State private var restorePinned: Bool
+    @State private var compactTitle: Bool
+
+    init(hub: GuildHubContext, switchLocked: Bool = false,
+         @ViewBuilder rows: @escaping (CGFloat) -> Rows) {
+        self.hub=hub; self.switchLocked=switchLocked; self.rows=rows
+        _restorePinned=State(initialValue:hub.compactTitle.wrappedValue)
+        _compactTitle=State(initialValue:false)
+    }
+
+    var body: some View {
+        GeometryReader { viewport in
+            ScrollViewReader { scroll in
+                List {
+                    identityHeader
+                    Section {
+                        if hub.showsFeedback, hub.store.error != nil || hub.store.retry != nil {
+                            Text(hub.store.error ?? "The update couldn’t be confirmed. Retry the same request.")
+                                .foregroundStyle(.secondary)
+                            if let retry=hub.store.retry {
+                                Button("Retry Update") { Task { await hub.store.mutate(retry) } }
+                                    .disabled(hub.store.busy).accessibilityIdentifier("guild.retry")
+                            }
+                            if hub.store.retry?.requiresExactReceiptRecovery != true {
+                                Button("Refresh") { Task { await hub.store.refreshAfterDiscardableFailure() } }
+                                    .disabled(hub.store.busy).accessibilityIdentifier("guild.refresh")
+                            }
+                        }
+                        rows(max(200, viewport.size.height-headerHeight-pickerHeight))
+                    } header: {
+                        Picker("Guild Activity", selection: hub.selection) {
+                            ForEach(GuildHubTab.allCases) { tab in Text(tab.rawValue).tag(tab) }
+                        }
+                        .pickerStyle(.segmented)
+                        .disabled(switchLocked || hub.store.mutationLocked)
+                        .accessibilityIdentifier("guild.hub.segments")
+                        .padding(.vertical, 5)
+                        .textCase(nil)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { pickerHeight=$0 }
+                        .id("guild.hub.pinned-segments")
+                    }
+                }
+                .listStyle(.plain)
+                .accessibilityIdentifier("guild.hub.list")
+                .task {
+                    if restorePinned {
+                        // A switch made with the identity already scrolled
+                        // away retains the pinned selector at the top.
+                        await Task.yield()
+                        scroll.scrollTo("guild.hub.pinned-segments",anchor:.top)
+                        restorePinned=false
+                    }
+                }
+            }
+        }
+        .navigationTitle(compactTitle ? hub.guild.name : "")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var identityHeader: some View {
+        VStack(spacing:8) {
+            GuildCrestMark(emblem:hub.guild.emblem,size:60,describesEmblem:true)
+            Text(hub.guild.name)
+                .font(.title2.weight(.semibold)).multilineTextAlignment(.center)
+                .accessibilityIdentifier("guild.hub.name")
+                .onScrollVisibilityChange(threshold:0.01) { visible in
+                    compactTitle = !visible
+                    hub.compactTitle.wrappedValue = !visible
+                }
+            if let tag=hub.guild.tag {
+                Text(tag).font(.subheadline).foregroundStyle(.secondary)
+            }
+            if !hub.guild.description.isEmpty {
+                Text(hub.guild.description).font(.subheadline).foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            }
+        }
+        .frame(maxWidth:.infinity).padding(.horizontal,20).padding(.vertical,16)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headerHeight=$0 }
+        .listRowInsets(EdgeInsets())
+        .listRowBackground(Color.clear).listRowSeparator(.hidden)
+    }
+}
+
+/// A loading/error/empty state is the remaining activity viewport beneath
+/// the identity + selector, not a small inline status card. Large content
+/// can grow the row naturally and remain reachable by native scrolling.
+struct GuildHubPlaceholder<Content: View>: View {
+    let height: CGFloat
+    let identifier: String
+    @ViewBuilder var content: Content
+    var body: some View {
+        content
+            .frame(maxWidth:.infinity)
+            .frame(minHeight:height)
+            .accessibilityElement(children:.contain)
+            .accessibilityIdentifier(identifier)
+            .listRowInsets(EdgeInsets())
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+    }
+}
+
 struct GuildsView: View {
     @EnvironmentObject private var sessionStore: SessionStore
     @Environment(\.scenePhase) private var scenePhase
@@ -525,6 +653,9 @@ struct GuildsView: View {
     @State private var primaryShortcut: String?
     @ObservedObject private var activityDraft:GuildActivityDraftJournal
     @State private var activityRoute: GuildActivityDraftJournal.Route?
+    @State private var hubTab: GuildHubTab = .feed
+    @State private var hubGuildID: String?
+    @State private var hubCompactTitle = false
     @State private var restoringActivity = false
     @State private var activityRestoreGeneration = UUID()
     init(store: GuildScreenStore? = nil, entry:AccountGuildListRoute? = nil) {
@@ -781,6 +912,7 @@ struct GuildsView: View {
     private func invalidateRootGuild() {
         cancelRootRevalidation();cancelGuildSwitch()
         rootGuildID=nil;rootNeedsRevalidation=false;selected=nil;activityRoute=nil
+        hubGuildID=nil;hubTab = .feed;hubCompactTitle=false
         pickerLandingAction=nil;reopenPickerAfterLanding=false;myGuilds=false
     }
     private func resumeRootGuild(_ id:String) {
@@ -807,7 +939,10 @@ struct GuildsView: View {
         switchGeneration=UUID();switchWork?.cancel();switchWork=nil
     }
     private func switchGuild(_ id:String) {
-        guard myGuilds,canAct,!activityDraft.suspended,switchWork == nil,
+        guard myGuilds,canAct,!activityDraft.suspended,!activityDraft.hasReceipt,
+              store.feedActivity.retry == nil,store.eventActivity.retry == nil,
+              !(store.feedActivity.busy && store.feedActivity.posts != nil),
+              !(store.eventActivity.busy && store.eventActivity.events != nil),switchWork == nil,
               let owner=sessionStore.userID,currentOwner,scenePhase == .active else{return}
         if rootGuildID == id {myGuilds=false;return}
         let token=UUID();switchGeneration=token
@@ -817,7 +952,7 @@ struct GuildsView: View {
                   switchGeneration == token,myGuilds,sessionStore.userID == owner,
                   scenePhase == .active,store.commitSwitch(candidate) else{return}
             // This is a view selection only, never a primary/visibility mutation.
-            activityDraft.clear();activityRoute=nil;rootGuildID=id;selected=id;rootNeedsRevalidation=false
+            activityDraft.clear();activityRoute=nil;hubGuildID=nil;hubTab = .feed;hubCompactTitle=false;rootGuildID=id;selected=id;rootNeedsRevalidation=false
             myGuilds=false
         }
     }
@@ -923,7 +1058,11 @@ struct GuildsView: View {
                                             guard selected != guild.id || store.detail?.guild?.id != guild.id else{return}
                                             guard !activityDraft.suspended else{return}
                                             selected=guild.id;Task {await store.select(guild.id)}
-                                        } else if selected == guild.id {selected=nil;if !edit {store.closeDetail()}}
+                                        } else if selected == guild.id {
+                                            if scenePhase == .active && UIApplication.shared.applicationState == .active {activityDraft.userLeftRoute()}
+                                            selected=nil;hubGuildID=nil;hubTab = .feed;hubCompactTitle=false
+                                            if !edit {store.closeDetail()}
+                                        }
                                     })) {GuildObservedDestination(store:store) {detailView}} label: {
                                         GuildIdentityRow(guild:guild,isPrimary:snapshot.primaryGuildId == guild.id)
                                     }.disabled((!canAct || activityDraft.suspended) && selected != guild.id)
@@ -1166,70 +1305,81 @@ struct GuildsView: View {
             }
         }
     }
-    private var detailView: some View {
-        List {
-            if currentOwner,let snapshot=store.detail,let guild=snapshot.guild,
-               rootGuildID == nil || rootGuildID == guild.id {
-                Section {
-                    VStack(spacing:8) {
-                        GuildCrestMark(emblem:guild.emblem,size:60,describesEmblem:true)
-                        Text(guild.name).font(.title2.weight(.semibold)).multilineTextAlignment(.center)
-                        let metadata=[guild.tag,guild.role?.capitalized,snapshot.primaryGuildId == guild.id ? "Primary" : nil]
-                            .compactMap { $0 }.joined(separator:" · ")
-                        Text(metadata).font(.subheadline).foregroundStyle(.secondary)
-                        if !guild.description.isEmpty {
-                            Text(guild.description).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                        }
-                    }.frame(maxWidth:.infinity).padding(.vertical,16)
-                }.listRowBackground(Color.clear).listRowSeparator(.hidden)
-                if !edit && !manage { status }
-                if let owner=sessionStore.userID {
-                    Section {
-                        NavigationLink(isActive:Binding(get:{activityRoute == .feed},set:{active in
-                            if active { if !activityDraft.suspended { activityDraft.clear() }; activityRoute = .feed }
-                            else if activityRoute == .feed { activityRoute=nil; if scenePhase == .active && UIApplication.shared.applicationState == .active { store.feedActivity.leaveScreen(); activityDraft.userLeftRoute() } }
-                        })) { GuildFeedView(guild:guild,owner:owner,journal:activityDraft,store:store.feedActivity) } label: {
-                            Label { Text("Guild Feed") } icon: { SettingsRowIcon(systemImage:"text.bubble",tint:.blue) }
-                        }
-                        NavigationLink(isActive:Binding(get:{activityRoute == .events},set:{active in
-                            if active { if !activityDraft.suspended { activityDraft.clear() }; activityRoute = .events }
-                            else if activityRoute == .events { activityRoute=nil; if scenePhase == .active && UIApplication.shared.applicationState == .active { store.eventActivity.leaveScreen(); activityDraft.userLeftRoute() } }
-                        })) { GuildEventsView(guild:guild,owner:owner,journal:activityDraft,store:store.eventActivity) } label: {
-                            Label { Text("Guild Events") } icon: { SettingsRowIcon(systemImage:"calendar",tint:.orange) }
-                        }
-                        NavigationLink { GuildObservedDestination(store:store) { membersView } } label: {
-                            Label { Text("Members") } icon: { SettingsRowIcon(systemImage:"person.2",tint:.purple) }
-                        }
-                            .accessibilityIdentifier("guild.members")
-                    }
+    private func selectedHubTab(for guild:GuildSummary)->GuildHubTab {
+        if activityDraft.suspended,
+           activityDraft.matches(sessionStore.userID,guild.id,.events) {return .events}
+        if activityDraft.suspended,
+           activityDraft.matches(sessionStore.userID,guild.id,.feed) {return .feed}
+        return hubGuildID == guild.id ? hubTab : .feed
+    }
+    private func selectHubTab(_ tab:GuildHubTab, guild:GuildSummary) {
+        let previous=selectedHubTab(for:guild)
+        guard previous != tab,currentOwner,scenePhase == .active,!store.mutationLocked,
+              !activityDraft.hasReceipt,store.feedActivity.retry == nil,store.eventActivity.retry == nil else{return}
+        // An in-flight write or a retained ambiguous result must not be
+        // discarded by switching sections; an initial read can be cancelled.
+        if previous == .feed {
+            guard !store.feedActivity.busy || store.feedActivity.posts == nil else{return}
+            store.feedActivity.leaveScreen()
+        } else if previous == .events {
+            guard !store.eventActivity.busy || store.eventActivity.events == nil else{return}
+            store.eventActivity.leaveScreen()
+        }
+        if !activityDraft.suspended {activityDraft.clear()}
+        hubGuildID=guild.id;hubTab=tab
+        activityRoute=tab == .feed ? .feed : tab == .events ? .events : nil
+    }
+    private func hubContext(_ guild:GuildSummary)->GuildHubContext {
+        GuildHubContext(guild:guild,
+            selection:Binding(get:{selectedHubTab(for:guild)},set:{selectHubTab($0,guild:guild)}),
+            compactTitle:Binding(get:{hubGuildID == guild.id && hubCompactTitle},set:{if hubGuildID == guild.id {hubCompactTitle=$0}}),
+            store:store,showsFeedback:!edit && !manage && !memberManage)
+    }
+    @ViewBuilder private var hubDetailContent: some View {
+        if currentOwner,scenePhase != .background,let snapshot=store.detail,let guild=snapshot.guild,
+           rootGuildID == nil || rootGuildID == guild.id,let owner=sessionStore.userID {
+            let hub=hubContext(guild)
+            Group {
+                switch selectedHubTab(for:guild) {
+                case .feed:
+                    GuildFeedView(guild:guild,owner:owner,journal:activityDraft,store:store.feedActivity,hub:hub)
+                case .events:
+                    GuildEventsView(guild:guild,owner:owner,journal:activityDraft,store:store.eventActivity,hub:hub)
+                case .members:
+                    membersView(hub:hub)
                 }
-            } else if store.busy || (rootGuildID != nil && store.error == nil && !store.authorizationDenied) {
-                ProgressView("Loading Guild").frame(maxWidth:.infinity)
-            } else if let id=rootGuildID,!store.authorizationDenied {
-                Section {
-                    ContentUnavailableView {
-                        Label("Guild Unavailable",systemImage:"shield")
-                    } description: {Text(store.error ?? "Try again to load this guild.")} actions: {
-                        Button("Retry") {resumeRootGuild(id)}.disabled(store.busy)
-                        Button("My Guilds") {invalidateRootGuild();store.closeDetail()}
-                    }
-                }.listRowBackground(Color.clear)
-            } else { ContentUnavailableView("Guild Unavailable",systemImage:"shield",description:Text("This guild is no longer available. Return to Guilds to refresh.")) }
+            }.id(guild.id)
+        } else if store.busy || (rootGuildID != nil && store.error == nil && !store.authorizationDenied) {
+            CenteredAccountPlaceholder(identifier:"guild.hub.loading") { ProgressView("Loading Guild") }
+                .navigationTitle("").navigationBarTitleDisplayMode(.inline)
+        } else if let id=rootGuildID,!store.authorizationDenied {
+            CenteredAccountPlaceholder(identifier:"guild.hub.error") {
+                ContentUnavailableView {
+                    Label("Guild Unavailable",systemImage:"shield")
+                } description: {Text(store.error ?? "Try again to load this guild.")} actions: {
+                    Button("Retry") {resumeRootGuild(id)}.disabled(store.busy)
+                    Button("My Guilds") {invalidateRootGuild();store.closeDetail()}
+                }
+            }.navigationTitle("").navigationBarTitleDisplayMode(.inline)
+        } else {
+            CenteredAccountPlaceholder(identifier:"guild.hub.error") {
+                ContentUnavailableView("Guild Unavailable",systemImage:"shield",description:Text("This guild is no longer available. Return to Guilds to refresh."))
+            }.navigationTitle("").navigationBarTitleDisplayMode(.inline)
         }
-        .navigationTitle("Guild")
-        .navigationBarTitleDisplayMode(.inline)
+    }
+    private var detailView: some View {
+        hubDetailContent
         .task(id:store.detail?.guild?.id) {
-            guard let guild=store.detail?.guild,let route=activityDraft.route,
-                  activityDraft.suspended, activityDraft.matches(sessionStore.userID,guild.id,route),
-                  scenePhase == .active, currentOwner, activityRoute == nil else { return }
-            activityRoute=route
+            guard let guild=store.detail?.guild,currentOwner else{return}
+            let target=selectedHubTab(for:guild)
+            if hubGuildID != guild.id {hubCompactTitle=false}
+            hubGuildID=guild.id;hubTab=target
+            if activityDraft.suspended,activityDraft.matches(sessionStore.userID,guild.id,target == .events ? .events : .feed) {
+                activityRoute=activityDraft.route
+            }
         }
-        .overlay { successOverlay(visible:!edit && !manage) }
+        .overlay { successOverlay(visible:!edit && !manage && !memberManage) }
         .onDisappear { store.dismissNotice() }
-        .refreshable {
-            if let id=rootGuildID,store.detail?.guild?.id != id {await revalidateRootGuild(id)}
-            else {await store.refresh()}
-        }
         .toolbar {
             if let guild=store.detail?.guild {
                 ToolbarItem(placement:.primaryAction) {
@@ -1267,9 +1417,8 @@ struct GuildsView: View {
     // common artwork slot establishes optical alignment between action and member.
     private static let memberPortraitSize:CGFloat=34
 
-    private var membersView: some View {
-        List {
-            status
+    private func membersView(hub:GuildHubContext) -> some View {
+        GuildHubList(hub:hub,switchLocked:store.mutationLocked) { height in
             if let snapshot=store.detail, let guild=snapshot.guild {
                 if ["owner","admin"].contains(guild.role ?? "") {
                     Button {
@@ -1288,7 +1437,9 @@ struct GuildsView: View {
                     .disabled(!canAct).accessibilityIdentifier("guild.members.add")
                 }
                 if snapshot.members?.isEmpty == true {
-                    ContentUnavailableView("No Members",systemImage:"person.2")
+                    GuildHubPlaceholder(height:height,identifier:"guild.members.empty.viewport") {
+                        ContentUnavailableView("No Members",systemImage:"person.2")
+                    }
                 }
                 ForEach(snapshot.members ?? []) { member in
                     NavigationLink { GuildObservedDestination(store:store) { memberDetail(member.id) } } label: {
@@ -1311,9 +1462,6 @@ struct GuildsView: View {
             } else if store.busy { ProgressView("Loading Members") }
             else { ContentUnavailableView("Members Unavailable",systemImage:"person.2") }
         }
-        .navigationTitle("Members").navigationBarTitleDisplayMode(.inline)
-        .overlay { successOverlay(visible:!memberManage) }
-        .onDisappear { store.dismissNotice() }
         .refreshable { await store.refresh() }
         .sheet(isPresented:$memberManage) { memberInviteSheet }
     }

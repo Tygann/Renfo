@@ -173,12 +173,13 @@ struct GuildEventsView: View {
     let owner:String
     var initialID:String? = nil
     var journal:GuildActivityDraftJournal? = nil
+    var hub:GuildHubContext? = nil
     @EnvironmentObject private var sessionStore:SessionStore
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var store: GuildEventsStore
     init(guild: GuildSummary, owner: String, initialID: String? = nil,
-         journal: GuildActivityDraftJournal? = nil, store: GuildEventsStore? = nil) {
-        self.guild = guild; self.owner = owner; self.initialID = initialID; self.journal = journal
+         journal: GuildActivityDraftJournal? = nil, store: GuildEventsStore? = nil, hub: GuildHubContext? = nil) {
+        self.guild = guild; self.owner = owner; self.initialID = initialID; self.journal = journal; self.hub=hub
         _store = StateObject(wrappedValue: store ?? GuildEventsStore())
     }
     @State private var editor=false
@@ -205,59 +206,17 @@ struct GuildEventsView: View {
     }
     private var valid:Bool{canAct && editIsCurrent && festival != nil && !title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty && title.count<=160 && !spot.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty && spot.count<=500 && ends>starts && TimeZone(identifier:zone) != nil}
     var body:some View{
-        VStack(spacing:0) {
-            if !visible {
-                CenteredAccountPlaceholder(identifier:"guild.events.unavailable.viewport") {
-                    ContentUnavailableView("Guild Unavailable",systemImage:"shield")
-                }
-            } else if !inScope || ((store.events == nil || (store.selected != nil && store.detail == nil))
-                        && store.error == nil && store.retry == nil && !store.authorizationDenied) {
-                // Mount the correct destination from the first frame, before
-                // the async task changes busy. Never show an empty List cell.
-                CenteredAccountPlaceholder(identifier:"guild.events.loading.viewport") {
-                    ProgressView("Loading Guild Events").accessibilityIdentifier("guild.events.loading")
-                }
-            } else if store.events == nil || (store.selected != nil && store.detail == nil) {
-                CenteredAccountPlaceholder(identifier:"guild.events.error.viewport") {
-                    ContentUnavailableView {
-                        Label(store.authorizationDenied ? "Guild Unavailable" : "Unable to Load Events",systemImage:"exclamationmark.circle")
-                    } description: {
-                        Text(store.error ?? "Try refreshing the guild events.")
-                    } actions: {
-                        VStack(spacing:8) {
-                            if let retry=store.retry {
-                                Button("Retry Same Event Update"){submit(retry)}.disabled(store.busy)
-                            } else {
-                                Button("Refresh Events"){Task{await store.refresh(guild.id,owner:owner)}}.disabled(store.busy)
-                                    .accessibilityIdentifier("guild.events.retry")
-                            }
-                            if store.selected != nil { Button("Back to Events"){store.back()}.disabled(store.busy || store.retry != nil) }
-                        }
-                    }
-                }
-            } else if store.selected == nil, store.events?.isEmpty == true {
-                // A confirmed empty state owns its full scrollable viewport;
-                // a refresh or a recoverable error keeps that state mounted.
-                if !editor && (store.error != nil || store.retry != nil) {
-                    VStack(spacing:8) {
-                        Text(store.error ?? "The event update couldn’t be confirmed. Retry the same request.").foregroundStyle(.secondary)
-                        if let retry=store.retry {
-                            Button("Retry Same Event Update"){submit(retry)}.disabled(store.busy)
-                        } else {
-                            Button("Refresh Events"){Task{await store.refresh(guild.id,owner:owner)}}.disabled(store.busy)
-                                .accessibilityIdentifier("guild.events.retry")
-                        }
-                    }.padding()
-                }
-                CenteredAccountPlaceholder(identifier:"guild.events.empty.viewport") {
-                    ContentUnavailableView("No Upcoming Guild Events",systemImage:"calendar",description:Text("Plan your next faire together."))
+        Group {
+            if let hub {
+                GuildHubList(hub:hub,switchLocked:editor || store.retry != nil || (store.busy && store.events != nil)) { height in
+                    hubRows(height)
                 }
             } else {
-                eventsList
+                standaloneContent
+                    .navigationTitle("Guild Events")
+                    .navigationBarTitleDisplayMode(.inline)
             }
         }
-        .navigationTitle("Guild Events")
-        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if (!inScope || store.selected == nil),visible {
                 ToolbarItem(placement:.primaryAction) {
@@ -319,7 +278,14 @@ struct GuildEventsView: View {
             try? await Task.sleep(for:.seconds(2))
             if !Task.isCancelled && store.notice==notice {store.notice=nil}
         }
-        .refreshable{guard visible,inScope else{return};await store.refresh(guild.id,owner:owner);restoreEventDraftIfAuthorized()}
+        .refreshable {
+            guard visible,inScope else{return}
+            if let hub {
+                await hub.store.refresh()
+                guard inScope,hub.store.detail?.guild?.id == guild.id else{return}
+            }
+            await store.refresh(guild.id,owner:owner);restoreEventDraftIfAuthorized()
+        }
         .sheet(isPresented:$editor,onDismiss:{
             if journal?.suspended != true,journal?.presentationID == presentationID { journal?.clear() }
         }){editorView}
@@ -328,14 +294,127 @@ struct GuildEventsView: View {
             Button("Keep Event",role:.cancel){}
         }
     }
-    private var eventsList:some View {
-        List {
+    private var standaloneContent:some View {
+        VStack(spacing:0) {
+            if !visible {
+                CenteredAccountPlaceholder(identifier:"guild.events.unavailable.viewport") {
+                    ContentUnavailableView("Guild Unavailable",systemImage:"shield")
+                }
+            } else if !inScope || ((store.events == nil || (store.selected != nil && store.detail == nil))
+                        && store.error == nil && store.retry == nil && !store.authorizationDenied) {
+                // Mount the correct destination from the first frame, before
+                // the async task changes busy. Never show an empty List cell.
+                CenteredAccountPlaceholder(identifier:"guild.events.loading.viewport") {
+                    ProgressView("Loading Guild Events").accessibilityIdentifier("guild.events.loading")
+                }
+            } else if store.events == nil || (store.selected != nil && store.detail == nil) {
+                CenteredAccountPlaceholder(identifier:"guild.events.error.viewport") {
+                    ContentUnavailableView {
+                        Label(store.authorizationDenied ? "Guild Unavailable" : "Unable to Load Events",systemImage:"exclamationmark.circle")
+                    } description: {
+                        Text(store.error ?? "Try refreshing the guild events.")
+                    } actions: {
+                        VStack(spacing:8) {
+                            if let retry=store.retry {
+                                Button("Retry Same Event Update"){submit(retry)}.disabled(store.busy)
+                            } else {
+                                Button("Refresh Events"){Task{await store.refresh(guild.id,owner:owner)}}.disabled(store.busy)
+                                    .accessibilityIdentifier("guild.events.retry")
+                            }
+                            if store.selected != nil { Button("Back to Events"){store.back()}.disabled(store.busy || store.retry != nil) }
+                        }
+                    }
+                }
+            } else if store.selected == nil, store.events?.isEmpty == true {
+                // A confirmed empty state owns its full scrollable viewport;
+                // a refresh or a recoverable error keeps that state mounted.
+                if !editor && (store.error != nil || store.retry != nil) {
+                    VStack(spacing:8) {
+                        Text(store.error ?? "The event update couldn’t be confirmed. Retry the same request.").foregroundStyle(.secondary)
+                        if let retry=store.retry {
+                            Button("Retry Same Event Update"){submit(retry)}.disabled(store.busy)
+                        } else {
+                            Button("Refresh Events"){Task{await store.refresh(guild.id,owner:owner)}}.disabled(store.busy)
+                                .accessibilityIdentifier("guild.events.retry")
+                        }
+                    }.padding()
+                }
+                CenteredAccountPlaceholder(identifier:"guild.events.empty.viewport") {
+                    ContentUnavailableView("No Upcoming Guild Events",systemImage:"calendar",description:Text("Plan your next faire together."))
+                }
+            } else {
+                eventsList
+            }
+        }
+    }
+    @ViewBuilder private func hubRows(_ height:CGFloat)->some View {
+        if !visible {
+            GuildHubPlaceholder(height:height,identifier:"guild.events.unavailable.viewport") {
+                ContentUnavailableView("Guild Unavailable",systemImage:"shield")
+            }
+        } else if !inScope || ((store.events == nil || (store.selected != nil && store.detail == nil))
+                   && store.error == nil && store.retry == nil && !store.authorizationDenied) {
+            GuildHubPlaceholder(height:height,identifier:"guild.events.loading.viewport") {
+                ProgressView("Loading Guild Events").accessibilityIdentifier("guild.events.loading")
+            }
+        } else if store.events == nil || (store.selected != nil && store.detail == nil) {
+            GuildHubPlaceholder(height:height,identifier:"guild.events.error.viewport") {
+                ContentUnavailableView {
+                    Label(store.authorizationDenied ? "Guild Unavailable" : "Unable to Load Events",systemImage:"exclamationmark.circle")
+                } description: {
+                    Text(store.error ?? "Try refreshing the guild events.")
+                } actions: {
+                    VStack(spacing:8) {
+                        if let retry=store.retry {
+                            Button("Retry Same Event Update"){submit(retry)}.disabled(store.busy)
+                        } else {
+                            Button("Refresh Events"){Task{await store.refresh(guild.id,owner:owner)}}.disabled(store.busy)
+                                .accessibilityIdentifier("guild.events.retry")
+                        }
+                        if store.selected != nil {Button("Back to Events"){store.back()}.disabled(store.busy || store.retry != nil)}
+                    }
+                }
+            }
+        } else if store.selected == nil,store.events?.isEmpty == true {
+            GuildHubPlaceholder(height:height,identifier:"guild.events.empty.viewport") {
+                ContentUnavailableView {
+                    Label("No Upcoming Guild Events",systemImage:"calendar")
+                } description: {
+                    Text("Plan your next faire together.")
+                } actions: {
+                    if !editor && (store.error != nil || store.retry != nil) {
+                        Text(store.error ?? "The event update couldn’t be confirmed. Retry the same request.").foregroundStyle(.secondary)
+                        if let retry=store.retry {
+                            Button("Retry Same Event Update"){submit(retry)}.disabled(store.busy)
+                        } else {
+                            Button("Refresh Events"){Task{await store.refresh(guild.id,owner:owner)}}.disabled(store.busy)
+                                .accessibilityIdentifier("guild.events.retry")
+                        }
+                    }
+                }
+            }
+        } else {
+            eventListRows
+        }
+    }
+    @ViewBuilder private func activitySection<Rows:View>(_ title:String?=nil,@ViewBuilder rows:()->Rows)->some View {
+        if hub != nil {
+            if let title {Text(title).font(.headline).foregroundStyle(.secondary)}
+            rows()
+        } else if let title {
+            Section(title) { rows() }
+        } else {
+            Section { rows() }
+        }
+    }
+    private var eventsList:some View { List { eventListRows } }
+    @ViewBuilder private var eventListRows:some View {
             if !editor { feedback }
             if store.selected != nil {
                 Button("Back to Events",systemImage:"chevron.left"){store.back()}.disabled(!canAct)
                 if let event=store.detail{eventDetails(event)}
             } else if let events=store.events {
-                Section {
+                activitySection {
                     ForEach(events){event in
                         Button{Task{await store.choose(event.id,guild:guild.id,owner:owner)}}label:{
                             HStack(alignment:.center,spacing:12) {
@@ -359,11 +438,10 @@ struct GuildEventsView: View {
                     if store.more{Button("More Events"){Task{await store.next(guild.id,owner:owner)}}.disabled(!canAct)}
                 }
             }
-        }
     }
     @ViewBuilder private var feedback:some View {
         if store.error != nil || store.retry != nil {
-            Section {
+            activitySection {
                 Text(store.error ?? "The event update couldn’t be confirmed. Retry the same request.")
                     .foregroundStyle(.secondary)
                 if let retry=store.retry {
@@ -375,7 +453,7 @@ struct GuildEventsView: View {
         }
     }
     @ViewBuilder private func eventDetails(_ event:GuildEvent)->some View{
-        Section {
+        activitySection {
             VStack(spacing:8){
                 Image(systemName:"calendar").font(.largeTitle).foregroundStyle(.tint)
                     .accessibilityHidden(true)
@@ -383,14 +461,14 @@ struct GuildEventsView: View {
                 if event.cancelled{Label("Cancelled",systemImage:"xmark.circle").foregroundStyle(.secondary)}
             }.frame(maxWidth:.infinity).padding(.vertical,12)
         }.listRowBackground(Color.clear).listRowSeparator(.hidden)
-        Section {
+        activitySection {
             LabeledContent("Faire",value:event.festivalName ?? "Faire unavailable")
             LabeledContent("Starts",value:event.display(event.start))
             LabeledContent("Ends",value:event.display(event.end))
             LabeledContent("Timezone",value:event.timezone).accessibilityIdentifier("guild.event.detail.timezone")
             LabeledContent("Meeting Spot",value:event.meetingSpot).accessibilityIdentifier("guild.event.detail.spot")
         }
-        Section("RSVP"){
+        activitySection("RSVP"){
             if let counts=event.counts{Text("\(counts.going) Going · \(counts.maybe) Maybe · \(counts.notGoing) Not Going").font(.subheadline)}
             if !event.cancelled,(event.end ?? .distantPast)>Date(){
                 ForEach(["going","maybe","not_going"],id:\.self){choice in
@@ -402,9 +480,9 @@ struct GuildEventsView: View {
             if event.response != nil{Button("Clear RSVP"){submit(command("clear_rsvp",event:event))}.disabled(!canAct)}
         }
         if event.canManage==true && !event.cancelled && (event.end ?? .distantPast)>Date(){
-            Section{Button("Edit Event"){openEditor(event)}.disabled(!canAct);Button("Cancel Event",role:.destructive){cancelled=true}.disabled(!canAct)}
+            activitySection{Button("Edit Event"){openEditor(event)}.disabled(!canAct);Button("Cancel Event",role:.destructive){cancelled=true}.disabled(!canAct)}
         }
-        if event.canReport == true { Section{GuildReportButton(guildId:guild.id,kind:"event",targetId:event.id,owner:owner,targetLabel:"Event") } }
+        if event.canReport == true { activitySection{GuildReportButton(guildId:guild.id,kind:"event",targetId:event.id,owner:owner,targetLabel:"Event") } }
     }
     private func openEditor(_ event:GuildEvent?){
         editorEvent=event;title=event?.title ?? "";festival=event?.festivalId;starts=event?.start ?? Date().addingTimeInterval(3600);ends=event?.end ?? Date().addingTimeInterval(7200)

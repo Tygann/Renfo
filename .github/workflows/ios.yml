@@ -87,6 +87,7 @@ jobs:
             RenfoUITests/RenfoUITests/testGuildPendingInvitationAndRefreshRecovery
             RenfoUITests/RenfoUITests/testGuildInterruptedJoinResumesSameRequestAfterBackground
             RenfoUITests/RenfoUITests/testGuildLandingAtAccessibilitySize
+            RenfoUITests/RenfoUITests/testGuildHubNativeSegmentsPinnedHeaderAndSectionActions
             RenfoUITests/RenfoUITests/testGuildFeedCenteredLoadingErrorEmptyAndWarmReentry
             RenfoUITests/RenfoUITests/testGuildFeedLoadsFromGuildDetailAndCommentsOpen
             RenfoUITests/RenfoUITests/testGuildEventsRetainCenteredEmptyStateAndRecoverAcrossNavigation

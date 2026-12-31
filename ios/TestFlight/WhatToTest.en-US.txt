@@ -1,2 +1,2 @@
-• Guilds now opens your primary guild directly from Account; native Back and swipe return to Account. Open My Guilds in the guild’s More menu to view, join, create, or switch guilds without changing your primary.
-• Guild lists show names and tags, with a small crown marking the primary guild.
+• Guilds now uses one screen with Feed, Events, and Members sections. Feed opens first, and the native section selector stays visible as you scroll.
+• The guild name appears in the toolbar when its emblem, name, tag, and description scroll out of view. Use the section’s action to post, create an event, or add members.
