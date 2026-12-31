@@ -1,2 +1,3 @@
 • Guilds now uses one screen with Feed, Events, and Members sections. Feed opens first, and the native section selector stays visible as you scroll.
 • The guild name appears in the toolbar when its emblem, name, tag, and description scroll out of view. Use the section’s action to post, create an event, or add members.
+• Account Guilds now uses the standard native navigation row and opens immediately, then verifies guild access inside the destination.

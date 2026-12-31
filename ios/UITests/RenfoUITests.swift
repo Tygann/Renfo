@@ -1195,8 +1195,10 @@ final class RenfoUITests: XCTestCase {
         launch("social-navigation-cold")
         openAccount()
         let guilds=app.buttons["account.guilds"];scrollTo(guilds);guilds.tap()
-        XCTAssertTrue(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate(format:"value == %@ AND enabled == false","Loading Guilds"),object:guilds)],timeout:5) == .completed,
-                      "Cold primary eligibility is checked before committing native navigation")
+        XCTAssertTrue(app.scrollViews["guild.entry.viewport"].waitForExistence(timeout:3),
+                      "The native Guild destination must push immediately before the deliberately delayed response")
+        XCTAssertFalse(guilds.isHittable,"Account must not stall with a loading row")
+        XCTAssertTrue(app.buttons["BackButton"].firstMatch.isHittable,"Destination has native Back while resolving")
         XCTAssertFalse(app.scrollViews["guild.empty.viewport"].exists, "Never show an empty guild state before a successful read")
         XCTAssertFalse(app.buttons["guild.add"].exists,"Never expose the intermediate Guilds screen while primary eligibility is unresolved")
         let guildRetry=app.buttons["guild.refresh"]
@@ -2031,37 +2033,75 @@ final class RenfoUITests: XCTestCase {
     }
 
     func testAccountPrimaryFromLaterPageAndUnavailableFallback() {
-        for scenario in ["guild-primary-route-paginated","guild-primary-route-revoked"] {
-            launch(scenario)
+        for (scenario,large) in [("guild-primary-route-paginated",false),("guild-primary-route-revoked",false),("guild-primary-route-revoked-warm",true)] {
+            launch(scenario,largeText:large)
             openAccount()
-            let guilds=app.buttons["account.guilds"];scrollTo(guilds);guilds.tap()
+            let guilds=app.buttons["account.guilds"]
             let members=guildSegment("Members")
             let first=app.buttons["guild.row.33333333-3333-4333-8333-333333333333"]
-            XCTAssertTrue(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate(format:"value == %@ AND enabled == false","Loading Guilds"),object:guilds)],timeout:5) == .completed,
-                          "Account remains visible while resolving primary guild")
-            XCTAssertFalse(first.exists,"Do not present the intermediate Guilds list")
-            XCTAssertFalse(members.exists)
-            guildShot(scenario=="guild-primary-route-paginated" ? "Account remains visible while primary resolves" : "Account remains visible before unavailable fallback")
+            func enterWhilePending(_ depth:String) {
+                scrollTo(guilds)
+                XCTAssertTrue(guilds.isEnabled,"Account row remains actionable")
+                XCTAssertFalse((guilds.value as? String ?? "").contains("Loading"))
+                guilds.tap()
+                XCTAssertTrue(app.scrollViews["guild.entry.viewport"].waitForExistence(timeout:2),"Native push must start before the delayed detail response")
+                XCTAssertTrue(app.buttons["BackButton"].firstMatch.isHittable,"Native Back exists during a pending read")
+                XCTAssertFalse(guilds.isHittable,"No Account row spinner or preflight stall")
+                XCTAssertFalse(first.exists,"Do not present the intermediate list")
+                XCTAssertFalse(members.exists)
+                XCTAssertFalse(guildHeader("Selected Guild").exists,"No stale private detail while reauthorizing")
+                waitValue("ui.account-path-depths",depth,timeout:2)
+            }
             if scenario=="guild-primary-route-paginated" {
-                XCTAssertTrue(members.waitForExistence(timeout:10),"Primary does not have to be in first page")
-                XCTAssertTrue(guildHeader("Selected Guild").exists)
-                waitValue("ui.account-path-depths","0,1,2",timeout:10)
-                guildShot("Primary Guild after one native stack update")
-                // Exercise actual native edge Back, not a replacement button.
+                scrollTo(guilds);guildShot("Account Guilds native navigation row")
+            }
+            enterWhilePending("0,1,2")
+            guildShot(scenario=="guild-primary-route-paginated" ? "Guild destination resolves after native push" : large ? "Guild destination resolving warm AX5" : "Guild destination before unavailable fallback")
+            if scenario=="guild-primary-route-paginated" {
+                // Leave an unresolved native destination, wait for the old
+                // response, and prove that it cannot push a route afterwards.
+                guildBack()
+                XCTAssertTrue(guilds.waitForExistence(timeout:10))
+                waitValue("ui.account-path-depths","0,1,2,1",timeout:10)
+                XCTAssertEqual(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate(format:"exists == true"),object:members)],timeout:5),.timedOut)
+                enterWhilePending("0,1,2,1,2")
+            }
+            if scenario != "guild-primary-route-revoked" {
+                XCTAssertTrue(guildHeader("Selected Guild").waitForExistence(timeout:10),"Primary may be in a later list page")
+                XCTAssertTrue(app.buttons["guild.detail.manage"].waitForExistence(timeout:10))
+                XCTAssertFalse(first.exists)
+                if !large {guildShot("Primary Guild after one native stack update")}
+                else {
+                    // Trigger real settled activity before the warm fixture
+                    // revokes access; its empty state may be below AX5 header.
+                    let settledFeed=app.staticTexts["No Guild Activity Yet"]
+                    scrollTo(settledFeed,requiresFullVisibility:false)
+                    XCTAssertTrue(settledFeed.exists && settledFeed.isHittable)
+                }
+                // The actual native gesture must go directly back to Account.
                 let start=app.coordinate(withNormalizedOffset:CGVector(dx:0.01,dy:0.5))
                 let finish=app.coordinate(withNormalizedOffset:CGVector(dx:0.80,dy:0.5))
                 start.press(forDuration:0.01,thenDragTo:finish)
                 XCTAssertTrue(guilds.waitForExistence(timeout:10),"Native swipe back must reach Account")
                 XCTAssertFalse(first.exists || members.exists)
-                waitValue("ui.account-path-depths","0,1,2,1",timeout:10)
-            } else {
-                XCTAssertTrue(app.staticTexts["That guild is no longer available."].waitForExistence(timeout:10))
-                waitValue("ui.account-path-depths","0,1,2",timeout:10)
-                XCTAssertTrue(first.waitForExistence(timeout:10)&&first.isHittable)
-                XCTAssertFalse(members.exists,"Revoked primary must not reopen")
-                guildBack()
-                XCTAssertTrue(guilds.waitForExistence(timeout:10))
+                let priorDepth=large ? "0,1,2,1" : "0,1,2,1,2,1"
+                waitValue("ui.account-path-depths",priorDepth,timeout:10)
+                // Warm reentry resolves the same owner freshly; AX5 scenario
+                // revokes membership after the first rendered hub.
+                enterWhilePending(priorDepth+",2")
+                if !large {
+                    XCTAssertTrue(guildHeader("Selected Guild").waitForExistence(timeout:10))
+                    XCTAssertTrue(app.buttons["guild.detail.manage"].waitForExistence(timeout:10))
+                    guildBack();XCTAssertTrue(guilds.waitForExistence(timeout:10))
+                    continue
+                }
             }
+            XCTAssertTrue(app.staticTexts["That guild is no longer available."].waitForExistence(timeout:10))
+            XCTAssertTrue(first.waitForExistence(timeout:10));scrollTo(first,requiresFullVisibility:false)
+            XCTAssertTrue(first.isHittable)
+            XCTAssertFalse(members.exists,"Revoked primary must not reopen")
+            XCTAssertFalse(guildHeader("Selected Guild").exists)
+            guildBack();XCTAssertTrue(guilds.waitForExistence(timeout:10))
         }
     }
 

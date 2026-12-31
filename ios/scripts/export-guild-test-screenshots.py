@@ -41,8 +41,8 @@ ALLOWED = {
         "Primary crown remains original", "Primary crown remains original AX5",
     ),
     "testAccountPrimaryFromLaterPageAndUnavailableFallback": (
-        "Account remains visible while primary resolves", "Primary Guild after one native stack update",
-        "Account remains visible before unavailable fallback",
+        "Account Guilds native navigation row", "Guild destination resolves after native push", "Primary Guild after one native stack update",
+        "Guild destination before unavailable fallback", "Guild destination resolving warm AX5",
     ),
     "testGuildContextMenuClearPrimaryHUD": (
         "Confirmed primary removal HUD", "After primary removal HUD disappears",

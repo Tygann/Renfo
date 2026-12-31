@@ -147,6 +147,11 @@ final class GuildScreenStore: ObservableObject {
         landingWork = task
         await task.value
     }
+    func cancelAccountEntryRead() {
+        guard activeMutation == nil,retry == nil else{return}
+        generation=UUID();landingWork?.cancel();landingWork=nil;busy=false
+        closeDetail()
+    }
     func leaveLanding() {
         // Never retain private detail/preview or a share code across a pop.
         // A pending mutation retains the existing same-owner receipt.
@@ -206,9 +211,10 @@ final class GuildScreenStore: ObservableObject {
     }
     // Fresh authorization without clearing the currently displayed guild.
     // The caller commits only while its picker and owner are still current.
-    func prepareSwitch(_ id:String) async -> SwitchCandidate? {
+    func prepareSwitch(_ id:String, resolvingAccountEntry:Bool=false) async -> SwitchCandidate? {
         guard let owner,!busy,retry == nil,!authorizationDenied,list != nil else{return nil}
         let token=generation
+        if resolvingAccountEntry {detailUnavailable=false}
         busy=true;error=nil
         defer{if generation == token {busy=false}}
         do {
@@ -222,6 +228,7 @@ final class GuildScreenStore: ObservableObject {
             case .missingAuthToken,.http(401,_):
                 authorizationDenied=true;list=nil;closeDetail();detailUnavailable=true
             case .http(403,_),.http(404,_):
+                if resolvingAccountEntry {closeDetail();detailUnavailable=true}
                 self.error="That guild is no longer available."
             default:self.error="Guild details couldn’t refresh. Try again."
             }
@@ -648,8 +655,14 @@ struct GuildsView: View {
     @State private var rootNeedsRevalidation=false
     @State private var rootRevalidationWork:Task<Void,Never>?
     @State private var rootRevalidationGeneration=UUID()
-    @State private var preparedEntry: Bool
+    // Resolve inside the one already-pushed destination. Never render the
+    // landing list until primary eligibility is known, or publish stale detail.
+    private enum AccountEntryState:Equatable { case resolving, failed, settled }
+    @State private var accountEntryState:AccountEntryState
+    @State private var accountEntryRetry=UUID()
+    @State private var accountEntryRetryRequested=false
     private let entryDepth: Int?
+    private let entryOwner:String?
     @State private var primaryShortcut: String?
     @ObservedObject private var activityDraft:GuildActivityDraftJournal
     @State private var activityRoute: GuildActivityDraftJournal.Route?
@@ -663,10 +676,12 @@ struct GuildsView: View {
         _store = StateObject(wrappedValue: owned)
         _directoryActions = ObservedObject(wrappedValue: owned.directoryActions)
         _activityDraft = ObservedObject(wrappedValue: owned.activityDraft)
-        _rootGuildID = State(initialValue:entry?.primaryID)
-        _selected = State(initialValue:entry?.primaryID)
-        _preparedEntry = State(initialValue:entry?.prepared == true)
-        entryDepth=entry?.depth
+        // Existing owner-scoped no-primary snapshots can immediately use
+        // the native landing list. Unknown or primary entries stay in the
+        // destination shell until a fresh authoritative detail is available.
+        let knownNoPrimary=entry != nil && owned.owner == entry?.owner && owned.list != nil && owned.list?.primaryGuildId == nil
+        _accountEntryState=State(initialValue:entry == nil || knownNoPrimary ? .settled : .resolving)
+        entryDepth=entry?.depth;entryOwner=entry?.owner
     }
     @State private var name = ""
     @State private var description = ""
@@ -730,8 +745,27 @@ struct GuildsView: View {
     var body: some View { lifecycleContent }
 
     @ViewBuilder private var rootContent: some View {
-        if rootGuildID != nil { detailView }
+        if accountEntryState != .settled { accountEntryContent }
+        else if rootGuildID != nil { detailView }
         else { landingContent }
+    }
+
+    private var accountEntryContent:some View {
+        CenteredAccountPlaceholder(identifier:"guild.entry.viewport") {
+            if accountEntryState == .failed {
+                ContentUnavailableView {
+                    Label("Guilds Unavailable",systemImage:"shield")
+                } description: {
+                    Text(store.error ?? "Guilds couldn’t refresh. Try again.")
+                } actions: {
+                    Button("Retry") {accountEntryState = .resolving;accountEntryRetryRequested=true;accountEntryRetry=UUID()}
+                        .accessibilityIdentifier("guild.refresh")
+                }
+            } else {
+                ProgressView("Loading Guilds…").accessibilityIdentifier("guild.entry.loading")
+            }
+        }
+        .navigationTitle("Guilds").navigationBarTitleDisplayMode(.inline)
     }
 
     private var landingContent: some View {
@@ -770,7 +804,7 @@ struct GuildsView: View {
     private var presentationContent: some View {
         rootContent
         .toolbar {
-            if rootGuildID == nil { ToolbarItem(placement: .primaryAction) {
+            if accountEntryState == .settled && rootGuildID == nil { ToolbarItem(placement: .primaryAction) {
                 Menu {
                     Button("Join Guild", systemImage: "person.badge.plus") { open(.join) }
                         .accessibilityIdentifier("guild.menu.join")
@@ -796,18 +830,23 @@ struct GuildsView: View {
                 .modifier(GuildEditorLifecycle(becameActive:resumePresentedEditor,suspended:suspendPresentedEditor))
         }
                 .refreshable {
+            guard accountEntryState == .settled else{return}
             await store.refresh()
             if let id=rootGuildID { await revalidateRootGuild(id) }
             else if activityDraft.suspended && activityDraft.automaticRestore { await restoreActivityDraft() }
         }
-        .task(id: "\(sessionStore.userID ?? ""):\(scenePhase)") {
+        .task(id: "\(sessionStore.userID ?? ""):\(scenePhase):\(accountEntryRetry)") {
             if scenePhase == .active {
                 // An editor has its own visible sheet lifecycle; avoid
                 // competing with it from the obscured navigation root.
                 if !edit {
-                    if preparedEntry { preparedEntry=false }
-                    else { await store.load(sessionStore.userID) }
-                    if !Task.isCancelled && !store.authorizationDenied {
+                    if accountEntryState != .settled {
+                        // Only an explicit Retry or a genuinely pending entry
+                        // starts a fresh read; do not silently clear a failure.
+                        guard accountEntryState == .resolving else{return}
+                        await resolveAccountEntry()
+                    } else { await store.load(sessionStore.userID) }
+                    if !Task.isCancelled && !store.authorizationDenied && accountEntryState == .settled {
                         directoryActions.resume(sessionStore.userID)
                         if let id=rootGuildID {
                             if rootNeedsRevalidation || store.detail?.guild?.id != id { await revalidateRootGuild(id) }
@@ -879,6 +918,7 @@ struct GuildsView: View {
             if let entryDepth,let depth=accountNavigationPath?.wrappedValue.count {
                 if depth >= entryDepth {return}
                 cancelGuildSwitch();cancelRootRevalidation()
+                if accountEntryState != .settled {store.cancelAccountEntryRead()}
                 if scenePhase == .active {activityDraft.userLeftRoute()}
                 store.leaveLanding()
             } else if selected == nil && landingSheet == nil && !edit && !store.mutationLocked {
@@ -886,6 +926,42 @@ struct GuildsView: View {
                 store.leaveLanding()
             }
         }
+    }
+
+    private func isCurrentAccountEntry(_ owner:String)->Bool {
+        !Task.isCancelled && entryOwner == owner && sessionStore.userID == owner &&
+            store.owner == owner && scenePhase == .active &&
+            (entryDepth == nil || (accountNavigationPath?.wrappedValue.count ?? 0) == entryDepth)
+    }
+    private func resolveAccountEntry() async {
+        guard let owner=entryOwner,sessionStore.userID == owner else{return}
+        let retry=accountEntryRetryRequested;accountEntryRetryRequested=false
+        if retry {
+            store.invalidateOwner(owner)
+            await store.refresh()
+        } else { await store.load(owner) }
+        guard isCurrentAccountEntry(owner) else{return}
+        // Preserve interrupted mutation recovery and genuine authorization
+        // denial in the existing landing state. An offline or failed read
+        // has not established whether the owner has a primary.
+        if store.authorizationDenied || store.retry != nil { accountEntryState = .settled;return }
+        guard let list=store.list,store.error == nil else{accountEntryState = .failed;return}
+        guard let id=list.primaryGuildId,UUID(uuidString:id) != nil,
+              list.guilds?.contains(where:{$0.id == id}) == true || list.hasMoreGuilds == true,
+              !store.activityDraft.suspended else {accountEntryState = .settled;return}
+        // Already have the authoritative list. Read the detail once (no
+        // duplicate list request) and publish it only after owner and route
+        // guards pass. The list cannot flash while this read is in flight.
+        let candidate=await store.prepareSwitch(id,resolvingAccountEntry:true)
+        guard isCurrentAccountEntry(owner) else{return}
+        if store.authorizationDenied || store.detailUnavailable {
+            if !store.authorizationDenied {store.error="That guild is no longer available."}
+            accountEntryState = .settled;return
+        }
+        guard let candidate,store.list?.primaryGuildId == id,store.commitSwitch(candidate) else {
+            accountEntryState = .failed;return
+        }
+        rootGuildID=id;selected=id;rootNeedsRevalidation=false;accountEntryState = .settled
     }
 
     private func restoreActivityDraft() async {

@@ -4,7 +4,7 @@ import SwiftUI
 
 // A single native path is shared by Settings' Account destination and by
 // Account sheets. A guild entry appends exactly one native destination:
-// the verified primary detail, or the full list when no primary is eligible.
+// the Guild destination resolves primary eligibility after the native push.
 struct AccountNavigationStack<Root: View>: View {
     @State private var path = NavigationPath()
     @StateObject private var social = AccountSocialStores()
@@ -48,9 +48,7 @@ extension EnvironmentValues {
 enum SettingsAccountRoute: Hashable { case account }
 struct AccountGuildListRoute: Hashable {
     let owner: String
-    let primaryID: String?
     let depth: Int
-    let prepared: Bool
 }
 
 // Account owns only the currently signed-in owner's navigation snapshots.
@@ -226,9 +224,6 @@ struct AccountView: View {
     @Environment(\.accountSocialStores) private var hostSocial
     private var social:AccountSocialStores {hostSocial ?? standaloneSocial}
     @Environment(\.accountNavigationPath) private var accountNavigationPath
-    @State private var guildEntryTask: Task<Void,Never>?
-    @State private var guildEntryGeneration=UUID()
-    @State private var guildEntryDepth:Int?
     @State private var pilotOwner: String?
     @State private var ownGuildBadge: GuildBadgeValue?
     @State private var guildBadgeOwner: String?
@@ -288,24 +283,13 @@ struct AccountView: View {
                                 }
                             }
                         }.accessibilityIdentifier("account.badges")
-                        if accountNavigationPath != nil {
-                            Button { openGuilds() } label: {
-                                HStack {
-                                    AccountSettingsLabel(title:"Guilds",symbol:"shield",tint:.purple)
-                                    if guildEntryTask != nil {
-                                        Spacer()
-                                        ProgressView().controlSize(.small).accessibilityHidden(true)
-                                    }
-                                }
-                            }
-                            .foregroundStyle(.primary)
-                            .navigationLinkIndicatorVisibility(.visible)
-                            .disabled(guildEntryTask != nil)
-                            .accessibilityValue(guildEntryTask != nil ? "Loading Guilds":"")
-                            .accessibilityIdentifier("account.guilds")
+                        if let owner=sessionStore.userID,let path=accountNavigationPath {
+                            NavigationLink(value:AccountGuildListRoute(owner:owner,depth:path.wrappedValue.count+1)) {
+                                AccountSettingsLabel(title:"Guilds",symbol:"shield",tint:.purple)
+                            }.accessibilityIdentifier("account.guilds")
                         } else {
-                            // Isolated previews that don't own a path can still
-                            // open the real list, never a delayed second push.
+                            // Isolated previews without the shared path retain
+                            // the normal native navigation link to Guilds.
                             NavigationLink { GuildsView(store:social.guilds) } label: {
                                 AccountSettingsLabel(title:"Guilds",symbol:"shield",tint:.purple)
                             }.accessibilityIdentifier("account.guilds")
@@ -468,7 +452,6 @@ struct AccountView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await sessionStore.reloadAccount() } }
             else if phase == .background {
-                cancelGuildEntry()
                 // The same-owner availability row is not private roster
                 // content. Preserve its navigation identity during suspension;
                 // the active-scene availability read still revokes a denial.
@@ -477,7 +460,6 @@ struct AccountView: View {
             }
         }
         .onChange(of: sessionStore.userID) { _, owner in
-            cancelGuildEntry()
             pilotOwner = nil; ownGuildBadge = nil; guildBadgeOwner = nil
             social.friends.prepareOwner(owner); social.guilds.invalidateOwner(owner); social.discovery.reset(owner)
             endEditing()
@@ -488,7 +470,7 @@ struct AccountView: View {
             bannerMessage = nil
             signInFocus = nil
         }
-        .onDisappear { cancelGuildEntry();clearPasswords(); bannerMessage = nil }
+        .onDisappear { clearPasswords(); bannerMessage = nil }
     }
 
     @ViewBuilder private func avatarPicker(photoTitle: String) -> some View {
@@ -512,58 +494,6 @@ struct AccountView: View {
             .buttonStyle(.glass).buttonBorderShape(.circle).controlSize(.mini)
             .frame(minWidth: 44, minHeight: 44, alignment: .bottomTrailing)
             .offset(x: 5, y: -1).accessibilityLabel(photoTitle).disabled(busy)
-    }
-
-    private func cancelGuildEntry() {
-        // If the user navigates elsewhere before entry, an abandoned
-        // preflight may not leave a selected private detail behind.
-        if guildEntryTask != nil,social.guilds.owner == sessionStore.userID,
-           accountNavigationPath?.wrappedValue.count == guildEntryDepth {
-            social.guilds.closeDetail()
-        }
-        guildEntryGeneration=UUID();guildEntryTask?.cancel();guildEntryTask=nil;guildEntryDepth=nil
-    }
-
-    private func openGuilds() {
-        guard guildEntryTask == nil,let owner=sessionStore.userID,
-              let path=accountNavigationPath,scenePhase == .active else{return}
-        let accountDepth=path.wrappedValue.count
-        let store=social.guilds
-        // Known non-primary accounts keep the normal immediate list entry,
-        // including its existing live refresh/error state.
-        if store.owner == owner,let list=store.list,list.primaryGuildId == nil {
-            var next=path.wrappedValue
-            next.append(AccountGuildListRoute(owner:owner,primaryID:nil,depth:accountDepth+1,prepared:false))
-            path.wrappedValue=next
-            return
-        }
-        let generation=UUID();guildEntryGeneration=generation;guildEntryDepth=accountDepth
-        guildEntryTask=Task {
-            defer {if guildEntryGeneration == generation {guildEntryTask=nil;guildEntryDepth=nil}}
-            await store.load(owner)
-            guard !Task.isCancelled,guildEntryGeneration == generation,sessionStore.userID == owner,scenePhase == .active,
-                  path.wrappedValue.count == accountDepth else{return}
-            var primary:String?
-            if store.owner == owner,!store.authorizationDenied,!store.busy,store.retry == nil,
-               store.error == nil,!store.activityDraft.suspended,
-               let list=store.list,let id=list.primaryGuildId,UUID(uuidString:id) != nil,
-               list.guilds?.contains(where:{$0.id == id}) == true || list.hasMoreGuilds == true {
-                // Read the actual detail before committing the route. A deleted
-                // guild or a changed primary falls back to the list in one push.
-                await store.select(id)
-                guard !Task.isCancelled,guildEntryGeneration == generation,sessionStore.userID == owner,scenePhase == .active,
-                      path.wrappedValue.count == accountDepth else{return}
-                if store.owner == owner,store.list?.primaryGuildId == id,
-                   store.selectedID == id,store.detail?.guild?.id == id,
-                   !store.authorizationDenied,store.error == nil { primary=id }
-                else if store.selectedID == id { store.closeDetail() }
-            }
-            var next=path.wrappedValue
-            next.append(AccountGuildListRoute(owner:owner,primaryID:primary,depth:accountDepth+1,
-                                              prepared:store.list != nil || store.error != nil || store.retry != nil))
-            guildEntryTask=nil
-            path.wrappedValue=next // one native destination; Back returns to Account
-        }
     }
 
     private var headerSection: some View {

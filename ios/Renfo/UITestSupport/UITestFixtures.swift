@@ -295,6 +295,7 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
     private var guildEventTransitionDelay: Double?
     private var tagCheckDelay: Double?
     private var primaryRouteDelay: Double?
+    private static var primaryRouteVisited=false
     private var directoryOffline=false
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -510,7 +511,8 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
             func response(_ value:[String:Any])->(Int,String) {
                 (200,String(decoding:try! JSONSerialization.data(withJSONObject:value),as:UTF8.self))
             }
-            let unavailable=scenario=="guild-primary-route-revoked"
+            Self.lock.lock();let visited=Self.primaryRouteVisited;Self.lock.unlock()
+            let unavailable=scenario=="guild-primary-route-revoked" || (scenario=="guild-primary-route-revoked-warm" && visited)
             switch op {
             case "list":
                 if object["after"] as? String == first {
@@ -518,8 +520,10 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
                 }
                 return response(["guilds":[firstGuild],"invites":[],"hasMoreGuilds":true,"primaryGuildId":primary,"badgeVisible":false])
             case "detail":
-                primaryRouteDelay=3
                 guard let id=object["guildId"] as? String,[primary,first].contains(id) else { return (599,"{}") }
+                // Long enough to verify the native destination before the
+                // response, not merely observe the settled screen afterwards.
+                primaryRouteDelay=id==primary ? 5 : 3
                 if unavailable && id==primary { return (404,#"{"message":"Guild unavailable"}"#) }
                 return response(["guild":id==primary ? primaryGuild:firstGuild,"members":[],"pendingInvites":[],"primaryGuildId":primary,"badgeVisible":false])
             case "own_badge":return response(["badge":NSNull()])
@@ -1040,7 +1044,10 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
            Set(object.keys)==["op","guildId"],object["op"] as? String=="list",
            let id=object["guildId"] as? String {
             let first="33333333-3333-4333-8333-333333333333",second="44444444-4444-4444-8444-444444444444"
-            if scenario=="guild-primary-route-paginated",[first,second].contains(id) {return (200,#"{"items":[]}"#)}
+            if ["guild-primary-route-paginated","guild-primary-route-revoked-warm"].contains(scenario),[first,second].contains(id) {
+                if id==second {Self.lock.lock();Self.primaryRouteVisited=true;Self.lock.unlock()}
+                return (200,#"{"items":[]}"#)
+            }
             if scenario=="guild-primary-route-revoked",id==first {return (200,#"{"items":[]}"#)}
             if ["guild-directory-owner","guild-directory-admin","guild-emblem-unclaimed",
                 "guild-unified-owner","guild-unified-admin","guild-unified-unclaimed","guild-unified-revalidation",
