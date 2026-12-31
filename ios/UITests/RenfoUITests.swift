@@ -457,14 +457,19 @@ final class RenfoUITests: XCTestCase {
             scrollTo(name,requiresFullVisibility:false)
             let n=name.frame,b=badge.frame,e=email.frame
             XCTAssertFalse(n.isEmpty || b.isEmpty || e.isEmpty)
+            if large { scrollTo(badge,requiresFullVisibility:false) }
+            guildShot(large ? "Account emblem header accessibility" : "Account emblem header compact")
             XCTAssertEqual(e.minY-max(n.maxY,b.maxY),12,accuracy:4,"No reserved subtitle row remains between the identity and email")
-            XCTAssertEqual(b.width,b.height,accuracy:2,"Badge keeps its square optical box")
+            // SF shield artwork is narrower than its 26pt optical layout box.
+            // Hosted native AX reports its intrinsic visible path (21x26pt),
+            // not the surrounding frame; preserve the shape and exact height.
+            XCTAssertGreaterThanOrEqual(b.width/b.height,0.75,"Shield must retain its native intrinsic proportions")
+            XCTAssertLessThanOrEqual(b.width/b.height,0.92,"Shield must not stretch to a square")
             if large {
                 XCTAssertGreaterThan(b.height,30,"Badge follows the title Dynamic Type metric")
                 XCTAssertGreaterThanOrEqual(b.minY,n.maxY)
                 XCTAssertEqual(b.midX,n.midX,accuracy:5)
                 XCTAssertTrue(b.minX>=app.frame.minX && b.maxX<=app.frame.maxX)
-                scrollTo(badge,requiresFullVisibility:false)
             } else {
                 XCTAssertTrue(app.frame.contains(n) && app.frame.contains(b) && app.frame.contains(e))
                 XCTAssertEqual(b.height,26,accuracy:3,"Badge balances the title size, rather than a tiny compact row icon")
@@ -472,7 +477,6 @@ final class RenfoUITests: XCTestCase {
                 XCTAssertLessThanOrEqual(b.minX-n.maxX,8,"Name and emblem use a close native spacing")
                 XCTAssertEqual(b.midY,n.midY,accuracy:3)
             }
-            guildShot(large ? "Account emblem header accessibility" : "Account emblem header compact")
             if large { scrollTo(email,requiresFullVisibility:false);XCTAssertTrue(email.isHittable) }
             let privacy=app.switches["account.guild-badge.visibility"];scrollTo(privacy,requiresFullVisibility:false)
             XCTAssertEqual(privacy.value as? String,"1","Header presentation must preserve the existing opt-in")
