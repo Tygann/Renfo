@@ -185,19 +185,27 @@ final class GuildScreenStore: ObservableObject {
     }
     // An open same-owner draft survives suspension, while all fetched private
     // content is purged. Reauthorize the editor from a fresh scoped detail read.
-    func revalidateEdit(_ id: String) async {
-        guard let owner, list != nil, !busy, !authorizationDenied else { return }
+    @discardableResult
+    func revalidateEdit(_ id: String) async -> Bool {
+        // Account may already be warming the same landing snapshot as the
+        // presented editor resumes. Await that exact scoped task rather than
+        // silently returning while its private reads are still in flight.
+        if let pending = landingWork { await pending.value }
+        guard !Task.isCancelled, let owner, !authorizationDenied else { return false }
+        if list == nil { await refresh() }
+        guard !Task.isCancelled, owner == self.owner, list != nil, !busy, !authorizationDenied else { return false }
         let current = generation
         busy = true; detail = nil; detailUnavailable = false
         defer { if current == generation { busy = false } }
         do {
             let response = try await GuildsService.execute(GuildCommand(op:"detail",guildId:id),owner:owner)
-            guard current == generation, owner == self.owner, !Task.isCancelled else { return }
+            guard current == generation, owner == self.owner, !Task.isCancelled else { return false }
             guard response.guild?.id == id else { throw APIError.invalidResponse }
             selectedID=id; detail=response
             if retry == nil { error=nil }
+            return true
         } catch {
-            guard current == generation, owner == self.owner, !Task.isCancelled else { return }
+            guard current == generation, owner == self.owner, !Task.isCancelled else { return false }
             switch error as? APIError {
             case .missingAuthToken, .http(401, _):
                 authorizationDenied=true;list=nil;closeDetail();detailUnavailable=true
@@ -206,6 +214,7 @@ final class GuildScreenStore: ObservableObject {
             default: break
             }
             if retry == nil { self.error="Guild details couldn’t refresh. Try again." }
+            return false
         }
     }
     func closeDetail() {
@@ -394,6 +403,8 @@ struct GuildsView: View {
     private enum EditorFocus: Hashable { case name, description, tag }
     @State private var editSnapshot: GuildEditSnapshot?
     @State private var editNeedsRevalidation = false
+    @State private var editRevalidationToken = UUID()
+    @State private var editRevalidating = false
     @State private var editConflict = false
     @State private var reloadEditConfirmation = false
     @State private var renameConfirmation = false
@@ -473,8 +484,9 @@ struct GuildsView: View {
                 .refreshable { await store.refresh() }
         .task(id: "\(sessionStore.userID ?? ""):\(scenePhase)") {
             if scenePhase == .active {
-                await store.load(sessionStore.userID)
-                if edit, editNeedsRevalidation { await refreshOpenEditor(refreshListIfNeeded:false) }
+                // An editor has its own visible sheet lifecycle; avoid
+                // competing with it from the obscured navigation root.
+                if !edit { await store.load(sessionStore.userID) }
             }
             else if scenePhase == .background { suspendPrivateScreen() }
         }
@@ -608,7 +620,8 @@ struct GuildsView: View {
         preserveLandingFeedback = !keepCreate
         selected = nil; manage = false; memberManage = false; inviteTarget=nil
         if keepEdit {
-            editNeedsRevalidation=true; renameConfirmation=false; reloadEditConfirmation=false
+            editNeedsRevalidation=true; editRevalidationToken=UUID(); editRevalidating=false
+            renameConfirmation=false; reloadEditConfirmation=false
             code=""
         } else { edit=false; clearEditDraft() }
         if keepCreate {
@@ -624,11 +637,13 @@ struct GuildsView: View {
     private func beginEdit(_ guild: GuildSummary) {
         guard let snapshot=GuildEditSnapshot(guild),currentOwner else { return }
         store.beginSheet(); editSnapshot=snapshot; editNeedsRevalidation=false; editConflict=false
+        editRevalidationToken=UUID(); editRevalidating=false
         name=guild.name; description=guild.description; resetIdentityFields(guild); edit=true
     }
     private func clearEditDraft() {
         guard editSnapshot != nil else { return }
         editSnapshot=nil;editNeedsRevalidation=false;editConflict=false;reloadEditConfirmation=false
+        editRevalidationToken=UUID();editRevalidating=false
         editorFocus=nil;name="";description="";resetIdentityFields()
     }
     private func revokeEditor() {
@@ -637,14 +652,14 @@ struct GuildsView: View {
         edit=false;clearEditDraft()
         store.error="You no longer have permission to edit this guild."
     }
-    private func refreshOpenEditor(refreshListIfNeeded: Bool = true) async {
-        guard edit,let snapshot=editSnapshot,currentOwner else { return }
-        editNeedsRevalidation=true
-        if refreshListIfNeeded && store.list == nil { await store.refresh() }
-        guard edit,currentOwner,store.list != nil else { return }
-        await store.revalidateEdit(snapshot.id)
-        guard edit,editSnapshot == snapshot,currentOwner else { return }
-        guard let guild=store.detail?.guild else { return }
+    private func refreshOpenEditor() async {
+        guard edit,let snapshot=editSnapshot,currentOwner,scenePhase == .active,!editRevalidating else { return }
+        let token=UUID()
+        editRevalidationToken=token;editRevalidating=true;editNeedsRevalidation=true
+        defer { if editRevalidationToken == token { editRevalidating=false } }
+        guard await store.revalidateEdit(snapshot.id), !Task.isCancelled,
+              editRevalidationToken == token,edit,editSnapshot == snapshot,currentOwner,scenePhase == .active,
+              let guild=store.detail?.guild else { return }
         guard snapshot.permits(guild) else { revokeEditor();return }
         editNeedsRevalidation=false
         // Restore ordinary navigation if its row is still in the loaded list.
@@ -1050,8 +1065,16 @@ struct GuildsView: View {
         return NavigationStack {
             Form {
                 sheetFeedback(isEditing:isEditing,showsTagErrors:showsIdentity)
-                if isEditing && editNeedsRevalidation && store.error == nil && !store.busy {
-                    Section { ProgressView("Rechecking editing access…").accessibilityIdentifier("guild.editor.revalidating") }
+                if isEditing && editNeedsRevalidation && store.error == nil && store.retry == nil {
+                    Section {
+                        if editRevalidating || store.busy {
+                            ProgressView("Rechecking editing access…").accessibilityIdentifier("guild.editor.revalidating")
+                        } else {
+                            Text("Refresh Guilds to confirm editing access.").foregroundStyle(.secondary)
+                            Button("Refresh Guilds") { Task { await refreshOpenEditor() } }
+                                .accessibilityIdentifier("guild.sheet.refresh")
+                        }
+                    }
                 }
                 if isEditing && editStale {
                     Section {
@@ -1071,8 +1094,22 @@ struct GuildsView: View {
                     Text("Guilds are private, and membership never shares location.")
                 }
                 if showsIdentity {
-                    Section("Emblem") { emblemRows }.disabled(sheetLocked)
+                    // Like the dashboard editor, the preview belongs directly
+                    // to the Form canvas, not inside the grouped picker card.
+                    Section("Emblem") {
+                        GuildEmblemPreview(emblem:emblem)
+                            .listRowInsets(EdgeInsets())
+                            .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
+                    }
+                    Section { emblemRows }.disabled(sheetLocked)
                 }
+            }
+            // This task lives on the actual presented editor, which remains
+            // visible across native app switching even if the navigation root
+            // is obscured. The token/generation reject interrupted reads.
+            .task(id:"\(sessionStore.userID ?? ""):\(scenePhase):\(editSnapshot?.id ?? "")") {
+                if isEditing && editNeedsRevalidation && scenePhase == .active { await refreshOpenEditor() }
             }
             .task(id:tagTaskKey(editing:isEditing)) { await checkTagAvailability(editing:isEditing) }
             .scrollDismissesKeyboard(.interactively)
@@ -1165,7 +1202,6 @@ struct GuildsView: View {
         }
     }
     @ViewBuilder private var emblemRows: some View {
-        GuildEmblemPreview(emblem:emblem)
         Picker("Symbol",selection:$emblem.crest) {
             ForEach(GuildCrest.allCases) { choice in
                 if choice == .stag {

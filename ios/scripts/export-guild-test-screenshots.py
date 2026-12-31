@@ -18,7 +18,7 @@ ALLOWED = {
     "testAccountPrivacyAndBadgesEmptyRecovery": ("Account privacy no primary", "Account Badges empty"),
     "testAccountPrivacyToggleRecoveryAndOwnerIsolation": ("Account privacy enabled",),
     "testGuildCreateDraftSurvivesAppSwitchAndCancel": (
-        "Create Guild toolbar disabled", "Create Guild toolbar enabled", "Create Guild draft after app switch",
+        "Create Guild toolbar disabled", "Create Guild toolbar enabled", "Create Guild draft after app switch", "Create Guild standalone emblem preview",
     ),
     "testGuildIdentityPrimaryBadgeConsent": (
         "Guild creation form", "Guild membership list", "Guild overview",
@@ -38,12 +38,12 @@ ALLOWED = {
     ),
     "testGuildCodeRequiresExplicitPreviewAndJoin": ("Guild members list",),
     "testFriendGuildBadgeReportRetriesWithoutGuildDisclosure": ("Accepted friend badge",),
-    "testGuildUnifiedOwnerDraftConflictAndAtomicSave": ("Unified owner draft after app switch", "Unified editor stale conflict", "Unified confirmed atomic edit"),
+    "testGuildUnifiedOwnerDraftConflictAndAtomicSave": ("Unified owner draft after app switch", "Unified editor stale conflict", "Unified confirmed atomic edit", "Unified standalone emblem preview"),
     "testGuildUnifiedAdminMetadataAndRevokedDraft": ("Unified admin metadata editor",),
     "testGuildUnifiedUnclaimedMetadataAndOldService": ("Unified edit unsupported service",),
     "testGuildUnifiedLandingPreservesAmbiguousReceipt": ("Unified landing protected receipt", "Unified landing confirmed recovery"),
     "testGuildTagAvailabilityDebouncesAndRecovers": ("Inline guild tag availability",),
-    "testGuildLandingAtAccessibilitySize": ("Guilds accessibility empty state", "Guild labeled fields accessibility"),
+    "testGuildLandingAtAccessibilitySize": ("Guilds accessibility empty state", "Guild labeled fields accessibility", "Guild standalone emblem accessibility"),
 }
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 UUID = r"[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}"

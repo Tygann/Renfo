@@ -187,6 +187,7 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
     private static var guildEditReceiptBody: Data?
     private static var unifiedPostWriteDetailReads = 0
     private static var unifiedWrites = 0
+    private static var unifiedRevalidationDetailReads = 0
     private static var guildInviteRequestID:String?
     private static var guildInviteRequests=0
     private static var guildInvitePending=false
@@ -620,7 +621,7 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
             if Self.guildIdentityRequests == 1 { return (503,#"{"message":"Fixture emblem claim interrupted"}"#) }
             return response(["ok":true,"guildId":id])
         }
-        if ["guild-unified-owner","guild-unified-admin","guild-unified-unclaimed","guild-unified-old-server","guild-unified-landing-recovery"].contains(scenario),
+        if ["guild-unified-owner","guild-unified-admin","guild-unified-unclaimed","guild-unified-old-server","guild-unified-landing-recovery","guild-unified-revalidation"].contains(scenario),
            path == "/api/guilds", method == "POST",
            let object=try? JSONSerialization.jsonObject(with:requestData()) as? [String:Any],let op=object["op"] as? String {
             Self.lock.lock(); defer { Self.lock.unlock() }
@@ -636,6 +637,19 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
             // an unauthorized identity write.
             if op == "detail" {
                 if Self.unifiedWrites > 0 { Self.unifiedPostWriteDetailReads += 1 }
+            }
+            let revalidation=scenario == "guild-unified-revalidation"
+            if revalidation && op == "detail" {
+                Self.unifiedRevalidationDetailReads += 1
+                if Self.unifiedRevalidationDetailReads == 2 {
+                    // Simulate a delayed stale read while the user switches
+                    // apps again. A fresh generation must never consume it.
+                    tagCheckDelay=8
+                    return response(["guild":["id":id,"name":"Stale revoked guild","description":"","role":"member"],"members":[],"pendingInvites":[]])
+                }
+                if Self.unifiedRevalidationDetailReads == 3 {
+                    return (503,#"{"message":"Fixture fresh read unavailable"}"#)
+                }
             }
             let role=admin ? (Self.unifiedPostWriteDetailReads >= 2 ? "member" : "admin") : "owner"
             var guild:[String:Any] = ["id":id,"name":Self.guildName,"description":Self.guildDescription,"role":role]
@@ -658,10 +672,11 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
                     Self.unifiedWrites += 1;Self.guildName=name;Self.guildDescription=description
                     return response(["ok":true,"guildId":id])
                 }
-                if admin || unclaimed || oldServer {
+                if admin || unclaimed || oldServer || revalidation {
                     guard Set(object.keys)==["op","guildId","requestId","name","description","expectedName","expectedDescription"],
                           expectedName==Self.guildName,expectedDescription==Self.guildDescription,
-                          name=="Fixture Guild Updated",description=="",Self.unifiedWrites==0 else { return (599,"{}") }
+                          name=="Fixture Guild Updated",description=="",Self.unifiedWrites==0,
+                          !revalidation || Self.unifiedRevalidationDetailReads >= 4 else { return (599,"{}") }
                     Self.unifiedWrites += 1
                     if oldServer { return (400,#"{"message":"Invalid Guilds request."}"#) }
                     Self.guildName=name

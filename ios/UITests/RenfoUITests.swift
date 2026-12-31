@@ -734,6 +734,14 @@ final class RenfoUITests: XCTestCase {
         let (name,save)=openUnifiedGuildEditor("guild-unified-owner")
         let tag=app.textFields["Guild Tag"],description=app.textFields["guild.editor.description"]
         XCTAssertTrue(tag.exists && description.exists)
+        let initialPreview=app.descendants(matching:.any)["guild.emblem.preview"].firstMatch
+        let emblemLabel=app.staticTexts["Emblem"],symbol=app.buttons["guild.emblem.symbol"]
+        XCTAssertTrue(initialPreview.exists && emblemLabel.exists && symbol.exists)
+        XCTAssertGreaterThan(initialPreview.frame.width,description.frame.width,"Unified owner editor uses the shared standalone preview")
+        XCTAssertLessThan(emblemLabel.frame.midY,initialPreview.frame.midY)
+        XCTAssertLessThan(initialPreview.frame.midY,symbol.frame.midY)
+        scrollTo(initialPreview,requiresFullVisibility:true)
+        guildShot("Unified standalone emblem preview")
         let preview=app.descendants(matching:.any).matching(NSPredicate(format:"identifier == %@ AND label CONTAINS %@","guild.emblem.preview","Moon symbol, Ocean color, Hexagon shape")).firstMatch
         func changeFields(oldName:String,oldDescription:String,newName:String) {
             replaceGuildEditorField(name,old:oldName,new:newName)
@@ -801,6 +809,28 @@ final class RenfoUITests: XCTestCase {
         }
         menu.tap();XCTAssertFalse(edit.exists,"Revoked admin cannot reopen Edit Guild")
     }
+    func testGuildUnifiedEditorRecoversInterruptedAuthorizationRead() {
+        let (name,save)=openUnifiedGuildEditor("guild-unified-revalidation")
+        replaceGuildEditorField(name,old:"Fixture Guild",new:"Fixture Guild Updated")
+        revealCreateAction(save);XCTAssertTrue(save.isEnabled)
+        backgroundRenfoAndResume()
+        let checking=app.descendants(matching:.any)["guild.editor.revalidating"].firstMatch
+        XCTAssertTrue(checking.waitForExistence(timeout:6))
+        XCTAssertFalse(save.isEnabled,"Never save while a new authorization read is pending")
+        backgroundRenfoAndResume()
+        let error=app.staticTexts["guild.sheet.error"]
+        XCTAssertTrue(error.waitForExistence(timeout:12),"Fresh read failure must expose recovery, not an endless spinner")
+        XCTAssertFalse(save.isEnabled)
+        XCTAssertEqual(name.value as? String,"Fixture Guild Updated")
+        let refresh=app.buttons["guild.sheet.refresh"];scrollTo(refresh);refresh.tap()
+        expectation(for:NSPredicate(format:"enabled == true"),evaluatedWith:save);waitForExpectations(timeout:15)
+        XCTAssertEqual(name.value as? String,"Fixture Guild Updated")
+        XCTAssertFalse(error.exists)
+        revealCreateAction(save);save.tap()
+        XCTAssertTrue(app.staticTexts["Fixture Guild Updated"].waitForExistence(timeout:10))
+        XCTAssertFalse(name.exists)
+        XCTAssertEqual(app.staticTexts["ui.fixture-transport"].value as? String,"0")
+    }
     func testGuildUnifiedLandingPreservesAmbiguousReceipt() {
         launch("guild-unified-landing-recovery")
         openAccount()
@@ -853,9 +883,11 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(name.waitForExistence(timeout:10));name.tap();name.typeText("Availability Fixture")
         func replaceTag(_ previous:String,with value:String) {
             XCTAssertEqual(tag.value as? String,previous,"Verify actual input before the next availability check")
-            if !app.keyboards.firstMatch.exists {
-                scrollTo(tag);tag.coordinate(withNormalizedOffset:CGVector(dx:0.98,dy:0.5)).tap()
-            }
+            // Retry and the inline response can transfer focus even while
+            // the keyboard remains visible. Refocus the actual trailing
+            // input and insertion point on every replacement.
+            scrollTo(tag);tag.coordinate(withNormalizedOffset:CGVector(dx:0.98,dy:0.5)).tap()
+            XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout:5))
             // Keep one native typing session so a slow AX query cannot move
             // the insertion point or turn individual deletes into new checks.
             tag.typeText(String(repeating:XCUIKeyboardKey.delete.rawValue,count:previous.count)+value)
@@ -932,7 +964,12 @@ final class RenfoUITests: XCTestCase {
         XCTAssertEqual(initialPreview.frame.midX,app.frame.midX,accuracy:8,"Live preview is centered above native pickers")
         XCTAssertFalse(app.staticTexts["Badge"].exists,"No redundant trailing badge row")
         XCTAssertFalse(initialPreview.label.contains("tag"),"Preview describes the emblem only")
+        XCTAssertGreaterThan(initialPreview.frame.width,description.frame.width,"Standalone preview uses the Form canvas, not the inset input card")
         guildShot("Create Guild toolbar disabled")
+        scrollTo(initialPreview,requiresFullVisibility:true)
+        XCTAssertTrue(initialPreview.isHittable)
+        guildShot("Create Guild standalone emblem preview")
+        scrollTo(name)
         name.tap();name.typeText("Fixture Draft")
         scrollTo(tag);tag.tap();tag.typeText("DRFT")
         scrollTo(description);description.tap();description.typeText("Unsent ordinary draft")
@@ -1784,6 +1821,8 @@ final class RenfoUITests: XCTestCase {
         scrollTo(preview,requiresFullVisibility:false)
         XCTAssertTrue(preview.exists && preview.label.contains("Oak symbol, Forest color, Shield shape"))
         XCTAssertFalse(preview.label.contains("tag"))
+        XCTAssertGreaterThan(preview.frame.width,fullRow.width,"Accessibility preview remains standalone on the Form canvas")
+        guildShot("Guild standalone emblem accessibility")
         XCTAssertFalse(app.buttons["guild.editor.save"].isEnabled)
         app.buttons["guild.editor.close"].tap()
         XCTAssertTrue(join.waitForExistence(timeout:10))
@@ -2593,11 +2632,18 @@ final class RenfoUITests: XCTestCase {
         let settingsShot = XCTAttachment(screenshot: app.screenshot())
         settingsShot.name = "Settings role and email"; settingsShot.lifetime = .keepAlways; add(settingsShot)
         openAccount()
-        XCTAssertFalse(app.staticTexts["Editor"].isHittable)
+        XCTAssertTrue(app.navigationBars["Account"].waitForExistence(timeout:10))
+        let formerRole=app.staticTexts["Editor"]
+        // The previous navigation stack can retain an accessibility element
+        // with no activation point; assert no role exposure in visible Account.
+        if formerRole.exists {
+            XCTAssertTrue(formerRole.frame.isEmpty || !app.frame.intersects(formerRole.frame),"Previous Settings role must not appear in Account")
+        }
         XCTAssertTrue(app.buttons["account.badges"].exists)
         XCTAssertFalse(app.buttons["\(festival), attended 2026, 2025"].exists)
         app.buttons["Edit"].tap()
-        XCTAssertFalse(app.staticTexts["Account"].isHittable)
+        XCTAssertTrue(app.navigationBars["Edit Account"].waitForExistence(timeout:10))
+        XCTAssertFalse(app.navigationBars["Account"].exists)
         app.buttons["Cancel"].tap()
         let badges = app.buttons["account.badges"]
         scrollTo(badges);badges.tap()
