@@ -69,6 +69,11 @@ for (const [name, viewport, hasTouch] of [
               return {
                 fill: s.backgroundColor,
                 depth: s.boxShadow,
+                hostMask: s.maskImage || s.webkitMaskImage,
+                sheen: globalThis.getComputedStyle(e, "::before").boxShadow,
+                mask:
+                  globalThis.getComputedStyle(e, "::before").maskImage ||
+                  globalThis.getComputedStyle(e, "::before").webkitMaskImage,
                 rim: globalThis.getComputedStyle(e, "::before").backgroundImage,
                 filter: s.backdropFilter || s.webkitBackdropFilter,
                 canvas: [...e.querySelectorAll(":scope > [data-lg-canvas]")].map(
@@ -84,19 +89,25 @@ for (const [name, viewport, hasTouch] of [
           await expect.poll(async () => (await faceInfo(search)).fill).toBe(expectedFill);
           const mapToolbar = page.locator(".mobileMapControlGroup");
           const mapCheck = page.locator(".mapCheckInToolbar");
-          const neutralDepth = (await faceInfo(search)).depth;
-          // V14 refines only inward intensity, with exactly the previous
-          // offset/blur and common shadow across native and map faces.
-          expect(neutralDepth).toContain(
+          const neutralMaterial = await faceInfo(search);
+          const neutralDepth = neutralMaterial.depth;
+          const neutralSheen = neutralMaterial.sheen;
+          // The V14 intensity, offsets and blur remain exact; V15 only
+          // feathers the decoration, never the face or accessible content.
+          expect(neutralSheen).toContain(
             theme === "dark" ? "rgba(245, 252, 255, 0.165)" : "rgba(255, 255, 255, 0.39)",
           );
-          expect(neutralDepth).toContain(
+          expect(neutralSheen).toContain(
             theme === "dark" ? "rgba(235, 251, 255, 0.145)" : "rgba(255, 255, 255, 0.33)",
           );
           for (const face of [search, toolbar, mapToolbar, mapCheck]) {
             const m = await faceInfo(face);
             expect(m.filter).toContain("blur(10px)");
-            expect(m.depth).toMatch(/0px 3px 9px.*inset.*inset/);
+            expect(m.depth).toMatch(/0px 3px 9px/);
+            expect(m.depth).not.toContain("inset");
+            expect(m.sheen).toBe(neutralSheen);
+            expect(m.mask).toContain("linear-gradient");
+            expect(m.hostMask).toBe("none");
             expect(m.depth).toBe(neutralDepth);
             expect(m.fill).toBe(expectedFill);
             expect(m.rim).toBe("none");
@@ -200,6 +211,8 @@ for (const [name, viewport, hasTouch] of [
           await expect.poll(async () => (await faceInfo(menu)).fill).toBe(expectedFill);
           const menuMaterial = await faceInfo(menu);
           expect(menuMaterial.depth).toBe(neutralDepth);
+          expect(menuMaterial.sheen).toBe(neutralSheen);
+          expect(menuMaterial.mask).toContain("linear-gradient");
           expect(menuMaterial.rim).toBe("none");
           await page.screenshot({ path: info.outputPath("native-live-menu.png") });
           await page.keyboard.press("Escape");
@@ -211,6 +224,8 @@ for (const [name, viewport, hasTouch] of [
           await expect.poll(async () => (await faceInfo(detail)).fill).toBe(expectedFill);
           const detailMaterial = await faceInfo(detail);
           expect(detailMaterial.depth).toBe(neutralDepth);
+          expect(detailMaterial.sheen).toBe(neutralSheen);
+          expect(detailMaterial.mask).toContain("linear-gradient");
           expect(detailMaterial.rim).toBe("none");
           expect((await detail.boundingBox()).width).toBe(44);
           await page.screenshot({ path: info.outputPath("native-live-detail.png") });

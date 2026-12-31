@@ -165,12 +165,16 @@ try {
         fill: s.backgroundImage,
         border: s.borderImageSource,
         depth: globalThis.getComputedStyle(node).boxShadow,
+        sheen: s.boxShadow,
+        mask: s.maskImage || s.webkitMaskImage,
       };
     });
     if (
       highlight.fill !== "none" ||
       highlight.border !== "none" ||
-      !/0px 3px 9px.*inset.*inset/.test(highlight.depth)
+      !/0px 3px 9px/.test(highlight.depth) ||
+      !/inset.*inset/.test(highlight.sheen) ||
+      !highlight.mask.includes("linear-gradient")
     )
       throw new Error("Missing approved native soft depth or unexpected sharp border");
   }

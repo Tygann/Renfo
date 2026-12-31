@@ -3,7 +3,7 @@
  * portal placement, labels, keyboard/press/selection state and geometry.
  * The browser owns the approved live backdrop face where MapKit cannot be
  * captured, and only that face's direct worker canvas is visually hidden.
- * Values are inherited from the exact GlassKit 0.2.6-dev.14 token scope.
+ * Values are inherited from the exact GlassKit 0.2.6-dev.15 token scope.
  */
 /* Selection is Moerat's native fallback state; the optical tokens are
  * inherited from the draft GlassKit live.css entry, not redefined here. */
@@ -39,6 +39,26 @@ html[data-gk-live-native]
   /* Exactly the same soft depth as every Live Glass map/toolbar surface.
    * Stock Glass components outside this opted-in scope remain stock. */
   box-shadow: var(--gk-live-depth);
+}
+html[data-gk-live-native]
+  :is(
+    [data-lg-button]:not([data-renfo-live-native-preserve]),
+    [data-lg-toolbar],
+    [data-lg-field="search"],
+    [data-lg-segmented],
+    [data-lg-menu-popup],
+    [data-lg-popover],
+    [data-lg-dialog-popup],
+    [data-renfo-live-native-face]
+  )::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: var(--gk-live-sheen);
+  -webkit-mask-image: var(--gk-live-sheen-mask);
+  mask-image: var(--gk-live-sheen-mask);
 }
 html[data-gk-live-native]
   :is(
@@ -87,5 +107,18 @@ html[data-gk-live-native] [data-lg-segmented] [data-lg-segment][data-selected] {
     box-shadow: none;
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
+  }
+  html[data-gk-live-native]
+    :is(
+      [data-lg-button]:not([data-renfo-live-native-preserve]),
+      [data-lg-toolbar],
+      [data-lg-field="search"],
+      [data-lg-segmented],
+      [data-lg-menu-popup],
+      [data-lg-popover],
+      [data-lg-dialog-popup],
+      [data-renfo-live-native-face]
+    )::before {
+    display: none;
   }
 }

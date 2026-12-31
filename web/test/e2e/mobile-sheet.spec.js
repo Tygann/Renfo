@@ -504,6 +504,10 @@ async function getButtonStyle(page, selector) {
       backdropFilter: styles.backdropFilter || styles.webkitBackdropFilter,
       faceOpacity: Number(globalThis.getComputedStyle(element, "::before").opacity),
       depth: styles.boxShadow,
+      sheen: globalThis.getComputedStyle(element, "::before").boxShadow,
+      mask:
+        globalThis.getComputedStyle(element, "::before").maskImage ||
+        globalThis.getComputedStyle(element, "::before").webkitMaskImage,
     };
   });
 }
@@ -661,12 +665,18 @@ async function assertMapMaterialAtViewport(page, info, width, height) {
       theme === "dark" ? "rgba(63, 63, 63, 0.63)" : "rgba(248, 248, 248, 0.55)";
     for (const face of [group, checkInSurface]) {
       await expect(face).toHaveCSS("background-color", expectedFill);
-      await expect(face).toHaveCSS("box-shadow", /0px 3px 9px.*inset.*inset/);
-      expect(
-        await face.evaluate(
-          (node) => globalThis.getComputedStyle(node, "::before").content,
-        ),
-      ).toBe("none");
+      await expect(face).toHaveCSS("box-shadow", /0px 3px 9px/);
+      const paint = await face.evaluate((node) => {
+        const s = globalThis.getComputedStyle(node, "::before");
+        return {
+          background: s.backgroundImage,
+          sheen: s.boxShadow,
+          mask: s.maskImage || s.webkitMaskImage,
+        };
+      });
+      expect(paint.background).toBe("none");
+      expect(paint.sheen).toMatch(/inset.*inset/);
+      expect(paint.mask).toContain("linear-gradient");
     }
     for (const selector of ["#mobileMapStyleBtn", "#mobileUserLocationBtn"]) {
       const item = page.locator(selector);
@@ -2033,7 +2043,9 @@ test("matches detail action and social button surfaces to the header controls", 
       .toBe(true);
     const paint = await getButtonStyle(page, selector);
     expect(paint.material).toBe("none");
-    expect(paint.depth).toMatch(/0px 3px 9px.*inset.*inset/);
+    expect(paint.depth).toMatch(/0px 3px 9px/);
+    expect(paint.sheen).toMatch(/inset.*inset/);
+    expect(paint.mask).toContain("linear-gradient");
     expect(paint.backdropFilter).toContain("blur(10px)");
   }
   const actions = page.locator("#detailActions .detailAction:visible");

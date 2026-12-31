@@ -32,12 +32,19 @@ async function assertStock(page, selector, attribute) {
     oldFace: globalThis.getComputedStyle(node, "::before").backgroundImage,
     oldBorder: globalThis.getComputedStyle(node, "::before").borderImageSource,
     depth: globalThis.getComputedStyle(node).boxShadow,
+    sheen: globalThis.getComputedStyle(node, "::before").boxShadow,
+    mask:
+      globalThis.getComputedStyle(node, "::before").maskImage ||
+      globalThis.getComputedStyle(node, "::before").webkitMaskImage,
     fit: node.getBoundingClientRect().width > 0,
   }));
   // The shared soft native depth replaces the individually outlined cap.
   // Keep an actual inset/outer paint recipe, without a masked border.
   expect(observed.oldFace).toBe("none");
-  expect(observed.depth).toMatch(/0px 3px 9px.*inset.*inset/);
+  expect(observed.depth).toMatch(/0px 3px 9px/);
+  expect(observed.depth).not.toContain("inset");
+  expect(observed.sheen).toMatch(/inset.*inset/);
+  expect(observed.mask).toContain("linear-gradient");
   await expect(control).toHaveCSS("backdrop-filter", /blur\(10px\)/);
   await expect(control.locator(":scope > [data-lg-canvas]")).toHaveCSS(
     "visibility",
@@ -264,6 +271,14 @@ test("stock renderer remains available behind the opted-in Renfo header where wo
     "visibility",
     "visible",
   );
+  // Stock remains independently rendered: no custom directional mask on
+  // its decorative face after the opt-in is removed.
+  expect(
+    await surface.evaluate((node) => {
+      const s = globalThis.getComputedStyle(node, "::before");
+      return s.maskImage || s.webkitMaskImage;
+    }),
+  ).toBe("none");
   await page.evaluate(() => {
     globalThis.document.documentElement.dataset.gkLiveNative =
       globalThis.document.documentElement.dataset.effectiveTheme;
