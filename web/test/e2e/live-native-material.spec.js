@@ -68,6 +68,8 @@ for (const [name, viewport, hasTouch] of [
               const s = globalThis.getComputedStyle(e);
               return {
                 fill: s.backgroundColor,
+                depth: s.boxShadow,
+                rim: globalThis.getComputedStyle(e, "::before").backgroundImage,
                 filter: s.backdropFilter || s.webkitBackdropFilter,
                 canvas: [...e.querySelectorAll(":scope > [data-lg-canvas]")].map(
                   (c) => globalThis.getComputedStyle(c).visibility,
@@ -80,9 +82,16 @@ for (const [name, viewport, hasTouch] of [
           const early = await faceInfo(search);
           await page.waitForTimeout(800);
           await expect.poll(async () => (await faceInfo(search)).fill).toBe(expectedFill);
-          for (const face of [search, toolbar]) {
+          const mapToolbar = page.locator(".mobileMapControlGroup");
+          const mapCheck = page.locator(".mapCheckInToolbar");
+          const neutralDepth = (await faceInfo(search)).depth;
+          for (const face of [search, toolbar, mapToolbar, mapCheck]) {
             const m = await faceInfo(face);
             expect(m.filter).toContain("blur(10px)");
+            expect(m.depth).toMatch(/0px 3px 9px.*inset.*inset/);
+            expect(m.depth).toBe(neutralDepth);
+            expect(m.fill).toBe(expectedFill);
+            expect(m.rim).toBe("none");
             expect(m.canvas.every((v) => v === "hidden")).toBe(true);
           }
           await page.evaluate(() => {
@@ -181,6 +190,9 @@ for (const [name, viewport, hasTouch] of [
           const menu = page.locator("[data-renfo-menu=optionsMenu]:not([inert])");
           await expect(menu).toBeVisible();
           await expect.poll(async () => (await faceInfo(menu)).fill).toBe(expectedFill);
+          const menuMaterial = await faceInfo(menu);
+          expect(menuMaterial.depth).toBe(neutralDepth);
+          expect(menuMaterial.rim).toBe("none");
           await page.screenshot({ path: info.outputPath("native-live-menu.png") });
           await page.keyboard.press("Escape");
           await expect(menu).toBeHidden();
@@ -189,6 +201,9 @@ for (const [name, viewport, hasTouch] of [
           const detail = page.locator("#detailActionDirections");
           await expect(detail).toBeVisible();
           await expect.poll(async () => (await faceInfo(detail)).fill).toBe(expectedFill);
+          const detailMaterial = await faceInfo(detail);
+          expect(detailMaterial.depth).toBe(neutralDepth);
+          expect(detailMaterial.rim).toBe("none");
           expect((await detail.boundingBox()).width).toBe(44);
           await page.screenshot({ path: info.outputPath("native-live-detail.png") });
           await expect(detail).toHaveRole("link");

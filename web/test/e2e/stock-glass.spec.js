@@ -31,11 +31,13 @@ async function assertStock(page, selector, attribute) {
   const observed = await control.evaluate((node) => ({
     oldFace: globalThis.getComputedStyle(node, "::before").backgroundImage,
     oldBorder: globalThis.getComputedStyle(node, "::before").borderImageSource,
+    depth: globalThis.getComputedStyle(node).boxShadow,
     fit: node.getBoundingClientRect().width > 0,
   }));
-  // The approved development material now draws a single cap highlight
-  // on the real stock face rather than a second legacy wrapper.
-  expect(observed.oldFace).toContain("linear-gradient");
+  // The shared soft native depth replaces the individually outlined cap.
+  // Keep an actual inset/outer paint recipe, without a masked border.
+  expect(observed.oldFace).toBe("none");
+  expect(observed.depth).toMatch(/0px 3px 9px.*inset.*inset/);
   await expect(control).toHaveCSS("backdrop-filter", /blur\(10px\)/);
   await expect(control.locator(":scope > [data-lg-canvas]")).toHaveCSS(
     "visibility",

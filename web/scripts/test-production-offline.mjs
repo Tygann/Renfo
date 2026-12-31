@@ -161,12 +161,18 @@ try {
     );
     const highlight = await surface.evaluate((node) => {
       const s = globalThis.getComputedStyle(node, "::before");
-      return { fill: s.backgroundImage, border: s.borderImageSource };
+      return {
+        fill: s.backgroundImage,
+        border: s.borderImageSource,
+        depth: globalThis.getComputedStyle(node).boxShadow,
+      };
     });
-    if (!highlight.fill.startsWith("linear-gradient") || highlight.border !== "none")
-      throw new Error(
-        "Missing approved native live cap highlight or unexpected legacy border",
-      );
+    if (
+      highlight.fill !== "none" ||
+      highlight.border !== "none" ||
+      !/0px 3px 9px.*inset.*inset/.test(highlight.depth)
+    )
+      throw new Error("Missing approved native soft depth or unexpected sharp border");
   }
   async function expectSharedSearchFont() {
     const search = page.getByRole("searchbox", { name: "Search festivals" });

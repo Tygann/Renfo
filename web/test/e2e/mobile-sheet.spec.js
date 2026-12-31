@@ -503,6 +503,7 @@ async function getButtonStyle(page, selector) {
       materialTheme: styles.getPropertyValue("--panel-material-theme").trim(),
       backdropFilter: styles.backdropFilter || styles.webkitBackdropFilter,
       faceOpacity: Number(globalThis.getComputedStyle(element, "::before").opacity),
+      depth: styles.boxShadow,
     };
   });
 }
@@ -656,6 +657,17 @@ async function assertMapMaterialAtViewport(page, info, width, height) {
     const checkInSurface = checkIn.locator("xpath=ancestor::*[@data-gk-live-toolbar][1]");
     await expect(checkInSurface).toHaveCSS("backdrop-filter", /blur\(/);
     await expect(checkInSurface.locator("canvas, [data-lg-canvas]")).toHaveCount(0);
+    const expectedFill =
+      theme === "dark" ? "rgba(63, 63, 63, 0.63)" : "rgba(248, 248, 248, 0.55)";
+    for (const face of [group, checkInSurface]) {
+      await expect(face).toHaveCSS("background-color", expectedFill);
+      await expect(face).toHaveCSS("box-shadow", /0px 3px 9px.*inset.*inset/);
+      expect(
+        await face.evaluate(
+          (node) => globalThis.getComputedStyle(node, "::before").content,
+        ),
+      ).toBe("none");
+    }
     for (const selector of ["#mobileMapStyleBtn", "#mobileUserLocationBtn"]) {
       const item = page.locator(selector);
       await expect(item).toHaveAttribute("data-gk-live-item", "");
@@ -2020,7 +2032,8 @@ test("matches detail action and social button surfaces to the header controls", 
       )
       .toBe(true);
     const paint = await getButtonStyle(page, selector);
-    expect(paint.material).toContain("linear-gradient");
+    expect(paint.material).toBe("none");
+    expect(paint.depth).toMatch(/0px 3px 9px.*inset.*inset/);
     expect(paint.backdropFilter).toContain("blur(10px)");
   }
   const actions = page.locator("#detailActions .detailAction:visible");
