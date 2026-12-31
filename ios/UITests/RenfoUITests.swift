@@ -1352,6 +1352,12 @@ final class RenfoUITests: XCTestCase {
         XCTAssertFalse(cancel.isEnabled)
         XCTAssertEqual(draft.value as? String,"Fixture new post")
         guildShot("Guild post ambiguous receipt")
+        backgroundRenfoAndResume()
+        XCTAssertTrue(draft.waitForExistence(timeout:10))
+        XCTAssertEqual(draft.value as? String,"Fixture new post")
+        XCTAssertTrue(retry.waitForExistence(timeout:10))
+        XCTAssertFalse(submit.isEnabled)
+        XCTAssertFalse(cancel.isEnabled)
         retry.tap()
         let newItem=app.staticTexts["Fixture new post"]
         expectation(for:NSPredicate(format:"exists == false"),evaluatedWith:draft)
@@ -1402,6 +1408,10 @@ final class RenfoUITests: XCTestCase {
             XCTAssertTrue(app.buttons["guild.event.close"].isHittable)
             guildShot(large ? "Guild event creation AX5":"Guild event creation standard")
             title.tap();title.typeText("Overnight gathering")
+            XCTAssertEqual(title.value as? String,"Overnight gathering")
+            XCTAssertFalse(save.isEnabled)
+            backgroundRenfoAndResume()
+            XCTAssertTrue(title.waitForExistence(timeout:10))
             XCTAssertEqual(title.value as? String,"Overnight gathering")
             XCTAssertFalse(save.isEnabled)
             let faire=app.descendants(matching:.any).matching(identifier:"guild.event.faire").firstMatch
@@ -1653,6 +1663,8 @@ final class RenfoUITests: XCTestCase {
         for _ in 0..<3 { if ownBadge.isHittable { break }; app.swipeDown() }
         XCTAssertTrue(ownBadge.waitForExistence(timeout:10));guildShot("Own profile badge")
         scrollTo(guilds);guilds.tap()
+        XCTAssertTrue(members.waitForExistence(timeout:10),"Account opens the selected primary")
+        guildBack()
         let add=app.buttons["guild.add"];XCTAssertTrue(add.waitForExistence(timeout:10));add.tap()
         let joinMenu=app.buttons["guild.menu.join"];XCTAssertTrue(joinMenu.waitForExistence(timeout:10));joinMenu.tap();openGuildInvitationCode()
         let code=app.textFields["guild.join.code"];XCTAssertTrue(code.waitForExistence(timeout:10));code.tap();code.typeText("55555555-5555-4555-8555-555555555555")
@@ -1676,7 +1688,8 @@ final class RenfoUITests: XCTestCase {
         let travelBadge=app.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS %@","Guild tag TRVL, Moon symbol, Indigo color, Shield shape")).firstMatch
         XCTAssertFalse(travelBadge.exists,"Private selected badge must not appear in the Account hero")
         guildShot("Changed badge remains private")
-        scrollTo(guilds);guilds.tap();XCTAssertTrue(travel.waitForExistence(timeout:10))
+        scrollTo(guilds);guilds.tap();XCTAssertTrue(app.buttons["guild.members"].waitForExistence(timeout:10))
+        guildBack();XCTAssertTrue(travel.waitForExistence(timeout:10))
         scrollTo(travel);travel.press(forDuration:0.8)
         let clear=app.buttons["guild.primary.context.clear"]
         XCTAssertTrue(clear.waitForExistence(timeout:10));guildShot("Primary action in Guild row context menu");clear.tap()
@@ -1690,6 +1703,57 @@ final class RenfoUITests: XCTestCase {
         let noPrimary=app.staticTexts["account.guild-badge.no-primary"]
         scrollTo(noPrimary, requiresFullVisibility:false); XCTAssertTrue(noPrimary.exists)
     }
+    func testAccountOpensPrimaryGuildAndBackKeepsFullList() {
+        launch("guild-pending")
+        openAccount()
+        let guilds=app.buttons["account.guilds"];scrollTo(guilds);guilds.tap()
+        let refresh=app.buttons["guild.refresh"]
+        XCTAssertTrue(refresh.waitForExistence(timeout:10));refresh.tap()
+        let accept=app.buttons["guild.invite.accept.44444444-4444-4444-8444-444444444444"]
+        XCTAssertTrue(accept.waitForExistence(timeout:10));accept.tap()
+        let travel=app.buttons["guild.row.44444444-4444-4444-8444-444444444444"]
+        XCTAssertTrue(travel.waitForExistence(timeout:10))
+        travel.press(forDuration:0.8)
+        let set=app.buttons["guild.primary.context.set"]
+        XCTAssertTrue(set.waitForExistence(timeout:10));set.tap()
+        expectation(for:NSPredicate(format:"label CONTAINS %@", "Primary"),evaluatedWith:travel);waitForExpectations(timeout:10)
+        guildBack()
+        let badge=app.switches["account.guild-badge.visibility"]
+        XCTAssertTrue(badge.waitForExistence(timeout:10));XCTAssertEqual(badge.value as? String,"0")
+        scrollTo(guilds);guilds.tap()
+        let members=app.buttons["guild.members"]
+        XCTAssertTrue(members.waitForExistence(timeout:10),"Account should directly reach the selected guild")
+        XCTAssertTrue(app.staticTexts["Travel Guild"].exists)
+        guildBack()
+        XCTAssertTrue(travel.waitForExistence(timeout:10)&&travel.isHittable)
+        XCTAssertFalse(members.exists,"Returning to the list must not immediately push again")
+        let add=app.buttons["guild.add"]
+        XCTAssertTrue(add.exists&&add.isHittable)
+        guildBack()
+        XCTAssertTrue(guilds.waitForExistence(timeout:10))
+    }
+
+    func testAccountPrimaryFromLaterPageAndUnavailableFallback() {
+        for scenario in ["guild-primary-route-paginated","guild-primary-route-revoked"] {
+            launch(scenario)
+            openAccount()
+            let guilds=app.buttons["account.guilds"];scrollTo(guilds);guilds.tap()
+            let members=app.buttons["guild.members"]
+            let first=app.buttons["guild.row.33333333-3333-4333-8333-333333333333"]
+            if scenario=="guild-primary-route-paginated" {
+                XCTAssertTrue(members.waitForExistence(timeout:10),"Primary does not have to be in first page")
+                XCTAssertTrue(app.staticTexts["Selected Guild"].exists)
+                guildBack()
+            } else {
+                XCTAssertTrue(app.staticTexts["That guild is no longer available."].waitForExistence(timeout:10))
+            }
+            XCTAssertTrue(first.waitForExistence(timeout:10)&&first.isHittable)
+            XCTAssertFalse(members.exists,"The obsolete route must not reopen after Back or revocation")
+            guildBack()
+            XCTAssertTrue(guilds.waitForExistence(timeout:10))
+        }
+    }
+
     func testGuildContextMenuClearPrimaryHUD() {
         launch("guild-pending")
         openAccount()
@@ -1710,7 +1774,8 @@ final class RenfoUITests: XCTestCase {
         let toggle=visibility.switches.firstMatch
         XCTAssertTrue(toggle.waitForExistence(timeout:10)&&toggle.isHittable);toggle.tap()
         expectation(for:NSPredicate(format:"value == %@","1"),evaluatedWith:visibility);waitForExpectations(timeout:10)
-        scrollTo(guilds);guilds.tap();XCTAssertTrue(travel.waitForExistence(timeout:10))
+        scrollTo(guilds);guilds.tap();XCTAssertTrue(app.buttons["guild.members"].waitForExistence(timeout:10))
+        guildBack();XCTAssertTrue(travel.waitForExistence(timeout:10))
         scrollTo(travel);travel.press(forDuration:0.8)
         let clear=app.buttons["guild.primary.context.clear"]
         XCTAssertTrue(clear.waitForExistence(timeout:10));clear.tap()

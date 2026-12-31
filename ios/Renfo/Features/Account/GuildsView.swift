@@ -48,6 +48,7 @@ final class GuildScreenStore: ObservableObject {
     // Shared with the Account-owned store so an interrupted directory receipt
     // survives closing a sheet or leaving/re-entering Guilds for the same owner.
     let directoryActions=GuildDirectoryActions()
+    let activityDraft=GuildActivityDraftJournal()
     @Published var list: GuildResponse?
     @Published var detail: GuildResponse?
     @Published var preview: GuildSummary?
@@ -72,7 +73,7 @@ final class GuildScreenStore: ObservableObject {
     var mutationLocked:Bool { activeMutation != nil || retry != nil }
     @Published private(set) var selectedID: String?
     func reset(_ next: String? = nil) {
-        if owner != next { directoryActions.reset(next) }
+        if owner != next { directoryActions.reset(next); activityDraft.clear() }
         generation = UUID(); landingWork?.cancel(); landingWork = nil; landingEntered = false
         owner = next; list = nil; detail = nil; preview = nil; previewToken = nil; friends = []
         friendError = false; friendsLoaded=false; busy = false; error = nil; dismissNotice(); retry = nil
@@ -83,6 +84,9 @@ final class GuildScreenStore: ObservableObject {
     func suspend() {
         let pending = retry ?? activeMutation
         let currentOwner = owner
+        if activityDraft.owner == currentOwner,activityDraft.route != nil, currentOwner != nil {
+            activityDraft.suspended=true
+        } else { activityDraft.clear() }
         directoryActions.suspend(currentOwner)
         reset(currentOwner)
         retry = pending
@@ -404,6 +408,53 @@ private struct GuildEditorLifecycle: ViewModifier {
     }
 }
 
+// Ephemeral navigation/draft journal. No fetched guild, posts, events, or
+// member objects survive suspend. The scope is validated before restoration.
+@MainActor
+final class GuildActivityDraftJournal: ObservableObject {
+    enum Route: String, Hashable, Identifiable { case feed, events; var id: String { rawValue } }
+    struct Feed {
+        var body: String
+        var itemID: String?
+        var revision: Int?
+        var receipt: GuildContentCommand?
+    }
+    struct Event {
+        var title: String
+        var festival: Int?
+        var starts: Date
+        var ends: Date
+        var zone: String
+        var spot: String
+        var itemID: String?
+        var revision: Int?
+        var receipt: GuildEventCommand?
+    }
+    @Published private(set) var owner: String?
+    @Published private(set) var guildID: String?
+    @Published private(set) var route: Route?
+    var feed: Feed?
+    var event: Event?
+    @Published var suspended = false
+    var presentationID = UUID()
+    @Published var automaticRestore = true
+    var hasReceipt: Bool { feed?.receipt != nil || event?.receipt != nil }
+    func userLeftRoute() {
+        if hasReceipt { suspended=true;automaticRestore=false }
+        else { clear() }
+    }
+    func matches(_ owner: String?, _ guild: String, _ route: Route) -> Bool {
+        owner != nil && self.owner == owner && guildID == guild && self.route == route
+    }
+    func begin(_ owner: String, _ guild: String, _ route: Route) {
+        clear()
+        self.owner = owner; guildID = guild; self.route = route
+    }
+    func clear() {
+        presentationID=UUID();owner=nil; guildID=nil; route=nil; feed=nil; event=nil; suspended=false;automaticRestore=true
+    }
+}
+
 struct GuildsView: View {
     @EnvironmentObject private var sessionStore: SessionStore
     @Environment(\.scenePhase) private var scenePhase
@@ -411,10 +462,18 @@ struct GuildsView: View {
     @StateObject private var store: GuildScreenStore
     @ObservedObject private var directoryActions:GuildDirectoryActions
     @State private var directoryInviteActive=false
-    init(store: GuildScreenStore? = nil) {
+    @State private var firstEntryShortcutPending: Bool
+    @State private var primaryShortcut: String?
+    @ObservedObject private var activityDraft:GuildActivityDraftJournal
+    @State private var activityRoute: GuildActivityDraftJournal.Route?
+    @State private var restoringActivity = false
+    @State private var activityRestoreGeneration = UUID()
+    init(store: GuildScreenStore? = nil, opensPrimary: Bool = false) {
         let owned=store ?? GuildScreenStore()
         _store = StateObject(wrappedValue: owned)
         _directoryActions = ObservedObject(wrappedValue: owned.directoryActions)
+        _activityDraft = ObservedObject(wrappedValue: owned.activityDraft)
+        _firstEntryShortcutPending = State(initialValue: opensPrimary)
     }
     @State private var name = ""
     @State private var description = ""
@@ -455,7 +514,7 @@ struct GuildsView: View {
     }
     private var currentOwner: Bool { sessionStore.userID != nil && store.owner == sessionStore.userID }
     private var canAct: Bool { currentOwner && store.list != nil && !store.busy && store.retry == nil && !directoryActions.busy }
-    private var canOpen: Bool { sessionStore.userID != nil && store.list != nil && canAct }
+    private var canOpen: Bool { sessionStore.userID != nil && store.list != nil && canAct && !activityDraft.suspended }
     private var centeredEmpty: Bool {
         currentOwner && store.list?.guilds?.isEmpty == true && store.list?.invites?.isEmpty == true
     }
@@ -494,6 +553,19 @@ struct GuildsView: View {
         .overlay { successOverlay(visible:landingSheet == nil && selected == nil) }
         .navigationTitle("Guilds")
         .navigationBarTitleDisplayMode(.large)
+        // The Account entry pushes through this actual list rather than replacing
+        // it. The independent route also works when the primary is on a later page.
+        .navigationDestination(item: $primaryShortcut) { _ in
+            GuildObservedDestination(store:store) { detailView }
+        }
+        .onChange(of: primaryShortcut) { previous, next in
+            if next == nil, selected == previous {
+                if scenePhase == .active && UIApplication.shared.applicationState == .active { activityDraft.userLeftRoute() }
+                activityRoute=nil
+                selected = nil
+                if !edit { store.closeDetail() }
+            }
+        }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
@@ -519,14 +591,21 @@ struct GuildsView: View {
             editor(isEditing:true).dynamicTypeSize(typeSize)
                 .modifier(GuildEditorLifecycle(becameActive:resumePresentedEditor,suspended:suspendPresentedEditor))
         }
-                .refreshable { await store.refresh() }
+                .refreshable {
+            await store.refresh()
+            if activityDraft.suspended && activityDraft.automaticRestore { await restoreActivityDraft() }
+        }
         .task(id: "\(sessionStore.userID ?? ""):\(scenePhase)") {
             if scenePhase == .active {
                 // An editor has its own visible sheet lifecycle; avoid
                 // competing with it from the obscured navigation root.
                 if !edit {
                     await store.load(sessionStore.userID)
-                    if !Task.isCancelled && !store.authorizationDenied { directoryActions.resume(sessionStore.userID) }
+                    if !Task.isCancelled && !store.authorizationDenied {
+                        directoryActions.resume(sessionStore.userID)
+                        if activityDraft.suspended && activityDraft.automaticRestore { await restoreActivityDraft() }
+                        else { openInitialPrimaryIfEligible() }
+                    }
                 }
             }
             else if scenePhase == .background && !edit { suspendPrivateScreen() }
@@ -537,23 +616,32 @@ struct GuildsView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in
             if !edit && (landingSheet != nil || manage || memberManage) { suspendPrivateScreen() }
         }
+        .onReceive(NotificationCenter.default.publisher(for:UIApplication.didBecomeActiveNotification)) { _ in
+            if !edit,activityDraft.suspended,activityDraft.automaticRestore {
+                Task { await store.load(sessionStore.userID); await restoreActivityDraft() }
+            }
+        }
         .onChange(of: scenePhase) { _, phase in
             if !edit && (phase == .background || (phase == .inactive && (landingSheet != nil || manage || memberManage))) {
                 suspendPrivateScreen()
             }
         }
         .onChange(of: sessionStore.userID) { _, next in
+            activityRestoreGeneration=UUID(); activityDraft.clear(); activityRoute=nil
+            firstEntryShortcutPending = false; primaryShortcut = nil
             selected = nil; landingSheet = nil; edit = false; manage = false; memberManage = false; inviteTarget=nil; directoryInviteActive=false; directoryActions.reset(next); clearEditDraft(); clearLandingDraft(); store.invalidateOwner(next)
         }
         .onChange(of: store.authorizationDenied) { _, denied in
-            if denied { directoryActions.suspend(sessionStore.userID); if landingSheet == .join { landingSheet=nil; directoryInviteActive=false; clearLandingDraft() } }
+            if denied { activityDraft.clear(); activityRoute=nil; directoryActions.suspend(sessionStore.userID); if landingSheet == .join { landingSheet=nil; directoryInviteActive=false; clearLandingDraft() } }
             if denied && edit { revokeEditor() }
             if denied && landingSheet == .create {
                 preserveLandingFeedback = true
                 landingSheet = nil; clearLandingDraft()
             }
         }
-        .onChange(of: store.detailUnavailable) { _, denied in if denied && edit { revokeEditor() } }
+        .onChange(of: store.detailUnavailable) { _, denied in
+            if denied { activityDraft.clear(); activityRoute=nil; if edit { revokeEditor() } }
+        }
         .onChange(of: store.detail?.guild?.role) { _, _ in
             if edit, let snapshot=editSnapshot, let guild=store.detail?.guild, !snapshot.permits(guild) { revokeEditor() }
         }
@@ -562,9 +650,54 @@ struct GuildsView: View {
             if active { store.beginSheet() }
             else { code="";store.clearPreview(clearError:false) }
         }
-        .onChange(of: store.selectedID) { _, next in if next == nil { selected = nil } }
+        .onChange(of: store.selectedID) { _, next in if next == nil { selected = nil; primaryShortcut = nil; activityRoute=nil } }
         .onDisappear {
-            if selected == nil && landingSheet == nil && !edit && !store.mutationLocked { store.leaveLanding() }
+            if selected == nil && landingSheet == nil && !edit && !store.mutationLocked {
+                if scenePhase == .active && !activityDraft.suspended { activityDraft.clear() }
+                store.leaveLanding()
+            }
+        }
+    }
+
+    private func restoreActivityDraft() async {
+        guard !restoringActivity,activityDraft.suspended,selected == nil,primaryShortcut == nil,
+              activityRoute == nil,currentOwner,scenePhase == .active,
+              let id=activityDraft.guildID, let route=activityDraft.route,
+              activityDraft.matches(sessionStore.userID,id,route) else { return }
+        let token=UUID(); activityRestoreGeneration=token; restoringActivity=true
+        defer { if activityRestoreGeneration == token { restoringActivity=false } }
+        let verified=await store.revalidateEdit(id)
+        guard activityRestoreGeneration == token, scenePhase == .active, currentOwner,!Task.isCancelled,
+              activityDraft.matches(sessionStore.userID,id,route) else { return }
+        guard verified,store.detail?.guild?.id == id,!store.authorizationDenied else {
+            if store.authorizationDenied || store.detailUnavailable { activityDraft.clear() }
+            // A transient failure leaves the draft hidden and allows explicit retry.
+            return
+        }
+        selected=id; primaryShortcut=id; firstEntryShortcutPending=false
+    }
+
+    private func openInitialPrimaryIfEligible() {
+        guard firstEntryShortcutPending, !Task.isCancelled else { return }
+        // Consume even on errors/no primary: retry and Back must never trigger
+        // a delayed push, nor should a primary chosen inside the list.
+        firstEntryShortcutPending = false
+        guard currentOwner, scenePhase == .active, canAct, store.error == nil,
+              landingSheet == nil, selected == nil, !edit,
+              let snapshot = store.list, let id = snapshot.primaryGuildId,
+              UUID(uuidString: id) != nil,
+              snapshot.guilds?.contains(where: { $0.id == id }) == true || snapshot.hasMoreGuilds == true else { return }
+        let owner = sessionStore.userID
+        selected = id
+        primaryShortcut = id
+        // Detach this navigation read from the landing view task, which may
+        // be cancelled by the native push itself. Keep same-owner guards.
+        Task {
+            guard sessionStore.userID == owner, primaryShortcut == id else { return }
+            await store.select(id)
+            if primaryShortcut == id && (sessionStore.userID != owner || store.selectedID != id) {
+                primaryShortcut = nil; selected = nil
+            }
         }
     }
 
@@ -594,7 +727,15 @@ struct GuildsView: View {
 
     private var guildList: some View {
         List {
-            if landingSheet == nil && selected == nil { status }
+            if landingSheet == nil && selected == nil {
+                status
+                if activityDraft.suspended && !restoringActivity {
+                    Section {
+                        Button("Resume Draft") { Task { await restoreActivityDraft() } }.disabled(!canAct)
+                        Button("Discard Draft",role:.destructive) { activityDraft.clear() }.disabled(activityDraft.hasReceipt)
+                    }
+                }
+            }
             if sessionStore.userID == nil {
                 ContentUnavailableView("Sign In to Use Guilds", systemImage: "shield")
             } else if currentOwner, let snapshot = store.list {
@@ -616,15 +757,17 @@ struct GuildsView: View {
                 if let guilds = snapshot.guilds, !guilds.isEmpty {
                     Section {
                         ForEach(guilds) { guild in
-                            NavigationLink(isActive: Binding(get:{ selected == guild.id },set:{ active in
+                            NavigationLink(isActive: Binding(get:{ selected == guild.id && primaryShortcut == nil },set:{ active in
+                                guard primaryShortcut == nil else { return }
                                 if active {
                                     guard selected != guild.id || store.detail?.guild?.id != guild.id else { return }
+                                    guard !activityDraft.suspended else { return }
                                     selected = guild.id
                                     Task { await store.select(guild.id) }
                                 } else if selected == guild.id { selected = nil; if !edit { store.closeDetail() } }
                             })) { GuildObservedDestination(store:store) { detailView } } label: {
                                 GuildIdentityRow(guild:guild,isPrimary:snapshot.primaryGuildId == guild.id)
-                            }.disabled(!canAct && selected != guild.id)
+                            }.disabled((!canAct || activityDraft.suspended) && selected != guild.id)
                                 .contextMenu {
                                     if snapshot.primaryGuildId == guild.id {
                                         Button("Remove as Primary Guild",systemImage:"checkmark.circle") { updatePrimary(nil) }
@@ -683,7 +826,13 @@ struct GuildsView: View {
         let keepEdit = edit && editSnapshot != nil && currentOwner && !store.authorizationDenied
         let keepDirectory=landingSheet == .join && !directoryInviteActive && currentOwner && !store.authorizationDenied
         preserveLandingFeedback = !keepCreate && !keepDirectory
-        selected = nil; manage = false; memberManage = false; inviteTarget=nil
+        activityRestoreGeneration=UUID(); restoringActivity=false
+        if currentOwner, !store.authorizationDenied, activityDraft.owner == sessionStore.userID,
+           activityDraft.route != nil, activityDraft.guildID != nil {
+            if selected == activityDraft.guildID { activityDraft.automaticRestore=true }
+            activityDraft.suspended=true
+        } else { activityDraft.clear() }
+        activityRoute=nil; primaryShortcut = nil; selected = nil; manage = false; memberManage = false; inviteTarget=nil
         if keepEdit {
             editNeedsRevalidation=true; editRevalidationToken=UUID(); editRevalidating=false
             renameConfirmation=false; reloadEditConfirmation=false
@@ -865,10 +1014,16 @@ struct GuildsView: View {
                 if !edit && !manage { status }
                 if let owner=sessionStore.userID {
                     Section {
-                        NavigationLink { GuildFeedView(guild:guild,owner:owner) } label: {
+                        NavigationLink(isActive:Binding(get:{activityRoute == .feed},set:{active in
+                            if active { if !activityDraft.suspended { activityDraft.clear() }; activityRoute = .feed }
+                            else if activityRoute == .feed { activityRoute=nil; if scenePhase == .active && UIApplication.shared.applicationState == .active { activityDraft.userLeftRoute() } }
+                        })) { GuildFeedView(guild:guild,owner:owner,journal:activityDraft) } label: {
                             Label { Text("Guild Feed") } icon: { SettingsRowIcon(systemImage:"text.bubble",tint:.blue) }
                         }
-                        NavigationLink { GuildEventsView(guild:guild,owner:owner) } label: {
+                        NavigationLink(isActive:Binding(get:{activityRoute == .events},set:{active in
+                            if active { if !activityDraft.suspended { activityDraft.clear() }; activityRoute = .events }
+                            else if activityRoute == .events { activityRoute=nil; if scenePhase == .active && UIApplication.shared.applicationState == .active { activityDraft.userLeftRoute() } }
+                        })) { GuildEventsView(guild:guild,owner:owner,journal:activityDraft) } label: {
                             Label { Text("Guild Events") } icon: { SettingsRowIcon(systemImage:"calendar",tint:.orange) }
                         }
                         NavigationLink { GuildObservedDestination(store:store) { membersView } } label: {
@@ -882,6 +1037,12 @@ struct GuildsView: View {
         }
         .navigationTitle("Guild")
         .navigationBarTitleDisplayMode(.inline)
+        .task(id:store.detail?.guild?.id) {
+            guard let guild=store.detail?.guild,let route=activityDraft.route,
+                  activityDraft.suspended, activityDraft.matches(sessionStore.userID,guild.id,route),
+                  scenePhase == .active, currentOwner, activityRoute == nil else { return }
+            activityRoute=route
+        }
         .overlay { successOverlay(visible:!edit && !manage) }
         .onDisappear { store.dismissNotice() }
         .refreshable { await store.refresh() }

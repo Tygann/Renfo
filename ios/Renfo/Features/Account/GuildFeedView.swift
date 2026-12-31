@@ -183,11 +183,13 @@ private final class GuildFeedStore: ObservableObject {
 struct GuildFeedView: View {
     let guild: GuildSummary
     let owner: String
+    var journal: GuildActivityDraftJournal? = nil
     @EnvironmentObject private var sessionStore: SessionStore
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var store = GuildFeedStore()
     @State private var draft = ""
     @State private var composing = false
+    @State private var presentationID = UUID()
     @State private var reply = ""
     @State private var editing: GuildFeedItem?
     @State private var editingReply: GuildFeedItem?
@@ -232,25 +234,45 @@ struct GuildFeedView: View {
         .navigationTitle("Guild Feed")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button("New Post", systemImage: "plus") { draft = ""; editing = nil; composing = true }
+                Button("New Post", systemImage: "plus") { beginComposer(nil) }
                     .labelStyle(.iconOnly)
                     .disabled(!canAct || store.posts == nil || scenePhase != .active)
                     .accessibilityIdentifier("guild.feed.new-post")
             }
         }
-        .sheet(isPresented: $composing, onDismiss: { draft = ""; editing = nil }) { composer }
+        .sheet(isPresented: $composing, onDismiss: {
+            if journal?.suspended != true,journal?.presentationID == presentationID { journal?.clear() }
+            draft = ""; editing = nil
+        }) { composer }
+        .onChange(of:draft) { _, value in
+            if journal?.matches(owner,guild.id,.feed) == true, journal?.suspended != true {
+                journal?.feed?.body=value
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for:UIApplication.willResignActiveNotification)) { _ in
+            if journal?.matches(owner,guild.id,.feed) == true { journal?.suspended=true }
+        }
         .task(id: "\(sessionStore.userID ?? ""):\(scenePhase == .active)") {
             guard sessionStore.userID == owner else {
-                store.reset(); draft = ""; reply = ""; editing = nil; editingReply = nil; confirm = nil; composing = false
+                journal?.clear(); store.reset(); draft = ""; reply = ""; editing = nil; editingReply = nil; confirm = nil; composing = false
                 return
             }
-            if scenePhase == .active { await store.refresh(guild.id, owner: owner) }
+            if scenePhase == .active {
+                if journal?.suspended == true { store.reset() }
+                await store.refresh(guild.id, owner: owner)
+                restoreDraftIfAuthorized()
+            }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .background { store.suspendPrivateContent() }
+            if phase == .background {
+                if journal?.matches(owner,guild.id,.feed) == true { journal?.suspended=true }
+                if journal?.matches(owner,guild.id,.feed) == true { store.reset() }
+                else { store.suspendPrivateContent() }
+                editing=nil; editingReply=nil; reply=""; confirm=nil
+            }
         }
         .onChange(of: store.authorizationDenied) { _, denied in
-            if denied { composing = false; draft = ""; editing = nil; reply = ""; editingReply = nil }
+            if denied { if journal?.matches(owner,guild.id,.feed) == true { journal?.clear() }; composing = false; draft = ""; editing = nil; reply = ""; editingReply = nil }
         }
         .onChange(of: store.busy) { _, busy in
             if !busy, scenePhase == .active, sessionStore.userID == owner, store.posts == nil,
@@ -258,7 +280,8 @@ struct GuildFeedView: View {
                 Task { await store.refresh(guild.id, owner: owner) }
             }
         }
-        .refreshable { await store.refresh(guild.id, owner: owner) }
+        .onChange(of:store.posts != nil) { _, loaded in if loaded { restoreDraftIfAuthorized() } }
+        .refreshable { await store.refresh(guild.id, owner: owner); restoreDraftIfAuthorized() }
         .confirmationDialog("Delete this item?", isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } })) {
             Button("Delete", role: .destructive) { if let confirm { submit(confirm) } }
             Button("Cancel", role: .cancel) { confirm = nil }
@@ -300,7 +323,7 @@ struct GuildFeedView: View {
             .scrollDismissesKeyboard(.interactively)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel", systemImage: "xmark") { composing = false }
+                    Button("Cancel", systemImage: "xmark") { journal?.clear(); composing = false }
                         .labelStyle(.iconOnly)
                         .disabled(store.busy || store.retry != nil)
                         .accessibilityIdentifier("guild.feed.composer.cancel")
@@ -317,18 +340,55 @@ struct GuildFeedView: View {
         }
         .interactiveDismissDisabled(store.busy || store.retry != nil)
     }
+    private func beginComposer(_ item:GuildFeedItem?) {
+        journal?.begin(owner,guild.id,.feed)
+        presentationID=UUID();journal?.presentationID=presentationID
+        journal?.feed=GuildActivityDraftJournal.Feed(body:item?.body ?? "",itemID:item?.id,revision:item?.revision)
+        draft=item?.body ?? ""; editing=item; composing=true
+    }
+    private func restoreDraftIfAuthorized() {
+        guard let journal,journal.matches(sessionStore.userID,guild.id,.feed),journal.suspended,
+              scenePhase == .active, let posts=store.posts, !store.authorizationDenied, let saved=journal.feed else { return }
+        if let id=saved.itemID {
+            guard let post=posts.first(where:{$0.id == id}),post.canEdit,
+                  post.revision == saved.revision || saved.receipt != nil else {
+                journal.clear(); composing=false; editing=nil; draft=""
+                store.error="The post changed or is unavailable. Reopen it before editing."
+                return
+            }
+            editing=post
+        } else { editing=nil }
+        draft=saved.body; store.retry=saved.receipt
+        if saved.receipt != nil { store.error="The update couldn’t be confirmed. Retry the same request." }
+        presentationID=UUID();journal.presentationID=presentationID
+        journal.suspended=false; composing=true
+    }
     private func valid(_ text: String, _ max: Int) -> Bool { !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && text.count <= max }
     private func command(_ op: String, id: String, postId: String? = nil, body: String? = nil, rev: Int? = nil, pinned: Bool? = nil) -> GuildContentCommand {
         GuildContentCommand(op: op, guildId: guild.id, itemId: id, postId: postId, requestId: UUID(), body: body, revision: rev, pinned: pinned)
     }
     private func submit(_ command: GuildContentCommand) {
+        let editorCommand=command.op == "create" || command.op == "edit"
+        guard !store.busy, store.retry == nil || store.retry?.requestId == command.requestId else { return }
+        if editorCommand, journal?.matches(owner,guild.id,.feed) == true {
+            guard journal?.feed?.receipt == nil || journal?.feed?.receipt?.requestId == command.requestId else { return }
+            // Persist the exact receipt before dispatch, not only after failure.
+            journal?.feed?.receipt=command
+        }
+        let presentation=presentationID
         Task {
             if await store.mutate(command, owner: owner) {
                 if command.op == "create" || command.op == "edit" {
+                    if journal?.matches(owner,guild.id,.feed) == true,
+                       journal?.presentationID == presentation { journal?.clear() }
                     composing = false; draft = ""; editing = nil
                 } else {
                     reply = ""; editingReply = nil; confirm = nil
                 }
+            } else if editorCommand, journal?.matches(owner,guild.id,.feed) == true,
+                      journal?.suspended == false, journal?.presentationID == presentation,
+                      !store.authorizationDenied {
+                journal?.feed?.receipt=store.retry
             }
         }
     }
@@ -348,10 +408,10 @@ struct GuildFeedView: View {
                 reply = ""; editingReply = nil
                 Task { await store.choose(item.id, guild: guild.id, owner: owner) }
             }.disabled(!canAct)
-            if item.kind == "event" { NavigationLink("View Event") { GuildEventsView(guild:guild,owner:owner,initialID:item.id) } }
+            if item.kind == "event" { NavigationLink("View Event") { GuildEventsView(guild:guild,owner:owner,initialID:item.id,journal:journal) } }
             if !item.canEdit { GuildReportButton(guildId: guild.id, kind: item.kind == "event" ? "event" : "post", targetId: item.id, owner: owner, targetLabel: "\(item.kind == "event" ? "Event" : "Post") by \(item.username)") }
             if item.kind == "post" {
-                if item.canEdit { Button("Edit Post") { draft = item.body; editing = item; composing = true }.disabled(!canAct) }
+                if item.canEdit { Button("Edit Post") { beginComposer(item) }.disabled(!canAct) }
                 if item.canPin == true { Button(item.pinned == true ? "Unpin" : "Pin") { submit(command("pin", id: item.id, pinned: item.pinned != true)) }.disabled(!canAct) }
                 if item.canDelete { Button("Delete Post", role: .destructive) { confirm = command("delete", id: item.id) }.disabled(!canAct) }
             }

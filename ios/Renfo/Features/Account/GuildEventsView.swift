@@ -65,15 +65,16 @@ private final class GuildEventsStore: ObservableObject {
     @Published var error: String?
     @Published var notice: String?
     @Published var retry: GuildEventCommand?
+    @Published private(set) var authorizationDenied = false
     @Published var faires: [Festival]?
     @Published var faireError = false
     private var generation = UUID()
     func reset(_ item: String?) {
         generation=UUID();events=nil;detail=nil;selected=item;busy=false;more=false;error=nil;notice=nil;retry=nil
-        faires=nil;faireError=false
+        faires=nil;faireError=false;authorizationDenied=false
     }
     private func fail(_ err: Error) {
-        if GuildContentService.restricted(err) { events=nil;detail=nil;selected=nil;retry=nil }
+        if GuildContentService.restricted(err) { events=nil;detail=nil;selected=nil;retry=nil;authorizationDenied=true }
         error=(err as? APIError)?.errorDescription ?? "Events couldn't refresh. Try again."
     }
     private func run(_ command: GuildEventCommand, owner: String) async throws -> GuildEventResponse {
@@ -83,7 +84,7 @@ private final class GuildEventsStore: ObservableObject {
         let res=try await run(GuildEventCommand(op:"list",guildId:guild),owner:owner)
         guard let items=res.items,items.count<=20 else { throw APIError.invalidResponse }
         guard token==generation,!Task.isCancelled else{return}
-        events=items;more=items.count==20
+        events=items;more=items.count==20;authorizationDenied=false
         if let selected { try await loadDetail(selected,guild:guild,owner:owner,token:token) }
     }
     private func loadDetail(_ id:String,guild:String,owner:String,token:UUID) async throws {
@@ -150,10 +151,12 @@ struct GuildEventsView: View {
     let guild:GuildSummary
     let owner:String
     var initialID:String? = nil
+    var journal:GuildActivityDraftJournal? = nil
     @EnvironmentObject private var sessionStore:SessionStore
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var store=GuildEventsStore()
     @State private var editor=false
+    @State private var presentationID=UUID()
     @State private var editorEvent:GuildEvent?
     @State private var savingEditor=false
     @State private var lastOwner:String?
@@ -166,7 +169,7 @@ struct GuildEventsView: View {
     @State private var zone=TimeZone.current.identifier
     @State private var spot=""
     @State private var cancelled=false
-    private var canAct:Bool{!store.busy && store.retry==nil && sessionStore.userID==owner && scenePhase != .background && store.events != nil}
+    private var canAct:Bool{!store.busy && store.retry==nil && sessionStore.userID==owner && scenePhase == .active && store.events != nil && !store.authorizationDenied}
     private var editIsCurrent:Bool {
         guard let snapshot=editorEvent else{return true}
         guard let current=store.detail else{return false}
@@ -231,28 +234,54 @@ struct GuildEventsView: View {
                 TransientSuccessHUD(message:notice,accessibilityID:"guild.event.notice")
             }
         }
-        .task(id:"\(sessionStore.userID ?? ""):\(scenePhase == .background)") {
-            let sameOwner = lastOwner == owner && sessionStore.userID == owner
-            let selected = sameOwner ? store.selected ?? initialID : initialID
-            // Retain an unsent draft across ordinary app switching, but never
-            // let it become editable under another account or a stale revision.
-            if !sameOwner || (scenePhase == .background && (savingEditor || store.retry != nil)) {
-                editor=false;editorEvent=nil
+        .task(id:"\(sessionStore.userID ?? ""):\(scenePhase == .active)") {
+            guard sessionStore.userID==owner else {
+                journal?.clear();editor=false;editorEvent=nil;store.reset(nil);return
             }
+            let retained=journal?.matches(owner,guild.id,.events) == true
+            if !retained && lastOwner != owner { editor=false;editorEvent=nil }
             lastOwner=sessionStore.userID
-            store.reset(selected);cancelled=false
-            if sessionStore.userID==owner && scenePhase != .background {
+            if scenePhase == .active {
+                if retained && journal?.suspended == true { store.reset(journal?.event?.itemID ?? initialID) }
+                else if store.events == nil { store.reset(initialID) }
+                cancelled=false
                 await store.refresh(guild.id,owner:owner)
+                restoreEventDraftIfAuthorized()
                 if editor,store.faires==nil { await store.loadFaires() }
             }
         }
+        .onReceive(NotificationCenter.default.publisher(for:UIApplication.willResignActiveNotification)) { _ in
+            if journal?.matches(owner,guild.id,.events) == true { journal?.suspended=true }
+        }
+        .onChange(of:scenePhase) { _,phase in
+            if phase == .background {
+                if journal?.matches(owner,guild.id,.events) == true { journal?.suspended=true }
+                store.reset(nil);editorEvent=nil;cancelled=false;savingEditor=false
+            }
+        }
+        .onChange(of:store.authorizationDenied) { _,denied in
+            if denied {
+                if journal?.matches(owner,guild.id,.events) == true { journal?.clear() }
+                editor=false;editorEvent=nil
+            }
+        }
+        .onChange(of:store.events != nil) { _,loaded in if loaded { restoreEventDraftIfAuthorized() } }
+        .onChange(of:store.detail?.id) { _,_ in restoreEventDraftIfAuthorized() }
+        .onChange(of:title) { _,_ in recordEventDraft() }
+        .onChange(of:festival) { _,_ in recordEventDraft() }
+        .onChange(of:starts) { _,_ in recordEventDraft() }
+        .onChange(of:ends) { _,_ in recordEventDraft() }
+        .onChange(of:zone) { _,_ in recordEventDraft() }
+        .onChange(of:spot) { _,_ in recordEventDraft() }
         .task(id:store.notice) {
             guard let notice=store.notice else{return}
             try? await Task.sleep(for:.seconds(2))
             if !Task.isCancelled && store.notice==notice {store.notice=nil}
         }
-        .refreshable{await store.refresh(guild.id,owner:owner)}
-        .sheet(isPresented:$editor){editorView}
+        .refreshable{await store.refresh(guild.id,owner:owner);restoreEventDraftIfAuthorized()}
+        .sheet(isPresented:$editor,onDismiss:{
+            if journal?.suspended != true,journal?.presentationID == presentationID { journal?.clear() }
+        }){editorView}
         .confirmationDialog("Cancel this event for everyone?",isPresented:$cancelled){
             Button("Cancel Event",role:.destructive){if let item=store.detail{submit(command("cancel",event:item,rev:item.revision))}}
             Button("Keep Event",role:.cancel){}
@@ -310,6 +339,33 @@ struct GuildEventsView: View {
     private func openEditor(_ event:GuildEvent?){
         editorEvent=event;title=event?.title ?? "";festival=event?.festivalId;starts=event?.start ?? Date().addingTimeInterval(3600);ends=event?.end ?? Date().addingTimeInterval(7200)
         zone=event?.timezone ?? TimeZone.current.identifier;spot=event?.meetingSpot ?? "";editor=true
+        journal?.begin(owner,guild.id,.events)
+        presentationID=UUID();journal?.presentationID=presentationID
+        journal?.event=GuildActivityDraftJournal.Event(title:title,festival:festival,starts:starts,ends:ends,zone:zone,spot:spot,itemID:event?.id,revision:event?.revision)
+    }
+    private func recordEventDraft() {
+        guard journal?.matches(owner,guild.id,.events) == true,journal?.suspended == false,
+              var saved=journal?.event else{return}
+        saved.title=title;saved.festival=festival;saved.starts=starts;saved.ends=ends;saved.zone=zone;saved.spot=spot
+        journal?.event=saved
+    }
+    private func restoreEventDraftIfAuthorized() {
+        guard let journal,journal.matches(sessionStore.userID,guild.id,.events),journal.suspended,
+              scenePhase == .active,store.events != nil,!store.authorizationDenied,let saved=journal.event else{return}
+        if let id=saved.itemID {
+            guard let current=store.detail else{return}
+            guard current.id == id,current.canManage == true,!current.cancelled,
+                  current.revision == saved.revision || saved.receipt != nil else {
+                journal.clear(); editor=false;editorEvent=nil
+                store.error="The event changed or is unavailable. Reopen it before editing.";return
+            }
+            editorEvent=current
+        } else { editorEvent=nil }
+        title=saved.title;festival=saved.festival;starts=saved.starts;ends=saved.ends;zone=saved.zone;spot=saved.spot
+        store.retry=saved.receipt
+        if saved.receipt != nil {store.error="The update couldn’t be confirmed. Retry the same request."}
+        presentationID=UUID();journal.presentationID=presentationID
+        journal.suspended=false;editor=true
     }
     private var editorView:some View{
         NavigationStack {
@@ -361,7 +417,7 @@ struct GuildEventsView: View {
             .scrollDismissesKeyboard(.interactively)
             .toolbar {
                 ToolbarItem(placement:.cancellationAction){
-                    Button("Close",systemImage:"xmark"){editor=false}
+                    Button("Close",systemImage:"xmark"){journal?.clear();editor=false}
                         .labelStyle(.iconOnly).disabled(store.busy||store.retry != nil)
                         .accessibilityIdentifier("guild.event.close")
                 }
@@ -396,10 +452,21 @@ struct GuildEventsView: View {
         if isEditorUpdate {
             guard !savingEditor else{return}
             savingEditor=true
+            recordEventDraft()
+            if journal?.matches(owner,guild.id,.events) == true { journal?.event?.receipt=command }
         }
+        let presentation=presentationID
         Task {
             defer {if isEditorUpdate{savingEditor=false}}
-            if await store.mutate(command,owner:owner){editor=false;cancelled=false}
+            if await store.mutate(command,owner:owner){
+                if isEditorUpdate,journal?.matches(owner,guild.id,.events) == true,
+                   journal?.presentationID == presentation {journal?.clear()}
+                editor=false;cancelled=false
+            } else if isEditorUpdate,journal?.matches(owner,guild.id,.events) == true,
+                      journal?.suspended == false,journal?.presentationID == presentation,
+                      !store.authorizationDenied {
+                journal?.event?.receipt=store.retry
+            }
         }
     }
 }

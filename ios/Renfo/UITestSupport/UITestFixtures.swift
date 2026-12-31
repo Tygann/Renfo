@@ -491,6 +491,29 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
             let result: [String: Any] = ["id":id,"name":name,"isOwner":scenario != "party-invite-preview","memberId":mine,"revision":revision,"nearbyRevision":revision,"serverNow":formatter.string(from:now),"expiresAt":formatter.string(from:now.addingTimeInterval(14400)),"leaseUntil":Self.meetupSharing ? formatter.string(from:now.addingTimeInterval(35)) as Any : NSNull(),"members":members]
             return (200,String(decoding:try! JSONSerialization.data(withJSONObject:result),as:UTF8.self))
         }
+        if scenario.hasPrefix("guild-primary-route-"), path == "/api/guilds", method == "POST",
+           let object=try? JSONSerialization.jsonObject(with:requestData()) as? [String:Any],let op=object["op"] as? String {
+            let first="33333333-3333-4333-8333-333333333333", primary="44444444-4444-4444-8444-444444444444"
+            let firstGuild:[String:Any]=["id":first,"name":"First page Guild","description":"","role":"member","tag":"PAGE","crest":"oak"]
+            let primaryGuild:[String:Any]=["id":primary,"name":"Selected Guild","description":"","role":"member","tag":"MAIN","crest":"moon"]
+            func response(_ value:[String:Any])->(Int,String) {
+                (200,String(decoding:try! JSONSerialization.data(withJSONObject:value),as:UTF8.self))
+            }
+            let unavailable=scenario=="guild-primary-route-revoked"
+            switch op {
+            case "list":
+                if object["after"] as? String == first {
+                    return response(["guilds":[primaryGuild],"invites":[],"hasMoreGuilds":false,"primaryGuildId":primary,"badgeVisible":false])
+                }
+                return response(["guilds":[firstGuild],"invites":[],"hasMoreGuilds":true,"primaryGuildId":primary,"badgeVisible":false])
+            case "detail":
+                guard object["guildId"] as? String==primary else { return (599,"{}") }
+                if unavailable { return (404,#"{"message":"Guild unavailable"}"#) }
+                return response(["guild":primaryGuild,"members":[],"pendingInvites":[],"primaryGuildId":primary,"badgeVisible":false])
+            case "own_badge":return response(["badge":NSNull()])
+            default:return (599,"{}")
+            }
+        }
         if scenario.hasPrefix("social-navigation-"), ["/api/friends", "/api/guilds"].contains(path), method == "POST",
            let object = try? JSONSerialization.jsonObject(with: requestData()) as? [String: Any],
            let op = object["op"] as? String, Set(object.keys) == ["op"] {
