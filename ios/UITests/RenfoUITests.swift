@@ -1573,6 +1573,22 @@ final class RenfoUITests: XCTestCase {
         let attachment=XCTAttachment(screenshot:XCUIScreen.main.screenshot())
         attachment.name=title; attachment.lifetime = .keepAlways; add(attachment)
     }
+    private func openMyGuilds() {
+        let more=app.buttons["guild.detail.manage"]
+        XCTAssertTrue(more.waitForExistence(timeout:10));more.tap()
+        let action=app.buttons["guild.detail.my-guilds"]
+        XCTAssertTrue(action.waitForExistence(timeout:10));action.tap()
+        XCTAssertTrue(app.navigationBars["My Guilds"].waitForExistence(timeout:10))
+    }
+    private func closeMyGuilds() {
+        let close=app.buttons["guild.my-guilds.close"]
+        XCTAssertTrue(close.waitForExistence(timeout:10));close.tap()
+        let picker=app.navigationBars["My Guilds"]
+        XCTAssertTrue(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate(format:"exists == false"),object:picker)],timeout:10) == .completed)
+        // AX5 lazily mounts Members below the first viewport. The actual
+        // detail toolbar proves the sheet closed onto a loaded guild.
+        XCTAssertTrue(app.buttons["guild.detail.manage"].waitForExistence(timeout:10))
+    }
     private func guildBack() {
         // Renfo's native Duo side rail exposes Back outside NavigationBar.
         let backs=app.buttons.matching(identifier:"BackButton")
@@ -1842,7 +1858,7 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate(format:"exists == false"),object:success)],timeout:5) == .completed)
         guildBack();XCTAssertTrue(row.waitForExistence(timeout:10))
         XCTAssertFalse(success.exists,"Success must not persist as a list row")
-        expectation(for:NSPredicate(format:"label CONTAINS %@", "Primary"),evaluatedWith:row);waitForExpectations(timeout:10)
+        expectation(for:NSPredicate(format:"value CONTAINS %@", "Primary"),evaluatedWith:row);waitForExpectations(timeout:10)
         guildShot("Primary marker in Guild list");guildBack()
         let visible=app.switches["account.guild-badge.visibility"]
         XCTAssertTrue(visible.waitForExistence(timeout:10));scrollTo(visible)
@@ -1858,7 +1874,7 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(ownBadge.waitForExistence(timeout:10));guildShot("Own profile badge")
         scrollTo(guilds);guilds.tap()
         XCTAssertTrue(members.waitForExistence(timeout:10),"Account opens the selected primary")
-        guildBack()
+        openMyGuilds()
         let add=app.buttons["guild.add"];XCTAssertTrue(add.waitForExistence(timeout:10));add.tap()
         let joinMenu=app.buttons["guild.menu.join"];XCTAssertTrue(joinMenu.waitForExistence(timeout:10));joinMenu.tap();openGuildInvitationCode()
         let code=app.textFields["guild.join.code"];XCTAssertTrue(code.waitForExistence(timeout:10));code.tap();code.typeText("55555555-5555-4555-8555-555555555555")
@@ -1872,10 +1888,10 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(setPrimary.waitForExistence(timeout:10))
         XCTAssertFalse(app.buttons["guild.detail.edit"].exists,"Ordinary members cannot edit guild identity")
         setPrimary.tap()
-        XCTAssertTrue(guildHUD("Primary guild selected.").waitForExistence(timeout:10));guildBack()
-        expectation(for:NSPredicate(format:"label CONTAINS %@","Primary"),evaluatedWith:travel);waitForExpectations(timeout:10)
-        XCTAssertFalse(row.label.contains("Primary"))
-        guildShot("Switched primary within multiple memberships");guildBack()
+        XCTAssertTrue(guildHUD("Primary guild selected.").waitForExistence(timeout:10));openMyGuilds()
+        expectation(for:NSPredicate(format:"value CONTAINS %@","Primary"),evaluatedWith:travel);waitForExpectations(timeout:10)
+        XCTAssertFalse((row.value as? String ?? "").contains("Primary"))
+        guildShot("Switched primary within multiple memberships");closeMyGuilds();guildBack()
         XCTAssertTrue(visible.waitForExistence(timeout:10));scrollTo(visible)
         XCTAssertTrue(visible.isEnabled)
         XCTAssertEqual(visible.value as? String,"0","Switching primary must reset visibility")
@@ -1883,15 +1899,15 @@ final class RenfoUITests: XCTestCase {
         XCTAssertFalse(travelBadge.exists,"Private selected badge must not appear in the Account hero")
         guildShot("Changed badge remains private")
         scrollTo(guilds);guilds.tap();XCTAssertTrue(app.buttons["guild.members"].waitForExistence(timeout:10))
-        guildBack();XCTAssertTrue(travel.waitForExistence(timeout:10))
+        openMyGuilds();XCTAssertTrue(travel.waitForExistence(timeout:10))
         scrollTo(travel);travel.press(forDuration:0.8)
         let clear=app.buttons["guild.primary.context.clear"]
         XCTAssertTrue(clear.waitForExistence(timeout:10));guildShot("Primary action in Guild row context menu");clear.tap()
         // Durable confirmation remains mandatory even if a slow AX snapshot
         // misses the three-second toast. A separate short scenario below
         // asserts the same context-menu removal's actual transient HUD.
-        expectation(for:NSPredicate(format:"NOT (label CONTAINS %@)","Primary"),evaluatedWith:travel);waitForExpectations(timeout:10)
-        guildBack();XCTAssertTrue(visible.waitForExistence(timeout:10));scrollTo(visible)
+        expectation(for:NSPredicate(format:"NOT (value CONTAINS %@)","Primary"),evaluatedWith:travel);waitForExpectations(timeout:10)
+        closeMyGuilds();guildBack();XCTAssertTrue(visible.waitForExistence(timeout:10));scrollTo(visible)
         XCTAssertEqual(visible.value as? String,"0")
         XCTAssertFalse(visible.isEnabled)
         let noPrimary=app.staticTexts["account.guild-badge.no-primary"]
@@ -1910,7 +1926,7 @@ final class RenfoUITests: XCTestCase {
         travel.press(forDuration:0.8)
         let set=app.buttons["guild.primary.context.set"]
         XCTAssertTrue(set.waitForExistence(timeout:10));set.tap()
-        expectation(for:NSPredicate(format:"label CONTAINS %@", "Primary"),evaluatedWith:travel);waitForExpectations(timeout:10)
+        expectation(for:NSPredicate(format:"value CONTAINS %@", "Primary"),evaluatedWith:travel);waitForExpectations(timeout:10)
         guildBack()
         let badge=app.switches["account.guild-badge.visibility"]
         XCTAssertTrue(badge.waitForExistence(timeout:10));XCTAssertEqual(badge.value as? String,"0")
@@ -1918,11 +1934,17 @@ final class RenfoUITests: XCTestCase {
         let members=app.buttons["guild.members"]
         XCTAssertTrue(members.waitForExistence(timeout:10),"Account should directly reach the selected guild")
         XCTAssertTrue(app.staticTexts["Travel Guild"].exists)
-        guildBack()
+        openMyGuilds()
         XCTAssertTrue(travel.waitForExistence(timeout:10)&&travel.isHittable)
-        XCTAssertFalse(members.exists,"Returning to the list must not immediately push again")
         let add=app.buttons["guild.add"]
         XCTAssertTrue(add.exists&&add.isHittable)
+        guildShot("My Guilds sheet from primary detail")
+        closeMyGuilds()
+        guildBack()
+        XCTAssertTrue(guilds.waitForExistence(timeout:10),"Back from direct guild returns to Account")
+        XCTAssertFalse(travel.exists || members.exists,"No hidden Guilds list may appear on Back")
+        scrollTo(guilds);guilds.tap()
+        XCTAssertTrue(members.waitForExistence(timeout:10))
         guildBack()
         XCTAssertTrue(guilds.waitForExistence(timeout:10))
     }
@@ -1942,23 +1964,86 @@ final class RenfoUITests: XCTestCase {
             if scenario=="guild-primary-route-paginated" {
                 XCTAssertTrue(members.waitForExistence(timeout:10),"Primary does not have to be in first page")
                 XCTAssertTrue(app.staticTexts["Selected Guild"].exists)
-                waitValue("ui.account-path-depths","0,1,3",timeout:10)
+                waitValue("ui.account-path-depths","0,1,2",timeout:10)
                 guildShot("Primary Guild after one native stack update")
-                // Exercise the native edge swipe rather than a synthetic
-                // Navigate Back button. The actual list remains its parent.
+                // Exercise actual native edge Back, not a replacement button.
                 let start=app.coordinate(withNormalizedOffset:CGVector(dx:0.01,dy:0.5))
                 let finish=app.coordinate(withNormalizedOffset:CGVector(dx:0.80,dy:0.5))
                 start.press(forDuration:0.01,thenDragTo:finish)
-                XCTAssertTrue(first.waitForExistence(timeout:10),"Native swipe back must reach the original list")
-                waitValue("ui.account-path-depths","0,1,3,2",timeout:10)
+                XCTAssertTrue(guilds.waitForExistence(timeout:10),"Native swipe back must reach Account")
+                XCTAssertFalse(first.exists || members.exists)
+                waitValue("ui.account-path-depths","0,1,2,1",timeout:10)
             } else {
                 XCTAssertTrue(app.staticTexts["That guild is no longer available."].waitForExistence(timeout:10))
                 waitValue("ui.account-path-depths","0,1,2",timeout:10)
+                XCTAssertTrue(first.waitForExistence(timeout:10)&&first.isHittable)
+                XCTAssertFalse(members.exists,"Revoked primary must not reopen")
+                guildBack()
+                XCTAssertTrue(guilds.waitForExistence(timeout:10))
             }
-            XCTAssertTrue(first.waitForExistence(timeout:10)&&first.isHittable)
-            XCTAssertFalse(members.exists,"The obsolete route must not reopen after Back or revocation")
-            guildBack()
-            XCTAssertTrue(guilds.waitForExistence(timeout:10))
+        }
+    }
+
+    func testAccountMyGuildsSwitchesWithoutChangingPrimary() {
+        for large in [false,true] {
+            launch("guild-primary-route-paginated",largeText:large)
+            openAccount()
+            let guilds=app.buttons["account.guilds"];scrollTo(guilds);guilds.tap()
+            let members=app.buttons["guild.members"]
+            XCTAssertTrue(app.buttons["guild.detail.manage"].waitForExistence(timeout:10))
+            XCTAssertTrue(app.staticTexts["Selected Guild"].exists)
+            // The detail accessibility tree confirms Members is initially
+            // outside the viewport at AX5. Test the actual scroll reachability.
+            scrollTo(members,requiresFullVisibility:false)
+            XCTAssertTrue(members.exists && members.isHittable)
+            for _ in 0..<3 where !app.staticTexts["Selected Guild"].isHittable { app.swipeDown() }
+            XCTAssertTrue(app.staticTexts["Selected Guild"].exists)
+            openMyGuilds()
+            let first=app.buttons["guild.row.33333333-3333-4333-8333-333333333333"]
+            XCTAssertTrue(first.waitForExistence(timeout:10));scrollTo(first)
+            guildShot(large ? "My Guilds selector AX5":"My Guilds selector standard")
+            // Closing during a delayed detail read must not replace the
+            // active guild or create a stale navigation push.
+            first.tap()
+            XCTAssertTrue(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate(format:"enabled == false"),object:first)],timeout:3) == .completed)
+            closeMyGuilds()
+            XCTAssertTrue(app.staticTexts["Selected Guild"].exists)
+            let changed=app.staticTexts["First page Guild"]
+            XCTAssertEqual(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate(format:"exists == true"),object:changed)],timeout:4),.timedOut)
+            openMyGuilds();XCTAssertTrue(first.waitForExistence(timeout:10));scrollTo(first);first.tap()
+            // The target label also exists inside the picker while the delayed
+            // response runs. First prove the actual modal is dismissed.
+            let picker=app.navigationBars["My Guilds"]
+            XCTAssertTrue(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate(format:"exists == false"),object:picker)],timeout:12) == .completed)
+            XCTAssertTrue(changed.waitForExistence(timeout:10)&&changed.isHittable)
+            XCTAssertTrue(app.buttons["guild.detail.manage"].waitForExistence(timeout:10))
+            waitValue("ui.account-path-depths","0,1,2",timeout:10)
+            guildShot(large ? "Switched guild without changing primary AX5":"Switched guild without changing primary")
+            openMyGuilds()
+            XCTAssertTrue(first.waitForExistence(timeout:10));scrollTo(first)
+            XCTAssertFalse(first.label.contains("Member") || first.label.contains("Primary"),"Roles and primary are not row subtitles")
+            XCTAssertTrue((first.value as? String ?? "").contains("Currently viewing"))
+            XCTAssertFalse((first.value as? String ?? "").contains("Primary"))
+            let more=app.buttons["Load More Guilds"]
+            XCTAssertTrue(more.waitForExistence(timeout:10));scrollTo(more);more.tap()
+            let primaryRow=app.buttons["guild.row.44444444-4444-4444-8444-444444444444"]
+            XCTAssertTrue(primaryRow.waitForExistence(timeout:10));scrollTo(primaryRow)
+            XCTAssertTrue((primaryRow.value as? String ?? "").contains("Primary guild"))
+            XCTAssertFalse((primaryRow.value as? String ?? "").contains("Currently viewing"))
+            XCTAssertFalse(primaryRow.label.contains("Member") || primaryRow.label.contains("Primary"))
+            guildShot(large ? "Primary crown remains original AX5":"Primary crown remains original")
+            closeMyGuilds()
+            // Background/resume revalidates the viewed non-primary guild,
+            // without replacing it with the primary or displaying old data.
+            backgroundRenfoAndResume()
+            XCTAssertTrue(changed.waitForExistence(timeout:12))
+            XCTAssertTrue(app.buttons["guild.detail.manage"].waitForExistence(timeout:10))
+            guildBack();XCTAssertTrue(guilds.waitForExistence(timeout:10))
+            scrollTo(guilds);guilds.tap()
+            XCTAssertTrue(app.staticTexts["Selected Guild"].waitForExistence(timeout:10),"New Account entry still selects unchanged primary")
+            XCTAssertTrue(app.buttons["guild.detail.manage"].waitForExistence(timeout:10))
+            guildBack();XCTAssertTrue(guilds.waitForExistence(timeout:10))
+            app.terminate()
         }
     }
 
@@ -1974,7 +2059,7 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(travel.waitForExistence(timeout:10));scrollTo(travel);travel.press(forDuration:0.8)
         let set=app.buttons["guild.primary.context.set"]
         XCTAssertTrue(set.waitForExistence(timeout:10));set.tap()
-        expectation(for:NSPredicate(format:"label CONTAINS %@","Primary"),evaluatedWith:travel);waitForExpectations(timeout:10)
+        expectation(for:NSPredicate(format:"value CONTAINS %@","Primary"),evaluatedWith:travel);waitForExpectations(timeout:10)
         guildBack()
         let visibility=app.switches["account.guild-badge.visibility"]
         XCTAssertTrue(visibility.waitForExistence(timeout:10));scrollTo(visibility)
@@ -1983,7 +2068,7 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(toggle.waitForExistence(timeout:10)&&toggle.isHittable);toggle.tap()
         expectation(for:NSPredicate(format:"value == %@","1"),evaluatedWith:visibility);waitForExpectations(timeout:10)
         scrollTo(guilds);guilds.tap();XCTAssertTrue(app.buttons["guild.members"].waitForExistence(timeout:10))
-        guildBack();XCTAssertTrue(travel.waitForExistence(timeout:10))
+        openMyGuilds();XCTAssertTrue(travel.waitForExistence(timeout:10))
         scrollTo(travel);travel.press(forDuration:0.8)
         let clear=app.buttons["guild.primary.context.clear"]
         XCTAssertTrue(clear.waitForExistence(timeout:10));clear.tap()
@@ -1992,9 +2077,9 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(app.frame.contains(removed.frame))
         guildShot("Confirmed primary removal HUD")
         XCTAssertTrue(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate(format:"exists == false"),object:removed)],timeout:6) == .completed)
-        expectation(for:NSPredicate(format:"NOT (label CONTAINS %@)","Primary"),evaluatedWith:travel);waitForExpectations(timeout:10)
+        expectation(for:NSPredicate(format:"NOT (value CONTAINS %@)","Primary"),evaluatedWith:travel);waitForExpectations(timeout:10)
         guildShot("After primary removal HUD disappears")
-        guildBack();XCTAssertTrue(visibility.waitForExistence(timeout:10));scrollTo(visibility)
+        closeMyGuilds();guildBack();XCTAssertTrue(visibility.waitForExistence(timeout:10));scrollTo(visibility)
         XCTAssertEqual(visibility.value as? String,"0")
         XCTAssertFalse(visibility.isEnabled,"Removing primary must revoke badge visibility")
         let noPrimary=app.staticTexts["account.guild-badge.no-primary"]
@@ -2021,7 +2106,7 @@ final class RenfoUITests: XCTestCase {
         guildShot("Confirmed primary selection HUD at accessibility size")
         XCTAssertTrue(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate(format:"exists == false"),object:hud)],timeout:6) == .completed)
         guildBack()
-        expectation(for:NSPredicate(format:"label CONTAINS %@","Primary"),evaluatedWith:travel);waitForExpectations(timeout:10)
+        expectation(for:NSPredicate(format:"value CONTAINS %@","Primary"),evaluatedWith:travel);waitForExpectations(timeout:10)
     }
     private func openDirectory(_ scenario:String,largeText:Bool=false) {
         launch(scenario,largeText:largeText);openAccount()

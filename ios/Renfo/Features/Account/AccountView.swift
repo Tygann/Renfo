@@ -3,8 +3,8 @@ import PhotosUI
 import SwiftUI
 
 // A single native path is shared by Settings' Account destination and by
-// Account sheets. A primary shortcut appends both real destinations in one
-// state update, so the intermediate Guilds list is never presented first.
+// Account sheets. A guild entry appends exactly one native destination:
+// the verified primary detail, or the full list when no primary is eligible.
 struct AccountNavigationStack<Root: View>: View {
     @State private var path = NavigationPath()
     @StateObject private var social = AccountSocialStores()
@@ -51,10 +51,6 @@ struct AccountGuildListRoute: Hashable {
     let primaryID: String?
     let depth: Int
     let prepared: Bool
-}
-struct AccountPrimaryGuildRoute: Hashable {
-    let owner: String
-    let guildID: String
 }
 
 // Account owns only the currently signed-in owner's navigation snapshots.
@@ -565,9 +561,8 @@ struct AccountView: View {
             var next=path.wrappedValue
             next.append(AccountGuildListRoute(owner:owner,primaryID:primary,depth:accountDepth+1,
                                               prepared:store.list != nil || store.error != nil || store.retry != nil))
-            if let primary { next.append(AccountPrimaryGuildRoute(owner:owner,guildID:primary)) }
             guildEntryTask=nil
-            path.wrappedValue=next // one atomic native stack update, not two pushes
+            path.wrappedValue=next // one native destination; Back returns to Account
         }
     }
 

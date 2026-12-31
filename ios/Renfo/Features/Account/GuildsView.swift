@@ -198,6 +198,44 @@ final class GuildScreenStore: ObservableObject {
         selectedID = id; detail = nil; detailUnavailable = false; shareCode = nil; friends = []; friendError = false; friendsLoaded=false; dismissNotice()
         await refresh()
     }
+    struct SwitchCandidate {
+        fileprivate let owner:String
+        fileprivate let id:String
+        fileprivate let generation:UUID
+        fileprivate let response:GuildResponse
+    }
+    // Fresh authorization without clearing the currently displayed guild.
+    // The caller commits only while its picker and owner are still current.
+    func prepareSwitch(_ id:String) async -> SwitchCandidate? {
+        guard let owner,!busy,retry == nil,!authorizationDenied,list != nil else{return nil}
+        let token=generation
+        busy=true;error=nil
+        defer{if generation == token {busy=false}}
+        do {
+            let response=try await GuildsService.execute(GuildCommand(op:"detail",guildId:id),owner:owner)
+            guard generation == token,self.owner == owner,!Task.isCancelled else{return nil}
+            guard response.guild?.id == id else{throw APIError.invalidResponse}
+            return SwitchCandidate(owner:owner,id:id,generation:token,response:response)
+        } catch {
+            guard generation == token,self.owner == owner,!Task.isCancelled else{return nil}
+            switch error as? APIError {
+            case .missingAuthToken,.http(401,_):
+                authorizationDenied=true;list=nil;closeDetail();detailUnavailable=true
+            case .http(403,_),.http(404,_):
+                self.error="That guild is no longer available."
+            default:self.error="Guild details couldn’t refresh. Try again."
+            }
+            return nil
+        }
+    }
+    @discardableResult func commitSwitch(_ candidate:SwitchCandidate)->Bool {
+        guard owner == candidate.owner,generation == candidate.generation,!authorizationDenied,
+              !busy,retry == nil,candidate.response.guild?.id == candidate.id else{return false}
+        if selectedID != candidate.id {feedActivity.invalidate();eventActivity.invalidate()}
+        selectedID=candidate.id;detail=candidate.response;detailUnavailable=false
+        shareCode=nil;friends=[];friendError=false;friendsLoaded=false;dismissNotice();error=nil
+        return true
+    }
     // An open same-owner draft survives suspension, while all fetched private
     // content is purged. Reauthorize the editor from a fresh scoped detail read.
     @discardableResult
@@ -471,7 +509,17 @@ struct GuildsView: View {
     @ObservedObject private var directoryActions:GuildDirectoryActions
     @State private var directoryInviteActive=false
     @Environment(\.accountNavigationPath) private var accountNavigationPath
-    @State private var directPrimaryID: String?
+    // This is the active direct detail ID, not necessarily the primary after
+    // an explicit switch. Only the entry decision reads primary identity.
+    @State private var rootGuildID: String?
+    @State private var myGuilds=false
+    @State private var pickerLandingAction:LandingSheet?
+    @State private var reopenPickerAfterLanding=false
+    @State private var switchWork:Task<Void,Never>?
+    @State private var switchGeneration=UUID()
+    @State private var rootNeedsRevalidation=false
+    @State private var rootRevalidationWork:Task<Void,Never>?
+    @State private var rootRevalidationGeneration=UUID()
     @State private var preparedEntry: Bool
     private let entryDepth: Int?
     @State private var primaryShortcut: String?
@@ -484,7 +532,7 @@ struct GuildsView: View {
         _store = StateObject(wrappedValue: owned)
         _directoryActions = ObservedObject(wrappedValue: owned.directoryActions)
         _activityDraft = ObservedObject(wrappedValue: owned.activityDraft)
-        _directPrimaryID = State(initialValue:entry?.primaryID)
+        _rootGuildID = State(initialValue:entry?.primaryID)
         _selected = State(initialValue:entry?.primaryID)
         _preparedEntry = State(initialValue:entry?.prepared == true)
         entryDepth=entry?.depth
@@ -550,6 +598,11 @@ struct GuildsView: View {
 
     var body: some View { lifecycleContent }
 
+    @ViewBuilder private var rootContent: some View {
+        if rootGuildID != nil { detailView }
+        else { landingContent }
+    }
+
     private var landingContent: some View {
         VStack(spacing: 0) {
             if initialLoading {
@@ -562,29 +615,13 @@ struct GuildsView: View {
                 }
                 CenteredAccountPlaceholder(identifier: "guild.empty.viewport") { emptyPlaceholder }
             } else {
-                guildList
+                guildList()
             }
         }
         .accessibilityHidden(landingSheet != nil || edit || selected != nil)
         .overlay { successOverlay(visible:landingSheet == nil && selected == nil) }
         .navigationTitle("Guilds")
         .navigationBarTitleDisplayMode(.large)
-        // The Account path installs this real detail and this real list
-        // together, rather than waiting for the list's onAppear/task.
-        .navigationDestination(for:AccountPrimaryGuildRoute.self) { route in
-            if route.owner == sessionStore.userID && route.guildID == directPrimaryID {
-                GuildObservedDestination(store:store) {
-                    detailView.task(id:route.guildID) { await ensureDirectPrimaryDetail(route) }
-                }
-            } else { ContentUnavailableView("Guild Unavailable",systemImage:"shield") }
-        }
-        .onChange(of:accountNavigationPath?.wrappedValue.count) { _, depth in
-            guard let entryDepth,let depth,directPrimaryID != nil,depth <= entryDepth else{return}
-            // Native Back or an interactive swipe popped exactly the top route.
-            directPrimaryID=nil;selected=nil;activityRoute=nil
-            if scenePhase == .active && UIApplication.shared.applicationState == .active {activityDraft.userLeftRoute()}
-            if !edit {store.closeDetail()}
-        }
         // Retain the existing explicit resume route for suspended drafts.
         .navigationDestination(item: $primaryShortcut) { _ in
             GuildObservedDestination(store:store) { detailView }
@@ -600,9 +637,9 @@ struct GuildsView: View {
     }
 
     private var presentationContent: some View {
-        landingContent
+        rootContent
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
+            if rootGuildID == nil { ToolbarItem(placement: .primaryAction) {
                 Menu {
                     Button("Join Guild", systemImage: "person.badge.plus") { open(.join) }
                         .accessibilityIdentifier("guild.menu.join")
@@ -611,8 +648,9 @@ struct GuildsView: View {
                 } label: { Label("Guild Actions", systemImage: "plus").labelStyle(.iconOnly) }
                 .disabled(!canOpen)
                 .accessibilityIdentifier("guild.add")
-            }
+            } }
         }
+        .sheet(isPresented:$myGuilds,onDismiss:pickerDismissed) { myGuildsSheet.dynamicTypeSize(typeSize) }
         .sheet(item: $landingSheet, onDismiss: landingDismissed) { sheet in
             if sheet == .join {
                 if let owner=sessionStore.userID {
@@ -628,7 +666,8 @@ struct GuildsView: View {
         }
                 .refreshable {
             await store.refresh()
-            if activityDraft.suspended && activityDraft.automaticRestore { await restoreActivityDraft() }
+            if let id=rootGuildID { await revalidateRootGuild(id) }
+            else if activityDraft.suspended && activityDraft.automaticRestore { await restoreActivityDraft() }
         }
         .task(id: "\(sessionStore.userID ?? ""):\(scenePhase)") {
             if scenePhase == .active {
@@ -639,7 +678,9 @@ struct GuildsView: View {
                     else { await store.load(sessionStore.userID) }
                     if !Task.isCancelled && !store.authorizationDenied {
                         directoryActions.resume(sessionStore.userID)
-                        if activityDraft.suspended && activityDraft.automaticRestore { await restoreActivityDraft() }
+                        if let id=rootGuildID {
+                            if rootNeedsRevalidation || store.detail?.guild?.id != id { await revalidateRootGuild(id) }
+                        } else if activityDraft.suspended && activityDraft.automaticRestore { await restoreActivityDraft() }
                     }
                 }
             }
@@ -653,25 +694,27 @@ struct GuildsView: View {
         // background phase. Invalidate it synchronously before suspension,
         // while retaining only the same-owner mutation receipt for recovery.
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in
-            if !edit && (landingSheet != nil || manage || memberManage) { suspendPrivateScreen() }
+            if !edit && (landingSheet != nil || manage || memberManage || myGuilds) { suspendPrivateScreen() }
         }
         .onReceive(NotificationCenter.default.publisher(for:UIApplication.didBecomeActiveNotification)) { _ in
-            if !edit,activityDraft.suspended,activityDraft.automaticRestore {
+            if !edit,let id=rootGuildID,rootNeedsRevalidation {
+                resumeRootGuild(id)
+            } else if !edit,activityDraft.suspended,activityDraft.automaticRestore {
                 Task { await store.load(sessionStore.userID); await restoreActivityDraft() }
             }
         }
         .onChange(of: scenePhase) { _, phase in
-            if !edit && (phase == .background || (phase == .inactive && (landingSheet != nil || manage || memberManage))) {
+            if !edit && (phase == .background || (phase == .inactive && (landingSheet != nil || manage || memberManage || myGuilds))) {
                 suspendPrivateScreen()
             }
         }
         .onChange(of: sessionStore.userID) { _, next in
             activityRestoreGeneration=UUID(); activityDraft.clear(); activityRoute=nil
-            popDirectPrimary();primaryShortcut = nil
+            invalidateRootGuild();primaryShortcut = nil
             selected = nil; landingSheet = nil; edit = false; manage = false; memberManage = false; inviteTarget=nil; directoryInviteActive=false; directoryActions.reset(next); clearEditDraft(); clearLandingDraft(); store.invalidateOwner(next)
         }
         .onChange(of: store.authorizationDenied) { _, denied in
-            if denied { activityDraft.clear(); activityRoute=nil; directoryActions.suspend(sessionStore.userID); if landingSheet == .join { landingSheet=nil; directoryInviteActive=false; clearLandingDraft() } }
+            if denied { invalidateRootGuild();activityDraft.clear(); activityRoute=nil; directoryActions.suspend(sessionStore.userID); if landingSheet == .join { landingSheet=nil; directoryInviteActive=false; clearLandingDraft() } }
             if denied && edit { revokeEditor() }
             if denied && landingSheet == .create {
                 preserveLandingFeedback = true
@@ -679,7 +722,7 @@ struct GuildsView: View {
             }
         }
         .onChange(of: store.detailUnavailable) { _, denied in
-            if denied { activityDraft.clear(); activityRoute=nil; if edit { revokeEditor() } }
+            if denied { invalidateRootGuild();activityDraft.clear(); activityRoute=nil; if edit { revokeEditor() } }
         }
         .onChange(of: store.detail?.guild?.role) { _, _ in
             if edit, let snapshot=editSnapshot, let guild=store.detail?.guild, !snapshot.permits(guild) { revokeEditor() }
@@ -690,13 +733,24 @@ struct GuildsView: View {
             else { code="";store.clearPreview(clearError:false) }
         }
         .onChange(of: store.selectedID) { _, next in
-            if next == nil { popDirectPrimary();selected = nil;primaryShortcut = nil;activityRoute=nil }
+            if next == nil {
+                // Suspension intentionally retains the active ID, not a private
+                // snapshot. A later authoritative denial or leave falls back.
+                if rootGuildID != nil {
+                    if scenePhase == .active && UIApplication.shared.applicationState == .active && !rootNeedsRevalidation && !edit { invalidateRootGuild() }
+                } else { selected=nil;primaryShortcut=nil }
+                activityRoute=nil
+            }
         }
         .onDisappear {
-            // SwiftUI mounts the intermediate path destination during its
-            // atomic push. Its temporary disappearance is not leaving Guilds.
-            if let entryDepth,let depth=accountNavigationPath?.wrappedValue.count,depth >= entryDepth {return}
-            if selected == nil && landingSheet == nil && !edit && !store.mutationLocked {
+            // Ordinary child pushes keep the same account path depth. A real
+            // Back/swipe to Account leaves this sole guild-area destination.
+            if let entryDepth,let depth=accountNavigationPath?.wrappedValue.count {
+                if depth >= entryDepth {return}
+                cancelGuildSwitch();cancelRootRevalidation()
+                if scenePhase == .active {activityDraft.userLeftRoute()}
+                store.leaveLanding()
+            } else if selected == nil && landingSheet == nil && !edit && !store.mutationLocked {
                 if scenePhase == .active && !activityDraft.suspended { activityDraft.clear() }
                 store.leaveLanding()
             }
@@ -721,31 +775,84 @@ struct GuildsView: View {
         selected=id; primaryShortcut=id
     }
 
-    private func ensureDirectPrimaryDetail(_ route:AccountPrimaryGuildRoute) async {
-        guard route.owner == sessionStore.userID,currentOwner,scenePhase == .active,
-              directPrimaryID == route.guildID,store.list?.primaryGuildId == route.guildID,
-              !store.authorizationDenied else{return}
-        if store.detail?.guild?.id == route.guildID {return}
-        // The native stack can instantiate its two destinations before the
-        // landing view's transient lifecycle settles. If that consumed the
-        // preflight snapshot, fetch only this still-authorized guild again.
-        let verified=await store.revalidateEdit(route.guildID)
-        guard !Task.isCancelled,route.owner == sessionStore.userID,
-              directPrimaryID == route.guildID,scenePhase == .active else{return}
-        if verified,store.detail?.guild?.id == route.guildID {
-            selected=route.guildID
-        } else if store.detailUnavailable || store.authorizationDenied {
-            popDirectPrimary();selected=nil
+    private func cancelRootRevalidation() {
+        rootRevalidationGeneration=UUID();rootRevalidationWork?.cancel();rootRevalidationWork=nil
+    }
+    private func invalidateRootGuild() {
+        cancelRootRevalidation();cancelGuildSwitch()
+        rootGuildID=nil;rootNeedsRevalidation=false;selected=nil;activityRoute=nil
+        pickerLandingAction=nil;reopenPickerAfterLanding=false;myGuilds=false
+    }
+    private func resumeRootGuild(_ id:String) {
+        guard rootRevalidationWork == nil else{return}
+        let token=UUID();rootRevalidationGeneration=token
+        rootRevalidationWork=Task {
+            await store.load(sessionStore.userID)
+            if !Task.isCancelled {await revalidateRootGuild(id)}
+            if rootRevalidationGeneration == token {rootRevalidationWork=nil}
         }
     }
-
-    private func popDirectPrimary() {
-        guard directPrimaryID != nil else{return}
-        directPrimaryID=nil
-        guard let path=accountNavigationPath,let entryDepth,path.wrappedValue.count > entryDepth else{return}
-        var next=path.wrappedValue
-        next.removeLast(next.count-entryDepth)
-        path.wrappedValue=next
+    private func revalidateRootGuild(_ id:String) async {
+        guard rootGuildID == id,currentOwner,scenePhase == .active,!store.authorizationDenied else{return}
+        if store.detail?.guild?.id == id,!rootNeedsRevalidation {return}
+        let verified=await store.revalidateEdit(id)
+        guard !Task.isCancelled,rootGuildID == id,currentOwner,scenePhase == .active else{return}
+        if verified,store.detail?.guild?.id == id {
+            selected=id;rootNeedsRevalidation=false
+        } else if store.detailUnavailable || store.authorizationDenied {
+            invalidateRootGuild()
+        }
+    }
+    private func cancelGuildSwitch() {
+        switchGeneration=UUID();switchWork?.cancel();switchWork=nil
+    }
+    private func switchGuild(_ id:String) {
+        guard myGuilds,canAct,!activityDraft.suspended,switchWork == nil,
+              let owner=sessionStore.userID,currentOwner,scenePhase == .active else{return}
+        if rootGuildID == id {myGuilds=false;return}
+        let token=UUID();switchGeneration=token
+        switchWork=Task {
+            defer{if switchGeneration == token {switchWork=nil}}
+            guard let candidate=await store.prepareSwitch(id),!Task.isCancelled,
+                  switchGeneration == token,myGuilds,sessionStore.userID == owner,
+                  scenePhase == .active,store.commitSwitch(candidate) else{return}
+            // This is a view selection only, never a primary/visibility mutation.
+            activityDraft.clear();activityRoute=nil;rootGuildID=id;selected=id;rootNeedsRevalidation=false
+            myGuilds=false
+        }
+    }
+    private func pickerDismissed() {
+        cancelGuildSwitch()
+        guard let action=pickerLandingAction else{return}
+        pickerLandingAction=nil
+        guard rootGuildID != nil,currentOwner,scenePhase == .active,canOpen else{return}
+        reopenPickerAfterLanding=true
+        open(action)
+    }
+    private var myGuildsSheet: some View {
+        NavigationStack {
+            guildList(switching:true)
+                .navigationTitle("My Guilds").navigationBarTitleDisplayMode(.inline)
+                .overlay { successOverlay(visible:true) }
+                .toolbar {
+                    ToolbarItem(placement:.cancellationAction) {
+                        Button("Close",systemImage:"xmark") {cancelGuildSwitch();myGuilds=false}
+                            .labelStyle(.iconOnly).disabled(store.mutationLocked)
+                            .accessibilityIdentifier("guild.my-guilds.close")
+                    }
+                    ToolbarItem(placement:.primaryAction) {
+                        Menu {
+                            Button("Join Guild",systemImage:"person.badge.plus") {pickerLandingAction = .join;myGuilds=false}
+                                .accessibilityIdentifier("guild.menu.join")
+                            Button("Create Guild",systemImage:"shield") {pickerLandingAction = .create;myGuilds=false}
+                                .accessibilityIdentifier("guild.menu.create")
+                        } label: {Label("Guild Actions",systemImage:"plus").labelStyle(.iconOnly)}
+                        .disabled(!canOpen).accessibilityIdentifier("guild.add")
+                    }
+                }
+                .refreshable {await store.refresh()}
+        }
+        .interactiveDismissDisabled(store.mutationLocked)
     }
 
     private var emptyPlaceholder: some View {
@@ -772,11 +879,11 @@ struct GuildsView: View {
         }
     }
 
-    private var guildList: some View {
+    private func guildList(switching:Bool=false) -> some View {
         List {
-            if landingSheet == nil && selected == nil {
+            if switching || (landingSheet == nil && selected == nil) {
                 status
-                if activityDraft.suspended && !restoringActivity {
+                if !switching && activityDraft.suspended && !restoringActivity {
                     Section {
                         Button("Resume Draft") { Task { await restoreActivityDraft() } }.disabled(!canAct)
                         Button("Discard Draft",role:.destructive) { activityDraft.clear() }.disabled(activityDraft.hasReceipt)
@@ -804,17 +911,24 @@ struct GuildsView: View {
                 if let guilds = snapshot.guilds, !guilds.isEmpty {
                     Section {
                         ForEach(guilds) { guild in
-                            NavigationLink(isActive: Binding(get:{ selected == guild.id && primaryShortcut == nil && directPrimaryID == nil },set:{ active in
-                                guard primaryShortcut == nil && directPrimaryID == nil else { return }
-                                if active {
-                                    guard selected != guild.id || store.detail?.guild?.id != guild.id else { return }
-                                    guard !activityDraft.suspended else { return }
-                                    selected = guild.id
-                                    Task { await store.select(guild.id) }
-                                } else if selected == guild.id { selected = nil; if !edit { store.closeDetail() } }
-                            })) { GuildObservedDestination(store:store) { detailView } } label: {
-                                GuildIdentityRow(guild:guild,isPrimary:snapshot.primaryGuildId == guild.id)
-                            }.disabled((!canAct || activityDraft.suspended) && selected != guild.id)
+                            Group {
+                                if switching {
+                                    Button {switchGuild(guild.id)} label: {
+                                        GuildIdentityRow(guild:guild,isPrimary:snapshot.primaryGuildId == guild.id,isCurrent:rootGuildID == guild.id)
+                                    }.buttonStyle(.plain).disabled(!canAct || activityDraft.suspended)
+                                } else {
+                                    NavigationLink(isActive: Binding(get:{ selected == guild.id && primaryShortcut == nil },set:{ active in
+                                        guard primaryShortcut == nil else{return}
+                                        if active {
+                                            guard selected != guild.id || store.detail?.guild?.id != guild.id else{return}
+                                            guard !activityDraft.suspended else{return}
+                                            selected=guild.id;Task {await store.select(guild.id)}
+                                        } else if selected == guild.id {selected=nil;if !edit {store.closeDetail()}}
+                                    })) {GuildObservedDestination(store:store) {detailView}} label: {
+                                        GuildIdentityRow(guild:guild,isPrimary:snapshot.primaryGuildId == guild.id)
+                                    }.disabled((!canAct || activityDraft.suspended) && selected != guild.id)
+                                }
+                            }
                                 .contextMenu {
                                     if snapshot.primaryGuildId == guild.id {
                                         Button("Remove as Primary Guild",systemImage:"checkmark.circle") { updatePrimary(nil) }
@@ -879,7 +993,11 @@ struct GuildsView: View {
             if selected == activityDraft.guildID { activityDraft.automaticRestore=true }
             activityDraft.suspended=true
         } else { activityDraft.clear() }
-        popDirectPrimary();activityRoute=nil; primaryShortcut = nil; selected = nil; manage = false; memberManage = false; inviteTarget=nil
+        cancelGuildSwitch();cancelRootRevalidation();pickerLandingAction=nil;myGuilds=false
+        if rootGuildID != nil,currentOwner,!store.authorizationDenied {
+            rootNeedsRevalidation=true;selected=rootGuildID
+        } else {rootGuildID=nil;rootNeedsRevalidation=false;selected=nil}
+        activityRoute=nil;primaryShortcut=nil;manage=false;memberManage=false;inviteTarget=nil
         if keepEdit {
             editNeedsRevalidation=true; editRevalidationToken=UUID(); editRevalidating=false
             renameConfirmation=false; reloadEditConfirmation=false
@@ -926,7 +1044,8 @@ struct GuildsView: View {
         guard snapshot.permits(guild) else { revokeEditor();return }
         editNeedsRevalidation=false
         // Restore ordinary navigation if its row is still in the loaded list.
-        if store.list?.guilds?.contains(where:{$0.id==snapshot.id}) == true { selected=snapshot.id }
+        if rootGuildID == snapshot.id {selected=snapshot.id;rootNeedsRevalidation=false}
+        else if store.list?.guilds?.contains(where:{$0.id==snapshot.id}) == true { selected=snapshot.id }
     }
     private func reloadEditor() {
         Task {
@@ -951,6 +1070,10 @@ struct GuildsView: View {
         // that actual recovery visible after success dismisses the sheet.
         if !preserveLandingFeedback { store.clearPreview() }
         preserveLandingFeedback = false
+        if reopenPickerAfterLanding {
+            reopenPickerAfterLanding=false
+            if rootGuildID != nil,currentOwner,scenePhase == .active {myGuilds=true}
+        }
     }
 
     @ViewBuilder private var status: some View {
@@ -1045,7 +1168,8 @@ struct GuildsView: View {
     }
     private var detailView: some View {
         List {
-            if let snapshot = store.detail, let guild = snapshot.guild {
+            if currentOwner,let snapshot=store.detail,let guild=snapshot.guild,
+               rootGuildID == nil || rootGuildID == guild.id {
                 Section {
                     VStack(spacing:8) {
                         GuildCrestMark(emblem:guild.emblem,size:60,describesEmblem:true)
@@ -1079,10 +1203,18 @@ struct GuildsView: View {
                             .accessibilityIdentifier("guild.members")
                     }
                 }
-            } else if store.busy || (directPrimaryID != nil && store.error == nil && !store.authorizationDenied) {
+            } else if store.busy || (rootGuildID != nil && store.error == nil && !store.authorizationDenied) {
                 ProgressView("Loading Guild").frame(maxWidth:.infinity)
-            }
-            else { ContentUnavailableView("Guild Unavailable",systemImage:"shield",description:Text("This guild is no longer available. Return to Guilds to refresh.")) }
+            } else if let id=rootGuildID,!store.authorizationDenied {
+                Section {
+                    ContentUnavailableView {
+                        Label("Guild Unavailable",systemImage:"shield")
+                    } description: {Text(store.error ?? "Try again to load this guild.")} actions: {
+                        Button("Retry") {resumeRootGuild(id)}.disabled(store.busy)
+                        Button("My Guilds") {invalidateRootGuild();store.closeDetail()}
+                    }
+                }.listRowBackground(Color.clear)
+            } else { ContentUnavailableView("Guild Unavailable",systemImage:"shield",description:Text("This guild is no longer available. Return to Guilds to refresh.")) }
         }
         .navigationTitle("Guild")
         .navigationBarTitleDisplayMode(.inline)
@@ -1094,11 +1226,18 @@ struct GuildsView: View {
         }
         .overlay { successOverlay(visible:!edit && !manage) }
         .onDisappear { store.dismissNotice() }
-        .refreshable { await store.refresh() }
+        .refreshable {
+            if let id=rootGuildID,store.detail?.guild?.id != id {await revalidateRootGuild(id)}
+            else {await store.refresh()}
+        }
         .toolbar {
             if let guild=store.detail?.guild {
                 ToolbarItem(placement:.primaryAction) {
                     Menu {
+                        if rootGuildID != nil {
+                            Button("My Guilds",systemImage:"shield") {myGuilds=true}
+                                .disabled(activityDraft.suspended).accessibilityIdentifier("guild.detail.my-guilds")
+                        }
                         if ["owner","admin"].contains(guild.role ?? "") {
                             Button("Edit Guild",systemImage:"pencil") {
                                 beginEdit(guild)

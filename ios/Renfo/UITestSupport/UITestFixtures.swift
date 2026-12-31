@@ -519,9 +519,9 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
                 return response(["guilds":[firstGuild],"invites":[],"hasMoreGuilds":true,"primaryGuildId":primary,"badgeVisible":false])
             case "detail":
                 primaryRouteDelay=3
-                guard object["guildId"] as? String==primary else { return (599,"{}") }
-                if unavailable { return (404,#"{"message":"Guild unavailable"}"#) }
-                return response(["guild":primaryGuild,"members":[],"pendingInvites":[],"primaryGuildId":primary,"badgeVisible":false])
+                guard let id=object["guildId"] as? String,[primary,first].contains(id) else { return (599,"{}") }
+                if unavailable && id==primary { return (404,#"{"message":"Guild unavailable"}"#) }
+                return response(["guild":id==primary ? primaryGuild:firstGuild,"members":[],"pendingInvites":[],"primaryGuildId":primary,"badgeVisible":false])
             case "own_badge":return response(["badge":NSNull()])
             default:return (599,"{}")
             }

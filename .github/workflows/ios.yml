@@ -80,6 +80,7 @@ jobs:
             RenfoUITests/RenfoUITests/testGuildContextMenuClearPrimaryHUD
             RenfoUITests/RenfoUITests/testAccountOpensPrimaryGuildAndBackKeepsFullList
             RenfoUITests/RenfoUITests/testAccountPrimaryFromLaterPageAndUnavailableFallback
+            RenfoUITests/RenfoUITests/testAccountMyGuildsSwitchesWithoutChangingPrimary
             RenfoUITests/RenfoUITests/testFriendGuildBadgeReportRetriesWithoutGuildDisclosure
             RenfoUITests/RenfoUITests/testGuildCodeRequiresExplicitPreviewAndJoin
             RenfoUITests/RenfoUITests/testGuildLandingCentersAndJoinValidation

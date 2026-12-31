@@ -97,24 +97,32 @@ struct GuildEmblemPreview: View {
 
 struct GuildIdentityRow: View {
     let guild: GuildSummary
-    var isPrimary = false
+    var isPrimary=false
+    var isCurrent=false
     var body: some View {
-        HStack(spacing:12) {
-            GuildCrestMark(emblem:guild.emblem,size:36)
-            VStack(alignment:.leading,spacing:3) {
-                Text(guild.name).font(.body).foregroundStyle(.primary)
-                    .fixedSize(horizontal:false,vertical:true)
-                let metadata = [guild.tag, guild.role?.capitalized, isPrimary ? "Primary" : nil].compactMap { $0 }.joined(separator:" · ")
-                if !metadata.isEmpty {
-                    Text(metadata).font(.subheadline).foregroundStyle(.secondary)
-                        .fixedSize(horizontal:false,vertical:true)
+        HStack {
+            Label {
+                VStack(alignment:.leading) {
+                    Text(guild.name).font(.body).foregroundStyle(.primary)
+                    if let tag=guild.tag,!tag.isEmpty {
+                        Text(tag).font(.subheadline).foregroundStyle(.secondary)
+                    }
                 }
+            } icon: {
+                GuildCrestMark(emblem:guild.emblem,size:36).accessibilityHidden(true)
             }
-        }.padding(.vertical,3)
-            .accessibilityElement(children:.combine)
-            .accessibilityLabel([
-                guild.name, guild.identityBadge?.accessibilityDescription,
-                guild.role?.capitalized, isPrimary ? "Primary" : nil
-            ].compactMap { $0 }.joined(separator:", "))
+            Spacer()
+            if isPrimary {
+                Image(systemName:"crown.fill")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+            }
+        }
+        // Primary and relationship permissions remain available to VoiceOver,
+        // but are not printed redundantly as row subtitles.
+        .accessibilityElement(children:.combine)
+        .accessibilityLabel([guild.name,guild.identityBadge?.accessibilityDescription ?? guild.tag].compactMap{$0}.joined(separator:", "))
+        .accessibilityValue([guild.role?.capitalized,isPrimary ? "Primary guild":nil,isCurrent ? "Currently viewing":nil].compactMap{$0}.joined(separator:", "))
     }
 }

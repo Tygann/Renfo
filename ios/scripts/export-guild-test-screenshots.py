@@ -34,6 +34,12 @@ ALLOWED = {
     "testGuildIdentityHUDAtAccessibilitySize": (
         "Confirmed primary selection HUD at accessibility size",
     ),
+    "testAccountOpensPrimaryGuildAndBackKeepsFullList": ("My Guilds sheet from primary detail",),
+    "testAccountMyGuildsSwitchesWithoutChangingPrimary": (
+        "My Guilds selector standard", "Switched guild without changing primary",
+        "My Guilds selector AX5", "Switched guild without changing primary AX5",
+        "Primary crown remains original", "Primary crown remains original AX5",
+    ),
     "testAccountPrimaryFromLaterPageAndUnavailableFallback": (
         "Account remains visible while primary resolves", "Primary Guild after one native stack update",
         "Account remains visible before unavailable fallback",
