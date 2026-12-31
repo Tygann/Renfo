@@ -15,6 +15,7 @@ ALLOWED = {
         "Native emblem symbol options", "Native emblem color options", "Native emblem shape options",
     ),
     "testAddFriendQuerySurvivesAppSwitchWithoutStaleResults": ("Add Friend query after app switch",),
+    "testAccountGuildEmblemHeaderCompactAndAccessible": ("Account emblem header compact", "Account emblem header accessibility"),
     "testAccountPrivacyAndBadgesEmptyRecovery": ("Account privacy no primary", "Account Badges empty"),
     "testAccountPrivacyToggleRecoveryAndOwnerIsolation": ("Account privacy enabled",),
     "testGuildCreateDraftSurvivesAppSwitchAndCancel": (

@@ -444,6 +444,43 @@ final class RenfoUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["meetups.sharing"].exists, "Joining is not location consent")
     }
 
+    func testAccountGuildEmblemHeaderCompactAndAccessible() {
+        for large in [false,true] {
+            launch("account-privacy-header",largeText:large,light:large)
+            openAccount()
+            let name=app.staticTexts["account.header.name"],email=app.staticTexts["account.header.email"]
+            let badge=app.descendants(matching:.any).matching(NSPredicate(format:"identifier == %@ AND label CONTAINS %@","guild.profile.emblem","Guild tag PRIV, Oak symbol, Forest color, Shield shape")).firstMatch
+            XCTAssertTrue(name.waitForExistence(timeout:10) && email.exists && badge.waitForExistence(timeout:10))
+            XCTAssertEqual(name.label,"Fixture User")
+            XCTAssertEqual(email.label,"fixture@example.invalid")
+            XCTAssertFalse(app.staticTexts["PRIV"].exists,"Only the emblem is shown; the tag remains available in its accessibility description")
+            scrollTo(name,requiresFullVisibility:false)
+            let n=name.frame,b=badge.frame,e=email.frame
+            XCTAssertFalse(n.isEmpty || b.isEmpty || e.isEmpty)
+            XCTAssertEqual(e.minY-max(n.maxY,b.maxY),12,accuracy:4,"No reserved subtitle row remains between the identity and email")
+            XCTAssertEqual(b.width,b.height,accuracy:2,"Badge keeps its square optical box")
+            if large {
+                XCTAssertGreaterThan(b.height,30,"Badge follows the title Dynamic Type metric")
+                XCTAssertGreaterThanOrEqual(b.minY,n.maxY)
+                XCTAssertEqual(b.midX,n.midX,accuracy:5)
+                XCTAssertTrue(b.minX>=app.frame.minX && b.maxX<=app.frame.maxX)
+                scrollTo(badge,requiresFullVisibility:false)
+            } else {
+                XCTAssertTrue(app.frame.contains(n) && app.frame.contains(b) && app.frame.contains(e))
+                XCTAssertEqual(b.height,26,accuracy:3,"Badge balances the title size, rather than a tiny compact row icon")
+                XCTAssertGreaterThanOrEqual(b.minX,n.maxX)
+                XCTAssertLessThanOrEqual(b.minX-n.maxX,8,"Name and emblem use a close native spacing")
+                XCTAssertEqual(b.midY,n.midY,accuracy:3)
+            }
+            guildShot(large ? "Account emblem header accessibility" : "Account emblem header compact")
+            if large { scrollTo(email,requiresFullVisibility:false);XCTAssertTrue(email.isHittable) }
+            let privacy=app.switches["account.guild-badge.visibility"];scrollTo(privacy,requiresFullVisibility:false)
+            XCTAssertEqual(privacy.value as? String,"1","Header presentation must preserve the existing opt-in")
+            XCTAssertEqual(app.staticTexts["ui.fixture-transport"].value as? String,"0")
+            app.terminate()
+        }
+    }
+
     func testAccountPrivacyAndBadgesEmptyRecovery() {
         launch("account-privacy-empty")
         openAccount()

@@ -541,7 +541,9 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
            let op = object["op"] as? String {
             Self.lock.lock(); defer { Self.lock.unlock() }
             let other = Self.socialSignIns > 1
-            let populated = scenario == "account-privacy-recovery" && !other
+            let header = scenario == "account-privacy-header"
+            let populated = (scenario == "account-privacy-recovery" || header) && !other
+            let visibleHeader = header && !other
             let id = "33333333-3333-4333-8333-333333333333"
             func response(_ value: [String:Any]) -> (Int,String) {
                 (200,String(decoding:try! JSONSerialization.data(withJSONObject:value),as:UTF8.self))
@@ -564,11 +566,11 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
             case "list":
                 let guild: [String:Any] = ["id":id,"name":"Fixture Privacy Guild","description":"","role":"member","tag":"PRIV","crest":"oak"]
                 return response(["guilds":populated ? [guild] : [],"invites":[] as [String],
-                    "hasMoreGuilds":false,"primaryGuildId":populated ? id as Any : NSNull(),"badgeVisible":populated && Self.guildBadgeVisible])
+                    "hasMoreGuilds":false,"primaryGuildId":populated ? id as Any : NSNull(),"badgeVisible":populated && (visibleHeader || Self.guildBadgeVisible)])
             case "own_badge":
-                return response(["badge":populated && Self.guildBadgeVisible ? ["tag":"PRIV","crest":"oak"] as Any : NSNull()])
+                return response(["badge":populated && (visibleHeader || Self.guildBadgeVisible) ? ["tag":"PRIV","crest":"oak"] as Any : NSNull()])
             case "set_badge_visibility":
-                guard populated, object["guildId"] as? String == id, let key = object["requestId"] as? String,
+                guard populated,!header, object["guildId"] as? String == id, let key = object["requestId"] as? String,
                       UUID(uuidString:key) != nil, let visible = object["visible"] as? Bool else { return (599,"{}") }
                 Self.privacyBadgeWrites += 1
                 if Self.privacyBadgeWrites == 1 {

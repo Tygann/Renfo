@@ -48,6 +48,7 @@ jobs:
             RenfoUITests/RenfoUITests/testSettingsRowsInLightAndDark
             RenfoUITests/RenfoUITests/testLargeTextAccountRowsAndBadgeNavigation
             RenfoUITests/RenfoUITests/testAccountBadgeAndRolePresentation
+            RenfoUITests/RenfoUITests/testAccountGuildEmblemHeaderCompactAndAccessible
             RenfoUITests/RenfoUITests/testAccountPrivacyAndBadgesEmptyRecovery
             RenfoUITests/RenfoUITests/testAccountPrivacyToggleRecoveryAndOwnerIsolation
             RenfoUITests/RenfoUITests/testGuildUnifiedOwnerDraftConflictAndAtomicSave

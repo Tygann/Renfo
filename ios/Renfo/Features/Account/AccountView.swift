@@ -191,6 +191,7 @@ struct AccountView: View {
     @FocusState private var signInFocus: SignInField?
     @FocusState private var editFocus: EditField?
     @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo:.title) private var headerBadgeSize: CGFloat = 26
 
     private enum EditField: Hashable { case username, email, password, confirmation }
     private enum SignInField: Hashable { case email, password }
@@ -455,16 +456,20 @@ struct AccountView: View {
                     }
                 } else {
                     let layout = typeSize.isAccessibilitySize
-                        ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout())
+                        ? AnyLayout(VStackLayout(spacing: 6)) : AnyLayout(HStackLayout(alignment: .center, spacing: 5))
                     layout {
                         Text(sessionStore.isSignedIn ? sessionStore.userName ?? "User" : "Guest")
                             .font(.title.bold()).fontDesign(.rounded)
-                        if guildBadgeOwner==sessionStore.userID,let badge=ownGuildBadge { GuildBadgeView(badge:badge) }
+                            .multilineTextAlignment(.center)
+                            .accessibilityIdentifier("account.header.name")
+                        if guildBadgeOwner==sessionStore.userID,let badge=ownGuildBadge {
+                            GuildBadgeView(badge:badge,markSizeOverride:headerBadgeSize)
+                        }
                     }
-                    if guildBadgeOwner==sessionStore.userID,let badge=ownGuildBadge {
-                        Text(badge.tag).font(.subheadline).foregroundStyle(.secondary).accessibilityHidden(true)
+                    if let email = sessionStore.userEmail {
+                        Text(email).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                            .accessibilityIdentifier("account.header.email")
                     }
-                    if let email = sessionStore.userEmail { Text(email).foregroundStyle(.secondary).multilineTextAlignment(.center) }
                 }
                 if busy { ProgressView() }
             }

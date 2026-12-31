@@ -66,11 +66,14 @@ struct GuildCrestMark: View {
 struct GuildBadgeView: View {
     let badge: GuildBadgeValue
     var showsTag = false
+    // Full-profile headings can opt into their title-scaled optical size;
+    // compact friend rows and all other existing contexts retain their metric.
+    var markSizeOverride: CGFloat? = nil
     @ScaledMetric(relativeTo:.subheadline) private var markSize: CGFloat = 20
     var body: some View {
         if validGuildTag(badge.tag) {
             HStack(spacing:4) {
-                GuildCrestMark(emblem:badge.emblem,size:markSize)
+                GuildCrestMark(emblem:badge.emblem,size:markSizeOverride ?? markSize)
                 if showsTag { Text(badge.tag).font(.subheadline.weight(.semibold)).monospaced() }
             }.accessibilityElement(children:.ignore)
                 .accessibilityLabel(badge.accessibilityDescription)
