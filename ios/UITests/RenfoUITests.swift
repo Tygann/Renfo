@@ -273,6 +273,18 @@ final class RenfoUITests: XCTestCase {
             XCTAssertTrue(app.staticTexts["Try another name, city, state, or status."].exists)
             query(" ")
             XCTAssertTrue(ash.waitForExistence(timeout:10),"Whitespace is not a search filter")
+            query("Denton")
+            XCTAssertTrue(ash.waitForExistence(timeout:10))
+            scrollTo(ash,requiresFullVisibility:false);XCTAssertTrue(ash.isHittable)
+            // Even with AX5 and the keyboard visible, cached results come
+            // first; the full refresh warning and real Retry remain reachable.
+            let cachedWarning=app.staticTexts["Unable to Refresh Festivals"]
+            let retry=app.buttons["Retry"]
+            if cachedWarning.exists {XCTAssertGreaterThan(cachedWarning.frame.minY,ash.frame.maxY-1)}
+            scrollTo(retry,requiresFullVisibility:false)
+            XCTAssertTrue(retry.exists && retry.isHittable)
+            XCTAssertTrue(cachedWarning.exists || app.staticTexts["Showing previously loaded festivals."].exists)
+            if large {guildShot("Cached search refresh warning remains reachable")}
             app.terminate()
         }
     }
@@ -286,6 +298,7 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(account.waitForExistence(timeout:10)&&account.isHittable);account.tap()
         let hide=app.switches["settings.hide-discontinued"]
         scrollTo(hide,requiresFullVisibility:false)
+        XCTAssertTrue(hide.waitForExistence(timeout:10),"The actual native Settings screen must mount its hide-discontinued toggle")
         XCTAssertTrue(hide.exists&&hide.isHittable);XCTAssertEqual(hide.value as? String,"0")
         let nested=hide.switches.firstMatch
         if nested.exists && nested.isHittable {nested.tap()} else {hide.tap()}
@@ -326,12 +339,30 @@ final class RenfoUITests: XCTestCase {
         show.tap();XCTAssertTrue(row.waitForExistence(timeout:10))
     }
 
-    private func waitForFestivalMenuHittability(_ element: XCUIElement, _ description: String) {
-        let hittable = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            element.exists && element.isHittable
-        }, object: nil)
-        XCTAssertEqual(XCTWaiter.wait(for: [hittable], timeout: 8), .completed, description)
-        XCTAssertTrue(element.isHittable, description)
+    private func mapFestivalMenuItem(_ title:String) -> XCUIElement {
+        let popup=app.collectionViews.containing(.button,identifier:"None").firstMatch
+        XCTAssertTrue(popup.waitForExistence(timeout:5),"The actual native map options collection must be visible")
+        let matches=popup.buttons.matching(NSPredicate(format:"label == %@",title))
+        let item=matches.firstMatch
+        XCTAssertTrue(item.waitForExistence(timeout:5),"The native options must contain \(title)")
+        XCTAssertEqual(matches.count,1,"Require a unique row in the visible native popover")
+        let frame=item.frame,visible=popup.frame.intersection(app.frame)
+        XCTAssertFalse(visible.isEmpty)
+        XCTAssertGreaterThan(frame.width,100)
+        XCTAssertGreaterThanOrEqual(frame.height,32)
+        XCTAssertTrue(visible.contains(frame),"\(title) must be inside the visible native menu bounds")
+        return item
+    }
+
+    private func tapMapFestivalMenuItem(_ title:String) {
+        // Native system popovers over an adaptive MapKit sheet can fail
+        // XCTest's activation-point resolver despite a fully visible row.
+        // Tap the actual scoped accessibility row's on-screen center and
+        // require its persisted selection on the next real menu presentation.
+        let item=mapFestivalMenuItem(title),frame=item.frame
+        app.coordinate(withNormalizedOffset:CGVector(
+            dx:(frame.midX-app.frame.minX)/app.frame.width,
+            dy:(frame.midY-app.frame.minY)/app.frame.height)).tap()
     }
 
     private func openFestivalSubmenu(_ title: String, choices: [String]) {
@@ -361,7 +392,7 @@ final class RenfoUITests: XCTestCase {
     }
 
     private func assertMapFestivalPickerSelection(_ title:String) {
-        let item=app.buttons[title]
+        let item=mapFestivalMenuItem(title)
         let checkmark=item.images.matching(NSPredicate(format:"identifier CONTAINS[c] %@ OR label CONTAINS[c] %@",
             "checkmark","checkmark")).firstMatch
         let value=item.value as? String ?? ""
@@ -379,9 +410,7 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(app.buttons["None"].waitForExistence(timeout:5),"Group By choices must appear on the first menu tap")
         if let shot { guildShot(shot) }
         for choice in choices {
-            let item=app.buttons[choice]
-            XCTAssertTrue(item.waitForExistence(timeout:5),"The map menu must reveal \(choice)")
-            waitForFestivalMenuHittability(item,"\(choice) must be selectable")
+            _=mapFestivalMenuItem(choice)
         }
         let probe=app.staticTexts["ui.fixture-heading-samples"]
         XCTAssertTrue(probe.exists)
@@ -393,9 +422,7 @@ final class RenfoUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for:[advanced],timeout:10),.completed,
                        "Heading samples must advance while the real map menu is open")
         for choice in choices {
-            let item=app.buttons[choice]
-            XCTAssertTrue(item.exists,"The map options must remain open during heading changes")
-            waitForFestivalMenuHittability(item,"\(choice) must stay selectable after the heading burst")
+            _=mapFestivalMenuItem(choice)
         }
         assertMapFestivalPickerSelection(group)
         assertMapFestivalPickerSelection(sort)
@@ -468,17 +495,23 @@ final class RenfoUITests: XCTestCase {
         // Keep the legacy screenshot name in the existing synthetic
         // exporter manifest. This now records the direct inline choices.
         guildShot("Festival Group By native submenu")
-        app.buttons["State"].tap()
+        tapMapFestivalMenuItem("State")
         XCTAssertTrue(app.staticTexts["Texas"].waitForExistence(timeout:5))
-        openMapFestivalOptions(group:"State",sort:"Name",shot:"Festival map grouping selected")
-        app.buttons["None"].tap()
+        openMapFestivalOptions(group:"State",sort:"Name")
+        tapMapFestivalMenuItem("Status")
+        openMapFestivalOptions(group:"Status",sort:"Name")
+        tapMapFestivalMenuItem("Favorite")
+        XCTAssertTrue(app.staticTexts["Others"].waitForExistence(timeout:5))
+        openMapFestivalOptions(group:"Favorite",sort:"Name",shot:"Festival map grouping selected")
+        tapMapFestivalMenuItem("None")
+        XCTAssertFalse(app.staticTexts["Others"].exists)
         XCTAssertFalse(app.staticTexts["Texas"].exists)
         openMapFestivalOptions(group:"None",sort:"Name")
-        app.buttons["Start Date"].tap()
+        tapMapFestivalMenuItem("Start Date")
         openMapFestivalOptions(group:"None",sort:"Start Date",shot:"Festival map sort selected")
-        app.buttons["Name"].tap()
+        tapMapFestivalMenuItem("Name")
         openMapFestivalOptions(group:"None",sort:"Name")
-        app.buttons["Name"].tap()
+        tapMapFestivalMenuItem("Name")
         let samplesAfter = Int(headingProbe.value as? String ?? "") ?? 0
         XCTAssertGreaterThan(samplesAfter, samplesBefore, "The native menus must remain usable during active heading updates")
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", festival)).firstMatch

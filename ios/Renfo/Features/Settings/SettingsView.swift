@@ -50,7 +50,7 @@ struct SettingsView: View {
                 }
             }
             appearanceSection
-//            discontinuedSection
+            discontinuedSection
             otherSettingsSection
             if sessionStore.isSignedIn, sessionStore.userRole == "admin" {
                 Section("Development") {

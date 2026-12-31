@@ -228,11 +228,19 @@ struct FestivalView: View {
         }
     }
 
+    private var placesCachedWarningAfterResults: Bool {
+        // A refresh failure with usable cached data must not occupy the
+        // entire searchable viewport (especially at accessibility sizes).
+        // Keep full error/retry material reachable after the actual results.
+        !festivals.isEmpty && (searchPresented || wideSearchFocused ||
+            !FestivalCatalogFilter.normalizedQuery(searchText).isEmpty)
+    }
+
     var body: some View {
         NavigationStack {
             List {
                 if !isCompactMapSheet || searchPresented || wideSearchFocused || !searchText.isEmpty {
-                    if let error = dataManager.loadErrorMessage {
+                    if let error = dataManager.loadErrorMessage, !placesCachedWarningAfterResults {
                         festivalLoadError(error)
                     }
                     if festivals.isEmpty && dataManager.isLoading {
@@ -245,6 +253,9 @@ struct FestivalView: View {
                         } else {
                             if sortOption == .distance { distanceSortNotice }
                             if viewMode == .list { festivalList } else { festivalGrid }
+                        }
+                        if let error = dataManager.loadErrorMessage,placesCachedWarningAfterResults {
+                            festivalLoadError(error)
                         }
                         footer
                     }

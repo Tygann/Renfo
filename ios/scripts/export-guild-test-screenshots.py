@@ -9,7 +9,7 @@ import shutil
 # Do not upload full result bundles, debug descriptions, or arbitrary screenshots
 # from PRs. Pair each approved synthetic fixture with its literal attachment names.
 ALLOWED = {
-    "testFestivalSearchParityWithCachedFeedAndLargeText": ("Festival search matches full state from cache", "Festival search city accessibility"),
+    "testFestivalSearchParityWithCachedFeedAndLargeText": ("Festival search matches full state from cache", "Festival search city accessibility", "Cached search refresh warning remains reachable"),
     "testHideDiscontinuedPreferenceFiltersCatalogAndMapAcrossRelaunch": (
         "Hide discontinued persisted in native Settings", "Discontinued festival removed from native map",
         "Discontinued festival excluded from native search", "Hidden-only catalog accessibility recovery",
