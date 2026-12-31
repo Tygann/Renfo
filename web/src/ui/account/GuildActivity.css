@@ -75,7 +75,7 @@
   top: 0;
   z-index: 2;
   padding-block: 6px;
-  background: var(--panel-bg);
+  background: transparent;
 }
 .guildHubMembers {
   display: grid;
@@ -113,7 +113,8 @@
   max-height: min(86dvh, 650px);
   overflow: auto;
   overscroll-behavior: contain;
-  background: var(--panel-bg);
+  /* A plain form surface must not transmit underlying labels through text. */
+  background: var(--app-shell-bg);
   color: var(--text);
   border: 1px solid color-mix(in srgb, var(--text) 15%, transparent);
   border-radius: 18px;
@@ -148,4 +149,41 @@
 }
 .guildActivity .socialEmpty {
   min-height: 240px;
+}
+.guildMemberTitle {
+  border-radius: 999px;
+  color: var(--subtext);
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+  font-size: 0.82rem;
+  padding: 4px 9px;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.guildTitleForm {
+  display: grid;
+  gap: 10px;
+}
+.guildTitlePreview {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--text) 15%, transparent);
+}
+.guildMemberIdentity {
+  flex: 1 0 100%;
+  min-width: 0;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+.guildMemberIdentity > :first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.guildMemberIdentity > .guildMemberTitle {
+  flex: 0 1 auto;
 }

@@ -14,6 +14,7 @@ import { AppIcon } from "../shared/AppIcon";
 import type { ContentRun } from "./GuildFeed";
 import { GuildActivity } from "./GuildEvents";
 import { GuildComposeDialog } from "./GuildComposeDialog";
+import { GuildMemberTitleEditor, memberTitle } from "./GuildMemberTitle";
 import {
   GuildBadge,
   GuildTagField,
@@ -62,6 +63,8 @@ export type GuildCommand = {
   expectedName?: string;
   expectedDescription?: string;
   identity?: GuildEditIdentity;
+  title?: string | null;
+  expectedTitle?: string | null;
 };
 type Guild = {
   id: string;
@@ -75,7 +78,7 @@ type Guild = {
   emblemShape?: EmblemShape;
   tagChangedAt?: string;
 };
-type Member = { id: string; username: string; role?: string };
+export type Member = { id: string; username: string; role?: string; title?: string };
 export type GuildResponse = {
   guilds?: Guild[];
   invites?: Guild[];
@@ -154,6 +157,10 @@ export function GuildsContent({
   const [activityLocked, setActivityLocked] = useState(false);
   const [switching, setSwitching] = useState(false);
   const [addingMember, setAddingMember] = useState(false);
+  const [titleEditor, setTitleEditor] = useState<Member | null>(null);
+  const titleTrigger = useRef<HTMLButtonElement | null>(null);
+  const titleAfter = useRef<string | undefined>(undefined);
+  const memberPages = useRef(new Map<string, string | undefined>());
   const initialEntry = useRef(true);
   const directEntry = useRef(false);
   const switchFrom = useRef<string | null>(null);
@@ -267,6 +274,9 @@ export function GuildsContent({
         const next = await runRef.current({ op: "detail", guildId: id }, signal);
         if (next.guild?.id !== id) throw new Error("Could not confirm guild details.");
         if (alive(signal)) {
+          memberPages.current = new Map(
+            next.members?.map((m) => [m.id, undefined]) ?? [],
+          );
           setDetail(next);
           if (next.guild) onDetail?.(next.guild);
           if (hydrateIdentity && next.guild) {
@@ -389,7 +399,8 @@ export function GuildsContent({
       await refresh(signal);
     });
   }
-  const canAct = !busy && !retry && !directoryManagerLocked && !activityLocked;
+  const canAct =
+    !busy && !retry && !directoryManagerLocked && !activityLocked && !titleEditor;
   function issue(op: string, guildId?: string, targetId?: string, token?: string) {
     void mutate({ op, guildId, targetId, token, requestId: crypto.randomUUID() });
   }
@@ -408,6 +419,19 @@ export function GuildsContent({
       setAddingMember(false);
     }
   }, [manager, selected]);
+  useEffect(() => {
+    if (guild?.role !== "owner" || !selected) setTitleEditor(null);
+  }, [guild?.role, selected]);
+  useEffect(() => {
+    if (titleEditor || busy || !titleTrigger.current) return;
+    const frame = requestAnimationFrame(() => {
+      const trigger = titleTrigger.current;
+      if (trigger?.isConnected && !trigger.disabled)
+        trigger.focus({ preventScroll: true });
+      titleTrigger.current = null;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [titleEditor, busy]);
   const editingOwner = editing && guild?.role === "owner" && editor?.role === "owner";
   const draft = { name, description, tag, crest, emblemColor, emblemShape };
   const changes = editor ? guildEditorChanges(editor, draft) : null;
@@ -517,7 +541,7 @@ export function GuildsContent({
     />
   );
   const goBack = () => {
-    if (busy || retry || directoryManagerLocked || activityLocked) return;
+    if (busy || retry || directoryManagerLocked || activityLocked || titleEditor) return;
     if (addingMember) {
       setAddingMember(false);
       return;
@@ -857,6 +881,38 @@ export function GuildsContent({
               )}
               {tab === "members" && (
                 <div className="guildHubMembers">
+                  {titleEditor && guild.role === "owner" && (
+                    <GuildMemberTitleEditor
+                      key={titleEditor.id}
+                      guildId={guild.id}
+                      member={titleEditor}
+                      after={titleAfter.current}
+                      run={(body, signal) => runRef.current(body, signal)}
+                      onUpdated={(updated) =>
+                        setDetail((previous) =>
+                          previous
+                            ? {
+                                ...previous,
+                                members: previous.members?.map((m) =>
+                                  m.id === updated.id ? updated : m,
+                                ),
+                              }
+                            : previous,
+                        )
+                      }
+                      onClose={() => setTitleEditor(null)}
+                      onAccessLost={(message) => {
+                        setTitleEditor(null);
+                        setData(null);
+                        setDetail(null);
+                        selectedRef.current = null;
+                        setSelected(null);
+                        setShareCode(null);
+                        setFriends([]);
+                        setError(message);
+                      }}
+                    />
+                  )}
                   <section aria-label="Primary guild">
                     <button
                       className="toolbarButton"
@@ -941,9 +997,28 @@ export function GuildsContent({
                   <ul className="friendsList">
                     {detail.members?.map((member) => (
                       <li className="friendsRow" key={member.id}>
-                        <span>
-                          {member.username} · {member.role}
-                        </span>
+                        <div className="guildMemberIdentity">
+                          <span>
+                            {member.username} · {member.role}
+                          </span>
+                          {memberTitle(member.title) && (
+                            <span className="guildMemberTitle">{member.title}</span>
+                          )}
+                        </div>
+                        {guild.role === "owner" && (
+                          <button
+                            className="toolbarButton"
+                            disabled={!canAct}
+                            aria-label={`Edit title for ${member.username}`}
+                            onClick={(event) => {
+                              titleTrigger.current = event.currentTarget;
+                              titleAfter.current = memberPages.current.get(member.id);
+                              setTitleEditor(member);
+                            }}
+                          >
+                            Edit Title
+                          </button>
+                        )}
                         {member.id.toLowerCase() !== owner.toLowerCase() && (
                           <>
                             <GuildReportButton
@@ -1030,15 +1105,21 @@ export function GuildsContent({
                       className="toolbarButton"
                       onClick={() =>
                         void work(async (s) => {
+                          const after = detail.members?.at(-1)?.id;
                           const page = await runRef.current(
                             {
                               op: "detail",
                               guildId: guild.id,
-                              after: detail.members?.at(-1)?.id,
+                              after,
                             },
                             s,
                           );
-                          if (alive(s))
+                          if (alive(s)) {
+                            if (page.guild?.id !== guild.id)
+                              throw Error("Invalid guild member page.");
+                            page.members?.forEach((m) =>
+                              memberPages.current.set(m.id, after),
+                            );
                             setDetail((old) =>
                               old
                                 ? {
@@ -1051,6 +1132,7 @@ export function GuildsContent({
                                   }
                                 : old,
                             );
+                          }
                         })
                       }
                     >

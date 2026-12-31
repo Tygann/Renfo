@@ -2,7 +2,7 @@ import { stubMobileApp } from "./app-fixture.js";
 export const gid = "00000000-0000-4000-8000-000000000123";
 export async function enterGuild(
   page,
-  { width = 390, primary = false, onMutation = () => {} } = {},
+  { width = 390, primary = false, onMutation = () => {}, guildRoute } = {},
 ) {
   await page.setViewportSize({ width, height: 844 });
   await stubMobileApp(page, { standaloneApp: true });
@@ -53,6 +53,7 @@ export async function enterGuild(
     role: "member",
   };
   await page.route("**/api/guilds", (r) => {
+    if (guildRoute) return guildRoute(r, guild, other);
     const body = r.request().postDataJSON();
     if (!["list", "detail", "own_badge"].includes(body.op)) onMutation(body);
     return r.fulfill({

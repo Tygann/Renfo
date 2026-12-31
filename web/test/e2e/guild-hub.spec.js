@@ -20,6 +20,10 @@ for (const width of [390, 1280]) {
     );
     await expect(content.getByText("No guild activity yet.")).toBeVisible();
     await expect(content.locator(".guildHubTabs")).toHaveCSS("position", "sticky");
+    await expect(content.locator(".guildHubTabs")).toHaveCSS(
+      "background-color",
+      "rgba(0, 0, 0, 0)",
+    );
     await expect(content.locator(".guildHubHero h3")).toBeVisible();
     await expect(content.locator(".guildHubTag")).toHaveText("OAK1");
     const dimensions = await content.locator(".socialPageBody").evaluate((el) => {
@@ -77,6 +81,9 @@ for (const width of [390, 1280]) {
     await content.getByRole("button", { name: "Add Member", exact: true }).click();
     const invite = page.getByRole("dialog", { name: "Add Member" });
     await expect(invite).toBeVisible();
+    expect(
+      await invite.evaluate((el) => globalThis.getComputedStyle(el).backgroundColor),
+    ).toMatch(/^rgb\(/);
     await page.screenshot({
       path: info.outputPath(`guild-add-member-${width}.png`),
       animations: "disabled",
