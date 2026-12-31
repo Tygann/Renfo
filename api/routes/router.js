@@ -10,6 +10,7 @@ import { handleGuildDirectoryRequest } from "./guild-directory.js";
 import { handleGuildReportRequest } from "./guild-moderation.js";
 import { handlePeopleRequest } from "./people.js";
 import { handleProfileRequest } from "./profiles.js";
+import { handleAccountDelete } from "./account.js";
 import { handleAvatarRequest } from "./avatars.js";
 import { readAvatar } from "../domain/avatars.js";
 import { handleMonitorAuditHistory, handleMonitorJournal } from "./monitor-journal.js";
@@ -47,6 +48,7 @@ export function routeApiRequest({ request, url, env, ctx, corsHeaders, handlers 
   if (url.pathname === "/api/guilds") return handleGuildsRequest(request, env, corsHeaders);
   if (url.pathname === "/api/guild-directory") return handleGuildDirectoryRequest(request, env, corsHeaders);
   if (url.pathname === "/api/friends") return handleFriendsRequest(request, env, corsHeaders);
+  if (url.pathname === "/api/account/delete") return handleAccountDelete(request, env, corsHeaders);
   if (url.pathname === "/api/profile/avatar") return handleAvatarRequest(request, env, corsHeaders);
   const avatarMatch = url.pathname.match(/^\/api\/avatars\/([0-9a-f-]{36})$/i);
   if (avatarMatch && request.method === "GET") return readAvatar(env, avatarMatch[1].toLowerCase(), corsHeaders);

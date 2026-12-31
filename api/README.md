@@ -292,3 +292,44 @@ returns 409. Revoked ownership or membership fails closed. Existing 30-command
 quota and 24-hour receipt lifetime apply. Membership removal deletes its title.
 Apply the additive private migration before deploying the new Worker; old
 clients can ignore the optional title and old Worker rejects the new command.
+
+
+### Account deletion
+
+New clients use `POST /api/account/delete` with the current user's Bearer token
+and JSON `{"confirm":true}`. The client must pin its confirmed owner and
+session; there is deliberately no target account ID. The Worker calls the new
+`renfo_account_delete()` RPC using that same user token, not the service key
+and never a fallback to the legacy RPC. The RPC checks the current auth row
+and its unexpired, matching session under lock before deleting. The old native
+`delete_user()` void RPC remains as an authenticated-only compatibility
+wrapper; deploy the migration before the Worker.
+
+A successful response is `{"ok":true,"cleanupPending":true|false,
+"appleRevocationRequired":true|false}`. This means the database transaction
+committed. An interrupted request or failed auth cannot be reported as
+confirmed deletion. Local sign-out can separately fail after successful account
+removal; clients must clear the deleted owner's private state. Existing Apple
+identity tokens cannot be programmatically revoked without an Apple
+authorization code or provider refresh/access token and a correctly scoped
+key. For these accounts, show Apple's manual revocation guidance after
+confirmed deletion rather than block deletion or claim automatic revocation.
+
+Account-owned data cascades where appropriate. Approved normalized festival
+schedule metadata and unrelated community members/content remain; personal
+review/submission notes are removed and actor attribution is anonymized.
+Removing an owner unlists their remaining community and preserves the
+existing ownership-claim rules. An empty affected community is removed.
+
+The service-only media cleanup journal stores trusted typed actor/submission
+UUIDs, not arbitrary keys. The Worker drains a bounded batch on confirmed
+deletion and on the existing hourly privacy cron. Each exact private submission
+prefix is paged; completed first sweeps are rechecked after 15 minutes to
+catch interrupted uploads. Failures and partial lists are retained for retry;
+confirmed completed entries are removed. Published festival assets and other
+users' media are never selected. Existing public avatar API verifies that its
+profile still exists and fails closed while cleanup is pending.
+
+The synthetic SQL regression runs in CI; repeat against independent real
+PostgreSQL with `python scripts/verify-account-deletion.py --bin-dir <local-pg-bin>`.
+Use only its temporary loopback fixture database, never a live account.
