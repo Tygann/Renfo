@@ -1,9 +1,65 @@
-import { IconToolbarButton, TouchToolbar } from "../shared/TouchToolbar";
-import { GlassToolbarButton } from "@tygann/glasskit/react";
+import { GlassLiveToolbar, GlassLiveToolbarButton } from "@tygann/glasskit/live";
+import "@tygann/glasskit/live.css";
+import { glassControlThemes } from "@tygann/glasskit/theme";
+import { useSyncExternalStore, type ComponentProps, type CSSProperties } from "react";
+import { useTouchControls } from "../shared/ControlDensity";
 import { StockToolbarGlyph } from "../shared/StockToolbarGlyph";
 import { MeetupStopButton } from "../account/Meetups";
 import { openFriends, useFriendsAvailable } from "../account/Friends";
 import { invokeMapControl, useMapControlState } from "../map/MapControlState";
+
+function subscribeAppearance(listener: () => void) {
+  const observer = new MutationObserver(listener);
+  observer.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["data-effective-theme"],
+  });
+  return () => observer.disconnect();
+}
+
+function appearance() {
+  return typeof document !== "undefined" &&
+    document.documentElement.dataset.effectiveTheme === "dark"
+    ? "dark"
+    : "light";
+}
+
+// MapKit's live canvas is composited by the browser, not the glass renderer.
+function MapControlToolbar(props: ComponentProps<typeof GlassLiveToolbar>) {
+  const touch = useTouchControls();
+  const theme = touch
+    ? props.orientation === "vertical"
+      ? glassControlThemes.touchToolbar
+      : glassControlThemes.touchIconToolbar
+    : glassControlThemes.desktopToolbar;
+  const currentAppearance = useSyncExternalStore(
+    subscribeAppearance,
+    appearance,
+    appearance,
+  );
+  return (
+    <GlassLiveToolbar
+      {...props}
+      appearance={currentAppearance}
+      style={{ ...(theme as CSSProperties), ...props.style }}
+    />
+  );
+}
+
+function MapIconToolbarButton({
+  toolbarClassName,
+  ...props
+}: ComponentProps<typeof GlassLiveToolbarButton> & { toolbarClassName?: string }) {
+  return (
+    <MapControlToolbar
+      className={toolbarClassName}
+      aria-label={props["aria-label"]}
+      hidden={props.hidden}
+    >
+      <GlassLiveToolbarButton {...props} />
+    </MapControlToolbar>
+  );
+}
 
 export function MapControls() {
   const state = useMapControlState();
@@ -12,8 +68,8 @@ export function MapControls() {
     <>
       <MeetupStopButton />
       <div id="mobileMapControls" aria-label="Map controls" hidden={state.hidden}>
-        <TouchToolbar className="mobileMapControlGroup" orientation="vertical">
-          <GlassToolbarButton
+        <MapControlToolbar className="mobileMapControlGroup" orientation="vertical">
+          <GlassLiveToolbarButton
             id="mobileMapStyleBtn"
             type="button"
             aria-label="Toggle standard and hybrid map style"
@@ -24,8 +80,8 @@ export function MapControls() {
               name={state.style === "hybrid" ? "layers-3" : "map"}
               weight="fill"
             />
-          </GlassToolbarButton>
-          <GlassToolbarButton
+          </GlassLiveToolbarButton>
+          <GlassLiveToolbarButton
             id="mobileUserLocationBtn"
             type="button"
             aria-label="Toggle user location tracking"
@@ -37,10 +93,10 @@ export function MapControls() {
               name="navigation"
               weight={state.tracking ? "fill" : "regular"}
             />
-          </GlassToolbarButton>
-        </TouchToolbar>
+          </GlassLiveToolbarButton>
+        </MapControlToolbar>
         <div className="mapActionPair">
-          <IconToolbarButton
+          <MapIconToolbarButton
             id="mapFriendsBtn"
             toolbarClassName="mapFriendsToolbar"
             hidden={!friendsAvailable}
@@ -50,8 +106,8 @@ export function MapControls() {
             onClick={() => openFriends("meetups")}
           >
             <StockToolbarGlyph name="users" />
-          </IconToolbarButton>
-          <IconToolbarButton
+          </MapIconToolbarButton>
+          <MapIconToolbarButton
             id="mapCheckInBtn"
             toolbarClassName="mapCheckInToolbar"
             className={state.checkingIn ? "is-disabled" : undefined}
@@ -62,7 +118,7 @@ export function MapControls() {
             onClick={() => invokeMapControl("checkIn")}
           >
             <StockToolbarGlyph name="map-pin-check" />
-          </IconToolbarButton>
+          </MapIconToolbarButton>
         </div>
       </div>
     </>

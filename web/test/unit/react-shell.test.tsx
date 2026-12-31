@@ -53,6 +53,8 @@ it("renders the real app structure and preserves stable entry-point controls", (
   expect(markup).toMatch(/id="list"[^>]*><\/div>/);
   expect(markup).toContain('aria-live="polite"');
   expect(markup).toContain('aria-label="Check in nearby"');
+  expect(markup.match(/data-gk-live-toolbar=""/g)).toHaveLength(3);
+  expect(markup.match(/data-gk-live-item=""/g)).toHaveLength(4);
   expect(markup).toContain('data-renfo-control="optionsBtn"');
   expect(markup).toContain('data-renfo-control="detailMoreBtn"');
   expect(markup).toContain('data-renfo-control="reviewMenuBtn"');

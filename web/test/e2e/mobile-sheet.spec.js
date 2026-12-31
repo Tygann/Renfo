@@ -633,11 +633,12 @@ async function assertMapMaterialAtViewport(page, info, width, height) {
     const itemSize = touchContext ? 44 : 36;
     const group = page.locator(".mobileMapControlGroup");
     const checkIn = page.locator("#mapCheckInBtn");
-    await expect(group).toHaveAttribute("data-lg-toolbar", "");
+    await expect(group).toHaveAttribute("data-gk-live-toolbar", "");
+    await expect(group).toHaveCSS("backdrop-filter", /blur\(/);
     await expect(group).toHaveAttribute("data-orientation", "vertical");
     await expect(group).toHaveCSS("gap", "4px");
     await expect(group).toHaveCSS("padding-top", "3px");
-    await expect(checkIn).toHaveAttribute("data-lg-toolbar-item", "");
+    await expect(checkIn).toHaveAttribute("data-gk-live-item", "");
     await expect(checkIn).toHaveCSS("height", `${itemSize}px`);
     await expect(checkIn).toHaveCSS("padding-left", "0px");
     expect(
@@ -652,20 +653,12 @@ async function assertMapMaterialAtViewport(page, info, width, height) {
         );
       })
       .toBeLessThanOrEqual(0.1);
-    await expect
-      .poll(
-        () =>
-          checkIn.evaluate(
-            (node) =>
-              node.closest("[data-lg-toolbar]").hasAttribute("data-lg-entered") ||
-              node.closest("[data-lg-toolbar]").hasAttribute("data-lg-fallback"),
-          ),
-        { timeout: 20000 },
-      )
-      .toBe(true);
+    const checkInSurface = checkIn.locator("xpath=ancestor::*[@data-gk-live-toolbar][1]");
+    await expect(checkInSurface).toHaveCSS("backdrop-filter", /blur\(/);
+    await expect(checkInSurface.locator("canvas, [data-lg-canvas]")).toHaveCount(0);
     for (const selector of ["#mobileMapStyleBtn", "#mobileUserLocationBtn"]) {
       const item = page.locator(selector);
-      await expect(item).toHaveAttribute("data-lg-toolbar-item", "");
+      await expect(item).toHaveAttribute("data-gk-live-item", "");
       await expect(item).toHaveCSS("height", `${itemSize}px`);
       const target = await item.boundingBox();
       expect(target.width).toBeGreaterThanOrEqual(itemSize);
@@ -818,7 +811,7 @@ async function assertMapMaterialAtViewport(page, info, width, height) {
       animations: "disabled",
     });
   }
-  // Every viewport retains stock media/accessibility handling and native hit/focus.
+  // Every viewport retains live material media/accessibility handling and native hit/focus.
   await page.emulateMedia({ contrast: "more" });
   for (const selector of [
     "#mobileMapStyleBtn",
@@ -832,7 +825,7 @@ async function assertMapMaterialAtViewport(page, info, width, height) {
   await page.emulateMedia({ contrast: "no-preference" });
 }
 
-test("floating map controls use stock material across a live viewport cycle", async ({
+test("floating map controls use opt-in live material across a live viewport cycle", async ({
   page,
 }, info) => {
   // Playwright WebKit mobile emulation retains its initial hit-test viewport
@@ -1143,7 +1136,7 @@ for (const [width, height] of mapMaterialViewports) {
       isMobile: width !== 1280,
       hasTouch: width !== 1280,
     });
-    test("floating map controls use stock material without legacy effects", async ({
+    test("floating map controls use opt-in live material without legacy effects", async ({
       page,
     }, info) => {
       test.setTimeout(45000);

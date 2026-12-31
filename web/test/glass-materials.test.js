@@ -9,6 +9,7 @@ import {
   GlassSegmented,
   GlassToolbar,
 } from "@tygann/glasskit/react";
+import { GlassLiveToolbar, GlassLiveToolbarButton } from "@tygann/glasskit/live";
 import { GlassInlineSettingsPicker } from "@tygann/glasskit/settings";
 import {
   glassControlThemes,
@@ -24,11 +25,11 @@ describe("stock optical material provenance", () => {
       readFileSync(new URL("../../package-lock.json", import.meta.url), "utf8"),
     );
     expect(root.packages["web"].dependencies["@tygann/glasskit"]).toBe(
-      "github:Tygann/GlassKit#d5aab13a1f0c937c9aac4e50b7280edfc026215a",
+      "github:Tygann/GlassKit#f5416dc5bb3619919e240f7488ba9c2abd2e0232",
     );
-    expect(root.packages["node_modules/@tygann/glasskit"].version).toBe("0.2.5");
+    expect(root.packages["node_modules/@tygann/glasskit"].version).toBe("0.2.6-dev.2");
     expect(root.packages["node_modules/@tygann/glasskit"].resolved).toBe(
-      "git+ssh://git@github.com/Tygann/GlassKit.git#d5aab13a1f0c937c9aac4e50b7280edfc026215a",
+      "git+ssh://git@github.com/Tygann/GlassKit.git#f5416dc5bb3619919e240f7488ba9c2abd2e0232",
     );
     expect(
       root.packages["node_modules/@tygann/glasskit/node_modules/@moerat/liquid-glass"]
@@ -43,6 +44,8 @@ describe("stock optical material provenance", () => {
       GlassMenu,
       GlassSegmented,
       GlassToolbar,
+      GlassLiveToolbar,
+      GlassLiveToolbarButton,
     ])
       expect(typeof component).toBe("function");
     const css = readFileSync(new URL("../styles/base.css", import.meta.url), "utf8");

@@ -109,7 +109,7 @@ test("actual header controls use stock glass and retain menu, settings, and them
   await expect(page.locator("#authDialog")).toBeVisible();
 });
 
-test("actual map uses stock vertical toolbar and standalone button, no map registration", async ({
+test("actual map uses live backdrop toolbar and standalone button, no map registration", async ({
   page,
 }) => {
   // A synthetic provider verifies selected location state without granting device location.
@@ -138,12 +138,21 @@ test("actual map uses stock vertical toolbar and standalone button, no map regis
   await stubMobileApp(page);
   await page.goto("/");
   await expect(page.locator("#list .rowTitle")).toHaveCount(2);
-  await assertStock(page, "#mapCheckInBtn", "data-lg-toolbar-item");
+  const checkIn = page.locator("#mapCheckInBtn");
+  await expect(checkIn).toHaveAttribute("data-gk-live-item", "");
+  await assertContextGeometry(checkIn);
+  await expect(checkIn.locator("xpath=ancestor::*[@data-gk-live-toolbar][1]")).toHaveCSS(
+    "backdrop-filter",
+    /blur\(/,
+  );
   const toolbar = page.locator(".mobileMapControlGroup");
-  await expect(toolbar).toHaveAttribute("data-lg-toolbar", "");
+  await expect(toolbar).toHaveAttribute("data-gk-live-toolbar", "");
+  await expect(toolbar).toHaveCSS("backdrop-filter", /blur\(/);
+  await expect(toolbar.locator("[data-lg-canvas], canvas")).toHaveCount(0);
   await expect(toolbar).toHaveAttribute("data-orientation", "vertical");
   for (const id of ["#mobileMapStyleBtn", "#mobileUserLocationBtn"]) {
-    await expect(page.locator(id)).toHaveAttribute("data-lg-toolbar-item", "");
+    await expect(page.locator(id)).toHaveAttribute("data-gk-live-item", "");
+    await assertContextGeometry(page.locator(id));
     expect(
       await page.locator(id).evaluate((e) => {
         const r = e.getBoundingClientRect();
@@ -174,6 +183,11 @@ test("actual map uses stock vertical toolbar and standalone button, no map regis
   await expect(location).toHaveAttribute("aria-pressed", "false");
   await expect(locationGlyph).toHaveAttribute("data-phosphor-weight", "regular");
   await expect(page.locator("#map")).toBeVisible();
+  await page.locator("#mobileMapStyleBtn").focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(location).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await expect(page.locator("#mobileMapStyleBtn")).toBeFocused();
 });
 
 test("stock renderer genuinely draws an actual Renfo header where worker GL2 is available", async ({
@@ -291,7 +305,7 @@ test("stock catalog menu ordinary text stays readable in both appearances", asyn
   }
 });
 
-test("icon actions use stock toolbar geometry while external detail actions remain links", async ({
+test("icon actions retain shared toolbar geometry while external detail actions remain links", async ({
   page,
 }) => {
   await stubMobileApp(page);
@@ -305,10 +319,13 @@ test("icon actions use stock toolbar geometry while external detail actions rema
     "#mobileUserLocationBtn",
   ]) {
     const item = page.locator(selector);
-    await expect(item).toHaveAttribute("data-lg-toolbar-item", "");
+    const live = selector.startsWith("#map") || selector.startsWith("#mobile");
+    const itemAttribute = live ? "data-gk-live-item" : "data-lg-toolbar-item";
+    const toolbarAttribute = live ? "data-gk-live-toolbar" : "data-lg-toolbar";
+    await expect(item).toHaveAttribute(itemAttribute, "");
     await assertContextGeometry(item);
-    const optical = item.locator("xpath=ancestor::*[@data-lg-toolbar][1]");
-    await expect(optical).toHaveAttribute("data-lg-toolbar", "");
+    const optical = item.locator(`xpath=ancestor::*[@${toolbarAttribute}][1]`);
+    await expect(optical).toHaveAttribute(toolbarAttribute, "");
     await expect
       .poll(() =>
         item.evaluate((node) => {
