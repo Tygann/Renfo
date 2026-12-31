@@ -631,18 +631,16 @@ final class RenfoUITests: XCTestCase {
         // the first accessibility snapshot. Re-evaluate if that happens;
         // completion still requires a genuinely closed keyboard and action.
         var keyboardSettled=false
-        for _ in 0..<3 {
-            if keyboard.exists {
-                let initial=XCTNSPredicateExpectation(predicate:NSPredicate(format:"exists == false"),object:keyboard)
-                if XCTWaiter.wait(for:[initial],timeout:2) != .completed {
-                    XCTAssertTrue(done.waitForExistence(timeout:5) && done.isHittable,"Native text editing must expose keyboard Done when needed")
-                    done.tap()
-                }
-            }
+        for attempt in 0...3 {
             let dismissed=XCTNSPredicateExpectation(predicate:NSPredicate(format:"exists == false"),object:keyboard)
-            if XCTWaiter.wait(for:[dismissed],timeout:5) == .completed && !keyboard.exists {
+            // A completed predicate already proves absence. Do not immediately
+            // issue a second expensive keyboard snapshot on a transitioning UI.
+            if XCTWaiter.wait(for:[dismissed],timeout:5) == .completed {
                 keyboardSettled=true;break
             }
+            guard attempt < 3 else { break }
+            XCTAssertTrue(done.waitForExistence(timeout:5) && done.isHittable,"Native text editing must expose keyboard Done when needed")
+            done.tap()
         }
         XCTAssertTrue(keyboardSettled,"Native keyboard must actually dismiss before confirmation")
         let name=app.textFields["Guild Name"]
@@ -940,14 +938,14 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(name.waitForExistence(timeout:10));name.tap();name.typeText("Availability Fixture")
         func replaceTag(_ previous:String,with value:String) {
             XCTAssertEqual(tag.value as? String,previous,"Verify actual input before the next availability check")
-            // Retry and the inline response can transfer focus even while
-            // the keyboard remains visible. Refocus the actual trailing
-            // input and insertion point on every replacement.
-            scrollTo(tag);tag.coordinate(withNormalizedOffset:CGVector(dx:0.98,dy:0.5)).tap()
+            // Native text is trailing aligned. Re-focus, then select the
+            // contiguous alphanumeric word with the system's double tap.
+            // Replace the selection in one typing session rather than relying
+            // on the insertion caret and a stream of simulated deletions.
+            scrollTo(tag);tag.coordinate(withNormalizedOffset:CGVector(dx:0.95,dy:0.5)).tap()
             XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout:5))
-            // Keep one native typing session so a slow AX query cannot move
-            // the insertion point or turn individual deletes into new checks.
-            tag.typeText(String(repeating:XCUIKeyboardKey.delete.rawValue,count:previous.count)+value)
+            tag.coordinate(withNormalizedOffset:CGVector(dx:0.95,dy:0.5)).doubleTap()
+            tag.typeText(value)
             XCTAssertEqual(tag.value as? String,value,"Availability must correspond to the actual typed tag")
         }
         let checking=app.descendants(matching:.any)["guild.tag.checking"].firstMatch
