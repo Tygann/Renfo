@@ -6,9 +6,14 @@ import {
   useSocialBackAction,
 } from "./SocialPresentation";
 import { invitationOrigin, isInvitationOrigin } from "./InvitationOrigin";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { GlassSegmented, GlassSegmentedItem } from "@tygann/glasskit/react";
+import { glassControlThemes } from "@tygann/glasskit/theme";
+import { useTouchControls } from "../shared/ControlDensity";
+import { AppIcon } from "../shared/AppIcon";
 import type { ContentRun } from "./GuildFeed";
 import { GuildActivity } from "./GuildEvents";
+import { GuildComposeDialog } from "./GuildComposeDialog";
 import {
   GuildBadge,
   GuildTagField,
@@ -133,7 +138,9 @@ export function GuildsContent({
   report,
   activity,
   directory,
+  onBack,
 }: {
+  onBack: () => void;
   owner: string;
   report: GuildReportRun;
   activity: ContentRun;
@@ -141,6 +148,15 @@ export function GuildsContent({
   run: (body: GuildCommand, signal: AbortSignal) => Promise<GuildResponse>;
   loadFriends: (signal: AbortSignal) => Promise<Member[]>;
 }) {
+  const touch = useTouchControls();
+  const [tab, setTab] = useState<"feed" | "events" | "members">("feed");
+  const [activityGeneration, setActivityGeneration] = useState(0);
+  const [activityLocked, setActivityLocked] = useState(false);
+  const [switching, setSwitching] = useState(false);
+  const [addingMember, setAddingMember] = useState(false);
+  const initialEntry = useRef(true);
+  const directEntry = useRef(false);
+  const switchFrom = useRef<string | null>(null);
   const [landing, setLanding] = useState<"directory" | "join" | "create" | null>(null);
   const [joinFromDirectory, setJoinFromDirectory] = useState(false);
   const [managerQueue, setManagerQueue] = useState(false);
@@ -149,7 +165,6 @@ export function GuildsContent({
   const [editorStaleFlag, setEditorStaleFlag] = useState(false);
   const [reloadConfirm, setReloadConfirm] = useState(false);
   const [editorVersion, setEditorVersion] = useState(0);
-  const [activityGeneration, setActivityGeneration] = useState(0);
   const [data, setData] = useState<GuildResponse | null>(null),
     [detail, setDetail] = useState<GuildResponse | null>(null);
   const [selected, setSelected] = useState<string | null>(null),
@@ -238,9 +253,19 @@ export function GuildsContent({
     const result = await runRef.current({ op: "list" }, signal);
     if (!alive(signal)) return;
     setData(result);
+    if (initialEntry.current) {
+      initialEntry.current = false;
+      if (result.primaryGuildId) {
+        id = result.primaryGuildId;
+        selectedRef.current = id;
+        directEntry.current = true;
+        setSelected(id);
+      }
+    }
     if (id) {
       try {
         const next = await runRef.current({ op: "detail", guildId: id }, signal);
+        if (next.guild?.id !== id) throw new Error("Could not confirm guild details.");
         if (alive(signal)) {
           setDetail(next);
           if (next.guild) onDetail?.(next.guild);
@@ -273,6 +298,7 @@ export function GuildsContent({
     mounted.current = true;
     const incoming = takeGuildInvitation();
     if (incoming) {
+      initialEntry.current = false;
       setCode(incoming);
       setLanding("join");
     }
@@ -363,7 +389,7 @@ export function GuildsContent({
       await refresh(signal);
     });
   }
-  const canAct = !busy && !retry && !directoryManagerLocked;
+  const canAct = !busy && !retry && !directoryManagerLocked && !activityLocked;
   function issue(op: string, guildId?: string, targetId?: string, token?: string) {
     void mutate({ op, guildId, targetId, token, requestId: crypto.randomUUID() });
   }
@@ -377,7 +403,10 @@ export function GuildsContent({
   const manager = guild?.role === "owner" || guild?.role === "admin";
   const editing = !!editor && manager && guild?.id === editor.guildId;
   useEffect(() => {
-    if (!manager || !selected) setManagerQueue(false);
+    if (!manager || !selected) {
+      setManagerQueue(false);
+      setAddingMember(false);
+    }
   }, [manager, selected]);
   const editingOwner = editing && guild?.role === "owner" && editor?.role === "owner";
   const draft = { name, description, tag, crest, emblemColor, emblemShape };
@@ -488,7 +517,11 @@ export function GuildsContent({
     />
   );
   const goBack = () => {
-    if (busy || retry || directoryManagerLocked) return;
+    if (busy || retry || directoryManagerLocked || activityLocked) return;
+    if (addingMember) {
+      setAddingMember(false);
+      return;
+    }
     if (confirm) {
       setConfirm(null);
       return;
@@ -514,7 +547,20 @@ export function GuildsContent({
       setEmblemShape("shield");
       return;
     }
+    if (switching && switchFrom.current) {
+      const id = switchFrom.current;
+      setSwitching(false);
+      switchFrom.current = null;
+      selectedRef.current = id;
+      setSelected(id);
+      void work((s) => refresh(s, id));
+      return;
+    }
     if (selected) {
+      if (directEntry.current) {
+        onBack();
+        return;
+      }
       selectedRef.current = null;
       setSelected(null);
       setDetail(null);
@@ -528,8 +574,17 @@ export function GuildsContent({
       setEmblemShape("shield");
     }
   };
+  useEffect(() => {
+    if (!selected) return;
+    const frame = requestAnimationFrame(() =>
+      document.getElementById("socialBackBtn")?.focus({ preventScroll: true }),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [selected]);
   useSocialBackAction(
-    landing !== "directory" && !managerQueue && !!(landing || selected || confirm),
+    landing !== "directory" &&
+      !managerQueue &&
+      !!(landing || selected || confirm || switching),
     goBack,
     landing === "join"
       ? "Join by Invitation"
@@ -537,13 +592,20 @@ export function GuildsContent({
         ? "Create Guild"
         : editing
           ? "Edit Guild"
-          : null,
+          : switching
+            ? "My Guilds"
+            : selected
+              ? (guild?.name ??
+                data?.guilds?.find((g) => g.id === selected)?.name ??
+                "Guilds")
+              : null,
+    !!landing || editing || switching,
   );
   return (
     <div className="friendsContent socialContent" aria-busy={busy}>
-      {error && <p role="alert">{error}</p>}
-      {notice && <p role="status">{notice}</p>}
-      {retry && (
+      {error && !addingMember && <p role="alert">{error}</p>}
+      {notice && !addingMember && <p role="status">{notice}</p>}
+      {retry && !addingMember && (
         <button
           disabled={busy}
           className="toolbarButton toolbarButton--text"
@@ -575,15 +637,29 @@ export function GuildsContent({
         !managerQueue && (
           <SocialRefresh
             label="Refresh Guilds"
-            disabled={busy || directoryManagerLocked || (!!landing && !error)}
+            disabled={
+              busy ||
+              !!retry ||
+              activityLocked ||
+              directoryManagerLocked ||
+              (!!landing && !error)
+            }
             onClick={() => {
-              setRetry(null);
               void work((s) => refresh(s));
             }}
           />
         )
       )}
-      {busy && <p role="status">{data ? "Updating Guilds…" : "Loading Guilds…"}</p>}
+      {busy && !data && (
+        <div className="socialEmpty">
+          <p role="status">Loading Guilds…</p>
+        </div>
+      )}
+      {busy && data && (
+        <p role="status" className="guildHubUpdating">
+          Updating Guilds…
+        </p>
+      )}
       {managerQueue && guild && manager ? (
         <GuildDirectoryQueue
           key={guild.id + ":" + guild.role}
@@ -713,319 +789,429 @@ export function GuildsContent({
         <>
           {guild && (
             <>
-              <h3>{guild.name}</h3>
-              {guild.tag && guild.crest ? (
-                <GuildBadge badge={{ ...guild, tag: guild.tag, crest: guild.crest }} />
-              ) : (
-                <GuildEmblem emblem={{}} generic />
-              )}
-              <section aria-label="Primary guild">
-                <button
-                  className="toolbarButton"
+              <div className="guildHubHero">
+                {guild.tag && guild.crest ? (
+                  <GuildBadge
+                    badge={{ ...guild, tag: guild.tag, crest: guild.crest }}
+                    compact
+                  />
+                ) : (
+                  <GuildEmblem emblem={effectiveEmblem(guild)} generic={!guild.crest} />
+                )}
+                <h3>{guild.name}</h3>
+                {guild.tag && <span className="guildHubTag">{guild.tag}</span>}
+                {guild.description && <p>{guild.description}</p>}
+                <SocialAction
                   disabled={!canAct}
-                  onClick={() =>
-                    issue(
-                      "set_primary",
-                      detail?.primaryGuildId === guild.id ? undefined : guild.id,
-                    )
+                  onClick={() => {
+                    switchFrom.current = guild.id;
+                    setSwitching(true);
+                    selectedRef.current = null;
+                    setSelected(null);
+                    setDetail(null);
+                    setShareCode(null);
+                    setFriends([]);
+                  }}
+                >
+                  My Guilds
+                </SocialAction>
+              </div>
+              <div className="guildHubTabs">
+                <GlassSegmented
+                  kind="tabs"
+                  labelsInGlass={false}
+                  value={tab}
+                  aria-label="Guild sections"
+                  disabled={!canAct}
+                  style={
+                    {
+                      ...(touch
+                        ? glassControlThemes.touchSegmented
+                        : glassControlThemes.desktopSegmented),
+                      width: "100%",
+                    } as CSSProperties
                   }
+                  onValueChange={(value) => {
+                    if (
+                      canAct &&
+                      (value === "feed" || value === "events" || value === "members")
+                    )
+                      setTab(value);
+                  }}
                 >
-                  {detail?.primaryGuildId === guild.id
-                    ? "Clear Primary Guild"
-                    : "Make Primary Guild"}
-                </button>
-                {detail?.primaryGuildId === guild.id && (
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={detail?.badgeVisible === true}
-                      disabled={!canAct || (!guild.tag && !detail?.badgeVisible)}
-                      onChange={(e) =>
-                        void mutate({
-                          op: "set_badge_visibility",
-                          guildId: guild.id,
-                          visible: e.target.checked,
-                          requestId: crypto.randomUUID(),
-                        })
-                      }
-                    />{" "}
-                    Show guild badge to accepted friends
-                  </label>
-                )}
-                {detail?.primaryGuildId === guild.id && !guild.tag && (
-                  <p className="detailEditHelpText">
-                    This guild needs a claimed tag before it can display a badge.
-                  </p>
-                )}
-                <p className="detailEditHelpText">
-                  Selecting a primary guild never changes membership or location sharing.
-                  Badge visibility is private by default.
-                </p>
-              </section>
-              {manager && (
-                <button
-                  type="button"
-                  className="toolbarButton"
-                  ref={editTrigger}
-                  disabled={!canAct}
-                  onClick={() => beginEditor(guild)}
-                >
-                  Edit Guild
-                </button>
-              )}
-              <p>{guild.description}</p>
-              {guild.role !== "owner" && (
-                <GuildReportButton
-                  key={guild.id}
+                  <GlassSegmentedItem value="feed">Feed</GlassSegmentedItem>
+                  <GlassSegmentedItem value="events">Events</GlassSegmentedItem>
+                  <GlassSegmentedItem value="members">Members</GlassSegmentedItem>
+                </GlassSegmented>
+              </div>
+              {tab !== "members" && (
+                <GuildActivity
+                  key={`${guild.id}:${activityGeneration}`}
                   guildId={guild.id}
-                  kind="guild"
-                  targetId={guild.id}
-                  run={report}
+                  run={activity}
+                  report={report}
+                  tab={tab}
+                  onTabChange={setTab}
+                  onLockChange={setActivityLocked}
                 />
               )}
-              <GuildActivity
-                key={`${guild.id}:${activityGeneration}`}
-                guildId={guild.id}
-                run={activity}
-                report={report}
-              />
-              <h4>Members</h4>
-              <ul className="friendsList">
-                {detail.members?.map((member) => (
-                  <li className="friendsRow" key={member.id}>
-                    <span>
-                      {member.username} · {member.role}
-                    </span>
-                    {member.id.toLowerCase() !== owner.toLowerCase() && (
-                      <>
-                        <GuildReportButton
-                          guildId={guild.id}
-                          kind="member"
-                          targetId={member.id}
-                          targetLabel={member.username}
-                          run={report}
-                        />
-                        <button
-                          disabled={!canAct}
-                          className="toolbarButton"
-                          aria-label={`Block ${member.username}`}
-                          onClick={() =>
-                            confirmAction(
-                              `Block ${member.username}? This removes any friendship and stops direct shared location. You can unblock in Friends.`,
-                              "block_member",
-                              guild.id,
-                              member.id,
-                            )
+              {tab === "members" && (
+                <div className="guildHubMembers">
+                  <section aria-label="Primary guild">
+                    <button
+                      className="toolbarButton"
+                      disabled={!canAct}
+                      onClick={() =>
+                        issue(
+                          "set_primary",
+                          detail?.primaryGuildId === guild.id ? undefined : guild.id,
+                        )
+                      }
+                    >
+                      {detail?.primaryGuildId === guild.id
+                        ? "Clear Primary Guild"
+                        : "Make Primary Guild"}
+                    </button>
+                    {detail?.primaryGuildId === guild.id && (
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={detail?.badgeVisible === true}
+                          disabled={!canAct || (!guild.tag && !detail?.badgeVisible)}
+                          onChange={(e) =>
+                            void mutate({
+                              op: "set_badge_visibility",
+                              guildId: guild.id,
+                              visible: e.target.checked,
+                              requestId: crypto.randomUUID(),
+                            })
                           }
-                        >
-                          Block
-                        </button>
-                      </>
+                        />{" "}
+                        Show guild badge to accepted friends
+                      </label>
                     )}
-                    {manager && member.role !== "owner" && (
-                      <div className="friendsActions">
-                        {guild.role === "owner" && (
+                    {detail?.primaryGuildId === guild.id && !guild.tag && (
+                      <p className="detailEditHelpText">
+                        This guild needs a claimed tag before it can display a badge.
+                      </p>
+                    )}
+                    <p className="detailEditHelpText">
+                      Selecting a primary guild never changes membership or location
+                      sharing. Badge visibility is private by default.
+                    </p>
+                  </section>
+                  {manager && (
+                    <button
+                      type="button"
+                      className="toolbarButton"
+                      ref={editTrigger}
+                      disabled={!canAct}
+                      onClick={() => beginEditor(guild)}
+                    >
+                      Edit Guild
+                    </button>
+                  )}
+                  {guild.role !== "owner" && (
+                    <GuildReportButton
+                      key={guild.id}
+                      guildId={guild.id}
+                      kind="guild"
+                      targetId={guild.id}
+                      run={report}
+                    />
+                  )}
+                  <div className="guildSectionToolbar">
+                    <h4>Members</h4>
+                    {manager && (
+                      <SocialAction
+                        disabled={!canAct}
+                        onClick={() => setAddingMember(true)}
+                      >
+                        Add Member
+                      </SocialAction>
+                    )}
+                  </div>
+                  {!detail.members?.length && (
+                    <SocialEmpty
+                      icon="users"
+                      title="No members"
+                      description="Guild members will appear here."
+                    />
+                  )}
+                  <ul className="friendsList">
+                    {detail.members?.map((member) => (
+                      <li className="friendsRow" key={member.id}>
+                        <span>
+                          {member.username} · {member.role}
+                        </span>
+                        {member.id.toLowerCase() !== owner.toLowerCase() && (
                           <>
+                            <GuildReportButton
+                              guildId={guild.id}
+                              kind="member"
+                              targetId={member.id}
+                              targetLabel={member.username}
+                              run={report}
+                            />
+                            <button
+                              disabled={!canAct}
+                              className="toolbarButton"
+                              aria-label={`Block ${member.username}`}
+                              onClick={() =>
+                                confirmAction(
+                                  `Block ${member.username}? This removes any friendship and stops direct shared location. You can unblock in Friends.`,
+                                  "block_member",
+                                  guild.id,
+                                  member.id,
+                                )
+                              }
+                            >
+                              Block
+                            </button>
+                          </>
+                        )}
+                        {manager && member.role !== "owner" && (
+                          <div className="friendsActions">
+                            {guild.role === "owner" && (
+                              <>
+                                <button
+                                  disabled={!canAct}
+                                  className="toolbarButton"
+                                  onClick={() =>
+                                    issue(
+                                      member.role === "admin" ? "demote" : "promote",
+                                      guild.id,
+                                      member.id,
+                                    )
+                                  }
+                                >
+                                  {member.role === "admin" ? "Demote" : "Promote"}
+                                </button>
+                                <button
+                                  disabled={!canAct}
+                                  className="toolbarButton"
+                                  onClick={() =>
+                                    confirmAction(
+                                      "Transfer ownership?",
+                                      "transfer",
+                                      guild.id,
+                                      member.id,
+                                    )
+                                  }
+                                >
+                                  Transfer
+                                </button>
+                              </>
+                            )}
+                            {(guild.role === "owner" || member.role !== "admin") && (
+                              <button
+                                disabled={!canAct}
+                                className="toolbarButton"
+                                onClick={() =>
+                                  confirmAction(
+                                    "Remove this member?",
+                                    "remove",
+                                    guild.id,
+                                    member.id,
+                                  )
+                                }
+                              >
+                                Remove
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                  {detail.hasMoreMembers && (
+                    <button
+                      disabled={!canAct}
+                      className="toolbarButton"
+                      onClick={() =>
+                        void work(async (s) => {
+                          const page = await runRef.current(
+                            {
+                              op: "detail",
+                              guildId: guild.id,
+                              after: detail.members?.at(-1)?.id,
+                            },
+                            s,
+                          );
+                          if (alive(s))
+                            setDetail((old) =>
+                              old
+                                ? {
+                                    ...old,
+                                    members: [
+                                      ...(old.members ?? []),
+                                      ...(page.members ?? []),
+                                    ],
+                                    hasMoreMembers: page.hasMoreMembers,
+                                  }
+                                : old,
+                            );
+                        })
+                      }
+                    >
+                      Load More
+                    </button>
+                  )}
+                  {manager && (
+                    <>
+                      <h4>Manage Guild</h4>
+                      <GuildDirectoryManager
+                        key={guild.id + ":" + guild.role}
+                        guildId={guild.id}
+                        role={guild.role as "owner" | "admin"}
+                        tag={guild.tag}
+                        run={directory}
+                        onAuthLost={loseGuildDirectoryAccess}
+                        onLockChange={setDirectoryManagerLocked}
+                        onQueue={() => setManagerQueue(true)}
+                      />
+                      {addingMember && (
+                        <GuildComposeDialog
+                          title="Add Member"
+                          blocked={!canAct}
+                          onCancel={() => setAddingMember(false)}
+                        >
+                          {error && <p role="alert">{error}</p>}
+                          {notice && <p role="status">{notice}</p>}
+                          {retry && (
+                            <button
+                              className="toolbarButton"
+                              disabled={busy}
+                              onClick={() => void mutate(retry)}
+                            >
+                              Retry Update
+                            </button>
+                          )}
+                          <div className="guildInviteActions">
+                            {" "}
+                            <button
+                              disabled={!canAct}
+                              className="toolbarButton"
+                              onClick={() =>
+                                void work(async (s) => {
+                                  const list = await friendsRef.current(s);
+                                  if (alive(s)) setFriends(list);
+                                })
+                              }
+                            >
+                              Load Friends
+                            </button>
+                            {friends.map((m) => (
+                              <button
+                                key={m.id}
+                                disabled={!canAct}
+                                className="toolbarButton"
+                                onClick={() => issue("invite", guild.id, m.id)}
+                              >
+                                Invite {m.username}
+                              </button>
+                            ))}
+                            {detail.pendingInvites?.map((m) => (
+                              <div key={m.id}>
+                                {m.username}{" "}
+                                <button
+                                  disabled={!canAct}
+                                  className="toolbarButton"
+                                  onClick={() => issue("cancel_invite", guild.id, m.id)}
+                                >
+                                  Cancel Invite
+                                </button>
+                              </div>
+                            ))}
                             <button
                               disabled={!canAct}
                               className="toolbarButton"
                               onClick={() =>
                                 issue(
-                                  member.role === "admin" ? "demote" : "promote",
+                                  "create_link",
                                   guild.id,
-                                  member.id,
+                                  undefined,
+                                  crypto.randomUUID(),
                                 )
                               }
                             >
-                              {member.role === "admin" ? "Demote" : "Promote"}
+                              Create One-Time Invitation
                             </button>
+                            {shareCode && (
+                              <>
+                                <label>
+                                  Invitation Code
+                                  <input
+                                    readOnly
+                                    value={`${invitationOrigin()}/#guild=${shareCode}`}
+                                    onFocus={(e) => e.currentTarget.select()}
+                                  />
+                                </label>
+                                <p>Expires in 24 hours or after one person joins.</p>
+                                <button
+                                  disabled={!canAct}
+                                  className="toolbarButton"
+                                  onClick={() =>
+                                    issue("revoke_link", guild.id, undefined, shareCode)
+                                  }
+                                >
+                                  Revoke Code
+                                </button>
+                              </>
+                            )}
                             <button
-                              disabled={!canAct}
                               className="toolbarButton"
-                              onClick={() =>
-                                confirmAction(
-                                  "Transfer ownership?",
-                                  "transfer",
-                                  guild.id,
-                                  member.id,
-                                )
-                              }
+                              disabled={!canAct}
+                              onClick={() => setAddingMember(false)}
                             >
-                              Transfer
+                              Done
                             </button>
-                          </>
-                        )}
-                        {(guild.role === "owner" || member.role !== "admin") && (
-                          <button
-                            disabled={!canAct}
-                            className="toolbarButton"
-                            onClick={() =>
-                              confirmAction(
-                                "Remove this member?",
-                                "remove",
-                                guild.id,
-                                member.id,
-                              )
-                            }
-                          >
-                            Remove
-                          </button>
-                        )}
-                      </div>
-                    )}
-                  </li>
-                ))}
-              </ul>
-              {detail.hasMoreMembers && (
-                <button
-                  disabled={!canAct}
-                  className="toolbarButton"
-                  onClick={() =>
-                    void work(async (s) => {
-                      const page = await runRef.current(
-                        {
-                          op: "detail",
-                          guildId: guild.id,
-                          after: detail.members?.at(-1)?.id,
-                        },
-                        s,
-                      );
-                      if (alive(s))
-                        setDetail((old) =>
-                          old
-                            ? {
-                                ...old,
-                                members: [
-                                  ...(old.members ?? []),
-                                  ...(page.members ?? []),
-                                ],
-                                hasMoreMembers: page.hasMoreMembers,
-                              }
-                            : old,
-                        );
-                    })
-                  }
-                >
-                  Load More
-                </button>
-              )}
-              {manager && (
-                <>
-                  <h4>Manage Guild</h4>
-                  <GuildDirectoryManager
-                    key={guild.id + ":" + guild.role}
-                    guildId={guild.id}
-                    role={guild.role as "owner" | "admin"}
-                    tag={guild.tag}
-                    run={directory}
-                    onAuthLost={loseGuildDirectoryAccess}
-                    onLockChange={setDirectoryManagerLocked}
-                    onQueue={() => setManagerQueue(true)}
-                  />
-                  <button
-                    disabled={!canAct}
-                    className="toolbarButton"
-                    onClick={() =>
-                      void work(async (s) => {
-                        const list = await friendsRef.current(s);
-                        if (alive(s)) setFriends(list);
-                      })
-                    }
-                  >
-                    Load Friends
-                  </button>
-                  {friends.map((m) => (
+                          </div>
+                        </GuildComposeDialog>
+                      )}
+                    </>
+                  )}
+                  {detail.canClaim && (
                     <button
-                      key={m.id}
                       disabled={!canAct}
                       className="toolbarButton"
-                      onClick={() => issue("invite", guild.id, m.id)}
+                      onClick={() => confirmAction("Claim ownership?", "claim", guild.id)}
                     >
-                      Invite {m.username}
+                      Claim Ownership
                     </button>
-                  ))}
-                  {detail.pendingInvites?.map((m) => (
-                    <div key={m.id}>
-                      {m.username}{" "}
-                      <button
-                        disabled={!canAct}
-                        className="toolbarButton"
-                        onClick={() => issue("cancel_invite", guild.id, m.id)}
-                      >
-                        Cancel Invite
-                      </button>
-                    </div>
-                  ))}
-                  <button
-                    disabled={!canAct}
-                    className="toolbarButton"
-                    onClick={() =>
-                      issue("create_link", guild.id, undefined, crypto.randomUUID())
-                    }
-                  >
-                    Create One-Time Invitation
-                  </button>
-                  {shareCode && (
+                  )}
+                  {guild.role !== "owner" ? (
+                    <button
+                      disabled={!canAct}
+                      className="toolbarButton"
+                      onClick={() =>
+                        confirmAction("Leave this guild?", "leave", guild.id)
+                      }
+                    >
+                      Leave Guild
+                    </button>
+                  ) : (
                     <>
-                      <label>
-                        Invitation Code
-                        <input
-                          readOnly
-                          value={`${invitationOrigin()}/#guild=${shareCode}`}
-                          onFocus={(e) => e.currentTarget.select()}
-                        />
-                      </label>
-                      <p>Expires in 24 hours or after one person joins.</p>
+                      <p>
+                        Transfer ownership to another member, or relinquish ownership when
+                        leaving. An eligible member may claim it.
+                      </p>
                       <button
                         disabled={!canAct}
                         className="toolbarButton"
                         onClick={() =>
-                          issue("revoke_link", guild.id, undefined, shareCode)
+                          confirmAction(
+                            "Leave and relinquish ownership? An empty guild will be deleted.",
+                            "resign",
+                            guild.id,
+                          )
                         }
                       >
-                        Revoke Code
+                        Leave &amp; Relinquish Ownership
                       </button>
                     </>
                   )}
-                </>
-              )}
-              {detail.canClaim && (
-                <button
-                  disabled={!canAct}
-                  className="toolbarButton"
-                  onClick={() => confirmAction("Claim ownership?", "claim", guild.id)}
-                >
-                  Claim Ownership
-                </button>
-              )}
-              {guild.role !== "owner" ? (
-                <button
-                  disabled={!canAct}
-                  className="toolbarButton"
-                  onClick={() => confirmAction("Leave this guild?", "leave", guild.id)}
-                >
-                  Leave Guild
-                </button>
-              ) : (
-                <>
-                  <p>
-                    Transfer ownership to another member, or relinquish ownership when
-                    leaving. An eligible member may claim it.
-                  </p>
-                  <button
-                    disabled={!canAct}
-                    className="toolbarButton"
-                    onClick={() =>
-                      confirmAction(
-                        "Leave and relinquish ownership? An empty guild will be deleted.",
-                        "resign",
-                        guild.id,
-                      )
-                    }
-                  >
-                    Leave &amp; Relinquish Ownership
-                  </button>
-                </>
+                </div>
               )}
             </>
           )}
@@ -1079,8 +1265,12 @@ export function GuildsContent({
                     <li className="friendsRow" key={g.id}>
                       <button
                         disabled={!canAct}
-                        className="toolbarButton"
+                        className="guildHubRow"
+                        aria-label={g.name}
                         onClick={() => {
+                          setSwitching(false);
+                          switchFrom.current = null;
+                          setTab("feed");
                           selectedRef.current = g.id;
                           setSelected(g.id);
                           setName(g.name);
@@ -1094,15 +1284,24 @@ export function GuildsContent({
                           void work((s) => refresh(s, g.id, true));
                         }}
                       >
-                        {g.name}
+                        {g.tag && g.crest ? (
+                          <GuildBadge
+                            badge={{ ...g, tag: g.tag, crest: g.crest }}
+                            compact
+                          />
+                        ) : (
+                          <GuildEmblem emblem={effectiveEmblem(g)} generic={!g.crest} />
+                        )}
+                        <span className="guildHubRowName">
+                          {g.name}
+                          {g.tag && <small>{g.tag}</small>}
+                        </span>
+                        {data.primaryGuildId === g.id && (
+                          <span role="img" aria-label="Primary guild">
+                            <AppIcon name="crown" width={18} height={18} />
+                          </span>
+                        )}
                       </button>
-                      {g.tag && g.crest ? (
-                        <GuildBadge badge={{ ...g, tag: g.tag, crest: g.crest }} />
-                      ) : (
-                        <GuildEmblem emblem={{}} generic />
-                      )}
-                      {data.primaryGuildId === g.id && <span>Primary</span>}
-                      <span>{g.role}</span>
                     </li>
                   ))}
                 </ul>

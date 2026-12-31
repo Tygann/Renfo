@@ -73,19 +73,22 @@ test("Guild events choose a faire and timezone, confirm one RSVP, and open event
     return r.fulfill({ status: 599, json: {} });
   });
   await enterGuild(page);
-  await page.getByRole("button", { name: "Events", exact: true }).click();
+  await page.getByRole("tab", { name: "Events", exact: true }).click();
   const events = page.getByRole("region", { name: "Guild events" });
   await expect(events.getByText("No upcoming guild events.")).toBeVisible();
   await events.getByRole("button", { name: "Create Event", exact: true }).click();
-  await events.getByLabel("Event title").fill("Campfire");
-  await events.getByRole("combobox", { name: "Faire", exact: true }).selectOption("2");
-  await events
+  const editor = page.getByRole("dialog", { name: "Create Event", exact: true });
+  await expect(editor).toBeVisible();
+  await editor.getByLabel("Event title").fill("Campfire");
+  await editor.getByRole("combobox", { name: "Faire", exact: true }).selectOption("2");
+  await editor
     .getByRole("combobox", { name: "Timezone", exact: true })
     .selectOption("America/Chicago");
-  await events.getByLabel("Starts").fill(`${year}-04-01T23:00`);
-  await events.getByLabel("Ends").fill(`${year}-04-02T02:00`);
-  await events.getByLabel("Meeting spot").fill("Camp pavilion");
-  await events.getByRole("button", { name: "Create Event", exact: true }).click();
+  await editor.getByLabel("Starts").fill(`${year}-04-01T23:00`);
+  await editor.getByLabel("Ends").fill(`${year}-04-02T02:00`);
+  await editor.getByLabel("Meeting spot").fill("Camp pavilion");
+  await editor.getByRole("button", { name: "Create Event", exact: true }).click();
+  await expect(editor).toHaveCount(0);
   await events.getByRole("button", { name: "Campfire", exact: true }).click();
   await expect(events.getByText("Camp pavilion")).toBeVisible();
   await events.getByRole("button", { name: "Going", exact: true }).click();
@@ -93,7 +96,7 @@ test("Guild events choose a faire and timezone, confirm one RSVP, and open event
     events.getByRole("button", { name: "Going", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
   expect(writes).toBe(2);
-  await page.getByRole("button", { name: "Feed", exact: true }).click();
+  await page.getByRole("tab", { name: "Feed", exact: true }).click();
   await page.getByRole("button", { name: "View Event", exact: true }).click();
   await expect(events.getByText("Camp pavilion")).toBeVisible();
   await expect(

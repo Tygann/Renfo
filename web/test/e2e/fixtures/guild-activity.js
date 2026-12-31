@@ -1,7 +1,10 @@
 import { stubMobileApp } from "./app-fixture.js";
 export const gid = "00000000-0000-4000-8000-000000000123";
-export async function enterGuild(page) {
-  await page.setViewportSize({ width: 390, height: 844 });
+export async function enterGuild(
+  page,
+  { width = 390, primary = false, onMutation = () => {} } = {},
+) {
+  await page.setViewportSize({ width, height: 844 });
   await stubMobileApp(page, { standaloneApp: true });
   await page.route("**/src/lib/auth.js", (route) =>
     route.fulfill({
@@ -29,6 +32,10 @@ export async function enterGuild(page) {
     name: "Fixture Guild",
     description: "Across faires",
     role: "owner",
+    tag: "OAK1",
+    crest: "oak",
+    emblemColor: "forest",
+    emblemShape: "shield",
   };
   await page.route("**/api/guild-directory", (r) =>
     r.fulfill({
@@ -38,20 +45,35 @@ export async function enterGuild(page) {
           : { items: [], hasMore: false },
     }),
   );
-  await page.route("**/api/guilds", (r) =>
-    r.fulfill({
+  const other = {
+    ...guild,
+    id: "00000000-0000-4000-8000-000000000124",
+    name: "Other Guild",
+    tag: "OAK2",
+    role: "member",
+  };
+  await page.route("**/api/guilds", (r) => {
+    const body = r.request().postDataJSON();
+    if (!["list", "detail", "own_badge"].includes(body.op)) onMutation(body);
+    return r.fulfill({
       json:
-        r.request().postDataJSON().op === "list"
-          ? { guilds: [guild], invites: [], hasMoreGuilds: false }
+        body.op === "list"
+          ? {
+              guilds: primary ? [guild, other] : [guild],
+              invites: [],
+              hasMoreGuilds: false,
+              primaryGuildId: primary ? gid : null,
+            }
           : {
-              guild,
+              guild: body.guildId === other.id ? other : guild,
               members: [],
               pendingInvites: [],
               hasMoreMembers: false,
               canClaim: false,
+              primaryGuildId: primary ? gid : null,
             },
-    }),
-  );
+    });
+  });
   await page.goto("/");
   await page.locator("#accountOpenBtn").click();
   await page.getByRole("button", { name: "Open account", exact: true }).click();
@@ -59,5 +81,6 @@ export async function enterGuild(page) {
     .locator("#settingsAccountView")
     .getByRole("button", { name: "Guilds", exact: true })
     .click();
-  await page.getByRole("button", { name: "Fixture Guild", exact: true }).click();
+  if (!primary)
+    await page.getByRole("button", { name: "Fixture Guild", exact: true }).click();
 }

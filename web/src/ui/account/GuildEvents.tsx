@@ -1,4 +1,8 @@
 import { useEffect, useRef, useState } from "react";
+import { IconToolbarButton } from "../shared/TouchToolbar";
+import { StockToolbarGlyph } from "../shared/StockToolbarGlyph";
+import { SocialAction, SocialEmpty } from "./SocialPresentation";
+import { GuildComposeDialog } from "./GuildComposeDialog";
 import { GuildReportButton, type GuildReportRun } from "./GuildReports";
 import {
   GuildFeed,
@@ -70,64 +74,48 @@ export function GuildActivity({
   guildId,
   run,
   report,
+  tab,
+  onTabChange,
+  onLockChange,
 }: {
   guildId: string;
   run: ContentRun;
   report: GuildReportRun;
+  tab: "feed" | "events";
+  onTabChange: (tab: "feed" | "events") => void;
+  onLockChange: (locked: boolean) => void;
 }) {
-  const [tab, setTab] = useState<"feed" | "events">("feed"),
-    [opened, setOpened] = useState<string | null>(null);
-  return (
-    <div>
-      <div className="friendsActions" role="group" aria-label="Guild activity">
+  const [opened, setOpened] = useState<string | null>(null);
+  useEffect(() => {
+    if (tab === "feed") setOpened(null);
+  }, [tab]);
+  return tab === "feed" ? (
+    <GuildFeed
+      guildId={guildId}
+      run={run}
+      report={report}
+      onLockChange={onLockChange}
+      renderEvent={(item) => (
         <button
           className="toolbarButton toolbarButton--text"
-          aria-pressed={tab === "feed"}
           onClick={() => {
-            setOpened(null);
-            setTab("feed");
+            setOpened(item.id);
+            onTabChange("events");
           }}
         >
-          Feed
+          View Event
         </button>
-        <button
-          className="toolbarButton toolbarButton--text"
-          aria-pressed={tab === "events"}
-          onClick={() => {
-            setOpened(null);
-            setTab("events");
-          }}
-        >
-          Events
-        </button>
-      </div>
-      {tab === "feed" ? (
-        <GuildFeed
-          guildId={guildId}
-          run={run}
-          report={report}
-          renderEvent={(item) => (
-            <button
-              className="toolbarButton toolbarButton--text"
-              onClick={() => {
-                setOpened(item.id);
-                setTab("events");
-              }}
-            >
-              View Event
-            </button>
-          )}
-        />
-      ) : (
-        <GuildEvents
-          key={opened ?? "list"}
-          guildId={guildId}
-          run={run}
-          report={report}
-          initialId={opened}
-        />
       )}
-    </div>
+    />
+  ) : (
+    <GuildEvents
+      key={opened ?? "list"}
+      guildId={guildId}
+      run={run}
+      report={report}
+      initialId={opened}
+      onLockChange={onLockChange}
+    />
   );
 }
 function GuildEvents({
@@ -135,7 +123,9 @@ function GuildEvents({
   run,
   initialId,
   report,
+  onLockChange,
 }: {
+  onLockChange: (locked: boolean) => void;
   guildId: string;
   run: ContentRun;
   initialId: string | null;
@@ -166,6 +156,10 @@ function GuildEvents({
           "Europe/London",
         ];
   const blocked = state.busy || !!state.retry;
+  useEffect(() => {
+    onLockChange(blocked || editor);
+    return () => onLockChange(false);
+  }, [blocked, editor, onLockChange]);
   function validItems(data: Awaited<ReturnType<ContentRun>>) {
     if (!Array.isArray(data.items) || data.items.length > 20)
       throw Error("Invalid event page.");
@@ -302,26 +296,42 @@ function GuildEvents({
     );
   return (
     <section className="guildActivity" aria-label="Guild events" aria-busy={state.busy}>
-      <h4>Guild Events</h4>
-      {state.error && <p role="alert">{state.error}</p>}
+      {!editor && state.error && <p role="alert">{state.error}</p>}
       {state.notice && <p role="status">{state.notice}</p>}
       {state.busy && <p role="status">Loading events…</p>}
-      {state.retry ? (
-        <button
-          className="toolbarButton toolbarButton--text"
-          disabled={state.busy}
-          onClick={() => void submit(state.retry!.command)}
-        >
-          Retry same event update
-        </button>
-      ) : (
-        <button
-          className="toolbarButton toolbarButton--text"
-          disabled={state.busy}
-          onClick={() => void state.work(refresh)}
-        >
-          Refresh Events
-        </button>
+      {!editor && (
+        <div className="guildSectionToolbar">
+          {state.retry ? (
+            <button
+              className="toolbarButton toolbarButton--text"
+              disabled={state.busy}
+              onClick={() => void submit(state.retry!.command)}
+            >
+              Retry same event update
+            </button>
+          ) : (
+            <IconToolbarButton
+              aria-label="Refresh Events"
+              title="Refresh Events"
+              disabled={state.busy}
+              onClick={() => void state.work(refresh)}
+            >
+              <StockToolbarGlyph name="refresh-cw" />
+            </IconToolbarButton>
+          )}
+          {!selected && (
+            <SocialAction
+              disabled={blocked || !items}
+              onClick={() => {
+                setDraft(initial());
+                setFormError("");
+                setEditor(true);
+              }}
+            >
+              Create Event
+            </SocialAction>
+          )}
+        </div>
       )}
       {selected && (
         <button
@@ -337,126 +347,135 @@ function GuildEvents({
           Back to Events
         </button>
       )}
-      {!selected && !editor && (
-        <button
-          className="toolbarButton toolbarButton--text"
-          disabled={blocked || !items}
-          onClick={() => {
-            setDraft(initial());
-            setFormError("");
-            setEditor(true);
-          }}
-        >
-          Create Event
-        </button>
-      )}
       {editor && (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!blocked && faires && draft.festivalId) createOrEdit();
-          }}
+        <GuildComposeDialog
+          title={detail ? "Edit Event" : "Create Event"}
+          blocked={blocked}
+          onCancel={() => setEditor(false)}
         >
-          <label>
-            Event title{" "}
-            <input
-              required
-              maxLength={160}
-              value={draft.title}
-              onChange={(e) => field("title", e.target.value)}
-              disabled={blocked}
-            />
-          </label>
-          <label>
-            Faire{" "}
-            <select
-              required
-              value={draft.festivalId}
-              onChange={(e) => field("festivalId", e.target.value)}
-              disabled={blocked || !faires}
+          {state.error && <p role="alert">{state.error}</p>}
+          {state.retry && (
+            <button
+              className="toolbarButton toolbarButton--text"
+              disabled={state.busy}
+              onClick={() => void submit(state.retry!.command)}
             >
-              <option value="">Choose faire</option>
-              {faires?.map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          {faireError && (
-            <p role="alert">
-              Faire list unavailable. Close and reopen the editor to try again.
-            </p>
+              Retry same event update
+            </button>
           )}
-          {!faires && !faireError && <p role="status">Loading faires…</p>}
-          <label>
-            Timezone{" "}
-            <select
-              value={draft.timezone}
-              onChange={(e) => field("timezone", e.target.value)}
-              disabled={blocked}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!blocked && faires && draft.festivalId) createOrEdit();
+            }}
+          >
+            <label>
+              Event title{" "}
+              <input
+                required
+                maxLength={160}
+                value={draft.title}
+                onChange={(e) => field("title", e.target.value)}
+                disabled={blocked}
+              />
+            </label>
+            <label>
+              Faire{" "}
+              <select
+                required
+                value={draft.festivalId}
+                onChange={(e) => field("festivalId", e.target.value)}
+                disabled={blocked || !faires}
+              >
+                <option value="">Choose faire</option>
+                {faires?.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {faireError && (
+              <p role="alert">
+                Faire list unavailable. Close and reopen the editor to try again.
+              </p>
+            )}
+            {!faires && !faireError && <p role="status">Loading faires…</p>}
+            <label>
+              Timezone{" "}
+              <select
+                value={draft.timezone}
+                onChange={(e) => field("timezone", e.target.value)}
+                disabled={blocked}
+              >
+                {[...new Set([draft.timezone, ...zones])].map((z) => (
+                  <option key={z}>{z}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Starts{" "}
+              <input
+                type="datetime-local"
+                required
+                value={draft.startsAt}
+                onChange={(e) => field("startsAt", e.target.value)}
+                disabled={blocked}
+              />
+            </label>
+            <label>
+              Ends{" "}
+              <input
+                type="datetime-local"
+                required
+                value={draft.endsAt}
+                onChange={(e) => field("endsAt", e.target.value)}
+                disabled={blocked}
+              />
+            </label>
+            <label>
+              Meeting spot{" "}
+              <input
+                maxLength={500}
+                required
+                value={draft.meetingSpot}
+                onChange={(e) => field("meetingSpot", e.target.value)}
+                disabled={blocked}
+              />
+            </label>
+            {formError && <p role="alert">{formError}</p>}
+            <button
+              className="toolbarButton toolbarButton--text"
+              disabled={
+                blocked ||
+                !faires ||
+                !draft.festivalId ||
+                !draft.title.trim() ||
+                !draft.meetingSpot.trim() ||
+                !draft.startsAt ||
+                !draft.endsAt
+              }
             >
-              {[...new Set([draft.timezone, ...zones])].map((z) => (
-                <option key={z}>{z}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Starts{" "}
-            <input
-              type="datetime-local"
-              required
-              value={draft.startsAt}
-              onChange={(e) => field("startsAt", e.target.value)}
+              {detail ? "Save Event" : "Create Event"}
+            </button>
+            <button
+              className="toolbarButton toolbarButton--text"
+              type="button"
               disabled={blocked}
-            />
-          </label>
-          <label>
-            Ends{" "}
-            <input
-              type="datetime-local"
-              required
-              value={draft.endsAt}
-              onChange={(e) => field("endsAt", e.target.value)}
-              disabled={blocked}
-            />
-          </label>
-          <label>
-            Meeting spot{" "}
-            <input
-              maxLength={500}
-              required
-              value={draft.meetingSpot}
-              onChange={(e) => field("meetingSpot", e.target.value)}
-              disabled={blocked}
-            />
-          </label>
-          {formError && <p role="alert">{formError}</p>}
-          <button
-            className="toolbarButton toolbarButton--text"
-            disabled={
-              blocked ||
-              !faires ||
-              !draft.festivalId ||
-              !draft.title.trim() ||
-              !draft.meetingSpot.trim() ||
-              !draft.startsAt ||
-              !draft.endsAt
-            }
-          >
-            {detail ? "Save Event" : "Create Event"}
-          </button>
-          <button
-            className="toolbarButton toolbarButton--text"
-            type="button"
-            disabled={blocked}
-            onClick={() => setEditor(false)}
-          >
-            Cancel Editor
-          </button>
-        </form>
+              onClick={() => setEditor(false)}
+            >
+              Cancel Editor
+            </button>
+          </form>
+        </GuildComposeDialog>
       )}
-      {!selected && !editor && items?.length === 0 && <p>No upcoming guild events.</p>}
+      {!selected && !editor && items?.length === 0 && (
+        <SocialEmpty
+          icon="map-pin"
+          title="No upcoming guild events."
+          description="Plan a faire visit with your guild."
+        />
+      )}
       {!selected &&
         !editor &&
         items?.map((item) => (

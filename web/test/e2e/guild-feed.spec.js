@@ -41,13 +41,22 @@ test("Guild feed actual entry retries one request, posts once and clears content
   await enterGuild(page);
   const feed = page.getByRole("region", { name: "Guild feed" });
   await expect(feed.getByText("No guild activity yet.")).toBeVisible();
-  await feed.getByLabel("New post").fill("Fixture announcement");
-  await feed.getByRole("button", { name: "Post", exact: true }).click();
-  await expect(feed.getByText("Connection interrupted")).toBeVisible();
-  await expect(feed.getByRole("button", { name: "Post", exact: true })).toBeDisabled();
-  await feed.getByRole("button", { name: "Retry same update" }).click();
+  await expect(feed.getByLabel("New post")).toHaveCount(0);
+  await feed.getByRole("button", { name: "New Post", exact: true }).click();
+  const composer = page.getByRole("dialog", { name: "New Post", exact: true });
+  await expect(composer).toBeVisible();
+  await composer.getByLabel("New post").fill("Fixture announcement");
+  await composer.getByRole("button", { name: "Post", exact: true }).click();
+  await expect(composer.getByText("Connection interrupted")).toBeVisible();
+  await expect(
+    composer.getByRole("button", { name: "Post", exact: true }),
+  ).toBeDisabled();
+  await composer.getByRole("button", { name: "Retry same update" }).click();
   await expect(feed.getByText("Fixture announcement", { exact: true })).toBeVisible();
-  await expect(feed.getByLabel("New post")).toHaveValue("");
+  await expect(composer).toHaveCount(0);
+  await feed.getByRole("button", { name: "New Post", exact: true }).click();
+  await expect(composer.getByLabel("New post")).toHaveValue("");
+  await composer.getByRole("button", { name: "Cancel", exact: true }).click();
   expect(writes).toBe(2);
   removed = true;
   await feed.getByRole("button", { name: "Refresh", exact: true }).click();

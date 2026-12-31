@@ -1,6 +1,10 @@
 import "./GuildActivity.css";
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import { IconToolbarButton } from "../shared/TouchToolbar";
+import { StockToolbarGlyph } from "../shared/StockToolbarGlyph";
+import { SocialAction, SocialEmpty } from "./SocialPresentation";
+import { GuildComposeDialog } from "./GuildComposeDialog";
 import { GuildReportButton, type GuildReportRun } from "./GuildReports";
 export type ContentCommand = {
   op: string;
@@ -199,7 +203,9 @@ export function GuildFeed({
   renderEvent,
   events,
   report,
+  onLockChange,
 }: {
+  onLockChange: (locked: boolean) => void;
   guildId: string;
   run: ContentRun;
   renderEvent?: (item: FeedItem) => ReactNode;
@@ -207,6 +213,7 @@ export function GuildFeed({
   report: GuildReportRun;
 }) {
   const state = useGuildContent(run);
+  const [compose, setCompose] = useState(false);
   const [posts, setPosts] = useState<FeedItem[] | null>(null),
     [more, setMore] = useState(false),
     [draft, setDraft] = useState(""),
@@ -248,8 +255,13 @@ export function GuildFeed({
     void state.work(refresh);
   }, [guildId]);
   const blocked = state.busy || !!state.retry;
+  useEffect(() => {
+    onLockChange(blocked || compose);
+    return () => onLockChange(false);
+  }, [blocked, compose, onLockChange]);
   async function submit(command: ContentCommand) {
     if (await state.mutate("feed", command, refresh)) {
+      setCompose(false);
       setDraft("");
       setEditing(null);
       setReply("");
@@ -317,10 +329,9 @@ export function GuildFeed({
     );
   return (
     <section className="guildActivity" aria-label="Guild feed" aria-busy={state.busy}>
-      <h4>Guild Feed</h4>
-      {state.error && <p role="alert">{state.error}</p>}
+      {!compose && state.error && <p role="alert">{state.error}</p>}
       {state.notice && <p role="status">{state.notice}</p>}
-      {state.retry && (
+      {!compose && state.retry && (
         <button
           className="toolbarButton toolbarButton--text"
           disabled={state.busy}
@@ -329,61 +340,99 @@ export function GuildFeed({
           Retry same update
         </button>
       )}
-      <button
-        className="toolbarButton toolbarButton--text"
-        disabled={blocked}
-        onClick={() => {
-          void state.work(refresh);
-        }}
-      >
-        Refresh
-      </button>
       {state.busy && <p role="status">Loading guild activity…</p>}
       {events}
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!blocked && draft.trim())
-            void issue(
-              action(editing ? "edit" : "create", editing?.id ?? crypto.randomUUID(), {
-                body: draft,
-                revision: editing?.revision,
-              }),
-            );
-        }}
-      >
-        <label>
-          {editing ? "Edit post" : "New post"}
-          <textarea
-            maxLength={4000}
-            required
-            value={draft}
-            disabled={blocked}
-            onChange={(e) => setDraft(e.target.value)}
-          />
-        </label>
-        <button
-          className="toolbarButton toolbarButton--text"
-          disabled={blocked || posts === null || !draft.trim()}
+      <div className="guildSectionToolbar">
+        <IconToolbarButton
+          aria-label="Refresh"
+          title="Refresh"
+          disabled={blocked}
+          onClick={() => void state.work(refresh)}
         >
-          {" "}
-          {editing ? "Save edits" : "Post"}
-        </button>
-        {editing && (
-          <button
-            className="toolbarButton toolbarButton--text"
-            type="button"
-            disabled={blocked}
-            onClick={() => {
-              setEditing(null);
-              setDraft("");
+          <StockToolbarGlyph name="refresh-cw" />
+        </IconToolbarButton>
+        <SocialAction
+          disabled={blocked || posts === null}
+          onClick={() => setCompose(true)}
+        >
+          New Post
+        </SocialAction>
+      </div>
+      {compose && (
+        <GuildComposeDialog
+          title={editing ? "Edit Post" : "New Post"}
+          blocked={blocked}
+          onCancel={() => {
+            setCompose(false);
+            setEditing(null);
+            setDraft("");
+          }}
+        >
+          {state.error && <p role="alert">{state.error}</p>}
+          {state.retry && (
+            <button
+              className="toolbarButton toolbarButton--text"
+              disabled={state.busy}
+              onClick={() => void submit(state.retry!.command)}
+            >
+              Retry same update
+            </button>
+          )}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!blocked && draft.trim())
+                void issue(
+                  action(
+                    editing ? "edit" : "create",
+                    editing?.id ?? crypto.randomUUID(),
+                    {
+                      body: draft,
+                      revision: editing?.revision,
+                    },
+                  ),
+                );
             }}
           >
-            Cancel
-          </button>
-        )}
-      </form>
-      {posts?.length === 0 && <p>No guild activity yet.</p>}
+            <label>
+              {editing ? "Edit post" : "New post"}
+              <textarea
+                maxLength={4000}
+                required
+                value={draft}
+                disabled={blocked}
+                onChange={(e) => setDraft(e.target.value)}
+              />
+            </label>
+            <button
+              className="toolbarButton toolbarButton--text"
+              disabled={blocked || posts === null || !draft.trim()}
+            >
+              {" "}
+              {editing ? "Save edits" : "Post"}
+            </button>
+            <button
+              className="toolbarButton toolbarButton--text"
+              type="button"
+              disabled={blocked}
+              onClick={() => {
+                setCompose(false);
+                setEditing(null);
+                setDraft("");
+              }}
+            >
+              Cancel
+            </button>
+          </form>
+        </GuildComposeDialog>
+      )}
+      {posts?.length === 0 && (
+        <SocialEmpty
+          icon="users"
+          title="No guild activity yet."
+          description="Share an update with your guild."
+        />
+      )}
       {posts?.map((item) => (
         <article
           key={item.id}
@@ -427,6 +476,7 @@ export function GuildFeed({
               onClick={() => {
                 setEditing(item);
                 setDraft(item.body);
+                setCompose(true);
               }}
             >
               Edit

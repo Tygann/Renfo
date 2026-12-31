@@ -548,6 +548,7 @@ export function FriendsDialog() {
               <GuildsContent
                 key={snapshot.owner}
                 owner={snapshot.owner!}
+                onBack={() => closeFriends()}
                 report={guildReportRun(snapshot.owner!)}
                 activity={guildContentRun(snapshot.owner!)}
                 directory={guildDirectoryRun(snapshot.owner!)}

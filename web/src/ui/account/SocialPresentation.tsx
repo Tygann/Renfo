@@ -75,6 +75,7 @@ export function useSocialBackAction(
   active: boolean,
   back: () => void,
   title: string | null = null,
+  focusTitle = true,
 ) {
   const latest = useRef(back);
   latest.current = back;
@@ -83,14 +84,15 @@ export function useSocialBackAction(
     const action = () => latest.current();
     currentBack = action;
     publishTitle(title);
-    const focusFrame = title
-      ? requestAnimationFrame(() => {
-          const field = document.querySelector<HTMLElement>(
-            "#friendsModal .socialEditor input:not(:disabled), #friendsModal .friendsSearch input:not(:disabled)",
-          );
-          (field ?? document.getElementById("socialBackBtn"))?.focus();
-        })
-      : null;
+    const focusFrame =
+      title && focusTitle
+        ? requestAnimationFrame(() => {
+            const field = document.querySelector<HTMLElement>(
+              "#friendsModal .socialEditor input:not(:disabled), #friendsModal .friendsSearch input:not(:disabled)",
+            );
+            (field ?? document.getElementById("socialBackBtn"))?.focus();
+          })
+        : null;
     return () => {
       if (focusFrame !== null) cancelAnimationFrame(focusFrame);
       if (currentBack === action) {
@@ -98,7 +100,7 @@ export function useSocialBackAction(
         publishTitle(null);
       }
     };
-  }, [active, title]);
+  }, [active, title, focusTitle]);
 }
 export function backSocialSubpage(): boolean {
   if (!currentBack) return false;

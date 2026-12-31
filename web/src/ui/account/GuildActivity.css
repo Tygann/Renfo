@@ -47,3 +47,105 @@
   margin-inline-end: 4px;
   margin-block: 4px;
 }
+.guildHubHero {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  text-align: center;
+  padding-block: 12px;
+}
+.guildHubHero > .guildEmblem {
+  width: 72px;
+  height: 84px;
+}
+.guildHubHero h3,
+.guildHubHero p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.guildHubHero h3 {
+  font-size: 1.5rem;
+}
+.guildHubTag {
+  color: var(--subtext);
+  font-weight: 600;
+}
+.guildHubTabs {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding-block: 6px;
+  background: var(--panel-bg);
+}
+.guildHubMembers {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.guildHubRow {
+  width: 100%;
+  min-height: 44px;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font: inherit;
+  text-align: start;
+  padding: 6px 0;
+}
+.guildHubRowName {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.guildHubRowName small {
+  display: block;
+  color: var(--subtext);
+}
+.guildHubUpdating {
+  color: var(--subtext);
+}
+.guildComposeDialog {
+  box-sizing: border-box;
+  width: min(440px, calc(100% - 24px));
+  max-height: min(86dvh, 650px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--panel-bg);
+  color: var(--text);
+  border: 1px solid color-mix(in srgb, var(--text) 15%, transparent);
+  border-radius: 18px;
+  padding: 18px;
+}
+.guildComposeDialog::backdrop {
+  background: rgb(0 0 0 / 40%);
+}
+.guildActivity > p:has(+ .guildComposeDialog) {
+  overflow-wrap: anywhere;
+}
+.guildHubHero .guildBadge--compact .guildEmblem {
+  width: 72px;
+  height: 84px;
+}
+.guildHubRow .guildBadge--compact .guildEmblem {
+  width: 26px;
+  height: 30px;
+}
+.guildSectionToolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.guildSectionToolbar > :only-child {
+  margin-inline-start: auto;
+}
+.guildInviteActions {
+  display: grid;
+  gap: 12px;
+}
+.guildActivity .socialEmpty {
+  min-height: 240px;
+}

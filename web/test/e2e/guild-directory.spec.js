@@ -377,6 +377,7 @@ test("owner directory consent and manager request queue are private and explicit
   const f = await fixture(page),
     dialog = await openGuilds(page);
   await dialog.getByRole("button", { name: "My Fixture Guild", exact: true }).click();
+  await dialog.getByRole("tab", { name: "Members" }).click();
   const toggle = dialog.getByRole("switch", { name: "Discoverable guild" });
   await expect(toggle).not.toBeChecked();
   await toggle.click();
@@ -427,6 +428,7 @@ test("offline or revoked auth clears directory cards; admin queue no owner switc
     dialog = await openGuilds(page);
   f.setDiscoverable();
   await dialog.getByRole("button", { name: "My Fixture Guild", exact: true }).click();
+  await dialog.getByRole("tab", { name: "Members" }).click();
   await expect(dialog.getByRole("switch", { name: "Discoverable guild" })).toHaveCount(0);
   await dialog.getByRole("button", { name: "Join Requests", exact: true }).click();
   await expect(dialog.getByText("Fixture Applicant")).toBeVisible();
@@ -520,11 +522,33 @@ for (const [viewport, theme] of [
             insideDialog:
               rect.left >= dialogBounds.left - 1 && rect.right <= dialogBounds.right + 1,
           }));
+        const rawDialogScroll = dialog.scrollWidth;
+        const hiddenCanvases = [
+          ...dialog.querySelectorAll("canvas[data-lg-canvas][aria-hidden=true]"),
+        ].filter((el) => globalThis.getComputedStyle(el).visibility === "hidden");
+        const oldDisplay = hiddenCanvases.map((el) => el.style.display);
+        hiddenCanvases.forEach((el) => (el.style.display = "none"));
+        const dialogWithoutHidden = dialog.scrollWidth;
+        hiddenCanvases.forEach((el, i) => (el.style.display = oldDisplay[i]));
+        const visibleSpill = [
+          ...dialog.querySelectorAll("button,input,textarea,select,h2,h3,h4,p"),
+        ]
+          .filter(
+            (el) =>
+              el.getClientRects().length && !el.closest("[aria-hidden=true],[inert]"),
+          )
+          .filter((el) => {
+            const r = el.getBoundingClientRect();
+            return r.left < dialogBounds.left - 1 || r.right > dialogBounds.right + 1;
+          })
+          .map((el) => el.tagName);
         return {
           width: node.clientWidth,
           scroll: node.scrollWidth,
           dialogWidth: dialog.clientWidth,
-          dialogScroll: dialog.scrollWidth,
+          dialogScroll: rawDialogScroll,
+          dialogWithoutHidden,
+          visibleSpill,
           viewport: globalThis.document.documentElement.clientWidth,
           documentScroll: globalThis.document.documentElement.scrollWidth,
           outside,
@@ -535,7 +559,13 @@ for (const [viewport, theme] of [
       // the shell's existing padding; all real text/control boxes and the
       // document/modal scroll extents must still fit without horizontal scroll.
       expect(dimensions.documentScroll).toBeLessThanOrEqual(dimensions.viewport + 1);
-      expect(dimensions.dialogScroll).toBeLessThanOrEqual(dimensions.dialogWidth + 1);
+      // The native worker canvas is still mounted, but Live Glass hides it.
+      // Removing only these proven invisible aria-hidden optical boxes must
+      // restore the exact shell extent; actual visible controls remain in bounds.
+      expect(dimensions.dialogWithoutHidden).toBeLessThanOrEqual(
+        dimensions.dialogWidth + 1,
+      );
+      expect(dimensions.visibleSpill).toEqual([]);
       const optical = dimensions.outside.filter(
         (el) =>
           el.tag === "CANVAS" && el.aria === "true" && el.stockField && el.insideDialog,
@@ -550,6 +580,7 @@ for (const [viewport, theme] of [
       const oak = dialog.getByRole("button", { name: "Oak Guild", exact: false });
       await oak.focus();
       await page.keyboard.press("Enter");
+      await expect(dialog).toHaveJSProperty("scrollLeft", 0);
       await expect(dialog.getByText("Public directory description only")).toBeVisible();
       await expect(
         dialog.getByRole("button", { name: "Request to Join", exact: true }),
