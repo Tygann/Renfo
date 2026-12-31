@@ -6,6 +6,13 @@ import { StockToolbarGlyph } from "../shared/StockToolbarGlyph";
 import { SocialAction, SocialEmpty } from "./SocialPresentation";
 import { GuildComposeDialog } from "./GuildComposeDialog";
 import { GuildReportButton, type GuildReportRun } from "./GuildReports";
+import {
+  socialSession,
+  guildScope,
+  rememberGuildActivity,
+  clearGuildActivityRoute,
+  isSocialSessionCurrent,
+} from "./SocialSession";
 export type ContentCommand = {
   op: string;
   guildId: string;
@@ -77,7 +84,23 @@ export class GuildContentError extends Error {
   }
 }
 type Pending = { command: ContentCommand; endpoint: "feed" | "events" };
-export function useGuildContent(run: ContentRun) {
+export function useGuildContent(
+  run: ContentRun,
+  owner: string,
+  guildId: string,
+  endpoint: "feed" | "events",
+) {
+  const scope = useRef(socialSession(owner)).current;
+  const key = `${guildScope(guildId)}${endpoint}:pending`;
+  const draftKey = `${guildScope(guildId)}${endpoint}:draft`;
+  const verified = useRef(false);
+  function restrictedAccess() {
+    verified.current = false;
+    scope?.clear(`${guildScope(guildId)}${endpoint}:`);
+    clearGuildActivityRoute(scope, guildId, endpoint);
+    setRestricted(true);
+    setRetry(null);
+  }
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
@@ -98,7 +121,7 @@ export function useGuildContent(run: ContentRun) {
   async function work<T>(
     action: (signal: AbortSignal) => Promise<T>,
   ): Promise<T | undefined> {
-    if (active.current || !mounted.current) return;
+    if (active.current || !mounted.current || !isSocialSessionCurrent(scope)) return;
     const ctrl = new AbortController();
     active.current = ctrl;
     setBusy(true);
@@ -107,12 +130,12 @@ export function useGuildContent(run: ContentRun) {
       const result = await action(
         AbortSignal.any([ctrl.signal, AbortSignal.timeout(15000)]),
       );
-      if (!ctrl.signal.aborted && mounted.current) return result;
+      if (!ctrl.signal.aborted && mounted.current && isSocialSessionCurrent(scope))
+        return result;
     } catch (err) {
       if (mounted.current && !ctrl.signal.aborted) {
         if (err instanceof GuildContentError && [401, 403, 404].includes(err.status)) {
-          setRestricted(true);
-          setRetry(null);
+          restrictedAccess();
         }
         setError(err instanceof Error ? err.message : "Could not connect. Try again.");
       }
@@ -131,9 +154,13 @@ export function useGuildContent(run: ContentRun) {
     command: ContentCommand,
     refresh: (signal: AbortSignal) => Promise<void>,
   ) {
-    if (retry && retry.command.requestId !== command.requestId) return false;
+    const saved = scope?.read<Pending>(key);
+    if (!verified.current || (saved && saved.command.requestId !== command.requestId))
+      return false;
     return (
       (await work(async (signal) => {
+        scope?.write(key, { command, endpoint });
+        rememberGuildActivity(scope, guildId, endpoint);
         setNotice("");
         try {
           const response = await latest.current(endpoint, command, signal);
@@ -142,20 +169,35 @@ export function useGuildContent(run: ContentRun) {
         } catch (err) {
           if (
             mounted.current &&
-            !(err instanceof GuildContentError && err.status >= 400 && err.status < 500)
+            !(
+              err instanceof GuildContentError &&
+              err.status >= 400 &&
+              err.status < 500 &&
+              ![408, 429].includes(err.status)
+            )
           )
             setRetry({ command, endpoint });
-          else if (mounted.current) setRetry(null);
+          else if (mounted.current) {
+            scope?.write(key, null);
+            setRetry(null);
+            clearGuildActivityRoute(scope, guildId, endpoint);
+          }
           throw err;
         }
-        if (signal.aborted || !mounted.current) return false;
+        if (signal.aborted || !mounted.current || !isSocialSessionCurrent(scope))
+          return false;
+        scope?.write(key, null);
+        // An acknowledged write must never leave a draft that appears to be
+        // unsent if the following read is interrupted.
+        if (["create", "edit"].includes(command.op)) scope?.write(draftKey, null);
         setRetry(null);
+        clearGuildActivityRoute(scope, guildId, endpoint);
         setNotice("Updated.");
         try {
           await refresh(signal);
         } catch (err) {
           if (err instanceof GuildContentError && [401, 403, 404].includes(err.status))
-            setRestricted(true);
+            restrictedAccess();
           setError("Update confirmed, but the activity could not refresh.");
         }
         return true;
@@ -168,8 +210,18 @@ export function useGuildContent(run: ContentRun) {
     notice,
     retry,
     restricted,
-    clearRetry: () => setRetry(null),
-    allow: () => setRestricted(false),
+    allow: () => {
+      verified.current = true;
+      setRestricted(false);
+      setRetry(scope?.read<Pending>(key) ?? null);
+    },
+    scope,
+    draftKey,
+    saveDraft: <T,>(value: T | null) => {
+      scope?.write(draftKey, value);
+      if (value !== null) rememberGuildActivity(scope, guildId, endpoint);
+      else clearGuildActivityRoute(scope, guildId, endpoint);
+    },
     work,
     request,
     mutate,
@@ -199,6 +251,7 @@ export function mergeFeed(previous: FeedItem[], next: FeedItem[]) {
 }
 export function GuildFeed({
   guildId,
+  owner,
   run,
   renderEvent,
   events,
@@ -207,12 +260,14 @@ export function GuildFeed({
 }: {
   onLockChange: (locked: boolean) => void;
   guildId: string;
+  owner: string;
   run: ContentRun;
   renderEvent?: (item: FeedItem) => ReactNode;
   events?: ReactNode;
   report: GuildReportRun;
 }) {
-  const state = useGuildContent(run);
+  const state = useGuildContent(run, owner, guildId, "feed");
+  const restored = useRef(false);
   const [compose, setCompose] = useState(false);
   const [posts, setPosts] = useState<FeedItem[] | null>(null),
     [more, setMore] = useState(false),
@@ -237,6 +292,24 @@ export function GuildFeed({
     state.allow();
     setPosts(page);
     setMore(page.length === 20);
+    if (!restored.current) {
+      restored.current = true;
+      const saved = state.scope?.read<{
+        body: string;
+        editId?: string;
+        revision?: number;
+      }>(state.draftKey);
+      const edit = saved?.editId
+        ? page.find(
+            (p) => p.id === saved.editId && p.canEdit && p.revision === saved.revision,
+          )
+        : null;
+      if (saved && (!saved.editId || edit)) {
+        setDraft(saved.body);
+        setEditing(edit ?? null);
+        setCompose(true);
+      } else if (saved) state.saveDraft(null);
+    }
     if (selectedRef.current && !page.some((p) => p.id === selectedRef.current)) {
       selectedRef.current = null;
       setSelected(null);
@@ -261,6 +334,7 @@ export function GuildFeed({
   }, [blocked, compose, onLockChange]);
   async function submit(command: ContentCommand) {
     if (await state.mutate("feed", command, refresh)) {
+      state.saveDraft(null);
       setCompose(false);
       setDraft("");
       setEditing(null);
@@ -353,7 +427,10 @@ export function GuildFeed({
         </IconToolbarButton>
         <SocialAction
           disabled={blocked || posts === null}
-          onClick={() => setCompose(true)}
+          onClick={() => {
+            state.saveDraft({ body: "" });
+            setCompose(true);
+          }}
         >
           New Post
         </SocialAction>
@@ -363,6 +440,7 @@ export function GuildFeed({
           title={editing ? "Edit Post" : "New Post"}
           blocked={blocked}
           onCancel={() => {
+            state.saveDraft(null);
             setCompose(false);
             setEditing(null);
             setDraft("");
@@ -401,7 +479,14 @@ export function GuildFeed({
                 required
                 value={draft}
                 disabled={blocked}
-                onChange={(e) => setDraft(e.target.value)}
+                onChange={(e) => {
+                  setDraft(e.target.value);
+                  state.saveDraft({
+                    body: e.target.value,
+                    editId: editing?.id,
+                    revision: editing?.revision,
+                  });
+                }}
               />
             </label>
             <button
@@ -416,6 +501,7 @@ export function GuildFeed({
               type="button"
               disabled={blocked}
               onClick={() => {
+                state.saveDraft(null);
                 setCompose(false);
                 setEditing(null);
                 setDraft("");
@@ -476,6 +562,11 @@ export function GuildFeed({
               onClick={() => {
                 setEditing(item);
                 setDraft(item.body);
+                state.saveDraft({
+                  body: item.body,
+                  editId: item.id,
+                  revision: item.revision,
+                });
                 setCompose(true);
               }}
             >

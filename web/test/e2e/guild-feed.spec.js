@@ -51,9 +51,31 @@ test("Guild feed actual entry retries one request, posts once and clears content
   await expect(
     composer.getByRole("button", { name: "Post", exact: true }),
   ).toBeDisabled();
-  await composer.getByRole("button", { name: "Retry same update" }).click();
-  await expect(feed.getByText("Fixture announcement", { exact: true })).toBeVisible();
+  await page.evaluate(() => {
+    Object.defineProperty(globalThis.document, "visibilityState", {
+      configurable: true,
+      value: "hidden",
+    });
+    globalThis.document.dispatchEvent(new Event("visibilitychange"));
+  });
   await expect(composer).toHaveCount(0);
+  await expect(feed.getByText("Fixture announcement", { exact: true })).toHaveCount(0);
+  await page.evaluate(() => {
+    Object.defineProperty(globalThis.document, "visibilityState", {
+      configurable: true,
+      value: "visible",
+    });
+    globalThis.document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect(composer.getByLabel("New post")).toHaveValue("Fixture announcement");
+  expect(writes).toBe(1);
+  await composer.getByRole("button", { name: "Retry same update" }).click();
+  await expect(composer).toHaveCount(0);
+  await expect(
+    feed
+      .getByRole("article", { name: "Post by Fixture" })
+      .getByText("Fixture announcement", { exact: true }),
+  ).toBeVisible();
   await feed.getByRole("button", { name: "New Post", exact: true }).click();
   await expect(composer.getByLabel("New post")).toHaveValue("");
   await composer.getByRole("button", { name: "Cancel", exact: true }).click();

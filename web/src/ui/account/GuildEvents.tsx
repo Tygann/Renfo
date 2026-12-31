@@ -72,6 +72,7 @@ function formatDate(date: string, zone: string) {
 const responseLabels = { going: "Going", maybe: "Maybe", not_going: "Not Going" };
 export function GuildActivity({
   guildId,
+  owner,
   run,
   report,
   tab,
@@ -79,6 +80,7 @@ export function GuildActivity({
   onLockChange,
 }: {
   guildId: string;
+  owner: string;
   run: ContentRun;
   report: GuildReportRun;
   tab: "feed" | "events";
@@ -92,6 +94,7 @@ export function GuildActivity({
   return tab === "feed" ? (
     <GuildFeed
       guildId={guildId}
+      owner={owner}
       run={run}
       report={report}
       onLockChange={onLockChange}
@@ -111,6 +114,7 @@ export function GuildActivity({
     <GuildEvents
       key={opened ?? "list"}
       guildId={guildId}
+      owner={owner}
       run={run}
       report={report}
       initialId={opened}
@@ -120,6 +124,7 @@ export function GuildActivity({
 }
 function GuildEvents({
   guildId,
+  owner,
   run,
   initialId,
   report,
@@ -127,11 +132,13 @@ function GuildEvents({
 }: {
   onLockChange: (locked: boolean) => void;
   guildId: string;
+  owner: string;
   run: ContentRun;
   initialId: string | null;
   report: GuildReportRun;
 }) {
-  const state = useGuildContent(run);
+  const state = useGuildContent(run, owner, guildId, "events");
+  const restored = useRef(false);
   const [items, setItems] = useState<EventItem[] | null>(null),
     [detail, setDetail] = useState<EventItem | null>(null),
     [selected, setSelected] = useState(initialId);
@@ -169,12 +176,38 @@ function GuildEvents({
     const res = await run("events", { op: "detail", guildId, itemId: id }, signal);
     if (!res.event || res.event.id !== id) throw Error("Invalid event details.");
     if (!signal.aborted && selectedRef.current === id) setDetail(res.event);
+    return res.event;
   }
   async function refresh(signal: AbortSignal) {
     const page = validItems(await run("events", { op: "list", guildId }, signal));
     if (signal.aborted) return;
     setItems(page);
     setMore(page.length === 20);
+    if (!restored.current) {
+      restored.current = true;
+      const saved = state.scope?.read<{
+        draft: Draft;
+        editId?: string;
+        revision?: number;
+      }>(state.draftKey);
+      if (saved?.editId) {
+        selectedRef.current = saved.editId;
+        setSelected(saved.editId);
+        const event = await getDetail(saved.editId, signal);
+        if (
+          !signal.aborted &&
+          event.canManage &&
+          event.revision === saved.revision &&
+          !event.cancelled
+        ) {
+          setDraft(saved.draft);
+          setEditor(true);
+        } else state.saveDraft(null);
+      } else if (saved) {
+        setDraft(saved.draft);
+        setEditor(true);
+      }
+    }
     if (selectedRef.current) await getDetail(selectedRef.current, signal);
     state.allow();
   }
@@ -212,6 +245,7 @@ function GuildEvents({
   }
   async function submit(command: ContentCommand) {
     if (await state.mutate("events", command, refresh)) {
+      state.saveDraft(null);
       setEditor(false);
       setDraft(initial());
       setCancelConfirm(false);
@@ -253,14 +287,16 @@ function GuildEvents({
   }
   function edit() {
     if (!detail) return;
-    setDraft({
+    const next = {
       title: detail.title,
       festivalId: String(detail.festivalId ?? ""),
       startsAt: formatLocal(new Date(detail.startsAt), detail.timezone),
       endsAt: formatLocal(new Date(detail.endsAt), detail.timezone),
       timezone: detail.timezone,
       meetingSpot: detail.meetingSpot,
-    });
+    };
+    setDraft(next);
+    state.saveDraft({ draft: next, editId: detail.id, revision: detail.revision });
     setFormError("");
     setEditor(true);
   }
@@ -274,8 +310,11 @@ function GuildEvents({
         ...extra,
       });
   };
-  const field = (k: keyof Draft, value: string) =>
-    setDraft((old) => ({ ...old, [k]: value }));
+  const field = (k: keyof Draft, value: string) => {
+    const next = { ...draft, [k]: value };
+    setDraft(next);
+    state.saveDraft({ draft: next, editId: detail?.id, revision: detail?.revision });
+  };
   if (state.restricted)
     return (
       <section className="guildActivity" aria-label="Guild events">
@@ -323,7 +362,9 @@ function GuildEvents({
             <SocialAction
               disabled={blocked || !items}
               onClick={() => {
-                setDraft(initial());
+                const next = initial();
+                setDraft(next);
+                state.saveDraft({ draft: next });
                 setFormError("");
                 setEditor(true);
               }}
@@ -351,7 +392,10 @@ function GuildEvents({
         <GuildComposeDialog
           title={detail ? "Edit Event" : "Create Event"}
           blocked={blocked}
-          onCancel={() => setEditor(false)}
+          onCancel={() => {
+            state.saveDraft(null);
+            setEditor(false);
+          }}
         >
           {state.error && <p role="alert">{state.error}</p>}
           {state.retry && (
@@ -462,7 +506,10 @@ function GuildEvents({
               className="toolbarButton toolbarButton--text"
               type="button"
               disabled={blocked}
-              onClick={() => setEditor(false)}
+              onClick={() => {
+                state.saveDraft(null);
+                setEditor(false);
+              }}
             >
               Cancel Editor
             </button>

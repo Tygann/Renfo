@@ -6,16 +6,16 @@ const bob = {
   status: "none",
   avatar_url: null,
 };
-async function friendsFixture(page, viewport) {
+async function friendsFixture(page, viewport, delayedSearchMs = 150) {
   await page.setViewportSize(viewport);
   await stubMobileApp(page, { standaloneApp: true });
   await page.route("**/src/lib/auth.js", (route) =>
     route.fulfill({
       contentType: "text/javascript",
       body: `
-      const session={user:{id:"owner",email:"owner@example.invalid"},access_token:"fixture-token"};
+      let session={user:{id:"owner",email:"owner@example.invalid"},access_token:"fixture-token"}; let listener; globalThis.fixtureSwitchFriendOwner = () => { session = { user:{id:"other",email:"other@example.invalid"}, access_token:"other-token" }; listener?.(session); };
       export const isAuthConfigured=()=>true; export const getCurrentSession=async()=>session;
-      export const getCurrentProfile=async()=>({username:"Fixture",role:"user"}); export const onAuthStateChange=()=>{};
+      export const getCurrentProfile=async()=>({username:"Fixture",role:"user"}); export const onAuthStateChange=(callback)=>{listener=callback;};
       export const signInWithPassword=async()=>{}; export const signOut=async()=>{}; export const signUpWithPassword=async()=>{};
       export const updateCurrentAvatar=async()=>{}; export const updateCurrentProfile=async()=>{}; export const updateCurrentPassword=async()=>{}; export const updateCurrentEmail=async()=>{};
     `,
@@ -41,6 +41,11 @@ async function friendsFixture(page, viewport) {
   };
   await page.route("**/api/friends", async (route) => {
     const body = route.request().postDataJSON();
+    if (route.request().headers().authorization === "Bearer other-token")
+      return route.fulfill({
+        json:
+          body.op === "availability" ? { enabled: true } : { people: [], blocked: [] },
+      });
     expect(route.request().headers().authorization).toBe("Bearer fixture-token");
     expect(body).not.toHaveProperty("location");
     if (body.op === "availability") return route.fulfill({ json: { enabled: true } });
@@ -59,7 +64,8 @@ async function friendsFixture(page, viewport) {
           status: 503,
           json: { message: "Fixture search unavailable" },
         });
-      if (q === "fa") await new Promise((resolve) => setTimeout(resolve, 150));
+      if (q === "fa")
+        await new Promise((resolve) => setTimeout(resolve, delayedSearchMs));
       const candidates = [bob, other].filter((p) =>
         p.username.toLowerCase().startsWith(q),
       );
@@ -175,6 +181,42 @@ for (const viewport of [
     await expect(dialog.getByRole("alert")).toContainText(
       "Fixture connection interrupted",
     );
+    if (viewport.width > 600) {
+      await page.locator("#authBackdrop").click({ position: { x: 5, y: 5 } });
+      await expect(page.locator("#authModal")).toBeHidden();
+      await page.locator("#accountOpenBtn").click();
+      await page.getByRole("button", { name: "Open account", exact: true }).click();
+      await page
+        .locator("#settingsAccountView")
+        .getByRole("button", { name: "Friends", exact: true })
+        .click();
+    } else {
+      await page.context().setOffline(true);
+      await expect(dialog.getByRole("alert")).toContainText(
+        "Offline. Reconnect to refresh Friends.",
+      );
+      await expect(dialog.getByRole("button", { name: "Retry" })).toBeDisabled();
+      expect(writes()).toBe(1);
+      await page.context().setOffline(false);
+      await page.evaluate(() => {
+        Object.defineProperty(globalThis.document, "visibilityState", {
+          configurable: true,
+          value: "hidden",
+        });
+        globalThis.document.dispatchEvent(new Event("visibilitychange"));
+      });
+      await page.evaluate(() => {
+        Object.defineProperty(globalThis.document, "visibilityState", {
+          configurable: true,
+          value: "visible",
+        });
+        globalThis.document.dispatchEvent(new Event("visibilitychange"));
+      });
+    }
+    await expect(dialog.getByRole("searchbox", { name: "Username" })).toHaveValue(
+      "Faire Friend",
+    );
+    expect(writes()).toBe(1);
     await dialog.getByRole("button", { name: "Retry" }).click();
     await expect(
       dialog.getByRole("button", { name: "Cancel request Faire Friend" }),
@@ -189,10 +231,7 @@ for (const viewport of [
     await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
     await expect(page.locator("#authModal")).toBeHidden();
-    await expect(page.locator("#mapFriendsBtn")).toHaveAttribute(
-      "data-lg-toolbar-item",
-      "",
-    );
+    await expect(page.locator("#mapFriendsBtn")).toHaveAttribute("data-gk-live-item", "");
     await page.locator("#mapFriendsBtn").click();
     const meetup = page.getByRole("dialog", { name: "Meetups" });
     await expect(meetup.getByText("No active meetups.")).toBeVisible();
@@ -208,6 +247,29 @@ for (const viewport of [
     ).toBeVisible();
   });
 }
+
+test("Friend draft and delayed search do not cross an account change", async ({
+  page,
+}) => {
+  const { dialog, writes, searches } = await friendsFixture(
+    page,
+    { width: 951, height: 669 },
+    1000,
+  );
+  await dialog.getByRole("button", { name: "Add Friend", exact: true }).click();
+  await dialog.getByRole("searchbox", { name: "Username" }).fill("Fa");
+  await expect.poll(searches).toBe(1);
+  await page.evaluate(() => globalThis.fixtureSwitchFriendOwner());
+  await expect(page.locator("#friendsModal")).toBeHidden();
+  await page
+    .locator("#settingsAccountView")
+    .getByRole("button", { name: "Friends", exact: true })
+    .click();
+  await expect(dialog.getByText("No friends yet.")).toBeVisible();
+  await expect(dialog.getByRole("searchbox")).toHaveCount(0);
+  await expect(dialog.getByText("Faire Friend", { exact: true })).toHaveCount(0);
+  expect(writes()).toBe(0);
+});
 
 test("non-enrolled signed-in account cannot open or use Friends; deep link reports unavailability", async ({
   page,

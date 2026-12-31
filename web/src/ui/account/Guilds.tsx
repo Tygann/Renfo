@@ -45,6 +45,11 @@ import {
   GuildDirectoryQueue,
 } from "./GuildDirectory";
 import type { DirectoryRun } from "./GuildDirectoryApi";
+import {
+  socialSession,
+  isSocialSessionCurrent,
+  clearGuildSession,
+} from "./SocialSession";
 export type GuildCommand = {
   op: string;
   guildId?: string;
@@ -151,6 +156,7 @@ export function GuildsContent({
   run: (body: GuildCommand, signal: AbortSignal) => Promise<GuildResponse>;
   loadFriends: (signal: AbortSignal) => Promise<Member[]>;
 }) {
+  const scope = useRef(socialSession(owner)).current;
   const touch = useTouchControls();
   const [tab, setTab] = useState<"feed" | "events" | "members">("feed");
   const [activityGeneration, setActivityGeneration] = useState(0);
@@ -201,7 +207,7 @@ export function GuildsContent({
   runRef.current = run;
   friendsRef.current = loadFriends;
   async function work(action: (signal: AbortSignal) => Promise<void>) {
-    if (locked.current || !mounted.current) return;
+    if (locked.current || !mounted.current || !isSocialSessionCurrent(scope)) return;
     locked.current = true;
     const controller = new AbortController();
     active.current = controller;
@@ -213,6 +219,9 @@ export function GuildsContent({
     } catch (err) {
       if (mounted.current && !controller.signal.aborted) {
         if (err instanceof GuildRequestError && [401, 403].includes(err.status)) {
+          scope?.clear("guild:");
+          setLanding(null);
+          closeEditor();
           setData(null);
           setDetail(null);
           setPreview(null);
@@ -234,6 +243,8 @@ export function GuildsContent({
     }
   }
   function loseGuildDirectoryAccess() {
+    scope?.clear("guild:");
+    closeEditor();
     setData(null);
     setDetail(null);
     setPreview(null);
@@ -249,7 +260,7 @@ export function GuildsContent({
     setError("Sign in to use Guilds.");
   }
   function alive(signal: AbortSignal) {
-    return mounted.current && !signal.aborted;
+    return mounted.current && isSocialSessionCurrent(scope) && !signal.aborted;
   }
   async function refresh(
     signal: AbortSignal,
@@ -262,12 +273,38 @@ export function GuildsContent({
     setData(result);
     if (initialEntry.current) {
       initialEntry.current = false;
-      if (result.primaryGuildId) {
-        id = result.primaryGuildId;
-        selectedRef.current = id;
+      const saved = scope?.read<GuildCommand>("guild:pending");
+      const draft = scope?.read<{
+        name: string;
+        description: string;
+        tag: string;
+        crest: GuildCrest;
+        emblemColor: EmblemColor;
+        emblemShape: EmblemShape;
+      }>("guild:create");
+      const route = scope?.read<{ id: string; tab: "feed" | "events" }>("guild:route");
+      const pendingMemberId =
+        saved && !["accept", "decline", "accept_link"].includes(saved.op)
+          ? saved.guildId
+          : undefined;
+      if (draft && (!saved || saved.op === "create_with_emblem")) {
+        setLanding("create");
+        setName(draft.name);
+        setDescription(draft.description);
+        setTag(draft.tag);
+        setCrest(draft.crest);
+        setEmblemColor(draft.emblemColor);
+        setEmblemShape(draft.emblemShape);
+      } else if (pendingMemberId || route?.id || result.primaryGuildId) {
+        id = pendingMemberId || route?.id || result.primaryGuildId || null;
+        selectedRef.current = id ?? null;
         directEntry.current = true;
-        setSelected(id);
+        setSelected(id ?? null);
+        if (route?.id === id) setTab(route.tab);
       }
+      // A receipt without an existing guild (create/join) is safe only after
+      // the current owner's guild list is confirmed; no automatic replay.
+      if (saved && !pendingMemberId) setRetry(saved);
     }
     if (id) {
       try {
@@ -278,6 +315,34 @@ export function GuildsContent({
             next.members?.map((m) => [m.id, undefined]) ?? [],
           );
           setDetail(next);
+          const saved = scope?.read<GuildCommand>("guild:pending");
+          if (saved?.guildId === id) {
+            const manager = next.guild?.role === "owner" || next.guild?.role === "admin";
+            const needsManager = [
+              "edit_guild_details",
+              "create_link",
+              "revoke_link",
+              "invite",
+              "cancel_invite",
+              "remove",
+              "promote",
+              "demote",
+              "transfer",
+              "set_member_title",
+            ].includes(saved.op);
+            const needsOwner =
+              ["promote", "demote", "transfer", "set_member_title", "resign"].includes(
+                saved.op,
+              ) ||
+              (saved.op === "edit_guild_details" && !!saved.identity);
+            if (
+              (needsManager && !manager) ||
+              (needsOwner && next.guild?.role !== "owner")
+            ) {
+              scope?.write("guild:pending", null);
+              setRetry(null);
+            } else setRetry(saved);
+          }
           if (next.guild) onDetail?.(next.guild);
           if (hydrateIdentity && next.guild) {
             const emblem = effectiveEmblem(next.guild);
@@ -292,8 +357,10 @@ export function GuildsContent({
         if (
           alive(signal) &&
           err instanceof GuildRequestError &&
-          [401, 404].includes(err.status)
+          [401, 403, 404].includes(err.status)
         ) {
+          clearGuildSession(scope, id);
+          setRetry(null);
           selectedRef.current = null;
           setSelected(null);
           setDetail(null);
@@ -313,13 +380,31 @@ export function GuildsContent({
       setLanding("join");
     }
     void work((s) => refresh(s, null));
+    const suspend = () => {
+      active.current?.abort();
+      active.current = null;
+      locked.current = false;
+      setBusy(false);
+      setDetail(null);
+      setData(null);
+      setPreview(null);
+      setShareCode(null);
+      setFriends([]);
+      setTitleEditor(null);
+      setConfirm(null);
+      if (!navigator.onLine) setError("Offline. Reconnect to refresh Guilds.");
+    };
     const resume = () => {
-      if (document.visibilityState === "visible") void work((s) => refresh(s));
+      if (document.visibilityState === "visible" && navigator.onLine)
+        void work((s) => refresh(s));
+      else suspend();
     };
     window.addEventListener("online", resume);
+    window.addEventListener("offline", suspend);
     document.addEventListener("visibilitychange", resume);
     return () => {
       window.removeEventListener("online", resume);
+      window.removeEventListener("offline", suspend);
       document.removeEventListener("visibilitychange", resume);
       mounted.current = false;
       active.current?.abort();
@@ -329,8 +414,15 @@ export function GuildsContent({
     // The parent keys this view by account identity and mounts only while open.
   }, []);
   async function mutate(command: GuildCommand) {
-    if (retry && retry.requestId !== command.requestId) return;
+    const pending = scope?.read<GuildCommand>("guild:pending");
+    if (
+      !data ||
+      (command.guildId && selectedRef.current === command.guildId && !detail) ||
+      (pending && pending.requestId !== command.requestId)
+    )
+      return;
     await work(async (signal) => {
+      scope?.write("guild:pending", command);
       setNotice("");
       try {
         const result = await runRef.current(command, signal);
@@ -345,10 +437,11 @@ export function GuildsContent({
           if (
             !(err instanceof GuildRequestError) ||
             err.status >= 500 ||
-            err.status === 408
+            [408, 429].includes(err.status)
           )
             setRetry(command);
           else {
+            scope?.write("guild:pending", null);
             setRetry(null);
             if (
               command.op === "edit_guild_details" &&
@@ -356,7 +449,8 @@ export function GuildsContent({
               err.message === "Refresh Guilds before trying again."
             )
               setEditorStaleFlag(true);
-            if ([401, 404].includes(err.status)) {
+            if ([401, 403, 404].includes(err.status)) {
+              if (command.guildId) clearGuildSession(scope, command.guildId);
               setDetail(null);
               setShareCode(null);
               setFriends([]);
@@ -368,10 +462,12 @@ export function GuildsContent({
         throw err;
       }
       if (!alive(signal)) return;
+      scope?.write("guild:pending", null);
       setRetry(null);
       setNotice("Guild updated.");
       setActivityGeneration((n) => n + 1);
       if (command.op === "create_with_emblem") {
+        scope?.write("guild:create", null);
         setLanding(null);
         setName("");
         setDescription("");
@@ -384,6 +480,7 @@ export function GuildsContent({
       if (command.op === "create_link") setShareCode(command.token ?? null);
       if (command.op === "revoke_link") setShareCode(null);
       if (command.op === "leave" || command.op === "resign") {
+        if (command.guildId) clearGuildSession(scope, command.guildId);
         selectedRef.current = null;
         setSelected(null);
         setDetail(null);
@@ -400,7 +497,13 @@ export function GuildsContent({
     });
   }
   const canAct =
-    !busy && !retry && !directoryManagerLocked && !activityLocked && !titleEditor;
+    !!data &&
+    (!selected || !!detail) &&
+    !busy &&
+    !retry &&
+    !directoryManagerLocked &&
+    !activityLocked &&
+    !titleEditor;
   function issue(op: string, guildId?: string, targetId?: string, token?: string) {
     void mutate({ op, guildId, targetId, token, requestId: crypto.randomUUID() });
   }
@@ -434,6 +537,17 @@ export function GuildsContent({
   }, [titleEditor, busy]);
   const editingOwner = editing && guild?.role === "owner" && editor?.role === "owner";
   const draft = { name, description, tag, crest, emblemColor, emblemShape };
+  useEffect(() => {
+    if (landing === "create")
+      scope?.write("guild:create", {
+        name,
+        description,
+        tag,
+        crest,
+        emblemColor,
+        emblemShape,
+      });
+  }, [landing, name, description, tag, crest, emblemColor, emblemShape, scope]);
   const changes = editor ? guildEditorChanges(editor, draft) : null;
   const editorStale =
     !!editor && (editorStaleFlag || !guild || !guildSnapshotMatches(editor, guild));
@@ -483,7 +597,7 @@ export function GuildsContent({
     setEditorVersion((n) => n + 1);
   }
   useEffect(() => {
-    if (editor && (!selected || !guild || !manager)) closeEditor();
+    if (editor && (!selected || (guild && !manager))) closeEditor();
   }, [editor, selected, guild, manager]);
   const tagAvailability = useGuildTagAvailability({
     tag,
@@ -559,6 +673,7 @@ export function GuildsContent({
       return;
     }
     if (landing) {
+      if (landing === "create") scope?.write("guild:create", null);
       setLanding(landing === "join" && joinFromDirectory ? "directory" : null);
       setJoinFromDirectory(false);
       setPreview(null);
@@ -631,7 +746,11 @@ export function GuildsContent({
       {notice && !addingMember && <p role="status">{notice}</p>}
       {retry && !addingMember && (
         <button
-          disabled={busy}
+          disabled={
+            busy ||
+            !data ||
+            (!!retry.guildId && selectedRef.current === retry.guildId && !detail)
+          }
           className="toolbarButton toolbarButton--text"
           onClick={() => void mutate(retry)}
         >
@@ -872,6 +991,7 @@ export function GuildsContent({
                 <GuildActivity
                   key={`${guild.id}:${activityGeneration}`}
                   guildId={guild.id}
+                  owner={owner}
                   run={activity}
                   report={report}
                   tab={tab}

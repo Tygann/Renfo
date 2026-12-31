@@ -39,6 +39,11 @@ import {
 import { MeetupsContent } from "./Meetups";
 import { syncMeetupOwner } from "./MeetupState";
 import { PeopleContent } from "./People";
+import {
+  socialSession,
+  syncSocialSession,
+  isSocialSessionCurrent,
+} from "./SocialSession";
 import { bindPeopleToken, syncPeopleOwner, selectPeopleMember } from "./PeopleState";
 
 type Status = "friend" | "incoming" | "outgoing" | "none" | "blocked";
@@ -133,6 +138,7 @@ async function refreshAvailability() {
   const generation = ++availabilityGeneration;
   let available = false;
   let peopleAvailable = false;
+  let denied = false;
   try {
     const token = await getToken(owner);
     if (token) {
@@ -148,12 +154,14 @@ async function refreshAvailability() {
       });
       const data = reply.ok ? await reply.json() : null;
       available = data?.enabled === true;
+      denied = [401, 403].includes(reply.status) || (reply.ok && data?.enabled === false);
       peopleAvailable = available && data?.peopleEnabled === true;
     }
   } catch {
     /* fail closed */
   }
   if (generation !== availabilityGeneration || state.owner !== owner) return;
+  if (denied) socialSession(owner)?.clear("friends:");
   syncMeetupOwner(available ? owner : null);
   syncPeopleOwner(peopleAvailable ? owner : null);
   publish({ available, peopleAvailable });
@@ -179,6 +187,7 @@ export function syncFriendsIdentity(
   if (state.owner && ownerChanged && state.opened) closeFriends();
   if (ownerChanged) {
     availabilityGeneration++;
+    syncSocialSession(owner);
     syncMeetupOwner(null);
     syncPeopleOwner(null);
     publish({
@@ -207,14 +216,23 @@ export function closeFriends(navigate = true) {
   if (navigate) modal.close();
 }
 
+class FriendsRequestError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
 async function command(
   owner: string,
   body: Command,
   signal: AbortSignal,
 ): Promise<Result> {
   const token = await getToken(owner);
-  if (!token || state.owner !== owner || signal.aborted)
-    throw new Error("Sign in to use Friends.");
+  signal.throwIfAborted();
+  if (!token || state.owner !== owner)
+    throw new FriendsRequestError("Sign in to use Friends.", 401);
   const response = await fetch("/api/friends", {
     method: "POST",
     cache: "no-store",
@@ -222,13 +240,17 @@ async function command(
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-  const data = await response.json();
+  const data = await response.json().catch(() => null);
+  signal.throwIfAborted();
   if (!response.ok)
-    throw new Error(
+    throw new FriendsRequestError(
       typeof data?.message === "string"
         ? data.message
         : "Friends are unavailable. Try again.",
+      response.status,
     );
+  if (state.owner !== owner)
+    throw new FriendsRequestError("Sign in to use Friends.", 401);
   const valid =
     body.op === "lookup"
       ? !!data?.candidate
@@ -250,7 +272,8 @@ async function guildCommand(
   signal: AbortSignal,
 ): Promise<GuildResponse> {
   const token = await getToken(owner);
-  if (!token || state.owner !== owner || signal.aborted)
+  signal.throwIfAborted();
+  if (!token || state.owner !== owner)
     throw new GuildRequestError("Sign in to use Guilds.", 401);
   const response = await fetch("/api/guilds", {
     method: "POST",
@@ -259,7 +282,8 @@ async function guildCommand(
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-  const data = await response.json();
+  const data = await response.json().catch(() => null);
+  signal.throwIfAborted();
   if (!response.ok)
     throw new GuildRequestError(
       typeof data?.message === "string"
@@ -267,8 +291,7 @@ async function guildCommand(
         : "Guilds are unavailable. Try again.",
       response.status,
     );
-  if (state.owner !== owner || signal.aborted)
-    throw new GuildRequestError("Sign in to use Guilds.", 401);
+  if (state.owner !== owner) throw new GuildRequestError("Sign in to use Guilds.", 401);
   if (
     body.op === "list" &&
     (!Array.isArray(data?.guilds) || !Array.isArray(data?.invites))
@@ -315,7 +338,8 @@ function guildDirectoryRun(owner: string): DirectoryRun {
 function guildContentRun(owner: string): ContentRun {
   return async (endpoint, command, signal) => {
     const token = await getToken(owner);
-    if (!token || state.owner !== owner || signal.aborted)
+    signal.throwIfAborted();
+    if (!token || state.owner !== owner)
       throw new GuildContentError("Sign in to use Guilds.", 401);
     const response = await fetch("/api/guild-" + endpoint, {
       method: "POST",
@@ -324,9 +348,9 @@ function guildContentRun(owner: string): ContentRun {
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
       body: JSON.stringify(command),
     });
-    const result = await response.json();
-    if (state.owner !== owner || signal.aborted)
-      throw new GuildContentError("Guild access changed.", 401);
+    const result = await response.json().catch(() => null);
+    signal.throwIfAborted();
+    if (state.owner !== owner) throw new GuildContentError("Guild access changed.", 401);
     if (!response.ok)
       throw new GuildContentError(
         typeof result?.message === "string"
@@ -400,16 +424,19 @@ function SocialAccountRow({
   label,
   icon,
   tint = "blue",
+  disabled = false,
 }: {
   tab: State["tab"];
   label: string;
   icon: string;
   tint?: string;
+  disabled?: boolean;
 }) {
   return (
     <button
       type="button"
       className="settingsRow panelRow panelRow--interactive sectionRow"
+      disabled={disabled}
       onClick={() => openFriends(tab)}
     >
       <span
@@ -439,14 +466,20 @@ export function AccountSocialRows() {
       <section className="settingsSection socialAccountSection" aria-label="Social">
         <p className="panelSectionHeading">Social</p>
         <div className="sectionList panelSurface detailCard">
-          {snapshot.available === true && (
+          {snapshot.available !== false && (
             <>
-              <SocialAccountRow tab="friends" label="Friends" icon="users" />
+              <SocialAccountRow
+                tab="friends"
+                label="Friends"
+                icon="users"
+                disabled={snapshot.available === null}
+              />
               <SocialAccountRow
                 tab="meetups"
                 label="Meetups"
                 icon="map-pin"
                 tint="green"
+                disabled={snapshot.available === null}
               />
             </>
           )}
@@ -461,8 +494,13 @@ export function AccountSocialRows() {
       <section className="settingsSection socialAccountSection" aria-label="Privacy">
         <p className="panelSectionHeading">Privacy</p>
         <div className="sectionList panelSurface detailCard">
-          {snapshot.available === true && (
-            <SocialAccountRow tab="discovery" label="Friend Discovery" icon="search" />
+          {snapshot.available !== false && (
+            <SocialAccountRow
+              tab="discovery"
+              label="Friend Discovery"
+              icon="search"
+              disabled={snapshot.available === null}
+            />
           )}
           <SocialAccountRow
             tab="guild-badge"
@@ -771,7 +809,11 @@ function FriendDiscoverability({ owner }: { owner: string }) {
 }
 
 function FriendsContent({ owner }: { owner: string }) {
+  const scope = useRef(socialSession(owner)).current;
   const [adding, setAdding] = useState(false);
+  const hydrated = useRef(false);
+  const live = () =>
+    active.current && state.available === true && isSocialSessionCurrent(scope);
   const [people, setPeople] = useState<Person[] | null>(null);
   const [blocked, setBlocked] = useState<Person[]>([]);
   const [username, setUsername] = useState("");
@@ -791,7 +833,14 @@ function FriendsContent({ owner }: { owner: string }) {
   const pending = useRef<AbortController | null>(null);
   const active = useRef(true);
   async function run(body: Command) {
-    if (pending.current) return;
+    if (pending.current || !live()) return;
+    const saved = scope?.read<Command>("friends:pending");
+    if (
+      body.requestId &&
+      (people === null || (saved && saved.requestId !== body.requestId))
+    )
+      return;
+    if (body.requestId) scope?.write("friends:pending", body);
     const controller = new AbortController();
     pending.current = controller;
     const timeout = window.setTimeout(() => controller.abort(), 15000);
@@ -803,7 +852,7 @@ function FriendsContent({ owner }: { owner: string }) {
     );
     try {
       const result = await command(owner, body, controller.signal);
-      if (!active.current || state.owner !== owner) return;
+      if (!live() || pending.current !== controller) return;
       const rows = result.people ?? [];
       setPeople(
         document.visibilityState === "visible" && navigator.onLine
@@ -811,15 +860,32 @@ function FriendsContent({ owner }: { owner: string }) {
           : rows.map((person) => ({ ...person, guildBadge: undefined })),
       );
       setBlocked(result.blocked ?? []);
-      cancelSearch();
-      setCandidates(null);
-      setRetry(null);
+      if (!hydrated.current) {
+        hydrated.current = true;
+        const draft = scope?.read<string>("friends:draft");
+        if (draft !== null && draft !== undefined) {
+          setAdding(true);
+          setUsername(draft);
+          queryRef.current = draft.trim();
+        }
+      }
       if (body.requestId) {
+        scope?.write("friends:pending", null);
+        cancelSearch();
+        setCandidates(null);
+        setRetry(null);
         setNotice("Friends updated.");
-        if (body.op === "request") setAdding(false);
+        if (body.op === "request") {
+          setAdding(false);
+          setUsername("");
+          queryRef.current = "";
+          scope?.write("friends:draft", null);
+        }
+      } else {
+        setRetry(scope?.read<Command>("friends:pending") ?? null);
       }
     } catch (err) {
-      if (!active.current || state.owner !== owner) return;
+      if (!live() || pending.current !== controller) return;
       cancelSearch();
       setCandidates(null);
       setError(
@@ -829,11 +895,27 @@ function FriendsContent({ owner }: { owner: string }) {
             ? err.message
             : "Friends are unavailable.",
       );
-      setRetry(body);
+      if (err instanceof FriendsRequestError && [401, 403].includes(err.status)) {
+        scope?.clear("friends:");
+        setPeople(null);
+        setBlocked([]);
+        setAdding(false);
+        setUsername("");
+        queryRef.current = "";
+        hydrated.current = false;
+      } else if (
+        body.requestId &&
+        err instanceof FriendsRequestError &&
+        err.status >= 400 &&
+        err.status < 500 &&
+        ![408, 429].includes(err.status)
+      )
+        scope?.write("friends:pending", null);
+      setRetry(scope?.read<Command>("friends:pending") ?? { op: "list" });
     } finally {
       window.clearTimeout(timeout);
       if (pending.current === controller) pending.current = null;
-      if (active.current) setBusy(false);
+      if (live() && pending.current === null) setBusy(false);
     }
   }
   useEffect(() => {
@@ -843,18 +925,32 @@ function FriendsContent({ owner }: { owner: string }) {
       setPeople(
         (old) => old?.map((person) => ({ ...person, guildBadge: undefined })) ?? null,
       );
+    const suspend = () => {
+      pending.current?.abort();
+      pending.current = null;
+      setBusy(false);
+      cancelSearch();
+      setCandidates(null);
+      setPeople(null);
+      setBlocked([]);
+      if (!navigator.onLine) {
+        setError("Offline. Reconnect to refresh Friends.");
+        setRetry(scope?.read<Command>("friends:pending") ?? { op: "list" });
+      }
+    };
     const resume = () => {
       stripBadges();
       if (document.visibilityState === "visible" && navigator.onLine)
         void run({ op: "list" });
+      else suspend();
     };
     document.addEventListener("visibilitychange", resume);
     window.addEventListener("online", resume);
-    window.addEventListener("offline", stripBadges);
+    window.addEventListener("offline", suspend);
     return () => {
       document.removeEventListener("visibilitychange", resume);
       window.removeEventListener("online", resume);
-      window.removeEventListener("offline", stripBadges);
+      window.removeEventListener("offline", suspend);
       active.current = false;
       pending.current?.abort();
       cancelSearch(false);
@@ -914,6 +1010,17 @@ function FriendsContent({ owner }: { owner: string }) {
         searchPending.current?.controller !== controller
       )
         return;
+      if (err instanceof FriendsRequestError && [401, 403].includes(err.status)) {
+        scope?.clear("friends:");
+        setPeople(null);
+        setBlocked([]);
+        setAdding(false);
+        setUsername("");
+        queryRef.current = "";
+        setRetry({ op: "list" });
+        setError(err.message);
+        return;
+      }
       setSearchError(
         controller.signal.aborted
           ? "Search interrupted. Try again."
@@ -931,6 +1038,7 @@ function FriendsContent({ owner }: { owner: string }) {
   }
   function changeUsername(value: string) {
     setUsername(value);
+    scope?.write("friends:draft", value);
     const query = value.trim();
     queryRef.current = query;
     cancelSearch();
@@ -946,6 +1054,7 @@ function FriendsContent({ owner }: { owner: string }) {
       if (!busy && !retry?.requestId) {
         setAdding(false);
         changeUsername("");
+        scope?.write("friends:draft", null);
       }
     },
     "Add Friend",
@@ -1058,13 +1167,15 @@ function FriendsContent({ owner }: { owner: string }) {
                 autoCapitalize="none"
                 maxLength={100}
                 value={username}
-                disabled={busy || !!retry?.requestId}
+                disabled={busy || people === null || !!retry?.requestId}
                 onChange={(event) => changeUsername(event.target.value)}
               />
               <button
                 type="submit"
                 className="toolbarButton toolbarButton--text"
-                disabled={busy || !username.trim() || !!retry?.requestId}
+                disabled={
+                  busy || people === null || !username.trim() || !!retry?.requestId
+                }
               >
                 Search
               </button>
@@ -1092,14 +1203,14 @@ function FriendsContent({ owner }: { owner: string }) {
             ))}
         </>
       ) : null}
-      {error && (
+      {(error || retry?.requestId) && (
         <div role="alert">
-          <p>{error}</p>
+          <p>{error || "A previous update was not confirmed. Retry the same update."}</p>
           <div className="friendsActions">
             <button
               type="button"
               className="toolbarButton toolbarButton--text"
-              disabled={busy || !retry}
+              disabled={busy || !retry || (!!retry.requestId && people === null)}
               onClick={() => retry && void run(retry)}
             >
               Retry
@@ -1118,7 +1229,11 @@ function FriendsContent({ owner }: { owner: string }) {
       {notice && <p role="status">{notice}</p>}
       {!adding &&
         (people === null ? (
-          !error && <p role="status">Loading Friends…</p>
+          !error && (
+            <div className="socialEmpty">
+              <p role="status">Loading Friends…</p>
+            </div>
+          )
         ) : (
           <>
             {people.length === 0 && blocked.length === 0 ? (
@@ -1130,7 +1245,10 @@ function FriendsContent({ owner }: { owner: string }) {
                 <SocialAction
                   type="button"
                   disabled={busy || !!retry?.requestId}
-                  onClick={() => setAdding(true)}
+                  onClick={() => {
+                    setAdding(true);
+                    scope?.write("friends:draft", "");
+                  }}
                 >
                   Add Friend
                 </SocialAction>
@@ -1140,7 +1258,10 @@ function FriendsContent({ owner }: { owner: string }) {
                 <SocialAction
                   type="button"
                   disabled={busy || !!retry?.requestId}
-                  onClick={() => setAdding(true)}
+                  onClick={() => {
+                    setAdding(true);
+                    scope?.write("friends:draft", "");
+                  }}
                 >
                   Add Friend
                 </SocialAction>

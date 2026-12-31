@@ -87,6 +87,27 @@ test("Guild events choose a faire and timezone, confirm one RSVP, and open event
   await editor.getByLabel("Starts").fill(`${year}-04-01T23:00`);
   await editor.getByLabel("Ends").fill(`${year}-04-02T02:00`);
   await editor.getByLabel("Meeting spot").fill("Camp pavilion");
+  await page.evaluate(() => {
+    Object.defineProperty(globalThis.document, "visibilityState", {
+      configurable: true,
+      value: "hidden",
+    });
+    globalThis.document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect(editor).toHaveCount(0);
+  await page.evaluate(() => {
+    Object.defineProperty(globalThis.document, "visibilityState", {
+      configurable: true,
+      value: "visible",
+    });
+    globalThis.document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect(editor.getByLabel("Event title")).toHaveValue("Campfire");
+  await expect(editor.getByLabel("Meeting spot")).toHaveValue("Camp pavilion");
+  await expect(editor.getByRole("combobox", { name: "Faire", exact: true })).toHaveValue(
+    "2",
+  );
+  expect(writes).toBe(0);
   await editor.getByRole("button", { name: "Create Event", exact: true }).click();
   await expect(editor).toHaveCount(0);
   await events.getByRole("button", { name: "Campfire", exact: true }).click();
