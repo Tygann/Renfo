@@ -7,7 +7,7 @@ const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const validID=value=>typeof value==="string"&&uuid.test(value);
 const randomInvitation=value=>typeof value==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 const roles=new Set(["owner","admin","member"]);
-const ops=new Set(["list","detail","create","edit","edit_guild_details","invite","accept","decline","cancel_invite","leave","resign","block_member","remove","promote","demote","transfer","claim","create_link","preview_link","accept_link","revoke_link","tag_availability","set_identity","set_primary","set_badge_visibility","own_badge"]);
+const ops=new Set(["list","detail","create","edit","edit_guild_details","set_member_title","invite","accept","decline","cancel_invite","leave","resign","block_member","remove","promote","demote","transfer","claim","create_link","preview_link","accept_link","revoke_link","tag_availability","set_identity","set_primary","set_badge_visibility","own_badge"]);
 // Explicit aliases keep new writes fail-closed on an older deployed Worker.
 // Only the internal command uses the stable legacy operation/receipt name.
 const emblemOps=new Map([["create_with_emblem","create"],["set_identity_with_emblem","set_identity"]]);
@@ -25,6 +25,15 @@ async function readGuildCommand(request){
  return size>2048&&body?.op!=="edit_guild_details"?null:body;
 }
 const detailsKeys=new Set(["op","requestId","guildId","name","description","expectedName","expectedDescription","identity"]);
+// Count Unicode scalar values as PostgreSQL char_length does. Trim Zs
+// spaces only, rejecting control/format characters before normalization.
+const titleKeys=new Set(["op","requestId","guildId","targetId","title","expectedTitle"]);
+function normalizedTitle(value){
+ if(value===null)return {valid:true,value:null};
+ if(typeof value!=="string"||/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(value))return {valid:false};
+ const title=value.replace(/^\p{Zs}+|\p{Zs}+$/gu,"");
+ return [...title].length<=24?{valid:true,value:title||null}:{valid:false};
+}
 const identityKeys=new Set(["tag","crest","emblemColor","emblemShape","expectedTag","expectedCrest","expectedEmblemColor","expectedEmblemShape"]);
 const expectedVisualKeys=["expectedCrest","expectedEmblemColor","expectedEmblemShape"];
 function detailsIdentity(value){
@@ -49,7 +58,9 @@ function guild(g,invite=false){
 function member(m,pending=false){
  if(!validID(m?.id)||!text(m.username,100,1)||m.username.includes("@")||(!pending&&!roles.has(m.role)))throw Error("Invalid member");
  if(pending){if(!Number.isFinite(Date.parse(m.expiresAt)))throw Error("Invalid invite");return {id:m.id,username:m.username,expiresAt:m.expiresAt};}
- return {id:m.id,username:m.username,role:m.role,avatar_url:`/api/avatars/${m.id}`};
+ const title=normalizedTitle(m.title??null);
+ if(!title.valid||(m.title!==undefined&&m.title!==title.value))throw Error("Invalid member title");
+ return {id:m.id,username:m.username,role:m.role,avatar_url:`/api/avatars/${m.id}`,...(title.value!==null?{title:title.value}:{})};
 }
 function boundedArray(a,max,map){if(!Array.isArray(a)||a.length>max)throw Error("Invalid Guilds list");return a.map(map);}
 export async function handleGuildsRequest(request,env,corsHeaders){
@@ -71,6 +82,12 @@ export async function handleGuildsRequest(request,env,corsHeaders){
   if(!["list","detail","preview_link","tag_availability","own_badge"].includes(op)){if(!validID(body.requestId))return invalid(corsHeaders);args.requestId=body.requestId;}
   if(["create_link","preview_link","accept_link","revoke_link"].includes(op)){if(!randomInvitation(body.token))return invalid(corsHeaders);args.token=body.token;}
   if(targetOps.has(op)){if(!validID(body.targetId)||body.targetId.toLowerCase()===auth.user.id.toLowerCase())return invalid(corsHeaders);args.targetId=body.targetId;}
+  if(op==="set_member_title"){
+   if(Object.keys(body).some(key=>!titleKeys.has(key))||!validID(body.targetId)||!Object.hasOwn(body,"title")||!Object.hasOwn(body,"expectedTitle"))return invalid(corsHeaders);
+   const title=normalizedTitle(body.title),expected=normalizedTitle(body.expectedTitle);
+   if(!title.valid||!expected.valid||expected.value!==body.expectedTitle)return invalid(corsHeaders);
+   Object.assign(args,{targetId:body.targetId,title:title.value,expectedTitle:expected.value});
+  }
   if(["list","detail"].includes(op)&&body.after!==undefined){if(!validID(body.after))return invalid(corsHeaders);args.after=body.after;}
   if(["create","edit"].includes(op)){
    if(!text(body.name,80,1)||!text(body.description??"",500))return invalid(corsHeaders);
@@ -88,7 +105,7 @@ export async function handleGuildsRequest(request,env,corsHeaders){
    if(op!=="tag_availability"){if(!guildCrests.has(body.crest))return invalid(corsHeaders);args.crest=body.crest;}
    if(op==="set_identity"){if((emblemWrite&&body.expectedTag==="")||(body.expectedTag!==null&&body.expectedTag!==""&&!validGuildTag(body.expectedTag)))return invalid(corsHeaders);args.expectedTag=body.expectedTag===null||body.expectedTag===""?null:body.expectedTag.toUpperCase();}
   }
-  const result=await meetupRpc(env,op==="edit_guild_details"?"renfo_guild_edit_details":emblemWrite?"renfo_guild_emblem_command":"renfo_guild_identity_command",{actor:auth.user.id,op,args});
+  const result=await meetupRpc(env,["detail","set_member_title"].includes(op)?"renfo_guild_member_titles":op==="edit_guild_details"?"renfo_guild_edit_details":emblemWrite?"renfo_guild_emblem_command":"renfo_guild_identity_command",{actor:auth.user.id,op,args});
   if(result?.error){const e={invalid_tag:[400,"Enter a different tag: 3–6 letters or digits, starting with a letter."],tag_unavailable:[409,"That tag is unavailable. Choose another."],tag_rename_wait:[409,"A tag can be changed once every 24 hours. Emblem changes are still available."],tag_required:[409,"The primary guild needs a tag before you can display its badge."],not_signed_in:[401,"Sign in to use Guilds."],invalid_request:[400,"Invalid Guilds request."],unavailable:[404,"That guild or invitation is unavailable."],ownership_required:[409,"Transfer or explicitly relinquish ownership before leaving the guild."],content_rejected:[400,"That text does not meet Guild community standards. Revise it and try again."],limit_reached:[409,"Guild limit reached."],refresh_required:[409,"Refresh Guilds before trying again."],try_later:[429,"Please wait before trying again."]}[result.error]??[503,"Guilds are unavailable. Try again."];return jsonResponse(e[0],{message:e[1]},corsHeaders);}
   if(op==="own_badge")return jsonResponse(200,{badge:projectGuildBadge(result.badge)},corsHeaders);
   if(op==="tag_availability"){if(typeof result.available!=="boolean")throw Error("Invalid availability");return jsonResponse(200,{available:result.available},corsHeaders);}
