@@ -1923,7 +1923,8 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout:10));scrollTo(field)
         let save=app.buttons["guild.member.title.save"]
         XCTAssertTrue(save.exists);XCTAssertFalse(save.isEnabled)
-        field.tap();field.typeText("Kings Hand")
+        XCTAssertTrue(field.isEnabled && field.isHittable)
+        replaceGuildEditorField(field,old:"",new:"Kings Hand")
         XCTAssertTrue(save.isEnabled)
         XCTAssertEqual(field.value as? String,"Kings Hand")
         // Native LabeledContent combines its Preview label with the title
