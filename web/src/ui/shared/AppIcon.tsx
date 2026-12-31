@@ -4,10 +4,12 @@ import { getIconDefinition, type IconWeight } from "../../features/app-icons";
 export function AppIcon({
   name,
   weight = "regular",
+  rotation,
   ...props
 }: Omit<SVGProps<SVGSVGElement>, "name" | "ref" | "children"> & {
   name: string;
   weight?: IconWeight;
+  rotation?: 90;
 }) {
   const icon = getIconDefinition(name, weight);
   return (
@@ -23,7 +25,13 @@ export function AppIcon({
       data-renfo-icon={icon.key}
       data-phosphor-icon={icon.provider}
       data-phosphor-weight={icon.weight}
-      dangerouslySetInnerHTML={{ __html: icon.markup }}
+      dangerouslySetInnerHTML={{
+        // Rotate the official vector as a whole, never alter its path data.
+        __html:
+          rotation === 90
+            ? `<g transform="rotate(90 128 128)">${icon.markup}</g>`
+            : icon.markup,
+      }}
     />
   );
 }

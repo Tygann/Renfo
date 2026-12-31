@@ -192,6 +192,24 @@ try {
   }
   await page.goto(origin);
   await expect(page.locator("#list .rowTitle")).toHaveCount(2, { timeout: 20000 });
+  // Read the actual minified production sheet, not just source CSS: the
+  // Safari15 target may drop static unprefixed backdrop-filter declarations.
+  await expect(page.locator("#mobileSheetShell")).toHaveCSS("backdrop-filter", "none");
+  await expect
+    .poll(() =>
+      page.locator("#mobileSheetShell").evaluate((node) => {
+        const style = globalThis.getComputedStyle(node, "::before");
+        return style.backdropFilter || style.webkitBackdropFilter;
+      }),
+    )
+    .toContain("blur(18px)");
+  await expect(page.locator(".mobileMapControlGroup")).toHaveCSS("width", "44px");
+  await expect(page.locator(".mobileMapControlGroup")).toHaveCSS("height", "92px");
+  const location = page.locator(
+    "#mobileUserLocationBtn svg[data-phosphor-icon=navigation-arrow]",
+  );
+  await expect(location.locator('g[transform="rotate(90 128 128)"]')).toHaveCount(1);
+
   await expect(page.locator("#accountOpenBtn svg[data-phosphor-icon]")).toBeVisible();
   await expect(page.locator("#mobileMapStyleBtn svg[data-phosphor-icon]")).toBeVisible();
   await expect(
@@ -316,6 +334,16 @@ try {
 
   await expect(page.locator("#list .rowTitle")).toHaveCount(2, { timeout: 20000 });
   await expectSharedSearchFont();
+  await expect(page.locator("#mobileSheetShell")).toHaveCSS("backdrop-filter", "none");
+  await expect
+    .poll(() =>
+      page.locator("#mobileSheetShell").evaluate((node) => {
+        const style = globalThis.getComputedStyle(node, "::before");
+        return style.backdropFilter || style.webkitBackdropFilter;
+      }),
+    )
+    .toContain("blur(18px)");
+  await expect(page.locator(".mobileMapControlGroup")).toHaveCSS("width", "44px");
   const state = await page.evaluate(async () =>
     (await globalThis.fetch("/api/festivals")).headers.get("X-Renfo-Data-State"),
   );

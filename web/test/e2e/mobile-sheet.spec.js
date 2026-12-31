@@ -658,7 +658,12 @@ async function assertMapMaterialAtViewport(page, info, width, height) {
     await expect(group).toHaveCSS("backdrop-filter", /blur\(/);
     await expect(group).toHaveAttribute("data-orientation", "vertical");
     await expect(group).toHaveCSS("gap", "4px");
-    await expect(group).toHaveCSS("padding-top", "3px");
+    await expect(group).toHaveCSS("padding-top", width === 1280 ? "3px" : "0px");
+    await expect(group).toHaveCSS("width", width === 1280 ? `${itemSize + 6}px` : "44px");
+    await expect(group).toHaveCSS(
+      "height",
+      width === 1280 ? `${itemSize * 2 + 10}px` : "92px",
+    );
     await expect(checkIn).toHaveAttribute("data-gk-live-item", "");
     await expect(checkIn).toHaveCSS("height", `${itemSize}px`);
     await expect(checkIn).toHaveCSS("padding-left", "0px");
@@ -1351,9 +1356,10 @@ async function openFoldedRailFixture(page) {
     expect(sheet.right).toBeGreaterThanOrEqual(452);
     expect(Math.abs((group.left + group.width / 2) / 461 - 0.896)).toBeLessThan(0.02);
     expect(Math.abs((checkIn.left + checkIn.width / 2) / 461 - 0.103)).toBeLessThan(0.02);
-    expect(padding).toBe("3px");
+    expect(padding).toBe("0px");
     expect(gap).toBe("4px");
-    expect(group.height).toBe(98);
+    expect(group.width).toBe(44);
+    expect(group.height).toBe(92);
     expect(checkHeight).toBe(glassControlThemes.touchToolbar["--lg-toolbar-item-size"]);
     expect(checkIn.width).toBeGreaterThan(0);
     expect(group.top).toBeGreaterThanOrEqual(10);
@@ -1618,6 +1624,13 @@ async function assertUnfoldedRailGeometry(page, expectedSnap = "peek") {
   expect((await getElementBounds(page, "#mobileMapControls")).right).toBeLessThanOrEqual(
     857,
   );
+  const group = await getElementBounds(page, ".mobileMapControlGroup");
+  const check = await getElementBounds(page, ".mapCheckInToolbar");
+  const account = await getElementBounds(page, "#accountOpenBtn");
+  expect(group.width).toBe(44);
+  expect(group.height).toBe(92);
+  expect(Math.abs(group.right - account.right)).toBeLessThanOrEqual(1);
+  expect(Math.abs(check.right - account.right)).toBeLessThanOrEqual(1);
 }
 
 test.describe("fresh unfolded Home Screen context", () => {
@@ -1659,6 +1672,67 @@ test("regular phone map controls follow the sheet without changing its side inse
   }
 });
 
+for (const width of [320, 375, 390, 412]) {
+  test.describe(`aligned mobile map column at ${width}px`, () => {
+    test.use({ viewport: { width, height: 844 }, hasTouch: true, isMobile: true });
+    test("map pill, separate circle and Account share a safe center column", async ({
+      page,
+    }) => {
+      await gotoMobileApp(page);
+      await expect(page.locator("body")).not.toHaveClass(/folded-rail-mode/);
+      const group = page.locator(".mobileMapControlGroup");
+      const account = page.locator("#accountOpenBtn");
+      const check = page.locator("#mapCheckInBtn");
+      await expect(group).toHaveCSS("width", "44px");
+      await expect(group).toHaveCSS("height", "92px");
+      await expect(group).toHaveCSS("padding", "0px");
+      await expect(group).toHaveCSS("gap", "4px");
+      for (const id of [
+        "#mobileMapStyleBtn",
+        "#mobileUserLocationBtn",
+        "#mapCheckInBtn",
+        "#accountOpenBtn",
+      ]) {
+        const target = page.locator(id);
+        await expect(target).toHaveCSS("width", "44px");
+        await expect(target).toHaveCSS("height", "44px");
+        expect(
+          await target.evaluate((node) => {
+            const r = node.getBoundingClientRect();
+            return node.contains(
+              globalThis.document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2),
+            );
+          }),
+        ).toBe(true);
+      }
+      const align = async () => {
+        const g = await group.boundingBox(),
+          a = await account.boundingBox(),
+          c = await check.boundingBox();
+        return Math.max(Math.abs(g.x - a.x), Math.abs(c.x - a.x));
+      };
+      await expect.poll(align).toBeLessThanOrEqual(0.1);
+      const mapStyle = page.locator("#mobileMapStyleBtn");
+      await mapStyle.tap();
+      await expect(
+        mapStyle.locator("svg[data-phosphor-icon=globe-hemisphere-west]"),
+      ).toHaveAttribute("data-phosphor-weight", "fill");
+      await mapStyle.tap();
+      await expect(
+        mapStyle.locator("svg[data-phosphor-icon=map-trifold]"),
+      ).toHaveAttribute("data-phosphor-weight", "fill");
+      const location = page.locator("#mobileUserLocationBtn");
+      await expect(location.locator('svg g[transform="rotate(90 128 128)"]')).toHaveCount(
+        1,
+      );
+      await mapStyle.focus();
+      await page.keyboard.press("ArrowDown");
+      await expect(location).toBeFocused();
+      await expect.poll(align).toBeLessThanOrEqual(0.1);
+    });
+  });
+}
+
 async function assertWideBrowserDesktopGeometry(page) {
   await expect.poll(() => page.evaluate(() => globalThis.innerWidth)).toBe(951);
   await expect(page.locator("#mobileSheetShell")).not.toHaveAttribute(
@@ -1669,6 +1743,7 @@ async function assertWideBrowserDesktopGeometry(page) {
   expect((await getElementBounds(page, "#mobileMapControls")).top).toBeLessThanOrEqual(
     11,
   );
+  await expect(page.locator(".mobileMapControlGroup")).toHaveCSS("padding-top", "3px");
 }
 
 test.describe("fresh wide ordinary browser context", () => {
@@ -1681,6 +1756,219 @@ test.describe("fresh wide ordinary browser context", () => {
   }) => {
     await gotoApp(page);
     await assertWideBrowserDesktopGeometry(page);
+  });
+});
+
+test.describe("floating sheet material", () => {
+  test.use({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    deviceScaleFactor: 2,
+  });
+  test("floating sheet transmits the map while retaining readable text and strong expanded backing", async ({
+    page,
+  }, info) => {
+    test.setTimeout(120000);
+    await page.addInitScript(() =>
+      globalThis.localStorage.setItem("renfo.showStatusIndicators", "true"),
+    );
+    await stubMobileApp(page);
+    // Future fictional start dates ensure the actual secondary days label is rendered.
+    await page.route("**/api/festivals", (route) =>
+      route.fulfill({
+        json: festivalsPayload.map((f) => ({
+          ...f,
+          dateBegin: "2098-06-06",
+          dateEnd: "2098-06-07",
+        })),
+      }),
+    );
+    await page.goto("/");
+    const shell = page.locator("#mobileSheetShell");
+    await expect(shell).toHaveAttribute("data-snap", "peek");
+    await expect(shell).toHaveAttribute("data-lock", "none");
+    const appearance = async () =>
+      shell.evaluate((node) => {
+        const style = globalThis.getComputedStyle(node, "::before"),
+          host = globalThis.getComputedStyle(node),
+          c = globalThis.document.createElement("canvas");
+        c.width = c.height = 1;
+        const ctx = c.getContext("2d");
+        ctx.fillStyle = style.backgroundColor;
+        ctx.fillRect(0, 0, 1, 1);
+        return {
+          alpha: ctx.getImageData(0, 0, 1, 1).data[3] / 255,
+          filter: style.backdropFilter || style.webkitBackdropFilter,
+          hostFilter: host.backdropFilter || host.webkitBackdropFilter,
+          hit: style.pointerEvents,
+        };
+      });
+    const map = page.locator("#map");
+    const paint = async (color) => {
+      await map.evaluate((node, value) => {
+        node.style.backgroundColor = value;
+      }, color);
+      await page.waitForTimeout(120);
+      const frame = await page.screenshot({ animations: "disabled" });
+      const samples = await shell.evaluate(async (node, encoded) => {
+        const r = node.getBoundingClientRect(),
+          im = new globalThis.Image();
+        im.src = "data:image/png;base64," + encoded;
+        await im.decode();
+        const c = globalThis.document.createElement("canvas");
+        c.width = im.width;
+        c.height = im.height;
+        const ctx = c.getContext("2d");
+        ctx.drawImage(im, 0, 0);
+        const scale = im.width / globalThis.innerWidth;
+        const points = [0.28, 0.72].map((x) =>
+          Array.from(
+            ctx.getImageData(
+              Math.round((r.x + r.width * x) * scale),
+              Math.round((r.y + 7) * scale),
+              1,
+              1,
+            ).data,
+          ).slice(0, 3),
+        );
+        const sample = (selector, x, y) => {
+          const box = globalThis.document.querySelector(selector).getBoundingClientRect();
+          return Array.from(
+            ctx.getImageData(
+              Math.round((box.x + box.width * x) * scale),
+              Math.round((box.y + box.height * y) * scale),
+              1,
+              1,
+            ).data,
+          ).slice(0, 3);
+        };
+        return {
+          rgb: points[0].map((x, i) => (x + points[1][i]) / 2),
+          search: sample("[data-lg-field=search]", 0.78, 0.5),
+          account: sample("#accountOpenBtn", 0.18, 0.5),
+        };
+      }, frame.toString("base64"));
+      return { ...samples, frame };
+    };
+    for (const theme of ["dark", "light"]) {
+      await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+      await expect(page.locator("html")).toHaveAttribute("data-effective-theme", theme);
+      const material = await appearance();
+      expect(material.alpha).toBeGreaterThan(theme === "dark" ? 0.6 : 0.68);
+      expect(material.alpha).toBeLessThan(theme === "dark" ? 0.65 : 0.73);
+      expect(material.filter).toContain("blur(18px)");
+      expect(material.hostFilter).toBe("none");
+      expect(material.hit).toBe("none");
+      const black = await paint("#000000"),
+        white = await paint("#ffffff");
+      const delta = white.rgb[0] - black.rgb[0];
+      console.log(
+        "FLOATING_SHEET_TRANSMISSION",
+        theme,
+        material,
+        black.rgb,
+        white.rgb,
+        delta,
+      );
+      // Real same-frame browser paint, not only computed alpha.
+      expect(delta).toBeGreaterThan(theme === "dark" ? 70 : 60);
+      // Actual nested Live Glass faces must remain responsive after the sheet
+      // gets its filter. A filtered parent previously made them flat gray.
+      for (const key of ["search", "account"]) {
+        const response = Math.max(
+          ...white[key].map((v, i) => Math.abs(v - black[key][i])),
+        );
+        console.log(
+          "FLOATING_NESTED_TRANSMISSION",
+          theme,
+          key,
+          black[key],
+          white[key],
+          response,
+        );
+        expect(response, key + " map response").toBeGreaterThan(10);
+      }
+      for (const color of ["#ffffff", "#000000", "#005b5e", "#243878"]) {
+        await paint(color);
+        await assertRenderedStockText(
+          page,
+          "#brandTitle h1",
+          info,
+          "sheet-peek-" + theme + "-" + color,
+        );
+      }
+      const proof = await paint("#005b5e");
+      const blue = await paint("#243878");
+      for (const key of ["search", "account"]) {
+        const response = Math.max(
+          ...blue[key].map((v, i) => Math.abs(v - proof[key][i])),
+        );
+        console.log(
+          "FLOATING_NESTED_CHROMA",
+          theme,
+          key,
+          proof[key],
+          blue[key],
+          response,
+        );
+        expect(response, key + " distinct map hues").toBeGreaterThan(5);
+      }
+      await info.attach("sheet-peek-real-" + theme, {
+        body: proof.frame,
+        contentType: "image/png",
+      });
+    }
+    // Actual slow gesture to mid; the final small move prevents a fling.
+    const initial = await readSheetOffset(shell);
+    const midTarget = Math.round(844 * 0.54);
+    const delta = midTarget - initial;
+    await measureListDrag(
+      page,
+      [
+        Math.round(delta * 0.25),
+        Math.round(delta * 0.5),
+        Math.round(delta * 0.75),
+        delta,
+        delta - 1,
+      ],
+      150,
+    );
+    await expect(shell).toHaveAttribute("data-snap", "mid");
+    await expect(page.locator("#list .rowTitle").first()).toBeVisible();
+    const firstRow = page.locator("#list .rowTitle").first();
+    const firstId = await firstRow.evaluate((node) =>
+      node.closest("[data-id]").getAttribute("data-id"),
+    );
+    for (const theme of ["dark", "light"]) {
+      await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+      await expect(page.locator("html")).toHaveAttribute("data-effective-theme", theme);
+      for (const color of ["#ffffff", "#000000"]) {
+        await paint(color);
+        await assertRenderedStockText(
+          page,
+          `[data-id="${firstId}"] .rowTitle`,
+          info,
+          "sheet-mid-title-" + theme + "-" + color,
+        );
+        await assertRenderedStockText(
+          page,
+          `[data-id="${firstId}"] .rowDaysUntilLabel`,
+          info,
+          "sheet-mid-secondary-" + theme + "-" + color,
+        );
+      }
+      const material = await appearance();
+      expect(material.alpha).toBeLessThan(theme === "dark" ? 0.65 : 0.73);
+    }
+    // Actual search focus locks/expands the sheet. Expanded material retains
+    // the former stronger backing; reduced transparency requests solid paint.
+    await page.getByRole("searchbox", { name: "Search festivals" }).tap();
+    await expect(shell).not.toHaveAttribute("data-lock", "none");
+    expect((await appearance()).alpha).toBeGreaterThan(0.82);
+    await page.emulateMedia({ colorScheme: "dark", contrast: "more" });
+    await expect.poll(async () => (await appearance()).alpha).toBe(1);
+    expect((await appearance()).filter).toBe("none");
   });
 });
 

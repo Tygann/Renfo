@@ -10,8 +10,16 @@
     --mobile-sheet-floating-inline-inset: 8px;
     --mobile-sheet-floating-bottom-inset: calc(8px + env(safe-area-inset-bottom, 0px));
     --mobile-sheet-header-action-size: 44px;
+    --mobile-sheet-header-inline-padding: 14px;
     --mobile-map-control-gap: 10px;
     --mobile-sheet-search-height: 46px;
+    /* Floating sheet alone: retain more of the real map's color. The
+       ordinary panel token, native glass controls and full/locked sheet
+       remain independent of this opt-in material. */
+    --mobile-sheet-floating-fill: color-mix(in srgb, var(--panel-bg) 80%, transparent);
+    --mobile-sheet-floating-backdrop: blur(18px) saturate(1.2);
+    --mobile-sheet-floating-subtext: rgba(0, 0, 0, 0.72);
+
     --mobile-sheet-initial-peek-height: calc(
       14px + var(--mobile-sheet-header-action-size) + 10px +
         var(--mobile-sheet-search-height) + 14px
@@ -112,7 +120,16 @@
     );
     transform: translateY(calc(-1 * var(--mobile-map-controls-visible-height, 0px)));
     transition: bottom 220ms ease;
-    right: calc(10px + var(--mobile-sheet-safe-right));
+    /* Same safe content boundary as the sheet's trailing Account/Close
+       column. The dedicated folded rail keeps its own centered grid. */
+    right: calc(
+      max(
+          var(--mobile-sheet-safe-right),
+          var(--mobile-map-controls-floatingness, 1) *
+            var(--mobile-sheet-floating-inline-inset)
+        ) +
+        var(--mobile-sheet-header-inline-padding)
+    );
   }
 
   &:has(#mobileSheetShell.is-dragging) #mobileMapControls {
@@ -151,12 +168,12 @@
     height: var(--mobile-sheet-visible-height, var(--mobile-sheet-initial-peek-height));
     border-radius: 34px 34px calc(34px * var(--mobile-sheet-edge-floatingness))
       calc(34px * var(--mobile-sheet-edge-floatingness));
-    background: color-mix(in srgb, var(--panel-bg) 92%, rgba(8, 10, 16, 0.1));
-    box-shadow:
-      0 18px 42px rgba(0, 0, 0, 0.22),
-      inset 0 0 0 1px color-mix(in srgb, var(--row-sep) 54%, transparent);
-    backdrop-filter: blur(18px) saturate(1.14);
-    -webkit-backdrop-filter: blur(18px) saturate(1.14);
+    --mobile-sheet-fill: color-mix(in srgb, var(--panel-bg) 92%, rgba(8, 10, 16, 0.1));
+    --mobile-sheet-inner-edge: inset 0 0 0 1px
+      color-mix(in srgb, var(--row-sep) 54%, transparent);
+    --mobile-sheet-backdrop: blur(18px) saturate(1.14);
+    background: transparent;
+    box-shadow: 0 18px 42px rgba(0, 0, 0, 0.22);
     overflow: hidden;
     pointer-events: auto;
     transition:
@@ -164,20 +181,40 @@
       right 220ms ease,
       bottom 220ms ease,
       border-radius 220ms ease,
-      box-shadow 220ms ease,
-      background-color 220ms ease;
+      box-shadow 220ms ease;
   }
 
-  #mobileSheetShell.is-dragging {
+  /* A filtered ancestor establishes a new backdrop root and makes nested
+     Live Glass controls lose the map's color. Paint exactly one noninteractive
+     sibling backdrop, behind the real list/detail content, instead. */
+  #mobileSheetShell::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background: var(--mobile-sheet-fill);
+    box-shadow: var(--mobile-sheet-inner-edge);
+    /* Keep both declarations through the Safari15-targeted production minifier. */
+    -webkit-backdrop-filter: var(--mobile-sheet-backdrop);
+    backdrop-filter: var(--mobile-sheet-backdrop);
+    transition:
+      background-color 220ms ease,
+      box-shadow 220ms ease;
+  }
+
+  #mobileSheetShell.is-dragging,
+  #mobileSheetShell.is-dragging::before {
     transition: none;
   }
 
   #mobileSheetShell[data-snap="full"],
   #mobileSheetShell[data-lock]:not([data-lock="none"]) {
-    box-shadow:
-      0 10px 28px rgba(0, 0, 0, 0.18),
-      inset 0 0 0 1px color-mix(in srgb, var(--row-sep) 44%, transparent);
-    background: color-mix(in srgb, var(--panel-bg) 96%, rgba(8, 10, 16, 0.08));
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.18);
+    --mobile-sheet-inner-edge: inset 0 0 0 1px
+      color-mix(in srgb, var(--row-sep) 44%, transparent);
+    --mobile-sheet-fill: color-mix(in srgb, var(--panel-bg) 96%, rgba(8, 10, 16, 0.08));
   }
 
   #mobileSheetShell > #listPanel,
@@ -226,6 +263,7 @@
 
   #listHeader {
     padding-top: 14px;
+    padding-inline: var(--mobile-sheet-header-inline-padding);
     touch-action: pan-y;
   }
 
@@ -235,7 +273,7 @@
   }
 
   #detailHeader {
-    padding: 14px 14px 10px 14px;
+    padding: 14px var(--mobile-sheet-header-inline-padding) 10px;
     touch-action: pan-y;
   }
 
@@ -665,8 +703,59 @@
   }
 }
 
+/* Dark floating glass keeps a luminance ceiling even on a bright underlying
+   map. Theme follows the existing effective appearance and initial system mode. */
+:where(
+    html[data-effective-theme="dark"],
+    html:not([data-effective-theme])[data-theme="dark"]
+  )
+  :where(body.mobile-mode) {
+  --mobile-sheet-floating-backdrop: blur(18px) saturate(1.2) brightness(0.8);
+  --mobile-sheet-floating-subtext: rgba(255, 255, 255, 0.88);
+}
+
+@media (prefers-color-scheme: dark) {
+  :where(
+      html:not([data-effective-theme]):not([data-theme="light"]):not([data-theme="dark"])
+    )
+    :where(body.mobile-mode) {
+    --mobile-sheet-floating-backdrop: blur(18px) saturate(1.2) brightness(0.8);
+    --mobile-sheet-floating-subtext: rgba(255, 255, 255, 0.88);
+  }
+}
+
+/* Only supported browser-composited floating, unlocked sheets get the lower
+   fill. Unsupported browsers retain the previous protective panel backing. */
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  :where(body.mobile-mode)
+    #mobileSheetShell:where([data-snap="peek"], [data-snap="mid"]):where(
+      [data-lock="none"]
+    ) {
+    --mobile-sheet-fill: var(--mobile-sheet-floating-fill);
+    --mobile-sheet-backdrop: var(--mobile-sheet-floating-backdrop);
+    /* A lower backing must not dim small secondary text below readable
+       contrast on a white or black map. Keep this ink scoped to the sheet. */
+    --subtext: var(--mobile-sheet-floating-subtext);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :where(body.mobile-mode) #mobileSheetShell[data-snap][data-lock] {
+    --mobile-sheet-fill: var(--app-shell-bg);
+    --mobile-sheet-backdrop: none;
+  }
+}
+
+@media (forced-colors: active) {
+  :where(body.mobile-mode) #mobileSheetShell[data-snap][data-lock] {
+    --mobile-sheet-fill: Canvas;
+    --mobile-sheet-backdrop: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   #mobileSheetShell,
+  #mobileSheetShell::before,
   #mobileMapControls {
     transition: none;
   }

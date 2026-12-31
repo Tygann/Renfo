@@ -192,9 +192,11 @@ test("actual map uses live backdrop toolbar and standalone button, no map regist
   const locationGlyph = location.locator("svg[data-phosphor-icon=navigation-arrow]");
   await expect(location).toHaveAttribute("aria-pressed", "false");
   await expect(locationGlyph).toHaveAttribute("data-phosphor-weight", "regular");
+  await expect(locationGlyph.locator('g[transform="rotate(90 128 128)"]')).toHaveCount(1);
   await location.click();
   await expect(location).toHaveAttribute("aria-pressed", "true");
   await expect(locationGlyph).toHaveAttribute("data-phosphor-weight", "fill");
+  await expect(locationGlyph.locator('g[transform="rotate(90 128 128)"]')).toHaveCount(1);
   await location.click();
   await expect(location).toHaveAttribute("aria-pressed", "false");
   await expect(locationGlyph).toHaveAttribute("data-phosphor-weight", "regular");
@@ -413,6 +415,9 @@ test("icon actions retain shared toolbar geometry while external detail actions 
   );
   const directions = page.locator("#detailActionDirections");
   await expect(directions).toHaveRole("link");
+  await expect(directions.locator('svg g[transform="rotate(90 128 128)"]')).toHaveCount(
+    0,
+  );
   const a = await directions.boundingBox();
   expect(a.width).toBe(44);
   expect(a.height).toBe(44);
@@ -587,7 +592,10 @@ for (const [width, hasTouch, expectedItem, expectedFace] of [
         }),
       ).toBe(true);
       const grouped = page.locator(".mobileMapControlGroup");
-      await expect(grouped).toHaveCSS("padding-top", "3px");
+      const mobileLayout = await page
+        .locator("body")
+        .evaluate((body) => body.classList.contains("mobile-mode"));
+      await expect(grouped).toHaveCSS("padding-top", mobileLayout ? "0px" : "3px");
       await expect(page.locator("#mobileMapStyleBtn")).toHaveCSS(
         "height",
         `${expectedItem}px`,

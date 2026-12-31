@@ -23,11 +23,13 @@ function StockGlyph({
   glyphSize,
   role,
   weight,
+  rotation,
 }: {
   name: string;
   glyphSize: number;
   role: keyof typeof glyphSizes | "compactStatus";
   weight?: IconWeight;
+  rotation?: 90;
 }) {
   return (
     <span
@@ -44,6 +46,7 @@ function StockGlyph({
     >
       <AppIcon
         name={name}
+        rotation={rotation}
         weight={
           weight ??
           (role === "menuTrigger" ||
@@ -71,6 +74,19 @@ export function StockToolbarGlyph({
       weight={weight}
       role="toolbar"
       glyphSize={glyphSizes.toolbar}
+    />
+  );
+}
+// The map's location affordance points northeast like native Maps. Other
+// navigation artwork, such as Directions, retains the original orientation.
+export function StockMapLocationGlyph({ tracking }: { tracking: boolean }) {
+  return (
+    <StockGlyph
+      name="navigation"
+      role="toolbar"
+      weight={tracking ? "fill" : "regular"}
+      glyphSize={glyphSizes.toolbar}
+      rotation={90}
     />
   );
 }

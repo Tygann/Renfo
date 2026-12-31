@@ -3299,10 +3299,10 @@ function syncMobileMapControlPosition() {
     $mobileSheetShell.style.getPropertyValue("--mobile-sheet-edge-floatingness") || "1",
   );
   const sheetTop = $mobileSheetShell.getBoundingClientRect().top;
-  // Three existing 44px controls plus the existing 10px inter-group gap.
+  // Two 44px controls with the shared 4px gap, plus the independent 44px circle.
   const foldedRail = document.body.classList.contains("folded-rail-mode");
   const controlsHeight =
-    $mobileMapControls.getBoundingClientRect().height || (foldedRail ? 88 : 142);
+    $mobileMapControls.getBoundingClientRect().height || (foldedRail ? 92 : 146);
   const gap = readPxCustomProperty(document.body, "--mobile-map-control-gap") || 10;
   const top = sheetTop - controlsHeight - gap;
   // The folded status cluster is in the upper trailing rail, not the

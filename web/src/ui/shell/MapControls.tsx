@@ -3,7 +3,7 @@ import "@tygann/glasskit/live.css";
 import { glassControlThemes } from "@tygann/glasskit/theme";
 import { useSyncExternalStore, type ComponentProps, type CSSProperties } from "react";
 import { useTouchControls } from "../shared/ControlDensity";
-import { StockToolbarGlyph } from "../shared/StockToolbarGlyph";
+import { StockToolbarGlyph, StockMapLocationGlyph } from "../shared/StockToolbarGlyph";
 import { MeetupStopButton } from "../account/Meetups";
 import { openFriends, useFriendsAvailable } from "../account/Friends";
 import { invokeMapControl, useMapControlState } from "../map/MapControlState";
@@ -24,14 +24,30 @@ function appearance() {
     : "light";
 }
 
+// The shell already resolves actual mobile layout (including standalone Duo).
+// Subscribe to that single source rather than guessing from touch capability.
+function subscribeMapLayout(listener: () => void) {
+  const observer = new MutationObserver(listener);
+  observer.observe(document.body, { attributes: true, attributeFilter: ["class"] });
+  return () => observer.disconnect();
+}
+function mobileMapLayout() {
+  return (
+    typeof document !== "undefined" && document.body.classList.contains("mobile-mode")
+  );
+}
+
 // MapKit's live canvas is composited by the browser, not the glass renderer.
 function MapControlToolbar(props: ComponentProps<typeof GlassLiveToolbar>) {
   const touch = useTouchControls();
-  const theme = touch
-    ? props.orientation === "vertical"
-      ? glassControlThemes.touchToolbar
-      : glassControlThemes.touchIconToolbar
-    : glassControlThemes.desktopToolbar;
+  const mobile = useSyncExternalStore(subscribeMapLayout, mobileMapLayout, () => false);
+  const theme = mobile
+    ? glassControlThemes.touchIconToolbar
+    : touch
+      ? props.orientation === "vertical"
+        ? glassControlThemes.touchToolbar
+        : glassControlThemes.touchIconToolbar
+      : glassControlThemes.desktopToolbar;
   const currentAppearance = useSyncExternalStore(
     subscribeAppearance,
     appearance,
@@ -89,10 +105,7 @@ export function MapControls() {
             title="Location"
             onClick={() => invokeMapControl("toggleLocation")}
           >
-            <StockToolbarGlyph
-              name="navigation"
-              weight={state.tracking ? "fill" : "regular"}
-            />
+            <StockMapLocationGlyph tracking={state.tracking} />
           </GlassLiveToolbarButton>
         </MapControlToolbar>
         <div className="mapActionPair">
