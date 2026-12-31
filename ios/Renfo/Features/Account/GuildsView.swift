@@ -548,7 +548,9 @@ struct GuildsView: View {
     private var ownerEditor: Bool { editSnapshot?.role == "owner" }
     private var editCanSave: Bool { editSnapshot?.canSave(name:name,description:description,tag:tag,emblem:emblem) == true }
 
-    var body: some View {
+    var body: some View { lifecycleContent }
+
+    private var landingContent: some View {
         VStack(spacing: 0) {
             if initialLoading {
                 CenteredAccountPlaceholder(identifier: "guild.loading.viewport") {
@@ -593,6 +595,10 @@ struct GuildsView: View {
                 if !edit { store.closeDetail() }
             }
         }
+    }
+
+    private var presentationContent: some View {
+        landingContent
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
@@ -637,6 +643,10 @@ struct GuildsView: View {
             }
             else if scenePhase == .background && !edit { suspendPrivateScreen() }
         }
+    }
+
+    private var lifecycleContent: some View {
+        presentationContent
         // A sheet on unfolded Duo can outlive a task scheduled for the
         // background phase. Invalidate it synchronously before suspension,
         // while retaining only the same-owner mutation receipt for recovery.
