@@ -281,9 +281,34 @@ final class RenfoUITests: XCTestCase {
             let cachedWarning=app.staticTexts["Unable to Refresh Festivals"]
             let retry=app.buttons["Retry"]
             if cachedWarning.exists {XCTAssertGreaterThan(cachedWarning.frame.minY,ash.frame.maxY-1)}
-            scrollTo(retry,requiresFullVisibility:false)
-            XCTAssertTrue(retry.exists && retry.isHittable)
+            // The common scroll helper starts at 70% of the screen, which
+            // is inside the focused search keyboard on an AX-size phone.
+            // Submit the native query when the keyboard offers Search; it
+            // dismisses the keyboard without clearing the filter. Otherwise
+            // drag within the real list viewport above the keyboard.
+            let keyboard=app.keyboards.firstMatch
+            let submit=keyboard.buttons["Search"]
+            if keyboard.exists && submit.exists && submit.isHittable {submit.tap()}
+            for _ in 0..<10 {
+                if retry.exists && retry.isHittable {break}
+                let collection=app.collectionViews.firstMatch
+                XCTAssertTrue(collection.exists)
+                let navBottom=app.navigationBars.allElementsBoundByIndex.last?.frame.maxY ?? app.frame.minY
+                let keyboardTop=keyboard.exists ? keyboard.frame.minY : app.frame.maxY
+                let visibleTop=max(navBottom,collection.frame.minY)
+                let visibleBottom=min(keyboardTop,collection.frame.maxY,app.frame.maxY)
+                XCTAssertGreaterThan(visibleBottom-visibleTop,40,"There must be usable native list space above the keyboard")
+                guard visibleBottom-visibleTop>40 else {break}
+                let centerX=collection.frame.midX
+                func point(_ y:CGFloat)->XCUICoordinate {
+                    app.coordinate(withNormalizedOffset:CGVector(dx:(centerX-app.frame.minX)/app.frame.width,
+                                                                 dy:(y-app.frame.minY)/app.frame.height))
+                }
+                point(visibleBottom-12).press(forDuration:0.06,thenDragTo:point(visibleTop+12))
+            }
+            XCTAssertTrue(retry.exists && retry.isHittable && retry.isEnabled)
             XCTAssertTrue(cachedWarning.exists || app.staticTexts["Showing previously loaded festivals."].exists)
+            XCTAssertEqual(search.value as? String,"Denton","Native dismissal and scrolling must retain the actual query")
             if large {guildShot("Cached search refresh warning remains reachable")}
             app.terminate()
         }
