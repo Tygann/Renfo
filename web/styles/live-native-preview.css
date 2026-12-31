@@ -3,7 +3,7 @@
  * portal placement, labels, keyboard/press/selection state and geometry.
  * The browser owns the approved live backdrop face where MapKit cannot be
  * captured, and only that face's direct worker canvas is visually hidden.
- * Values are inherited from the exact GlassKit 0.2.6-dev.13 token scope.
+ * Values are inherited from the exact GlassKit 0.2.6-dev.14 token scope.
  */
 /* Selection is Moerat's native fallback state; the optical tokens are
  * inherited from the draft GlassKit live.css entry, not redefined here. */

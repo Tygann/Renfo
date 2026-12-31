@@ -85,6 +85,14 @@ for (const [name, viewport, hasTouch] of [
           const mapToolbar = page.locator(".mobileMapControlGroup");
           const mapCheck = page.locator(".mapCheckInToolbar");
           const neutralDepth = (await faceInfo(search)).depth;
+          // V14 refines only inward intensity, with exactly the previous
+          // offset/blur and common shadow across native and map faces.
+          expect(neutralDepth).toContain(
+            theme === "dark" ? "rgba(245, 252, 255, 0.165)" : "rgba(255, 255, 255, 0.39)",
+          );
+          expect(neutralDepth).toContain(
+            theme === "dark" ? "rgba(235, 251, 255, 0.145)" : "rgba(255, 255, 255, 0.33)",
+          );
           for (const face of [search, toolbar, mapToolbar, mapCheck]) {
             const m = await faceInfo(face);
             expect(m.filter).toContain("blur(10px)");
