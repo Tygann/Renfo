@@ -1,3 +1,4 @@
+import { favorites } from "./features/favorites.js";
 import { refreshAppIcons } from "./features/app-icons";
 import { backSocialSubpage } from "./ui/account/SocialPresentation";
 import { publishHeaderActions } from "./ui/account/HeaderActions.tsx";
@@ -249,6 +250,7 @@ import {} from "./features/festival-submission-schema.js";
 import {
   buildFestivalMarkerDisplayCoordinates,
   makeFestivalMarker,
+  updateFavoriteMarker,
 } from "./features/map.js";
 import { createMobileSheetController } from "./features/mobile-sheet.js";
 import {
@@ -3457,6 +3459,15 @@ $settingsBadgeGalleryBtn?.addEventListener("click", () => {
   setSettingsRoute("badge-gallery");
 });
 $badgeGalleryBackBtn?.addEventListener("click", () => setSettingsRoute("settings"));
+bindDetailMenuAction("favorite", () => {
+  if (!selectedFestival) return;
+  const result = favorites.toggle(selectedFestival.id);
+  if (!result.persisted)
+    showAppToast(
+      "Favorite changed for this visit. Local storage is unavailable.",
+      "info",
+    );
+});
 bindDetailMenuAction("badge", () => {
   closeDetailOptionsMenu();
   openFestivalBadgePreview(selectedFestival, "festival");
@@ -5526,7 +5537,7 @@ if (window.visualViewport) {
 function renderListGrouped(items, groupMode, onSelect) {
   const grouped = new Map();
   for (const festival of items) {
-    const key = getGroupKey(festival, groupMode);
+    const key = getGroupKey(festival, groupMode, favorites.has(festival.id));
     if (!grouped.has(key)) grouped.set(key, []);
     grouped.get(key).push(festival);
   }
@@ -5535,11 +5546,13 @@ function renderListGrouped(items, groupMode, onSelect) {
   renderCatalog($list, {
     kind: "results",
     groupMode,
+    favoriteEmpty: groupMode === "favorite" && favorites.count() === 0,
     groups: groupKeys.map((key) => ({
       key,
       rows: (grouped.get(key) ?? items).map((festival) => ({
         festival,
         indicator: getListIndicatorData(festival, showStatusIndicators),
+        favorite: favorites.has(festival.id),
       })),
     })),
     selectedId: selectedFestivalId,
@@ -6161,6 +6174,7 @@ function updateDetailPanel(f, options = {}) {
     renderDetailLinks($detailResources, [], "resource", refreshAppIcons);
     $detailResourcesCard.hidden = true;
     clearDetailSummary();
+    updateDetailMenu({ favoriteAvailable: false, favorite: false });
     setDetailHeaderTitleProgress(0);
     $detailPanel.hidden = true;
     resetDetailEditForm();
@@ -6192,6 +6206,7 @@ function updateDetailPanel(f, options = {}) {
   const cityState = [f.city, f.state].filter(Boolean).join(", ");
   updateDetailSummary({
     title: f.name ?? "Untitled",
+    favorite: favorites.has(f.id),
     logo: f.logoAssetUrl ?? null,
     status: String(f.status ?? "").trim(),
     established: established ? String(established) : "",
@@ -6210,6 +6225,7 @@ function updateDetailPanel(f, options = {}) {
     email: sanitizeNavigationHref(emailHref, { allowMailto: true }),
     website: sanitizeNavigationHref(f.website || null),
   });
+  updateDetailMenu({ favoriteAvailable: true, favorite: favorites.has(f.id) });
   void showPublicSchedule(f);
   setWeatherState({ kind: "hidden" });
   clearDetailApplePanels();
@@ -6434,6 +6450,7 @@ async function main() {
 
     const annotation = makeFestivalMarker(window.mapkit, festival, {
       displayCoordinate: markerDisplayCoordinatesByFestivalId.get(festivalId),
+      favorite: favorites.has(festivalId),
     });
     annotations.push(annotation);
     byId.set(festivalId, annotation);
@@ -6959,6 +6976,19 @@ async function main() {
 
   const loadedFestivalFeed = await festivalFeedPromise;
   rerenderFestivalList = rerender;
+  favorites.subscribe(() => {
+    if (selectedFestival) {
+      const favorite = favorites.has(selectedFestival.id);
+      updateDetailMenu({ favorite });
+      updateDetailSummary({ favorite });
+    }
+    for (const [id, annotation] of byId) {
+      try {
+        updateFavoriteMarker(annotation, favorites.has(id));
+      } catch (_) {}
+    }
+    rerender();
+  });
   festivalFeedMetadata = loadedFestivalFeed.metadata;
   syncFeedStatusNotice();
   allFestivals = loadedFestivalFeed.festivals;

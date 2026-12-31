@@ -75,11 +75,15 @@ async function fixture(page, options = {}) {
     crest: "oak",
     ...options.guild,
   };
-  let primary = null,
-    visible = false,
+  let primary = options.primary ? id : null,
+    visible = !!options.visible,
     writes = 0;
   const checks = [],
-    commands = [];
+    commands = [],
+    badgeCommands = [];
+  let badgeInterrupted = null,
+    badgeFailRefresh = false,
+    denyBadgeList = false;
   let denyDetail = false;
   let detailReads = 0;
   let staleNext = false,
@@ -111,8 +115,24 @@ async function fixture(page, options = {}) {
             : null,
         },
       });
-    if (b.op === "list")
-      return r.fulfill({ json: { guilds: [guild], invites: [], ...preference } });
+    if (b.op === "list") {
+      if (denyBadgeList)
+        return r.fulfill({ status: 401, json: { message: "Sign in to use Guilds." } });
+      if (badgeFailRefresh) {
+        badgeFailRefresh = false;
+        return r.fulfill({
+          status: 503,
+          json: { message: "Fixture preference refresh interrupted" },
+        });
+      }
+      return r.fulfill({
+        json: {
+          guilds: options.primaryOffPage ? [] : [guild],
+          invites: [],
+          ...preference,
+        },
+      });
+    }
     if (b.op === "detail") detailReads++;
     if (b.op === "detail" && denyDetail)
       return r.fulfill({ status: 401, json: { message: "Sign in to use Guilds." } });
@@ -130,7 +150,21 @@ async function fixture(page, options = {}) {
     } else if (b.op === "set_badge_visibility") {
       expect(primary).toBe(id);
       expect(b.guildId).toBe(id);
+      badgeCommands.push(b);
+      if (badgeInterrupted) {
+        expect(b).toEqual(badgeInterrupted);
+        badgeInterrupted = null;
+      } else if (options.badgeInterrupt && badgeCommands.length === 1) {
+        visible = b.visible;
+        badgeInterrupted = b;
+        return r.fulfill({
+          status: 503,
+          json: { message: "Badge response interrupted" },
+        });
+      }
       visible = b.visible;
+      if (options.badgeRefreshFailure && badgeCommands.length === 1)
+        badgeFailRefresh = true;
     } else if (b.op === "edit_guild_details") {
       commands.push(b);
       if (interrupted?.requestId === b.requestId) {
@@ -190,6 +224,10 @@ async function fixture(page, options = {}) {
     reports: () => reports,
     checks,
     commands,
+    badgeCommands,
+    denyBadge: () => {
+      denyBadgeList = true;
+    },
     staleNext: () => {
       staleNext = true;
     },
@@ -258,10 +296,23 @@ test("owner identity, primary opt-in and rename confirmation on actual Guilds en
   await expect(dialog).toHaveAttribute("aria-label", "Fixture Guild");
   expect(fixtureState.writes()).toBe(0);
   await dialog.getByRole("button", { name: "Make Primary Guild" }).click();
-  const setting = dialog.getByLabel("Show guild badge to accepted friends");
+  await expect(dialog.getByRole("button", { name: "Clear Primary Guild" })).toBeEnabled();
+  await expect(dialog.getByRole("switch", { name: "Show Guild Badge" })).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Back", exact: true }).click();
+  await dialog.getByRole("button", { name: "Back", exact: true }).click();
+  const account = page.locator("#settingsAccountView");
+  await account.getByRole("button", { name: "Guild Badge", exact: true }).click();
+  const setting = dialog.getByRole("switch", { name: "Show Guild Badge" });
   await expect(setting).not.toBeChecked();
+  await expect(setting).toBeEnabled();
   await setting.click();
   await expect(setting).toBeChecked();
+  await dialog.getByRole("button", { name: "Back", exact: true }).click();
+  await account.getByRole("button", { name: "Guilds", exact: true }).click();
+  await expect(
+    dialog.getByRole("heading", { name: "Fixture Guild", level: 3 }),
+  ).toBeVisible();
+  await dialog.getByRole("tab", { name: "Members" }).click();
   await expect(dialog.getByRole("button", { name: "Refresh Guilds" })).toBeVisible();
   await dialog.getByRole("button", { name: "Edit Guild" }).click();
   await expect(dialog).toHaveAttribute("aria-label", "Edit Guild");
@@ -359,11 +410,6 @@ test("owner identity, primary opt-in and rename confirmation on actual Guilds en
   expect(fixtureState.writes()).toBe(2);
   await dialog.getByRole("button", { name: "Back", exact: true }).click();
   await expect(
-    dialog.getByRole("button", { name: "Updated Guild", exact: true }),
-  ).toBeVisible();
-  await dialog.getByRole("button", { name: "Back", exact: true }).click();
-  const account = page.locator("#settingsAccountView");
-  await expect(
     account.getByLabel("Guild tag RUNE, Rose symbol, Ocean color, Hexagon shape"),
   ).toBeVisible();
   const ownCompact = account.locator(".accountHeroUsername .guildBadge--compact");
@@ -393,6 +439,13 @@ test("owner identity, primary opt-in and rename confirmation on actual Guilds en
   await expect(
     account.getByLabel("Guild tag RUNE, Rose symbol, Ocean color, Hexagon shape"),
   ).toHaveCount(0);
+  await account.getByRole("button", { name: "Guild Badge", exact: true }).click();
+  await expect(setting).not.toBeChecked();
+  await expect(setting).toBeDisabled();
+  await expect(
+    dialog.getByText("Choose a primary guild in Guilds before sharing your badge."),
+  ).toBeVisible();
+  await dialog.getByRole("button", { name: "Back", exact: true }).click();
   await account.getByRole("button", { name: "Friends", exact: true }).click();
   const friends = page.getByRole("dialog", { name: "Friends" });
   await expect(
@@ -703,4 +756,87 @@ test("admin promotion preserves metadata draft but never grants new identity con
   await expect(
     dialog.getByRole("textbox", { name: "Guild tag", exact: true }),
   ).toHaveValue("OAK1");
+});
+
+test("Account badge privacy previews a paginated primary, retries exact opt-in, revokes and fails closed", async ({
+  page,
+}, info) => {
+  const f = await fixture(page, {
+    primary: true,
+    primaryOffPage: true,
+    badgeInterrupt: true,
+    viewport: { width: 390, height: 844 },
+  });
+  const account = await openAccount(page);
+  await account.getByRole("button", { name: "Guild Badge", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Guild Badge" });
+  const toggle = dialog.getByRole("switch", { name: "Show Guild Badge" });
+  await expect(toggle).not.toBeChecked();
+  await expect(toggle).toBeEnabled();
+  await expect(
+    dialog.getByLabel("Guild tag OAK1, Oak symbol, Forest color, Shield shape"),
+  ).toBeVisible();
+  expect(f.detailReads()).toBeGreaterThan(0);
+  expect(f.badgeCommands).toHaveLength(0);
+  await toggle.focus();
+  await page.keyboard.press("Space");
+  await expect(dialog.getByText("Badge response interrupted")).toBeVisible();
+  await expect(toggle).toBeDisabled();
+  await dialog.getByRole("button", { name: "Retry Badge Update" }).click();
+  await expect(toggle).toBeChecked();
+  expect(f.badgeCommands[0]).toEqual(f.badgeCommands[1]);
+  await page.screenshot({
+    path: info.outputPath("guild-badge-privacy.png"),
+    animations: "disabled",
+  });
+  await toggle.click();
+  await expect(toggle).not.toBeChecked();
+  expect(f.visible()).toBe(false);
+  expect(f.badgeCommands[2]).toMatchObject({
+    op: "set_badge_visibility",
+    visible: false,
+  });
+  f.denyBadge();
+  await page.evaluate(() => globalThis.dispatchEvent(new Event("online")));
+  await expect(dialog.getByText("Sign in to use Guilds.")).toBeVisible();
+  await expect(dialog.locator(".guildBadgePreferencePreview")).toHaveCount(0);
+  await expect(toggle).toBeDisabled();
+});
+
+test("Account badge acknowledged write only permits refresh when response data fails", async ({
+  page,
+}) => {
+  const f = await fixture(page, {
+    primary: true,
+    badgeRefreshFailure: true,
+    viewport: { width: 1280, height: 800 },
+  });
+  const account = await openAccount(page);
+  await account.getByRole("button", { name: "Guild Badge", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Guild Badge" });
+  const toggle = dialog.getByRole("switch", { name: "Show Guild Badge" });
+  await expect(toggle).toBeEnabled();
+  await toggle.click();
+  await expect(dialog.getByText("Fixture preference refresh interrupted")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Retry Badge Update" })).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Refresh Guild Badge" }).click();
+  await expect(toggle).toBeChecked();
+  expect(f.badgeCommands).toHaveLength(1);
+});
+
+test("unclaimed primary guild cannot enable badge sharing", async ({ page }) => {
+  const f = await fixture(page, {
+    primary: true,
+    guild: { tag: undefined, crest: undefined },
+  });
+  const account = await openAccount(page);
+  await account.getByRole("button", { name: "Guild Badge", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Guild Badge" });
+  await expect(dialog.getByRole("switch", { name: "Show Guild Badge" })).toBeDisabled();
+  await expect(
+    dialog.getByText(
+      "Your primary guild needs a claimed tag and crest to display its badge.",
+    ),
+  ).toBeVisible();
+  expect(f.badgeCommands).toHaveLength(0);
 });

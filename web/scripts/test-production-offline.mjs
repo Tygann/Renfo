@@ -371,6 +371,26 @@ try {
       buildNumber,
     );
   await expectNativeLiveLightMaterial("#detailCloseBtn");
+  const detailActions = page.getByRole("button", { name: "Open festival actions" });
+  await detailActions.click();
+  await page.getByRole("menuitem", { name: "Favorite festival", exact: true }).click();
+  await expect(
+    page.locator("#detailTitle").getByRole("img", { name: "Favorite" }),
+  ).toBeVisible();
+  await page.reload();
+  await expect(
+    page.locator("#detailTitle").getByRole("img", { name: "Favorite" }),
+  ).toBeVisible();
+  await detailActions.click();
+  await page.getByRole("menuitem", { name: "Unfavorite festival", exact: true }).click();
+  await expect(
+    page.locator("#detailTitle").getByRole("img", { name: "Favorite" }),
+  ).toHaveCount(0);
+  expect(
+    await page.evaluate(() =>
+      globalThis.caches.match("/assets/images/favorite-heart.png").then(Boolean),
+    ),
+  ).toBe(true);
   // The persisted preference, plain native trigger and stock radio menu
   // must remain usable using only the exact offline production assets.
   await page.locator("#detailCloseBtn").click();

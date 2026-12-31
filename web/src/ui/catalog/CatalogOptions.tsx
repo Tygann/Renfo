@@ -13,7 +13,7 @@ import {
 } from "@tygann/glasskit/react";
 import { useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
-type Group = "none" | "state" | "status";
+type Group = "none" | "state" | "status" | "favorite";
 type Sort = "name" | "startDate" | "distance";
 type State = {
   group: Group;
@@ -61,7 +61,12 @@ export function bindCatalogOptions(next: Actions) {
   actions = next;
 }
 
-const groups: Record<Group, string> = { none: "None", state: "State", status: "Status" };
+const groups: Record<Group, string> = {
+  none: "None",
+  state: "State",
+  status: "Status",
+  favorite: "Favorite",
+};
 const sorts: Record<Sort, string> = {
   name: "Name",
   startDate: "Start Date",

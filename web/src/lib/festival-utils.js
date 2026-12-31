@@ -178,7 +178,8 @@ function compareByStartDate(a, b) {
   return diff !== 0 ? diff : compareByName(a, b);
 }
 
-function getGroupKey(f, groupMode) {
+function getGroupKey(f, groupMode, favorited = false) {
+  if (groupMode === "favorite") return favorited ? "Favorites" : "Others";
   if (groupMode === "status") return f.status || "Unknown";
   if (groupMode === "state") {
     return getUsStateDisplayName(f?.state) || "Unknown";

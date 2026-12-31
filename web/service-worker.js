@@ -34,6 +34,7 @@ const APP_SHELL_URLS = [
   "/src/features/edit-submission-receipt.js",
   "/src/features/editing.js",
   "/src/features/festival-feed.js",
+  "/src/features/favorites.js",
   "/src/features/festival-route.js",
   "/src/features/festival-submission-schema.js",
   "/src/features/icons.js",
@@ -85,6 +86,7 @@ const APP_SHELL_URLS = [
   "/assets/images/renfo-banner.png",
   "/assets/images/renfo-logo.png",
   "/assets/images/crown.png",
+  "/assets/images/favorite-heart.png",
   "/assets/licenses/phosphor-MIT.txt",
 ];
 

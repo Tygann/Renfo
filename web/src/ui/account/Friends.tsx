@@ -15,6 +15,7 @@ import {
   StockCompactStatusGlyph,
 } from "../shared/StockToolbarGlyph";
 import { AppIcon } from "../shared/AppIcon";
+import { GuildBadgePreference } from "./GuildBadgePreference";
 import { GuildBadge, type GuildBadgeValue } from "./GuildIdentity";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { FormEvent } from "react";
@@ -66,7 +67,7 @@ type State = {
   editing: boolean;
   moderator: boolean;
   available: boolean | null;
-  tab: "friends" | "meetups" | "guilds" | "discovery" | "reports";
+  tab: "friends" | "meetups" | "guilds" | "discovery" | "reports" | "guild-badge";
 };
 let state: State = {
   owner: null,
@@ -350,6 +351,7 @@ const socialTitles = {
   guilds: "Guilds",
   discovery: "Friend Discovery",
   reports: "Guild Reports",
+  "guild-badge": "Guild Badge",
 } as const;
 export function useSocialTitle() {
   const snapshot = useFriends();
@@ -419,14 +421,20 @@ export function AccountSocialRows() {
           />
         </div>
       </section>
-      {snapshot.available === true && (
-        <section className="settingsSection socialAccountSection" aria-label="Privacy">
-          <p className="panelSectionHeading">Privacy</p>
-          <div className="sectionList panelSurface detailCard">
+      <section className="settingsSection socialAccountSection" aria-label="Privacy">
+        <p className="panelSectionHeading">Privacy</p>
+        <div className="sectionList panelSurface detailCard">
+          {snapshot.available === true && (
             <SocialAccountRow tab="discovery" label="Friend Discovery" icon="search" />
-          </div>
-        </section>
-      )}
+          )}
+          <SocialAccountRow
+            tab="guild-badge"
+            label="Guild Badge"
+            icon="guilds-navigation"
+            tint="purple"
+          />
+        </div>
+      </section>
       {snapshot.moderator && (
         <section
           className="settingsSection socialAccountSection"
@@ -513,7 +521,9 @@ export function FriendsDialog() {
     snapshot.owner &&
     (snapshot.tab === "reports"
       ? snapshot.moderator
-      : snapshot.tab === "guilds" || snapshot.available === true);
+      : snapshot.tab === "guilds" ||
+        snapshot.tab === "guild-badge" ||
+        snapshot.available === true);
   return (
     <SettingsPage
       route="social"
@@ -558,6 +568,13 @@ export function FriendsDialog() {
                     (await command(snapshot.owner!, { op: "list" }, signal)).people ?? []
                   ).filter((p) => p.status === "friend")
                 }
+              />
+            ) : snapshot.tab === "guild-badge" ? (
+              <GuildBadgePreference
+                key={snapshot.owner}
+                owner={snapshot.owner!}
+                run={(body, signal) => guildCommand(snapshot.owner!, body, signal)}
+                onBack={() => closeFriends()}
               />
             ) : snapshot.tab === "discovery" ? (
               <FriendDiscoverability key={snapshot.owner} owner={snapshot.owner!} />

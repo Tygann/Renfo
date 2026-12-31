@@ -15,6 +15,7 @@ export type ListIndicator =
 interface CatalogRow<T extends FestivalCard> {
   festival: T;
   indicator: ListIndicator;
+  favorite?: boolean;
 }
 interface Group<T extends FestivalCard> {
   key: string;
@@ -30,6 +31,7 @@ type CatalogState<T extends FestivalCard> =
       groups: Group<T>[];
       groupMode: string;
       selectedId: string | number | null;
+      favoriteEmpty?: boolean;
       distanceSort?: { message: string; pending: boolean; retry: () => void };
       onSelect: (festival: T) => void;
       addFestival?: { signedIn: boolean; open: () => void };
@@ -167,6 +169,11 @@ export function Catalog<T extends FestivalCard>({ state }: { state: CatalogState
           </button>
         </div>
       )}
+      {state.favoriteEmpty && (
+        <p className="reviewEmptyState" role="status">
+          No favorites yet. Mark a festival as a favorite from its More menu.
+        </p>
+      )}
       {empty && (
         <p className="reviewEmptyState" role="status">
           No festivals match your filters.
@@ -185,7 +192,7 @@ export function Catalog<T extends FestivalCard>({ state }: { state: CatalogState
             </div>
           )}
           <div className="panelSurface sectionGroup sectionList">
-            {group.rows.map(({ festival, indicator }) => (
+            {group.rows.map(({ festival, indicator, favorite }) => (
               <button
                 key={festival.id}
                 type="button"
@@ -198,6 +205,11 @@ export function Catalog<T extends FestivalCard>({ state }: { state: CatalogState
                   <p className="rowTitle sectionRowTitle">
                     {festival.name ?? "Untitled"}
                   </p>
+                  {favorite && (
+                    <span className="favoriteIndicator" role="img" aria-label="Favorite">
+                      <AppIcon name="star" weight="fill" width={18} height={18} />
+                    </span>
+                  )}
                 </div>
                 <Indicator indicator={indicator} />
               </button>

@@ -57,6 +57,7 @@ export function FestivalListPanel() {
               <option value="none">{"None"}</option>
               <option value="state">{"State"}</option>
               <option value="status">{"Status"}</option>
+              <option value="favorite">Favorite</option>
             </select>
           </div>
           <div className="selectWrap">

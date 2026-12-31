@@ -81,6 +81,18 @@ function buildFestivalMarkerDisplayCoordinates(festivals) {
   return coordinatesByFestivalId;
 }
 
+const markerFavorites = new WeakMap();
+function favoriteMarkerGlyph(favorite) {
+  const url = favorite ? "/assets/images/favorite-heart.png" : "/assets/images/crown.png";
+  return { 1: url, 2: url, 3: url };
+}
+function updateFavoriteMarker(marker, favorite) {
+  if (markerFavorites.get(marker) === favorite) return;
+  const glyph = favoriteMarkerGlyph(favorite);
+  marker.glyphImage = glyph;
+  marker.selectedGlyphImage = glyph;
+  markerFavorites.set(marker, favorite);
+}
 function makeFestivalMarker(mapkit, festival, options = {}) {
   const displayCoordinate = options.displayCoordinate ?? null;
   const latitude = Number(displayCoordinate?.latitude ?? festival?.lat);
@@ -90,17 +102,13 @@ function makeFestivalMarker(mapkit, festival, options = {}) {
     .trim()
     .toLowerCase();
   const isActiveFestival = statusText === "active";
-  const crownGlyphImage = {
-    1: "/assets/images/crown.png",
-    2: "/assets/images/crown.png",
-    3: "/assets/images/crown.png",
-  };
+  const glyphImage = favoriteMarkerGlyph(options.favorite === true);
 
   const marker = new mapkit.MarkerAnnotation(coord, {
     title: festival.name,
     subtitle: festival.subtitle,
-    glyphImage: crownGlyphImage,
-    selectedGlyphImage: crownGlyphImage,
+    glyphImage,
+    selectedGlyphImage: glyphImage,
     ...(isActiveFestival
       ? {
           color: "#34c759",
@@ -109,6 +117,7 @@ function makeFestivalMarker(mapkit, festival, options = {}) {
       : {}),
   });
 
+  markerFavorites.set(marker, options.favorite === true);
   marker.clusteringIdentifier = "festival";
   marker.data = festival;
   return marker;
@@ -117,5 +126,6 @@ function makeFestivalMarker(mapkit, festival, options = {}) {
 export {
   buildFestivalMarkerDisplayCoordinates,
   makeFestivalMarker,
+  updateFavoriteMarker,
   MARKER_DUPLICATE_OFFSET_RADIUS_METERS,
 };

@@ -187,3 +187,17 @@
 .guildMemberIdentity > .guildMemberTitle {
   flex: 0 1 auto;
 }
+.guildBadgePreferencePreview {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  margin-block: 12px;
+}
+.guildBadgePreferencePreview .guildEmblem {
+  width: 48px;
+  height: 56px;
+}
+.guildBadgePreferencePreview p {
+  margin: 0;
+  color: var(--subtext);
+}

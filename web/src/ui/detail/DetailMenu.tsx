@@ -18,6 +18,8 @@ type State = {
   checkInBusy: boolean;
   checkInLabel: string;
   badgeVisible: boolean;
+  favoriteAvailable: boolean;
+  favorite: boolean;
   shareUrl: string | null;
   mapsUrl: string | null;
 };
@@ -29,17 +31,23 @@ let state: State = {
   checkInBusy: false,
   checkInLabel: "Check in to festival",
   badgeVisible: false,
+  favoriteAvailable: false,
+  favorite: false,
   shareUrl: null,
   mapsUrl: null,
 };
 const listeners = new Set<() => void>();
 let openChanged: (open: boolean) => void = () => {};
-const actions: Record<"share" | "maps" | "checkIn" | "badge" | "edit", () => void> = {
+const actions: Record<
+  "share" | "maps" | "checkIn" | "badge" | "edit" | "favorite",
+  () => void
+> = {
   share: () => {},
   maps: () => {},
   checkIn: () => {},
   badge: () => {},
   edit: () => {},
+  favorite: () => {},
 };
 const subscribe = (listener: () => void) => {
   listeners.add(listener);
@@ -115,6 +123,24 @@ export function DetailMenu() {
           >
             <span style={actionProfile.label}>Share</span>
           </GlassMenuItem>
+          {current.favoriteAvailable && (
+            <GlassMenuItem
+              style={actionProfile.row}
+              label={current.favorite ? "Unfavorite" : "Favorite"}
+              aria-label={current.favorite ? "Unfavorite festival" : "Favorite festival"}
+              icon={
+                <StockMenuGlyph
+                  name="star"
+                  weight={current.favorite ? "fill" : "regular"}
+                />
+              }
+              onSelect={() => actions.favorite()}
+            >
+              <span style={actionProfile.label}>
+                {current.favorite ? "Unfavorite" : "Favorite"}
+              </span>
+            </GlassMenuItem>
+          )}
           {current.mapsUrl && (
             <GlassMenuItem
               id="detailAppleOpenBtn"

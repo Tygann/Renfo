@@ -90,8 +90,10 @@ export function StockMapLocationGlyph({ tracking }: { tracking: boolean }) {
     />
   );
 }
-export function StockMenuGlyph({ name }: { name: string }) {
-  return <StockGlyph name={name} role="menu" glyphSize={glyphSizes.menu} />;
+export function StockMenuGlyph({ name, weight }: { name: string; weight?: IconWeight }) {
+  return (
+    <StockGlyph name={name} weight={weight} role="menu" glyphSize={glyphSizes.menu} />
+  );
 }
 export function StockMenuTriggerGlyph({ name }: { name: string }) {
   return (

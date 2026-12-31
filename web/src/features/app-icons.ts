@@ -1,3 +1,5 @@
+import svgStarRegular from "@phosphor-icons/core/assets/regular/star.svg?raw";
+import svgStarFill from "@phosphor-icons/core/assets/fill/star-fill.svg?raw";
 import svgMagnifyingGlassFill from "@phosphor-icons/core/assets/fill/magnifying-glass-fill.svg?raw";
 import svgCompassFill from "@phosphor-icons/core/assets/fill/compass-fill.svg?raw";
 import svgCalendarDotsFill from "@phosphor-icons/core/assets/fill/calendar-dots-fill.svg?raw";
@@ -148,6 +150,7 @@ import svgEyeSlashRegular from "@phosphor-icons/core/assets/regular/eye-slash.sv
 export type IconWeight = "regular" | "bold" | "fill" | "duotone";
 type IconEntry = { provider: string; weights: Partial<Record<IconWeight, string>> };
 const icons: Record<string, IconEntry> = {
+  star: { provider: "star", weights: { regular: svgStarRegular, fill: svgStarFill } },
   key: { provider: "key", weights: { regular: svgKeyRegular } },
   "eye-off": { provider: "eye-slash", weights: { regular: svgEyeSlashRegular } },
   "social-facebook": {

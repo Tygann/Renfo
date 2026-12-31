@@ -4,6 +4,7 @@ import { useState, useSyncExternalStore, type CSSProperties } from "react";
 import { flushSync } from "react-dom";
 interface Summary {
   title: string;
+  favorite: boolean;
   logo: string | null;
   status: string;
   established: string;
@@ -23,6 +24,7 @@ interface Summary {
 }
 const empty: Summary = {
   title: "",
+  favorite: false,
   logo: null,
   status: "",
   established: "",
@@ -82,13 +84,22 @@ export function DetailLogo({ header = false }: { header?: boolean }) {
   );
 }
 export function DetailTitle({ header = false }: { header?: boolean }) {
-  const { title } = useSummary();
+  const { title, favorite } = useSummary();
   return (
     <p
       id={header ? "detailHeaderTitle" : "detailTitle"}
       aria-hidden={header ? true : undefined}
     >
       {title}
+      {favorite && (
+        <span
+          className="detailFavoriteIndicator favoriteIndicator"
+          role="img"
+          aria-label="Favorite"
+        >
+          <AppIcon name="star" weight="fill" width={18} height={18} />
+        </span>
+      )}
     </p>
   );
 }

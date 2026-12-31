@@ -928,32 +928,9 @@ export function GuildsContent({
                         ? "Clear Primary Guild"
                         : "Make Primary Guild"}
                     </button>
-                    {detail?.primaryGuildId === guild.id && (
-                      <label>
-                        <input
-                          type="checkbox"
-                          checked={detail?.badgeVisible === true}
-                          disabled={!canAct || (!guild.tag && !detail?.badgeVisible)}
-                          onChange={(e) =>
-                            void mutate({
-                              op: "set_badge_visibility",
-                              guildId: guild.id,
-                              visible: e.target.checked,
-                              requestId: crypto.randomUUID(),
-                            })
-                          }
-                        />{" "}
-                        Show guild badge to accepted friends
-                      </label>
-                    )}
-                    {detail?.primaryGuildId === guild.id && !guild.tag && (
-                      <p className="detailEditHelpText">
-                        This guild needs a claimed tag before it can display a badge.
-                      </p>
-                    )}
                     <p className="detailEditHelpText">
                       Selecting a primary guild never changes membership or location
-                      sharing. Badge visibility is private by default.
+                      sharing. Manage badge visibility in Account → Privacy.
                     </p>
                   </section>
                   {manager && (
