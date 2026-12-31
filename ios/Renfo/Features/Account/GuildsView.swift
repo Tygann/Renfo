@@ -597,6 +597,14 @@ struct GuildHubList<Rows: View>: View {
     @State private var scrollPhase: ScrollPhase = .idle
     @State private var restorePinned: Bool
     @State private var compactTitle: Bool
+    // Grouped Lists intentionally do not pin section headers. Preserve the
+    // native grouped rows and reserve the picker’s intrinsic header height,
+    // while one stock segmented control follows the real scroll displacement.
+    @Namespace private var groupedPickerSpace
+    @State private var groupedHeaderAnchor: CGRect?
+    @State private var groupedScrollDisplacement: CGFloat = 0
+
+    private var usesGroupedActivityList: Bool { hub.selection.wrappedValue == .members }
 
     init(hub: GuildHubContext, switchLocked: Bool = false,
          @ViewBuilder rows: @escaping (CGFloat) -> Rows) {
@@ -644,21 +652,33 @@ struct GuildHubList<Rows: View>: View {
                         }
                         rows(estimatedActivityHeight(viewport.size.height))
                     } header: {
-                        Picker("Guild Activity", selection: hub.selection) {
-                            ForEach(GuildHubTab.allCases) { tab in Text(tab.rawValue).tag(tab) }
+                        if usesGroupedActivityList {
+                            Color.clear
+                                .frame(height:pickerHeight)
+                                .accessibilityHidden(true)
+                                .onGeometryChange(for: CGRect.self) { [groupedPickerSpace] proxy in
+                                    proxy.frame(in:.named(groupedPickerSpace))
+                                } action: { frame in
+                                    // Capture a content-space anchor at rest (or at first
+                                    // layout/width change). It survives native lazy header
+                                    // removal and does not change row height during motion.
+                                    if groupedHeaderAnchor == nil || canMeasureRestingRows ||
+                                        abs(frame.width-(groupedHeaderAnchor?.width ?? 0))>0.5 {
+                                        var anchor=frame
+                                        anchor.origin.y += groupedScrollDisplacement
+                                        groupedHeaderAnchor=anchor
+                                    }
+                                }
+                                .id("guild.hub.pinned-segments")
+                        } else {
+                            activityPicker
+                                .onGeometryChange(for: CGFloat?.self) { [canMeasureRestingRows] proxy in
+                                    canMeasureRestingRows ? proxy.frame(in:.global).maxY : nil
+                                } action: { bottom in
+                                    if let bottom,canMeasureRestingRows {pickerBottom=bottom}
+                                }
+                                .id("guild.hub.pinned-segments")
                         }
-                        .pickerStyle(.segmented)
-                        .disabled(switchLocked || hub.store.mutationLocked)
-                        .accessibilityIdentifier("guild.hub.segments")
-                        .padding(.vertical, 5)
-                        .textCase(nil)
-                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { pickerHeight=$0 }
-                        .onGeometryChange(for: CGFloat?.self) { [canMeasureRestingRows] proxy in
-                            canMeasureRestingRows ? proxy.frame(in:.global).maxY : nil
-                        } action: { bottom in
-                            if let bottom,canMeasureRestingRows {pickerBottom=bottom}
-                        }
-                        .id("guild.hub.pinned-segments")
                     }
                 })
                 // Keep native scrolling and pull to refresh when meaningful;
@@ -672,6 +692,30 @@ struct GuildHubList<Rows: View>: View {
                         atRestingTop:abs(geometry.contentOffset.y+geometry.contentInsets.top)<=0.5)
                 } action: { _, value in metrics=value }
                 .onScrollPhaseChange { _, phase in scrollPhase=phase }
+                .onScrollGeometryChange(for: CGFloat?.self) { [usesGroupedActivityList] geometry in
+                    // Only the grouped overlay consumes continuous offsets;
+                    // the plain List keeps its built-in native header pin.
+                    usesGroupedActivityList ? geometry.contentOffset.y+geometry.contentInsets.top : nil
+                } action: { _, displacement in
+                    if let displacement {groupedScrollDisplacement=displacement}
+                }
+                .overlay(alignment:.topLeading) {
+                    if usesGroupedActivityList,let anchor=groupedHeaderAnchor {
+                        let naturalY=anchor.minY-groupedScrollDisplacement
+                        ZStack(alignment:.topLeading) {
+                            Rectangle().fill(.bar)
+                                .frame(width:viewport.size.width,height:pickerHeight)
+                                .opacity(naturalY<0 ? 1:0)
+                                .allowsHitTesting(false)
+                                .accessibilityHidden(true)
+                            activityPicker
+                                .frame(width:anchor.width)
+                                .offset(x:anchor.minX)
+                        }
+                        .offset(y:max(0,naturalY))
+                    }
+                }
+                .coordinateSpace(name:groupedPickerSpace)
                 .task {
                     if restorePinned {
                         // A switch made with the identity already scrolled
@@ -687,8 +731,20 @@ struct GuildHubList<Rows: View>: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
+    private var activityPicker: some View {
+        Picker("Guild Activity", selection:hub.selection) {
+            ForEach(GuildHubTab.allCases) { tab in Text(tab.rawValue).tag(tab) }
+        }
+        .pickerStyle(.segmented)
+        .disabled(switchLocked || hub.store.mutationLocked)
+        .accessibilityIdentifier("guild.hub.segments")
+        .padding(.vertical,5)
+        .textCase(nil)
+        .onGeometryChange(for:CGFloat.self) {$0.size.height} action: {pickerHeight=$0}
+    }
+
     @ViewBuilder private func activityListStyle<V:View>(_ list:V) -> some View {
-        if hub.selection.wrappedValue == .members {
+        if usesGroupedActivityList {
             // The member administration surface retains the same stock
             // grouped sections as native Account/Friends navigation.
             list.listStyle(.insetGrouped)
@@ -699,7 +755,15 @@ struct GuildHubList<Rows: View>: View {
 
     private var identityHeader: some View {
         VStack(spacing:8) {
-            GuildCrestMark(emblem:hub.guild.emblem,size:72,describesEmblem:true)
+            // The native shield glyph intentionally occupies less than the
+            // square mark slot. Describe the complete emblem as one element,
+            // with the 72-point slot (not an individual symbol’s ink bounds).
+            Color.clear.frame(width:72,height:72)
+                .overlay { GuildCrestMark(emblem:hub.guild.emblem,size:72) }
+                .contentShape(Rectangle())
+                .accessibilityElement(children:.ignore)
+                .accessibilityLabel(hub.guild.emblem?.accessibilityDescription ?? "")
+                .accessibilityHidden(hub.guild.emblem == nil)
                 .accessibilityIdentifier("guild.hub.emblem")
             VStack(spacing:2) {
                 Text(hub.guild.name)

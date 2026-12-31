@@ -1750,6 +1750,8 @@ final class RenfoUITests: XCTestCase {
         app.swipeUp();app.swipeUp()
         XCTAssertTrue(app.navigationBars["Fixture Guild"].waitForExistence(timeout:5))
         XCTAssertTrue(segments.exists && segments.isHittable)
+        XCTAssertEqual(app.segmentedControls.count,1,"The pinned header must not introduce a duplicate Picker")
+        XCTAssertTrue(guildSegment("Members").isSelected)
         XCTAssertLessThanOrEqual(abs(segments.frame.minY-app.navigationBars["Fixture Guild"].frame.maxY),60,
                                  "The grouped Members section must retain the same pinned native segment control")
         guildShot("Guild hub grouped Members pinned segments")
