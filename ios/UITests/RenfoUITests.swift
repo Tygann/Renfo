@@ -1400,12 +1400,19 @@ final class RenfoUITests: XCTestCase {
         let spinner=app.descendants(matching:.any)["guild.feed.loading"].firstMatch
         XCTAssertTrue(spinner.exists)
         let loadingPane=guildHubVisiblePane()
-        XCTAssertTrue(loadingPane.contains(spinner.frame))
-        XCTAssertEqual(spinner.frame.midY,loadingPane.midY,accuracy:38)
+        // SwiftUI exposes this ProgressView's AX frame as its entire native
+        // List row, not the rendered spinner and label. Measure the actual
+        // visible foreground artwork independently of the expanded AX frame.
+        let loadingShot=XCUIScreen.main.screenshot()
+        let proof=XCTAttachment(screenshot:loadingShot);proof.name="Guild feed centered loading";proof.lifetime = .keepAlways;add(proof)
+        let artwork=guildHubLoadingArtwork(in:loadingPane,screenshot:loadingShot)
+        XCTAssertTrue(loadingPane.contains(artwork))
+        XCTAssertEqual(artwork.midY,loadingPane.midY,accuracy:38)
+        XCTAssertEqual(artwork.midX,loadingPane.midX,accuracy:16)
+        XCTAssertTrue(spinner.exists,"The captured state must still be loading")
         XCTAssertFalse(empty.exists, "Never show empty before a confirmed read")
         XCTAssertFalse(app.staticTexts["Meet at the pavilion"].exists)
         XCTAssertFalse(newPost.isEnabled)
-        guildShot("Guild feed centered loading")
         XCTAssertTrue(retry.waitForExistence(timeout:10))
         let errorViewport=guildHubPlaceholder("guild.feed.error.viewport")
         let errorTitle=app.staticTexts["Guild Feed Unavailable"]
@@ -1603,7 +1610,14 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(loading.waitForExistence(timeout:3))
         XCTAssertFalse(empty.exists,"A slow first read must not claim there are no events")
         XCTAssertFalse(create.isEnabled)
-        guildShot("Guild events centered loading")
+        let loadingPane=guildHubVisiblePane()
+        let loadingShot=XCUIScreen.main.screenshot()
+        let proof=XCTAttachment(screenshot:loadingShot);proof.name="Guild events centered loading";proof.lifetime = .keepAlways;add(proof)
+        let artwork=guildHubLoadingArtwork(in:loadingPane,screenshot:loadingShot)
+        XCTAssertTrue(loadingPane.contains(artwork))
+        XCTAssertEqual(artwork.midY,loadingPane.midY,accuracy:38)
+        XCTAssertEqual(artwork.midX,loadingPane.midX,accuracy:16)
+        XCTAssertTrue(loading.exists,"The captured state must still be loading")
         XCTAssertTrue(error.waitForExistence(timeout:12))
         XCTAssertFalse(empty.exists,"A failed first read is not an empty event list")
         XCTAssertTrue(retry.isHittable)
@@ -1704,6 +1718,42 @@ final class RenfoUITests: XCTestCase {
         let top=segments.frame.maxY,bottom=footer.frame.minY
         XCTAssertGreaterThan(bottom-top,100)
         return CGRect(x:app.frame.minX,y:top,width:app.frame.width,height:bottom-top)
+    }
+    private func guildHubLoadingArtwork(in pane:CGRect,screenshot:XCUIScreenshot)->CGRect {
+        // The isolated fixture is dark and the initial loading pane has
+        // only neutral spinner/label artwork. Exclude the native picker,
+        // footer, side scroll indicator and screen edges from the crop.
+        let crop=pane.insetBy(dx:pane.width*0.10,dy:8).integral
+        let format=UIGraphicsImageRendererFormat();format.scale=1;format.opaque=true
+        let image=UIGraphicsImageRenderer(size:crop.size,format:format).image { _ in
+            screenshot.image.draw(in:CGRect(x:-crop.minX,y:-crop.minY,width:app.frame.width,height:app.frame.height))
+        }
+        guard let cg=image.cgImage else{XCTFail("Missing loading artwork pixels");return .zero}
+        let w=cg.width,h=cg.height
+        var bytes=[UInt8](repeating:0,count:w*h*4)
+        let drew=bytes.withUnsafeMutableBytes { raw -> Bool in
+            guard let context=CGContext(data:raw.baseAddress,width:w,height:h,bitsPerComponent:8,
+                bytesPerRow:w*4,space:CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue) else{return false}
+            context.draw(cg,in:CGRect(x:0,y:0,width:w,height:h));return true
+        }
+        XCTAssertTrue(drew)
+        var minX=w,minY=h,maxX = -1,maxY = -1, count=0
+        for y in 0..<h {
+            for x in 0..<w {
+                let i=(y*w+x)*4,r=Int(bytes[i]),g=Int(bytes[i+1]),b=Int(bytes[i+2])
+                if max(r,g,b)>=32 && max(r,g,b)-min(r,g,b)<=35 {
+                    minX=min(minX,x);minY=min(minY,y);maxX=max(maxX,x);maxY=max(maxY,y);count+=1
+                }
+            }
+        }
+        guard count>20,maxX>=minX,maxY>=minY else{XCTFail("No rendered loading artwork in activity pane");return .zero}
+        let artwork=CGRect(x:crop.minX+CGFloat(minX),y:crop.minY+CGFloat(minY),
+                           width:CGFloat(maxX-minX+1),height:CGFloat(maxY-minY+1))
+        XCTAssertGreaterThan(artwork.width,20)
+        XCTAssertGreaterThan(artwork.height,12)
+        XCTAssertLessThanOrEqual(artwork.height,90,"Reject a captured error/empty panel instead of the spinner and label")
+        return artwork
     }
     private func guildShot(_ title:String) {
         let attachment=XCTAttachment(screenshot:XCUIScreen.main.screenshot())

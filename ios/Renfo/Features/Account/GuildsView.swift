@@ -523,6 +523,24 @@ struct GuildHubContext {
     let showsFeedback: Bool
 }
 
+private struct GuildHubScrollMetrics: Equatable {
+    let visibleHeight: CGFloat
+    let atTop: Bool
+}
+private struct GuildHubActivityViewport: Equatable {
+    var bottom: CGFloat?
+    var atTop: Bool
+}
+private struct GuildHubActivityViewportKey: EnvironmentKey {
+    static let defaultValue = GuildHubActivityViewport(bottom:nil,atTop:true)
+}
+private extension EnvironmentValues {
+    var guildHubActivityViewport: GuildHubActivityViewport {
+        get { self[GuildHubActivityViewportKey.self] }
+        set { self[GuildHubActivityViewportKey.self] = newValue }
+    }
+}
+
 /// Keep the identity and activity in a single native List so the segment
 /// header pins naturally as the identity scrolls, rather than nesting scroll
 /// views or inserting another navigation destination.
@@ -533,6 +551,9 @@ struct GuildHubList<Rows: View>: View {
     let rows: (CGFloat) -> Rows
     @State private var headerHeight: CGFloat = 180
     @State private var pickerHeight: CGFloat = 44
+    @State private var headerTop: CGFloat?
+    @State private var pickerBottom: CGFloat?
+    @State private var metrics=GuildHubScrollMetrics(visibleHeight:0,atTop:true)
     @State private var restorePinned: Bool
     @State private var compactTitle: Bool
 
@@ -543,6 +564,20 @@ struct GuildHubList<Rows: View>: View {
         _compactTitle=State(initialValue:false)
     }
 
+    private var activityViewport: GuildHubActivityViewport {
+        // UIKit's List viewport owns the actual navigation and bottom safe
+        // area insets. The first identity row anchors the visible top in
+        // global coordinates; its measured position is retained while scrolling.
+        let bottom=headerTop.flatMap { top in metrics.visibleHeight>0 ? top+metrics.visibleHeight : nil }
+        return GuildHubActivityViewport(bottom:bottom,atTop:metrics.atTop)
+    }
+    private func estimatedActivityHeight(_ fallbackHeight:CGFloat)->CGFloat {
+        if let bottom=activityViewport.bottom,let pickerBottom {
+            return max(200,bottom-pickerBottom)
+        }
+        let height=metrics.visibleHeight>0 ? metrics.visibleHeight : fallbackHeight
+        return max(200,height-headerHeight-pickerHeight)
+    }
     var body: some View {
         GeometryReader { viewport in
             ScrollViewReader { scroll in
@@ -561,7 +596,7 @@ struct GuildHubList<Rows: View>: View {
                                     .disabled(hub.store.busy).accessibilityIdentifier("guild.refresh")
                             }
                         }
-                        rows(max(200, viewport.size.height-headerHeight-pickerHeight))
+                        rows(estimatedActivityHeight(viewport.size.height))
                     } header: {
                         Picker("Guild Activity", selection: hub.selection) {
                             ForEach(GuildHubTab.allCases) { tab in Text(tab.rawValue).tag(tab) }
@@ -571,12 +606,21 @@ struct GuildHubList<Rows: View>: View {
                         .accessibilityIdentifier("guild.hub.segments")
                         .padding(.vertical, 5)
                         .textCase(nil)
-                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { pickerHeight=$0 }
+                        .onGeometryChange(for: CGRect.self) { $0.frame(in:.global) } action: { frame in
+                            pickerHeight=frame.height
+                            if metrics.atTop {pickerBottom=frame.maxY}
+                        }
                         .id("guild.hub.pinned-segments")
                     }
                 }
                 .listStyle(.plain)
                 .accessibilityIdentifier("guild.hub.list")
+                .environment(\.guildHubActivityViewport,activityViewport)
+                .onScrollGeometryChange(for: GuildHubScrollMetrics.self) { geometry in
+                    GuildHubScrollMetrics(
+                        visibleHeight:max(0,geometry.containerSize.height-geometry.contentInsets.top-geometry.contentInsets.bottom),
+                        atTop:geometry.contentOffset.y+geometry.contentInsets.top<=1)
+                } action: { _, value in metrics=value }
                 .task {
                     if restorePinned {
                         // A switch made with the identity already scrolled
@@ -611,7 +655,10 @@ struct GuildHubList<Rows: View>: View {
             }
         }
         .frame(maxWidth:.infinity).padding(.horizontal,20).padding(.vertical,16)
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headerHeight=$0 }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in:.global) } action: { frame in
+            headerHeight=frame.height
+            if metrics.atTop {headerTop=frame.minY}
+        }
         .listRowInsets(EdgeInsets())
         .listRowBackground(Color.clear).listRowSeparator(.hidden)
     }
@@ -624,10 +671,22 @@ struct GuildHubPlaceholder<Content: View>: View {
     let height: CGFloat
     let identifier: String
     @ViewBuilder var content: Content
+    @Environment(\.guildHubActivityViewport) private var viewport
+    @State private var restingRowTop: CGFloat?
+    private var minimumHeight: CGFloat {
+        // Native List adds section-header spacing outside the picker view.
+        // Measure the actual first activity row at rest; don't recalculate
+        // from its moving frame while scrolling or pinning the selector.
+        if let bottom=viewport.bottom,let top=restingRowTop {return max(200,bottom-top)}
+        return height
+    }
     var body: some View {
-        content
+        VStack(spacing:0) { content }
             .frame(maxWidth:.infinity)
-            .frame(minHeight:height)
+            .frame(minHeight:minimumHeight)
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in:.global).minY } action: { top in
+                if viewport.atTop { restingRowTop=top }
+            }
             .accessibilityElement(children:.contain)
             .accessibilityIdentifier(identifier)
             .listRowInsets(EdgeInsets())

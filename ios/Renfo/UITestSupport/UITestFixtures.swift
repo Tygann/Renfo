@@ -1090,7 +1090,10 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
                 if ProcessInfo.processInfo.environment["RENFO_UI_GUILD_FEED_TRANSITIONS"] == "1" {
                     Self.guildFeedTransitionReads += 1
                     let read = Self.guildFeedTransitionReads
-                    guildFeedTransitionDelay = read == 2 ? 0.2 : 6.0
+                    // Leave enough time for hosted AX and screenshot sampling
+                    // before the first simulated response; remain below the
+                    // actual 10-second request timeout.
+                    guildFeedTransitionDelay = read == 1 ? 9.0 : read == 2 ? 0.2 : 6.0
                     if read == 1 { return (503,#"{"message":"Fixture feed temporarily unavailable"}"#) }
                     return (200,#"{"items":[]}"#)
                 }
