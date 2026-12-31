@@ -1,3 +1,1 @@
-• Opening your primary guild from Account now skips the intermediate list animation. Back and swipe back still return to your full Guilds list.
-• Guild Members now uses more compact rows with aligned artwork and text.
-• Guild Feed and Events keep navigation steady during loading and show centered empty states.
+• Refined the Add Members icon size and alignment while retaining native row spacing.
