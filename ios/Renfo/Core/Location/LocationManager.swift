@@ -39,6 +39,10 @@ final class LocationManager: NSObject, ObservableObject, @preconcurrency CLLocat
     private var requestTimeout: Task<Void, Never>?
     private var awaitingAuthorization = false
     private var wantsLocation = false
+    #if DEBUG && targetEnvironment(simulator)
+    private var fixtureMenuHeadingTask: Task<Void, Never>?
+    private(set) var fixtureMenuHeadingSamples = 0
+    #endif
 
     // Never present cached data after revocation or a failed lookup.
     var catalogCoordinate: CLLocationCoordinate2D? {
@@ -144,6 +148,28 @@ final class LocationManager: NSObject, ObservableObject, @preconcurrency CLLocat
 
     func setHeadingActive(_ active: Bool) {
         headingActive = active
+        #if DEBUG && targetEnvironment(simulator)
+        if UITestFixtures.enabled,
+           ProcessInfo.processInfo.environment["RENFO_UI_FESTIVAL_MENU_HEADING_NOISE"] == "1" {
+            fixtureMenuHeadingTask?.cancel()
+            fixtureMenuHeadingTask = nil
+            if active {
+                fixtureMenuHeadingTask = Task { [weak self] in
+                    while !Task.isCancelled {
+                        try? await Task.sleep(for: .milliseconds(200))
+                        guard !Task.isCancelled, let self else { return }
+                        self.fixtureMenuHeadingSamples += 1
+                        self.mapHeading = MapHeadingReading(
+                            trueHeading: Double(self.fixtureMenuHeadingSamples % 360),
+                            accuracy: 5, timestamp: Date())
+                    }
+                }
+            } else {
+                mapHeading = nil
+            }
+            return
+        }
+        #endif
         if active { updateHeadingOrientation() } else { stopHeading() }
     }
 

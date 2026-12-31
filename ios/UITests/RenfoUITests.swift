@@ -23,7 +23,7 @@ final class RenfoUITests: XCTestCase {
         }
         super.tearDown()
     }
-    private func launch(_ scenario: String, largeText: Bool = false, light: Bool = false, eventTransitions:Bool = false) {
+    private func launch(_ scenario: String, largeText: Bool = false, light: Bool = false, eventTransitions:Bool = false, festivalMenuHeadingNoise:Bool = false) {
         XCUIDevice.shared.orientation = .portrait
         app = XCUIApplication()
         app.launchArguments = ["--renfo-ui-tests", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
@@ -31,6 +31,7 @@ final class RenfoUITests: XCTestCase {
         if light { app.launchArguments.append("--renfo-ui-light") }
         app.launchEnvironment["RENFO_UI_TEST_SCENARIO"] = scenario
         if eventTransitions { app.launchEnvironment["RENFO_UI_GUILD_EVENTS_TRANSITIONS"] = "1" }
+        if festivalMenuHeadingNoise { app.launchEnvironment["RENFO_UI_FESTIVAL_MENU_HEADING_NOISE"] = "1" }
         app.launchEnvironment["RENFO_UI_TEST_RUN_ID"] = UUID().uuidString
         app.launch()
         XCTAssertTrue(app.staticTexts["ui.fixture-transport"].waitForExistence(timeout: 10), "The isolated test entry point did not launch")
@@ -240,18 +241,58 @@ final class RenfoUITests: XCTestCase {
     }
 
 
+    private func openFestivalSubmenu(_ title: String, choices: [String]) {
+        let options = app.buttons["festival-browser.options"]
+        XCTAssertTrue(options.waitForExistence(timeout: 5))
+        XCTAssertTrue(options.isHittable)
+        options.tap()
+        let submenu = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
+        XCTAssertTrue(submenu.waitForExistence(timeout: 5))
+        XCTAssertTrue(submenu.isHittable)
+        submenu.tap()
+        for choice in choices {
+            let item = app.buttons[choice]
+            XCTAssertTrue(item.waitForExistence(timeout: 5), "\(title) must reveal \(choice), not close or flash")
+            XCTAssertTrue(item.isHittable, "\(choice) must be selectable")
+        }
+    }
+
+    private func selectFestivalGroup(_ choice: String) {
+        openFestivalSubmenu("Group By", choices: ["None", "State", "Status", "Favorite"])
+        app.buttons[choice].tap()
+    }
+
+    private func selectFestivalSort(_ choice: String) {
+        openFestivalSubmenu("Sort By", choices: ["Name", "Start Date", "Distance"])
+        app.buttons[choice].tap()
+    }
+
     func testDistanceSortAndMetadataFromNativeBrowser() {
         for (scenario, expected) in [("festival-distance", "Nearest first"), ("festival-distance-unavailable", "Location unavailable")] {
             launch(scenario, light: scenario == "festival-distance")
-            let options = app.buttons["festival-browser.options"]
-            XCTAssertTrue(options.waitForExistence(timeout: 5))
-            options.tap()
-            let sort = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Sort By")).firstMatch
-            XCTAssertTrue(sort.waitForExistence(timeout: 5))
-            sort.tap()
-            let distance = app.buttons["Distance"]
-            XCTAssertTrue(distance.waitForExistence(timeout: 5))
-            distance.tap()
+            // Exercise the repeated submenu presentation on the real
+            // FestivalView. All choices must remain visible after each reopen,
+            // and selecting an item must affect the displayed rows.
+            if scenario == "festival-distance" {
+                selectFestivalGroup("State")
+                XCTAssertTrue(app.staticTexts["Texas"].waitForExistence(timeout: 5))
+                selectFestivalGroup("Status")
+                XCTAssertTrue(app.staticTexts["Inactive"].waitForExistence(timeout: 5))
+                selectFestivalGroup("Favorite")
+                XCTAssertTrue(app.staticTexts["Others"].waitForExistence(timeout: 5))
+                selectFestivalGroup("None")
+                XCTAssertFalse(app.staticTexts["Others"].exists)
+                selectFestivalSort("Start Date")
+                let firstKnown = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Z Nearby Festival")).firstMatch
+                let unknownDate = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "A Unknown Festival")).firstMatch
+                XCTAssertTrue(firstKnown.waitForExistence(timeout: 5) && unknownDate.exists)
+                XCTAssertLessThan(firstKnown.frame.minY, unknownDate.frame.minY)
+                selectFestivalSort("Name")
+                XCTAssertLessThan(unknownDate.frame.minY, firstKnown.frame.minY)
+            }
+            openFestivalSubmenu("Sort By", choices: ["Name", "Start Date", "Distance"])
+            guildShot(scenario == "festival-distance" ? "Festival Sort By native submenu" : "Festival Sort By unavailable location")
+            app.buttons["Distance"].tap()
             let status = app.staticTexts["festival-browser.distance-status"]
             XCTAssertTrue(status.waitForExistence(timeout: 5))
             XCTAssertTrue(status.label.contains(expected))
@@ -269,7 +310,7 @@ final class RenfoUITests: XCTestCase {
     }
 
     func testFestivalDetailsCanBeReopenedAfterGoingBack() {
-        launch("adaptive-browser")
+        launch("adaptive-browser", festivalMenuHeadingNoise:true)
         XCTAssertTrue(app.buttons["festival-browser.account"].waitForExistence(timeout: 5))
         let options = app.buttons["festival-browser.options"]
         if !options.waitForExistence(timeout: 2) || !options.isHittable {
@@ -283,6 +324,19 @@ final class RenfoUITests: XCTestCase {
         }
         XCTAssertTrue(options.waitForExistence(timeout: 5))
         XCTAssertTrue(options.isHittable, "Festival options must be accessible from the browsing sheet")
+        let headingProbe = app.staticTexts["ui.fixture-heading-samples"]
+        XCTAssertTrue(headingProbe.waitForExistence(timeout: 5))
+        let samplesBefore = Int(headingProbe.value as? String ?? "") ?? 0
+        // Actual adaptive browser/map hosting, with the same continuous
+        // heading publication frequency that previously rebuilt its menu.
+        openFestivalSubmenu("Group By", choices: ["None", "State", "Status", "Favorite"])
+        guildShot("Festival Group By native submenu")
+        app.buttons["State"].tap()
+        XCTAssertTrue(app.staticTexts["Texas"].waitForExistence(timeout: 5))
+        selectFestivalGroup("None")
+        selectFestivalSort("Name")
+        let samplesAfter = Int(headingProbe.value as? String ?? "") ?? 0
+        XCTAssertGreaterThan(samplesAfter, samplesBefore, "The native menus must remain usable during active heading updates")
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", festival)).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         for _ in 0..<3 {

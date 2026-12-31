@@ -1,6 +1,8 @@
 // FestivalViewU.swift
 
 import SwiftUI
+import Combine
+import CoreLocation
 import SDWebImageSwiftUI
 
 struct FestivalView: View {
@@ -30,13 +32,20 @@ struct FestivalView: View {
         self.usesWidePhoneMapSheet = usesWidePhoneMapSheet
         self.mapSheetGeometry = mapSheetGeometry
         self.onSearchActivated = onSearchActivated
+        _catalogLocation = State(initialValue: CatalogLocationSnapshot(
+            coordinate: LocationManager.shared.catalogCoordinate,
+            requesting: LocationManager.shared.requestingLocation
+        ))
     }
 
     // Environment & Managers
     @EnvironmentObject var dataManager: DataManager
     @EnvironmentObject private var sessionStore: SessionStore
     @ObservedObject private var favoritesManager = FavoritesManager.shared
-    @ObservedObject private var locationManager = LocationManager.shared
+    // Observe only catalog-relevant values below, never the manager's
+    // objectWillChange (which also publishes live compass/heading changes).
+    private let locationManager = LocationManager.shared
+    @State private var catalogLocation: CatalogLocationSnapshot
     @Environment(\.scenePhase) private var scenePhase
 
     // Local UI State
@@ -61,6 +70,40 @@ struct FestivalView: View {
 
     @Namespace var animation
     
+    /// An equatable projection of the location state actually used by the
+    /// browser, so repeated GPS fixes or compass changes cannot replace
+    /// the toolbar's active native menu.
+    private struct CatalogLocationSnapshot: Equatable {
+        let latitude: CLLocationDegrees?
+        let longitude: CLLocationDegrees?
+        let requesting: Bool
+
+        init(coordinate: CLLocationCoordinate2D?, requesting: Bool) {
+            latitude = coordinate?.latitude
+            longitude = coordinate?.longitude
+            self.requesting = requesting
+        }
+
+        var coordinate: CLLocationCoordinate2D? {
+            guard let latitude, let longitude else { return nil }
+            return CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
+        }
+    }
+
+    private var catalogCoordinate: CLLocationCoordinate2D? {
+        // Retain the existing authorization/freshness guard; a snapshot
+        // is not permission to render a revoked or expired location.
+        guard locationManager.catalogCoordinate != nil else { return nil }
+        return catalogLocation.coordinate
+    }
+
+    private func syncCatalogLocation() {
+        guard sortOption == .distance else { return }
+        let next = CatalogLocationSnapshot(coordinate: locationManager.catalogCoordinate,
+                                           requesting: locationManager.requestingLocation)
+        if catalogLocation != next { catalogLocation = next }
+    }
+
     // Computed Data
     private var festivals: [Festival] { dataManager.festivals }
     private var favoriteFestivalIDs: Set<Int> { favoritesManager.favorites }
@@ -271,14 +314,31 @@ struct FestivalView: View {
             .onChange(of: searchPresented) { _, isPresented in
                 if isPresented { onSearchActivated() }
             }
+            .onReceive(locationManager.$userLocation
+                .combineLatest(locationManager.$requestingLocation)
+                .receive(on: RunLoop.main)) { _ in
+                    // @Published emits before assignment; receive on the
+                    // main run loop to read the completed permission/fix state.
+                    syncCatalogLocation()
+                }
+            .onChange(of: sortOptionRaw) { _, _ in syncCatalogLocation() }
             .task {
-                if sortOption == .distance { locationManager.refreshLocation() }
+                if sortOption == .distance {
+                    locationManager.refreshLocation()
+                    syncCatalogLocation()
+                }
             }
             .onChange(of: scenePhase) { _, phase in
-                if phase == .active && sortOption == .distance { locationManager.refreshLocation() }
+                if phase == .active && sortOption == .distance {
+                    locationManager.refreshLocation()
+                    syncCatalogLocation()
+                }
             }
             .refreshable {
-                if sortOption == .distance { locationManager.refreshLocation() }
+                if sortOption == .distance {
+                    locationManager.refreshLocation()
+                    syncCatalogLocation()
+                }
                 await dataManager.fullRefresh()
             }
             .navigationDestination(item: $detailFestival) { festival in
@@ -432,8 +492,8 @@ struct FestivalView: View {
 
     private var distanceSortNotice: some View {
         HStack {
-            Text(locationManager.catalogCoordinate != nil ? "Nearest first · Unknown distances last" :
-                    locationManager.requestingLocation ? "Locating… · Showing name order" :
+            Text(catalogCoordinate != nil ? "Nearest first · Unknown distances last" :
+                    catalogLocation.requesting ? "Locating… · Showing name order" :
                     "Location unavailable · Showing name order")
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -441,13 +501,14 @@ struct FestivalView: View {
             Spacer(minLength: 8)
             Button {
                 locationManager.refreshLocation(allowPrompt: true)
+                syncCatalogLocation()
             } label: {
                 Image(systemName: "location")
                     .frame(minWidth: 44, minHeight: 44)
             }
             .buttonStyle(.borderless)
             .accessibilityLabel("Refresh location")
-            .disabled(locationManager.requestingLocation)
+            .disabled(catalogLocation.requesting)
         }
         .listRowBackground(Color.clear)
     }
@@ -456,35 +517,44 @@ struct FestivalView: View {
     private var optionsMenu: some View {
         Menu {
             Section {
-                // Grouping Options
-                Picker(selection: $groupOptionRaw) {
-                    ForEach(GroupOption.allCases) { option in
-                        Text(option.displayName)
-                            .tag(option.rawValue)
+                // Use an explicit native submenu rather than asking a
+                // menu-styled Picker to create its own presentation inside
+                // the toolbar Menu. Inline Picker rows remain native,
+                // including the selected option's checkmark.
+                Menu {
+                    Picker("Group By", selection: $groupOptionRaw) {
+                        ForEach(GroupOption.allCases) { option in
+                            Text(option.displayName)
+                                .tag(option.rawValue)
+                        }
                     }
+                    .pickerStyle(.inline)
                 } label: {
                     Label("Group By", systemImage: "rectangle.grid.1x2")
-                    Text(groupOption.displayName)
                 }
-                .pickerStyle(.menu)
-                
-                // Sorting Options
-                Picker(selection: Binding(
-                    get: { sortOptionRaw },
-                    set: { value in
-                        sortOptionRaw = value
-                        if value == SortOption.distance.rawValue { locationManager.refreshLocation(allowPrompt: true) }
+                .accessibilityValue(groupOption.displayName)
+
+                Menu {
+                    Picker("Sort By", selection: Binding(
+                        get: { sortOptionRaw },
+                        set: { value in
+                            sortOptionRaw = value
+                            if value == SortOption.distance.rawValue {
+                                locationManager.refreshLocation(allowPrompt: true)
+                                syncCatalogLocation()
+                            }
+                        }
+                    )) {
+                        ForEach(SortOption.allCases) { option in
+                            Text(option.displayName)
+                                .tag(option.rawValue)
+                        }
                     }
-                )) {
-                    ForEach(SortOption.allCases) { option in
-                        Text(option.displayName)
-                            .tag(option.rawValue)
-                    }
+                    .pickerStyle(.inline)
                 } label: {
                     Label("Sort By", systemImage: "arrow.up.arrow.down")
-                    Text(sortOption.displayName)
                 }
-                .pickerStyle(.menu)
+                .accessibilityValue(sortOption.displayName)
             }
             
             Section {
@@ -577,7 +647,7 @@ struct FestivalView: View {
         case .name:
             return festivals.sorted { $0.name < $1.name }
         case .distance:
-            return FestivalDistance.sorted(festivals, from: locationManager.catalogCoordinate)
+            return FestivalDistance.sorted(festivals, from: catalogCoordinate)
         case .startDate:
             return festivals.sorted {
                 let lhsStatus = $0.festivalStatus

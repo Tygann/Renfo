@@ -9,6 +9,8 @@ import shutil
 # Do not upload full result bundles, debug descriptions, or arbitrary screenshots
 # from PRs. Pair each approved synthetic fixture with its literal attachment names.
 ALLOWED = {
+    "testDistanceSortAndMetadataFromNativeBrowser": ("Festival Sort By native submenu", "Festival Sort By unavailable location"),
+    "testFestivalDetailsCanBeReopenedAfterGoingBack": ("Festival Group By native submenu",),
     "testGuildEmblemUnsupportedServerDoesNotFallbackWrite": ("Old service preserves emblem draft",),
     "testGuildEmblemUnclaimedOwnerRoundTripAndSameReceipt": (
         "Unclaimed emblem owner preview", "Claimed emblem round-trip",

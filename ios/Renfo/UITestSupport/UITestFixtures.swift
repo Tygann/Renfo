@@ -165,6 +165,19 @@ private final class UITestMemoryStorage: AuthLocalStorage, @unchecked Sendable {
     @Published var contributionKey = UITestFixtures.savedContribution?.key.uuidString ?? "none"
 }
 
+/// Simulator-only diagnostic, separate from the browser and its toolbar.
+/// The UI test proves the native submenu remains usable while heading
+/// notifications actually advance, not just with an idle fake location.
+private struct UITestMenuHeadingProbe: View {
+    @ObservedObject private var location = LocationManager.shared
+    var body: some View {
+        Text("Fixture heading samples")
+            .font(.caption2)
+            .accessibilityIdentifier("ui.fixture-heading-samples")
+            .accessibilityValue(String(location.fixtureMenuHeadingSamples))
+    }
+}
+
 private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
     private static let lock = NSLock()
     private static var profileReads = 0
@@ -1337,10 +1350,15 @@ struct UITestRootView: View {
         }
         .overlay(alignment: .bottom) {
             if ["adaptive-browser", "friends-meetups-map", "people-granted-map", "people-denied-map", "party-invite-preview"].contains(UITestFixtures.scenario) {
-                Text("UI fixture transport")
-                    .font(.caption2)
-                    .accessibilityIdentifier("ui.fixture-transport")
-                    .accessibilityValue(String(monitor.unexpectedRequests))
+                VStack(spacing: 2) {
+                    if ProcessInfo.processInfo.environment["RENFO_UI_FESTIVAL_MENU_HEADING_NOISE"] == "1" {
+                        UITestMenuHeadingProbe()
+                    }
+                    Text("UI fixture transport")
+                        .font(.caption2)
+                        .accessibilityIdentifier("ui.fixture-transport")
+                        .accessibilityValue(String(monitor.unexpectedRequests))
+                }
             }
         }
         .onChange(of: showCreate) { _, _ in monitor.journalPending = UITestFixtures.savedContribution != nil }
