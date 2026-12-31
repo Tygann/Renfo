@@ -29,3 +29,16 @@ it("keeps the previous avatar when decoding fails", async () => {
   await expect(saveAvatar(env, "owner", new Blob(["bad"], { type: "image/png" }))).rejects.toMatchObject({ status: 400 });
   expect(put).not.toHaveBeenCalled();
 });
+
+it("does not re-create a deleted account avatar if account deletion races an upload", async () => {
+  const output = vi.fn().mockResolvedValue({ response: () => new Response("webp") });
+  const bucket = { put: vi.fn(), delete: vi.fn() };
+  const env = { FESTIVAL_ASSETS_PUBLIC: bucket, IMAGES: { input: () => ({ transform: () => ({ output }) }) } };
+  const file = new Blob(["image"], { type: "image/png" });
+  await expect(saveAvatar(env, "owner", file, async () => false)).rejects.toMatchObject({status:401});
+  expect(bucket.put).not.toHaveBeenCalled();
+  const verify = vi.fn().mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+  await expect(saveAvatar(env, "owner", file, verify)).rejects.toMatchObject({status:401});
+  expect(bucket.put.mock.calls[0][0]).toBe("profile-avatars/owner.webp");
+  expect(bucket.delete).toHaveBeenCalledExactlyOnceWith("profile-avatars/owner.webp");
+});

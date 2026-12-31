@@ -1,5 +1,5 @@
 import { requireAuthenticatedUser } from "../domain/auth.js";
-import { avatarProfile, MAX_AVATAR_BYTES, saveAvatar, removeAvatar } from "../domain/avatars.js";
+import { avatarProfile, avatarOwnerExists, MAX_AVATAR_BYTES, saveAvatar, removeAvatar } from "../domain/avatars.js";
 import { readProfile } from "../domain/profiles.js";
 import { jsonResponse } from "../lib/http.js";
 
@@ -32,7 +32,7 @@ export async function handleAvatarRequest(request, env, corsHeaders) {
       } catch {
         return jsonResponse(400, { message: "Invalid image upload." }, corsHeaders);
       }
-      await saveAvatar(env, auth.user.id, form.get("avatar"));
+      await saveAvatar(env, auth.user.id, form.get("avatar"), () => avatarOwnerExists(env, auth.user.id));
     }
     return jsonResponse(200, await avatarProfile(env, await readProfile(env, auth.accessToken, auth.user)), corsHeaders);
   } catch (error) {
