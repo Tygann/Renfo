@@ -38,6 +38,8 @@ jobs:
         run: bash ios/scripts/test-festival-feed.sh
       - name: Test exact guild emblem and alias wire contracts
         run: bash ios/scripts/test-guild-emblem.sh
+      - name: Test exact Guild directory read, cursor and receipt contracts
+        run: bash ios/scripts/test-guild-directory.sh
       - name: Test local map heading validity and camera compensation
         run: bash ios/scripts/test-map-heading.sh
       - name: Build Renfo and smoke-test Settings and festival navigation
@@ -51,6 +53,12 @@ jobs:
             RenfoUITests/RenfoUITests/testAccountGuildEmblemHeaderCompactAndAccessible
             RenfoUITests/RenfoUITests/testAccountPrivacyAndBadgesEmptyRecovery
             RenfoUITests/RenfoUITests/testAccountPrivacyToggleRecoveryAndOwnerIsolation
+            RenfoUITests/RenfoUITests/testGuildDirectoryBrowseSearchRequestAndWithdraw
+            RenfoUITests/RenfoUITests/testGuildDirectoryPrivateRevocationAndReportRecovery
+            RenfoUITests/RenfoUITests/testGuildDirectoryAtAccessibilitySize
+            RenfoUITests/RenfoUITests/testGuildDirectoryQuerySurvivesAppSwitchWithoutStaleResults
+            RenfoUITests/RenfoUITests/testGuildDirectoryOwnerOptInAndManagerDecisions
+            RenfoUITests/RenfoUITests/testGuildDirectoryAdminRevocationNeverExposesOwnerToggle
             RenfoUITests/RenfoUITests/testGuildUnifiedOwnerDraftConflictAndAtomicSave
             RenfoUITests/RenfoUITests/testGuildUnifiedAdminMetadataAndRevokedDraft
             RenfoUITests/RenfoUITests/testGuildUnifiedUnclaimedMetadataAndOldService

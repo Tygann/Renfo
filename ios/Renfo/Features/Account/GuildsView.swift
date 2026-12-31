@@ -45,6 +45,9 @@ struct GuildsService {
 
 @MainActor
 final class GuildScreenStore: ObservableObject {
+    // Shared with the Account-owned store so an interrupted directory receipt
+    // survives closing a sheet or leaving/re-entering Guilds for the same owner.
+    let directoryActions=GuildDirectoryActions()
     @Published var list: GuildResponse?
     @Published var detail: GuildResponse?
     @Published var preview: GuildSummary?
@@ -69,6 +72,7 @@ final class GuildScreenStore: ObservableObject {
     var mutationLocked:Bool { activeMutation != nil || retry != nil }
     @Published private(set) var selectedID: String?
     func reset(_ next: String? = nil) {
+        if owner != next { directoryActions.reset(next) }
         generation = UUID(); landingWork?.cancel(); landingWork = nil; landingEntered = false
         owner = next; list = nil; detail = nil; preview = nil; previewToken = nil; friends = []
         friendError = false; friendsLoaded=false; busy = false; error = nil; dismissNotice(); retry = nil
@@ -79,6 +83,7 @@ final class GuildScreenStore: ObservableObject {
     func suspend() {
         let pending = retry ?? activeMutation
         let currentOwner = owner
+        directoryActions.suspend(currentOwner)
         reset(currentOwner)
         retry = pending
         if pending != nil { error = "The update couldn’t be confirmed. Retry the same request." }
@@ -404,8 +409,12 @@ struct GuildsView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var typeSize
     @StateObject private var store: GuildScreenStore
+    @ObservedObject private var directoryActions:GuildDirectoryActions
+    @State private var directoryInviteActive=false
     init(store: GuildScreenStore? = nil) {
-        _store = StateObject(wrappedValue: store ?? GuildScreenStore())
+        let owned=store ?? GuildScreenStore()
+        _store = StateObject(wrappedValue: owned)
+        _directoryActions = ObservedObject(wrappedValue: owned.directoryActions)
     }
     @State private var name = ""
     @State private var description = ""
@@ -445,7 +454,7 @@ struct GuildsView: View {
         var id: String { rawValue }
     }
     private var currentOwner: Bool { sessionStore.userID != nil && store.owner == sessionStore.userID }
-    private var canAct: Bool { currentOwner && store.list != nil && !store.busy && store.retry == nil }
+    private var canAct: Bool { currentOwner && store.list != nil && !store.busy && store.retry == nil && !directoryActions.busy }
     private var canOpen: Bool { sessionStore.userID != nil && store.list != nil && canAct }
     private var centeredEmpty: Bool {
         currentOwner && store.list?.guilds?.isEmpty == true && store.list?.invites?.isEmpty == true
@@ -498,8 +507,13 @@ struct GuildsView: View {
             }
         }
         .sheet(item: $landingSheet, onDismiss: landingDismissed) { sheet in
-            if sheet == .join { joinSheet.dynamicTypeSize(typeSize) }
-            else { editor(isEditing: false).dynamicTypeSize(typeSize) }
+            if sheet == .join {
+                if let owner=sessionStore.userID {
+                    GuildDirectoryBrowseView(actions:directoryActions,owner:owner,invitationActive:$directoryInviteActive,
+                        close:{ landingSheet=nil }) { joinForm.dynamicTypeSize(typeSize) }
+                        .dynamicTypeSize(typeSize).interactiveDismissDisabled(sheetLocked || directoryActions.busy)
+                } else { ContentUnavailableView("Sign In to Use Guilds",systemImage:"shield") }
+            } else { editor(isEditing: false).dynamicTypeSize(typeSize) }
         }
         .sheet(isPresented:$edit,onDismiss:clearEditDraft) {
             editor(isEditing:true).dynamicTypeSize(typeSize)
@@ -510,7 +524,10 @@ struct GuildsView: View {
             if scenePhase == .active {
                 // An editor has its own visible sheet lifecycle; avoid
                 // competing with it from the obscured navigation root.
-                if !edit { await store.load(sessionStore.userID) }
+                if !edit {
+                    await store.load(sessionStore.userID)
+                    if !Task.isCancelled && !store.authorizationDenied { directoryActions.resume(sessionStore.userID) }
+                }
             }
             else if scenePhase == .background && !edit { suspendPrivateScreen() }
         }
@@ -526,9 +543,10 @@ struct GuildsView: View {
             }
         }
         .onChange(of: sessionStore.userID) { _, next in
-            selected = nil; landingSheet = nil; edit = false; manage = false; memberManage = false; inviteTarget=nil; clearEditDraft(); clearLandingDraft(); store.invalidateOwner(next)
+            selected = nil; landingSheet = nil; edit = false; manage = false; memberManage = false; inviteTarget=nil; directoryInviteActive=false; directoryActions.reset(next); clearEditDraft(); clearLandingDraft(); store.invalidateOwner(next)
         }
         .onChange(of: store.authorizationDenied) { _, denied in
+            if denied { directoryActions.suspend(sessionStore.userID); if landingSheet == .join { landingSheet=nil; directoryInviteActive=false; clearLandingDraft() } }
             if denied && edit { revokeEditor() }
             if denied && landingSheet == .create {
                 preserveLandingFeedback = true
@@ -540,6 +558,10 @@ struct GuildsView: View {
             if edit, let snapshot=editSnapshot, let guild=store.detail?.guild, !snapshot.permits(guild) { revokeEditor() }
         }
         .onChange(of: code) { _, _ in if landingSheet == .join { store.clearPreview() } }
+        .onChange(of:directoryInviteActive) { _,active in
+            if active { store.beginSheet() }
+            else { code="";store.clearPreview(clearError:false) }
+        }
         .onChange(of: store.selectedID) { _, next in if next == nil { selected = nil } }
         .onDisappear {
             if selected == nil && landingSheet == nil && !edit && !store.mutationLocked { store.leaveLanding() }
@@ -550,7 +572,7 @@ struct GuildsView: View {
         ContentUnavailableView {
             Label("No Guilds Yet", systemImage: "shield")
         } description: {
-            Text("Join with an invitation or create your own guild. Guild membership doesn’t share your location.")
+            Text("Find a guild, join with an invitation, or create your own. Guild membership doesn’t share your location.")
         } actions: {
             // Adjacent 44pt interaction regions preserve native face sizes
             // without adding a second layer of vertical action padding.
@@ -653,23 +675,25 @@ struct GuildsView: View {
     }
     private func suspendPrivateScreen() {
         clearTagCheck()
+        directoryActions.suspend(sessionStore.userID)
         // An unsent create form contains only the owner's ordinary draft.
         // Keep it in place across app switches; discard remote/private
         // context and invitation secrets, and revalidate before submission.
         let keepCreate = landingSheet == .create && currentOwner && !store.mutationLocked
         let keepEdit = edit && editSnapshot != nil && currentOwner && !store.authorizationDenied
-        preserveLandingFeedback = !keepCreate
+        let keepDirectory=landingSheet == .join && !directoryInviteActive && currentOwner && !store.authorizationDenied
+        preserveLandingFeedback = !keepCreate && !keepDirectory
         selected = nil; manage = false; memberManage = false; inviteTarget=nil
         if keepEdit {
             editNeedsRevalidation=true; editRevalidationToken=UUID(); editRevalidating=false
             renameConfirmation=false; reloadEditConfirmation=false
             code=""
         } else { edit=false; clearEditDraft() }
-        if keepCreate {
+        if keepCreate || keepDirectory {
             code = ""
             store.clearPreview(clearError: false)
         } else {
-            landingSheet = nil
+            landingSheet = nil;directoryInviteActive=false
             if !keepEdit { clearLandingDraft() }
         }
         store.suspend()
@@ -717,14 +741,16 @@ struct GuildsView: View {
     }
     private func open(_ sheet: LandingSheet) {
         guard canOpen else { return }
-        preserveLandingFeedback = false; clearLandingDraft(); store.beginSheet(); landingSheet = sheet
+        preserveLandingFeedback = false; clearLandingDraft(); store.beginSheet();directoryInviteActive=false
+        if sheet == .join { directoryActions.resume(sessionStore.userID) }
+        landingSheet = sheet
     }
     private func clearLandingDraft() {
         editorFocus=nil
         name = ""; description = ""; code = ""; resetIdentityFields(); store.clearPreview(clearError: false)
     }
     private func landingDismissed() {
-        clearLandingDraft()
+        directoryInviteActive=false; clearLandingDraft()
         // A server-confirmed update may still have a failed list refresh. Keep
         // that actual recovery visible after success dismisses the sheet.
         if !preserveLandingFeedback { store.clearPreview() }
@@ -772,8 +798,7 @@ struct GuildsView: View {
             }
         }
     }
-    private var joinSheet: some View {
-        NavigationStack {
+    private var joinForm: some View {
             Form {
                 sheetFeedback()
                 Section {
@@ -799,15 +824,15 @@ struct GuildsView: View {
                     } header: { Text("Invitation Preview") }
                 }
             }
-            .navigationTitle("Join Guild")
+            .navigationTitle("Invitation Code")
             .navigationBarTitleDisplayMode(.inline)
+            .navigationBarBackButtonHidden(sheetLocked)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Close", systemImage: "xmark") { landingSheet = nil }
                         .labelStyle(.iconOnly).disabled(sheetLocked).accessibilityIdentifier("guild.join.close")
                 }
             }
-        }
         .interactiveDismissDisabled(sheetLocked)
     }
 
@@ -878,7 +903,7 @@ struct GuildsView: View {
                                 updatePrimary(guild.id)
                             }.accessibilityIdentifier("guild.primary.set")
                         }
-                        Button("Manage Guild",systemImage:"gearshape") { store.beginSheet(); manage=true }
+                        Button("Manage Guild",systemImage:"gearshape") { store.beginSheet(); directoryActions.resume(sessionStore.userID); manage=true }
                             .accessibilityIdentifier("guild.manage.open")
                     } label: {
                         Image(systemName:"ellipsis")
@@ -886,7 +911,7 @@ struct GuildsView: View {
                 }
             }
         }
-        .sheet(isPresented:$manage) { manageSheet }
+        .sheet(isPresented:$manage) { manageSheet.dynamicTypeSize(typeSize) }
     }
 
     private var membersView: some View {
@@ -1071,6 +1096,11 @@ struct GuildsView: View {
                 if let snapshot=store.detail,let guild=snapshot.guild {
                     if ["owner","admin"].contains(guild.role ?? "") {
                         invitationSection(guild:guild,snapshot:snapshot)
+                        if let owner=sessionStore.userID {
+                            GuildDirectoryManageSection(guild:guild,owner:owner,actions:directoryActions,enabled:!store.busy && store.retry==nil) {
+                                Task { await store.refresh() }
+                            }
+                        }
                     }
                     if guild.role != "owner",let owner=sessionStore.userID {
                         Section { GuildReportButton(guildId:guild.id,kind:"guild",targetId:guild.id,owner:owner) }
@@ -1091,17 +1121,20 @@ struct GuildsView: View {
                 }
                 }
             }.navigationTitle("Manage Guild").navigationBarTitleDisplayMode(.inline)
-                .overlay { successOverlay() }
+                .overlay {
+                    successOverlay()
+                    if let notice=directoryActions.notice { TransientSuccessHUD(message:notice,accessibilityID:"guild.directory.notice") }
+                }
                 .toolbar {
                     ToolbarItem(placement:.cancellationAction) {
                         Button("Close",systemImage:"xmark") { manage=false; memberManage=false; inviteTarget=nil; store.dismissNotice() }
-                            .labelStyle(.iconOnly).disabled(store.busy).accessibilityIdentifier("guild.manage.close")
+                            .labelStyle(.iconOnly).disabled(store.busy || directoryActions.busy).accessibilityIdentifier("guild.manage.close")
                     }
                 }
                 .confirmationDialog(confirmTitle,isPresented:Binding(get:{confirmCommand != nil},set:{if !$0 { confirmCommand=nil }}),titleVisibility:.visible) {
                     Button("Confirm",role:.destructive) { if let command=confirmCommand { Task { await store.mutate(command) } };confirmCommand=nil }
                 }
-        }.interactiveDismissDisabled(store.busy)
+        }.interactiveDismissDisabled(store.busy || directoryActions.busy)
     }
     private func editor(isEditing: Bool) -> some View {
         let showsIdentity = !isEditing || ownerEditor

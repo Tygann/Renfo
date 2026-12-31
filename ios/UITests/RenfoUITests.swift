@@ -1501,7 +1501,7 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(ownBadge.waitForExistence(timeout:10));guildShot("Own profile badge")
         scrollTo(guilds);guilds.tap()
         let add=app.buttons["guild.add"];XCTAssertTrue(add.waitForExistence(timeout:10));add.tap()
-        let joinMenu=app.buttons["guild.menu.join"];XCTAssertTrue(joinMenu.waitForExistence(timeout:10));joinMenu.tap()
+        let joinMenu=app.buttons["guild.menu.join"];XCTAssertTrue(joinMenu.waitForExistence(timeout:10));joinMenu.tap();openGuildInvitationCode()
         let code=app.textFields["guild.join.code"];XCTAssertTrue(code.waitForExistence(timeout:10));code.tap();code.typeText("55555555-5555-4555-8555-555555555555")
         app.buttons["guild.join.preview"].tap()
         let join=app.buttons["guild.join.confirm"];XCTAssertTrue(join.waitForExistence(timeout:10));join.tap()
@@ -1597,13 +1597,197 @@ final class RenfoUITests: XCTestCase {
         guildBack()
         expectation(for:NSPredicate(format:"label CONTAINS %@","Primary"),evaluatedWith:travel);waitForExpectations(timeout:10)
     }
+    private func openDirectory(_ scenario:String,largeText:Bool=false) {
+        launch(scenario,largeText:largeText);openAccount()
+        let guilds=app.buttons["account.guilds"];scrollTo(guilds);guilds.tap()
+        let join=app.buttons["guild.empty.join"];XCTAssertTrue(join.waitForExistence(timeout:10));join.tap()
+        XCTAssertTrue(app.buttons["guild.directory.invite-code"].waitForExistence(timeout:10))
+        XCTAssertFalse(app.textFields["guild.join.code"].exists)
+    }
+    private func directoryCard(_ id:String)->XCUIElement { app.buttons["guild.directory.card.\(id)"] }
+    func testGuildDirectoryBrowseSearchRequestAndWithdraw() {
+        openDirectory("guild-directory-browser")
+        let retryRead=app.buttons["guild.directory.read-retry"]
+        XCTAssertTrue(retryRead.waitForExistence(timeout:10));XCTAssertTrue(app.buttons["guild.directory.invite-code"].isEnabled)
+        XCTAssertTrue(app.staticTexts["guild.directory.read-error"].exists,"Offline directory leaves invitation code available")
+        guildShot("Guild directory offline recovery");scrollTo(retryRead,requiresFullVisibility:false);retryRead.tap()
+        let rune=directoryCard("11111111-1111-4111-8111-111111111111")
+        let travel=directoryCard("22222222-2222-4222-8222-222222222222")
+        XCTAssertTrue(rune.waitForExistence(timeout:10));XCTAssertTrue(rune.label.contains("RUNE") && rune.label.contains("12 members"))
+        let more=app.buttons["guild.directory.more"];XCTAssertTrue(more.waitForExistence(timeout:10));scrollTo(more);more.tap()
+        XCTAssertTrue(travel.waitForExistence(timeout:10));XCTAssertTrue(rune.exists,"Cursor appends without replacing earlier card")
+        guildShot("Guild directory paginated browse")
+        let search=app.searchFields.firstMatch;XCTAssertTrue(search.waitForExistence(timeout:10));search.tap();search.typeText("Rune")
+        XCTAssertEqual(search.value as? String,"Rune")
+        expectation(for:NSPredicate(format:"exists == false"),evaluatedWith:travel);waitForExpectations(timeout:10)
+        XCTAssertTrue(rune.waitForExistence(timeout:10));scrollTo(rune,requiresFullVisibility:false);rune.tap()
+        let request=app.buttons["guild.directory.request"]
+        XCTAssertTrue(request.waitForExistence(timeout:10));XCTAssertTrue(app.staticTexts["Friendly traveling faire guild"].exists)
+        XCTAssertFalse(app.buttons["Guild Feed"].exists || app.buttons["Guild Events"].exists || app.buttons["guild.members"].exists)
+        XCTAssertFalse(app.descendants(matching:.any)["guild.directory.pending"].firstMatch.exists)
+        guildShot("Discoverable guild detail")
+        scrollTo(request);request.tap()
+        let retry=app.buttons["guild.directory.retry"];XCTAssertTrue(retry.waitForExistence(timeout:10));XCTAssertTrue(app.staticTexts["guild.directory.action-error"].exists)
+        XCTAssertFalse(request.exists && request.isEnabled,"Unconfirmed request cannot be duplicated")
+        // Leaving both the sheet and Guilds navigation must preserve the
+        // Account-owned interrupted receipt, not create a fresh request ID.
+        guildBack();app.buttons["guild.directory.close"].tap();guildBack()
+        let guilds=app.buttons["account.guilds"];scrollTo(guilds);guilds.tap()
+        let join=app.buttons["guild.empty.join"];XCTAssertTrue(join.waitForExistence(timeout:10));join.tap()
+        XCTAssertTrue(retry.waitForExistence(timeout:10));scrollTo(retry);retry.tap()
+        XCTAssertTrue(rune.waitForExistence(timeout:10));scrollTo(rune,requiresFullVisibility:false);rune.tap()
+        let pending=app.descendants(matching:.any)["guild.directory.pending"].firstMatch
+        XCTAssertTrue(pending.waitForExistence(timeout:10));XCTAssertFalse(request.exists)
+        guildShot("Guild join request pending")
+        guildBack()
+        let requests=app.buttons["guild.directory.my-requests"];XCTAssertTrue(requests.waitForExistence(timeout:10));scrollTo(requests);requests.tap()
+        let withdraw=app.buttons.matching(NSPredicate(format:"identifier BEGINSWITH %@","guild.directory.outgoing.withdraw.")).firstMatch
+        XCTAssertTrue(withdraw.waitForExistence(timeout:10));scrollTo(withdraw);withdraw.tap()
+        let prompt=app.alerts["Withdraw your join request?"];XCTAssertTrue(prompt.waitForExistence(timeout:10));tapNativeAlertAction(prompt,label:"Withdraw Request")
+        XCTAssertTrue(app.descendants(matching:.any)["guild.directory.outgoing.empty"].firstMatch.waitForExistence(timeout:10))
+        guildBack();XCTAssertTrue(rune.waitForExistence(timeout:10));scrollTo(rune,requiresFullVisibility:false);rune.tap()
+        let menu=app.buttons["guild.directory.detail.menu"];XCTAssertTrue(menu.waitForExistence(timeout:10));menu.tap()
+        app.buttons["guild.directory.hide"].tap();let hide=app.buttons["Hide Guild"];XCTAssertTrue(hide.waitForExistence(timeout:10));hide.tap()
+        let hidden=app.buttons["guild.directory.hidden"];XCTAssertTrue(hidden.waitForExistence(timeout:10));scrollTo(hidden);hidden.tap()
+        let unhide=app.buttons["guild.directory.unhide.11111111-1111-4111-8111-111111111111"]
+        XCTAssertTrue(unhide.waitForExistence(timeout:10));scrollTo(unhide);unhide.tap()
+        XCTAssertTrue(app.descendants(matching:.any)["guild.directory.hidden.empty"].firstMatch.waitForExistence(timeout:10))
+        guildBack();XCTAssertTrue(rune.waitForExistence(timeout:10))
+        app.buttons["guild.directory.close"].tap()
+        XCTAssertTrue(app.staticTexts["No Guilds Yet"].waitForExistence(timeout:10),"Requests never become membership without approval")
+    }
+    func testGuildDirectoryPrivateRevocationAndReportRecovery() {
+        openDirectory("guild-directory-privacy")
+        let revoked=directoryCard("22222222-2222-4222-8222-222222222222")
+        XCTAssertTrue(revoked.waitForExistence(timeout:10));scrollTo(revoked);revoked.tap()
+        let error=app.staticTexts["guild.directory.read-error"]
+        XCTAssertTrue(error.waitForExistence(timeout:10));XCTAssertTrue(error.label.contains("unavailable"))
+        XCTAssertFalse(app.staticTexts["Travel Guild"].exists || app.buttons["guild.directory.request"].exists)
+        guildBack()
+        let rune=directoryCard("11111111-1111-4111-8111-111111111111")
+        XCTAssertTrue(rune.waitForExistence(timeout:10));XCTAssertFalse(revoked.exists)
+        scrollTo(rune);rune.tap()
+        let menu=app.buttons["guild.directory.detail.menu"];XCTAssertTrue(menu.waitForExistence(timeout:10));menu.tap();app.buttons["guild.directory.report"].tap()
+        let reason=app.buttons["guild.directory.report.reason"];XCTAssertTrue(reason.waitForExistence(timeout:10));reason.tap()
+        let spam=app.buttons["Spam"];XCTAssertTrue(spam.waitForExistence(timeout:10));spam.tap()
+        let submit=app.buttons["guild.directory.report.submit"];XCTAssertTrue(submit.isEnabled);submit.tap()
+        let retry=app.buttons["guild.directory.retry"];XCTAssertTrue(retry.waitForExistence(timeout:10));XCTAssertFalse(submit.isEnabled)
+        scrollTo(retry);retry.tap()
+        let work=app.descendants(matching:.any)["guild.directory.working"].firstMatch
+        let retryError=app.staticTexts["guild.directory.action-error"]
+        let failedAgain=NSPredicate(format:"exists == true AND label CONTAINS %@","Fixture report retry interrupted again")
+        XCTAssertEqual(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:failedAgain,object:retryError)],timeout:10),.completed)
+        XCTAssertTrue(retry.waitForExistence(timeout:10) && retry.isEnabled)
+        XCTAssertTrue(submit.exists && !submit.isEnabled,"An unconfirmed retry must keep the report sheet open")
+        XCTAssertFalse(work.exists)
+        XCTAssertTrue(app.staticTexts["guild.directory.action-error"].exists)
+        scrollTo(retry);retry.tap()
+        expectation(for:NSPredicate(format:"exists == false"),evaluatedWith:submit);waitForExpectations(timeout:10)
+        XCTAssertTrue(menu.waitForExistence(timeout:10))
+        XCTAssertTrue(app.buttons["guild.directory.request"].exists,"Reporting does not join the guild")
+    }
+    func testGuildDirectoryAtAccessibilitySize() {
+        openDirectory("guild-directory-privacy",largeText:true)
+        let rune=directoryCard("11111111-1111-4111-8111-111111111111")
+        XCTAssertTrue(rune.waitForExistence(timeout:10));scrollTo(rune,requiresFullVisibility:false)
+        XCTAssertTrue(rune.isHittable);XCTAssertGreaterThanOrEqual(rune.frame.height,44)
+        XCTAssertTrue(rune.label.contains("Rune Guild") && rune.label.contains("RUNE") && rune.label.contains("12 members"))
+        guildShot("Guild directory accessibility card");rune.tap()
+        let request=app.buttons["guild.directory.request"]
+        XCTAssertTrue(request.waitForExistence(timeout:10));scrollTo(request,requiresFullVisibility:false)
+        XCTAssertTrue(request.isHittable && request.isEnabled);XCTAssertGreaterThanOrEqual(request.frame.height,44)
+        XCTAssertFalse(app.buttons["Guild Feed"].exists || app.buttons["guild.members"].exists)
+        guildShot("Guild directory accessibility request")
+        guildBack();XCTAssertTrue(app.buttons["guild.directory.close"].waitForExistence(timeout:10))
+    }
+    func testGuildDirectoryQuerySurvivesAppSwitchWithoutStaleResults() {
+        openDirectory("guild-directory-background")
+        let search=app.searchFields.firstMatch;XCTAssertTrue(search.waitForExistence(timeout:10));search.tap();search.typeText("Rune")
+        let original=directoryCard("11111111-1111-4111-8111-111111111111")
+        let refreshed=directoryCard("22222222-2222-4222-8222-222222222222")
+        XCTAssertTrue(original.waitForExistence(timeout:10));XCTAssertFalse(refreshed.exists)
+        backgroundRenfoAndResume()
+        XCTAssertTrue(search.waitForExistence(timeout:10));XCTAssertEqual(search.value as? String,"Rune")
+        XCTAssertTrue(refreshed.waitForExistence(timeout:10));XCTAssertFalse(original.exists)
+        guildShot("Guild directory restored query fresh results")
+        app.buttons["guild.directory.close"].tap();guildBack()
+        let signOut=app.buttons["Sign Out"];scrollTo(signOut);signOut.tap()
+        XCTAssertTrue(app.buttons["account.sign-in"].waitForExistence(timeout:10));signIn()
+        XCTAssertTrue(app.staticTexts["Fixture Second Account"].waitForExistence(timeout:10))
+        let guilds=app.buttons["account.guilds"];scrollTo(guilds);guilds.tap()
+        let join=app.buttons["guild.empty.join"];XCTAssertTrue(join.waitForExistence(timeout:10));join.tap()
+        XCTAssertTrue(app.descendants(matching:.any)["guild.directory.empty"].firstMatch.waitForExistence(timeout:10))
+        XCTAssertFalse(original.exists || refreshed.exists,"The next authorized owner cannot see previous account's directory results")
+        let newSearch=app.searchFields.firstMatch;XCTAssertTrue(newSearch.waitForExistence(timeout:10))
+        XCTAssertNotEqual(newSearch.value as? String,"Rune","The next owner must start with a fresh query")
+    }
+    private func openDirectoryManager(_ scenario:String) {
+        launch(scenario);openAccount()
+        let guilds=app.buttons["account.guilds"];scrollTo(guilds);guilds.tap()
+        let guild=app.buttons["guild.row.33333333-3333-4333-8333-333333333333"]
+        XCTAssertTrue(guild.waitForExistence(timeout:10));guild.tap()
+        let menu=app.buttons["guild.detail.manage"];XCTAssertTrue(menu.waitForExistence(timeout:10));menu.tap()
+        let manage=app.buttons["guild.manage.open"];XCTAssertTrue(manage.waitForExistence(timeout:10));manage.tap()
+        XCTAssertTrue(app.buttons["guild.directory.manager.requests"].waitForExistence(timeout:10))
+    }
+    func testGuildDirectoryOwnerOptInAndManagerDecisions() {
+        openDirectoryManager("guild-directory-owner")
+        let toggle=app.switches["guild.directory.visibility"]
+        XCTAssertTrue(toggle.waitForExistence(timeout:10));scrollTo(toggle)
+        XCTAssertEqual(toggle.value as? String,"0","Existing guilds remain private by default")
+        XCTAssertTrue(toggle.isEnabled && toggle.isHittable)
+        guildShot("Guild discovery private default")
+        toggle.coordinate(withNormalizedOffset:CGVector(dx:0.87,dy:0.5)).tap()
+        let retry=app.buttons["guild.directory.retry"];XCTAssertTrue(retry.waitForExistence(timeout:10));XCTAssertTrue(toggle.waitForExistence(timeout:10));XCTAssertFalse(toggle.isEnabled)
+        scrollTo(retry);retry.tap()
+        expectation(for:NSPredicate(format:"value == %@","1"),evaluatedWith:toggle);waitForExpectations(timeout:10)
+        guildShot("Guild discovery confirmed owner opt in")
+        let queue=app.buttons["guild.directory.manager.requests"];scrollTo(queue);queue.tap()
+        let approve=app.buttons["guild.directory.approve.aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"]
+        let decline=app.buttons["guild.directory.decline.bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"]
+        XCTAssertTrue(approve.waitForExistence(timeout:10));XCTAssertTrue(decline.exists)
+        guildShot("Guild manager join requests")
+        scrollTo(approve);approve.tap()
+        let approval=app.alerts["Approve Fixture Applicant?"];XCTAssertTrue(approval.waitForExistence(timeout:10));tapNativeAlertAction(approval,label:"Approve Request")
+        expectation(for:NSPredicate(format:"exists == false"),evaluatedWith:approve);waitForExpectations(timeout:10)
+        XCTAssertTrue(decline.waitForExistence(timeout:10));scrollTo(decline);decline.tap()
+        let rejection=app.alerts["Decline Fixture Other Applicant?"];XCTAssertTrue(rejection.waitForExistence(timeout:10));tapNativeAlertAction(rejection,label:"Decline Request")
+        XCTAssertTrue(app.descendants(matching:.any)["guild.directory.manager.empty"].firstMatch.waitForExistence(timeout:10))
+        guildBack();XCTAssertTrue(toggle.waitForExistence(timeout:10));scrollTo(toggle)
+        XCTAssertEqual(toggle.value as? String,"1");toggle.coordinate(withNormalizedOffset:CGVector(dx:0.87,dy:0.5)).tap()
+        let off=app.buttons["Stop Discovery"];XCTAssertTrue(off.waitForExistence(timeout:10));off.tap()
+        expectation(for:NSPredicate(format:"value == %@","0"),evaluatedWith:toggle);waitForExpectations(timeout:10)
+        XCTAssertTrue(app.buttons["guild.manage.create-link"].exists,"Turning discovery off preserves invitations")
+    }
+    func testGuildDirectoryAdminRevocationNeverExposesOwnerToggle() {
+        openDirectoryManager("guild-directory-admin")
+        XCTAssertFalse(app.switches["guild.directory.visibility"].exists)
+        let queue=app.buttons["guild.directory.manager.requests"];scrollTo(queue);queue.tap()
+        let approve=app.buttons["guild.directory.approve.aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"]
+        XCTAssertTrue(approve.waitForExistence(timeout:10));scrollTo(approve);approve.tap()
+        let approval=app.alerts["Approve Fixture Applicant?"];XCTAssertTrue(approval.waitForExistence(timeout:10));tapNativeAlertAction(approval,label:"Approve Request")
+        expectation(for:NSPredicate(format:"exists == false"),evaluatedWith:approve);waitForExpectations(timeout:10)
+        XCTAssertFalse(app.staticTexts["Fixture Applicant"].exists)
+        XCTAssertFalse(app.buttons["guild.directory.retry"].exists,"Definitive access revocation is not an ambiguous write")
+    }
+
+    /// Join now opens the native directory; invite-only joining remains a
+    /// secondary explicit action, with the same old preview/accept screen.
+    private func openGuildInvitationCode() {
+        let invitation=app.buttons["guild.directory.invite-code"]
+        XCTAssertTrue(invitation.waitForExistence(timeout:10))
+        XCTAssertFalse(app.textFields["guild.join.code"].exists,"Invite code is an explicit secondary destination")
+        scrollTo(invitation,requiresFullVisibility:false);XCTAssertTrue(invitation.isHittable);invitation.tap()
+        XCTAssertTrue(app.textFields["guild.join.code"].waitForExistence(timeout:10))
+    }
+
     func testGuildCodeRequiresExplicitPreviewAndJoin() {
         launch("friends-management")
         openAccount()
         let guilds = app.buttons["account.guilds"]
         scrollTo(guilds); guilds.tap()
         let start = app.buttons["guild.empty.join"]
-        XCTAssertTrue(start.waitForExistence(timeout:10)); start.tap()
+        XCTAssertTrue(start.waitForExistence(timeout:10)); start.tap();openGuildInvitationCode()
         let code = app.textFields["guild.join.code"]
         XCTAssertTrue(code.waitForExistence(timeout:10)); code.tap(); code.typeText("55555555-5555-4555-8555-555555555555")
         let preview = app.buttons["guild.join.preview"]
@@ -1683,12 +1867,13 @@ final class RenfoUITests: XCTestCase {
             XCTAssertTrue(join.waitForExistence(timeout:10) && join.isHittable)
             join.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
                 .withOffset(CGVector(dx: 0, dy: offset)).tap()
-            let code = app.textFields["guild.join.code"]
-            XCTAssertTrue(code.waitForExistence(timeout:10), "Expected outer hit at y-offset \(offset) to open Join Guild")
-            XCTAssertEqual(app.buttons.matching(identifier: "guild.join.close").count, 1)
-            app.buttons["guild.join.close"].tap()
+            let directory=app.buttons["guild.directory.invite-code"]
+            XCTAssertTrue(directory.waitForExistence(timeout:10), "Expected outer hit at y-offset \(offset) to open Join Guild directory")
+            XCTAssertEqual(app.buttons.matching(identifier:"guild.directory.close").count,1)
+            XCTAssertFalse(app.textFields["guild.join.code"].exists)
+            app.buttons["guild.directory.close"].tap()
             XCTAssertTrue(join.waitForExistence(timeout:10))
-            XCTAssertFalse(code.exists)
+            XCTAssertFalse(directory.exists)
         }
     }
 
@@ -1728,7 +1913,7 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(back.waitForExistence(timeout:10) && back.isHittable); back.tap()
         let guilds = app.buttons["account.guilds"]; scrollTo(guilds); guilds.tap()
         let join = app.buttons["guild.empty.join"]
-        let description = "Join with an invitation or create your own guild. Guild membership doesn’t share your location."
+        let description = "Find a guild, join with an invitation, or create your own. Guild membership doesn’t share your location."
         assertCenteredAccountPlaceholder(viewportID: "guild.empty.viewport", title: "No Guilds Yet", description: description, action: join)
         XCTAssertFalse(app.staticTexts["Invitations"].exists)
         XCTAssertFalse(app.staticTexts["No pending invitations"].exists)
@@ -1756,18 +1941,18 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(app.textFields["Guild Name"].waitForExistence(timeout:10))
         XCTAssertFalse(app.buttons["guild.editor.save"].isEnabled)
         app.buttons["guild.editor.close"].tap()
-        XCTAssertTrue(join.waitForExistence(timeout:10)); join.tap()
+        XCTAssertTrue(join.waitForExistence(timeout:10)); join.tap();openGuildInvitationCode()
         let code = app.textFields["guild.join.code"], preview = app.buttons["guild.join.preview"]
         XCTAssertTrue(code.waitForExistence(timeout:10)); XCTAssertFalse(preview.isEnabled)
         code.tap(); code.typeText("invalid")
         XCTAssertFalse(preview.isEnabled)
         XCTAssertFalse(app.buttons["guild.join.confirm"].exists)
-        app.buttons["guild.join.close"].tap(); XCTAssertTrue(join.waitForExistence(timeout:10)); join.tap()
+        app.buttons["guild.join.close"].tap(); XCTAssertTrue(join.waitForExistence(timeout:10)); join.tap();openGuildInvitationCode()
         XCTAssertTrue(code.waitForExistence(timeout:10)); code.tap(); code.typeText("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
         XCTAssertTrue(preview.isEnabled); preview.tap()
         XCTAssertTrue(app.staticTexts["That invitation is unavailable. Check the code or ask for a new invitation."].waitForExistence(timeout:10))
         XCTAssertFalse(app.buttons["guild.join.confirm"].exists)
-        app.buttons["guild.join.close"].tap(); XCTAssertTrue(join.waitForExistence(timeout:10)); join.tap()
+        app.buttons["guild.join.close"].tap(); XCTAssertTrue(join.waitForExistence(timeout:10)); join.tap();openGuildInvitationCode()
         XCTAssertTrue(code.waitForExistence(timeout:10)); XCTAssertEqual(code.value as? String, "Invitation code")
         code.tap(); code.typeText("https://web.renfo.app/#guild=55555555-5555-4555-8555-555555555555")
         preview.tap(); XCTAssertTrue(app.staticTexts["Travel Guild"].waitForExistence(timeout:10))
@@ -1776,7 +1961,7 @@ final class RenfoUITests: XCTestCase {
         code.tap(); code.typeText("x")
         XCTAssertFalse(preview.isEnabled)
         XCTAssertFalse(app.buttons["guild.join.confirm"].exists, "Editing a code invalidates an old preview")
-        app.buttons["guild.join.close"].tap(); XCTAssertTrue(join.waitForExistence(timeout:10)); join.tap()
+        app.buttons["guild.join.close"].tap(); XCTAssertTrue(join.waitForExistence(timeout:10)); join.tap();openGuildInvitationCode()
         XCTAssertTrue(code.waitForExistence(timeout:10)); XCTAssertFalse(app.buttons["guild.join.confirm"].exists)
         code.tap(); code.typeText("55555555-5555-4555-8555-555555555555")
         preview.tap(); XCTAssertTrue(app.buttons["guild.join.confirm"].waitForExistence(timeout:10))
@@ -1816,7 +2001,7 @@ final class RenfoUITests: XCTestCase {
         launch("guild-interrupt")
         openAccount(); let guilds = app.buttons["account.guilds"]; scrollTo(guilds); guilds.tap()
         let join = app.buttons["guild.empty.join"]
-        XCTAssertTrue(join.waitForExistence(timeout:10)); join.tap()
+        XCTAssertTrue(join.waitForExistence(timeout:10)); join.tap();openGuildInvitationCode()
         let code = app.textFields["guild.join.code"]
         XCTAssertTrue(code.waitForExistence(timeout:10)); code.tap(); code.typeText("55555555-5555-4555-8555-555555555555")
         app.buttons["guild.join.preview"].tap()
@@ -1846,7 +2031,7 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(join.waitForExistence(timeout:10)); scrollTo(join)
         XCTAssertTrue(join.isHittable)
         let screenshot = XCTAttachment(screenshot: app.screenshot()); screenshot.name = "Guilds accessibility empty state"; screenshot.lifetime = .keepAlways; add(screenshot)
-        join.tap()
+        join.tap();openGuildInvitationCode()
         let code = app.textFields["guild.join.code"]
         XCTAssertTrue(code.waitForExistence(timeout:10)); scrollTo(code)
         XCTAssertTrue(code.isHittable)

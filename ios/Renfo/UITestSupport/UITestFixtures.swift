@@ -179,6 +179,20 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
     private static var guildRequestID: String?
     private static var guildRequests = 0
     private static var guildTagChecks: [String:Int] = [:]
+    private static var directorySearches: [String:Int] = [:]
+    private static var directoryRequestID: String?
+    private static var directoryRequestAttempts=0
+    private static var directoryPending=false
+    private static var directoryHidden=false
+    private static var directoryRevoked=false
+    private static var directoryReportID:String?
+    private static var directoryReportAttempts=0
+    private static var directoryDiscoverable=false
+    private static var directoryVisibilityID:String?
+    private static var directoryVisibilityAttempts=0
+    private static var directoryApproved=false
+    private static var directoryDeclined=false
+    private static var directoryAdminRevoked=false
     private static var guildRejectedRequestID:String?
     private static var guildPrimary: String?
     private static var guildBadgeVisible = false
@@ -235,7 +249,7 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
         lock.lock(); defer { lock.unlock() }
         var object = (try! JSONSerialization.jsonObject(with: Data(UITestFixtures.profileJSON.utf8))) as! [String: Any]
         object["username"] = username
-        if (UITestFixtures.scenario.hasPrefix("social-navigation-") || UITestFixtures.scenario.hasPrefix("account-privacy-")), socialSignIns > 1 {
+        if (UITestFixtures.scenario.hasPrefix("social-navigation-") || UITestFixtures.scenario.hasPrefix("account-privacy-") || UITestFixtures.scenario == "guild-directory-background"), socialSignIns > 1 {
             object["id"] = socialOtherOwner
             object["username"] = "Fixture Second Account"
         }
@@ -267,6 +281,7 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
     private var socialRead: (path: String, number: Int)?
     private var socialAvailability = false
     private var tagCheckDelay: Double?
+    private var directoryOffline=false
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
@@ -282,7 +297,7 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
         var status = 200
         var body: String
         if url.host == "auth.renfo.invalid", path == "/auth/v1/token", method == "POST" {
-            if UITestFixtures.scenario.hasPrefix("social-navigation-") || UITestFixtures.scenario.hasPrefix("account-privacy-") {
+            if UITestFixtures.scenario.hasPrefix("social-navigation-") || UITestFixtures.scenario.hasPrefix("account-privacy-") || UITestFixtures.scenario == "guild-directory-background" {
                 Self.lock.lock()
                 if URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.contains(where: { $0.name == "grant_type" && $0.value == "password" }) == true {
                     Self.socialSignIns += 1
@@ -384,7 +399,7 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
         let resultStatus = status, resultBody = body
         let item = DispatchWorkItem { [weak self] in
             guard let self else { return }
-            if UITestFixtures.scenario == "social-navigation-cold", self.socialRead?.number == 1 {
+            if self.directoryOffline || (UITestFixtures.scenario == "social-navigation-cold" && self.socialRead?.number == 1) {
                 self.client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
             } else {
                 self.client?.urlProtocol(self, didReceive: HTTPURLResponse(url: url, statusCode: resultStatus, httpVersion: nil, headerFields: ["Content-Type": "application/json"])!, cacheStoragePolicy: .notAllowed)
@@ -505,6 +520,120 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
                     ? #"{"guilds":[{"id":"33333333-3333-4333-8333-333333333333","name":"Fixture Cached Guild","description":"","role":"member","tag":"CACH","crest":"oak"}],"invites":[],"hasMoreGuilds":false}"#
                     : #"{"guilds":[],"invites":[],"hasMoreGuilds":false}"#)
             }
+        }
+        if path == "/api/guild-directory", method == "POST" {
+            guard let object=try? JSONSerialization.jsonObject(with:requestData()) as? [String:Any], let op=object["op"] as? String else { return (599,"{}") }
+            Self.lock.lock();defer { Self.lock.unlock() }
+            let firstID="11111111-1111-4111-8111-111111111111",secondID="22222222-2222-4222-8222-222222222222"
+            let managerID="33333333-3333-4333-8333-333333333333"
+            let reqA="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",reqB="bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+            let first:[String:Any]=["id":firstID,"name":"Rune Guild","tag":"RUNE","crest":"moon","emblemColor":"ocean","emblemShape":"hexagon","memberCount":12]
+            let second:[String:Any]=["id":secondID,"name":scenario=="guild-directory-background" ? "Rune Travelers":"Travel Guild","tag":scenario=="guild-directory-background" ? "RUNT":"TRVL","crest":"oak","emblemColor":"forest","emblemShape":"shield","memberCount":4]
+            let applicantA:[String:Any]=["joinRequestId":reqA,"applicantId":"44444444-4444-4444-8444-444444444444","username":"Fixture Applicant","createdAt":"2026-12-29T12:00:00Z"]
+            let applicantB:[String:Any]=["joinRequestId":reqB,"applicantId":"55555555-5555-4555-8555-555555555555","username":"Fixture Other Applicant","createdAt":"2026-12-29T12:00:00Z"]
+            let browser=scenario=="guild-directory-browser",privacy=scenario=="guild-directory-privacy",background=scenario=="guild-directory-background"
+            let manager=scenario=="guild-directory-owner",admin=scenario=="guild-directory-admin"
+            func response(_ value:[String:Any])->(Int,String) { (200,String(decoding:try! JSONSerialization.data(withJSONObject:value),as:UTF8.self)) }
+            func page(_ items:[[String:Any]],_ more:Bool=false)->(Int,String) { response(["items":items,"hasMore":more]) }
+            func ack(_ guild:String)->(Int,String) { response(["ok":true,"guildId":guild]) }
+            func validReceipt()->String? { guard let value=object["requestId"] as? String,UUID(uuidString:value) != nil else{return nil};return value.lowercased() }
+            let guild=object["guildId"] as? String
+            switch op {
+            case "search":
+                guard let query=object["query"] as? String, normalizedGuildDirectoryQuery(query)==query,
+                      Set(object.keys)==(object["after"]==nil ? Set(["op","query"]) : Set(["op","query","after"])) else{return (599,"{}")}
+                if !browser && !privacy && !background { return page([]) }
+                if background && Self.socialSignIns>1 { return page([]) }
+                Self.directorySearches[query,default:0] += 1
+                if browser && query=="" && Self.directorySearches[query]==1 { directoryOffline=true;return page([]) }
+                if let after=object["after"] as? String {
+                    guard query=="",after==firstID else{return (599,"{}")}
+                    return page(Self.directoryRevoked ? [] : [second])
+                }
+                var cards:[[String:Any]]=[]
+                if background && query=="rune" { return page(Self.directorySearches[query]==1 ? [first] : [second]) }
+                if query=="" {
+                    if !Self.directoryHidden { cards.append(first) }
+                    if !Self.directoryRevoked && privacy { cards.append(second) }
+                    return page(cards,browser && !Self.directoryHidden && !Self.directoryRevoked)
+                }
+                if query=="rune" || query=="run" { if !Self.directoryHidden { cards.append(first) } }
+                return page(cards)
+            case "detail":
+                guard Set(object.keys)==["op","guildId"],(browser || privacy || background) else{return (599,"{}")}
+                if privacy && guild==secondID { Self.directoryRevoked=true;return (404,#"{"message":"That guild or request is unavailable."}"#) }
+                guard guild==firstID,!Self.directoryHidden else{return (404,#"{"message":"That guild or request is unavailable."}"#)}
+                var card=first;card["description"]="Friendly traveling faire guild"
+                return response(["guild":card,"joinRequestId":Self.directoryPending ? (Self.directoryRequestID.map{$0 as Any} ?? NSNull()) : NSNull()])
+            case "my_requests":
+                guard Set(object.keys)==["op"] else{return (599,"{}")}
+                if Self.directoryPending,let pending=Self.directoryRequestID {return page([["joinRequestId":pending,"createdAt":"2026-12-29T12:00:00Z","guild":first]])}
+                return page([])
+            case "hidden":
+                guard Set(object.keys)==["op"] else{return (599,"{}")}
+                return page(Self.directoryHidden ? [first] : [])
+            case "visibility":
+                guard Set(object.keys)==["op","guildId"],guild != nil,!admin else{return (599,"{}")}
+                return response(["discoverable":manager && Self.directoryDiscoverable])
+            case "pending":
+                guard Set(object.keys)==["op","guildId"],guild==managerID,(manager || admin) else{return (599,"{}")}
+                if Self.directoryAdminRevoked {return (404,#"{"message":"That guild or request is unavailable."}"#)}
+                let items=admin ? [applicantA] : Self.directoryDiscoverable ? [Self.directoryApproved ? nil : applicantA,Self.directoryDeclined ? nil : applicantB].compactMap{$0}:[]
+                return page(items)
+            case "request":
+                guard browser,guild==firstID,Set(object.keys)==["op","guildId","requestId"],let rid=validReceipt(),Self.directoryRequestID==nil || Self.directoryRequestID==rid else{return (599,"{}")}
+                Self.directoryRequestID=rid;Self.directoryRequestAttempts+=1;Self.directoryPending=true
+                if Self.directoryRequestAttempts==1{return (503,#"{"message":"Fixture join request interrupted"}"#)}
+                guard Self.directoryRequestAttempts==2 else{return (599,"{}")};return ack(firstID)
+            case "withdraw":
+                guard browser,guild==firstID,Set(object.keys)==["op","guildId","requestId","joinRequestId"],let rid=validReceipt(),rid != Self.directoryRequestID,object["joinRequestId"] as? String==Self.directoryRequestID,Self.directoryPending else{return (599,"{}")}
+                Self.directoryPending=false;return ack(firstID)
+            case "hide","unhide":
+                guard browser,guild==firstID,Set(object.keys)==["op","guildId","requestId"],validReceipt() != nil,Self.directoryHidden != (op=="hide") else{return (599,"{}")}
+                Self.directoryHidden=op=="hide";Self.directoryPending=false;return ack(firstID)
+            case "report":
+                guard privacy,guild==firstID,Set(object.keys)==["op","guildId","requestId","reason"],object["reason"] as? String=="spam",let rid=validReceipt(),Self.directoryReportID==nil || Self.directoryReportID==rid else{return (599,"{}")}
+                Self.directoryReportID=rid;Self.directoryReportAttempts+=1
+                if Self.directoryReportAttempts==1{return (503,#"{"message":"Fixture directory report interrupted"}"#)}
+                if Self.directoryReportAttempts==2{return (503,#"{"message":"Fixture report retry interrupted again"}"#)}
+                guard Self.directoryReportAttempts==3 else{return (599,"{}")};return ack(firstID)
+            case "set_discoverable":
+                guard manager,guild==managerID,Set(object.keys)==["op","guildId","requestId","discoverable"],let rid=validReceipt(),let visible=object["discoverable"] as? Bool else{return (599,"{}")}
+                Self.directoryVisibilityAttempts+=1
+                if visible {
+                    guard Self.directoryVisibilityID==nil || Self.directoryVisibilityID==rid else{return (599,"{}")}
+                    Self.directoryVisibilityID=rid;Self.directoryDiscoverable=true
+                    if Self.directoryVisibilityAttempts==1{return (503,#"{"message":"Fixture discovery update interrupted"}"#)}
+                    guard Self.directoryVisibilityAttempts==2 else{return (599,"{}")}
+                } else {
+                    guard Self.directoryVisibilityAttempts==3,rid != Self.directoryVisibilityID else{return (599,"{}")}
+                    Self.directoryDiscoverable=false
+                }
+                return ack(managerID)
+            case "approve","decline":
+                guard (manager || admin),guild==managerID,Set(object.keys)==["op","guildId","requestId","joinRequestId"],validReceipt() != nil,let pending=object["joinRequestId"] as? String else{return (599,"{}")}
+                if admin { Self.directoryAdminRevoked=true;return (404,#"{"message":"That guild or request is unavailable."}"#) }
+                if op=="approve" {guard pending==reqA,!Self.directoryApproved else{return (599,"{}")};Self.directoryApproved=true}
+                else {guard pending==reqB,!Self.directoryDeclined else{return (599,"{}")};Self.directoryDeclined=true}
+                return ack(managerID)
+            default:return (599,"{}")
+            }
+        }
+        if scenario.hasPrefix("guild-directory-"),path=="/api/guilds",method=="POST",
+           let object=try? JSONSerialization.jsonObject(with:requestData()) as? [String:Any],let op=object["op"] as? String {
+            Self.lock.lock();defer {Self.lock.unlock()}
+            let manager=scenario=="guild-directory-owner",admin=scenario=="guild-directory-admin",id="33333333-3333-4333-8333-333333333333"
+            let role=manager ? "owner" : Self.directoryAdminRevoked ? "member":"admin"
+            let guild:[String:Any]=["id":id,"name":"Fixture Gate Guild","description":"","role":role,"tag":"GATE","crest":"oak","emblemColor":"forest","emblemShape":"shield"]
+            func response(_ value:[String:Any])->(Int,String){(200,String(decoding:try! JSONSerialization.data(withJSONObject:value),as:UTF8.self))}
+            if op=="own_badge" {return response(["badge":NSNull()])}
+            if op=="list" {return response(["guilds":manager || admin ? [guild]:[],"invites":[],"hasMoreGuilds":false])}
+            if op=="detail",(manager || admin),object["guildId"] as? String==id {
+                var members:[[String:Any]]=[["id":UITestFixtures.userID,"username":"Fixture User","role":role]]
+                if Self.directoryApproved { members.append(["id":"44444444-4444-4444-8444-444444444444","username":"Fixture Applicant","role":"member"]) }
+                return response(["guild":guild,"members":members,"pendingInvites":[],"canClaim":false])
+            }
+            return (599,"{}")
         }
         if path == "/api/guilds", method == "POST",
            let object=try? JSONSerialization.jsonObject(with:requestData()) as? [String:Any],
@@ -1126,7 +1255,7 @@ struct UITestRootView: View {
             // The AX5 Guild empty fixture uses only the transport invariant.
             // Two unrelated counters visually covered the bottom Create action
             // on hosted iPhone; preserve the actual native viewport and check.
-            if !(UITestFixtures.scenario == "guild-empty" && ProcessInfo.processInfo.arguments.contains("--renfo-ui-large-text")) {
+            if !(["guild-empty","guild-directory-privacy"].contains(UITestFixtures.scenario) && ProcessInfo.processInfo.arguments.contains("--renfo-ui-large-text")) {
                 Text("Actions").accessibilityIdentifier("ui.action-count").accessibilityValue(String(monitor.actions))
                 Text("Account state").accessibilityIdentifier("ui.account-state").accessibilityValue("\(sessionStore.userName ?? "guest"):\(sessionStore.avatarURL == nil ? 0 : 1)")
             }
