@@ -264,9 +264,27 @@ struct GuildEditSnapshot: Equatable, Sendable {
     }
 }
 
-// Keep the old read and non-identity mutation payloads identical. New
-// explicit aliases require both emblem fields and the claimed tag expectation
-// (JSON null, not an omitted field, for an unclaimed guild).
+// Presentation-only mirror of the title wire bounds. The service remains authoritative
+// for moderation and authorization; do not truncate or silently replace invalid input.
+enum GuildMemberTitle {
+    static func normalized(_ value: String) -> String? {
+        let spaces = CharacterSet(charactersIn: "\u{20}\u{A0}\u{1680}\u{2000}\u{2001}\u{2002}\u{2003}\u{2004}\u{2005}\u{2006}\u{2007}\u{2008}\u{2009}\u{200A}\u{202F}\u{205F}\u{3000}")
+        let result = value.trimmingCharacters(in: spaces)
+        return result.isEmpty ? nil : result
+    }
+    static func valid(_ input: String) -> Bool {
+        guard !input.unicodeScalars.contains(where: {
+            switch $0.properties.generalCategory {
+            case .control, .format, .surrogate, .lineSeparator, .paragraphSeparator: true
+            default: false
+            }
+        }) else { return false }
+        return (normalized(input)?.unicodeScalars.count ?? 0) <= 24
+    }
+}
+
+// Keep old read and mutation payloads identical. Explicit aliases encode
+// nullable snapshots as JSON null, not an omitted field.
 struct GuildCommand: Encodable, Sendable {
     let op: String
     var guildId: String? = nil
@@ -285,16 +303,18 @@ struct GuildCommand: Encodable, Sendable {
     var expectedName: String? = nil
     var expectedDescription: String? = nil
     var identity: GuildEditIdentity? = nil
+    var title: String? = nil
+    var expectedTitle: String? = nil
 
     var updatesEmblem: Bool { op == "create_with_emblem" || op == "set_identity_with_emblem" }
     var updatesIdentity: Bool { op == "set_identity_with_emblem" }
     // A generic landing refresh must not discard an ambiguous mutation receipt.
     var requiresExactReceiptRecovery: Bool {
-        ["create","create_with_emblem","accept_link","invite","create_link","set_identity","set_identity_with_emblem","edit_guild_details","set_primary","set_badge_visibility"].contains(op)
+        ["create","create_with_emblem","accept_link","invite","create_link","set_identity","set_identity_with_emblem","edit_guild_details","set_primary","set_badge_visibility","set_member_title"].contains(op)
     }
 
     enum CodingKeys: String, CodingKey {
-        case op, guildId, targetId, requestId, name, description, token, after, tag, crest, visible, expectedTag, emblemColor, emblemShape, expectedName, expectedDescription, identity
+        case op, guildId, targetId, requestId, name, description, token, after, tag, crest, visible, expectedTag, emblemColor, emblemShape, expectedName, expectedDescription, identity, title, expectedTitle
     }
     func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy:CodingKeys.self)
@@ -315,6 +335,19 @@ struct GuildCommand: Encodable, Sendable {
             try c.encodeIfPresent(identity,forKey:.identity)
         } else if expectedName != nil || expectedDescription != nil || identity != nil {
             throw EncodingError.invalidValue(op,.init(codingPath:encoder.codingPath,debugDescription:"Unified edit snapshot requires explicit operation"))
+        }
+        if op == "set_member_title" {
+            guard guildId != nil, targetId != nil, requestId != nil,
+                  name == nil, description == nil, token == nil, after == nil, tag == nil,
+                  crest == nil, visible == nil, expectedTag == nil,
+                  title.map({ GuildMemberTitle.valid($0) && GuildMemberTitle.normalized($0) == $0 }) ?? true,
+                  expectedTitle.map({ GuildMemberTitle.valid($0) && GuildMemberTitle.normalized($0) == $0 }) ?? true else {
+                throw EncodingError.invalidValue(op,.init(codingPath:encoder.codingPath,debugDescription:"Invalid or mixed member title snapshot"))
+            }
+            if let title { try c.encode(title,forKey:.title) } else { try c.encodeNil(forKey:.title) }
+            if let expectedTitle { try c.encode(expectedTitle,forKey:.expectedTitle) } else { try c.encodeNil(forKey:.expectedTitle) }
+        } else if title != nil || expectedTitle != nil {
+            throw EncodingError.invalidValue(op,.init(codingPath:encoder.codingPath,debugDescription:"Title requires explicit operation"))
         }
         try c.encode(op,forKey:.op)
         try c.encodeIfPresent(guildId,forKey:.guildId)

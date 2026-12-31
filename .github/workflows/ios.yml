@@ -93,6 +93,9 @@ jobs:
             RenfoUITests/RenfoUITests/testGuildEventsRetainCenteredEmptyStateAndRecoverAcrossNavigation
             RenfoUITests/RenfoUITests/testGuildEventsShowLinkedFaireAndEventDetails
             RenfoUITests/RenfoUITests/testGuildEventEditorUsesNativeToolbarAndForm
+            RenfoUITests/RenfoUITests/testGuildMemberTitleOwnerPreviewDraftReceiptAndClear
+            RenfoUITests/RenfoUITests/testGuildMemberTitleRoleIsolationAndAccessibility
+            RenfoUITests/RenfoUITests/testGuildMemberTitleConflictUnsupportedAndRevocation
             RenfoUITests/RenfoUITests/testGuildMembersArtworkAlignedAtRegularAndAccessibilitySize
             RenfoUITests/RenfoUITests/testFriendsAcceptedRowOpensNativeDetailsAtAccessibilitySize
             RenfoUITests/RenfoUITests/testFriendsIncomingRequestAcceptsAndMovesToFriendList

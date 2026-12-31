@@ -50,6 +50,8 @@ ALLOWED = {
         "Confirmed primary removal HUD", "After primary removal HUD disappears",
     ),
     "testGuildCodeRequiresExplicitPreviewAndJoin": ("Guild members list",),
+    "testGuildMemberTitleOwnerPreviewDraftReceiptAndClear": ("Guild member live title preview", "Guild member saved trailing title"),
+    "testGuildMemberTitleRoleIsolationAndAccessibility": ("Guild member separate cosmetic title accessibility",),
     "testGuildMembersArtworkAlignedAtRegularAndAccessibilitySize": ("Guild members aligned regular", "Guild members aligned accessibility"),
     "testGuildFeedCenteredLoadingErrorEmptyAndWarmReentry": ("Guild feed centered loading", "Guild feed centered error", "Centered No Guild Activity Yet", "Guild feed retained empty on reentry"),
     "testGuildHubNativeSegmentsPinnedHeaderAndSectionActions": ("Guild hub initial Feed", "Guild hub pinned segments and compact title", "Guild hub inline Events", "Guild hub inline Members"),

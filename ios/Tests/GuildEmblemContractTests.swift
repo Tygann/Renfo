@@ -73,6 +73,25 @@ private func guild(_ value:[String:Any]) throws -> GuildSummary {
         }
         print("PASS: partial/unknown emblem values fail closed on both read models")
 
+        let titleKey=UUID()
+        let title=GuildCommand(op:"set_member_title",guildId:"fixture",targetId:"member",requestId:titleKey,title:"King’s Hand",expectedTitle:nil)
+        let titleWire=try object(title)
+        try expect(Set(titleWire.keys)==["op","guildId","targetId","requestId","title","expectedTitle"] &&
+            titleWire["title"] as? String == "King’s Hand" && titleWire["expectedTitle"] is NSNull &&
+            title.requiresExactReceiptRecovery,"Member title command requires exact scoped receipt and explicit null expectation")
+        let titleRetry=try object(title)
+        try expect(NSDictionary(dictionary:titleWire).isEqual(to:titleRetry),"Title retry must preserve the exact request and snapshot")
+        let clearTitle=try object(GuildCommand(op:"set_member_title",guildId:"fixture",targetId:"member",requestId:UUID(),title:nil,expectedTitle:"King’s Hand"))
+        try expect(clearTitle["title"] is NSNull && clearTitle["expectedTitle"] as? String == "King’s Hand","Clearing requires explicit null value")
+        try expect(GuildMemberTitle.normalized("  Ranger\u{A0}")=="Ranger" && GuildMemberTitle.normalized(" \u{A0}")==nil,"Trim only Unicode spaces; blank clears")
+        try expect(GuildMemberTitle.valid(String(repeating:"🛡",count:24)) && !GuildMemberTitle.valid(String(repeating:"🛡",count:25)) &&
+            !GuildMemberTitle.valid("A\nB") && !GuildMemberTitle.valid("A\u{200B}B"),"Title limits count scalars and reject formatting/control")
+        do {
+            _=try object(GuildCommand(op:"set_member_title",guildId:"fixture",targetId:"member",requestId:UUID(),title:"  invalid  "))
+            throw EmblemContractFailure(message:"Title wire encoder accepted noncanonical input")
+        } catch is EncodingError {}
+        print("PASS: title explicit nulls, exact retry, scalar bounds and canonical validation")
+
         let key=UUID()
         let claim=GuildCommand(op:"set_identity_with_emblem",guildId:"fixture",requestId:key,tag:"NEW1",crest:.moon,
             expectedTag:nil,emblemColor:.ocean,emblemShape:.hexagon)

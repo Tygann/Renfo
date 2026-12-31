@@ -1850,29 +1850,24 @@ final class RenfoUITests: XCTestCase {
             XCTAssertLessThan(action.frame.minY,owner.frame.minY)
             XCTAssertGreaterThanOrEqual(action.frame.height,44)
             XCTAssertGreaterThanOrEqual(owner.frame.height,44)
-            let name=owner.staticTexts["Fixture User"],role=owner.staticTexts["Owner"]
-            XCTAssertTrue(name.exists && role.exists,"Native member row exposes its separate name and role")
+            let name=owner.staticTexts["Fixture User"],role=owner.staticTexts["guild.member.pill"]
+            XCTAssertTrue(name.exists && role.exists,"Native member row exposes name and trailing owner pill")
             let textBlock=name.frame.union(role.frame)
-            XCTAssertTrue(owner.frame.contains(textBlock),"Both native text lines remain inside the tappable row")
-            // Native text accessibility rectangles can overlap by exactly one
-            // physical pixel from fractional points, even when the glyph lines
-            // are visually separate. Derive the tolerance from actual raster size.
+            XCTAssertTrue(owner.frame.contains(textBlock),"Name and native role pill remain within tappable row")
             guard let pixelWidth=screenshot.image.cgImage?.width,pixelWidth>0 else {
                 XCTFail("Missing screenshot pixel dimensions");return
             }
             let physicalPixel=app.frame.width/CGFloat(pixelWidth)
-            XCTAssertLessThanOrEqual(name.frame.maxY,role.frame.minY+physicalPixel+0.0001,"Member name and role remain distinct, ordered lines within one pixel of native AX rounding")
-            XCTAssertEqual(name.frame.minX,role.frame.minX,accuracy:1,"Member text lines share a leading edge")
+            // The intentional new compact design has a trailing pill instead
+            // of a second role line. At AX5 it can wrap below the member name.
+            XCTAssertTrue(name.frame.maxX <= role.frame.minX+physicalPixel+0.0001 ||
+                name.frame.maxY <= role.frame.minY+physicalPixel+0.0001,"Name and pill must never overlap")
             if !large {
-                // Native List supplies 15 pt of vertical insets on each side
-                // of the stock two-line Label (40.67 pt content; 70.67 pt
-                // total in the actual iPhone 17 iOS 27.2 rendering).
-                // Allow one point of native rounding per edge, not arbitrary
-                // custom row geometry, while rejecting the old 75+ pt rows.
-                XCTAssertLessThanOrEqual(action.frame.height,64,"Native single-line action should avoid previous 75pt row")
-                XCTAssertGreaterThanOrEqual(owner.frame.height,48,"Member role requires comfortable two-line content")
-                XCTAssertLessThanOrEqual(owner.frame.height,max(34,textBlock.height)+32,"Native member row should contain only its text/artwork and standard List insets")
-                XCTAssertLessThanOrEqual(owner.frame.height,72,"Native member row should avoid previous oversized List rows")
+                XCTAssertLessThanOrEqual(action.frame.height,64,"Preserve native Add Members spacing")
+                XCTAssertGreaterThanOrEqual(owner.frame.height,44)
+                XCTAssertLessThanOrEqual(owner.frame.height,max(34,textBlock.height)+32,"Native row uses standard List insets")
+                XCTAssertLessThanOrEqual(owner.frame.height,72,"No previous oversized List rows")
+                XCTAssertLessThan(name.frame.midX,role.frame.midX,"Role pill belongs at trailing edge")
             }
             let nativeGlyph=action.images.matching(identifier:"person.badge.plus").firstMatch
             XCTAssertTrue(nativeGlyph.exists,"The native Add Members symbol is present")
@@ -1898,6 +1893,93 @@ final class RenfoUITests: XCTestCase {
             XCTAssertTrue(owner.waitForExistence(timeout:10))
             owner.tap()
             XCTAssertTrue(app.navigationBars["Member"].waitForExistence(timeout:10))
+            app.terminate()
+        }
+    }
+
+    private func openTitleMember(_ scenario:String,large:Bool=false,selfMember:Bool=false) -> XCUIElement {
+        launch(scenario,largeText:large)
+        openAccount()
+        let guilds=app.buttons["account.guilds"];scrollTo(guilds);guilds.tap()
+        XCTAssertTrue(guildSegment("Feed").waitForExistence(timeout:15))
+        selectGuildSegment("Members")
+        let row=app.buttons[selfMember ? "guild.member.11111111-1111-4111-8111-111111111111" : "guild.member.22222222-2222-4222-8222-222222222222"]
+        XCTAssertTrue(row.waitForExistence(timeout:10));scrollTo(row,requiresFullVisibility:false);row.tap()
+        XCTAssertTrue(app.navigationBars["Member"].waitForExistence(timeout:10))
+        return app.textFields["guild.member.title.field"]
+    }
+
+    func testGuildMemberTitleOwnerPreviewDraftReceiptAndClear() {
+        let field=openTitleMember("guild-member-title-owner")
+        XCTAssertTrue(field.waitForExistence(timeout:10));scrollTo(field)
+        let save=app.buttons["guild.member.title.save"]
+        XCTAssertTrue(save.exists);XCTAssertFalse(save.isEnabled)
+        field.tap();field.typeText("Kings Hand")
+        XCTAssertTrue(save.isEnabled)
+        XCTAssertTrue(app.staticTexts["guild.member.pill"].waitForExistence(timeout:5))
+        guildShot("Guild member live title preview")
+        backgroundRenfoAndResume()
+        XCTAssertTrue(field.waitForExistence(timeout:15));XCTAssertEqual(field.value as? String,"Kings Hand")
+        XCTAssertTrue(save.isEnabled);save.tap()
+        let retry=app.buttons["guild.retry"];XCTAssertTrue(retry.waitForExistence(timeout:10));XCTAssertFalse(save.isEnabled)
+        scrollTo(retry,requiresFullVisibility:false);retry.tap()
+        XCTAssertTrue(guildHUD("Title updated.").waitForExistence(timeout:15))
+        XCTAssertTrue(field.waitForExistence(timeout:15))
+        expectation(for:NSPredicate(format:"value == %@","Kings Hand"),evaluatedWith:field);waitForExpectations(timeout:10)
+        guildBack()
+        let member=app.buttons["guild.member.22222222-2222-4222-8222-222222222222"]
+        XCTAssertTrue(member.waitForExistence(timeout:10));XCTAssertTrue(member.label.contains("Kings Hand"))
+        guildShot("Guild member saved trailing title")
+        member.tap();XCTAssertTrue(field.waitForExistence(timeout:10));scrollTo(field)
+        replaceGuildEditorField(field,old:"Kings Hand",new:"")
+        XCTAssertTrue(save.isEnabled);save.tap()
+        XCTAssertTrue(guildHUD("Title updated.").waitForExistence(timeout:15))
+        guildBack();XCTAssertTrue(member.waitForExistence(timeout:10));XCTAssertFalse(member.label.contains("Kings Hand"))
+    }
+
+    func testGuildMemberTitleRoleIsolationAndAccessibility() {
+        let field=openTitleMember("guild-member-title-admin",large:true)
+        XCTAssertFalse(field.exists)
+        let role=app.descendants(matching:.any)["guild.member.role"].firstMatch
+        let title=app.descendants(matching:.any)["guild.member.title.read"].firstMatch
+        XCTAssertTrue(role.waitForExistence(timeout:10));scrollTo(role,requiresFullVisibility:false)
+        XCTAssertTrue(title.exists)
+        XCTAssertTrue(role.label.contains("Member") || role.staticTexts["Member"].exists)
+        XCTAssertTrue(title.label.contains("Owner") || title.staticTexts["Owner"].exists)
+        XCTAssertFalse(app.buttons["guild.member.title.save"].exists)
+        XCTAssertFalse(app.buttons["Promote to Admin"].exists)
+        guildShot("Guild member separate cosmetic title accessibility")
+        app.terminate()
+        let selfField=openTitleMember("guild-member-title-self",selfMember:true)
+        XCTAssertTrue(selfField.waitForExistence(timeout:10))
+        XCTAssertFalse(app.buttons["Transfer Ownership"].exists)
+        let selfSave=app.buttons["guild.member.title.save"]
+        XCTAssertTrue(selfSave.exists);scrollTo(selfField);selfField.tap();selfField.typeText("King")
+        XCTAssertTrue(selfSave.isEnabled);selfSave.tap()
+        XCTAssertTrue(guildHUD("Title updated.").waitForExistence(timeout:15))
+        guildBack()
+        XCTAssertTrue(app.buttons["guild.member.11111111-1111-4111-8111-111111111111"].waitForExistence(timeout:10))
+        XCTAssertTrue(app.buttons["guild.member.11111111-1111-4111-8111-111111111111"].label.contains("King"))
+    }
+
+    func testGuildMemberTitleConflictUnsupportedAndRevocation() {
+        for scenario in ["guild-member-title-conflict","guild-member-title-unsupported","guild-member-title-revoked"] {
+            let field=openTitleMember(scenario)
+            XCTAssertTrue(field.waitForExistence(timeout:10));scrollTo(field)
+            field.tap();field.typeText("Ranger")
+            let save=app.buttons["guild.member.title.save"];XCTAssertTrue(save.isEnabled);save.tap()
+            if scenario=="guild-member-title-conflict" {
+                let reload=app.buttons["guild.member.title.reload"];XCTAssertTrue(reload.waitForExistence(timeout:10))
+                XCTAssertFalse(save.isEnabled);scrollTo(reload);reload.tap()
+                expectation(for:NSPredicate(format:"value == %@","Changed Elsewhere"),evaluatedWith:field);waitForExpectations(timeout:10)
+                XCTAssertFalse(save.isEnabled)
+            } else if scenario=="guild-member-title-unsupported" {
+                XCTAssertTrue(app.staticTexts["Member titles aren’t available yet. Your changes are still here; try again later."].waitForExistence(timeout:10))
+                XCTAssertEqual(field.value as? String,"Ranger");XCTAssertFalse(app.buttons["guild.retry"].exists)
+            } else {
+                expectation(for:NSPredicate(format:"exists == false"),evaluatedWith:field);waitForExpectations(timeout:10)
+                XCTAssertFalse(app.buttons["guild.retry"].exists)
+            }
             app.terminate()
         }
     }

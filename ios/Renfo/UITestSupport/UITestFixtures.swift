@@ -195,6 +195,11 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
     private static var historyReads = 0
     private static var checkInPosts = 0
     private static var friendRequestID: String?
+    private static var titleValue: String?
+    private static var titleAttempts = 0
+    private static var titleReceipt: [String:Any]?
+    private static var titleOwnValue: String?
+    private static var titleRevoked = false
     private static var guildRequestID: String?
     private static var guildRequests = 0
     private static var guildTagChecks: [String:Int] = [:]
@@ -674,6 +679,50 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
             default:return (599,"{}")
             }
         }
+        if scenario.hasPrefix("guild-member-title-"),path=="/api/guilds",method=="POST",
+           let object=try? JSONSerialization.jsonObject(with:requestData()) as? [String:Any],
+           let op=object["op"] as? String {
+            Self.lock.lock();defer{Self.lock.unlock()}
+            let id="33333333-3333-4333-8333-333333333333",peer="22222222-2222-4222-8222-222222222222"
+            let role=scenario=="guild-member-title-admin" || Self.titleRevoked ? "admin":"owner"
+            let guild:[String:Any]=["id":id,"name":"Title Fixture Guild","description":"","role":role,"tag":"TITL","crest":"oak"]
+            func response(_ value:[String:Any])->(Int,String){(200,String(decoding:try! JSONSerialization.data(withJSONObject:value),as:UTF8.self))}
+            if op=="own_badge",Set(object.keys)==["op"] {return response(["badge":NSNull()])}
+            if op=="list",Set(object.keys)==["op"] {return response(["guilds":[guild],"invites":[],"hasMoreGuilds":false,"primaryGuildId":id])}
+            if op=="detail",object["guildId"] as? String==id,Set(object.keys)==["op","guildId"] {
+                var mine:[String:Any]=["id":UITestFixtures.userID,"username":"Fixture User","role":role]
+                var other:[String:Any]=["id":peer,"username":"Fixture Title Member","role":"member"]
+                if let title=Self.titleOwnValue {mine["title"]=title}
+                if let title=Self.titleValue {other["title"]=title}
+                if scenario=="guild-member-title-admin" {other["title"]="Owner"}
+                return response(["guild":guild,"members":[mine,other],"pendingInvites":[],"canClaim":false])
+            }
+            if op=="set_member_title",role=="owner",object["guildId"] as? String==id,
+               Set(object.keys)==["op","guildId","targetId","requestId","title","expectedTitle"],
+               let rid=object["requestId"] as? String,UUID(uuidString:rid) != nil,
+               let target=object["targetId"] as? String,[peer,UITestFixtures.userID].contains(target),
+               let value=object["title"],let expected=object["expectedTitle"] {
+                let title=value as? String,previous=expected as? String
+                guard (title != nil || value is NSNull),(previous != nil || expected is NSNull) else{return (599,"{}")}
+                Self.titleAttempts+=1
+                if scenario=="guild-member-title-unsupported" {return (400,#"{"message":"Invalid Guilds request."}"#)}
+                if scenario=="guild-member-title-revoked" {Self.titleRevoked=true;return (403,#"{"message":"Forbidden"}"#)}
+                if scenario=="guild-member-title-conflict",Self.titleAttempts==1 {
+                    Self.titleValue="Changed Elsewhere";return (409,#"{"message":"Guild member title changed. Refresh and try again."}"#)
+                }
+                if scenario=="guild-member-title-owner",Self.titleAttempts==2 {
+                    guard let receipt=Self.titleReceipt,NSDictionary(dictionary:receipt).isEqual(to:object) else{return (599,"{}")}
+                    return response(["ok":true,"guildId":id])
+                }
+                guard previous==(target==peer ? Self.titleValue : Self.titleOwnValue), title==nil || GuildMemberTitle.valid(title!) else{return (599,"{}")}
+                if target==peer {Self.titleValue=title} else {Self.titleOwnValue=title}
+                if scenario=="guild-member-title-owner",Self.titleAttempts==1 {
+                    Self.titleReceipt=object;return (503,#"{"message":"Fixture title receipt interrupted"}"#)
+                }
+                return response(["ok":true,"guildId":id])
+            }
+            return (599,"{}")
+        }
         if scenario.hasPrefix("guild-directory-"),path=="/api/guilds",method=="POST",
            let object=try? JSONSerialization.jsonObject(with:requestData()) as? [String:Any],let op=object["op"] as? String {
             Self.lock.lock();defer {Self.lock.unlock()}
@@ -1062,6 +1111,7 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
                 return (200,#"{"items":[]}"#)
             }
             if scenario=="guild-primary-route-revoked",id==first {return (200,#"{"items":[]}"#)}
+            if scenario.hasPrefix("guild-member-title-"),id==first {return (200,#"{"items":[]}"#)}
             if ["guild-directory-owner","guild-directory-admin","guild-emblem-unclaimed",
                 "guild-unified-owner","guild-unified-admin","guild-unified-unclaimed","guild-unified-revalidation",
                 "guild-unified-old-server","guild-unified-landing-recovery"].contains(scenario), id==first {

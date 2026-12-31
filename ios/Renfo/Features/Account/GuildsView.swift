@@ -7,8 +7,10 @@ struct GuildMember: Decodable, Identifiable, Sendable {
     let id: String
     let username: String
     var role: String?
+    var title: String?
     var avatarURL:String?
-    enum CodingKeys:String,CodingKey { case id,username,role; case avatarURL="avatar_url" }
+    enum CodingKeys:String,CodingKey { case id,username,role,title; case avatarURL="avatar_url" }
+    var displayPill: String? { title ?? (["owner","admin"].contains(role ?? "") ? role?.capitalized : nil) }
     var photoURL:URL? {
         guard let avatarURL,avatarURL=="/api/avatars/\(id)",UUID(uuidString:id) != nil else { return nil }
         return URL(string:avatarURL,relativeTo:RenfoAPIConfig.apiBaseURL)?.absoluteURL
@@ -66,6 +68,7 @@ final class GuildScreenStore: ObservableObject {
     private var noticeGeneration=UUID()
     private var noticeTask:Task<Void,Never>?
     @Published var retry: GuildCommand?
+    @Published private(set) var titleConflict = false
     @Published var shareCode: String?
     @Published private(set) var authorizationDenied = false
     @Published private(set) var detailUnavailable = false
@@ -82,7 +85,7 @@ final class GuildScreenStore: ObservableObject {
         generation = UUID(); landingWork?.cancel(); landingWork = nil; landingEntered = false
         owner = next; list = nil; detail = nil; preview = nil; previewToken = nil; friends = []
         friendError = false; friendsLoaded=false; busy = false; error = nil; dismissNotice(); retry = nil
-        shareCode = nil; selectedID = nil; activeMutation = nil; authorizationDenied = false; detailUnavailable = false
+        shareCode = nil; selectedID = nil; activeMutation = nil; titleConflict=false; authorizationDenied = false; detailUnavailable = false
     }
     // Hide private content when backgrounded, but keep a same-owner interrupted
     // mutation journal in memory so recovery cannot accidentally make a new guild.
@@ -386,6 +389,14 @@ final class GuildScreenStore: ObservableObject {
             case "set_primary": message=command.guildId == nil ? "Primary guild removed." : "Primary guild selected."
             case "set_badge_visibility": message=command.visible == true ? "Guild badge shared." : "Guild badge hidden."
             case "set_identity", "set_identity_with_emblem": message="Guild identity updated."
+            case "set_member_title":
+                message="Title updated."; titleConflict=false
+                // Only reflect a confirmed receipt, never an optimistic role/title edit.
+                if detail?.guild?.id == command.guildId,
+                   let index=detail?.members?.firstIndex(where:{$0.id == command.targetId}) {
+                    detail?.members?[index].title=command.title
+                }
+                if activityDraft.route == .members { activityDraft.clear() }
             case "invite": message="Invitation sent."
             case "create_link": message="Invitation link created."
             default: message="Guild updated."
@@ -416,7 +427,20 @@ final class GuildScreenStore: ObservableObject {
                 if command.op == "accept_link" { clearPreview() }
             default: retry = command
             }
-            if (command.updatesEmblem || command.op == "edit_guild_details"), let apiError = error as? APIError, case .http(400, let message) = apiError,
+            if command.op == "set_member_title" {
+                if retry == nil { activityDraft.memberTitle?.receipt=nil }
+                if case .http(409, _) = error as? APIError { titleConflict=true }
+                if authorizationDenied || detailUnavailable {
+                    // A revoked owner or membership cannot recover this private
+                    // command. Only the current authorized actor can retry.
+                    retry=nil; activityDraft.clear()
+                }
+                if case .http(400, let message) = error as? APIError, message == "Invalid Guilds request." {
+                    self.error="Member titles aren’t available yet. Your changes are still here; try again later."
+                } else {
+                    self.error=(error as? APIError)?.errorDescription ?? "The update couldn’t be confirmed. Retry the same request."
+                }
+            } else if (command.updatesEmblem || command.op == "edit_guild_details"), let apiError = error as? APIError, case .http(400, let message) = apiError,
                message == "Invalid Guilds request." {
                 // A pre-emblem service rejects the explicit alias without a
                 // mutation. Never silently retry a legacy write.
@@ -427,7 +451,7 @@ final class GuildScreenStore: ObservableObject {
             return false
         }
     }
-    func clearRetry() { retry = nil; error = nil }
+    func clearRetry() { retry = nil; error = nil; titleConflict=false }
     func refreshAfterDiscardableFailure() async {
         guard retry?.requiresExactReceiptRecovery != true else { return }
         clearRetry()
@@ -439,6 +463,15 @@ final class GuildScreenStore: ObservableObject {
 // store. They must not depend on the off-screen list re-rendering after a write.
 private struct GuildObservedDestination<Content:View>:View {
     @ObservedObject var store:GuildScreenStore
+    @ViewBuilder var content:() -> Content
+    var body: some View { content() }
+}
+
+// The inline title editor and live preview must observe the draft directly,
+// even while the underlying hub is hidden behind the native member push.
+private struct GuildObservedMemberDestination<Content:View>:View {
+    @ObservedObject var store:GuildScreenStore
+    @ObservedObject var journal:GuildActivityDraftJournal
     @ViewBuilder var content:() -> Content
     var body: some View { content() }
 }
@@ -465,7 +498,7 @@ private struct GuildEditorLifecycle: ViewModifier {
 // member objects survive suspend. The scope is validated before restoration.
 @MainActor
 final class GuildActivityDraftJournal: ObservableObject {
-    enum Route: String, Hashable, Identifiable { case feed, events; var id: String { rawValue } }
+    enum Route: String, Hashable, Identifiable { case feed, events, members; var id: String { rawValue } }
     struct Feed {
         var body: String
         var itemID: String?
@@ -483,6 +516,13 @@ final class GuildActivityDraftJournal: ObservableObject {
         var revision: Int?
         var receipt: GuildEventCommand?
     }
+    struct MemberTitle {
+        let memberID: String
+        var expected: String?
+        var input: String
+        var receipt: GuildCommand? = nil
+    }
+    @Published var memberTitle: MemberTitle?
     @Published private(set) var owner: String?
     @Published private(set) var guildID: String?
     @Published private(set) var route: Route?
@@ -491,7 +531,7 @@ final class GuildActivityDraftJournal: ObservableObject {
     @Published var suspended = false
     var presentationID = UUID()
     @Published var automaticRestore = true
-    var hasReceipt: Bool { feed?.receipt != nil || event?.receipt != nil }
+    var hasReceipt: Bool { feed?.receipt != nil || event?.receipt != nil || memberTitle?.receipt != nil }
     func userLeftRoute() {
         if hasReceipt { suspended=true;automaticRestore=false }
         else { clear() }
@@ -504,7 +544,7 @@ final class GuildActivityDraftJournal: ObservableObject {
         self.owner = owner; guildID = guild; self.route = route
     }
     func clear() {
-        presentationID=UUID();owner=nil; guildID=nil; route=nil; feed=nil; event=nil; suspended=false;automaticRestore=true
+        presentationID=UUID();owner=nil; guildID=nil; route=nil; feed=nil; event=nil; memberTitle=nil; suspended=false;automaticRestore=true
     }
 }
 
@@ -770,6 +810,7 @@ struct GuildsView: View {
     @State private var edit = false
     @State private var manage = false
     @State private var memberManage = false
+    @State private var resumedTitleMember: String?
     @State private var inviteTarget:FriendPerson?
     @State private var selected: String?
     @State private var confirmCommand: GuildCommand?
@@ -955,6 +996,11 @@ struct GuildsView: View {
         }
         .onChange(of: store.detail?.guild?.role) { _, _ in
             if edit, let snapshot=editSnapshot, let guild=store.detail?.guild, !snapshot.permits(guild) { revokeEditor() }
+            if let guild=store.detail?.guild, guild.role != "owner",
+               activityDraft.matches(sessionStore.userID,guild.id,.members) {
+                if store.retry?.op == "set_member_title" {store.clearRetry()}
+                activityDraft.clear();resumedTitleMember=nil
+            }
         }
         .onChange(of: code) { _, _ in if landingSheet == .join { store.clearPreview() } }
         .onChange(of:directoryInviteActive) { _,active in
@@ -963,6 +1009,7 @@ struct GuildsView: View {
         }
         .onChange(of: store.selectedID) { _, next in
             if next == nil {
+                resumedTitleMember=nil
                 // Suspension intentionally retains the active ID, not a private
                 // snapshot. A later authoritative denial or leave falls back.
                 if rootGuildID != nil {
@@ -1271,7 +1318,7 @@ struct GuildsView: View {
         if rootGuildID != nil,currentOwner,!store.authorizationDenied {
             rootNeedsRevalidation=true;selected=rootGuildID
         } else {rootGuildID=nil;rootNeedsRevalidation=false;selected=nil}
-        activityRoute=nil;primaryShortcut=nil;manage=false;memberManage=false;inviteTarget=nil
+        activityRoute=nil;primaryShortcut=nil;manage=false;memberManage=false;resumedTitleMember=nil;inviteTarget=nil
         if keepEdit {
             editNeedsRevalidation=true; editRevalidationToken=UUID(); editRevalidating=false
             renameConfirmation=false; reloadEditConfirmation=false
@@ -1442,6 +1489,8 @@ struct GuildsView: View {
     }
     private func selectedHubTab(for guild:GuildSummary)->GuildHubTab {
         if activityDraft.suspended,
+           activityDraft.matches(sessionStore.userID,guild.id,.members) {return .members}
+        if activityDraft.suspended,
            activityDraft.matches(sessionStore.userID,guild.id,.events) {return .events}
         if activityDraft.suspended,
            activityDraft.matches(sessionStore.userID,guild.id,.feed) {return .feed}
@@ -1509,7 +1558,7 @@ struct GuildsView: View {
             let target=selectedHubTab(for:guild)
             if hubGuildID != guild.id {hubCompactTitle=false}
             hubGuildID=guild.id;hubTab=target
-            if activityDraft.suspended,activityDraft.matches(sessionStore.userID,guild.id,target == .events ? .events : .feed) {
+            if activityDraft.suspended,activityDraft.matches(sessionStore.userID,guild.id,target == .members ? .members : target == .events ? .events : .feed) {
                 activityRoute=activityDraft.route
             }
         }
@@ -1577,11 +1626,18 @@ struct GuildsView: View {
                     }
                 }
                 ForEach(snapshot.members ?? []) { member in
-                    NavigationLink { GuildObservedDestination(store:store) { memberDetail(member.id) } } label: {
+                    NavigationLink { GuildObservedMemberDestination(store:store,journal:activityDraft) { memberDetail(member.id) } } label: {
                         Label {
-                            VStack(alignment:.leading) {
-                                Text(member.username).font(.body).foregroundStyle(.primary)
-                                Text(member.role?.capitalized ?? "").font(.subheadline).foregroundStyle(.secondary)
+                            ViewThatFits(in:.horizontal) {
+                                HStack {
+                                    Text(member.username).foregroundStyle(.primary)
+                                    Spacer()
+                                    if let pill=member.displayPill { memberTitlePill(pill, custom:member.title != nil) }
+                                }
+                                VStack(alignment:.leading) {
+                                    Text(member.username).foregroundStyle(.primary)
+                                    if let pill=member.displayPill { memberTitlePill(pill, custom:member.title != nil) }
+                                }
                             }
                         } icon: {
                             PersonPortrait(name:member.username,url:member.photoURL,size:Self.memberPortraitSize)
@@ -1591,14 +1647,112 @@ struct GuildsView: View {
                     }
                     .accessibilityIdentifier("guild.member.\(member.id)")
                 }
+                if activityDraft.matches(sessionStore.userID,guild.id,.members), activityDraft.suspended,
+                   let draft=activityDraft.memberTitle, guild.role == "owner" {
+                    if snapshot.members?.contains(where:{$0.id == draft.memberID}) == true {
+                        Button("Resume Title Draft") { resumedTitleMember=draft.memberID }
+                            .disabled(store.busy).accessibilityIdentifier("guild.member.title.resume")
+                    } else if snapshot.hasMoreMembers == true {
+                        Text("Load more members to resume your title draft.").foregroundStyle(.secondary)
+                    }
+                    Button("Discard Title Draft",role:.destructive) {activityDraft.clear();store.clearRetry()}
+                        .disabled(store.mutationLocked || activityDraft.hasReceipt)
+                        .accessibilityIdentifier("guild.member.title.discard")
+                }
                 if snapshot.hasMoreMembers == true {
-                    Button("Load More") { Task { await store.moreMembers() } }.disabled(!canAct)
+                    Button("Load More") { Task { await store.moreMembers() } }.disabled(!canAct && store.retry?.op != "set_member_title")
                 }
             } else if store.busy { ProgressView("Loading Members") }
             else { ContentUnavailableView("Members Unavailable",systemImage:"person.2") }
         }
         .refreshable { await store.refresh() }
         .sheet(isPresented:$memberManage) { memberInviteSheet }
+        .navigationDestination(item:$resumedTitleMember) { id in
+            GuildObservedMemberDestination(store:store,journal:activityDraft) { memberDetail(id) }
+        }
+        .task(id:store.detail?.guild?.id) {
+            guard let guild=store.detail?.guild,activityDraft.matches(sessionStore.userID,guild.id,.members),
+                  activityDraft.suspended,let draft=activityDraft.memberTitle else{return}
+            guard guild.role == "owner" else {
+                activityDraft.clear();return
+            }
+            guard store.detail?.members?.contains(where:{$0.id == draft.memberID}) == true else {
+                // A later-page member has not yet been reauthorized. Keep only
+                // the local draft; never expose it as fetched member data.
+                if store.detail?.hasMoreMembers != true && !activityDraft.hasReceipt {activityDraft.clear()}
+                return
+            }
+            if activityDraft.automaticRestore { resumedTitleMember=draft.memberID }
+        }
+    }
+
+    private func memberTitlePill(_ value:String, custom:Bool) -> some View {
+        Text(value).font(.caption.weight(.semibold))
+            .foregroundStyle(Color.accentColor)
+            .padding(.horizontal,8).padding(.vertical,4)
+            .background(Color.accentColor.opacity(0.12),in:Capsule())
+            .accessibilityLabel(custom ? "Title: \(value)" : value)
+            .accessibilityIdentifier("guild.member.pill")
+    }
+
+    private func memberTitleDraft(_ guild:GuildSummary,_ member:GuildMember) -> GuildActivityDraftJournal.MemberTitle? {
+        guard activityDraft.matches(sessionStore.userID,guild.id,.members),
+              activityDraft.memberTitle?.memberID == member.id else{return nil}
+        return activityDraft.memberTitle
+    }
+
+    @ViewBuilder private func memberTitleEditor(_ guild:GuildSummary,_ member:GuildMember) -> some View {
+        let draft=memberTitleDraft(guild,member)
+        let input=draft?.input ?? member.title ?? ""
+        let normalized=GuildMemberTitle.normalized(input)
+        let valid=GuildMemberTitle.valid(input)
+        let stale=draft.map{$0.expected != member.title} ?? false
+        Section {
+            LabeledContent("Role",value:member.role?.capitalized ?? "Member")
+                .accessibilityIdentifier("guild.member.role")
+            if guild.role == "owner", currentOwner {
+                LabeledContent("Title") {
+                    TextField("Optional",text:Binding(get:{
+                        memberTitleDraft(guild,member)?.input ?? member.title ?? ""
+                    },set:{ value in
+                        guard canAct,let owner=sessionStore.userID,store.detail?.guild?.role == "owner" else{return}
+                        if memberTitleDraft(guild,member) == nil {
+                            activityDraft.begin(owner,guild.id,.members)
+                            activityDraft.memberTitle = .init(memberID:member.id,expected:member.title,input:value)
+                        } else {activityDraft.memberTitle?.input=value}
+                    })).multilineTextAlignment(.trailing)
+                    .accessibilityIdentifier("guild.member.title.field")
+                    .disabled(!canAct || (activityDraft.memberTitle != nil && draft == nil))
+                }
+                if let preview=normalized ?? (["owner","admin"].contains(member.role ?? "") ? member.role?.capitalized : nil) {
+                    LabeledContent("Preview") {memberTitlePill(preview,custom:normalized != nil)}
+                        .accessibilityIdentifier("guild.member.title.preview")
+                }
+                if !valid {Text("Use up to 24 characters without control or formatting characters.").foregroundStyle(.secondary)}
+                if stale || store.titleConflict {
+                    Text("The title changed. Reload its current value before saving.").foregroundStyle(.secondary)
+                    Button("Reload Title") {
+                        Task {
+                            await store.refresh()
+                            guard currentOwner,let owner=sessionStore.userID,store.detail?.guild?.id == guild.id,
+                                  store.detail?.guild?.role == "owner",store.error == nil,
+                                  let fresh=store.detail?.members?.first(where:{$0.id == member.id}) else{return}
+                            store.clearRetry();activityDraft.begin(owner,guild.id,.members)
+                            activityDraft.memberTitle = .init(memberID:member.id,expected:fresh.title,input:fresh.title ?? "")
+                        }
+                    }.disabled(!canAct)
+                    .accessibilityIdentifier("guild.member.title.reload")
+                }
+                if draft != nil {
+                    Button("Cancel Title Edit",role:.cancel) {activityDraft.clear();store.clearRetry()}
+                        .disabled(!canAct).accessibilityIdentifier("guild.member.title.cancel")
+                }
+            } else if let title=member.title {
+                LabeledContent("Title",value:title).accessibilityIdentifier("guild.member.title.read")
+            }
+        } footer: {
+            if guild.role == "owner" { Text("Titles are cosmetic and don’t change member permissions.") }
+        }
     }
 
     private func memberDetail(_ id:String) -> some View {
@@ -1609,10 +1763,10 @@ struct GuildsView: View {
                     VStack(spacing:12) {
                         PersonPortrait(name:member.username,url:member.photoURL,size:96)
                         Text(member.username).font(.title2.weight(.semibold)).multilineTextAlignment(.center)
-                        Text(member.role?.capitalized ?? "").font(.subheadline).foregroundStyle(.secondary)
                     }.frame(maxWidth:.infinity).padding(.vertical,20)
                 }.listRowBackground(Color.clear).listRowSeparator(.hidden)
                 status
+                memberTitleEditor(guild,member)
                 if let owner=sessionStore.userID,member.id.lowercased() != owner.lowercased() {
                     if ["owner","admin"].contains(guild.role ?? ""),member.role != "owner" {
                         Section {
@@ -1637,6 +1791,45 @@ struct GuildsView: View {
             } else { status; ContentUnavailableView("Member Unavailable",systemImage:"person.crop.circle.badge.questionmark") }
         }
         .navigationTitle("Member").navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if let guild=store.detail?.guild,guild.role == "owner",
+               let member=store.detail?.members?.first(where:{$0.id == id}) {
+                let draft=memberTitleDraft(guild,member)
+                ToolbarItem(placement:.confirmationAction) {
+                    Button("Save") {
+                        guard let draft, canAct, scenePhase == .active, activityDraft.memberTitle?.receipt == nil,
+                              draft.expected == member.title,
+                              GuildMemberTitle.valid(draft.input),!store.titleConflict,
+                              GuildMemberTitle.normalized(draft.input) != draft.expected else{return}
+                        let command=GuildCommand(op:"set_member_title",guildId:guild.id,targetId:member.id,requestId:UUID(),
+                            title:GuildMemberTitle.normalized(draft.input),expectedTitle:draft.expected)
+                        activityDraft.memberTitle?.receipt=command
+                        Task {
+                            let confirmed=await store.mutate(command)
+                            if !confirmed,store.retry == nil,activityDraft.memberTitle?.receipt?.requestId == command.requestId {
+                                activityDraft.memberTitle?.receipt=nil
+                            }
+                        }
+                    }.disabled(!canAct || store.titleConflict || (draft.map {
+                        $0.receipt != nil ||
+                        $0.expected != member.title || !GuildMemberTitle.valid($0.input) ||
+                        GuildMemberTitle.normalized($0.input) == $0.expected
+                    } ?? true))
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("guild.member.title.save")
+                }
+            }
+        }
+        .onAppear {
+            if activityDraft.memberTitle?.memberID == id {activityDraft.suspended=false}
+        }
+        .onDisappear {
+            if activityDraft.memberTitle?.memberID == id,scenePhase == .active,
+               UIApplication.shared.applicationState == .active {
+                // Deliberate Back keeps an unsaved draft available explicitly.
+                activityDraft.suspended=true;activityDraft.automaticRestore=false
+            }
+        }
         .overlay { successOverlay() }
         .onDisappear { store.dismissNotice() }
         .refreshable { await store.refresh() }
