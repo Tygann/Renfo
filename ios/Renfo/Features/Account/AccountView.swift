@@ -230,7 +230,7 @@ struct AccountView: View {
                                 }
                             }
                         }.accessibilityIdentifier("account.badges")
-                        NavigationLink { GuildsView(store: social.guilds) } label: {
+                        NavigationLink { GuildsView(store: social.guilds, opensPrimary: true) } label: {
                             AccountSettingsLabel(title: "Guilds", symbol: "shield", tint: .purple)
                         }.accessibilityIdentifier("account.guilds")
                         if friendsAvailable {

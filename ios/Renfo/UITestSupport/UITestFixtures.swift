@@ -223,6 +223,9 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
     private static var guildAcceptRequests = 0
     private static var guildDirectResponded = false
     private static var guildPeerBlocked = false
+    private static var guildFeedCreateID: String?
+    private static var guildFeedCreateRequestID: String?
+    private static var guildFeedCreateRequests = 0
     private static var guildReportRequests = 0
     private static var guildReportRequestID: String?
     private static var friendRequests = 0
@@ -487,6 +490,29 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
             let members: [[String: Any]] = [["id":mine,"alias":"Fixture User","sharing":Self.meetupSharing,"location":NSNull()],["id":peer,"alias":"Fixture Friend","sharing":Self.meetupSharing,"location":location]]
             let result: [String: Any] = ["id":id,"name":name,"isOwner":scenario != "party-invite-preview","memberId":mine,"revision":revision,"nearbyRevision":revision,"serverNow":formatter.string(from:now),"expiresAt":formatter.string(from:now.addingTimeInterval(14400)),"leaseUntil":Self.meetupSharing ? formatter.string(from:now.addingTimeInterval(35)) as Any : NSNull(),"members":members]
             return (200,String(decoding:try! JSONSerialization.data(withJSONObject:result),as:UTF8.self))
+        }
+        if scenario.hasPrefix("guild-primary-route-"), path == "/api/guilds", method == "POST",
+           let object=try? JSONSerialization.jsonObject(with:requestData()) as? [String:Any],let op=object["op"] as? String {
+            let first="33333333-3333-4333-8333-333333333333", primary="44444444-4444-4444-8444-444444444444"
+            let firstGuild:[String:Any]=["id":first,"name":"First page Guild","description":"","role":"member","tag":"PAGE","crest":"oak"]
+            let primaryGuild:[String:Any]=["id":primary,"name":"Selected Guild","description":"","role":"member","tag":"MAIN","crest":"moon"]
+            func response(_ value:[String:Any])->(Int,String) {
+                (200,String(decoding:try! JSONSerialization.data(withJSONObject:value),as:UTF8.self))
+            }
+            let unavailable=scenario=="guild-primary-route-revoked"
+            switch op {
+            case "list":
+                if object["after"] as? String == first {
+                    return response(["guilds":[primaryGuild],"invites":[],"hasMoreGuilds":false,"primaryGuildId":primary,"badgeVisible":false])
+                }
+                return response(["guilds":[firstGuild],"invites":[],"hasMoreGuilds":true,"primaryGuildId":primary,"badgeVisible":false])
+            case "detail":
+                guard object["guildId"] as? String==primary else { return (599,"{}") }
+                if unavailable { return (404,#"{"message":"Guild unavailable"}"#) }
+                return response(["guild":primaryGuild,"members":[],"pendingInvites":[],"primaryGuildId":primary,"badgeVisible":false])
+            case "own_badge":return response(["badge":NSNull()])
+            default:return (599,"{}")
+            }
         }
         if scenario.hasPrefix("social-navigation-"), ["/api/friends", "/api/guilds"].contains(path), method == "POST",
            let object = try? JSONSerialization.jsonObject(with: requestData()) as? [String: Any],
@@ -997,10 +1023,24 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
         if scenario == "friends-management", path == "/api/guild-feed", method == "POST" {
             guard let object=try? JSONSerialization.jsonObject(with:requestData()) as? [String:Any], let op=object["op"] as? String,
                   object["guildId"] as? String=="33333333-3333-4333-8333-333333333333" else{return (599,"{}")}
+            Self.lock.lock(); defer { Self.lock.unlock() }
             if op=="list" {
-                return (200,#"{"items":[{"id":"66666666-6666-4666-8666-666666666666","authorId":"22222222-2222-4222-8222-222222222222","username":"Fixture Member","body":"Meet at the pavilion","createdAt":"2026-12-29T16:00:00Z","revision":1,"canEdit":false,"canDelete":true,"canPin":true,"kind":"post","pinned":true}]}"#)
+                var posts:[[String:Any]] = [ ["id":"66666666-6666-4666-8666-666666666666","authorId":"22222222-2222-4222-8222-222222222222","username":"Fixture Member","body":"Meet at the pavilion","createdAt":"2026-12-29T16:00:00Z","revision":1,"canEdit":false,"canDelete":true,"canPin":true,"kind":"post","pinned":true] ]
+                if Self.guildFeedCreateRequests == 2, let id=Self.guildFeedCreateID {
+                    posts.append(["id":id,"authorId":"11111111-1111-4111-8111-111111111111","username":"Fixture User","body":"Fixture new post","createdAt":"2026-12-29T17:00:00Z","revision":1,"canEdit":true,"canDelete":true,"canPin":true,"kind":"post","pinned":false])
+                }
+                return (200,String(decoding:try! JSONSerialization.data(withJSONObject:["items":posts]),as:UTF8.self))
             }
             if op=="comments" { return (200,#"{"items":[]}"#) }
+            if op=="create", let rid=object["requestId"] as? String, let id=object["itemId"] as? String,
+               object["body"] as? String == "Fixture new post" {
+                guard Self.guildFeedCreateRequestID == nil || Self.guildFeedCreateRequestID == rid,
+                      Self.guildFeedCreateID == nil || Self.guildFeedCreateID == id,
+                      Self.guildFeedCreateRequests < 2 else { return (599,"{}") }
+                Self.guildFeedCreateID=id; Self.guildFeedCreateRequestID=rid; Self.guildFeedCreateRequests += 1
+                if Self.guildFeedCreateRequests == 1 { return (503,#"{"message":"Fixture post interrupted"}"#) }
+                return (200,String(decoding:try! JSONSerialization.data(withJSONObject:["ok":true,"id":id]),as:UTF8.self))
+            }
             return (599,"{}")
         }
         if scenario=="friends-management",path=="/api/guild-events",method=="POST" {
