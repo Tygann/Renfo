@@ -714,6 +714,13 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
                     guard let receipt=Self.titleReceipt,NSDictionary(dictionary:receipt).isEqual(to:object) else{return (599,"{}")}
                     return response(["ok":true,"guildId":id])
                 }
+                if scenario=="guild-member-title-owner",Self.titleAttempts==3 {
+                    // A real clear requires a new idempotency receipt, exact previous
+                    // title, the same member, and an explicit JSON null.
+                    guard target==peer,previous=="Kings Hand",value is NSNull,
+                          let receipt=Self.titleReceipt,let originalID=receipt["requestId"] as? String,
+                          rid != originalID else{return (599,"{}")}
+                }
                 guard previous==(target==peer ? Self.titleValue : Self.titleOwnValue), title==nil || GuildMemberTitle.valid(title!) else{return (599,"{}")}
                 if target==peer {Self.titleValue=title} else {Self.titleOwnValue=title}
                 if scenario=="guild-member-title-owner",Self.titleAttempts==1 {
