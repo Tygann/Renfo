@@ -1904,7 +1904,11 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(guildSegment("Feed").waitForExistence(timeout:15))
         selectGuildSegment("Members")
         let row=app.buttons[selfMember ? "guild.member.11111111-1111-4111-8111-111111111111" : "guild.member.22222222-2222-4222-8222-222222222222"]
-        XCTAssertTrue(row.waitForExistence(timeout:10));scrollTo(row,requiresFullVisibility:false);row.tap()
+        // The native hub uses a lazy List. AX5 can put the target member
+        // below the initial viewport; scrolling must precede existence and
+        // hit testing, rather than waiting on an unmounted row.
+        scrollTo(row,requiresFullVisibility:false)
+        XCTAssertTrue(row.waitForExistence(timeout:10) && row.isHittable);row.tap()
         XCTAssertTrue(app.navigationBars["Member"].waitForExistence(timeout:10))
         return app.textFields["guild.member.title.field"]
     }
@@ -1916,7 +1920,28 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(save.exists);XCTAssertFalse(save.isEnabled)
         field.tap();field.typeText("Kings Hand")
         XCTAssertTrue(save.isEnabled)
-        XCTAssertTrue(app.staticTexts["guild.member.pill"].waitForExistence(timeout:5))
+        XCTAssertEqual(field.value as? String,"Kings Hand")
+        // Native LabeledContent combines its Preview label with the title
+        // pill into one visible accessibility element. Require the actual
+        // draft title in that row, not a nonexistent nested StaticText.
+        let preview=app.staticTexts["guild.member.title.preview"]
+        XCTAssertTrue(preview.waitForExistence(timeout:5))
+        XCTAssertTrue(preview.label.contains("Title: Kings Hand"),preview.label)
+        let footer=app.staticTexts["ui.fixture-transport"]
+        if footer.exists,preview.frame.maxY>footer.frame.minY {
+            // Scroll inside the visible List, above the software keyboard
+            // and test-only footer, to capture the actual unoccluded pill.
+            let bottom=footer.frame.minY,top=app.navigationBars["Member"].frame.maxY
+            let startY=max(top+40,bottom-25)
+            let endY=max(top+20,startY-140)
+            let start=app.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:(startY-app.frame.minY)/app.frame.height))
+            let end=app.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:(endY-app.frame.minY)/app.frame.height))
+            start.press(forDuration:0.01,thenDragTo:end)
+        }
+        XCTAssertTrue(preview.exists && preview.isHittable)
+        XCTAssertTrue(preview.label.contains("Title: Kings Hand"))
+        XCTAssertTrue(save.isEnabled)
+        XCTAssertLessThanOrEqual(preview.frame.maxY,footer.frame.minY,"Preview must be visible above the fixture footer")
         guildShot("Guild member live title preview")
         backgroundRenfoAndResume()
         XCTAssertTrue(field.waitForExistence(timeout:15));XCTAssertEqual(field.value as? String,"Kings Hand")
@@ -1928,13 +1953,15 @@ final class RenfoUITests: XCTestCase {
         expectation(for:NSPredicate(format:"value == %@","Kings Hand"),evaluatedWith:field);waitForExpectations(timeout:10)
         guildBack()
         let member=app.buttons["guild.member.22222222-2222-4222-8222-222222222222"]
-        XCTAssertTrue(member.waitForExistence(timeout:10));XCTAssertTrue(member.label.contains("Kings Hand"))
+        scrollTo(member,requiresFullVisibility:false)
+        XCTAssertTrue(member.waitForExistence(timeout:10) && member.isHittable);XCTAssertTrue(member.label.contains("Kings Hand"))
         guildShot("Guild member saved trailing title")
         member.tap();XCTAssertTrue(field.waitForExistence(timeout:10));scrollTo(field)
         replaceGuildEditorField(field,old:"Kings Hand",new:"")
         XCTAssertTrue(save.isEnabled);save.tap()
         XCTAssertTrue(guildHUD("Title updated.").waitForExistence(timeout:15))
-        guildBack();XCTAssertTrue(member.waitForExistence(timeout:10));XCTAssertFalse(member.label.contains("Kings Hand"))
+        guildBack();scrollTo(member,requiresFullVisibility:false)
+        XCTAssertTrue(member.waitForExistence(timeout:10) && member.isHittable);XCTAssertFalse(member.label.contains("Kings Hand"))
     }
 
     func testGuildMemberTitleRoleIsolationAndAccessibility() {
@@ -1942,10 +1969,13 @@ final class RenfoUITests: XCTestCase {
         XCTAssertFalse(field.exists)
         let role=app.descendants(matching:.any)["guild.member.role"].firstMatch
         let title=app.descendants(matching:.any)["guild.member.title.read"].firstMatch
-        XCTAssertTrue(role.waitForExistence(timeout:10));scrollTo(role,requiresFullVisibility:false)
-        XCTAssertTrue(title.exists)
+        scrollTo(role,requiresFullVisibility:false)
+        XCTAssertTrue(role.waitForExistence(timeout:10) && role.isHittable)
         XCTAssertTrue(role.label.contains("Member") || role.staticTexts["Member"].exists)
+        scrollTo(title,requiresFullVisibility:false)
+        XCTAssertTrue(title.waitForExistence(timeout:10) && title.isHittable)
         XCTAssertTrue(title.label.contains("Owner") || title.staticTexts["Owner"].exists)
+        XCTAssertFalse(field.exists,"A cosmetic Owner title must never grant the actual owner editor")
         XCTAssertFalse(app.buttons["guild.member.title.save"].exists)
         XCTAssertFalse(app.buttons["Promote to Admin"].exists)
         guildShot("Guild member separate cosmetic title accessibility")
@@ -1958,8 +1988,10 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(selfSave.isEnabled);selfSave.tap()
         XCTAssertTrue(guildHUD("Title updated.").waitForExistence(timeout:15))
         guildBack()
-        XCTAssertTrue(app.buttons["guild.member.11111111-1111-4111-8111-111111111111"].waitForExistence(timeout:10))
-        XCTAssertTrue(app.buttons["guild.member.11111111-1111-4111-8111-111111111111"].label.contains("King"))
+        let selfRow=app.buttons["guild.member.11111111-1111-4111-8111-111111111111"]
+        scrollTo(selfRow,requiresFullVisibility:false)
+        XCTAssertTrue(selfRow.waitForExistence(timeout:10) && selfRow.isHittable)
+        XCTAssertTrue(selfRow.label.contains("King"))
     }
 
     func testGuildMemberTitleConflictUnsupportedAndRevocation() {
