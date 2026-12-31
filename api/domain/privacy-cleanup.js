@@ -1,10 +1,12 @@
 import { purgeMeetups, purgePeople } from "./meetups.js";
 import { purgeFriendReceipts } from "./friends.js";
+import { runAccountMediaCleanup } from "./account-deletion.js";
 
 const tasks = [
   ["parties", purgeMeetups],
   ["people", purgePeople],
   ["friend_receipts", purgeFriendReceipts],
+  ["account_media", runAccountMediaCleanup],
 ];
 const HOUR_MS = 60 * 60 * 1000;
 const MARKER_TTL_SECONDS = 48 * 60 * 60;
