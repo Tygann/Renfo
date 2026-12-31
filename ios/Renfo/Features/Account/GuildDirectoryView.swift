@@ -160,30 +160,42 @@ private struct GuildDirectoryDetailView: View {
             GuildDirectoryFeedback(actions:actions,owner:owner)
             if let current {
                 let guild=current.guild
-                Section {
-                    VStack(spacing:8) {
-                        GuildCrestMark(emblem:guild.emblem,size:60,describesEmblem:true)
-                        Text(guild.name).font(.title2.weight(.semibold)).multilineTextAlignment(.center)
-                        Text("\(guild.tag) · \(guild.membersLabel)").foregroundStyle(.secondary).font(.subheadline)
-                        if let description=guild.description,!description.isEmpty { Text(description).multilineTextAlignment(.center).foregroundStyle(.secondary) }
-                    }.frame(maxWidth:.infinity).padding(.vertical,16)
-                }.listRowBackground(Color.clear).listRowSeparator(.hidden)
-                Section {
-                    if let pending=current.joinRequestId {
+                if current.joinRequestId == nil {
+                    Section {
+                        // Use the same native action environment as the Guilds
+                        // empty-state Join Guild button. A glass button embedded
+                        // in a standalone List row receives additional sizing.
+                        ContentUnavailableView {
+                            directoryIdentity(guild)
+                        } description: {
+                            if let description=guild.description,!description.isEmpty {
+                                Text(description).multilineTextAlignment(.center)
+                            }
+                        } actions: {
+                            VStack(spacing:0) {
+                                Button("Request to Join") { Task { await actions.perform(.init(op:.request,guildId:id,requestId:UUID()),owner:owner) } }
+                                    .buttonStyle(.glassProminent)
+                                    .frame(minHeight:44)
+                                    .contentShape(.interaction,Rectangle())
+                                    .disabled(actions.locked || detail.loading)
+                                    .accessibilityIdentifier("guild.directory.request")
+                            }
+                        }
+                        .listRowBackground(Color.clear).listRowSeparator(.hidden)
+                    } footer: { Text("A guild owner or admin must approve your request. Membership never shares your location.") }
+                } else {
+                    Section {
+                        VStack(spacing:8) {
+                            directoryIdentity(guild)
+                            if let description=guild.description,!description.isEmpty { Text(description).multilineTextAlignment(.center).foregroundStyle(.secondary) }
+                        }.frame(maxWidth:.infinity).padding(.vertical,16)
+                    }.listRowBackground(Color.clear).listRowSeparator(.hidden)
+                    Section {
                         Label("Request Pending",systemImage:"clock").foregroundStyle(.secondary).accessibilityIdentifier("guild.directory.pending")
                         Button("Withdraw Request",role:.destructive) { withdrawConfirmation=true }
                             .disabled(actions.locked || detail.loading).accessibilityIdentifier("guild.directory.withdraw")
-                    } else {
-                        HStack {
-                            Spacer(minLength:0)
-                            Button("Request to Join") { Task { await actions.perform(.init(op:.request,guildId:id,requestId:UUID()),owner:owner) } }
-                                .buttonStyle(.glassProminent)
-                                .frame(minHeight:44).contentShape(.interaction,Rectangle())
-                                .disabled(actions.locked || detail.loading).accessibilityIdentifier("guild.directory.request")
-                            Spacer(minLength:0)
-                        }.listRowBackground(Color.clear).listRowSeparator(.hidden)
-                    }
-                } footer: { Text("A guild owner or admin must approve your request. Membership never shares your location.") }
+                    } footer: { Text("A guild owner or admin must approve your request. Membership never shares your location.") }
+                }
             } else {
                 GuildDirectoryReadFeedback(loading:detail.loading || (active && detail.error==nil),error:detail.error,label:"Loading Guild…") { Task { await fetch() } }
                 if !active { ContentUnavailableView("Guild Unavailable",systemImage:"shield") }
@@ -222,6 +234,14 @@ private struct GuildDirectoryDetailView: View {
             }
             .overlay { if active,let notice=actions.notice { TransientSuccessHUD(message:notice,accessibilityID:"guild.directory.notice") } }
     }
+    private func directoryIdentity(_ guild:GuildDirectoryCard)->some View {
+        VStack(spacing:8) {
+            GuildCrestMark(emblem:guild.emblem,size:60,describesEmblem:true)
+            Text(guild.name).font(.title2.weight(.semibold)).multilineTextAlignment(.center)
+            Text("\(guild.tag) · \(guild.membersLabel)").foregroundStyle(.secondary).font(.subheadline)
+        }
+    }
+
     private func fetch() async {
         guard active else { return }
         await detail.load(.init(op:.detail,guildId:id),owner:owner,scope:id,actions:actions)
