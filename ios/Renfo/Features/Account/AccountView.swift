@@ -7,13 +7,33 @@ import SwiftUI
 // state update, so the intermediate Guilds list is never presented first.
 struct AccountNavigationStack<Root: View>: View {
     @State private var path = NavigationPath()
+    @StateObject private var social = AccountSocialStores()
+    @EnvironmentObject private var sessionStore:SessionStore
     @ViewBuilder let root: () -> Root
     var body: some View {
         NavigationStack(path:$path) { root() }
             .environment(\.accountNavigationPath,$path)
+            .environment(\.accountSocialStores,social)
+            // The stack can resolve two destinations before Account's
+            // StateObject is mounted. Own the private stores at this stable
+            // host, and invalidate even when Account is not on screen.
+            .onChange(of:sessionStore.userID) { _,owner in
+                social.friends.prepareOwner(owner)
+                social.guilds.invalidateOwner(owner)
+                social.discovery.reset(owner)
+            }
             #if DEBUG && targetEnvironment(simulator)
             .onChange(of:path.count,initial:true) { _,depth in UITestFixtures.recordAccountPathDepth(depth) }
             #endif
+    }
+}
+private struct AccountSocialStoresKey:EnvironmentKey {
+    static let defaultValue:AccountSocialStores?=nil
+}
+private extension EnvironmentValues {
+    var accountSocialStores:AccountSocialStores? {
+        get {self[AccountSocialStoresKey.self]}
+        set {self[AccountSocialStoresKey.self]=newValue}
     }
 }
 private struct AccountNavigationPathKey: EnvironmentKey {
@@ -206,10 +226,13 @@ struct AccountView: View {
     @EnvironmentObject private var badgeStore: FestivalBadgeStore
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.scenePhase) private var scenePhase
-    @StateObject private var social = AccountSocialStores()
+    @StateObject private var standaloneSocial = AccountSocialStores()
+    @Environment(\.accountSocialStores) private var hostSocial
+    private var social:AccountSocialStores {hostSocial ?? standaloneSocial}
     @Environment(\.accountNavigationPath) private var accountNavigationPath
     @State private var guildEntryTask: Task<Void,Never>?
     @State private var guildEntryGeneration=UUID()
+    @State private var guildEntryDepth:Int?
     @State private var pilotOwner: String?
     @State private var ownGuildBadge: GuildBadgeValue?
     @State private var guildBadgeOwner: String?
@@ -241,7 +264,8 @@ struct AccountView: View {
     private var friendsAvailable: Bool { pilotOwner != nil && pilotOwner == sessionStore.userID }
 
     var body: some View {
-        Form {
+        let guildStore=social.guilds
+        return Form {
             headerSection
             if let email = sessionStore.pendingEmail, !email.isEmpty {
                 Section { Text("Email change pending: \(email). Follow the confirmation links in your inboxes.").foregroundStyle(.secondary) }
@@ -314,7 +338,7 @@ struct AccountView: View {
         }
         .navigationDestination(for:AccountGuildListRoute.self) { route in
             if route.owner == sessionStore.userID {
-                GuildsView(store:social.guilds,entry:route)
+                GuildsView(store:guildStore,entry:route)
             } else { ContentUnavailableView("Guild Unavailable",systemImage:"shield") }
         }
         .task(id: "\(sessionStore.userID ?? ""):\(scenePhase == .background)") {
@@ -497,10 +521,11 @@ struct AccountView: View {
     private func cancelGuildEntry() {
         // If the user navigates elsewhere before entry, an abandoned
         // preflight may not leave a selected private detail behind.
-        if guildEntryTask != nil, social.guilds.owner == sessionStore.userID {
+        if guildEntryTask != nil,social.guilds.owner == sessionStore.userID,
+           accountNavigationPath?.wrappedValue.count == guildEntryDepth {
             social.guilds.closeDetail()
         }
-        guildEntryGeneration=UUID();guildEntryTask?.cancel();guildEntryTask=nil
+        guildEntryGeneration=UUID();guildEntryTask?.cancel();guildEntryTask=nil;guildEntryDepth=nil
     }
 
     private func openGuilds() {
@@ -516,9 +541,9 @@ struct AccountView: View {
             path.wrappedValue=next
             return
         }
-        let generation=UUID();guildEntryGeneration=generation
+        let generation=UUID();guildEntryGeneration=generation;guildEntryDepth=accountDepth
         guildEntryTask=Task {
-            defer {if guildEntryGeneration == generation {guildEntryTask=nil}}
+            defer {if guildEntryGeneration == generation {guildEntryTask=nil;guildEntryDepth=nil}}
             await store.load(owner)
             guard !Task.isCancelled,guildEntryGeneration == generation,sessionStore.userID == owner,scenePhase == .active,
                   path.wrappedValue.count == accountDepth else{return}
@@ -758,5 +783,6 @@ struct AccountView: View {
 }
 
 #Preview {
-    AccountNavigationStack { AccountView().environmentObject(SessionStore()).environmentObject(FestivalBadgeStore()).environmentObject(DataManager()) }
+    AccountNavigationStack { AccountView() }
+        .environmentObject(SessionStore()).environmentObject(FestivalBadgeStore()).environmentObject(DataManager())
 }

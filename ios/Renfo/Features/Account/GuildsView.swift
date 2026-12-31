@@ -573,7 +573,9 @@ struct GuildsView: View {
         // together, rather than waiting for the list's onAppear/task.
         .navigationDestination(for:AccountPrimaryGuildRoute.self) { route in
             if route.owner == sessionStore.userID && route.guildID == directPrimaryID {
-                GuildObservedDestination(store:store) { detailView }
+                GuildObservedDestination(store:store) {
+                    detailView.task(id:route.guildID) { await ensureDirectPrimaryDetail(route) }
+                }
             } else { ContentUnavailableView("Guild Unavailable",systemImage:"shield") }
         }
         .onChange(of:accountNavigationPath?.wrappedValue.count) { _, depth in
@@ -691,6 +693,9 @@ struct GuildsView: View {
             if next == nil { popDirectPrimary();selected = nil;primaryShortcut = nil;activityRoute=nil }
         }
         .onDisappear {
+            // SwiftUI mounts the intermediate path destination during its
+            // atomic push. Its temporary disappearance is not leaving Guilds.
+            if let entryDepth,let depth=accountNavigationPath?.wrappedValue.count,depth >= entryDepth {return}
             if selected == nil && landingSheet == nil && !edit && !store.mutationLocked {
                 if scenePhase == .active && !activityDraft.suspended { activityDraft.clear() }
                 store.leaveLanding()
@@ -714,6 +719,24 @@ struct GuildsView: View {
             return
         }
         selected=id; primaryShortcut=id
+    }
+
+    private func ensureDirectPrimaryDetail(_ route:AccountPrimaryGuildRoute) async {
+        guard route.owner == sessionStore.userID,currentOwner,scenePhase == .active,
+              directPrimaryID == route.guildID,store.list?.primaryGuildId == route.guildID,
+              !store.authorizationDenied else{return}
+        if store.detail?.guild?.id == route.guildID {return}
+        // The native stack can instantiate its two destinations before the
+        // landing view's transient lifecycle settles. If that consumed the
+        // preflight snapshot, fetch only this still-authorized guild again.
+        let verified=await store.revalidateEdit(route.guildID)
+        guard !Task.isCancelled,route.owner == sessionStore.userID,
+              directPrimaryID == route.guildID,scenePhase == .active else{return}
+        if verified,store.detail?.guild?.id == route.guildID {
+            selected=route.guildID
+        } else if store.detailUnavailable || store.authorizationDenied {
+            popDirectPrimary();selected=nil
+        }
     }
 
     private func popDirectPrimary() {
@@ -1056,7 +1079,9 @@ struct GuildsView: View {
                             .accessibilityIdentifier("guild.members")
                     }
                 }
-            } else if store.busy { ProgressView("Loading Guild").frame(maxWidth:.infinity) }
+            } else if store.busy || (directPrimaryID != nil && store.error == nil && !store.authorizationDenied) {
+                ProgressView("Loading Guild").frame(maxWidth:.infinity)
+            }
             else { ContentUnavailableView("Guild Unavailable",systemImage:"shield",description:Text("This guild is no longer available. Return to Guilds to refresh.")) }
         }
         .navigationTitle("Guild")
@@ -1099,29 +1124,9 @@ struct GuildsView: View {
         .sheet(isPresented:$manage) { manageSheet.dynamicTypeSize(typeSize) }
     }
 
-    // Keep a shared, compact leading column and align the row's text and
-    // separator to that column. Native List defaults add substantial vertical
-    // insets to taller custom HStacks on iOS 27, so set the row insets explicitly.
-    private static let memberPortraitSize: CGFloat = 34
-    private static let memberRowInsets = EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20)
-
-    private func memberListRow<Leading: View, Content: View>(
-        minimumHeight: CGFloat,
-        @ViewBuilder leading: () -> Leading,
-        @ViewBuilder content: () -> Content
-    ) -> some View {
-        HStack(spacing: 12) {
-            leading()
-                .frame(width: Self.memberPortraitSize, height: Self.memberPortraitSize)
-                .accessibilityHidden(true)
-            content()
-                .padding(.vertical, 5)
-        }
-        // A minimum, not a fixed height: accessibility text expands naturally.
-        .frame(minHeight: minimumHeight)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .contentShape(Rectangle())
-    }
+    // Native Label/List owns all row spacing and touch geometry. Only the
+    // common artwork slot establishes optical alignment between action and member.
+    private static let memberPortraitSize:CGFloat=34
 
     private var membersView: some View {
         List {
@@ -1131,14 +1136,14 @@ struct GuildsView: View {
                     Button {
                         store.beginSheet(); memberManage=true
                     } label: {
-                        memberListRow(minimumHeight:44) {
-                            Image(systemName:"person.badge.plus")
-                                .font(.system(size:22))
-                        } content: {
-                            Text("Add Members").fixedSize(horizontal:false,vertical:true)
+                        Label {
+                            Text("Add Members")
+                        } icon: {
+                            Image(systemName:"person.badge.plus").font(.system(size:22))
+                                .frame(width:Self.memberPortraitSize,height:Self.memberPortraitSize)
+                                .accessibilityHidden(true)
                         }
                     }
-                    .listRowInsets(Self.memberRowInsets)
                     .disabled(!canAct).accessibilityIdentifier("guild.members.add")
                 }
                 if snapshot.members?.isEmpty == true {
@@ -1146,18 +1151,17 @@ struct GuildsView: View {
                 }
                 ForEach(snapshot.members ?? []) { member in
                     NavigationLink { GuildObservedDestination(store:store) { memberDetail(member.id) } } label: {
-                        memberListRow(minimumHeight:50) {
-                            PersonPortrait(name:member.username,url:member.photoURL,size:Self.memberPortraitSize)
-                        } content: {
-                            VStack(alignment:.leading,spacing:1) {
+                        Label {
+                            VStack(alignment:.leading) {
                                 Text(member.username).font(.body).foregroundStyle(.primary)
-                                    .fixedSize(horizontal:false,vertical:true)
                                 Text(member.role?.capitalized ?? "").font(.subheadline).foregroundStyle(.secondary)
-                                    .fixedSize(horizontal:false,vertical:true)
                             }
+                        } icon: {
+                            PersonPortrait(name:member.username,url:member.photoURL,size:Self.memberPortraitSize)
+                                .frame(width:Self.memberPortraitSize,height:Self.memberPortraitSize)
+                                .accessibilityHidden(true)
                         }
                     }
-                    .listRowInsets(Self.memberRowInsets)
                     .accessibilityIdentifier("guild.member.\(member.id)")
                 }
                 if snapshot.hasMoreMembers == true {

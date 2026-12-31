@@ -293,13 +293,11 @@ struct SettingsRowIcon: View {
 
 // MARK: - Preview Provider
 #Preview {
-    AccountNavigationStack {
-        SettingsView()
-            .environmentObject(SessionStore())
-            .environmentObject(DataManager())
-            .environmentObject(FestivalBadgeStore())
-            .environmentObject(ThemeManager())
-            .environmentObject(AppColorManager())
-    }
+    AccountNavigationStack { SettingsView() }
+        .environmentObject(SessionStore())
+        .environmentObject(DataManager())
+        .environmentObject(FestivalBadgeStore())
+        .environmentObject(ThemeManager())
+        .environmentObject(AppColorManager())
 }
 

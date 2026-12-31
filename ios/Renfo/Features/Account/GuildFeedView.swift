@@ -241,10 +241,13 @@ struct GuildFeedView: View {
                 }
             } else if store.posts == nil {
                 CenteredAccountPlaceholder(identifier: "guild.feed.error.viewport") {
-                    VStack(spacing: 12) {
-                        ContentUnavailableView("Guild Feed Unavailable", systemImage: "exclamationmark.triangle", description: Text("Try again to load guild activity."))
-                        if !composing { statusContent }
-                    }.padding(.horizontal)
+                    ContentUnavailableView {
+                        Label("Guild Feed Unavailable",systemImage:"exclamationmark.triangle")
+                    } description: {
+                        Text("Try again to load guild activity.")
+                    } actions: {
+                        if !composing {statusContent}
+                    }
                 }
             } else if store.posts?.isEmpty == true {
                 if !composing && (store.error != nil || store.retry != nil) {
@@ -277,7 +280,7 @@ struct GuildFeedView: View {
         }
         .accessibilityHidden(composing)
         .navigationTitle("Guild Feed")
-        .navigationBarTitleDisplayMode(.large)
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button("New Post", systemImage: "plus") { beginComposer(nil) }
