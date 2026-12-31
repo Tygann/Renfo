@@ -938,13 +938,25 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(name.waitForExistence(timeout:10));name.tap();name.typeText("Availability Fixture")
         func replaceTag(_ previous:String,with value:String) {
             XCTAssertEqual(tag.value as? String,previous,"Verify actual input before the next availability check")
-            // Native text is trailing aligned. Re-focus, then select the
-            // contiguous alphanumeric word with the system's double tap.
-            // Replace the selection in one typing session rather than relying
-            // on the insertion caret and a stream of simulated deletions.
-            scrollTo(tag);tag.coordinate(withNormalizedOffset:CGVector(dx:0.95,dy:0.5)).tap()
+            // The trailing check icon can change the effective input region.
+            // Open the native text edit menu, and require an observed selection
+            // action instead of assuming a double tap selected the old word.
+            scrollTo(tag)
+            let input=tag.coordinate(withNormalizedOffset:CGVector(dx:0.85,dy:0.5))
+            input.tap()
             XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout:5))
-            tag.coordinate(withNormalizedOffset:CGVector(dx:0.95,dy:0.5)).doubleTap()
+            input.press(forDuration:1.1)
+            let selectAll=app.descendants(matching:.any).matching(NSPredicate(format:"label == %@","Select All")).firstMatch
+            let copy=app.descendants(matching:.any).matching(NSPredicate(format:"label == %@","Copy")).firstMatch
+            if selectAll.waitForExistence(timeout:2) && selectAll.isHittable {
+                selectAll.tap()
+            } else {
+                // A long press may already select the contiguous single word;
+                // verify the system menu exposes Copy (not only insertion).
+                XCTAssertTrue(copy.waitForExistence(timeout:3) && copy.isHittable,"The native edit menu must confirm a real selection")
+            }
+            // The exact resulting value still proves the whole prior word
+            // was replaced; a partially selected or inserted value fails.
             tag.typeText(value)
             XCTAssertEqual(tag.value as? String,value,"Availability must correspond to the actual typed tag")
         }
