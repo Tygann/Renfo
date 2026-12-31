@@ -1637,13 +1637,22 @@ final class RenfoUITests: XCTestCase {
             XCTAssertLessThan(action.frame.minY,owner.frame.minY)
             XCTAssertGreaterThanOrEqual(action.frame.height,44)
             XCTAssertGreaterThanOrEqual(owner.frame.height,44)
+            let name=owner.staticTexts["Fixture User"],role=owner.staticTexts["Owner"]
+            XCTAssertTrue(name.exists && role.exists,"Native member row exposes its separate name and role")
+            let textBlock=name.frame.union(role.frame)
+            XCTAssertTrue(owner.frame.contains(textBlock),"Both native text lines remain inside the tappable row")
+            XCTAssertLessThanOrEqual(name.frame.maxY,role.frame.minY,"Member name and role remain distinct, ordered lines")
+            XCTAssertEqual(name.frame.minX,role.frame.minX,accuracy:1,"Member text lines share a leading edge")
             if !large {
-                // Stock List may choose equal minimum row heights. Keep its
-                // native density and verify the visible two-line name/role
-                // instead of imposing exact per-row pixel heights.
+                // Native List supplies 15 pt of vertical insets on each side
+                // of the stock two-line Label (40.67 pt content; 70.67 pt
+                // total in the actual iPhone 17 iOS 27.2 rendering).
+                // Allow one point of native rounding per edge, not arbitrary
+                // custom row geometry, while rejecting the old 75+ pt rows.
                 XCTAssertLessThanOrEqual(action.frame.height,64,"Native single-line action should avoid previous 75pt row")
                 XCTAssertGreaterThanOrEqual(owner.frame.height,48,"Member role requires comfortable two-line content")
-                XCTAssertLessThanOrEqual(owner.frame.height,70,"Native member row should avoid previous oversized List rows")
+                XCTAssertLessThanOrEqual(owner.frame.height,max(34,textBlock.height)+32,"Native member row should contain only its text/artwork and standard List insets")
+                XCTAssertLessThanOrEqual(owner.frame.height,72,"Native member row should avoid previous oversized List rows")
             }
             let actionInk=guildMemberLeadingArtwork(action),avatarInk=guildMemberLeadingArtwork(owner)
             XCTAssertGreaterThan(actionInk.width,15)
