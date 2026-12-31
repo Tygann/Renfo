@@ -50,7 +50,7 @@
   },
   "dependencies": {
     "@phosphor-icons/core": "2.1.1",
-    "@tygann/glasskit": "github:Tygann/GlassKit#68edbec6b721676fea1377f4483483611c865385",
+    "@tygann/glasskit": "github:Tygann/GlassKit#4e40b66b4f5ab7795fcf5742fa6c29e38abfa43d",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   }
