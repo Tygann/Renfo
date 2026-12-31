@@ -1,4 +1,2 @@
-• Create and Edit Guild now share a single editor for name, tag, description and emblem.
-• The live emblem preview sits above the Symbol, Color and Shape rows.
-• Available tags use an inline checkmark instead of duplicate success text.
-• Improved Edit Guild draft recovery and permission revalidation after switching apps.
+• Removed the separate guild tag from the Account profile header.
+• Refined the guild emblem size, alignment and spacing beside the display name, including larger accessibility text sizes.
