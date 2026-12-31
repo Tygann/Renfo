@@ -271,3 +271,24 @@ existing authorized detail/list after confirmed success. Older clients retain
 the old RPCs and operations. An older Worker rejects the explicit new operation
 and a new Worker on an older database fails closed because the new RPC is absent;
 there is no fallback to two separate saves.
+
+#### Private Guild member titles
+
+The existing authenticated `POST /api/guilds` detail response optionally includes
+`title` on each authorized, unblocked `members` entry. Untitled members and
+older responses omit it. Guild list, directory, invitations, badges, profile,
+Feed and Events payloads are unchanged.
+
+An active Guild owner (not an admin or ordinary member) may set or clear a
+title on a current, visible member including themself:
+`{op:"set_member_title",guildId,requestId,targetId,title,expectedTitle}`.
+`title` and the confirmed `expectedTitle` snapshot are strings or null;
+title is trimmed, blank clears, and at most 24 Unicode scalar values are
+accepted. Control/format characters and disallowed community content are
+rejected. Titles are cosmetic only, never permission roles or identity tags.
+The response is `{ok:true,guildId}`; refresh authorized detail to read it.
+An exact receipt retry is idempotent and a changed payload or stale snapshot
+returns 409. Revoked ownership or membership fails closed. Existing 30-command
+quota and 24-hour receipt lifetime apply. Membership removal deletes its title.
+Apply the additive private migration before deploying the new Worker; old
+clients can ignore the optional title and old Worker rejects the new command.

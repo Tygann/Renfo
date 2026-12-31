@@ -1,0 +1,62 @@
+import {readFileSync,readdirSync} from "node:fs";
+import {PGlite} from "@electric-sql/pglite";
+import {expect,test} from "vitest";
+const uid=n=>`00000000-0000-4000-8000-${String(n).padStart(12,"0")}`;
+test("Guild title is private, cosmetic, owner-only, nullable, idempotent and membership-scoped",async()=>{
+ const db=new PGlite();
+ try{
+  await db.exec("create role anon;create role authenticated;create role service_role bypassrls;create schema auth;create table auth.users(id uuid primary key,is_anonymous boolean not null default false);create table public.profiles(id uuid primary key references auth.users(id) on delete cascade,username text,role text default 'user');create table public.festivals(id integer primary key,name text,is_published boolean);grant select on public.profiles,public.festivals to service_role;grant usage on schema auth to service_role;");
+  const [owner,admin,member,outsider,pending,anonymous,guild]=[1,2,3,4,5,6,100].map(uid);
+  for(const u of [owner,admin,member,outsider,pending,anonymous]){await db.query("insert into auth.users values($1,$2)",[u,u===anonymous]);await db.query("insert into public.profiles(id,username) values($1,'fixture')",[u]);}
+  const dir=new URL("../../supabase/migrations/",import.meta.url),files=readdirSync(dir);
+  const migrate=async suffix=>db.exec(readFileSync(new URL(files.find(n=>n.endsWith(suffix)),dir),"utf8"));
+  for(const suffix of ["_private_friends.sql","_private_meetup_sharing.sql","_private_people_sharing.sql","_private_people_nearby.sql","_general_social_availability.sql","_private_friend_discoverability.sql","_private_guilds.sql","_guild_moderation.sql","_private_guild_feed.sql","_private_guild_events.sql","_private_guild_identity.sql","_private_guild_emblem.sql","_private_guild_edit_details.sql","_private_guild_directory.sql","_private_guild_first_primary.sql"])await migrate(suffix);
+  const legacy=async(actor,op,args={})=>(await db.query("select public.renfo_guild_identity_command($1,$2,$3) result",[actor,op,JSON.stringify(args)])).rows[0].result;
+  const command=async(actor,op,args={})=>(await db.query("select public.renfo_guild_member_titles($1,$2,$3) result",[actor,op,JSON.stringify(args)])).rows[0].result;
+  const detail=actor=>command(actor,"detail",{guildId:guild});
+  const title=(actor,targetId,value,expectedTitle=null,n=200)=>command(actor,"set_member_title",{guildId:guild,targetId,title:value,expectedTitle,requestId:uid(n)});
+  const row=async(actor,target)=>(await detail(actor)).members.find(m=>m.id===target);
+  await db.exec("set role service_role");
+  expect(await legacy(owner,"create",{requestId:guild,name:"Guild",tag:"FIX1",crest:"oak"})).toEqual({ok:true,guildId:guild});
+  await db.query("insert into renfo_guilds_private.members(guild_id,user_id,admin) values($1,$2,true),($1,$3,false)",[guild,admin,member]);
+  await db.query("insert into renfo_guilds_private.invites(guild_id,target_id,sender_id,expires_at) values($1,$2,$3,now()+interval '1 day')",[guild,pending,owner]);
+  const previous=await legacy(owner,"detail",{guildId:guild});
+  await db.exec("reset role");await migrate("_private_guild_member_titles.sql");await db.exec("set role service_role");
+  expect(await detail(owner)).toEqual(previous);
+  expect(await detail(outsider)).toEqual({error:"unavailable"});
+  expect(await detail(pending)).toEqual({error:"unavailable"});
+  expect(await detail(anonymous)).toEqual({error:"not_signed_in"});
+  for(const actor of [admin,member,outsider,pending])expect(await title(actor,member,"False")).toEqual({error:"unavailable"});
+  expect(await title(owner,pending,"Not joined",null,201)).toEqual({error:"unavailable"});
+  expect(await title(owner,member," King’s Hand ")).toEqual({ok:true,guildId:guild});
+  expect(await title(owner,member,"King’s Hand")).toEqual({ok:true,guildId:guild});
+  expect(await title(owner,member,"Changed retry")).toEqual({error:"refresh_required"});
+  expect(await title(owner,member,"Stale",null,202)).toEqual({error:"refresh_required"});
+  expect(await row(member,member)).toMatchObject({title:"King’s Hand",role:"member"});
+  expect(await row(admin,member)).toMatchObject({title:"King’s Hand",role:"member"});
+  expect(await legacy(owner,"detail",{guildId:guild})).toEqual(previous);
+  expect((await detail(owner)).pendingInvites[0]).not.toHaveProperty("title");
+  for(const [i,value] of ["x".repeat(25),"👑".repeat(25),"a\u200b","a\u202e","a\u0085","a\n"].entries())expect((await title(owner,member,value,"King’s Hand",210+i)).error).toMatch(/invalid_request|content_rejected/);
+  expect(await title(owner,member,"I will kill you","King’s Hand",220)).toEqual({error:"content_rejected"});
+  expect(await title(owner,member,"Owner","King’s Hand",221)).toEqual({ok:true,guildId:guild});
+  expect(await row(owner,member)).toMatchObject({title:"Owner",role:"member"});
+  expect(await title(owner,owner,"King",null,222)).toEqual({ok:true,guildId:guild});
+  expect(await row(owner,owner)).toMatchObject({title:"King",role:"owner"});
+  expect(await title(owner,member,"\u00a0\u2003","Owner",223)).toEqual({ok:true,guildId:guild});
+  expect(await row(owner,member)).not.toHaveProperty("title");
+  expect(await title(owner,member,"👑".repeat(24),null,224)).toEqual({ok:true,guildId:guild});
+  await db.query("insert into renfo_friends_private.blocks(actor,target) values($1,$2)",[owner,member]);
+  expect((await detail(owner)).members.some(m=>m.id===member)).toBe(false);
+  expect(await title(owner,member,"👑".repeat(24),null,224)).toEqual({error:"unavailable"});
+  await db.query("delete from renfo_friends_private.blocks where actor=$1 and target=$2",[owner,member]);
+  expect(await legacy(owner,"transfer",{guildId:guild,targetId:admin,requestId:uid(225)})).toEqual({ok:true,guildId:guild});
+  expect(await title(owner,member,"👑".repeat(24),null,224)).toEqual({error:"unavailable"});
+  expect(await title(admin,member,null,"👑".repeat(24),226)).toEqual({ok:true,guildId:guild});
+  expect(await title(admin,member,"Scout",null,227)).toEqual({ok:true,guildId:guild});
+  expect(await legacy(admin,"remove",{guildId:guild,targetId:member,requestId:uid(228)})).toEqual({ok:true,guildId:guild});
+  expect(await title(admin,member,"Scout",null,227)).toEqual({error:"unavailable"});
+  await db.query("insert into renfo_guilds_private.members(guild_id,user_id) values($1,$2)",[guild,member]);
+  expect(await row(admin,member)).not.toHaveProperty("title");
+  for(const role of ["anon","authenticated"]){await db.exec(`reset role;set role ${role}`);await expect(detail(owner)).rejects.toThrow(/permission denied/);}
+ }finally{await db.close();}
+},40000);
