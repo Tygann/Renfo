@@ -159,6 +159,7 @@ export function SocialPrimary({
     ? createPortal(
         <GlassButton
           data-social-primary=""
+          data-renfo-live-native-preserve=""
           type="submit"
           form={form}
           aria-label={label}

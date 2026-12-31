@@ -1030,6 +1030,17 @@ async function readNeutralControlPaint(
       let prior = await capture(),
         settled = prior;
       const initial = prior;
+      // The development material freezes label ink to its actual appearance.
+      // A late native worker tone event must not make real detail glyphs
+      // unreadable even before the effect settles.
+      if (selectors.every((selector) => selector.startsWith("#detail"))) {
+        for (const [index, observed] of initial.entries()) {
+          expect(
+            observed.contrast,
+            selectors[index] + " initial painted icon contrast",
+          ).toBeGreaterThanOrEqual(3);
+        }
+      }
       await expect
         .poll(
           async () => {
@@ -2008,7 +2019,9 @@ test("matches detail action and social button surfaces to the header controls", 
         { timeout: 20000 },
       )
       .toBe(true);
-    expect((await getButtonStyle(page, selector)).material).toBe("none");
+    const paint = await getButtonStyle(page, selector);
+    expect(paint.material).toContain("linear-gradient");
+    expect(paint.backdropFilter).toContain("blur(10px)");
   }
   const actions = page.locator("#detailActions .detailAction:visible");
   const actionNames = await actions.evaluateAll((nodes) =>

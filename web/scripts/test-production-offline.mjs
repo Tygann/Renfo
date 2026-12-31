@@ -134,7 +134,7 @@ try {
     if (/content security policy/i.test(message.text()))
       policyViolations.push(message.text());
   });
-  async function expectStockLightMaterial(selector) {
+  async function expectNativeLiveLightMaterial(selector) {
     const control = page.locator(selector);
     await expect(control).toHaveAttribute("data-lg-toolbar-item", "");
     await expect(control).toHaveCSS("height", "44px");
@@ -152,12 +152,21 @@ try {
       )
       .toBe(true);
     await expect(surface).toHaveAttribute("data-lg-appearance", "light");
-    if (
-      (await surface.evaluate(
-        (node) => globalThis.getComputedStyle(node, "::before").backgroundImage,
-      )) !== "none"
-    )
-      throw new Error("Unexpected legacy optical surface");
+    await expect(page.locator("html")).toHaveAttribute("data-gk-live-native", "light");
+    await expect(surface).toHaveCSS("background-color", "rgba(248, 248, 248, 0.55)");
+    await expect(surface).toHaveCSS("backdrop-filter", /blur\(10px\)/);
+    await expect(surface.locator(":scope > [data-lg-canvas]")).toHaveCSS(
+      "visibility",
+      "hidden",
+    );
+    const highlight = await surface.evaluate((node) => {
+      const s = globalThis.getComputedStyle(node, "::before");
+      return { fill: s.backgroundImage, border: s.borderImageSource };
+    });
+    if (!highlight.fill.startsWith("linear-gradient") || highlight.border !== "none")
+      throw new Error(
+        "Missing approved native live cap highlight or unexpected legacy border",
+      );
   }
   async function expectSharedSearchFont() {
     const search = page.getByRole("searchbox", { name: "Search festivals" });
@@ -222,7 +231,7 @@ try {
   await page.getByRole("menuitemradio", { name: "Light", exact: true }).click();
   await page.locator("#authCloseBtn").click();
   await expect(page.locator("html")).toHaveAttribute("data-effective-theme", "light");
-  await expectStockLightMaterial("#accountOpenBtn");
+  await expectNativeLiveLightMaterial("#accountOpenBtn");
   await expectSharedSearchFont();
   const expected = fs
     .readdirSync(path.join(dist, "build-assets"))
@@ -323,7 +332,7 @@ try {
       "content",
       buildNumber,
     );
-  await expectStockLightMaterial("#detailCloseBtn");
+  await expectNativeLiveLightMaterial("#detailCloseBtn");
   // The persisted preference, plain native trigger and stock radio menu
   // must remain usable using only the exact offline production assets.
   await page.locator("#detailCloseBtn").click();

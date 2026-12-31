@@ -223,6 +223,7 @@ export function DetailActions() {
     >
       {items.map((item) => (
         <GlassSurface
+          data-renfo-live-native-face=""
           as="a"
           radius="capsule"
           key={item.key}

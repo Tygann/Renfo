@@ -1,0 +1,156 @@
+/*
+ * Dev-only native-face material trial. Keep Moerat's controls, render tree,
+ * portal placement, labels, keyboard/press/selection state and geometry.
+ * The browser owns the approved live backdrop face where MapKit cannot be
+ * captured, and only that face's direct worker canvas is visually hidden.
+ * Values are inherited from the exact GlassKit 0.2.6-dev.11 token scope.
+ */
+/* Selection is Moerat's native fallback state; the optical tokens are
+ * inherited from the draft GlassKit live.css entry, not redefined here. */
+html[data-gk-live-native] {
+  --renfo-live-selection: rgba(0, 0, 0, 0.075);
+}
+html[data-gk-live-native="dark"] {
+  --renfo-live-selection: rgba(0, 0, 0, 0.34);
+}
+/* Explicit face roots, never arbitrary descendants, plain rows, panels, or
+ * media. Native tint controls and switch's white thumb / semantic track stay. */
+html[data-gk-live-native]
+  :is(
+    [data-lg-button]:not([data-renfo-live-native-preserve]),
+    [data-lg-toolbar],
+    [data-lg-field="search"],
+    [data-lg-segmented],
+    [data-lg-menu-popup],
+    [data-lg-popover],
+    [data-lg-dialog-popup],
+    [data-renfo-live-native-face]
+  ) {
+  --renfo-live-cap: 50%;
+  /* Worker tone is based on its capture, not the actual browser backdrop.
+   * Keep native label tone tied to the approved appearance ink so a delayed
+   * worker tone event cannot invert a real visible label. */
+  --lg-label-light: var(--gk-live-ink);
+  --lg-label-dark: var(--gk-live-ink);
+  isolation: isolate;
+  background: var(--gk-live-fill);
+  color: var(--gk-live-ink) !important;
+  -webkit-backdrop-filter: var(--gk-live-tone-ramp);
+  backdrop-filter: var(--gk-live-tone-ramp);
+  box-shadow:
+    0 2px 5px rgba(7, 21, 30, 0.1),
+    inset 0 2px 4px var(--gk-live-bevel),
+    inset 0 -2px 4px var(--gk-live-bevel);
+}
+html[data-gk-live-native]
+  :is([data-lg-menu-popup], [data-lg-popover], [data-lg-dialog-popup]) {
+  --renfo-live-cap: min(32px, 50%);
+}
+html[data-gk-live-native] [data-lg-toolbar][data-orientation="vertical"] {
+  --renfo-live-cap: calc(
+    var(--lg-toolbar-item-size, 22px) / 2 + var(--lg-toolbar-padding, 3px)
+  );
+}
+html[data-gk-live-native]
+  :is(
+    [data-lg-button]:not([data-renfo-live-native-preserve]),
+    [data-lg-toolbar],
+    [data-lg-field="search"],
+    [data-lg-segmented],
+    [data-lg-menu-popup],
+    [data-lg-popover],
+    [data-lg-dialog-popup],
+    [data-renfo-live-native-face]
+  )::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    var(--gk-live-rim-top),
+    color-mix(in srgb, var(--gk-live-rim-top) 42%, transparent)
+      calc(var(--renfo-live-cap) * 0.25),
+    color-mix(in srgb, var(--gk-live-rim-top) 12%, transparent)
+      calc(var(--renfo-live-cap) * 0.5),
+    transparent var(--renfo-live-cap),
+    transparent calc(100% - var(--renfo-live-cap)),
+    color-mix(in srgb, var(--gk-live-rim-bottom) 12%, transparent)
+      calc(100% - var(--renfo-live-cap) * 0.5),
+    color-mix(in srgb, var(--gk-live-rim-bottom) 42%, transparent)
+      calc(100% - var(--renfo-live-cap) * 0.25),
+    var(--gk-live-rim-bottom)
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+}
+html[data-gk-live-native]
+  :is(
+    [data-lg-button]:not([data-renfo-live-native-preserve]),
+    [data-lg-toolbar],
+    [data-lg-field="search"],
+    [data-lg-segmented],
+    [data-lg-menu-popup],
+    [data-lg-popover],
+    [data-lg-dialog-popup],
+    [data-renfo-live-native-face]
+  )
+  > [data-lg-canvas] {
+  visibility: hidden;
+}
+html[data-gk-live-native]
+  :is([data-lg-menu-clip], [data-lg-popover-clip], [data-lg-dialog-content]) {
+  background: transparent;
+}
+/* Moerat's native fallback selected fill when the shared face canvas is hidden. */
+html[data-gk-live-native] [data-lg-segmented] [data-lg-segment][data-selected] {
+  background: var(--renfo-live-selection);
+}
+@media (hover: hover) {
+  html[data-gk-live-native]
+    [data-lg-toolbar]
+    [data-lg-toolbar-item]:not(:disabled):hover {
+    background: var(--gk-live-hover);
+  }
+}
+@media (forced-colors: active) {
+  html[data-gk-live-native]
+    :is(
+      [data-lg-button]:not([data-renfo-live-native-preserve]),
+      [data-lg-toolbar],
+      [data-lg-field="search"],
+      [data-lg-segmented],
+      [data-lg-menu-popup],
+      [data-lg-popover],
+      [data-lg-dialog-popup],
+      [data-renfo-live-native-face]
+    ) {
+    background: Canvas;
+    color: CanvasText !important;
+    outline: 1px solid CanvasText;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  html[data-gk-live-native]
+    :is(
+      [data-lg-button],
+      [data-lg-toolbar],
+      [data-lg-field],
+      [data-lg-segmented],
+      [data-lg-menu-popup],
+      [data-lg-popover],
+      [data-lg-dialog-popup],
+      [data-renfo-live-native-face]
+    )::before {
+    display: none;
+  }
+}

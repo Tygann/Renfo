@@ -39,6 +39,7 @@ export function DetailLinks({
       {links.map((link) =>
         variant === "social" ? (
           <GlassSurface
+            data-renfo-live-native-face=""
             as="a"
             radius="capsule"
             key={link.label}

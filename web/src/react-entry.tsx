@@ -1,6 +1,8 @@
 import { GlassScene, preloadGlassEngine } from "@tygann/glasskit/react";
 import "@tygann/glasskit/search-font.css";
-import { useSyncExternalStore } from "react";
+import "@tygann/glasskit/live.css";
+import "../styles/live-native-preview.css";
+import { useLayoutEffect, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { SurfacePortals } from "./ui/SurfaceRegistry";
@@ -10,6 +12,8 @@ import { renderStartupError } from "./features/startup-feedback";
 const container = document.getElementById("renfoReactRoot");
 if (!container) throw new Error("Renfo's application mount is missing.");
 const root = createRoot(container);
+// Dev-only material scope also covers native menus mounted through portals.
+document.documentElement.dataset.gkLiveNative = appearance();
 preloadGlassEngine();
 function subscribeAppearance(listener: () => void) {
   const observer = new MutationObserver(listener);
@@ -24,6 +28,9 @@ function appearance() {
 }
 function RenfoGlassScene() {
   const theme = useSyncExternalStore(subscribeAppearance, appearance, appearance);
+  useLayoutEffect(() => {
+    document.documentElement.dataset.gkLiveNative = theme;
+  }, [theme]);
   return (
     <GlassScene className="renfoGlassScene" appearance={theme}>
       <AppShell />

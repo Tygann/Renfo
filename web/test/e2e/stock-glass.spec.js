@@ -33,7 +33,14 @@ async function assertStock(page, selector, attribute) {
     oldBorder: globalThis.getComputedStyle(node, "::before").borderImageSource,
     fit: node.getBoundingClientRect().width > 0,
   }));
-  expect(observed.oldFace).toBe("none");
+  // The approved development material now draws a single cap highlight
+  // on the real stock face rather than a second legacy wrapper.
+  expect(observed.oldFace).toContain("linear-gradient");
+  await expect(control).toHaveCSS("backdrop-filter", /blur\(10px\)/);
+  await expect(control.locator(":scope > [data-lg-canvas]")).toHaveCSS(
+    "visibility",
+    "hidden",
+  );
   expect(observed.oldBorder).toBe("none");
   expect(observed.fit).toBe(true);
   await expect
@@ -190,7 +197,7 @@ test("actual map uses live backdrop toolbar and standalone button, no map regist
   await expect(page.locator("#mobileMapStyleBtn")).toBeFocused();
 });
 
-test("stock renderer genuinely draws an actual Renfo header where worker GL2 is available", async ({
+test("stock renderer remains available behind the opted-in Renfo header where worker GL2 is available", async ({
   page,
 }) => {
   await stubMobileApp(page);
@@ -246,6 +253,23 @@ test("stock renderer genuinely draws an actual Renfo header where worker GL2 is 
     await expect(surface).toHaveAttribute("data-lg-fallback", "");
     await expect(surface).not.toHaveAttribute("data-lg-entered");
   }
+  // Verify the underlying native renderer remains selectable without
+  // replacing the component or its event/selection lifecycle.
+  await page.evaluate(() => {
+    delete globalThis.document.documentElement.dataset.gkLiveNative;
+  });
+  await expect(surface.locator(":scope > [data-lg-canvas]")).toHaveCSS(
+    "visibility",
+    "visible",
+  );
+  await page.evaluate(() => {
+    globalThis.document.documentElement.dataset.gkLiveNative =
+      globalThis.document.documentElement.dataset.effectiveTheme;
+  });
+  await expect(surface.locator(":scope > [data-lg-canvas]")).toHaveCSS(
+    "visibility",
+    "hidden",
+  );
   console.log(
     "RENFO_STOCK_FRAME",
     JSON.stringify({

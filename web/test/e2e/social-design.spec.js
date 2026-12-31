@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { stubMobileApp } from "./fixtures/app-fixture.js";
+import { assertRenderedStockText } from "./fixtures/stock-visible-text.js";
 for (const [width, height, theme] of [
   [390, 844, "light"],
   [501, 864, "dark"],
@@ -434,6 +435,17 @@ for (const [width, height, theme] of [
     expect(submitHit).toBe(true);
     const primary = page.getByRole("button", { name: "Create Guild", exact: true });
     await expect(primary).toHaveAttribute("data-lg-button", "");
+    await expect(primary).toHaveAttribute("data-renfo-live-native-preserve", "");
+    await expect(primary.locator(":scope > [data-lg-canvas]")).toHaveCSS(
+      "visibility",
+      "visible",
+    );
+    await assertRenderedStockText(
+      page,
+      "[data-social-primary]",
+      info,
+      "preserved-blue-primary-" + theme,
+    );
     await expect(primary).toHaveAttribute("form", "createGuildForm");
     await expect(page.locator("#createGuildForm button[type=submit]")).toHaveCount(0);
     const primaryGeometry = await primary.evaluate((el) => ({
