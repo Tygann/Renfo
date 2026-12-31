@@ -35,6 +35,12 @@ actor APIClient {
     ) async throws -> APIResponse {
         var request = URLRequest(url: url, cachePolicy: cachePolicy)
         if let timeoutInterval { request.timeoutInterval = timeoutInterval }
+        #if DEBUG && targetEnvironment(simulator)
+        // Only the explicit synthetic UI test holds a fixture response while
+        // XCTest snapshots the native destination, which can take many seconds
+        // on an overloaded runner. Production requests retain their real timeout.
+        if UITestFixtures.holdPrimaryRoute && url.path == "/api/guilds" {request.timeoutInterval=180}
+        #endif
         request.httpMethod = method
         request.httpBody = body
 

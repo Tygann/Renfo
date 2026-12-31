@@ -23,7 +23,7 @@ final class RenfoUITests: XCTestCase {
         }
         super.tearDown()
     }
-    private func launch(_ scenario: String, largeText: Bool = false, light: Bool = false, eventTransitions:Bool = false, festivalMenuHeadingNoise:Bool = false) {
+    private func launch(_ scenario: String, largeText: Bool = false, light: Bool = false, eventTransitions:Bool = false, festivalMenuHeadingNoise:Bool = false, holdPrimaryRoute:Bool = false) {
         XCUIDevice.shared.orientation = .portrait
         app = XCUIApplication()
         app.launchArguments = ["--renfo-ui-tests", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
@@ -31,6 +31,7 @@ final class RenfoUITests: XCTestCase {
         if light { app.launchArguments.append("--renfo-ui-light") }
         app.launchEnvironment["RENFO_UI_TEST_SCENARIO"] = scenario
         if eventTransitions { app.launchEnvironment["RENFO_UI_GUILD_EVENTS_TRANSITIONS"] = "1" }
+        if holdPrimaryRoute { app.launchEnvironment["RENFO_UI_HOLD_PRIMARY_ROUTE"] = "1" }
         if festivalMenuHeadingNoise { app.launchEnvironment["RENFO_UI_FESTIVAL_MENU_HEADING_NOISE"] = "1" }
         app.launchEnvironment["RENFO_UI_TEST_RUN_ID"] = UUID().uuidString
         app.launch()
@@ -241,29 +242,66 @@ final class RenfoUITests: XCTestCase {
     }
 
 
-    private func openFestivalSubmenu(_ title: String, choices: [String]) {
+    private func waitForFestivalMenuHittability(_ element: XCUIElement, _ description: String) {
+        let hittable = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            element.exists && element.isHittable
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [hittable], timeout: 8), .completed, description)
+        XCTAssertTrue(element.isHittable, description)
+    }
+
+    private func openFestivalSubmenu(_ title: String, choices: [String], headingProof:Bool=false, captureMapMenu:Bool=false) {
         let options = app.buttons["festival-browser.options"]
         XCTAssertTrue(options.waitForExistence(timeout: 5))
         XCTAssertTrue(options.isHittable)
         options.tap()
         let submenu = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
         XCTAssertTrue(submenu.waitForExistence(timeout: 5))
-        XCTAssertTrue(submenu.isHittable)
+        if headingProof {
+            if captureMapMenu { guildShot("Festival options map menu") }
+            // Under the real map's heading bursts, require the native menu
+            // to settle and become hittable; do not replace it with a fake tap.
+            waitForFestivalMenuHittability(submenu,"\(title) must be hittable after the map menu settles")
+        } else {
+            XCTAssertTrue(submenu.isHittable)
+        }
         submenu.tap()
         for choice in choices {
             let item = app.buttons[choice]
             XCTAssertTrue(item.waitForExistence(timeout: 5), "\(title) must reveal \(choice), not close or flash")
-            XCTAssertTrue(item.isHittable, "\(choice) must be selectable")
+            if headingProof {
+                waitForFestivalMenuHittability(item,"\(choice) must be selectable")
+            } else {
+                XCTAssertTrue(item.isHittable, "\(choice) must be selectable")
+            }
+        }
+        if headingProof {
+            let probe = app.staticTexts["ui.fixture-heading-samples"]
+            XCTAssertTrue(probe.exists)
+            let initial = Int(probe.value as? String ?? "") ?? -1
+            XCTAssertGreaterThanOrEqual(initial,0)
+            // Observe fresh heading publications while this very submenu
+            // is open, then demand every visible native choice still works.
+            let advanced = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                (Int(probe.value as? String ?? "") ?? -1) > initial
+            }, object: nil)
+            XCTAssertEqual(XCTWaiter.wait(for:[advanced],timeout:10),.completed,
+                           "Heading samples must advance while \(title) is open")
+            for choice in choices {
+                let item = app.buttons[choice]
+                XCTAssertTrue(item.exists,"\(title) must stay open across heading changes")
+                waitForFestivalMenuHittability(item,"\(choice) must stay selectable across heading changes")
+            }
         }
     }
 
-    private func selectFestivalGroup(_ choice: String) {
-        openFestivalSubmenu("Group By", choices: ["None", "State", "Status", "Favorite"])
+    private func selectFestivalGroup(_ choice: String, headingProof:Bool=false) {
+        openFestivalSubmenu("Group By", choices: ["None", "State", "Status", "Favorite"],headingProof:headingProof)
         app.buttons[choice].tap()
     }
 
-    private func selectFestivalSort(_ choice: String) {
-        openFestivalSubmenu("Sort By", choices: ["Name", "Start Date", "Distance"])
+    private func selectFestivalSort(_ choice: String, headingProof:Bool=false) {
+        openFestivalSubmenu("Sort By", choices: ["Name", "Start Date", "Distance"],headingProof:headingProof)
         app.buttons[choice].tap()
     }
 
@@ -327,14 +365,14 @@ final class RenfoUITests: XCTestCase {
         let headingProbe = app.staticTexts["ui.fixture-heading-samples"]
         XCTAssertTrue(headingProbe.waitForExistence(timeout: 5))
         let samplesBefore = Int(headingProbe.value as? String ?? "") ?? 0
-        // Actual adaptive browser/map hosting, with the same continuous
-        // heading publication frequency that previously rebuilt its menu.
-        openFestivalSubmenu("Group By", choices: ["None", "State", "Status", "Favorite"])
+        // Actual adaptive browser/map hosting, with the same heading
+        // publication frequency that previously rebuilt its menu.
+        openFestivalSubmenu("Group By", choices: ["None", "State", "Status", "Favorite"],headingProof:true,captureMapMenu:true)
         guildShot("Festival Group By native submenu")
         app.buttons["State"].tap()
         XCTAssertTrue(app.staticTexts["Texas"].waitForExistence(timeout: 5))
-        selectFestivalGroup("None")
-        selectFestivalSort("Name")
+        selectFestivalGroup("None",headingProof:true)
+        selectFestivalSort("Name",headingProof:true)
         let samplesAfter = Int(headingProbe.value as? String ?? "") ?? 0
         XCTAssertGreaterThan(samplesAfter, samplesBefore, "The native menus must remain usable during active heading updates")
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", festival)).firstMatch
@@ -2138,11 +2176,19 @@ final class RenfoUITests: XCTestCase {
 
     func testAccountPrimaryFromLaterPageAndUnavailableFallback() {
         for (scenario,large) in [("guild-primary-route-paginated",false),("guild-primary-route-revoked",false),("guild-primary-route-revoked-warm",true)] {
-            launch(scenario,largeText:large)
+            launch(scenario,largeText:large,holdPrimaryRoute:true)
             openAccount()
             let guilds=app.buttons["account.guilds"]
             let members=guildSegment("Members")
             let first=app.buttons["guild.row.33333333-3333-4333-8333-333333333333"]
+            // Hold the synthetic transport until the actual pending native
+            // screen has been inspected. The regular UI never depends on this
+            // diagnostic footer; without an explicit release the test fails.
+            func releaseDetail() {
+                let release=app.buttons["ui.release-primary-detail"]
+                XCTAssertTrue(release.waitForExistence(timeout:10)&&release.isHittable)
+                release.tap()
+            }
             func enterWhilePending(_ depth:String) {
                 scrollTo(guilds)
                 XCTAssertTrue(guilds.isEnabled,"Account row remains actionable")
@@ -2154,6 +2200,10 @@ final class RenfoUITests: XCTestCase {
                 XCTAssertFalse(first.exists,"Do not present the intermediate list")
                 XCTAssertFalse(members.exists)
                 XCTAssertFalse(guildHeader("Selected Guild").exists,"No stale private detail while reauthorizing")
+                // Record one coherent AX snapshot before releasing the fixture
+                // as evidence that the actual native pending screen was observed.
+                let tree=XCTAttachment(string:app.debugDescription)
+                tree.name="Pending native Guild destination AX tree";tree.lifetime = .keepAlways;add(tree)
                 waitValue("ui.account-path-depths",depth,timeout:2)
             }
             if scenario=="guild-primary-route-paginated" {
@@ -2167,9 +2217,11 @@ final class RenfoUITests: XCTestCase {
                 guildBack()
                 XCTAssertTrue(guilds.waitForExistence(timeout:10))
                 waitValue("ui.account-path-depths","0,1,2,1",timeout:10)
+                releaseDetail() // deliver any abandoned response only after Back
                 XCTAssertEqual(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate(format:"exists == true"),object:members)],timeout:5),.timedOut)
                 enterWhilePending("0,1,2,1,2")
             }
+            releaseDetail()
             if scenario != "guild-primary-route-revoked" {
                 XCTAssertTrue(guildHeader("Selected Guild").waitForExistence(timeout:10),"Primary may be in a later list page")
                 XCTAssertTrue(app.buttons["guild.detail.manage"].waitForExistence(timeout:10))
@@ -2193,6 +2245,8 @@ final class RenfoUITests: XCTestCase {
                 // Warm reentry resolves the same owner freshly; AX5 scenario
                 // revokes membership after the first rendered hub.
                 enterWhilePending(priorDepth+",2")
+                if large {guildShot("Guild warm revocation waits inside destination AX5")}
+                releaseDetail()
                 if !large {
                     XCTAssertTrue(guildHeader("Selected Guild").waitForExistence(timeout:10))
                     XCTAssertTrue(app.buttons["guild.detail.manage"].waitForExistence(timeout:10))

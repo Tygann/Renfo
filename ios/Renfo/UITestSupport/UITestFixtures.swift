@@ -9,6 +9,7 @@ import CoreLocation
 enum UITestFixtures {
     static let enabled = ProcessInfo.processInfo.arguments.contains("--renfo-ui-tests")
     static let scenario = ProcessInfo.processInfo.environment["RENFO_UI_TEST_SCENARIO"] ?? "guest"
+    static let holdPrimaryRoute = enabled && scenario.hasPrefix("guild-primary-route-") && ProcessInfo.processInfo.environment["RENFO_UI_HOLD_PRIMARY_ROUTE"] == "1"
     static let contributionDirectory: URL = {
         let raw = ProcessInfo.processInfo.environment["RENFO_UI_TEST_RUN_ID"] ?? ""
         let id = UUID(uuidString: raw) ?? UUID()
@@ -28,6 +29,7 @@ enum UITestFixtures {
         guard enabled,scenario.hasPrefix("guild-primary-route-") else{return}
         let monitor=UITestNetworkMonitor.shared
         if monitor.accountPathDepths.last != depth {monitor.accountPathDepths.append(depth)}
+        if holdPrimaryRoute { UITestURLProtocol.recordPrimaryRouteDepth(depth) }
     }
     static let festivalName = "Fixture Renaissance Festival with a Long Name"
     static let session: URLSession = {
@@ -309,6 +311,27 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
     private var tagCheckDelay: Double?
     private var primaryRouteDelay: Double?
     private static var primaryRouteVisited=false
+    // This controlled test transport is enabled only by the one native-entry
+    // selector. Real app timeouts and the ordinary switcher tests stay intact.
+    private var holdPrimaryDetail=false
+    private static var primaryRouteDepth=0
+    private static var primaryRouteReleased=false
+    private static var heldPrimaryDetails:[DispatchWorkItem]=[]
+    static func recordPrimaryRouteDepth(_ depth:Int) {
+        lock.lock();defer{lock.unlock()}
+        if depth==2 && primaryRouteDepth != 2 {primaryRouteReleased=false}
+        primaryRouteDepth=depth
+    }
+    static func releasePrimaryDetails() {
+        lock.lock();primaryRouteReleased=true
+        let work=heldPrimaryDetails;heldPrimaryDetails=[];lock.unlock()
+        for item in work {DispatchQueue.global().async(execute:item)}
+    }
+    private static func enqueuePrimaryDetail(_ item:DispatchWorkItem)->Bool {
+        lock.lock();defer{lock.unlock()}
+        guard !primaryRouteReleased else{return false}
+        heldPrimaryDetails.append(item);return true
+    }
     private var directoryOffline=false
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -443,7 +466,8 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
             }
         }
         work = item
-        DispatchQueue.global().asyncAfter(deadline: .now() + delay, execute: item)
+        if holdPrimaryDetail && Self.enqueuePrimaryDetail(item) {return}
+        DispatchQueue.global().asyncAfter(deadline: .now() + (holdPrimaryDetail ? 0.1 : delay), execute: item)
     }
     private func recordAction() {
         Self.lock.lock(); Self.actions += 1; let count = Self.actions; Self.lock.unlock()
@@ -537,6 +561,7 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
                 // Long enough to verify the native destination before the
                 // response, not merely observe the settled screen afterwards.
                 primaryRouteDelay=id==primary ? 5 : 3
+                holdPrimaryDetail=id==primary && UITestFixtures.holdPrimaryRoute
                 if unavailable && id==primary { return (404,#"{"message":"Guild unavailable"}"#) }
                 return response(["guild":id==primary ? primaryGuild:firstGuild,"members":[],"pendingInvites":[],"primaryGuildId":primary,"badgeVisible":false])
             case "own_badge":return response(["badge":NSNull()])
@@ -1393,6 +1418,10 @@ struct UITestRootView: View {
             if !(["guild-empty","guild-directory-privacy"].contains(UITestFixtures.scenario) && ProcessInfo.processInfo.arguments.contains("--renfo-ui-large-text")) {
                 Text("Actions").accessibilityIdentifier("ui.action-count").accessibilityValue(String(monitor.actions))
                 Text("Account state").accessibilityIdentifier("ui.account-state").accessibilityValue("\(sessionStore.userName ?? "guest"):\(sessionStore.avatarURL == nil ? 0 : 1)")
+            }
+            if UITestFixtures.holdPrimaryRoute {
+                Button("Release fixture details") { UITestURLProtocol.releasePrimaryDetails() }
+                    .accessibilityIdentifier("ui.release-primary-detail")
             }
             if UITestFixtures.scenario.hasPrefix("guild-primary-route-") {
                 Text("Account navigation depth").accessibilityIdentifier("ui.account-path-depths")
