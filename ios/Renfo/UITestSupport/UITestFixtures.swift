@@ -347,6 +347,7 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
     private var tagCheckDelay: Double?
     private var primaryRouteDelay: Double?
     private static var primaryRouteVisited=false
+    private static var knownPrimaryDetailReads=0
     // This controlled test transport is enabled only by the one native-entry
     // selector. Real app timeouts and the ordinary switcher tests stay intact.
     private var holdPrimaryDetail=false
@@ -580,7 +581,8 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
            let object=try? JSONSerialization.jsonObject(with:requestData()) as? [String:Any],let op=object["op"] as? String {
             let first="33333333-3333-4333-8333-333333333333", primary="44444444-4444-4444-8444-444444444444"
             let firstGuild:[String:Any]=["id":first,"name":"First page Guild","description":"","role":"member","tag":"PAGE","crest":"oak"]
-            let primaryGuild:[String:Any]=["id":primary,"name":"Selected Guild","description":"","role":"member","tag":"MAIN","crest":"moon"]
+            let known=scenario=="guild-primary-route-known"
+            let primaryGuild:[String:Any]=["id":primary,"name":"Selected Guild","description":known ? "A stable fixture identity across navigation.":"","role":known ? "owner":"member","tag":"MAIN","crest":"moon"]
             func response(_ value:[String:Any])->(Int,String) {
                 (200,String(decoding:try! JSONSerialization.data(withJSONObject:value),as:UTF8.self))
             }
@@ -588,6 +590,9 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
             let unavailable=scenario=="guild-primary-route-revoked" || (scenario=="guild-primary-route-revoked-warm" && visited)
             switch op {
             case "list":
+                if known {
+                    return response(["guilds":[primaryGuild,firstGuild],"invites":[],"hasMoreGuilds":false,"primaryGuildId":primary,"badgeVisible":false])
+                }
                 if object["after"] as? String == first {
                     return response(["guilds":[primaryGuild],"invites":[],"hasMoreGuilds":false,"primaryGuildId":primary,"badgeVisible":false])
                 }
@@ -598,6 +603,15 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
                 // response, not merely observe the settled screen afterwards.
                 primaryRouteDelay=id==primary ? 5 : 3
                 holdPrimaryDetail=id==primary && UITestFixtures.holdPrimaryRoute
+                if known,id==primary {
+                    Self.lock.lock();Self.knownPrimaryDetailReads += 1;let reads=Self.knownPrimaryDetailReads;Self.lock.unlock()
+                    if reads>=3 {return (404,#"{"message":"Guild unavailable"}"#)}
+                    let members:[[String:Any]]=[
+                        ["id":UITestFixtures.userID,"username":"Fixture Primary Owner","role":"owner"],
+                        ["id":"22222222-2222-4222-8222-222222222222","username":"Fixture Private Member","role":"member"]
+                    ]
+                    return response(["guild":primaryGuild,"members":members,"pendingInvites":[],"primaryGuildId":primary,"badgeVisible":false])
+                }
                 if unavailable && id==primary { return (404,#"{"message":"Guild unavailable"}"#) }
                 return response(["guild":id==primary ? primaryGuild:firstGuild,"members":[],"pendingInvites":[],"primaryGuildId":primary,"badgeVisible":false])
             case "own_badge":return response(["badge":NSNull()])
@@ -1013,7 +1027,8 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
                   let op = object["op"] as? String, object["location"] == nil else { return (599, "{}") }
             Self.lock.lock(); defer { Self.lock.unlock() }
             let id = "33333333-3333-4333-8333-333333333333"
-            let guild: [String:Any] = ["id":id,"name":Self.guildName,"description":Self.guildDescription,"role":"owner","tag":Self.guildTag,"crest":Self.guildCrest,"emblemColor":Self.guildEmblemColor,"emblemShape":Self.guildEmblemShape]
+            let shortHub=scenario=="friends-management" && ProcessInfo.processInfo.environment["RENFO_UI_GUILD_HUB_SHORT"] == "1"
+            let guild: [String:Any] = ["id":id,"name":Self.guildName,"description":shortHub ? "A place for faire friends." : Self.guildDescription,"role":"owner","tag":Self.guildTag,"crest":Self.guildCrest,"emblemColor":Self.guildEmblemColor,"emblemShape":Self.guildEmblemShape]
             let joinID = "44444444-4444-4444-8444-444444444444"
             let joinCode = "55555555-5555-4555-8555-555555555555"
             let joinGuild: [String:Any] = ["id":joinID,"name":"Travel Guild","description":"Across fairs","role":"member","tag":"TRVL","crest":"moon"]
@@ -1111,7 +1126,13 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
                 return (200,String(decoding:try! JSONSerialization.data(withJSONObject:["ok":true,"guildId":id]),as:UTF8.self))
             }
             if op == "detail", object["guildId"] as? String == id {
-                return (200,String(decoding:try! JSONSerialization.data(withJSONObject:["guild":guild,"members":[["id":UITestFixtures.userID,"username":"Fixture User","role":"owner"]],"pendingInvites":Self.guildInvitePending ? [["id":"22222222-2222-4222-8222-222222222222","username":"Fixture Friend"]] : [],"canClaim":false,"primaryGuildId":Self.guildPrimary.map { $0 as Any } ?? NSNull(),"badgeVisible":Self.guildBadgeVisible]),as:UTF8.self))
+                var members:[[String:Any]]=[["id":UITestFixtures.userID,"username":"Fixture User","role":"owner"]]
+                if scenario=="friends-management", ProcessInfo.processInfo.environment["RENFO_UI_GUILD_HUB_SCROLL"] == "1" {
+                    for index in 1...16 {
+                        members.append(["id":String(format:"99999999-9999-4999-8999-%012d",index),"username":"Fixture Guild Member \(index)","role":"member"])
+                    }
+                }
+                return (200,String(decoding:try! JSONSerialization.data(withJSONObject:["guild":guild,"members":members,"pendingInvites":Self.guildInvitePending ? [["id":"22222222-2222-4222-8222-222222222222","username":"Fixture Friend"]] : [],"canClaim":false,"primaryGuildId":Self.guildPrimary.map { $0 as Any } ?? NSNull(),"badgeVisible":Self.guildBadgeVisible]),as:UTF8.self))
             }
             let peer = "66666666-6666-4666-8666-666666666666"
             if op == "detail", object["guildId"] as? String == joinID, Self.guildJoined {
@@ -1162,6 +1183,12 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
            Set(object.keys)==["op","guildId"],object["op"] as? String=="list",
            let id=object["guildId"] as? String {
             let first="33333333-3333-4333-8333-333333333333",second="44444444-4444-4444-8444-444444444444"
+            if scenario=="guild-primary-route-known",id==second {
+                // A warm Feed visit must retain its verified empty state
+                // while the next owner-scoped read is genuinely pending.
+                guildFeedTransitionDelay=3.0
+                return (200,#"{"items":[]}"#)
+            }
             if ["guild-primary-route-paginated","guild-primary-route-revoked-warm"].contains(scenario),[first,second].contains(id) {
                 if id==second {Self.lock.lock();Self.primaryRouteVisited=true;Self.lock.unlock()}
                 return (200,#"{"items":[]}"#)
@@ -1193,6 +1220,7 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
                   object["guildId"] as? String=="33333333-3333-4333-8333-333333333333" else{return (599,"{}")}
             Self.lock.lock(); defer { Self.lock.unlock() }
             if op=="list" {
+                if ProcessInfo.processInfo.environment["RENFO_UI_GUILD_HUB_SHORT"] == "1" { return (200,#"{"items":[]}"#) }
                 if ProcessInfo.processInfo.environment["RENFO_UI_GUILD_FEED_TRANSITIONS"] == "1" {
                     Self.guildFeedTransitionReads += 1
                     let read = Self.guildFeedTransitionReads
@@ -1233,6 +1261,7 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
             guard let object=try? JSONSerialization.jsonObject(with:requestData()) as? [String:Any],let op=object["op"] as? String,object["guildId"] as? String=="33333333-3333-4333-8333-333333333333" else{return (599,"{}")}
             let event:[String:Any]=["id":"77777777-7777-4777-8777-777777777777","title":"Campfire","festivalId":1,"festivalName":"Mock Festival One","startsAt":ISO8601DateFormatter().string(from:Date().addingTimeInterval(86400)),"endsAt":ISO8601DateFormatter().string(from:Date().addingTimeInterval(97200)),"timezone":"America/Chicago","meetingSpot":"Camp pavilion","cancelled":false,"revision":1,"canManage":true,"canReport":false,"response":NSNull(),"counts":["going":0,"maybe":0,"notGoing":0]]
             if op=="list" {
+                if ProcessInfo.processInfo.environment["RENFO_UI_GUILD_HUB_SHORT"] == "1" { return (200,#"{"items":[]}"#) }
                 if ProcessInfo.processInfo.environment["RENFO_UI_GUILD_EVENTS_TRANSITIONS"] == "1" {
                     Self.lock.lock(); Self.guildEventTransitionReads += 1
                     let read = Self.guildEventTransitionReads; Self.lock.unlock()

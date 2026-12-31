@@ -1594,6 +1594,99 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(empty.exists)
     }
 
+    func testGuildHubShortContentKeepsRestingGeometryAcrossDrags() {
+        XCUIDevice.shared.orientation = .portrait
+        defer { XCUIDevice.shared.orientation = .portrait }
+        app=XCUIApplication()
+        app.launchArguments=["--renfo-ui-tests","-AppleLanguages","(en)","-AppleLocale","en_US"]
+        app.launchEnvironment["RENFO_UI_TEST_SCENARIO"]="friends-management"
+        app.launchEnvironment["RENFO_UI_TEST_RUN_ID"]=UUID().uuidString
+        app.launchEnvironment["RENFO_UI_GUILD_HUB_SHORT"]="1"
+        app.launch()
+        XCTAssertTrue(app.staticTexts["ui.fixture-transport"].waitForExistence(timeout:10))
+        openAccount()
+        let guilds=app.buttons["account.guilds"];scrollTo(guilds);guilds.tap()
+        let create=app.buttons["guild.empty.create"];XCTAssertTrue(create.waitForExistence(timeout:10));create.tap()
+        let name=app.textFields["Guild Name"];XCTAssertTrue(name.waitForExistence(timeout:10));name.tap();name.typeText("Fixture Guild")
+        let tag=app.textFields["Guild Tag"];XCTAssertTrue(tag.waitForExistence(timeout:10));tag.tap();tag.typeText("FIX1")
+        app.buttons["guild.editor.save"].tap();XCTAssertTrue(app.buttons["guild.sheet.retry"].waitForExistence(timeout:10));app.buttons["guild.sheet.retry"].tap()
+        let guild=app.buttons.containing(.staticText,identifier:"Fixture Guild").firstMatch
+        XCTAssertTrue(guild.waitForExistence(timeout:10));guild.tap()
+
+        let header=guildHeader("Fixture Guild"),picker=app.segmentedControls.firstMatch
+        func verifyHeader() {
+            let emblem=app.descendants(matching:.any)["guild.hub.emblem"].firstMatch
+            let tag=app.staticTexts["FIX1"],description=app.staticTexts["A place for faire friends."]
+            XCTAssertTrue(emblem.waitForExistence(timeout:10) && tag.exists && description.exists)
+            XCTAssertEqual(emblem.frame.width,72,accuracy:3)
+            XCTAssertEqual(emblem.frame.height,72,accuracy:3)
+            XCTAssertLessThan(emblem.frame.maxY,header.frame.minY)
+            XCTAssertGreaterThanOrEqual(tag.frame.minY,header.frame.maxY-1)
+            XCTAssertLessThanOrEqual(tag.frame.minY-header.frame.maxY,8)
+            XCTAssertLessThan(tag.frame.maxY,description.frame.minY)
+            XCTAssertLessThan(description.frame.maxY,picker.frame.minY)
+            XCTAssertEqual(tag.frame.midX,header.frame.midX,accuracy:3)
+            XCTAssertEqual(description.frame.midX,header.frame.midX,accuracy:3)
+        }
+        func drag(_ down:Bool) {
+            let footer=app.staticTexts["ui.fixture-transport"]
+            let top=max(app.frame.minY+30,picker.exists ? picker.frame.maxY+8 : app.frame.minY+40)
+            let bottom=footer.frame.minY-8
+            // Use the native List, never drag the segmented picker or toolbar.
+            let a=top+(bottom-top)*0.20,b=top+(bottom-top)*0.80
+            let start=app.coordinate(withNormalizedOffset:CGVector(dx:0.45,dy:((down ? a:b)-app.frame.minY)/app.frame.height))
+            let end=app.coordinate(withNormalizedOffset:CGVector(dx:0.45,dy:((down ? b:a)-app.frame.minY)/app.frame.height))
+            start.press(forDuration:0.06,thenDragTo:end)
+        }
+        func settle(_ title:XCUIElement) -> [CGFloat] {
+            XCTAssertTrue(header.waitForExistence(timeout:10) && header.isHittable)
+            XCTAssertTrue(picker.exists && picker.isHittable)
+            XCTAssertTrue(title.waitForExistence(timeout:10) && title.isHittable)
+            return [header.frame.midY,picker.frame.midY,title.frame.midY]
+        }
+        func assertRest(_ title:XCUIElement,_ baseline:[CGFloat]) {
+            let predicate=NSPredicate { _,_ in
+                guard header.exists,picker.exists,title.exists else{return false}
+                return zip([header.frame.midY,picker.frame.midY,title.frame.midY],baseline).allSatisfy{abs($0.0-$0.1)<=4}
+            }
+            XCTAssertEqual(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:predicate,object:self.app)],timeout:10),.completed,
+                           "The identity, selector and empty content must return to the same geometry")
+            for (actual,expected) in zip(settle(title),baseline) {XCTAssertEqual(actual,expected,accuracy:4)}
+        }
+        func exercise(_ title:String,_ shot:String,shortViewport:Bool) {
+            let empty=app.staticTexts[title]
+            let baseline=settle(empty)
+            if !shortViewport {
+                let pane=guildHubVisiblePane()
+                XCTAssertTrue(pane.contains(empty.frame))
+                XCTAssertLessThan(abs(empty.frame.midY-pane.midY),80)
+            }
+            for _ in 0..<3 {
+                drag(false)
+                if !shortViewport {assertRest(empty,baseline)}
+                // On a compact-height landscape, real content can exceed
+                // the viewport and legitimately scroll. Return to top.
+                drag(true)
+                assertRest(empty,baseline)
+            }
+            verifyHeader()
+            guildShot(shot)
+        }
+
+        exercise("No Guild Activity Yet","Guild Feed short content after repeated drags",shortViewport:false)
+        selectGuildSegment("Events")
+        exercise("No Upcoming Guild Events","Guild Events short content after repeated drags",shortViewport:false)
+
+        XCUIDevice.shared.orientation = .landscapeLeft
+        XCTAssertTrue(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate { _,_ in
+            self.app.frame.width > self.app.frame.height
+        },object:app)],timeout:10) == .completed)
+        // Real landscape/compact-height simulation only, not actual Duo inner-display proof.
+        exercise("No Upcoming Guild Events","Guild Events compact-height after repeated drags",shortViewport:true)
+        selectGuildSegment("Feed")
+        exercise("No Guild Activity Yet","Guild Feed compact-height after repeated drags",shortViewport:true)
+    }
+
     func testGuildHubNativeSegmentsPinnedHeaderAndSectionActions() {
         XCUIDevice.shared.orientation = .portrait
         app=XCUIApplication()
@@ -1652,6 +1745,14 @@ final class RenfoUITests: XCTestCase {
         XCTAssertFalse(app.buttons["guild.event.create"].exists)
         XCTAssertTrue(app.buttons["guild.detail.manage"].exists)
         guildShot("Guild hub inline Members")
+        // This fixture has enough members to exercise the native grouped
+        // list rather than merely confirming a single visible owner.
+        app.swipeUp();app.swipeUp()
+        XCTAssertTrue(app.navigationBars["Fixture Guild"].waitForExistence(timeout:5))
+        XCTAssertTrue(segments.exists && segments.isHittable)
+        XCTAssertLessThanOrEqual(abs(segments.frame.minY-app.navigationBars["Fixture Guild"].frame.maxY),60,
+                                 "The grouped Members section must retain the same pinned native segment control")
+        guildShot("Guild hub grouped Members pinned segments")
         selectGuildSegment("Feed")
         XCTAssertTrue(guildSegment("Feed").isSelected)
         XCTAssertTrue(app.buttons["guild.feed.new-post"].waitForExistence(timeout:10))
@@ -2419,6 +2520,7 @@ final class RenfoUITests: XCTestCase {
                 XCTAssertFalse(guilds.isHittable,"No Account row spinner or preflight stall")
                 XCTAssertFalse(first.exists,"Do not present the intermediate list")
                 XCTAssertFalse(members.exists)
+                XCTAssertFalse(app.navigationBars["Guilds"].exists,"Do not install a transient title before the direct hub")
                 XCTAssertFalse(guildHeader("Selected Guild").exists,"No stale private detail while reauthorizing")
                 // Record one coherent AX snapshot before releasing the fixture
                 // as evidence that the actual native pending screen was observed.
@@ -2481,6 +2583,90 @@ final class RenfoUITests: XCTestCase {
             XCTAssertFalse(guildHeader("Selected Guild").exists)
             guildBack();XCTAssertTrue(guilds.waitForExistence(timeout:10))
         }
+    }
+
+    func testAccountPrimaryKnownIdentityStableDuringNativeEntryAndWarmSections() {
+        launch("guild-primary-route-known",holdPrimaryRoute:true)
+        openAccount()
+        let guilds=app.buttons["account.guilds"]
+        let badge=app.switches["account.guild-badge.visibility"]
+        scrollTo(badge,requiresFullVisibility:false)
+        XCTAssertTrue(badge.waitForExistence(timeout:10),"Account has its same-owner verified primary list")
+        let name=guildHeader("Selected Guild")
+        let picker=app.segmentedControls.firstMatch
+        let actualMore=app.buttons["guild.detail.manage"]
+        let actualPost=app.buttons["guild.feed.new-post"]
+        let privateMember=app.buttons["guild.member.22222222-2222-4222-8222-222222222222"]
+        let inviteToolbar=app.buttons["guild.members.add.toolbar"]
+        let inviteRow=app.buttons["guild.members.add"]
+        let empty=app.staticTexts["No Guild Activity Yet"]
+        for visit in 0..<3 {
+            scrollTo(guilds);guilds.tap()
+            // Detail response is held independently by the fixture, so this
+            // proves the native entry was presented before actual authorization.
+            XCTAssertTrue(name.waitForExistence(timeout:2),"Native primary identity appears on the first destination, before the detail response")
+            XCTAssertTrue(picker.exists && guildSegment("Feed").isSelected)
+            XCTAssertFalse(guildSegment("Members").isEnabled)
+            XCTAssertFalse(app.navigationBars["Guilds"].exists)
+            XCTAssertTrue(app.buttons["BackButton"].firstMatch.isHittable)
+            XCTAssertFalse(guilds.isHittable)
+            XCTAssertTrue(app.buttons["guild.entry.more"].exists)
+            XCTAssertFalse(app.buttons["guild.entry.more"].isEnabled)
+            XCTAssertTrue(app.buttons["guild.entry.new-post"].exists)
+            XCTAssertFalse(app.buttons["guild.entry.new-post"].isEnabled)
+            XCTAssertTrue(app.descendants(matching:.any)["guild.entry.loading"].firstMatch.exists)
+            XCTAssertFalse(actualMore.exists || actualPost.exists || inviteToolbar.exists || privateMember.exists || empty.exists,
+                           "A list identity is not a fresh role, member or activity authorization")
+            let beforeName=name.frame,beforePicker=picker.frame
+            if visit<2 {guildShot(visit==0 ? "Guild known primary resolving cold" : "Guild known primary resolving warm")}
+            waitValue("ui.account-path-depths",visit==0 ? "0,1,2" : visit==1 ? "0,1,2,1,2" : "0,1,2,1,2,1,2",timeout:2)
+            let release=app.buttons["ui.release-primary-detail"]
+            XCTAssertTrue(release.waitForExistence(timeout:10) && release.isHittable);release.tap()
+            if visit==2 {
+                XCTAssertTrue(app.staticTexts["That guild is no longer available."].waitForExistence(timeout:10))
+                XCTAssertFalse(name.exists || actualMore.exists || inviteToolbar.exists || privateMember.exists)
+                break
+            }
+            XCTAssertTrue(actualMore.waitForExistence(timeout:10))
+            XCTAssertTrue(empty.waitForExistence(timeout:10))
+            XCTAssertTrue(name.exists && picker.exists)
+            XCTAssertFalse(app.navigationBars["Guilds"].exists)
+            XCTAssertEqual(name.frame.minY,beforeName.minY,accuracy:2,"No identity header jump when the actual Guild detail resolves")
+            XCTAssertEqual(picker.frame.minY,beforePicker.minY,accuracy:2,"No selector jump when the actual Guild detail resolves")
+            XCTAssertEqual(name.frame.height,beforeName.height,accuracy:2)
+            XCTAssertEqual(picker.frame.height,beforePicker.height,accuracy:2)
+            guildShot(visit==0 ? "Guild known primary settled cold" : "Guild known primary settled warm")
+
+            if visit==0 {
+                // A deliberate section switch remains in the same native
+                // destination, reuses the settled Feed, and exposes one
+                // invitation sheet from either authorized control.
+                selectGuildSegment("Members")
+                scrollTo(privateMember,requiresFullVisibility:false)
+                XCTAssertTrue(privateMember.exists && privateMember.isHittable)
+                XCTAssertTrue(inviteToolbar.exists && inviteToolbar.isEnabled)
+                XCTAssertTrue(inviteRow.exists)
+                XCTAssertFalse(actualPost.exists)
+                inviteToolbar.tap()
+                XCTAssertTrue(app.buttons["guild.manage.invite-friends"].waitForExistence(timeout:10))
+                XCTAssertEqual(app.buttons.matching(identifier:"guild.members.add.close").count,1)
+                app.buttons["guild.members.add.close"].tap()
+                selectGuildSegment("Feed")
+                XCTAssertTrue(empty.waitForExistence(timeout:2),"Keep the settled Feed during its deliberately delayed refresh")
+                XCTAssertFalse(guildHubPlaceholder("guild.feed.loading.viewport").exists)
+                XCTAssertFalse(inviteToolbar.exists)
+                selectGuildSegment("Members")
+                scrollTo(privateMember,requiresFullVisibility:false)
+                XCTAssertTrue(privateMember.exists && privateMember.isHittable)
+                XCTAssertTrue(inviteToolbar.exists && inviteToolbar.isEnabled)
+                waitValue("ui.account-path-depths","0,1,2",timeout:2)
+                guildShot("Guild Members repeated selection and toolbar add")
+            }
+            guildBack()
+            XCTAssertTrue(guilds.waitForExistence(timeout:10),"Native Back returns directly to Account")
+        }
+        guildBack();XCTAssertTrue(guilds.waitForExistence(timeout:10))
+        XCTAssertEqual(app.staticTexts["ui.fixture-transport"].value as? String,"0")
     }
 
     func testAccountMyGuildsSwitchesWithoutChangingPrimary() {
@@ -2851,6 +3037,7 @@ final class RenfoUITests: XCTestCase {
         let peer=app.buttons["guild.member.66666666-6666-4666-8666-666666666666"]
         XCTAssertTrue(peer.waitForExistence(timeout:10))
         XCTAssertFalse(app.buttons["guild.members.add"].exists,"Ordinary members cannot issue invitations")
+        XCTAssertFalse(app.buttons["guild.members.add.toolbar"].exists,"Ordinary members must not receive the toolbar invitation action")
         XCTAssertTrue(peer.label.contains("Fixture Peer") && peer.label.contains("Owner"))
         guildShot("Guild members list");peer.tap()
         let report = app.buttons["guild.report.member.66666666-6666-4666-8666-666666666666"]
