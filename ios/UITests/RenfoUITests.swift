@@ -602,9 +602,16 @@ final class RenfoUITests: XCTestCase {
         // Emblem choices extend below the software keyboard after typing.
         // Gesture only inside the actual visible Form, never in the keyboard.
         for _ in 0..<10 {
+            // A previous native menu selection may have already dismissed
+            // the keyboard. When the next picker is fully visible and hittable,
+            // use that direct evidence rather than asking the simulator to
+            // snapshot its remote keyboard hierarchy during menu dismissal.
+            let top=max(app.frame.minY,app.navigationBars.allElementsBoundByIndex.last?.frame.maxY ?? app.frame.minY)+12
+            let editorMarker=app.staticTexts["ui.editor-transport"]
+            let visibleBottom=editorMarker.exists && editorMarker.isHittable ? editorMarker.frame.minY : app.frame.maxY-34
+            if picker.exists && picker.isHittable && picker.frame.minY>=top && picker.frame.maxY<=visibleBottom { break }
             let keyboard=app.keyboards.firstMatch
             if !keyboard.exists { break }
-            let top=max(app.frame.minY,app.navigationBars.allElementsBoundByIndex.last?.frame.maxY ?? app.frame.minY)+12
             let bottom=min(app.frame.maxY,keyboard.frame.minY)-12
             if picker.exists && picker.isHittable && picker.frame.minY>=top && picker.frame.maxY<=bottom { break }
             guard bottom-top>44 else { break }
@@ -1482,7 +1489,12 @@ final class RenfoUITests: XCTestCase {
             let guild=app.buttons["guild.row.33333333-3333-4333-8333-333333333333"]
             XCTAssertTrue(guild.waitForExistence(timeout:10));scrollTo(guild);guild.tap()
             let members=app.buttons["guild.members"]
-            XCTAssertTrue(members.waitForExistence(timeout:10));scrollTo(members);members.tap()
+            // At AX5 the last real row is fully reachable but overlaps
+            // the test-only diagnostic footer by 20 points at bottom scroll.
+            // Navigation requires a hittable action; artwork/touch geometry
+            // remains strictly asserted on the actual Members screen below.
+            XCTAssertTrue(members.waitForExistence(timeout:10));scrollTo(members,requiresFullVisibility:false)
+            XCTAssertTrue(members.isHittable);members.tap()
             let action=app.buttons["guild.members.add"]
             let owner=app.buttons["guild.member.11111111-1111-4111-8111-111111111111"]
             XCTAssertTrue(action.waitForExistence(timeout:10));scrollTo(action)
@@ -1620,6 +1632,8 @@ final class RenfoUITests: XCTestCase {
         rename.typeText("RUNE")
         XCTAssertEqual(rename.value as? String,"RUNE")
         chooseEmblem("guild.emblem.color","Slate")
+        let colorPreview=app.descendants(matching:.any).matching(NSPredicate(format:"identifier == %@ AND label CONTAINS %@","guild.emblem.preview","Emblem preview, Oak symbol, Slate color, Shield shape")).firstMatch
+        XCTAssertTrue(colorPreview.waitForExistence(timeout:10),"The native color selection must settle before opening Shape")
         chooseEmblem("guild.emblem.shape","Circle")
         let editedPreview = app.descendants(matching:.any).matching(NSPredicate(format:"identifier == %@ AND label CONTAINS %@","guild.emblem.preview","Emblem preview, Oak symbol, Slate color, Circle shape")).firstMatch
         XCTAssertTrue(editedPreview.waitForExistence(timeout:10))
