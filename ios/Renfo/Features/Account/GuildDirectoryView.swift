@@ -24,6 +24,7 @@ private struct GuildDirectoryFeedback: View {
     var managerGuild: String? = nil
     var changed: () -> Void = {}
     var confirmed: () -> Void = {}
+    var identifierPrefix = "guild.directory"
     private var scopedRetry: GuildDirectoryCommand? {
         guard let retry=actions.retry else { return nil }
         if let managerGuild { return retry.op.isManagerWrite && retry.guildId==managerGuild ? retry:nil }
@@ -32,15 +33,15 @@ private struct GuildDirectoryFeedback: View {
     var body: some View {
         if actions.busy || actions.error != nil || actions.retry != nil {
             Section {
-                if actions.busy { ProgressView("Working…").accessibilityIdentifier("guild.directory.working") }
-                if let error=actions.error { Text(error).foregroundStyle(.secondary).accessibilityIdentifier("guild.directory.action-error") }
+                if actions.busy { ProgressView("Working…").accessibilityIdentifier("\(identifierPrefix).working") }
+                if let error=actions.error { Text(error).foregroundStyle(.secondary).accessibilityIdentifier("\(identifierPrefix).action-error") }
                 if let retry=scopedRetry {
                     Button("Retry Update") { Task { let succeeded=await actions.perform(retry,owner:owner);changed();if succeeded { confirmed() } } }
-                        .disabled(actions.busy || !actions.authorized(owner)).accessibilityIdentifier("guild.directory.retry")
+                        .disabled(actions.busy || !actions.authorized(owner)).accessibilityIdentifier("\(identifierPrefix).retry")
                 } else if let retry=actions.retry {
                     Text("Finish the earlier guild update before starting another.").font(.footnote).foregroundStyle(.secondary)
                     Button("Retry Previous Guild Update") { Task { _ = await actions.perform(retry,owner:owner);changed() } }
-                        .disabled(actions.busy || !actions.authorized(owner)).accessibilityIdentifier("guild.directory.previous-retry")
+                        .disabled(actions.busy || !actions.authorized(owner)).accessibilityIdentifier("\(identifierPrefix).previous-retry")
                 } else if actions.error != nil {
                     Button("Dismiss Message") { actions.dismissError() }.disabled(actions.busy)
                 }
@@ -173,17 +174,24 @@ private struct GuildDirectoryDetailView: View {
                         Button("Withdraw Request",role:.destructive) { withdrawConfirmation=true }
                             .disabled(actions.locked || detail.loading).accessibilityIdentifier("guild.directory.withdraw")
                     } else {
-                        Button("Request to Join") { Task { await actions.perform(.init(op:.request,guildId:id,requestId:UUID()),owner:owner) } }
-                            .buttonStyle(.borderedProminent).disabled(actions.locked || detail.loading).accessibilityIdentifier("guild.directory.request")
+                        HStack {
+                            Spacer(minLength:0)
+                            Button("Request to Join") { Task { await actions.perform(.init(op:.request,guildId:id,requestId:UUID()),owner:owner) } }
+                                .buttonStyle(.glassProminent)
+                                .frame(minHeight:44).contentShape(.interaction,Rectangle())
+                                .disabled(actions.locked || detail.loading).accessibilityIdentifier("guild.directory.request")
+                            Spacer(minLength:0)
+                        }.listRowBackground(Color.clear).listRowSeparator(.hidden)
                     }
                 } footer: { Text("A guild owner or admin must approve your request. Membership never shares your location.") }
             } else {
                 GuildDirectoryReadFeedback(loading:detail.loading || (active && detail.error==nil),error:detail.error,label:"Loading Guild…") { Task { await fetch() } }
                 if !active { ContentUnavailableView("Guild Unavailable",systemImage:"shield") }
             }
-        }.navigationTitle("Guild").navigationBarTitleDisplayMode(.inline)
+        }.accessibilityHidden(report)
+            .navigationTitle("Guild").navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                if current != nil {
+                if current != nil && !report {
                     ToolbarItem(placement:.primaryAction) {
                         Menu {
                             Button("Hide Guild",systemImage:"eye.slash",role:.destructive) { hideConfirmation=true }
@@ -231,7 +239,7 @@ private struct GuildDirectoryReportView: View {
     var body: some View {
         NavigationStack {
             Form {
-                GuildDirectoryFeedback(actions:actions,owner:owner,confirmed:{dismiss()})
+                GuildDirectoryFeedback(actions:actions,owner:owner,confirmed:{dismiss()},identifierPrefix:"guild.directory.report")
                 Section {
                     Picker("Reason",selection:$reason) { ForEach(GuildDirectoryReportReason.allCases) { Text($0.title).tag($0) } }
                         .disabled(actions.locked).accessibilityIdentifier("guild.directory.report.reason")

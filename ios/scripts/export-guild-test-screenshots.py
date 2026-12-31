@@ -40,7 +40,7 @@ ALLOWED = {
     "testGuildCodeRequiresExplicitPreviewAndJoin": ("Guild members list",),
     "testFriendGuildBadgeReportRetriesWithoutGuildDisclosure": ("Accepted friend badge",),
     "testGuildDirectoryBrowseSearchRequestAndWithdraw": ("Guild directory offline recovery", "Guild directory paginated browse", "Discoverable guild detail", "Guild join request pending"),
-    "testGuildDirectoryAtAccessibilitySize": ("Guild directory accessibility card", "Guild directory accessibility request"),
+    "testGuildDirectoryAtAccessibilitySize": ("Guild directory accessibility initial", "Guild directory accessibility card", "Guild directory accessibility request"),
     "testGuildDirectoryQuerySurvivesAppSwitchWithoutStaleResults": ("Guild directory restored query fresh results",),
     "testGuildDirectoryOwnerOptInAndManagerDecisions": ("Guild discovery private default", "Guild discovery confirmed owner opt in", "Guild manager join requests"),
     "testGuildUnifiedOwnerDraftConflictAndAtomicSave": ("Unified owner draft after app switch", "Unified editor stale conflict", "Unified confirmed atomic edit", "Unified standalone emblem preview", "Unified owner resume diagnostics"),

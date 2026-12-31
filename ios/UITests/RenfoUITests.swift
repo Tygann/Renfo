@@ -1605,6 +1605,24 @@ final class RenfoUITests: XCTestCase {
         XCTAssertFalse(app.textFields["guild.join.code"].exists)
     }
     private func directoryCard(_ id:String)->XCUIElement { app.buttons["guild.directory.card.\(id)"] }
+    private func closeDirectorySheet() {
+        // The stock iOS search mode replaces the navigation toolbar with
+        // its own Close X. First dismiss that mode, then the actual sheet.
+        XCTAssertTrue(app.searchFields.firstMatch.exists)
+        let close=app.buttons.matching(NSPredicate(format:"identifier == %@ OR label ==[c] %@","guild.directory.close","Close"))
+        XCTAssertTrue(close.firstMatch.waitForExistence(timeout:10))
+        let visible=close.allElementsBoundByIndex.filter{$0.isEnabled && $0.isHittable}
+        XCTAssertEqual(visible.count,1,"Exactly one visible native Close action in the current search context")
+        guard let button=visible.first else { return };button.tap()
+        let toolbar=app.buttons["guild.directory.close"]
+        expectation(for:NSPredicate { _,_ in !self.app.searchFields.firstMatch.exists || (toolbar.exists && toolbar.isHittable) },evaluatedWith:nil)
+        waitForExpectations(timeout:10)
+        if app.searchFields.firstMatch.exists {
+            XCTAssertTrue(toolbar.isEnabled && toolbar.isHittable);toolbar.tap()
+        }
+        expectation(for:NSPredicate { _,_ in !self.app.searchFields.firstMatch.exists },evaluatedWith:nil)
+        waitForExpectations(timeout:10)
+    }
     func testGuildDirectoryBrowseSearchRequestAndWithdraw() {
         openDirectory("guild-directory-browser")
         let retryRead=app.buttons["guild.directory.read-retry"]
@@ -1623,6 +1641,11 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(rune.waitForExistence(timeout:10));scrollTo(rune,requiresFullVisibility:false);rune.tap()
         let request=app.buttons["guild.directory.request"]
         XCTAssertTrue(request.waitForExistence(timeout:10));XCTAssertTrue(app.staticTexts["Friendly traveling faire guild"].exists)
+        scrollTo(request,requiresFullVisibility:false)
+        XCTAssertTrue(request.isEnabled && request.isHittable)
+        XCTAssertEqual(request.frame.midX,app.frame.midX,accuracy:3,"The standalone request action is centered under guild identity")
+        XCTAssertGreaterThanOrEqual(request.frame.height,44,"The native capsule retains a genuine touch region")
+        XCTAssertLessThanOrEqual(request.frame.height,50,"Standard text does not inflate the action")
         XCTAssertFalse(app.buttons["Guild Feed"].exists || app.buttons["Guild Events"].exists || app.buttons["guild.members"].exists)
         XCTAssertFalse(app.descendants(matching:.any)["guild.directory.pending"].firstMatch.exists)
         guildShot("Discoverable guild detail")
@@ -1631,7 +1654,7 @@ final class RenfoUITests: XCTestCase {
         XCTAssertFalse(request.exists && request.isEnabled,"Unconfirmed request cannot be duplicated")
         // Leaving both the sheet and Guilds navigation must preserve the
         // Account-owned interrupted receipt, not create a fresh request ID.
-        guildBack();app.buttons["guild.directory.close"].tap();guildBack()
+        guildBack();closeDirectorySheet();guildBack()
         let guilds=app.buttons["account.guilds"];scrollTo(guilds);guilds.tap()
         let join=app.buttons["guild.empty.join"];XCTAssertTrue(join.waitForExistence(timeout:10));join.tap()
         XCTAssertTrue(retry.waitForExistence(timeout:10));scrollTo(retry);retry.tap()
@@ -1653,7 +1676,7 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(unhide.waitForExistence(timeout:10));scrollTo(unhide);unhide.tap()
         XCTAssertTrue(app.descendants(matching:.any)["guild.directory.hidden.empty"].firstMatch.waitForExistence(timeout:10))
         guildBack();XCTAssertTrue(rune.waitForExistence(timeout:10))
-        app.buttons["guild.directory.close"].tap()
+        closeDirectorySheet()
         XCTAssertTrue(app.staticTexts["No Guilds Yet"].waitForExistence(timeout:10),"Requests never become membership without approval")
     }
     func testGuildDirectoryPrivateRevocationAndReportRecovery() {
@@ -1671,16 +1694,18 @@ final class RenfoUITests: XCTestCase {
         let reason=app.buttons["guild.directory.report.reason"];XCTAssertTrue(reason.waitForExistence(timeout:10));reason.tap()
         let spam=app.buttons["Spam"];XCTAssertTrue(spam.waitForExistence(timeout:10));spam.tap()
         let submit=app.buttons["guild.directory.report.submit"];XCTAssertTrue(submit.isEnabled);submit.tap()
-        let retry=app.buttons["guild.directory.retry"];XCTAssertTrue(retry.waitForExistence(timeout:10));XCTAssertFalse(submit.isEnabled)
+        let retry=app.buttons["guild.directory.report.retry"];XCTAssertTrue(retry.waitForExistence(timeout:10));XCTAssertFalse(submit.isEnabled)
+        XCTAssertEqual(app.buttons.matching(identifier:"guild.directory.report.retry").count,1)
+        XCTAssertFalse(app.buttons.matching(identifier:"guild.directory.retry").allElementsBoundByIndex.contains{$0.isHittable},"Underlying detail must not expose an actionable duplicate while the report sheet is presented")
         scrollTo(retry);retry.tap()
-        let work=app.descendants(matching:.any)["guild.directory.working"].firstMatch
-        let retryError=app.staticTexts["guild.directory.action-error"]
+        let work=app.descendants(matching:.any)["guild.directory.report.working"].firstMatch
+        let retryError=app.staticTexts["guild.directory.report.action-error"]
         let failedAgain=NSPredicate(format:"exists == true AND label CONTAINS %@","Fixture report retry interrupted again")
         XCTAssertEqual(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:failedAgain,object:retryError)],timeout:10),.completed)
         XCTAssertTrue(retry.waitForExistence(timeout:10) && retry.isEnabled)
         XCTAssertTrue(submit.exists && !submit.isEnabled,"An unconfirmed retry must keep the report sheet open")
         XCTAssertFalse(work.exists)
-        XCTAssertTrue(app.staticTexts["guild.directory.action-error"].exists)
+        XCTAssertTrue(app.staticTexts["guild.directory.report.action-error"].exists)
         scrollTo(retry);retry.tap()
         expectation(for:NSPredicate(format:"exists == false"),evaluatedWith:submit);waitForExpectations(timeout:10)
         XCTAssertTrue(menu.waitForExistence(timeout:10))
@@ -1689,13 +1714,18 @@ final class RenfoUITests: XCTestCase {
     func testGuildDirectoryAtAccessibilitySize() {
         openDirectory("guild-directory-privacy",largeText:true)
         let rune=directoryCard("11111111-1111-4111-8111-111111111111")
-        XCTAssertTrue(rune.waitForExistence(timeout:10));scrollTo(rune,requiresFullVisibility:false)
-        XCTAssertTrue(rune.isHittable);XCTAssertGreaterThanOrEqual(rune.frame.height,44)
+        // Large accessibility rows are lazy below the three utility rows.
+        // Bring the actual discoverable card into view before requiring it.
+        guildShot("Guild directory accessibility initial")
+        scrollTo(rune,requiresFullVisibility:false)
+        XCTAssertTrue(rune.waitForExistence(timeout:10) && rune.isHittable);XCTAssertGreaterThanOrEqual(rune.frame.height,44)
         XCTAssertTrue(rune.label.contains("Rune Guild") && rune.label.contains("RUNE") && rune.label.contains("12 members"))
         guildShot("Guild directory accessibility card");rune.tap()
         let request=app.buttons["guild.directory.request"]
-        XCTAssertTrue(request.waitForExistence(timeout:10));scrollTo(request,requiresFullVisibility:false)
-        XCTAssertTrue(request.isHittable && request.isEnabled);XCTAssertGreaterThanOrEqual(request.frame.height,44)
+        scrollTo(request,requiresFullVisibility:false)
+        XCTAssertTrue(request.waitForExistence(timeout:10) && request.isHittable && request.isEnabled);XCTAssertGreaterThanOrEqual(request.frame.height,44)
+        XCTAssertEqual(request.frame.midX,app.frame.midX,accuracy:5,"The centered action remains accessible when text grows")
+        XCTAssertTrue(request.frame.minX>=app.frame.minX && request.frame.maxX<=app.frame.maxX)
         XCTAssertFalse(app.buttons["Guild Feed"].exists || app.buttons["guild.members"].exists)
         guildShot("Guild directory accessibility request")
         guildBack();XCTAssertTrue(app.buttons["guild.directory.close"].waitForExistence(timeout:10))
@@ -1710,7 +1740,7 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(search.waitForExistence(timeout:10));XCTAssertEqual(search.value as? String,"Rune")
         XCTAssertTrue(refreshed.waitForExistence(timeout:10));XCTAssertFalse(original.exists)
         guildShot("Guild directory restored query fresh results")
-        app.buttons["guild.directory.close"].tap();guildBack()
+        closeDirectorySheet();guildBack()
         let signOut=app.buttons["Sign Out"];scrollTo(signOut);signOut.tap()
         XCTAssertTrue(app.buttons["account.sign-in"].waitForExistence(timeout:10));signIn()
         XCTAssertTrue(app.staticTexts["Fixture Second Account"].waitForExistence(timeout:10))
