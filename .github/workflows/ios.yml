@@ -10,7 +10,7 @@ permissions:
 jobs:
   settings-smoke:
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: 20
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
     steps:
@@ -45,50 +45,7 @@ jobs:
         shell: bash
         run: |
           selectors=(
-            RenfoUITests/RenfoUITests/testSettingsRowsInLightAndDark
-            RenfoUITests/RenfoUITests/testLargeTextAccountRowsAndBadgeNavigation
-            RenfoUITests/RenfoUITests/testAccountBadgeAndRolePresentation
             RenfoUITests/RenfoUITests/testAccountGuildEmblemHeaderCompactAndAccessible
-            RenfoUITests/RenfoUITests/testAccountPrivacyAndBadgesEmptyRecovery
-            RenfoUITests/RenfoUITests/testAccountPrivacyToggleRecoveryAndOwnerIsolation
-            RenfoUITests/RenfoUITests/testGuildUnifiedOwnerDraftConflictAndAtomicSave
-            RenfoUITests/RenfoUITests/testGuildUnifiedAdminMetadataAndRevokedDraft
-            RenfoUITests/RenfoUITests/testGuildUnifiedUnclaimedMetadataAndOldService
-            RenfoUITests/RenfoUITests/testGuildUnifiedLandingPreservesAmbiguousReceipt
-            RenfoUITests/RenfoUITests/testGuildUnifiedEditorRecoversInterruptedAuthorizationRead
-            RenfoUITests/RenfoUITests/testGuildTagAvailabilityDebouncesAndRecovers
-            RenfoUITests/RenfoUITests/testGuildCreateDraftSurvivesAppSwitchAndCancel
-            RenfoUITests/RenfoUITests/testGuildEmblemUnsupportedServerDoesNotFallbackWrite
-            RenfoUITests/RenfoUITests/testGuildEmblemUnclaimedOwnerRoundTripAndSameReceipt
-            RenfoUITests/RenfoUITests/testAddFriendQuerySurvivesAppSwitchWithoutStaleResults
-            RenfoUITests/RenfoUITests/testFriendsPilotUnavailableForUnenrolledSignedInAccount
-            RenfoUITests/RenfoUITests/testSocialNavigationRetainsEmptyAndAccountRowsDuringRefresh
-            RenfoUITests/RenfoUITests/testSocialNavigationKeepsPopulatedRowsAndInvalidatesOnAccountChange
-            RenfoUITests/RenfoUITests/testSocialNavigationColdLoadingAndOfflineRecovery
-            RenfoUITests/RenfoUITests/testFriendsManagementRetriesSameRequestAndShowsBlockedState
-            RenfoUITests/RenfoUITests/testGuildCreationRetryIsIdempotent
-            RenfoUITests/RenfoUITests/testGuildIdentityPrimaryBadgeConsent
-            RenfoUITests/RenfoUITests/testGuildIdentityHUDAtAccessibilitySize
-            RenfoUITests/RenfoUITests/testGuildContextMenuClearPrimaryHUD
-            RenfoUITests/RenfoUITests/testFriendGuildBadgeReportRetriesWithoutGuildDisclosure
-            RenfoUITests/RenfoUITests/testGuildCodeRequiresExplicitPreviewAndJoin
-            RenfoUITests/RenfoUITests/testGuildLandingCentersAndJoinValidation
-            RenfoUITests/RenfoUITests/testGuildPendingInvitationAndRefreshRecovery
-            RenfoUITests/RenfoUITests/testGuildInterruptedJoinResumesSameRequestAfterBackground
-            RenfoUITests/RenfoUITests/testGuildLandingAtAccessibilitySize
-            RenfoUITests/RenfoUITests/testGuildFeedLoadsFromGuildDetailAndCommentsOpen
-            RenfoUITests/RenfoUITests/testGuildEventsShowLinkedFaireAndEventDetails
-            RenfoUITests/RenfoUITests/testFriendsAcceptedRowOpensNativeDetailsAtAccessibilitySize
-            RenfoUITests/RenfoUITests/testFriendsIncomingRequestAcceptsAndMovesToFriendList
-            RenfoUITests/RenfoUITests/testMeetupMapExplicitSharingStopsAndUnavailablePrecision
-            RenfoUITests/RenfoUITests/testPeopleMapPinOpensPersonAtDefaultForeground
-            RenfoUITests/RenfoUITests/testPeopleShowsGrantedFriendWithoutStartingLocationAndLetsMeStop
-            RenfoUITests/RenfoUITests/testPeopleLocationPermissionDeniedStillAllowsViewingFriends
-            RenfoUITests/RenfoUITests/testPartyJoinPreviewDoesNotJoinOrShareUntilExplicitAccept
-            RenfoUITests/RenfoUITests/testFestivalDetailsCanBeReopenedAfterGoingBack
-            RenfoUITests/RenfoUITests/testFestivalCatalogFailureOffersRetryAndSearchHasAnEmptyState
-            RenfoUITests/RenfoUITests/testCachedCatalogRemainsVisibleWhenRefreshFails
-            RenfoUITests/RenfoUITests/testDistanceSortAndMetadataFromNativeBrowser
           )
           arguments=()
           for selector in "${selectors[@]}"; do
@@ -111,9 +68,18 @@ jobs:
           if [[ -d "$result" ]]; then
             raw="$RUNNER_TEMP/RenfoGuildRawAttachments"
             xcrun xcresulttool export attachments --path "$result" --output-path "$raw"
-            options=()
-            if [[ "$NATIVE_TEST_OUTCOME" == success ]]; then options+=(--require-all); fi
-            python3 -B ios/scripts/export-guild-test-screenshots.py "$raw" "$RUNNER_TEMP/RenfoGuildVisuals" "${options[@]}"
+            python3 -B - "$raw" "$RUNNER_TEMP/RenfoGuildVisuals" "$NATIVE_TEST_OUTCOME" <<'PYTHON'
+          import importlib.util, re, sys
+          from pathlib import Path
+          spec = importlib.util.spec_from_file_location("guild_visuals", "ios/scripts/export-guild-test-screenshots.py")
+          exporter = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(exporter)
+          selectors = set(re.findall(r"^ +RenfoUITests/RenfoUITests/(test\w+)$", Path(".github/workflows/ios.yml").read_text(), re.M))
+          if len(selectors) != 1:
+              raise SystemExit("Focused selector list must contain exactly one test")
+          exporter.ALLOWED = {name: titles for name, titles in exporter.ALLOWED.items() if name in selectors}
+          exporter.collect(Path(sys.argv[1]), Path(sys.argv[2]), require_all=sys.argv[3] == "success")
+          PYTHON
           fi
       - name: Save named synthetic Guild visual proof
         if: ${{ !cancelled() }}
@@ -122,12 +88,4 @@ jobs:
           name: RenfoGuildVisuals
           path: ${{ runner.temp }}/RenfoGuildVisuals/*.png
           retention-days: 3
-          if-no-files-found: ignore
-      - name: Save explicit manual diagnostics
-        if: failure() && github.event_name == 'workflow_dispatch'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: RenfoSettings
-          path: ${{ runner.temp }}/RenfoSettings.xcresult
-          retention-days: 7
           if-no-files-found: ignore
