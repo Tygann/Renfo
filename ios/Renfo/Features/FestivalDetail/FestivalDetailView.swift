@@ -22,6 +22,7 @@ struct FestivalDetailView: View {
     @State private var isEditing = false
     @State private var showMailView = false
     @State private var showCardView = false
+    @State private var showCheckIn = false
     @State private var cardOffset = CGSize.zero  // For swipe-to-dismiss
     @State private var hasMapImage: Bool = false
     @State private var hasCampImage: Bool = false
@@ -223,6 +224,9 @@ struct FestivalDetailView: View {
         .sheet(isPresented: $showMailView) {
             mailMessage
         }
+        .sheet(isPresented: $showCheckIn) {
+            FestivalCheckInView(festivals: [festival], selectedFestivalID: festival.id)
+        }
         .onAppear {
             checkImageAvailability()
             locationManager.refreshLocation()
@@ -351,7 +355,8 @@ struct FestivalDetailView: View {
                 openExternalURL("mailto:\(email)")
             }
 
-            headerActionButton("Directions", systemImage: "arrow.triangle.turn.up.right.circle.fill") {
+            headerActionButton("Directions", systemImage: "arrow.triangle.turn.up.right.circle.fill",
+                               isDisabled: FestivalPlaceResolver.shared.appleMapsURL(for: festival, coordinate: effectiveCoordinate) == nil) {
                 guard let url = FestivalPlaceResolver.shared.appleMapsURL(for: festival, coordinate: effectiveCoordinate) else {
                     return
                 }
@@ -782,11 +787,11 @@ struct FestivalDetailView: View {
         }
         
         
-        // Open in Apple Maps
-        Button(action: {
-          // TODO:
-        }) {
-          Label("Open in Apple Maps", systemImage: "mappin.and.ellipse")
+        // Directions above already opens Apple Maps. Offer the actual
+        // festival-specific check-in instead of the duplicate no-op action.
+        if FestivalNearbyCheckIn.hasCheckInLocation(festival) {
+          Button("Check In", systemImage: "checkmark.seal") { showCheckIn = true }
+            .accessibilityIdentifier("festival-detail.check-in")
         }
         
         // Festival Card
@@ -819,6 +824,8 @@ struct FestivalDetailView: View {
       Image(systemName: "ellipsis")
         .bold()
     }
+    .accessibilityLabel("Festival options")
+    .accessibilityIdentifier("festival-detail.options")
   }
   
     // MARK: - Favorite Button

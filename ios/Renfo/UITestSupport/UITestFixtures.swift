@@ -9,6 +9,7 @@ import CoreLocation
 enum UITestFixtures {
     static let enabled = ProcessInfo.processInfo.arguments.contains("--renfo-ui-tests")
     static let scenario = ProcessInfo.processInfo.environment["RENFO_UI_TEST_SCENARIO"] ?? "guest"
+    static let holdPrimaryRoute = enabled && scenario.hasPrefix("guild-primary-route-") && ProcessInfo.processInfo.environment["RENFO_UI_HOLD_PRIMARY_ROUTE"] == "1"
     static let contributionDirectory: URL = {
         let raw = ProcessInfo.processInfo.environment["RENFO_UI_TEST_RUN_ID"] ?? ""
         let id = UUID(uuidString: raw) ?? UUID()
@@ -28,6 +29,7 @@ enum UITestFixtures {
         guard enabled,scenario.hasPrefix("guild-primary-route-") else{return}
         let monitor=UITestNetworkMonitor.shared
         if monitor.accountPathDepths.last != depth {monitor.accountPathDepths.append(depth)}
+        if holdPrimaryRoute { UITestURLProtocol.recordPrimaryRouteDepth(depth) }
     }
     static let festivalName = "Fixture Renaissance Festival with a Long Name"
     static let session: URLSession = {
@@ -42,6 +44,15 @@ enum UITestFixtures {
     }
     static var festival: Festival {
         Festival(id: 901, name: festivalName, abbreviation: "", state: "TX", stateName: "Texas", modified: .distantPast, badgeKey: scenario == "badge-gallery" ? "badges/fixture-artwork.png" : nil)
+    }
+    static var catalogFilterFestivals:[Festival] {
+        var ash=festival;ash.name="Ashen Faire";ash.city="Denton";ash.state="TX";ash.stateName="TX"
+        ash.latitude=30.01;ash.longitude = -97.01;ash.dateBegin="2099-01-01";ash.dateEnd="2099-02-01";ash.discontinued=false
+        var birch=ash;birch.id=903;birch.name="Birch Faire";birch.city="Salem";birch.state="OR";birch.stateName="Oregon"
+        birch.latitude=30.03;birch.longitude = -96.99;birch.dateBegin="2000-01-01";birch.dateEnd="2000-02-01"
+        var closed=birch;closed.id=904;closed.name="Closed Faire";closed.city="Olympia";closed.state="WA";closed.stateName="Washington"
+        closed.latitude=29.99;closed.longitude = -96.98;closed.discontinued=true
+        return [ash,birch,closed]
     }
     static func prepareUploads() async throws {
         guard savedContribution == nil else { return }
@@ -98,9 +109,31 @@ enum UITestFixtures {
         {"items":[{"id":77,"start_date":"2027-10-09","end_date":"2027-10-09","opening_time":"10:00:00","closing_time":null,"event_type":"general_admission","event_status":"\(scenario == "schedule-display" ? "cancelled" : "scheduled")","admission_type":"unknown","theme":"Fixture opening"}],"nextOffset":null}
         """
     }
+    static var nearbyCheckInFestivals: [Festival] {
+        let day=DateFormatter()
+        day.calendar=Calendar.current;day.locale=Locale(identifier:"en_US_POSIX");day.dateFormat="yyyy-MM-dd"
+        let start=day.string(from:Date().addingTimeInterval(-172800))
+        let end=day.string(from:Date().addingTimeInterval(172800))
+        var nearest=festival
+        nearest.id=901;nearest.name=festivalName;nearest.latitude=30;nearest.longitude = -97
+        nearest.dateBegin=start;nearest.dateEnd=end;nearest.discontinued=false
+        var second=nearest
+        second.id=902;second.name="A Nearby Fixture Faire";second.latitude=30.005
+        var closed=nearest
+        closed.id=903;closed.name="Closed Fixture Faire";closed.dateBegin="2000-01-01";closed.dateEnd="2000-01-02"
+        var discontinued=nearest
+        discontinued.id=904;discontinued.name="Discontinued Fixture Faire";discontinued.discontinued=true
+        var far=nearest
+        far.id=905;far.name="Far Fixture Faire";far.latitude=31
+        var unknown=nearest
+        unknown.id=906;unknown.name="Unknown Location Fixture Faire";unknown.latitude=nil
+        if scenario == "checkin-nearby-empty" { return [closed,discontinued,far,unknown] }
+        return [second,closed,discontinued,far,unknown,nearest]
+    }
+
     static func location() throws -> CLLocation {
         if scenario == "people-denied-map" { throw FixtureFailure(message: "Location permission is denied. You can still use Renfo without sharing.") }
-        if scenario == "checkin-denied" { throw FixtureFailure(message: "Allow location access for Renfo in Settings to check in.") }
+        if ["checkin-denied", "checkin-nearby-denied"].contains(scenario) { throw FixtureFailure(message: "Allow location access for Renfo in Settings to check in.") }
         if scenario == "checkin-timeout" { throw FixtureFailure(message: "Location took too long. Try again outdoors with Location Services enabled.") }
         return CLLocation(coordinate: .init(latitude: 30, longitude: -97), altitude: 0, horizontalAccuracy: 5, verticalAccuracy: 5, timestamp: Date())
     }
@@ -314,6 +347,27 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
     private var tagCheckDelay: Double?
     private var primaryRouteDelay: Double?
     private static var primaryRouteVisited=false
+    // This controlled test transport is enabled only by the one native-entry
+    // selector. Real app timeouts and the ordinary switcher tests stay intact.
+    private var holdPrimaryDetail=false
+    private static var primaryRouteDepth=0
+    private static var primaryRouteReleased=false
+    private static var heldPrimaryDetails:[DispatchWorkItem]=[]
+    static func recordPrimaryRouteDepth(_ depth:Int) {
+        lock.lock();defer{lock.unlock()}
+        if depth==2 && primaryRouteDepth != 2 {primaryRouteReleased=false}
+        primaryRouteDepth=depth
+    }
+    static func releasePrimaryDetails() {
+        lock.lock();primaryRouteReleased=true
+        let work=heldPrimaryDetails;heldPrimaryDetails=[];lock.unlock()
+        for item in work {DispatchQueue.global().async(execute:item)}
+    }
+    private static func enqueuePrimaryDetail(_ item:DispatchWorkItem)->Bool {
+        lock.lock();defer{lock.unlock()}
+        guard !primaryRouteReleased else{return false}
+        heldPrimaryDetails.append(item);return true
+    }
     private var directoryOffline=false
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -448,7 +502,8 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
             }
         }
         work = item
-        DispatchQueue.global().asyncAfter(deadline: .now() + delay, execute: item)
+        if holdPrimaryDetail && Self.enqueuePrimaryDetail(item) {return}
+        DispatchQueue.global().asyncAfter(deadline: .now() + (holdPrimaryDetail ? 0.1 : delay), execute: item)
     }
     private func recordAction() {
         Self.lock.lock(); Self.actions += 1; let count = Self.actions; Self.lock.unlock()
@@ -542,6 +597,7 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
                 // Long enough to verify the native destination before the
                 // response, not merely observe the settled screen afterwards.
                 primaryRouteDelay=id==primary ? 5 : 3
+                holdPrimaryDetail=id==primary && UITestFixtures.holdPrimaryRoute
                 if unavailable && id==primary { return (404,#"{"message":"Guild unavailable"}"#) }
                 return response(["guild":id==primary ? primaryGuild:firstGuild,"members":[],"pendingInvites":[],"primaryGuildId":primary,"badgeVisible":false])
             case "own_badge":return response(["badge":NSNull()])
@@ -1286,12 +1342,13 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
             return first ? (503, "{\"message\":\"Fixture photo unavailable\"}") : (200, Self.profile())
         }
         if scenario.hasPrefix("checkin-"), path == "/api/festival-check-ins", method == "POST" {
-            guard !["checkin-denied", "checkin-timeout", "checkin-guest"].contains(scenario),
+            guard !["checkin-denied", "checkin-timeout", "checkin-guest", "checkin-nearby-denied", "checkin-nearby-empty"].contains(scenario),
                   let object = try? JSONSerialization.jsonObject(with: requestData()) as? [String: Any], object["festivalId"] as? Int == 901,
                   object["latitude"] as? Double == 30, object["longitude"] as? Double == -97, object["accuracyMeters"] as? Double == 5 else { return (599, "{}") }
             Self.lock.lock(); Self.checkInPosts += 1; let first = Self.checkInPosts == 1; Self.lock.unlock()
             recordAction()
             if scenario == "checkin-retry", first { return (409, "{\"message\":\"Fixture festival is not open\"}") }
+            if scenario == "checkin-nearby-offline", first { return (503, "{\"message\":\"Fixture check-in unavailable. Try again.\"}") }
             let badges = try! JSONSerialization.jsonObject(with: Data(UITestFixtures.badgesJSON.utf8)) as! [[String: Any]]
             let checkins = badges[0]["checkIns"] as! [[String: Any]]
             let result: [String: Any] = ["created": scenario != "checkin-duplicate", "checkIn": checkins[0], "badge": badges[0]]
@@ -1357,10 +1414,14 @@ struct UITestRootView: View {
     @State private var search = ""
     @State private var selectedFestival: Festival?
     @EnvironmentObject private var dataManager: DataManager
+    private var usesMapFixture:Bool {
+        ["adaptive-browser", "festival-filter-map", "friends-meetups-map", "people-granted-map", "people-denied-map", "party-invite-preview"].contains(UITestFixtures.scenario)
+        || UITestFixtures.scenario.hasPrefix("checkin-nearby-")
+    }
     private var contributions: Bool { UITestFixtures.scenario.hasPrefix("contribution-") || UITestFixtures.scenario.hasPrefix("creation-") || UITestFixtures.scenario == "attachments" || UITestFixtures.scenario == "schedule-existing" }
     var body: some View {
         Group {
-            if ["adaptive-browser", "friends-meetups-map", "people-granted-map", "people-denied-map", "party-invite-preview"].contains(UITestFixtures.scenario) {
+            if usesMapFixture {
                 ContentView().defaultAppStorage(UITestFixtures.contributionDefaults)
             } else {
                 AccountNavigationStack {
@@ -1381,9 +1442,9 @@ struct UITestRootView: View {
                             Button("Open Fixture Link") { link = FestivalLink(url: URL(string: "renfo://f/901")!) }
                             Button("Open Missing Link") { link = FestivalLink(url: URL(string: "renfo://f/missing-fixture")!) }
                         }
-                    } else if ["festival-search", "festival-catalog-retry", "festival-catalog-stale", "festival-distance", "festival-distance-unavailable"].contains(UITestFixtures.scenario) {
+                    } else if ["festival-search", "festival-search-parity", "festival-filter-empty", "festival-catalog-retry", "festival-catalog-stale", "festival-distance", "festival-distance-unavailable"].contains(UITestFixtures.scenario) {
                         FestivalView(searchText: $search, detailFestival: $selectedFestival, festivalLink: $link)
-                            .if(UITestFixtures.scenario.hasPrefix("festival-distance")) { view in
+                            .if(UITestFixtures.scenario.hasPrefix("festival-distance") || ["festival-search-parity","festival-filter-empty"].contains(UITestFixtures.scenario)) { view in
                                 view.defaultAppStorage(UITestFixtures.contributionDefaults)
                             }
                     } else { SettingsView() }
@@ -1399,13 +1460,18 @@ struct UITestRootView: View {
         .fullScreenCover(item: $link) { FestivalLinkView(link: $0).safeAreaInset(edge: .bottom) { footer(editor: true) } }
         .onOpenURL { if let incoming = FestivalLink(url: $0) { link = incoming } }
         .safeAreaInset(edge: .bottom) {
-            if !["adaptive-browser", "friends-meetups-map", "people-granted-map", "people-denied-map", "party-invite-preview"].contains(UITestFixtures.scenario) { footer(editor: false) }
+            if !usesMapFixture { footer(editor: false) }
         }
         .overlay(alignment: .bottom) {
-            if ["adaptive-browser", "friends-meetups-map", "people-granted-map", "people-denied-map", "party-invite-preview"].contains(UITestFixtures.scenario) {
+            if usesMapFixture {
                 VStack(spacing: 2) {
                     if ProcessInfo.processInfo.environment["RENFO_UI_FESTIVAL_MENU_HEADING_NOISE"] == "1" {
                         UITestMenuHeadingProbe()
+                    }
+                    if UITestFixtures.scenario.hasPrefix("checkin-nearby-") {
+                        Text("UI fixture action count").font(.caption2)
+                            .accessibilityIdentifier("ui.action-count")
+                            .accessibilityValue(String(monitor.actions))
                     }
                     Text("UI fixture transport")
                         .font(.caption2)
@@ -1443,6 +1509,10 @@ struct UITestRootView: View {
             if !(["guild-empty","guild-directory-privacy"].contains(UITestFixtures.scenario) && ProcessInfo.processInfo.arguments.contains("--renfo-ui-large-text")) {
                 Text("Actions").accessibilityIdentifier("ui.action-count").accessibilityValue(String(monitor.actions))
                 Text("Account state").accessibilityIdentifier("ui.account-state").accessibilityValue("\(sessionStore.userName ?? "guest"):\(sessionStore.avatarURL == nil ? 0 : 1)")
+            }
+            if UITestFixtures.holdPrimaryRoute {
+                Button("Release fixture details") { UITestURLProtocol.releasePrimaryDetails() }
+                    .accessibilityIdentifier("ui.release-primary-detail")
             }
             if UITestFixtures.scenario.hasPrefix("guild-primary-route-") {
                 Text("Account navigation depth").accessibilityIdentifier("ui.account-path-depths")

@@ -18,7 +18,7 @@ struct SettingsView: View {
     
     @State private var alertMessage: String = ""
     @State private var showAlert = false
-    @State private var hideDiscontinuedFestivals: Bool = false
+    @AppStorage(FestivalCatalogFilter.hideDiscontinuedKey) private var hideDiscontinuedFestivals=false
 
     // MARK: - View Body
     var body: some View {
@@ -173,10 +173,11 @@ struct SettingsView: View {
     private var discontinuedSection: some View {
         Section(
 //            header: Text("Discontinued Festivals"),
-            footer: Text("Hide discontinued festivals from the map.")
+            footer: Text("Hide discontinued festivals from the map and festival list.")
         ) {
             Label {
                 Toggle("Hide Discontinued Festivals", isOn: $hideDiscontinuedFestivals)
+                    .accessibilityIdentifier("settings.hide-discontinued")
             } icon: {
                 SettingsRowIcon(systemImage: "eye.slash", tint: .gray)
             }

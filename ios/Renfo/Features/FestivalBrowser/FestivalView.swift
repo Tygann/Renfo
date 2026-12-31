@@ -62,6 +62,7 @@ struct FestivalView: View {
     }
 //    @State private var showActiveIndicator = UserDefaults.standard.bool(forKey: "showActiveIndicator")
     @AppStorage("showActiveIndicator") private var showActiveIndicator = false
+    @AppStorage(FestivalCatalogFilter.hideDiscontinuedKey) private var hideDiscontinuedFestivals=false
     @State private var showCreateView = false
     @State private var showAccountView = false
     @State private var showSettingsView = false
@@ -240,12 +241,7 @@ struct FestivalView: View {
                             .listRowBackground(Color.clear)
                     } else if !festivals.isEmpty || dataManager.loadErrorMessage == nil {
                         if filteredFestivals.isEmpty {
-                            ContentUnavailableView(
-                                searchText.isEmpty ? "No Festivals Yet" : "No Matching Festivals",
-                                systemImage: searchText.isEmpty ? "calendar" : "magnifyingglass",
-                                description: Text(searchText.isEmpty ? "Published festivals will appear here." : "Try another festival name.")
-                            )
-                            .listRowBackground(Color.clear)
+                            catalogEmptyState.listRowBackground(Color.clear)
                         } else {
                             if sortOption == .distance { distanceSortNotice }
                             if viewMode == .list { festivalList } else { festivalGrid }
@@ -568,6 +564,11 @@ struct FestivalView: View {
                         Label("Show Status Badges", systemImage: "eye")
                     }
                 }
+                Button {
+                    hideDiscontinuedFestivals.toggle()
+                } label: {
+                    Label(hideDiscontinuedFestivals ? "Show Discontinued" : "Hide Discontinued",systemImage:hideDiscontinuedFestivals ? "eye" : "eye.slash")
+                }.accessibilityIdentifier("festival-browser.discontinued")
             }
         } label: {
             if isMapSheet {
@@ -600,14 +601,25 @@ struct FestivalView: View {
         }
     }
 
-    // Search Filter
+    // Search and the discontinued preference apply before grouping/sorting.
     private var filteredFestivals: [Festival] {
-        if searchText.isEmpty {
-            return festivals
-        } else {
-            return festivals.filter {
-                $0.name.localizedCaseInsensitiveContains(searchText)
+        FestivalCatalogFilter.visible(festivals,query:searchText,hideDiscontinued:hideDiscontinuedFestivals)
+    }
+
+    @ViewBuilder private var catalogEmptyState:some View {
+        if festivals.isEmpty {
+            ContentUnavailableView("No Festivals Yet",systemImage:"calendar",description:Text("Published festivals will appear here."))
+        } else if FestivalCatalogFilter.normalizedQuery(searchText).isEmpty && hideDiscontinuedFestivals {
+            ContentUnavailableView {
+                Label("No Visible Festivals",systemImage:"eye.slash")
+            } description: {
+                Text("Discontinued festivals are hidden.")
+            } actions: {
+                Button("Show Discontinued") {hideDiscontinuedFestivals=false}
+                    .accessibilityIdentifier("festival-browser.show-discontinued")
             }
+        } else {
+            ContentUnavailableView("No Matching Festivals",systemImage:"magnifyingglass",description:Text(hideDiscontinuedFestivals ? "Try another name, city, state, or status, or show discontinued festivals." : "Try another name, city, state, or status."))
         }
     }
     

@@ -107,6 +107,10 @@ jobs:
             RenfoUITests/RenfoUITests/testFestivalDetailsCanBeReopenedAfterGoingBack
             RenfoUITests/RenfoUITests/testFestivalCatalogFailureOffersRetryAndSearchHasAnEmptyState
             RenfoUITests/RenfoUITests/testCachedCatalogRemainsVisibleWhenRefreshFails
+            RenfoUITests/RenfoUITests/testFestivalSearchParityWithCachedFeedAndLargeText
+            RenfoUITests/RenfoUITests/testHideDiscontinuedPreferenceFiltersCatalogAndMapAcrossRelaunch
+            RenfoUITests/RenfoUITests/testNearbyCheckInDiscoveryOrderingRetryAndFestivalDetailEntry
+            RenfoUITests/RenfoUITests/testNearbyCheckInPermissionDeniedAndNoCandidatesKeepManualChoice
             RenfoUITests/RenfoUITests/testDistanceSortAndMetadataFromNativeBrowser
           )
           arguments=()

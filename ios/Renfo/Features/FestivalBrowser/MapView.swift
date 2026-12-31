@@ -33,11 +33,9 @@ struct MapView: View {
     @State private var resolvedCoordinates: [Int: CLLocationCoordinate2D] = [:]
 
     // Computed Data
+    @AppStorage(FestivalCatalogFilter.hideDiscontinuedKey) private var hideDiscontinuedFestivals=false
     private var filteredFestivals: [Festival] {
-        if searchText.isEmpty { return dataManager.festivals }
-        return dataManager.festivals.filter {
-            $0.name.localizedCaseInsensitiveContains(searchText)
-        }
+        FestivalCatalogFilter.visible(dataManager.festivals,query:searchText,hideDiscontinued:hideDiscontinuedFestivals)
     }
     
     @AppStorage("defaultView") private var defaultView: Int = 0
@@ -80,8 +78,9 @@ struct MapView: View {
     }
 
     private func mapCanvas(viewportSize: CGSize, fixtureProxy: MapProxy?) -> some View {
-        Map(position: $mapPosition, selection: $selectedFestival) {
-                ForEach(filteredFestivals) { fest in
+        let visibleFestivals=filteredFestivals
+        return Map(position: $mapPosition, selection: $selectedFestival) {
+                ForEach(visibleFestivals) { fest in
                     if let coordinate = coordinate(for: fest) {
                         Marker(fest.name,
                                systemImage: favoritesManager.isFavorite(festivalID: fest.id) ? "heart.fill" : "crown.fill",
@@ -177,6 +176,14 @@ struct MapView: View {
                     .padding(2).background(.regularMaterial)
                     .allowsHitTesting(false)
             }
+            if UITestFixtures.enabled,UITestFixtures.scenario == "festival-filter-map" {
+                // Inspect the same visible, coordinate-bearing collection that
+                // drives the actual MapKit Marker ForEach, not a stubbed map.
+                Text("Visible map festivals").font(.caption2)
+                    .accessibilityIdentifier("ui.map.catalog-members")
+                    .accessibilityValue(fixtureCatalogMarkerIDs(visibleFestivals))
+                    .padding(2).background(.regularMaterial).allowsHitTesting(false)
+            }
         }
         #endif
         .task(id: filteredFestivals.map(\.id)) {
@@ -228,7 +235,9 @@ struct MapView: View {
                 }
             }
             .sheet(isPresented: $showCheckIn) {
-                FestivalCheckInView(festivals: dataManager.festivals, selectedFestivalID: selectedFestival?.id)
+                FestivalCheckInView(festivals: dataManager.festivals, discoverNearby: true,
+                                    catalogLoading: dataManager.isLoading, catalogError: dataManager.loadErrorMessage,
+                                    retryCatalog: { await dataManager.fullRefresh() })
             }
             .sheet(item: $peoplePresentation) { presentation in
                 MeetupHomeView(store: meetups, people: people, presentation: presentation)
@@ -347,6 +356,12 @@ struct MapView: View {
             }
         }
     }
+
+    #if DEBUG && targetEnvironment(simulator)
+    private func fixtureCatalogMarkerIDs(_ visible:[Festival])->String {
+        visible.filter{coordinate(for:$0) != nil}.map(\.id).sorted().map{String($0)}.joined(separator:",")
+    }
+    #endif
 
     private func coordinate(for festival: Festival) -> CLLocationCoordinate2D? {
         festival.coordinate ?? resolvedCoordinates[festival.id]

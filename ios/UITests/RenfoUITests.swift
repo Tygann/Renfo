@@ -23,7 +23,7 @@ final class RenfoUITests: XCTestCase {
         }
         super.tearDown()
     }
-    private func launch(_ scenario: String, largeText: Bool = false, light: Bool = false, eventTransitions:Bool = false, festivalMenuHeadingNoise:Bool = false) {
+    private func launch(_ scenario: String, largeText: Bool = false, light: Bool = false, eventTransitions:Bool = false, festivalMenuHeadingNoise:Bool = false, holdPrimaryRoute:Bool = false) {
         XCUIDevice.shared.orientation = .portrait
         app = XCUIApplication()
         app.launchArguments = ["--renfo-ui-tests", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
@@ -31,6 +31,7 @@ final class RenfoUITests: XCTestCase {
         if light { app.launchArguments.append("--renfo-ui-light") }
         app.launchEnvironment["RENFO_UI_TEST_SCENARIO"] = scenario
         if eventTransitions { app.launchEnvironment["RENFO_UI_GUILD_EVENTS_TRANSITIONS"] = "1" }
+        if holdPrimaryRoute { app.launchEnvironment["RENFO_UI_HOLD_PRIMARY_ROUTE"] = "1" }
         if festivalMenuHeadingNoise { app.launchEnvironment["RENFO_UI_FESTIVAL_MENU_HEADING_NOISE"] = "1" }
         app.launchEnvironment["RENFO_UI_TEST_RUN_ID"] = UUID().uuidString
         app.launch()
@@ -241,29 +242,150 @@ final class RenfoUITests: XCTestCase {
     }
 
 
-    private func openFestivalSubmenu(_ title: String, choices: [String]) {
+    func testFestivalSearchParityWithCachedFeedAndLargeText() {
+        for large in [false,true] {
+            launch("festival-search-parity",largeText:large)
+            XCTAssertTrue(app.staticTexts["Unable to Refresh Festivals"].waitForExistence(timeout:10))
+            let search=app.searchFields.firstMatch
+            if !search.exists {app.swipeDown()}
+            XCTAssertTrue(search.waitForExistence(timeout:10));search.tap()
+            let ash=app.buttons.matching(NSPredicate(format:"label CONTAINS %@","Ashen Faire")).firstMatch
+            let birch=app.buttons.matching(NSPredicate(format:"label CONTAINS %@","Birch Faire")).firstMatch
+            let closed=app.buttons.matching(NSPredicate(format:"label CONTAINS %@","Closed Faire")).firstMatch
+            var previous=""
+            func query(_ value:String) {
+                search.typeText(String(repeating:XCUIKeyboardKey.delete.rawValue,count:previous.count)+value)
+                previous=value
+            }
+            // Query a city, a full state name from the code-only old cached
+            // feed, a state code and the status visible in native Renfo.
+            let rows=[ash,birch,closed]
+            for (value,index) in [("Denton",0),("Texas",0),("TX",0),("Upcoming",0),("Oregon",1),("Discontinued",2)] {
+                let match=rows[index]
+                query(value);XCTAssertTrue(match.waitForExistence(timeout:10),"Cached search must match \(value)")
+                scrollTo(match,requiresFullVisibility:false);XCTAssertTrue(match.isHittable)
+                if !large && value=="Texas" {guildShot("Festival search matches full state from cache")}
+                if large && value=="Denton" {guildShot("Festival search city accessibility")}
+                for (otherIndex,other) in rows.enumerated() where otherIndex != index {XCTAssertFalse(other.exists)}
+            }
+            query("NoFixtureMatch")
+            XCTAssertTrue(app.staticTexts["No Matching Festivals"].waitForExistence(timeout:10))
+            XCTAssertTrue(app.staticTexts["Try another name, city, state, or status."].exists)
+            query(" ")
+            XCTAssertTrue(ash.waitForExistence(timeout:10),"Whitespace is not a search filter")
+            app.terminate()
+        }
+    }
+
+    func testHideDiscontinuedPreferenceFiltersCatalogAndMapAcrossRelaunch() {
+        launch("festival-filter-map")
+        // The probe is the actual MapKit marker collection on this production
+        // ContentView, using synthetic coordinate-bearing festivals only.
+        waitValue("ui.map.catalog-members","901,903,904",timeout:10)
+        let account=app.buttons["festival-browser.account"]
+        XCTAssertTrue(account.waitForExistence(timeout:10)&&account.isHittable);account.tap()
+        let hide=app.switches["settings.hide-discontinued"]
+        scrollTo(hide,requiresFullVisibility:false)
+        XCTAssertTrue(hide.exists&&hide.isHittable);XCTAssertEqual(hide.value as? String,"0")
+        let nested=hide.switches.firstMatch
+        if nested.exists && nested.isHittable {nested.tap()} else {hide.tap()}
+        expectation(for:NSPredicate(format:"value == %@","1"),evaluatedWith:hide);waitForExpectations(timeout:10)
+        guildShot("Hide discontinued persisted in native Settings")
+        let close=app.navigationBars["Settings"].buttons.matching(NSPredicate(format:"label IN %@ OR identifier IN %@",["Close","Done"],["Close","CloseButton"])).firstMatch
+        XCTAssertTrue(close.waitForExistence(timeout:10));close.tap()
+        waitValue("ui.map.catalog-members","901,903",timeout:10)
+        guildShot("Discontinued festival removed from native map")
+        let search=app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout:10));search.tap();search.typeText("Closed Faire")
+        XCTAssertTrue(app.staticTexts["No Matching Festivals"].waitForExistence(timeout:10))
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format:"label CONTAINS %@","Closed Faire")).firstMatch.exists)
+        guildShot("Discontinued festival excluded from native search")
+        // Same synthetic app storage suite and exact run ID, as a real relaunch.
+        app.terminate();app.launch()
+        waitValue("ui.map.catalog-members","901,903",timeout:10)
+        XCTAssertTrue(account.waitForExistence(timeout:10));account.tap()
+        scrollTo(hide,requiresFullVisibility:false);XCTAssertTrue(hide.exists&&hide.isHittable)
+        XCTAssertEqual(hide.value as? String,"1","App-wide hide preference must survive relaunch")
+        close.tap()
+        app.terminate()
+
+        // A genuinely published catalog of discontinued fairs is not an empty
+        // server feed; the native options menu and recovery action share one key.
+        launch("festival-filter-empty",largeText:true)
+        let row=app.buttons.matching(NSPredicate(format:"label CONTAINS %@","Closed Faire")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout:10))
+        let options=app.buttons["festival-browser.options"]
+        XCTAssertTrue(options.waitForExistence(timeout:10));options.tap()
+        let menuHide=app.buttons.matching(NSPredicate(format:"label == %@","Hide Discontinued")).firstMatch
+        XCTAssertTrue(menuHide.waitForExistence(timeout:10));menuHide.tap()
+        let show=app.buttons["festival-browser.show-discontinued"]
+        XCTAssertTrue(app.staticTexts["No Visible Festivals"].waitForExistence(timeout:10))
+        scrollTo(show,requiresFullVisibility:false);XCTAssertTrue(show.exists&&show.isHittable)
+        XCTAssertFalse(app.staticTexts["No Festivals Yet"].exists)
+        guildShot("Hidden-only catalog accessibility recovery")
+        show.tap();XCTAssertTrue(row.waitForExistence(timeout:10))
+    }
+
+    private func waitForFestivalMenuHittability(_ element: XCUIElement, _ description: String) {
+        let hittable = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            element.exists && element.isHittable
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [hittable], timeout: 8), .completed, description)
+        XCTAssertTrue(element.isHittable, description)
+    }
+
+    private func openFestivalSubmenu(_ title: String, choices: [String], headingProof:Bool=false, captureMapMenu:Bool=false) {
         let options = app.buttons["festival-browser.options"]
         XCTAssertTrue(options.waitForExistence(timeout: 5))
         XCTAssertTrue(options.isHittable)
         options.tap()
         let submenu = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
         XCTAssertTrue(submenu.waitForExistence(timeout: 5))
-        XCTAssertTrue(submenu.isHittable)
+        if headingProof {
+            if captureMapMenu { guildShot("Festival options map menu") }
+            // Under the real map's heading bursts, require the native menu
+            // to settle and become hittable; do not replace it with a fake tap.
+            waitForFestivalMenuHittability(submenu,"\(title) must be hittable after the map menu settles")
+        } else {
+            XCTAssertTrue(submenu.isHittable)
+        }
         submenu.tap()
         for choice in choices {
             let item = app.buttons[choice]
             XCTAssertTrue(item.waitForExistence(timeout: 5), "\(title) must reveal \(choice), not close or flash")
-            XCTAssertTrue(item.isHittable, "\(choice) must be selectable")
+            if headingProof {
+                waitForFestivalMenuHittability(item,"\(choice) must be selectable")
+            } else {
+                XCTAssertTrue(item.isHittable, "\(choice) must be selectable")
+            }
+        }
+        if headingProof {
+            let probe = app.staticTexts["ui.fixture-heading-samples"]
+            XCTAssertTrue(probe.exists)
+            let initial = Int(probe.value as? String ?? "") ?? -1
+            XCTAssertGreaterThanOrEqual(initial,0)
+            // Observe fresh heading publications while this very submenu
+            // is open, then demand every visible native choice still works.
+            let advanced = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                (Int(probe.value as? String ?? "") ?? -1) > initial
+            }, object: nil)
+            XCTAssertEqual(XCTWaiter.wait(for:[advanced],timeout:10),.completed,
+                           "Heading samples must advance while \(title) is open")
+            for choice in choices {
+                let item = app.buttons[choice]
+                XCTAssertTrue(item.exists,"\(title) must stay open across heading changes")
+                waitForFestivalMenuHittability(item,"\(choice) must stay selectable across heading changes")
+            }
         }
     }
 
-    private func selectFestivalGroup(_ choice: String) {
-        openFestivalSubmenu("Group By", choices: ["None", "State", "Status", "Favorite"])
+    private func selectFestivalGroup(_ choice: String, headingProof:Bool=false) {
+        openFestivalSubmenu("Group By", choices: ["None", "State", "Status", "Favorite"],headingProof:headingProof)
         app.buttons[choice].tap()
     }
 
-    private func selectFestivalSort(_ choice: String) {
-        openFestivalSubmenu("Sort By", choices: ["Name", "Start Date", "Distance"])
+    private func selectFestivalSort(_ choice: String, headingProof:Bool=false) {
+        openFestivalSubmenu("Sort By", choices: ["Name", "Start Date", "Distance"],headingProof:headingProof)
         app.buttons[choice].tap()
     }
 
@@ -327,14 +449,14 @@ final class RenfoUITests: XCTestCase {
         let headingProbe = app.staticTexts["ui.fixture-heading-samples"]
         XCTAssertTrue(headingProbe.waitForExistence(timeout: 5))
         let samplesBefore = Int(headingProbe.value as? String ?? "") ?? 0
-        // Actual adaptive browser/map hosting, with the same continuous
-        // heading publication frequency that previously rebuilt its menu.
-        openFestivalSubmenu("Group By", choices: ["None", "State", "Status", "Favorite"])
+        // Actual adaptive browser/map hosting, with the same heading
+        // publication frequency that previously rebuilt its menu.
+        openFestivalSubmenu("Group By", choices: ["None", "State", "Status", "Favorite"],headingProof:true,captureMapMenu:true)
         guildShot("Festival Group By native submenu")
         app.buttons["State"].tap()
         XCTAssertTrue(app.staticTexts["Texas"].waitForExistence(timeout: 5))
-        selectFestivalGroup("None")
-        selectFestivalSort("Name")
+        selectFestivalGroup("None",headingProof:true)
+        selectFestivalSort("Name",headingProof:true)
         let samplesAfter = Int(headingProbe.value as? String ?? "") ?? 0
         XCTAssertGreaterThan(samplesAfter, samplesBefore, "The native menus must remain usable during active heading updates")
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", festival)).firstMatch
@@ -2252,11 +2374,19 @@ final class RenfoUITests: XCTestCase {
 
     func testAccountPrimaryFromLaterPageAndUnavailableFallback() {
         for (scenario,large) in [("guild-primary-route-paginated",false),("guild-primary-route-revoked",false),("guild-primary-route-revoked-warm",true)] {
-            launch(scenario,largeText:large)
+            launch(scenario,largeText:large,holdPrimaryRoute:true)
             openAccount()
             let guilds=app.buttons["account.guilds"]
             let members=guildSegment("Members")
             let first=app.buttons["guild.row.33333333-3333-4333-8333-333333333333"]
+            // Hold the synthetic transport until the actual pending native
+            // screen has been inspected. The regular UI never depends on this
+            // diagnostic footer; without an explicit release the test fails.
+            func releaseDetail() {
+                let release=app.buttons["ui.release-primary-detail"]
+                XCTAssertTrue(release.waitForExistence(timeout:10)&&release.isHittable)
+                release.tap()
+            }
             func enterWhilePending(_ depth:String) {
                 scrollTo(guilds)
                 XCTAssertTrue(guilds.isEnabled,"Account row remains actionable")
@@ -2268,6 +2398,10 @@ final class RenfoUITests: XCTestCase {
                 XCTAssertFalse(first.exists,"Do not present the intermediate list")
                 XCTAssertFalse(members.exists)
                 XCTAssertFalse(guildHeader("Selected Guild").exists,"No stale private detail while reauthorizing")
+                // Record one coherent AX snapshot before releasing the fixture
+                // as evidence that the actual native pending screen was observed.
+                let tree=XCTAttachment(string:app.debugDescription)
+                tree.name="Pending native Guild destination AX tree";tree.lifetime = .keepAlways;add(tree)
                 waitValue("ui.account-path-depths",depth,timeout:2)
             }
             if scenario=="guild-primary-route-paginated" {
@@ -2281,9 +2415,11 @@ final class RenfoUITests: XCTestCase {
                 guildBack()
                 XCTAssertTrue(guilds.waitForExistence(timeout:10))
                 waitValue("ui.account-path-depths","0,1,2,1",timeout:10)
+                releaseDetail() // deliver any abandoned response only after Back
                 XCTAssertEqual(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate(format:"exists == true"),object:members)],timeout:5),.timedOut)
                 enterWhilePending("0,1,2,1,2")
             }
+            releaseDetail()
             if scenario != "guild-primary-route-revoked" {
                 XCTAssertTrue(guildHeader("Selected Guild").waitForExistence(timeout:10),"Primary may be in a later list page")
                 XCTAssertTrue(app.buttons["guild.detail.manage"].waitForExistence(timeout:10))
@@ -2307,6 +2443,8 @@ final class RenfoUITests: XCTestCase {
                 // Warm reentry resolves the same owner freshly; AX5 scenario
                 // revokes membership after the first rendered hub.
                 enterWhilePending(priorDepth+",2")
+                if large {guildShot("Guild warm revocation waits inside destination AX5")}
+                releaseDetail()
                 if !large {
                     XCTAssertTrue(guildHeader("Selected Guild").waitForExistence(timeout:10))
                     XCTAssertTrue(app.buttons["guild.detail.manage"].waitForExistence(timeout:10))
@@ -3473,6 +3611,113 @@ final class RenfoUITests: XCTestCase {
         XCTAssertFalse(app.buttons["Submit"].isEnabled)
         app.navigationBars["Edit Festival"].buttons["Cancel"].tap()
         waitValue("ui.action-count", "0")
+    }
+    private func openMapNearbyCheckIn(_ scenario:String) {
+        launch(scenario)
+        let checkIn=app.buttons["festival-map.check-in"]
+        XCTAssertTrue(checkIn.waitForExistence(timeout:10),"The actual map check-in control must be present")
+        XCTAssertTrue(checkIn.isHittable)
+        checkIn.tap()
+        XCTAssertTrue(app.navigationBars["Festival Check-In"].waitForExistence(timeout:10))
+    }
+
+    func testNearbyCheckInDiscoveryOrderingRetryAndFestivalDetailEntry() {
+        openMapNearbyCheckIn("checkin-nearby-offline")
+        let loading=app.descendants(matching:.any).matching(identifier:"checkin.nearby.loading").firstMatch
+        XCTAssertTrue(loading.waitForExistence(timeout:3),"Discovery must show a real location-loading state")
+        XCTAssertFalse(app.buttons["checkin.submit"].exists)
+        guildShot("Festival nearby check-in loading")
+        waitValue("ui.action-count","0")
+
+        let nearest=app.buttons["checkin.nearby.901"], next=app.buttons["checkin.nearby.902"]
+        XCTAssertTrue(nearest.waitForExistence(timeout:12) && next.waitForExistence(timeout:5))
+        XCTAssertTrue(nearest.isHittable && next.isHittable)
+        XCTAssertLessThan(nearest.frame.minY,next.frame.minY,"Distance, not name order, must determine nearby priority")
+        for id in [903,904,905,906] {
+            XCTAssertFalse(app.buttons["checkin.nearby.\(id)"].exists,"Inactive, discontinued, far and unknown-location candidates must not be suggested")
+        }
+        XCTAssertFalse(app.buttons["checkin.submit"].exists,"Multiple nearby festivals require an explicit choice")
+        waitValue("ui.action-count","0")
+        guildShot("Festival nearby check-in choices")
+        nearest.tap()
+        let submit=app.buttons["checkin.submit"]
+        XCTAssertTrue(submit.waitForExistence(timeout:5))
+        XCTAssertTrue(submit.isEnabled)
+        waitValue("ui.action-count","0")
+        scrollTo(submit);submit.tap()
+        XCTAssertTrue(app.staticTexts["Fixture check-in unavailable. Try again."].waitForExistence(timeout:12))
+        XCTAssertTrue(submit.isEnabled)
+        waitValue("ui.action-count","1")
+        guildShot("Festival nearby check-in retry")
+        scrollTo(submit);submit.tap()
+        XCTAssertTrue(app.staticTexts["Your festival visit was saved."].waitForExistence(timeout:12))
+        XCTAssertFalse(submit.isEnabled)
+        waitValue("ui.action-count","2")
+        guildShot("Festival nearby check-in confirmed")
+        app.navigationBars["Festival Check-In"].buttons["Close"].tap()
+
+        // Reach this same festival from the actual map browsing sheet,
+        // not a test-only detail or check-in launcher.
+        var search=app.searchFields.firstMatch
+        if !search.waitForExistence(timeout:3) || !search.isHittable {
+            let grabber=app.buttons["Sheet Grabber"]
+            XCTAssertTrue(grabber.waitForExistence(timeout:5))
+            let start=grabber.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.5))
+            start.press(forDuration:0.1,thenDragTo:start.withOffset(CGVector(dx:0,dy:-app.frame.height*0.28)))
+            search=app.searchFields.firstMatch
+        }
+        XCTAssertTrue(search.waitForExistence(timeout:5))
+        search.tap();search.typeText("Fixture Renaissance")
+        let row=app.buttons.matching(NSPredicate(format:"label CONTAINS %@",festival)).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout:10));scrollTo(row,requiresFullVisibility:false);row.tap()
+        XCTAssertTrue(app.buttons["Directions"].waitForExistence(timeout:10))
+        XCTAssertTrue(app.buttons["Directions"].isEnabled)
+        let options=app.buttons["festival-detail.options"]
+        XCTAssertTrue(options.waitForExistence(timeout:5));XCTAssertTrue(options.isHittable);options.tap()
+        XCTAssertFalse(app.buttons["Open in Apple Maps"].exists,"Directions already provides the actual Maps action")
+        let detailCheckIn=app.buttons.matching(NSPredicate(format:"identifier == %@ OR label == %@",
+            "festival-detail.check-in","Check In")).firstMatch
+        XCTAssertTrue(detailCheckIn.waitForExistence(timeout:5));XCTAssertTrue(detailCheckIn.isHittable)
+        detailCheckIn.tap()
+        XCTAssertTrue(app.navigationBars["Festival Check-In"].waitForExistence(timeout:10))
+        let picker=app.descendants(matching:.any).matching(identifier:"checkin.festival.picker").firstMatch
+        XCTAssertTrue(picker.waitForExistence(timeout:5))
+        XCTAssertTrue(picker.label.contains(festival) || (picker.value as? String ?? "").contains(festival),
+                      "The actual details entry must preselect its own festival")
+        XCTAssertTrue(app.buttons["checkin.submit"].isEnabled)
+        XCTAssertFalse(app.staticTexts["Nearby Festivals"].exists,"A detail check-in must not replace its selected festival with nearby discovery")
+        waitValue("ui.action-count","2")
+        guildShot("Festival detail preselected check-in")
+        app.navigationBars["Festival Check-In"].buttons["Close"].tap()
+    }
+
+    func testNearbyCheckInPermissionDeniedAndNoCandidatesKeepManualChoice() {
+        for scenario in ["checkin-nearby-denied","checkin-nearby-empty"] {
+            openMapNearbyCheckIn(scenario)
+            let picker=app.descendants(matching:.any).matching(identifier:"checkin.festival.picker").firstMatch
+            if scenario == "checkin-nearby-denied" {
+                let denied=app.staticTexts["checkin.nearby.error"]
+                XCTAssertTrue(denied.waitForExistence(timeout:12))
+                XCTAssertTrue(denied.label.contains("Allow location access"))
+                let retry=app.buttons["checkin.nearby.refresh"]
+                XCTAssertTrue(retry.waitForExistence(timeout:5));XCTAssertTrue(retry.isEnabled)
+                guildShot("Festival nearby permission recovery")
+                retry.tap()
+                XCTAssertTrue(app.descendants(matching:.any).matching(identifier:"checkin.nearby.loading").firstMatch.waitForExistence(timeout:3))
+                XCTAssertTrue(denied.waitForExistence(timeout:12))
+            } else {
+                XCTAssertTrue(app.staticTexts["No Active Festivals Nearby"].waitForExistence(timeout:12))
+                guildShot("Festival nearby no eligible choices")
+            }
+            XCTAssertTrue(picker.waitForExistence(timeout:5))
+            XCTAssertTrue(picker.isEnabled,"The manual choice remains available if location is denied or nothing qualifies")
+            XCTAssertFalse(app.buttons["checkin.submit"].exists)
+            XCTAssertFalse(app.buttons["checkin.nearby.901"].exists || app.buttons["checkin.nearby.902"].exists)
+            waitValue("ui.action-count","0")
+            app.navigationBars["Festival Check-In"].buttons["Close"].tap()
+            XCTAssertEqual(app.staticTexts["ui.fixture-transport"].value as? String,"0")
+            app.terminate()
+        }
     }
     func testCheckInGuestRequiresSignIn() {
         openCheckIn("checkin-guest")

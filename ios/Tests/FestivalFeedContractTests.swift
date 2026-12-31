@@ -44,6 +44,24 @@ struct FestivalFeedContractTests {
         let malformed = try await repository.loadFestivalFeed(forceRefresh: true)
         try expect(malformed.festivals.isEmpty && malformed.dataState == "stale",
                    "Malformed successful response was confused with a confirmed empty feed")
+        // The same production predicate used by the list and MapKit includes
+        // sorted/grouped/favorite inputs unchanged, and handles cached feeds.
+        var ash=Festival.sample;ash.id=10;ash.name="Ashen Faire";ash.city="Denton";ash.state="TX";ash.stateName="TX"
+        ash.dateBegin="2099-01-01";ash.dateEnd="2099-02-01";ash.discontinued=false
+        var birch=ash;birch.id=11;birch.name="Birch Faire";birch.city="Salem";birch.state="Oregon";birch.stateName="Oregon"
+        birch.dateBegin="2000-01-01";birch.dateEnd="2000-02-01"
+        var closedFaire=birch;closedFaire.id=12;closedFaire.name="Closed Faire";closedFaire.city=nil;closedFaire.state="WA";closedFaire.stateName="Washington";closedFaire.discontinued=true
+        let catalog=[ash,birch,closedFaire]
+        func IDs(_ query:String, hide:Bool=false)->[Int] {FestivalCatalogFilter.visible(catalog,query:query,hideDiscontinued:hide).map(\.id)}
+        try expect(IDs("  dEnToN  ")==[10] && IDs("TX Texas")==[10],"City, state code/full-name or trim/case search failed")
+        try expect(IDs("OR Oregon")==[11],"Full state code normalization failed")
+        try expect(IDs("Upcoming")==[10] && IDs("Inactive")==[11] && IDs("Discontinued")==[12],"Visible status match failed")
+        try expect(IDs("active")==[11],"Literal web substring semantics must also match Inactive")
+        try expect(IDs("Ashen Faire Denton")==[10] && IDs("Denton Ashen").isEmpty,"Web's contiguous field-order search changed")
+        try expect(IDs(" \n ")==[10,11,12] && IDs("missing").isEmpty,"Whitespace or empty query failed")
+        try expect(IDs("Discontinued",hide:true).isEmpty && IDs("",hide:true)==[10,11] && IDs("")==[10,11,12],"Reversible hide filter failed")
+        try expect(FestivalCatalogFilter.visible([closedFaire],query:"",hideDiscontinued:true).isEmpty && catalog.count==3,"Hidden-all filter modified the published catalog")
+        print("PASS: native search parity and reversible discontinued catalog filter")
         let origin = CLLocationCoordinate2D(latitude: 0, longitude: 0)
         var nearby = Festival.sample
         nearby.id = 2; nearby.name = "Same"; nearby.latitude = 0; nearby.longitude = 0
@@ -59,6 +77,23 @@ struct FestivalFeedContractTests {
         try expect(FestivalDistance.label(miles: 0, locale: Locale(identifier: "en_US")) == "<0.1 mi", "Zero distance lost")
         try expect(FestivalDistance.label(miles: 1, locale: Locale(identifier: "fr_FR")) == "1,6 km", "Metric locale ignored")
         try expect(FestivalDistance.label(miles: nil) == nil, "Unknown distance fabricated")
+        let day=DateFormatter();day.calendar=Calendar.current;day.locale=Locale(identifier:"en_US_POSIX");day.dateFormat="yyyy-MM-dd"
+        nearby.dateBegin=day.string(from:Date().addingTimeInterval(-172800))
+        nearby.dateEnd=day.string(from:Date().addingTimeInterval(172800));nearby.discontinued=false
+        tied=nearby;tied.id=1
+        var second=nearby;second.id=6;second.latitude=0.005
+        far=nearby;far.id=3;far.latitude=1
+        missing=nearby;missing.id=4;missing.latitude=nil
+        invalid=nearby;invalid.id=5;invalid.latitude=91
+        var closed=nearby;closed.id=7;closed.dateBegin="2000-01-01";closed.dateEnd="2000-01-02"
+        var discontinued=nearby;discontinued.id=8;discontinued.discontinued=true
+        var justOutside=nearby;justOutside.id=9;justOutside.latitude=0.015
+        var justInside=nearby;justInside.id=10;justInside.latitude=0.014
+        let candidates=FestivalNearbyCheckIn.candidates([second,far,closed,nearby,tied,invalid,missing,discontinued,justOutside,justInside],from:origin)
+        try expect(candidates.map(\.id)==[1,2,6,10],"Nearby discovery must shortlist active valid coordinates within one mile, nearest first")
+        try expect(FestivalNearbyCheckIn.candidates([nearby],from:.init(latitude:91,longitude:0)).isEmpty,"Invalid user fix cannot produce a candidate")
+        try expect(!FestivalNearbyCheckIn.hasCheckInLocation(discontinued) && !FestivalNearbyCheckIn.hasCheckInLocation(missing),"Unavailable facilities must not offer a detail check-in")
+        print("PASS: nearby check-in advisory radius, status, invalid coordinate and deterministic tie ordering")
         print("PASS: catalog straight-line distance and stable ordering")
         print("PASS: initial failure, live catalog, cached offline fallback, recovery and malformed feed")
     }

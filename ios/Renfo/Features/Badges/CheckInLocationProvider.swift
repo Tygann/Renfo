@@ -14,10 +14,21 @@ final class CheckInLocationProvider: NSObject, @preconcurrency CLLocationManager
 
     func currentLocation() async throws -> CLLocation {
         #if DEBUG && targetEnvironment(simulator)
-        if UITestFixtures.enabled { return try UITestFixtures.location() }
+        if UITestFixtures.enabled {
+            if UITestFixtures.scenario.hasPrefix("checkin-nearby-") {
+                // Observe genuine loading and cancellation on actual map/detail
+                // entry points without requesting physical-device location.
+                try await Task.sleep(for:.seconds(5))
+            }
+            return try UITestFixtures.location()
+        }
         #endif
+        try Task.checkCancellation()
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
+                guard !Task.isCancelled else {
+                    continuation.resume(throwing:CancellationError()); return
+                }
                 guard self.continuation == nil else {
                     continuation.resume(throwing: LocationFailure("A location request is already running.")); return
                 }

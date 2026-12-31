@@ -156,12 +156,18 @@ final class LocationManager: NSObject, ObservableObject, @preconcurrency CLLocat
             if active {
                 fixtureMenuHeadingTask = Task { [weak self] in
                     while !Task.isCancelled {
-                        try? await Task.sleep(for: .milliseconds(200))
-                        guard !Task.isCancelled, let self else { return }
-                        self.fixtureMenuHeadingSamples += 1
-                        self.mapHeading = MapHeadingReading(
-                            trueHeading: Double(self.fixtureMenuHeadingSamples % 360),
-                            accuracy: 5, timestamp: Date())
+                        // Model actual 5 Hz compass activity in bounded
+                        // bursts, not an endless animation that prevents
+                        // XCTest from ever observing a quiescent UI.
+                        for _ in 0..<6 {
+                            try? await Task.sleep(for: .milliseconds(200))
+                            guard !Task.isCancelled, let self else { return }
+                            self.fixtureMenuHeadingSamples += 1
+                            self.mapHeading = MapHeadingReading(
+                                trueHeading: Double(self.fixtureMenuHeadingSamples % 360),
+                                accuracy: 5, timestamp: Date())
+                        }
+                        try? await Task.sleep(for: .seconds(3))
                     }
                 }
             } else {

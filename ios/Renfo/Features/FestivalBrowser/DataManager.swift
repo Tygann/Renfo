@@ -30,6 +30,11 @@ final class DataManager: ObservableObject {
                 loadErrorMessage = "Fixture festival feed unavailable"
             } else {
                 festivals = [UITestFixtures.festival]
+                if ["festival-search-parity","festival-filter-map","festival-filter-empty"].contains(UITestFixtures.scenario) {
+                    festivals = UITestFixtures.catalogFilterFestivals
+                    if UITestFixtures.scenario == "festival-filter-empty" {festivals=festivals.filter{$0.discontinued == true}}
+                    if UITestFixtures.scenario == "festival-search-parity" {loadErrorMessage="Fixture live festival updates unavailable"}
+                }
                 if UITestFixtures.scenario.hasPrefix("festival-distance") {
                     var nearest = UITestFixtures.festival
                     nearest.id = 901; nearest.name = "Z Nearby Festival"
@@ -40,6 +45,9 @@ final class DataManager: ObservableObject {
                     var unknown = UITestFixtures.festival
                     unknown.id = 904; unknown.name = "A Unknown Festival"
                     festivals = [unknown, far, nearest]
+                }
+                if UITestFixtures.scenario.hasPrefix("checkin-nearby-") {
+                    festivals = UITestFixtures.nearbyCheckInFestivals
                 }
                 if UITestFixtures.scenario == "festival-catalog-stale" {
                     loadErrorMessage = "Fixture live festival updates unavailable"

@@ -184,6 +184,54 @@ enum FestivalStatus: String {
     case discontinued = "Discontinued"
 }
 
+
+/// Shared browse policy: the list and map use the same literal search fields
+/// and preference. Filtering never changes the published/cached catalog, so
+/// existing details, invitations and check-in eligibility remain independent.
+enum FestivalCatalogFilter {
+    static let hideDiscontinuedKey = "hideDiscontinuedFestivals"
+
+    static func normalizedQuery(_ query:String)->String {
+        query.trimmingCharacters(in:.whitespacesAndNewlines).lowercased()
+    }
+
+    static func visible(_ festivals:[Festival], query:String, hideDiscontinued:Bool)->[Festival] {
+        let q=normalizedQuery(query)
+        return festivals.filter { festival in
+            if hideDiscontinued && festival.festivalStatus == .discontinued {return false}
+            if q.isEmpty {return true}
+            // Match the web catalog's contiguous, case-insensitive substring
+            // across name, city, state code, full state name and status. Use
+            // the native status the user can actually see (not its countdown).
+            let raw=festival.state.trimmingCharacters(in:.whitespacesAndNewlines)
+            let code=stateNames[raw.uppercased()] != nil ? raw.uppercased() : stateCodes[raw.lowercased()] ?? raw
+            let name=stateNames[code] ?? festival.stateName
+            let hay=[festival.name,festival.city ?? "",code,name,festival.festivalStatus.rawValue].joined(separator:" ").lowercased()
+            return hay.contains(q)
+        }
+    }
+
+    // The public feed may omit stateName for old cached festivals. Keep the
+    // same US state mapping as web rather than treating the repeated code as
+    // the full name. Unknown regions retain their supplied name/code.
+    private static let stateNames:[String:String] = [
+        "AL":"Alabama", "AK":"Alaska", "AZ":"Arizona", "AR":"Arkansas",
+        "CA":"California", "CO":"Colorado", "CT":"Connecticut", "DE":"Delaware",
+        "DC":"District of Columbia", "FL":"Florida", "GA":"Georgia", "HI":"Hawaii",
+        "ID":"Idaho", "IL":"Illinois", "IN":"Indiana", "IA":"Iowa",
+        "KS":"Kansas", "KY":"Kentucky", "LA":"Louisiana", "ME":"Maine",
+        "MD":"Maryland", "MA":"Massachusetts", "MI":"Michigan", "MN":"Minnesota",
+        "MS":"Mississippi", "MO":"Missouri", "MT":"Montana", "NE":"Nebraska",
+        "NV":"Nevada", "NH":"New Hampshire", "NJ":"New Jersey", "NM":"New Mexico",
+        "NY":"New York", "NC":"North Carolina", "ND":"North Dakota", "OH":"Ohio",
+        "OK":"Oklahoma", "OR":"Oregon", "PA":"Pennsylvania", "RI":"Rhode Island",
+        "SC":"South Carolina", "SD":"South Dakota", "TN":"Tennessee", "TX":"Texas",
+        "UT":"Utah", "VT":"Vermont", "VA":"Virginia", "WA":"Washington",
+        "WV":"West Virginia", "WI":"Wisconsin", "WY":"Wyoming"
+    ]
+    private static let stateCodes=Dictionary(uniqueKeysWithValues:stateNames.map{($0.value.lowercased(),$0.key)})
+}
+
 private enum FestivalFormatters {
     static func localDate(_ value: String?) -> Date? {
         guard let value = value?.trimmingCharacters(in: .whitespacesAndNewlines), value.isEmpty == false else {
@@ -296,5 +344,33 @@ enum FestivalDistance {
                 }
             }
             .map { $0.festival }
+    }
+}
+
+
+// Discovery is advisory, not proof that a visit can be recorded. Keep the
+// same one-mile active-festival shortlist as Renfo Web; the authenticated
+// check-in endpoint still verifies fresh GPS, schedule and attendance.
+struct FestivalNearbyCheckIn: Identifiable {
+    let festival: Festival
+    let distanceMiles: Double
+    var id: Int { festival.id }
+
+    static func hasCheckInLocation(_ festival: Festival) -> Bool {
+        guard festival.discontinued != true, let coordinate = festival.coordinate else { return false }
+        return CLLocationCoordinate2DIsValid(coordinate)
+    }
+
+    static func candidates(_ festivals: [Festival], from origin: CLLocationCoordinate2D) -> [Self] {
+        festivals.compactMap { festival in
+            guard hasCheckInLocation(festival), festival.festivalStatus == .active,
+                  let distance = FestivalDistance.miles(from: origin, to: festival.coordinate),
+                  distance.isFinite, distance <= 1 else { return nil }
+            return Self(festival: festival, distanceMiles: distance)
+        }.sorted { lhs, rhs in
+            if lhs.distanceMiles != rhs.distanceMiles { return lhs.distanceMiles < rhs.distanceMiles }
+            let comparison = lhs.festival.name.localizedCaseInsensitiveCompare(rhs.festival.name)
+            return comparison == .orderedSame ? lhs.id < rhs.id : comparison == .orderedAscending
+        }
     }
 }

@@ -9,8 +9,20 @@ import shutil
 # Do not upload full result bundles, debug descriptions, or arbitrary screenshots
 # from PRs. Pair each approved synthetic fixture with its literal attachment names.
 ALLOWED = {
+    "testFestivalSearchParityWithCachedFeedAndLargeText": ("Festival search matches full state from cache", "Festival search city accessibility"),
+    "testHideDiscontinuedPreferenceFiltersCatalogAndMapAcrossRelaunch": (
+        "Hide discontinued persisted in native Settings", "Discontinued festival removed from native map",
+        "Discontinued festival excluded from native search", "Hidden-only catalog accessibility recovery",
+    ),
+    "testNearbyCheckInDiscoveryOrderingRetryAndFestivalDetailEntry": (
+        "Festival nearby check-in loading", "Festival nearby check-in choices", "Festival nearby check-in retry",
+        "Festival nearby check-in confirmed", "Festival detail preselected check-in",
+    ),
+    "testNearbyCheckInPermissionDeniedAndNoCandidatesKeepManualChoice": (
+        "Festival nearby permission recovery", "Festival nearby no eligible choices",
+    ),
     "testDistanceSortAndMetadataFromNativeBrowser": ("Festival Sort By native submenu", "Festival Sort By unavailable location"),
-    "testFestivalDetailsCanBeReopenedAfterGoingBack": ("Festival Group By native submenu",),
+    "testFestivalDetailsCanBeReopenedAfterGoingBack": ("Festival options map menu", "Festival Group By native submenu"),
     "testGuildEmblemUnsupportedServerDoesNotFallbackWrite": ("Old service preserves emblem draft",),
     "testGuildEmblemUnclaimedOwnerRoundTripAndSameReceipt": (
         "Unclaimed emblem owner preview", "Claimed emblem round-trip",
@@ -44,7 +56,7 @@ ALLOWED = {
     ),
     "testAccountPrimaryFromLaterPageAndUnavailableFallback": (
         "Account Guilds native navigation row", "Guild destination resolves after native push", "Primary Guild after one native stack update",
-        "Guild destination before unavailable fallback", "Guild destination resolving warm AX5",
+        "Guild destination before unavailable fallback", "Guild destination resolving warm AX5", "Guild warm revocation waits inside destination AX5",
     ),
     "testGuildContextMenuClearPrimaryHUD": (
         "Confirmed primary removal HUD", "After primary removal HUD disappears",
