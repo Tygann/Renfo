@@ -2,6 +2,7 @@ import { IconToolbarButton } from "./shared/TouchToolbar";
 import { StockToolbarGlyph } from "./shared/StockToolbarGlyph";
 // One stable React shell. Child controllers attach only after the first commit.
 import { AvatarCropDialog } from "./shell/AvatarCropDialog";
+import { FestivalCardDialog } from "./detail/FestivalCardDialog";
 import { FestivalSheetHost } from "./shell/FestivalSheetHost";
 import { MapControls } from "./shell/MapControls";
 import { MapSurface } from "./shell/MapSurface";
@@ -20,6 +21,7 @@ export function AppShell() {
         <StockToolbarGlyph name="panel-left-open" />
       </IconToolbarButton>
       <FestivalSheetHost />
+      <FestivalCardDialog />
       <MapSurface />
       <MapControls />
       <NearbyCheckInDialog />

@@ -51,6 +51,7 @@
   "dependencies": {
     "@phosphor-icons/core": "2.1.1",
     "@tygann/glasskit": "github:Tygann/GlassKit#7631588e10a615c38a7cfb55d0bb58ec5c363bf4",
+    "qrcode-generator": "2.0.4",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   }

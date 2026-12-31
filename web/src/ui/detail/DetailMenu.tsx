@@ -39,7 +39,7 @@ let state: State = {
 const listeners = new Set<() => void>();
 let openChanged: (open: boolean) => void = () => {};
 const actions: Record<
-  "share" | "maps" | "checkIn" | "badge" | "edit" | "favorite",
+  "share" | "maps" | "checkIn" | "badge" | "edit" | "favorite" | "card",
   () => void
 > = {
   share: () => {},
@@ -48,6 +48,7 @@ const actions: Record<
   badge: () => {},
   edit: () => {},
   favorite: () => {},
+  card: () => {},
 };
 const subscribe = (listener: () => void) => {
   listeners.add(listener);
@@ -151,6 +152,17 @@ export function DetailMenu() {
               onSelect={() => actions.maps()}
             >
               <span style={actionProfile.label}>Open in Apple Maps</span>
+            </GlassMenuItem>
+          )}
+          {current.favoriteAvailable && (
+            <GlassMenuItem
+              id="detailFestivalCardBtn"
+              style={actionProfile.row}
+              label="Festival Card"
+              icon={<StockMenuGlyph name="festival-card" />}
+              onSelect={() => actions.card()}
+            >
+              <span style={actionProfile.label}>Festival Card</span>
             </GlassMenuItem>
           )}
           {current.badgeVisible && (

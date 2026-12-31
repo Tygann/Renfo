@@ -14,6 +14,7 @@ import { AppIcon } from "../shared/AppIcon";
 import type { ContentRun } from "./GuildFeed";
 import { GuildActivity } from "./GuildEvents";
 import { GuildComposeDialog } from "./GuildComposeDialog";
+import { InviteQRCode } from "./InviteQRCode";
 import { GuildMemberTitleEditor, memberTitle } from "./GuildMemberTitle";
 import {
   GuildBadge,
@@ -190,6 +191,7 @@ export function GuildsContent({
   const [code, setCode] = useState(""),
     [preview, setPreview] = useState<Guild | null>(null),
     [shareCode, setShareCode] = useState<string | null>(null);
+  const [shareDeadline, setShareDeadline] = useState(0);
   const [friends, setFriends] = useState<Member[]>([]),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
@@ -340,6 +342,8 @@ export function GuildsContent({
               (needsOwner && next.guild?.role !== "owner")
             ) {
               scope?.write("guild:pending", null);
+              if (saved.op === "create_link")
+                scope?.write(`guild:${id}:link-deadline`, null);
               setRetry(null);
             } else setRetry(saved);
           }
@@ -422,6 +426,23 @@ export function GuildsContent({
     )
       return;
     await work(async (signal) => {
+      const linkKey =
+        command.op === "create_link" && command.guildId
+          ? `guild:${command.guildId}:link-deadline`
+          : null;
+      let linkDeadline = 0;
+      if (linkKey) {
+        const saved = scope?.read<{ requestId: string | undefined; deadline: number }>(
+          linkKey,
+        );
+        if (saved?.requestId === command.requestId && saved)
+          linkDeadline = saved.deadline;
+        else if (!pending) {
+          linkDeadline = performance.now() + 24 * 60 * 60 * 1000;
+          scope?.write(linkKey, { requestId: command.requestId, deadline: linkDeadline });
+        }
+        // A prior pending receipt without a known start time cannot extend its expiry.
+      }
       scope?.write("guild:pending", command);
       setNotice("");
       try {
@@ -442,6 +463,7 @@ export function GuildsContent({
             setRetry(command);
           else {
             scope?.write("guild:pending", null);
+            if (linkKey) scope?.write(linkKey, null);
             setRetry(null);
             if (
               command.op === "edit_guild_details" &&
@@ -477,7 +499,11 @@ export function GuildsContent({
         setEmblemShape("shield");
       }
       if (command.op === "edit_guild_details") closeEditor();
-      if (command.op === "create_link") setShareCode(command.token ?? null);
+      if (command.op === "create_link") {
+        setShareDeadline(linkDeadline);
+        setShareCode(command.token ?? null);
+        if (linkKey) scope?.write(linkKey, null);
+      }
       if (command.op === "revoke_link") setShareCode(null);
       if (command.op === "leave" || command.op === "resign") {
         if (command.guildId) clearGuildSession(scope, command.guildId);
@@ -520,6 +546,7 @@ export function GuildsContent({
     if (!manager || !selected) {
       setManagerQueue(false);
       setAddingMember(false);
+      setShareCode(null);
     }
   }, [manager, selected]);
   useEffect(() => {
@@ -1318,15 +1345,14 @@ export function GuildsContent({
                             </button>
                             {shareCode && (
                               <>
-                                <label>
-                                  Invitation Code
-                                  <input
-                                    readOnly
-                                    value={`${invitationOrigin()}/#guild=${shareCode}`}
-                                    onFocus={(e) => e.currentTarget.select()}
-                                  />
-                                </label>
-                                <p>Expires in 24 hours or after one person joins.</p>
+                                <InviteQRCode
+                                  key={shareCode}
+                                  link={`${invitationOrigin()}/#guild=${shareCode}`}
+                                  deadline={shareDeadline}
+                                  disabled={!canAct}
+                                  label="Invitation link"
+                                  description="Expires after 24 hours or when one person joins."
+                                />
                                 <button
                                   disabled={!canAct}
                                   className="toolbarButton"

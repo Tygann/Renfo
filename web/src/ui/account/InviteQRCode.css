@@ -1,0 +1,35 @@
+.inviteQRCode {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  justify-items: stretch;
+}
+.inviteQRCode > svg {
+  justify-self: center;
+  display: block;
+  width: min(180px, 100%);
+  height: auto;
+  aspect-ratio: 1;
+  background: #fff;
+}
+.inviteQRCode > input {
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+}
+.inviteQRCodeActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.inviteQRCodeActions > button {
+  min-height: 44px;
+}
+.inviteQRCodeHelp,
+.inviteQRCode > p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--subtext);
+  overflow-wrap: anywhere;
+}

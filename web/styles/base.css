@@ -3331,3 +3331,82 @@ html[data-effective-theme="dark"] .appleSignInButton .appleButtonBlack {
   color: var(--subtext);
   white-space: normal;
 }
+
+/* Festival card is a native top-layer preview, not another glass renderer. */
+.festivalCardDialog {
+  box-sizing: border-box;
+  width: min(480px, calc(100% - 24px));
+  max-height: min(760px, calc(100dvh - 24px));
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--app-shell-bg);
+  color: var(--text);
+  border: 1px solid color-mix(in srgb, var(--text) 15%, transparent);
+  border-radius: 22px;
+  padding: 16px;
+}
+.festivalCardDialog[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.festivalCardDialog::backdrop {
+  background: rgb(0 0 0 / 40%);
+}
+.festivalCardHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: 0 0 auto;
+}
+.festivalCardHeader h2 {
+  font-size: 19px;
+  margin: 0;
+}
+.festivalCardPreview {
+  flex: 0 0 auto;
+  width: min(100%, 400px, 45dvh);
+  aspect-ratio: 5 / 7;
+  margin-inline: auto;
+  border-radius: 12px;
+  background: var(--panel-bg);
+  display: grid;
+  place-items: center;
+  text-align: center;
+}
+.festivalCardPreview img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 5 / 7;
+  object-fit: contain;
+  border-radius: 8px;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 18%);
+}
+.festivalCardPreview p {
+  padding: 12px;
+  font-size: 15px;
+  color: var(--subtext);
+}
+.festivalCardActions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+.festivalCardNote {
+  color: var(--subtext);
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.festivalCardVisuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}

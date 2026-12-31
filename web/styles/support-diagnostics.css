@@ -1,0 +1,51 @@
+.supportDiagnosticsPanel {
+  align-items: stretch;
+  flex-direction: column;
+  gap: 12px;
+}
+.supportSummaryLabel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.supportSummaryLabel textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  resize: vertical;
+  padding: 10px;
+  border: 1px solid var(--row-sep);
+  border-radius: 12px;
+  color: var(--text);
+  background: var(--control-surface-bg);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.supportDiagnosticsPanel .sectionRowMeta {
+  margin: 0;
+}
+.supportIncludeRow,
+.supportDiagnosticsActions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.supportIncludeRow {
+  min-height: 44px;
+}
+.supportEmailAction {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding-inline: 14px;
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+}
+.supportDiagnosticsPanel [role="status"]:empty {
+  display: none;
+}

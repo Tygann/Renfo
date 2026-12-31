@@ -53,12 +53,20 @@ it("warms every runtime module on installation and serves it on the first offlin
   });
   await installation;
   // A Home Screen layout update must install a new coherent shell cache.
-  expect(stores.has("renfo-app-shell-v59")).toBe(true);
+  expect(stores.has("renfo-app-shell-v61")).toBe(true);
   const styleAssets = ["/styles.css", "/styles/ui.css", "/styles/mobile.css"];
   const newReactAssets = [
     "/src/ui/submissions/ContributionRecovery.tsx",
     "/src/ui/account/PeopleState.ts",
     "/src/ui/account/People.tsx",
+    "/src/ui/account/InviteQRCode.tsx",
+    "/src/ui/account/InviteQRCode.css",
+    "/src/ui/account/SocialSession.ts",
+    "/src/features/festival-card.ts",
+    "/src/ui/detail/FestivalCardDialog.tsx",
+    "/src/ui/settings/SupportDiagnostics.tsx",
+    "/styles/support-diagnostics.css",
+    "/assets/licenses/qrcode-generator-MIT.txt",
   ];
   offline = true;
   for (const path of ["/index.html", ...styleAssets, ...modules, ...newReactAssets]) {

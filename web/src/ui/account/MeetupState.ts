@@ -33,6 +33,7 @@ type Snapshot = {
   busy: boolean;
   error: string;
   inviteLink: string;
+  inviteLinkDeadline: number;
   invitationToken: string;
   preview: InvitationPreview | null;
 };
@@ -45,6 +46,7 @@ const empty = (): Snapshot => ({
   busy: false,
   error: "",
   inviteLink: "",
+  inviteLinkDeadline: 0,
   invitationToken: "",
   preview: null,
 });
@@ -252,12 +254,17 @@ export function loadMeetups() {
 }
 export function selectMeetup(groupId: string) {
   return action({ op: "state", groupId }, (data) =>
-    publish({ current: validateMeetup(data), markers: [], inviteLink: "" }),
+    publish({
+      current: validateMeetup(data),
+      markers: [],
+      inviteLink: "",
+      inviteLinkDeadline: 0,
+    }),
   );
 }
 export function createMeetup(name: string, groupId: string) {
   return action({ op: "create", name, groupId }, (data) =>
-    publish({ current: validateMeetup(data) }),
+    publish({ current: validateMeetup(data), inviteLink: "", inviteLinkDeadline: 0 }),
   );
 }
 export function previewInvitation(inviteId?: string, inviteToken?: string) {
@@ -309,22 +316,37 @@ export function acceptInvitationPreview() {
     return;
   }
   return action({ op: "join", inviteId: preview.inviteId }, (data) =>
-    publish({ current: validateMeetup(data), invitationToken: "", preview: null }),
-  );
-}
-export function inviteFriend(targetId: string, inviteToken: string) {
-  const groupId = state.current?.id;
-  if (!groupId) return;
-  return action({ op: "invite", groupId, targetId, inviteToken }, (data) =>
     publish({
       current: validateMeetup(data),
-      inviteLink: `${invitationOrigin()}/#meetup=${inviteToken}`,
+      invitationToken: "",
+      preview: null,
+      inviteLink: "",
+      inviteLinkDeadline: 0,
     }),
   );
 }
+export function inviteFriend(targetId: string, inviteToken: string, notAfter: number) {
+  const groupId = state.current?.id;
+  if (!groupId || !state.current?.isOwner || state.busy || state.sharing || pendingStart)
+    return;
+  publish({ inviteLink: "", inviteLinkDeadline: 0 });
+  const sent = performance.now();
+  return action({ op: "invite", groupId, targetId, inviteToken }, (data) => {
+    const current = validateMeetup(data);
+    const remaining = Date.parse(current.expiresAt) - Date.parse(current.serverNow);
+    const deadline = Math.min(notAfter, sent + remaining);
+    if (!current.isOwner || !Number.isFinite(deadline) || deadline <= performance.now())
+      throw new Error("Invitation expired. Invite your friend again.");
+    publish({
+      current,
+      inviteLink: `${invitationOrigin()}/#meetup=${inviteToken}`,
+      inviteLinkDeadline: deadline,
+    });
+  });
+}
 export function showMeetupList() {
   if (state.sharing || pendingStart) void stopSharing();
-  publish({ current: null, groups: null, inviteLink: "" });
+  publish({ current: null, groups: null, inviteLink: "", inviteLinkDeadline: 0 });
   void loadMeetups();
 }
 export async function leaveMeetup() {
@@ -335,7 +357,7 @@ export async function leaveMeetup() {
     { op: current.isOwner ? "close" : "leave", groupId: current.id },
     (data) => {
       if (data.closed !== true) throw new Error("Could not confirm meetup ended.");
-      publish({ current: null, groups: null, inviteLink: "" });
+      publish({ current: null, groups: null, inviteLink: "", inviteLinkDeadline: 0 });
     },
   );
   if (!state.current) void loadMeetups();

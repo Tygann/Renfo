@@ -1,4 +1,5 @@
 import { SocialAction, SocialEmpty, useSocialBackAction } from "./SocialPresentation";
+import { InviteQRCode } from "./InviteQRCode";
 import { isInvitationOrigin } from "./InvitationOrigin";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -65,7 +66,12 @@ export function MeetupsContent({
   const [friends, setFriends] = useState<Friend[]>([]);
   const [friendError, setFriendError] = useState("");
   const createKey = useRef<string | null>(null),
-    inviteKey = useRef<{ target: string; token: string; groupId: string } | null>(null);
+    inviteKey = useRef<{
+      target: string;
+      token: string;
+      groupId: string;
+      deadline: number;
+    } | null>(null);
   useEffect(() => {
     if (!state.current && !state.groups) void loadMeetups();
   }, []); // fresh mounted panel, no automatic join
@@ -260,14 +266,20 @@ export function MeetupsContent({
                         if (
                           !inviteKey.current ||
                           inviteKey.current.target !== friend.id ||
-                          inviteKey.current.groupId !== current.id
+                          inviteKey.current.groupId !== current.id ||
+                          inviteKey.current.deadline <= performance.now()
                         )
                           inviteKey.current = {
                             target: friend.id,
                             groupId: current.id,
                             token: token(),
+                            deadline: performance.now() + 10 * 60 * 1000,
                           };
-                        void inviteFriend(friend.id, inviteKey.current.token);
+                        void inviteFriend(
+                          friend.id,
+                          inviteKey.current.token,
+                          inviteKey.current.deadline,
+                        );
                       }}
                     >
                       Invite
@@ -277,19 +289,14 @@ export function MeetupsContent({
               </ul>
               {state.inviteLink && (
                 <div>
-                  <p role="status">
-                    Invitation ready for the selected friend. It expires in ten minutes
-                    and only that signed-in friend can join.
-                  </p>
-                  <label htmlFor="meetupInviteLink">Invite link</label>
-                  <input id="meetupInviteLink" readOnly value={state.inviteLink} />
-                  <button
-                    className="toolbarButton toolbarButton--text"
-                    type="button"
-                    onClick={() => void navigator.clipboard?.writeText(state.inviteLink)}
-                  >
-                    Copy
-                  </button>
+                  <InviteQRCode
+                    key={state.inviteLink}
+                    link={state.inviteLink}
+                    deadline={state.inviteLinkDeadline}
+                    disabled={state.busy}
+                    inputId="meetupInviteLink"
+                    description="Only the selected signed-in friend can use this invitation, for up to ten minutes."
+                  />
                 </div>
               )}
             </section>

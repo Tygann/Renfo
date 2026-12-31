@@ -411,6 +411,18 @@ try {
       globalThis.caches.match("/assets/images/favorite-heart.png").then(Boolean),
     ),
   ).toBe(true);
+  await detailActions.click();
+  await page.getByRole("menuitem", { name: "Festival Card", exact: true }).click();
+  const festivalCard = page.getByRole("dialog", { name: "Festival Card" });
+  await expect(festivalCard).toBeVisible();
+  const cardImage = festivalCard.getByRole("img", { name: /Festival card for/ });
+  await expect(cardImage).toBeVisible({ timeout: 15000 });
+  await expect
+    .poll(() => cardImage.evaluate((img) => [img.naturalWidth, img.naturalHeight]))
+    .toEqual([750, 1050]);
+  await expect(festivalCard.getByRole("button", { name: "Download PNG" })).toBeEnabled();
+  await festivalCard.getByRole("button", { name: "Close festival card" }).click();
+  await expect(festivalCard).toHaveCount(0);
   // The persisted preference, plain native trigger and stock radio menu
   // must remain usable using only the exact offline production assets.
   await page.locator("#detailCloseBtn").click();

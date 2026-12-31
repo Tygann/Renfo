@@ -1,3 +1,7 @@
+import {
+  openFestivalCard,
+  dismissFestivalCardForSelection,
+} from "./ui/detail/FestivalCardDialog";
 import { favorites } from "./features/favorites.js";
 import { refreshAppIcons } from "./features/app-icons";
 import { backSocialSubpage } from "./ui/account/SocialPresentation";
@@ -3760,6 +3764,27 @@ bindDetailMenuAction("favorite", () => {
       "info",
     );
 });
+bindDetailMenuAction("card", () => {
+  if (!selectedFestival) return;
+  const f = selectedFestival;
+  closeDetailOptionsMenu();
+  openFestivalCard(
+    {
+      id: f.id,
+      name: f.name,
+      slug: f.slug,
+      city: f.city,
+      state: f.state,
+      established: getEstablishedYear(f.established),
+      dateBegin: f.dateBegin ?? f.startDate,
+      dateEnd: f.dateEnd ?? f.endDate,
+      description: f.description,
+      logoUrl: f.logoAssetUrl ?? getFestivalAssetUrl(f, "logo"),
+      bannerUrl: getFestivalAssetUrl(f, "banner"),
+    },
+    $detailMoreBtn,
+  );
+});
 bindDetailMenuAction("badge", () => {
   closeDetailOptionsMenu();
   openFestivalBadgePreview(selectedFestival, "festival");
@@ -6519,6 +6544,7 @@ function updateDetailPanel(f, options = {}) {
   const { animate = false } = options;
   // Every render attempt gets a new version to guard async weather/resource updates.
   const renderVersion = ++detailRenderVersion;
+  dismissFestivalCardForSelection(f?.id);
   selectedFestival = f ?? null;
   if (!f) {
     void showPublicSchedule(null);

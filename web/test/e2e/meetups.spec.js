@@ -1,4 +1,6 @@
 import { expect, test } from "@playwright/test";
+import { createHash } from "node:crypto";
+import { writeFileSync } from "node:fs";
 import { stubMobileApp } from "./fixtures/app-fixture.js";
 const person = "00000000-0000-4000-8000-000000000002",
   member = "00000000-0000-4000-8000-000000000003",
@@ -123,7 +125,7 @@ for (const viewport of [
 ])
   test(`explicit coarse meetup sharing and stop on background at ${viewport.width}`, async ({
     page,
-  }) => {
+  }, info) => {
     await page.setViewportSize(viewport);
     const counts = await fixture(page);
     await page.goto("/");
@@ -140,6 +142,19 @@ for (const viewport of [
       /^https:\/\/web\.renfo\.app\/#meetup=[a-f0-9]{32}$/,
     );
     expect(counts.invite).toBe(1);
+    const code = dialog.getByRole("img", { name: "Invitation QR code" });
+    await expect(code).toBeVisible();
+    await expect(code.locator("path")).toHaveAttribute("d", /^M4 4h1v1h-1z/);
+    await code.screenshot({ path: info.outputPath(`party-${viewport.width}-qr.png`) });
+    writeFileSync(
+      info.outputPath(`party-${viewport.width}-qr.sha256`),
+      createHash("sha256")
+        .update(await dialog.getByLabel("Invite link").inputValue())
+        .digest("hex"),
+    );
+    await expect(dialog.getByRole("button", { name: "Copy Link" })).toBeVisible();
+    expect(counts.start).toBe(0);
+    expect(counts.location).toBe(0);
     await dialog.getByRole("button", { name: "Share My Approximate Location" }).click();
     await expect(dialog.getByText("Sharing approximate location.")).toBeVisible();
     expect(counts.start).toBe(1);

@@ -2,6 +2,7 @@ import { AppIcon } from "../shared/AppIcon";
 import { IconToolbarButton } from "../shared/TouchToolbar";
 import { StockToolbarGlyph } from "../shared/StockToolbarGlyph";
 import { ThemePicker } from "../settings/ThemePicker";
+import { SupportDiagnostics } from "../settings/SupportDiagnostics";
 import { SettingsPage } from "../settings/SettingsRoute";
 import { AccountAvatar, SettingsProfileIdentity } from "../account/AccountPresentation";
 // React owns this stable structural panel; stateful child hosts are migrated independently.
@@ -190,33 +191,7 @@ export function SettingsHome() {
           <p className="panelSectionTitle settingsSectionTitle">{"General"}</p>
           <div className="panelSurface settingsGroup sectionList">
             <ThemePicker />
-            <a
-              id="settingsSupportBtn"
-              href="mailto:support@renfo.app"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="settingsRow panelRow panelRow--interactive sectionRow"
-              aria-label="Contact support by email"
-            >
-              <span
-                className="settingsRowIcon panelRowIcon sectionRowIcon"
-                data-tint="purple"
-                aria-hidden="true"
-              >
-                <AppIcon name="message-square-more" weight="fill" />
-              </span>
-              <span className="settingsRowCopy panelRowCopy sectionRowBody">
-                <span className="settingsRowLabel panelRowLabel sectionRowTitle">
-                  {"Contact Support"}
-                </span>
-              </span>
-              <span
-                className="settingsChevron panelRowTrailing sectionRowTrailing"
-                aria-hidden="true"
-              >
-                <AppIcon name="arrow-up-right" />
-              </span>
-            </a>
+            <SupportDiagnostics />
             <button
               id="settingsAboutBtn"
               type="button"
