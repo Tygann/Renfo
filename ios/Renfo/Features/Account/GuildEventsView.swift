@@ -154,6 +154,11 @@ struct GuildEventsView: View {
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var store=GuildEventsStore()
     @State private var editor=false
+    @State private var editorEvent:GuildEvent?
+    @State private var savingEditor=false
+    @State private var lastOwner:String?
+    private enum EditorField:Hashable {case title,spot}
+    @FocusState private var editorField:EditorField?
     @State private var title=""
     @State private var festival:Int?=nil
     @State private var starts=Date().addingTimeInterval(3600)
@@ -161,42 +166,90 @@ struct GuildEventsView: View {
     @State private var zone=TimeZone.current.identifier
     @State private var spot=""
     @State private var cancelled=false
-    private var canAct:Bool{!store.busy && store.retry==nil && sessionStore.userID==owner}
-    private var valid:Bool{canAct && festival != nil && !title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty && title.count<=160 && !spot.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty && spot.count<=500 && ends>starts && TimeZone(identifier:zone) != nil}
+    private var canAct:Bool{!store.busy && store.retry==nil && sessionStore.userID==owner && scenePhase != .background && store.events != nil}
+    private var editIsCurrent:Bool {
+        guard let snapshot=editorEvent else{return true}
+        guard let current=store.detail else{return false}
+        return snapshot.id == current.id && snapshot.revision == current.revision && current.canManage == true && !current.cancelled
+    }
+    private var valid:Bool{canAct && editIsCurrent && festival != nil && !title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty && title.count<=160 && !spot.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty && spot.count<=500 && ends>starts && TimeZone(identifier:zone) != nil}
     var body:some View{
-        List{
-            if sessionStore.userID==owner && scenePhase != .background{
-                Section{
-                    if store.busy{ProgressView("Loading Guild Events")}
-                    if let error=store.error{Text(error).foregroundStyle(.red)}
-                    if let notice=store.notice{Text(notice).foregroundStyle(.secondary)}
-                    if let retry=store.retry{Button("Retry Same Event Update"){submit(retry)}.disabled(store.busy)}
-                    else{Button("Refresh Events"){Task{await store.refresh(guild.id,owner:owner)}}.disabled(store.busy)}
+        List {
+            if sessionStore.userID==owner && scenePhase != .background {
+                if !editor {
+                    feedback
                 }
-                if store.selected != nil{
-                    Button("Back to Events"){store.back()}.disabled(!canAct)
+                if store.selected != nil {
+                    Button("Back to Events",systemImage:"chevron.left"){store.back()}.disabled(!canAct)
                     if let event=store.detail{eventDetails(event)}
-                }else if let events=store.events{
-                    if events.isEmpty{ContentUnavailableView("No Upcoming Guild Events",systemImage:"calendar")}
-                    ForEach(events){event in
-                        Button{Task{await store.choose(event.id,guild:guild.id,owner:owner)}}label:{
-                            VStack(alignment:.leading){
-                                Text(event.title).font(.headline)
-                                Text(event.festivalName ?? "Faire unavailable").foregroundStyle(.secondary)
-                                Text(event.display(event.start)+" · "+event.timezone).font(.caption)
-                                if event.cancelled{Text("Cancelled").foregroundStyle(.secondary)}
+                } else if let events=store.events {
+                    if events.isEmpty {
+                        ContentUnavailableView("No Upcoming Guild Events",systemImage:"calendar",description:Text("Plan your next faire together."))
+                            .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
+                    } else {
+                        Section {
+                            ForEach(events){event in
+                                Button{Task{await store.choose(event.id,guild:guild.id,owner:owner)}}label:{
+                                    HStack(alignment:.center,spacing:12) {
+                                        Image(systemName:"calendar")
+                                            .font(.title3)
+                                            .foregroundStyle(.tint)
+                                            .accessibilityHidden(true)
+                                        VStack(alignment:.leading,spacing:4) {
+                                            Text(event.title).font(.headline).foregroundStyle(.primary)
+                                            Text(event.festivalName ?? "Faire unavailable").font(.subheadline).foregroundStyle(.secondary)
+                                            Text(event.display(event.start) + " · " + (TimeZone(identifier:event.timezone)?.abbreviation(for:event.start ?? Date()) ?? event.timezone))
+                                                .font(.caption).foregroundStyle(.secondary)
+                                            if event.cancelled{Text("Cancelled").font(.caption).foregroundStyle(.secondary)}
+                                        }
+                                        Spacer(minLength:8)
+                                        Image(systemName:"chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+                                            .accessibilityHidden(true)
+                                    }.frame(minHeight:44)
+                                }.buttonStyle(.plain).disabled(!canAct)
                             }
-                        }.disabled(!canAct)
+                            if store.more{Button("More Events"){Task{await store.next(guild.id,owner:owner)}}.disabled(!canAct)}
+                        }
                     }
-                    if store.more{Button("More Events"){Task{await store.next(guild.id,owner:owner)}}.disabled(!canAct)}
-                    Button("Create Event",systemImage:"plus"){openEditor(nil)}.disabled(!canAct)
                 }
-            }else{ContentUnavailableView("Guild Unavailable",systemImage:"shield")}
+            } else { ContentUnavailableView("Guild Unavailable",systemImage:"shield") }
         }
         .navigationTitle("Guild Events")
-        .task(id:"\(sessionStore.userID ?? ""):\(scenePhase == .background)"){
-            store.reset(initialID);editor=false;cancelled=false
-            if sessionStore.userID==owner && scenePhase != .background{await store.refresh(guild.id,owner:owner)}
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if store.selected == nil,sessionStore.userID==owner && scenePhase != .background {
+                ToolbarItem(placement:.primaryAction) {
+                    Button("Create Event",systemImage:"plus"){openEditor(nil)}
+                        .labelStyle(.iconOnly).disabled(!canAct).accessibilityIdentifier("guild.event.create")
+                }
+            }
+        }
+        .accessibilityHidden(editor)
+        .overlay {
+            if !editor,sessionStore.userID==owner,scenePhase != .background,let notice=store.notice {
+                TransientSuccessHUD(message:notice,accessibilityID:"guild.event.notice")
+            }
+        }
+        .task(id:"\(sessionStore.userID ?? ""):\(scenePhase == .background)") {
+            let sameOwner = lastOwner == owner && sessionStore.userID == owner
+            let selected = sameOwner ? store.selected ?? initialID : initialID
+            // Retain an unsent draft across ordinary app switching, but never
+            // let it become editable under another account or a stale revision.
+            if !sameOwner || (scenePhase == .background && (savingEditor || store.retry != nil)) {
+                editor=false;editorEvent=nil
+            }
+            lastOwner=sessionStore.userID
+            store.reset(selected);cancelled=false
+            if sessionStore.userID==owner && scenePhase != .background {
+                await store.refresh(guild.id,owner:owner)
+                if editor,store.faires==nil { await store.loadFaires() }
+            }
+        }
+        .task(id:store.notice) {
+            guard let notice=store.notice else{return}
+            try? await Task.sleep(for:.seconds(2))
+            if !Task.isCancelled && store.notice==notice {store.notice=nil}
         }
         .refreshable{await store.refresh(guild.id,owner:owner)}
         .sheet(isPresented:$editor){editorView}
@@ -205,14 +258,38 @@ struct GuildEventsView: View {
             Button("Keep Event",role:.cancel){}
         }
     }
+    @ViewBuilder private var feedback:some View {
+        if store.busy && (store.events == nil || (store.selected != nil && store.detail == nil)) {
+            ProgressView("Loading Guild Events").frame(maxWidth:.infinity)
+                .listRowBackground(Color.clear).listRowSeparator(.hidden)
+        }
+        if store.error != nil || store.retry != nil {
+            Section {
+                Text(store.error ?? "The event update couldn’t be confirmed. Retry the same request.")
+                    .foregroundStyle(.secondary)
+                if let retry=store.retry {
+                    Button("Retry Same Event Update"){submit(retry)}.disabled(store.busy)
+                } else {
+                    Button("Refresh Events"){Task{await store.refresh(guild.id,owner:owner)}}.disabled(store.busy)
+                }
+            }
+        }
+    }
     @ViewBuilder private func eventDetails(_ event:GuildEvent)->some View{
-        Section{
-            Text(event.title).font(.title2)
-            Text(event.festivalName ?? "Faire unavailable")
-            Text(event.display(event.start)+" – "+event.display(event.end))
-            Text(event.timezone).font(.caption)
-            Text(event.meetingSpot)
-            if event.cancelled{Label("Cancelled",systemImage:"xmark.circle").foregroundStyle(.secondary)}
+        Section {
+            VStack(spacing:8){
+                Image(systemName:"calendar").font(.largeTitle).foregroundStyle(.tint)
+                    .accessibilityHidden(true)
+                Text(event.title).font(.title2.weight(.semibold)).multilineTextAlignment(.center)
+                if event.cancelled{Label("Cancelled",systemImage:"xmark.circle").foregroundStyle(.secondary)}
+            }.frame(maxWidth:.infinity).padding(.vertical,12)
+        }.listRowBackground(Color.clear).listRowSeparator(.hidden)
+        Section {
+            LabeledContent("Faire",value:event.festivalName ?? "Faire unavailable")
+            LabeledContent("Starts",value:event.display(event.start))
+            LabeledContent("Ends",value:event.display(event.end))
+            LabeledContent("Timezone",value:event.timezone).accessibilityIdentifier("guild.event.detail.timezone")
+            LabeledContent("Meeting Spot",value:event.meetingSpot).accessibilityIdentifier("guild.event.detail.spot")
         }
         Section("RSVP"){
             if let counts=event.counts{Text("\(counts.going) Going · \(counts.maybe) Maybe · \(counts.notGoing) Not Going").font(.subheadline)}
@@ -231,41 +308,81 @@ struct GuildEventsView: View {
         if event.canReport == true { Section{GuildReportButton(guildId:guild.id,kind:"event",targetId:event.id,owner:owner,targetLabel:"Event") } }
     }
     private func openEditor(_ event:GuildEvent?){
-        title=event?.title ?? "";festival=event?.festivalId;starts=event?.start ?? Date().addingTimeInterval(3600);ends=event?.end ?? Date().addingTimeInterval(7200)
+        editorEvent=event;title=event?.title ?? "";festival=event?.festivalId;starts=event?.start ?? Date().addingTimeInterval(3600);ends=event?.end ?? Date().addingTimeInterval(7200)
         zone=event?.timezone ?? TimeZone.current.identifier;spot=event?.meetingSpot ?? "";editor=true
     }
     private var editorView:some View{
-        NavigationStack{
-            Form{
-                if let error=store.error{Text(error).foregroundStyle(.red)}
-                if store.busy{ProgressView("Saving Event")}
-                TextField("Event Title",text:$title).disabled(!canAct)
-                if let faires=store.faires{
-                    Picker("Faire",selection:$festival){
-                        Text("Choose Faire").tag(nil as Int?)
-                        ForEach(faires){faire in Text(faire.name).tag(Optional(faire.id))}
-                    }.disabled(!canAct)
-                }else if store.faireError{
-                    Text("Unable to load faires").foregroundStyle(.red)
-                    Button("Retry Faire List"){Task{await store.loadFaires()}}
-                }else{ProgressView("Loading Faires")}
-                Picker("Timezone",selection:$zone){
-                    ForEach(Array(Set([zone]+TimeZone.knownTimeZoneIdentifiers)).sorted(),id:\.self){Text($0).tag($0)}
-                }.disabled(!canAct)
-                DatePicker("Starts",selection:$starts).environment(\.timeZone,TimeZone(identifier:zone) ?? .current).disabled(!canAct)
-                DatePicker("Ends",selection:$ends).environment(\.timeZone,TimeZone(identifier:zone) ?? .current).disabled(!canAct)
-                TextField("Meeting Spot",text:$spot,axis:.vertical).disabled(!canAct)
-                if let retry=store.retry{Button("Retry Same Event Update"){submit(retry)}.disabled(store.busy)}
-                else{Button(store.detail == nil ? "Create Event":"Save Event"){save()}.disabled(!valid || store.faires==nil)}
+        NavigationStack {
+            Form {
+                if sessionStore.userID==owner && scenePhase != .background {
+                    if store.error != nil || store.retry != nil || store.busy || !editIsCurrent {
+                        Section {
+                            if store.busy { ProgressView("Working…").frame(maxWidth:.infinity) }
+                            if let error=store.error { Text(error).foregroundStyle(.secondary) }
+                            if let retry=store.retry { Button("Retry Same Event Update"){submit(retry)}.disabled(store.busy) }
+                            else if !editIsCurrent && !store.busy {
+                                Text("Event details or editing access changed. Close and reopen the event before saving.").foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                    Section {
+                        TextField("Event Title",text:$title).focused($editorField,equals:.title)
+                            .accessibilityIdentifier("guild.event.title").disabled(!canAct)
+                        if let faires=store.faires {
+                            Picker("Faire",selection:$festival){
+                                Text("Choose Faire").tag(nil as Int?)
+                                ForEach(faires){faire in Text(faire.name).tag(Optional(faire.id))}
+                            }.disabled(!canAct).accessibilityIdentifier("guild.event.faire")
+                        } else if store.faireError {
+                            Text("Unable to load faires").foregroundStyle(.secondary)
+                            Button("Retry Faire List"){Task{await store.loadFaires()}}
+                        } else { ProgressView("Loading Faires") }
+                    }
+                    Section {
+                        Picker("Timezone",selection:$zone){
+                            ForEach(Array(Set([zone]+TimeZone.knownTimeZoneIdentifiers)).sorted(),id:\.self){Text($0).tag($0)}
+                        }.disabled(!canAct).accessibilityIdentifier("guild.event.timezone")
+                        DatePicker("Starts",selection:$starts).environment(\.timeZone,TimeZone(identifier:zone) ?? .current)
+                            .disabled(!canAct).accessibilityIdentifier("guild.event.starts")
+                        DatePicker("Ends",selection:$ends).environment(\.timeZone,TimeZone(identifier:zone) ?? .current)
+                            .disabled(!canAct).accessibilityIdentifier("guild.event.ends")
+                    } header: {Text("Schedule")} footer: {
+                        if ends <= starts { Text("End time must be after the start time.").foregroundStyle(.red) }
+                        else { Text("Times are shown in the selected timezone.") }
+                    }
+                    Section("Meeting Spot") {
+                        TextField("Where to meet",text:$spot,axis:.vertical).lineLimit(2...5)
+                            .focused($editorField,equals:.spot).disabled(!canAct).accessibilityIdentifier("guild.event.spot")
+                    }
+                } else { ContentUnavailableView("Guild Unavailable",systemImage:"shield") }
             }
-            .navigationTitle(store.detail == nil ? "Create Event":"Edit Event")
-            .toolbar{ToolbarItem(placement:.cancellationAction){Button("Close"){editor=false}.disabled(store.busy||store.retry != nil)}}
-            .task{if store.faires==nil{await store.loadFaires()}}
+            .navigationTitle(editorEvent == nil ? "Create Event":"Edit Event")
+            .navigationBarTitleDisplayMode(.inline)
+            .scrollDismissesKeyboard(.interactively)
+            .toolbar {
+                ToolbarItem(placement:.cancellationAction){
+                    Button("Close",systemImage:"xmark"){editor=false}
+                        .labelStyle(.iconOnly).disabled(store.busy||store.retry != nil)
+                        .accessibilityIdentifier("guild.event.close")
+                }
+                ToolbarItemGroup(placement:.keyboard){
+                    Spacer()
+                    Button("Done"){editorField=nil}
+                }
+                ToolbarItem(placement:.confirmationAction){
+                    Button(editorEvent == nil ? "Create":"Save"){save()}
+                        .buttonStyle(.borderedProminent)
+                        .disabled(!valid || store.faires==nil)
+                        .accessibilityIdentifier("guild.event.save")
+                }
+            }
+            .task{if store.faires==nil && sessionStore.userID==owner && scenePhase != .background{await store.loadFaires()}}
             .interactiveDismissDisabled(store.busy||store.retry != nil)
         }
     }
     private func save(){
-        let event=store.detail,formatter=ISO8601DateFormatter()
+        guard valid,store.faires != nil else{return}
+        let event=editorEvent,formatter=ISO8601DateFormatter()
         // Preserve sub-second start on an in-progress event when unchanged.
         let startString=event?.start==starts ? event!.startsAt:formatter.string(from:starts)
         let endString=event?.end==ends ? event!.endsAt:formatter.string(from:ends)
@@ -274,5 +391,15 @@ struct GuildEventsView: View {
     private func command(_ op:String,event:GuildEvent,rev:Int?=nil,response:String?=nil)->GuildEventCommand{
         GuildEventCommand(op:op,guildId:guild.id,itemId:event.id,requestId:UUID(),revision:rev,response:response)
     }
-    private func submit(_ command:GuildEventCommand){Task{if await store.mutate(command,owner:owner){editor=false;cancelled=false}}}
+    private func submit(_ command:GuildEventCommand){
+        let isEditorUpdate=editor
+        if isEditorUpdate {
+            guard !savingEditor else{return}
+            savingEditor=true
+        }
+        Task {
+            defer {if isEditorUpdate{savingEditor=false}}
+            if await store.mutate(command,owner:owner){editor=false;cancelled=false}
+        }
+    }
 }

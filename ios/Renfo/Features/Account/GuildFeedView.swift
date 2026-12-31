@@ -80,16 +80,23 @@ private final class GuildFeedStore: ObservableObject {
     @Published var error: String?
     @Published var notice: String?
     @Published var retry: GuildContentCommand?
+    @Published private(set) var authorizationDenied = false
     @Published var morePosts = false
     @Published var moreComments = false
     private var generation = UUID()
     func reset() {
         generation = UUID(); posts = nil; comments = nil; selected = nil
-        busy = false; error = nil; notice = nil; retry = nil; morePosts = false; moreComments = false
+        busy = false; error = nil; notice = nil; retry = nil; morePosts = false; moreComments = false; authorizationDenied = false
+    }
+    // Drop private server content when backgrounding without destroying a local
+    // draft or an ambiguous mutation receipt that must be retried by ID.
+    func suspendPrivateContent() {
+        posts = nil; comments = nil; selected = nil
+        morePosts = false; moreComments = false; notice = nil
     }
     private func fail(_ err: Error) {
         if GuildContentService.restricted(err) {
-            posts = nil; comments = nil; selected = nil; retry = nil
+            posts = nil; comments = nil; selected = nil; retry = nil; authorizationDenied = true
         }
         error = (err as? APIError)?.errorDescription ?? "Unable to load activity. Try again."
     }
@@ -101,7 +108,7 @@ private final class GuildFeedStore: ObservableObject {
     private func list(_ guild: String, owner: String, token: UUID) async throws {
         let items = try await page(GuildContentCommand(op: "list", guildId: guild), owner: owner)
         guard generation == token, !Task.isCancelled else { return }
-        posts = items; morePosts = items.count == 20
+        authorizationDenied = false; posts = items; morePosts = items.count == 20
         if let selected, items.contains(where: { $0.id == selected }) {
             let replies = try await page(GuildContentCommand(op: "comments", guildId: guild, postId: selected), owner: owner)
             guard generation == token, !Task.isCancelled else { return }
@@ -166,7 +173,7 @@ private final class GuildFeedStore: ObservableObject {
             retry = GuildContentService.retryable(error) ? command : nil; fail(error)
             return false
         }
-        retry = nil; notice = "Updated."
+        retry = nil; notice = command.op == "create" ? "Posted." : "Updated."
         do { try await list(command.guildId, owner: owner, token: token) }
         catch { if token == generation, !Task.isCancelled { fail(error) } }
         return token == generation && !Task.isCancelled
@@ -180,35 +187,30 @@ struct GuildFeedView: View {
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var store = GuildFeedStore()
     @State private var draft = ""
+    @State private var composing = false
     @State private var reply = ""
     @State private var editing: GuildFeedItem?
     @State private var editingReply: GuildFeedItem?
     @State private var confirm: GuildContentCommand?
-    private var canAct: Bool { !store.busy && store.retry == nil && sessionStore.userID == owner }
+    private var canAct: Bool { !store.busy && store.retry == nil && sessionStore.userID == owner && scenePhase == .active && store.posts != nil && !store.authorizationDenied }
     var body: some View {
         List {
             if sessionStore.userID == owner && scenePhase != .background {
-                Section {
-                    if store.busy { ProgressView("Loading Guild Activity") }
-                    if let error = store.error { Text(error).foregroundStyle(.red).accessibilityIdentifier("guild.feed.error") }
-                    if let notice = store.notice { Text(notice).foregroundStyle(.secondary) }
-                    if let retry = store.retry {
-                        Button("Retry Same Update") { submit(retry) }.disabled(store.busy)
-                    } else {
-                        Button("Refresh") { Task { await store.refresh(guild.id, owner: owner) } }.disabled(store.busy)
+                if !composing && (store.error != nil || store.retry != nil || store.posts == nil) {
+                    Section {
+                        if store.busy && store.posts == nil { ProgressView("Loading Guild Activity") }
+                        if let error = store.error { Text(error).foregroundStyle(.red).accessibilityIdentifier("guild.feed.error") }
+                        if let retry = store.retry {
+                            Button("Retry Same Update") { submit(retry) }.disabled(store.busy)
+                        } else if store.error != nil {
+                            Button("Retry") { Task { await store.refresh(guild.id, owner: owner) } }.disabled(store.busy)
+                        }
                     }
                 }
                 if let posts = store.posts {
-                    Section(editing == nil ? "New Post" : "Edit Post") {
-                        TextField("Write a post", text: $draft, axis: .vertical).lineLimit(3...8).disabled(!canAct)
-                            .accessibilityIdentifier("guild.feed.draft")
-                        Button(editing == nil ? "Post" : "Save Edits") {
-                            submit(command(editing == nil ? "create" : "edit", id: editing?.id ?? UUID().uuidString, body: draft, rev: editing?.revision))
-                        }.disabled(!canAct || !valid(draft, 4000))
-                        if editing != nil { Button("Cancel Edit") { editing = nil; draft = "" }.disabled(!canAct) }
-                    }
                     if posts.isEmpty {
                         ContentUnavailableView("No Guild Activity Yet", systemImage: "text.bubble", description: Text("Share the first post with your guild."))
+                            .listRowBackground(Color.clear).listRowSeparator(.hidden)
                     }
                     ForEach(posts) { item in postSection(item) }
                     if store.morePosts {
@@ -217,10 +219,44 @@ struct GuildFeedView: View {
                 }
             } else { ContentUnavailableView("Guild Unavailable", systemImage: "shield") }
         }
+        .overlay(alignment: .bottom) {
+            if !composing, sessionStore.userID == owner, let notice = store.notice {
+                TransientSuccessHUD(message: notice, accessibilityID: "guild.feed.notice")
+                    .task(id: notice) {
+                        try? await Task.sleep(for: .seconds(2))
+                        if !Task.isCancelled && store.notice == notice { store.notice = nil }
+                    }
+            }
+        }
+        .accessibilityHidden(composing)
         .navigationTitle("Guild Feed")
-        .task(id: "\(sessionStore.userID ?? ""):\(scenePhase == .background)") {
-            store.reset(); draft = ""; reply = ""; editing = nil; editingReply = nil; confirm = nil
-            if sessionStore.userID == owner && scenePhase != .background { await store.refresh(guild.id, owner: owner) }
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button("New Post", systemImage: "plus") { draft = ""; editing = nil; composing = true }
+                    .labelStyle(.iconOnly)
+                    .disabled(!canAct || store.posts == nil || scenePhase != .active)
+                    .accessibilityIdentifier("guild.feed.new-post")
+            }
+        }
+        .sheet(isPresented: $composing, onDismiss: { draft = ""; editing = nil }) { composer }
+        .task(id: "\(sessionStore.userID ?? ""):\(scenePhase == .active)") {
+            guard sessionStore.userID == owner else {
+                store.reset(); draft = ""; reply = ""; editing = nil; editingReply = nil; confirm = nil; composing = false
+                return
+            }
+            if scenePhase == .active { await store.refresh(guild.id, owner: owner) }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background { store.suspendPrivateContent() }
+        }
+        .onChange(of: store.authorizationDenied) { _, denied in
+            if denied { composing = false; draft = ""; editing = nil; reply = ""; editingReply = nil }
+        }
+        .onChange(of: store.busy) { _, busy in
+            if !busy, scenePhase == .active, sessionStore.userID == owner, store.posts == nil,
+               store.error == nil, store.retry == nil, !store.authorizationDenied {
+                Task { await store.refresh(guild.id, owner: owner) }
+            }
         }
         .refreshable { await store.refresh(guild.id, owner: owner) }
         .confirmationDialog("Delete this item?", isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } })) {
@@ -228,19 +264,85 @@ struct GuildFeedView: View {
             Button("Cancel", role: .cancel) { confirm = nil }
         }
     }
+    private var composer: some View {
+        NavigationStack {
+            Form {
+                if sessionStore.userID == owner && scenePhase != .background {
+                    Section {
+                        TextField("Write a post", text: $draft, axis: .vertical)
+                            .lineLimit(4...12)
+                            .disabled(!canAct)
+                            .accessibilityIdentifier("guild.feed.draft")
+                    } footer: {
+                        Text("\(draft.count) / 4000")
+                            .foregroundStyle(draft.count > 4000 ? Color.red : Color.secondary)
+                    }
+                    if store.busy || store.error != nil || store.retry != nil {
+                        Section {
+                            if store.busy { ProgressView(store.posts == nil ? "Refreshing…" : "Posting…") }
+                            if let error = store.error {
+                                Text(error).foregroundStyle(.red).accessibilityIdentifier("guild.feed.composer.error")
+                            }
+                            if let retry = store.retry {
+                                Button("Retry Same Update") { submit(retry) }
+                                    .disabled(store.busy)
+                                    .accessibilityIdentifier("guild.feed.composer.retry")
+                            } else if store.posts == nil, store.error != nil {
+                                Button("Retry") { Task { await store.refresh(guild.id, owner: owner) } }
+                                    .disabled(store.busy)
+                            }
+                        }
+                    }
+                }
+            }
+            .navigationTitle(editing == nil ? "New Post" : "Edit Post")
+            .navigationBarTitleDisplayMode(.inline)
+            .scrollDismissesKeyboard(.interactively)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel", systemImage: "xmark") { composing = false }
+                        .labelStyle(.iconOnly)
+                        .disabled(store.busy || store.retry != nil)
+                        .accessibilityIdentifier("guild.feed.composer.cancel")
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(editing == nil ? "Post" : "Save") {
+                        submit(command(editing == nil ? "create" : "edit", id: editing?.id ?? UUID().uuidString, body: draft, rev: editing?.revision))
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(!canAct || !valid(draft, 4000) || scenePhase != .active)
+                    .accessibilityIdentifier("guild.feed.composer.submit")
+                }
+            }
+        }
+        .interactiveDismissDisabled(store.busy || store.retry != nil)
+    }
     private func valid(_ text: String, _ max: Int) -> Bool { !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && text.count <= max }
     private func command(_ op: String, id: String, postId: String? = nil, body: String? = nil, rev: Int? = nil, pinned: Bool? = nil) -> GuildContentCommand {
         GuildContentCommand(op: op, guildId: guild.id, itemId: id, postId: postId, requestId: UUID(), body: body, revision: rev, pinned: pinned)
     }
     private func submit(_ command: GuildContentCommand) {
-        Task { if await store.mutate(command, owner: owner) { draft = ""; reply = ""; editing = nil; editingReply = nil; confirm = nil } }
+        Task {
+            if await store.mutate(command, owner: owner) {
+                if command.op == "create" || command.op == "edit" {
+                    composing = false; draft = ""; editing = nil
+                } else {
+                    reply = ""; editingReply = nil; confirm = nil
+                }
+            }
+        }
     }
     @ViewBuilder private func postSection(_ item: GuildFeedItem) -> some View {
         Section {
             VStack(alignment: .leading, spacing: 8) {
-                HStack { Text(item.username).font(.headline); if item.pinned == true { Label("Pinned", systemImage: "pin.fill").font(.caption) } }
-                Text(item.body)
+                HStack(alignment: .firstTextBaseline) {
+                    Text(item.username).font(.headline)
+                    if item.pinned == true {
+                        Label("Pinned", systemImage: "pin.fill").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
                 Text(item.displayedTime).font(.caption).foregroundStyle(.secondary)
+                Text(item.body).font(.body).fixedSize(horizontal: false, vertical: true)
             }
             Button(store.selected == item.id ? "Hide Comments" : "Comments") {
                 reply = ""; editingReply = nil
@@ -249,7 +351,7 @@ struct GuildFeedView: View {
             if item.kind == "event" { NavigationLink("View Event") { GuildEventsView(guild:guild,owner:owner,initialID:item.id) } }
             if !item.canEdit { GuildReportButton(guildId: guild.id, kind: item.kind == "event" ? "event" : "post", targetId: item.id, owner: owner, targetLabel: "\(item.kind == "event" ? "Event" : "Post") by \(item.username)") }
             if item.kind == "post" {
-                if item.canEdit { Button("Edit Post") { draft = item.body; editing = item }.disabled(!canAct) }
+                if item.canEdit { Button("Edit Post") { draft = item.body; editing = item; composing = true }.disabled(!canAct) }
                 if item.canPin == true { Button(item.pinned == true ? "Unpin" : "Pin") { submit(command("pin", id: item.id, pinned: item.pinned != true)) }.disabled(!canAct) }
                 if item.canDelete { Button("Delete Post", role: .destructive) { confirm = command("delete", id: item.id) }.disabled(!canAct) }
             }

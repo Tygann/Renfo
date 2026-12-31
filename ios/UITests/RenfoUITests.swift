@@ -631,18 +631,16 @@ final class RenfoUITests: XCTestCase {
         // the first accessibility snapshot. Re-evaluate if that happens;
         // completion still requires a genuinely closed keyboard and action.
         var keyboardSettled=false
-        for _ in 0..<3 {
-            if keyboard.exists {
-                let initial=XCTNSPredicateExpectation(predicate:NSPredicate(format:"exists == false"),object:keyboard)
-                if XCTWaiter.wait(for:[initial],timeout:2) != .completed {
-                    XCTAssertTrue(done.waitForExistence(timeout:5) && done.isHittable,"Native text editing must expose keyboard Done when needed")
-                    done.tap()
-                }
-            }
+        for attempt in 0...3 {
             let dismissed=XCTNSPredicateExpectation(predicate:NSPredicate(format:"exists == false"),object:keyboard)
-            if XCTWaiter.wait(for:[dismissed],timeout:5) == .completed && !keyboard.exists {
+            // A completed predicate already proves absence. Do not immediately
+            // issue a second expensive keyboard snapshot on a transitioning UI.
+            if XCTWaiter.wait(for:[dismissed],timeout:5) == .completed {
                 keyboardSettled=true;break
             }
+            guard attempt < 3 else { break }
+            XCTAssertTrue(done.waitForExistence(timeout:5) && done.isHittable,"Native text editing must expose keyboard Done when needed")
+            done.tap()
         }
         XCTAssertTrue(keyboardSettled,"Native keyboard must actually dismiss before confirmation")
         let name=app.textFields["Guild Name"]
@@ -940,14 +938,26 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(name.waitForExistence(timeout:10));name.tap();name.typeText("Availability Fixture")
         func replaceTag(_ previous:String,with value:String) {
             XCTAssertEqual(tag.value as? String,previous,"Verify actual input before the next availability check")
-            // Retry and the inline response can transfer focus even while
-            // the keyboard remains visible. Refocus the actual trailing
-            // input and insertion point on every replacement.
-            scrollTo(tag);tag.coordinate(withNormalizedOffset:CGVector(dx:0.98,dy:0.5)).tap()
+            // The trailing check icon can change the effective input region.
+            // Open the native text edit menu, and require an observed selection
+            // action instead of assuming a double tap selected the old word.
+            scrollTo(tag)
+            let input=tag.coordinate(withNormalizedOffset:CGVector(dx:0.85,dy:0.5))
+            input.tap()
             XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout:5))
-            // Keep one native typing session so a slow AX query cannot move
-            // the insertion point or turn individual deletes into new checks.
-            tag.typeText(String(repeating:XCUIKeyboardKey.delete.rawValue,count:previous.count)+value)
+            input.press(forDuration:1.1)
+            let selectAll=app.descendants(matching:.any).matching(NSPredicate(format:"label == %@","Select All")).firstMatch
+            let copy=app.descendants(matching:.any).matching(NSPredicate(format:"label == %@","Copy")).firstMatch
+            if selectAll.waitForExistence(timeout:2) && selectAll.isHittable {
+                selectAll.tap()
+            } else {
+                // A long press may already select the contiguous single word;
+                // verify the system menu exposes Copy (not only insertion).
+                XCTAssertTrue(copy.waitForExistence(timeout:3) && copy.isHittable,"The native edit menu must confirm a real selection")
+            }
+            // The exact resulting value still proves the whole prior word
+            // was replaced; a partially selected or inserted value fails.
+            tag.typeText(value)
             XCTAssertEqual(tag.value as? String,value,"Availability must correspond to the actual typed tag")
         }
         let checking=app.descendants(matching:.any)["guild.tag.checking"].firstMatch
@@ -1311,25 +1321,100 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(guild.waitForExistence(timeout:10));guild.tap()
         let feed=app.buttons["Guild Feed"];XCTAssertTrue(feed.waitForExistence(timeout:10));feed.tap()
         let post=app.staticTexts["Meet at the pavilion"];XCTAssertTrue(post.waitForExistence(timeout:10))
+        guildShot("Guild feed toolbar composer")
         let comments=app.buttons["Comments"];scrollTo(comments);comments.tap()
         XCTAssertTrue(app.staticTexts["No comments yet."].waitForExistence(timeout:10))
+        XCTAssertFalse(app.textFields["guild.feed.draft"].exists, "Feed must not contain an inline post composer")
+        let newPost=app.buttons["guild.feed.new-post"]
+        XCTAssertTrue(newPost.waitForExistence(timeout:10)); newPost.tap()
+        let draft=app.textFields["guild.feed.draft"]
+        let submit=app.buttons["guild.feed.composer.submit"]
+        let cancel=app.buttons["guild.feed.composer.cancel"]
+        XCTAssertTrue(draft.waitForExistence(timeout:10))
+        XCTAssertFalse(submit.isEnabled)
+        guildShot("Guild new post sheet")
+        draft.tap(); draft.typeText("Discard this draft")
+        backgroundRenfoAndResume()
+        XCTAssertTrue(draft.waitForExistence(timeout:10))
+        XCTAssertEqual(draft.value as? String,"Discard this draft")
+        expectation(for:NSPredicate(format:"enabled == true"),evaluatedWith:cancel)
+        waitForExpectations(timeout:10)
+        cancel.tap()
+        XCTAssertTrue(newPost.waitForExistence(timeout:10)); newPost.tap()
+        XCTAssertTrue(draft.waitForExistence(timeout:10))
+        XCTAssertFalse(submit.isEnabled, "Cancelling discards the previous unsent draft")
+        draft.tap(); draft.typeText("Fixture new post")
+        XCTAssertTrue(submit.isEnabled); submit.tap()
+        let retry=app.buttons["guild.feed.composer.retry"]
+        XCTAssertTrue(retry.waitForExistence(timeout:10))
+        XCTAssertTrue(app.staticTexts["guild.feed.composer.error"].exists)
+        XCTAssertFalse(submit.isEnabled)
+        XCTAssertFalse(cancel.isEnabled)
+        XCTAssertEqual(draft.value as? String,"Fixture new post")
+        guildShot("Guild post ambiguous receipt")
+        retry.tap()
+        let newItem=app.staticTexts["Fixture new post"]
+        expectation(for:NSPredicate(format:"exists == false"),evaluatedWith:draft)
+        waitForExpectations(timeout:10)
+        scrollTo(newItem)
+        XCTAssertTrue(newItem.waitForExistence(timeout:10))
+        XCTAssertFalse(draft.exists, "Only confirmed mutation dismisses the composer")
+        XCTAssertEqual(app.staticTexts.matching(identifier:"Fixture new post").count,1)
     }
-    func testGuildEventsShowLinkedFaireAndEventDetails() {
-        launch("friends-management")
+    private func openGuildEventsForTesting(largeText:Bool=false) {
+        launch("friends-management",largeText:largeText,light:largeText)
         openAccount()
         let guilds=app.buttons["account.guilds"];scrollTo(guilds);guilds.tap()
         let create=app.buttons["guild.empty.create"];XCTAssertTrue(create.waitForExistence(timeout:10));create.tap()
-        let name=app.textFields["Guild Name"];XCTAssertTrue(name.waitForExistence(timeout:10));name.tap();name.typeText("Fixture Guild")
-        let tag=app.textFields["Guild Tag"];XCTAssertTrue(tag.waitForExistence(timeout:10));tag.tap();tag.typeText("FIX1")
+        let name=app.textFields["Guild Name"];XCTAssertTrue(name.waitForExistence(timeout:10));scrollTo(name);name.tap();name.typeText("Fixture Guild")
+        let tag=app.textFields["Guild Tag"];XCTAssertTrue(tag.waitForExistence(timeout:10));scrollTo(tag);tag.tap();tag.typeText("FIX1")
         app.buttons["guild.editor.save"].tap();XCTAssertTrue(app.buttons["guild.sheet.retry"].waitForExistence(timeout:10));app.buttons["guild.sheet.retry"].tap()
         let guild=app.buttons.containing(.staticText,identifier:"Fixture Guild").firstMatch
-        XCTAssertTrue(guild.waitForExistence(timeout:10));guild.tap()
-        let events=app.buttons["Guild Events"];XCTAssertTrue(events.waitForExistence(timeout:10));events.tap()
+        XCTAssertTrue(guild.waitForExistence(timeout:10));scrollTo(guild);guild.tap()
+        let events=app.buttons["Guild Events"];XCTAssertTrue(events.waitForExistence(timeout:10));scrollTo(events);events.tap()
+    }
+    func testGuildEventsShowLinkedFaireAndEventDetails() {
+        openGuildEventsForTesting()
         let event=app.buttons.containing(.staticText,identifier:"Campfire").firstMatch
         XCTAssertTrue(event.waitForExistence(timeout:10));event.tap()
-        XCTAssertTrue(app.staticTexts["Camp pavilion"].waitForExistence(timeout:10))
-        XCTAssertTrue(app.staticTexts["America/Chicago"].exists)
-        XCTAssertTrue(app.buttons["Going"].exists)
+        let meeting=app.descendants(matching:.any).matching(NSPredicate(format:"identifier == %@ AND (label CONTAINS %@ OR value CONTAINS %@)","guild.event.detail.spot","Camp pavilion","Camp pavilion")).firstMatch
+        scrollTo(meeting);XCTAssertTrue(meeting.waitForExistence(timeout:10))
+        let zone=app.descendants(matching:.any).matching(NSPredicate(format:"identifier == %@ AND (label CONTAINS %@ OR value CONTAINS %@)","guild.event.detail.timezone","America/Chicago","America/Chicago")).firstMatch
+        scrollTo(zone);XCTAssertTrue(zone.exists)
+        let rsvp=app.buttons["Going"];scrollTo(rsvp);XCTAssertTrue(rsvp.exists)
+        guildShot("Guild event details refreshed")
+    }
+    func testGuildEventEditorUsesNativeToolbarAndForm() {
+        for large in [false,true] {
+            openGuildEventsForTesting(largeText:large)
+            let create=app.buttons["guild.event.create"]
+            XCTAssertTrue(create.waitForExistence(timeout:10))
+            XCTAssertTrue(create.isHittable)
+            XCTAssertFalse(app.buttons["Refresh Events"].exists)
+            guildShot(large ? "Guild events list AX5":"Guild events list standard")
+            create.tap()
+            let title=app.textFields["guild.event.title"]
+            XCTAssertTrue(title.waitForExistence(timeout:10))
+            let save=app.buttons["guild.event.save"]
+            XCTAssertTrue(save.isHittable)
+            XCTAssertFalse(save.isEnabled)
+            XCTAssertGreaterThanOrEqual(save.frame.height,28)
+            XCTAssertTrue(app.buttons["guild.event.close"].isHittable)
+            guildShot(large ? "Guild event creation AX5":"Guild event creation standard")
+            title.tap();title.typeText("Overnight gathering")
+            XCTAssertEqual(title.value as? String,"Overnight gathering")
+            XCTAssertFalse(save.isEnabled)
+            let faire=app.descendants(matching:.any).matching(identifier:"guild.event.faire").firstMatch
+            scrollTo(faire);XCTAssertTrue(faire.exists)
+            let zone=app.descendants(matching:.any).matching(identifier:"guild.event.timezone").firstMatch
+            scrollTo(zone);XCTAssertTrue(zone.exists)
+            let spot=app.descendants(matching:.any).matching(identifier:"guild.event.spot").firstMatch
+            scrollTo(spot);XCTAssertTrue(spot.exists)
+            XCTAssertTrue(app.buttons["guild.event.close"].isHittable)
+            app.buttons["guild.event.close"].tap()
+            XCTAssertTrue(create.waitForExistence(timeout:10))
+            XCTAssertEqual(app.staticTexts["ui.fixture-transport"].value as? String,"0")
+        }
     }
     private func guildHUD(_ message:String) -> XCUIElement {
         app.descendants(matching:.any).matching(NSPredicate(format:"identifier == %@ AND label == %@","guild.notice",message)).firstMatch
@@ -1345,6 +1430,74 @@ final class RenfoUITests: XCTestCase {
         guard let back=backs.allElementsBoundByIndex.last(where:{$0.isHittable}) else { XCTFail("No visible native Back button");return }
         back.tap()
     }
+    // Read the actual drawn leading artwork, not merely the full tappable
+    // row frame. The isolated fixture uses the same blue tint for the SF
+    // Symbol and the fallback portrait; neutral backgrounds are excluded.
+    private func guildMemberLeadingArtwork(_ row: XCUIElement) -> CGRect {
+        XCTAssertTrue(row.exists && row.isHittable)
+        let crop = CGRect(x:row.frame.minX, y:row.frame.minY, width:min(80,row.frame.width), height:row.frame.height).integral
+        let format = UIGraphicsImageRendererFormat(); format.scale = 1; format.opaque = true
+        let screenshot = XCUIScreen.main.screenshot().image
+        let image = UIGraphicsImageRenderer(size:crop.size,format:format).image { _ in
+            screenshot.draw(in:CGRect(x:-crop.minX,y:-crop.minY,width:app.frame.width,height:app.frame.height))
+        }
+        guard let cg = image.cgImage else { XCTFail("Missing member row pixels"); return .zero }
+        let width=cg.width,height=cg.height
+        var bytes=[UInt8](repeating:0,count:width*height*4)
+        let drew=bytes.withUnsafeMutableBytes { raw -> Bool in
+            guard let context=CGContext(data:raw.baseAddress,width:width,height:height,bitsPerComponent:8,
+                bytesPerRow:width*4,space:CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue) else { return false }
+            context.draw(cg,in:CGRect(x:0,y:0,width:width,height:height)); return true
+        }
+        XCTAssertTrue(drew)
+        // Use the first blue artwork cluster; stop at the gap to the label.
+        let blueColumns=(0..<width).filter { x in
+            (0..<height).filter { y in
+                let i=(y*width+x)*4,r=Int(bytes[i]),g=Int(bytes[i+1]),b=Int(bytes[i+2])
+                return b-r>12 && g-r>5
+            }.count>=2
+        }
+        guard let first=blueColumns.first else { XCTFail("No leading member artwork"); return .zero }
+        var last=first
+        for x in blueColumns.dropFirst() { if x-last>7 { break }; last=x }
+        return CGRect(x:crop.minX+CGFloat(first),y:crop.minY,width:CGFloat(last-first+1),height:crop.height)
+    }
+
+    func testGuildMembersArtworkAlignedAtRegularAndAccessibilitySize() {
+        for large in [false,true] {
+            launch("guild-directory-owner",largeText:large)
+            openAccount()
+            let guilds=app.buttons["account.guilds"];scrollTo(guilds);guilds.tap()
+            let guild=app.buttons["guild.row.33333333-3333-4333-8333-333333333333"]
+            XCTAssertTrue(guild.waitForExistence(timeout:10));scrollTo(guild);guild.tap()
+            let members=app.buttons["guild.members"]
+            XCTAssertTrue(members.waitForExistence(timeout:10));scrollTo(members);members.tap()
+            let action=app.buttons["guild.members.add"]
+            let owner=app.buttons["guild.member.11111111-1111-4111-8111-111111111111"]
+            XCTAssertTrue(action.waitForExistence(timeout:10));scrollTo(action)
+            XCTAssertTrue(owner.waitForExistence(timeout:10))
+            XCTAssertTrue(action.isHittable && owner.isHittable)
+            XCTAssertTrue(owner.label.contains("Fixture User") && owner.label.contains("Owner"))
+            XCTAssertLessThan(action.frame.minY,owner.frame.minY)
+            XCTAssertGreaterThanOrEqual(action.frame.height,44)
+            XCTAssertGreaterThanOrEqual(owner.frame.height,44)
+            let actionInk=guildMemberLeadingArtwork(action),avatarInk=guildMemberLeadingArtwork(owner)
+            XCTAssertGreaterThan(actionInk.width,15)
+            XCTAssertGreaterThanOrEqual(avatarInk.width,35)
+            XCTAssertLessThanOrEqual(avatarInk.width,43)
+            XCTAssertEqual(actionInk.midX,avatarInk.midX,accuracy:3,"Action and member artwork must share one optical center")
+            guildShot(large ? "Guild members aligned accessibility" : "Guild members aligned regular")
+            action.tap()
+            XCTAssertTrue(app.buttons["guild.manage.invite-friends"].waitForExistence(timeout:10))
+            app.buttons["guild.members.add.close"].tap()
+            XCTAssertTrue(owner.waitForExistence(timeout:10))
+            owner.tap()
+            XCTAssertTrue(app.navigationBars["Member"].waitForExistence(timeout:10))
+            app.terminate()
+        }
+    }
+
     func testGuildIdentityPrimaryBadgeConsent() {
         launch("friends-management")
         openAccount()

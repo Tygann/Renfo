@@ -914,13 +914,40 @@ struct GuildsView: View {
         .sheet(isPresented:$manage) { manageSheet.dynamicTypeSize(typeSize) }
     }
 
+    // The action glyph and the member portraits share one leading column.
+    // A portrait stays recognizably person-sized, rather than shrinking to a
+    // toolbar SF Symbol. The common column also aligns text and separators.
+    private static let memberPortraitSize: CGFloat = 40
+
+    private func memberListRow<Leading: View, Content: View>(
+        @ViewBuilder leading: () -> Leading,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        HStack(spacing: 12) {
+            leading()
+                .frame(width: Self.memberPortraitSize, height: Self.memberPortraitSize)
+                .accessibilityHidden(true)
+            content()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 3)
+        .contentShape(Rectangle())
+    }
+
     private var membersView: some View {
         List {
             status
             if let snapshot=store.detail, let guild=snapshot.guild {
                 if ["owner","admin"].contains(guild.role ?? "") {
-                    Button("Add Members",systemImage:"person.badge.plus") {
+                    Button {
                         store.beginSheet(); memberManage=true
+                    } label: {
+                        memberListRow {
+                            Image(systemName:"person.badge.plus")
+                                .font(.system(size:24))
+                        } content: {
+                            Text("Add Members").fixedSize(horizontal:false,vertical:true)
+                        }
                     }.disabled(!canAct).accessibilityIdentifier("guild.members.add")
                 }
                 if snapshot.members?.isEmpty == true {
@@ -928,13 +955,16 @@ struct GuildsView: View {
                 }
                 ForEach(snapshot.members ?? []) { member in
                     NavigationLink { GuildObservedDestination(store:store) { memberDetail(member.id) } } label: {
-                        HStack(spacing:12) {
-                            PersonPortrait(name:member.username,url:member.photoURL)
+                        memberListRow {
+                            PersonPortrait(name:member.username,url:member.photoURL,size:Self.memberPortraitSize)
+                        } content: {
                             VStack(alignment:.leading,spacing:3) {
                                 Text(member.username).font(.body).foregroundStyle(.primary)
+                                    .fixedSize(horizontal:false,vertical:true)
                                 Text(member.role?.capitalized ?? "").font(.subheadline).foregroundStyle(.secondary)
+                                    .fixedSize(horizontal:false,vertical:true)
                             }
-                        }.padding(.vertical,3)
+                        }
                     }.accessibilityIdentifier("guild.member.\(member.id)")
                 }
                 if snapshot.hasMoreMembers == true {
