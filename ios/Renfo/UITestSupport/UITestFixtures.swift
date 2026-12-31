@@ -23,6 +23,7 @@ enum UITestFixtures {
     }
     static let resumingContribution = savedContribution != nil
     static let userID = "11111111-1111-4111-8111-111111111111"
+    static var unifiedEditorDetailReads: Int { UITestURLProtocol.unifiedEditorDetailReadCount() }
     static let festivalName = "Fixture Renaissance Festival with a Long Name"
     static let session: URLSession = {
         let config = URLSessionConfiguration.ephemeral
@@ -188,6 +189,10 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
     private static var unifiedPostWriteDetailReads = 0
     private static var unifiedWrites = 0
     private static var unifiedRevalidationDetailReads = 0
+    private static var unifiedEditorDetailReads = 0
+    static func unifiedEditorDetailReadCount() -> Int {
+        lock.lock();defer { lock.unlock() };return unifiedEditorDetailReads
+    }
     private static var guildInviteRequestID:String?
     private static var guildInviteRequests=0
     private static var guildInvitePending=false
@@ -636,6 +641,7 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
             // committed its first edit and reopened. List/detail never expose
             // an unauthorized identity write.
             if op == "detail" {
+                Self.unifiedEditorDetailReads += 1
                 if Self.unifiedWrites > 0 { Self.unifiedPostWriteDetailReads += 1 }
             }
             let revalidation=scenario == "guild-unified-revalidation"

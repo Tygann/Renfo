@@ -730,6 +730,20 @@ final class RenfoUITests: XCTestCase {
         field.typeText(String(repeating:XCUIKeyboardKey.delete.rawValue,count:old.count)+new)
         XCTAssertEqual(field.value as? String,new)
     }
+    private func guildEditorState() -> String {
+        let state=app.staticTexts["ui.guild-editor.state"]
+        return state.exists ? (state.value as? String ?? "no fixture value") : "fixture state unavailable"
+    }
+    private func waitForGuildEditorAuthorization(_ save:XCUIElement,minimumReads:Int,diagnosticShot:String) {
+        let restored=XCTNSPredicateExpectation(predicate:NSPredicate(format:"enabled == true"),object:save)
+        let result=XCTWaiter.wait(for:[restored],timeout:15)
+        let state=guildEditorState()
+        guildShot(diagnosticShot)
+        XCTAssertEqual(result,.completed,"Fresh same-owner editing access did not recover: \(state)")
+        XCTAssertTrue(state.contains("active=true") && state.contains("needs=false") && state.contains("auth=true"),"Expected a real active editor and fresh authorization: \(state)")
+        let reads=Int(state.components(separatedBy:"reads=").last ?? "") ?? 0
+        XCTAssertGreaterThanOrEqual(reads,minimumReads,"Authorization requires a fresh backend detail read: \(state)")
+    }
     func testGuildUnifiedOwnerDraftConflictAndAtomicSave() {
         let (name,save)=openUnifiedGuildEditor("guild-unified-owner")
         let tag=app.textFields["Guild Tag"],description=app.textFields["guild.editor.description"]
@@ -756,8 +770,8 @@ final class RenfoUITests: XCTestCase {
         changeFields(oldName:"Fixture Guild",oldDescription:"",newName:"Fixture Guild Draft")
         backgroundRenfoAndResume()
         XCTAssertTrue(name.waitForExistence(timeout:10))
-        expectation(for:NSPredicate(format:"enabled == true"),evaluatedWith:save);waitForExpectations(timeout:15)
         XCTAssertEqual(name.value as? String,"Fixture Guild Draft")
+        waitForGuildEditorAuthorization(save,minimumReads:2,diagnosticShot:"Unified owner resume diagnostics")
         XCTAssertEqual(tag.value as? String,"RUNE")
         XCTAssertEqual(description.value as? String,"Unified notes")
         scrollTo(preview,requiresFullVisibility:false);XCTAssertTrue(preview.exists)
@@ -792,8 +806,8 @@ final class RenfoUITests: XCTestCase {
         replaceGuildEditorField(name,old:"Fixture Guild",new:"Fixture Guild Updated")
         revealCreateAction(save);backgroundRenfoAndResume()
         XCTAssertTrue(name.waitForExistence(timeout:10))
-        expectation(for:NSPredicate(format:"enabled == true"),evaluatedWith:save);waitForExpectations(timeout:15)
         XCTAssertEqual(name.value as? String,"Fixture Guild Updated")
+        waitForGuildEditorAuthorization(save,minimumReads:2,diagnosticShot:"Unified admin resume diagnostics")
         revealCreateAction(save);save.tap()
         XCTAssertTrue(app.staticTexts["Fixture Guild Updated"].waitForExistence(timeout:10))
         let menu=app.buttons["guild.detail.manage"];XCTAssertTrue(menu.waitForExistence(timeout:10));menu.tap()
@@ -815,7 +829,9 @@ final class RenfoUITests: XCTestCase {
         revealCreateAction(save);XCTAssertTrue(save.isEnabled)
         backgroundRenfoAndResume()
         let checking=app.descendants(matching:.any)["guild.editor.revalidating"].firstMatch
-        XCTAssertTrue(checking.waitForExistence(timeout:6))
+        let checkingVisible=checking.waitForExistence(timeout:6)
+        guildShot("Unified interrupted read pending")
+        XCTAssertTrue(checkingVisible,"Actual foreground read did not start: \(guildEditorState())")
         XCTAssertFalse(save.isEnabled,"Never save while a new authorization read is pending")
         backgroundRenfoAndResume()
         let error=app.staticTexts["guild.sheet.error"]
@@ -823,7 +839,7 @@ final class RenfoUITests: XCTestCase {
         XCTAssertFalse(save.isEnabled)
         XCTAssertEqual(name.value as? String,"Fixture Guild Updated")
         let refresh=app.buttons["guild.sheet.refresh"];scrollTo(refresh);refresh.tap()
-        expectation(for:NSPredicate(format:"enabled == true"),evaluatedWith:save);waitForExpectations(timeout:15)
+        waitForGuildEditorAuthorization(save,minimumReads:4,diagnosticShot:"Unified interrupted read recovery")
         XCTAssertEqual(name.value as? String,"Fixture Guild Updated")
         XCTAssertFalse(error.exists)
         revealCreateAction(save);save.tap()

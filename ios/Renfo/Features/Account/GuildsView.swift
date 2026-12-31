@@ -381,6 +381,24 @@ private struct GuildObservedDestination<Content:View>:View {
     var body: some View { content() }
 }
 
+// Read scene phase from the actual sheet, not the presenter behind the
+// navigation destination. UIKit notifications cover app-switch transitions
+// even when SwiftUI defers an environment update to an obscured view.
+private struct GuildEditorLifecycle: ViewModifier {
+    @Environment(\.scenePhase) private var phase
+    let becameActive: () -> Void
+    let suspended: () -> Void
+    func body(content: Content) -> some View {
+        content
+            .onChange(of:phase,initial:true) { _,next in
+                if next == .active { becameActive() }
+                else { suspended() }
+            }
+            .onReceive(NotificationCenter.default.publisher(for:UIApplication.didBecomeActiveNotification)) { _ in becameActive() }
+            .onReceive(NotificationCenter.default.publisher(for:UIApplication.willResignActiveNotification)) { _ in suspended() }
+    }
+}
+
 struct GuildsView: View {
     @EnvironmentObject private var sessionStore: SessionStore
     @Environment(\.scenePhase) private var scenePhase
@@ -405,6 +423,9 @@ struct GuildsView: View {
     @State private var editNeedsRevalidation = false
     @State private var editRevalidationToken = UUID()
     @State private var editRevalidating = false
+    @State private var editorSceneActive = false
+    @State private var editorSuspended = false
+    @State private var editResumeWork: Task<Void,Never>?
     @State private var editConflict = false
     @State private var reloadEditConfirmation = false
     @State private var renameConfirmation = false
@@ -434,7 +455,7 @@ struct GuildsView: View {
     }
     private var sheetLocked: Bool { store.busy || store.retry != nil }
     private var editAuthorized: Bool {
-        guard edit, !editNeedsRevalidation, currentOwner, scenePhase == .active, !store.authorizationDenied,
+        guard edit, !editNeedsRevalidation, currentOwner, editorSceneActive, UIApplication.shared.applicationState == .active, !store.authorizationDenied,
               let snapshot=editSnapshot, let guild=store.detail?.guild else { return false }
         return snapshot.permits(guild)
     }
@@ -480,7 +501,10 @@ struct GuildsView: View {
             if sheet == .join { joinSheet.dynamicTypeSize(typeSize) }
             else { editor(isEditing: false).dynamicTypeSize(typeSize) }
         }
-        .sheet(isPresented:$edit,onDismiss:clearEditDraft) { editor(isEditing:true).dynamicTypeSize(typeSize) }
+        .sheet(isPresented:$edit,onDismiss:clearEditDraft) {
+            editor(isEditing:true).dynamicTypeSize(typeSize)
+                .modifier(GuildEditorLifecycle(becameActive:resumePresentedEditor,suspended:suspendPresentedEditor))
+        }
                 .refreshable { await store.refresh() }
         .task(id: "\(sessionStore.userID ?? ""):\(scenePhase)") {
             if scenePhase == .active {
@@ -488,16 +512,16 @@ struct GuildsView: View {
                 // competing with it from the obscured navigation root.
                 if !edit { await store.load(sessionStore.userID) }
             }
-            else if scenePhase == .background { suspendPrivateScreen() }
+            else if scenePhase == .background && !edit { suspendPrivateScreen() }
         }
         // A sheet on unfolded Duo can outlive a task scheduled for the
         // background phase. Invalidate it synchronously before suspension,
         // while retaining only the same-owner mutation receipt for recovery.
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in
-            if landingSheet != nil || edit || manage || memberManage { suspendPrivateScreen() }
+            if !edit && (landingSheet != nil || manage || memberManage) { suspendPrivateScreen() }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .background || (phase == .inactive && (landingSheet != nil || edit || manage || memberManage)) {
+            if !edit && (phase == .background || (phase == .inactive && (landingSheet != nil || manage || memberManage))) {
                 suspendPrivateScreen()
             }
         }
@@ -610,6 +634,23 @@ struct GuildsView: View {
             .accessibilityIdentifier("guild.invite.decline.\(invite.id)")
     }
 
+    private func suspendPresentedEditor() {
+        guard edit,!editorSuspended else { return }
+        editorSuspended=true;editorSceneActive=false
+        editResumeWork?.cancel();editResumeWork=nil
+        suspendPrivateScreen()
+    }
+    private func resumePresentedEditor() {
+        guard edit,UIApplication.shared.applicationState == .active else { return }
+        editorSceneActive=true;editorSuspended=false
+        guard editNeedsRevalidation,editResumeWork == nil else { return }
+        let owner=sessionStore.userID
+        editResumeWork=Task {
+            await refreshOpenEditor()
+            // A newer suspend/owner transition owns its own work handle.
+            if !Task.isCancelled,sessionStore.userID == owner,editorSceneActive { editResumeWork=nil }
+        }
+    }
     private func suspendPrivateScreen() {
         clearTagCheck()
         // An unsent create form contains only the owner's ordinary draft.
@@ -638,12 +679,14 @@ struct GuildsView: View {
         guard let snapshot=GuildEditSnapshot(guild),currentOwner else { return }
         store.beginSheet(); editSnapshot=snapshot; editNeedsRevalidation=false; editConflict=false
         editRevalidationToken=UUID(); editRevalidating=false
+        editorSceneActive=UIApplication.shared.applicationState == .active;editorSuspended=false
         name=guild.name; description=guild.description; resetIdentityFields(guild); edit=true
     }
     private func clearEditDraft() {
         guard editSnapshot != nil else { return }
         editSnapshot=nil;editNeedsRevalidation=false;editConflict=false;reloadEditConfirmation=false
         editRevalidationToken=UUID();editRevalidating=false
+        editResumeWork?.cancel();editResumeWork=nil;editorSceneActive=false;editorSuspended=false
         editorFocus=nil;name="";description="";resetIdentityFields()
     }
     private func revokeEditor() {
@@ -653,12 +696,12 @@ struct GuildsView: View {
         store.error="You no longer have permission to edit this guild."
     }
     private func refreshOpenEditor() async {
-        guard edit,let snapshot=editSnapshot,currentOwner,scenePhase == .active,!editRevalidating else { return }
+        guard edit,let snapshot=editSnapshot,currentOwner,editorSceneActive,UIApplication.shared.applicationState == .active,!editRevalidating else { return }
         let token=UUID()
         editRevalidationToken=token;editRevalidating=true;editNeedsRevalidation=true
         defer { if editRevalidationToken == token { editRevalidating=false } }
         guard await store.revalidateEdit(snapshot.id), !Task.isCancelled,
-              editRevalidationToken == token,edit,editSnapshot == snapshot,currentOwner,scenePhase == .active,
+              editRevalidationToken == token,edit,editSnapshot == snapshot,currentOwner,editorSceneActive,UIApplication.shared.applicationState == .active,
               let guild=store.detail?.guild else { return }
         guard snapshot.permits(guild) else { revokeEditor();return }
         editNeedsRevalidation=false
@@ -1105,12 +1148,17 @@ struct GuildsView: View {
                     Section { emblemRows }.disabled(sheetLocked)
                 }
             }
-            // This task lives on the actual presented editor, which remains
-            // visible across native app switching even if the navigation root
-            // is obscured. The token/generation reject interrupted reads.
-            .task(id:"\(sessionStore.userID ?? ""):\(scenePhase):\(editSnapshot?.id ?? "")") {
-                if isEditing && editNeedsRevalidation && scenePhase == .active { await refreshOpenEditor() }
+            #if DEBUG && targetEnvironment(simulator)
+            .overlay(alignment:.bottomLeading) {
+                if isEditing,UITestFixtures.enabled,UITestFixtures.scenario.hasPrefix("guild-unified-") {
+                    Text("Fixture editor status")
+                        .font(.caption2).padding(2)
+                        .accessibilityIdentifier("ui.guild-editor.state")
+                        .accessibilityValue("active=\(editorSceneActive);suspended=\(editorSuspended);needs=\(editNeedsRevalidation);revalidating=\(editRevalidating);list=\(store.list != nil);detail=\(store.detail != nil);busy=\(store.busy);owner=\(currentOwner);snapshot=\(editSnapshot != nil);draft=\(editCanSave);auth=\(editAuthorized);reads=\(UITestFixtures.unifiedEditorDetailReads)")
+                        .allowsHitTesting(false)
+                }
             }
+            #endif
             .task(id:tagTaskKey(editing:isEditing)) { await checkTagAvailability(editing:isEditing) }
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(isEditing ? "Edit Guild" : "Create Guild")
@@ -1233,7 +1281,7 @@ struct GuildsView: View {
         tagCheckScope = nil; tagCheckResult = nil
     }
     private func tagKey(editing: Bool) -> GuildTagCheckKey? {
-        guard scenePhase == .active, currentOwner, store.list != nil, !store.authorizationDenied,
+        guard (editing ? editorSceneActive : scenePhase == .active), currentOwner, store.list != nil, !store.authorizationDenied,
               !store.mutationLocked, !store.busy, tagError == nil else { return nil }
         if editing {
             guard editAuthorized, ownerEditor, !editStale, let snapshot=editSnapshot else { return nil }
