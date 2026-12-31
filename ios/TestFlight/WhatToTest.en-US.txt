@@ -1,4 +1,4 @@
-• Customize your guild’s emblem with independent Symbol, Color and Shape options, with a live preview.
-• Guild profile badges use the emblem alone; tags remain part of guild identity.
-• Guild tag availability checks automatically as you type, with inline feedback.
-• Improved Create and Edit Guild form layout and large-text accessibility.
+• Create and Edit Guild now share a single editor for name, tag, description and emblem.
+• The live emblem preview sits above the Symbol, Color and Shape rows.
+• Available tags use an inline checkmark instead of duplicate success text.
+• Improved Edit Guild draft recovery and permission revalidation after switching apps.
