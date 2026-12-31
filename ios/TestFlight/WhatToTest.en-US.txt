@@ -1,2 +1,3 @@
-• Removed the separate guild tag from the Account profile header.
-• Refined the guild emblem size, alignment and spacing beside the display name, including larger accessibility text sizes.
+• Browse and search discoverable guilds, request to join, or withdraw a pending request.
+• Guild owners and managers can manage join requests and directory visibility.
+• Refined the native Join Guild screen, including accessibility text sizes.
