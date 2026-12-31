@@ -1583,9 +1583,15 @@ final class RenfoUITests: XCTestCase {
     // Read the actual drawn leading artwork, not merely the full tappable
     // row frame. The isolated fixture uses the same blue tint for the SF
     // Symbol and the fallback portrait; neutral backgrounds are excluded.
-    private func guildMemberLeadingArtwork(_ row: XCUIElement) -> CGRect {
+    private func guildMemberLeadingArtwork(_ row: XCUIElement, verticalBounds: CGRect? = nil) -> CGRect {
         XCTAssertTrue(row.exists && row.isHittable)
-        let crop = CGRect(x:row.frame.minX, y:row.frame.minY, width:min(80,row.frame.width), height:row.frame.height).integral
+        // At maximum Dynamic Type a native Label wraps its blue title onto
+        // the leading column. Restrict the action's pixel scan to its actual
+        // native image's vertical band, not the wrapped title below it.
+        let top=max(row.frame.minY,verticalBounds?.minY ?? row.frame.minY)
+        let bottom=min(row.frame.maxY,verticalBounds?.maxY ?? row.frame.maxY)
+        guard bottom>top else { XCTFail("Missing member artwork viewport");return .zero }
+        let crop = CGRect(x:row.frame.minX,y:top,width:min(80,row.frame.width),height:bottom-top).integral
         let format = UIGraphicsImageRendererFormat(); format.scale = 1; format.opaque = true
         let screenshot = XCUIScreen.main.screenshot().image
         let image = UIGraphicsImageRenderer(size:crop.size,format:format).image { _ in
@@ -1634,6 +1640,11 @@ final class RenfoUITests: XCTestCase {
             XCTAssertTrue(owner.waitForExistence(timeout:10))
             XCTAssertTrue(action.isHittable && owner.isHittable)
             XCTAssertTrue(owner.label.contains("Fixture User") && owner.label.contains("Owner"))
+            // Preserve the actual screen even if a later geometry check fails.
+            let screenshot=XCUIScreen.main.screenshot()
+            let visual=XCTAttachment(screenshot:screenshot)
+            visual.name=large ? "Guild members aligned accessibility" : "Guild members aligned regular"
+            visual.lifetime = .keepAlways;add(visual)
             XCTAssertLessThan(action.frame.minY,owner.frame.minY)
             XCTAssertGreaterThanOrEqual(action.frame.height,44)
             XCTAssertGreaterThanOrEqual(owner.frame.height,44)
@@ -1641,7 +1652,14 @@ final class RenfoUITests: XCTestCase {
             XCTAssertTrue(name.exists && role.exists,"Native member row exposes its separate name and role")
             let textBlock=name.frame.union(role.frame)
             XCTAssertTrue(owner.frame.contains(textBlock),"Both native text lines remain inside the tappable row")
-            XCTAssertLessThanOrEqual(name.frame.maxY,role.frame.minY,"Member name and role remain distinct, ordered lines")
+            // Native text accessibility rectangles can overlap by exactly one
+            // physical pixel from fractional points, even when the glyph lines
+            // are visually separate. Derive the tolerance from actual raster size.
+            guard let pixelWidth=screenshot.image.cgImage?.width,pixelWidth>0 else {
+                XCTFail("Missing screenshot pixel dimensions");return
+            }
+            let physicalPixel=app.frame.width/CGFloat(pixelWidth)
+            XCTAssertLessThanOrEqual(name.frame.maxY,role.frame.minY+physicalPixel+0.0001,"Member name and role remain distinct, ordered lines within one pixel of native AX rounding")
             XCTAssertEqual(name.frame.minX,role.frame.minX,accuracy:1,"Member text lines share a leading edge")
             if !large {
                 // Native List supplies 15 pt of vertical insets on each side
@@ -1654,11 +1672,19 @@ final class RenfoUITests: XCTestCase {
                 XCTAssertLessThanOrEqual(owner.frame.height,max(34,textBlock.height)+32,"Native member row should contain only its text/artwork and standard List insets")
                 XCTAssertLessThanOrEqual(owner.frame.height,72,"Native member row should avoid previous oversized List rows")
             }
-            let actionInk=guildMemberLeadingArtwork(action),avatarInk=guildMemberLeadingArtwork(owner)
-            // Capture the actual native row before optical assertions so a
-            // failure still preserves the exact rendered geometry for review.
-            guildShot(large ? "Guild members aligned accessibility" : "Guild members aligned regular")
-            XCTAssertGreaterThan(actionInk.width,15)
+            let nativeGlyph=action.images.matching(identifier:"person.badge.plus").firstMatch
+            XCTAssertTrue(nativeGlyph.exists,"The native Add Members symbol is present")
+            XCTAssertTrue(action.frame.contains(nativeGlyph.frame),"The native symbol remains inside the actual tappable row")
+            let actionInk=guildMemberLeadingArtwork(action,verticalBounds:nativeGlyph.frame)
+            let avatarInk=guildMemberLeadingArtwork(owner)
+            if large {
+                // Native Label scales its icon to fit the leading segment at
+                // AX5; its actual rendered frame is about 16pt, not 25pt.
+                XCTAssertGreaterThanOrEqual(actionInk.width,12,"Accessibility layout keeps the native action glyph visible")
+                XCTAssertEqual(actionInk.width,nativeGlyph.frame.width,accuracy:3,"Measure the actual native symbol, not wrapped title text")
+            } else {
+                XCTAssertGreaterThan(actionInk.width,15)
+            }
             XCTAssertLessThanOrEqual(actionInk.width,29,"The native action glyph remains visually smaller than a 34pt portrait")
             XCTAssertGreaterThanOrEqual(avatarInk.width,30)
             XCTAssertLessThanOrEqual(avatarInk.width,37)
