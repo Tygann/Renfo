@@ -22,7 +22,10 @@ ALLOWED = {
         "Festival nearby permission recovery", "Festival nearby no eligible choices",
     ),
     "testDistanceSortAndMetadataFromNativeBrowser": ("Festival Sort By native submenu", "Festival Sort By unavailable location"),
-    "testFestivalDetailsCanBeReopenedAfterGoingBack": ("Festival options map menu", "Festival Group By native submenu"),
+    "testFestivalDetailsCanBeReopenedAfterGoingBack": (
+        "Festival options map menu", "Festival Group By native submenu",
+        "Festival map grouping selected", "Festival map sort selected",
+    ),
     "testGuildEmblemUnsupportedServerDoesNotFallbackWrite": ("Old service preserves emblem draft",),
     "testGuildEmblemUnclaimedOwnerRoundTripAndSameReceipt": (
         "Unclaimed emblem owner preview", "Claimed emblem round-trip",

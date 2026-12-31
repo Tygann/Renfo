@@ -510,49 +510,60 @@ struct FestivalView: View {
     }
 
     // MARK: - Options Menu
+    private var groupOptionsPicker: some View {
+        Picker("Group By", selection: $groupOptionRaw) {
+            ForEach(GroupOption.allCases) { option in
+                Text(option.displayName).tag(option.rawValue)
+            }
+        }
+        .pickerStyle(.inline)
+    }
+
+    private var sortOptionsPicker: some View {
+        Picker("Sort By", selection: Binding(
+            get: { sortOptionRaw },
+            set: { value in
+                sortOptionRaw = value
+                if value == SortOption.distance.rawValue {
+                    locationManager.refreshLocation(allowPrompt: true)
+                    syncCatalogLocation()
+                }
+            }
+        )) {
+            ForEach(SortOption.allCases) { option in
+                Text(option.displayName).tag(option.rawValue)
+            }
+        }
+        .pickerStyle(.inline)
+    }
+
     private var optionsMenu: some View {
         Menu {
-            Section {
-                // Use an explicit native submenu rather than asking a
-                // menu-styled Picker to create its own presentation inside
-                // the toolbar Menu. Inline Picker rows remain native,
-                // including the selected option's checkmark.
-                Menu {
-                    Picker("Group By", selection: $groupOptionRaw) {
-                        ForEach(GroupOption.allCases) { option in
-                            Text(option.displayName)
-                                .tag(option.rawValue)
-                        }
+            if isMapSheet {
+                // In the adaptive map sheet, iOS can leave the parent menu
+                // open without expanding nested menus. Present the same
+                // native inline pickers directly in titled sections instead.
+                // The stand-alone browser's verified submenus stay intact.
+                Section("Group By") { groupOptionsPicker }
+                Section("Sort By") { sortOptionsPicker }
+            } else {
+                Section {
+                    Menu {
+                        groupOptionsPicker
+                    } label: {
+                        Label("Group By", systemImage: "rectangle.grid.1x2")
                     }
-                    .pickerStyle(.inline)
-                } label: {
-                    Label("Group By", systemImage: "rectangle.grid.1x2")
-                }
-                .accessibilityValue(groupOption.displayName)
+                    .accessibilityValue(groupOption.displayName)
 
-                Menu {
-                    Picker("Sort By", selection: Binding(
-                        get: { sortOptionRaw },
-                        set: { value in
-                            sortOptionRaw = value
-                            if value == SortOption.distance.rawValue {
-                                locationManager.refreshLocation(allowPrompt: true)
-                                syncCatalogLocation()
-                            }
-                        }
-                    )) {
-                        ForEach(SortOption.allCases) { option in
-                            Text(option.displayName)
-                                .tag(option.rawValue)
-                        }
+                    Menu {
+                        sortOptionsPicker
+                    } label: {
+                        Label("Sort By", systemImage: "arrow.up.arrow.down")
                     }
-                    .pickerStyle(.inline)
-                } label: {
-                    Label("Sort By", systemImage: "arrow.up.arrow.down")
+                    .accessibilityValue(sortOption.displayName)
                 }
-                .accessibilityValue(sortOption.displayName)
             }
-            
+
             Section {
                 // Show/Hide Status Badges
                 Button(action: {

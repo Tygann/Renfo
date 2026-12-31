@@ -334,59 +334,71 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(element.isHittable, description)
     }
 
-    private func openFestivalSubmenu(_ title: String, choices: [String], headingProof:Bool=false, captureMapMenu:Bool=false) {
+    private func openFestivalSubmenu(_ title: String, choices: [String]) {
         let options = app.buttons["festival-browser.options"]
         XCTAssertTrue(options.waitForExistence(timeout: 5))
         XCTAssertTrue(options.isHittable)
         options.tap()
         let submenu = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
         XCTAssertTrue(submenu.waitForExistence(timeout: 5))
-        if headingProof {
-            if captureMapMenu { guildShot("Festival options map menu") }
-            // Under the real map's heading bursts, require the native menu
-            // to settle and become hittable; do not replace it with a fake tap.
-            waitForFestivalMenuHittability(submenu,"\(title) must be hittable after the map menu settles")
-        } else {
-            XCTAssertTrue(submenu.isHittable)
-        }
+        XCTAssertTrue(submenu.isHittable)
         submenu.tap()
         for choice in choices {
             let item = app.buttons[choice]
             XCTAssertTrue(item.waitForExistence(timeout: 5), "\(title) must reveal \(choice), not close or flash")
-            if headingProof {
-                waitForFestivalMenuHittability(item,"\(choice) must be selectable")
-            } else {
-                XCTAssertTrue(item.isHittable, "\(choice) must be selectable")
-            }
-        }
-        if headingProof {
-            let probe = app.staticTexts["ui.fixture-heading-samples"]
-            XCTAssertTrue(probe.exists)
-            let initial = Int(probe.value as? String ?? "") ?? -1
-            XCTAssertGreaterThanOrEqual(initial,0)
-            // Observe fresh heading publications while this very submenu
-            // is open, then demand every visible native choice still works.
-            let advanced = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-                (Int(probe.value as? String ?? "") ?? -1) > initial
-            }, object: nil)
-            XCTAssertEqual(XCTWaiter.wait(for:[advanced],timeout:10),.completed,
-                           "Heading samples must advance while \(title) is open")
-            for choice in choices {
-                let item = app.buttons[choice]
-                XCTAssertTrue(item.exists,"\(title) must stay open across heading changes")
-                waitForFestivalMenuHittability(item,"\(choice) must stay selectable across heading changes")
-            }
+            XCTAssertTrue(item.isHittable, "\(choice) must be selectable")
         }
     }
 
-    private func selectFestivalGroup(_ choice: String, headingProof:Bool=false) {
-        openFestivalSubmenu("Group By", choices: ["None", "State", "Status", "Favorite"],headingProof:headingProof)
+    private func selectFestivalGroup(_ choice: String) {
+        openFestivalSubmenu("Group By", choices: ["None", "State", "Status", "Favorite"])
         app.buttons[choice].tap()
     }
 
-    private func selectFestivalSort(_ choice: String, headingProof:Bool=false) {
-        openFestivalSubmenu("Sort By", choices: ["Name", "Start Date", "Distance"],headingProof:headingProof)
+    private func selectFestivalSort(_ choice: String) {
+        openFestivalSubmenu("Sort By", choices: ["Name", "Start Date", "Distance"])
         app.buttons[choice].tap()
+    }
+
+    private func assertMapFestivalPickerSelection(_ title:String) {
+        let item=app.buttons[title]
+        let checkmark=item.images.matching(NSPredicate(format:"identifier CONTAINS[c] %@ OR label CONTAINS[c] %@",
+            "checkmark","checkmark")).firstMatch
+        let value=item.value as? String ?? ""
+        XCTAssertTrue(item.isSelected || checkmark.exists || value.caseInsensitiveCompare("Selected") == .orderedSame,
+                      "\(title) must retain the native selected state when reopening the menu")
+    }
+
+    private func openMapFestivalOptions(group:String,sort:String,shot:String?=nil) {
+        let options=app.buttons["festival-browser.options"]
+        XCTAssertTrue(options.waitForExistence(timeout:5));XCTAssertTrue(options.isHittable)
+        options.tap()
+        // Every native choice from both groups must be directly reachable
+        // in the actual map-hosted toolbar Menu, without a nested presenter.
+        let choices=["None","State","Status","Favorite","Name","Start Date","Distance","Show Status Badges","Hide Discontinued"]
+        XCTAssertTrue(app.buttons["None"].waitForExistence(timeout:5),"Group By choices must appear on the first menu tap")
+        if let shot { guildShot(shot) }
+        for choice in choices {
+            let item=app.buttons[choice]
+            XCTAssertTrue(item.waitForExistence(timeout:5),"The map menu must reveal \(choice)")
+            waitForFestivalMenuHittability(item,"\(choice) must be selectable")
+        }
+        let probe=app.staticTexts["ui.fixture-heading-samples"]
+        XCTAssertTrue(probe.exists)
+        let initial=Int(probe.value as? String ?? "") ?? -1
+        XCTAssertGreaterThanOrEqual(initial,0)
+        let advanced=XCTNSPredicateExpectation(predicate:NSPredicate { _, _ in
+            (Int(probe.value as? String ?? "") ?? -1)>initial
+        },object:nil)
+        XCTAssertEqual(XCTWaiter.wait(for:[advanced],timeout:10),.completed,
+                       "Heading samples must advance while the real map menu is open")
+        for choice in choices {
+            let item=app.buttons[choice]
+            XCTAssertTrue(item.exists,"The map options must remain open during heading changes")
+            waitForFestivalMenuHittability(item,"\(choice) must stay selectable after the heading burst")
+        }
+        assertMapFestivalPickerSelection(group)
+        assertMapFestivalPickerSelection(sort)
     }
 
     func testDistanceSortAndMetadataFromNativeBrowser() {
@@ -449,14 +461,24 @@ final class RenfoUITests: XCTestCase {
         let headingProbe = app.staticTexts["ui.fixture-heading-samples"]
         XCTAssertTrue(headingProbe.waitForExistence(timeout: 5))
         let samplesBefore = Int(headingProbe.value as? String ?? "") ?? 0
-        // Actual adaptive browser/map hosting, with the same heading
-        // publication frequency that previously rebuilt its menu.
-        openFestivalSubmenu("Group By", choices: ["None", "State", "Status", "Favorite"],headingProof:true,captureMapMenu:true)
+        // Actual adaptive browser/map hosting: the inline native rows
+        // must open in one tap, retain choices during heading updates,
+        // reflect selected state, and apply the real grouping/sort values.
+        openMapFestivalOptions(group:"None",sort:"Name",shot:"Festival options map menu")
+        // Keep the legacy screenshot name in the existing synthetic
+        // exporter manifest. This now records the direct inline choices.
         guildShot("Festival Group By native submenu")
         app.buttons["State"].tap()
-        XCTAssertTrue(app.staticTexts["Texas"].waitForExistence(timeout: 5))
-        selectFestivalGroup("None",headingProof:true)
-        selectFestivalSort("Name",headingProof:true)
+        XCTAssertTrue(app.staticTexts["Texas"].waitForExistence(timeout:5))
+        openMapFestivalOptions(group:"State",sort:"Name",shot:"Festival map grouping selected")
+        app.buttons["None"].tap()
+        XCTAssertFalse(app.staticTexts["Texas"].exists)
+        openMapFestivalOptions(group:"None",sort:"Name")
+        app.buttons["Start Date"].tap()
+        openMapFestivalOptions(group:"None",sort:"Start Date",shot:"Festival map sort selected")
+        app.buttons["Name"].tap()
+        openMapFestivalOptions(group:"None",sort:"Name")
+        app.buttons["Name"].tap()
         let samplesAfter = Int(headingProbe.value as? String ?? "") ?? 0
         XCTAssertGreaterThan(samplesAfter, samplesBefore, "The native menus must remain usable during active heading updates")
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", festival)).firstMatch
