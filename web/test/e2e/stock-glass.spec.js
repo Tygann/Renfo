@@ -401,7 +401,7 @@ test("icon actions retain shared toolbar geometry while external detail actions 
     "",
   );
   // Detail More is a dedicated standalone action; the header role must not
-  // silently change that independent 44px circle/24px glyph.
+  // silently change that independent 44px circle or the shared optical ellipsis.
   const detailMore = page.locator("[data-renfo-control=detailMoreBtn]");
   await expect(detailMore).toHaveCSS("height", "44px");
   await expect(
@@ -409,7 +409,7 @@ test("icon actions retain shared toolbar geometry while external detail actions 
   ).toHaveCSS("height", "44px");
   await expect(detailMore.locator("[data-renfo-glyph=menuTrigger]")).toHaveCSS(
     "width",
-    "24px",
+    "28px",
   );
   const directions = page.locator("#detailActionDirections");
   await expect(directions).toHaveRole("link");
@@ -436,10 +436,13 @@ test("header More stays in the contextual toolbar across resize and keyboard act
   ).toHaveAttribute("data-phosphor-weight", "fill");
   await collapse.click();
   await expect(expand).toBeVisible();
-  await expect(expand.locator("svg[data-phosphor-icon=sidebar-simple]")).toHaveAttribute(
-    "data-phosphor-weight",
-    "bold",
-  );
+  // Inactive/open utility uses the stable regular 23px role; the selected
+  // sidebar state still uses the explicit filled glyph. Size and state remain
+  // testable independently rather than inheriting the old 18px bold rule.
+  const expandGlyph = expand.locator("svg[data-phosphor-icon=sidebar-simple]");
+  await expect(expandGlyph).toHaveAttribute("data-phosphor-weight", "regular");
+  await expect(expandGlyph).toHaveCSS("width", "23px");
+  await expect(expandGlyph).toHaveCSS("height", "23px");
   await expand.click();
   await expect(collapse).toBeVisible();
   await expect(
@@ -459,9 +462,9 @@ test("header More stays in the contextual toolbar across resize and keyboard act
       };
     });
   for (const [width, item, outer, glyph] of [
-    [1280, 36, 42, 18],
-    [640, 44, 44, 23],
-    [1280, 36, 42, 18],
+    [1280, 36, 42, 28],
+    [640, 44, 44, 28],
+    [1280, 36, 42, 28],
   ]) {
     await page.setViewportSize({ width, height: 844 });
     await expect(more).toHaveCSS("height", `${item}px`);
@@ -475,10 +478,29 @@ test("header More stays in the contextual toolbar across resize and keyboard act
     });
     expect(await read(settings)).toEqual(metrics);
     if (await collapse.isVisible()) expect(await read(collapse)).toEqual(metrics);
-    await expect(more.locator("[data-renfo-glyph=toolbar]")).toHaveCSS(
+    await expect(more.locator("[data-renfo-glyph=menuTrigger]")).toHaveCSS(
       "width",
       `${glyph}px`,
     );
+    const dots = more.locator("svg[data-phosphor-icon=dots-three]");
+    await expect(dots).toHaveAttribute("data-phosphor-weight", "bold");
+    await expect(dots).toHaveCSS("width", "28px");
+    await expect(dots).toHaveCSS("height", "28px");
+    const ink = await dots.evaluate((svg) => {
+      const box = svg.getBoundingClientRect();
+      const path = svg.getBBox();
+      const target = svg.closest("button").getBoundingClientRect();
+      return {
+        width: (path.width * box.width) / 256,
+        height: (path.height * box.height) / 256,
+        x: box.x + box.width / 2 - target.x - target.width / 2,
+        y: box.y + box.height / 2 - target.y - target.height / 2,
+      };
+    });
+    expect(ink.width).toBeCloseTo(18.375, 2);
+    expect(ink.height).toBeCloseTo(3.5, 2);
+    expect(Math.abs(ink.x)).toBeLessThan(0.1);
+    expect(Math.abs(ink.y)).toBeLessThan(0.1);
     await expect(more).toHaveAttribute("aria-haspopup", "menu");
     await expect(more).toHaveAttribute("aria-expanded", "false");
     await more.focus();
@@ -522,19 +544,34 @@ for (const [width, hasTouch, expectedItem, expectedFace] of [
       ).toBeLessThanOrEqual(width);
       const button = page.locator("[data-renfo-control=optionsBtn]");
       const face = button.locator("xpath=ancestor::*[@data-lg-toolbar][1]");
-      const expectedGlyph = expectedItem === 44 ? 23 : 18;
+      const expectedGlyph = 28;
       await expect(button).toHaveCSS("height", `${expectedItem}px`);
       await expect(face).toHaveCSS("height", `${expectedFace}px`);
       await expect(face).not.toHaveAttribute("data-renfo-menu-trigger-toolbar");
-      await expect(button.locator("[data-renfo-glyph=toolbar]")).toHaveCSS(
+      await expect(button.locator("[data-renfo-glyph=menuTrigger]")).toHaveCSS(
         "width",
         `${expectedGlyph}px`,
       );
-      await expect(button.locator("[data-renfo-glyph=toolbar]")).toHaveCSS(
+      await expect(button.locator("[data-renfo-glyph=menuTrigger]")).toHaveCSS(
         "height",
         `${expectedGlyph}px`,
       );
       await expect(button.locator("[data-renfo-icon=ellipsis]")).toHaveCount(1);
+      await expect(button.locator("svg[data-renfo-icon=ellipsis]")).toHaveAttribute(
+        "data-phosphor-weight",
+        "bold",
+      );
+      for (const [id, weight] of [
+        ["#mobileMapStyleBtn", "fill"],
+        ["#mobileUserLocationBtn", "regular"],
+        ["#mapCheckInBtn", "regular"],
+      ]) {
+        const glyph = page.locator(id + " svg[data-phosphor-icon]");
+        await expect(glyph).toHaveCSS("width", "23px");
+        await expect(glyph).toHaveCSS("height", "23px");
+        await expect(glyph).toHaveAttribute("data-phosphor-weight", weight);
+      }
+
       const account = page.locator("#accountOpenBtn");
       await expect(account).toHaveCSS("height", `${expectedItem}px`);
       await expect(account.locator("xpath=ancestor::*[@data-lg-toolbar][1]")).toHaveCSS(

@@ -136,6 +136,24 @@ for (const [width, height, theme] of [
             spill: spill.slice(0, 20),
           };
         });
+      for (const glyph of await page
+        .locator("#authDialog [data-renfo-glyph=toolbar]:visible svg")
+        .all()) {
+        await expect(glyph).toHaveCSS("width", "23px");
+        await expect(glyph).toHaveCSS("height", "23px");
+        const icon = await glyph.getAttribute("data-renfo-icon");
+        if (["x", "chevron-left", "check"].includes(icon))
+          await expect(glyph).toHaveAttribute("data-phosphor-weight", "bold");
+        if (icon === "refresh-cw")
+          await expect(glyph).toHaveAttribute("data-phosphor-weight", "regular");
+      }
+      for (const glyph of await page
+        .locator("#authDialog [data-renfo-glyph=rowDisclosure]:visible svg")
+        .all()) {
+        await expect(glyph).toHaveCSS("width", "18px");
+        await expect(glyph).toHaveCSS("height", "18px");
+        await expect(glyph).toHaveAttribute("data-phosphor-weight", "regular");
+      }
       console.log("Social layout", width, theme, label, JSON.stringify(layout));
       expect(layout.inside).toBe(true);
       expect(layout.bodyOverflow).toBe(false);

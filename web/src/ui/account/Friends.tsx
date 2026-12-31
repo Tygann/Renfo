@@ -9,7 +9,11 @@ import {
   useSocialSubpageTitle,
 } from "./SocialPresentation";
 import { IconToolbarButton } from "../shared/TouchToolbar";
-import { StockToolbarGlyph } from "../shared/StockToolbarGlyph";
+import {
+  StockToolbarGlyph,
+  StockRowDisclosureGlyph,
+  StockCompactStatusGlyph,
+} from "../shared/StockToolbarGlyph";
 import { AppIcon } from "../shared/AppIcon";
 import { GuildBadge, type GuildBadgeValue } from "./GuildIdentity";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -383,7 +387,7 @@ function SocialAccountRow({
         className="settingsChevron panelRowTrailing sectionRowTrailing"
         aria-hidden="true"
       >
-        <StockToolbarGlyph name="chevron-right" />
+        <StockRowDisclosureGlyph />
       </span>
     </button>
   );
@@ -577,7 +581,9 @@ export function FriendsDialog() {
             )
           ) : (
             <div className="socialEmpty">
-              <StockToolbarGlyph name={snapshot.tab === "guilds" ? "shield" : "users"} />
+              <StockCompactStatusGlyph
+                name={snapshot.tab === "guilds" ? "shield" : "users"}
+              />
               <h3>{snapshot.owner ? "Unavailable" : "Sign In"}</h3>
               <p role="status">
                 {snapshot.owner

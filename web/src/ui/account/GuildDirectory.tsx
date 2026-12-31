@@ -15,7 +15,7 @@ import { TouchToolbar } from "../shared/TouchToolbar";
 import {
   StockMenuGlyph,
   StockMenuTriggerGlyph,
-  StockToolbarGlyph,
+  StockRowDisclosureGlyph,
 } from "../shared/StockToolbarGlyph";
 import { GuildBadge, GuildEmblem } from "./GuildIdentity";
 import { SocialAction, SocialRefresh, useSocialBackAction } from "./SocialPresentation";
@@ -251,7 +251,7 @@ function GuildCardRow({
           {card.tag} · {card.memberCount} {card.memberCount === 1 ? "member" : "members"}
         </span>
       </span>
-      {onOpen && <StockToolbarGlyph name="chevron-right" />}
+      {onOpen && <StockRowDisclosureGlyph />}
     </>
   );
   return (
@@ -301,7 +301,7 @@ function NavigationRow({
         className="settingsChevron panelRowTrailing sectionRowTrailing"
         aria-hidden="true"
       >
-        <StockToolbarGlyph name="chevron-right" />
+        <StockRowDisclosureGlyph />
       </span>
     </button>
   );

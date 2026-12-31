@@ -182,6 +182,16 @@ test("submission views share counted status tabs, search menus, and review sorti
     page.locator('#submissionsList [data-submission-id="c"] details'),
   ).toHaveAttribute("open", "");
   await expect(page.locator("#submissionsList .reviewCard:visible")).toHaveCount(1);
+  await expect(
+    page.locator(
+      "[data-renfo-control=submissionsMenuBtn] [data-renfo-glyph=menuTrigger] svg",
+    ),
+  ).toHaveCSS("width", "28px");
+  await expect(
+    page.locator(
+      "[data-renfo-control=submissionsMenuBtn] [data-renfo-glyph=menuTrigger] svg",
+    ),
+  ).toHaveAttribute("data-phosphor-weight", "bold");
   await page.locator("[data-renfo-control=submissionsMenuBtn]").click();
   const submissionsMenu = page.getByRole("menu", { name: "Submission options" });
   await expectPureActionMenu(submissionsMenu, 220);
@@ -246,6 +256,12 @@ test("submission views share counted status tabs, search menus, and review sorti
       animations: "disabled",
     });
   }
+  await expect(
+    page.locator("[data-renfo-control=reviewMenuBtn] [data-renfo-glyph=menuTrigger] svg"),
+  ).toHaveCSS("width", "28px");
+  await expect(
+    page.locator("[data-renfo-control=reviewMenuBtn] [data-renfo-glyph=menuTrigger] svg"),
+  ).toHaveAttribute("data-phosphor-weight", "bold");
   await page.locator("[data-renfo-control=reviewMenuBtn]").click();
   const reviewMenu = page.getByRole("menu", { name: "Review options" });
   await expect(reviewMenu).toHaveCSS("width", "256px");
@@ -1206,10 +1222,7 @@ for (const [width, height] of mapMaterialViewports) {
         "#mobileUserLocationBtn",
         "#mapCheckInBtn",
       ];
-      const expectedGlyphSize =
-        width === 1280
-          ? glassControlGlyphSizes.compactToolbar
-          : glassControlGlyphSizes.touchToolbar;
+      const expectedGlyphSize = glassControlGlyphSizes.touchToolbar;
       for (const id of selectors) {
         await expect(page.locator(id)).toBeVisible();
         await expect(page.locator(id + " svg[data-phosphor-icon]")).toHaveCSS(
@@ -1358,8 +1371,8 @@ async function openFoldedRailFixture(page) {
       expect(profile.width).toBe(menu.width);
       expect(menuHeight).toBe(glassControlThemes.touchToolbar["--lg-toolbar-item-size"]);
       await expect(
-        page.locator("[data-renfo-control=optionsBtn] [data-renfo-glyph=toolbar]"),
-      ).toHaveCSS("width", "23px");
+        page.locator("[data-renfo-control=optionsBtn] [data-renfo-glyph=menuTrigger]"),
+      ).toHaveCSS("width", "28px");
       await expect(
         page.locator(
           "#headerActions [data-lg-toolbar]:has([data-renfo-control=optionsBtn])",
@@ -2451,7 +2464,7 @@ test("festival action menu fits its commands at narrow true-touch width", async 
   await expect(trigger).toHaveCSS("height", "44px");
   await expect(trigger.locator("[data-renfo-glyph=menuTrigger]")).toHaveCSS(
     "width",
-    "24px",
+    "28px",
   );
   await trigger.tap();
   const menu = page.getByRole("menu", { name: "Festival actions" });

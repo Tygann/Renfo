@@ -1,5 +1,5 @@
 import { TouchToolbar } from "../shared/TouchToolbar";
-import { StockMenuGlyph, StockToolbarGlyph } from "../shared/StockToolbarGlyph";
+import { StockMenuGlyph, StockMenuTriggerGlyph } from "../shared/StockToolbarGlyph";
 import {
   GlassMenu,
   GlassMenuTrigger,
@@ -129,7 +129,7 @@ export function CatalogMenu({ disabled }: { disabled: boolean }) {
           title="Options"
           disabled={disabled}
         >
-          <StockToolbarGlyph name="ellipsis" />
+          <StockMenuTriggerGlyph name="ellipsis" />
         </GlassMenuTrigger>
         <GlassMenuPopup
           data-renfo-menu="optionsMenu"

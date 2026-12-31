@@ -287,6 +287,12 @@ test("directory search, pending request retry/withdraw, report/hide/unhide throu
   await expect(
     dialog.getByRole("button", { name: "Oak Guild", exact: false }),
   ).toBeVisible();
+  const disclosure = dialog
+    .getByRole("button", { name: "Oak Guild", exact: false })
+    .locator("[data-renfo-glyph=rowDisclosure] svg");
+  await expect(disclosure).toHaveCSS("width", "18px");
+  await expect(disclosure).toHaveCSS("height", "18px");
+  await expect(disclosure).toHaveAttribute("data-phosphor-weight", "regular");
   await dialog.getByRole("button", { name: "Load More Guilds", exact: true }).click();
   await expect(
     dialog.getByRole("button", { name: "Fixture Guild 20", exact: false }),
@@ -334,6 +340,16 @@ test("directory search, pending request retry/withdraw, report/hide/unhide throu
   await expect(dialog.getByText("No pending requests.")).toBeVisible();
   await dialog.getByRole("button", { name: "Back", exact: true }).click();
   await dialog.getByRole("button", { name: "Rose Guild", exact: false }).click();
+  const guildMore = dialog.getByRole("button", { name: "Open guild actions" });
+  await expect(guildMore).toHaveCSS("height", "44px");
+  await expect(guildMore.locator("svg[data-phosphor-icon=dots-three]")).toHaveCSS(
+    "width",
+    "28px",
+  );
+  await expect(guildMore.locator("svg[data-phosphor-icon=dots-three]")).toHaveAttribute(
+    "data-phosphor-weight",
+    "bold",
+  );
   await dialog.getByRole("button", { name: "Open guild actions" }).click();
   await page.getByRole("menuitem", { name: "Report Guild" }).click();
   await dialog.getByLabel("Reason").selectOption("spam");

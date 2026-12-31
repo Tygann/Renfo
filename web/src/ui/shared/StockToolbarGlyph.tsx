@@ -3,8 +3,21 @@ import { glassControlGlyphSizes } from "@tygann/glasskit/theme";
 import { AppIcon } from "./AppIcon";
 import type { IconWeight } from "../../features/app-icons";
 
-// App-owned icon content uses GlassKit's shared public glyph hint. Stock
-// buttons and toolbar items still own all of their material and hit geometry.
+// Renfo artwork roles are independent of the glass face/hit geometry. The
+// standard Renfo glass faces are 42–44px even when their desktop item is 36px.
+// Preserve raw Phosphor viewBoxes and normalize perceived artwork, not faces.
+// A 28px bold dots-three spans 18.375px of ink, matching the former Lucide
+// 24px detail reference (18.1px). Ordinary glyphs use the existing 23px role.
+const glyphSizes = Object.freeze({
+  toolbar: glassControlGlyphSizes.touchToolbar,
+  menu: glassControlGlyphSizes.menu,
+  menuTrigger: glassControlGlyphSizes.menuTrigger,
+  ellipsisTrigger: 28,
+  rowDisclosure: 18,
+});
+const toolbarBold = new Set(["x", "chevron-left", "check"]);
+
+// Stock controls and toolbar items still own material and hit geometry.
 function StockGlyph({
   name,
   glyphSize,
@@ -13,7 +26,7 @@ function StockGlyph({
 }: {
   name: string;
   glyphSize: number;
-  role: "toolbar" | "menu" | "menuTrigger";
+  role: keyof typeof glyphSizes | "compactStatus";
   weight?: IconWeight;
 }) {
   return (
@@ -33,7 +46,9 @@ function StockGlyph({
         name={name}
         weight={
           weight ??
-          (role === "menuTrigger" || (role === "toolbar" && glyphSize <= 18)
+          (role === "menuTrigger" ||
+          (role === "toolbar" && toolbarBold.has(name)) ||
+          (role === "compactStatus" && glyphSize <= 18)
             ? "bold"
             : "regular")
         }
@@ -55,19 +70,40 @@ export function StockToolbarGlyph({
       name={name}
       weight={weight}
       role="toolbar"
-      glyphSize={useToolbarGlyphSize()}
+      glyphSize={glyphSizes.toolbar}
     />
   );
 }
 export function StockMenuGlyph({ name }: { name: string }) {
-  return <StockGlyph name={name} role="menu" glyphSize={glassControlGlyphSizes.menu} />;
+  return <StockGlyph name={name} role="menu" glyphSize={glyphSizes.menu} />;
 }
 export function StockMenuTriggerGlyph({ name }: { name: string }) {
   return (
     <StockGlyph
       name={name}
       role="menuTrigger"
-      glyphSize={glassControlGlyphSizes.menuTrigger}
+      glyphSize={
+        name === "ellipsis" ? glyphSizes.ellipsisTrigger : glyphSizes.menuTrigger
+      }
     />
+  );
+}
+
+// A trailing disclosure is not a toolbar/navigation-back affordance.
+export function StockRowDisclosureGlyph() {
+  return (
+    <StockGlyph
+      name="chevron-right"
+      role="rowDisclosure"
+      glyphSize={glyphSizes.rowDisclosure}
+    />
+  );
+}
+
+// Preserve the existing compact non-interactive unavailable-state artwork.
+// This is intentionally not resized with the interactive toolbar roles.
+export function StockCompactStatusGlyph({ name }: { name: string }) {
+  return (
+    <StockGlyph name={name} role="compactStatus" glyphSize={useToolbarGlyphSize()} />
   );
 }
