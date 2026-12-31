@@ -116,7 +116,7 @@ async function account(page) {
   await page.locator("#accountOpenBtn").click();
   await page.getByRole("button", { name: "Open account", exact: true }).click();
 }
-test("Apple-enabled candidate PKCE callback is same-origin, scrubbed, and uses the existing account session; cancellation and legacy email still work; deletion disabled", async ({
+test("Apple-enabled candidate PKCE callback is same-origin, scrubbed, and uses the existing account session; cancellation and legacy email still work; deletion available", async ({
   page,
 }) => {
   await fixture(page, { candidateCapabilities: true });
@@ -164,7 +164,7 @@ test("Apple-enabled candidate PKCE callback is same-origin, scrubbed, and uses t
   await page.locator("#authAppleBtn").click();
   await expect(page.locator("#authUserEmail")).toHaveText("owner@example.com");
   await expect(page.locator("#authAppleBtn")).toBeHidden();
-  await expect(page.locator("#authDeleteBtn")).toBeHidden();
+  await expect(page.locator("#authDeleteBtn")).toBeVisible();
   expect(errors).toEqual([]);
   expect(page.url()).not.toContain("code=");
   const state = await page.evaluate(() => ({
@@ -194,7 +194,7 @@ for (const width of [390, 1280])
     page,
   }, testInfo) => {
     await page.setViewportSize({ width, height: 844 });
-    await fixture(page, { signedIn: true });
+    await fixture(page, { signedIn: true, candidateCapabilities: true });
     let count = 0;
     let release;
     await page.route("**/api/account/delete", async (route) => {
@@ -257,7 +257,7 @@ for (const width of [390, 1280])
 test("owner changes during deletion do not send a new owner's request or disclose prior account", async ({
   page,
 }) => {
-  await fixture(page, { signedIn: true });
+  await fixture(page, { signedIn: true, candidateCapabilities: true });
   let release,
     count = 0;
   await page.route("**/api/account/delete", async (route) => {
@@ -304,7 +304,7 @@ test("unsolicited callback is scrubbed and cannot install a session", async ({
 test("a late prior profile is never shown after the account switches", async ({
   page,
 }) => {
-  await fixture(page, { signedIn: true });
+  await fixture(page, { signedIn: true, candidateCapabilities: true });
   let release,
     oldStarted = false;
   await page.route("**/api/profile", async (route) => {
@@ -338,7 +338,7 @@ test("a late prior profile is never shown after the account switches", async ({
 test("expired deletion authorization is not reported as success and cannot retry without reauthorization", async ({
   page,
 }) => {
-  await fixture(page, { signedIn: true });
+  await fixture(page, { signedIn: true, candidateCapabilities: true });
   let count = 0;
   await page.route("**/api/account/delete", (route) => {
     count++;
@@ -488,4 +488,36 @@ test("official Apple control is self-hosted, visible and accessible in both mobi
     });
     await page.locator("#settingsAccountBackBtn").click();
   }
+});
+
+test("interrupted deletion is never claimed complete; a clean receipt needs no Apple revocation action", async ({
+  page,
+}) => {
+  await fixture(page, { signedIn: true, candidateCapabilities: true });
+  let writes = 0;
+  await page.route("**/api/account/delete", (route) => {
+    expect(route.request().headers().authorization).toBe("Bearer owner-token");
+    expect(route.request().postDataJSON()).toEqual({ confirm: true });
+    if (++writes === 1) return route.abort("internetdisconnected");
+    return route.fulfill({
+      json: { ok: true, cleanupPending: false, appleRevocationRequired: false },
+    });
+  });
+  await page.goto("/");
+  await account(page);
+  await page.locator("#authDeleteBtn").click();
+  await page.locator("#accountDeleteConfirm").click();
+  await expect(page.locator("#accountDeleteStatus")).toContainText(
+    "could not be confirmed",
+  );
+  await expect(page.locator("#authUserEmail")).toHaveText("owner@example.com");
+  expect(writes).toBe(1);
+  await page.getByRole("button", { name: "Retry Delete Account", exact: true }).click();
+  await expect(page.locator("#authStatus")).toHaveText("Your account was deleted.");
+  await expect(page.locator("#authEmail")).toBeVisible();
+  expect(writes).toBe(2);
+  expect(await page.evaluate(() => localStorage.getItem("renfo.auth"))).toBeNull();
+  expect(await page.evaluate(() => localStorage.getItem("renfo.favoriteFestivals"))).toBe(
+    "[1]",
+  );
 });

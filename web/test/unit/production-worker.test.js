@@ -432,11 +432,11 @@ it("retains the self-hosted official Apple sign-in artwork for both appearances"
   }
 });
 
-it("current capability configuration enables verified Apple sign-in only, leaving unready deletion disabled", () => {
+it("current capability configuration enables Apple sign-in and confirmed authenticated deletion", () => {
   const config = readFileSync(
     new URL("../../src/lib/account-capabilities.js", import.meta.url),
     "utf8",
   );
   expect(config).toMatch(/appleWebSignInEnabled:\s*true/);
-  expect(config).toMatch(/accountDeletionEnabled:\s*false/);
+  expect(config).toMatch(/accountDeletionEnabled:\s*true/);
 });
