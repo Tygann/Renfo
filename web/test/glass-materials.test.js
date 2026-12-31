@@ -25,11 +25,11 @@ describe("stock optical material provenance", () => {
       readFileSync(new URL("../../package-lock.json", import.meta.url), "utf8"),
     );
     expect(root.packages["web"].dependencies["@tygann/glasskit"]).toBe(
-      "github:Tygann/GlassKit#c25a3157d089f69f9557a7325c00a2cd6e5f4d5f",
+      "github:Tygann/GlassKit#0c2624fd45d29677535ee53a6ad4dd8bc71301bc",
     );
-    expect(root.packages["node_modules/@tygann/glasskit"].version).toBe("0.2.6-dev.8");
+    expect(root.packages["node_modules/@tygann/glasskit"].version).toBe("0.2.6-dev.9");
     expect(root.packages["node_modules/@tygann/glasskit"].resolved).toBe(
-      "git+ssh://git@github.com/Tygann/GlassKit.git#c25a3157d089f69f9557a7325c00a2cd6e5f4d5f",
+      "git+ssh://git@github.com/Tygann/GlassKit.git#0c2624fd45d29677535ee53a6ad4dd8bc71301bc",
     );
     expect(
       root.packages["node_modules/@tygann/glasskit/node_modules/@moerat/liquid-glass"]
