@@ -23,13 +23,14 @@ final class RenfoUITests: XCTestCase {
         }
         super.tearDown()
     }
-    private func launch(_ scenario: String, largeText: Bool = false, light: Bool = false) {
+    private func launch(_ scenario: String, largeText: Bool = false, light: Bool = false, eventTransitions:Bool = false) {
         XCUIDevice.shared.orientation = .portrait
         app = XCUIApplication()
         app.launchArguments = ["--renfo-ui-tests", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         if largeText { app.launchArguments.append("--renfo-ui-large-text") }
         if light { app.launchArguments.append("--renfo-ui-light") }
         app.launchEnvironment["RENFO_UI_TEST_SCENARIO"] = scenario
+        if eventTransitions { app.launchEnvironment["RENFO_UI_GUILD_EVENTS_TRANSITIONS"] = "1" }
         app.launchEnvironment["RENFO_UI_TEST_RUN_ID"] = UUID().uuidString
         app.launch()
         XCTAssertTrue(app.staticTexts["ui.fixture-transport"].waitForExistence(timeout: 10), "The isolated test entry point did not launch")
@@ -1194,10 +1195,10 @@ final class RenfoUITests: XCTestCase {
         launch("social-navigation-cold")
         openAccount()
         let guilds=app.buttons["account.guilds"];scrollTo(guilds);guilds.tap()
-        let guildLoading=app.scrollViews["guild.loading.viewport"]
-        XCTAssertTrue(guildLoading.waitForExistence(timeout:5))
+        XCTAssertTrue(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate(format:"value == %@ AND enabled == false","Loading Guilds"),object:guilds)],timeout:5) == .completed,
+                      "Cold primary eligibility is checked before committing native navigation")
         XCTAssertFalse(app.scrollViews["guild.empty.viewport"].exists, "Never show an empty guild state before a successful read")
-        XCTAssertFalse(app.buttons["guild.add"].isEnabled)
+        XCTAssertFalse(app.buttons["guild.add"].exists,"Never expose the intermediate Guilds screen while primary eligibility is unresolved")
         let guildRetry=app.buttons["guild.refresh"]
         XCTAssertTrue(guildRetry.waitForExistence(timeout:12))
         XCTAssertFalse(app.scrollViews["guild.empty.viewport"].exists)
@@ -1315,6 +1316,62 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(row.label.contains("Fixture Guild"))
         XCTAssertEqual(app.buttons.matching(identifier:"guild.row.33333333-3333-4333-8333-333333333333").count,1)
     }
+    func testGuildFeedCenteredLoadingErrorEmptyAndWarmReentry() {
+        // Independent fixture launch: keeps the existing friends-management
+        // routes intact while varying only the feed's synthetic read results.
+        XCUIDevice.shared.orientation = .portrait
+        app = XCUIApplication()
+        app.launchArguments = ["--renfo-ui-tests", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchEnvironment["RENFO_UI_TEST_SCENARIO"] = "friends-management"
+        app.launchEnvironment["RENFO_UI_TEST_RUN_ID"] = UUID().uuidString
+        app.launchEnvironment["RENFO_UI_GUILD_FEED_TRANSITIONS"] = "1"
+        app.launch()
+        XCTAssertTrue(app.staticTexts["ui.fixture-transport"].waitForExistence(timeout: 10))
+        openAccount()
+        let guilds=app.buttons["account.guilds"]; scrollTo(guilds); guilds.tap()
+        let create=app.buttons["guild.empty.create"]; XCTAssertTrue(create.waitForExistence(timeout:10)); create.tap()
+        let name=app.textFields["Guild Name"]; XCTAssertTrue(name.waitForExistence(timeout:10)); name.tap(); name.typeText("Fixture Guild")
+        let tag=app.textFields["Guild Tag"]; XCTAssertTrue(tag.waitForExistence(timeout:10)); tag.tap(); tag.typeText("FIX1")
+        app.buttons["guild.editor.save"].tap(); XCTAssertTrue(app.buttons["guild.sheet.retry"].waitForExistence(timeout:10)); app.buttons["guild.sheet.retry"].tap()
+        let guild=app.buttons.containing(.staticText,identifier:"Fixture Guild").firstMatch
+        XCTAssertTrue(guild.waitForExistence(timeout:10)); guild.tap()
+        let feed=app.buttons["Guild Feed"]; XCTAssertTrue(feed.waitForExistence(timeout:10)); scrollTo(feed); feed.tap()
+        let loading=app.scrollViews["guild.feed.loading.viewport"]
+        let empty=app.scrollViews["guild.feed.empty.viewport"]
+        let retry=app.buttons["guild.feed.retry"]
+        let newPost=app.buttons["guild.feed.new-post"]
+        XCTAssertTrue(loading.waitForExistence(timeout:4), "Initial loading owns the viewport, not a list cell")
+        let spinner=app.descendants(matching:.any)["guild.feed.loading"].firstMatch
+        XCTAssertTrue(spinner.exists)
+        XCTAssertEqual(spinner.frame.midY,loading.frame.midY,accuracy:38)
+        XCTAssertFalse(empty.exists, "Never show empty before a confirmed read")
+        XCTAssertFalse(app.descendants(matching:.any)["guild.feed.list"].firstMatch.exists)
+        XCTAssertFalse(newPost.isEnabled)
+        guildShot("Guild feed centered loading")
+        XCTAssertTrue(retry.waitForExistence(timeout:10))
+        XCTAssertTrue(app.scrollViews["guild.feed.error.viewport"].exists)
+        XCTAssertTrue(app.staticTexts["Fixture feed temporarily unavailable"].exists)
+        XCTAssertFalse(empty.exists)
+        XCTAssertFalse(newPost.isEnabled)
+        guildShot("Guild feed centered error")
+        retry.tap()
+        let title="No Guild Activity Yet", description="Share the first post with your guild."
+        assertCenteredAccountPlaceholder(viewportID:"guild.feed.empty.viewport",title:title,description:description)
+        XCTAssertTrue(newPost.isEnabled)
+        guildBack()
+        XCTAssertTrue(feed.waitForExistence(timeout:10)); scrollTo(feed); feed.tap()
+        // The third fixture read is delayed. The previously confirmed empty
+        // result should stay visible while a same-owner revalidation runs.
+        XCTAssertTrue(empty.waitForExistence(timeout:4))
+        XCTAssertFalse(loading.exists,"Warm reentry must not switch to loading")
+        XCTAssertFalse(app.scrollViews["guild.feed.error.viewport"].exists)
+        XCTAssertTrue(app.staticTexts[title].exists)
+        guildShot("Guild feed retained empty on reentry")
+        expectation(for:NSPredicate(format:"enabled == true"),evaluatedWith:newPost)
+        waitForExpectations(timeout:10)
+        XCTAssertTrue(empty.exists)
+    }
+
     func testGuildFeedLoadsFromGuildDetailAndCommentsOpen() {
         launch("friends-management")
         openAccount()
@@ -1374,8 +1431,8 @@ final class RenfoUITests: XCTestCase {
         XCTAssertFalse(draft.exists, "Only confirmed mutation dismisses the composer")
         XCTAssertEqual(app.staticTexts.matching(identifier:"Fixture new post").count,1)
     }
-    private func openGuildEventsForTesting(largeText:Bool=false) {
-        launch("friends-management",largeText:largeText,light:largeText)
+    private func openGuildEventsForTesting(largeText:Bool=false,transitionFixture:Bool=false) {
+        launch("friends-management",largeText:largeText,light:largeText,eventTransitions:transitionFixture)
         openAccount()
         let guilds=app.buttons["account.guilds"];scrollTo(guilds);guilds.tap()
         let create=app.buttons["guild.empty.create"];XCTAssertTrue(create.waitForExistence(timeout:10));create.tap()
@@ -1396,6 +1453,52 @@ final class RenfoUITests: XCTestCase {
         scrollTo(zone);XCTAssertTrue(zone.exists)
         let rsvp=app.buttons["Going"];scrollTo(rsvp);XCTAssertTrue(rsvp.exists)
         guildShot("Guild event details refreshed")
+    }
+    func testGuildEventsRetainCenteredEmptyStateAndRecoverAcrossNavigation() {
+        openGuildEventsForTesting(transitionFixture:true)
+        let loading=app.scrollViews["guild.events.loading.viewport"]
+        let empty=app.scrollViews["guild.events.empty.viewport"]
+        let error=app.scrollViews["guild.events.error.viewport"]
+        let emptyTitle=app.staticTexts["No Upcoming Guild Events"]
+        let retry=app.buttons["guild.events.retry"]
+        let create=app.buttons["guild.event.create"]
+        XCTAssertTrue(loading.waitForExistence(timeout:3))
+        XCTAssertFalse(empty.exists,"A slow first read must not claim there are no events")
+        XCTAssertFalse(create.isEnabled)
+        guildShot("Guild events centered loading")
+        XCTAssertTrue(error.waitForExistence(timeout:12))
+        XCTAssertFalse(empty.exists,"A failed first read is not an empty event list")
+        XCTAssertTrue(retry.isHittable)
+        retry.tap()
+        XCTAssertTrue(empty.waitForExistence(timeout:12))
+        XCTAssertTrue(emptyTitle.exists)
+        XCTAssertTrue(create.isEnabled)
+        XCTAssertLessThan(abs(emptyTitle.frame.midY-empty.frame.midY),80,"The native empty content must be centered in its viewport")
+        guildShot("Guild events centered empty")
+        let centeredY=emptyTitle.frame.midY
+        guildBack()
+        let row=app.buttons["Guild Events"]
+        XCTAssertTrue(row.waitForExistence(timeout:10));scrollTo(row);row.tap()
+        XCTAssertTrue(empty.waitForExistence(timeout:3),"Returning to the same authorized guild retains its settled list")
+        XCTAssertFalse(loading.exists,"Refresh must not flash a loading panel on warm navigation")
+        XCTAssertEqual(emptyTitle.frame.midY,centeredY,accuracy:5)
+        XCTAssertFalse(create.isEnabled,"An entry refresh must verify authorization before new writes")
+        XCTAssertTrue(retry.waitForExistence(timeout:12))
+        XCTAssertTrue(empty.exists && emptyTitle.exists,"Recoverable refresh error preserves the confirmed empty state")
+        guildShot("Guild events empty refresh error")
+        retry.tap()
+        let enabled=NSPredicate(format:"enabled == true")
+        expectation(for:enabled,evaluatedWith:create)
+        waitForExpectations(timeout:12)
+        XCTAssertFalse(retry.exists)
+        XCTAssertTrue(empty.exists)
+        guildBack()
+        XCTAssertTrue(row.waitForExistence(timeout:10));scrollTo(row);row.tap()
+        XCTAssertTrue(error.waitForExistence(timeout:12))
+        XCTAssertFalse(empty.exists,"Revoked access must invalidate cached event content")
+        XCTAssertTrue(app.staticTexts["Guild Unavailable"].exists)
+        XCTAssertFalse(create.isEnabled)
+        XCTAssertEqual(app.staticTexts["ui.fixture-transport"].value as? String,"0")
     }
     func testGuildEventEditorUsesNativeToolbarAndForm() {
         for large in [false,true] {
@@ -1504,11 +1607,20 @@ final class RenfoUITests: XCTestCase {
             XCTAssertLessThan(action.frame.minY,owner.frame.minY)
             XCTAssertGreaterThanOrEqual(action.frame.height,44)
             XCTAssertGreaterThanOrEqual(owner.frame.height,44)
+            if !large {
+                // The installed build was 75 pt for both rows. Match the
+                // compact native density while retaining a 44 pt touch region.
+                XCTAssertLessThanOrEqual(action.frame.height,52,"Add Members should stay a compact single-line action")
+                XCTAssertGreaterThanOrEqual(owner.frame.height,48,"Member role requires a comfortable two-line row")
+                XCTAssertLessThanOrEqual(owner.frame.height,58,"Member row must not inherit the oversized List insets")
+                XCTAssertGreaterThanOrEqual(owner.frame.height,action.frame.height+3,"Member row is taller only for the secondary role line")
+            }
             let actionInk=guildMemberLeadingArtwork(action),avatarInk=guildMemberLeadingArtwork(owner)
             XCTAssertGreaterThan(actionInk.width,15)
-            XCTAssertGreaterThanOrEqual(avatarInk.width,35)
-            XCTAssertLessThanOrEqual(avatarInk.width,43)
+            XCTAssertGreaterThanOrEqual(avatarInk.width,30)
+            XCTAssertLessThanOrEqual(avatarInk.width,37)
             XCTAssertEqual(actionInk.midX,avatarInk.midX,accuracy:3,"Action and member artwork must share one optical center")
+            XCTAssertGreaterThan(avatarInk.width,actionInk.width,"The member portrait stays visually larger than the action glyph")
             guildShot(large ? "Guild members aligned accessibility" : "Guild members aligned regular")
             action.tap()
             XCTAssertTrue(app.buttons["guild.manage.invite-friends"].waitForExistence(timeout:10))
@@ -1754,12 +1866,26 @@ final class RenfoUITests: XCTestCase {
             let guilds=app.buttons["account.guilds"];scrollTo(guilds);guilds.tap()
             let members=app.buttons["guild.members"]
             let first=app.buttons["guild.row.33333333-3333-4333-8333-333333333333"]
+            XCTAssertTrue(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate(format:"value == %@ AND enabled == false","Loading Guilds"),object:guilds)],timeout:5) == .completed,
+                          "Account remains visible while resolving primary guild")
+            XCTAssertFalse(first.exists,"Do not present the intermediate Guilds list")
+            XCTAssertFalse(members.exists)
+            guildShot(scenario=="guild-primary-route-paginated" ? "Account remains visible while primary resolves" : "Account remains visible before unavailable fallback")
             if scenario=="guild-primary-route-paginated" {
                 XCTAssertTrue(members.waitForExistence(timeout:10),"Primary does not have to be in first page")
                 XCTAssertTrue(app.staticTexts["Selected Guild"].exists)
-                guildBack()
+                waitValue("ui.account-path-depths","0,1,3",timeout:10)
+                guildShot("Primary Guild after one native stack update")
+                // Exercise the native edge swipe rather than a synthetic
+                // Navigate Back button. The actual list remains its parent.
+                let start=app.coordinate(withNormalizedOffset:CGVector(dx:0.01,dy:0.5))
+                let finish=app.coordinate(withNormalizedOffset:CGVector(dx:0.80,dy:0.5))
+                start.press(forDuration:0.01,thenDragTo:finish)
+                XCTAssertTrue(first.waitForExistence(timeout:10),"Native swipe back must reach the original list")
+                waitValue("ui.account-path-depths","0,1,3,2",timeout:10)
             } else {
                 XCTAssertTrue(app.staticTexts["That guild is no longer available."].waitForExistence(timeout:10))
+                waitValue("ui.account-path-depths","0,1,2",timeout:10)
             }
             XCTAssertTrue(first.waitForExistence(timeout:10)&&first.isHittable)
             XCTAssertFalse(members.exists,"The obsolete route must not reopen after Back or revocation")

@@ -10,6 +10,7 @@ struct SettingsView: View {
     @EnvironmentObject private var themeManager: ThemeManager
     @ObservedObject private var pendingCount = PendingReviewCountStore.shared
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accountNavigationPath) private var accountNavigationPath
     @Environment(\.colorScheme) private var scheme
     @Environment(\.requestReview) private var requestReview
     
@@ -70,6 +71,9 @@ struct SettingsView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await pendingCount.refresh() } }
         }
+        .navigationDestination(for:SettingsAccountRoute.self) { _ in
+            AccountView().environmentObject(sessionStore)
+        }
         .navigationTitle("Settings")
         .toolbarTitleDisplayMode(.inline)
         .accentColor(appColorManager.appColor.color)
@@ -83,10 +87,15 @@ struct SettingsView: View {
     // MARK: - Profile Header Section
     private var profileHeaderSection: some View {
         Section {
-            NavigationLink(destination: AccountView()
-                            .environmentObject(sessionStore)) {
-                userProfileView(userName: sessionStore.isSignedIn ? sessionStore.userName ?? "User" : "Guest")
-            }.accessibilityIdentifier("settings.account")
+            if accountNavigationPath != nil {
+                NavigationLink(value:SettingsAccountRoute.account) {
+                    userProfileView(userName:sessionStore.isSignedIn ? sessionStore.userName ?? "User":"Guest")
+                }.accessibilityIdentifier("settings.account")
+            } else {
+                NavigationLink(destination:AccountView().environmentObject(sessionStore)) {
+                    userProfileView(userName:sessionStore.isSignedIn ? sessionStore.userName ?? "User":"Guest")
+                }.accessibilityIdentifier("settings.account")
+            }
         }
     }
 
@@ -284,7 +293,7 @@ struct SettingsRowIcon: View {
 
 // MARK: - Preview Provider
 #Preview {
-    NavigationStack {
+    AccountNavigationStack {
         SettingsView()
             .environmentObject(SessionStore())
             .environmentObject(DataManager())

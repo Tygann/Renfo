@@ -49,6 +49,10 @@ final class GuildScreenStore: ObservableObject {
     // survives closing a sheet or leaving/re-entering Guilds for the same owner.
     let directoryActions=GuildDirectoryActions()
     let activityDraft=GuildActivityDraftJournal()
+    // Scoped activity stores retain settled content on an ordinary child pop.
+    // They are purged with detail authorization, owner, guild, or suspension.
+    let feedActivity=GuildFeedStore()
+    let eventActivity=GuildEventsStore()
     @Published var list: GuildResponse?
     @Published var detail: GuildResponse?
     @Published var preview: GuildSummary?
@@ -73,6 +77,7 @@ final class GuildScreenStore: ObservableObject {
     var mutationLocked:Bool { activeMutation != nil || retry != nil }
     @Published private(set) var selectedID: String?
     func reset(_ next: String? = nil) {
+        feedActivity.invalidate(); eventActivity.invalidate()
         if owner != next { directoryActions.reset(next); activityDraft.clear() }
         generation = UUID(); landingWork?.cancel(); landingWork = nil; landingEntered = false
         owner = next; list = nil; detail = nil; preview = nil; previewToken = nil; friends = []
@@ -189,6 +194,7 @@ final class GuildScreenStore: ObservableObject {
     }
     func select(_ id: String) async {
         guard !busy, owner != nil else { return }
+        if selectedID != id { feedActivity.invalidate(); eventActivity.invalidate() }
         selectedID = id; detail = nil; detailUnavailable = false; shareCode = nil; friends = []; friendError = false; friendsLoaded=false; dismissNotice()
         await refresh()
     }
@@ -210,6 +216,7 @@ final class GuildScreenStore: ObservableObject {
             let response = try await GuildsService.execute(GuildCommand(op:"detail",guildId:id),owner:owner)
             guard current == generation, owner == self.owner, !Task.isCancelled else { return false }
             guard response.guild?.id == id else { throw APIError.invalidResponse }
+            if selectedID != id { feedActivity.invalidate(); eventActivity.invalidate() }
             selectedID=id; detail=response
             if retry == nil { error=nil }
             return true
@@ -227,6 +234,7 @@ final class GuildScreenStore: ObservableObject {
         }
     }
     func closeDetail() {
+        feedActivity.invalidate(); eventActivity.invalidate()
         selectedID = nil; detail = nil; shareCode = nil; friends = []; friendError = false; friendsLoaded=false; dismissNotice()
     }
     func loadFriends() async {
@@ -462,18 +470,24 @@ struct GuildsView: View {
     @StateObject private var store: GuildScreenStore
     @ObservedObject private var directoryActions:GuildDirectoryActions
     @State private var directoryInviteActive=false
-    @State private var firstEntryShortcutPending: Bool
+    @Environment(\.accountNavigationPath) private var accountNavigationPath
+    @State private var directPrimaryID: String?
+    @State private var preparedEntry: Bool
+    private let entryDepth: Int?
     @State private var primaryShortcut: String?
     @ObservedObject private var activityDraft:GuildActivityDraftJournal
     @State private var activityRoute: GuildActivityDraftJournal.Route?
     @State private var restoringActivity = false
     @State private var activityRestoreGeneration = UUID()
-    init(store: GuildScreenStore? = nil, opensPrimary: Bool = false) {
+    init(store: GuildScreenStore? = nil, entry:AccountGuildListRoute? = nil) {
         let owned=store ?? GuildScreenStore()
         _store = StateObject(wrappedValue: owned)
         _directoryActions = ObservedObject(wrappedValue: owned.directoryActions)
         _activityDraft = ObservedObject(wrappedValue: owned.activityDraft)
-        _firstEntryShortcutPending = State(initialValue: opensPrimary)
+        _directPrimaryID = State(initialValue:entry?.primaryID)
+        _selected = State(initialValue:entry?.primaryID)
+        _preparedEntry = State(initialValue:entry?.prepared == true)
+        entryDepth=entry?.depth
     }
     @State private var name = ""
     @State private var description = ""
@@ -553,8 +567,21 @@ struct GuildsView: View {
         .overlay { successOverlay(visible:landingSheet == nil && selected == nil) }
         .navigationTitle("Guilds")
         .navigationBarTitleDisplayMode(.large)
-        // The Account entry pushes through this actual list rather than replacing
-        // it. The independent route also works when the primary is on a later page.
+        // The Account path installs this real detail and this real list
+        // together, rather than waiting for the list's onAppear/task.
+        .navigationDestination(for:AccountPrimaryGuildRoute.self) { route in
+            if route.owner == sessionStore.userID && route.guildID == directPrimaryID {
+                GuildObservedDestination(store:store) { detailView }
+            } else { ContentUnavailableView("Guild Unavailable",systemImage:"shield") }
+        }
+        .onChange(of:accountNavigationPath?.wrappedValue.count) { _, depth in
+            guard let entryDepth,let depth,directPrimaryID != nil,depth <= entryDepth else{return}
+            // Native Back or an interactive swipe popped exactly the top route.
+            directPrimaryID=nil;selected=nil;activityRoute=nil
+            if scenePhase == .active && UIApplication.shared.applicationState == .active {activityDraft.userLeftRoute()}
+            if !edit {store.closeDetail()}
+        }
+        // Retain the existing explicit resume route for suspended drafts.
         .navigationDestination(item: $primaryShortcut) { _ in
             GuildObservedDestination(store:store) { detailView }
         }
@@ -600,11 +627,11 @@ struct GuildsView: View {
                 // An editor has its own visible sheet lifecycle; avoid
                 // competing with it from the obscured navigation root.
                 if !edit {
-                    await store.load(sessionStore.userID)
+                    if preparedEntry { preparedEntry=false }
+                    else { await store.load(sessionStore.userID) }
                     if !Task.isCancelled && !store.authorizationDenied {
                         directoryActions.resume(sessionStore.userID)
                         if activityDraft.suspended && activityDraft.automaticRestore { await restoreActivityDraft() }
-                        else { openInitialPrimaryIfEligible() }
                     }
                 }
             }
@@ -628,7 +655,7 @@ struct GuildsView: View {
         }
         .onChange(of: sessionStore.userID) { _, next in
             activityRestoreGeneration=UUID(); activityDraft.clear(); activityRoute=nil
-            firstEntryShortcutPending = false; primaryShortcut = nil
+            popDirectPrimary();primaryShortcut = nil
             selected = nil; landingSheet = nil; edit = false; manage = false; memberManage = false; inviteTarget=nil; directoryInviteActive=false; directoryActions.reset(next); clearEditDraft(); clearLandingDraft(); store.invalidateOwner(next)
         }
         .onChange(of: store.authorizationDenied) { _, denied in
@@ -650,7 +677,9 @@ struct GuildsView: View {
             if active { store.beginSheet() }
             else { code="";store.clearPreview(clearError:false) }
         }
-        .onChange(of: store.selectedID) { _, next in if next == nil { selected = nil; primaryShortcut = nil; activityRoute=nil } }
+        .onChange(of: store.selectedID) { _, next in
+            if next == nil { popDirectPrimary();selected = nil;primaryShortcut = nil;activityRoute=nil }
+        }
         .onDisappear {
             if selected == nil && landingSheet == nil && !edit && !store.mutationLocked {
                 if scenePhase == .active && !activityDraft.suspended { activityDraft.clear() }
@@ -674,31 +703,16 @@ struct GuildsView: View {
             // A transient failure leaves the draft hidden and allows explicit retry.
             return
         }
-        selected=id; primaryShortcut=id; firstEntryShortcutPending=false
+        selected=id; primaryShortcut=id
     }
 
-    private func openInitialPrimaryIfEligible() {
-        guard firstEntryShortcutPending, !Task.isCancelled else { return }
-        // Consume even on errors/no primary: retry and Back must never trigger
-        // a delayed push, nor should a primary chosen inside the list.
-        firstEntryShortcutPending = false
-        guard currentOwner, scenePhase == .active, canAct, store.error == nil,
-              landingSheet == nil, selected == nil, !edit,
-              let snapshot = store.list, let id = snapshot.primaryGuildId,
-              UUID(uuidString: id) != nil,
-              snapshot.guilds?.contains(where: { $0.id == id }) == true || snapshot.hasMoreGuilds == true else { return }
-        let owner = sessionStore.userID
-        selected = id
-        primaryShortcut = id
-        // Detach this navigation read from the landing view task, which may
-        // be cancelled by the native push itself. Keep same-owner guards.
-        Task {
-            guard sessionStore.userID == owner, primaryShortcut == id else { return }
-            await store.select(id)
-            if primaryShortcut == id && (sessionStore.userID != owner || store.selectedID != id) {
-                primaryShortcut = nil; selected = nil
-            }
-        }
+    private func popDirectPrimary() {
+        guard directPrimaryID != nil else{return}
+        directPrimaryID=nil
+        guard let path=accountNavigationPath,let entryDepth,path.wrappedValue.count > entryDepth else{return}
+        var next=path.wrappedValue
+        next.removeLast(next.count-entryDepth)
+        path.wrappedValue=next
     }
 
     private var emptyPlaceholder: some View {
@@ -757,8 +771,8 @@ struct GuildsView: View {
                 if let guilds = snapshot.guilds, !guilds.isEmpty {
                     Section {
                         ForEach(guilds) { guild in
-                            NavigationLink(isActive: Binding(get:{ selected == guild.id && primaryShortcut == nil },set:{ active in
-                                guard primaryShortcut == nil else { return }
+                            NavigationLink(isActive: Binding(get:{ selected == guild.id && primaryShortcut == nil && directPrimaryID == nil },set:{ active in
+                                guard primaryShortcut == nil && directPrimaryID == nil else { return }
                                 if active {
                                     guard selected != guild.id || store.detail?.guild?.id != guild.id else { return }
                                     guard !activityDraft.suspended else { return }
@@ -832,7 +846,7 @@ struct GuildsView: View {
             if selected == activityDraft.guildID { activityDraft.automaticRestore=true }
             activityDraft.suspended=true
         } else { activityDraft.clear() }
-        activityRoute=nil; primaryShortcut = nil; selected = nil; manage = false; memberManage = false; inviteTarget=nil
+        popDirectPrimary();activityRoute=nil; primaryShortcut = nil; selected = nil; manage = false; memberManage = false; inviteTarget=nil
         if keepEdit {
             editNeedsRevalidation=true; editRevalidationToken=UUID(); editRevalidating=false
             renameConfirmation=false; reloadEditConfirmation=false
@@ -1016,14 +1030,14 @@ struct GuildsView: View {
                     Section {
                         NavigationLink(isActive:Binding(get:{activityRoute == .feed},set:{active in
                             if active { if !activityDraft.suspended { activityDraft.clear() }; activityRoute = .feed }
-                            else if activityRoute == .feed { activityRoute=nil; if scenePhase == .active && UIApplication.shared.applicationState == .active { activityDraft.userLeftRoute() } }
-                        })) { GuildFeedView(guild:guild,owner:owner,journal:activityDraft) } label: {
+                            else if activityRoute == .feed { activityRoute=nil; if scenePhase == .active && UIApplication.shared.applicationState == .active { store.feedActivity.leaveScreen(); activityDraft.userLeftRoute() } }
+                        })) { GuildFeedView(guild:guild,owner:owner,journal:activityDraft,store:store.feedActivity) } label: {
                             Label { Text("Guild Feed") } icon: { SettingsRowIcon(systemImage:"text.bubble",tint:.blue) }
                         }
                         NavigationLink(isActive:Binding(get:{activityRoute == .events},set:{active in
                             if active { if !activityDraft.suspended { activityDraft.clear() }; activityRoute = .events }
-                            else if activityRoute == .events { activityRoute=nil; if scenePhase == .active && UIApplication.shared.applicationState == .active { activityDraft.userLeftRoute() } }
-                        })) { GuildEventsView(guild:guild,owner:owner,journal:activityDraft) } label: {
+                            else if activityRoute == .events { activityRoute=nil; if scenePhase == .active && UIApplication.shared.applicationState == .active { store.eventActivity.leaveScreen(); activityDraft.userLeftRoute() } }
+                        })) { GuildEventsView(guild:guild,owner:owner,journal:activityDraft,store:store.eventActivity) } label: {
                             Label { Text("Guild Events") } icon: { SettingsRowIcon(systemImage:"calendar",tint:.orange) }
                         }
                         NavigationLink { GuildObservedDestination(store:store) { membersView } } label: {
@@ -1075,12 +1089,14 @@ struct GuildsView: View {
         .sheet(isPresented:$manage) { manageSheet.dynamicTypeSize(typeSize) }
     }
 
-    // The action glyph and the member portraits share one leading column.
-    // A portrait stays recognizably person-sized, rather than shrinking to a
-    // toolbar SF Symbol. The common column also aligns text and separators.
-    private static let memberPortraitSize: CGFloat = 40
+    // Keep a shared, compact leading column and align the row's text and
+    // separator to that column. Native List defaults add substantial vertical
+    // insets to taller custom HStacks on iOS 27, so set the row insets explicitly.
+    private static let memberPortraitSize: CGFloat = 34
+    private static let memberRowInsets = EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20)
 
     private func memberListRow<Leading: View, Content: View>(
+        minimumHeight: CGFloat,
         @ViewBuilder leading: () -> Leading,
         @ViewBuilder content: () -> Content
     ) -> some View {
@@ -1089,9 +1105,11 @@ struct GuildsView: View {
                 .frame(width: Self.memberPortraitSize, height: Self.memberPortraitSize)
                 .accessibilityHidden(true)
             content()
+                .padding(.vertical, 5)
         }
+        // A minimum, not a fixed height: accessibility text expands naturally.
+        .frame(minHeight: minimumHeight)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.vertical, 3)
         .contentShape(Rectangle())
     }
 
@@ -1103,30 +1121,34 @@ struct GuildsView: View {
                     Button {
                         store.beginSheet(); memberManage=true
                     } label: {
-                        memberListRow {
+                        memberListRow(minimumHeight:44) {
                             Image(systemName:"person.badge.plus")
-                                .font(.system(size:24))
+                                .font(.system(size:22))
                         } content: {
                             Text("Add Members").fixedSize(horizontal:false,vertical:true)
                         }
-                    }.disabled(!canAct).accessibilityIdentifier("guild.members.add")
+                    }
+                    .listRowInsets(Self.memberRowInsets)
+                    .disabled(!canAct).accessibilityIdentifier("guild.members.add")
                 }
                 if snapshot.members?.isEmpty == true {
                     ContentUnavailableView("No Members",systemImage:"person.2")
                 }
                 ForEach(snapshot.members ?? []) { member in
                     NavigationLink { GuildObservedDestination(store:store) { memberDetail(member.id) } } label: {
-                        memberListRow {
+                        memberListRow(minimumHeight:50) {
                             PersonPortrait(name:member.username,url:member.photoURL,size:Self.memberPortraitSize)
                         } content: {
-                            VStack(alignment:.leading,spacing:3) {
+                            VStack(alignment:.leading,spacing:1) {
                                 Text(member.username).font(.body).foregroundStyle(.primary)
                                     .fixedSize(horizontal:false,vertical:true)
                                 Text(member.role?.capitalized ?? "").font(.subheadline).foregroundStyle(.secondary)
                                     .fixedSize(horizontal:false,vertical:true)
                             }
                         }
-                    }.accessibilityIdentifier("guild.member.\(member.id)")
+                    }
+                    .listRowInsets(Self.memberRowInsets)
+                    .accessibilityIdentifier("guild.member.\(member.id)")
                 }
                 if snapshot.hasMoreMembers == true {
                     Button("Load More") { Task { await store.moreMembers() } }.disabled(!canAct)

@@ -1,3 +1,3 @@
-• Guilds now opens your primary guild directly, with Back navigation to the full guild list.
-• Improved Guild Events and Create Event layouts, plus Guild Feed’s native new-post and edit sheets.
-• Refined Guild Members row alignment, invite actions, and draft recovery when switching apps.
+• Opening your primary guild from Account now skips the intermediate list animation. Back and swipe back still return to your full Guilds list.
+• Guild Members now uses more compact rows with aligned artwork and text.
+• Guild Feed and Events keep navigation steady during loading and show centered empty states.

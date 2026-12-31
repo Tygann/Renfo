@@ -67,7 +67,7 @@ struct FestivalCheckInView: View {
             .navigationTitle("Festival Check-In").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { requestTask?.cancel(); dismiss() } } }
             .sheet(isPresented: $showAccount) {
-                NavigationStack {
+                AccountNavigationStack {
                     AccountView().toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { showAccount = false } } }
                 }
             }

@@ -113,7 +113,7 @@ struct FestivalCreateView: View {
                     FestivalCreationRecoveryView(store: contribution, userID: userID) { submitted = true }
                 }
             }
-            .sheet(isPresented: $showAccount) { NavigationStack { AccountView() } }
+            .sheet(isPresented: $showAccount) { AccountNavigationStack { AccountView() } }
             .interactiveDismissDisabled(hasDraft || contribution.isWorking || loadingImage)
             .task {
                 guard !initialized else { return }

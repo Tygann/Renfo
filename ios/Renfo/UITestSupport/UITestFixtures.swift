@@ -24,6 +24,11 @@ enum UITestFixtures {
     static let resumingContribution = savedContribution != nil
     static let userID = "11111111-1111-4111-8111-111111111111"
     static var unifiedEditorDetailReads: Int { UITestURLProtocol.unifiedEditorDetailReadCount() }
+    @MainActor static func recordAccountPathDepth(_ depth:Int) {
+        guard enabled,scenario.hasPrefix("guild-primary-route-") else{return}
+        let monitor=UITestNetworkMonitor.shared
+        if monitor.accountPathDepths.last != depth {monitor.accountPathDepths.append(depth)}
+    }
     static let festivalName = "Fixture Renaissance Festival with a Long Name"
     static let session: URLSession = {
         let config = URLSessionConfiguration.ephemeral
@@ -149,6 +154,7 @@ private final class UITestMemoryStorage: AuthLocalStorage, @unchecked Sendable {
     @Published var unexpectedRequests = 0
     @Published var tagChecks = ""
     @Published var scheduleReads = 0
+    @Published var accountPathDepths:[Int] = []
     @Published var actions = 0
     @Published var socialFriendReads = 0
     @Published var socialFriendCompleted = 0
@@ -223,9 +229,11 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
     private static var guildAcceptRequests = 0
     private static var guildDirectResponded = false
     private static var guildPeerBlocked = false
+    private static var guildFeedTransitionReads = 0
     private static var guildFeedCreateID: String?
     private static var guildFeedCreateRequestID: String?
     private static var guildFeedCreateRequests = 0
+    private static var guildEventTransitionReads = 0
     private static var guildReportRequests = 0
     private static var guildReportRequestID: String?
     private static var friendRequests = 0
@@ -283,7 +291,10 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
     private var work: DispatchWorkItem?
     private var socialRead: (path: String, number: Int)?
     private var socialAvailability = false
+    private var guildFeedTransitionDelay: Double?
+    private var guildEventTransitionDelay: Double?
     private var tagCheckDelay: Double?
+    private var primaryRouteDelay: Double?
     private var directoryOffline=false
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -395,7 +406,7 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
         }
         if status == 599 { Task { @MainActor in UITestNetworkMonitor.shared.unexpectedRequests += 1 } }
         // Give loading-state assertions a deterministic window without contacting a server.
-        let delay = tagCheckDelay ?? (socialRead != nil ? (UITestFixtures.scenario == "social-navigation-cold" && socialRead?.number == 1 ? 8.0 : 6.0) : socialAvailability ? 3.0
+        let delay = primaryRouteDelay ?? guildEventTransitionDelay ?? guildFeedTransitionDelay ?? tagCheckDelay ?? (socialRead != nil ? (UITestFixtures.scenario == "social-navigation-cold" && socialRead?.number == 1 ? 8.0 : 6.0) : socialAvailability ? 3.0
             : UITestFixtures.scenario == "guild-interrupt" && path == "/api/guilds" && status == 503 ? 5.0
             : UITestFixtures.scenario == "guild-pending" && path == "/api/guilds" && status == 503 ? 2.0
             : UITestFixtures.scenario == "slow-history" && path.contains("festival-edits") ? 2.0 : 0.1)
@@ -507,6 +518,7 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
                 }
                 return response(["guilds":[firstGuild],"invites":[],"hasMoreGuilds":true,"primaryGuildId":primary,"badgeVisible":false])
             case "detail":
+                primaryRouteDelay=3
                 guard object["guildId"] as? String==primary else { return (599,"{}") }
                 if unavailable { return (404,#"{"message":"Guild unavailable"}"#) }
                 return response(["guild":primaryGuild,"members":[],"pendingInvites":[],"primaryGuildId":primary,"badgeVisible":false])
@@ -1025,6 +1037,13 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
                   object["guildId"] as? String=="33333333-3333-4333-8333-333333333333" else{return (599,"{}")}
             Self.lock.lock(); defer { Self.lock.unlock() }
             if op=="list" {
+                if ProcessInfo.processInfo.environment["RENFO_UI_GUILD_FEED_TRANSITIONS"] == "1" {
+                    Self.guildFeedTransitionReads += 1
+                    let read = Self.guildFeedTransitionReads
+                    guildFeedTransitionDelay = read == 2 ? 0.2 : 6.0
+                    if read == 1 { return (503,#"{"message":"Fixture feed temporarily unavailable"}"#) }
+                    return (200,#"{"items":[]}"#)
+                }
                 var posts:[[String:Any]] = [ ["id":"66666666-6666-4666-8666-666666666666","authorId":"22222222-2222-4222-8222-222222222222","username":"Fixture Member","body":"Meet at the pavilion","createdAt":"2026-12-29T16:00:00Z","revision":1,"canEdit":false,"canDelete":true,"canPin":true,"kind":"post","pinned":true] ]
                 if Self.guildFeedCreateRequests == 2, let id=Self.guildFeedCreateID {
                     posts.append(["id":id,"authorId":"11111111-1111-4111-8111-111111111111","username":"Fixture User","body":"Fixture new post","createdAt":"2026-12-29T17:00:00Z","revision":1,"canEdit":true,"canDelete":true,"canPin":true,"kind":"post","pinned":false])
@@ -1046,7 +1065,17 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
         if scenario=="friends-management",path=="/api/guild-events",method=="POST" {
             guard let object=try? JSONSerialization.jsonObject(with:requestData()) as? [String:Any],let op=object["op"] as? String,object["guildId"] as? String=="33333333-3333-4333-8333-333333333333" else{return (599,"{}")}
             let event:[String:Any]=["id":"77777777-7777-4777-8777-777777777777","title":"Campfire","festivalId":1,"festivalName":"Mock Festival One","startsAt":ISO8601DateFormatter().string(from:Date().addingTimeInterval(86400)),"endsAt":ISO8601DateFormatter().string(from:Date().addingTimeInterval(97200)),"timezone":"America/Chicago","meetingSpot":"Camp pavilion","cancelled":false,"revision":1,"canManage":true,"canReport":false,"response":NSNull(),"counts":["going":0,"maybe":0,"notGoing":0]]
-            if op=="list" {return (200,String(decoding:try! JSONSerialization.data(withJSONObject:["items":[event]]),as:UTF8.self))}
+            if op=="list" {
+                if ProcessInfo.processInfo.environment["RENFO_UI_GUILD_EVENTS_TRANSITIONS"] == "1" {
+                    Self.lock.lock(); Self.guildEventTransitionReads += 1
+                    let read = Self.guildEventTransitionReads; Self.lock.unlock()
+                    guildEventTransitionDelay = 6.0
+                    if read == 1 || read == 3 { return (503,#"{"message":"Fixture events temporarily unavailable"}"#) }
+                    if read == 5 { return (403,#"{"message":"Fixture membership revoked"}"#) }
+                    return (200,#"{"items":[]}"#)
+                }
+                return (200,String(decoding:try! JSONSerialization.data(withJSONObject:["items":[event]]),as:UTF8.self))
+            }
             if op=="detail" {return (200,String(decoding:try! JSONSerialization.data(withJSONObject:["event":event]),as:UTF8.self))}
             return (599,"{}")
         }
@@ -1223,7 +1252,7 @@ struct UITestRootView: View {
             if ["adaptive-browser", "friends-meetups-map", "people-granted-map", "people-denied-map", "party-invite-preview"].contains(UITestFixtures.scenario) {
                 ContentView().defaultAppStorage(UITestFixtures.contributionDefaults)
             } else {
-                NavigationStack {
+                AccountNavigationStack {
                     if contributions {
                         List {
                             Button("Add Fixture Festival") { showCreate = true }.accessibilityIdentifier("ui.create-festival").disabled(!ready)
@@ -1298,6 +1327,10 @@ struct UITestRootView: View {
             if !(["guild-empty","guild-directory-privacy"].contains(UITestFixtures.scenario) && ProcessInfo.processInfo.arguments.contains("--renfo-ui-large-text")) {
                 Text("Actions").accessibilityIdentifier("ui.action-count").accessibilityValue(String(monitor.actions))
                 Text("Account state").accessibilityIdentifier("ui.account-state").accessibilityValue("\(sessionStore.userName ?? "guest"):\(sessionStore.avatarURL == nil ? 0 : 1)")
+            }
+            if UITestFixtures.scenario.hasPrefix("guild-primary-route-") {
+                Text("Account navigation depth").accessibilityIdentifier("ui.account-path-depths")
+                    .accessibilityValue(monitor.accountPathDepths.map{String($0)}.joined(separator:","))
             }
             if UITestFixtures.scenario.hasPrefix("social-navigation-") {
                 HStack(spacing: 6) {

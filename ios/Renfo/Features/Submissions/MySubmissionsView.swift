@@ -154,7 +154,7 @@ struct MySubmissionsView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active, let id = sessionStore.userID, !reviewer || canReview { Task { await store.load(userID: id) } }
         }
-        .sheet(isPresented: $showSignIn) { NavigationStack { AccountView() } }
+        .sheet(isPresented: $showSignIn) { AccountNavigationStack { AccountView() } }
     }
     private var canReview: Bool { ["editor", "admin"].contains(sessionStore.userRole ?? "") }
     private func name(_ submission: FestivalSubmission) -> String {

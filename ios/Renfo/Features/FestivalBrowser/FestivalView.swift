@@ -296,7 +296,7 @@ struct FestivalView: View {
 
         // Settings & Mail sheets
         .sheet(isPresented: $showSettingsView) {
-            NavigationStack {
+            AccountNavigationStack {
                 SettingsView()
                     .presentationBackground(.ultraThinMaterial)
                     .toolbar {
@@ -313,7 +313,7 @@ struct FestivalView: View {
         .sheet(isPresented: $showCreateView) {
             FestivalCreateView().id(sessionStore.userID ?? "guest")
         }
-        .sheet(isPresented: $showAccountView) { NavigationStack { AccountView() } }
+        .sheet(isPresented: $showAccountView) { AccountNavigationStack { AccountView() } }
     }
 
     // MARK: – List Mode

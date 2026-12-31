@@ -72,7 +72,7 @@ enum GuildContentService {
 }
 
 @MainActor
-private final class GuildFeedStore: ObservableObject {
+final class GuildFeedStore: ObservableObject {
     @Published var posts: [GuildFeedItem]?
     @Published var comments: [GuildFeedItem]?
     @Published var selected: String?
@@ -84,6 +84,23 @@ private final class GuildFeedStore: ObservableObject {
     @Published var morePosts = false
     @Published var moreComments = false
     private var generation = UUID()
+    private var scopedOwner: String?
+    private var scopedGuild: String?
+    func matches(owner: String, guild: String) -> Bool {
+        scopedOwner == owner && scopedGuild == guild
+    }
+    func prepare(owner: String, guild: String) {
+        guard !matches(owner: owner, guild: guild) else { return }
+        reset(); scopedOwner = owner; scopedGuild = guild
+    }
+    func invalidate() {
+        reset(); scopedOwner = nil; scopedGuild = nil
+    }
+    // Returning to this guild's Feed can reuse its last authorized list,
+    // without retaining a selected comment thread or displaying an old toast.
+    func leaveScreen() {
+        selected = nil; comments = nil; moreComments = false; notice = nil
+    }
     func reset() {
         generation = UUID(); posts = nil; comments = nil; selected = nil
         busy = false; error = nil; notice = nil; retry = nil; morePosts = false; moreComments = false; authorizationDenied = false
@@ -118,7 +135,7 @@ private final class GuildFeedStore: ObservableObject {
         }
     }
     func refresh(_ guild: String, owner: String) async {
-        guard !busy, retry == nil else { return }
+        guard matches(owner: owner, guild: guild), !busy, retry == nil else { return }
         let token = generation
         busy = true; error = nil
         defer { if token == generation { busy = false } }
@@ -126,7 +143,7 @@ private final class GuildFeedStore: ObservableObject {
         catch { if token == generation, !Task.isCancelled { fail(error) } }
     }
     func choose(_ post: String, guild: String, owner: String) async {
-        guard !busy, retry == nil else { return }
+        guard matches(owner: owner, guild: guild), !busy, retry == nil else { return }
         if selected == post { selected = nil; comments = nil; return }
         selected = post; comments = nil; moreComments = false
         let token = generation
@@ -139,7 +156,7 @@ private final class GuildFeedStore: ObservableObject {
         } catch { if token == generation, !Task.isCancelled { fail(error) } }
     }
     func next(_ guild: String, owner: String, replies: Bool) async {
-        guard !busy, retry == nil, let last = (replies ? comments : posts)?.last else { return }
+        guard matches(owner: owner, guild: guild), !busy, retry == nil, let last = (replies ? comments : posts)?.last else { return }
         if replies && selected == nil { return }
         let token = generation
         let command = GuildContentCommand(op: replies ? "comments" : "list", guildId: guild,
@@ -160,7 +177,7 @@ private final class GuildFeedStore: ObservableObject {
         } catch { if token == generation, !Task.isCancelled { fail(error) } }
     }
     func mutate(_ command: GuildContentCommand, owner: String) async -> Bool {
-        guard !busy, retry == nil || retry?.requestId == command.requestId else { return false }
+        guard matches(owner: owner, guild: command.guildId), !busy, retry == nil || retry?.requestId == command.requestId else { return false }
         let token = generation
         busy = true; error = nil; notice = nil
         defer { if token == generation { busy = false } }
@@ -186,7 +203,7 @@ struct GuildFeedView: View {
     var journal: GuildActivityDraftJournal? = nil
     @EnvironmentObject private var sessionStore: SessionStore
     @Environment(\.scenePhase) private var scenePhase
-    @StateObject private var store = GuildFeedStore()
+    @StateObject private var store: GuildFeedStore
     @State private var draft = ""
     @State private var composing = false
     @State private var presentationID = UUID()
@@ -194,35 +211,63 @@ struct GuildFeedView: View {
     @State private var editing: GuildFeedItem?
     @State private var editingReply: GuildFeedItem?
     @State private var confirm: GuildContentCommand?
-    private var canAct: Bool { !store.busy && store.retry == nil && sessionStore.userID == owner && scenePhase == .active && store.posts != nil && !store.authorizationDenied }
+    init(guild: GuildSummary, owner: String, journal: GuildActivityDraftJournal? = nil, store: GuildFeedStore? = nil) {
+        self.guild = guild; self.owner = owner; self.journal = journal
+        _store = StateObject(wrappedValue: store ?? GuildFeedStore())
+    }
+
+    private var currentScope: Bool {
+        sessionStore.userID == owner && store.matches(owner: owner, guild: guild.id)
+    }
+    private var canAct: Bool {
+        currentScope && !store.busy && store.retry == nil && scenePhase == .active
+            && store.posts != nil && !store.authorizationDenied
+    }
+    private var initialLoading: Bool {
+        sessionStore.userID == owner && (!currentScope || (!store.authorizationDenied
+            && store.posts == nil && store.error == nil && store.retry == nil))
+    }
+
     var body: some View {
-        List {
-            if sessionStore.userID == owner && scenePhase != .background {
-                if !composing && (store.error != nil || store.retry != nil || store.posts == nil) {
-                    Section {
-                        if store.busy && store.posts == nil { ProgressView("Loading Guild Activity") }
-                        if let error = store.error { Text(error).foregroundStyle(.red).accessibilityIdentifier("guild.feed.error") }
-                        if let retry = store.retry {
-                            Button("Retry Same Update") { submit(retry) }.disabled(store.busy)
-                        } else if store.error != nil {
-                            Button("Retry") { Task { await store.refresh(guild.id, owner: owner) } }.disabled(store.busy)
-                        }
-                    }
+        VStack(spacing: 0) {
+            if sessionStore.userID != owner || scenePhase == .background {
+                CenteredAccountPlaceholder(identifier: "guild.feed.unavailable.viewport") {
+                    ContentUnavailableView("Guild Unavailable", systemImage: "shield")
                 }
-                if let posts = store.posts {
-                    if posts.isEmpty {
-                        ContentUnavailableView("No Guild Activity Yet", systemImage: "text.bubble", description: Text("Share the first post with your guild."))
-                            .listRowBackground(Color.clear).listRowSeparator(.hidden)
+            } else if initialLoading {
+                CenteredAccountPlaceholder(identifier: "guild.feed.loading.viewport") {
+                    ProgressView("Loading Guild Activity…")
+                        .accessibilityIdentifier("guild.feed.loading")
+                }
+            } else if store.posts == nil {
+                CenteredAccountPlaceholder(identifier: "guild.feed.error.viewport") {
+                    VStack(spacing: 12) {
+                        ContentUnavailableView("Guild Feed Unavailable", systemImage: "exclamationmark.triangle", description: Text("Try again to load guild activity."))
+                        if !composing { statusContent }
+                    }.padding(.horizontal)
+                }
+            } else if store.posts?.isEmpty == true {
+                if !composing && (store.error != nil || store.retry != nil) {
+                    VStack(spacing: 8) { statusContent }.padding()
+                }
+                CenteredAccountPlaceholder(identifier: "guild.feed.empty.viewport") {
+                    ContentUnavailableView("No Guild Activity Yet", systemImage: "text.bubble", description: Text("Share the first post with your guild."))
+                }
+            } else {
+                List {
+                    if !composing && (store.error != nil || store.retry != nil) {
+                        Section { statusContent }
                     }
-                    ForEach(posts) { item in postSection(item) }
+                    ForEach(store.posts ?? []) { item in postSection(item) }
                     if store.morePosts {
                         Button("Older Posts") { Task { await store.next(guild.id, owner: owner, replies: false) } }.disabled(!canAct)
                     }
                 }
-            } else { ContentUnavailableView("Guild Unavailable", systemImage: "shield") }
+                .accessibilityIdentifier("guild.feed.list")
+            }
         }
         .overlay(alignment: .bottom) {
-            if !composing, sessionStore.userID == owner, let notice = store.notice {
+            if !composing, currentScope, scenePhase != .background, let notice = store.notice {
                 TransientSuccessHUD(message: notice, accessibilityID: "guild.feed.notice")
                     .task(id: notice) {
                         try? await Task.sleep(for: .seconds(2))
@@ -232,6 +277,7 @@ struct GuildFeedView: View {
         }
         .accessibilityHidden(composing)
         .navigationTitle("Guild Feed")
+        .navigationBarTitleDisplayMode(.large)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button("New Post", systemImage: "plus") { beginComposer(nil) }
@@ -254,10 +300,11 @@ struct GuildFeedView: View {
         }
         .task(id: "\(sessionStore.userID ?? ""):\(scenePhase == .active)") {
             guard sessionStore.userID == owner else {
-                journal?.clear(); store.reset(); draft = ""; reply = ""; editing = nil; editingReply = nil; confirm = nil; composing = false
+                journal?.clear(); store.invalidate(); draft = ""; reply = ""; editing = nil; editingReply = nil; confirm = nil; composing = false
                 return
             }
             if scenePhase == .active {
+                store.prepare(owner: owner, guild: guild.id)
                 if journal?.suspended == true { store.reset() }
                 await store.refresh(guild.id, owner: owner)
                 restoreDraftIfAuthorized()
@@ -275,16 +322,33 @@ struct GuildFeedView: View {
             if denied { if journal?.matches(owner,guild.id,.feed) == true { journal?.clear() }; composing = false; draft = ""; editing = nil; reply = ""; editingReply = nil }
         }
         .onChange(of: store.busy) { _, busy in
-            if !busy, scenePhase == .active, sessionStore.userID == owner, store.posts == nil,
+            if !busy, scenePhase == .active, currentScope, store.posts == nil,
                store.error == nil, store.retry == nil, !store.authorizationDenied {
                 Task { await store.refresh(guild.id, owner: owner) }
             }
         }
         .onChange(of:store.posts != nil) { _, loaded in if loaded { restoreDraftIfAuthorized() } }
-        .refreshable { await store.refresh(guild.id, owner: owner); restoreDraftIfAuthorized() }
+        .refreshable {
+            guard currentScope, scenePhase == .active else { return }
+            await store.refresh(guild.id, owner: owner); restoreDraftIfAuthorized()
+        }
         .confirmationDialog("Delete this item?", isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } })) {
             Button("Delete", role: .destructive) { if let confirm { submit(confirm) } }
             Button("Cancel", role: .cancel) { confirm = nil }
+        }
+    }
+    @ViewBuilder private var statusContent: some View {
+        if let error = store.error {
+            Text(error)
+                .foregroundStyle(.secondary)
+                .accessibilityIdentifier("guild.feed.error")
+        }
+        if let retry = store.retry {
+            Button("Retry Same Update") { submit(retry) }
+                .disabled(store.busy).accessibilityIdentifier("guild.feed.retry")
+        } else if store.error != nil {
+            Button("Retry") { Task { await store.refresh(guild.id, owner: owner) } }
+                .disabled(store.busy).accessibilityIdentifier("guild.feed.retry")
         }
     }
     private var composer: some View {
@@ -347,7 +411,7 @@ struct GuildFeedView: View {
         draft=item?.body ?? ""; editing=item; composing=true
     }
     private func restoreDraftIfAuthorized() {
-        guard let journal,journal.matches(sessionStore.userID,guild.id,.feed),journal.suspended,
+        guard let journal,currentScope,journal.matches(sessionStore.userID,guild.id,.feed),journal.suspended,
               scenePhase == .active, let posts=store.posts, !store.authorizationDenied, let saved=journal.feed else { return }
         if let id=saved.itemID {
             guard let post=posts.first(where:{$0.id == id}),post.canEdit,
@@ -369,7 +433,7 @@ struct GuildFeedView: View {
     }
     private func submit(_ command: GuildContentCommand) {
         let editorCommand=command.op == "create" || command.op == "edit"
-        guard !store.busy, store.retry == nil || store.retry?.requestId == command.requestId else { return }
+        guard currentScope, scenePhase == .active, !store.busy, store.retry == nil || store.retry?.requestId == command.requestId else { return }
         if editorCommand, journal?.matches(owner,guild.id,.feed) == true {
             guard journal?.feed?.receipt == nil || journal?.feed?.receipt?.requestId == command.requestId else { return }
             // Persist the exact receipt before dispatch, not only after failure.

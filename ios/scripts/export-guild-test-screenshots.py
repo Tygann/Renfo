@@ -34,12 +34,18 @@ ALLOWED = {
     "testGuildIdentityHUDAtAccessibilitySize": (
         "Confirmed primary selection HUD at accessibility size",
     ),
+    "testAccountPrimaryFromLaterPageAndUnavailableFallback": (
+        "Account remains visible while primary resolves", "Primary Guild after one native stack update",
+        "Account remains visible before unavailable fallback",
+    ),
     "testGuildContextMenuClearPrimaryHUD": (
         "Confirmed primary removal HUD", "After primary removal HUD disappears",
     ),
     "testGuildCodeRequiresExplicitPreviewAndJoin": ("Guild members list",),
     "testGuildMembersArtworkAlignedAtRegularAndAccessibilitySize": ("Guild members aligned regular", "Guild members aligned accessibility"),
+    "testGuildFeedCenteredLoadingErrorEmptyAndWarmReentry": ("Guild feed centered loading", "Guild feed centered error", "Centered No Guild Activity Yet", "Guild feed retained empty on reentry"),
     "testGuildFeedLoadsFromGuildDetailAndCommentsOpen": ("Guild feed toolbar composer", "Guild new post sheet", "Guild post ambiguous receipt"),
+    "testGuildEventsRetainCenteredEmptyStateAndRecoverAcrossNavigation": ("Guild events centered loading", "Guild events centered empty", "Guild events empty refresh error"),
     "testGuildEventsShowLinkedFaireAndEventDetails": ("Guild event details refreshed",),
     "testGuildEventEditorUsesNativeToolbarAndForm": ("Guild events list standard", "Guild events list AX5", "Guild event creation standard", "Guild event creation AX5"),
     "testFriendGuildBadgeReportRetriesWithoutGuildDisclosure": ("Accepted friend badge",),
