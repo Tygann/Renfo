@@ -2429,6 +2429,14 @@ final class RenfoUITests: XCTestCase {
             XCTAssertTrue(slot.exists)
             XCTAssertEqual(picker.frame.midY,slot.frame.midY,accuracy:4)
             XCTAssertEqual(picker.frame.midX,slot.frame.midX,accuracy:4)
+            if picker.elementType != .segmentedControl {
+                // The group itself must track its actual accessible children
+                // after rotation, not retain a stale portrait-sized AX frame.
+                let buttons = ["Feed", "Events", "Members"].map { guildSegment($0).frame }
+                let union = buttons.reduce(CGRect.null) { $0.union($1) }
+                XCTAssertEqual(union.midX,picker.frame.midX,accuracy:4)
+                XCTAssertTrue(picker.frame.insetBy(dx:-1,dy:-1).contains(union))
+            }
             XCTAssertEqual(guildPickers.count,1)
         }
         func verifyHeader() {

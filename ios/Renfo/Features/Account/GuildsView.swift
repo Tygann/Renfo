@@ -834,6 +834,10 @@ struct GuildHubList<Rows: View>: View {
                                     .accessibilityHidden(true)
                                 activityPicker
                                     .frame(width:anchor.width)
+                                    // Rebuild the accessibility container only when its native
+                                    // header width changes. SwiftUI can retain a portrait-sized
+                                    // group frame after rotation even though its buttons resize.
+                                    .id(anchor.width)
                                     .offset(x:anchor.minX-origin.x)
                             }
                             .offset(y:max(0,naturalY))
