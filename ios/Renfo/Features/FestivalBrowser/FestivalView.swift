@@ -99,10 +99,14 @@ struct FestivalView: View {
     }
 
     private var catalogCoordinate: CLLocationCoordinate2D? {
-        // Retain the existing authorization/freshness guard; a snapshot
-        // is not permission to render a revoked or expired location.
-        guard locationManager.catalogCoordinate != nil else { return nil }
-        return catalogLocation.coordinate
+        // Read the observed state even when no location is available. A
+        // nonobservable manager guard first would skip this dependency while
+        // showing name order, so the first recovered fix would not invalidate
+        // the List after the inline status row was removed. Check current
+        // permission/freshness too: the snapshot cannot expose revoked data.
+        guard let coordinate = catalogLocation.coordinate,
+              locationManager.catalogCoordinate != nil else { return nil }
+        return coordinate
     }
 
     private func syncCatalogLocation() {
