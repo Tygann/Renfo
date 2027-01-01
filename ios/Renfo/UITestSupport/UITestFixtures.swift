@@ -13,6 +13,7 @@ enum UITestFixtures {
     static let tabsMapMarker = tabsLayout && ProcessInfo.processInfo.environment["RENFO_UI_TABS_MAP_MARKER"] == "1"
     static let tabsEmptyFriends = tabsLayout && ProcessInfo.processInfo.environment["RENFO_UI_TABS_EMPTY_FRIENDS"] == "1"
     static let tabsFriendHub = tabsLayout && ProcessInfo.processInfo.environment["RENFO_UI_TABS_FRIEND_HUB"] == "1"
+    static let tabsFriendFocus = tabsLayout && ProcessInfo.processInfo.environment["RENFO_UI_TABS_FRIEND_FOCUS"] == "1"
     static let holdPrimaryRoute = enabled && scenario.hasPrefix("guild-primary-route-") && ProcessInfo.processInfo.environment["RENFO_UI_HOLD_PRIMARY_ROUTE"] == "1"
     static let contributionDirectory: URL = {
         let raw = ProcessInfo.processInfo.environment["RENFO_UI_TEST_RUN_ID"] ?? ""
@@ -54,6 +55,7 @@ enum UITestFixtures {
     static var festival: Festival {
         var result=Festival(id: 901, name: festivalName, abbreviation: "", state: "TX", stateName: "Texas", modified: .distantPast, badgeKey: scenario == "badge-gallery" ? "badges/fixture-artwork.png" : nil)
         if tabsMapMarker {result.latitude=30.003;result.longitude = -97.006}
+        if tabsFriendFocus {result.latitude=30.2;result.longitude = -97.2}
         return result
     }
     static var catalogFilterFestivals:[Festival] {
@@ -351,6 +353,8 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
     private static var peopleSharing = false
     private static var tabsAvailabilityReads = 0
     private static var tabsFriendAccepted = false
+    private static var tabsFocusRevoked=false
+    static func revokeFixtureFriendFocus() {lock.lock();tabsFocusRevoked=true;lock.unlock()}
     private static var tabsFriendAcceptReceipt: String?
     private static var partyPreviewed = false
     private static var partyInvited = false
@@ -597,7 +601,7 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
                 let empty:[String:Any]=["members":[] as [Any],"serverNow":formatter.string(from:now)]
                 return (200,String(decoding:try! JSONSerialization.data(withJSONObject:empty),as:UTF8.self))
             }
-            let incoming = ["people-granted-map","people-denied-map"].contains(scenario)
+            let incoming = ["people-granted-map","people-denied-map"].contains(scenario) && !(UITestFixtures.tabsFriendFocus && Self.tabsFocusRevoked)
             let location: Any = incoming ? ["latitude":30.001,"longitude":-97.001,"expiresAt":formatter.string(from:now.addingTimeInterval(20))] : NSNull()
             let member: [String:Any] = ["id":id,"alias":"Fixture Friend","sharing":incoming,"location":location,"revision":rev,"nearbyRevision":rev,
               "leaseUntil":Self.peopleSharing ? formatter.string(from:now.addingTimeInterval(35)) as Any : NSNull(),
@@ -1672,6 +1676,10 @@ struct UITestRootView: View {
                         Text("UI fixture action count").font(.caption2)
                             .accessibilityIdentifier("ui.action-count")
                             .accessibilityValue(String(monitor.actions))
+                    }
+                    if UITestFixtures.tabsFriendFocus {
+                        Button("Revoke Fixture Grant"){UITestURLProtocol.revokeFixtureFriendFocus()}
+                            .buttonStyle(.borderedProminent).accessibilityIdentifier("ui.revoke-friend-focus")
                     }
                     Text("UI fixture transport")
                         .font(.caption2)

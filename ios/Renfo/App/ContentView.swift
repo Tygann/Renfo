@@ -78,6 +78,9 @@ private struct FestivalContentView: View {
         #if DEBUG && targetEnvironment(simulator)
         // Camera-only fixture: ensure the synthetic granted avatar is in view
         // without asking for a real location or modifying MapKit hit testing.
+        if UITestFixtures.tabsFriendFocus {
+            return .region(MKCoordinateRegion(center:CLLocationCoordinate2D(latitude:30.2,longitude:-97.2),span:MKCoordinateSpan(latitudeDelta:0.05,longitudeDelta:0.05)))
+        }
         if UITestFixtures.tabsMapMarker {
             return .region(MKCoordinateRegion(center: CLLocationCoordinate2D(latitude:30.001,longitude:-97.001),
                                              span:MKCoordinateSpan(latitudeDelta:0.05,longitudeDelta:0.05)))
@@ -214,6 +217,10 @@ private struct RenfoTabsView: View {
     @StateObject private var friends = FriendsScreenStore()
     @AppStorage("tabsShowMap") private var showMap = true
     @State private var lastMapCamera: MapCamera?
+    // Friend-derived coordinates never enter ordinary browsing state or defaults.
+    @State private var temporaryFriendID:String?
+    @State private var temporaryFriendCamera:MapCameraPosition = .automatic
+    private var displaysMap:Bool {showMap || temporaryFriendID != nil}
     @State private var profile: ProfileDestination?
     @State private var socialState: SocialState = .loading
     @State private var socialRetry = UUID()
@@ -243,7 +250,7 @@ private struct RenfoTabsView: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             // A location share is still explicit, foreground-only, and
             // immediately stoppable when navigating to another tab.
-            if selection != 0 || !showMap {
+            if selection != 0 || !displaysMap {
                 RenfoTabSharingControl(people: people, meetups: meetups)
             }
         }
@@ -268,6 +275,7 @@ private struct RenfoTabsView: View {
         }
         .onChange(of: session.userID) { _, _ in
             // Remove previous-owner data synchronously before any new task.
+            clearTemporaryFriendFocus()
             socialState = .loading
             meetups.setOwner(nil)
             people.setOwner(nil)
@@ -275,13 +283,22 @@ private struct RenfoTabsView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background {
+                clearTemporaryFriendFocus()
                 socialState = .loading
                 friends.suspend()
                 meetups.setOwner(nil)
                 people.setOwner(nil)
             }
         }
+        .onChange(of:selection) {_,tab in if tab != 0 {clearTemporaryFriendFocus()}}
+        .onChange(of:people.markers.map(\.id)) {_,_ in
+            if let id=temporaryFriendID,people.marker(id)==nil {clearTemporaryFriendFocus()}
+        }
+        .onChange(of:people.owner) {_,owner in
+            if owner==nil || owner != session.userID {clearTemporaryFriendFocus()}
+        }
         .onDisappear {
+            clearTemporaryFriendFocus()
             friends.reset()
             meetups.setOwner(nil)
             people.setOwner(nil)
@@ -289,18 +306,22 @@ private struct RenfoTabsView: View {
     }
 
     @ViewBuilder private var festivals: some View {
-        if showMap {
+        if displaysMap {
+            let temporary=temporaryFriendID != nil
             NavigationStack {
-                MapView(searchText: $searchText, selectedFestival: $selectedFestival,
-                        mapPosition: $mapPosition, meetupStore: meetups,
-                        peopleStore: people, managesSocialLifecycle: false,
-                        showsPeopleButton: false,
-                        onCameraSettled: { lastMapCamera = $0 })
+                MapView(searchText:$searchText,selectedFestival:$selectedFestival,
+                        mapPosition:temporary ? $temporaryFriendCamera : $mapPosition,meetupStore:meetups,
+                        peopleStore:people,managesSocialLifecycle:false,showsPeopleButton:false,
+                        onCameraSettled: { camera in
+                            if !temporary && temporaryFriendID==nil {lastMapCamera=camera}
+                        })
+                    .id(temporary)
                     .navigationTitle("Festivals")
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
                         ToolbarItem(placement: .topBarLeading) {
                             Button("Show Festival List", systemImage: "list.bullet") {
+                                clearTemporaryFriendFocus()
                                 detailFestival = nil
                                 selectedFestival = nil
                                 showMap = false
@@ -449,11 +470,18 @@ private struct RenfoTabsView: View {
               people.owner == owner, let coordinate = people.marker(id)?.coordinate else { return }
         selectedFestival = nil
         detailFestival = nil
-        lastMapCamera = nil
-        mapPosition = .region(MKCoordinateRegion(center: coordinate,
-            span: MKCoordinateSpan(latitudeDelta: 0.025, longitudeDelta: 0.025)))
-        showMap = true
-        selection = 0
+        temporaryFriendCamera = .region(MKCoordinateRegion(center:coordinate,
+            span:MKCoordinateSpan(latitudeDelta:0.025,longitudeDelta:0.025)))
+        temporaryFriendID=id
+        selection=0
+    }
+
+    private func clearTemporaryFriendFocus() {
+        guard temporaryFriendID != nil else{return}
+        temporaryFriendID=nil
+        temporaryFriendCamera = .automatic
+        selectedFestival=nil
+        detailFestival=nil
     }
 }
 

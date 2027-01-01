@@ -207,13 +207,6 @@ struct MapView: View {
                     .padding(2).background(.regularMaterial)
                     .allowsHitTesting(false)
             }
-            if UITestFixtures.tabsMapMarker, let festival=visibleFestivals.first,
-               let coordinate=coordinate(for:festival),let point=fixtureProxy?.convert(coordinate,to:.global) {
-                Text("Fixture festival projection").font(.caption2)
-                    .accessibilityIdentifier("ui.tabs.festival-projection")
-                    .accessibilityValue("\(point.x),\(point.y)")
-                    .allowsHitTesting(false)
-            }
             if UITestFixtures.enabled,UITestFixtures.scenario == "festival-filter-map" {
                 // Inspect the same visible, coordinate-bearing collection that
                 // drives the actual MapKit Marker ForEach, not a stubbed map.

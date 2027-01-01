@@ -23,7 +23,7 @@ final class RenfoUITests: XCTestCase {
         }
         super.tearDown()
     }
-    private func launch(_ scenario: String, largeText: Bool = false, light: Bool = false, eventTransitions:Bool = false, festivalMenuHeadingNoise:Bool = false, holdPrimaryRoute:Bool = false, tabs:Bool = false, tabsRetry:Bool = false, tabsMapMarker:Bool = false, tabsEmptyFriends:Bool = false, tabsFriendHub:Bool = false) {
+    private func launch(_ scenario: String, largeText: Bool = false, light: Bool = false, eventTransitions:Bool = false, festivalMenuHeadingNoise:Bool = false, holdPrimaryRoute:Bool = false, tabs:Bool = false, tabsRetry:Bool = false, tabsMapMarker:Bool = false, tabsEmptyFriends:Bool = false, tabsFriendHub:Bool = false,tabsFriendFocus:Bool = false) {
         XCUIDevice.shared.orientation = .portrait
         app = XCUIApplication()
         app.launchArguments = ["--renfo-ui-tests", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
@@ -37,6 +37,7 @@ final class RenfoUITests: XCTestCase {
         if tabsMapMarker { app.launchEnvironment["RENFO_UI_TABS_MAP_MARKER"] = "1" }
         if tabsEmptyFriends { app.launchEnvironment["RENFO_UI_TABS_EMPTY_FRIENDS"] = "1" }
         if tabsFriendHub { app.launchEnvironment["RENFO_UI_TABS_FRIEND_HUB"] = "1" }
+        if tabsFriendFocus { app.launchEnvironment["RENFO_UI_TABS_FRIEND_FOCUS"] = "1" }
         if festivalMenuHeadingNoise { app.launchEnvironment["RENFO_UI_FESTIVAL_MENU_HEADING_NOISE"] = "1" }
         app.launchEnvironment["RENFO_UI_TEST_RUN_ID"] = UUID().uuidString
         app.launch()
@@ -344,12 +345,14 @@ final class RenfoUITests: XCTestCase {
         launch("guest",tabs:true,tabsMapMarker:true)
         let list=app.buttons["tabs.festival.list"],map=app.buttons["tabs.festival.map"]
         let close=app.buttons["tabs.festival.detail.close"]
-        let projection=app.staticTexts["ui.tabs.festival-projection"]
+        // Actual MapKit's accessible point feature, confirmed in the simulator
+        // tree, is more reliable than an optional projection before layout.
+        let projection=app.maps.firstMatch.descendants(matching:.other).matching(NSPredicate(format:"identifier == %@ AND label CONTAINS %@", "VKPointFeature",festival)).firstMatch
         func projectedPoint()->CGPoint? {
-            guard let value=projection.value as? String else{return nil}
-            let fields=value.split(separator:",").compactMap { Double($0) }
-            guard fields.count==2, fields.allSatisfy({$0.isFinite}) else{return nil}
-            return CGPoint(x:fields[0],y:fields[1])
+            guard projection.exists else{return nil}
+            let frame=projection.frame
+            guard !frame.isEmpty,frame.midX.isFinite,frame.midY.isFinite else{return nil}
+            return CGPoint(x:frame.midX,y:frame.midY)
         }
         func tapMarker() {
             XCTAssertTrue(projection.waitForExistence(timeout:15))
@@ -469,6 +472,54 @@ final class RenfoUITests: XCTestCase {
         XCTAssertFalse(app.buttons["tabs.stop-sharing"].exists)
         guildShot("Native People hub accepted request")
         XCTAssertEqual(app.staticTexts["ui.fixture-transport"].value as? String,"0")
+    }
+
+
+    func testNativeTabsFriendFocusPreservesBrowsingPreferenceAndRevocation() {
+        launch("people-granted-map",tabs:true,tabsFriendFocus:true)
+        let list=app.buttons["tabs.festival.list"],map=app.buttons["tabs.festival.map"]
+        let festivalMarker=app.maps.firstMatch.descendants(matching:.other).matching(NSPredicate(format:"identifier == %@ AND label CONTAINS %@", "VKPointFeature",festival)).firstMatch
+        let people=renfoTab("People")
+        let person=app.buttons["people.person.22222222-2222-4222-8222-222222222222"]
+        let locate=app.buttons["people.show-on-map"]
+        let pin=app.buttons["people.pin.22222222-2222-4222-8222-222222222222"]
+        func focusFromList() {
+            XCTAssertTrue(map.waitForExistence(timeout:15) && map.isHittable)
+            people.tap()
+            if !locate.exists {XCTAssertTrue(person.waitForExistence(timeout:15));person.tap()}
+            XCTAssertTrue(locate.waitForExistence(timeout:15) && locate.isEnabled)
+            scrollTo(locate,requiresFullVisibility:false);locate.tap()
+            XCTAssertTrue(list.waitForExistence(timeout:15))
+            XCTAssertTrue(pin.waitForExistence(timeout:15) && pin.isHittable)
+            XCTAssertFalse(app.buttons["tabs.stop-sharing"].exists,"Viewing a grant is not outgoing consent")
+        }
+        XCTAssertTrue(list.waitForExistence(timeout:10))
+        XCTAssertTrue(festivalMarker.waitForExistence(timeout:15),"The ordinary camera begins on the synthetic festival, not the friend")
+        list.tap()
+        focusFromList()
+        guildShot("Native temporary authorized friend focus")
+        let revoke=app.buttons["ui.revoke-friend-focus"]
+        XCTAssertTrue(revoke.waitForExistence(timeout:10) && revoke.isHittable)
+        revoke.tap()
+        XCTAssertTrue(map.waitForExistence(timeout:20),"Revoking the grant returns to the saved List")
+        XCTAssertFalse(pin.exists)
+        map.tap()
+        XCTAssertTrue(festivalMarker.waitForExistence(timeout:15),"Reopening Map returns to the independent festival camera")
+        guildShot("Native browsing camera restored after friend revocation")
+        list.tap();XCTAssertTrue(map.waitForExistence(timeout:10))
+        app.terminate();app.launch()
+        // New synthetic process renews the initial fixture grant; the List
+        // preference is the same persisted isolated UserDefaults suite.
+        focusFromList()
+        let settings=XCUIApplication(bundleIdentifier:"com.apple.Preferences")
+        settings.activate();XCTAssertTrue(settings.wait(for:.runningForeground,timeout:20))
+        let background=XCTNSPredicateExpectation(predicate:NSPredicate {_,_ in self.app.state == .runningBackground || self.app.state == .runningBackgroundSuspended},object:nil)
+        XCTAssertEqual(XCTWaiter.wait(for:[background],timeout:20),.completed)
+        app.activate();XCTAssertTrue(app.wait(for:.runningForeground,timeout:20))
+        XCTAssertTrue(map.waitForExistence(timeout:20),"Returning from background discards temporary friend focus")
+        XCTAssertFalse(pin.exists)
+        app.terminate();app.launch()
+        XCTAssertTrue(map.waitForExistence(timeout:20),"Temporary map focus never changes the saved List preference")
     }
 
     func testFloatingFestivalSheetResizesAndKeepsSelectionAfterRotation() {

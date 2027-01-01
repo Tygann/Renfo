@@ -9,6 +9,7 @@ import shutil
 # Do not upload full result bundles, debug descriptions, or arbitrary screenshots
 # from PRs. Pair each approved synthetic fixture with its literal attachment names.
 ALLOWED = {
+    "testNativeTabsFriendFocusPreservesBrowsingPreferenceAndRevocation": ("Native temporary authorized friend focus", "Native browsing camera restored after friend revocation"),
     "testNativeTabsPeopleHubShowsFriendsAndRequestsWithoutLocationConsent": ("Native People hub direct friends and incoming request", "Native People hub nonsharing friend details", "Native People hub accepted request"),
     "testNativeTabsFestivalMarkerSheetAndRememberedMapList": ("Native Festivals map marker detail sheet", "Native Festivals list remembered after relaunch"),
     "testNativeTabsFriendsEmptyPrimaryActionContrast": ("Native People Add Friend empty light", "Native People Add Friend empty dark"),
