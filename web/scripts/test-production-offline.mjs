@@ -134,7 +134,7 @@ try {
     if (/content security policy/i.test(message.text()))
       policyViolations.push(message.text());
   });
-  async function expectNativeLiveLightMaterial(selector) {
+  async function expectNativeLiveLightMaterial(selector, floatingCatalog) {
     const control = page.locator(selector);
     await expect(control).toHaveAttribute("data-lg-toolbar-item", "");
     await expect(control).toHaveCSS("height", "44px");
@@ -153,7 +153,28 @@ try {
       .toBe(true);
     await expect(surface).toHaveAttribute("data-lg-appearance", "light");
     await expect(page.locator("html")).toHaveAttribute("data-gk-live-native", "light");
-    await expect(surface).toHaveCSS("background-color", "rgba(248, 248, 248, 0.55)");
+    // The approved mobile list material compensates for two translucent layers.
+    // Detail remains the original 55% fill. Verify the intended DOM context
+    // independently from the painted color; do not classify by observed opacity.
+    const material = await surface.evaluate((node) => {
+      const context = node.closest(
+        '#mobileSheetShell[data-mode="list"]:is([data-snap="peek"],[data-snap="mid"])[data-lock="none"]',
+      );
+      const canvas = globalThis.document.createElement("canvas");
+      canvas.width = canvas.height = 1;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = globalThis.getComputedStyle(node).backgroundColor;
+      ctx.fillRect(0, 0, 1, 1);
+      return {
+        floatingCatalog: !!context,
+        rgba: Array.from(ctx.getImageData(0, 0, 1, 1).data),
+      };
+    });
+    expect(material.floatingCatalog).toBe(floatingCatalog);
+    for (const channel of material.rgba.slice(0, 3))
+      expect(Math.abs(channel - 248)).toBeLessThanOrEqual(1);
+    const expectedAlpha = floatingCatalog ? 0.55 * 0.8 : 0.55;
+    expect(Math.abs(material.rgba[3] / 255 - expectedAlpha)).toBeLessThanOrEqual(1 / 255);
     await expect(surface).toHaveCSS("backdrop-filter", /blur\(10px\)/);
     await expect(surface.locator(":scope > [data-lg-canvas]")).toHaveCSS(
       "visibility",
@@ -259,7 +280,7 @@ try {
   await page.getByRole("menuitemradio", { name: "Light", exact: true }).click();
   await page.locator("#authCloseBtn").click();
   await expect(page.locator("html")).toHaveAttribute("data-effective-theme", "light");
-  await expectNativeLiveLightMaterial("#accountOpenBtn");
+  await expectNativeLiveLightMaterial("#accountOpenBtn", true);
   await expectSharedSearchFont();
   const expected = fs
     .readdirSync(path.join(dist, "build-assets"))
@@ -353,6 +374,7 @@ try {
   ).toHaveCount(1);
 
   await expect(page.locator("#list .rowTitle")).toHaveCount(2, { timeout: 20000 });
+  await expectNativeLiveLightMaterial("#accountOpenBtn", true);
   await expectSharedSearchFont();
   await expect(page.locator("#mobileSheetShell")).toHaveCSS("backdrop-filter", "none");
   await expect
@@ -390,7 +412,7 @@ try {
       "content",
       buildNumber,
     );
-  await expectNativeLiveLightMaterial("#detailCloseBtn");
+  await expectNativeLiveLightMaterial("#detailCloseBtn", false);
   const detailActions = page.getByRole("button", { name: "Open festival actions" });
   await detailActions.click();
   await page.getByRole("menuitem", { name: "Favorite festival", exact: true }).click();
