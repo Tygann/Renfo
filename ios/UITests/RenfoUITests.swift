@@ -160,16 +160,40 @@ final class RenfoUITests: XCTestCase {
         app.tabBars.buttons[title]
     }
 
+
+    // A real vertical tab bar is the native signal that the toolbar uses
+    // the Duo rail; ordinary iPhones retain their horizontal toolbar.
+    private func assertTabAccountPlacement(_ identifier: String = "tabs.account", openSettings: Bool = false) {
+        let account=app.buttons[identifier]
+        XCTAssertTrue(account.waitForExistence(timeout:10) && account.isHittable)
+        let frames=["Festivals","People","Guilds"].map { renfoTab($0).frame }
+        let vertical=abs(frames[0].midX-frames[2].midX)<15 && abs(frames[0].midY-frames[2].midY)>40
+        if vertical {
+            XCTAssertEqual(account.frame.midX,frames[1].midX,accuracy:16,"Account belongs in the system vertical rail when the tabs are vertical")
+            XCTAssertLessThan(account.frame.midY,frames.map { $0.minY }.min()!,"Account belongs above the destinations within the same rail")
+        }
+        if openSettings {
+            account.tap()
+            XCTAssertTrue(app.buttons["settings.account"].waitForExistence(timeout:10))
+            let close=app.buttons["tabs.account.close"]
+            XCTAssertTrue(close.waitForExistence(timeout:10) && close.isHittable)
+            close.tap()
+            XCTAssertTrue(account.waitForExistence(timeout:10) && account.isHittable)
+        }
+    }
+
     func testNativeTabsMapListAndPeopleLocateAcrossDestinations() {
         launch("people-granted-map", tabs:true)
         let festivals=renfoTab("Festivals"),people=renfoTab("People"),guilds=renfoTab("Guilds")
         for tab in [festivals,people,guilds] { XCTAssertTrue(tab.waitForExistence(timeout:15) && tab.isHittable) }
         XCTAssertTrue(festivals.isSelected)
+        assertTabAccountPlacement(openSettings:true)
         let list=app.buttons["tabs.festival.list"],map=app.buttons["tabs.festival.map"]
         XCTAssertTrue(list.waitForExistence(timeout:10)); list.tap()
         let row=app.buttons.matching(NSPredicate(format:"label CONTAINS %@",festival)).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout:15))
         XCTAssertTrue(map.exists && map.isHittable)
+        assertTabAccountPlacement("festival-browser.account")
         row.tap()
         let back=festivalDetailBackButton
         XCTAssertTrue(back.waitForExistence(timeout:10));back.tap()
@@ -183,6 +207,7 @@ final class RenfoUITests: XCTestCase {
         XCTAssertFalse(app.buttons["people.close"].exists,"A tab is not a modal sheet")
         let person=app.buttons["people.person.22222222-2222-4222-8222-222222222222"]
         XCTAssertTrue(person.waitForExistence(timeout:15))
+        assertTabAccountPlacement(openSettings:true)
         guildShot("Native People tab friends and parties")
         person.tap()
         let locate=app.buttons["people.show-on-map"]
@@ -200,6 +225,7 @@ final class RenfoUITests: XCTestCase {
         let joinGuild=app.buttons["guild.empty.join"]
         XCTAssertTrue(joinGuild.exists && joinGuild.isEnabled)
         XCTAssertGreaterThan(nativeBluePillHeight(joinGuild),15,"The native Guilds Join action must render its visible blue face in dark mode")
+        assertTabAccountPlacement(openSettings:true)
         guildShot("Native Guilds tab empty join or create")
         people.tap()
         XCTAssertTrue(locate.waitForExistence(timeout:10),"The People navigation stack survives tab switches")
@@ -233,6 +259,7 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(feed.waitForExistence(timeout:15) && feed.isSelected)
         XCTAssertTrue(app.buttons["guild.detail.manage"].waitForExistence(timeout:20))
         XCTAssertFalse(app.buttons["BackButton"].firstMatch.exists,"Primary guild is a native tab root, not a hidden push")
+        assertTabAccountPlacement()
         guildShot("Native primary Guild root accessibility")
         selectGuildSegment("Members")
         XCTAssertTrue(app.buttons["guild.members.add"].waitForExistence(timeout:15))
@@ -254,9 +281,11 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(people.waitForExistence(timeout:15))
         people.tap()
         XCTAssertTrue(app.staticTexts["Sign in to use People"].waitForExistence(timeout:10))
+        assertTabAccountPlacement()
         XCTAssertTrue(app.buttons["Sign In"].isEnabled)
         guilds.tap()
         XCTAssertTrue(app.staticTexts["Sign in to use Guilds"].waitForExistence(timeout:10))
+        assertTabAccountPlacement()
         XCTAssertTrue(app.buttons["Sign In"].isEnabled)
         festivals.tap()
         XCTAssertTrue(app.buttons["tabs.account"].waitForExistence(timeout:10))
@@ -288,14 +317,17 @@ final class RenfoUITests: XCTestCase {
         expectation(for:NSPredicate {_,_ in self.app.frame.width > self.app.frame.height},evaluatedWith:nil)
         waitForExpectations(timeout:10)
         XCTAssertTrue(people.isSelected && person.exists)
+        assertTabAccountPlacement()
         guildShot("Native People tab wide layout")
         festivals.tap()
         XCTAssertTrue(app.buttons["tabs.festival.list"].waitForExistence(timeout:10))
         XCTAssertTrue(app.buttons["festival-map.style"].isHittable)
+        assertTabAccountPlacement()
         guildShot("Native Festivals tab wide map")
         guilds.tap()
         XCTAssertTrue(app.staticTexts["No Guilds Yet"].waitForExistence(timeout:15))
         XCTAssertTrue(guilds.isSelected)
+        assertTabAccountPlacement()
         XCUIDevice.shared.orientation = .portrait
         expectation(for:NSPredicate {_,_ in self.app.frame.height > self.app.frame.width},evaluatedWith:nil)
         waitForExpectations(timeout:10)

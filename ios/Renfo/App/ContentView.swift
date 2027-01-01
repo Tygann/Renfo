@@ -252,6 +252,7 @@ private struct RenfoTabsView: View {
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button(role: .close) { profile = nil }
+                            .accessibilityIdentifier("tabs.account.close")
                     }
                 }
             }
@@ -296,10 +297,7 @@ private struct RenfoTabsView: View {
                             .labelStyle(.iconOnly)
                             .accessibilityIdentifier("tabs.festival.list")
                         }
-                        ToolbarItem(placement: .primaryAction) {
-                            RenfoTabAccountButton { profile = .settings }
-                        }
-                        .sharedBackgroundVisibility(.hidden)
+                        RenfoTabAccountToolbarItem { profile = .settings }
                     }
                     .navigationDestination(item: $detailFestival) { festival in
                         FestivalDetailView(festival: festival)
@@ -350,10 +348,7 @@ private struct RenfoTabsView: View {
                 }
                 .navigationTitle("People")
                 .toolbar {
-                    ToolbarItem(placement: .primaryAction) {
-                        RenfoTabAccountButton { profile = .settings }
-                    }
-                    .sharedBackgroundVisibility(.hidden)
+                    RenfoTabAccountToolbarItem { profile = .settings }
                 }
             }
         }
@@ -378,10 +373,7 @@ private struct RenfoTabsView: View {
                 }
             }
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    RenfoTabAccountButton { profile = .settings }
-                }
-                .sharedBackgroundVisibility(.hidden)
+                RenfoTabAccountToolbarItem(placement: .topBarLeading) { profile = .settings }
             }
         }
         .id(session.userID ?? "guest")
@@ -424,6 +416,29 @@ private struct RenfoTabsView: View {
             span: MKCoordinateSpan(latitudeDelta: 0.025, longitudeDelta: 0.025)))
         showMap = true
         selection = 0
+    }
+}
+
+// Keep the native toolbar responsible for the avatar's placement on Duo.
+struct RenfoTabAccountToolbarItem: ToolbarContent {
+    var placement: ToolbarItemPlacement = .primaryAction
+    let action: () -> Void
+
+    @ToolbarContentBuilder var body: some ToolbarContent {
+        if #available(iOS 27.1, *) {
+            accountItem
+                .axisBehavior(.verticalPreferred)
+                .visibilityPriority(.high)
+        } else {
+            accountItem
+        }
+    }
+
+    private var accountItem: some ToolbarContent {
+        ToolbarItem(placement: placement) {
+            RenfoTabAccountButton(action: action)
+        }
+        .sharedBackgroundVisibility(.hidden)
     }
 }
 

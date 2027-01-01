@@ -112,10 +112,7 @@ struct MeetupHomeView: View {
         .navigationTitle("People").navigationBarTitleDisplayMode(embedded ? .large : .inline)
         .toolbar {
             if embedded, let openAccount {
-                ToolbarItem(placement: .primaryAction) {
-                    RenfoTabAccountButton(action: openAccount)
-                }
-                .sharedBackgroundVisibility(.hidden)
+                RenfoTabAccountToolbarItem(action: openAccount)
             } else if !embedded {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Close", systemImage: "xmark") { dismiss() }.labelStyle(.iconOnly).accessibilityIdentifier("people.close")
