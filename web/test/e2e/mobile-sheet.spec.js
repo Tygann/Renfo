@@ -1945,21 +1945,19 @@ test.describe("floating sheet material", () => {
       expect(material.hostFilter).toBe("none");
       expect(material.hit).toBe("none");
       const normalFaces = await readNestedPaint();
-      if (theme === "dark") {
-        // One contextual fill inherited by both stock native controls; the
-        // separate map control retains the approved shared opacity and tint.
-        expect(normalFaces[0].fill).toEqual(normalFaces[1].fill);
-        expect(normalFaces[0].fill.slice(0, 3)).toEqual(normalFaces[2].fill.slice(0, 3));
-        expect(normalFaces[0].fill[3] / 255).toBeCloseTo(0.504, 2);
-        expect(normalFaces[2].fill[3] / 255).toBeCloseTo(0.63, 2);
-        expect(normalFaces[0].filter).toEqual(normalFaces[2].filter);
-        expect(normalFaces[1].filter).toEqual(normalFaces[2].filter);
-      } else {
-        expect(normalFaces[0].fill).toEqual(normalFaces[2].fill);
-        expect(normalFaces[1].fill).toEqual(normalFaces[2].fill);
-      }
+      // One inherited catalog-context fill in both appearances; the map
+      // control retains the exact approved shared fill, tint and filter.
+      const contextAlpha = theme === "dark" ? 0.504 : 0.44;
+      const sharedAlpha = theme === "dark" ? 0.63 : 0.55;
+      expect(normalFaces[0].fill).toEqual(normalFaces[1].fill);
+      expect(normalFaces[0].fill.slice(0, 3)).toEqual(normalFaces[2].fill.slice(0, 3));
+      expect(normalFaces[0].fill[3] / 255).toBeCloseTo(contextAlpha, 2);
+      expect(normalFaces[2].fill[3] / 255).toBeCloseTo(sharedAlpha, 2);
+      expect(normalFaces[0].filter).toEqual(normalFaces[2].filter);
+      expect(normalFaces[1].filter).toEqual(normalFaces[2].filter);
       const black = await paint("#000000"),
         white = await paint("#ffffff");
+      await assertNativeControlContrast(black);
       await assertNativeControlContrast(white);
       const delta = white.rgb[0] - black.rgb[0];
       console.log(
@@ -2020,7 +2018,7 @@ test.describe("floating sheet material", () => {
         body: proof.frame,
         contentType: "image/png",
       });
-      if (theme === "dark") {
+      {
         // Independently exercise the raw-blend compositor path seen in
         // hosted WebKit. Keep the exact original hue pair and >5 threshold.
         // This is a fixture-only filter stress, never production CSS;
@@ -2038,6 +2036,7 @@ test.describe("floating sheet material", () => {
             );
             console.log(
               "FLOATING_NESTED_RAW_CHROMA",
+              theme,
               key,
               rawTeal[key],
               rawBlue[key],
@@ -2045,7 +2044,9 @@ test.describe("floating sheet material", () => {
             );
             expect(response, key + " raw-blend distinct map hues").toBeGreaterThan(5);
           }
+          const rawBlack = await settledPaint("#000000");
           const rawWhite = await settledPaint("#ffffff");
+          await assertNativeControlContrast(rawBlack);
           await assertNativeControlContrast(rawWhite);
         } finally {
           await shell.evaluate((node) => {
@@ -2053,10 +2054,11 @@ test.describe("floating sheet material", () => {
             node.style.removeProperty("--gk-live-tone-ramp");
           });
         }
-        await assertUndimmedWhite(
-          [["#brandTitle h1", "title"]],
-          "sheet-peek-dark-undimmed-white",
-        );
+        if (theme === "dark")
+          await assertUndimmedWhite(
+            [["#brandTitle h1", "title"]],
+            "sheet-peek-dark-undimmed-white",
+          );
         const restored = await settledPaint("#243878");
         for (const key of ["rgb", "search", "account"]) {
           expect(
@@ -2066,7 +2068,7 @@ test.describe("floating sheet material", () => {
         }
         // Even while still floating and unlocked, OS high contrast bypasses
         // the contextual translucency. Restore normal preference immediately.
-        await page.emulateMedia({ colorScheme: "dark", contrast: "more" });
+        await page.emulateMedia({ colorScheme: theme, contrast: "more" });
         await expect.poll(async () => (await appearance()).alpha).toBe(1);
         // The currently pinned shared kit can retain its translucent
         // token in high contrast, but the floating SHEET is opaque. The
@@ -2093,10 +2095,10 @@ test.describe("floating sheet material", () => {
             key + " actual high-contrast opaque backing",
           ).toBeLessThanOrEqual(1);
         await assertNativeControlContrast(highWhite);
-        await page.emulateMedia({ colorScheme: "dark", contrast: "no-preference" });
+        await page.emulateMedia({ colorScheme: theme, contrast: "no-preference" });
         await expect
           .poll(async () => (await readNestedPaint())[0].fill[3] / 255)
-          .toBeCloseTo(0.504, 2);
+          .toBeCloseTo(contextAlpha, 2);
       }
     }
     // Actual slow gesture to mid; the final small move prevents a fling.

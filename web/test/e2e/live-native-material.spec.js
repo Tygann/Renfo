@@ -74,11 +74,11 @@ for (const [name, viewport, hasTouch] of [
               return {
                 fill: s.backgroundColor,
                 fillPixel: Array.from(ctx.getImageData(0, 0, 1, 1).data),
-                floatingDarkContext:
-                  globalThis.document.documentElement.dataset.gkLiveNative === "dark" &&
+                floatingCatalogContext:
+                  !!globalThis.document.documentElement.dataset.gkLiveNative &&
                   globalThis.document.body.classList.contains("mobile-mode") &&
                   !!e.closest(
-                    '#mobileSheetShell:is([data-snap="peek"],[data-snap="mid"])[data-lock="none"]',
+                    '#mobileSheetShell[data-mode="list"]:is([data-snap="peek"],[data-snap="mid"])[data-lock="none"]',
                   ),
                 depth: s.boxShadow,
                 hostMask: s.maskImage || s.webkitMaskImage,
@@ -95,13 +95,15 @@ for (const [name, viewport, hasTouch] of [
             });
           const expectedFill =
             theme === "dark" ? "rgba(63, 63, 63, 0.63)" : "rgba(248, 248, 248, 0.55)";
-          // Only the dark unlocked floating-sheet context intentionally
-          // compensates opacity for the two nested translucent layers. The
-          // exact shared tint and every optical property remain unchanged.
+          // Only the unlocked floating catalog context intentionally
+          // compensates opacity for the two translucent layers. The exact
+          // shared tint, detail surfaces and optics remain unchanged.
+          const tint = theme === "dark" ? 63 : 248;
+          const contextAlpha = theme === "dark" ? 0.504 : 0.44;
           const hasExpectedFill = (material) =>
-            material.floatingDarkContext
-              ? material.fillPixel.slice(0, 3).every((v) => Math.abs(v - 63) <= 1) &&
-                Math.abs(material.fillPixel[3] / 255 - 0.504) < 0.005
+            material.floatingCatalogContext
+              ? material.fillPixel.slice(0, 3).every((v) => Math.abs(v - tint) <= 1) &&
+                Math.abs(material.fillPixel[3] / 255 - contextAlpha) < 0.005
               : material.fill === expectedFill;
           const expectMaterialFill = async (face) => {
             await expect
@@ -110,7 +112,7 @@ for (const [name, viewport, hasTouch] of [
           };
           await expectMaterialFill(search);
           const early = await faceInfo(search);
-          expect(early.floatingDarkContext).toBe(name === "touch" && theme === "dark");
+          expect(early.floatingCatalogContext).toBe(name === "touch");
           await page.waitForTimeout(800);
           await expectMaterialFill(search);
           const mapToolbar = page.locator(".mobileMapControlGroup");
@@ -137,7 +139,7 @@ for (const [name, viewport, hasTouch] of [
             expect(m.depth).toBe(neutralDepth);
             expect(hasExpectedFill(m)).toBe(true);
             if (face === mapToolbar || face === mapCheck)
-              expect(m.floatingDarkContext).toBe(false);
+              expect(m.floatingCatalogContext).toBe(false);
             expect(m.rim).toBe("none");
             expect(m.canvas.every((v) => v === "hidden")).toBe(true);
           }
@@ -251,6 +253,8 @@ for (const [name, viewport, hasTouch] of [
           await expect(detail).toBeVisible();
           await expectMaterialFill(detail);
           const detailMaterial = await faceInfo(detail);
+          expect(detailMaterial.floatingCatalogContext).toBe(false);
+          expect(detailMaterial.fill).toBe(expectedFill);
           expect(detailMaterial.depth).toBe(neutralDepth);
           expect(detailMaterial.sheen).toBe(neutralSheen);
           expect(detailMaterial.mask).toContain("linear-gradient");

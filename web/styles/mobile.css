@@ -744,16 +744,17 @@
     --subtext: var(--mobile-sheet-floating-subtext);
   }
 
-  /* Two translucent layers compound in the floating dark sheet. On
-     compositors which do not apply the nested saturation/brightness path,
-     the stock shared fill would otherwise nearly erase neighboring map hues.
-     Use the same inherited Live Glass fill with 80% of its opacity throughout
-     this one context; no per-control color, shape, edge, or filter changes. */
-  html[data-gk-live-native="dark"]
+  /* Two translucent layers compound behind the floating catalog controls.
+     Use the same inherited Live Glass tint with 80% of its opacity in that
+     map-backed context in both appearances. Detail action/social surfaces
+     may sit over bright direct artwork and retain the original shared fill
+     and contrast protection. No per-control color, shape, edge or filter. */
+  html[data-gk-live-native]
     :where(body.mobile-mode)
-    #mobileSheetShell:where([data-snap="peek"], [data-snap="mid"]):where(
-      [data-lock="none"]
-    ) {
+    #mobileSheetShell:where([data-mode="list"]):where(
+      [data-snap="peek"],
+      [data-snap="mid"]
+    ):where([data-lock="none"]) {
     --renfo-live-context-fill: color-mix(in srgb, var(--gk-live-fill) 80%, transparent);
   }
 }
