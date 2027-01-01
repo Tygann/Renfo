@@ -1386,10 +1386,15 @@ final class RenfoUITests: XCTestCase {
         XCTAssertFalse(app.buttons["guild.identity.open"].exists)
         return (name,save)
     }
-    private func replaceGuildEditorField(_ field:XCUIElement,old:String,new:String) {
+    private func replaceGuildEditorField(_ field:XCUIElement,old:String,new:String,emptyPlaceholder:String?=nil) {
         scrollTo(field);field.coordinate(withNormalizedOffset:CGVector(dx:0.98,dy:0.5)).tap()
         field.typeText(String(repeating:XCUIKeyboardKey.delete.rawValue,count:old.count)+new)
-        XCTAssertEqual(field.value as? String,new)
+        if new.isEmpty,let emptyPlaceholder {
+            XCTAssertEqual(field.placeholderValue,emptyPlaceholder)
+            XCTAssertEqual(field.value as? String,emptyPlaceholder)
+        } else {
+            XCTAssertEqual(field.value as? String,new)
+        }
     }
     private func guildEditorState() -> String {
         let state=app.staticTexts["ui.guild-editor.state"]
@@ -2428,7 +2433,18 @@ final class RenfoUITests: XCTestCase {
             title.tap();title.typeText("Overnight gathering")
             XCTAssertEqual(title.value as? String,"Overnight gathering")
             XCTAssertFalse(save.isEnabled)
-            backgroundRenfoAndResume()
+            // The hosted Home path reached SpringBoard but XCUI's app.state
+            // remained stale. Use a real built-in app switch and independently
+            // require both Settings foreground and Renfo background.
+            let settings=XCUIApplication(bundleIdentifier:"com.apple.Preferences")
+            settings.activate()
+            XCTAssertTrue(settings.wait(for:.runningForeground,timeout:20))
+            let background=XCTNSPredicateExpectation(predicate:NSPredicate { _,_ in
+                self.app.state == .runningBackground || self.app.state == .runningBackgroundSuspended
+            },object:nil)
+            XCTAssertEqual(XCTWaiter.wait(for:[background],timeout:20),.completed,"Renfo must genuinely leave the foreground")
+            app.activate()
+            XCTAssertTrue(app.wait(for:.runningForeground,timeout:20))
             XCTAssertTrue(title.waitForExistence(timeout:10))
             XCTAssertEqual(title.value as? String,"Overnight gathering")
             XCTAssertFalse(save.isEnabled)
@@ -2739,9 +2755,15 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(member.waitForExistence(timeout:10) && member.isHittable);XCTAssertTrue(member.label.contains("Kings Hand"))
         guildShot("Guild member saved trailing title")
         member.tap();XCTAssertTrue(field.waitForExistence(timeout:10));scrollTo(field)
-        replaceGuildEditorField(field,old:"Kings Hand",new:"")
+        replaceGuildEditorField(field,old:"Kings Hand",new:"",emptyPlaceholder:"Optional")
+        XCTAssertFalse(preview.exists,"Clearing a regular member's cosmetic title removes its preview")
         XCTAssertTrue(save.isEnabled);save.tap()
         XCTAssertTrue(guildHUD("Title updated.").waitForExistence(timeout:15))
+        XCTAssertTrue(field.waitForExistence(timeout:15))
+        expectation(for:NSPredicate(format:"value == %@","Optional"),evaluatedWith:field)
+        waitForExpectations(timeout:10)
+        XCTAssertFalse(save.isEnabled,"Confirmed clearing should leave no pending title mutation")
+        XCTAssertFalse(preview.exists)
         guildBack();scrollTo(member,requiresFullVisibility:false)
         XCTAssertTrue(member.waitForExistence(timeout:10) && member.isHittable);XCTAssertFalse(member.label.contains("Kings Hand"))
     }
