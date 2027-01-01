@@ -239,6 +239,7 @@ private struct UITestCatalogLocationControls:View {
                         .accessibilityIdentifier("ui.catalog.fail")
                     Button("Fix") {location.fixtureDeliverCatalogLocation()}
                         .accessibilityIdentifier("ui.catalog.fix")
+                        .accessibilityValue(location.catalogCoordinate == nil ? "No fix" : "Valid fix")
                 }.buttonStyle(.borderless)
             }
         }.font(.caption2).dynamicTypeSize(.large)

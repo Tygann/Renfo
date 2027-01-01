@@ -497,8 +497,17 @@ final class RenfoUITests: XCTestCase {
         let nearby=app.buttons.matching(NSPredicate(format:"label CONTAINS %@","Z Nearby Festival")).firstMatch
         let unknown=app.buttons.matching(NSPredicate(format:"label CONTAINS %@","A Unknown Festival")).firstMatch
         func verifyOrder(_ hasFix:Bool) {
-            XCTAssertTrue(nearby.waitForExistence(timeout:5)&&unknown.exists)
-            XCTAssertEqual(nearby.frame.minY<unknown.frame.minY,hasFix)
+            // Verify the injected callback really reached the shared location
+            // manager before observing the asynchronous native List reorder.
+            let fix = app.buttons["ui.catalog.fix"]
+            let expectedFix = hasFix ? "Valid fix" : "No fix"
+            XCTAssertTrue(fix.waitForExistence(timeout:5))
+            XCTAssertEqual(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate(format:"value == %@",expectedFix),object:fix)],timeout:10),.completed,"Expected shared catalog fix state \(expectedFix); got \(String(describing:fix.value))")
+            let ordered = XCTNSPredicateExpectation(predicate:NSPredicate { _,_ in
+                nearby.exists && unknown.exists && nearby.frame.minY != unknown.frame.minY && (nearby.frame.minY < unknown.frame.minY) == hasFix
+            },object:app)
+            let result = XCTWaiter.wait(for:[ordered],timeout:10)
+            XCTAssertEqual(result,.completed,"Expected actual native ordering with fix=\(hasFix); nearby=\(nearby.frame), unknown=\(unknown.frame)")
             assertNoInlineDistanceStatus()
         }
         waitValue("ui.catalog-permission-requests","0")
