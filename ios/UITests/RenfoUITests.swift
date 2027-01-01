@@ -4780,12 +4780,19 @@ final class RenfoUITests: XCTestCase {
         XCTAssertFalse(app.buttons["settings.review-submissions"].exists)
         app.buttons["settings.my-submissions"].tap()
         XCTAssertTrue(app.staticTexts["Loading submissions…"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.staticTexts["No Submissions Yet"].exists)
+        let loading = XCTAttachment(screenshot: app.screenshot()); loading.name = "Submission history initial loading"; loading.lifetime = .keepAlways; add(loading)
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", festival)).firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        XCTAssertTrue(row.waitForExistence(timeout: 15))
         row.tap()
         XCTAssertTrue(app.navigationBars["Submission"].exists)
         XCTAssertTrue(app.staticTexts["Fixture proposal notes"].exists)
         XCTAssertFalse(app.buttons["Approve & Publish"].exists)
+        app.navigationBars["Submission"].buttons.firstMatch.tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 3), "Returning from detail should keep the confirmed history")
+        XCTAssertFalse(app.staticTexts["No Submissions Yet"].exists)
+        XCTAssertFalse(app.staticTexts["Loading submissions…"].exists)
+        let returned = XCTAttachment(screenshot: app.screenshot()); returned.name = "Submission history warm return"; returned.lifetime = .keepAlways; add(returned)
     }
 
     func testReviewerQueueComparisonAndNotesDismissal() {

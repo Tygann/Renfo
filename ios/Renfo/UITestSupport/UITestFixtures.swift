@@ -553,7 +553,7 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
         let delay = weatherDelay ?? badgeIntentDelay ?? primaryRouteDelay ?? guildEventTransitionDelay ?? guildFeedTransitionDelay ?? tagCheckDelay ?? (socialRead != nil ? (UITestFixtures.scenario == "social-navigation-cold" && socialRead?.number == 1 ? 8.0 : 6.0) : socialAvailability ? 3.0
             : UITestFixtures.scenario == "guild-interrupt" && path == "/api/guilds" && status == 503 ? 5.0
             : UITestFixtures.scenario == "guild-pending" && path == "/api/guilds" && status == 503 ? 2.0
-            : UITestFixtures.scenario == "slow-history" && path.contains("festival-edits") ? 2.0 : 0.1)
+            : UITestFixtures.scenario == "slow-history" && path.contains("festival-edits") ? 8.0 : 0.1)
         let resultStatus = status, resultBody = body
         let item = DispatchWorkItem { [weak self] in
             guard let self else { return }

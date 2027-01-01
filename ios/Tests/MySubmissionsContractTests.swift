@@ -64,6 +64,31 @@ import SwiftUI
         try expect(store.items.isEmpty && store.error == nil && !store.isLoading, "Empty state/retry failed")
         print("PASS: API errors, retry and empty history")
 
+        try expect(store.hasLoaded && store.owner == "account-a", "Confirmed empty history must be distinguishable from first load")
+        SubmissionStubProtocol.reset { req in req.url!.path == "/api/festival-edits" ? (200, "[\(row(1))]", 0.08) : empty(req, delay: 0.08) }
+        let first = Task { await store.load(userID: "account-a") }
+        while SubmissionStubProtocol.captured().isEmpty { try await Task.sleep(nanoseconds: 1_000_000) }
+        try expect(store.hasLoaded && store.isLoading && store.items.isEmpty, "Confirmed empty state disappeared during refresh")
+        await store.load(userID: "account-a")
+        await first.value
+        try expect(SubmissionStubProtocol.captured().count == 3 && store.items.count == 1, "Concurrent same-account history reads duplicated work")
+        SubmissionStubProtocol.reset { _ in (503, "{\"message\":\"Temporary history outage\"}", 0) }
+        await store.load(userID: "account-a")
+        try expect(store.hasLoaded && store.items.count == 1 && store.error != nil && !store.isLoading, "Transient refresh discarded confirmed same-owner history")
+        SubmissionStubProtocol.reset { _ in (403, "{\"message\":\"Sign in again to view submissions.\"}", 0) }
+        await store.load(userID: "account-a")
+        try expect(!store.hasLoaded && store.items.isEmpty && store.error != nil, "Authorization loss retained private history")
+        SubmissionStubProtocol.reset { req in req.url!.path == "/api/festival-edits" ? (200, "[\(row(1))]", 0) : empty(req) }
+        await store.load(userID: "account-a")
+        SubmissionStubProtocol.reset { req in empty(req, delay: 0.08) }
+        let other = Task { await store.load(userID: "account-b") }
+        while SubmissionStubProtocol.captured().isEmpty { try await Task.sleep(nanoseconds: 1_000_000) }
+        try expect(store.owner == "account-b" && store.items.isEmpty && !store.hasLoaded, "Other-account history visible during account switch")
+        await other.value
+        try expect(store.hasLoaded && store.items.isEmpty, "New account confirmed empty did not settle")
+        print("PASS: confirmed empty, coalesced reads, stale recovery, authorization and account isolation")
+
+
         SubmissionStubProtocol.reset { req in req.url!.path == "/api/festival-edits" ? (200, "[\(row(1))]", 0.08) : empty(req, delay: 0.08) }
         let pending = Task { await store.load(userID: "account-a") }
         while SubmissionStubProtocol.captured().isEmpty { try await Task.sleep(nanoseconds: 1_000_000) }

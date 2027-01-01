@@ -40,6 +40,11 @@ jobs:
         run: bash ios/scripts/test-guild-emblem.sh
       - name: Test exact Guild directory read, cursor and receipt contracts
         run: bash ios/scripts/test-guild-directory.sh
+      - name: Test submission history and reviewer contracts
+        run: |
+          bash ios/scripts/test-my-submissions.sh
+          bash ios/scripts/test-review-submissions.sh
+          bash ios/scripts/test-bulk-review.sh
       - name: Test local map heading validity and camera compensation
         run: bash ios/scripts/test-map-heading.sh
       - name: Build Renfo and smoke-test Settings and festival navigation
@@ -47,6 +52,9 @@ jobs:
         shell: bash
         run: |
           selectors=(
+            RenfoUITests/RenfoUITests/testSubmissionLoadingNavigationAndMemberAccess
+            RenfoUITests/RenfoUITests/testHistoryFailureRetryAndStatusFilter
+            RenfoUITests/RenfoUITests/testReviewerQueueComparisonAndNotesDismissal
             RenfoUITests/RenfoUITests/testNativeTabsFriendFocusPreservesBrowsingPreferenceAndRevocation
             RenfoUITests/RenfoUITests/testNativeTabsPeopleHubShowsFriendsAndRequestsWithoutLocationConsent
             RenfoUITests/RenfoUITests/testFestivalDetailWeatherLoadingKeepsNativeRowStable
