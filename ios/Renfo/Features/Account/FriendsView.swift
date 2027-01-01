@@ -486,7 +486,7 @@ struct FriendsView: View {
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button("Add Friend", systemImage: "plus") { openAdd() }
-                    .labelStyle(.iconOnly)
+                    .labelStyle(.iconOnly).tint(.primary)
                     .disabled(!currentOwner || store.people == nil || !store.canAct)
                     .accessibilityIdentifier("friends.add")
             }
@@ -717,7 +717,7 @@ struct AddFriendSheet: View {
             if !searching {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Close", systemImage: "xmark") { dismiss() }
-                        .labelStyle(.iconOnly)
+                        .labelStyle(.iconOnly).tint(.primary)
                         .disabled(store.busy)
                         .accessibilityIdentifier("friends.add.close")
                 }
@@ -955,7 +955,7 @@ struct FriendDetailView: View {
                     Menu("More", systemImage: "ellipsis.circle") {
                         detailActions(person)
                     }
-                    .labelStyle(.iconOnly)
+                    .labelStyle(.iconOnly).tint(.primary)
                     .disabled(!store.canAct)
                     .accessibilityIdentifier("friends.detail.actions")
                 }

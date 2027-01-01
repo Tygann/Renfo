@@ -292,7 +292,7 @@ struct GuildFeedPresentation: DynamicProperty {
             if active {
             ToolbarItem(placement: .primaryAction) {
                 Button("New Post", systemImage: "plus") { beginComposer(nil) }
-                    .labelStyle(.iconOnly)
+                    .labelStyle(.iconOnly).tint(.primary)
                     .disabled(!canAct || store.posts == nil || scenePhase != .active)
                     .accessibilityIdentifier("guild.feed.new-post")
             }
@@ -413,7 +413,7 @@ struct GuildFeedPresentation: DynamicProperty {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel", systemImage: "xmark") { journal?.clear(); composing = false }
-                        .labelStyle(.iconOnly)
+                        .labelStyle(.iconOnly).tint(.primary)
                         .disabled(store.busy || store.retry != nil)
                         .accessibilityIdentifier("guild.feed.composer.cancel")
                 }

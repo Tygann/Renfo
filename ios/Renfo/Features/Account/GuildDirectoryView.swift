@@ -119,7 +119,7 @@ struct GuildDirectoryBrowseView<Invitation:View>: View {
             .navigationTitle("Join Guild")
             .searchable(text:$query,prompt:"Guild name or tag")
             .toolbar {
-                ToolbarItem(placement:.cancellationAction) { Button("Close",systemImage:"xmark",action:close).labelStyle(.iconOnly).disabled(actions.busy).accessibilityIdentifier("guild.directory.close") }
+                ToolbarItem(placement:.cancellationAction) { Button("Close",systemImage:"xmark",action:close).labelStyle(.iconOnly).tint(.primary).disabled(actions.busy).accessibilityIdentifier("guild.directory.close") }
             }
             .task(id:taskID) {
                 guard active,let normalized else { search.clear();return }
@@ -210,7 +210,7 @@ private struct GuildDirectoryDetailView: View {
                                 .accessibilityIdentifier("guild.directory.hide")
                             Button("Report Guild",systemImage:"flag",role:.destructive) { report=true }
                                 .accessibilityIdentifier("guild.directory.report")
-                        } label: { Image(systemName:"ellipsis") }.accessibilityLabel("More").disabled(actions.locked || detail.loading)
+                        } label: { Image(systemName:"ellipsis") }.tint(.primary).accessibilityLabel("More").disabled(actions.locked || detail.loading)
                         .accessibilityIdentifier("guild.directory.detail.menu")
                     }
                 }
@@ -266,7 +266,7 @@ private struct GuildDirectoryReportView: View {
                 } footer: { Text("Reports go to Renfo’s moderation team. The guild does not receive your identity.") }
             }.navigationTitle("Report Guild").navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItem(placement:.cancellationAction) { Button("Cancel",systemImage:"xmark") { dismiss() }.labelStyle(.iconOnly).disabled(actions.busy) }
+                    ToolbarItem(placement:.cancellationAction) { Button("Cancel",systemImage:"xmark") { dismiss() }.labelStyle(.iconOnly).tint(.primary).disabled(actions.busy) }
                     ToolbarItem(placement:.confirmationAction) {
                         Button("Submit Report") { Task { if await actions.perform(.init(op:.report,guildId:id,requestId:UUID(),reason:reason),owner:owner) { dismiss() } } }
                             .buttonStyle(.borderedProminent).disabled(actions.locked || !actions.authorized(owner)).accessibilityIdentifier("guild.directory.report.submit")

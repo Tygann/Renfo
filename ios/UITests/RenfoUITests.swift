@@ -167,7 +167,7 @@ final class RenfoUITests: XCTestCase {
 
     // A real vertical tab bar is the native signal that the toolbar uses
     // the Duo rail; ordinary iPhones retain their horizontal toolbar.
-    private func assertTabAccountPlacement(_ identifier: String = "tabs.account", openSettings: Bool = false) {
+    private func assertTabAccountPlacement(_ identifier: String = "tabs.account", openSettings: Bool = false, before actions: [String] = []) {
         let account=app.buttons[identifier]
         XCTAssertTrue(account.waitForExistence(timeout:10) && account.isHittable)
         let frames=["Festivals","People","Guilds"].map { renfoTab($0).frame }
@@ -175,6 +175,12 @@ final class RenfoUITests: XCTestCase {
         if vertical {
             XCTAssertEqual(account.frame.midX,frames[1].midX,accuracy:16,"Account belongs in the system vertical rail when the tabs are vertical")
             XCTAssertLessThan(account.frame.midY,frames.map { $0.minY }.min()!,"Account belongs above the destinations within the same rail")
+            for id in actions {
+                let action = app.buttons[id]
+                XCTAssertTrue(action.waitForExistence(timeout:10) && action.isHittable)
+                XCTAssertEqual(account.frame.midX,action.frame.midX,accuracy:16,"Account and \(id) belong on the native rail")
+                XCTAssertLessThan(account.frame.midY,action.frame.midY,"Account must precede \(id) in the system rail")
+            }
         }
         if openSettings {
             account.tap()
@@ -191,13 +197,13 @@ final class RenfoUITests: XCTestCase {
         let festivals=renfoTab("Festivals"),people=renfoTab("People"),guilds=renfoTab("Guilds")
         for tab in [festivals,people,guilds] { XCTAssertTrue(tab.waitForExistence(timeout:15) && tab.isHittable) }
         XCTAssertTrue(festivals.isSelected)
-        assertTabAccountPlacement(openSettings:true)
+        assertTabAccountPlacement(openSettings:true,before:["tabs.festival.list"])
         let list=app.buttons["tabs.festival.list"],map=app.buttons["tabs.festival.map"]
         XCTAssertTrue(list.waitForExistence(timeout:10)); list.tap()
         let row=app.buttons.matching(NSPredicate(format:"label CONTAINS %@",festival)).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout:15))
         XCTAssertTrue(map.exists && map.isHittable)
-        assertTabAccountPlacement("festival-browser.account")
+        assertTabAccountPlacement("festival-browser.account",before:["festival-browser.options","tabs.festival.map"])
         row.tap()
         let back=festivalDetailBackButton
         XCTAssertTrue(back.waitForExistence(timeout:10));back.tap()
@@ -211,7 +217,7 @@ final class RenfoUITests: XCTestCase {
         XCTAssertFalse(app.buttons["people.close"].exists,"A tab is not a modal sheet")
         let person=app.buttons["people.person.22222222-2222-4222-8222-222222222222"]
         XCTAssertTrue(person.waitForExistence(timeout:15))
-        assertTabAccountPlacement(openSettings:true)
+        assertTabAccountPlacement(openSettings:true,before:["friends.add"])
         guildShot("Native People tab friends and parties")
         person.tap()
         let locate=app.buttons["people.show-on-map"]
@@ -229,7 +235,8 @@ final class RenfoUITests: XCTestCase {
         let joinGuild=app.buttons["guild.empty.join"]
         XCTAssertTrue(joinGuild.exists && joinGuild.isEnabled)
         XCTAssertGreaterThan(nativeBluePillHeight(joinGuild),15,"The native Guilds Join action must render its visible blue face in dark mode")
-        assertTabAccountPlacement(openSettings:true)
+        assertTabAccountPlacement(openSettings:true,before:["guild.add"])
+        assertNeutralToolbarSymbol(app.buttons["guild.add"],light:false)
         guildShot("Native Guilds tab empty join or create")
         people.tap()
         XCTAssertTrue(locate.waitForExistence(timeout:10),"The People navigation stack survives tab switches")
@@ -321,12 +328,12 @@ final class RenfoUITests: XCTestCase {
         expectation(for:NSPredicate {_,_ in self.app.frame.width > self.app.frame.height},evaluatedWith:nil)
         waitForExpectations(timeout:10)
         XCTAssertTrue(people.isSelected && person.exists)
-        assertTabAccountPlacement()
+        assertTabAccountPlacement(before:["friends.add"])
         guildShot("Native People tab wide layout")
         festivals.tap()
         XCTAssertTrue(app.buttons["tabs.festival.list"].waitForExistence(timeout:10))
         XCTAssertTrue(app.buttons["festival-map.style"].isHittable)
-        assertTabAccountPlacement()
+        assertTabAccountPlacement(before:["tabs.festival.list"])
         guildShot("Native Festivals tab wide map")
         guilds.tap()
         XCTAssertTrue(app.staticTexts["No Guilds Yet"].waitForExistence(timeout:15))
@@ -338,6 +345,7 @@ final class RenfoUITests: XCTestCase {
         let joinGuild=app.buttons["guild.empty.join"]
         XCTAssertTrue(joinGuild.waitForExistence(timeout:10) && joinGuild.isHittable)
         XCTAssertGreaterThan(nativeBluePillHeight(joinGuild),15,"The native Guilds Join action must render its visible blue face in light mode")
+        assertNeutralToolbarSymbol(app.buttons["guild.add"],light:true)
     }
 
 
@@ -414,6 +422,8 @@ final class RenfoUITests: XCTestCase {
             XCTAssertTrue(app.staticTexts["No Friends Yet"].waitForExistence(timeout:15))
             XCTAssertFalse(app.buttons["Manage Friends"].exists,"Friends are directly in the People tab")
             XCTAssertTrue(app.buttons["friends.add"].exists)
+            assertTabAccountPlacement(before:["friends.add"])
+            assertNeutralToolbarSymbol(app.buttons["friends.add"],light:light)
             XCTAssertTrue(app.buttons["parties.create.open"].exists && app.buttons["parties.join.open"].exists)
             let add=app.buttons["friends.empty.add"]
             XCTAssertTrue(add.waitForExistence(timeout:10) && add.isHittable && add.isEnabled)
@@ -462,6 +472,7 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(locate.exists && !locate.isEnabled)
         XCTAssertFalse(app.buttons["people.stop"].exists,"Viewing a friend never grants location access")
         XCTAssertTrue(app.buttons["friends.detail.actions"].exists,"Friend management remains on the direct profile")
+        assertNeutralToolbarSymbol(app.buttons["friends.detail.actions"],light:false)
         guildShot("Native People hub nonsharing friend details")
         let back=app.navigationBars.buttons.matching(NSPredicate(format:"label IN %@ OR identifier IN %@",["Back","People"],["Back","People"])).firstMatch
         XCTAssertTrue(back.waitForExistence(timeout:10));back.tap()
@@ -2605,15 +2616,21 @@ final class RenfoUITests: XCTestCase {
             for title in ["Feed","Events","Members"] {
                 XCTAssertGreaterThanOrEqual(guildSegment(title).frame.height,44)
             }
+            assertTabAccountPlacement(before:["guild.detail.manage","guild.feed.new-post"])
+            assertNeutralToolbarSymbol(app.buttons["guild.detail.manage"],light:light)
+            assertNeutralToolbarSymbol(app.buttons["guild.feed.new-post"],light:light)
             guildShot(light ? "Guild Glass picker Feed light" : "Guild Glass picker Feed dark")
             selectGuildSegment("Events")
             XCTAssertTrue(guildSegment("Events").isSelected)
             XCTAssertFalse(feed.isSelected)
+            assertNeutralToolbarSymbol(app.buttons["guild.event.create"],light:light)
             selectGuildSegment("Members")
             XCTAssertTrue(guildSegment("Members").isSelected)
             XCTAssertTrue(app.buttons["guild.members.add"].waitForExistence(timeout:15))
             XCTAssertEqual(guildPickers.count,1)
             XCTAssertEqual(guildPicker.buttons.allElementsBoundByIndex.filter(\.isSelected).count,1)
+            assertNeutralToolbarSymbol(app.buttons["guild.members.add.toolbar"],light:light)
+            assertTabAccountPlacement(before:["guild.detail.manage","guild.members.add.toolbar"])
             guildShot(light ? "Guild Glass picker Members light" : "Guild Glass picker Members dark")
         }
     }
@@ -4159,6 +4176,38 @@ final class RenfoUITests: XCTestCase {
     }
     // Observe the rendered blue native pill, not just its accessibility or
     // layout frame: expanding the latter should not restyle the glass face.
+    private func assertNeutralToolbarSymbol(_ button: XCUIElement, light: Bool) {
+        XCTAssertTrue(button.waitForExistence(timeout:10) && button.isHittable)
+        let enabled=NSPredicate(format:"enabled == true")
+        XCTAssertEqual(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:enabled,object:button)],timeout:15),.completed)
+        let screenshot=XCUIScreen.main.screenshot().image
+        // The center of a native symbol-only toolbar item contains the glyph,
+        // not its glass rim or adjacent toolbar items.
+        let crop=CGRect(x:button.frame.midX-12,y:button.frame.midY-10,width:24,height:20)
+        let format=UIGraphicsImageRendererFormat();format.scale=2;format.opaque=true
+        let image=UIGraphicsImageRenderer(size:crop.size,format:format).image { _ in
+            screenshot.draw(in:CGRect(x:-crop.minX,y:-crop.minY,width:app.frame.width,height:app.frame.height))
+        }
+        guard let cg=image.cgImage else {XCTFail("Missing actual toolbar pixels");return}
+        let width=cg.width,height=cg.height
+        var bytes=[UInt8](repeating:0,count:width*height*4)
+        let drew=bytes.withUnsafeMutableBytes { raw -> Bool in
+            guard let context=CGContext(data:raw.baseAddress,width:width,height:height,bitsPerComponent:8,bytesPerRow:width*4,space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue) else {return false}
+            context.draw(cg,in:CGRect(x:0,y:0,width:width,height:height));return true
+        }
+        XCTAssertTrue(drew)
+        var neutral=0,blue=0
+        for i in stride(from:0,to:bytes.count,by:4) {
+            let r=Int(bytes[i]),g=Int(bytes[i+1]),b=Int(bytes[i+2])
+            if max(r,g,b)-min(r,g,b)<24 && (light ? max(r,g,b)<85 : min(r,g,b)>180) {neutral+=1}
+            if b>130 && b-r>55 && g-r>30 {blue+=1}
+        }
+        XCTAssertGreaterThan(neutral,20,"The native toolbar glyph must render adaptive foreground pixels")
+        XCTAssertLessThan(blue,8,"Ordinary toolbar symbols must not inherit the blue prominent-action tint")
+        let attachment=XCTAttachment(string:"\(button.identifier) neutral=\(neutral), blue=\(blue), light=\(light)")
+        attachment.name="Native toolbar neutral tint";attachment.lifetime = .keepAlways;add(attachment)
+    }
+
     private func nativeBluePillHeight(_ button: XCUIElement) -> CGFloat {
         XCTAssertTrue(button.exists && button.isHittable)
         let screen = XCUIScreen.main.screenshot().image

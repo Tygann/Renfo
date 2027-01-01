@@ -184,7 +184,7 @@ private struct NearbyFindingView: View {
                 }.padding(24).frame(maxWidth: .infinity)
             }
         }.navigationTitle("Find Nearby").navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark") { finder.stop(); dismiss() } } }
+        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark") { finder.stop(); dismiss() }.tint(.primary) } }
         .onChange(of: scenePhase) { _, phase in if phase == .background { finder.stop() } }
         .onChange(of: allowed) { _, allowed in if !allowed { finder.stop() } }
         .onDisappear { finder.stop() }

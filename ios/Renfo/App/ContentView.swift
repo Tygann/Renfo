@@ -427,7 +427,7 @@ private struct RenfoTabsView: View {
                 }
             }
             .toolbar {
-                RenfoTabAccountToolbarItem(placement: .topBarLeading) { profile = .settings }
+                RenfoTabAccountToolbarItem(placement: .topBarLeading, pinsTrailing: false) { profile = .settings }
             }
         }
         .id(session.userID ?? "guest")
@@ -488,19 +488,22 @@ private struct RenfoTabsView: View {
 // Keep the native toolbar responsible for the avatar's placement on Duo.
 struct RenfoTabAccountToolbarItem: ToolbarContent {
     var placement: ToolbarItemPlacement = .primaryAction
+    var pinsTrailing = true
     let action: () -> Void
 
     @ToolbarContentBuilder var body: some ToolbarContent {
         if #available(iOS 27.1, *) {
-            accountItem
+            // The same native pin used by Unified keeps Account above ordinary
+            // actions in Duo's rail. Guilds already leads with Account.
+            accountItem(placement: pinsTrailing ? .topBarPinnedTrailing : placement)
                 .axisBehavior(.verticalPreferred)
                 .visibilityPriority(.high)
         } else {
-            accountItem
+            accountItem(placement: placement)
         }
     }
 
-    private var accountItem: some ToolbarContent {
+    private func accountItem(placement: ToolbarItemPlacement) -> some ToolbarContent {
         ToolbarItem(placement: placement) {
             RenfoTabAccountButton(action: action)
         }

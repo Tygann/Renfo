@@ -79,7 +79,7 @@ struct MeetupHomeView: View {
                 RenfoTabAccountToolbarItem(action: openAccount)
             } else if !embedded {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Close", systemImage: "xmark") { dismiss() }.labelStyle(.iconOnly).accessibilityIdentifier("people.close")
+                    Button("Close", systemImage: "xmark") { dismiss() }.labelStyle(.iconOnly).tint(.primary).accessibilityIdentifier("people.close")
                 }
             }
         }
@@ -211,7 +211,7 @@ struct MeetupHomeView: View {
     private var addFriendToolbarItem:some ToolbarContent {
         ToolbarItem(placement:.primaryAction) {
             Button("Add Friend",systemImage:"plus"){openAddFriend()}
-                .labelStyle(.iconOnly).disabled(!canAddFriend).accessibilityIdentifier("friends.add")
+                .labelStyle(.iconOnly).tint(.primary).disabled(!canAddFriend).accessibilityIdentifier("friends.add")
         }
     }
     private var currentFriendsOwner:Bool {sessionStore.userID != nil && friends.owner==sessionStore.userID}
@@ -555,7 +555,7 @@ private struct JoinPartyView: View {
                     link = payload; store.previewInvitation(token: token)
                 } unavailable: { scanner = false; scanError = "Camera unavailable. Paste the invitation link instead." }
                     .navigationTitle("Scan Invitation").navigationBarTitleDisplayMode(.inline)
-                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark") { scanner = false }.labelStyle(.iconOnly) } }
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark") { scanner = false }.labelStyle(.iconOnly).tint(.primary) } }
             }
         }
     }
@@ -818,7 +818,7 @@ private struct PartyInvitationView: View {
                 ShareLink(item: invite.url) { Label("Share Invitation", systemImage: "square.and.arrow.up") }.buttonStyle(.glassProminent)
             }.padding().frame(maxWidth: .infinity)
         }.navigationTitle("Invitation").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark") { dismiss() }.labelStyle(.iconOnly) } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark") { dismiss() }.labelStyle(.iconOnly).tint(.primary) } }
     }
     private func qrImage(_ value: String) -> UIImage? {
         let filter = CIFilter.qrCodeGenerator(); filter.message = Data(value.utf8)

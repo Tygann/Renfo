@@ -1238,11 +1238,11 @@ struct GuildsView: View {
             .toolbar {
                 ToolbarItem(placement:.primaryAction) {
                     Button("More",systemImage:"ellipsis",action:{})
-                        .labelStyle(.iconOnly).disabled(true).accessibilityIdentifier("guild.entry.more")
+                        .labelStyle(.iconOnly).tint(.primary).disabled(true).accessibilityIdentifier("guild.entry.more")
                 }
                 ToolbarItem(placement:.primaryAction) {
                     Button("New Post",systemImage:"plus",action:{})
-                        .labelStyle(.iconOnly).disabled(true).accessibilityIdentifier("guild.entry.new-post")
+                        .labelStyle(.iconOnly).tint(.primary).disabled(true).accessibilityIdentifier("guild.entry.new-post")
                 }
             }
         } else {
@@ -1299,7 +1299,7 @@ struct GuildsView: View {
                     Button("Create Guild", systemImage: "shield") { open(.create) }
                         .accessibilityIdentifier("guild.menu.create")
                 } label: { Label("Guild Actions", systemImage: "plus").labelStyle(.iconOnly) }
-                .disabled(!canOpen)
+                .tint(.primary).disabled(!canOpen)
                 .accessibilityIdentifier("guild.add")
             } }
         }
@@ -1544,7 +1544,7 @@ struct GuildsView: View {
                 .toolbar {
                     ToolbarItem(placement:.cancellationAction) {
                         Button("Close",systemImage:"xmark") {cancelGuildSwitch();myGuilds=false}
-                            .labelStyle(.iconOnly).disabled(store.mutationLocked)
+                            .labelStyle(.iconOnly).tint(.primary).disabled(store.mutationLocked)
                             .accessibilityIdentifier("guild.my-guilds.close")
                     }
                     ToolbarItem(placement:.primaryAction) {
@@ -1554,7 +1554,7 @@ struct GuildsView: View {
                             Button("Create Guild",systemImage:"shield") {pickerLandingAction = .create;myGuilds=false}
                                 .accessibilityIdentifier("guild.menu.create")
                         } label: {Label("Guild Actions",systemImage:"plus").labelStyle(.iconOnly)}
-                        .disabled(!canOpen).accessibilityIdentifier("guild.add")
+                        .tint(.primary).disabled(!canOpen).accessibilityIdentifier("guild.add")
                     }
                 }
                 .refreshable {await store.refresh()}
@@ -1860,7 +1860,7 @@ struct GuildsView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Close", systemImage: "xmark") { landingSheet = nil }
-                        .labelStyle(.iconOnly).disabled(sheetLocked).accessibilityIdentifier("guild.join.close")
+                        .labelStyle(.iconOnly).tint(.primary).disabled(sheetLocked).accessibilityIdentifier("guild.join.close")
                 }
             }
         .interactiveDismissDisabled(sheetLocked)
@@ -1984,7 +1984,7 @@ struct GuildsView: View {
                             .accessibilityIdentifier("guild.manage.open")
                     } label: {
                         Image(systemName:"ellipsis")
-                    }.accessibilityLabel("More").disabled(!canAct).accessibilityIdentifier("guild.detail.manage")
+                    }.tint(.primary).accessibilityLabel("More").disabled(!canAct).accessibilityIdentifier("guild.detail.manage")
                 }
             }
         }
@@ -2074,7 +2074,7 @@ struct GuildsView: View {
                ["owner","admin"].contains(guild.role ?? "") {
                 ToolbarItem(placement:.primaryAction) {
                     Button("Add Members",systemImage:"plus") {openMemberInvitation(guildID:guild.id)}
-                        .labelStyle(.iconOnly).disabled(!canAct).accessibilityIdentifier("guild.members.add.toolbar")
+                        .labelStyle(.iconOnly).tint(.primary).disabled(!canAct).accessibilityIdentifier("guild.members.add.toolbar")
                 }
             }
         }
@@ -2339,7 +2339,7 @@ struct GuildsView: View {
             .toolbar {
                 ToolbarItem(placement:.cancellationAction) {
                     Button("Close",systemImage:"xmark") { memberManage=false; inviteTarget=nil; store.dismissNotice() }
-                        .labelStyle(.iconOnly).disabled(store.busy).accessibilityIdentifier("guild.members.add.close")
+                        .labelStyle(.iconOnly).tint(.primary).disabled(store.busy).accessibilityIdentifier("guild.members.add.close")
                 }
             }
         }.interactiveDismissDisabled(store.busy)
@@ -2384,7 +2384,7 @@ struct GuildsView: View {
                 .toolbar {
                     ToolbarItem(placement:.cancellationAction) {
                         Button("Close",systemImage:"xmark") { manage=false; memberManage=false; inviteTarget=nil; store.dismissNotice() }
-                            .labelStyle(.iconOnly).disabled(store.busy || directoryActions.busy).accessibilityIdentifier("guild.manage.close")
+                            .labelStyle(.iconOnly).tint(.primary).disabled(store.busy || directoryActions.busy).accessibilityIdentifier("guild.manage.close")
                     }
                 }
                 .confirmationDialog(confirmTitle,isPresented:Binding(get:{confirmCommand != nil},set:{if !$0 { confirmCommand=nil }}),titleVisibility:.visible) {
@@ -2455,7 +2455,7 @@ struct GuildsView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel", systemImage: "xmark") { landingSheet = nil; edit = false }
-                        .labelStyle(.iconOnly).disabled(sheetLocked).accessibilityIdentifier("guild.editor.close")
+                        .labelStyle(.iconOnly).tint(.primary).disabled(sheetLocked).accessibilityIdentifier("guild.editor.close")
                 }
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()

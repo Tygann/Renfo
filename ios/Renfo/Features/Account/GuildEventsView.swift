@@ -217,7 +217,7 @@ struct GuildEventsPresentation: DynamicProperty {
             if active,(!inScope || store.selected == nil),visible {
                 ToolbarItem(placement:.primaryAction) {
                     Button("Create Event",systemImage:"plus"){openEditor(nil)}
-                        .labelStyle(.iconOnly).disabled(!canAct).accessibilityIdentifier("guild.event.create")
+                        .labelStyle(.iconOnly).tint(.primary).disabled(!canAct).accessibilityIdentifier("guild.event.create")
                 }
             }
         }
@@ -578,7 +578,7 @@ struct GuildEventsPresentation: DynamicProperty {
             .toolbar {
                 ToolbarItem(placement:.cancellationAction){
                     Button("Close",systemImage:"xmark"){journal?.clear();editor=false}
-                        .labelStyle(.iconOnly).disabled(store.busy||store.retry != nil)
+                        .labelStyle(.iconOnly).tint(.primary).disabled(store.busy||store.retry != nil)
                         .accessibilityIdentifier("guild.event.close")
                 }
                 ToolbarItemGroup(placement:.keyboard){

@@ -331,7 +331,7 @@ struct FestivalView: View {
                             ToolbarSpacer(.fixed, placement: .primaryAction)
                             if #available(iOS 27.1, *) {
                                 if onShowMap != nil {
-                                    accountToolbarItem().axisBehavior(.verticalPreferred).visibilityPriority(.high)
+                                    accountToolbarItem(placement:.topBarPinnedTrailing).axisBehavior(.verticalPreferred).visibilityPriority(.high)
                                 } else {
                                     accountToolbarItem().axisBehavior(.verticalPreferred)
                                 }
