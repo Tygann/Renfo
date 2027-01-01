@@ -61,74 +61,12 @@ struct MeetupHomeView: View {
                 if embedded {
                     embeddedFriendSections
                 } else {
-                if let error = people.error {
-                    Section { Label(error, systemImage: "exclamationmark.circle").foregroundStyle(.secondary); Button("Refresh People") { people.refresh() }.disabled(people.busy) }
-                }
-                if let members = people.members, !members.isEmpty {
-                    Section("Friends") {
-                        ForEach(members) { person in
-                            Button { path.append(.person(person.id)) } label: {
-                                HStack {
-                                    PersonPortrait(name: person.alias, url: person.portrait.photoURL)
-                                    VStack(alignment: .leading, spacing: 3) {
-                                        Text(person.alias).foregroundStyle(.primary)
-                                        Text(people.marker(person.id) != nil ? "Approximate location live" : "Location unavailable")
-                                            .font(.caption).foregroundStyle(.secondary)
-                                    }
-                                    Spacer()
-                                    if people.sharingIDs.contains(person.id) { Image(systemName: "location.fill").foregroundStyle(.tint).accessibilityLabel("Sharing with this friend") }
-                                }
-                                .contentShape(Rectangle())
-                            }.buttonStyle(.plain).accessibilityIdentifier("people.person.\(person.id)")
-                        }
-                    }
-                } else if people.owner != nil && people.members == nil && people.error == nil {
-                    Section { ProgressView("Loading People…") }
-                } else {
-                    Section {
-                        Label(people.owner == nil ? "Live friend locations are unavailable" : "No friends sharing location", systemImage: "person.2").foregroundStyle(.secondary)
-                    }
-                }
-                Section {
-                    NavigationLink { FriendsView() } label: { Label("Manage Friends", systemImage: "person.2") }
-                    if people.hasActiveOrPendingSharing {
-                        Button("Stop Sharing", systemImage: "location.slash", role: .destructive) { people.stop() }
-                    }
-                }
+                    legacyFriendSections
                 }
                 if embedded, people.hasActiveOrPendingSharing {
                     Section { Button("Stop Sharing", systemImage: "location.slash", role: .destructive) { people.stop() } }
                 }
-                Section("Parties") {
-                    if let meetup = store.meetup, meetup.meetupID != nil {
-                        Button { path.append(.party) } label: {
-                            if embedded {
-                                HStack(spacing:12) {
-                                    Image(systemName:"person.3.fill").font(.title2).foregroundStyle(.tint)
-                                    VStack(alignment:.leading,spacing:3) {
-                                        Text(meetup.name ?? "Party").font(.body.weight(.semibold)).foregroundStyle(.primary)
-                                        Text("Active Party").font(.caption).foregroundStyle(.secondary)
-                                    }
-                                    Spacer(minLength:8)
-                                    Image(systemName:"chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
-                                }
-                            } else { Label(meetup.name ?? "Party", systemImage: "person.3").foregroundStyle(.primary) }
-                        }
-                        .accessibilityIdentifier("parties.active")
-                    } else {
-                        ForEach(store.groups ?? []) { group in
-                            Button { store.select(group.id); path.append(.party) } label: { Label(group.name, systemImage: "person.3") }.disabled(store.busy)
-                        }
-                    }
-                    Button { path.append(.create) } label: { Label("Create Party", systemImage: "plus.circle") }
-                        .disabled(store.busy || store.sharing).accessibilityIdentifier("parties.create.open")
-                    Button { path.append(.join) } label: {
-                        HStack { Label("Join Party", systemImage: "qrcode.viewfinder"); Spacer(); if !store.invitations.isEmpty { Text("\(store.invitations.count)").foregroundStyle(.secondary) } }
-                    }.disabled(store.busy || store.sharing || people.owner == nil).accessibilityIdentifier("parties.join.open")
-                }
-                if let error = store.error {
-                    Section { Label(error, systemImage: "exclamationmark.circle").foregroundStyle(.secondary); Button("Refresh Parties") { store.refresh() }.disabled(store.busy || store.sharing) }
-                }
+                partiesSections
             }
         }
         .listStyle(.insetGrouped)
@@ -183,17 +121,91 @@ struct MeetupHomeView: View {
             if embedded,friends.owner==owner {await friends.refresh()}
         }
         .navigationDestination(for: PeopleRoute.self) { route in
-            switch route {
-            case .person(let id): PersonLocationView(people: people, id: id, locateOnMap: locateOnMap)
-            case .friend(let id): FriendDetailView(store:friends,id:id,locationStore:people,locateOnMap:locateOnMap)
-            case .party: PartyDetailView(store: store)
-            case .partyPerson(let id): PartyPeerLocationView(store: store, id: id)
-            case .create: CreatePartyView(store: store) { path = [.party] }
-            case .join: JoinPartyView(store: store) { path = [.party] }
-            }
+            destination(for: route)
         }
         }
         .interactiveDismissDisabled(store.busy)
+    }
+
+    @ViewBuilder private func destination(for route: PeopleRoute) -> some View {
+        switch route {
+        case .person(let id): PersonLocationView(people: people, id: id, locateOnMap: locateOnMap)
+        case .friend(let id): FriendDetailView(store:friends,id:id,locationStore:people,locateOnMap:locateOnMap)
+        case .party: PartyDetailView(store: store)
+        case .partyPerson(let id): PartyPeerLocationView(store: store, id: id)
+        case .create: CreatePartyView(store: store) { path = [.party] }
+        case .join: JoinPartyView(store: store) { path = [.party] }
+        }
+    }
+
+    @ViewBuilder private var legacyFriendSections: some View {
+        if let error = people.error {
+            Section { Label(error, systemImage: "exclamationmark.circle").foregroundStyle(.secondary); Button("Refresh People") { people.refresh() }.disabled(people.busy) }
+        }
+        if let members = people.members, !members.isEmpty {
+            Section("Friends") {
+                ForEach(members) { person in
+                    Button { path.append(.person(person.id)) } label: {
+                        HStack {
+                            PersonPortrait(name: person.alias, url: person.portrait.photoURL)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(person.alias).foregroundStyle(.primary)
+                                Text(people.marker(person.id) != nil ? "Approximate location live" : "Location unavailable")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            if people.sharingIDs.contains(person.id) { Image(systemName: "location.fill").foregroundStyle(.tint).accessibilityLabel("Sharing with this friend") }
+                        }
+                        .contentShape(Rectangle())
+                    }.buttonStyle(.plain).accessibilityIdentifier("people.person.\(person.id)")
+                }
+            }
+        } else if people.owner != nil && people.members == nil && people.error == nil {
+            Section { ProgressView("Loading People…") }
+        } else {
+            Section {
+                Label(people.owner == nil ? "Live friend locations are unavailable" : "No friends sharing location", systemImage: "person.2").foregroundStyle(.secondary)
+            }
+        }
+        Section {
+            NavigationLink { FriendsView() } label: { Label("Manage Friends", systemImage: "person.2") }
+            if people.hasActiveOrPendingSharing {
+                Button("Stop Sharing", systemImage: "location.slash", role: .destructive) { people.stop() }
+            }
+        }
+    }
+
+    @ViewBuilder private var partiesSections: some View {
+        Section("Parties") {
+            if let meetup = store.meetup, meetup.meetupID != nil {
+                Button { path.append(.party) } label: {
+                    if embedded {
+                        HStack(spacing:12) {
+                            Image(systemName:"person.3.fill").font(.title2).foregroundStyle(.tint)
+                            VStack(alignment:.leading,spacing:3) {
+                                Text(meetup.name ?? "Party").font(.body.weight(.semibold)).foregroundStyle(.primary)
+                                Text("Active Party").font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer(minLength:8)
+                            Image(systemName:"chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
+                        }
+                    } else { Label(meetup.name ?? "Party", systemImage: "person.3").foregroundStyle(.primary) }
+                }
+                .accessibilityIdentifier("parties.active")
+            } else {
+                ForEach(store.groups ?? []) { group in
+                    Button { store.select(group.id); path.append(.party) } label: { Label(group.name, systemImage: "person.3") }.disabled(store.busy)
+                }
+            }
+            Button { path.append(.create) } label: { Label("Create Party", systemImage: "plus.circle") }
+                .disabled(store.busy || store.sharing).accessibilityIdentifier("parties.create.open")
+            Button { path.append(.join) } label: {
+                HStack { Label("Join Party", systemImage: "qrcode.viewfinder"); Spacer(); if !store.invitations.isEmpty { Text("\(store.invitations.count)").foregroundStyle(.secondary) } }
+            }.disabled(store.busy || store.sharing || people.owner == nil).accessibilityIdentifier("parties.join.open")
+        }
+        if let error = store.error {
+            Section { Label(error, systemImage: "exclamationmark.circle").foregroundStyle(.secondary); Button("Refresh Parties") { store.refresh() }.disabled(store.busy || store.sharing) }
+        }
     }
 
     private var addFriendToolbarItem:some ToolbarContent {

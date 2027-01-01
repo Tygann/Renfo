@@ -878,7 +878,7 @@ final class FriendDiscoveryStore: ObservableObject {
     }
 }
 
-private struct FriendDetailView: View {
+struct FriendDetailView: View {
     @EnvironmentObject private var sessionStore: SessionStore
     @ObservedObject var store: FriendsScreenStore
     let id: String
@@ -886,6 +886,13 @@ private struct FriendDetailView: View {
     var locateOnMap:((String)->Void)? = nil
     @Environment(\.dismiss) private var dismiss
     @State private var confirmation: String?
+
+    init(store: FriendsScreenStore, id: String, locationStore: PeopleStore? = nil, locateOnMap: ((String) -> Void)? = nil) {
+        self.store = store
+        self.id = id
+        self.locationStore = locationStore
+        self.locateOnMap = locateOnMap
+    }
 
     private var person: FriendPerson? { sessionStore.userID != nil && store.owner==sessionStore.userID ? store.person(id) : nil }
 
