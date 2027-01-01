@@ -565,14 +565,14 @@ struct GuildHubContext {
 
 private struct GuildHubScrollMetrics: Equatable {
     let visibleHeight: CGFloat
-    let atTop: Bool
+    let atRestingTop: Bool
 }
 private struct GuildHubActivityViewport: Equatable {
     var bottom: CGFloat?
-    var atTop: Bool
+    var canMeasureRestingRow: Bool
 }
 private struct GuildHubActivityViewportKey: EnvironmentKey {
-    static let defaultValue = GuildHubActivityViewport(bottom:nil,atTop:true)
+    static let defaultValue = GuildHubActivityViewport(bottom:nil,canMeasureRestingRow:true)
 }
 private extension EnvironmentValues {
     var guildHubActivityViewport: GuildHubActivityViewport {
@@ -593,9 +593,18 @@ struct GuildHubList<Rows: View>: View {
     @State private var pickerHeight: CGFloat = 44
     @State private var headerTop: CGFloat?
     @State private var pickerBottom: CGFloat?
-    @State private var metrics=GuildHubScrollMetrics(visibleHeight:0,atTop:true)
+    @State private var metrics=GuildHubScrollMetrics(visibleHeight:0,atRestingTop:true)
+    @State private var scrollPhase: ScrollPhase = .idle
     @State private var restorePinned: Bool
     @State private var compactTitle: Bool
+    // Grouped Lists intentionally do not pin section headers. Preserve the
+    // native grouped rows and reserve the picker’s intrinsic header height,
+    // while one stock segmented control follows the real scroll displacement.
+    @Namespace private var groupedPickerSpace
+    @State private var groupedHeaderAnchor: CGRect?
+    @State private var groupedScrollDisplacement: CGFloat = 0
+
+    private var usesGroupedActivityList: Bool { hub.selection.wrappedValue == .members }
 
     init(hub: GuildHubContext, switchLocked: Bool = false,
          @ViewBuilder rows: @escaping (CGFloat) -> Rows) {
@@ -604,12 +613,17 @@ struct GuildHubList<Rows: View>: View {
         _compactTitle=State(initialValue:false)
     }
 
+    private var canMeasureRestingRows: Bool {
+        // Negative top overscroll is rubber-band motion, not the resting
+        // top. No moving global position may resize a List row mid-gesture.
+        metrics.atRestingTop && scrollPhase == .idle
+    }
     private var activityViewport: GuildHubActivityViewport {
         // UIKit's List viewport owns the actual navigation and bottom safe
         // area insets. The first identity row anchors the visible top in
         // global coordinates; its measured position is retained while scrolling.
         let bottom=headerTop.flatMap { top in metrics.visibleHeight>0 ? top+metrics.visibleHeight : nil }
-        return GuildHubActivityViewport(bottom:bottom,atTop:metrics.atTop)
+        return GuildHubActivityViewport(bottom:bottom,canMeasureRestingRow:canMeasureRestingRows)
     }
     private func estimatedActivityHeight(_ fallbackHeight:CGFloat)->CGFloat {
         if let bottom=activityViewport.bottom,let pickerBottom {
@@ -621,7 +635,7 @@ struct GuildHubList<Rows: View>: View {
     var body: some View {
         GeometryReader { viewport in
             ScrollViewReader { scroll in
-                List {
+                activityListStyle(List {
                     identityHeader
                     Section {
                         if hub.showsFeedback, hub.store.error != nil || hub.store.retry != nil {
@@ -638,29 +652,70 @@ struct GuildHubList<Rows: View>: View {
                         }
                         rows(estimatedActivityHeight(viewport.size.height))
                     } header: {
-                        Picker("Guild Activity", selection: hub.selection) {
-                            ForEach(GuildHubTab.allCases) { tab in Text(tab.rawValue).tag(tab) }
+                        if usesGroupedActivityList {
+                            Color.clear
+                                .frame(height:pickerHeight)
+                                .accessibilityHidden(true)
+                                .onGeometryChange(for: CGRect.self) { [groupedPickerSpace] proxy in
+                                    proxy.frame(in:.named(groupedPickerSpace))
+                                } action: { frame in
+                                    // Capture a content-space anchor at rest (or at first
+                                    // layout/width change). It survives native lazy header
+                                    // removal and does not change row height during motion.
+                                    if groupedHeaderAnchor == nil || canMeasureRestingRows ||
+                                        abs(frame.width-(groupedHeaderAnchor?.width ?? 0))>0.5 {
+                                        var anchor=frame
+                                        anchor.origin.y += groupedScrollDisplacement
+                                        groupedHeaderAnchor=anchor
+                                    }
+                                }
+                                .id("guild.hub.pinned-segments")
+                        } else {
+                            activityPicker
+                                .onGeometryChange(for: CGFloat?.self) { [canMeasureRestingRows] proxy in
+                                    canMeasureRestingRows ? proxy.frame(in:.global).maxY : nil
+                                } action: { bottom in
+                                    if let bottom,canMeasureRestingRows {pickerBottom=bottom}
+                                }
+                                .id("guild.hub.pinned-segments")
                         }
-                        .pickerStyle(.segmented)
-                        .disabled(switchLocked || hub.store.mutationLocked)
-                        .accessibilityIdentifier("guild.hub.segments")
-                        .padding(.vertical, 5)
-                        .textCase(nil)
-                        .onGeometryChange(for: CGRect.self) { $0.frame(in:.global) } action: { frame in
-                            pickerHeight=frame.height
-                            if metrics.atTop {pickerBottom=frame.maxY}
-                        }
-                        .id("guild.hub.pinned-segments")
                     }
-                }
-                .listStyle(.plain)
+                })
+                // Keep native scrolling and pull to refresh when meaningful;
+                // a short activity should not bounce merely because it is a List.
+                .scrollBounceBehavior(.basedOnSize,axes:.vertical)
                 .accessibilityIdentifier("guild.hub.list")
                 .environment(\.guildHubActivityViewport,activityViewport)
                 .onScrollGeometryChange(for: GuildHubScrollMetrics.self) { geometry in
                     GuildHubScrollMetrics(
                         visibleHeight:max(0,geometry.containerSize.height-geometry.contentInsets.top-geometry.contentInsets.bottom),
-                        atTop:geometry.contentOffset.y+geometry.contentInsets.top<=1)
+                        atRestingTop:abs(geometry.contentOffset.y+geometry.contentInsets.top)<=0.5)
                 } action: { _, value in metrics=value }
+                .onScrollPhaseChange { _, phase in scrollPhase=phase }
+                .onScrollGeometryChange(for: CGFloat?.self) { [usesGroupedActivityList] geometry in
+                    // Only the grouped overlay consumes continuous offsets;
+                    // the plain List keeps its built-in native header pin.
+                    usesGroupedActivityList ? geometry.contentOffset.y+geometry.contentInsets.top : nil
+                } action: { _, displacement in
+                    if let displacement {groupedScrollDisplacement=displacement}
+                }
+                .overlay(alignment:.topLeading) {
+                    if usesGroupedActivityList,let anchor=groupedHeaderAnchor {
+                        let naturalY=anchor.minY-groupedScrollDisplacement
+                        ZStack(alignment:.topLeading) {
+                            Rectangle().fill(.bar)
+                                .frame(width:viewport.size.width,height:pickerHeight)
+                                .opacity(naturalY<0 ? 1:0)
+                                .allowsHitTesting(false)
+                                .accessibilityHidden(true)
+                            activityPicker
+                                .frame(width:anchor.width)
+                                .offset(x:anchor.minX)
+                        }
+                        .offset(y:max(0,naturalY))
+                    }
+                }
+                .coordinateSpace(name:groupedPickerSpace)
                 .task {
                     if restorePinned {
                         // A switch made with the identity already scrolled
@@ -676,28 +731,64 @@ struct GuildHubList<Rows: View>: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
+    private var activityPicker: some View {
+        Picker("Guild Activity", selection:hub.selection) {
+            ForEach(GuildHubTab.allCases) { tab in Text(tab.rawValue).tag(tab) }
+        }
+        .pickerStyle(.segmented)
+        .disabled(switchLocked || hub.store.mutationLocked)
+        .accessibilityIdentifier("guild.hub.segments")
+        .padding(.vertical,5)
+        .textCase(nil)
+        .onGeometryChange(for:CGFloat.self) {$0.size.height} action: {pickerHeight=$0}
+    }
+
+    @ViewBuilder private func activityListStyle<V:View>(_ list:V) -> some View {
+        if usesGroupedActivityList {
+            // The member administration surface retains the same stock
+            // grouped sections as native Account/Friends navigation.
+            list.listStyle(.insetGrouped)
+        } else {
+            list.listStyle(.plain)
+        }
+    }
+
     private var identityHeader: some View {
         VStack(spacing:8) {
-            GuildCrestMark(emblem:hub.guild.emblem,size:60,describesEmblem:true)
-            Text(hub.guild.name)
-                .font(.title2.weight(.semibold)).multilineTextAlignment(.center)
-                .accessibilityIdentifier("guild.hub.name")
-                .onScrollVisibilityChange(threshold:0.01) { visible in
-                    compactTitle = !visible
-                    hub.compactTitle.wrappedValue = !visible
+            // The native shield glyph intentionally occupies less than the
+            // square mark slot. Describe the complete emblem as one element,
+            // with the 72-point slot (not an individual symbol’s ink bounds).
+            Color.clear.frame(width:72,height:72)
+                .overlay { GuildCrestMark(emblem:hub.guild.emblem,size:72) }
+                .contentShape(Rectangle())
+                .accessibilityElement(children:.ignore)
+                .accessibilityLabel(hub.guild.emblem?.accessibilityDescription ?? "")
+                .accessibilityHidden(hub.guild.emblem == nil)
+                .accessibilityIdentifier("guild.hub.emblem")
+            VStack(spacing:2) {
+                Text(hub.guild.name)
+                    .font(.title2.weight(.semibold)).multilineTextAlignment(.center)
+                    .accessibilityIdentifier("guild.hub.name")
+                    .onScrollVisibilityChange(threshold:0.01) { visible in
+                        compactTitle = !visible
+                        hub.compactTitle.wrappedValue = !visible
+                    }
+                if let tag=hub.guild.tag {
+                    Text(tag).font(.caption).foregroundStyle(.secondary)
                 }
-            if let tag=hub.guild.tag {
-                Text(tag).font(.subheadline).foregroundStyle(.secondary)
             }
             if !hub.guild.description.isEmpty {
-                Text(hub.guild.description).font(.subheadline).foregroundStyle(.secondary)
+                Text(hub.guild.description).font(.footnote).foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
             }
         }
-        .frame(maxWidth:.infinity).padding(.horizontal,20).padding(.vertical,16)
-        .onGeometryChange(for: CGRect.self) { $0.frame(in:.global) } action: { frame in
-            headerHeight=frame.height
-            if metrics.atTop {headerTop=frame.minY}
+        .frame(maxWidth:.infinity).padding(.horizontal,20)
+        .padding(.top,16).padding(.bottom,8)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headerHeight=$0 }
+        .onGeometryChange(for: CGFloat?.self) { [canMeasureRestingRows] proxy in
+            canMeasureRestingRows ? proxy.frame(in:.global).minY : nil
+        } action: { top in
+            if let top,canMeasureRestingRows {headerTop=top}
         }
         .listRowInsets(EdgeInsets())
         .listRowBackground(Color.clear).listRowSeparator(.hidden)
@@ -724,8 +815,10 @@ struct GuildHubPlaceholder<Content: View>: View {
         VStack(spacing:0) { content }
             .frame(maxWidth:.infinity)
             .frame(minHeight:minimumHeight)
-            .onGeometryChange(for: CGFloat.self) { $0.frame(in:.global).minY } action: { top in
-                if viewport.atTop { restingRowTop=top }
+            .onGeometryChange(for: CGFloat?.self) { [canMeasure=viewport.canMeasureRestingRow] proxy in
+                canMeasure ? proxy.frame(in:.global).minY : nil
+            } action: { top in
+                if let top,viewport.canMeasureRestingRow {restingRowTop=top}
             }
             .accessibilityElement(children:.contain)
             .accessibilityIdentifier(identifier)
@@ -850,22 +943,66 @@ struct GuildsView: View {
         else { landingContent }
     }
 
-    private var accountEntryContent:some View {
-        CenteredAccountPlaceholder(identifier:"guild.entry.viewport") {
-            if accountEntryState == .failed {
-                ContentUnavailableView {
-                    Label("Guilds Unavailable",systemImage:"shield")
-                } description: {
-                    Text(store.error ?? "Guilds couldn’t refresh. Try again.")
-                } actions: {
-                    Button("Retry") {accountEntryState = .resolving;accountEntryRetryRequested=true;accountEntryRetry=UUID()}
-                        .accessibilityIdentifier("guild.refresh")
-                }
-            } else {
-                ProgressView("Loading Guilds…").accessibilityIdentifier("guild.entry.loading")
+    private var accountEntryPrimary:GuildSummary? {
+        // Only a confirmed list for this exact signed-in owner can supply the
+        // non-operational identity while fresh detail authorization resolves.
+        // No previously fetched role, member, Feed or Event data is shown.
+        guard accountEntryState != .settled,scenePhase != .background,currentOwner,
+              entryOwner == sessionStore.userID,!store.authorizationDenied,!store.detailUnavailable,
+              store.retry == nil,!activityDraft.suspended,
+              let id=store.list?.primaryGuildId,
+              var identity=store.list?.guilds?.first(where:{$0.id == id}) else{return nil}
+        identity.role=nil
+        return identity
+    }
+
+    @ViewBuilder private var accountEntryPlaceholder:some View {
+        if accountEntryState == .failed {
+            ContentUnavailableView {
+                Label("Guilds Unavailable",systemImage:"shield")
+            } description: {
+                Text(store.error ?? "Guilds couldn’t refresh. Try again.")
+            } actions: {
+                Button("Retry") {accountEntryState = .resolving;accountEntryRetryRequested=true;accountEntryRetry=UUID()}
+                    .accessibilityIdentifier("guild.refresh")
             }
+        } else {
+            ProgressView("Loading Guilds…").accessibilityIdentifier("guild.entry.loading")
         }
-        .navigationTitle("Guilds").navigationBarTitleDisplayMode(.inline)
+    }
+
+    @ViewBuilder private var accountEntryContent:some View {
+        if let identity=accountEntryPrimary {
+            // Mount the same native hub identity and selector immediately,
+            // rather than a temporary Guilds title that changes the top inset.
+            // Disabled chrome is visual only until the authoritative detail
+            // response commits. This must not start an activity request.
+            let hub=GuildHubContext(guild:identity,selection:.constant(.feed),
+                compactTitle:$hubCompactTitle,store:store,showsFeedback:false)
+            GuildHubList(hub:hub,switchLocked:true) { height in
+                GuildHubPlaceholder(height:height,identifier:"guild.entry.primary.viewport") {
+                    accountEntryPlaceholder
+                }
+            }
+            .toolbar {
+                ToolbarItem(placement:.primaryAction) {
+                    Button("More",systemImage:"ellipsis",action:{})
+                        .labelStyle(.iconOnly).disabled(true).accessibilityIdentifier("guild.entry.more")
+                }
+                ToolbarItem(placement:.primaryAction) {
+                    Button("New Post",systemImage:"plus",action:{})
+                        .labelStyle(.iconOnly).disabled(true).accessibilityIdentifier("guild.entry.new-post")
+                }
+            }
+        } else {
+            // An unknown primary or a later-page summary cannot be inferred.
+            // Native Back is available immediately, with no temporary title
+            // to alter the content's top inset on a direct hub transition.
+            CenteredAccountPlaceholder(identifier:"guild.entry.viewport") {
+                accountEntryPlaceholder
+            }
+            .navigationTitle("").navigationBarTitleDisplayMode(.inline)
+        }
     }
 
     private var landingContent: some View {
@@ -1067,6 +1204,8 @@ struct GuildsView: View {
         guard let candidate,store.list?.primaryGuildId == id,store.commitSwitch(candidate) else {
             accountEntryState = .failed;return
         }
+        if accountEntryPrimary?.id == id {hubGuildID=id}
+        else {hubGuildID=nil;hubCompactTitle=false}
         rootGuildID=id;selected=id;rootNeedsRevalidation=false;accountEntryState = .settled
     }
 
@@ -1601,12 +1740,19 @@ struct GuildsView: View {
     // common artwork slot establishes optical alignment between action and member.
     private static let memberPortraitSize:CGFloat=34
 
+    private func openMemberInvitation(guildID:String) {
+        guard currentOwner,scenePhase == .active,canAct,!memberManage,
+              let guild=store.detail?.guild,guild.id == guildID,
+              ["owner","admin"].contains(guild.role ?? "") else{return}
+        store.beginSheet();memberManage=true
+    }
+
     private func membersView(hub:GuildHubContext) -> some View {
         GuildHubList(hub:hub,switchLocked:store.mutationLocked) { height in
             if let snapshot=store.detail, let guild=snapshot.guild {
                 if ["owner","admin"].contains(guild.role ?? "") {
                     Button {
-                        store.beginSheet(); memberManage=true
+                        openMemberInvitation(guildID:guild.id)
                     } label: {
                         Label {
                             Text("Add Members")
@@ -1666,6 +1812,16 @@ struct GuildsView: View {
             else { ContentUnavailableView("Members Unavailable",systemImage:"person.2") }
         }
         .refreshable { await store.refresh() }
+        .toolbar {
+            if currentOwner,scenePhase != .background,
+               let guild=store.detail?.guild,guild.id == hub.guild.id,
+               ["owner","admin"].contains(guild.role ?? "") {
+                ToolbarItem(placement:.primaryAction) {
+                    Button("Add Members",systemImage:"plus") {openMemberInvitation(guildID:guild.id)}
+                        .labelStyle(.iconOnly).disabled(!canAct).accessibilityIdentifier("guild.members.add.toolbar")
+                }
+            }
+        }
         .sheet(isPresented:$memberManage) { memberInviteSheet }
         .navigationDestination(item:$resumedTitleMember) { id in
             GuildObservedMemberDestination(store:store,journal:activityDraft) { memberDetail(id) }
