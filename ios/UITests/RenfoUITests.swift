@@ -2591,6 +2591,7 @@ final class RenfoUITests: XCTestCase {
             XCTAssertTrue(guildPickerIsHittable)
             XCTAssertEqual(guildPickers.count,1)
             XCTAssertEqual(guildPicker.buttons.count,3)
+            XCTAssertNotEqual(guildPicker.elementType,.segmentedControl,"Regular size uses the single native glass surface")
             XCTAssertTrue(feed.isSelected)
             XCTAssertEqual(guildPicker.buttons.allElementsBoundByIndex.filter(\.isSelected).count,1)
             for title in ["Feed","Events","Members"] {
@@ -2794,7 +2795,7 @@ final class RenfoUITests: XCTestCase {
         XCTAssertEqual(artwork.midY,loadingPane.midY,accuracy:38)
         XCTAssertEqual(artwork.midX,loadingPane.midX,accuracy:16)
         XCTAssertTrue(loading.exists,"The captured state must still be loading")
-        XCTAssertTrue(error.waitForExistence(timeout:12))
+        XCTAssertTrue(error.waitForExistence(timeout:35))
         XCTAssertFalse(empty.exists,"A failed first read is not an empty event list")
         XCTAssertTrue(retry.isHittable)
         retry.tap()
@@ -3051,6 +3052,9 @@ final class RenfoUITests: XCTestCase {
             let guild=app.buttons["guild.row.33333333-3333-4333-8333-333333333333"]
             XCTAssertTrue(guild.waitForExistence(timeout:10));scrollTo(guild);guild.tap()
             let members=guildSegment("Members")
+            if large {
+                XCTAssertEqual(guildPicker.elementType,.segmentedControl,"Accessibility sizes preserve the system segmented control instead of wrapped text")
+            }
             // At AX5 the last real row is fully reachable but overlaps
             // the test-only diagnostic footer by 20 points at bottom scroll.
             // Navigation requires a hittable action; artwork/touch geometry

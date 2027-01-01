@@ -1409,7 +1409,7 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
                     // first visible loading state's native accessibility geometry.
                     // Keep that first synthetic read pending long enough to prove
                     // actual pixels before delivering the same exact failure.
-                    guildEventTransitionDelay = read == 1 ? 12.0 : 6.0
+                    guildEventTransitionDelay = read == 1 ? 25.0 : 6.0
                     if read == 1 || read == 3 { return (503,#"{"message":"Fixture events temporarily unavailable"}"#) }
                     if read == 5 { return (403,#"{"message":"Fixture membership revoked"}"#) }
                     return (200,#"{"items":[]}"#)

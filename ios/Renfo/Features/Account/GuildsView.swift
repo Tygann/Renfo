@@ -622,10 +622,11 @@ private struct GuildGlassActivityPicker: View {
     @Binding var selection: GuildHubTab
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Namespace private var thumb
 
     var body: some View {
-        if #available(iOS 26.0, *) {
+        if #available(iOS 26.0, *), !dynamicTypeSize.isAccessibilitySize {
             HStack(spacing:0) {
                 ForEach(GuildHubTab.allCases) { tab in
                     Button {
@@ -686,9 +687,10 @@ private struct GuildHubActivityViewport: Equatable {
     var visibleHeight: CGFloat
     var contentHeight: CGFloat
     var canMeasureRestingRow: Bool
+    var canMeasureIdleSize: Bool
 }
 private struct GuildHubActivityViewportKey: EnvironmentKey {
-    static let defaultValue = GuildHubActivityViewport(bottom:nil,visibleHeight:0,contentHeight:0,canMeasureRestingRow:true)
+    static let defaultValue = GuildHubActivityViewport(bottom:nil,visibleHeight:0,contentHeight:0,canMeasureRestingRow:true,canMeasureIdleSize:true)
 }
 private extension EnvironmentValues {
     var guildHubActivityViewport: GuildHubActivityViewport {
@@ -706,7 +708,15 @@ struct GuildHubList<Rows: View>: View {
     let switchLocked: Bool
     let rows: (CGFloat) -> Rows
     @State private var headerHeight: CGFloat = 180
-    @State private var pickerHeight: CGFloat = 44
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @State private var measuredPickerHeight: CGFloat?
+    private var pickerHeight: CGFloat {
+        if let measuredPickerHeight { return measuredPickerHeight }
+        // Reserve the regular glass control's intrinsic 44-point targets,
+        // 3-point capsule inset and existing 5-point header inset up front.
+        if #available(iOS 26.0, *), !dynamicTypeSize.isAccessibilitySize { return 60 }
+        return 44
+    }
     @State private var pickerBottom: CGFloat?
     @State private var metrics=GuildHubScrollMetrics(visibleHeight:0,contentHeight:0,atRestingTop:true)
     @State private var scrollPhase: ScrollPhase = .idle
@@ -737,7 +747,7 @@ struct GuildHubList<Rows: View>: View {
         // from ScrollGeometry rather than granting the inset twice.
         GuildHubActivityViewport(bottom:viewport.frame(in:.global).maxY,
             visibleHeight:metrics.visibleHeight,contentHeight:metrics.contentHeight,
-            canMeasureRestingRow:canMeasureRestingRows)
+            canMeasureRestingRow:canMeasureRestingRows,canMeasureIdleSize:scrollPhase == .idle)
     }
     private func estimatedActivityHeight(_ viewport:GeometryProxy)->CGFloat {
         if let bottom=activityViewport(viewport).bottom,let pickerBottom {
@@ -850,7 +860,7 @@ struct GuildHubList<Rows: View>: View {
         .disabled(switchLocked || hub.store.mutationLocked)
         .padding(.vertical,5)
         .textCase(nil)
-        .onGeometryChange(for:CGFloat.self) {$0.size.height} action: {pickerHeight=$0}
+        .onGeometryChange(for:CGFloat.self) {$0.size.height} action: {measuredPickerHeight=$0}
     }
 
     private var identityHeader: some View {
@@ -1021,7 +1031,7 @@ struct GuildHubPlaceholder<Content: View>: View {
         let visible:CGFloat
     }
     private var nativeHeightSample:NativeHeightSample? {
-        guard viewport.canMeasureRestingRow,let row=measuredRowHeight,row>0,
+        guard viewport.canMeasureIdleSize,let row=measuredRowHeight,row>0,
               viewport.visibleHeight>0,viewport.contentHeight>=row else{return nil}
         return NativeHeightSample(row:row,content:viewport.contentHeight,visible:viewport.visibleHeight)
     }
@@ -1039,17 +1049,20 @@ struct GuildHubPlaceholder<Content: View>: View {
             } action: { top in
                 if let top,viewport.canMeasureRestingRow {restingRowTop=top}
             }
-            .onGeometryChange(for:CGFloat?.self) { [canMeasure=viewport.canMeasureRestingRow] proxy in
+            // Size, unlike global position, is valid after scrolling settles.
+            // Reconcile a short row that gained a few points of scroll range
+            // while the selector was first being measured. Never resize mid-drag.
+            .onGeometryChange(for:CGFloat?.self) { [canMeasure=viewport.canMeasureIdleSize] proxy in
                 canMeasure ? proxy.size.height : nil
             } action: { size in
-                if let size,viewport.canMeasureRestingRow {measuredRowHeight=size}
+                if let size,viewport.canMeasureIdleSize {measuredRowHeight=size}
             }
             .task(id:nativeHeightSample) {
                 guard let sample=nativeHeightSample else{return}
                 // Let matching List content and row geometry settle in the
                 // same layout update. Never recalibrate while dragging.
                 await Task.yield()
-                guard !Task.isCancelled,viewport.canMeasureRestingRow else{return}
+                guard !Task.isCancelled,viewport.canMeasureIdleSize else{return}
                 let nonPlaceholder=max(0,sample.content-sample.row)
                 let available=max(200,floor(sample.visible-nonPlaceholder))
                 if abs(available-minimumHeight)>0.5 {calibratedHeight=available}
