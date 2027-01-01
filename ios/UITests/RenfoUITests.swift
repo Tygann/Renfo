@@ -395,8 +395,9 @@ final class RenfoUITests: XCTestCase {
         let checkmark=item.images.matching(NSPredicate(format:"identifier CONTAINS[c] %@ OR label CONTAINS[c] %@",
             "checkmark","checkmark")).firstMatch
         let value=item.value as? String ?? ""
-        XCTAssertTrue(item.isSelected || checkmark.exists || value.caseInsensitiveCompare("Selected") == .orderedSame,
-                      "\(title) must retain the native selected state when reopening the menu")
+        XCTAssertTrue(item.isSelected || checkmark.exists ||
+                      ["selected","on","1"].contains(value.lowercased()),
+                      "\(title) must retain the native checked state when reopening the menu")
     }
 
     private func assertMapHeadingAdvances() {
@@ -436,6 +437,12 @@ final class RenfoUITests: XCTestCase {
         assertMapHeadingAdvances()
         for choice in choices {_=mapFestivalMenuItem(choice,anchor:anchor)}
         assertMapFestivalPickerSelection(selected,anchor:anchor)
+        for choice in choices where choice != selected {
+            let item=mapFestivalMenuItem(choice,anchor:anchor)
+            let check=item.images.matching(NSPredicate(format:"identifier CONTAINS[c] %@ OR label CONTAINS[c] %@","checkmark","checkmark")).firstMatch
+            XCTAssertFalse(item.isSelected || check.exists || ["selected","on","1"].contains((item.value as? String ?? "").lowercased()),
+                           "Only one native action may be checked in each submenu")
+        }
     }
 
     func testDistanceSortAndMetadataFromNativeBrowser() {
@@ -529,6 +536,74 @@ final class RenfoUITests: XCTestCase {
             back.tap()
             XCTAssertTrue(row.waitForExistence(timeout: 10), "Back must restore the festival row")
             XCTAssertTrue(row.isHittable, "Back must restore the list even while the map selection remains set")
+        }
+    }
+
+    func testFestivalMapFilterUsesCircularNativeGlassInRegularAndWideLayouts() {
+        defer {XCUIDevice.shared.orientation = .portrait}
+        for (large,wide,shot) in [(false,false,"Festival map filter regular circles"),
+                                  (false,true,"Festival map filter wide circles"),
+                                  (true,false,"Festival map filter accessibility circles")] {
+            launch("adaptive-browser",largeText:large,light:wide,festivalMenuHeadingNoise:true)
+            if wide {
+                XCUIDevice.shared.orientation = .landscapeLeft
+                XCTAssertEqual(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate { _,_ in
+                    self.app.frame.width>self.app.frame.height
+                },object:app)],timeout:10),.completed)
+            }
+            let filter=app.buttons["festival-browser.options"],account=app.buttons["festival-browser.account"]
+            if !filter.waitForExistence(timeout:2) || !filter.isHittable {
+                let grabber=app.buttons["Sheet Grabber"]
+                XCTAssertTrue(grabber.waitForExistence(timeout:10))
+                let start=grabber.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.5))
+                start.press(forDuration:0.1,thenDragTo:start.withOffset(CGVector(dx:0,dy:-app.frame.height*0.45)))
+            }
+            XCTAssertTrue(filter.waitForExistence(timeout:5)&&filter.isHittable)
+            XCTAssertTrue(account.waitForExistence(timeout:5)&&account.isHittable)
+            XCTAssertGreaterThanOrEqual(filter.frame.width,42)
+            XCTAssertGreaterThanOrEqual(filter.frame.height,42)
+            XCTAssertEqual(filter.frame.width,filter.frame.height,accuracy:2)
+            XCTAssertEqual(filter.frame.width,account.frame.width,accuracy:6)
+            XCTAssertEqual(filter.frame.height,account.frame.height,accuracy:6)
+            // Native Account and filter are distinct touch targets. Toolbar
+            // orientation (side rail or horizontal header) is system-owned.
+            XCTAssertFalse(filter.frame.intersects(account.frame))
+            let dx=abs(filter.frame.midX-account.frame.midX),dy=abs(filter.frame.midY-account.frame.midY)
+            XCTAssertLessThan(min(dx,dy),8,"The native toolbar action centers must share their horizontal or vertical rail")
+            print("MAP_TOOLBAR_GLASS \(shot): App=\(app.frame), filter=\(filter.frame), account=\(account.frame)")
+            // The named full-screen image is reviewed for the actual glass
+            // silhouette, not inferred from the inner UIView hit frame.
+            guildShot(shot)
+            if !large {
+                openMapFestivalSubmenu("Group By",selected:"None",submenuShot:wide ? "Festival map filter wide submenu" : "Festival map filter regular submenu")
+                tapMapFestivalMenuItem("State",anchor:"None")
+            } else {
+                // AX5 may legitimately display a scrollable menu. Prove the
+                // actual native action and expansion without clipping it to
+                // the small regular-layout popup assumptions.
+                filter.tap()
+                let group=app.buttons.matching(NSPredicate(format:"label == %@ OR label BEGINSWITH %@","Group By","Group By,")).firstMatch
+                XCTAssertTrue(group.waitForExistence(timeout:5))
+                func tapVisible(_ item:XCUIElement) {
+                    let frame=item.frame
+                    XCTAssertTrue(app.frame.contains(frame)&&frame.width>0&&frame.height>0)
+                    app.coordinate(withNormalizedOffset:CGVector(dx:(frame.midX-app.frame.minX)/app.frame.width,
+                                                                 dy:(frame.midY-app.frame.minY)/app.frame.height)).tap()
+                }
+                tapVisible(group)
+                let state=app.buttons["State"]
+                XCTAssertTrue(state.waitForExistence(timeout:5))
+                guildShot("Festival map filter accessibility submenu")
+                tapVisible(state)
+            }
+            XCTAssertTrue(app.staticTexts["Texas"].waitForExistence(timeout:10),"The native filter submenu must still select a real grouping")
+            if !large {
+                openMapFestivalSubmenu("Sort By",selected:"Name")
+                tapMapFestivalMenuItem("Start Date",anchor:"Name")
+                openMapFestivalSubmenu("Sort By",selected:"Start Date")
+                tapMapFestivalMenuItem("Name",anchor:"Name")
+            }
+            app.terminate()
         }
     }
 

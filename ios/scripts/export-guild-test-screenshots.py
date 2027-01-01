@@ -22,6 +22,10 @@ ALLOWED = {
         "Festival nearby permission recovery", "Festival nearby no eligible choices",
     ),
     "testDistanceSortAndMetadataFromNativeBrowser": ("Festival Sort By native submenu", "Festival Sort By unavailable location"),
+    "testFestivalMapFilterUsesCircularNativeGlassInRegularAndWideLayouts": (
+        "Festival map filter regular circles","Festival map filter wide circles","Festival map filter accessibility circles",
+        "Festival map filter regular submenu","Festival map filter wide submenu","Festival map filter accessibility submenu",
+    ),
     "testMapFestivalSubmenusRemainNativeInWideLayout": (
         "Festival wide options native menu","Festival wide Group By native submenu","Festival wide Sort By native submenu",
     ),

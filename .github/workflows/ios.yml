@@ -108,6 +108,7 @@ jobs:
             RenfoUITests/RenfoUITests/testPartyJoinPreviewDoesNotJoinOrShareUntilExplicitAccept
             RenfoUITests/RenfoUITests/testFestivalDetailsCanBeReopenedAfterGoingBack
             RenfoUITests/RenfoUITests/testMapFestivalSubmenusRemainNativeInWideLayout
+            RenfoUITests/RenfoUITests/testFestivalMapFilterUsesCircularNativeGlassInRegularAndWideLayouts
             RenfoUITests/RenfoUITests/testFestivalCatalogFailureOffersRetryAndSearchHasAnEmptyState
             RenfoUITests/RenfoUITests/testCachedCatalogRemainsVisibleWhenRefreshFails
             RenfoUITests/RenfoUITests/testFestivalSearchParityWithCachedFeedAndLargeText
