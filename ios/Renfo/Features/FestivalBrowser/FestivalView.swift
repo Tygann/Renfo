@@ -553,11 +553,10 @@ struct FestivalView: View {
             // preferences. Map location/heading/camera changes cannot
             // recreate the menu while the native presenter is tracking it.
             FestivalNativeMapOptionsMenu(
-                state:.init(group:groupOption,sort:sortOption,showStatus:showActiveIndicator,hideDiscontinued:hideDiscontinuedFestivals),
+                state:.init(group:groupOption,sort:sortOption,showStatus:showActiveIndicator),
                 selectGroup:{groupOptionRaw=$0.rawValue},
                 selectSort:{selectSortOption($0.rawValue)},
-                toggleStatus:{showActiveIndicator.toggle()},
-                toggleDiscontinued:{hideDiscontinuedFestivals.toggle()}
+                toggleStatus:{showActiveIndicator.toggle()}
             )
             .equatable()
         } else {
@@ -581,11 +580,6 @@ struct FestivalView: View {
                         Label(showActiveIndicator ? "Hide Status Badges" : "Show Status Badges",
                               systemImage:showActiveIndicator ? "eye.slash" : "eye")
                     }
-                    Button {hideDiscontinuedFestivals.toggle()} label: {
-                        Label(hideDiscontinuedFestivals ? "Show Discontinued" : "Hide Discontinued",
-                              systemImage:hideDiscontinuedFestivals ? "eye" : "eye.slash")
-                    }
-                    .accessibilityIdentifier("festival-browser.discontinued")
                 }
             } label: {
                 Image(systemName:"ellipsis").bold()
@@ -628,11 +622,11 @@ struct FestivalView: View {
             } description: {
                 Text("Discontinued festivals are hidden.")
             } actions: {
-                Button("Show Discontinued") {hideDiscontinuedFestivals=false}
-                    .accessibilityIdentifier("festival-browser.show-discontinued")
+                Button("Open Settings") {showSettingsView=true}
+                    .accessibilityIdentifier("festival-browser.open-discontinued-settings")
             }
         } else {
-            ContentUnavailableView("No Matching Festivals",systemImage:"magnifyingglass",description:Text(hideDiscontinuedFestivals ? "Try another name, city, state, or status, or show discontinued festivals." : "Try another name, city, state, or status."))
+            ContentUnavailableView("No Matching Festivals",systemImage:"magnifyingglass",description:Text(hideDiscontinuedFestivals ? "Try another name, city, state, or status. Discontinued festivals are hidden in Settings." : "Try another name, city, state, or status."))
         }
     }
     
@@ -694,20 +688,18 @@ struct FestivalView: View {
 /// A pure SwiftUI menu in the native toolbar. The adaptive host previously
 /// failed when its nested Menu contained another Picker presenter. Direct
 /// stock checked menu actions avoid that second presentation layer. Equality
-/// depends only on the four represented preferences, never heading or
+/// depends only on the three represented preferences, never heading or
 /// unrelated map, fetch, or layout activity.
 private struct FestivalNativeMapOptionsMenu:View,Equatable {
     struct MenuState:Equatable {
         let group:FestivalView.GroupOption
         let sort:FestivalView.SortOption
         let showStatus:Bool
-        let hideDiscontinued:Bool
     }
     let state:MenuState
     let selectGroup:(FestivalView.GroupOption)->Void
     let selectSort:(FestivalView.SortOption)->Void
     let toggleStatus:()->Void
-    let toggleDiscontinued:()->Void
 
     nonisolated static func ==(lhs:Self,rhs:Self)->Bool {lhs.state == rhs.state}
 
@@ -743,11 +735,6 @@ private struct FestivalNativeMapOptionsMenu:View,Equatable {
                     Label(state.showStatus ? "Hide Status Badges":"Show Status Badges",
                           systemImage:state.showStatus ? "eye.slash":"eye")
                 }
-                Button(action:toggleDiscontinued) {
-                    Label(state.hideDiscontinued ? "Show Discontinued":"Hide Discontinued",
-                          systemImage:state.hideDiscontinued ? "eye":"eye.slash")
-                }
-                .accessibilityIdentifier("festival-browser.discontinued")
             }
         } label:{
             Label("Festival options",systemImage:"line.3.horizontal.decrease")

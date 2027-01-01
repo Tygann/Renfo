@@ -322,22 +322,42 @@ final class RenfoUITests: XCTestCase {
         close.tap()
         app.terminate()
 
-        // A genuinely published catalog of discontinued fairs is not an empty
-        // server feed; the native options menu and recovery action share one key.
+        // A published catalog consisting only of discontinued fairs is
+        // not an empty server response. Settings remains its only control,
+        // including when the user reaches the hidden-only empty state.
         launch("festival-filter-empty",largeText:true)
         let row=app.buttons.matching(NSPredicate(format:"label CONTAINS %@","Closed Faire")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout:10))
         let options=app.buttons["festival-browser.options"]
         XCTAssertTrue(options.waitForExistence(timeout:10));options.tap()
-        let menuHide=app.buttons.matching(NSPredicate(format:"label == %@","Hide Discontinued")).firstMatch
-        XCTAssertTrue(menuHide.waitForExistence(timeout:10))
-        tapMapFestivalMenuItem("Hide Discontinued",anchor:"Hide Discontinued")
-        let show=app.buttons["festival-browser.show-discontinued"]
+        XCTAssertTrue(app.buttons["Show Status Badges"].waitForExistence(timeout:5))
+        XCTAssertFalse(app.buttons["Hide Discontinued"].exists || app.buttons["Show Discontinued"].exists)
+        XCTAssertFalse(app.buttons["festival-browser.discontinued"].exists)
+        // Dismiss the actual native menu via its remaining status action.
+        app.buttons["Show Status Badges"].tap()
+        XCTAssertTrue(account.waitForExistence(timeout:10)&&account.isHittable)
+        account.tap()
+        scrollTo(hide,requiresFullVisibility:false)
+        XCTAssertTrue(hide.exists&&hide.isHittable);XCTAssertEqual(hide.value as? String,"0")
+        let hideControl=hide.switches.firstMatch
+        if hideControl.exists&&hideControl.isHittable {hideControl.tap()} else {hide.tap()}
+        expectation(for:NSPredicate(format:"value == %@","1"),evaluatedWith:hide);waitForExpectations(timeout:10)
+        XCTAssertTrue(close.waitForExistence(timeout:10));close.tap()
+        let settings=app.buttons["festival-browser.open-discontinued-settings"]
         XCTAssertTrue(app.staticTexts["No Visible Festivals"].waitForExistence(timeout:10))
-        scrollTo(show,requiresFullVisibility:false);XCTAssertTrue(show.exists&&show.isHittable)
+        scrollTo(settings,requiresFullVisibility:false);XCTAssertTrue(settings.exists&&settings.isHittable)
         XCTAssertFalse(app.staticTexts["No Festivals Yet"].exists)
+        XCTAssertFalse(app.buttons["festival-browser.show-discontinued"].exists)
         guildShot("Hidden-only catalog accessibility recovery")
-        show.tap();XCTAssertTrue(row.waitForExistence(timeout:10))
+        settings.tap()
+        scrollTo(hide,requiresFullVisibility:false)
+        XCTAssertTrue(hide.exists&&hide.isHittable)
+        XCTAssertEqual(hide.value as? String,"1","The empty state must open Settings without changing the preference")
+        let showControl=hide.switches.firstMatch
+        if showControl.exists&&showControl.isHittable {showControl.tap()} else {hide.tap()}
+        expectation(for:NSPredicate(format:"value == %@","0"),evaluatedWith:hide);waitForExpectations(timeout:10)
+        close.tap()
+        XCTAssertTrue(row.waitForExistence(timeout:10))
     }
 
     private func mapFestivalMenuItem(_ title:String,anchor:String) -> XCUIElement {
@@ -416,12 +436,13 @@ final class RenfoUITests: XCTestCase {
         let options=app.buttons["festival-browser.options"]
         XCTAssertTrue(options.waitForExistence(timeout:5));XCTAssertTrue(options.isHittable)
         options.tap()
-        let rootAnchor="Hide Discontinued"
+        let rootAnchor="Show Status Badges"
         let groupChoices=["None","State","Status","Favorite"],sortChoices=["Name","Start Date","Distance"]
         _=mapFestivalMenuItem("Group By",anchor:rootAnchor)
         _=mapFestivalMenuItem("Sort By",anchor:rootAnchor)
-        _=mapFestivalMenuItem("Show Status Badges",anchor:rootAnchor)
         _=mapFestivalMenuItem(rootAnchor,anchor:rootAnchor)
+        XCTAssertFalse(app.buttons["Hide Discontinued"].exists || app.buttons["Show Discontinued"].exists)
+        XCTAssertFalse(app.buttons["festival-browser.discontinued"].exists)
         // Root contains only the native submenu parents, never a flattened
         // leaf picker. Verify that the actual heading stream does not dismiss it.
         let root=app.collectionViews.containing(.button,identifier:rootAnchor).firstMatch
@@ -642,10 +663,10 @@ final class RenfoUITests: XCTestCase {
         // Both existing root actions remain native and do not migrate into
         // a submenu. Toggle the status preference and restore it.
         options.tap()
-        tapMapFestivalMenuItem("Show Status Badges",anchor:"Hide Discontinued")
+        tapMapFestivalMenuItem("Show Status Badges",anchor:"Show Status Badges")
         options.tap()
-        _=mapFestivalMenuItem("Hide Status Badges",anchor:"Hide Discontinued")
-        tapMapFestivalMenuItem("Hide Status Badges",anchor:"Hide Discontinued")
+        _=mapFestivalMenuItem("Hide Status Badges",anchor:"Hide Status Badges")
+        tapMapFestivalMenuItem("Hide Status Badges",anchor:"Hide Status Badges")
     }
 
     func testEmailSignInAndSignOut() {
