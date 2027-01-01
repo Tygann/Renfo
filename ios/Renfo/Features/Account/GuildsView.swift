@@ -72,6 +72,7 @@ final class GuildScreenStore: ObservableObject {
     @Published var shareCode: String?
     @Published private(set) var authorizationDenied = false
     @Published private(set) var detailUnavailable = false
+    @Published private(set) var activityAccessNeedsRevalidation=false
     private(set) var owner: String?
     private var landingWork: Task<Void, Never>?
     private var landingEntered = false
@@ -79,13 +80,57 @@ final class GuildScreenStore: ObservableObject {
     private var activeMutation: GuildCommand?
     var mutationLocked:Bool { activeMutation != nil || retry != nil }
     @Published private(set) var selectedID: String?
+
+    init() {
+        feedActivity.onAccessDenied={ [weak self] owner,guild in self?.suspendActivityAccess(owner:owner,guild:guild,denied:.feed) }
+        eventActivity.onAccessDenied={ [weak self] owner,guild in self?.suspendActivityAccess(owner:owner,guild:guild,denied:.events) }
+    }
+    /// An activity endpoint's definitive denial is not a transient refresh
+    /// error. Keep the denied section's honest error but discard all other
+    /// fetched private data before another segment can render it.
+    private func suspendActivityAccess(owner:String,guild:String,denied:GuildHubTab) {
+        guard self.owner == owner,selectedID == guild,var identity=detail?.guild,identity.id == guild else{return}
+        activityAccessNeedsRevalidation=true
+        if denied == .feed {eventActivity.invalidate()} else {feedActivity.invalidate()}
+        identity.role=nil
+        detail=GuildResponse(guild:identity)
+        shareCode=nil;friends=[];friendError=false;friendsLoaded=false;dismissNotice()
+        activityDraft.clear()
+    }
+    /// Only a fresh authorization-bearing detail response for this exact
+    /// owner and guild can reopen another segment. No command is replayed.
+    @discardableResult func revalidateActivityMembership(_ guild:String,owner:String) async -> Bool {
+        guard activityAccessNeedsRevalidation,self.owner == owner,selectedID == guild,!busy,!mutationLocked else{return false}
+        let token=generation
+        busy=true;error=nil
+        defer{if generation == token {busy=false}}
+        do {
+            let fresh=try await GuildsService.execute(GuildCommand(op:"detail",guildId:guild),owner:owner)
+            guard token == generation,self.owner == owner,selectedID == guild,activityAccessNeedsRevalidation,!Task.isCancelled else{return false}
+            guard fresh.guild?.id == guild,["owner","admin","member"].contains(fresh.guild?.role ?? ""),fresh.members != nil else {throw APIError.invalidResponse}
+            feedActivity.invalidate();eventActivity.invalidate()
+            detail=fresh;detailUnavailable=false;activityAccessNeedsRevalidation=false
+            return true
+        } catch {
+            guard token == generation,self.owner == owner,selectedID == guild,!Task.isCancelled else{return false}
+            if GuildContentService.restricted(error) {
+                closeDetail();detailUnavailable=true
+                if case .missingAuthToken? = error as? APIError {authorizationDenied=true;list=nil}
+                if case .http(401,_)? = error as? APIError {authorizationDenied=true;list=nil}
+                self.error="That guild is no longer available."
+            } else {
+                self.error="Guild membership couldn’t be confirmed. Try again."
+            }
+            return false
+        }
+    }
     func reset(_ next: String? = nil) {
         feedActivity.invalidate(); eventActivity.invalidate()
         if owner != next { directoryActions.reset(next); activityDraft.clear() }
         generation = UUID(); landingWork?.cancel(); landingWork = nil; landingEntered = false
         owner = next; list = nil; detail = nil; preview = nil; previewToken = nil; friends = []
         friendError = false; friendsLoaded=false; busy = false; error = nil; dismissNotice(); retry = nil
-        shareCode = nil; selectedID = nil; activeMutation = nil; titleConflict=false; authorizationDenied = false; detailUnavailable = false
+        shareCode = nil; selectedID = nil; activeMutation = nil; titleConflict=false; authorizationDenied = false; detailUnavailable = false;activityAccessNeedsRevalidation=false
     }
     // Hide private content when backgrounded, but keep a same-owner interrupted
     // mutation journal in memory so recovery cannot accidentally make a new guild.
@@ -182,7 +227,7 @@ final class GuildScreenStore: ObservableObject {
                 do {
                     let next = try await GuildsService.execute(GuildCommand(op: "detail", guildId: id), owner: owner)
                     guard current == generation, !Task.isCancelled, selectedID == id else { return }
-                    detail = next; detailUnavailable = false
+                    if !activityAccessNeedsRevalidation {detail = next; detailUnavailable = false}
                 } catch APIError.http(let status, _) where status == 401 || status == 403 || status == 404 {
                     guard current == generation else { return }
                     closeDetail(); detailUnavailable = true
@@ -247,7 +292,7 @@ final class GuildScreenStore: ObservableObject {
         guard owner == candidate.owner,generation == candidate.generation,!authorizationDenied,
               !busy,retry == nil,candidate.response.guild?.id == candidate.id else{return false}
         if selectedID != candidate.id {feedActivity.invalidate();eventActivity.invalidate()}
-        selectedID=candidate.id;detail=candidate.response;detailUnavailable=false
+        selectedID=candidate.id;detail=candidate.response;detailUnavailable=false;activityAccessNeedsRevalidation=false
         shareCode=nil;friends=[];friendError=false;friendsLoaded=false;dismissNotice();error=nil
         return true
     }
@@ -288,7 +333,7 @@ final class GuildScreenStore: ObservableObject {
     }
     func closeDetail() {
         feedActivity.invalidate(); eventActivity.invalidate()
-        selectedID = nil; detail = nil; shareCode = nil; friends = []; friendError = false; friendsLoaded=false; dismissNotice()
+        selectedID = nil; detail = nil; activityAccessNeedsRevalidation=false; shareCode = nil; friends = []; friendError = false; friendsLoaded=false; dismissNotice()
     }
     func loadFriends() async {
         guard let owner, !busy else { return }
@@ -353,7 +398,7 @@ final class GuildScreenStore: ObservableObject {
         defer { if current == generation { busy = false } }
         do {
             let page = try await GuildsService.execute(GuildCommand(op: "detail", guildId: id, after: last), owner: owner)
-            guard current == generation, selectedID == id, !Task.isCancelled else { return }
+            guard current == generation, selectedID == id, !activityAccessNeedsRevalidation,!Task.isCancelled else { return }
             detail?.members?.append(contentsOf: page.members ?? [])
             detail?.hasMoreMembers = page.hasMoreMembers
         } catch { if current == generation && !Task.isCancelled { self.error = "Unable to load more members." } }
@@ -377,7 +422,7 @@ final class GuildScreenStore: ObservableObject {
     }
     @discardableResult
     func mutate(_ command: GuildCommand) async -> Bool {
-        guard let owner, !busy, retry == nil || retry?.requestId == command.requestId else { return false }
+        guard !activityAccessNeedsRevalidation,let owner, !busy, retry == nil || retry?.requestId == command.requestId else { return false }
         if command.op == "set_badge_visibility",list?.primaryGuildId != command.guildId {return false}
         let current = generation
         let wasRetry = retry != nil
@@ -582,14 +627,17 @@ struct GuildHubContext {
 
 private struct GuildHubScrollMetrics: Equatable {
     let visibleHeight: CGFloat
+    let contentHeight: CGFloat
     let atRestingTop: Bool
 }
 private struct GuildHubActivityViewport: Equatable {
     var bottom: CGFloat?
+    var visibleHeight: CGFloat
+    var contentHeight: CGFloat
     var canMeasureRestingRow: Bool
 }
 private struct GuildHubActivityViewportKey: EnvironmentKey {
-    static let defaultValue = GuildHubActivityViewport(bottom:nil,canMeasureRestingRow:true)
+    static let defaultValue = GuildHubActivityViewport(bottom:nil,visibleHeight:0,contentHeight:0,canMeasureRestingRow:true)
 }
 private extension EnvironmentValues {
     var guildHubActivityViewport: GuildHubActivityViewport {
@@ -608,9 +656,8 @@ struct GuildHubList<Rows: View>: View {
     let rows: (CGFloat) -> Rows
     @State private var headerHeight: CGFloat = 180
     @State private var pickerHeight: CGFloat = 44
-    @State private var headerTop: CGFloat?
     @State private var pickerBottom: CGFloat?
-    @State private var metrics=GuildHubScrollMetrics(visibleHeight:0,atRestingTop:true)
+    @State private var metrics=GuildHubScrollMetrics(visibleHeight:0,contentHeight:0,atRestingTop:true)
     @State private var scrollPhase: ScrollPhase = .idle
     @State private var restorePinned: Bool
     @State private var compactTitle: Bool
@@ -620,8 +667,6 @@ struct GuildHubList<Rows: View>: View {
     @Namespace private var groupedPickerSpace
     @State private var groupedHeaderAnchor: CGRect?
     @State private var groupedScrollDisplacement: CGFloat = 0
-
-    private var usesGroupedActivityList: Bool { hub.selection.wrappedValue == .members }
 
     init(hub: GuildHubContext, switchLocked: Bool = false,
          @ViewBuilder rows: @escaping (CGFloat) -> Rows) {
@@ -635,24 +680,26 @@ struct GuildHubList<Rows: View>: View {
         // top. No moving global position may resize a List row mid-gesture.
         metrics.atRestingTop && scrollPhase == .idle
     }
-    private var activityViewport: GuildHubActivityViewport {
-        // UIKit's List viewport owns the actual navigation and bottom safe
-        // area insets. The first identity row anchors the visible top in
-        // global coordinates; its measured position is retained while scrolling.
-        let bottom=headerTop.flatMap { top in metrics.visibleHeight>0 ? top+metrics.visibleHeight : nil }
-        return GuildHubActivityViewport(bottom:bottom,canMeasureRestingRow:canMeasureRestingRows)
+    private func activityViewport(_ viewport:GeometryProxy)->GuildHubActivityViewport {
+        // The first grouped identity row is below an intrinsic native List
+        // inset. Its top is NOT the viewport origin. Use the actual outer
+        // safe-area pane, then calibrate the native content's trailing gap
+        // from ScrollGeometry rather than granting the inset twice.
+        GuildHubActivityViewport(bottom:viewport.frame(in:.global).maxY,
+            visibleHeight:metrics.visibleHeight,contentHeight:metrics.contentHeight,
+            canMeasureRestingRow:canMeasureRestingRows)
     }
-    private func estimatedActivityHeight(_ fallbackHeight:CGFloat)->CGFloat {
-        if let bottom=activityViewport.bottom,let pickerBottom {
+    private func estimatedActivityHeight(_ viewport:GeometryProxy)->CGFloat {
+        if let bottom=activityViewport(viewport).bottom,let pickerBottom {
             return max(200,bottom-pickerBottom)
         }
-        let height=metrics.visibleHeight>0 ? metrics.visibleHeight : fallbackHeight
+        let height=metrics.visibleHeight>0 ? metrics.visibleHeight : viewport.size.height
         return max(200,height-headerHeight-pickerHeight)
     }
     var body: some View {
         GeometryReader { viewport in
             ScrollViewReader { scroll in
-                activityListStyle(List {
+                List {
                     identityHeader
                     Section {
                         if hub.showsFeedback, hub.store.error != nil || hub.store.retry != nil {
@@ -662,62 +709,57 @@ struct GuildHubList<Rows: View>: View {
                                 Button("Retry Update") { Task { await hub.store.mutate(retry) } }
                                     .disabled(hub.store.busy).accessibilityIdentifier("guild.retry")
                             }
-                            if hub.store.retry?.requiresExactReceiptRecovery != true {
+                            if !hub.store.activityAccessNeedsRevalidation,hub.store.retry?.requiresExactReceiptRecovery != true {
                                 Button("Refresh") { Task { await hub.store.refreshAfterDiscardableFailure() } }
                                     .disabled(hub.store.busy).accessibilityIdentifier("guild.refresh")
                             }
                         }
-                        rows(estimatedActivityHeight(viewport.size.height))
+                        rows(estimatedActivityHeight(viewport))
                     } header: {
-                        if usesGroupedActivityList {
-                            Color.clear
-                                .frame(height:pickerHeight)
-                                .accessibilityHidden(true)
-                                .onGeometryChange(for: CGRect.self) { [groupedPickerSpace] proxy in
-                                    proxy.frame(in:.named(groupedPickerSpace))
-                                } action: { frame in
-                                    // Capture a content-space anchor at rest (or at first
-                                    // layout/width change). It survives native lazy header
-                                    // removal and does not change row height during motion.
-                                    if groupedHeaderAnchor == nil || canMeasureRestingRows ||
-                                        abs(frame.width-(groupedHeaderAnchor?.width ?? 0))>0.5 {
-                                        var anchor=frame
-                                        anchor.origin.y += groupedScrollDisplacement
-                                        groupedHeaderAnchor=anchor
-                                    }
+                        Color.clear
+                            .frame(height:pickerHeight)
+                            .accessibilityHidden(true)
+                            .onGeometryChange(for: CGRect.self) { [groupedPickerSpace] proxy in
+                                proxy.frame(in:.named(groupedPickerSpace))
+                            } action: { frame in
+                                // The same content-space anchor remains mounted
+                                // across all three sections and survives lazy
+                                // header removal while the native List scrolls.
+                                if groupedHeaderAnchor == nil || canMeasureRestingRows ||
+                                    abs(frame.width-(groupedHeaderAnchor?.width ?? 0))>0.5 {
+                                    var anchor=frame
+                                    anchor.origin.y += groupedScrollDisplacement
+                                    groupedHeaderAnchor=anchor
                                 }
-                                .id("guild.hub.pinned-segments")
-                        } else {
-                            activityPicker
-                                .onGeometryChange(for: CGFloat?.self) { [canMeasureRestingRows] proxy in
-                                    canMeasureRestingRows ? proxy.frame(in:.global).maxY : nil
-                                } action: { bottom in
-                                    if let bottom,canMeasureRestingRows {pickerBottom=bottom}
-                                }
-                                .id("guild.hub.pinned-segments")
-                        }
+                            }
+                            .onGeometryChange(for: CGFloat?.self) { [canMeasureRestingRows] proxy in
+                                canMeasureRestingRows ? proxy.frame(in:.global).maxY : nil
+                            } action: { bottom in
+                                if let bottom,canMeasureRestingRows {pickerBottom=bottom}
+                            }
+                            .id("guild.hub.pinned-segments")
                     }
-                })
+                }
+                .listStyle(.insetGrouped)
                 // Keep native scrolling and pull to refresh when meaningful;
                 // a short activity should not bounce merely because it is a List.
                 .scrollBounceBehavior(.basedOnSize,axes:.vertical)
                 .accessibilityIdentifier("guild.hub.list")
-                .environment(\.guildHubActivityViewport,activityViewport)
+                .environment(\.guildHubActivityViewport,activityViewport(viewport))
                 .onScrollGeometryChange(for: GuildHubScrollMetrics.self) { geometry in
                     GuildHubScrollMetrics(
                         visibleHeight:max(0,geometry.containerSize.height-geometry.contentInsets.top-geometry.contentInsets.bottom),
+                        contentHeight:geometry.contentSize.height,
                         atRestingTop:abs(geometry.contentOffset.y+geometry.contentInsets.top)<=0.5)
                 } action: { _, value in metrics=value }
                 .onScrollPhaseChange { _, phase in scrollPhase=phase }
-                .onScrollGeometryChange(for: CGFloat?.self) { [usesGroupedActivityList] geometry in
-                    // Only the grouped overlay consumes continuous offsets;
-                    // the plain List keeps its built-in native header pin.
-                    usesGroupedActivityList ? geometry.contentOffset.y+geometry.contentInsets.top : nil
+                .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                    geometry.contentOffset.y+geometry.contentInsets.top
                 } action: { _, displacement in
-                    if let displacement {groupedScrollDisplacement=displacement}
+                    groupedScrollDisplacement=displacement
                 }
                 .overlay(alignment:.topLeading) {
-                    if usesGroupedActivityList,let anchor=groupedHeaderAnchor {
+                    if let anchor=groupedHeaderAnchor {
                         let naturalY=anchor.minY-groupedScrollDisplacement
                         ZStack(alignment:.topLeading) {
                             Rectangle().fill(.bar)
@@ -760,16 +802,6 @@ struct GuildHubList<Rows: View>: View {
         .onGeometryChange(for:CGFloat.self) {$0.size.height} action: {pickerHeight=$0}
     }
 
-    @ViewBuilder private func activityListStyle<V:View>(_ list:V) -> some View {
-        if usesGroupedActivityList {
-            // The member administration surface retains the same stock
-            // grouped sections as native Account/Friends navigation.
-            list.listStyle(.insetGrouped)
-        } else {
-            list.listStyle(.plain)
-        }
-    }
-
     private var identityHeader: some View {
         VStack(spacing:8) {
             // The native shield glyph intentionally occupies less than the
@@ -794,7 +826,7 @@ struct GuildHubList<Rows: View>: View {
                     Text(tag).font(.caption).foregroundStyle(.secondary)
                 }
             }
-            if !hub.guild.description.isEmpty {
+            if !hub.store.activityAccessNeedsRevalidation,!hub.guild.description.isEmpty {
                 Text(hub.guild.description).font(.footnote).foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
             }
@@ -802,13 +834,122 @@ struct GuildHubList<Rows: View>: View {
         .frame(maxWidth:.infinity).padding(.horizontal,20)
         .padding(.top,16).padding(.bottom,8)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headerHeight=$0 }
-        .onGeometryChange(for: CGFloat?.self) { [canMeasureRestingRows] proxy in
-            canMeasureRestingRows ? proxy.frame(in:.global).minY : nil
-        } action: { top in
-            if let top,canMeasureRestingRows {headerTop=top}
-        }
         .listRowInsets(EdgeInsets())
         .listRowBackground(Color.clear).listRowSeparator(.hidden)
+    }
+}
+
+/// A single native list and two installed presentation states survive all
+/// segment changes. The selected rows alone change; modal/refresh modifiers
+/// stay attached to the screen, not to lazily materialized rows.
+@MainActor
+private struct GuildHubActivityHost<Members:View>: View {
+    let hub:GuildHubContext
+    private var feed:GuildFeedPresentation
+    private var events:GuildEventsPresentation
+    @StateObject private var portraits=GuildMemberPortraitMemory()
+    @Environment(\.scenePhase) private var phase
+    let members:(CGFloat,GuildMemberPortraitMemory)->Members
+
+    init(guild:GuildSummary,owner:String,journal:GuildActivityDraftJournal,hub:GuildHubContext,
+         @ViewBuilder members:@escaping (CGFloat,GuildMemberPortraitMemory)->Members) {
+        self.hub=hub;self.members=members
+        feed=GuildFeedPresentation(guild:guild,owner:owner,journal:journal,store:hub.store.feedActivity,hub:hub)
+        events=GuildEventsPresentation(guild:guild,owner:owner,journal:journal,store:hub.store.eventActivity,hub:hub)
+    }
+    private var selection:GuildHubTab {hub.selection.wrappedValue}
+    var body:some View {
+        feed.decorate(events.decorate(
+            GuildHubList(hub:hub,switchLocked:feed.switchLocked || events.switchLocked || (hub.store.activityAccessNeedsRevalidation && hub.store.busy)) { height in
+                switch selection {
+                case .feed:feed.rows(height)
+                case .events:events.hubRows(height)
+                case .members:members(height,portraits)
+                }
+            }
+        ))
+        .onChange(of:phase) { _,value in if value == .background {portraits.clear()} }
+        .onChange(of:hub.store.activityAccessNeedsRevalidation) { _,denied in if denied {portraits.clear()} }
+        .refreshable {
+            switch selection {
+            case .feed:await feed.refresh()
+            case .events:await events.refresh()
+            case .members:await hub.store.refresh()
+            }
+            portraits.clear()
+        }
+    }
+}
+
+/// Private portrait images are reused only in this authorized hub. The
+/// validated public avatar endpoint is fetched through the normal APIClient
+/// transport; no new disk cache, credential, or endpoint is introduced.
+/// Changing owner/guild recreates the host; revalidation/background clears it.
+@MainActor
+private final class GuildMemberPortraitMemory:ObservableObject {
+    private final class Box:NSObject {
+        let image:Image
+        init(_ image:Image) {self.image=image}
+    }
+    private let cache=NSCache<NSURL,Box>()
+    @Published private(set) var generation=UUID()
+    init() {cache.countLimit=64}
+    func image(for url:URL)->Image? {cache.object(forKey:url as NSURL)?.image}
+    func retain(_ image:Image,for url:URL,generation:UUID) {
+        guard generation == self.generation else{return}
+        cache.setObject(Box(image),forKey:url as NSURL)
+    }
+    func clear() {cache.removeAllObjects();generation=UUID()}
+}
+
+@MainActor
+private struct GuildMemberPortrait:View {
+    let name:String
+    let url:URL?
+    let size:CGFloat
+    let memory:GuildMemberPortraitMemory
+
+    private struct LoadKey:Hashable {
+        let url:URL?
+        let generation:UUID
+    }
+    @State private var resolved:Image?
+    @State private var resolvedKey:LoadKey?
+    private var key:LoadKey {LoadKey(url:url,generation:memory.generation)}
+
+    var body:some View {
+        Group {
+            if let url,let image=memory.image(for:url) ?? (resolvedKey == key ? resolved : nil) {
+                image.resizable().scaledToFill()
+            } else {fallback}
+        }
+        .frame(width:size,height:size).clipShape(Circle()).accessibilityHidden(true)
+        .task(id:key) {
+            let request=key
+            guard let url=request.url,memory.image(for:url) == nil else{return}
+            do {
+                // Same validated avatar URL as PersonPortrait, but using the
+                // app's isolated testable transport instead of AsyncImage's
+                // internal URLSession. Backend returns bounded 256px artwork.
+                let result=try await APIClient.shared.request(url:url,headers:["Cache-Control":"no-store"],
+                    timeoutInterval:10,cachePolicy:.reloadIgnoringLocalCacheData)
+                guard !Task.isCancelled,request.generation == memory.generation,request.url == self.url,
+                      let decoded=UIImage(data:result.data) else{return}
+                let image=Image(uiImage:decoded)
+                memory.retain(image,for:url,generation:request.generation)
+                resolved=image;resolvedKey=request
+            } catch {
+                // Native initial fallback remains available on image absence,
+                // offline or cancellation. Never retain failed private data.
+            }
+        }
+    }
+    private var fallback:some View {
+        ZStack {
+            Circle().fill(Color.accentColor.opacity(0.16))
+            Text(String(name.prefix(1)).uppercased())
+                .font(.system(size:size * 0.42,weight:.semibold)).foregroundStyle(.tint)
+        }
     }
 }
 
@@ -821,10 +962,20 @@ struct GuildHubPlaceholder<Content: View>: View {
     @ViewBuilder var content: Content
     @Environment(\.guildHubActivityViewport) private var viewport
     @State private var restingRowTop: CGFloat?
+    @State private var measuredRowHeight:CGFloat?
+    @State private var calibratedHeight:CGFloat?
+    private struct NativeHeightSample:Equatable {
+        let row:CGFloat
+        let content:CGFloat
+        let visible:CGFloat
+    }
+    private var nativeHeightSample:NativeHeightSample? {
+        guard viewport.canMeasureRestingRow,let row=measuredRowHeight,row>0,
+              viewport.visibleHeight>0,viewport.contentHeight>=row else{return nil}
+        return NativeHeightSample(row:row,content:viewport.contentHeight,visible:viewport.visibleHeight)
+    }
     private var minimumHeight: CGFloat {
-        // Native List adds section-header spacing outside the picker view.
-        // Measure the actual first activity row at rest; don't recalculate
-        // from its moving frame while scrolling or pinning the selector.
+        if let calibratedHeight {return calibratedHeight}
         if let bottom=viewport.bottom,let top=restingRowTop {return max(200,bottom-top)}
         return height
     }
@@ -836,6 +987,21 @@ struct GuildHubPlaceholder<Content: View>: View {
                 canMeasure ? proxy.frame(in:.global).minY : nil
             } action: { top in
                 if let top,viewport.canMeasureRestingRow {restingRowTop=top}
+            }
+            .onGeometryChange(for:CGFloat?.self) { [canMeasure=viewport.canMeasureRestingRow] proxy in
+                canMeasure ? proxy.size.height : nil
+            } action: { size in
+                if let size,viewport.canMeasureRestingRow {measuredRowHeight=size}
+            }
+            .task(id:nativeHeightSample) {
+                guard let sample=nativeHeightSample else{return}
+                // Let matching List content and row geometry settle in the
+                // same layout update. Never recalibrate while dragging.
+                await Task.yield()
+                guard !Task.isCancelled,viewport.canMeasureRestingRow else{return}
+                let nonPlaceholder=max(0,sample.content-sample.row)
+                let available=max(200,floor(sample.visible-nonPlaceholder))
+                if abs(available-minimumHeight)>0.5 {calibratedHeight=available}
             }
             .accessibilityElement(children:.contain)
             .accessibilityIdentifier(identifier)
@@ -931,7 +1097,7 @@ struct GuildsView: View {
         var id: String { rawValue }
     }
     private var currentOwner: Bool { sessionStore.userID != nil && store.owner == sessionStore.userID }
-    private var canAct: Bool { currentOwner && store.list != nil && !store.busy && store.retry == nil && !directoryActions.busy }
+    private var canAct: Bool { currentOwner && !store.activityAccessNeedsRevalidation && store.list != nil && !store.busy && store.retry == nil && !directoryActions.busy }
     private var canOpen: Bool { sessionStore.userID != nil && store.list != nil && canAct && !activityDraft.suspended }
     private var centeredEmpty: Bool {
         currentOwner && store.list?.guilds?.isEmpty == true && store.list?.invites?.isEmpty == true
@@ -941,7 +1107,7 @@ struct GuildsView: View {
     }
     private var sheetLocked: Bool { store.busy || store.retry != nil }
     private var editAuthorized: Bool {
-        guard edit, !editNeedsRevalidation, currentOwner, editorSceneActive, UIApplication.shared.applicationState == .active, !store.authorizationDenied,
+        guard edit,!store.activityAccessNeedsRevalidation,!editNeedsRevalidation,currentOwner, editorSceneActive, UIApplication.shared.applicationState == .active, !store.authorizationDenied,
               let snapshot=editSnapshot, let guild=store.detail?.guild else { return false }
         return snapshot.permits(guild)
     }
@@ -1656,13 +1822,23 @@ struct GuildsView: View {
         let previous=selectedHubTab(for:guild)
         guard previous != tab,currentOwner,scenePhase == .active,!store.mutationLocked,
               !activityDraft.hasReceipt,store.feedActivity.retry == nil,store.eventActivity.retry == nil else{return}
+        if store.activityAccessNeedsRevalidation {
+            guard !store.busy,let owner=sessionStore.userID else{return}
+            Task {
+                guard await store.revalidateActivityMembership(guild.id,owner:owner),
+                      currentOwner,sessionStore.userID == owner,scenePhase == .active,
+                      let fresh=store.detail?.guild,fresh.id == guild.id,selectedHubTab(for:fresh) == previous,!Task.isCancelled else{return}
+                selectHubTab(tab,guild:fresh)
+            }
+            return
+        }
         // An in-flight write or a retained ambiguous result must not be
         // discarded by switching sections; an initial read can be cancelled.
         if previous == .feed {
-            guard !store.feedActivity.busy || store.feedActivity.posts == nil else{return}
+            guard !store.feedActivity.writing else{return}
             store.feedActivity.leaveScreen()
         } else if previous == .events {
-            guard !store.eventActivity.busy || store.eventActivity.events == nil else{return}
+            guard !store.eventActivity.writing else{return}
             store.eventActivity.leaveScreen()
         }
         if !activityDraft.suspended {activityDraft.clear()}
@@ -1679,16 +1855,10 @@ struct GuildsView: View {
         if currentOwner,scenePhase != .background,let snapshot=store.detail,let guild=snapshot.guild,
            rootGuildID == nil || rootGuildID == guild.id,let owner=sessionStore.userID {
             let hub=hubContext(guild)
-            Group {
-                switch selectedHubTab(for:guild) {
-                case .feed:
-                    GuildFeedView(guild:guild,owner:owner,journal:activityDraft,store:store.feedActivity,hub:hub)
-                case .events:
-                    GuildEventsView(guild:guild,owner:owner,journal:activityDraft,store:store.eventActivity,hub:hub)
-                case .members:
-                    membersView(hub:hub)
-                }
-            }.id(guild.id)
+            GuildHubActivityHost(guild:guild,owner:owner,journal:activityDraft,hub:hub) { height,portraits in
+                membersRows(height,portraits:portraits)
+            }
+            .id("\(owner):\(guild.id)")
         } else if store.busy || (rootGuildID != nil && store.error == nil && !store.authorizationDenied) {
             CenteredAccountPlaceholder(identifier:"guild.hub.loading") { ProgressView("Loading Guild") }
                 .navigationTitle("").navigationBarTitleDisplayMode(.inline)
@@ -1708,7 +1878,7 @@ struct GuildsView: View {
         }
     }
     private var detailView: some View {
-        hubDetailContent
+        memberPresentation(hubDetailContent)
         .task(id:store.detail?.guild?.id) {
             guard let guild=store.detail?.guild,currentOwner else{return}
             let target=selectedHubTab(for:guild)
@@ -1764,8 +1934,7 @@ struct GuildsView: View {
         store.beginSheet();memberManage=true
     }
 
-    private func membersView(hub:GuildHubContext) -> some View {
-        GuildHubList(hub:hub,switchLocked:store.mutationLocked) { height in
+    @ViewBuilder private func membersRows(_ height:CGFloat,portraits:GuildMemberPortraitMemory) -> some View {
             if let snapshot=store.detail, let guild=snapshot.guild {
                 if ["owner","admin"].contains(guild.role ?? "") {
                     Button {
@@ -1803,7 +1972,7 @@ struct GuildsView: View {
                                 }
                             }
                         } icon: {
-                            PersonPortrait(name:member.username,url:member.photoURL,size:Self.memberPortraitSize)
+                            GuildMemberPortrait(name:member.username,url:member.photoURL,size:Self.memberPortraitSize,memory:portraits)
                                 .frame(width:Self.memberPortraitSize,height:Self.memberPortraitSize)
                                 .accessibilityHidden(true)
                         }
@@ -1827,11 +1996,13 @@ struct GuildsView: View {
                 }
             } else if store.busy { ProgressView("Loading Members") }
             else { ContentUnavailableView("Members Unavailable",systemImage:"person.2") }
-        }
-        .refreshable { await store.refresh() }
+    }
+
+    private func memberPresentation<Content:View>(_ content:Content)->some View {
+        content
         .toolbar {
             if currentOwner,scenePhase != .background,
-               let guild=store.detail?.guild,guild.id == hub.guild.id,
+               let guild=store.detail?.guild,selectedHubTab(for:guild) == .members,
                ["owner","admin"].contains(guild.role ?? "") {
                 ToolbarItem(placement:.primaryAction) {
                     Button("Add Members",systemImage:"plus") {openMemberInvitation(guildID:guild.id)}
@@ -1843,8 +2014,8 @@ struct GuildsView: View {
         .navigationDestination(item:$resumedTitleMember) { id in
             GuildObservedMemberDestination(store:store,journal:activityDraft) { memberDetail(id) }
         }
-        .task(id:store.detail?.guild?.id) {
-            guard let guild=store.detail?.guild,activityDraft.matches(sessionStore.userID,guild.id,.members),
+        .task(id:(store.detail?.guild).map { "\($0.id):\(selectedHubTab(for:$0).rawValue)" }) {
+            guard let guild=store.detail?.guild,selectedHubTab(for:guild) == .members,activityDraft.matches(sessionStore.userID,guild.id,.members),
                   activityDraft.suspended,let draft=activityDraft.memberTitle else{return}
             guard guild.role == "owner" else {
                 activityDraft.clear();return

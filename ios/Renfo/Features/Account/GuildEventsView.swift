@@ -61,11 +61,13 @@ final class GuildEventsStore: ObservableObject {
     @Published var detail: GuildEvent?
     @Published var selected: String?
     @Published var busy = false
+    @Published private(set) var writing = false
     @Published var more = false
     @Published var error: String?
     @Published var notice: String?
     @Published var retry: GuildEventCommand?
     @Published private(set) var authorizationDenied = false
+    var onAccessDenied:((String,String)->Void)?
     @Published private(set) var verifiedForEntry = false
     @Published var faires: [Festival]?
     @Published var faireError = false
@@ -86,17 +88,18 @@ final class GuildEventsStore: ObservableObject {
     // The parent retains a successful list only while this same guild remains
     // selected. A cancelled read cannot publish into the next visit.
     func leaveScreen() {
-        generation = UUID(); busy = false; selected = nil; detail = nil
+        generation = UUID(); busy = false; writing=false; selected = nil; detail = nil
         retry = nil; notice = nil; verifiedForEntry = false
         if events != nil { error = nil }
     }
     func reset(_ item: String?) {
-        generation=UUID();events=nil;detail=nil;selected=item;busy=false;more=false;error=nil;notice=nil;retry=nil
+        generation=UUID();events=nil;detail=nil;selected=item;busy=false;writing=false;more=false;error=nil;notice=nil;retry=nil
         faires=nil;faireError=false;authorizationDenied=false;verifiedForEntry=false
     }
     private func fail(_ err: Error) {
         if GuildContentService.restricted(err) { events=nil;detail=nil;selected=nil;retry=nil;authorizationDenied=true;verifiedForEntry=false }
         error=(err as? APIError)?.errorDescription ?? "Events couldn't refresh. Try again."
+        if GuildContentService.restricted(err),let scopeOwner,let scopeGuild {onAccessDenied?(scopeOwner,scopeGuild)}
     }
     private func run(_ command: GuildEventCommand, owner: String) async throws -> GuildEventResponse {
         try await GuildContentService.execute(command, endpoint:"events", owner:owner, as:GuildEventResponse.self)
@@ -151,8 +154,8 @@ final class GuildEventsStore: ObservableObject {
     }
     func mutate(_ command:GuildEventCommand,owner:String) async -> Bool {
         guard matches(owner:owner,guild:command.guildId),!busy,retry==nil || retry?.requestId==command.requestId else{return false}
-        let token=generation;busy=true;error=nil;notice=nil
-        defer{if token==generation{busy=false}}
+        let token=generation;busy=true;writing=true;error=nil;notice=nil
+        defer{if token==generation{busy=false;writing=false}}
         do{
             let result=try await run(command,owner:owner)
             guard generation==token,!Task.isCancelled else{return false}
@@ -168,7 +171,8 @@ final class GuildEventsStore: ObservableObject {
     }
 }
 
-struct GuildEventsView: View {
+@MainActor
+struct GuildEventsPresentation: DynamicProperty {
     let guild:GuildSummary
     let owner:String
     var initialID:String? = nil
@@ -198,40 +202,33 @@ struct GuildEventsView: View {
     @State private var cancelled=false
     private var inScope: Bool { store.matches(owner:owner,guild:guild.id) }
     private var visible: Bool { sessionStore.userID == owner && scenePhase != .background }
-    private var canAct:Bool{inScope && store.verifiedForEntry && !store.busy && store.retry==nil && sessionStore.userID==owner && scenePhase == .active && store.events != nil && !store.authorizationDenied}
+    private var canAct:Bool{hub?.store.activityAccessNeedsRevalidation != true && inScope && store.verifiedForEntry && !store.busy && store.retry==nil && sessionStore.userID==owner && scenePhase == .active && store.events != nil && !store.authorizationDenied}
     private var editIsCurrent:Bool {
         guard let snapshot=editorEvent else{return true}
         guard let current=store.detail else{return false}
         return snapshot.id == current.id && snapshot.revision == current.revision && current.canManage == true && !current.cancelled
     }
     private var valid:Bool{canAct && editIsCurrent && festival != nil && !title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty && title.count<=160 && !spot.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty && spot.count<=500 && ends>starts && TimeZone(identifier:zone) != nil}
-    var body:some View{
-        Group {
-            if let hub {
-                GuildHubList(hub:hub,switchLocked:editor || store.retry != nil || (store.busy && store.events != nil)) { height in
-                    hubRows(height)
-                }
-            } else {
-                standaloneContent
-                    .navigationTitle("Guild Events")
-                    .navigationBarTitleDisplayMode(.inline)
-            }
-        }
+    var switchLocked: Bool { editor || cancelled || savingEditor || store.retry != nil || store.writing }
+    private var active: Bool { hub?.selection.wrappedValue == .events || hub == nil }
+    func decorate<Content: View>(_ content:Content)->some View {
+        content
         .toolbar {
-            if (!inScope || store.selected == nil),visible {
+            if active,(!inScope || store.selected == nil),visible {
                 ToolbarItem(placement:.primaryAction) {
                     Button("Create Event",systemImage:"plus"){openEditor(nil)}
                         .labelStyle(.iconOnly).disabled(!canAct).accessibilityIdentifier("guild.event.create")
                 }
             }
         }
-        .accessibilityHidden(editor)
+        .accessibilityHidden(active && editor)
         .overlay {
-            if !editor,inScope,visible,let notice=store.notice {
+            if active,!editor,inScope,visible,let notice=store.notice {
                 TransientSuccessHUD(message:notice,accessibilityID:"guild.event.notice")
             }
         }
-        .task(id:"\(sessionStore.userID ?? ""):\(scenePhase == .active)") {
+        .task(id:"\(sessionStore.userID ?? ""):\(scenePhase == .active):\(active)") {
+            guard active else{return}
             guard sessionStore.userID==owner else {
                 journal?.clear();editor=false;editorEvent=nil
                 if inScope {store.invalidate()}
@@ -240,7 +237,7 @@ struct GuildEventsView: View {
             let retained=journal?.matches(owner,guild.id,.events) == true
             if !retained && lastOwner != owner { editor=false;editorEvent=nil }
             lastOwner=sessionStore.userID
-            if scenePhase == .active {
+            if scenePhase == .active,hub?.store.activityAccessNeedsRevalidation != true {
                 store.prepare(owner:owner,guild:guild.id,initialID:initialID)
                 if retained && journal?.suspended == true { store.reset(journal?.event?.itemID ?? initialID) }
                 else if store.events == nil { store.reset(initialID) }
@@ -265,8 +262,8 @@ struct GuildEventsView: View {
                 editor=false;editorEvent=nil
             }
         }
-        .onChange(of:store.events != nil) { _,loaded in if loaded { restoreEventDraftIfAuthorized() } }
-        .onChange(of:store.detail?.id) { _,_ in restoreEventDraftIfAuthorized() }
+        .onChange(of:store.events != nil) { _,loaded in if active,loaded { restoreEventDraftIfAuthorized() } }
+        .onChange(of:store.detail?.id) { _,_ in if active {restoreEventDraftIfAuthorized()} }
         .onChange(of:title) { _,_ in recordEventDraft() }
         .onChange(of:festival) { _,_ in recordEventDraft() }
         .onChange(of:starts) { _,_ in recordEventDraft() }
@@ -278,14 +275,6 @@ struct GuildEventsView: View {
             try? await Task.sleep(for:.seconds(2))
             if !Task.isCancelled && store.notice==notice {store.notice=nil}
         }
-        .refreshable {
-            guard visible,inScope else{return}
-            if let hub {
-                await hub.store.refresh()
-                guard inScope,hub.store.detail?.guild?.id == guild.id else{return}
-            }
-            await store.refresh(guild.id,owner:owner);restoreEventDraftIfAuthorized()
-        }
         .sheet(isPresented:$editor,onDismiss:{
             if journal?.suspended != true,journal?.presentationID == presentationID { journal?.clear() }
         }){editorView}
@@ -294,7 +283,25 @@ struct GuildEventsView: View {
             Button("Keep Event",role:.cancel){}
         }
     }
-    private var standaloneContent:some View {
+    func refresh() async {
+        guard active,visible,inScope else{return}
+        if hub?.store.activityAccessNeedsRevalidation == true {await retryRead();return}
+        if let hub {
+            await hub.store.refresh()
+            guard active,inScope,hub.store.detail?.guild?.id == guild.id else{return}
+        }
+        await store.refresh(guild.id,owner:owner);restoreEventDraftIfAuthorized()
+    }
+    private func retryRead() async {
+        guard active,visible,scenePhase == .active else{return}
+        if let hub,hub.store.activityAccessNeedsRevalidation {
+            guard await hub.store.revalidateActivityMembership(guild.id,owner:owner),
+                  active,visible,scenePhase == .active,!Task.isCancelled else{return}
+            store.prepare(owner:owner,guild:guild.id,initialID:initialID)
+        }
+        await store.refresh(guild.id,owner:owner);restoreEventDraftIfAuthorized()
+    }
+    var standaloneContent:some View {
         VStack(spacing:0) {
             if !visible {
                 CenteredAccountPlaceholder(identifier:"guild.events.unavailable.viewport") {
@@ -318,7 +325,8 @@ struct GuildEventsView: View {
                             if let retry=store.retry {
                                 Button("Retry Same Event Update"){submit(retry)}.disabled(store.busy)
                             } else {
-                                Button("Refresh Events"){Task{await store.refresh(guild.id,owner:owner)}}.disabled(store.busy)
+                                Button("Refresh Events"){Task{await retryRead()}}
+                                    .disabled(store.busy || (hub?.store.activityAccessNeedsRevalidation == true && hub?.store.busy == true))
                                     .accessibilityIdentifier("guild.events.retry")
                             }
                             if store.selected != nil { Button("Back to Events"){store.back()}.disabled(store.busy || store.retry != nil) }
@@ -334,7 +342,8 @@ struct GuildEventsView: View {
                         if let retry=store.retry {
                             Button("Retry Same Event Update"){submit(retry)}.disabled(store.busy)
                         } else {
-                            Button("Refresh Events"){Task{await store.refresh(guild.id,owner:owner)}}.disabled(store.busy)
+                            Button("Refresh Events"){Task{await retryRead()}}
+                                    .disabled(store.busy || (hub?.store.activityAccessNeedsRevalidation == true && hub?.store.busy == true))
                                 .accessibilityIdentifier("guild.events.retry")
                         }
                     }.padding()
@@ -347,7 +356,7 @@ struct GuildEventsView: View {
             }
         }
     }
-    @ViewBuilder private func hubRows(_ height:CGFloat)->some View {
+    @ViewBuilder func hubRows(_ height:CGFloat)->some View {
         if !visible {
             GuildHubPlaceholder(height:height,identifier:"guild.events.unavailable.viewport") {
                 ContentUnavailableView("Guild Unavailable",systemImage:"shield")
@@ -368,7 +377,8 @@ struct GuildEventsView: View {
                         if let retry=store.retry {
                             Button("Retry Same Event Update"){submit(retry)}.disabled(store.busy)
                         } else {
-                            Button("Refresh Events"){Task{await store.refresh(guild.id,owner:owner)}}.disabled(store.busy)
+                            Button("Refresh Events"){Task{await retryRead()}}
+                                    .disabled(store.busy || (hub?.store.activityAccessNeedsRevalidation == true && hub?.store.busy == true))
                                 .accessibilityIdentifier("guild.events.retry")
                         }
                         if store.selected != nil {Button("Back to Events"){store.back()}.disabled(store.busy || store.retry != nil)}
@@ -387,7 +397,8 @@ struct GuildEventsView: View {
                         if let retry=store.retry {
                             Button("Retry Same Event Update"){submit(retry)}.disabled(store.busy)
                         } else {
-                            Button("Refresh Events"){Task{await store.refresh(guild.id,owner:owner)}}.disabled(store.busy)
+                            Button("Refresh Events"){Task{await retryRead()}}
+                                    .disabled(store.busy || (hub?.store.activityAccessNeedsRevalidation == true && hub?.store.busy == true))
                                 .accessibilityIdentifier("guild.events.retry")
                         }
                     }
@@ -447,7 +458,8 @@ struct GuildEventsView: View {
                 if let retry=store.retry {
                     Button("Retry Same Event Update"){submit(retry)}.disabled(store.busy)
                 } else {
-                    Button("Refresh Events"){Task{await store.refresh(guild.id,owner:owner)}}.disabled(store.busy)
+                    Button("Refresh Events"){Task{await retryRead()}}
+                                    .disabled(store.busy || (hub?.store.activityAccessNeedsRevalidation == true && hub?.store.busy == true))
                 }
             }
         }
@@ -498,7 +510,7 @@ struct GuildEventsView: View {
         journal?.event=saved
     }
     private func restoreEventDraftIfAuthorized() {
-        guard let journal,journal.matches(sessionStore.userID,guild.id,.events),journal.suspended,
+        guard active,!Task.isCancelled,hub?.store.activityAccessNeedsRevalidation != true,let journal,journal.matches(sessionStore.userID,guild.id,.events),journal.suspended,
               scenePhase == .active,store.verifiedForEntry,store.events != nil,!store.authorizationDenied,let saved=journal.event else{return}
         if let id=saved.itemID {
             guard let current=store.detail else{return}
@@ -596,6 +608,7 @@ struct GuildEventsView: View {
         GuildEventCommand(op:op,guildId:guild.id,itemId:event.id,requestId:UUID(),revision:rev,response:response)
     }
     private func submit(_ command:GuildEventCommand){
+        guard hub?.store.activityAccessNeedsRevalidation != true,visible,scenePhase == .active else{return}
         let isEditorUpdate=editor
         if isEditorUpdate {
             guard !savingEditor else{return}
@@ -616,5 +629,20 @@ struct GuildEventsView: View {
                 journal?.event?.receipt=store.retry
             }
         }
+    }
+}
+
+/// The event-linked standalone destination retains its own native lifecycle.
+/// The guild hub installs the presentation in its persistent shared host.
+@MainActor
+struct GuildEventsView: View {
+    private var presentation:GuildEventsPresentation
+    init(guild:GuildSummary,owner:String,initialID:String?=nil,journal:GuildActivityDraftJournal?=nil) {
+        presentation=GuildEventsPresentation(guild:guild,owner:owner,initialID:initialID,journal:journal)
+    }
+    var body:some View {
+        presentation.decorate(presentation.standaloneContent
+            .navigationTitle("Guild Events").navigationBarTitleDisplayMode(.inline))
+            .refreshable {await presentation.refresh()}
     }
 }
