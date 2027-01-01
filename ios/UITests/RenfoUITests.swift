@@ -2596,6 +2596,18 @@ final class RenfoUITests: XCTestCase {
         exercise("No Guild Activity Yet","Guild Feed compact-height after repeated drags",shortViewport:true)
     }
 
+    private func assertGuildToolbarOrder(_ actionID:String) {
+        let plus=app.buttons[actionID],menu=app.buttons["guild.detail.manage"]
+        XCTAssertTrue(plus.waitForExistence(timeout:10) && menu.waitForExistence(timeout:10))
+        XCTAssertTrue(plus.isHittable && menu.isHittable)
+        if abs(plus.frame.midX-menu.frame.midX)<16 {
+            XCTAssertLessThan(plus.frame.midY,menu.frame.midY,"Contextual action precedes More in the native vertical group")
+        } else {
+            XCTAssertEqual(plus.frame.midY,menu.frame.midY,accuracy:5,"Grouped controls share a native horizontal row")
+            XCTAssertLessThan(plus.frame.midX,menu.frame.midX,"Contextual action precedes More in the native horizontal group")
+        }
+    }
+
     func testGuildPickerGlassAppearance() {
         for light in [false,true] {
             launch("guild-primary-route-known",light:light,tabs:true)
@@ -2619,17 +2631,20 @@ final class RenfoUITests: XCTestCase {
             assertTabAccountPlacement(before:["guild.detail.manage","guild.feed.new-post"])
             assertNeutralToolbarSymbol(app.buttons["guild.detail.manage"],light:light)
             assertNeutralToolbarSymbol(app.buttons["guild.feed.new-post"],light:light)
+            assertGuildToolbarOrder("guild.feed.new-post")
             guildShot(light ? "Guild Glass picker Feed light" : "Guild Glass picker Feed dark")
             selectGuildSegment("Events")
             XCTAssertTrue(guildSegment("Events").isSelected)
             XCTAssertFalse(feed.isSelected)
             assertNeutralToolbarSymbol(app.buttons["guild.event.create"],light:light)
+            assertGuildToolbarOrder("guild.event.create")
             selectGuildSegment("Members")
             XCTAssertTrue(guildSegment("Members").isSelected)
             XCTAssertTrue(app.buttons["guild.members.add"].waitForExistence(timeout:15))
             XCTAssertEqual(guildPickers.count,1)
             XCTAssertEqual(guildPicker.buttons.allElementsBoundByIndex.filter(\.isSelected).count,1)
             assertNeutralToolbarSymbol(app.buttons["guild.members.add.toolbar"],light:light)
+            assertGuildToolbarOrder("guild.members.add.toolbar")
             assertTabAccountPlacement(before:["guild.detail.manage","guild.members.add.toolbar"])
             guildShot(light ? "Guild Glass picker Members light" : "Guild Glass picker Members dark")
         }

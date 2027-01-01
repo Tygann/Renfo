@@ -276,6 +276,14 @@ struct GuildFeedPresentation: DynamicProperty {
                 }
             }
     }
+    @ViewBuilder var toolbarAction: some View {
+        if active {
+            Button("New Post", systemImage: "plus") { beginComposer(nil) }
+                .labelStyle(.iconOnly).tint(.primary)
+                .disabled(!canAct || store.posts == nil || scenePhase != .active)
+                .accessibilityIdentifier("guild.feed.new-post")
+        }
+    }
     func decorate<Content: View>(_ content: Content) -> some View {
         content
         .overlay(alignment: .bottom) {
@@ -288,16 +296,6 @@ struct GuildFeedPresentation: DynamicProperty {
             }
         }
         .accessibilityHidden(active && composing)
-        .toolbar {
-            if active {
-            ToolbarItem(placement: .primaryAction) {
-                Button("New Post", systemImage: "plus") { beginComposer(nil) }
-                    .labelStyle(.iconOnly).tint(.primary)
-                    .disabled(!canAct || store.posts == nil || scenePhase != .active)
-                    .accessibilityIdentifier("guild.feed.new-post")
-            }
-            }
-        }
         .sheet(isPresented: $composing, onDismiss: {
             if journal?.suspended != true,journal?.presentationID == presentationID { journal?.clear() }
             draft = ""; editing = nil

@@ -211,14 +211,17 @@ struct GuildEventsPresentation: DynamicProperty {
     private var valid:Bool{canAct && editIsCurrent && festival != nil && !title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty && title.count<=160 && !spot.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty && spot.count<=500 && ends>starts && TimeZone(identifier:zone) != nil}
     var switchLocked: Bool { editor || cancelled || savingEditor || store.retry != nil || store.writing }
     private var active: Bool { hub?.selection.wrappedValue == .events || hub == nil }
+    @ViewBuilder var toolbarAction: some View {
+        if active,(!inScope || store.selected == nil),visible {
+            Button("Create Event",systemImage:"plus"){openEditor(nil)}
+                .labelStyle(.iconOnly).tint(.primary).disabled(!canAct).accessibilityIdentifier("guild.event.create")
+        }
+    }
     func decorate<Content: View>(_ content:Content)->some View {
         content
         .toolbar {
-            if active,(!inScope || store.selected == nil),visible {
-                ToolbarItem(placement:.primaryAction) {
-                    Button("Create Event",systemImage:"plus"){openEditor(nil)}
-                        .labelStyle(.iconOnly).tint(.primary).disabled(!canAct).accessibilityIdentifier("guild.event.create")
-                }
+            if hub == nil,active,(!inScope || store.selected == nil),visible {
+                ToolbarItem(placement:.primaryAction) { toolbarAction }
             }
         }
         .accessibilityHidden(active && editor)

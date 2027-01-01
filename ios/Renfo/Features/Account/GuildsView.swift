@@ -908,17 +908,21 @@ struct GuildHubList<Rows: View>: View {
 /// segment changes. The selected rows alone change; modal/refresh modifiers
 /// stay attached to the screen, not to lazily materialized rows.
 @MainActor
-private struct GuildHubActivityHost<Members:View>: View {
+private struct GuildHubActivityHost<Members:View,MemberAction:View,Manage:View>: View {
     let hub:GuildHubContext
     private var feed:GuildFeedPresentation
     private var events:GuildEventsPresentation
     @StateObject private var portraits=GuildMemberPortraitMemory()
     @Environment(\.scenePhase) private var phase
     let members:(CGFloat,GuildMemberPortraitMemory)->Members
+    let memberAction:()->MemberAction
+    let manage:()->Manage
 
     init(guild:GuildSummary,owner:String,journal:GuildActivityDraftJournal,hub:GuildHubContext,
+         @ViewBuilder memberAction:@escaping ()->MemberAction,
+         @ViewBuilder manage:@escaping ()->Manage,
          @ViewBuilder members:@escaping (CGFloat,GuildMemberPortraitMemory)->Members) {
-        self.hub=hub;self.members=members
+        self.hub=hub;self.members=members;self.memberAction=memberAction;self.manage=manage
         feed=GuildFeedPresentation(guild:guild,owner:owner,journal:journal,store:hub.store.feedActivity,hub:hub)
         events=GuildEventsPresentation(guild:guild,owner:owner,journal:journal,store:hub.store.eventActivity,hub:hub)
     }
@@ -933,6 +937,18 @@ private struct GuildHubActivityHost<Members:View>: View {
                 }
             }
         ))
+        .toolbar {
+            // One system group owns both controls. Keep the contextual action
+            // first and the less frequently used management menu second.
+            ToolbarItemGroup(placement:.primaryAction) {
+                switch selection {
+                case .feed:feed.toolbarAction
+                case .events:events.toolbarAction
+                case .members:memberAction()
+                }
+                manage()
+            }
+        }
         .onChange(of:phase) { _,value in if value == .background {portraits.clear()} }
         .onChange(of:hub.store.activityAccessNeedsRevalidation) { _,denied in if denied {portraits.clear()} }
         .refreshable {
@@ -1236,13 +1252,11 @@ struct GuildsView: View {
                 }
             }
             .toolbar {
-                ToolbarItem(placement:.primaryAction) {
-                    Button("More",systemImage:"ellipsis",action:{})
-                        .labelStyle(.iconOnly).tint(.primary).disabled(true).accessibilityIdentifier("guild.entry.more")
-                }
-                ToolbarItem(placement:.primaryAction) {
+                ToolbarItemGroup(placement:.primaryAction) {
                     Button("New Post",systemImage:"plus",action:{})
                         .labelStyle(.iconOnly).tint(.primary).disabled(true).accessibilityIdentifier("guild.entry.new-post")
+                    Button("More",systemImage:"ellipsis",action:{})
+                        .labelStyle(.iconOnly).tint(.primary).disabled(true).accessibilityIdentifier("guild.entry.more")
                 }
             }
         } else {
@@ -1923,7 +1937,9 @@ struct GuildsView: View {
         if currentOwner,scenePhase != .background,let snapshot=store.detail,let guild=snapshot.guild,
            rootGuildID == nil || rootGuildID == guild.id,let owner=sessionStore.userID {
             let hub=hubContext(guild)
-            GuildHubActivityHost(guild:guild,owner:owner,journal:activityDraft,hub:hub) { height,portraits in
+            GuildHubActivityHost(guild:guild,owner:owner,journal:activityDraft,hub:hub,
+                memberAction:{guildMemberToolbarAction(guild)},
+                manage:{guildManageMenu(guild)}) { height,portraits in
                 membersRows(height,portraits:portraits)
             }
             .id("\(owner):\(guild.id)")
@@ -1958,37 +1974,42 @@ struct GuildsView: View {
         }
         .overlay { successOverlay(visible:!edit && !manage && !memberManage) }
         .onDisappear { store.dismissNotice() }
-        .toolbar {
-            if let guild=store.detail?.guild {
-                ToolbarItem(placement:.primaryAction) {
-                    Menu {
-                        if rootGuildID != nil {
-                            Button("My Guilds",systemImage:"shield") {myGuilds=true}
-                                .disabled(activityDraft.suspended).accessibilityIdentifier("guild.detail.my-guilds")
-                        }
-                        if ["owner","admin"].contains(guild.role ?? "") {
-                            Button("Edit Guild",systemImage:"pencil") {
-                                beginEdit(guild)
-                            }.accessibilityIdentifier("guild.detail.edit")
-                        }
-                        if store.detail?.primaryGuildId == guild.id {
-                            Button("Remove as Primary Guild",systemImage:"checkmark.circle") {
-                                updatePrimary(nil)
-                            }.accessibilityIdentifier("guild.primary.clear")
-                        } else {
-                            Button("Set as Primary Guild",systemImage:"checkmark.circle") {
-                                updatePrimary(guild.id)
-                            }.accessibilityIdentifier("guild.primary.set")
-                        }
-                        Button("Manage Guild",systemImage:"gearshape") { store.beginSheet(); directoryActions.resume(sessionStore.userID); manage=true }
-                            .accessibilityIdentifier("guild.manage.open")
-                    } label: {
-                        Image(systemName:"ellipsis")
-                    }.tint(.primary).accessibilityLabel("More").disabled(!canAct).accessibilityIdentifier("guild.detail.manage")
-                }
-            }
-        }
         .sheet(isPresented:$manage) { manageSheet.dynamicTypeSize(typeSize) }
+    }
+
+    private func guildManageMenu(_ guild:GuildSummary)->some View {
+        Menu {
+            if rootGuildID != nil {
+                Button("My Guilds",systemImage:"shield") {myGuilds=true}
+                    .disabled(activityDraft.suspended).accessibilityIdentifier("guild.detail.my-guilds")
+            }
+            if ["owner","admin"].contains(guild.role ?? "") {
+                Button("Edit Guild",systemImage:"pencil") {
+                    beginEdit(guild)
+                }.accessibilityIdentifier("guild.detail.edit")
+            }
+            if store.detail?.primaryGuildId == guild.id {
+                Button("Remove as Primary Guild",systemImage:"checkmark.circle") {
+                    updatePrimary(nil)
+                }.accessibilityIdentifier("guild.primary.clear")
+            } else {
+                Button("Set as Primary Guild",systemImage:"checkmark.circle") {
+                    updatePrimary(guild.id)
+                }.accessibilityIdentifier("guild.primary.set")
+            }
+            Button("Manage Guild",systemImage:"gearshape") { store.beginSheet(); directoryActions.resume(sessionStore.userID); manage=true }
+                .accessibilityIdentifier("guild.manage.open")
+        } label: {
+            Image(systemName:"ellipsis")
+        }.tint(.primary).accessibilityLabel("More").disabled(!canAct).accessibilityIdentifier("guild.detail.manage")
+    }
+
+    @ViewBuilder private func guildMemberToolbarAction(_ guild:GuildSummary)->some View {
+        if currentOwner,scenePhase != .background,selectedHubTab(for:guild) == .members,
+           ["owner","admin"].contains(guild.role ?? "") {
+            Button("Add Members",systemImage:"plus") {openMemberInvitation(guildID:guild.id)}
+                .labelStyle(.iconOnly).tint(.primary).disabled(!canAct).accessibilityIdentifier("guild.members.add.toolbar")
+        }
     }
 
     // Native Label/List owns all row spacing and touch geometry. Only the
@@ -2068,16 +2089,6 @@ struct GuildsView: View {
 
     private func memberPresentation<Content:View>(_ content:Content)->some View {
         content
-        .toolbar {
-            if currentOwner,scenePhase != .background,
-               let guild=store.detail?.guild,selectedHubTab(for:guild) == .members,
-               ["owner","admin"].contains(guild.role ?? "") {
-                ToolbarItem(placement:.primaryAction) {
-                    Button("Add Members",systemImage:"plus") {openMemberInvitation(guildID:guild.id)}
-                        .labelStyle(.iconOnly).tint(.primary).disabled(!canAct).accessibilityIdentifier("guild.members.add.toolbar")
-                }
-            }
-        }
         .sheet(isPresented:$memberManage) { memberInviteSheet }
         .navigationDestination(item:$resumedTitleMember) { id in
             GuildObservedMemberDestination(store:store,journal:activityDraft) { memberDetail(id) }
