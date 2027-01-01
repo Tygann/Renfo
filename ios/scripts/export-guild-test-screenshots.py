@@ -73,6 +73,13 @@ ALLOWED = {
         "Guild known primary resolving cold", "Guild known primary settled cold",
         "Guild known primary resolving warm", "Guild known primary settled warm",
         "Guild Members repeated selection and toolbar add",
+        "Guild Members initial portrait", "Guild Members retained portrait after rapid switching",
+    ),
+    "testGuildActivityDefinitiveDenialRequiresFreshMembershipAcrossSections": (
+        "Guild activity denial clears prior authorized rows",
+        "Guild activity denial remains after failed membership read",
+        "Guild membership freshly authorized after activity denial",
+        "Guild membership revoked after cross-section denial",
     ),
     "testAccountPrimaryFromLaterPageAndUnavailableFallback": (
         "Account Guilds native navigation row", "Guild destination resolves after native push", "Primary Guild after one native stack update",
@@ -88,9 +95,9 @@ ALLOWED = {
     "testGuildFeedCenteredLoadingErrorEmptyAndWarmReentry": ("Guild feed centered loading", "Guild feed centered error", "Centered No Guild Activity Yet", "Guild feed retained empty on reentry"),
     "testGuildHubShortContentKeepsRestingGeometryAcrossDrags": (
         "Guild Feed short content after repeated drags", "Guild Events short content after repeated drags",
-        "Guild Events compact-height after repeated drags", "Guild Feed compact-height after repeated drags",
+        "Guild Events compact-height after repeated drags", "Guild Feed compact-height after repeated drags", "Guild Feed compact-height scrolled activity", "Guild Events compact-height scrolled activity",
     ),
-    "testGuildHubNativeSegmentsPinnedHeaderAndSectionActions": ("Guild hub initial Feed", "Guild hub pinned segments and compact title", "Guild hub inline Events", "Guild hub inline Members", "Guild hub grouped Members pinned segments"),
+    "testGuildHubNativeSegmentsPinnedHeaderAndSectionActions": ("Guild hub initial Feed", "Guild hub pinned segments and compact title", "Guild hub inline Events", "Guild hub Events pinned segments", "Guild hub inline Members", "Guild hub grouped Members pinned segments"),
     "testGuildFeedLoadsFromGuildDetailAndCommentsOpen": ("Guild feed toolbar composer", "Guild new post sheet", "Guild post ambiguous receipt"),
     "testGuildEventsRetainCenteredEmptyStateAndRecoverAcrossNavigation": ("Guild events centered loading", "Guild events centered empty", "Guild events empty refresh error"),
     "testGuildEventsShowLinkedFaireAndEventDetails": ("Guild event details refreshed",),

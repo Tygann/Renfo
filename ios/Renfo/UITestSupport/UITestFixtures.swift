@@ -194,6 +194,7 @@ private final class UITestMemoryStorage: AuthLocalStorage, @unchecked Sendable {
     @Published var socialGuildReads = 0
     @Published var socialGuildCompleted = 0
     @Published var badgeIntentWrites = 0
+    @Published var guildPortraitReads = 0
     @Published var requests = "0:0:0:0"
     @Published var journalPending = UITestFixtures.savedContribution != nil
     @Published var contributionKey = UITestFixtures.savedContribution?.key.uuidString ?? "none"
@@ -379,6 +380,18 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
     override func startLoading() {
         guard let url = request.url else { return }
         let method = request.httpMethod ?? "GET"
+        if method=="GET",["guild-primary-route-known","guild-primary-route-cross-section-denied"].contains(UITestFixtures.scenario),
+           url.host == RenfoAPIConfig.apiBaseURL.host,url.path=="/api/avatars/22222222-2222-4222-8222-222222222222" {
+            Task { @MainActor in UITestNetworkMonitor.shared.guildPortraitReads += 1 }
+            client?.urlProtocol(self,didReceive:HTTPURLResponse(url:url,statusCode:200,httpVersion:nil,headerFields:["Content-Type":"image/png","Cache-Control":"no-store"])!,cacheStoragePolicy:.notAllowed)
+            // Distinct synthetic pink portrait; no real avatar, and no
+            // HTTP cache. Native raster proof verifies the actual decoded
+            // image rather than merely observing the network counter.
+            let portrait=Data(base64Encoded:"iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAGUlEQVR4nGN8pzyFgRTARJLqUQ2jGoaUBgA6uwHF96K89gAAAABJRU5ErkJggg==")!
+            client?.urlProtocol(self,didLoad:portrait)
+            client?.urlProtocolDidFinishLoading(self)
+            return
+        }
         if method == "GET", (url.host == "assets.renfo.invalid" && url.path == "/avatar.png") || (UITestFixtures.scenario == "badge-gallery" && url.host == RenfoAPIConfig.assetsBaseURL.host && url.lastPathComponent == "fixture-artwork.png") {
             client?.urlProtocol(self, didReceive: HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": "image/png"])!, cacheStoragePolicy: .notAllowed)
             client?.urlProtocol(self, didLoad: UITestFixtures.png)
@@ -585,7 +598,8 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
            let object=try? JSONSerialization.jsonObject(with:requestData()) as? [String:Any],let op=object["op"] as? String {
             let first="33333333-3333-4333-8333-333333333333", primary="44444444-4444-4444-8444-444444444444"
             let firstGuild:[String:Any]=["id":first,"name":"First page Guild","description":"","role":"member","tag":"PAGE","crest":"oak"]
-            let known=scenario=="guild-primary-route-known"
+            let crossDenied=scenario=="guild-primary-route-cross-section-denied"
+            let known=scenario=="guild-primary-route-known" || crossDenied
             let primaryGuild:[String:Any]=["id":primary,"name":"Selected Guild","description":known ? "A stable fixture identity across navigation.":"","role":known ? "owner":"member","tag":"MAIN","crest":"moon"]
             func response(_ value:[String:Any])->(Int,String) {
                 (200,String(decoding:try! JSONSerialization.data(withJSONObject:value),as:UTF8.self))
@@ -609,10 +623,13 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
                 holdPrimaryDetail=id==primary && UITestFixtures.holdPrimaryRoute
                 if known,id==primary {
                     Self.lock.lock();Self.knownPrimaryDetailReads += 1;let reads=Self.knownPrimaryDetailReads;Self.lock.unlock()
-                    if reads>=3 {return (404,#"{"message":"Guild unavailable"}"#)}
+                    if crossDenied {
+                        if reads==2 {return (503,#"{"message":"Fixture membership confirmation temporarily unavailable"}"#)}
+                        if reads>=4 {return (404,#"{"message":"Guild unavailable"}"#)}
+                    } else if reads>=3 {return (404,#"{"message":"Guild unavailable"}"#)}
                     let members:[[String:Any]]=[
                         ["id":UITestFixtures.userID,"username":"Fixture Primary Owner","role":"owner"],
-                        ["id":"22222222-2222-4222-8222-222222222222","username":"Fixture Private Member","role":"member"]
+                        ["id":"22222222-2222-4222-8222-222222222222","username":"Fixture Private Member","role":"member","avatar_url":"/api/avatars/22222222-2222-4222-8222-222222222222"]
                     ]
                     return response(["guild":primaryGuild,"members":members,"pendingInvites":[],"primaryGuildId":primary,"badgeVisible":false])
                 }
@@ -1223,10 +1240,14 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
            Set(object.keys)==["op","guildId"],object["op"] as? String=="list",
            let id=object["guildId"] as? String {
             let first="33333333-3333-4333-8333-333333333333",second="44444444-4444-4444-8444-444444444444"
+            if scenario=="guild-primary-route-cross-section-denied",id==second {
+                return (200,#"{"items":[{"id":"66666666-6666-4666-8666-666666666666","authorId":"22222222-2222-4222-8222-222222222222","username":"Fixture Private Member","body":"Fixture authorized guild post","createdAt":"2026-12-29T16:00:00Z","revision":1,"canEdit":false,"canDelete":false,"kind":"post","pinned":false}]}"#)
+            }
             if scenario=="guild-primary-route-known",id==second {
                 // A warm Feed visit must retain its verified empty state
                 // while the next owner-scoped read is genuinely pending.
-                guildFeedTransitionDelay=3.0
+                Self.lock.lock();Self.guildFeedTransitionReads+=1;let read=Self.guildFeedTransitionReads;Self.lock.unlock()
+                guildFeedTransitionDelay=read==1 ? 0.2 : 8
                 return (200,#"{"items":[]}"#)
             }
             if ["guild-primary-route-paginated","guild-primary-route-revoked-warm"].contains(scenario),[first,second].contains(id) {
@@ -1297,6 +1318,18 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
             }
             return (599,"{}")
         }
+        if ["guild-primary-route-known","guild-primary-route-cross-section-denied"].contains(scenario),path=="/api/guild-events",method=="POST",
+           let object=try? JSONSerialization.jsonObject(with:requestData()) as? [String:Any],
+           Set(object.keys)==["op","guildId"],object["op"] as? String=="list",
+           object["guildId"] as? String=="44444444-4444-4444-8444-444444444444" {
+            Self.lock.lock();Self.guildEventTransitionReads+=1;let read=Self.guildEventTransitionReads;Self.lock.unlock()
+            if scenario=="guild-primary-route-cross-section-denied" {
+                guildEventTransitionDelay=0.2
+                return read==1 ? (403,#"{"message":"Fixture activity access denied"}"#) : (404,#"{"message":"Fixture membership revoked"}"#)
+            }
+            guildEventTransitionDelay=read==1 ? 0.2 : 8
+            return (200,#"{"items":[]}"#)
+        }
         if scenario=="friends-management",path=="/api/guild-events",method=="POST" {
             guard let object=try? JSONSerialization.jsonObject(with:requestData()) as? [String:Any],let op=object["op"] as? String,object["guildId"] as? String=="33333333-3333-4333-8333-333333333333" else{return (599,"{}")}
             let event:[String:Any]=["id":"77777777-7777-4777-8777-777777777777","title":"Campfire","festivalId":1,"festivalName":"Mock Festival One","startsAt":ISO8601DateFormatter().string(from:Date().addingTimeInterval(86400)),"endsAt":ISO8601DateFormatter().string(from:Date().addingTimeInterval(97200)),"timezone":"America/Chicago","meetingSpot":"Camp pavilion","cancelled":false,"revision":1,"canManage":true,"canReport":false,"response":NSNull(),"counts":["going":0,"maybe":0,"notGoing":0]]
@@ -1309,6 +1342,16 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
                     if read == 1 || read == 3 { return (503,#"{"message":"Fixture events temporarily unavailable"}"#) }
                     if read == 5 { return (403,#"{"message":"Fixture membership revoked"}"#) }
                     return (200,#"{"items":[]}"#)
+                }
+                if ProcessInfo.processInfo.environment["RENFO_UI_GUILD_HUB_SCROLL"] == "1" {
+                    var events=[event]
+                    for index in 1...8 {
+                        var item=event
+                        item["id"]=String(format:"77777777-7777-4777-8777-%012d",index)
+                        item["title"]="Fixture guild event \(index)"
+                        events.append(item)
+                    }
+                    return (200,String(decoding:try! JSONSerialization.data(withJSONObject:["items":events]),as:UTF8.self))
                 }
                 return (200,String(decoding:try! JSONSerialization.data(withJSONObject:["items":[event]]),as:UTF8.self))
             }
@@ -1588,8 +1631,14 @@ struct UITestRootView: View {
                     .accessibilityIdentifier("ui.release-primary-detail")
             }
             if UITestFixtures.scenario.hasPrefix("guild-primary-route-") {
-                Text("Account navigation depth").accessibilityIdentifier("ui.account-path-depths")
-                    .accessibilityValue(monitor.accountPathDepths.map{String($0)}.joined(separator:","))
+                HStack {
+                    Text("Account navigation depth").accessibilityIdentifier("ui.account-path-depths")
+                        .accessibilityValue(monitor.accountPathDepths.map{String($0)}.joined(separator:","))
+                    if ["guild-primary-route-known","guild-primary-route-cross-section-denied"].contains(UITestFixtures.scenario) {
+                        Text("Portrait reads").accessibilityIdentifier("ui.guild-portrait-reads")
+                            .accessibilityValue(String(monitor.guildPortraitReads))
+                    }
+                }
             }
             if UITestFixtures.scenario.hasPrefix("social-navigation-") {
                 HStack(spacing: 6) {
