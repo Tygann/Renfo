@@ -211,11 +211,15 @@ private struct RenfoTabsView: View {
     @Binding var festivalLink: FestivalLink?
     @Binding var mapPosition: MapCameraPosition
     @EnvironmentObject private var session: SessionStore
+    @EnvironmentObject private var dataManager:DataManager
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var meetups = MeetupStore()
     @StateObject private var people = PeopleStore()
     @StateObject private var friends = FriendsScreenStore()
     @AppStorage("tabsShowMap") private var showMap = true
+    @AppStorage("tabsMapHybridStyle") private var tabsMapHybridStyle=false
+    @AppStorage(FestivalCatalogFilter.hideDiscontinuedKey) private var hideDiscontinuedFestivals=false
+    @State private var mapSearchPresented=false
     @State private var lastMapCamera: MapCamera?
     // Friend-derived coordinates never enter ordinary browsing state or defaults.
     @State private var temporaryFriendID:String?
@@ -290,7 +294,7 @@ private struct RenfoTabsView: View {
                 people.setOwner(nil)
             }
         }
-        .onChange(of:selection) {_,tab in if tab != 0 {clearTemporaryFriendFocus()}}
+        .onChange(of:selection) {_,tab in if tab != 0 {mapSearchPresented=false;clearTemporaryFriendFocus()}}
         .onChange(of:people.markers.map(\.id)) {_,_ in
             if let id=temporaryFriendID,people.marker(id)==nil {clearTemporaryFriendFocus()}
         }
@@ -310,26 +314,27 @@ private struct RenfoTabsView: View {
             let temporary=temporaryFriendID != nil
             NavigationStack {
                 MapView(searchText:$searchText,selectedFestival:$selectedFestival,
-                        mapPosition:temporary ? $temporaryFriendCamera : $mapPosition,meetupStore:meetups,
-                        peopleStore:people,managesSocialLifecycle:false,showsPeopleButton:false,
+                        mapPosition:temporary ? $temporaryFriendCamera : $mapPosition,showsSearch:false,
+                        meetupStore:meetups,peopleStore:people,managesSocialLifecycle:false,showsPeopleButton:false,
+                        tabHybridStyle:$tabsMapHybridStyle,
+                        tabShowList:{
+                            mapSearchPresented=false
+                            clearTemporaryFriendFocus()
+                            detailFestival=nil;selectedFestival=nil;showMap=false
+                        },
+                        tabOpenAccount:{profile = .settings},
                         onCameraSettled: { camera in
                             if !temporary && temporaryFriendID==nil {lastMapCamera=camera}
                         })
                     .id(temporary)
-                    .navigationTitle("Festivals")
+                    .navigationTitle("")
                     .navigationBarTitleDisplayMode(.inline)
+                    .toolbarBackground(.hidden,for:.navigationBar)
+                    .searchable(text:$searchText,isPresented:$mapSearchPresented,placement:.toolbar,prompt:"Search Festivals")
+                    .searchToolbarBehavior(.automatic)
+                    .searchSuggestions { mapSearchResults }
                     .toolbar {
-                        ToolbarItem(placement: .topBarLeading) {
-                            Button("Show Festival List", systemImage: "list.bullet") {
-                                clearTemporaryFriendFocus()
-                                detailFestival = nil
-                                selectedFestival = nil
-                                showMap = false
-                            }
-                            .labelStyle(.iconOnly)
-                            .accessibilityIdentifier("tabs.festival.list")
-                        }
-                        RenfoTabAccountToolbarItem { profile = .settings }
+                        DefaultToolbarItem(kind:.search,placement:.bottomBar)
                     }
             }
             .sheet(item: $detailFestival, onDismiss: {
@@ -361,6 +366,34 @@ private struct RenfoTabsView: View {
                 if let lastMapCamera { mapPosition = .camera(lastMapCamera) }
                 showMap = true
             })
+        }
+    }
+
+    @ViewBuilder private var mapSearchResults:some View {
+        let query=searchText.trimmingCharacters(in:.whitespacesAndNewlines)
+        if !query.isEmpty {
+            let matches=FestivalCatalogFilter.visible(dataManager.festivals,query:query,hideDiscontinued:hideDiscontinuedFestivals)
+                .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+            if dataManager.festivals.isEmpty && dataManager.isLoading {
+                ProgressView("Loading festivals…")
+            } else if matches.isEmpty {
+                Text(dataManager.loadErrorMessage ?? "No Matching Festivals").foregroundStyle(.secondary)
+            } else {
+                ForEach(matches) { festival in
+                    Button {
+                        // Searching for a festival is an explicit ordinary map
+                        // action, never a saved friend camera or automatic share.
+                        if temporaryFriendID != nil {clearTemporaryFriendFocus();showMap=true}
+                        mapSearchPresented=false
+                        searchText=""
+                        selectedFestival=festival
+                        detailFestival=festival
+                    } label: {
+                        Label(festival.name,systemImage:"crown")
+                    }
+                    .accessibilityIdentifier("tabs.map.search.result.\(festival.id)")
+                }
+            }
         }
     }
 

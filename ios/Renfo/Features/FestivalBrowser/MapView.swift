@@ -18,6 +18,9 @@ struct MapView: View {
     @StateObject private var people: PeopleStore
     private let managesSocialLifecycle: Bool
     private let showsPeopleButton: Bool
+    private let tabHybridStyle:Binding<Bool>?
+    private let tabShowList:(()->Void)?
+    private let tabOpenAccount:(()->Void)?
     private let onCameraSettled: ((MapCamera) -> Void)?
     @ObservedObject private var favoritesManager = FavoritesManager.shared
     
@@ -32,7 +35,14 @@ struct MapView: View {
     var mapSheetGeometry: FestivalMapSheetGeometry?
     var wideMapLayout: WidePhoneMapLayout?
     @State private var isCenteredOnUser = false
-    @State private var isHybridStyle = false
+    @State private var unifiedHybridStyle=false
+    private var isHybridStyle:Bool {
+        get {tabHybridStyle?.wrappedValue ?? unifiedHybridStyle}
+        nonmutating set {
+            if let tabHybridStyle {tabHybridStyle.wrappedValue=newValue}
+            else {unifiedHybridStyle=newValue}
+        }
+    }
     @State private var resolvedCoordinates: [Int: CLLocationCoordinate2D] = [:]
 
     init(searchText: Binding<String>, selectedFestival: Binding<Festival?>,
@@ -41,6 +51,7 @@ struct MapView: View {
          wideMapLayout: WidePhoneMapLayout? = nil,
          meetupStore: MeetupStore? = nil, peopleStore: PeopleStore? = nil,
          managesSocialLifecycle: Bool = true, showsPeopleButton: Bool = true,
+         tabHybridStyle:Binding<Bool>?=nil,tabShowList:(()->Void)?=nil,tabOpenAccount:(()->Void)?=nil,
          onCameraSettled: ((MapCamera) -> Void)? = nil) {
         _searchText = searchText
         _selectedFestival = selectedFestival
@@ -52,6 +63,7 @@ struct MapView: View {
         _people = StateObject(wrappedValue: peopleStore ?? PeopleStore())
         self.managesSocialLifecycle = managesSocialLifecycle
         self.showsPeopleButton = showsPeopleButton
+        self.tabHybridStyle=tabHybridStyle;self.tabShowList=tabShowList;self.tabOpenAccount=tabOpenAccount
         self.onCameraSettled = onCameraSettled
     }
 
@@ -241,8 +253,35 @@ struct MapView: View {
                 MapCompass()
                 MapPitchToggle()
             }
+            .toolbar {
+                if let tabShowList,let tabOpenAccount {
+                    // The system adapts this single native toolbar to the
+                    // ordinary top bar or Duo side rail. Unified uses overlays.
+                    RenfoTabAccountToolbarItem(action:tabOpenAccount)
+                    ToolbarItem(placement:.primaryAction) {
+                        Button("Show Festival List",systemImage:"list.bullet",action:tabShowList)
+                            .labelStyle(.iconOnly).accessibilityIdentifier("tabs.festival.list")
+                    }
+                    ToolbarSpacer(.fixed,placement:.primaryAction)
+                    ToolbarItemGroup(placement:.primaryAction) {
+                        Button("Map Style",systemImage:isHybridStyle ? "globe.americas.fill":"map.fill") {isHybridStyle.toggle()}
+                            .labelStyle(.iconOnly).accessibilityIdentifier("festival-map.style")
+                            .accessibilityLabel("Map style").accessibilityValue(isHybridStyle ? "Satellite":"Standard")
+                        Button(isCenteredOnUser ? "Show all festivals":"Center on my location",systemImage:isCenteredOnUser ? "location.fill":"location",action:toggleCenterOnUser)
+                            .labelStyle(.iconOnly).accessibilityIdentifier("festival-map.location")
+                    }
+                    ToolbarSpacer(.fixed,placement:.primaryAction)
+                    ToolbarItem(placement:.primaryAction) {
+                        Button("Festival check-in",systemImage:"checkmark.seal") {showCheckIn=true}
+                            .labelStyle(.iconOnly).accessibilityIdentifier("festival-map.check-in")
+                            .accessibilityHint("Check in at a festival to earn a badge")
+                    }
+                }
+            }
             .overlay(alignment: .topTrailing) {
-                if #available(iOS 27.1, *), let mapSheetGeometry {
+                if tabShowList != nil {
+                    EmptyView()
+                } else if #available(iOS 27.1, *), let mapSheetGeometry {
                     MapSheetControlPlacement(
                         sheetGeometry: mapSheetGeometry,
                         wideMapLayout: wideMapLayout,
@@ -315,22 +354,7 @@ struct MapView: View {
             .accessibilityLabel("Map style")
             .accessibilityValue(isHybridStyle ? "Satellite" : "Standard")
 
-            Button {
-                withAnimation {
-                    if isCenteredOnUser {
-                        mapPosition = .automatic
-                    } else {
-                        if locationManager.catalogCoordinate != nil {
-                            centerOnUser()
-                        } else {
-                            locationManager.refreshLocation(allowPrompt: true)
-                            waitingToCenter = locationManager.requestingLocation
-                            if locationManager.catalogCoordinate != nil { centerOnUser() }
-                        }
-                    }
-                    selectedFestival = nil
-                }
-            } label: {
+            Button(action:toggleCenterOnUser) {
                 Image(systemName: isCenteredOnUser ? "location.fill" : "location")
                     .font(.system(size: 19, weight: .medium))
                     .frame(width: 48, height: 48)
@@ -366,6 +390,22 @@ struct MapView: View {
     }
 
     // MARK: - Map Position Functions
+    private func toggleCenterOnUser() {
+        withAnimation {
+            if isCenteredOnUser {
+                mapPosition = .automatic
+            } else {
+                if locationManager.catalogCoordinate != nil {
+                    centerOnUser()
+                } else {
+                    locationManager.refreshLocation(allowPrompt: true)
+                    waitingToCenter = locationManager.requestingLocation
+                    if locationManager.catalogCoordinate != nil { centerOnUser() }
+                }
+            }
+            selectedFestival=nil
+        }
+    }
     private func centerOnUser() {
         guard let loc = locationManager.userLocation else { return }
         withAnimation {

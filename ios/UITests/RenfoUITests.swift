@@ -349,6 +349,64 @@ final class RenfoUITests: XCTestCase {
     }
 
 
+    func testNativeTabsFullScreenMapControlsAndSearch() {
+        launch("guest",tabs:true,tabsMapMarker:true)
+        let list=app.buttons["tabs.festival.list"],map=app.buttons["tabs.festival.map"]
+        let style=app.buttons["festival-map.style"],location=app.buttons["festival-map.location"],checkIn=app.buttons["festival-map.check-in"]
+        XCTAssertTrue(list.waitForExistence(timeout:15))
+        for control in [style,location,checkIn] {XCTAssertTrue(control.waitForExistence(timeout:10) && control.isHittable)}
+        XCTAssertEqual(app.buttons.matching(identifier:"festival-map.style").count,1)
+        XCTAssertEqual(app.buttons.matching(identifier:"festival-map.location").count,1)
+        XCTAssertEqual(app.buttons.matching(identifier:"festival-map.check-in").count,1)
+        XCTAssertFalse(app.navigationBars["Festivals"].exists,"Full-screen map does not repeat its tab title")
+        assertTabAccountPlacement(before:["tabs.festival.list","festival-map.style","festival-map.location","festival-map.check-in"])
+        let vertical=abs(style.frame.midX-location.frame.midX)<16
+        if vertical {
+            XCTAssertLessThan(style.frame.midY,location.frame.midY)
+            XCTAssertLessThan(abs(location.frame.midY-style.frame.midY),64)
+        } else {
+            XCTAssertEqual(style.frame.midY,location.frame.midY,accuracy:5)
+            XCTAssertLessThan(abs(location.frame.midX-style.frame.midX),64)
+            XCTAssertLessThan(style.frame.midY,app.frame.midY)
+        }
+        guildShot("Native full-screen map toolbar")
+        let original=style.value as? String
+        style.tap()
+        let changed=style.value as? String
+        XCTAssertNotNil(original)
+        XCTAssertNotEqual(changed,original)
+        list.tap()
+        XCTAssertTrue(map.waitForExistence(timeout:10));map.tap()
+        XCTAssertTrue(style.waitForExistence(timeout:10))
+        XCTAssertEqual(style.value as? String,changed,"Tabs Map/List keeps the chosen map style")
+        style.tap()
+        XCTAssertEqual(style.value as? String,original)
+        let search=app.searchFields.firstMatch
+        if !(search.exists && search.isHittable) {
+            let button=app.buttons.matching(NSPredicate(format:"label == %@","Search")).firstMatch
+            XCTAssertTrue(button.waitForExistence(timeout:10) && button.isHittable)
+            if !vertical {XCTAssertGreaterThan(button.frame.midY,app.frame.midY,"Search stays in the lower native toolbar")}
+            button.tap()
+        } else if !vertical {
+            XCTAssertGreaterThan(search.frame.midY,app.frame.midY,"Search stays in the lower native toolbar")
+        }
+        XCTAssertTrue(search.waitForExistence(timeout:10) && search.isHittable)
+        search.tap();search.typeText("Fixture Renaissance")
+        let result=app.buttons.matching(NSPredicate(format:"identifier BEGINSWITH %@ AND label CONTAINS %@","tabs.map.search.result.",festival)).firstMatch
+        XCTAssertTrue(result.waitForExistence(timeout:15) && result.isHittable)
+        guildShot("Native map search results")
+        result.tap()
+        let close=app.buttons["tabs.festival.detail.close"]
+        XCTAssertTrue(close.waitForExistence(timeout:15) && app.buttons["Sheet Grabber"].exists)
+        guildShot("Native map search opens festival detail")
+        close.tap()
+        XCTAssertTrue(checkIn.waitForExistence(timeout:10));checkIn.tap()
+        XCTAssertTrue(app.navigationBars["Festival Check-In"].waitForExistence(timeout:10))
+        let checkInClose=app.navigationBars["Festival Check-In"].buttons["Close"]
+        XCTAssertTrue(checkInClose.exists && checkInClose.isHittable);checkInClose.tap()
+        XCTAssertTrue(list.waitForExistence(timeout:10))
+    }
+
     func testNativeTabsFestivalMarkerSheetAndRememberedMapList() {
         launch("guest",tabs:true,tabsMapMarker:true)
         let list=app.buttons["tabs.festival.list"],map=app.buttons["tabs.festival.map"]
