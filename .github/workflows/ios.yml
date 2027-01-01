@@ -107,6 +107,7 @@ jobs:
             RenfoUITests/RenfoUITests/testPeopleLocationPermissionDeniedStillAllowsViewingFriends
             RenfoUITests/RenfoUITests/testPartyJoinPreviewDoesNotJoinOrShareUntilExplicitAccept
             RenfoUITests/RenfoUITests/testFestivalDetailsCanBeReopenedAfterGoingBack
+            RenfoUITests/RenfoUITests/testMapFestivalSubmenusRemainNativeInWideLayout
             RenfoUITests/RenfoUITests/testFestivalCatalogFailureOffersRetryAndSearchHasAnEmptyState
             RenfoUITests/RenfoUITests/testCachedCatalogRemainsVisibleWhenRefreshFails
             RenfoUITests/RenfoUITests/testFestivalSearchParityWithCachedFeedAndLargeText

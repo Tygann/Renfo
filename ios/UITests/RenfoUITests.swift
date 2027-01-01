@@ -330,7 +330,8 @@ final class RenfoUITests: XCTestCase {
         let options=app.buttons["festival-browser.options"]
         XCTAssertTrue(options.waitForExistence(timeout:10));options.tap()
         let menuHide=app.buttons.matching(NSPredicate(format:"label == %@","Hide Discontinued")).firstMatch
-        XCTAssertTrue(menuHide.waitForExistence(timeout:10));menuHide.tap()
+        XCTAssertTrue(menuHide.waitForExistence(timeout:10))
+        tapMapFestivalMenuItem("Hide Discontinued",anchor:"Hide Discontinued")
         let show=app.buttons["festival-browser.show-discontinued"]
         XCTAssertTrue(app.staticTexts["No Visible Festivals"].waitForExistence(timeout:10))
         scrollTo(show,requiresFullVisibility:false);XCTAssertTrue(show.exists&&show.isHittable)
@@ -339,10 +340,10 @@ final class RenfoUITests: XCTestCase {
         show.tap();XCTAssertTrue(row.waitForExistence(timeout:10))
     }
 
-    private func mapFestivalMenuItem(_ title:String) -> XCUIElement {
-        let popup=app.collectionViews.containing(.button,identifier:"None").firstMatch
+    private func mapFestivalMenuItem(_ title:String,anchor:String) -> XCUIElement {
+        let popup=app.collectionViews.containing(.button,identifier:anchor).firstMatch
         XCTAssertTrue(popup.waitForExistence(timeout:5),"The actual native map options collection must be visible")
-        let matches=popup.buttons.matching(NSPredicate(format:"label == %@",title))
+        let matches=popup.buttons.matching(NSPredicate(format:"label == %@ OR label BEGINSWITH %@",title,title+","))
         let item=matches.firstMatch
         XCTAssertTrue(item.waitForExistence(timeout:5),"The native options must contain \(title)")
         XCTAssertEqual(matches.count,1,"Require a unique row in the visible native popover")
@@ -354,12 +355,10 @@ final class RenfoUITests: XCTestCase {
         return item
     }
 
-    private func tapMapFestivalMenuItem(_ title:String) {
-        // Native system popovers over an adaptive MapKit sheet can fail
-        // XCTest's activation-point resolver despite a fully visible row.
-        // Tap the actual scoped accessibility row's on-screen center and
-        // require its persisted selection on the next real menu presentation.
-        let item=mapFestivalMenuItem(title),frame=item.frame
+    private func tapMapFestivalMenuItem(_ title:String,anchor:String) {
+        // UIKit popup rows over a native map sheet can have invalid AX
+        // activation points. Tap their actual verified visible centers.
+        let frame=mapFestivalMenuItem(title,anchor:anchor).frame
         app.coordinate(withNormalizedOffset:CGVector(
             dx:(frame.midX-app.frame.minX)/app.frame.width,
             dy:(frame.midY-app.frame.minY)/app.frame.height)).tap()
@@ -391,8 +390,8 @@ final class RenfoUITests: XCTestCase {
         app.buttons[choice].tap()
     }
 
-    private func assertMapFestivalPickerSelection(_ title:String) {
-        let item=mapFestivalMenuItem(title)
+    private func assertMapFestivalPickerSelection(_ title:String,anchor:String) {
+        let item=mapFestivalMenuItem(title,anchor:anchor)
         let checkmark=item.images.matching(NSPredicate(format:"identifier CONTAINS[c] %@ OR label CONTAINS[c] %@",
             "checkmark","checkmark")).firstMatch
         let value=item.value as? String ?? ""
@@ -400,18 +399,7 @@ final class RenfoUITests: XCTestCase {
                       "\(title) must retain the native selected state when reopening the menu")
     }
 
-    private func openMapFestivalOptions(group:String,sort:String,shot:String?=nil) {
-        let options=app.buttons["festival-browser.options"]
-        XCTAssertTrue(options.waitForExistence(timeout:5));XCTAssertTrue(options.isHittable)
-        options.tap()
-        // Every native choice from both groups must be directly reachable
-        // in the actual map-hosted toolbar Menu, without a nested presenter.
-        let choices=["None","State","Status","Favorite","Name","Start Date","Distance","Show Status Badges","Hide Discontinued"]
-        XCTAssertTrue(app.buttons["None"].waitForExistence(timeout:5),"Group By choices must appear on the first menu tap")
-        if let shot { guildShot(shot) }
-        for choice in choices {
-            _=mapFestivalMenuItem(choice)
-        }
+    private func assertMapHeadingAdvances() {
         let probe=app.staticTexts["ui.fixture-heading-samples"]
         XCTAssertTrue(probe.exists)
         let initial=Int(probe.value as? String ?? "") ?? -1
@@ -420,12 +408,34 @@ final class RenfoUITests: XCTestCase {
             (Int(probe.value as? String ?? "") ?? -1)>initial
         },object:nil)
         XCTAssertEqual(XCTWaiter.wait(for:[advanced],timeout:10),.completed,
-                       "Heading samples must advance while the real map menu is open")
-        for choice in choices {
-            _=mapFestivalMenuItem(choice)
-        }
-        assertMapFestivalPickerSelection(group)
-        assertMapFestivalPickerSelection(sort)
+                       "Heading samples must advance while the actual native menu is open")
+    }
+
+    private func openMapFestivalSubmenu(_ title:String,selected:String,rootShot:String?=nil,submenuShot:String?=nil) {
+        let options=app.buttons["festival-browser.options"]
+        XCTAssertTrue(options.waitForExistence(timeout:5));XCTAssertTrue(options.isHittable)
+        options.tap()
+        let rootAnchor="Hide Discontinued"
+        let groupChoices=["None","State","Status","Favorite"],sortChoices=["Name","Start Date","Distance"]
+        _=mapFestivalMenuItem("Group By",anchor:rootAnchor)
+        _=mapFestivalMenuItem("Sort By",anchor:rootAnchor)
+        _=mapFestivalMenuItem("Show Status Badges",anchor:rootAnchor)
+        _=mapFestivalMenuItem(rootAnchor,anchor:rootAnchor)
+        // Root contains only the native submenu parents, never a flattened
+        // leaf picker. Verify that the actual heading stream does not dismiss it.
+        let root=app.collectionViews.containing(.button,identifier:rootAnchor).firstMatch
+        for leaf in groupChoices+sortChoices {XCTAssertFalse(root.buttons[leaf].exists,"\(leaf) must remain inside its submenu")}
+        if let rootShot {guildShot(rootShot)}
+        assertMapHeadingAdvances()
+        tapMapFestivalMenuItem(title,anchor:rootAnchor)
+        let choices=title=="Group By" ? groupChoices : sortChoices
+        let anchor=choices[0]
+        XCTAssertTrue(app.buttons[anchor].waitForExistence(timeout:5),"\(title) must expand its native submenu")
+        if let submenuShot {guildShot(submenuShot)}
+        for choice in choices {_=mapFestivalMenuItem(choice,anchor:anchor)}
+        assertMapHeadingAdvances()
+        for choice in choices {_=mapFestivalMenuItem(choice,anchor:anchor)}
+        assertMapFestivalPickerSelection(selected,anchor:anchor)
     }
 
     func testDistanceSortAndMetadataFromNativeBrowser() {
@@ -488,30 +498,26 @@ final class RenfoUITests: XCTestCase {
         let headingProbe = app.staticTexts["ui.fixture-heading-samples"]
         XCTAssertTrue(headingProbe.waitForExistence(timeout: 5))
         let samplesBefore = Int(headingProbe.value as? String ?? "") ?? 0
-        // Actual adaptive browser/map hosting: the inline native rows
-        // must open in one tap, retain choices during heading updates,
-        // reflect selected state, and apply the real grouping/sort values.
-        openMapFestivalOptions(group:"None",sort:"Name",shot:"Festival options map menu")
-        // Keep the legacy screenshot name in the existing synthetic
-        // exporter manifest. This now records the direct inline choices.
-        guildShot("Festival Group By native submenu")
-        tapMapFestivalMenuItem("State")
+        // Native map-hosted menu parents must expand and select real rows
+        // under active heading samples, not flatten either group.
+        openMapFestivalSubmenu("Group By",selected:"None",rootShot:"Festival options map menu",submenuShot:"Festival Group By native submenu")
+        tapMapFestivalMenuItem("State",anchor:"None")
         XCTAssertTrue(app.staticTexts["Texas"].waitForExistence(timeout:5))
-        openMapFestivalOptions(group:"State",sort:"Name")
-        tapMapFestivalMenuItem("Status")
-        openMapFestivalOptions(group:"Status",sort:"Name")
-        tapMapFestivalMenuItem("Favorite")
+        openMapFestivalSubmenu("Group By",selected:"State")
+        tapMapFestivalMenuItem("Status",anchor:"None")
+        openMapFestivalSubmenu("Group By",selected:"Status")
+        tapMapFestivalMenuItem("Favorite",anchor:"None")
         XCTAssertTrue(app.staticTexts["Others"].waitForExistence(timeout:5))
-        openMapFestivalOptions(group:"Favorite",sort:"Name",shot:"Festival map grouping selected")
-        tapMapFestivalMenuItem("None")
+        openMapFestivalSubmenu("Group By",selected:"Favorite",submenuShot:"Festival map grouping selected")
+        tapMapFestivalMenuItem("None",anchor:"None")
         XCTAssertFalse(app.staticTexts["Others"].exists)
         XCTAssertFalse(app.staticTexts["Texas"].exists)
-        openMapFestivalOptions(group:"None",sort:"Name")
-        tapMapFestivalMenuItem("Start Date")
-        openMapFestivalOptions(group:"None",sort:"Start Date",shot:"Festival map sort selected")
-        tapMapFestivalMenuItem("Name")
-        openMapFestivalOptions(group:"None",sort:"Name")
-        tapMapFestivalMenuItem("Name")
+        openMapFestivalSubmenu("Sort By",selected:"Name")
+        tapMapFestivalMenuItem("Start Date",anchor:"Name")
+        openMapFestivalSubmenu("Sort By",selected:"Start Date",submenuShot:"Festival map sort selected")
+        tapMapFestivalMenuItem("Name",anchor:"Name")
+        openMapFestivalSubmenu("Sort By",selected:"Name")
+        tapMapFestivalMenuItem("Name",anchor:"Name")
         let samplesAfter = Int(headingProbe.value as? String ?? "") ?? 0
         XCTAssertGreaterThan(samplesAfter, samplesBefore, "The native menus must remain usable during active heading updates")
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", festival)).firstMatch
@@ -524,6 +530,47 @@ final class RenfoUITests: XCTestCase {
             XCTAssertTrue(row.waitForExistence(timeout: 10), "Back must restore the festival row")
             XCTAssertTrue(row.isHittable, "Back must restore the list even while the map selection remains set")
         }
+    }
+
+    func testMapFestivalSubmenusRemainNativeInWideLayout() {
+        defer {XCUIDevice.shared.orientation = .portrait}
+        launch("adaptive-browser",light:true,festivalMenuHeadingNoise:true)
+        XCUIDevice.shared.orientation = .landscapeLeft
+        XCTAssertEqual(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate { _,_ in
+            self.app.frame.width>self.app.frame.height
+        },object:app)],timeout:10),.completed)
+        let options=app.buttons["festival-browser.options"]
+        if !options.waitForExistence(timeout:2) || !options.isHittable {
+            let grabber=app.buttons["Sheet Grabber"]
+            XCTAssertTrue(grabber.waitForExistence(timeout:10))
+            let start=grabber.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.5))
+            start.press(forDuration:0.1,thenDragTo:app.coordinate(withNormalizedOffset:CGVector(dx:0.24,dy:0.06)))
+        }
+        XCTAssertTrue(options.waitForExistence(timeout:5)&&options.isHittable)
+        // Real native landscape sheet/layout. This is not the physical Duo
+        // inner-display posture, but uses the same persisted native choices.
+        openMapFestivalSubmenu("Group By",selected:"None",rootShot:"Festival wide options native menu",submenuShot:"Festival wide Group By native submenu")
+        tapMapFestivalMenuItem("State",anchor:"None")
+        XCTAssertTrue(app.staticTexts["Texas"].waitForExistence(timeout:5))
+        openMapFestivalSubmenu("Group By",selected:"State")
+        tapMapFestivalMenuItem("None",anchor:"None")
+        XCTAssertFalse(app.staticTexts["Texas"].exists)
+        openMapFestivalSubmenu("Sort By",selected:"Name",submenuShot:"Festival wide Sort By native submenu")
+        tapMapFestivalMenuItem("Start Date",anchor:"Name")
+        openMapFestivalSubmenu("Sort By",selected:"Start Date")
+        tapMapFestivalMenuItem("Distance",anchor:"Name")
+        let unavailable=app.staticTexts["festival-browser.distance-status"]
+        XCTAssertTrue(unavailable.waitForExistence(timeout:5))
+        XCTAssertTrue(unavailable.label.contains("Location unavailable"))
+        openMapFestivalSubmenu("Sort By",selected:"Distance")
+        tapMapFestivalMenuItem("Name",anchor:"Name")
+        // Both existing root actions remain native and do not migrate into
+        // a submenu. Toggle the status preference and restore it.
+        options.tap()
+        tapMapFestivalMenuItem("Show Status Badges",anchor:"Hide Discontinued")
+        options.tap()
+        _=mapFestivalMenuItem("Hide Status Badges",anchor:"Hide Discontinued")
+        tapMapFestivalMenuItem("Hide Status Badges",anchor:"Hide Discontinued")
     }
 
     func testEmailSignInAndSignOut() {
