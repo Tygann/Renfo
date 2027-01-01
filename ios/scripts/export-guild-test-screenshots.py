@@ -11,6 +11,7 @@ import shutil
 ALLOWED = {
     "testNativeTabsFriendFocusPreservesBrowsingPreferenceAndRevocation": ("Native temporary authorized friend focus", "Native browsing camera restored after friend revocation"),
     "testNativeTabsPeopleHubShowsFriendsAndRequestsWithoutLocationConsent": ("Native People hub direct friends and incoming request", "Native People hub nonsharing friend details", "Native People hub accepted request"),
+    "testFestivalDetailWeatherLoadingKeepsNativeRowStable": ("Festival detail stable weather loading", "Festival detail stable weather forecast", "Festival detail cached forecast on reentry"),
     "testNativeTabsFullScreenMapControlsAndSearch": ("Native full-screen map toolbar", "Native map search results", "Native map search opens festival detail"),
     "testNativeTabsFestivalMarkerSheetAndRememberedMapList": ("Native Festivals map marker detail sheet", "Native Festivals list remembered after relaunch"),
     "testNativeTabsFriendsEmptyPrimaryActionContrast": ("Native People Add Friend empty light", "Native People Add Friend empty dark"),

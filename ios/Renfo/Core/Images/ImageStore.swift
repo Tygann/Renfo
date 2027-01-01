@@ -1,39 +1,6 @@
 import Foundation
 import SDWebImage
 
-enum ImageType {
-    case logo
-    case banner
-    case map
-    case camp
-}
-
-private actor ImageAvailabilityProbe {
-    static let shared = ImageAvailabilityProbe()
-
-    private var cache: [String: Bool] = [:]
-
-    func isAvailable(url: URL) async -> Bool {
-        let key = url.absoluteString
-        if let cached = cache[key] {
-            return cached
-        }
-
-        var request = URLRequest(url: url)
-        request.httpMethod = "HEAD"
-
-        do {
-            let (_, response) = try await URLSession.shared.data(for: request)
-            let available = (response as? HTTPURLResponse)?.statusCode == 200
-            cache[key] = available
-            return available
-        } catch {
-            cache[key] = false
-            return false
-        }
-    }
-}
-
 enum ImageStore {
     static func prefetchAll(for festivals: [Festival]) async {
         let urls = festivals.flatMap { festival in
@@ -67,21 +34,21 @@ enum ImageStore {
             return (mapURL != nil, campURL != nil)
         }
 
-        let mapAvailable: Bool
-        if let mapURL {
-            mapAvailable = await ImageAvailabilityProbe.shared.isAvailable(url: mapURL)
-        } else {
-            mapAvailable = false
-        }
+        let status=await mapAvailabilityStatus(for:festival)
+        return (status.map == .available,status.camp == .available)
+    }
 
-        let campAvailable: Bool
-        if let campURL {
-            campAvailable = await ImageAvailabilityProbe.shared.isAvailable(url: campURL)
-        } else {
-            campAvailable = false
+    static func mapAvailabilityStatus(for festival:Festival) async -> (map:ImageAvailability,camp:ImageAvailability) {
+        // An explicit catalog asset key is the published inventory. Only
+        // speculative legacy URLs need a HEAD probe before showing a row.
+        func status(_ key:String?,_ type:ImageType) async -> ImageAvailability {
+            guard let url=remoteImageURL(for:festival,type:type) else{return .missing}
+            if let key,!key.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty {return .available}
+            return await ImageAvailabilityProbe.shared.status(url:url)
         }
-
-        return (mapAvailable, campAvailable)
+        async let map=status(festival.mapKey,.map)
+        async let camp=status(festival.campKey,.camp)
+        return await (map,camp)
     }
 }
 

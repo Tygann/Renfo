@@ -88,6 +88,7 @@ actor FestivalRepository {
 
     private let apiClient: APIClient
     private let festivalStore: FestivalStore
+    private var inFlight:(id:UUID,force:Bool,task:Task<CachedFestivalFeed,Error>)?
 
     init(apiClient: APIClient = .shared, festivalStore: FestivalStore = FestivalStore()) {
         self.apiClient = apiClient
@@ -95,15 +96,41 @@ actor FestivalRepository {
     }
 
     func loadFestivalFeed(forceRefresh: Bool = false) async throws -> CachedFestivalFeed {
+        try Task.checkCancellation()
+        if let pending=inFlight {
+            if forceRefresh && !pending.force {
+                // A manual reload must still perform an unconditional
+                // request; identical reloads join that single request.
+                _=try? await pending.task.value
+                try Task.checkCancellation()
+                return try await loadFestivalFeed(forceRefresh:true)
+            }
+            let feed=try await pending.task.value
+            try Task.checkCancellation()
+            return feed
+        }
+        let id=UUID()
+        // Public catalog reads outlive individual view tasks. A cancelled
+        // observer cannot publish, but another active observer can join.
+        let task=Task { [self] in
+            defer {if inFlight?.id==id {inFlight=nil}}
+            return try await fetchFestivalFeed(forceRefresh:forceRefresh)
+        }
+        inFlight=(id,forceRefresh,task)
+        let feed=try await task.value
+        try Task.checkCancellation()
+        return feed
+    }
+
+    private func fetchFestivalFeed(forceRefresh:Bool) async throws -> CachedFestivalFeed {
         let cachedFeed = festivalStore.loadFeed()
-        let requestHeaders = (!forceRefresh && cachedFeed?.etag?.isEmpty == false)
-            ? ["If-None-Match": cachedFeed!.etag!]
-            : [:]
+        let requestHeaders = forceRefresh ? ["Cache-Control":"no-cache"] :
+            (cachedFeed?.etag?.isEmpty == false ? ["If-None-Match":cachedFeed!.etag!] : [:])
 
         do {
             let response = try await apiClient.request(
                 url: RenfoAPIConfig.festivalsURL,
-                headers: requestHeaders
+                headers:requestHeaders,cachePolicy:.reloadIgnoringLocalCacheData
             )
             try Task.checkCancellation()
 

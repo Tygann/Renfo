@@ -46,6 +46,7 @@ actor FestivalWeatherService {
 
     private let apiClient: APIClient
     private var cache: [String: CachedEntry] = [:]
+    private var inFlight:[String:Task<FestivalWeatherForecast,Error>]=[:]
     private let cacheTTL: TimeInterval = 10 * 60
 
     init(apiClient: APIClient = .shared) {
@@ -53,28 +54,31 @@ actor FestivalWeatherService {
     }
 
     func fetchForecast(latitude: Double, longitude: Double) async throws -> FestivalWeatherForecast {
-        do {
-            let key = cacheKey(latitude: latitude, longitude: longitude)
-            let now = Date()
-
-            if let cached = cache[key], cached.expiresAt > now {
-                return cached.forecast
-            }
-
-            var url = RenfoAPIConfig.weatherURL
-            url.append(queryItems: [
-                URLQueryItem(name: "lat", value: String(latitude)),
-                URLQueryItem(name: "lng", value: String(longitude)),
-            ])
-
-            let response = try await apiClient.request(url: url)
-            let payload = try apiClient.decode(WeatherResponsePayload.self, from: response)
-            let forecast = mapForecast(from: payload)
-            cache[key] = CachedEntry(forecast: forecast, expiresAt: now.addingTimeInterval(cacheTTL))
+        try Task.checkCancellation()
+        let key=cacheKey(latitude:latitude,longitude:longitude)
+        let now=Date()
+        cache=cache.filter { $0.value.expiresAt>now }
+        if let cached=cache[key] {return cached.forecast}
+        if let pending=inFlight[key] {
+            let forecast=try await pending.value
+            try Task.checkCancellation()
             return forecast
-        } catch {
-            throw error
         }
+        let task=Task { [self] in
+            defer {inFlight[key]=nil}
+            var url=RenfoAPIConfig.weatherURL
+            url.append(queryItems:[URLQueryItem(name:"lat",value:String(latitude)),URLQueryItem(name:"lng",value:String(longitude))])
+            let response=try await apiClient.request(url:url,cachePolicy:.reloadIgnoringLocalCacheData)
+            let payload=try apiClient.decode(WeatherResponsePayload.self,from:response)
+            let forecast=mapForecast(from:payload)
+            guard !forecast.days.isEmpty else {throw APIError.invalidResponse}
+            cache[key]=CachedEntry(forecast:forecast,expiresAt:Date().addingTimeInterval(cacheTTL))
+            return forecast
+        }
+        inFlight[key]=task
+        let forecast=try await task.value
+        try Task.checkCancellation()
+        return forecast
     }
 
     private func mapForecast(from payload: WeatherResponsePayload) -> FestivalWeatherForecast {

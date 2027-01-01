@@ -537,7 +537,10 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
                 else if ["schedule-existing", "schedule-display"].contains(UITestFixtures.scenario) { body = UITestFixtures.seasonsJSON }
                 else { body = "{\"items\":[],\"nextOffset\":null,\"scheduleVersion\":14}" }
             case let datePath where datePath.lowercased() == "/api/v1/seasons/\(UITestFixtures.seasonID)/dates": body = UITestFixtures.openingsJSON
-            case "/api/weather": body = "{}"
+            case "/api/weather":
+                if ProcessInfo.processInfo.environment["RENFO_UI_WEATHER_STABILITY"] == "1" {
+                    body = #"{"currentWeather":{"temperature":72,"conditionCode":"Clear","metadata":{"units":"us"}},"forecastDaily":{"metadata":{"units":"us"},"days":[{"forecastStart":"2027-01-01","temperatureMax":76,"temperatureMin":62,"conditionCode":"Clear","precipitationChance":0.1}]}}"#
+                } else {body="{}"}
             case "/api/festivals": body = "[{\"id\":901,\"website\":\"https://published.example.invalid\"},{\"id\":902,\"website\":\"https://published.example.invalid\"}]"
             default: status = 599; body = "{\"message\":\"Unexpected UI fixture request\"}"
             }
@@ -546,7 +549,8 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
         }
         if status == 599 { Task { @MainActor in UITestNetworkMonitor.shared.unexpectedRequests += 1 } }
         // Give loading-state assertions a deterministic window without contacting a server.
-        let delay = badgeIntentDelay ?? primaryRouteDelay ?? guildEventTransitionDelay ?? guildFeedTransitionDelay ?? tagCheckDelay ?? (socialRead != nil ? (UITestFixtures.scenario == "social-navigation-cold" && socialRead?.number == 1 ? 8.0 : 6.0) : socialAvailability ? 3.0
+        let weatherDelay:Double? = path == "/api/weather" && ProcessInfo.processInfo.environment["RENFO_UI_WEATHER_STABILITY"] == "1" ? 22.0:nil
+        let delay = weatherDelay ?? badgeIntentDelay ?? primaryRouteDelay ?? guildEventTransitionDelay ?? guildFeedTransitionDelay ?? tagCheckDelay ?? (socialRead != nil ? (UITestFixtures.scenario == "social-navigation-cold" && socialRead?.number == 1 ? 8.0 : 6.0) : socialAvailability ? 3.0
             : UITestFixtures.scenario == "guild-interrupt" && path == "/api/guilds" && status == 503 ? 5.0
             : UITestFixtures.scenario == "guild-pending" && path == "/api/guilds" && status == 503 ? 2.0
             : UITestFixtures.scenario == "slow-history" && path.contains("festival-edits") ? 2.0 : 0.1)

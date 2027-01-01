@@ -26,6 +26,8 @@ struct FestivalDetailView: View {
     @State private var cardOffset = CGSize.zero  // For swipe-to-dismiss
     @State private var hasMapImage: Bool = false
     @State private var hasCampImage: Bool = false
+    @State private var imageAvailabilityScope:String?
+    @State private var weatherRetry=UUID()
     @State private var animateGradient: Bool = false
     @State private var isAnimating = false
     @State private var dynamicColor: Color = .gray // Default color
@@ -228,19 +230,20 @@ struct FestivalDetailView: View {
             FestivalCheckInView(festivals: [festival], selectedFestivalID: festival.id)
         }
         .onAppear {
-            checkImageAvailability()
             locationManager.refreshLocation()
         }
+        .task(id:imageAvailabilityKey) {await checkImageAvailability()}
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { locationManager.refreshLocation() }
         }
         .task(id: festival.id) {
             resolvedCoordinate = await FestivalPlaceResolver.shared.resolveCoordinate(for: festival)
         }
-        .task(id: weatherLoadKey) {
-            if let coordinate = effectiveCoordinate {
-                await weatherManager.getWeather(latitude: coordinate.latitude, longitude: coordinate.longitude)
-            }
+        .task(id:"\(weatherLoadKey):\(weatherRetry):\(scenePhase == .active)") {
+            guard scenePhase == .active else{return}
+            if let coordinate=effectiveCoordinate {
+                await weatherManager.getWeather(latitude:coordinate.latitude,longitude:coordinate.longitude)
+            } else {weatherManager.clear()}
         }
         .onScrollGeometryChange(for: CGFloat.self) { geometry in
             return geometry.contentOffset.y + geometry.contentInsets.top
@@ -524,7 +527,7 @@ struct FestivalDetailView: View {
     //  MARK: - Weather Section
     private var weatherSection: some View {
         Group {
-            if effectiveCoordinate != nil, weatherManager.currentDay != nil {
+            if effectiveCoordinate != nil,weatherManager.matches(weatherLoadKey),weatherManager.currentDay != nil {
                 DisclosureGroup(
                     isExpanded: $weatherManager.isFutureForecastVisible,
                     content: {
@@ -562,9 +565,34 @@ struct FestivalDetailView: View {
                             Text("H:\(weatherManager.highTemp)")
                             Text("L:\(weatherManager.lowTemp)")
                                 .foregroundColor(Color.secondary)
+                            if weatherManager.isLoading {ProgressView().controlSize(.small)}
+                            else if weatherManager.failed {
+                                Button { weatherRetry=UUID() } label: {
+                                    Image(systemName:"exclamationmark.circle")
+                                }
+                                .buttonStyle(.plain).foregroundStyle(.secondary)
+                                .accessibilityLabel("Weather may be outdated. Retry.")
+                                .accessibilityIdentifier("festival.weather.retry")
+                            }
                         }
                     }
                 )
+                .accessibilityIdentifier("festival.weather.forecast")
+            } else if effectiveCoordinate != nil {
+                // Reserve the same native weather row before its first response.
+                // Do not insert a new card above addresses and links on completion.
+                HStack {
+                    Label("Weather",systemImage:"cloud.fill").foregroundStyle(.secondary)
+                    Spacer()
+                    if weatherManager.matches(weatherLoadKey) && weatherManager.failed {
+                        Button("Retry") {weatherRetry=UUID()}
+                            .accessibilityIdentifier("festival.weather.retry")
+                    } else {
+                        ProgressView().controlSize(.small)
+                            .accessibilityLabel("Loading weather")
+                            .accessibilityIdentifier("festival.weather.loading")
+                    }
+                }
             }
         }
         .monospacedDigit()
@@ -619,12 +647,12 @@ struct FestivalDetailView: View {
             }
             
             // Festival Map
-            if hasMapImage {
+            if explicitMapImage || (imageAvailabilityScope==imageAvailabilityKey && hasMapImage) {
                 ImageButton(festival: festival, type: .map, label: "Festival Map", systemImage: "map")
             }
             
             // Campground Map
-            if hasCampImage {
+            if explicitCampImage || (imageAvailabilityScope==imageAvailabilityKey && hasCampImage) {
                 ImageButton(festival: festival, type: .camp, label: "Campground Map", systemImage: "map.circle")
             }
             
@@ -955,39 +983,30 @@ struct FestivalDetailView: View {
         .navigationTransition(.zoom(sourceID: "card", in: animation))
     }
 
-    // MARK: - Function to check image availability (OLD - remote HEAD only)
-    // private func checkImageAvailability() {
-    //     // Check if the map image exists
-    //     if let mapURL = imageURL(for: festival, type: .map) {
-    //         imageExists(at: mapURL) { exists in
-    //             DispatchQueue.main.async {
-    //                 self.hasMapImage = exists
-    //             }
-    //         }
-    //     }
-    //
-    //     // Check if the camp image exists
-    //     if let campURL = imageURL(for: festival, type: .camp) {
-    //         imageExists(at: campURL) { exists in
-    //             DispatchQueue.main.async {
-    //                 self.hasCampImage = exists
-    //             }
-    //         }
-    //     }
-    // }
-
-    // MARK: - Function to check image availability (NEW v3 - delegate to ImageManager; local truth, optional ensure)
-    private func checkImageAvailability() {
-        Task {
-            // If you want to avoid any fetching here, set ensureIfMissing: false
-            let availability = await ImageStore.mapAvailability(for: festival, ensureIfMissing: true)
-            await MainActor.run {
-                self.hasMapImage = availability.map
-                self.hasCampImage = availability.camp
-            }
-        }
+    // MARK: - Public resource availability
+    private var explicitMapImage:Bool {
+        !(festival.mapKey ?? "").trimmingCharacters(in:.whitespacesAndNewlines).isEmpty
     }
-    
+    private var explicitCampImage:Bool {
+        !(festival.campKey ?? "").trimmingCharacters(in:.whitespacesAndNewlines).isEmpty
+    }
+    private var imageAvailabilityKey:String {
+        let urls=[ImageStore.remoteImageURL(for:festival,type:.map)?.absoluteString ?? "",ImageStore.remoteImageURL(for:festival,type:.camp)?.absoluteString ?? ""]
+        return "\(festival.id):\(urls.joined(separator:"|"))"
+    }
+    private func checkImageAvailability() async {
+        let key=imageAvailabilityKey
+        if imageAvailabilityScope != key {
+            hasMapImage=false;hasCampImage=false;imageAvailabilityScope=key
+        }
+        let status=await ImageStore.mapAvailabilityStatus(for:festival)
+        guard !Task.isCancelled,imageAvailabilityScope==key else{return}
+        // A transient HEAD failure isn't proof that a previously confirmed
+        // map disappeared. Only a real missing result removes that row.
+        if status.map != .unknown {hasMapImage=status.map == .available}
+        if status.camp != .unknown {hasCampImage=status.camp == .available}
+    }
+
     // MARK: - Mail Message
     private var mailMessage: some View {
         MailView(

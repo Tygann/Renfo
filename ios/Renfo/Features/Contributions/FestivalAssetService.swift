@@ -1,5 +1,47 @@
 import Foundation
 
+enum ImageType {case logo,banner,map,camp}
+
+enum ImageAvailability: Equatable, Sendable {case available,missing,unknown}
+
+// Cache only authoritative HEAD results within a bounded public-asset lifetime.
+// An offline/5xx result is not proof that an image does not exist.
+actor ImageAvailabilityProbe {
+    static let shared=ImageAvailabilityProbe()
+    private struct Entry {let result:ImageAvailability;let expires:Date}
+    private let session:URLSession
+    private let now:()->Date
+    private var cache:[String:Entry]=[:]
+    private var inFlight:[String:Task<ImageAvailability,Never>]=[:]
+    init(session:URLSession = .shared,now:@escaping ()->Date = Date.init) {self.session=session;self.now=now}
+    func status(url:URL) async -> ImageAvailability {
+        guard !Task.isCancelled else{return .unknown}
+        let key=url.absoluteString,date=now()
+        cache=cache.filter{$0.value.expires>date}
+        if let existing=cache[key] {return existing.result}
+        if let pending=inFlight[key] {let result=await pending.value;return Task.isCancelled ? .unknown:result}
+        let task=Task<ImageAvailability,Never> { [self] in
+            defer {inFlight[key]=nil}
+            var request=URLRequest(url:url,cachePolicy:.reloadIgnoringLocalCacheData);request.httpMethod="HEAD"
+            do {
+                let (_,response)=try await session.data(for:request)
+                let code=(response as? HTTPURLResponse)?.statusCode ?? 0
+                switch code {
+                case 200..<300:
+                    cache[key]=Entry(result:.available,expires:now().addingTimeInterval(600));return .available
+                case 404,410:
+                    cache[key]=Entry(result:.missing,expires:now().addingTimeInterval(60));return .missing
+                default:return .unknown
+                }
+            } catch {return .unknown}
+        }
+        inFlight[key]=task
+        let result=await task.value
+        return Task.isCancelled ? .unknown:result
+    }
+    func isAvailable(url:URL) async -> Bool {await status(url:url) == .available}
+}
+
 final class FestivalAssetService {
     static let shared = FestivalAssetService()
 

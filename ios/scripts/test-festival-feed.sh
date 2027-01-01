@@ -13,6 +13,10 @@ swiftc -swift-version 5 -parse-as-library \
   "$app_root/Renfo/Core/Festivals/CachedFestivalFeed.swift" \
   "$app_root/Renfo/Core/Festivals/FestivalStore.swift" \
   "$app_root/Renfo/Core/Festivals/FestivalRepository.swift" \
+  "$app_root/Renfo/Core/Images/FestivalLogoSource.swift" \
+  "$app_root/Renfo/Features/Contributions/FestivalAssetService.swift" \
+  "$app_root/Renfo/Features/FestivalDetail/WeatherForecast.swift" \
+  "$app_root/Renfo/Features/FestivalDetail/FestivalWeatherService.swift" \
   "$app_root/Tests/AccountStubProtocol.swift" \
   "$app_root/Tests/FestivalFeedContractTests.swift" \
   -o "$task_tmp/festival-feed-tests"

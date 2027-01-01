@@ -44,6 +44,54 @@ struct FestivalFeedContractTests {
         let malformed = try await repository.loadFestivalFeed(forceRefresh: true)
         try expect(malformed.festivals.isEmpty && malformed.dataState == "stale",
                    "Malformed successful response was confused with a confirmed empty feed")
+        // Exact same public feed callers share the actual HTTP request.
+        AccountStubProtocol.reset(body:"[{\"id\":901,\"name\":\"Coalesced Festival\"}]")
+        async let firstRead=repository.loadFestivalFeed(forceRefresh:true)
+        async let secondRead=repository.loadFestivalFeed(forceRefresh:true)
+        let (firstShared,secondShared)=try await (firstRead,secondRead)
+        try expect(firstShared.festivals.map(\.id)==[901] && secondShared.festivals==firstShared.festivals && AccountStubProtocol.captured().count==1,"Concurrent public catalog loads were not coalesced")
+        AccountStubProtocol.reset(body:"[{\"id\":902,\"name\":\"Manual Refresh\"}]")
+        let ordinary=Task {try await repository.loadFestivalFeed()}
+        while AccountStubProtocol.captured().isEmpty {try await Task.sleep(nanoseconds:1_000_000)}
+        async let forcedA=repository.loadFestivalFeed(forceRefresh:true)
+        async let forcedB=repository.loadFestivalFeed(forceRefresh:true)
+        _=try await ordinary.value
+        _=try await (forcedA,forcedB)
+        try expect(AccountStubProtocol.captured().count==2,"Manual refresh did not preserve force semantics while sharing identical work")
+
+        let weather=FestivalWeatherService(apiClient:APIClient(session:URLSession(configuration:configuration)))
+        let weatherBody=#"{"currentWeather":{"temperature":72,"conditionCode":"Clear","metadata":{"units":"us"}},"forecastDaily":{"metadata":{"units":"us"},"days":[{"forecastStart":"2027-01-01","temperatureMax":76,"temperatureMin":62,"conditionCode":"Clear","precipitationChance":0.1}]}}"#
+        AccountStubProtocol.reset(body:weatherBody)
+        async let weatherA=weather.fetchForecast(latitude:30,longitude:-97)
+        async let weatherB=weather.fetchForecast(latitude:30,longitude:-97)
+        let (sunnyA,sunnyB)=try await (weatherA,weatherB)
+        try expect(sunnyA==sunnyB && sunnyA.current?.temperature=="72°" && AccountStubProtocol.captured().count==1,"Same-place weather did not share the real request")
+        _=try await weather.fetchForecast(latitude:30,longitude:-97)
+        try expect(AccountStubProtocol.captured().count==1,"Fresh forecast was not retained")
+        AccountStubProtocol.reset(status:503,body:"{}")
+        do { _=try await weather.fetchForecast(latitude:31,longitude:-97);throw ContractFailure(message:"Other place reused a stale forecast") }
+        catch APIError.http(let code,_) {try expect(code==503,"Weather error was hidden")}
+        AccountStubProtocol.reset(body:weatherBody)
+        _=try await weather.fetchForecast(latitude:31,longitude:-97)
+        try expect(AccountStubProtocol.captured().count==1,"Failed weather lookup poisoned the cache")
+        print("PASS: joined public catalog/weather loads; forced refresh and place scoping preserved")
+
+        let imageProbe=ImageAvailabilityProbe(session:URLSession(configuration:configuration))
+        let imageURL=URL(string:"https://fixture.invalid/map.png")!
+        AccountStubProtocol.reset(status:503,body:"")
+        let uncertain=await imageProbe.status(url:imageURL)
+        try expect(uncertain == .unknown,"Temporary asset failure was treated as missing")
+        AccountStubProtocol.reset(status:200,body:"")
+        async let imageA=imageProbe.status(url:imageURL)
+        async let imageB=imageProbe.status(url:imageURL)
+        let (availableA,availableB)=await (imageA,imageB)
+        try expect(availableA == .available && availableB == .available && AccountStubProtocol.captured().count==1,"Asset retry was poisoned or not coalesced")
+        let absentURL=URL(string:"https://fixture.invalid/map-absent.png")!
+        AccountStubProtocol.reset(status:404,body:"")
+        let absent=await imageProbe.status(url:absentURL)
+        let absentAgain=await imageProbe.status(url:absentURL)
+        try expect(absent == .missing && absentAgain == .missing && AccountStubProtocol.captured().count==1,"Definite missing asset was not cached")
+        print("PASS: only authoritative image availability cached; transient failures recover")
         // The same production predicate used by the list and MapKit includes
         // sorted/grouped/favorite inputs unchanged, and handles cached feeds.
         var ash=Festival.sample;ash.id=10;ash.name="Ashen Faire";ash.city="Denton";ash.state="TX";ash.stateName="TX"

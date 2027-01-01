@@ -23,7 +23,7 @@ final class RenfoUITests: XCTestCase {
         }
         super.tearDown()
     }
-    private func launch(_ scenario: String, largeText: Bool = false, light: Bool = false, eventTransitions:Bool = false, festivalMenuHeadingNoise:Bool = false, holdPrimaryRoute:Bool = false, tabs:Bool = false, tabsRetry:Bool = false, tabsMapMarker:Bool = false, tabsEmptyFriends:Bool = false, tabsFriendHub:Bool = false,tabsFriendFocus:Bool = false) {
+    private func launch(_ scenario: String, largeText: Bool = false, light: Bool = false, eventTransitions:Bool = false, festivalMenuHeadingNoise:Bool = false, holdPrimaryRoute:Bool = false, tabs:Bool = false, tabsRetry:Bool = false, tabsMapMarker:Bool = false, tabsEmptyFriends:Bool = false, tabsFriendHub:Bool = false,tabsFriendFocus:Bool = false,weatherStability:Bool=false) {
         XCUIDevice.shared.orientation = .portrait
         app = XCUIApplication()
         app.launchArguments = ["--renfo-ui-tests", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
@@ -38,6 +38,7 @@ final class RenfoUITests: XCTestCase {
         if tabsEmptyFriends { app.launchEnvironment["RENFO_UI_TABS_EMPTY_FRIENDS"] = "1" }
         if tabsFriendHub { app.launchEnvironment["RENFO_UI_TABS_FRIEND_HUB"] = "1" }
         if tabsFriendFocus { app.launchEnvironment["RENFO_UI_TABS_FRIEND_FOCUS"] = "1" }
+        if weatherStability {app.launchEnvironment["RENFO_UI_WEATHER_STABILITY"]="1"}
         if festivalMenuHeadingNoise { app.launchEnvironment["RENFO_UI_FESTIVAL_MENU_HEADING_NOISE"] = "1" }
         app.launchEnvironment["RENFO_UI_TEST_RUN_ID"] = UUID().uuidString
         app.launch()
@@ -348,6 +349,30 @@ final class RenfoUITests: XCTestCase {
         assertNeutralToolbarSymbol(app.buttons["guild.add"],light:true)
     }
 
+
+    func testFestivalDetailWeatherLoadingKeepsNativeRowStable() {
+        launch("guest",tabs:true,tabsMapMarker:true,weatherStability:true)
+        let list=app.buttons["tabs.festival.list"]
+        XCTAssertTrue(list.waitForExistence(timeout:15));list.tap()
+        let festivalRow=app.buttons.matching(NSPredicate(format:"label CONTAINS %@",festival)).firstMatch
+        XCTAssertTrue(festivalRow.waitForExistence(timeout:15));festivalRow.tap()
+        let loading=app.descendants(matching:.any).matching(identifier:"festival.weather.loading").firstMatch
+        let forecast=app.descendants(matching:.any).matching(identifier:"festival.weather.forecast").firstMatch
+        XCTAssertTrue(loading.waitForExistence(timeout:10),"The weather slot should appear before data arrives")
+        scrollTo(loading,requiresFullVisibility:false)
+        XCTAssertTrue(loading.exists && !forecast.exists,"Capture the real pending state, not settled weather")
+        let before=loading.frame.midY
+        guildShot("Festival detail stable weather loading")
+        XCTAssertTrue(forecast.waitForExistence(timeout:35))
+        XCTAssertFalse(loading.exists)
+        XCTAssertEqual(forecast.frame.midY,before,accuracy:10,"The weather row should not insert or move the surrounding content")
+        guildShot("Festival detail stable weather forecast")
+        festivalDetailBackButton.tap()
+        XCTAssertTrue(festivalRow.waitForExistence(timeout:10));festivalRow.tap()
+        XCTAssertTrue(forecast.waitForExistence(timeout:10),"A confirmed forecast is cached for this place")
+        XCTAssertFalse(loading.exists)
+        guildShot("Festival detail cached forecast on reentry")
+    }
 
     func testNativeTabsFullScreenMapControlsAndSearch() {
         launch("guest",tabs:true,tabsMapMarker:true)

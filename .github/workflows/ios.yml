@@ -49,6 +49,7 @@ jobs:
           selectors=(
             RenfoUITests/RenfoUITests/testNativeTabsFriendFocusPreservesBrowsingPreferenceAndRevocation
             RenfoUITests/RenfoUITests/testNativeTabsPeopleHubShowsFriendsAndRequestsWithoutLocationConsent
+            RenfoUITests/RenfoUITests/testFestivalDetailWeatherLoadingKeepsNativeRowStable
             RenfoUITests/RenfoUITests/testNativeTabsFullScreenMapControlsAndSearch
             RenfoUITests/RenfoUITests/testNativeTabsFestivalMarkerSheetAndRememberedMapList
             RenfoUITests/RenfoUITests/testNativeTabsFriendsEmptyPrimaryActionContrast
