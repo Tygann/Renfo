@@ -35,7 +35,8 @@ struct FestivalView: View {
         self.onSearchActivated = onSearchActivated
         _catalogLocation = State(initialValue: CatalogLocationSnapshot(
             coordinate: LocationManager.shared.catalogCoordinate,
-            requesting: LocationManager.shared.requestingLocation
+            requesting: LocationManager.shared.requestingLocation,
+            authorization: LocationManager.shared.catalogAuthorization
         ))
     }
 
@@ -48,6 +49,9 @@ struct FestivalView: View {
     private let locationManager = LocationManager.shared
     @State private var catalogLocation: CatalogLocationSnapshot
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.openURL) private var openURL
+    @State private var distanceAlert: DistanceAlert?
+    @State private var distanceFeedbackArmed=false
 
     // Local UI State
     @State private var viewMode: ViewMode = ViewMode.loadFromUserDefaults()
@@ -79,11 +83,13 @@ struct FestivalView: View {
         let latitude: CLLocationDegrees?
         let longitude: CLLocationDegrees?
         let requesting: Bool
+        let authorization: CLAuthorizationStatus
 
-        init(coordinate: CLLocationCoordinate2D?, requesting: Bool) {
+        init(coordinate: CLLocationCoordinate2D?, requesting: Bool,authorization:CLAuthorizationStatus) {
             latitude = coordinate?.latitude
             longitude = coordinate?.longitude
             self.requesting = requesting
+            self.authorization=authorization
         }
 
         var coordinate: CLLocationCoordinate2D? {
@@ -102,8 +108,10 @@ struct FestivalView: View {
     private func syncCatalogLocation() {
         guard sortOption == .distance else { return }
         let next = CatalogLocationSnapshot(coordinate: locationManager.catalogCoordinate,
-                                           requesting: locationManager.requestingLocation)
+                                           requesting: locationManager.requestingLocation,
+                                           authorization:locationManager.catalogAuthorization)
         if catalogLocation != next { catalogLocation = next }
+        finishExplicitDistanceAttempt()
     }
 
     // Computed Data
@@ -252,7 +260,6 @@ struct FestivalView: View {
                         if filteredFestivals.isEmpty {
                             catalogEmptyState.listRowBackground(Color.clear)
                         } else {
-                            if sortOption == .distance { distanceSortNotice }
                             if viewMode == .list { festivalList } else { festivalGrid }
                         }
                         if let error = dataManager.loadErrorMessage,placesCachedWarningAfterResults {
@@ -323,13 +330,16 @@ struct FestivalView: View {
                 if isPresented { onSearchActivated() }
             }
             .onReceive(locationManager.$userLocation
-                .combineLatest(locationManager.$requestingLocation)
+                .combineLatest(locationManager.$requestingLocation,locationManager.$catalogAuthorization)
                 .receive(on: RunLoop.main)) { _ in
                     // @Published emits before assignment; receive on the
                     // main run loop to read the completed permission/fix state.
                     syncCatalogLocation()
                 }
-            .onChange(of: sortOptionRaw) { _, _ in syncCatalogLocation() }
+            .onChange(of: sortOptionRaw) { _, _ in
+                if sortOption != .distance {distanceFeedbackArmed=false;distanceAlert=nil}
+                syncCatalogLocation()
+            }
             .task {
                 if sortOption == .distance {
                     locationManager.refreshLocation()
@@ -337,9 +347,32 @@ struct FestivalView: View {
                 }
             }
             .onChange(of: scenePhase) { _, phase in
+                // Never carry a delayed explicit failure alert into an
+                // unrelated foreground/background transition.
+                if phase != .active {distanceFeedbackArmed=false}
                 if phase == .active && sortOption == .distance {
                     locationManager.refreshLocation()
                     syncCatalogLocation()
+                }
+            }
+            .onDisappear {distanceFeedbackArmed=false}
+            .alert(item:$distanceAlert) { issue in
+                switch issue {
+                case .denied:
+                    Alert(title:Text("Location Access Denied"),
+                          message:Text("Allow Renfo to access your location in Settings to sort by distance. Festivals are shown by name until location is available."),
+                          primaryButton:.default(Text("Open Settings")) {
+                              if let url=URL(string:UIApplication.openSettingsURLString) {openURL(url)}
+                          },secondaryButton:.cancel(Text("OK")))
+                case .restricted:
+                    Alert(title:Text("Location Restricted"),
+                          message:Text("Device restrictions prevent location access. Festivals are shown by name."),
+                          dismissButton:.default(Text("OK")))
+                case .unavailable:
+                    Alert(title:Text("Location Unavailable"),
+                          message:Text("Renfo couldn’t get a current location. Festivals are shown by name until location is available."),
+                          primaryButton:.default(Text("Retry")) {beginExplicitDistanceAttempt(allowPrompt:false)},
+                          secondaryButton:.cancel(Text("OK")))
                 }
             }
             .refreshable {
@@ -498,30 +531,12 @@ struct FestivalView: View {
         .listRowBackground(Color.clear)
     }
 
-    private var distanceSortNotice: some View {
-        HStack {
-            Text(catalogCoordinate != nil ? "Nearest first · Unknown distances last" :
-                    catalogLocation.requesting ? "Locating… · Showing name order" :
-                    "Location unavailable · Showing name order")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .accessibilityIdentifier("festival-browser.distance-status")
-            Spacer(minLength: 8)
-            Button {
-                locationManager.refreshLocation(allowPrompt: true)
-                syncCatalogLocation()
-            } label: {
-                Image(systemName: "location")
-                    .frame(minWidth: 44, minHeight: 44)
-            }
-            .buttonStyle(.borderless)
-            .accessibilityLabel("Refresh location")
-            .disabled(catalogLocation.requesting)
-        }
-        .listRowBackground(Color.clear)
+    // MARK: - Options Menu
+    private enum DistanceAlert:String,Identifiable {
+        case denied,restricted,unavailable
+        var id:String{rawValue}
     }
 
-    // MARK: - Options Menu
     private var groupOptionsPicker: some View {
         Picker("Group By", selection: $groupOptionRaw) {
             ForEach(GroupOption.allCases) { option in
@@ -532,10 +547,46 @@ struct FestivalView: View {
     }
 
     private func selectSortOption(_ value: String) {
-        sortOptionRaw = value
-        if value == SortOption.distance.rawValue {
-            locationManager.refreshLocation(allowPrompt: true)
-            syncCatalogLocation()
+        sortOptionRaw=value
+        if value == SortOption.distance.rawValue {beginExplicitDistanceAttempt(allowPrompt:true)}
+    }
+
+    private func beginExplicitDistanceAttempt(allowPrompt:Bool) {
+        distanceFeedbackArmed=false
+        distanceAlert=nil
+        let authorization=locationManager.catalogAuthorization
+        switch authorization {
+        case .denied:
+            distanceAlert = .denied
+        case .restricted:
+            distanceAlert = .restricted
+        case .authorizedAlways,.authorizedWhenInUse:
+            // Only this explicit selection/Retry may report an eventual
+            // unavailable fix. Silent entry, foreground and pull-to-refresh
+            // retain automatic name fallback with no status row or prompt.
+            distanceFeedbackArmed=locationManager.catalogCoordinate == nil
+        case .notDetermined:
+            // Choosing Distance triggers the normal OS request exactly
+            // once; do not immediately show our own alert after a denial.
+            break
+        @unknown default:
+            distanceAlert = .unavailable
+        }
+        locationManager.refreshLocation(allowPrompt:allowPrompt)
+        syncCatalogLocation()
+    }
+
+    private func finishExplicitDistanceAttempt() {
+        guard distanceFeedbackArmed else{return}
+        guard scenePhase == .active,sortOption == .distance,
+              [.authorizedWhenInUse,.authorizedAlways].contains(catalogLocation.authorization) else {
+            distanceFeedbackArmed=false
+            return
+        }
+        if catalogCoordinate != nil {distanceFeedbackArmed=false;return}
+        if !catalogLocation.requesting {
+            distanceFeedbackArmed=false
+            distanceAlert = .unavailable
         }
     }
 

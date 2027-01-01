@@ -15,7 +15,11 @@ enum UITestFixtures {
         let id = UUID(uuidString: raw) ?? UUID()
         return FileManager.default.temporaryDirectory.appending(path: "RenfoUITests/\(id.uuidString)")
     }()
-    static let contributionDefaults = UserDefaults(suiteName: "RenfoUITests.\(contributionDirectory.lastPathComponent)")!
+    static let contributionDefaults:UserDefaults = {
+        let defaults=UserDefaults(suiteName:"RenfoUITests.\(contributionDirectory.lastPathComponent)")!
+        if scenario=="festival-distance-persisted" {defaults.set("distance",forKey:"sortOption")}
+        return defaults
+    }()
     static var savedContribution: FestivalContributionService.Pending? {
         let scope = scenario.hasPrefix("creation-") ? "create.0" : "edit.901"
         let file = contributionDirectory.appending(path: "\(userID).\(scope).plist")
@@ -196,6 +200,7 @@ private final class UITestMemoryStorage: AuthLocalStorage, @unchecked Sendable {
     @Published var requests = "0:0:0:0"
     @Published var journalPending = UITestFixtures.savedContribution != nil
     @Published var contributionKey = UITestFixtures.savedContribution?.key.uuidString ?? "none"
+    @Published var distanceSettingsRequests=0
 }
 
 /// Simulator-only diagnostic, separate from the browser and its toolbar.
@@ -208,6 +213,35 @@ private struct UITestMenuHeadingProbe: View {
             .font(.caption2)
             .accessibilityIdentifier("ui.fixture-heading-samples")
             .accessibilityValue(String(location.fixtureMenuHeadingSamples))
+    }
+}
+
+/// Safe injected CoreLocation outcomes and native Settings interception for
+/// the actual FestivalView. Only synthetic simulator scenarios expose this.
+private struct UITestCatalogLocationControls:View {
+    @ObservedObject private var location=LocationManager.shared
+    @ObservedObject private var monitor=UITestNetworkMonitor.shared
+    var body:some View {
+        VStack(spacing:2) {
+            Text("Location permission requests").accessibilityIdentifier("ui.catalog-permission-requests")
+                .accessibilityValue(String(location.fixtureCatalogAuthorizationRequests))
+            Text("Location fix requests").accessibilityIdentifier("ui.catalog-location-requests")
+                .accessibilityValue(String(location.fixtureCatalogLocationRequests))
+            Text("Location settings requests").accessibilityIdentifier("ui.catalog-settings-requests")
+                .accessibilityValue(String(monitor.distanceSettingsRequests))
+            if UITestFixtures.scenario=="festival-distance-permission" {
+                HStack {
+                    Button("Allow") {location.fixtureSetCatalogAuthorization(.authorizedWhenInUse)}
+                        .accessibilityIdentifier("ui.catalog.allow")
+                    Button("Deny") {location.fixtureSetCatalogAuthorization(.denied)}
+                        .accessibilityIdentifier("ui.catalog.deny")
+                    Button("Fail") {location.fixtureFailCatalogLocation()}
+                        .accessibilityIdentifier("ui.catalog.fail")
+                    Button("Fix") {location.fixtureDeliverCatalogLocation()}
+                        .accessibilityIdentifier("ui.catalog.fix")
+                }.buttonStyle(.borderless)
+            }
+        }.font(.caption2).dynamicTypeSize(.large)
     }
 }
 
@@ -1471,7 +1505,7 @@ struct UITestRootView: View {
                             Button("Open Fixture Link") { link = FestivalLink(url: URL(string: "renfo://f/901")!) }
                             Button("Open Missing Link") { link = FestivalLink(url: URL(string: "renfo://f/missing-fixture")!) }
                         }
-                    } else if ["festival-search", "festival-search-parity", "festival-filter-empty", "festival-catalog-retry", "festival-catalog-stale", "festival-distance", "festival-distance-unavailable"].contains(UITestFixtures.scenario) {
+                    } else if ["festival-search","festival-search-parity","festival-filter-empty","festival-catalog-retry","festival-catalog-stale"].contains(UITestFixtures.scenario) || UITestFixtures.scenario.hasPrefix("festival-distance") {
                         FestivalView(searchText: $search, detailFestival: $selectedFestival, festivalLink: $link)
                             .if(UITestFixtures.scenario.hasPrefix("festival-distance") || ["festival-search-parity","festival-filter-empty"].contains(UITestFixtures.scenario)) { view in
                                 view.defaultAppStorage(UITestFixtures.contributionDefaults)
@@ -1511,6 +1545,15 @@ struct UITestRootView: View {
         }
         .onChange(of: showCreate) { _, _ in monitor.journalPending = UITestFixtures.savedContribution != nil }
         .onChange(of: showEditor) { _, _ in monitor.journalPending = UITestFixtures.savedContribution != nil }
+        .if(UITestFixtures.scenario.hasPrefix("festival-distance")) { view in
+            view.environment(\.openURL,OpenURLAction { url in
+                if url.absoluteString == UIApplication.openSettingsURLString {
+                    monitor.distanceSettingsRequests += 1
+                    return .handled
+                }
+                return .discarded
+            })
+        }
         .dynamicTypeSize(ProcessInfo.processInfo.arguments.contains("--renfo-ui-large-text") ? .accessibility5 : .large)
         .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("--renfo-ui-light") ? .light : .dark)
         .task {
@@ -1538,6 +1581,9 @@ struct UITestRootView: View {
             if !(["guild-empty","guild-directory-privacy"].contains(UITestFixtures.scenario) && ProcessInfo.processInfo.arguments.contains("--renfo-ui-large-text")) {
                 Text("Actions").accessibilityIdentifier("ui.action-count").accessibilityValue(String(monitor.actions))
                 Text("Account state").accessibilityIdentifier("ui.account-state").accessibilityValue("\(sessionStore.userName ?? "guest"):\(sessionStore.avatarURL == nil ? 0 : 1)")
+            }
+            if ["festival-distance-permission","festival-distance-persisted","festival-distance-restricted"].contains(UITestFixtures.scenario) {
+                UITestCatalogLocationControls()
             }
             if UITestFixtures.holdPrimaryRoute {
                 Button("Release fixture details") { UITestURLProtocol.releasePrimaryDetails() }

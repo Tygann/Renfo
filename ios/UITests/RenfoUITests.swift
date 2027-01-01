@@ -439,7 +439,7 @@ final class RenfoUITests: XCTestCase {
     }
 
     func testDistanceSortAndMetadataFromNativeBrowser() {
-        for (scenario, expected) in [("festival-distance", "Nearest first"), ("festival-distance-unavailable", "Location unavailable")] {
+        for scenario in ["festival-distance","festival-distance-unavailable"] {
             launch(scenario, light: scenario == "festival-distance")
             // Exercise the repeated submenu presentation on the real
             // FestivalView. All choices must remain visible after each reopen,
@@ -464,9 +464,14 @@ final class RenfoUITests: XCTestCase {
             openFestivalSubmenu("Sort By", choices: ["Name", "Start Date", "Distance"])
             guildShot(scenario == "festival-distance" ? "Festival Sort By native submenu" : "Festival Sort By unavailable location")
             app.buttons["Distance"].tap()
-            let status = app.staticTexts["festival-browser.distance-status"]
-            XCTAssertTrue(status.waitForExistence(timeout: 5))
-            XCTAssertTrue(status.label.contains(expected))
+            if scenario=="festival-distance-unavailable" {
+                let alert=app.alerts["Location Unavailable"]
+                XCTAssertTrue(alert.waitForExistence(timeout:5))
+                XCTAssertTrue(alert.buttons["Retry"].exists)
+                XCTAssertTrue(alert.staticTexts.matching(NSPredicate(format:"label CONTAINS %@","shown by name")).firstMatch.exists)
+                tapNativeAlertAction(alert,label:"OK")
+            }
+            assertNoInlineDistanceStatus()
             let nearby = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Z Nearby Festival")).firstMatch
             let unknown = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "A Unknown Festival")).firstMatch
             XCTAssertTrue(nearby.waitForExistence(timeout: 5))
@@ -478,6 +483,92 @@ final class RenfoUITests: XCTestCase {
             XCTAssertEqual(metadata.value as? String, scenario == "festival-distance" ? "<0.1 mi" : "Unavailable")
             app.terminate()
         }
+    }
+
+    private func assertNoInlineDistanceStatus() {
+        XCTAssertFalse(app.staticTexts["festival-browser.distance-status"].exists)
+        XCTAssertFalse(app.buttons["Refresh location"].exists)
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format:"label CONTAINS %@","Nearest first")).firstMatch.exists)
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format:"label CONTAINS %@","Showing name order")).firstMatch.exists)
+    }
+
+    func testDistanceSortUsesExplicitPermissionAndRecoveryWithoutInlineRows() {
+        launch("festival-distance-permission")
+        let nearby=app.buttons.matching(NSPredicate(format:"label CONTAINS %@","Z Nearby Festival")).firstMatch
+        let unknown=app.buttons.matching(NSPredicate(format:"label CONTAINS %@","A Unknown Festival")).firstMatch
+        func verifyOrder(_ hasFix:Bool) {
+            XCTAssertTrue(nearby.waitForExistence(timeout:5)&&unknown.exists)
+            XCTAssertEqual(nearby.frame.minY<unknown.frame.minY,hasFix)
+            assertNoInlineDistanceStatus()
+        }
+        waitValue("ui.catalog-permission-requests","0")
+        verifyOrder(false)
+        selectFestivalSort("Distance")
+        waitValue("ui.catalog-permission-requests","1")
+        XCTAssertTrue(app.alerts.count==0,"Initial request is the native system permission path, not an app alert")
+        verifyOrder(false)
+        app.buttons["ui.catalog.deny"].tap()
+        XCTAssertTrue(app.alerts.count==0,"Do not immediately show another prompt after permission denial")
+        verifyOrder(false)
+        selectFestivalSort("Distance") // Same selected option is an explicit recovery request.
+        let denied=app.alerts["Location Access Denied"]
+        XCTAssertTrue(denied.waitForExistence(timeout:5))
+        guildShot("Distance sort native Settings recovery")
+        tapNativeAlertAction(denied,label:"Open Settings")
+        waitValue("ui.catalog-settings-requests","1") // intercepted safe fixture, no real Settings launch
+        waitValue("ui.catalog-permission-requests","1")
+        verifyOrder(false)
+
+        // A Settings return can authorize the existing selected preference.
+        // No unsolicited alert or new prompt; live name fallback stays quiet.
+        app.buttons["ui.catalog.allow"].tap()
+        waitValue("ui.catalog-location-requests","1")
+        app.buttons["ui.catalog.fail"].tap()
+        verifyOrder(false)
+        XCTAssertTrue(app.alerts.count==0)
+        selectFestivalSort("Distance")
+        waitValue("ui.catalog-location-requests","2")
+        verifyOrder(false)
+        app.buttons["ui.catalog.fail"].tap()
+        let unavailable=app.alerts["Location Unavailable"]
+        XCTAssertTrue(unavailable.waitForExistence(timeout:5))
+        guildShot("Distance sort native unavailable retry")
+        tapNativeAlertAction(unavailable,label:"Retry")
+        waitValue("ui.catalog-location-requests","3")
+        waitValue("ui.catalog-permission-requests","1")
+        verifyOrder(false)
+        app.buttons["ui.catalog.fix"].tap()
+        verifyOrder(true)
+        XCTAssertTrue(app.alerts.count==0)
+        guildShot("Distance sort clean nearest first list")
+        app.buttons["ui.catalog.deny"].tap()
+        verifyOrder(false)
+        XCTAssertTrue(app.alerts.count==0,"Revocation should quietly fall back without prompting")
+    }
+
+    func testDistanceSortPersistedAndRestrictedNeverPromptOnEntry() {
+        launch("festival-distance-persisted")
+        waitValue("ui.catalog-permission-requests","0")
+        assertNoInlineDistanceStatus()
+        XCTAssertTrue(app.alerts.count==0)
+        backgroundRenfoAndResume()
+        waitValue("ui.catalog-permission-requests","0")
+        XCTAssertTrue(app.alerts.count==0)
+        selectFestivalSort("Name")
+        selectFestivalSort("Distance")
+        waitValue("ui.catalog-permission-requests","1")
+        assertNoInlineDistanceStatus()
+        XCTAssertTrue(app.alerts.count==0)
+        app.terminate()
+        launch("festival-distance-restricted")
+        selectFestivalSort("Distance")
+        let restricted=app.alerts["Location Restricted"]
+        XCTAssertTrue(restricted.waitForExistence(timeout:5))
+        XCTAssertFalse(restricted.buttons["Open Settings"].exists || restricted.buttons["Retry"].exists)
+        waitValue("ui.catalog-permission-requests","0")
+        guildShot("Distance sort restricted native alert")
+        tapNativeAlertAction(restricted,label:"OK")
+        assertNoInlineDistanceStatus()
     }
 
     func testFestivalDetailsCanBeReopenedAfterGoingBack() {
@@ -559,9 +650,10 @@ final class RenfoUITests: XCTestCase {
         tapMapFestivalMenuItem("Start Date",anchor:"Name")
         openMapFestivalSubmenu("Sort By",selected:"Start Date")
         tapMapFestivalMenuItem("Distance",anchor:"Name")
-        let unavailable=app.staticTexts["festival-browser.distance-status"]
+        let unavailable=app.alerts["Location Unavailable"]
         XCTAssertTrue(unavailable.waitForExistence(timeout:5))
-        XCTAssertTrue(unavailable.label.contains("Location unavailable"))
+        tapNativeAlertAction(unavailable,label:"OK")
+        assertNoInlineDistanceStatus()
         openMapFestivalSubmenu("Sort By",selected:"Distance")
         tapMapFestivalMenuItem("Name",anchor:"Name")
         // Both existing root actions remain native and do not migrate into

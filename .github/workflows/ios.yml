@@ -115,6 +115,8 @@ jobs:
             RenfoUITests/RenfoUITests/testNearbyCheckInDiscoveryOrderingRetryAndFestivalDetailEntry
             RenfoUITests/RenfoUITests/testNearbyCheckInPermissionDeniedAndNoCandidatesKeepManualChoice
             RenfoUITests/RenfoUITests/testDistanceSortAndMetadataFromNativeBrowser
+            RenfoUITests/RenfoUITests/testDistanceSortUsesExplicitPermissionAndRecoveryWithoutInlineRows
+            RenfoUITests/RenfoUITests/testDistanceSortPersistedAndRestrictedNeverPromptOnEntry
           )
           arguments=()
           for selector in "${selectors[@]}"; do
