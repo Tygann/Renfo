@@ -21,10 +21,19 @@ ALLOWED = {
     "testNearbyCheckInPermissionDeniedAndNoCandidatesKeepManualChoice": (
         "Festival nearby permission recovery", "Festival nearby no eligible choices",
     ),
+    "testDistanceSortUsesExplicitPermissionAndRecoveryWithoutInlineRows": (
+        "Distance sort native Settings recovery","Distance sort native unavailable retry","Distance sort clean nearest first list",
+    ),
+    "testDistanceSortPersistedAndRestrictedNeverPromptOnEntry": ("Distance sort restricted native alert",),
     "testDistanceSortAndMetadataFromNativeBrowser": ("Festival Sort By native submenu", "Festival Sort By unavailable location"),
-    "testFestivalMapFilterUsesCircularNativeGlassInRegularAndWideLayouts": (
-        "Festival map filter regular circles","Festival map filter wide circles","Festival map filter accessibility circles",
-        "Festival map filter regular submenu","Festival map filter wide submenu","Festival map filter accessibility submenu",
+    "testFestivalMapFilterUsesCircularNativeGlassInRegularLayout": (
+        "Festival map filter regular circles","Festival map filter regular submenu",
+    ),
+    "testFestivalMapFilterUsesCircularNativeGlassInWideLayout": (
+        "Festival map filter wide circles","Festival map filter wide submenu",
+    ),
+    "testFestivalMapFilterUsesCircularNativeGlassInAccessibilityLayout": (
+        "Festival map filter accessibility circles","Festival map filter accessibility submenu",
     ),
     "testMapFestivalSubmenusRemainNativeInWideLayout": (
         "Festival wide options native menu","Festival wide Group By native submenu","Festival wide Sort By native submenu",

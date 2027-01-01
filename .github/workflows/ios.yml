@@ -110,7 +110,9 @@ jobs:
             RenfoUITests/RenfoUITests/testPartyJoinPreviewDoesNotJoinOrShareUntilExplicitAccept
             RenfoUITests/RenfoUITests/testFestivalDetailsCanBeReopenedAfterGoingBack
             RenfoUITests/RenfoUITests/testMapFestivalSubmenusRemainNativeInWideLayout
-            RenfoUITests/RenfoUITests/testFestivalMapFilterUsesCircularNativeGlassInRegularAndWideLayouts
+            RenfoUITests/RenfoUITests/testFestivalMapFilterUsesCircularNativeGlassInRegularLayout
+            RenfoUITests/RenfoUITests/testFestivalMapFilterUsesCircularNativeGlassInWideLayout
+            RenfoUITests/RenfoUITests/testFestivalMapFilterUsesCircularNativeGlassInAccessibilityLayout
             RenfoUITests/RenfoUITests/testFestivalCatalogFailureOffersRetryAndSearchHasAnEmptyState
             RenfoUITests/RenfoUITests/testCachedCatalogRemainsVisibleWhenRefreshFails
             RenfoUITests/RenfoUITests/testFestivalSearchParityWithCachedFeedAndLargeText
@@ -118,6 +120,8 @@ jobs:
             RenfoUITests/RenfoUITests/testNearbyCheckInDiscoveryOrderingRetryAndFestivalDetailEntry
             RenfoUITests/RenfoUITests/testNearbyCheckInPermissionDeniedAndNoCandidatesKeepManualChoice
             RenfoUITests/RenfoUITests/testDistanceSortAndMetadataFromNativeBrowser
+            RenfoUITests/RenfoUITests/testDistanceSortUsesExplicitPermissionAndRecoveryWithoutInlineRows
+            RenfoUITests/RenfoUITests/testDistanceSortPersistedAndRestrictedNeverPromptOnEntry
           )
           arguments=()
           for selector in "${selectors[@]}"; do
