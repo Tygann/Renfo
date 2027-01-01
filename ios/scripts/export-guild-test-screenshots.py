@@ -9,6 +9,7 @@ import shutil
 # Do not upload full result bundles, debug descriptions, or arbitrary screenshots
 # from PRs. Pair each approved synthetic fixture with its literal attachment names.
 ALLOWED = {
+    "testSubmissionDetailHidesPrivateSnapshotWhenAccessRevokedOnResume": ("Submission detail access revoked on resume",),
     "testSubmissionLoadingNavigationAndMemberAccess": ("Submission history initial loading", "Submission history warm return"),
     "testReviewerQueueComparisonAndNotesDismissal": ("Reviewer keyboard dismissal bar",),
     "testNativeTabsFriendFocusPreservesBrowsingPreferenceAndRevocation": ("Native temporary authorized friend focus", "Native browsing camera restored after friend revocation"),

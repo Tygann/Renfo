@@ -7,6 +7,7 @@ struct FestivalSubmissionDetailView: View {
     @ObservedObject var store: MySubmissionsStore
     var allowsReview = true
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
     @EnvironmentObject private var sessionStore: SessionStore
     @State private var comparison: SubmissionComparison?
     @State private var comparisonError: String?
@@ -17,60 +18,78 @@ struct FestivalSubmissionDetailView: View {
     @State private var reviewError: String?
     @State private var notice: String?
     @State private var selectedAsset: SubmissionAsset?
-    private var current: FestivalSubmission { store.items.first { $0.id == submission.id } ?? submission }
+    private var authorizedSubmission: FestivalSubmission? {
+        guard scenePhase != .background, sessionStore.userID == userID, store.owner == userID,
+              store.hasLoaded, !store.reviewAccessDenied,
+              !store.reviewer || ["editor", "admin"].contains(sessionStore.userRole ?? "") else { return nil }
+        return store.items.first { $0.id == submission.id }
+    }
+    private var current: FestivalSubmission { authorizedSubmission ?? submission }
+    private var canShowSnapshot: Bool { authorizedSubmission != nil }
     private var additionalFields: [SubmissionField] {
         let known = Set(SubmissionField.groups.flatMap { $0.1 })
         return SubmissionField.fields(current.changes.filter { !known.contains($0.key) })
     }
     var body: some View {
         List {
-            Section {
-                Text(festivalName).font(.headline)
-                LabeledContent { Text(current.kind.title) } label: { Text("Type").foregroundStyle(.secondary) }
-                SubmissionStatusRow(title: "Status", status: current.status)
-                    .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
-                if let date = current.createdDate { LabeledContent { Text(date.formatted(date: .abbreviated, time: .shortened)) } label: { Text("Submitted").foregroundStyle(.secondary) } }
-                if let date = FestivalSubmission.date(current.reviewedAt) { LabeledContent { Text(date.formatted(date: .abbreviated, time: .shortened)) } label: { Text("Reviewed").foregroundStyle(.secondary) } }
-            }
-            if store.reviewer {
-                if let submitter = current.submitter { Section("Submitted By") { Text(submitter).textSelection(.enabled) } }
-                reviewComparison
-            }
-            ForEach(SubmissionField.groups, id: \.0) { title, keys in
-                let fields = keys.compactMap { key in current.changes[key].map { SubmissionField(id: key, value: $0) } }
-                if !fields.isEmpty {
-                    Section(title) { ForEach(fields) { SubmissionFieldRow(field: $0) } }
+            if canShowSnapshot {
+                Section {
+                    Text(festivalName).font(.headline)
+                    LabeledContent { Text(current.kind.title) } label: { Text("Type").foregroundStyle(.secondary) }
+                    SubmissionStatusRow(title: "Status", status: current.status)
+                        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+                    if let date = current.createdDate { LabeledContent { Text(date.formatted(date: .abbreviated, time: .shortened)) } label: { Text("Submitted").foregroundStyle(.secondary) } }
+                    if let date = FestivalSubmission.date(current.reviewedAt) { LabeledContent { Text(date.formatted(date: .abbreviated, time: .shortened)) } label: { Text("Reviewed").foregroundStyle(.secondary) } }
                 }
-            }
-            if !additionalFields.isEmpty {
-                Section("Additional Details") { ForEach(additionalFields) { SubmissionFieldRow(field: $0) } }
-            }
-            if !current.schedule.isEmpty { SubmissionScheduleSections(proposal: current.schedule) }
-            if !current.assets.isEmpty {
-                Section("Attachments") {
-                    ForEach(current.assets) { asset in
-                        Button { selectedAsset = asset } label: {
-                            HStack {
-                                Label(asset.title, systemImage: "photo")
-                                Spacer()
-                                Text(asset.status.capitalized).foregroundStyle(.secondary)
-                                Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
+                if store.reviewer {
+                    if let submitter = current.submitter { Section("Submitted By") { Text(submitter).textSelection(.enabled) } }
+                    reviewComparison
+                }
+                ForEach(SubmissionField.groups, id: \.0) { title, keys in
+                    let fields = keys.compactMap { key in current.changes[key].map { SubmissionField(id: key, value: $0) } }
+                    if !fields.isEmpty {
+                        Section(title) { ForEach(fields) { SubmissionFieldRow(field: $0) } }
+                    }
+                }
+                if !additionalFields.isEmpty {
+                    Section("Additional Details") { ForEach(additionalFields) { SubmissionFieldRow(field: $0) } }
+                }
+                if !current.schedule.isEmpty { SubmissionScheduleSections(proposal: current.schedule) }
+                if !current.assets.isEmpty {
+                    Section("Attachments") {
+                        ForEach(current.assets) { asset in
+                            Button { selectedAsset = asset } label: {
+                                HStack {
+                                    Label(asset.title, systemImage: "photo")
+                                    Spacer()
+                                    Text(asset.status.capitalized).foregroundStyle(.secondary)
+                                    Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
+                                }
                             }
                         }
                     }
                 }
+                if let notes = current.notes, !notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Section(store.reviewer ? "Submission Notes" : "Your Notes") { Text(notes).textSelection(.enabled) }
+                }
+                if let notes = current.reviewerNotes, !notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Section("Reviewer Notes") { Text(notes).textSelection(.enabled) }
+                }
+                if store.reviewer && allowsReview && current.status == "pending" { reviewActions }
+            } else if let error = store.error, store.owner == userID, scenePhase != .background {
+                Section {
+                    Text(error).foregroundStyle(.secondary)
+                    Button("Retry") { Task { await store.load(userID: userID) } }
+                }
+            } else if store.owner == userID && store.hasLoaded && scenePhase != .background {
+                ContentUnavailableView("Submission Unavailable", systemImage: "tray")
+            } else {
+                ProgressView("Verifying submission…")
             }
-            if let notes = current.notes, !notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                Section(store.reviewer ? "Submission Notes" : "Your Notes") { Text(notes).textSelection(.enabled) }
-            }
-            if let notes = current.reviewerNotes, !notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                Section("Reviewer Notes") { Text(notes).textSelection(.enabled) }
-            }
-            if store.reviewer && allowsReview && current.status == "pending" { reviewActions }
         }
         .scrollDismissesKeyboard(.interactively)
         .safeAreaBar(edge: .bottom, spacing: 0) {
-            if notesFocused {
+            if canShowSnapshot && notesFocused {
                 HStack {
                     Spacer()
                     Button { notesFocused = false } label: {
@@ -82,10 +101,14 @@ struct FestivalSubmissionDetailView: View {
                 .padding(.horizontal)
             }
         }
-        .task(id: comparisonAttempt) {
-            guard store.reviewer else { return }
+        .task(id: "\(comparisonAttempt):\(canShowSnapshot)") {
+            guard store.reviewer, canShowSnapshot else { return }
             comparison = nil; comparisonError = nil
-            do { comparison = try await store.comparison(current) }
+            do {
+                let result = try await store.comparison(current)
+                guard !Task.isCancelled, canShowSnapshot else { return }
+                comparison = result
+            }
             catch { if !Task.isCancelled { comparisonError = error.localizedDescription } }
         }
         .alert("Confirm Review", isPresented: Binding(get: { decision != nil }, set: { if !$0 { decision = nil } }), presenting: decision) { choice in
@@ -96,11 +119,26 @@ struct FestivalSubmissionDetailView: View {
         } message: { choice in
             Text(choice == .approve ? "Publish this proposal for \(festivalName)?" : "Reject this proposal for \(festivalName)?")
         }
-        .overlay { if let notice { AlertOverlay(message: notice).allowsHitTesting(false) } }
+        .overlay { if canShowSnapshot, let notice { AlertOverlay(message: notice).allowsHitTesting(false) } }
         .task(id: notice) {
             guard notice != nil else { return }
             do { try await Task.sleep(for: .seconds(1.5)) } catch { return }
             withAnimation { notice = nil }
+        }
+        .onChange(of: canShowSnapshot) { _, allowed in
+            if !allowed {
+                comparison = nil; comparisonError = nil; decision = nil
+                selectedAsset = nil; notesFocused = false; notice = nil
+            }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background {
+                selectedAsset = nil; decision = nil; store.clear()
+            } else if phase == .active, sessionStore.userID == userID,
+                      !store.reviewer || ["editor", "admin"].contains(sessionStore.userRole ?? ""),
+                      !store.hasLoaded {
+                Task { await store.load(userID: userID) }
+            }
         }
         .onChange(of: store.reviewAccessDenied) { _, denied in if denied { dismiss() } }
         .onChange(of: sessionStore.userID) { _, id in if id != userID { dismiss() } }
@@ -110,11 +148,11 @@ struct FestivalSubmissionDetailView: View {
         .navigationTitle(store.reviewer ? "Review Submission" : "Submission")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $selectedAsset) { asset in
-            SubmissionAssetPreview(asset: asset, submission: current, userID: userID, store: store)
+            if canShowSnapshot { SubmissionAssetPreview(asset: asset, submission: current, userID: userID, store: store) }
         }
     }
     private var canReview: Bool {
-        allowsReview && sessionStore.userID == userID && ["editor", "admin"].contains(sessionStore.userRole ?? "")
+        canShowSnapshot && allowsReview && sessionStore.userID == userID && ["editor", "admin"].contains(sessionStore.userRole ?? "")
             && !store.reviewAccessDenied && !store.isReviewing && !store.isPreparingBulk && !store.isLoading && !store.needsReviewRefresh
             && current.status == "pending"
     }

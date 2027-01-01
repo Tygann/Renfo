@@ -4795,6 +4795,23 @@ final class RenfoUITests: XCTestCase {
         let returned = XCTAttachment(screenshot: app.screenshot()); returned.name = "Submission history warm return"; returned.lifetime = .keepAlways; add(returned)
     }
 
+    func testSubmissionDetailHidesPrivateSnapshotWhenAccessRevokedOnResume() {
+        launch("history-denied-on-resume")
+        let history = app.buttons["settings.my-submissions"]
+        XCTAssertTrue(history.waitForExistence(timeout: 10)); history.tap()
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", festival)).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10)); row.tap()
+        let privateNote = app.staticTexts["Fixture proposal notes"]
+        XCTAssertTrue(privateNote.waitForExistence(timeout: 5))
+        backgroundRenfoAndResume()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20))
+        XCTAssertTrue(app.staticTexts["Fixture history access revoked"].waitForExistence(timeout: 10))
+        XCTAssertFalse(privateNote.exists, "Revoked history remained in the detail fallback")
+        XCTAssertFalse(app.buttons["Approve & Publish"].exists)
+        let denied = XCTAttachment(screenshot: app.screenshot())
+        denied.name = "Submission detail access revoked on resume"; denied.lifetime = .keepAlways; add(denied)
+    }
+
     func testReviewerQueueComparisonAndNotesDismissal() {
         launch("reviewer")
         let queue = app.buttons["settings.review-submissions"]

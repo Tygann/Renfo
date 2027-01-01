@@ -527,6 +527,7 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
             case "/api/festival-edits", "/api/admin/festival-edits":
                 Self.lock.lock(); Self.historyReads += 1; let read = Self.historyReads; Self.lock.unlock()
                 if UITestFixtures.scenario == "history-retry", read == 1 { status = 503; body = "{\"message\":\"Fixture history unavailable\"}" }
+                else if UITestFixtures.scenario == "history-denied-on-resume", read > 1 { status = 403; body = "{\"message\":\"Fixture history access revoked\"}" }
                 else { body = Self.history() }
             case "/api/festival-creates", "/api/admin/festival-creates": body = Self.creates()
             case "/api/v1/schedule-submissions", "/api/v1/admin/schedule-submissions": body = "{\"items\":[],\"nextOffset\":null}"

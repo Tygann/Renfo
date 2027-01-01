@@ -52,6 +52,7 @@ jobs:
         shell: bash
         run: |
           selectors=(
+            RenfoUITests/RenfoUITests/testSubmissionDetailHidesPrivateSnapshotWhenAccessRevokedOnResume
             RenfoUITests/RenfoUITests/testSubmissionLoadingNavigationAndMemberAccess
             RenfoUITests/RenfoUITests/testHistoryFailureRetryAndStatusFilter
             RenfoUITests/RenfoUITests/testReviewerQueueComparisonAndNotesDismissal
