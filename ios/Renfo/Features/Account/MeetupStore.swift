@@ -117,7 +117,8 @@ struct LiveMeetupMarker: Identifiable {
     private var generation = UUID()
     private var work: Task<Void, Never>?
     private var expiryWork: Task<Void, Never>?
-    private var pendingStartGroup: String?
+    @Published private var pendingStartGroup: String?
+    var hasActiveOrPendingSharing: Bool { sharing || pendingStartGroup != nil }
     private var stopWork: Task<Void, Never>?
     private var pendingParty: (id: UUID, name: String, friends: [(FriendPerson, String)])?
     private var previewDeadline: ContinuousClock.Instant?

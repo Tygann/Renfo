@@ -9,6 +9,16 @@ import shutil
 # Do not upload full result bundles, debug descriptions, or arbitrary screenshots
 # from PRs. Pair each approved synthetic fixture with its literal attachment names.
 ALLOWED = {
+    "testNativeTabsMapListAndPeopleLocateAcrossDestinations": (
+        "Native Festivals tab list and toolbar", "Native Festivals tab map",
+        "Native People tab friends and parties", "Native Guilds tab empty join or create",
+    ),
+    "testNativeTabsPrimaryGuildAndIndependentNavigationAtAccessibilitySize": (
+        "Native primary Guild root accessibility", "Native Guild Members tab accessibility",
+    ),
+    "testNativeTabsPeopleRecoveryAndWideLayout": (
+        "Native People tab recoverable availability error", "Native People tab wide layout", "Native Festivals tab wide map",
+    ),
     "testFestivalSearchParityWithCachedFeedAndLargeText": ("Festival search matches full state from cache", "Festival search city accessibility", "Cached search refresh warning remains reachable"),
     "testHideDiscontinuedPreferenceFiltersCatalogAndMapAcrossRelaunch": (
         "Hide discontinued persisted in native Settings", "Discontinued festival removed from native map",

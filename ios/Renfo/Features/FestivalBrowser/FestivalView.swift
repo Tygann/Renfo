@@ -16,6 +16,7 @@ struct FestivalView: View {
     private let usesWidePhoneMapSheet: Bool
     private let mapSheetGeometry: FestivalMapSheetGeometry?
     private let onSearchActivated: () -> Void
+    private let onShowMap: (() -> Void)?
 
     init(
         searchText: Binding<String>,
@@ -25,7 +26,8 @@ struct FestivalView: View {
         isCompactMapSheet: Bool = false,
         usesWidePhoneMapSheet: Bool = false,
         mapSheetGeometry: FestivalMapSheetGeometry? = nil,
-        onSearchActivated: @escaping () -> Void = {}
+        onSearchActivated: @escaping () -> Void = {},
+        onShowMap: (() -> Void)? = nil
     ) {
         _searchText = searchText; _detailFestival = detailFestival; _festivalLink = festivalLink
         self.isMapSheet = isMapSheet
@@ -33,6 +35,7 @@ struct FestivalView: View {
         self.usesWidePhoneMapSheet = usesWidePhoneMapSheet
         self.mapSheetGeometry = mapSheetGeometry
         self.onSearchActivated = onSearchActivated
+        self.onShowMap = onShowMap
         _catalogLocation = State(initialValue: CatalogLocationSnapshot(
             coordinate: LocationManager.shared.catalogCoordinate,
             requesting: LocationManager.shared.requestingLocation,
@@ -315,6 +318,13 @@ struct FestivalView: View {
                                 .axisBehavior(.verticalPreferred)
                             }
                         } else {
+                            if let onShowMap {
+                                ToolbarItem(placement: .topBarLeading) {
+                                    Button("Show Map", systemImage: "map", action: onShowMap)
+                                        .labelStyle(.iconOnly)
+                                        .accessibilityIdentifier("tabs.festival.map")
+                                }
+                            }
                             ToolbarItem(placement:.primaryAction) {
                                 optionsMenu
                             }

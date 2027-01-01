@@ -1,5 +1,4 @@
-• Guilds now uses one screen with Feed, Events, and Members sections. Feed opens first, and the native section selector stays visible as you scroll.
-• The guild name appears in the toolbar when its emblem, name, tag, and description scroll out of view. Use the section’s action to post, create an event, or add members.
-• Account Guilds now uses the standard native navigation row and opens immediately, then verifies guild access inside the destination.
-• Group By and Sort By open as native submenus in the festival browser, including Distance, without compass refresh interference.
-• Guild owners can add, change, or clear a cosmetic member Title in member details, with a live pill preview. Roles and permissions are unchanged.
+• Try the updated Tabs layout in Settings → Default View. Festivals, People and Guilds now have their own native tabs. Unified is still available for comparison.
+• Switch between the festival map and list, browse friends and parties in People, and open your primary guild directly from Guilds.
+• Try Show on Map from a friend’s location details. Location sharing still requires consent and can be stopped while switching tabs.
+• Check that account/settings, native Back, guild sections, and guest sign-in behave correctly in both layouts.

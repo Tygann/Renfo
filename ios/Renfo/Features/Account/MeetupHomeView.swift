@@ -19,17 +19,27 @@ enum PeoplePresentation: Identifiable {
     }
 }
 
-/// People is the compact map sheet, not a settings form. Parties are separate
-/// navigable actions and never imply location consent.
+/// The same People navigation works as a map sheet or a first-class tab.
+/// Parties are separate navigable actions and never imply location consent.
 struct MeetupHomeView: View {
     @ObservedObject var store: MeetupStore
     @ObservedObject var people: PeopleStore
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var sessionStore: SessionStore
     @State private var path: [PeopleRoute]
-    init(store: MeetupStore, people: PeopleStore, presentation: PeoplePresentation) {
+    private let embedded: Bool
+    private let managesOwner: Bool
+    private let openAccount: (() -> Void)?
+    private let locateOnMap: ((String) -> Void)?
+    init(store: MeetupStore, people: PeopleStore, presentation: PeoplePresentation,
+         embedded: Bool = false, managesOwner: Bool = true,
+         openAccount: (() -> Void)? = nil, locateOnMap: ((String) -> Void)? = nil) {
         self.store = store
         self.people = people
+        self.embedded = embedded
+        self.managesOwner = managesOwner
+        self.openAccount = openAccount
+        self.locateOnMap = locateOnMap
         switch presentation {
         case .home: _path = State(initialValue: [])
         case .person(let id): _path = State(initialValue: [.person(id)])
@@ -99,17 +109,32 @@ struct MeetupHomeView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .navigationTitle("People").navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .cancellationAction) {
-            Button("Close", systemImage: "xmark") { dismiss() }.labelStyle(.iconOnly).accessibilityIdentifier("people.close")
-        }}
+        .navigationTitle("People").navigationBarTitleDisplayMode(embedded ? .large : .inline)
+        .toolbar {
+            if embedded, let openAccount {
+                ToolbarItem(placement: .primaryAction) {
+                    RenfoTabAccountButton(action: openAccount)
+                }
+                .sharedBackgroundVisibility(.hidden)
+            } else if !embedded {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Close", systemImage: "xmark") { dismiss() }.labelStyle(.iconOnly).accessibilityIdentifier("people.close")
+                }
+            }
+        }
         .task(id: sessionStore.userID) {
-            store.setOwner(sessionStore.userID)
-            if store.meetup == nil && store.groups == nil { store.load() }
+            if managesOwner { store.setOwner(sessionStore.userID) }
+            if store.owner != nil, store.owner == sessionStore.userID,
+               store.meetup == nil, store.groups == nil, !store.busy { store.load() }
+        }
+        .refreshable {
+            guard let owner = sessionStore.userID, store.owner == owner else { return }
+            store.refresh()
+            if people.owner == owner { people.refresh() }
         }
         .navigationDestination(for: PeopleRoute.self) { route in
             switch route {
-            case .person(let id): PersonLocationView(people: people, id: id)
+            case .person(let id): PersonLocationView(people: people, id: id, locateOnMap: locateOnMap)
             case .party: PartyDetailView(store: store)
             case .partyPerson(let id): PartyPeerLocationView(store: store, id: id)
             case .create: CreatePartyView(store: store) { path = [.party] }
@@ -128,6 +153,7 @@ private struct PersonLocationView: View {
     @ObservedObject private var locationManager = LocationManager.shared
     @Environment(\.locale) private var locale
     let id: String
+    var locateOnMap: ((String) -> Void)? = nil
     @State private var confirmShare = false
     @State private var findNearby = false
     var body: some View {
@@ -161,6 +187,11 @@ private struct PersonLocationView: View {
                     }
                 } footer: { Text("Only this friend can receive your approximate location while Renfo is open, for up to four hours. You can stop at any time.") }
                 Section {
+                    if let locateOnMap {
+                        Button("Show on Map", systemImage: "map") { locateOnMap(id) }
+                            .disabled(people.marker(id) == nil)
+                            .accessibilityIdentifier("people.show-on-map")
+                    }
                     Button("Find Nearby", systemImage: "location.north.line") { findNearby = true }
                         .disabled(!NearbyFriendFinder.supported || !people.canFindNearby(id))
                         .accessibilityIdentifier("people.find-nearby")

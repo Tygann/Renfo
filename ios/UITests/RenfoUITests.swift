@@ -23,7 +23,7 @@ final class RenfoUITests: XCTestCase {
         }
         super.tearDown()
     }
-    private func launch(_ scenario: String, largeText: Bool = false, light: Bool = false, eventTransitions:Bool = false, festivalMenuHeadingNoise:Bool = false, holdPrimaryRoute:Bool = false) {
+    private func launch(_ scenario: String, largeText: Bool = false, light: Bool = false, eventTransitions:Bool = false, festivalMenuHeadingNoise:Bool = false, holdPrimaryRoute:Bool = false, tabs:Bool = false, tabsRetry:Bool = false) {
         XCUIDevice.shared.orientation = .portrait
         app = XCUIApplication()
         app.launchArguments = ["--renfo-ui-tests", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
@@ -32,6 +32,8 @@ final class RenfoUITests: XCTestCase {
         app.launchEnvironment["RENFO_UI_TEST_SCENARIO"] = scenario
         if eventTransitions { app.launchEnvironment["RENFO_UI_GUILD_EVENTS_TRANSITIONS"] = "1" }
         if holdPrimaryRoute { app.launchEnvironment["RENFO_UI_HOLD_PRIMARY_ROUTE"] = "1" }
+        if tabs { app.launchEnvironment["RENFO_UI_TEST_TABS"] = "1" }
+        if tabsRetry { app.launchEnvironment["RENFO_UI_TABS_RETRY"] = "1" }
         if festivalMenuHeadingNoise { app.launchEnvironment["RENFO_UI_FESTIVAL_MENU_HEADING_NOISE"] = "1" }
         app.launchEnvironment["RENFO_UI_TEST_RUN_ID"] = UUID().uuidString
         app.launch()
@@ -150,6 +152,148 @@ final class RenfoUITests: XCTestCase {
         app.navigationBars.buttons.matching(
             NSPredicate(format: "label IN %@ OR identifier IN %@", ["Back", "Festivals"], ["Back", "Festivals"])
         ).firstMatch
+    }
+
+    // These exercise the actual ContentView using the existing saved Tabs
+    // preference, not a substitute fixture-only navigation shell.
+    private func renfoTab(_ title: String) -> XCUIElement {
+        app.tabBars.buttons[title]
+    }
+
+    func testNativeTabsMapListAndPeopleLocateAcrossDestinations() {
+        launch("people-granted-map", tabs:true)
+        let festivals=renfoTab("Festivals"),people=renfoTab("People"),guilds=renfoTab("Guilds")
+        for tab in [festivals,people,guilds] { XCTAssertTrue(tab.waitForExistence(timeout:15) && tab.isHittable) }
+        XCTAssertTrue(festivals.isSelected)
+        let list=app.buttons["tabs.festival.list"],map=app.buttons["tabs.festival.map"]
+        XCTAssertTrue(list.waitForExistence(timeout:10)); list.tap()
+        let row=app.buttons.matching(NSPredicate(format:"label CONTAINS %@",festival)).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout:15))
+        XCTAssertTrue(map.exists && map.isHittable)
+        row.tap()
+        let back=festivalDetailBackButton
+        XCTAssertTrue(back.waitForExistence(timeout:10));back.tap()
+        XCTAssertTrue(row.waitForExistence(timeout:10))
+        guildShot("Native Festivals tab list and toolbar")
+        map.tap()
+        XCTAssertTrue(app.buttons["festival-map.style"].waitForExistence(timeout:10))
+        guildShot("Native Festivals tab map")
+        people.tap()
+        XCTAssertTrue(people.isSelected)
+        XCTAssertFalse(app.buttons["people.close"].exists,"A tab is not a modal sheet")
+        let person=app.buttons["people.person.22222222-2222-4222-8222-222222222222"]
+        XCTAssertTrue(person.waitForExistence(timeout:15))
+        guildShot("Native People tab friends and parties")
+        person.tap()
+        let locate=app.buttons["people.show-on-map"]
+        XCTAssertTrue(locate.waitForExistence(timeout:10))
+        XCTAssertTrue(locate.isEnabled,"Only an active incoming location grant exposes map navigation")
+        XCTAssertFalse(app.buttons["people.stop"].exists,"Locating a friend must not start a share")
+        scrollTo(locate,requiresFullVisibility:false);locate.tap()
+        XCTAssertTrue(festivals.isSelected)
+        let pin=app.buttons["people.pin.22222222-2222-4222-8222-222222222222"]
+        XCTAssertTrue(pin.waitForExistence(timeout:15))
+        XCTAssertTrue(pin.isHittable,"The authorized friend must be visible in the map tab")
+        XCTAssertFalse(app.buttons["festival-map.stop-sharing"].exists)
+        guilds.tap()
+        XCTAssertTrue(app.staticTexts["No Guilds Yet"].waitForExistence(timeout:15))
+        XCTAssertTrue(app.buttons["guild.empty.join"].exists && app.buttons["guild.empty.join"].isEnabled)
+        guildShot("Native Guilds tab empty join or create")
+        people.tap()
+        XCTAssertTrue(locate.waitForExistence(timeout:10),"The People navigation stack survives tab switches")
+        XCTAssertFalse(app.buttons["people.close"].exists)
+        let share=app.buttons["people.share"]
+        scrollTo(share,requiresFullVisibility:false);share.tap()
+        let consent=app.alerts["Share your location?"]
+        XCTAssertTrue(consent.waitForExistence(timeout:10))
+        tapNativeAlertAction(consent,label:"Share Location")
+        XCTAssertTrue(app.buttons["people.stop"].waitForExistence(timeout:15))
+        guilds.tap()
+        let globalStop=app.buttons["tabs.stop-sharing"]
+        XCTAssertTrue(globalStop.waitForExistence(timeout:10) && globalStop.isHittable,
+                      "A foreground share has an obvious stop action across tabs")
+        globalStop.tap()
+        expectation(for:NSPredicate {_,_ in !globalStop.exists},evaluatedWith:nil)
+        waitForExpectations(timeout:10)
+        people.tap()
+        XCTAssertTrue(share.waitForExistence(timeout:10))
+        XCTAssertFalse(app.buttons["people.stop"].exists)
+    }
+
+    func testNativeTabsPrimaryGuildAndIndependentNavigationAtAccessibilitySize() {
+        launch("guild-primary-route-known",largeText:true,tabs:true)
+        let festivals=renfoTab("Festivals"),people=renfoTab("People"),guilds=renfoTab("Guilds")
+        XCTAssertTrue(guilds.waitForExistence(timeout:15) && guilds.isHittable)
+        guilds.tap()
+        let name=guildHeader("Selected Guild")
+        let feed=guildSegment("Feed")
+        XCTAssertTrue(name.waitForExistence(timeout:20))
+        XCTAssertTrue(feed.waitForExistence(timeout:15) && feed.isSelected)
+        XCTAssertTrue(app.buttons["guild.detail.manage"].waitForExistence(timeout:20))
+        XCTAssertFalse(app.buttons["BackButton"].firstMatch.exists,"Primary guild is a native tab root, not a hidden push")
+        guildShot("Native primary Guild root accessibility")
+        selectGuildSegment("Members")
+        XCTAssertTrue(app.buttons["guild.members.add"].waitForExistence(timeout:15))
+        guildShot("Native Guild Members tab accessibility")
+        people.tap()
+        XCTAssertTrue(app.staticTexts["People Unavailable"].waitForExistence(timeout:15))
+        XCTAssertTrue(people.isSelected)
+        festivals.tap()
+        XCTAssertTrue(app.buttons["festival-map.style"].waitForExistence(timeout:10))
+        XCTAssertTrue(festivals.isSelected)
+        guilds.tap()
+        XCTAssertTrue(name.waitForExistence(timeout:15))
+        XCTAssertTrue(guildSegment("Members").isSelected,"Guild section selection survives tab navigation")
+    }
+
+    func testNativeTabsGuestEntryAndExistingUnifiedPreference() {
+        launch("guest",tabs:true)
+        let people=renfoTab("People"),guilds=renfoTab("Guilds"),festivals=renfoTab("Festivals")
+        XCTAssertTrue(people.waitForExistence(timeout:15))
+        people.tap()
+        XCTAssertTrue(app.staticTexts["Sign in to use People"].waitForExistence(timeout:10))
+        XCTAssertTrue(app.buttons["Sign In"].isEnabled)
+        guilds.tap()
+        XCTAssertTrue(app.staticTexts["Sign in to use Guilds"].waitForExistence(timeout:10))
+        XCTAssertTrue(app.buttons["Sign In"].isEnabled)
+        festivals.tap()
+        XCTAssertTrue(app.buttons["tabs.account"].waitForExistence(timeout:10))
+        app.buttons["tabs.account"].tap()
+        let preference=app.descendants(matching:.any)["settings.default-view"].firstMatch
+        XCTAssertTrue(preference.waitForExistence(timeout:10))
+        scrollTo(preference,requiresFullVisibility:false)
+        preference.tap()
+        let unified=app.buttons["Unified"]
+        XCTAssertTrue(unified.waitForExistence(timeout:10));unified.tap()
+        let account=app.buttons["festival-browser.account"]
+        XCTAssertTrue(account.waitForExistence(timeout:15),"Unified still presents its existing native map sheet")
+        XCTAssertFalse(renfoTab("People").exists)
+    }
+
+    func testNativeTabsPeopleRecoveryAndWideLayout() {
+        defer { XCUIDevice.shared.orientation = .portrait }
+        launch("people-granted-map",light:true,tabs:true,tabsRetry:true)
+        let people=renfoTab("People"),guilds=renfoTab("Guilds"),festivals=renfoTab("Festivals")
+        XCTAssertTrue(people.waitForExistence(timeout:15));people.tap()
+        XCTAssertTrue(app.staticTexts["Unable to Load People"].waitForExistence(timeout:15))
+        XCTAssertFalse(app.buttons["people.person.22222222-2222-4222-8222-222222222222"].exists)
+        guildShot("Native People tab recoverable availability error")
+        let retry=app.buttons["Retry"]
+        XCTAssertTrue(retry.exists && retry.isEnabled);retry.tap()
+        let person=app.buttons["people.person.22222222-2222-4222-8222-222222222222"]
+        XCTAssertTrue(person.waitForExistence(timeout:15))
+        XCUIDevice.shared.orientation = .landscapeLeft
+        expectation(for:NSPredicate {_,_ in self.app.frame.width > self.app.frame.height},evaluatedWith:nil)
+        waitForExpectations(timeout:10)
+        XCTAssertTrue(people.isSelected && person.exists)
+        guildShot("Native People tab wide layout")
+        festivals.tap()
+        XCTAssertTrue(app.buttons["tabs.festival.list"].waitForExistence(timeout:10))
+        XCTAssertTrue(app.buttons["festival-map.style"].isHittable)
+        guildShot("Native Festivals tab wide map")
+        guilds.tap()
+        XCTAssertTrue(app.staticTexts["No Guilds Yet"].waitForExistence(timeout:15))
+        XCTAssertTrue(guilds.isSelected)
     }
 
     func testFloatingFestivalSheetResizesAndKeepsSelectionAfterRotation() {

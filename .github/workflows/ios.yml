@@ -47,6 +47,10 @@ jobs:
         shell: bash
         run: |
           selectors=(
+            RenfoUITests/RenfoUITests/testNativeTabsMapListAndPeopleLocateAcrossDestinations
+            RenfoUITests/RenfoUITests/testNativeTabsPrimaryGuildAndIndependentNavigationAtAccessibilitySize
+            RenfoUITests/RenfoUITests/testNativeTabsGuestEntryAndExistingUnifiedPreference
+            RenfoUITests/RenfoUITests/testNativeTabsPeopleRecoveryAndWideLayout
             RenfoUITests/RenfoUITests/testSettingsRowsInLightAndDark
             RenfoUITests/RenfoUITests/testLargeTextAccountRowsAndBadgeNavigation
             RenfoUITests/RenfoUITests/testAccountBadgeAndRolePresentation

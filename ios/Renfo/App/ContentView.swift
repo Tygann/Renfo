@@ -111,25 +111,14 @@ private struct FestivalContentView: View {
                             .interactiveDismissDisabled(true)
                     }
             } else {
-                TabView(selection: $selectedTab) {
-                    Tab("Festivals", systemImage: "crown.fill", value: 0){
-                        FestivalView(
-                            searchText: $searchText,
-                            detailFestival: $detailFestival,
-                            festivalLink: $festivalLink
-                        )
-                    }
-                    
-                    Tab("Map", systemImage: "map.fill", value: 1) {
-                        MapView(
-                            searchText: $searchText,
-                            selectedFestival: $selectedFestival,
-                            mapPosition: $mapPosition
-                        )
-                    }
-                }
-                .tabBarMinimizeBehavior(.onScrollDown)
-                .tabViewStyle(.tabBarOnly)
+                RenfoTabsView(
+                    selection: $selectedTab,
+                    searchText: $searchText,
+                    selectedFestival: $selectedFestival,
+                    detailFestival: $detailFestival,
+                    festivalLink: $festivalLink,
+                    mapPosition: $mapPosition
+                )
             }
         }
         .onChange(of: compactSheetHeight) { previous, _ in
@@ -199,6 +188,288 @@ private struct FestivalContentView: View {
         guard let link = FestivalLink(url: url) else { return }
         selectedTab = 0
         festivalLink = link
+    }
+}
+
+/**
+ The existing Tabs preference selects this native shell; Unified remains
+ available unchanged. All three destinations have independent navigation
+ stacks and the same authenticated services as the existing screens.
+ */
+private struct RenfoTabsView: View {
+    @Binding var selection: Int
+    @Binding var searchText: String
+    @Binding var selectedFestival: Festival?
+    @Binding var detailFestival: Festival?
+    @Binding var festivalLink: FestivalLink?
+    @Binding var mapPosition: MapCameraPosition
+    @EnvironmentObject private var session: SessionStore
+    @Environment(\.scenePhase) private var scenePhase
+    @StateObject private var meetups = MeetupStore()
+    @StateObject private var people = PeopleStore()
+    @State private var showMap = true
+    @State private var profile: ProfileDestination?
+    @State private var socialState: SocialState = .loading
+    @State private var socialRetry = UUID()
+
+    private enum SocialState: Equatable {
+        case loading, available(String), unavailable(String), failed(String)
+    }
+
+    private enum ProfileDestination: String, Identifiable {
+        case settings, account
+        var id: String { rawValue }
+    }
+
+    var body: some View {
+        TabView(selection: $selection) {
+            Tab("Festivals", systemImage: "crown.fill", value: 0) {
+                festivals
+            }
+            Tab("People", systemImage: "person.2.fill", value: 1) {
+                peopleDestination
+            }
+            Tab("Guilds", systemImage: "shield.lefthalf.filled", value: 2) {
+                guildDestination
+            }
+        }
+        .tabViewStyle(.tabBarOnly)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            // A location share is still explicit, foreground-only, and
+            // immediately stoppable when navigating to another tab.
+            if selection != 0 || !showMap {
+                RenfoTabSharingControl(people: people, meetups: meetups)
+            }
+        }
+        .sheet(item: $profile) { destination in
+            AccountNavigationStack {
+                Group {
+                    switch destination {
+                    case .settings: SettingsView()
+                    case .account: AccountView()
+                    }
+                }
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(role: .close) { profile = nil }
+                    }
+                }
+            }
+        }
+        .task(id: "\(session.userID ?? "guest"):\(scenePhase == .background):\(socialRetry)") {
+            await syncSocialOwner()
+        }
+        .onChange(of: session.userID) { _, _ in
+            // Remove previous-owner data synchronously before any new task.
+            socialState = .loading
+            meetups.setOwner(nil)
+            people.setOwner(nil)
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background {
+                socialState = .loading
+                meetups.setOwner(nil)
+                people.setOwner(nil)
+            }
+        }
+        .onDisappear {
+            meetups.setOwner(nil)
+            people.setOwner(nil)
+        }
+    }
+
+    @ViewBuilder private var festivals: some View {
+        if showMap {
+            NavigationStack {
+                MapView(searchText: $searchText, selectedFestival: $selectedFestival,
+                        mapPosition: $mapPosition, meetupStore: meetups,
+                        peopleStore: people, managesSocialLifecycle: false,
+                        showsPeopleButton: false)
+                    .navigationTitle("Festivals")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .topBarLeading) {
+                            Button("Show Festival List", systemImage: "list.bullet") {
+                                detailFestival = nil
+                                showMap = false
+                            }
+                            .labelStyle(.iconOnly)
+                            .accessibilityIdentifier("tabs.festival.list")
+                        }
+                        ToolbarItem(placement: .primaryAction) {
+                            RenfoTabAccountButton { profile = .settings }
+                        }
+                        .sharedBackgroundVisibility(.hidden)
+                    }
+                    .navigationDestination(item: $detailFestival) { festival in
+                        FestivalDetailView(festival: festival)
+                    }
+            }
+            .fullScreenCover(item: $festivalLink) { link in FestivalLinkView(link: link) }
+        } else {
+            FestivalView(searchText: $searchText, detailFestival: $detailFestival,
+                         festivalLink: $festivalLink, onShowMap: {
+                detailFestival = nil
+                showMap = true
+            })
+        }
+    }
+
+    @ViewBuilder private var peopleDestination: some View {
+        if let owner = session.userID, case .available(let confirmedOwner) = socialState,
+           confirmedOwner == owner, meetups.owner == owner {
+            MeetupHomeView(store: meetups, people: people, presentation: .home,
+                           embedded: true, managesOwner: false,
+                           openAccount: { profile = .settings },
+                           locateOnMap: locateFriend)
+                .id(owner)
+        } else {
+            NavigationStack {
+                Group {
+                    if let owner = session.userID {
+                        switch socialState {
+                        case .failed(let failedOwner) where failedOwner == owner:
+                            ContentUnavailableView {
+                                Label("Unable to Load People", systemImage: "person.2")
+                            } description: { Text("Check your connection and try again.") }
+                            actions: { Button("Retry") { socialRetry = UUID() } }
+                        case .unavailable(let unavailableOwner) where unavailableOwner == owner:
+                            ContentUnavailableView {
+                                Label("People Unavailable", systemImage: "person.2")
+                            } description: { Text("People isn’t available for this account.") }
+                            actions: { Button("Retry") { socialRetry = UUID() } }
+                        default:
+                            ProgressView("Loading People…")
+                        }
+                    } else {
+                        ContentUnavailableView {
+                            Label("Sign in to use People", systemImage: "person.2")
+                        } description: { Text("Adding friends never shares your location.") }
+                        actions: { Button("Sign In") { profile = .account } }
+                    }
+                }
+                .navigationTitle("People")
+                .toolbar {
+                    ToolbarItem(placement: .primaryAction) {
+                        RenfoTabAccountButton { profile = .settings }
+                    }
+                    .sharedBackgroundVisibility(.hidden)
+                }
+            }
+        }
+    }
+
+    private var guildDestination: some View {
+        AccountNavigationStack {
+            Group {
+                if let owner = session.userID {
+                    GuildsView(entry: AccountGuildListRoute(owner: owner, depth: 0))
+                        .id(owner)
+                } else {
+                    ContentUnavailableView {
+                        Label("Sign in to use Guilds", systemImage: "shield")
+                    } description: { Text("Join a guild and connect with your faire community.") }
+                    actions: { Button("Sign In") { profile = .account } }
+                    .navigationTitle("Guilds")
+                }
+            }
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    RenfoTabAccountButton { profile = .settings }
+                }
+                .sharedBackgroundVisibility(.hidden)
+            }
+        }
+        .id(session.userID ?? "guest")
+    }
+
+    private func syncSocialOwner() async {
+        guard scenePhase != .background, let owner = session.userID else {
+            socialState = .loading
+            meetups.setOwner(nil); people.setOwner(nil)
+            return
+        }
+        // Retain already established same-owner foreground state while a
+        // passive read is in progress; never grant or start sharing here.
+        if meetups.owner != owner { socialState = .loading }
+        do {
+            let availability = try await FriendsService.execute(FriendCommand(op: "availability"), owner: owner)
+            guard !Task.isCancelled, session.userID == owner, scenePhase != .background else { return }
+            guard availability.enabled == true else {
+                meetups.setOwner(nil); people.setOwner(nil)
+                socialState = .unavailable(owner)
+                return
+            }
+            meetups.setOwner(owner)
+            people.setOwner(availability.peopleEnabled == true ? owner : nil)
+            socialState = .available(owner)
+            if meetups.groups == nil && meetups.meetup == nil && !meetups.busy { meetups.load() }
+        } catch {
+            guard !Task.isCancelled, session.userID == owner, scenePhase != .background else { return }
+            meetups.setOwner(nil); people.setOwner(nil)
+            socialState = .failed(owner)
+        }
+    }
+
+    private func locateFriend(_ id: String) {
+        guard scenePhase == .active, let owner = session.userID,
+              people.owner == owner, let coordinate = people.marker(id)?.coordinate else { return }
+        selectedFestival = nil
+        detailFestival = nil
+        mapPosition = .region(MKCoordinateRegion(center: coordinate,
+            span: MKCoordinateSpan(latitudeDelta: 0.025, longitudeDelta: 0.025)))
+        showMap = true
+        selection = 0
+    }
+}
+
+struct RenfoTabAccountButton: View {
+    @EnvironmentObject private var session: SessionStore
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            if let url = session.avatarURL {
+                AsyncImage(url: url) { phase in
+                    if let image = phase.image {
+                        image.resizable().scaledToFill()
+                    } else {
+                        Image(systemName: "person.crop.circle.fill").resizable().scaledToFit()
+                    }
+                }
+                .frame(width: 44, height: 44).clipShape(Circle())
+            } else {
+                Image(systemName: "person.crop.circle.fill")
+                    .symbolRenderingMode(.palette)
+                    .foregroundStyle(.primary, .clear)
+                    .font(.system(size: 26))
+                    .frame(width: 44, height: 44)
+            }
+        }
+        .buttonStyle(.plain)
+        .glassEffect(.regular.interactive(), in: .circle)
+        .accessibilityLabel("Account")
+        .accessibilityIdentifier("tabs.account")
+    }
+}
+
+private struct RenfoTabSharingControl: View {
+    @EnvironmentObject private var session: SessionStore
+    @ObservedObject var people: PeopleStore
+    @ObservedObject var meetups: MeetupStore
+    private var active: Bool {
+        guard let owner = session.userID else { return false }
+        return (people.owner == owner && people.hasActiveOrPendingSharing) ||
+               (meetups.owner == owner && meetups.hasActiveOrPendingSharing)
+    }
+    var body: some View {
+        if active {
+            Button("Stop Sharing", systemImage: "location.slash") {
+                if people.owner == session.userID && people.hasActiveOrPendingSharing { people.stop() }
+                if meetups.owner == session.userID && meetups.hasActiveOrPendingSharing { meetups.stopSharing() }
+            }
+            .buttonStyle(.glass)
+            .accessibilityIdentifier("tabs.stop-sharing")
+        }
     }
 }
 

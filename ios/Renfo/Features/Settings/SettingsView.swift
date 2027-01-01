@@ -163,6 +163,7 @@ struct SettingsView: View {
                     Text("Unified").tag(0)
                     Text("Tabs").tag(1)
                 }
+                .accessibilityIdentifier("settings.default-view")
             } icon: {
                 SettingsRowIcon(systemImage: "platter.2.filled.iphone.landscape", tint: .blue)
             }

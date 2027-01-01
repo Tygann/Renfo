@@ -14,8 +14,10 @@ struct MapView: View {
     @EnvironmentObject private var sessionStore: SessionStore
     @Environment(\.scenePhase) private var scenePhase
     @State private var cameraHeading: Double = 0
-    @StateObject private var meetups = MeetupStore()
-    @StateObject private var people = PeopleStore()
+    @StateObject private var meetups: MeetupStore
+    @StateObject private var people: PeopleStore
+    private let managesSocialLifecycle: Bool
+    private let showsPeopleButton: Bool
     @ObservedObject private var favoritesManager = FavoritesManager.shared
     
     // Local UI State
@@ -31,6 +33,24 @@ struct MapView: View {
     @State private var isCenteredOnUser = false
     @State private var isHybridStyle = false
     @State private var resolvedCoordinates: [Int: CLLocationCoordinate2D] = [:]
+
+    init(searchText: Binding<String>, selectedFestival: Binding<Festival?>,
+         mapPosition: Binding<MapCameraPosition>, showsSearch: Bool = true,
+         mapSheetGeometry: FestivalMapSheetGeometry? = nil,
+         wideMapLayout: WidePhoneMapLayout? = nil,
+         meetupStore: MeetupStore? = nil, peopleStore: PeopleStore? = nil,
+         managesSocialLifecycle: Bool = true, showsPeopleButton: Bool = true) {
+        _searchText = searchText
+        _selectedFestival = selectedFestival
+        _mapPosition = mapPosition
+        self.showsSearch = showsSearch
+        self.mapSheetGeometry = mapSheetGeometry
+        self.wideMapLayout = wideMapLayout
+        _meetups = StateObject(wrappedValue: meetupStore ?? MeetupStore())
+        _people = StateObject(wrappedValue: peopleStore ?? PeopleStore())
+        self.managesSocialLifecycle = managesSocialLifecycle
+        self.showsPeopleButton = showsPeopleButton
+    }
 
     // Computed Data
     @AppStorage(FestivalCatalogFilter.hideDiscontinuedKey) private var hideDiscontinuedFestivals=false
@@ -50,6 +70,7 @@ struct MapView: View {
         }
         .onAppear { cameraHeading = mapPosition.camera?.heading ?? 0; locationManager.setHeadingActive(scenePhase == .active); people.refresh() }
         .task(id: "\(sessionStore.userID ?? ""):\(scenePhase == .background)") {
+            guard managesSocialLifecycle else { return }
             pilotOwner = nil
             peoplePresentation = nil
             meetups.setOwner(nil)
@@ -64,9 +85,13 @@ struct MapView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             locationManager.setHeadingActive(phase == .active)
-            if phase == .background { meetups.stopSharing(); people.suspend() }
+            if phase == .background && managesSocialLifecycle { meetups.stopSharing(); people.suspend() }
         }
-        .onDisappear { locationManager.setHeadingActive(false); meetups.stopSharing(); people.suspend() }
+        .onChange(of: sessionStore.userID) { _, _ in peoplePresentation = nil }
+        .onDisappear {
+            locationManager.setHeadingActive(false)
+            if managesSocialLifecycle { meetups.stopSharing(); people.suspend() }
+        }
     }
 
     private func mapContent(viewportSize: CGSize) -> some View {
@@ -98,7 +123,7 @@ struct MapView: View {
                             .allowsHitTesting(false).accessibilityHidden(true)
                     }
                 }
-                ForEach(people.markers) { marker in
+                ForEach(people.owner != nil && people.owner == sessionStore.userID ? people.markers : []) { marker in
                     if let coordinate = marker.coordinate {
                         Annotation(marker.member.alias, coordinate: coordinate, anchor: .center) {
                             Button { peoplePresentation = .person(marker.id) } label: {
@@ -109,7 +134,7 @@ struct MapView: View {
                         }
                     }
                 }
-                ForEach(meetups.markers) { marker in
+                ForEach(meetups.owner != nil && meetups.owner == sessionStore.userID ? meetups.markers : []) { marker in
                     if let coordinate = marker.coordinate {
                         Annotation(marker.member.alias, coordinate: coordinate, anchor: .center) {
                             Button { peoplePresentation = .partyPerson(marker.id) } label: {
@@ -229,8 +254,12 @@ struct MapView: View {
                 }
             }
             .overlay(alignment: .top) {
-                if meetups.sharing || people.hasActiveOrPendingSharing {
-                    Button("Stop Sharing", systemImage: "location.slash") { meetups.stopSharing(); people.stop() }
+                if (meetups.owner != nil && meetups.owner == sessionStore.userID && meetups.hasActiveOrPendingSharing) ||
+                   (people.owner != nil && people.owner == sessionStore.userID && people.hasActiveOrPendingSharing) {
+                    Button("Stop Sharing", systemImage: "location.slash") {
+                        if meetups.owner == sessionStore.userID && meetups.hasActiveOrPendingSharing { meetups.stopSharing() }
+                        if people.owner == sessionStore.userID && people.hasActiveOrPendingSharing { people.stop() }
+                    }
                         .buttonStyle(.glass).accessibilityIdentifier("festival-map.stop-sharing").padding(8)
                 }
             }
@@ -240,7 +269,8 @@ struct MapView: View {
                                     retryCatalog: { await dataManager.fullRefresh() })
             }
             .sheet(item: $peoplePresentation) { presentation in
-                MeetupHomeView(store: meetups, people: people, presentation: presentation)
+                MeetupHomeView(store: meetups, people: people, presentation: presentation,
+                               managesOwner: managesSocialLifecycle)
                     .presentationDetents([.medium, .large])
                     .presentationDragIndicator(.visible)
             }
@@ -319,7 +349,7 @@ struct MapView: View {
     }
 
     @ViewBuilder private var friendsButton: some View {
-        if pilotOwner != nil && pilotOwner == sessionStore.userID {
+        if showsPeopleButton && pilotOwner != nil && pilotOwner == sessionStore.userID {
             Button { peoplePresentation = .home } label: {
                 Image(systemName: "person.2").font(.system(size: 20, weight: .medium)).frame(width: 48, height: 48)
             }

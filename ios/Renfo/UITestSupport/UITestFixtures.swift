@@ -9,6 +9,7 @@ import CoreLocation
 enum UITestFixtures {
     static let enabled = ProcessInfo.processInfo.arguments.contains("--renfo-ui-tests")
     static let scenario = ProcessInfo.processInfo.environment["RENFO_UI_TEST_SCENARIO"] ?? "guest"
+    static let tabsLayout = enabled && ProcessInfo.processInfo.environment["RENFO_UI_TEST_TABS"] == "1"
     static let holdPrimaryRoute = enabled && scenario.hasPrefix("guild-primary-route-") && ProcessInfo.processInfo.environment["RENFO_UI_HOLD_PRIMARY_ROUTE"] == "1"
     static let contributionDirectory: URL = {
         let raw = ProcessInfo.processInfo.environment["RENFO_UI_TEST_RUN_ID"] ?? ""
@@ -18,6 +19,7 @@ enum UITestFixtures {
     static let contributionDefaults:UserDefaults = {
         let defaults=UserDefaults(suiteName:"RenfoUITests.\(contributionDirectory.lastPathComponent)")!
         if scenario=="festival-distance-persisted" {defaults.set("distance",forKey:"sortOption")}
+        if tabsLayout {defaults.set(1,forKey:"defaultView")}
         return defaults
     }()
     static var savedContribution: FestivalContributionService.Pending? {
@@ -342,6 +344,7 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
     private static var meetupID: String?
     private static var meetupSharing = false
     private static var peopleSharing = false
+    private static var tabsAvailabilityReads = 0
     private static var partyPreviewed = false
     private static var partyInvited = false
     private static var statuses: [String: String] = [:]
@@ -1403,6 +1406,11 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
         if path == "/api/friends", method == "POST",
            let object = try? JSONSerialization.jsonObject(with: requestData()) as? [String: Any],
            object["op"] as? String == "availability" {
+            if UITestFixtures.tabsLayout && scenario == "people-granted-map" &&
+               ProcessInfo.processInfo.environment["RENFO_UI_TABS_RETRY"] == "1" {
+                Self.lock.lock(); Self.tabsAvailabilityReads += 1; let read = Self.tabsAvailabilityReads; Self.lock.unlock()
+                if read == 1 { socialAvailability = true; return (503, #"{"message":"Fixture People unavailable"}"#) }
+            }
             let people = ["friends-meetups-map", "people-granted-map", "people-denied-map", "party-invite-preview"].contains(scenario)
             return (200, people ? "{\"enabled\":true,\"peopleEnabled\":true}" : (["friends-management", "friends-accepted", "friends-incoming", "friends-guild-badge", "friends-search-resume"].contains(scenario) ? "{\"enabled\":true}" : "{\"enabled\":false}"))
         }
@@ -1569,7 +1577,7 @@ struct UITestRootView: View {
     @State private var selectedFestival: Festival?
     @EnvironmentObject private var dataManager: DataManager
     private var usesMapFixture:Bool {
-        ["adaptive-browser", "festival-filter-map", "friends-meetups-map", "people-granted-map", "people-denied-map", "party-invite-preview"].contains(UITestFixtures.scenario)
+        UITestFixtures.tabsLayout || ["adaptive-browser", "festival-filter-map", "friends-meetups-map", "people-granted-map", "people-denied-map", "party-invite-preview"].contains(UITestFixtures.scenario)
         || UITestFixtures.scenario.hasPrefix("checkin-nearby-")
     }
     private var contributions: Bool { UITestFixtures.scenario.hasPrefix("contribution-") || UITestFixtures.scenario.hasPrefix("creation-") || UITestFixtures.scenario == "attachments" || UITestFixtures.scenario == "schedule-existing" }
