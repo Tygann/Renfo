@@ -2,6 +2,7 @@ import { AppIcon } from "../shared/AppIcon";
 import { IconToolbarButton } from "../shared/TouchToolbar";
 import { StockToolbarGlyph } from "../shared/StockToolbarGlyph";
 import { ThemePicker } from "../settings/ThemePicker";
+import { FestivalVisibilityPreference } from "../settings/FestivalVisibilityPreference";
 import { SupportDiagnostics } from "../settings/SupportDiagnostics";
 import { SettingsPage } from "../settings/SettingsRoute";
 import { AccountAvatar, SettingsProfileIdentity } from "../account/AccountPresentation";
@@ -185,6 +186,12 @@ export function SettingsHome() {
                 <AppIcon name="chevron-right" />
               </span>
             </button>
+          </div>
+        </section>
+        <section className="settingsSection">
+          <p className="panelSectionTitle settingsSectionTitle">{"Festivals"}</p>
+          <div className="panelSurface settingsGroup sectionList">
+            <FestivalVisibilityPreference />
           </div>
         </section>
         <section className="settingsSection">

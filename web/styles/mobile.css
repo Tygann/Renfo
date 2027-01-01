@@ -743,12 +743,26 @@
        contrast on a white or black map. Keep this ink scoped to the sheet. */
     --subtext: var(--mobile-sheet-floating-subtext);
   }
+
+  /* Two translucent layers compound in the floating dark sheet. On
+     compositors which do not apply the nested saturation/brightness path,
+     the stock shared fill would otherwise nearly erase neighboring map hues.
+     Use the same inherited Live Glass fill with 80% of its opacity throughout
+     this one context; no per-control color, shape, edge, or filter changes. */
+  html[data-gk-live-native="dark"]
+    :where(body.mobile-mode)
+    #mobileSheetShell:where([data-snap="peek"], [data-snap="mid"]):where(
+      [data-lock="none"]
+    ) {
+    --renfo-live-context-fill: color-mix(in srgb, var(--gk-live-fill) 80%, transparent);
+  }
 }
 
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   :where(body.mobile-mode) #mobileSheetShell[data-snap][data-lock] {
     --mobile-sheet-fill: var(--app-shell-bg);
     --mobile-sheet-backdrop: none;
+    --renfo-live-context-fill: var(--gk-live-fill);
   }
 }
 
@@ -756,6 +770,7 @@
   :where(body.mobile-mode) #mobileSheetShell[data-snap][data-lock] {
     --mobile-sheet-fill: Canvas;
     --mobile-sheet-backdrop: none;
+    --renfo-live-context-fill: var(--gk-live-fill);
   }
 }
 

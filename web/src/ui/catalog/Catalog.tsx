@@ -32,6 +32,7 @@ type CatalogState<T extends FestivalCard> =
       groupMode: string;
       selectedId: string | number | null;
       favoriteEmpty?: boolean;
+      hiddenDiscontinuedMatch?: boolean;
       distanceSort?: { message: string; pending: boolean; retry: () => void };
       onSelect: (festival: T) => void;
       addFestival?: { signedIn: boolean; open: () => void };
@@ -176,7 +177,9 @@ export function Catalog<T extends FestivalCard>({ state }: { state: CatalogState
       )}
       {empty && (
         <p className="reviewEmptyState" role="status">
-          No festivals match your filters.
+          {state.hiddenDiscontinuedMatch
+            ? "Matching discontinued festivals are hidden. Change this in Settings."
+            : "No festivals match your filters."}
         </p>
       )}
       {state.groups.map((group) => (

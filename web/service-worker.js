@@ -1,4 +1,4 @@
-const APP_SHELL_CACHE_NAME = "renfo-app-shell-v61";
+const APP_SHELL_CACHE_NAME = "renfo-app-shell-v62";
 const FESTIVAL_FEED_CACHE_NAME = "renfo-festival-feed-v1";
 const EXTERNAL_ASSET_CACHE_NAME = "renfo-external-assets-v3";
 const ACTIVE_CACHE_NAMES = [
@@ -42,6 +42,7 @@ const APP_SHELL_URLS = [
   "/src/features/festival-card.ts",
   "/src/ui/detail/FestivalCardDialog.tsx",
   "/src/ui/settings/SupportDiagnostics.tsx",
+  "/src/ui/settings/FestivalVisibilityPreference.tsx",
   "/styles/support-diagnostics.css",
   "/src/features/editing.js",
   "/src/features/festival-feed.js",

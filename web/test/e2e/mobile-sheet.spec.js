@@ -1851,6 +1851,73 @@ test.describe("floating sheet material", () => {
       }, frame.toString("base64"));
       return { ...samples, frame };
     };
+    // A settled sample requires consecutive real screenshots of the same
+    // map color to agree. WebKit's compositor may commit backdrop/filter
+    // changes separately from a computed CSS value or animation frame.
+    const settledPaint = async (color) => {
+      const channels = (sample) => [...sample.rgb, ...sample.search, ...sample.account];
+      let previous = await paint(color);
+      let settled = previous;
+      await expect
+        .poll(
+          async () => {
+            settled = await paint(color);
+            const before = channels(previous),
+              after = channels(settled);
+            previous = settled;
+            return Math.max(...after.map((value, i) => Math.abs(value - before[i])));
+          },
+          {
+            timeout: 6000,
+            message: "Actual map hue paint settles across consecutive screenshots",
+          },
+        )
+        .toBeLessThanOrEqual(1);
+      return settled;
+    };
+    const readNestedPaint = () =>
+      shell.evaluate((node) => {
+        const search = node.querySelector("[data-lg-field=search]"),
+          account = node.querySelector("#accountOpenBtn").closest("[data-lg-toolbar]"),
+          mapSurface = globalThis.document.querySelector(".mobileMapControlGroup");
+        const c = globalThis.document.createElement("canvas");
+        c.width = c.height = 1;
+        const ctx = c.getContext("2d");
+        const parse = (value) => {
+          ctx.clearRect(0, 0, 1, 1);
+          ctx.fillStyle = value;
+          ctx.fillRect(0, 0, 1, 1);
+          return Array.from(ctx.getImageData(0, 0, 1, 1).data);
+        };
+        return [search, account, mapSurface].map((control) => {
+          const style = globalThis.getComputedStyle(control);
+          return {
+            fill: parse(style.backgroundColor),
+            ink: parse(style.color),
+            filter: style.backdropFilter || style.webkitBackdropFilter,
+            size: [control.offsetWidth, control.offsetHeight],
+          };
+        });
+      });
+    const contrastRatio = (fg, bg) => {
+      const luminance = (rgb) =>
+        rgb.slice(0, 3).reduce((sum, value, i) => {
+          const x = value / 255;
+          return (
+            sum +
+            [0.2126, 0.7152, 0.0722][i] *
+              (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)
+          );
+        }, 0);
+      const f = luminance(fg),
+        b = luminance(bg);
+      return (Math.max(f, b) + 0.05) / (Math.min(f, b) + 0.05);
+    };
+    const assertNativeControlContrast = async (sample) => {
+      const [search, account] = await readNestedPaint();
+      expect(contrastRatio(search.ink, sample.search)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(account.ink, sample.account)).toBeGreaterThanOrEqual(4.5);
+    };
     // Some compositor paths show the raw white map behind the fill despite
     // a computed brightness filter (observed WebKit). Exercise that exact
     // worst-case luminance as well as each browser's normal painted path.
@@ -1877,8 +1944,23 @@ test.describe("floating sheet material", () => {
       expect(material.filter).toContain("blur(18px)");
       expect(material.hostFilter).toBe("none");
       expect(material.hit).toBe("none");
+      const normalFaces = await readNestedPaint();
+      if (theme === "dark") {
+        // One contextual fill inherited by both stock native controls; the
+        // separate map control retains the approved shared opacity and tint.
+        expect(normalFaces[0].fill).toEqual(normalFaces[1].fill);
+        expect(normalFaces[0].fill.slice(0, 3)).toEqual(normalFaces[2].fill.slice(0, 3));
+        expect(normalFaces[0].fill[3] / 255).toBeCloseTo(0.504, 2);
+        expect(normalFaces[2].fill[3] / 255).toBeCloseTo(0.63, 2);
+        expect(normalFaces[0].filter).toEqual(normalFaces[2].filter);
+        expect(normalFaces[1].filter).toEqual(normalFaces[2].filter);
+      } else {
+        expect(normalFaces[0].fill).toEqual(normalFaces[2].fill);
+        expect(normalFaces[1].fill).toEqual(normalFaces[2].fill);
+      }
       const black = await paint("#000000"),
         white = await paint("#ffffff");
+      await assertNativeControlContrast(white);
       const delta = white.rgb[0] - black.rgb[0];
       console.log(
         "FLOATING_SHEET_TRANSMISSION",
@@ -1915,13 +1997,11 @@ test.describe("floating sheet material", () => {
           "sheet-peek-" + theme + "-" + color,
         );
       }
-      if (theme === "dark")
-        await assertUndimmedWhite(
-          [["#brandTitle h1", "title"]],
-          "sheet-peek-dark-undimmed-white",
-        );
-      const proof = await paint("#005b5e");
-      const blue = await paint("#243878");
+      // Prove normal nested Live Glass first; the separate undimmed-white
+      // stress changes the sheet filter intentionally and must not perturb
+      // the actual unmodified material under this chroma comparison.
+      const proof = await settledPaint("#005b5e");
+      const blue = await settledPaint("#243878");
       for (const key of ["search", "account"]) {
         const response = Math.max(
           ...blue[key].map((v, i) => Math.abs(v - proof[key][i])),
@@ -1940,6 +2020,84 @@ test.describe("floating sheet material", () => {
         body: proof.frame,
         contentType: "image/png",
       });
+      if (theme === "dark") {
+        // Independently exercise the raw-blend compositor path seen in
+        // hosted WebKit. Keep the exact original hue pair and >5 threshold.
+        // This is a fixture-only filter stress, never production CSS;
+        // normal material evidence has already been collected above.
+        await shell.evaluate((node) => {
+          node.style.setProperty("--mobile-sheet-backdrop", "blur(18px)");
+          node.style.setProperty("--gk-live-tone-ramp", "blur(10px)");
+        });
+        try {
+          const rawTeal = await settledPaint("#005b5e");
+          const rawBlue = await settledPaint("#243878");
+          for (const key of ["search", "account"]) {
+            const response = Math.max(
+              ...rawBlue[key].map((v, i) => Math.abs(v - rawTeal[key][i])),
+            );
+            console.log(
+              "FLOATING_NESTED_RAW_CHROMA",
+              key,
+              rawTeal[key],
+              rawBlue[key],
+              response,
+            );
+            expect(response, key + " raw-blend distinct map hues").toBeGreaterThan(5);
+          }
+          const rawWhite = await settledPaint("#ffffff");
+          await assertNativeControlContrast(rawWhite);
+        } finally {
+          await shell.evaluate((node) => {
+            node.style.removeProperty("--mobile-sheet-backdrop");
+            node.style.removeProperty("--gk-live-tone-ramp");
+          });
+        }
+        await assertUndimmedWhite(
+          [["#brandTitle h1", "title"]],
+          "sheet-peek-dark-undimmed-white",
+        );
+        const restored = await settledPaint("#243878");
+        for (const key of ["rgb", "search", "account"]) {
+          expect(
+            Math.max(...restored[key].map((v, i) => Math.abs(v - blue[key][i]))),
+            key + " real material restored after undimmed stress",
+          ).toBeLessThanOrEqual(1);
+        }
+        // Even while still floating and unlocked, OS high contrast bypasses
+        // the contextual translucency. Restore normal preference immediately.
+        await page.emulateMedia({ colorScheme: "dark", contrast: "more" });
+        await expect.poll(async () => (await appearance()).alpha).toBe(1);
+        // The currently pinned shared kit can retain its translucent
+        // token in high contrast, but the floating SHEET is opaque. The
+        // contextual compensation must be completely bypassed; actual face
+        // pixels must not transmit the map through that opaque backing.
+        const sharedFill = await shell.evaluate((node) => {
+          const c = globalThis.document.createElement("canvas");
+          c.width = c.height = 1;
+          const ctx = c.getContext("2d");
+          ctx.fillStyle = globalThis
+            .getComputedStyle(node)
+            .getPropertyValue("--gk-live-fill");
+          ctx.fillRect(0, 0, 1, 1);
+          return Array.from(ctx.getImageData(0, 0, 1, 1).data);
+        });
+        await expect
+          .poll(async () => (await readNestedPaint()).slice(0, 2).map((v) => v.fill))
+          .toEqual([sharedFill, sharedFill]);
+        const highBlack = await settledPaint("#000000");
+        const highWhite = await settledPaint("#ffffff");
+        for (const key of ["rgb", "search", "account"])
+          expect(
+            Math.max(...highWhite[key].map((v, i) => Math.abs(v - highBlack[key][i]))),
+            key + " actual high-contrast opaque backing",
+          ).toBeLessThanOrEqual(1);
+        await assertNativeControlContrast(highWhite);
+        await page.emulateMedia({ colorScheme: "dark", contrast: "no-preference" });
+        await expect
+          .poll(async () => (await readNestedPaint())[0].fill[3] / 255)
+          .toBeCloseTo(0.504, 2);
+      }
     }
     // Actual slow gesture to mid; the final small move prevents a fling.
     const initial = await readSheetOffset(shell);

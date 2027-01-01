@@ -18,13 +18,11 @@ type Sort = "name" | "startDate" | "distance";
 type State = {
   group: Group;
   sort: Sort;
-  hideDiscontinued: boolean;
   showStatus: boolean;
 };
 const defaults: State = {
   group: "none",
   sort: "name",
-  hideDiscontinued: false,
   showStatus: false,
 };
 let state = defaults;
@@ -48,14 +46,12 @@ type Actions = {
   group: (value: Group) => void;
   sort: (value: Sort) => void;
   toggleStatus: () => void;
-  toggleDiscontinued: () => void;
 };
 const noop = () => {};
 let actions: Actions = {
   group: noop,
   sort: noop,
   toggleStatus: noop,
-  toggleDiscontinued: noop,
 };
 export function bindCatalogOptions(next: Actions) {
   actions = next;
@@ -206,14 +202,6 @@ export function CatalogMenu({ disabled }: { disabled: boolean }) {
             onSelect={() => actions.toggleStatus()}
           >
             {current.showStatus ? "Hide Status Badges" : "Show Status Badges"}
-          </GlassMenuItem>
-          <GlassMenuItem
-            id="discontinuedToggleRow"
-            aria-label="Toggle discontinued festivals"
-            icon={<StockMenuGlyph name="circle-off" />}
-            onSelect={() => actions.toggleDiscontinued()}
-          >
-            {current.hideDiscontinued ? "Show Discontinued" : "Hide Discontinued"}
           </GlassMenuItem>
         </GlassMenuPopup>
       </GlassMenu>

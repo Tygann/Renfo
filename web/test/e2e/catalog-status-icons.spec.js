@@ -88,3 +88,110 @@ for (const theme of ["light", "dark"]) {
     },
   );
 }
+
+for (const [width, hasTouch] of [
+  [390, true],
+  [1280, false],
+]) {
+  test.describe(`festival visibility settings at ${width}`, () => {
+    test.use({ viewport: { width, height: 844 }, hasTouch });
+    test("discontinued preference is Settings-only, updates list and map, and persists", async ({
+      page,
+    }) => {
+      await stubMobileApp(page, { standaloneApp: hasTouch });
+      await page.route("**/api/festivals", (route) =>
+        route.fulfill({
+          json: [
+            festivalsPayload[0],
+            { ...festivalsPayload[1], name: "Fixture Discontinued", discontinued: true },
+          ],
+        }),
+      );
+      await page.goto("/");
+      const list = page.locator("#list"),
+        visibleFestival = list.locator('[data-id="1"]'),
+        discontinuedFestival = list.locator('[data-id="2"]');
+      const expectPins = async (expected) => {
+        await expect
+          .poll(() =>
+            page.evaluate(() =>
+              (globalThis.__mockMapInstances?.at(-1)?.annotations || [])
+                .filter((item) => item.data?.id)
+                .map((item) => item.data.id)
+                .sort(),
+            ),
+          )
+          .toEqual(expected);
+      };
+      await expect(visibleFestival).toBeVisible();
+      await expect(discontinuedFestival).toBeVisible();
+      await expectPins([1, 2]);
+      await page
+        .getByRole("button", { name: "Display grouping and sorting options" })
+        .click();
+      const menu = page.locator("[data-renfo-menu=optionsMenu]:not([inert])");
+      await expect(menu).toBeVisible();
+      await expect(menu.getByText(/discontinued/i)).toHaveCount(0);
+      await expect(
+        menu.getByRole("menuitem", { name: "Toggle status badges" }),
+      ).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(menu).toBeHidden();
+      const openSettings = async () => {
+        await page.locator("#accountOpenBtn").click();
+        const toggle = page
+          .locator("#settingsRootView")
+          .getByRole("switch", { name: "Hide Discontinued Festivals" });
+        await expect(toggle).toBeVisible();
+        return toggle;
+      };
+      let toggle = await openSettings();
+      await expect(toggle).not.toBeChecked();
+      await toggle.click();
+      await expect(toggle).toBeChecked();
+      await expect
+        .poll(() =>
+          page.evaluate(() => localStorage.getItem("renfo.hideDiscontinuedFestivals")),
+        )
+        .toBe("true");
+      await page
+        .locator("#settingsRootView")
+        .getByRole("button", { name: "Close settings" })
+        .click();
+      await expect(discontinuedFestival).toHaveCount(0);
+      await expect(visibleFestival).toBeVisible();
+      await expectPins([1]);
+      // A search matching only hidden data must neither claim no festivals
+      // exist nor expose another shortcut that bypasses Settings.
+      await page
+        .getByRole("searchbox", { name: "Search festivals" })
+        .fill("Fixture Discontinued");
+      await expect(
+        list.getByText(
+          "Matching discontinued festivals are hidden. Change this in Settings.",
+        ),
+      ).toBeVisible();
+      await expect(list.getByRole("switch")).toHaveCount(0);
+      await expect(list.getByRole("button", { name: /show discontinued/i })).toHaveCount(
+        0,
+      );
+      await page.reload();
+      await expect(visibleFestival).toBeVisible();
+      await expect(discontinuedFestival).toHaveCount(0);
+      await expectPins([1]);
+      toggle = await openSettings();
+      await expect(toggle).toBeChecked();
+      await toggle.click();
+      await expect(toggle).not.toBeChecked();
+      await page
+        .locator("#settingsRootView")
+        .getByRole("button", { name: "Close settings" })
+        .click();
+      await expect(discontinuedFestival).toBeVisible();
+      await expectPins([1, 2]);
+      await page.reload();
+      await expect(discontinuedFestival).toBeVisible();
+      await expectPins([1, 2]);
+    });
+  });
+}

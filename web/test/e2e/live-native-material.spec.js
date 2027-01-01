@@ -66,8 +66,20 @@ for (const [name, viewport, hasTouch] of [
           const faceInfo = async (face) =>
             face.evaluate((e) => {
               const s = globalThis.getComputedStyle(e);
+              const c = globalThis.document.createElement("canvas");
+              c.width = c.height = 1;
+              const ctx = c.getContext("2d");
+              ctx.fillStyle = s.backgroundColor;
+              ctx.fillRect(0, 0, 1, 1);
               return {
                 fill: s.backgroundColor,
+                fillPixel: Array.from(ctx.getImageData(0, 0, 1, 1).data),
+                floatingDarkContext:
+                  globalThis.document.documentElement.dataset.gkLiveNative === "dark" &&
+                  globalThis.document.body.classList.contains("mobile-mode") &&
+                  !!e.closest(
+                    '#mobileSheetShell:is([data-snap="peek"],[data-snap="mid"])[data-lock="none"]',
+                  ),
                 depth: s.boxShadow,
                 hostMask: s.maskImage || s.webkitMaskImage,
                 sheen: globalThis.getComputedStyle(e, "::before").boxShadow,
@@ -83,10 +95,24 @@ for (const [name, viewport, hasTouch] of [
             });
           const expectedFill =
             theme === "dark" ? "rgba(63, 63, 63, 0.63)" : "rgba(248, 248, 248, 0.55)";
-          await expect.poll(async () => (await faceInfo(search)).fill).toBe(expectedFill);
+          // Only the dark unlocked floating-sheet context intentionally
+          // compensates opacity for the two nested translucent layers. The
+          // exact shared tint and every optical property remain unchanged.
+          const hasExpectedFill = (material) =>
+            material.floatingDarkContext
+              ? material.fillPixel.slice(0, 3).every((v) => Math.abs(v - 63) <= 1) &&
+                Math.abs(material.fillPixel[3] / 255 - 0.504) < 0.005
+              : material.fill === expectedFill;
+          const expectMaterialFill = async (face) => {
+            await expect
+              .poll(async () => hasExpectedFill(await faceInfo(face)))
+              .toBe(true);
+          };
+          await expectMaterialFill(search);
           const early = await faceInfo(search);
+          expect(early.floatingDarkContext).toBe(name === "touch" && theme === "dark");
           await page.waitForTimeout(800);
-          await expect.poll(async () => (await faceInfo(search)).fill).toBe(expectedFill);
+          await expectMaterialFill(search);
           const mapToolbar = page.locator(".mobileMapControlGroup");
           const mapCheck = page.locator(".mapCheckInToolbar");
           const neutralMaterial = await faceInfo(search);
@@ -109,7 +135,9 @@ for (const [name, viewport, hasTouch] of [
             expect(m.mask).toContain("linear-gradient");
             expect(m.hostMask).toBe("none");
             expect(m.depth).toBe(neutralDepth);
-            expect(m.fill).toBe(expectedFill);
+            expect(hasExpectedFill(m)).toBe(true);
+            if (face === mapToolbar || face === mapCheck)
+              expect(m.floatingDarkContext).toBe(false);
             expect(m.rim).toBe("none");
             expect(m.canvas.every((v) => v === "hidden")).toBe(true);
           }
@@ -202,13 +230,13 @@ for (const [name, viewport, hasTouch] of [
             globalThis.document.documentElement.dataset.gkLiveNative =
               globalThis.document.documentElement.dataset.effectiveTheme;
           });
-          await expect.poll(async () => (await faceInfo(search)).fill).toBe(expectedFill);
+          await expectMaterialFill(search);
           await paint("#ed297b");
           await page.screenshot({ path: info.outputPath("pink-native-panel.png") });
           await more.click();
           const menu = page.locator("[data-renfo-menu=optionsMenu]:not([inert])");
           await expect(menu).toBeVisible();
-          await expect.poll(async () => (await faceInfo(menu)).fill).toBe(expectedFill);
+          await expectMaterialFill(menu);
           const menuMaterial = await faceInfo(menu);
           expect(menuMaterial.depth).toBe(neutralDepth);
           expect(menuMaterial.sheen).toBe(neutralSheen);
@@ -221,7 +249,7 @@ for (const [name, viewport, hasTouch] of [
           await page.locator('[data-id="1"]').first().click();
           const detail = page.locator("#detailActionDirections");
           await expect(detail).toBeVisible();
-          await expect.poll(async () => (await faceInfo(detail)).fill).toBe(expectedFill);
+          await expectMaterialFill(detail);
           const detailMaterial = await faceInfo(detail);
           expect(detailMaterial.depth).toBe(neutralDepth);
           expect(detailMaterial.sheen).toBe(neutralSheen);

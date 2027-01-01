@@ -52,6 +52,10 @@ import {
   setCatalogFolded,
 } from "./ui/catalog/CatalogOptions.tsx";
 import { publishSettingsRoute } from "./ui/settings/SettingsRoute.tsx";
+import {
+  bindFestivalVisibilityPreference,
+  publishFestivalVisibilityPreference,
+} from "./ui/settings/FestivalVisibilityPreference.tsx";
 import { mountMapKit } from "./ui/map/MapLifecycle.ts";
 import { mountSheetController } from "./ui/map/SheetLifecycle.ts";
 import {
@@ -1026,7 +1030,6 @@ function syncOptionsMenuState() {
   setCatalogOptions({
     group: $group.value,
     sort: $sort.value,
-    hideDiscontinued: hideDiscontinuedFestivals,
     showStatus: showStatusIndicators,
   });
 }
@@ -3394,6 +3397,7 @@ function applyStoredUiSettings() {
   if (storedHideDiscontinuedFestivals != null) {
     hideDiscontinuedFestivals = storedHideDiscontinuedFestivals === "true";
   }
+  publishFestivalVisibilityPreference(hideDiscontinuedFestivals);
 
   themePreference = normalizeThemePreference(
     readStoredSetting(SETTINGS_STORAGE_KEYS.theme),
@@ -5915,7 +5919,7 @@ if (window.visualViewport) {
  * @param {string} groupMode
  * @param {(festival: Festival) => void} onSelect
  */
-function renderListGrouped(items, groupMode, onSelect) {
+function renderListGrouped(items, groupMode, onSelect, hiddenDiscontinuedMatch = false) {
   const grouped = new Map();
   for (const festival of items) {
     const key = getGroupKey(festival, groupMode, favorites.has(festival.id));
@@ -5928,6 +5932,7 @@ function renderListGrouped(items, groupMode, onSelect) {
     kind: "results",
     groupMode,
     favoriteEmpty: groupMode === "favorite" && favorites.count() === 0,
+    hiddenDiscontinuedMatch,
     groups: groupKeys.map((key) => ({
       key,
       rows: (grouped.get(key) ?? items).map((festival) => ({
@@ -6650,6 +6655,13 @@ async function main() {
   let map = null;
   let allFestivals = [];
   let feedLoaded = false;
+  bindFestivalVisibilityPreference((hidden) => {
+    if (hideDiscontinuedFestivals === hidden) return;
+    hideDiscontinuedFestivals = hidden;
+    writeStoredSetting(SETTINGS_STORAGE_KEYS.hideDiscontinuedFestivals, hidden);
+    publishFestivalVisibilityPreference(hidden);
+    rerender();
+  });
   let mapTypeByStyle = {
     standard: "standard",
     hybrid: "hybrid",
@@ -7313,28 +7325,32 @@ async function main() {
     const q = normalize(catalogSearchValue()).trim();
     const groupMode = $group.value;
     const sortMode = $sort.value;
-    const visibleFestivals = hideDiscontinuedFestivals
-      ? allFestivals.filter((festival) => !isFestivalDiscontinued(festival))
-      : allFestivals;
-
-    const filtered = !q
-      ? visibleFestivals
-      : visibleFestivals.filter((f) => {
+    const matching = !q
+      ? allFestivals
+      : allFestivals.filter((f) => {
           const hay =
             `${f.name ?? ""} ${f.city ?? ""} ${f.state ?? ""} ${getUsStateName(f.state) ?? ""} ${f.status ?? ""}`.toLowerCase();
           return hay.includes(q);
         });
 
+    const filtered = hideDiscontinuedFestivals
+      ? matching.filter((festival) => !isFestivalDiscontinued(festival))
+      : matching;
     const sorted = sortFestivals(filtered, sortMode, catalogDistanceLocation);
 
-    return { items: sorted, groupMode };
+    return {
+      items: sorted,
+      groupMode,
+      hiddenDiscontinuedMatch:
+        hideDiscontinuedFestivals && matching.length > 0 && !filtered.length,
+    };
   }
 
   function rerender() {
     if (!feedLoaded) return;
     if (syncVisibleMapAnnotations()) return;
-    const { items, groupMode } = getFilteredAndSorted();
-    renderListGrouped(items, groupMode, focusFestival);
+    const { items, groupMode, hiddenDiscontinuedMatch } = getFilteredAndSorted();
+    renderListGrouped(items, groupMode, focusFestival, hiddenDiscontinuedMatch);
     if (isMobileViewport()) {
       mobileSheetController.syncViewport();
       syncMobileSearchFocusState();
@@ -7437,16 +7453,6 @@ async function main() {
         void refreshCatalogDistance(true);
       setSelectValue($sort, value);
       closeOptionsMenu();
-    },
-    toggleDiscontinued: () => {
-      hideDiscontinuedFestivals = !hideDiscontinuedFestivals;
-      writeStoredSetting(
-        SETTINGS_STORAGE_KEYS.hideDiscontinuedFestivals,
-        hideDiscontinuedFestivals,
-      );
-      syncOptionsMenuState();
-      closeOptionsMenu();
-      rerender();
     },
     toggleStatus: () => {
       showStatusIndicators = !showStatusIndicators;

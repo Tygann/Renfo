@@ -32,7 +32,7 @@ html[data-gk-live-native]
   --lg-label-light: var(--gk-live-ink);
   --lg-label-dark: var(--gk-live-ink);
   isolation: isolate;
-  background: var(--gk-live-fill);
+  background: var(--renfo-live-context-fill, var(--gk-live-fill));
   color: var(--gk-live-ink) !important;
   -webkit-backdrop-filter: var(--gk-live-tone-ramp);
   backdrop-filter: var(--gk-live-tone-ramp);

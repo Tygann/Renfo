@@ -68,4 +68,7 @@ it("renders the real app structure and preserves stable entry-point controls", (
   expect(markup).toContain('aria-label="Search festivals"');
   expect(markup).toContain('data-glasskit-inline-picker-trigger=""');
   expect(markup).toContain('aria-label="App theme: System"');
+  expect(markup).toContain('id="festivalVisibilityLabel"');
+  expect(markup).toContain('aria-labelledby="festivalVisibilityLabel"');
+  expect(markup).not.toContain('id="discontinuedToggleRow"');
 });
