@@ -23,7 +23,7 @@ final class RenfoUITests: XCTestCase {
         }
         super.tearDown()
     }
-    private func launch(_ scenario: String, largeText: Bool = false, light: Bool = false, eventTransitions:Bool = false, festivalMenuHeadingNoise:Bool = false, holdPrimaryRoute:Bool = false, tabs:Bool = false, tabsRetry:Bool = false, tabsMapMarker:Bool = false, tabsEmptyFriends:Bool = false) {
+    private func launch(_ scenario: String, largeText: Bool = false, light: Bool = false, eventTransitions:Bool = false, festivalMenuHeadingNoise:Bool = false, holdPrimaryRoute:Bool = false, tabs:Bool = false, tabsRetry:Bool = false, tabsMapMarker:Bool = false, tabsEmptyFriends:Bool = false, tabsFriendHub:Bool = false) {
         XCUIDevice.shared.orientation = .portrait
         app = XCUIApplication()
         app.launchArguments = ["--renfo-ui-tests", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
@@ -36,6 +36,7 @@ final class RenfoUITests: XCTestCase {
         if tabsRetry { app.launchEnvironment["RENFO_UI_TABS_RETRY"] = "1" }
         if tabsMapMarker { app.launchEnvironment["RENFO_UI_TABS_MAP_MARKER"] = "1" }
         if tabsEmptyFriends { app.launchEnvironment["RENFO_UI_TABS_EMPTY_FRIENDS"] = "1" }
+        if tabsFriendHub { app.launchEnvironment["RENFO_UI_TABS_FRIEND_HUB"] = "1" }
         if festivalMenuHeadingNoise { app.launchEnvironment["RENFO_UI_FESTIVAL_MENU_HEADING_NOISE"] = "1" }
         app.launchEnvironment["RENFO_UI_TEST_RUN_ID"] = UUID().uuidString
         app.launch()
@@ -407,20 +408,67 @@ final class RenfoUITests: XCTestCase {
             launch("people-granted-map",light:light,tabs:true,tabsEmptyFriends:true)
             let people=renfoTab("People")
             XCTAssertTrue(people.waitForExistence(timeout:15));people.tap()
-            let manage=app.buttons["Manage Friends"]
-            XCTAssertTrue(manage.waitForExistence(timeout:15));manage.tap()
             XCTAssertTrue(app.staticTexts["No Friends Yet"].waitForExistence(timeout:15))
+            XCTAssertFalse(app.buttons["Manage Friends"].exists,"Friends are directly in the People tab")
+            XCTAssertTrue(app.buttons["friends.add"].exists)
+            XCTAssertTrue(app.buttons["parties.create.open"].exists && app.buttons["parties.join.open"].exists)
             let add=app.buttons["friends.empty.add"]
             XCTAssertTrue(add.waitForExistence(timeout:10) && add.isHittable && add.isEnabled)
             XCTAssertGreaterThan(nativeBluePillHeight(add),15,"Add Friend must retain the readable native blue primary face")
             guildShot(light ? "Native People Add Friend empty light" : "Native People Add Friend empty dark")
             add.tap()
             XCTAssertTrue(app.searchFields.firstMatch.waitForExistence(timeout:10))
+            if !light {
+                let search=app.searchFields.firstMatch
+                search.tap();search.typeText("f")
+                XCTAssertEqual(search.value as? String,"f")
+                let settings=XCUIApplication(bundleIdentifier:"com.apple.Preferences")
+                settings.activate();XCTAssertTrue(settings.wait(for:.runningForeground,timeout:20))
+                let background=XCTNSPredicateExpectation(predicate:NSPredicate {_,_ in self.app.state == .runningBackground || self.app.state == .runningBackgroundSuspended},object:nil)
+                XCTAssertEqual(XCTWaiter.wait(for:[background],timeout:20),.completed)
+                app.activate();XCTAssertTrue(app.wait(for:.runningForeground,timeout:20))
+                XCTAssertTrue(search.waitForExistence(timeout:20),"Direct People Add Friend draft survives a real app switch")
+                XCTAssertEqual(search.value as? String,"f")
+            }
             closeAddFriendSheet()
             XCTAssertTrue(add.waitForExistence(timeout:10))
             XCTAssertEqual(app.staticTexts["ui.fixture-transport"].value as? String,"0")
             app.terminate()
         }
+    }
+
+
+    func testNativeTabsPeopleHubShowsFriendsAndRequestsWithoutLocationConsent() {
+        launch("people-granted-map",tabs:true,tabsFriendHub:true)
+        let people=renfoTab("People")
+        XCTAssertTrue(people.waitForExistence(timeout:15));people.tap()
+        let live=app.buttons["people.person.22222222-2222-4222-8222-222222222222"]
+        let quiet=app.buttons["people.person.77777777-7777-4777-8777-777777777777"]
+        let incoming=app.buttons["friends.accept.88888888-8888-4888-8888-888888888888"]
+        XCTAssertTrue(live.waitForExistence(timeout:15) && quiet.waitForExistence(timeout:15))
+        XCTAssertTrue(incoming.waitForExistence(timeout:10) && incoming.isEnabled)
+        XCTAssertFalse(app.buttons["Manage Friends"].exists)
+        XCTAssertTrue(app.buttons["friends.add"].exists && app.buttons["parties.create.open"].exists)
+        XCTAssertTrue(live.label.contains("Approximate location live"))
+        XCTAssertTrue(quiet.label.contains("Not sharing location"),"An accepted friend is visible without sharing")
+        XCTAssertLessThan(incoming.frame.minY,live.frame.minY,"Requests must be before accepted friends")
+        guildShot("Native People hub direct friends and incoming request")
+        quiet.tap()
+        let share=app.buttons["people.share"],locate=app.buttons["people.show-on-map"]
+        XCTAssertTrue(share.waitForExistence(timeout:10))
+        XCTAssertTrue(locate.exists && !locate.isEnabled)
+        XCTAssertFalse(app.buttons["people.stop"].exists,"Viewing a friend never grants location access")
+        XCTAssertTrue(app.buttons["friends.detail.actions"].exists,"Friend management remains on the direct profile")
+        guildShot("Native People hub nonsharing friend details")
+        let back=app.navigationBars.buttons.matching(NSPredicate(format:"label IN %@ OR identifier IN %@",["Back","People"],["Back","People"])).firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout:10));back.tap()
+        XCTAssertTrue(incoming.waitForExistence(timeout:10));incoming.tap()
+        let accepted=app.buttons["people.person.88888888-8888-4888-8888-888888888888"]
+        XCTAssertTrue(accepted.waitForExistence(timeout:15),"Accept moves the request into the direct Friends section")
+        XCTAssertFalse(incoming.exists)
+        XCTAssertFalse(app.buttons["tabs.stop-sharing"].exists)
+        guildShot("Native People hub accepted request")
+        XCTAssertEqual(app.staticTexts["ui.fixture-transport"].value as? String,"0")
     }
 
     func testFloatingFestivalSheetResizesAndKeepsSelectionAfterRotation() {

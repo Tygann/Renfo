@@ -12,6 +12,7 @@ enum UITestFixtures {
     static let tabsLayout = enabled && ProcessInfo.processInfo.environment["RENFO_UI_TEST_TABS"] == "1"
     static let tabsMapMarker = tabsLayout && ProcessInfo.processInfo.environment["RENFO_UI_TABS_MAP_MARKER"] == "1"
     static let tabsEmptyFriends = tabsLayout && ProcessInfo.processInfo.environment["RENFO_UI_TABS_EMPTY_FRIENDS"] == "1"
+    static let tabsFriendHub = tabsLayout && ProcessInfo.processInfo.environment["RENFO_UI_TABS_FRIEND_HUB"] == "1"
     static let holdPrimaryRoute = enabled && scenario.hasPrefix("guild-primary-route-") && ProcessInfo.processInfo.environment["RENFO_UI_HOLD_PRIMARY_ROUTE"] == "1"
     static let contributionDirectory: URL = {
         let raw = ProcessInfo.processInfo.environment["RENFO_UI_TEST_RUN_ID"] ?? ""
@@ -349,6 +350,8 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
     private static var meetupSharing = false
     private static var peopleSharing = false
     private static var tabsAvailabilityReads = 0
+    private static var tabsFriendAccepted = false
+    private static var tabsFriendAcceptReceipt: String?
     private static var partyPreviewed = false
     private static var partyInvited = false
     private static var statuses: [String: String] = [:]
@@ -599,7 +602,13 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
             let member: [String:Any] = ["id":id,"alias":"Fixture Friend","sharing":incoming,"location":location,"revision":rev,"nearbyRevision":rev,
               "leaseUntil":Self.peopleSharing ? formatter.string(from:now.addingTimeInterval(35)) as Any : NSNull(),
               "grantUntil":Self.peopleSharing ? formatter.string(from:now.addingTimeInterval(14400)) as Any : NSNull()]
-            let result: [String:Any] = ["members":[member],"serverNow":formatter.string(from:now)]
+            var visibleMembers=[member]
+            if UITestFixtures.tabsFriendHub {
+                var quiet=member;quiet["id"]="77777777-7777-4777-8777-777777777777";quiet["alias"]="Quiet Friend";quiet["sharing"]=false;quiet["location"]=NSNull();quiet["leaseUntil"]=NSNull();quiet["grantUntil"]=NSNull()
+                visibleMembers.append(quiet)
+                if Self.tabsFriendAccepted {var accepted=quiet;accepted["id"]="88888888-8888-4888-8888-888888888888";accepted["alias"]="Incoming Friend";visibleMembers.append(accepted)}
+            }
+            let result: [String:Any] = ["members":visibleMembers,"serverNow":formatter.string(from:now)]
             return (200,String(decoding:try! JSONSerialization.data(withJSONObject:result),as:UTF8.self))
         }
         if ["friends-meetups-map", "people-granted-map", "people-denied-map", "party-invite-preview"].contains(scenario), path == "/api/meetups", method == "POST" {
@@ -1428,7 +1437,22 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
             return (200, people ? "{\"enabled\":true,\"peopleEnabled\":true}" : (["friends-management", "friends-accepted", "friends-incoming", "friends-guild-badge", "friends-search-resume"].contains(scenario) ? "{\"enabled\":true}" : "{\"enabled\":false}"))
         }
         if ["friends-meetups-map", "people-granted-map", "people-denied-map", "party-invite-preview"].contains(scenario), path == "/api/friends", method == "POST" {
-            if UITestFixtures.tabsEmptyFriends {return (200,#"{"people":[],"blocked":[]}"#)}
+            if UITestFixtures.tabsEmptyFriends {
+                guard let request=try? JSONSerialization.jsonObject(with:requestData()) as? [String:Any],let op=request["op"] as? String else{return (599,"{}")}
+                if op=="list" {return (200,#"{"people":[],"blocked":[]}"#)}
+                if op=="search" {return (200,#"{"candidates":[]}"#)}
+                return (599,"{}")
+            }
+            if UITestFixtures.tabsFriendHub {
+                guard let request=try? JSONSerialization.jsonObject(with:requestData()) as? [String:Any],let op=request["op"] as? String else{return (599,"{}")}
+                Self.lock.lock();defer {Self.lock.unlock()}
+                if op=="accept" {
+                    guard request["targetId"] as? String=="88888888-8888-4888-8888-888888888888",let receipt=request["requestId"] as? String,UUID(uuidString:receipt) != nil,Self.tabsFriendAcceptReceipt==nil || Self.tabsFriendAcceptReceipt==receipt else{return (599,"{}")}
+                    Self.tabsFriendAcceptReceipt=receipt;Self.tabsFriendAccepted=true
+                } else if op != "list" {return (599,"{}")}
+                let roster:[[String:Any]]=[["id":"22222222-2222-4222-8222-222222222222","username":"Fixture Friend","status":"friend"],["id":"77777777-7777-4777-8777-777777777777","username":"Quiet Friend","status":"friend"],["id":"88888888-8888-4888-8888-888888888888","username":"Incoming Friend","status":Self.tabsFriendAccepted ? "friend" : "incoming"]]
+                return (200,String(decoding:try! JSONSerialization.data(withJSONObject:["people":roster,"blocked":[] as [Any]]),as:UTF8.self))
+            }
             return (200, "{\"people\":[{\"id\":\"22222222-2222-4222-8222-222222222222\",\"username\":\"Fixture Friend\",\"status\":\"friend\"}],\"blocked\":[]}")
         }
         if ["friends-management", "friends-accepted", "friends-incoming", "friends-guild-badge", "friends-search-resume"].contains(scenario), path == "/api/friends", method == "POST" {

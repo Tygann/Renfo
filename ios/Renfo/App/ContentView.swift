@@ -211,6 +211,7 @@ private struct RenfoTabsView: View {
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var meetups = MeetupStore()
     @StateObject private var people = PeopleStore()
+    @StateObject private var friends = FriendsScreenStore()
     @AppStorage("tabsShowMap") private var showMap = true
     @State private var lastMapCamera: MapCamera?
     @State private var profile: ProfileDestination?
@@ -270,15 +271,18 @@ private struct RenfoTabsView: View {
             socialState = .loading
             meetups.setOwner(nil)
             people.setOwner(nil)
+            friends.reset()
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background {
                 socialState = .loading
+                friends.suspend()
                 meetups.setOwner(nil)
                 people.setOwner(nil)
             }
         }
         .onDisappear {
+            friends.reset()
             meetups.setOwner(nil)
             people.setOwner(nil)
         }
@@ -343,7 +347,7 @@ private struct RenfoTabsView: View {
         if let owner = session.userID, case .available(let confirmedOwner) = socialState,
            confirmedOwner == owner, meetups.owner == owner {
             MeetupHomeView(store: meetups, people: people, presentation: .home,
-                           embedded: true, managesOwner: false,
+                           embedded: true, managesOwner: false, friendsStore:friends,
                            openAccount: { profile = .settings },
                            locateOnMap: locateFriend)
                 // The neutral tab accent is for navigation chrome, not action
@@ -412,6 +416,7 @@ private struct RenfoTabsView: View {
         guard scenePhase != .background, let owner = session.userID else {
             socialState = .loading
             meetups.setOwner(nil); people.setOwner(nil)
+            if session.userID == nil {friends.reset()}
             return
         }
         // Retain already established same-owner foreground state while a
@@ -421,16 +426,19 @@ private struct RenfoTabsView: View {
             let availability = try await FriendsService.execute(FriendCommand(op: "availability"), owner: owner)
             guard !Task.isCancelled, session.userID == owner, scenePhase != .background else { return }
             guard availability.enabled == true else {
+                friends.confirmAvailability(owner,enabled:false)
                 meetups.setOwner(nil); people.setOwner(nil)
                 socialState = .unavailable(owner)
                 return
             }
+            friends.confirmAvailability(owner,enabled:true)
             meetups.setOwner(owner)
             people.setOwner(availability.peopleEnabled == true ? owner : nil)
             socialState = .available(owner)
             if meetups.groups == nil && meetups.meetup == nil && !meetups.busy { meetups.load() }
         } catch {
             guard !Task.isCancelled, session.userID == owner, scenePhase != .background else { return }
+            friends.suspend()
             meetups.setOwner(nil); people.setOwner(nil)
             socialState = .failed(owner)
         }

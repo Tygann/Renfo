@@ -47,6 +47,7 @@ jobs:
         shell: bash
         run: |
           selectors=(
+            RenfoUITests/RenfoUITests/testNativeTabsPeopleHubShowsFriendsAndRequestsWithoutLocationConsent
             RenfoUITests/RenfoUITests/testNativeTabsFestivalMarkerSheetAndRememberedMapList
             RenfoUITests/RenfoUITests/testNativeTabsFriendsEmptyPrimaryActionContrast
             RenfoUITests/RenfoUITests/testNativeTabsMapListAndPeopleLocateAcrossDestinations

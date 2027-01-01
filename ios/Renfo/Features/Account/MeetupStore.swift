@@ -356,6 +356,7 @@ struct PeopleCommand: Encodable, Sendable {
     private var expiryWork: Task<Void, Never>?
     private var generation = UUID()
     private let clock = ContinuousClock()
+    private var locallyRevokedFriends:Set<String> = []
     private var activeRevisions: [String: String] = [:]
     private var pendingID: String?
     private var startSent = false
@@ -373,7 +374,7 @@ struct PeopleCommand: Encodable, Sendable {
     }
     func setOwner(_ next: String?) {
         guard owner != next else { return }
-        suspend(); owner = next; members = nil; error = nil; shareError = nil
+        suspend(); owner = next; members = nil; error = nil; shareError = nil; locallyRevokedFriends=[]
         if next != nil { refresh() }
     }
     /// No location request is made by passive state refresh.
@@ -383,11 +384,28 @@ struct PeopleCommand: Encodable, Sendable {
     }
     func member(_ id: String) -> PeopleMember? { members?.first(where: { $0.id == id }) }
     func marker(_ id: String) -> LiveMeetupMarker? { markers.first { $0.id == id && $0.deadline > clock.now } }
+    func invalidateRemovedFriends(_ ids:Set<String>) {
+        guard owner != nil,!ids.isEmpty else{return}
+        let active=ids.filter{sharingIDs.contains($0) || activeRevisions[$0] != nil || pendingID==$0}
+        locallyRevokedFriends.formUnion(ids)
+        // The friendship mutation already revoked the relationship server-side.
+        // Drop the local marker before another response can be rendered.
+        markers.removeAll{ids.contains($0.id)}
+        members?.removeAll{ids.contains($0.id)}
+        if active.count==1,let id=active.first {stop(id)}
+        else if !active.isEmpty {stop()}
+        else if !busy {restart()}
+    }
+    func restoreAcceptedFriends(_ ids:Set<String>) {
+        locallyRevokedFriends.subtract(ids)
+        refresh()
+    }
     private func apply(_ result: PeopleResponse, sent: ContinuousClock.Instant) throws {
         guard let now = MeetupService.date(result.serverNow) else { throw APIError.invalidResponse }
         let elapsed = sent.duration(to: clock.now)
-        members = result.members
-        markers = result.members.compactMap { person in
+        let authorizedMembers=result.members.filter{!locallyRevokedFriends.contains($0.id)}
+        members = authorizedMembers
+        markers = authorizedMembers.compactMap { person in
             guard person.sharing, let location = person.location, location.latitude.isFinite, location.longitude.isFinite,
                   abs(location.latitude) <= 90, abs(location.longitude) <= 180, let expiry = MeetupService.date(location.expiresAt) else { return nil }
             let duration = Duration.seconds(min(20, expiry.timeIntervalSince(now))) - elapsed
@@ -397,7 +415,7 @@ struct PeopleCommand: Encodable, Sendable {
         // Do not silently restore an outgoing lease after reopening. Only
         // explicit in-session start may add an active revision.
         for (id, rev) in activeRevisions {
-            guard let person = result.members.first(where: { $0.id == id }), person.revision == rev,
+            guard let person = authorizedMembers.first(where: { $0.id == id }), person.revision == rev,
                   let lease = MeetupService.date(person.leaseUntil), let grant = MeetupService.date(person.grantUntil) else {
                 activeRevisions.removeValue(forKey: id); deadlines.removeValue(forKey: id); sharingIDs.remove(id); continue
             }

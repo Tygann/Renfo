@@ -682,7 +682,7 @@ struct FriendsView: View {
     }
 }
 
-private struct AddFriendSheet: View {
+struct AddFriendSheet: View {
     @ObservedObject var store: FriendsScreenStore
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dismiss) private var dismiss
@@ -882,10 +882,12 @@ private struct FriendDetailView: View {
     @EnvironmentObject private var sessionStore: SessionStore
     @ObservedObject var store: FriendsScreenStore
     let id: String
+    var locationStore:PeopleStore? = nil
+    var locateOnMap:((String)->Void)? = nil
     @Environment(\.dismiss) private var dismiss
     @State private var confirmation: String?
 
-    private var person: FriendPerson? { store.person(id) }
+    private var person: FriendPerson? { sessionStore.userID != nil && store.owner==sessionStore.userID ? store.person(id) : nil }
 
     var body: some View {
         List {
@@ -926,7 +928,11 @@ private struct FriendDetailView: View {
                 }
                 if person.status == .friend {
                     if let badge=person.guildBadge, let owner=sessionStore.userID { Section { GuildReportButton(guildId:nil,kind:"badge",targetId:person.id,owner:owner,targetLabel:"Guild Badge",observedTag:badge.tag).id(badge.tag) } }
-                    Section { Text("Friendship does not share your location. You can invite an accepted friend into a private party separately.").font(.footnote).foregroundStyle(.secondary) }
+                    if let locationStore {
+                        FriendLocationActions(people:locationStore,id:id,locateOnMap:locateOnMap,showSummary:true)
+                    } else {
+                        Section { Text("Friendship does not share your location. You can invite an accepted friend into a private party separately.").font(.footnote).foregroundStyle(.secondary) }
+                    }
                 }
                 if store.busy { ProgressView().frame(maxWidth: .infinity).listRowSeparator(.hidden) }
             } else {

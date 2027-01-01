@@ -26,6 +26,10 @@ struct MeetupHomeView: View {
     @ObservedObject var people: PeopleStore
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var sessionStore: SessionStore
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var dynamicType
+    @StateObject private var friends:FriendsScreenStore
+    @State private var showAddFriend=false
     @State private var path: [PeopleRoute]
     private let embedded: Bool
     private let managesOwner: Bool
@@ -33,11 +37,13 @@ struct MeetupHomeView: View {
     private let locateOnMap: ((String) -> Void)?
     init(store: MeetupStore, people: PeopleStore, presentation: PeoplePresentation,
          embedded: Bool = false, managesOwner: Bool = true,
-         openAccount: (() -> Void)? = nil, locateOnMap: ((String) -> Void)? = nil) {
+         friendsStore:FriendsScreenStore?=nil, openAccount: (() -> Void)? = nil, locateOnMap: ((String) -> Void)? = nil) {
         self.store = store
         self.people = people
         self.embedded = embedded
         self.managesOwner = managesOwner
+        _friends=StateObject(wrappedValue:friendsStore ?? FriendsScreenStore())
+        _showAddFriend=State(initialValue:embedded && friendsStore?.searchPresented == true)
         self.openAccount = openAccount
         self.locateOnMap = locateOnMap
         switch presentation {
@@ -52,6 +58,9 @@ struct MeetupHomeView: View {
             if sessionStore.userID == nil {
                 ContentUnavailableView("Sign in to use People", systemImage: "person.2", description: Text("Adding friends never shares your location."))
             } else {
+                if embedded {
+                    embeddedFriendSections
+                } else {
                 if let error = people.error {
                     Section { Label(error, systemImage: "exclamationmark.circle").foregroundStyle(.secondary); Button("Refresh People") { people.refresh() }.disabled(people.busy) }
                 }
@@ -86,10 +95,24 @@ struct MeetupHomeView: View {
                         Button("Stop Sharing", systemImage: "location.slash", role: .destructive) { people.stop() }
                     }
                 }
+                }
+                if embedded, people.hasActiveOrPendingSharing {
+                    Section { Button("Stop Sharing", systemImage: "location.slash", role: .destructive) { people.stop() } }
+                }
                 Section("Parties") {
                     if let meetup = store.meetup, meetup.meetupID != nil {
                         Button { path.append(.party) } label: {
-                            Label(meetup.name ?? "Party", systemImage: "person.3").foregroundStyle(.primary)
+                            if embedded {
+                                HStack(spacing:12) {
+                                    Image(systemName:"person.3.fill").font(.title2).foregroundStyle(.tint)
+                                    VStack(alignment:.leading,spacing:3) {
+                                        Text(meetup.name ?? "Party").font(.body.weight(.semibold)).foregroundStyle(.primary)
+                                        Text("Active Party").font(.caption).foregroundStyle(.secondary)
+                                    }
+                                    Spacer(minLength:8)
+                                    Image(systemName:"chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
+                                }
+                            } else { Label(meetup.name ?? "Party", systemImage: "person.3").foregroundStyle(.primary) }
                         }
                         .accessibilityIdentifier("parties.active")
                     } else {
@@ -109,15 +132,44 @@ struct MeetupHomeView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .accessibilityHidden(embedded && showAddFriend)
         .navigationTitle("People").navigationBarTitleDisplayMode(embedded ? .large : .inline)
         .toolbar {
             if embedded, let openAccount {
+                if #available(iOS 27.1,*) {addFriendToolbarItem.axisBehavior(.verticalPreferred)} else {addFriendToolbarItem}
+                ToolbarSpacer(.fixed,placement:.primaryAction)
                 RenfoTabAccountToolbarItem(action: openAccount)
             } else if !embedded {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Close", systemImage: "xmark") { dismiss() }.labelStyle(.iconOnly).accessibilityIdentifier("people.close")
                 }
             }
+        }
+        .sheet(isPresented:$showAddFriend,onDismiss:{if scenePhase != .background {friends.clearSearch()}}) {
+            NavigationStack { AddFriendSheet(store:friends) }
+        }
+        .task(id:"\(sessionStore.userID ?? "guest"):\(scenePhase == .background)") {
+            guard embedded else{return}
+            guard scenePhase != .background else{return}
+            await friends.syncOwner(sessionStore.userID)
+        }
+        .onChange(of:sessionStore.userID) {_,owner in
+            guard embedded else{return}
+            showAddFriend=false;path=[]
+            if friends.owner != owner {friends.reset()}
+        }
+        .onChange(of:scenePhase) {_,phase in
+            if embedded,phase == .background {path=[];if !friends.searchPresented {showAddFriend=false}}
+        }
+        .onChange(of:friends.searchPresented) {_,shown in
+            if !shown && scenePhase != .background {showAddFriend=false}
+        }
+        .onChange(of:acceptedFriendIDs) {old,new in
+            guard embedded,let old,let new,let owner=sessionStore.userID,people.owner==owner else{return}
+            let removed=old.subtracting(new)
+            if !removed.isEmpty {people.invalidateRemovedFriends(removed)}
+            let added=new.subtracting(old)
+            if !added.isEmpty {people.restoreAcceptedFriends(added)}
         }
         .task(id: sessionStore.userID) {
             if managesOwner { store.setOwner(sessionStore.userID) }
@@ -128,10 +180,12 @@ struct MeetupHomeView: View {
             guard let owner = sessionStore.userID, store.owner == owner else { return }
             store.refresh()
             if people.owner == owner { people.refresh() }
+            if embedded,friends.owner==owner {await friends.refresh()}
         }
         .navigationDestination(for: PeopleRoute.self) { route in
             switch route {
             case .person(let id): PersonLocationView(people: people, id: id, locateOnMap: locateOnMap)
+            case .friend(let id): FriendDetailView(store:friends,id:id,locationStore:people,locateOnMap:locateOnMap)
             case .party: PartyDetailView(store: store)
             case .partyPerson(let id): PartyPeerLocationView(store: store, id: id)
             case .create: CreatePartyView(store: store) { path = [.party] }
@@ -141,9 +195,116 @@ struct MeetupHomeView: View {
         }
         .interactiveDismissDisabled(store.busy)
     }
+
+    private var addFriendToolbarItem:some ToolbarContent {
+        ToolbarItem(placement:.primaryAction) {
+            Button("Add Friend",systemImage:"plus"){openAddFriend()}
+                .labelStyle(.iconOnly).disabled(!canAddFriend).accessibilityIdentifier("friends.add")
+        }
+    }
+    private var currentFriendsOwner:Bool {sessionStore.userID != nil && friends.owner==sessionStore.userID}
+    private var canAddFriend:Bool {currentFriendsOwner && friends.people != nil && friends.canAct}
+    private var acceptedFriendIDs:Set<String>? {
+        guard currentFriendsOwner,let roster=friends.people else{return nil}
+        return Set(roster.filter{$0.status == .friend}.map(\.id))
+    }
+    private func openAddFriend() {
+        guard canAddFriend else{return}
+        friends.beginSearch();showAddFriend=true
+    }
+    @ViewBuilder private var embeddedFriendSections:some View {
+        if currentFriendsOwner,let error=friends.error {
+            Section {
+                Text(error).foregroundStyle(.secondary)
+                Button("Retry") {if friends.retry != nil {friends.retryCommand()} else {friends.reload()}}
+                    .disabled(friends.busy).accessibilityIdentifier("friends.retry")
+            }
+        }
+        if currentFriendsOwner,let notice=friends.notice,!showAddFriend {
+            Section {Label(notice,systemImage:"checkmark.circle").foregroundStyle(.secondary).accessibilityIdentifier("friends.notice")}
+        }
+        if currentFriendsOwner,let roster=friends.people {
+            let accepted=roster.filter{$0.status == .friend}
+            let incoming=roster.filter{$0.status == .incoming}
+            let outgoing=roster.filter{$0.status == .outgoing}
+            if !incoming.isEmpty {
+                Section("Friend Requests") {
+                    ForEach(incoming) {p in hubPendingRow(p)}
+                }
+            }
+            Section("Friends") {
+                if accepted.isEmpty {
+                    ContentUnavailableView {
+                        Label("No Friends Yet",systemImage:"person.2")
+                    } description: {Text("Find friends by username. Friendship never shares your location automatically.")} actions: {
+                        Button("Add Friend") {openAddFriend()}
+                            .buttonStyle(.glassProminent).disabled(!canAddFriend)
+                            .accessibilityIdentifier("friends.empty.add")
+                    }.listRowBackground(Color.clear).listRowSeparator(.hidden)
+                } else {
+                    ForEach(accepted) {p in
+                        NavigationLink(value:PeopleRoute.friend(p.id)) {
+                            HStack(spacing:12) {
+                                PersonPortrait(name:p.username,url:p.photoURL)
+                                VStack(alignment:.leading,spacing:3) {
+                                    ViewThatFits(in:.horizontal) {
+                                        HStack(spacing:5) {
+                                            Text(p.username).foregroundStyle(.primary)
+                                            if let badge=p.guildBadge {GuildBadgeView(badge:badge)}
+                                        }
+                                        VStack(alignment:.leading,spacing:3) {
+                                            Text(p.username).foregroundStyle(.primary)
+                                            if let badge=p.guildBadge {GuildBadgeView(badge:badge)}
+                                        }
+                                    }
+                                    Text(friendLocationStatus(p.id)).font(.caption).foregroundStyle(.secondary)
+                                }
+                                Spacer(minLength:0)
+                                if people.owner==sessionStore.userID && people.sharingIDs.contains(p.id) {
+                                    Image(systemName:"location.fill").foregroundStyle(.tint).accessibilityLabel("Sharing with this friend")
+                                }
+                            }
+                        }.accessibilityIdentifier("people.person.\(p.id)")
+                    }
+                }
+            }
+            if !outgoing.isEmpty {Section("Sent Requests") {ForEach(outgoing){p in hubPendingRow(p)}}}
+            if !friends.blocked.isEmpty {Section("Blocked") {ForEach(friends.blocked) {p in NavigationLink(value:PeopleRoute.friend(p.id)){FriendIdentityRow(person:p)}}}}
+        } else if currentFriendsOwner,friends.unavailable {
+            Section("Friends"){ContentUnavailableView("Friends Unavailable",systemImage:"person.2").listRowBackground(Color.clear)}
+        } else if friends.error == nil {
+            Section("Friends"){ProgressView("Loading Friends…")}
+        }
+    }
+    private func friendLocationStatus(_ id:String)->String {
+        guard people.owner==sessionStore.userID,people.members != nil else{return "Location unavailable"}
+        if people.marker(id) != nil {return "Approximate location live"}
+        return people.member(id)==nil ? "Location unavailable" : "Not sharing location"
+    }
+    @ViewBuilder private func hubPendingRow(_ person:FriendPerson)->some View {
+        let identity=NavigationLink(value:PeopleRoute.friend(person.id)){FriendIdentityRow(person:person)}
+            .accessibilityIdentifier("friends.person.\(person.id)")
+        if dynamicType.isAccessibilitySize {
+            VStack(alignment:.leading,spacing:6){identity;hubPendingAction(person)}
+        } else {
+            ViewThatFits(in:.horizontal) {
+                HStack(spacing:8){identity;hubPendingAction(person)}
+                VStack(alignment:.leading,spacing:6){identity;hubPendingAction(person)}
+            }
+        }
+    }
+    @ViewBuilder private func hubPendingAction(_ person:FriendPerson)->some View {
+        if person.status == .incoming {
+            Button("Accept") {friends.action("accept",person)}.buttonStyle(.borderedProminent)
+                .disabled(!friends.canAct).accessibilityLabel("Accept \(person.username)").accessibilityIdentifier("friends.accept.\(person.id)")
+        } else {
+            Button("Cancel Request") {friends.action("cancel",person)}.buttonStyle(.bordered)
+                .disabled(!friends.canAct).accessibilityLabel("Cancel request \(person.username)").accessibilityIdentifier("friends.cancel.\(person.id)")
+        }
+    }
 }
 
-private enum PeopleRoute: Hashable { case person(String), party, partyPerson(String), create, join }
+private enum PeopleRoute: Hashable { case person(String), friend(String), party, partyPerson(String), create, join }
 
 private struct PersonLocationView: View {
     @ObservedObject var people: PeopleStore
@@ -151,8 +312,7 @@ private struct PersonLocationView: View {
     @Environment(\.locale) private var locale
     let id: String
     var locateOnMap: ((String) -> Void)? = nil
-    @State private var confirmShare = false
-    @State private var findNearby = false
+
     var body: some View {
         List {
             if let member = people.member(id) {
@@ -168,45 +328,78 @@ private struct PersonLocationView: View {
                         }
                     }.frame(maxWidth: .infinity).padding(.vertical, 12)
                 }
+                FriendLocationActions(people:people,id:id,locateOnMap:locateOnMap)
+            } else {
+                ContentUnavailableView("Friend Unavailable", systemImage: "person.crop.circle.badge.questionmark", description: Text("The location may have expired or access changed."))
+            }
+        }
+        .navigationTitle("Friend").navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+struct FriendLocationActions:View {
+    @ObservedObject var people:PeopleStore
+    @ObservedObject private var locationManager=LocationManager.shared
+    @EnvironmentObject private var sessionStore:SessionStore
+    @Environment(\.locale) private var locale
+    let id:String
+    var locateOnMap:((String)->Void)? = nil
+    var showSummary=false
+    @State private var confirmShare=false
+    @State private var findNearby=false
+    private var current:Bool {sessionStore.userID != nil && people.owner==sessionStore.userID && people.member(id) != nil}
+    var body:some View {
+        Group {
+            if current {
                 Section {
-                    // Keep recoverable sharing errors beside the action in the
-                    // compact sheet, not below an unrelated offscreen section.
-                    if let error = people.error {
+                    if showSummary {
+                        Label(people.marker(id) != nil ? "Approximate location live" : "Not sharing location",systemImage:"location")
+                            .foregroundStyle(.secondary)
+                        if let marker=people.marker(id),let local=locationManager.userLocation,
+                           abs(local.timestamp.timeIntervalSinceNow)<=30,
+                           let distance=FestivalDistance.label(miles:FestivalDistance.miles(from:local.coordinate,to:marker.coordinate),locale:locale) {
+                            Text("About \(distance) away").foregroundStyle(.secondary)
+                        }
+                    }
+                    if let error=people.error {
                         Text(error).foregroundStyle(.secondary).accessibilityIdentifier("people.error")
-                        Button("Refresh") { people.refresh() }.disabled(people.busy)
+                        Button("Refresh") {people.refresh()}.disabled(people.busy)
                     }
                     if people.sharingIDs.contains(id) {
-                        Button("Stop Sharing", systemImage: "location.slash", role: .destructive) { people.stop(id) }.accessibilityIdentifier("people.stop")
+                        Button("Stop Sharing",systemImage:"location.slash",role:.destructive){people.stop(id)}.accessibilityIdentifier("people.stop")
                     } else {
-                        Button("Share My Location", systemImage: "location.fill") { confirmShare = true }
+                        Button("Share My Location",systemImage:"location.fill"){confirmShare=true}
                             .disabled(people.busy).accessibilityIdentifier("people.share")
-                        if people.busy { ProgressView("Updating…") }
+                        if people.busy {ProgressView("Updating…")}
                     }
-                } footer: { Text("Only this friend can receive your approximate location while Renfo is open, for up to four hours. You can stop at any time.") }
+                } footer: {Text("Only this friend can receive your approximate location while Renfo is open, for up to four hours. You can stop at any time.")}
                 Section {
                     if let locateOnMap {
-                        Button("Show on Map", systemImage: "map") { locateOnMap(id) }
-                            .disabled(people.marker(id) == nil)
-                            .accessibilityIdentifier("people.show-on-map")
+                        Button("Show on Map",systemImage:"map"){if current {locateOnMap(id)}}
+                            .disabled(people.marker(id)==nil).accessibilityIdentifier("people.show-on-map")
                     }
-                    Button("Find Nearby", systemImage: "location.north.line") { findNearby = true }
+                    Button("Find Nearby",systemImage:"location.north.line"){findNearby=true}
                         .disabled(!NearbyFriendFinder.supported || !people.canFindNearby(id))
                         .accessibilityIdentifier("people.find-nearby")
                 } footer: {
                     Text(NearbyFriendFinder.supported ? "Both friends must actively share and independently start Find Nearby." : "Precision finding is not available on this device.")
                 }
             } else {
-                ContentUnavailableView("Friend Unavailable", systemImage: "person.crop.circle.badge.questionmark", description: Text("The location may have expired or access changed."))
+                Section {Label("Location unavailable",systemImage:"location.slash").foregroundStyle(.secondary)
+                    if people.owner==sessionStore.userID {
+                        Button("Refresh Location") {people.refresh()}.disabled(people.busy)
+                    }
+                } footer:{Text("Being friends never shares your location automatically.")}
             }
         }
-        .navigationTitle("Friend").navigationBarTitleDisplayMode(.inline)
-        .alert("Share your location?", isPresented: $confirmShare) {
-            Button("Share Location") { people.share(with: id) }
-            Button("Cancel", role: .cancel) {}
-        } message: { Text("Share your approximate location with this friend while Renfo is open, for up to four hours. Joining a party or being friends does not share it automatically.") }
-        .sheet(isPresented: $findNearby) {
-            NavigationStack { NearbyPersonView(people: people, id: id, name: people.member(id)?.alias ?? "Friend") }
+        .alert("Share your location?",isPresented:$confirmShare) {
+            Button("Share Location"){if current {people.share(with:id)}}
+            Button("Cancel",role:.cancel){}
+        } message:{Text("Share your approximate location with this friend while Renfo is open, for up to four hours. Joining a party or being friends does not share it automatically.")}
+        .sheet(isPresented:$findNearby) {
+            NavigationStack {NearbyPersonView(people:people,id:id,name:people.member(id)?.alias ?? "Friend")}
         }
+        .onChange(of:current){_,allowed in if !allowed {confirmShare=false;findNearby=false}}
     }
 }
 
