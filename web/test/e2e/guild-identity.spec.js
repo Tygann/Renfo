@@ -647,66 +647,66 @@ for (const viewport of [
   { width: 320, height: 720 },
   { width: 1280, height: 900 },
 ]) {
-  test(
-    "unified owner editor stays in bounds and provides accessible validation at " +
-      viewport.width,
-    async ({ page }, info) => {
-      if (viewport.width === 320) {
-        const cdp = await page.context().newCDPSession(page);
-        await cdp.send("Emulation.setTouchEmulationEnabled", {
-          enabled: true,
-          maxTouchPoints: 1,
+  test.describe(`owner editor at ${viewport.width}`, () => {
+    test.use({ viewport, hasTouch: viewport.width === 320 });
+    test(
+      "unified owner editor stays in bounds and provides accessible validation at " +
+        viewport.width,
+      async ({ page }, info) => {
+        if (viewport.width === 320) {
+          await expect
+            .poll(() =>
+              page.evaluate(() => globalThis.matchMedia("(pointer: coarse)").matches),
+            )
+            .toBe(true);
+        }
+        await page.emulateMedia({
+          colorScheme: viewport.width === 1280 ? "dark" : "light",
+          reducedMotion: "reduce",
         });
-        await expect
-          .poll(() =>
-            page.evaluate(() => globalThis.matchMedia("(pointer: coarse)").matches),
-          )
-          .toBe(true);
-      }
-      await page.emulateMedia({
-        colorScheme: viewport.width === 1280 ? "dark" : "light",
-        reducedMotion: "reduce",
-      });
-      const f = await fixture(page, { viewport });
-      const dialog = await openGuildEditor(page);
-      const name = dialog.getByRole("textbox", { name: "Guild name", exact: true });
-      const description = dialog.getByRole("textbox", {
-        name: "Description",
-        exact: true,
-      });
-      const save = dialog.getByRole("button", { name: "Save Guild", exact: true });
-      await expect(save).toBeDisabled();
-      await name.fill(" ");
-      await expect(name).toHaveAttribute("aria-invalid", "true");
-      await expect(
-        dialog.getByText("Enter a name without line breaks or control characters."),
-      ).toBeVisible();
-      await name.fill("Responsive Guild");
-      await description.fill("First\nSecond");
-      await expect(description).toHaveAttribute("aria-invalid", "true");
-      await expect(save).toBeDisabled();
-      await description.fill("Single line description");
-      await expect(description).not.toHaveAttribute("aria-invalid", "true");
-      await expect(save).toBeEnabled();
-      const geometry = await dialog.locator("#editGuildDetailsForm").evaluate((form) => ({
-        width: form.clientWidth,
-        scroll: form.scrollWidth,
-        viewport: globalThis.document.documentElement.clientWidth,
-      }));
-      expect(geometry.scroll).toBeLessThanOrEqual(geometry.width + 1);
-      await page.screenshot({
-        path: info.outputPath("Unified-Editor-" + viewport.width + ".png"),
-        animations: "disabled",
-      });
-      await save.focus();
-      await page.keyboard.press("Enter");
-      await expect(
-        dialog.getByRole("heading", { name: "Responsive Guild", level: 3 }),
-      ).toBeVisible();
-      expect(f.commands).toHaveLength(1);
-      expect(f.commands[0]).not.toHaveProperty("identity");
-    },
-  );
+        const f = await fixture(page, { viewport });
+        const dialog = await openGuildEditor(page);
+        const name = dialog.getByRole("textbox", { name: "Guild name", exact: true });
+        const description = dialog.getByRole("textbox", {
+          name: "Description",
+          exact: true,
+        });
+        const save = dialog.getByRole("button", { name: "Save Guild", exact: true });
+        await expect(save).toBeDisabled();
+        await name.fill(" ");
+        await expect(name).toHaveAttribute("aria-invalid", "true");
+        await expect(
+          dialog.getByText("Enter a name without line breaks or control characters."),
+        ).toBeVisible();
+        await name.fill("Responsive Guild");
+        await description.fill("First\nSecond");
+        await expect(description).toHaveAttribute("aria-invalid", "true");
+        await expect(save).toBeDisabled();
+        await description.fill("Single line description");
+        await expect(description).not.toHaveAttribute("aria-invalid", "true");
+        await expect(save).toBeEnabled();
+        const geometry = await dialog
+          .locator("#editGuildDetailsForm")
+          .evaluate((form) => ({
+            width: form.clientWidth,
+            scroll: form.scrollWidth,
+            viewport: globalThis.document.documentElement.clientWidth,
+          }));
+        expect(geometry.scroll).toBeLessThanOrEqual(geometry.width + 1);
+        await page.screenshot({
+          path: info.outputPath("Unified-Editor-" + viewport.width + ".png"),
+          animations: "disabled",
+        });
+        await save.focus();
+        await page.keyboard.press("Enter");
+        await expect(
+          dialog.getByRole("heading", { name: "Responsive Guild", level: 3 }),
+        ).toBeVisible();
+        expect(f.commands).toHaveLength(1);
+        expect(f.commands[0]).not.toHaveProperty("identity");
+      },
+    );
+  });
 }
 
 test("auth loss discards private guild editor and cannot submit retained draft", async ({

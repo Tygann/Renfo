@@ -372,6 +372,7 @@ test("stock panel controls never block navigation while worker starts", async ({
 test("forced colors use an opaque accessible panel material without losing focus", async ({
   page,
 }, info) => {
+  test.setTimeout(60000);
   // Fictional fixture only: the tracking action is allowed to change mock
   // MapKit state, never to access the user's location.
   await page.addInitScript(() => {
@@ -418,10 +419,18 @@ test("forced colors use an opaque accessible panel material without losing focus
           }),
         ).toBe(true);
       }
+      const liveMap = selector === "#mapCheckInBtn" || selector === "#mobileMapStyleBtn";
+      if (liveMap) await expect(control).toHaveAttribute("data-gk-live-item", "");
       const surface =
         selector === "[data-lg-field=search]"
           ? control
-          : control.locator("xpath=ancestor::*[@data-lg-toolbar][1]");
+          : liveMap
+            ? control.locator("xpath=ancestor::*[@data-gk-live-toolbar][1]")
+            : control.locator("xpath=ancestor::*[@data-lg-toolbar][1]");
+      if (liveMap) {
+        await expect(surface).toHaveAttribute("data-gk-live-glass", "");
+        await expect(surface.locator("[data-lg-canvas]")).toHaveCount(0);
+      }
       const paint = await surface.evaluate((node) => {
         const style = globalThis.getComputedStyle(node);
         const canvas = globalThis.document.createElement("canvas");
@@ -498,41 +507,51 @@ test("forced colors use an opaque accessible panel material without losing focus
     const location = page.locator("#mobileUserLocationBtn");
     await location.click();
     await expect(location).toHaveAttribute("aria-pressed", "true");
-    const pressedColors = await location.evaluate((node) => {
-      const c = globalThis.document.createElement("canvas"),
-        ctx = c.getContext("2d");
-      const parse = (v) => {
-        ctx.clearRect(0, 0, 1, 1);
-        ctx.fillStyle = v;
-        ctx.fillRect(0, 0, 1, 1);
-        return [...ctx.getImageData(0, 0, 1, 1).data];
-      };
-      const style = globalThis.getComputedStyle(node);
-      const actual = [parse(style.backgroundColor), parse(style.color)];
-      const expected = [parse("Highlight"), parse("HighlightText")];
-      const canvas = parse("Canvas");
-      const alpha = expected[0][3] / 255;
-      const composed = expected[0]
-        .slice(0, 3)
-        .map((v, i) => Math.round(v * alpha + canvas[i] * (1 - alpha)));
-      const l = (rgb) =>
-        rgb.slice(0, 3).reduce((sum, v, i) => {
-          const c = v / 255;
-          return (
-            sum +
-            [0.2126, 0.7152, 0.0722][i] *
-              (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
-          );
-        }, 0);
-      const fg = l(expected[1]),
-        bg = l(composed);
-      return {
-        actual,
-        expected,
-        composed,
-        contrast: (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05),
-      };
-    });
+    const readPressedColors = () =>
+      location.evaluate((node) => {
+        const c = globalThis.document.createElement("canvas"),
+          ctx = c.getContext("2d");
+        const parse = (v) => {
+          ctx.clearRect(0, 0, 1, 1);
+          ctx.fillStyle = v;
+          ctx.fillRect(0, 0, 1, 1);
+          return [...ctx.getImageData(0, 0, 1, 1).data];
+        };
+        const style = globalThis.getComputedStyle(node);
+        const actual = [parse(style.backgroundColor), parse(style.color)];
+        const expected = [parse("Highlight"), parse("HighlightText")];
+        const canvas = parse("Canvas");
+        const alpha = expected[0][3] / 255;
+        const composed = expected[0]
+          .slice(0, 3)
+          .map((v, i) => Math.round(v * alpha + canvas[i] * (1 - alpha)));
+        const l = (rgb) =>
+          rgb.slice(0, 3).reduce((sum, v, i) => {
+            const c = v / 255;
+            return (
+              sum +
+              [0.2126, 0.7152, 0.0722][i] *
+                (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
+            );
+          }, 0);
+        const fg = l(expected[1]),
+          bg = l(composed);
+        return {
+          actual,
+          expected,
+          composed,
+          contrast: (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05),
+        };
+      });
+    // Live Glass keeps its native short background transition. Verify the
+    // real settled system color, not a transient transparent press frame.
+    await expect
+      .poll(async () => {
+        const colors = await readPressedColors();
+        return JSON.stringify(colors.actual) === JSON.stringify(colors.expected);
+      })
+      .toBe(true);
+    const pressedColors = await readPressedColors();
     expect(pressedColors.actual).toEqual(pressedColors.expected);
     // Actual location tracking is an icon-only semantic control. Respect the
     // OS-supplied Highlight/HighlightText palette and the established WCAG

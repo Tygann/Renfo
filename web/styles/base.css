@@ -2571,7 +2571,10 @@ a:focus-visible {
     outline: 2px solid Highlight;
     outline-offset: -2px;
   }
-  .renfoGlassScene [data-lg-toolbar-item][aria-pressed="true"] {
+  .renfoGlassScene [data-lg-toolbar-item][aria-pressed="true"],
+  /* Live Glass's selected appearance rule has greater specificity than
+     its forced-color rule. System colors must win for the map controls. */
+  .renfoGlassScene [data-gk-live-glass][data-appearance] [data-gk-live-item][aria-pressed="true"] {
     forced-color-adjust: none;
     background: Highlight;
     color: HighlightText;

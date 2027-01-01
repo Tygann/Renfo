@@ -710,7 +710,12 @@
     html:not([data-effective-theme])[data-theme="dark"]
   )
   :where(body.mobile-mode) {
-  --mobile-sheet-floating-backdrop: blur(18px) saturate(1.2) brightness(0.8);
+  /* WebKit may composite the bright map before applying the filter. A
+     slightly higher dark-only fill protects text even then; the corresponding
+     brightness adjustment preserves the visible map transmission where the
+     filter is fully applied. Blur, native glass and light material stay fixed. */
+  --mobile-sheet-floating-fill: color-mix(in srgb, var(--panel-bg) 88%, transparent);
+  --mobile-sheet-floating-backdrop: blur(18px) saturate(1.2) brightness(0.9);
   --mobile-sheet-floating-subtext: rgba(255, 255, 255, 0.88);
 }
 
@@ -719,7 +724,8 @@
       html:not([data-effective-theme]):not([data-theme="light"]):not([data-theme="dark"])
     )
     :where(body.mobile-mode) {
-    --mobile-sheet-floating-backdrop: blur(18px) saturate(1.2) brightness(0.8);
+    --mobile-sheet-floating-fill: color-mix(in srgb, var(--panel-bg) 88%, transparent);
+    --mobile-sheet-floating-backdrop: blur(18px) saturate(1.2) brightness(0.9);
     --mobile-sheet-floating-subtext: rgba(255, 255, 255, 0.88);
   }
 }

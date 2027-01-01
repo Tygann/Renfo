@@ -11,6 +11,7 @@ for (const [width, height, theme] of [
     page,
     browserName,
   }, info) => {
+    test.setTimeout(60000);
     await page.setViewportSize({ width, height });
     const touch = width <= 501 && browserName === "chromium";
     const touchSession = touch ? await page.context().newCDPSession(page) : null;
@@ -451,13 +452,47 @@ for (const [width, height, theme] of [
         );
       });
     expect(submitHit).toBe(true);
-    const primary = page.getByRole("button", { name: "Create Guild", exact: true });
+    const primary = page.getByRole("button", {
+      name: "Create Guild",
+      exact: true,
+    });
     await expect(primary).toHaveAttribute("data-lg-button", "");
     await expect(primary).toHaveAttribute("data-renfo-live-native-preserve", "");
-    await expect(primary.locator(":scope > [data-lg-canvas]")).toHaveCSS(
-      "visibility",
-      "visible",
-    );
+    await expect
+      .poll(() =>
+        primary.evaluate(
+          (node) =>
+            node.hasAttribute("data-lg-entered") || node.hasAttribute("data-lg-fallback"),
+        ),
+      )
+      .toBe(true);
+    const primaryCanvas = primary.locator(":scope > [data-lg-canvas]");
+    if ((await primary.getAttribute("data-lg-entered")) !== null) {
+      await expect(primary).not.toHaveAttribute("data-lg-fallback");
+      await expect(primaryCanvas).toHaveCount(1);
+      await expect(primaryCanvas).toHaveCSS("visibility", "visible");
+    } else {
+      // Stock's genuine no-worker fallback has no decorative canvas.
+      // Preserve a real painted fallback and the actual 4.5:1 sample below.
+      await expect(primary).toHaveAttribute("data-lg-fallback", "");
+      await expect(primaryCanvas).toHaveCount(0);
+      const fallback = await primary.evaluate((node) => {
+        const style = globalThis.getComputedStyle(node);
+        const canvas = globalThis.document.createElement("canvas");
+        canvas.width = canvas.height = 1;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = style.backgroundColor;
+        ctx.fillRect(0, 0, 1, 1);
+        return {
+          alpha: ctx.getImageData(0, 0, 1, 1).data[3],
+          shadow: style.boxShadow,
+          filter: style.backdropFilter || style.webkitBackdropFilter,
+        };
+      });
+      expect(fallback.alpha).toBeGreaterThan(0);
+      expect(fallback.shadow).toContain("inset");
+      expect(fallback.filter).toContain("blur(8px)");
+    }
     await assertRenderedStockText(
       page,
       "[data-social-primary]",

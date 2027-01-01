@@ -434,9 +434,19 @@ test("offline or revoked auth clears directory cards; admin queue no owner switc
   await expect(dialog.getByText("Fixture Applicant")).toBeVisible();
   await page.context().setOffline(true);
   await expect(dialog.getByText("Fixture Applicant")).toHaveCount(0);
-  await page.context().setOffline(false);
+  // Disconnect closes the privileged subview. Restore only freshly authorized
+  // membership, then actually enter the queue again to exercise its 401 path.
   f.revoke();
-  await page.evaluate(() => globalThis.dispatchEvent(new Event("online")));
+  const readsBeforeReconnect = f.commands.filter((b) => b.op === "pending").length;
+  await page.context().setOffline(false);
+  await expect(
+    dialog.getByRole("button", { name: "Join Requests", exact: true }),
+  ).toBeVisible();
+  await expect(dialog.getByText("Fixture Applicant")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Join Requests", exact: true }).click();
+  await expect
+    .poll(() => f.commands.filter((b) => b.op === "pending").length)
+    .toBeGreaterThan(readsBeforeReconnect);
   await expect(dialog.getByText("Sign in to use Guilds.")).toBeVisible();
   await expect(dialog.getByText("Fixture Applicant")).toHaveCount(0);
   expect(f.writes).toHaveLength(0);

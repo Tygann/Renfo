@@ -112,6 +112,24 @@ async function fixture(
       }
     });
 }
+// A mock provider document makes the same cross-origin browser navigation as
+// a provider redirect, without Playwright WebKit's unsupported fulfill(302).
+// It is still driven by the real PKCE authorize URL and callback route.
+async function returnFromFixtureApple(route, query) {
+  const authorize = new URL(route.request().url());
+  expect(authorize.searchParams.get("provider")).toBe("apple");
+  expect(authorize.searchParams.get("code_challenge_method")).toBe("s256");
+  expect(authorize.searchParams.get("code_challenge")).toMatch(/^[A-Za-z0-9_-]{43}$/);
+  const callback = new URL(authorize.searchParams.get("redirect_to"));
+  expect(callback.pathname).toBe("/auth/callback");
+  expect(callback.origin).toBe(new URL(route.request().frame().page().url()).origin);
+  callback.search = query;
+  return route.fulfill({
+    contentType: "text/html",
+    body: `<script>location.replace(${JSON.stringify(callback.href).replaceAll("<", "\\u003c")})</script>`,
+  });
+}
+
 async function account(page) {
   await page.locator("#accountOpenBtn").click();
   await page.getByRole("button", { name: "Open account", exact: true }).click();
@@ -124,12 +142,11 @@ test("Apple-enabled candidate PKCE callback is same-origin, scrubbed, and uses t
   page.on("pageerror", (error) => errors.push(error.message));
   let attempts = 0;
   await page.route("https://auth.example/auth/v1/authorize**", async (route) => {
-    const redirect = new URL(route.request().url()).searchParams.get("redirect_to");
     const result =
       ++attempts === 1
         ? "?error=access_denied&error_description=PRIVATE_PROVIDER_ERROR"
         : "?code=fixture-code";
-    return route.fulfill({ status: 302, headers: { location: redirect + result } });
+    return returnFromFixtureApple(route, result);
   });
   await page.goto("/");
   await account(page);
@@ -365,14 +382,7 @@ test("Apple sign-in resumes the actual Add New Festival entry without any submis
 }) => {
   await fixture(page);
   await page.route("https://auth.example/auth/v1/authorize**", (route) =>
-    route.fulfill({
-      status: 302,
-      headers: {
-        location:
-          new URL(route.request().url()).searchParams.get("redirect_to") +
-          "?code=fixture-code",
-      },
-    }),
+    returnFromFixtureApple(route, "?code=fixture-code"),
   );
   await page.goto("/");
   await page.locator("#accountOpenBtn").click();
@@ -419,14 +429,7 @@ test("Apple sign-in retains a Guild invitation without joining automatically", a
     route.fulfill({ json: { items: [], hasMore: false, discoverable: false } }),
   );
   await page.route("https://auth.example/auth/v1/authorize**", (route) =>
-    route.fulfill({
-      status: 302,
-      headers: {
-        location:
-          new URL(route.request().url()).searchParams.get("redirect_to") +
-          "?code=fixture-code",
-      },
-    }),
+    returnFromFixtureApple(route, "?code=fixture-code"),
   );
   await page.goto("/#guild=" + token);
   await expect(

@@ -1851,12 +1851,29 @@ test.describe("floating sheet material", () => {
       }, frame.toString("base64"));
       return { ...samples, frame };
     };
+    // Some compositor paths show the raw white map behind the fill despite
+    // a computed brightness filter (observed WebKit). Exercise that exact
+    // worst-case luminance as well as each browser's normal painted path.
+    const assertUndimmedWhite = async (selectors, label) => {
+      await shell.evaluate((node) =>
+        node.style.setProperty("--mobile-sheet-backdrop", "blur(18px) saturate(1.2)"),
+      );
+      try {
+        await paint("#ffffff");
+        for (const [selector, role] of selectors)
+          await assertRenderedStockText(page, selector, info, label + "-" + role);
+      } finally {
+        await shell.evaluate((node) =>
+          node.style.removeProperty("--mobile-sheet-backdrop"),
+        );
+      }
+    };
     for (const theme of ["dark", "light"]) {
       await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
       await expect(page.locator("html")).toHaveAttribute("data-effective-theme", theme);
       const material = await appearance();
-      expect(material.alpha).toBeGreaterThan(theme === "dark" ? 0.6 : 0.68);
-      expect(material.alpha).toBeLessThan(theme === "dark" ? 0.65 : 0.73);
+      expect(material.alpha).toBeGreaterThan(0.68);
+      expect(material.alpha).toBeLessThan(theme === "dark" ? 0.69 : 0.73);
       expect(material.filter).toContain("blur(18px)");
       expect(material.hostFilter).toBe("none");
       expect(material.hit).toBe("none");
@@ -1898,6 +1915,11 @@ test.describe("floating sheet material", () => {
           "sheet-peek-" + theme + "-" + color,
         );
       }
+      if (theme === "dark")
+        await assertUndimmedWhite(
+          [["#brandTitle h1", "title"]],
+          "sheet-peek-dark-undimmed-white",
+        );
       const proof = await paint("#005b5e");
       const blue = await paint("#243878");
       for (const key of ["search", "account"]) {
@@ -1958,8 +1980,16 @@ test.describe("floating sheet material", () => {
           "sheet-mid-secondary-" + theme + "-" + color,
         );
       }
+      if (theme === "dark")
+        await assertUndimmedWhite(
+          [
+            [`[data-id="${firstId}"] .rowTitle`, "title"],
+            [`[data-id="${firstId}"] .rowDaysUntilLabel`, "secondary"],
+          ],
+          "sheet-mid-dark-undimmed-white",
+        );
       const material = await appearance();
-      expect(material.alpha).toBeLessThan(theme === "dark" ? 0.65 : 0.73);
+      expect(material.alpha).toBeLessThan(theme === "dark" ? 0.69 : 0.73);
     }
     // Actual search focus locks/expands the sheet. Expanded material retains
     // the former stronger backing; reduced transparency requests solid paint.

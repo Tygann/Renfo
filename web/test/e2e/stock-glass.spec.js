@@ -46,10 +46,6 @@ async function assertStock(page, selector, attribute) {
   expect(observed.sheen).toMatch(/inset.*inset/);
   expect(observed.mask).toContain("linear-gradient");
   await expect(control).toHaveCSS("backdrop-filter", /blur\(10px\)/);
-  await expect(control.locator(":scope > [data-lg-canvas]")).toHaveCSS(
-    "visibility",
-    "hidden",
-  );
   expect(observed.oldBorder).toBe("none");
   expect(observed.fit).toBe(true);
   await expect
@@ -62,12 +58,18 @@ async function assertStock(page, selector, attribute) {
       { timeout: 20000 },
     )
     .toBe(true);
+  const canvas = control.locator(":scope > [data-lg-canvas]");
   if ((await control.getAttribute("data-lg-entered")) !== null) {
-    await expect(control.locator("[data-lg-canvas]").first()).toHaveCSS(
-      "pointer-events",
-      "none",
-    );
-  } else await expect(control).toHaveAttribute("data-lg-fallback", "");
+    await expect(control).not.toHaveAttribute("data-lg-fallback");
+    await expect(canvas).toHaveCount(1);
+    await expect(canvas).toHaveCSS("visibility", "hidden");
+    await expect(canvas).toHaveCSS("pointer-events", "none");
+  } else {
+    // Moerat's explicit no-worker fallback has no canvas at all; the
+    // verified Live Glass face above is still the real rendered control.
+    await expect(control).toHaveAttribute("data-lg-fallback", "");
+    await expect(canvas).toHaveCount(0);
+  }
 }
 
 test("actual header controls use stock glass and retain menu, settings, and theme behavior", async ({
@@ -269,10 +271,30 @@ test("stock renderer remains available behind the opted-in Renfo header where wo
   await page.evaluate(() => {
     delete globalThis.document.documentElement.dataset.gkLiveNative;
   });
-  await expect(surface.locator(":scope > [data-lg-canvas]")).toHaveCSS(
-    "visibility",
-    "visible",
-  );
+  const canvas = surface.locator(":scope > [data-lg-canvas]");
+  if (supported) {
+    await expect(canvas).toHaveCount(1);
+    await expect(canvas).toHaveCSS("visibility", "visible");
+  } else {
+    await expect(surface).toHaveAttribute("data-lg-fallback", "");
+    await expect(canvas).toHaveCount(0);
+    const fallback = await surface.evaluate((node) => {
+      const style = globalThis.getComputedStyle(node);
+      const c = globalThis.document.createElement("canvas");
+      c.width = c.height = 1;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = style.backgroundColor;
+      ctx.fillRect(0, 0, 1, 1);
+      return {
+        alpha: ctx.getImageData(0, 0, 1, 1).data[3],
+        shadow: style.boxShadow,
+        filter: style.backdropFilter || style.webkitBackdropFilter,
+      };
+    });
+    expect(fallback.alpha).toBeGreaterThan(0);
+    expect(fallback.shadow).toContain("inset");
+    expect(fallback.filter).toContain("blur(8px)");
+  }
   // Stock remains independently rendered: no custom directional mask on
   // its decorative face after the opt-in is removed.
   expect(
@@ -285,10 +307,12 @@ test("stock renderer remains available behind the opted-in Renfo header where wo
     globalThis.document.documentElement.dataset.gkLiveNative =
       globalThis.document.documentElement.dataset.effectiveTheme;
   });
-  await expect(surface.locator(":scope > [data-lg-canvas]")).toHaveCSS(
-    "visibility",
-    "hidden",
-  );
+  if (supported) await expect(canvas).toHaveCSS("visibility", "hidden");
+  else {
+    await expect(canvas).toHaveCount(0);
+    await expect(surface).toHaveAttribute("data-lg-fallback", "");
+  }
+  await expect(surface).toHaveCSS("backdrop-filter", /blur\(10px\)/);
   console.log(
     "RENFO_STOCK_FRAME",
     JSON.stringify({
@@ -541,6 +565,10 @@ for (const [width, hasTouch, expectedItem, expectedFace] of [
       page,
     }) => {
       test.setTimeout(60000); // actual font load plus nested Menu and inline picker interactions
+      const fontResponses = [];
+      page.on("response", (response) => {
+        if (response.request().resourceType() === "font") fontResponses.push(response);
+      });
       await stubMobileApp(page, { standaloneApp: hasTouch });
       await page.goto("/");
       await expect(page.locator("#list .rowTitle")).toHaveCount(2);
@@ -629,8 +657,16 @@ for (const [width, hasTouch, expectedItem, expectedFace] of [
       expect(font.family).toContain("Inter Variable");
       expect(font.bodyFamily).not.toContain("Inter Variable");
       expect(font.loaded).toBe(true);
-      expect(font.resources.length).toBeGreaterThan(0);
+      // Vite and WebKit can omit font entries from Resource Timing. Observe
+      // the actual font responses as well, and validate the delivered WOFF2
+      // bytes rather than depending on a performance-name serialization.
       expect(font.resources.every((origin) => origin === font.origin)).toBe(true);
+      await expect.poll(() => fontResponses.length).toBeGreaterThan(0);
+      for (const response of fontResponses) {
+        expect(new URL(response.url()).origin).toBe(font.origin);
+        expect(response.ok()).toBe(true);
+        expect((await response.body()).subarray(0, 4).toString("ascii")).toBe("wOF2");
+      }
       if (hasTouch) await button.tap();
       else await button.click();
       const menu = page.locator("[data-renfo-menu=optionsMenu]:not([inert])");
