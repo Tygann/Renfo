@@ -1760,7 +1760,20 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(guild.waitForExistence(timeout:10));guild.tap()
 
         let header=guildHeader("Fixture Guild"),picker=app.segmentedControls.firstMatch
+        func verifyPickerAnchor() {
+            // Native grouped List's second cell reserves exactly the sole
+            // segmented selector's intrinsic space. Prove the overlay stays
+            // centered in that actual row, not merely somewhere below identity.
+            let list=app.collectionViews["guild.hub.list"]
+            XCTAssertTrue(list.exists)
+            let slot=list.cells.element(boundBy:1)
+            XCTAssertTrue(slot.exists)
+            XCTAssertEqual(picker.frame.midY,slot.frame.midY,accuracy:4)
+            XCTAssertEqual(picker.frame.midX,slot.frame.midX,accuracy:4)
+            XCTAssertEqual(app.segmentedControls.count,1)
+        }
         func verifyHeader() {
+            verifyPickerAnchor()
             let emblem=app.descendants(matching:.any)["guild.hub.emblem"].firstMatch
             let tag=app.staticTexts["FIX1"],description=app.staticTexts["A place for faire friends."]
             XCTAssertTrue(emblem.waitForExistence(timeout:10) && tag.exists && description.exists)
@@ -1775,19 +1788,35 @@ final class RenfoUITests: XCTestCase {
             XCTAssertEqual(description.frame.midX,header.frame.midX,accuracy:3)
         }
         func drag(_ down:Bool) {
+            // Choose a real visible content span that does not include the
+            // native navigation bar, picker or test diagnostic footer. On
+            // compact height the picker starts below the visible pane.
             let footer=app.staticTexts["ui.fixture-transport"]
-            let top=max(app.frame.minY+30,picker.exists ? picker.frame.maxY+8 : app.frame.minY+40)
+            let top=app.navigationBars.firstMatch.frame.maxY+8
             let bottom=footer.frame.minY-8
-            // Use the native List, never drag the segmented picker or toolbar.
-            let a=top+(bottom-top)*0.20,b=top+(bottom-top)*0.80
+            var lo=top,hi=bottom
+            if picker.exists {
+                let frame=picker.frame
+                if frame.maxY>top && frame.minY<bottom {
+                    let above=max(0,frame.minY-top-8),below=max(0,bottom-frame.maxY-8)
+                    if above>below {hi=frame.minY-8}
+                    else {lo=frame.maxY+8}
+                }
+            }
+            XCTAssertGreaterThan(hi-lo,48,"Native content must remain reachable without dragging toolbar controls")
+            let a=lo+(hi-lo)*0.10,b=lo+(hi-lo)*0.90
             let start=app.coordinate(withNormalizedOffset:CGVector(dx:0.45,dy:((down ? a:b)-app.frame.minY)/app.frame.height))
             let end=app.coordinate(withNormalizedOffset:CGVector(dx:0.45,dy:((down ? b:a)-app.frame.minY)/app.frame.height))
             start.press(forDuration:0.06,thenDragTo:end)
         }
-        func settle(_ title:XCUIElement) -> [CGFloat] {
+        func settle(_ title:XCUIElement,_ shortViewport:Bool) -> [CGFloat] {
             XCTAssertTrue(header.waitForExistence(timeout:10) && header.isHittable)
-            XCTAssertTrue(picker.exists && picker.isHittable)
-            XCTAssertTrue(title.waitForExistence(timeout:10) && title.isHittable)
+            XCTAssertTrue(picker.exists)
+            XCTAssertTrue(title.waitForExistence(timeout:10))
+            if !shortViewport {
+                XCTAssertTrue(picker.isHittable && title.isHittable)
+            }
+            verifyPickerAnchor()
             return [header.frame.midY,picker.frame.midY,title.frame.midY]
         }
         func restSnapshot(_ titleLabel:String) throws -> [CGFloat]? {
@@ -1812,7 +1841,7 @@ final class RenfoUITests: XCTestCase {
                   [nameY,pickerY,emptyY].allSatisfy({$0.isFinite}) else {return nil}
             return [nameY,pickerY,emptyY]
         }
-        func assertRest(_ title:XCUIElement,_ titleLabel:String,_ baseline:[CGFloat]) {
+        func assertRest(_ title:XCUIElement,_ titleLabel:String,_ baseline:[CGFloat],shortViewport:Bool) {
             // Hosted AX requests can take >8s during a single transient stall.
             // Bound the complete coherent sample loop, demand two consecutive
             // strict matching samples, then independently verify the elements.
@@ -1827,23 +1856,49 @@ final class RenfoUITests: XCTestCase {
             } while Date()<deadline
             XCTAssertEqual(consecutive,2,
                            "The identity, selector and empty content must return to the same geometry; expected \(baseline), got \(last)")
-            for (actual,expected) in zip(settle(title),baseline) {XCTAssertEqual(actual,expected,accuracy:4)}
+            for (actual,expected) in zip(settle(title,shortViewport),baseline) {XCTAssertEqual(actual,expected,accuracy:4)}
         }
         func exercise(_ title:String,_ shot:String,shortViewport:Bool) {
             let empty=app.staticTexts[title]
-            let baseline=settle(empty)
+            let baseline=settle(empty,shortViewport)
             if !shortViewport {
                 let pane=guildHubVisiblePane()
                 XCTAssertTrue(pane.contains(empty.frame))
                 XCTAssertLessThan(abs(empty.frame.midY-pane.midY),80)
             }
-            for _ in 0..<3 {
+            for index in 0..<3 {
                 drag(false)
-                if !shortViewport {assertRest(empty,title,baseline)}
-                // On a compact-height landscape, real content can exceed
-                // the viewport and legitimately scroll. Return to top.
+                if !shortViewport {
+                    assertRest(empty,title,baseline,shortViewport:false)
+                } else {
+                    // Compact height legitimately requires scrolling to the
+                    // activity below the header. The actual picker must pin and
+                    // the empty-state artwork must become accessible, not just
+                    // exist beyond the visible bounds.
+                    func activityReachable()->Bool {
+                        guard picker.exists,picker.isHittable,empty.exists,empty.isHittable else{return false}
+                        let top=app.navigationBars.firstMatch.frame.maxY,bottom=app.staticTexts["ui.fixture-transport"].frame.minY
+                        return picker.frame.minY>=top-4 && picker.frame.maxY<bottom &&
+                               empty.frame.minY>=picker.frame.maxY-4 && empty.frame.maxY<=bottom
+                    }
+                    for _ in 0..<5 {
+                        if activityReachable(){break}
+                        drag(false)
+                    }
+                    XCTAssertTrue(activityReachable(),"Compact activity and selector must both be accessible")
+                    XCTAssertEqual(app.segmentedControls.count,1)
+                    XCTAssertLessThanOrEqual(abs(picker.frame.minY-app.navigationBars.firstMatch.frame.maxY),60)
+                    if index==0 {guildShot(title=="No Guild Activity Yet" ? "Guild Feed compact-height scrolled activity" : "Guild Events compact-height scrolled activity")}
+                }
                 drag(true)
-                assertRest(empty,title,baseline)
+                if shortViewport {
+                    for _ in 0..<5 {
+                        if let frames=try? restSnapshot(title),
+                           zip(frames,baseline).allSatisfy({abs($0.0-$0.1)<=4}) {break}
+                        drag(true)
+                    }
+                }
+                assertRest(empty,title,baseline,shortViewport:shortViewport)
             }
             verifyHeader()
             guildShot(shot)
@@ -2880,6 +2935,10 @@ final class RenfoUITests: XCTestCase {
                     XCTAssertEqual(picker.frame.minY,restingPicker.minY,accuracy:2)
                     XCTAssertEqual(picker.frame.width,restingPicker.width,accuracy:2)
                     XCTAssertEqual(picker.frame.height,restingPicker.height,accuracy:2)
+                    let slot=app.collectionViews["guild.hub.list"].cells.element(boundBy:1)
+                    XCTAssertTrue(slot.exists)
+                    XCTAssertEqual(picker.frame.midY,slot.frame.midY,accuracy:4)
+                    XCTAssertEqual(picker.frame.midX,slot.frame.midX,accuracy:4)
                     XCTAssertFalse(app.navigationBars["Selected Guild"].exists)
                 }
                 for _ in 0..<2 {
@@ -2905,7 +2964,17 @@ final class RenfoUITests: XCTestCase {
                     XCTAssertTrue(inviteToolbar.exists && inviteToolbar.isEnabled)
                     XCTAssertFalse(actualPost.exists || createEvent.exists)
                     assertRestingChrome()
-                    waitValue("ui.guild-portrait-reads","1",timeout:2)
+                    // A stable exact read count is independent of hosted AX
+                    // resolution time: query one coherent snapshot per sample.
+                    let deadline=Date().addingTimeInterval(30)
+                    var reads:String?
+                    repeat {
+                        if let snapshot=try? app.staticTexts["ui.guild-portrait-reads"].snapshot() {
+                            reads=snapshot.value as? String
+                            if reads=="1" {break}
+                        }
+                    } while Date()<deadline
+                    XCTAssertEqual(reads,"1","Warm selection cannot issue another portrait read")
                     XCTAssertGreaterThan(fixtureGuildPortraitPixels(privateMember),300,"A warm member row must immediately draw its retained actual portrait, without an initials flash")
                 }
                 guildShot("Guild Members retained portrait after rapid switching")

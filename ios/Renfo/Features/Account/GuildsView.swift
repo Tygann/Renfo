@@ -664,7 +664,6 @@ struct GuildHubList<Rows: View>: View {
     // Grouped Lists intentionally do not pin section headers. Preserve the
     // native grouped rows and reserve the picker’s intrinsic header height,
     // while one stock segmented control follows the real scroll displacement.
-    @Namespace private var groupedPickerSpace
     @State private var groupedHeaderAnchor: CGRect?
     @State private var groupedScrollDisplacement: CGFloat = 0
 
@@ -719,8 +718,8 @@ struct GuildHubList<Rows: View>: View {
                         Color.clear
                             .frame(height:pickerHeight)
                             .accessibilityHidden(true)
-                            .onGeometryChange(for: CGRect.self) { [groupedPickerSpace] proxy in
-                                proxy.frame(in:.named(groupedPickerSpace))
+                            .onGeometryChange(for: CGRect.self) { proxy in
+                                proxy.frame(in:.global)
                             } action: { frame in
                                 // The same content-space anchor remains mounted
                                 // across all three sections and survives lazy
@@ -759,22 +758,27 @@ struct GuildHubList<Rows: View>: View {
                     groupedScrollDisplacement=displacement
                 }
                 .overlay(alignment:.topLeading) {
-                    if let anchor=groupedHeaderAnchor {
-                        let naturalY=anchor.minY-groupedScrollDisplacement
-                        ZStack(alignment:.topLeading) {
-                            Rectangle().fill(.bar)
-                                .frame(width:viewport.size.width,height:pickerHeight)
-                                .opacity(naturalY<0 ? 1:0)
-                                .allowsHitTesting(false)
-                                .accessibilityHidden(true)
-                            activityPicker
-                                .frame(width:anchor.width)
-                                .offset(x:anchor.minX)
+                    GeometryReader { overlay in
+                        if let anchor=groupedHeaderAnchor {
+                            // A List row and overlay can have different safe-area
+                            // origins, particularly after rotation. Measure both
+                            // in global coordinates; convert only once here.
+                            let origin=overlay.frame(in:.global).origin
+                            let naturalY=anchor.minY-groupedScrollDisplacement-origin.y
+                            ZStack(alignment:.topLeading) {
+                                Rectangle().fill(.bar)
+                                    .frame(width:overlay.size.width,height:pickerHeight)
+                                    .opacity(naturalY<0 ? 1:0)
+                                    .allowsHitTesting(false)
+                                    .accessibilityHidden(true)
+                                activityPicker
+                                    .frame(width:anchor.width)
+                                    .offset(x:anchor.minX-origin.x)
+                            }
+                            .offset(y:max(0,naturalY))
                         }
-                        .offset(y:max(0,naturalY))
                     }
                 }
-                .coordinateSpace(name:groupedPickerSpace)
                 .task {
                     if restorePinned {
                         // A switch made with the identity already scrolled

@@ -91,7 +91,7 @@ ALLOWED = {
     "testGuildFeedCenteredLoadingErrorEmptyAndWarmReentry": ("Guild feed centered loading", "Guild feed centered error", "Centered No Guild Activity Yet", "Guild feed retained empty on reentry"),
     "testGuildHubShortContentKeepsRestingGeometryAcrossDrags": (
         "Guild Feed short content after repeated drags", "Guild Events short content after repeated drags",
-        "Guild Events compact-height after repeated drags", "Guild Feed compact-height after repeated drags",
+        "Guild Events compact-height after repeated drags", "Guild Feed compact-height after repeated drags", "Guild Feed compact-height scrolled activity", "Guild Events compact-height scrolled activity",
     ),
     "testGuildHubNativeSegmentsPinnedHeaderAndSectionActions": ("Guild hub initial Feed", "Guild hub pinned segments and compact title", "Guild hub inline Events", "Guild hub Events pinned segments", "Guild hub inline Members", "Guild hub grouped Members pinned segments"),
     "testGuildFeedLoadsFromGuildDetailAndCommentsOpen": ("Guild feed toolbar composer", "Guild new post sheet", "Guild post ambiguous receipt"),
