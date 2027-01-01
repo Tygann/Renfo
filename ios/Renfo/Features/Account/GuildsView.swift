@@ -682,12 +682,29 @@ private struct GuildHubScrollMetrics: Equatable {
     let contentHeight: CGFloat
     let atRestingTop: Bool
 }
-private struct GuildHubActivityViewport: Equatable {
+// Only geometric data is shared across sections. The List is scoped to
+// one owner/guild, and a different size, safe area or identity invalidates it.
+private struct GuildHubPlaceholderLayout: Equatable {
+    let width:CGFloat
+    let bottom:CGFloat
+    let visibleHeight:CGFloat
+    let headerHeight:CGFloat
+    let pickerHeight:CGFloat
+    let pickerBottom:CGFloat
+}
+private struct GuildHubPlaceholderCalibration: Equatable {
+    let layout:GuildHubPlaceholderLayout
+    let height:CGFloat
+    let writer:UUID
+}
+private struct GuildHubActivityViewport {
     var bottom: CGFloat?
     var visibleHeight: CGFloat
     var contentHeight: CGFloat
     var canMeasureRestingRow: Bool
     var canMeasureIdleSize: Bool
+    var placeholderLayout:GuildHubPlaceholderLayout? = nil
+    var placeholderCalibration:Binding<GuildHubPlaceholderCalibration?>? = nil
 }
 private struct GuildHubActivityViewportKey: EnvironmentKey {
     static let defaultValue = GuildHubActivityViewport(bottom:nil,visibleHeight:0,contentHeight:0,canMeasureRestingRow:true,canMeasureIdleSize:true)
@@ -718,6 +735,7 @@ struct GuildHubList<Rows: View>: View {
         return 44
     }
     @State private var pickerBottom: CGFloat?
+    @State private var placeholderCalibration:GuildHubPlaceholderCalibration?
     @State private var metrics=GuildHubScrollMetrics(visibleHeight:0,contentHeight:0,atRestingTop:true)
     @State private var scrollPhase: ScrollPhase = .idle
     @State private var restorePinned: Bool
@@ -745,9 +763,21 @@ struct GuildHubList<Rows: View>: View {
         // inset. Its top is NOT the viewport origin. Use the actual outer
         // safe-area pane, then calibrate the native content's trailing gap
         // from ScrollGeometry rather than granting the inset twice.
-        GuildHubActivityViewport(bottom:viewport.frame(in:.global).maxY,
+        let bottom=viewport.frame(in:.global).maxY
+        let hasFeedback=hub.showsFeedback && (hub.store.error != nil || hub.store.retry != nil)
+        // All loading/error/empty activity rows without separate feedback
+        // occupy the same native measured slot. Reuse only that geometry.
+        let layout:GuildHubPlaceholderLayout?
+        if !hasFeedback,let pickerBottom,metrics.visibleHeight>0 {
+            func snap(_ v:CGFloat)->CGFloat {(v*2).rounded()/2}
+            layout=GuildHubPlaceholderLayout(width:snap(viewport.size.width),bottom:snap(bottom),
+                visibleHeight:snap(metrics.visibleHeight),headerHeight:snap(headerHeight),
+                pickerHeight:snap(pickerHeight),pickerBottom:snap(pickerBottom))
+        } else {layout=nil}
+        return GuildHubActivityViewport(bottom:bottom,
             visibleHeight:metrics.visibleHeight,contentHeight:metrics.contentHeight,
-            canMeasureRestingRow:canMeasureRestingRows,canMeasureIdleSize:scrollPhase == .idle)
+            canMeasureRestingRow:canMeasureRestingRows,canMeasureIdleSize:scrollPhase == .idle,
+            placeholderLayout:layout,placeholderCalibration:layout == nil ? nil : $placeholderCalibration)
     }
     private func estimatedActivityHeight(_ viewport:GeometryProxy)->CGFloat {
         if let bottom=activityViewport(viewport).bottom,let pickerBottom {
@@ -908,18 +938,26 @@ struct GuildHubList<Rows: View>: View {
 /// segment changes. The selected rows alone change; modal/refresh modifiers
 /// stay attached to the screen, not to lazily materialized rows.
 @MainActor
-private struct GuildHubActivityHost<Members:View,MemberAction:View,Manage:View>: View {
+struct GuildHubToolbarAction {
+    let title:String
+    let identifier:String
+    let enabled:Bool
+    let perform:()->Void
+}
+
+@MainActor
+private struct GuildHubActivityHost<Members:View,Manage:View>: View {
     let hub:GuildHubContext
     private var feed:GuildFeedPresentation
     private var events:GuildEventsPresentation
     @StateObject private var portraits=GuildMemberPortraitMemory()
     @Environment(\.scenePhase) private var phase
     let members:(CGFloat,GuildMemberPortraitMemory)->Members
-    let memberAction:()->MemberAction
+    let memberAction:()->GuildHubToolbarAction?
     let manage:()->Manage
 
     init(guild:GuildSummary,owner:String,journal:GuildActivityDraftJournal,hub:GuildHubContext,
-         @ViewBuilder memberAction:@escaping ()->MemberAction,
+         memberAction:@escaping ()->GuildHubToolbarAction?,
          @ViewBuilder manage:@escaping ()->Manage,
          @ViewBuilder members:@escaping (CGFloat,GuildMemberPortraitMemory)->Members) {
         self.hub=hub;self.members=members;self.memberAction=memberAction;self.manage=manage
@@ -927,6 +965,13 @@ private struct GuildHubActivityHost<Members:View,MemberAction:View,Manage:View>:
         events=GuildEventsPresentation(guild:guild,owner:owner,journal:journal,store:hub.store.eventActivity,hub:hub)
     }
     private var selection:GuildHubTab {hub.selection.wrappedValue}
+    private var primaryAction:GuildHubToolbarAction? {
+        switch selection {
+        case .feed:feed.contextualToolbarAction
+        case .events:events.contextualToolbarAction
+        case .members:memberAction()
+        }
+    }
     var body:some View {
         feed.decorate(events.decorate(
             GuildHubList(hub:hub,switchLocked:feed.switchLocked || events.switchLocked || (hub.store.activityAccessNeedsRevalidation && hub.store.busy)) { height in
@@ -941,10 +986,12 @@ private struct GuildHubActivityHost<Members:View,MemberAction:View,Manage:View>:
             // One system group owns both controls. Keep the contextual action
             // first and the less frequently used management menu second.
             ToolbarItemGroup(placement:.primaryAction) {
-                switch selection {
-                case .feed:feed.toolbarAction
-                case .events:events.toolbarAction
-                case .members:memberAction()
+                // Keep a single native plus button identity as sections
+                // change. Its label, enabled state and action update in place.
+                if let action=primaryAction {
+                    Button(action.title,systemImage:"plus",action:action.perform)
+                        .labelStyle(.iconOnly).tint(.primary).disabled(!action.enabled)
+                        .accessibilityIdentifier(action.identifier)
                 }
                 manage()
             }
@@ -1045,18 +1092,25 @@ struct GuildHubPlaceholder<Content: View>: View {
     @State private var restingRowTop: CGFloat?
     @State private var measuredRowHeight:CGFloat?
     @State private var calibratedHeight:CGFloat?
+    @State private var calibrationWriter=UUID()
     private struct NativeHeightSample:Equatable {
         let row:CGFloat
         let content:CGFloat
         let visible:CGFloat
+        let layout:GuildHubPlaceholderLayout?
     }
     private var nativeHeightSample:NativeHeightSample? {
         guard viewport.canMeasureIdleSize,let row=measuredRowHeight,row>0,
               viewport.visibleHeight>0,viewport.contentHeight>=row else{return nil}
-        return NativeHeightSample(row:row,content:viewport.contentHeight,visible:viewport.visibleHeight)
+        return NativeHeightSample(row:row,content:viewport.contentHeight,visible:viewport.visibleHeight,layout:viewport.placeholderLayout)
     }
     private var minimumHeight: CGFloat {
-        if let calibratedHeight {return calibratedHeight}
+        if let layout=viewport.placeholderLayout,let cached=viewport.placeholderCalibration?.wrappedValue,cached.layout==layout {
+            return cached.height
+        }
+        // Outside the shared hub (or with extra feedback rows), retain the
+        // original per-row calibration instead of reusing another layout.
+        if viewport.placeholderLayout == nil,let calibratedHeight {return calibratedHeight}
         if let bottom=viewport.bottom,let top=restingRowTop {return max(200,bottom-top)}
         return height
     }
@@ -1085,7 +1139,16 @@ struct GuildHubPlaceholder<Content: View>: View {
                 guard !Task.isCancelled,viewport.canMeasureIdleSize else{return}
                 let nonPlaceholder=max(0,sample.content-sample.row)
                 let available=max(200,floor(sample.visible-nonPlaceholder))
-                if abs(available-minimumHeight)>0.5 {calibratedHeight=available}
+                if let layout=sample.layout,layout==viewport.placeholderLayout,let shared=viewport.placeholderCalibration {
+                    let previous=shared.wrappedValue
+                    // A new section starts with the settled measurement.
+                    // Do not replace it with a transient contentSize still
+                    // belonging to the outgoing List rows.
+                    if let previous,previous.layout==layout,previous.writer != calibrationWriter {return}
+                    if previous?.layout != layout || abs((previous?.height ?? 0)-available)>0.5 {
+                        shared.wrappedValue=GuildHubPlaceholderCalibration(layout:layout,height:available,writer:calibrationWriter)
+                    }
+                } else if abs(available-minimumHeight)>0.5 {calibratedHeight=available}
             }
             .accessibilityElement(children:.contain)
             .accessibilityIdentifier(identifier)
@@ -2004,11 +2067,11 @@ struct GuildsView: View {
         }.tint(.primary).accessibilityLabel("More").disabled(!canAct).accessibilityIdentifier("guild.detail.manage")
     }
 
-    @ViewBuilder private func guildMemberToolbarAction(_ guild:GuildSummary)->some View {
-        if currentOwner,scenePhase != .background,selectedHubTab(for:guild) == .members,
-           ["owner","admin"].contains(guild.role ?? "") {
-            Button("Add Members",systemImage:"plus") {openMemberInvitation(guildID:guild.id)}
-                .labelStyle(.iconOnly).tint(.primary).disabled(!canAct).accessibilityIdentifier("guild.members.add.toolbar")
+    private func guildMemberToolbarAction(_ guild:GuildSummary)->GuildHubToolbarAction? {
+        guard currentOwner,scenePhase != .background,selectedHubTab(for:guild) == .members,
+              ["owner","admin"].contains(guild.role ?? "") else{return nil}
+        return GuildHubToolbarAction(title:"Add Members",identifier:"guild.members.add.toolbar",enabled:canAct) {
+            openMemberInvitation(guildID:guild.id)
         }
     }
 

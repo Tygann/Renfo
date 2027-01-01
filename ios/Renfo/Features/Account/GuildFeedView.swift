@@ -276,13 +276,10 @@ struct GuildFeedPresentation: DynamicProperty {
                 }
             }
     }
-    @ViewBuilder var toolbarAction: some View {
-        if active {
-            Button("New Post", systemImage: "plus") { beginComposer(nil) }
-                .labelStyle(.iconOnly).tint(.primary)
-                .disabled(!canAct || store.posts == nil || scenePhase != .active)
-                .accessibilityIdentifier("guild.feed.new-post")
-        }
+    var contextualToolbarAction:GuildHubToolbarAction? {
+        guard active else{return nil}
+        return GuildHubToolbarAction(title:"New Post",identifier:"guild.feed.new-post",
+            enabled:canAct && store.posts != nil && scenePhase == .active) {beginComposer(nil)}
     }
     func decorate<Content: View>(_ content: Content) -> some View {
         content

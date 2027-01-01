@@ -211,10 +211,14 @@ struct GuildEventsPresentation: DynamicProperty {
     private var valid:Bool{canAct && editIsCurrent && festival != nil && !title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty && title.count<=160 && !spot.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty && spot.count<=500 && ends>starts && TimeZone(identifier:zone) != nil}
     var switchLocked: Bool { editor || cancelled || savingEditor || store.retry != nil || store.writing }
     private var active: Bool { hub?.selection.wrappedValue == .events || hub == nil }
-    @ViewBuilder var toolbarAction: some View {
-        if active,(!inScope || store.selected == nil),visible {
-            Button("Create Event",systemImage:"plus"){openEditor(nil)}
-                .labelStyle(.iconOnly).tint(.primary).disabled(!canAct).accessibilityIdentifier("guild.event.create")
+    var contextualToolbarAction:GuildHubToolbarAction? {
+        guard active,(!inScope || store.selected == nil),visible else{return nil}
+        return GuildHubToolbarAction(title:"Create Event",identifier:"guild.event.create",enabled:canAct) {openEditor(nil)}
+    }
+    @ViewBuilder var toolbarAction:some View {
+        if let action=contextualToolbarAction {
+            Button(action.title,systemImage:"plus",action:action.perform)
+                .labelStyle(.iconOnly).tint(.primary).disabled(!action.enabled).accessibilityIdentifier(action.identifier)
         }
     }
     func decorate<Content: View>(_ content:Content)->some View {

@@ -2583,8 +2583,34 @@ final class RenfoUITests: XCTestCase {
         }
 
         exercise("No Guild Activity Yet","Guild Feed short content after repeated drags",shortViewport:false)
+        let feedRest=settle(app.staticTexts["No Guild Activity Yet"],false)
+        let feedPlus=app.buttons["guild.feed.new-post"].frame
         selectGuildSegment("Events")
         exercise("No Upcoming Guild Events","Guild Events short content after repeated drags",shortViewport:false)
+        let eventsRest=settle(app.staticTexts["No Upcoming Guild Events"],false)
+        let eventsPlus=app.buttons["guild.event.create"].frame
+        // Reproduce the real warm Feed/Events/Members switching path. Sample
+        // the first native accessibility snapshot immediately after each tap,
+        // not after a waiter that would hide a transient layout jump.
+        for _ in 0..<2 {
+            selectGuildSegment("Members")
+            XCTAssertTrue(app.buttons["guild.members.add"].waitForExistence(timeout:10))
+            for (section,title,loadingID,actionID,rest,priorPlus) in [
+                ("Feed","No Guild Activity Yet","guild.feed.loading.viewport","guild.feed.new-post",feedRest,feedPlus),
+                ("Events","No Upcoming Guild Events","guild.events.loading.viewport","guild.event.create",eventsRest,eventsPlus)
+            ] {
+                selectGuildSegment(section)
+                guard let first=try? restSnapshot(title) else {
+                    XCTFail("Warm \(section) must immediately retain its confirmed content");return
+                }
+                for (actual,expected) in zip(first,rest) {XCTAssertEqual(actual,expected,accuracy:4,"No warm-section jump")}
+                XCTAssertFalse(guildHubPlaceholder(loadingID).exists,"Warm entry must not replace settled content with loading")
+                let plus=app.buttons[actionID]
+                XCTAssertTrue(plus.exists)
+                XCTAssertEqual(plus.frame.midX,priorPlus.midX,accuracy:4)
+                XCTAssertEqual(plus.frame.midY,priorPlus.midY,accuracy:4)
+            }
+        }
 
         XCUIDevice.shared.orientation = .landscapeLeft
         XCTAssertTrue(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate { _,_ in
