@@ -439,6 +439,10 @@ final class RenfoUITests: XCTestCase {
         guard let row=mapFestivalMenuRows([title],anchor:anchor)[title] else {
             return XCTFail("Missing actual native menu row: \(title)")
         }
+        tapVerifiedNativeMapMenuRow(row)
+    }
+
+    private func tapVerifiedNativeMapMenuRow(_ row:NativeMapMenuRow) {
         let frame=row.frame,screen=app.frame
         app.coordinate(withNormalizedOffset:CGVector(
             dx:(frame.midX-screen.minX)/screen.width,
@@ -491,7 +495,8 @@ final class RenfoUITests: XCTestCase {
                        "Heading samples must advance while the actual native menu is open")
     }
 
-    private func openMapFestivalSubmenu(_ title:String,selected:String,rootShot:String?=nil,submenuShot:String?=nil) {
+    @discardableResult
+    private func openMapFestivalSubmenu(_ title:String,selected:String,rootShot:String?=nil,submenuShot:String?=nil) -> [String:NativeMapMenuRow] {
         let options=app.buttons["festival-browser.options"]
         XCTAssertTrue(options.waitForExistence(timeout:5));XCTAssertTrue(options.isHittable)
         options.tap()
@@ -518,6 +523,16 @@ final class RenfoUITests: XCTestCase {
             XCTAssertEqual(mapFestivalMenuRowIsSelected(item),choice==selected,
                            "Only the selected native action \(selected) may be checked in this submenu; observed \(choice)")
         }
+        return visible
+    }
+
+    private func selectVerifiedMapFestivalSubmenu(_ title:String,selected:String,choice:String,rootShot:String?=nil,submenuShot:String?=nil) {
+        // Use the latest fully verified geometry, after the heading stream
+        // and checkmark assertions. A third AX query can stall on a transient
+        // zero-frame native popup despite all real choices already verified.
+        let visible=openMapFestivalSubmenu(title,selected:selected,rootShot:rootShot,submenuShot:submenuShot)
+        guard let row=visible[choice] else {return XCTFail("Missing verified native action: \(choice)")}
+        tapVerifiedNativeMapMenuRow(row)
     }
 
     func testDistanceSortAndMetadataFromNativeBrowser() {
@@ -585,11 +600,17 @@ final class RenfoUITests: XCTestCase {
             let expectedFix = hasFix ? "Valid fix" : "No fix"
             XCTAssertTrue(fix.waitForExistence(timeout:5))
             XCTAssertEqual(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate(format:"value == %@",expectedFix),object:fix)],timeout:10),.completed,"Expected shared catalog fix state \(expectedFix); got \(String(describing:fix.value))")
+            var nearbyFrame=CGRect.zero,unknownFrame=CGRect.zero
             let ordered = XCTNSPredicateExpectation(predicate:NSPredicate { _,_ in
-                nearby.exists && unknown.exists && nearby.frame.minY != unknown.frame.minY && (nearby.frame.minY < unknown.frame.minY) == hasFix
-            },object:app)
-            let result = XCTWaiter.wait(for:[ordered],timeout:10)
-            XCTAssertEqual(result,.completed,"Expected actual native ordering with fix=\(hasFix); nearby=\(nearby.frame), unknown=\(unknown.frame)")
+                guard nearby.exists && unknown.exists else{return false}
+                nearbyFrame=nearby.frame;unknownFrame=unknown.frame
+                guard !nearbyFrame.isEmpty && !unknownFrame.isEmpty else{return false}
+                return nearbyFrame.minY != unknownFrame.minY && (nearbyFrame.minY < unknownFrame.minY) == hasFix
+            },object:nil)
+            // On the full hosted sweep, individual AX queries took 10–25s
+            // after revocation even though the native list had reordered.
+            let result = XCTWaiter.wait(for:[ordered],timeout:60)
+            XCTAssertEqual(result,.completed,"Expected actual native ordering with fix=\(hasFix); nearby=\(nearbyFrame), unknown=\(unknownFrame)")
             assertNoInlineDistanceStatus()
         }
         waitValue("ui.catalog-permission-requests","0")
@@ -694,24 +715,17 @@ final class RenfoUITests: XCTestCase {
         let samplesBefore = Int(headingProbe.value as? String ?? "") ?? 0
         // Native map-hosted menu parents must expand and select real rows
         // under active heading samples, not flatten either group.
-        openMapFestivalSubmenu("Group By",selected:"None",rootShot:"Festival options map menu",submenuShot:"Festival Group By native submenu")
-        tapMapFestivalMenuItem("State",anchor:"None")
+        selectVerifiedMapFestivalSubmenu("Group By",selected:"None",choice:"State",rootShot:"Festival options map menu",submenuShot:"Festival Group By native submenu")
         XCTAssertTrue(app.staticTexts["Texas"].waitForExistence(timeout:5))
-        openMapFestivalSubmenu("Group By",selected:"State")
-        tapMapFestivalMenuItem("Status",anchor:"None")
-        openMapFestivalSubmenu("Group By",selected:"Status")
-        tapMapFestivalMenuItem("Favorite",anchor:"None")
+        selectVerifiedMapFestivalSubmenu("Group By",selected:"State",choice:"Status")
+        selectVerifiedMapFestivalSubmenu("Group By",selected:"Status",choice:"Favorite")
         XCTAssertTrue(app.staticTexts["Others"].waitForExistence(timeout:5))
-        openMapFestivalSubmenu("Group By",selected:"Favorite",submenuShot:"Festival map grouping selected")
-        tapMapFestivalMenuItem("None",anchor:"None")
+        selectVerifiedMapFestivalSubmenu("Group By",selected:"Favorite",choice:"None",submenuShot:"Festival map grouping selected")
         XCTAssertFalse(app.staticTexts["Others"].exists)
         XCTAssertFalse(app.staticTexts["Texas"].exists)
-        openMapFestivalSubmenu("Sort By",selected:"Name")
-        tapMapFestivalMenuItem("Start Date",anchor:"Name")
-        openMapFestivalSubmenu("Sort By",selected:"Start Date",submenuShot:"Festival map sort selected")
-        tapMapFestivalMenuItem("Name",anchor:"Name")
-        openMapFestivalSubmenu("Sort By",selected:"Name")
-        tapMapFestivalMenuItem("Name",anchor:"Name")
+        selectVerifiedMapFestivalSubmenu("Sort By",selected:"Name",choice:"Start Date")
+        selectVerifiedMapFestivalSubmenu("Sort By",selected:"Start Date",choice:"Name",submenuShot:"Festival map sort selected")
+        selectVerifiedMapFestivalSubmenu("Sort By",selected:"Name",choice:"Name")
         let samplesAfter = Int(headingProbe.value as? String ?? "") ?? 0
         XCTAssertGreaterThan(samplesAfter, samplesBefore, "The native menus must remain usable during active heading updates")
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", festival)).firstMatch
