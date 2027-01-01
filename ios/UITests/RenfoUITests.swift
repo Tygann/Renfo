@@ -797,6 +797,71 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["No Earned Badges Yet"].waitForExistence(timeout:3))
     }
 
+    func testAccountGuildBadgeToggleRespondsBeforeReceiptAndGuardsScope() {
+        launch("account-privacy-badge-intent")
+        openAccount()
+        let badge=app.switches["account.guild-badge.visibility"]
+        let discovery=app.switches["friends.discovery.toggle"]
+        let hero=app.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS %@","Guild tag PRIV, Oak symbol, Forest color, Shield shape")).firstMatch
+        let retry=app.buttons["account.guild-badge.retry"]
+        let refresh=app.buttons["account.guild-badge.refresh"]
+        let shared=guildHUD("Guild badge shared."),hidden=guildHUD("Guild badge hidden.")
+        XCTAssertTrue(badge.waitForExistence(timeout:10));scrollTo(badge)
+        XCTAssertTrue(badge.isEnabled && discovery.exists)
+        XCTAssertEqual(badge.value as? String,"0")
+        let badgeBefore=badge.frame,discoveryBefore=discovery.frame
+        func pending(_ value:String,_ requests:String) {
+            XCTAssertTrue(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate(format:"value == %@ AND enabled == false",value),object:badge)],timeout:2) == .completed,
+                          "Native switch must reflect intent immediately while the real request is delayed")
+            waitValue("ui.badge-intent-writes",requests,timeout:2)
+        }
+        func settled(_ value:String) {
+            XCTAssertTrue(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate(format:"value == %@ AND enabled == true",value),object:badge)],timeout:15) == .completed)
+        }
+        badge.switches.firstMatch.tap();pending("1","1")
+        XCTAssertEqual(badge.frame.minY,badgeBefore.minY,accuracy:2)
+        XCTAssertEqual(badge.frame.height,badgeBefore.height,accuracy:2)
+        XCTAssertEqual(discovery.frame.minY,discoveryBefore.minY,accuracy:2)
+        XCTAssertFalse(shared.exists || hero.exists,"Intent does not publish the actual badge")
+        guildShot("Guild badge enable intent pending")
+        settled("1")
+        XCTAssertTrue(hero.waitForExistence(timeout:10))
+        scrollTo(badge)
+        badge.switches.firstMatch.tap();pending("0","2")
+        XCTAssertFalse(hidden.exists,"Do not announce hiding before a receipt")
+        XCTAssertTrue(refresh.waitForExistence(timeout:15))
+        XCTAssertEqual(badge.value as? String,"1","Definite rejection rolls back")
+        XCTAssertFalse(retry.exists)
+        guildShot("Guild badge definite rejection rolled back")
+        scrollTo(refresh);refresh.tap();settled("1")
+        scrollTo(badge);badge.switches.firstMatch.tap();pending("0","3")
+        XCTAssertTrue(retry.waitForExistence(timeout:15))
+        XCTAssertEqual(badge.value as? String,"1","Ambiguous result retains last confirmed setting")
+        XCTAssertFalse(badge.isEnabled)
+        XCTAssertTrue(app.staticTexts["The badge update couldn’t be confirmed. Your last confirmed setting is shown. Retry the same request."].exists)
+        guildShot("Guild badge ambiguous result retains confirmed setting")
+        scrollTo(retry);retry.tap();pending("0","4")
+        settled("0")
+        XCTAssertTrue(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate(format:"exists == false"),object:hero)],timeout:10) == .completed)
+        scrollTo(badge)
+        guildShot("Guild badge disable receipt confirmed")
+        badge.switches.firstMatch.tap();pending("1","5")
+        settled("0")
+        XCTAssertFalse(shared.exists || hero.exists,"A fresh different primary resets consent")
+        guildShot("Guild badge primary switch resets pending intent")
+        scrollTo(badge);badge.switches.firstMatch.tap();pending("1","6")
+        let out=app.buttons["Sign Out"];scrollTo(out);out.tap()
+        XCTAssertTrue(app.buttons["account.sign-in"].waitForExistence(timeout:10))
+        XCTAssertFalse(badge.exists)
+        signIn()
+        XCTAssertTrue(app.staticTexts["Fixture Second Account"].waitForExistence(timeout:10))
+        XCTAssertTrue(badge.waitForExistence(timeout:10));scrollTo(badge)
+        XCTAssertEqual(badge.value as? String,"0");XCTAssertFalse(badge.isEnabled)
+        XCTAssertFalse(retry.exists || hero.exists || shared.exists)
+        guildShot("Guild badge pending intent excluded from replacement owner")
+        XCTAssertEqual(app.staticTexts["ui.fixture-transport"].value as? String,"0")
+    }
+
     func testAccountPrivacyToggleRecoveryAndOwnerIsolation() {
         launch("account-privacy-recovery")
         openAccount()
@@ -830,7 +895,8 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(hero.waitForExistence(timeout:10))
         badge.switches.firstMatch.tap()
         expectation(for:NSPredicate(format:"value == %@","0"),evaluatedWith:badge); waitForExpectations(timeout:10)
-        XCTAssertFalse(hero.exists)
+        XCTAssertTrue(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate(format:"enabled == true"),object:badge)],timeout:10) == .completed)
+        XCTAssertTrue(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate(format:"exists == false"),object:hero)],timeout:10) == .completed)
         let out = app.buttons["Sign Out"]
         scrollTo(out); out.tap()
         XCTAssertTrue(app.buttons["account.sign-in"].waitForExistence(timeout:10))
@@ -2496,6 +2562,7 @@ final class RenfoUITests: XCTestCase {
         let actualSwitch=visible.switches.firstMatch
         XCTAssertTrue(actualSwitch.waitForExistence(timeout:10)&&actualSwitch.isHittable);actualSwitch.tap()
         expectation(for:NSPredicate(format:"value == %@","1"),evaluatedWith:visible);waitForExpectations(timeout:10)
+        XCTAssertTrue(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate(format:"enabled == true"),object:visible)],timeout:10) == .completed)
         guildShot("Profile badge visibility on")
         let ownBadge=app.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS %@","Guild tag RUNE, Oak symbol, Slate color, Circle shape")).firstMatch
         for _ in 0..<3 { if ownBadge.isHittable { break }; app.swipeDown() }
@@ -2834,6 +2901,7 @@ final class RenfoUITests: XCTestCase {
         let toggle=visibility.switches.firstMatch
         XCTAssertTrue(toggle.waitForExistence(timeout:10)&&toggle.isHittable);toggle.tap()
         expectation(for:NSPredicate(format:"value == %@","1"),evaluatedWith:visibility);waitForExpectations(timeout:10)
+        XCTAssertTrue(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate(format:"enabled == true"),object:visibility)],timeout:10) == .completed)
         scrollTo(guilds);guilds.tap();XCTAssertTrue(guildSegment("Members").waitForExistence(timeout:10))
         openMyGuilds();XCTAssertTrue(travel.waitForExistence(timeout:10))
         scrollTo(travel);travel.press(forDuration:0.8)

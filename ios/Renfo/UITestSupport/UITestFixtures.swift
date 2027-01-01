@@ -193,6 +193,7 @@ private final class UITestMemoryStorage: AuthLocalStorage, @unchecked Sendable {
     @Published var socialFriendCompleted = 0
     @Published var socialGuildReads = 0
     @Published var socialGuildCompleted = 0
+    @Published var badgeIntentWrites = 0
     @Published var requests = "0:0:0:0"
     @Published var journalPending = UITestFixtures.savedContribution != nil
     @Published var contributionKey = UITestFixtures.savedContribution?.key.uuidString ?? "none"
@@ -299,6 +300,8 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
     private static var privacyDiscoveryWrites = 0
     private static var privacyBadgeWrites = 0
     private static var privacyBadgeRequestID: String?
+    private static var badgeIntentKeys=Set<String>()
+    private static var badgeIntentPrimarySwitched=false
     private static let socialOtherOwner = "88888888-8888-4888-8888-888888888888"
     private static var meetupID: String?
     private static var meetupSharing = false
@@ -346,6 +349,7 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
     private var guildEventTransitionDelay: Double?
     private var tagCheckDelay: Double?
     private var primaryRouteDelay: Double?
+    private var badgeIntentDelay:Double?
     private static var primaryRouteVisited=false
     private static var knownPrimaryDetailReads=0
     // This controlled test transport is enabled only by the one native-entry
@@ -480,7 +484,7 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
         }
         if status == 599 { Task { @MainActor in UITestNetworkMonitor.shared.unexpectedRequests += 1 } }
         // Give loading-state assertions a deterministic window without contacting a server.
-        let delay = primaryRouteDelay ?? guildEventTransitionDelay ?? guildFeedTransitionDelay ?? tagCheckDelay ?? (socialRead != nil ? (UITestFixtures.scenario == "social-navigation-cold" && socialRead?.number == 1 ? 8.0 : 6.0) : socialAvailability ? 3.0
+        let delay = badgeIntentDelay ?? primaryRouteDelay ?? guildEventTransitionDelay ?? guildFeedTransitionDelay ?? tagCheckDelay ?? (socialRead != nil ? (UITestFixtures.scenario == "social-navigation-cold" && socialRead?.number == 1 ? 8.0 : 6.0) : socialAvailability ? 3.0
             : UITestFixtures.scenario == "guild-interrupt" && path == "/api/guilds" && status == 503 ? 5.0
             : UITestFixtures.scenario == "guild-pending" && path == "/api/guilds" && status == 503 ? 2.0
             : UITestFixtures.scenario == "slow-history" && path.contains("festival-edits") ? 2.0 : 0.1)
@@ -845,9 +849,10 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
             Self.lock.lock(); defer { Self.lock.unlock() }
             let other = Self.socialSignIns > 1
             let header = scenario == "account-privacy-header"
-            let populated = (scenario == "account-privacy-recovery" || header) && !other
+            let badgeIntent = scenario == "account-privacy-badge-intent"
+            let populated = (scenario == "account-privacy-recovery" || header || badgeIntent) && !other
             let visibleHeader = header && !other
-            let id = "33333333-3333-4333-8333-333333333333"
+            let id = badgeIntent && Self.badgeIntentPrimarySwitched ? "44444444-4444-4444-8444-444444444444" : "33333333-3333-4333-8333-333333333333"
             func response(_ value: [String:Any]) -> (Int,String) {
                 (200,String(decoding:try! JSONSerialization.data(withJSONObject:value),as:UTF8.self))
             }
@@ -876,6 +881,41 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
                 guard populated,!header, object["guildId"] as? String == id, let key = object["requestId"] as? String,
                       UUID(uuidString:key) != nil, let visible = object["visible"] as? Bool else { return (599,"{}") }
                 Self.privacyBadgeWrites += 1
+                if badgeIntent {
+                    let write=Self.privacyBadgeWrites
+                    Task { @MainActor in UITestNetworkMonitor.shared.badgeIntentWrites=write }
+                    badgeIntentDelay=7.5
+                    if write==4 {
+                        guard Self.privacyBadgeRequestID == key,!visible else{return (599,"{}")}
+                    } else {
+                        guard Self.badgeIntentKeys.insert(key).inserted else{return (599,"{}")}
+                    }
+                    switch write {
+                    case 1:
+                        guard visible else{return (599,"{}")}
+                        Self.guildBadgeVisible=true
+                    case 2:
+                        guard !visible else{return (599,"{}")}
+                        return (409,#"{"message":"Fixture badge change rejected"}"#)
+                    case 3:
+                        guard !visible else{return (599,"{}")}
+                        Self.privacyBadgeRequestID=key
+                        Self.guildBadgeVisible=false
+                        return (503,#"{"message":"Fixture badge update interrupted"}"#)
+                    case 4:
+                        Self.guildBadgeVisible=false
+                    case 5:
+                        guard visible else{return (599,"{}")}
+                        // Old receipt succeeded, then the primary changed and
+                        // server consent was reset before the refetch.
+                        Self.badgeIntentPrimarySwitched=true;Self.guildBadgeVisible=false
+                    case 6:
+                        guard visible else{return (599,"{}")}
+                        Self.guildBadgeVisible=true
+                    default:return (599,"{}")
+                    }
+                    return response(["ok":true])
+                }
                 if Self.privacyBadgeWrites == 1 {
                     Self.privacyBadgeRequestID = key; Self.guildBadgeVisible = visible
                     return (503,#"{"message":"Fixture badge update interrupted"}"#)
@@ -1538,6 +1578,10 @@ struct UITestRootView: View {
             if !(["guild-empty","guild-directory-privacy"].contains(UITestFixtures.scenario) && ProcessInfo.processInfo.arguments.contains("--renfo-ui-large-text")) {
                 Text("Actions").accessibilityIdentifier("ui.action-count").accessibilityValue(String(monitor.actions))
                 Text("Account state").accessibilityIdentifier("ui.account-state").accessibilityValue("\(sessionStore.userName ?? "guest"):\(sessionStore.avatarURL == nil ? 0 : 1)")
+            }
+            if UITestFixtures.scenario=="account-privacy-badge-intent" {
+                Text("Badge requests").accessibilityIdentifier("ui.badge-intent-writes")
+                    .accessibilityValue(String(monitor.badgeIntentWrites))
             }
             if UITestFixtures.holdPrimaryRoute {
                 Button("Release fixture details") { UITestURLProtocol.releasePrimaryDetails() }

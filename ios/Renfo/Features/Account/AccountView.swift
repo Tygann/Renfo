@@ -81,6 +81,13 @@ private struct AccountPrivacySection: View {
     @State private var selectedFallbackOwner: String?
     @State private var fallbackError = false
     @State private var fallbackRevision = UUID()
+    private struct BadgeIntent {
+        let owner:String
+        let guild:String
+        let request:UUID
+        let requestedVisibility:Bool
+    }
+    @State private var badgeIntent:BadgeIntent?
 
     private var owner: String? { sessionStore.userID }
     private var guildOwner: Bool { owner != nil && guilds.owner == owner }
@@ -91,8 +98,16 @@ private struct AccountPrivacySection: View {
         return snapshot?.guilds?.first(where: { $0.id == id }) ??
             (selectedFallbackOwner == owner && selectedFallback?.id == id ? selectedFallback : nil)
     }
+    private var scopedBadgeIntent:BadgeIntent? {
+        guard guildOwner,scenePhase != .background,let intent=badgeIntent,
+              intent.owner == owner,intent.guild == primaryID else{return nil}
+        return intent
+    }
+    private var displayedBadgeVisibility:Bool {
+        scopedBadgeIntent?.requestedVisibility ?? (snapshot?.badgeVisible == true)
+    }
     private var canChangeBadge: Bool {
-        guildOwner && snapshot != nil && primaryID != nil && !guilds.busy && guilds.retry == nil &&
+        guildOwner && scenePhase == .active && snapshot != nil && primaryID != nil && scopedBadgeIntent == nil && !guilds.busy && guilds.retry == nil &&
             guilds.error == nil && (chosen?.identityBadge != nil || snapshot?.badgeVisible == true)
     }
     private var discoveryOwner: Bool { owner != nil && discovery.owner == owner }
@@ -131,17 +146,32 @@ private struct AccountPrivacySection: View {
                     AccountSettingsLabel(title: "Show Guild Badge", symbol: "person.crop.circle.badge.checkmark", tint: .indigo)
                 }.accessibilityIdentifier("account.guild-badge.loading")
             } else {
-                Toggle(isOn: Binding(get: { snapshot?.badgeVisible == true }, set: { setBadgeVisibility($0) })) {
-                    AccountSettingsLabel(title: "Show Guild Badge", symbol: "person.crop.circle.badge.checkmark", tint: .indigo)
+                Toggle(isOn: Binding(get: { displayedBadgeVisibility }, set: { setBadgeVisibility($0) })) {
+                    HStack(spacing:8) {
+                        AccountSettingsLabel(title: "Show Guild Badge", symbol: "person.crop.circle.badge.checkmark", tint: .indigo)
+                        // Reserve only the small native progress slot. A
+                        // requested switch change must not insert a new row
+                        // or imply the privacy setting is already confirmed.
+                        ProgressView().controlSize(.mini)
+                            .frame(width:16,height:16)
+                            .opacity(scopedBadgeIntent == nil ? 0 : 1)
+                            .accessibilityHidden(true)
+                    }
                 }
                 .accessibilityIdentifier("account.guild-badge.visibility")
+                .accessibilityHint(scopedBadgeIntent == nil ? "Only accepted friends can see your badge." : "Badge update pending. The privacy change has not yet been confirmed.")
                 .disabled(!canChangeBadge)
             }
 
             if guildOwner, let command = guilds.retry, command.op == "set_badge_visibility" {
-                Text(guilds.error ?? "The badge update couldn’t be confirmed. Retry the same request.").foregroundStyle(.secondary)
+                Text("The badge update couldn’t be confirmed. Your last confirmed setting is shown. Retry the same request.").foregroundStyle(.secondary)
                 Button("Retry Badge Update") { performBadgeUpdate(command) }
-                    .disabled(guilds.busy).accessibilityIdentifier("account.guild-badge.retry")
+                    .disabled(guilds.busy || scopedBadgeIntent != nil || command.guildId != primaryID || scenePhase != .active).accessibilityIdentifier("account.guild-badge.retry")
+                if command.guildId != primaryID {
+                    Button("Refresh Guild Badge") {Task {await guilds.refresh();onBadgeUpdated()}}
+                        .disabled(guilds.busy || scenePhase != .active)
+                        .accessibilityIdentifier("account.guild-badge.refresh")
+                }
             } else if guildOwner && guilds.retry != nil {
                 Text("Finish the pending update in Guilds before changing your badge.").foregroundStyle(.secondary)
             } else if guildOwner, let error = guilds.error {
@@ -171,6 +201,8 @@ private struct AccountPrivacySection: View {
                 Text("Only accepted friends can see your badge. Changing your primary guild turns sharing off.")
             }
         }
+        .onChange(of:owner) { _,_ in badgeIntent=nil }
+        .onChange(of:primaryID) { _,_ in badgeIntent=nil }
         .task(id: "\(owner ?? ""):\(primaryID ?? ""):\(scenePhase == .background):\(fallbackRevision)") {
             selectedFallback = nil; selectedFallbackOwner = nil; fallbackError = false
             guard scenePhase != .background, let owner, let id = primaryID,
@@ -193,11 +225,20 @@ private struct AccountPrivacySection: View {
     }
 
     private func performBadgeUpdate(_ command: GuildCommand) {
-        guard guildOwner, let owner, !guilds.busy else { return }
+        guard guildOwner,scenePhase == .active,let owner,let id=primaryID,command.guildId == id,
+              let request=command.requestId,let value=command.visible,scopedBadgeIntent == nil,!guilds.busy,
+              guilds.retry == nil || guilds.retry?.requestId == request else{return}
+        // This is a local presentation intent, not a store or permission
+        // change. It is set synchronously before the network Task can start.
+        badgeIntent=BadgeIntent(owner:owner,guild:id,request:request,requestedVisibility:value)
         Task {
-            let confirmed = await guilds.mutate(command)
-            guard confirmed, sessionStore.userID == owner else { return }
-            onBadgeUpdated()
+            let confirmed=await guilds.mutate(command)
+            guard sessionStore.userID == owner,guilds.owner == owner else{return}
+            // If a primary switch invalidated the intent, don't resurrect it
+            // on late completion. A confirmed refetch may still refresh the
+            // owner's actual badge presentation through the existing callback.
+            if badgeIntent?.owner == owner,badgeIntent?.guild == id,badgeIntent?.request == request {badgeIntent=nil}
+            if confirmed {onBadgeUpdated()}
         }
     }
 }

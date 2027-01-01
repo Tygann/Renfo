@@ -38,6 +38,11 @@ ALLOWED = {
     "testAccountGuildEmblemHeaderCompactAndAccessible": ("Account emblem header compact", "Account emblem header accessibility"),
     "testAccountPrivacyAndBadgesEmptyRecovery": ("Account privacy no primary", "Account Badges empty"),
     "testAccountPrivacyToggleRecoveryAndOwnerIsolation": ("Account privacy enabled",),
+    "testAccountGuildBadgeToggleRespondsBeforeReceiptAndGuardsScope": (
+        "Guild badge enable intent pending", "Guild badge definite rejection rolled back",
+        "Guild badge ambiguous result retains confirmed setting", "Guild badge disable receipt confirmed",
+        "Guild badge primary switch resets pending intent", "Guild badge pending intent excluded from replacement owner",
+    ),
     "testGuildCreateDraftSurvivesAppSwitchAndCancel": (
         "Create Guild toolbar disabled", "Create Guild toolbar enabled", "Create Guild draft after app switch", "Create Guild standalone emblem preview",
     ),

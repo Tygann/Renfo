@@ -172,6 +172,11 @@ final class GuildScreenStore: ObservableObject {
             guard current == generation, !Task.isCancelled else { return }
             guard response.guilds != nil, response.invites != nil else { throw APIError.invalidResponse }
             list = response
+            // A confirmed different primary ends the previous visibility
+            // scope. Never replay its ambiguous receipt against a new guild.
+            if let pending=retry,pending.op == "set_badge_visibility",pending.guildId != response.primaryGuildId {
+                retry=nil;error=nil
+            }
             authorizationDenied = false
             if let id = selectedID {
                 do {
@@ -373,6 +378,7 @@ final class GuildScreenStore: ObservableObject {
     @discardableResult
     func mutate(_ command: GuildCommand) async -> Bool {
         guard let owner, !busy, retry == nil || retry?.requestId == command.requestId else { return false }
+        if command.op == "set_badge_visibility",list?.primaryGuildId != command.guildId {return false}
         let current = generation
         let wasRetry = retry != nil
         busy = true; error = nil; dismissNotice(); activeMutation = command
@@ -387,7 +393,13 @@ final class GuildScreenStore: ObservableObject {
             case "create", "create_with_emblem": message="Guild created."
             case "accept_link": message="Guild joined."
             case "set_primary": message=command.guildId == nil ? "Primary guild removed." : "Primary guild selected."
-            case "set_badge_visibility": message=command.visible == true ? "Guild badge shared." : "Guild badge hidden."
+            case "set_badge_visibility":
+                message=command.visible == true ? "Guild badge shared." : "Guild badge hidden."
+                // Only the successful, current receipt may change the scoped
+                // store. A local Toggle intent never authorizes sharing.
+                if let id=command.guildId,let visible=command.visible,list?.primaryGuildId == id {
+                    list?.badgeVisible=visible
+                }
             case "set_identity", "set_identity_with_emblem": message="Guild identity updated."
             case "set_member_title":
                 message="Title updated."; titleConflict=false
@@ -408,6 +420,11 @@ final class GuildScreenStore: ObservableObject {
             busy = false
             await refresh()
             guard current == generation else { return false }
+            // A fresh snapshot may revoke the old primary or independently
+            // change its visibility; do not announce the stale action as the
+            // current privacy setting. A verified receipt remains successful.
+            if command.op == "set_badge_visibility",
+               (list?.primaryGuildId != command.guildId || list?.badgeVisible != command.visible) {return true}
             showNotice(message)
             return true
         } catch {

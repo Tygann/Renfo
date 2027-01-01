@@ -53,6 +53,7 @@ jobs:
             RenfoUITests/RenfoUITests/testAccountGuildEmblemHeaderCompactAndAccessible
             RenfoUITests/RenfoUITests/testAccountPrivacyAndBadgesEmptyRecovery
             RenfoUITests/RenfoUITests/testAccountPrivacyToggleRecoveryAndOwnerIsolation
+            RenfoUITests/RenfoUITests/testAccountGuildBadgeToggleRespondsBeforeReceiptAndGuardsScope
             RenfoUITests/RenfoUITests/testGuildDirectoryBrowseSearchRequestAndWithdraw
             RenfoUITests/RenfoUITests/testGuildDirectoryPrivateRevocationAndReportRecovery
             RenfoUITests/RenfoUITests/testGuildDirectoryAtAccessibilitySize
