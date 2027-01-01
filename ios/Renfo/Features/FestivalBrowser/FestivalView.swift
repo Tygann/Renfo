@@ -1,7 +1,6 @@
 // FestivalViewU.swift
 
 import SwiftUI
-import UIKit
 import Combine
 import CoreLocation
 import SDWebImageSwiftUI
@@ -209,24 +208,37 @@ struct FestivalView: View {
             .glassEffect(.regular, in: .capsule)
             .layoutPriority(1)
 
-            if !isCompactMapSheet && !wideSearchFocused {
-                optionsMenu
-                    .frame(width: 44, height: 44)
-                    .glassEffect(.regular.interactive(), in: .circle)
-            }
+            if !isCompactMapSheet && !wideSearchFocused { mapToolbarFilter }
+            mapToolbarAccount
+        }
+    }
 
+    // Host standard SwiftUI controls as views in the native toolbar rather
+    // than letting the toolbar promote a directly supplied Menu to its
+    // special context-menu item. The previous directly promoted control
+    // left the root menu visible after an actual submenu tap in this sheet.
+    // Both map-only controls get one native circular Glass effect, just
+    // like the existing wide header. Their native toolbar placement and
+    // the system's horizontal/vertical adaptation are unchanged.
+    private var mapToolbarFilter: some View {
+        HStack(spacing: 0) { optionsMenu }
+            .frame(width: 44, height: 44)
+            .glassEffect(.regular.interactive(), in: .circle)
+    }
+
+    private var mapToolbarAccount: some View {
+        HStack(spacing: 0) {
             Button {
                 wideSearchFocused = false
                 showSettingsView = true
-            } label: {
-                accountToolbarImage
-            }
-            .buttonStyle(.plain)
-            .glassEffect(.regular.interactive(), in: .circle)
-            .accessibilityIdentifier("festival-browser.account")
-            .accessibilityLabel("Account")
-            .accessibilityHint("Open account and settings")
+            } label: { accountToolbarImage }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("festival-browser.account")
+                .accessibilityLabel("Account")
+                .accessibilityHint("Open account and settings")
         }
+        .frame(width: 44, height: 44)
+        .glassEffect(.regular.interactive(), in: .circle)
     }
 
     private var placesCachedWarningAfterResults: Bool {
@@ -278,25 +290,20 @@ struct FestivalView: View {
                     .toolbar {
                         if #available(iOS 27.1, *), isMapSheet {
                             ToolbarItem(placement: .topBarPinnedTrailing) {
-                                Button {
-                                    showSettingsView = true
-                                } label: {
-                                    accountToolbarImage
-                                }
-                                .accessibilityIdentifier("festival-browser.account")
-                                .accessibilityLabel("Account")
-                                .accessibilityHint("Open account and settings")
+                                mapToolbarAccount
                             }
+                            .sharedBackgroundVisibility(.hidden)
                             .axisBehavior(.verticalPreferred)
                             .visibilityPriority(.high)
                             if !isCompactMapSheet {
-                                ToolbarItem(placement: .primaryAction) {
-                                    optionsMenu
+                                ToolbarItem(placement:.primaryAction) {
+                                    mapToolbarFilter
                                 }
+                                .sharedBackgroundVisibility(.hidden)
                                 .axisBehavior(.verticalPreferred)
                             }
                         } else {
-                            ToolbarItem(placement: .primaryAction) {
+                            ToolbarItem(placement:.primaryAction) {
                                 optionsMenu
                             }
                             ToolbarSpacer(.fixed, placement: .primaryAction)
@@ -550,16 +557,16 @@ struct FestivalView: View {
 
     @ViewBuilder private var optionsMenu: some View {
         if isMapSheet {
-            // Keep UIKit's actual submenu presenter and its identity alive.
-            // Updating the map/compass must not replace the menu being tracked.
-            FestivalMapOptionsButton(
-                state:.init(group:groupOption,sort:sortOption,showStatus:showActiveIndicator,hideDiscontinued:hideDiscontinuedFestivals),
+            // An equatable native SwiftUI leaf observes only represented
+            // preferences. Map location/heading/camera changes cannot
+            // recreate the menu while the native presenter is tracking it.
+            FestivalNativeMapOptionsMenu(
+                state:.init(group:groupOption,sort:sortOption,showStatus:showActiveIndicator),
                 selectGroup:{groupOptionRaw=$0.rawValue},
                 selectSort:{selectSortOption($0.rawValue)},
-                toggleStatus:{showActiveIndicator.toggle()},
-                toggleDiscontinued:{hideDiscontinuedFestivals.toggle()}
+                toggleStatus:{showActiveIndicator.toggle()}
             )
-            .frame(width:44,height:44)
+            .equatable()
         } else {
             Menu {
                 Section {
@@ -581,11 +588,6 @@ struct FestivalView: View {
                         Label(showActiveIndicator ? "Hide Status Badges" : "Show Status Badges",
                               systemImage:showActiveIndicator ? "eye.slash" : "eye")
                     }
-                    Button {hideDiscontinuedFestivals.toggle()} label: {
-                        Label(hideDiscontinuedFestivals ? "Show Discontinued" : "Hide Discontinued",
-                              systemImage:hideDiscontinuedFestivals ? "eye" : "eye.slash")
-                    }
-                    .accessibilityIdentifier("festival-browser.discontinued")
                 }
             } label: {
                 Image(systemName:"ellipsis").bold()
@@ -628,11 +630,11 @@ struct FestivalView: View {
             } description: {
                 Text("Discontinued festivals are hidden.")
             } actions: {
-                Button("Show Discontinued") {hideDiscontinuedFestivals=false}
-                    .accessibilityIdentifier("festival-browser.show-discontinued")
+                Button("Open Settings") {showSettingsView=true}
+                    .accessibilityIdentifier("festival-browser.open-discontinued-settings")
             }
         } else {
-            ContentUnavailableView("No Matching Festivals",systemImage:"magnifyingglass",description:Text(hideDiscontinuedFestivals ? "Try another name, city, state, or status, or show discontinued festivals." : "Try another name, city, state, or status."))
+            ContentUnavailableView("No Matching Festivals",systemImage:"magnifyingglass",description:Text(hideDiscontinuedFestivals ? "Try another name, city, state, or status. Discontinued festivals are hidden in Settings." : "Try another name, city, state, or status."))
         }
     }
     
@@ -691,87 +693,67 @@ struct FestivalView: View {
     }
 }
 
-/// A UIKit-backed native menu only for the adaptive map-sheet host. SwiftUI's
-/// nested Menu presenter could flash or fail to expand there, even when the
-/// standalone Menu was stable. Keep UIKit in charge of its real submenu tracking
-/// and replace the menu object only when a represented preference changes.
-private struct FestivalMapOptionsButton: UIViewRepresentable {
-    struct MenuState: Equatable {
-        let group: FestivalView.GroupOption
-        let sort: FestivalView.SortOption
-        let showStatus: Bool
-        let hideDiscontinued: Bool
+/// A pure SwiftUI menu in the native toolbar. The adaptive host previously
+/// failed when its nested Menu contained another Picker presenter. Direct
+/// stock checked menu actions avoid that second presentation layer. Equality
+/// depends only on the three represented preferences, never heading or
+/// unrelated map, fetch, or layout activity.
+private struct FestivalNativeMapOptionsMenu:View,Equatable {
+    struct MenuState:Equatable {
+        let group:FestivalView.GroupOption
+        let sort:FestivalView.SortOption
+        let showStatus:Bool
     }
+    let state:MenuState
+    let selectGroup:(FestivalView.GroupOption)->Void
+    let selectSort:(FestivalView.SortOption)->Void
+    let toggleStatus:()->Void
 
-    let state: MenuState
-    let selectGroup: (FestivalView.GroupOption) -> Void
-    let selectSort: (FestivalView.SortOption) -> Void
-    let toggleStatus: () -> Void
-    let toggleDiscontinued: () -> Void
+    nonisolated static func ==(lhs:Self,rhs:Self)->Bool {lhs.state == rhs.state}
 
-    @MainActor final class Coordinator {
-        var presentedState: MenuState?
-        var selectGroup: ((FestivalView.GroupOption) -> Void)?
-        var selectSort: ((FestivalView.SortOption) -> Void)?
-        var toggleStatus: (() -> Void)?
-        var toggleDiscontinued: (() -> Void)?
-
-        func menu(for state:MenuState)->UIMenu {
-            let groups=FestivalView.GroupOption.allCases.map { option in
-                UIAction(title:option.displayName,state:option == state.group ? .on : .off) { [weak self] _ in
-                    self?.selectGroup?(option)
+    var body:some View {
+        Menu {
+            Section {
+                Menu {
+                    ForEach(FestivalView.GroupOption.allCases) { option in
+                        // Native checked action; exactly one value is always
+                        // checked, and tapping that value still invokes the
+                        // explicit selection instead of deselecting it.
+                        Toggle(option.displayName,isOn:Binding(
+                            get:{state.group == option},set:{_ in selectGroup(option)}))
+                            .menuActionDismissBehavior(.enabled)
+                    }
+                } label:{
+                    Label("Group By",systemImage:"rectangle.grid.1x2")
+                }
+                .accessibilityValue(state.group.displayName)
+                Menu {
+                    ForEach(FestivalView.SortOption.allCases) { option in
+                        Toggle(option.displayName,isOn:Binding(
+                            get:{state.sort == option},set:{_ in selectSort(option)}))
+                            .menuActionDismissBehavior(.enabled)
+                    }
+                } label:{
+                    Label("Sort By",systemImage:"arrow.up.arrow.down")
+                }
+                .accessibilityValue(state.sort.displayName)
+            }
+            Section {
+                Button(action:toggleStatus) {
+                    Label(state.showStatus ? "Hide Status Badges":"Show Status Badges",
+                          systemImage:state.showStatus ? "eye.slash":"eye")
                 }
             }
-            let sorts=FestivalView.SortOption.allCases.map { option in
-                UIAction(title:option.displayName,state:option == state.sort ? .on : .off) { [weak self] _ in
-                    self?.selectSort?(option)
-                }
-            }
-            let group=UIMenu(title:"Group By",image:UIImage(systemName:"rectangle.grid.1x2"),
-                             options:.singleSelection,children:groups)
-            let sort=UIMenu(title:"Sort By",image:UIImage(systemName:"arrow.up.arrow.down"),
-                            options:.singleSelection,children:sorts)
-            let status=UIAction(title:state.showStatus ? "Hide Status Badges" : "Show Status Badges",
-                                image:UIImage(systemName:state.showStatus ? "eye.slash" : "eye")) { [weak self] _ in
-                self?.toggleStatus?()
-            }
-            let discontinued=UIAction(title:state.hideDiscontinued ? "Show Discontinued" : "Hide Discontinued",
-                                      image:UIImage(systemName:state.hideDiscontinued ? "eye" : "eye.slash"),
-                                      identifier:UIAction.Identifier("festival-browser.discontinued")) { [weak self] _ in
-                self?.toggleDiscontinued?()
-            }
-            return UIMenu(children:[
-                UIMenu(options:.displayInline,children:[group,sort]),
-                UIMenu(options:.displayInline,children:[status,discontinued])
-            ])
+        } label:{
+            Label("Festival options",systemImage:"line.3.horizontal.decrease")
+                .labelStyle(.iconOnly)
+                .frame(width: 44, height: 44)
+                .contentShape(Circle())
         }
-    }
-
-    func makeCoordinator()->Coordinator {Coordinator()}
-
-    func makeUIView(context:Context)->UIButton {
-        let button=UIButton(type:.system)
-        // The surrounding SwiftUI toolbar (or existing wide glass header)
-        // supplies native material, not a second background on this control.
-        button.setImage(UIImage(systemName:"line.3.horizontal.decrease"),for:.normal)
-        button.setPreferredSymbolConfiguration(.init(textStyle:.body),forImageIn:.normal)
-        button.tintColor = .label
-        button.showsMenuAsPrimaryAction=true
-        button.accessibilityLabel="Festival options"
-        button.accessibilityIdentifier="festival-browser.options"
-        return button
-    }
-
-    func updateUIView(_ button:UIButton,context:Context) {
-        let coordinator=context.coordinator
-        // Refresh handlers without discarding the controller's current menu.
-        coordinator.selectGroup=selectGroup
-        coordinator.selectSort=selectSort
-        coordinator.toggleStatus=toggleStatus
-        coordinator.toggleDiscontinued=toggleDiscontinued
-        guard coordinator.presentedState != state else{return}
-        coordinator.presentedState=state
-        button.menu=coordinator.menu(for:state)
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .accessibilityLabel("Festival options")
+        .accessibilityIdentifier("festival-browser.options")
     }
 }
 
