@@ -2418,7 +2418,7 @@ final class RenfoUITests: XCTestCase {
         let guild=app.buttons.containing(.staticText,identifier:"Fixture Guild").firstMatch
         XCTAssertTrue(guild.waitForExistence(timeout:10));guild.tap()
 
-        let header=guildHeader("Fixture Guild"),picker=app.segmentedControls.firstMatch
+        let header=guildHeader("Fixture Guild"),picker=guildPicker
         func verifyPickerAnchor() {
             // Native grouped List's second cell reserves exactly the sole
             // segmented selector's intrinsic space. Prove the overlay stays
@@ -2429,7 +2429,7 @@ final class RenfoUITests: XCTestCase {
             XCTAssertTrue(slot.exists)
             XCTAssertEqual(picker.frame.midY,slot.frame.midY,accuracy:4)
             XCTAssertEqual(picker.frame.midX,slot.frame.midX,accuracy:4)
-            XCTAssertEqual(app.segmentedControls.count,1)
+            XCTAssertEqual(guildPickers.count,1)
         }
         func verifyHeader() {
             verifyPickerAnchor()
@@ -2473,7 +2473,7 @@ final class RenfoUITests: XCTestCase {
             XCTAssertTrue(picker.exists)
             XCTAssertTrue(title.waitForExistence(timeout:10))
             if !shortViewport {
-                XCTAssertTrue(picker.isHittable && title.isHittable)
+                XCTAssertTrue(guildPickerIsHittable && title.isHittable)
             }
             verifyPickerAnchor()
             return [header.frame.midY,picker.frame.midY,title.frame.midY]
@@ -2487,7 +2487,7 @@ final class RenfoUITests: XCTestCase {
                 if node.elementType == .staticText && node.identifier == "guild.hub.name" {
                     nameY=node.frame.midY
                 }
-                if node.elementType == .segmentedControl && node.identifier == "guild.hub.segments" {
+                if node.identifier == "guild.hub.segments" {
                     pickerY=node.frame.midY
                 }
                 if node.elementType == .staticText && node.label == titleLabel {
@@ -2535,7 +2535,7 @@ final class RenfoUITests: XCTestCase {
                     // the empty-state artwork must become accessible, not just
                     // exist beyond the visible bounds.
                     func activityReachable()->Bool {
-                        guard picker.exists,picker.isHittable,empty.exists,empty.isHittable else{return false}
+                        guard picker.exists,guildPickerIsHittable,empty.exists,empty.isHittable else{return false}
                         let top=app.navigationBars.firstMatch.frame.maxY,bottom=app.staticTexts["ui.fixture-transport"].frame.minY
                         return picker.frame.minY>=top-4 && picker.frame.maxY<bottom &&
                                empty.frame.minY>=picker.frame.maxY-4 && empty.frame.maxY<=bottom
@@ -2545,7 +2545,7 @@ final class RenfoUITests: XCTestCase {
                         drag(false)
                     }
                     XCTAssertTrue(activityReachable(),"Compact activity and selector must both be accessible")
-                    XCTAssertEqual(app.segmentedControls.count,1)
+                    XCTAssertEqual(guildPickers.count,1)
                     XCTAssertLessThanOrEqual(abs(picker.frame.minY-app.navigationBars.firstMatch.frame.maxY),60)
                     if index==0 {guildShot(title=="No Guild Activity Yet" ? "Guild Feed compact-height scrolled activity" : "Guild Events compact-height scrolled activity")}
                 }
@@ -2577,6 +2577,38 @@ final class RenfoUITests: XCTestCase {
         exercise("No Guild Activity Yet","Guild Feed compact-height after repeated drags",shortViewport:true)
     }
 
+    func testGuildPickerGlassAppearance() {
+        for light in [false,true] {
+            launch("guild-primary-route-known",light:light,tabs:true)
+            let guilds=renfoTab("Guilds")
+            XCTAssertTrue(guilds.waitForExistence(timeout:15));guilds.tap()
+            XCTAssertTrue(guildHeader("Selected Guild").waitForExistence(timeout:20))
+            XCTAssertTrue(guildPicker.waitForExistence(timeout:15))
+            // The known primary fixture briefly revalidates its membership.
+            // Wait for the real controls to be enabled, not just present.
+            let feed=guildSegment("Feed")
+            XCTAssertEqual(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate(format:"enabled == true"),object:feed)],timeout:20),.completed)
+            XCTAssertTrue(guildPickerIsHittable)
+            XCTAssertEqual(guildPickers.count,1)
+            XCTAssertEqual(guildPicker.buttons.count,3)
+            XCTAssertTrue(feed.isSelected)
+            XCTAssertEqual(guildPicker.buttons.allElementsBoundByIndex.filter(\.isSelected).count,1)
+            for title in ["Feed","Events","Members"] {
+                XCTAssertGreaterThanOrEqual(guildSegment(title).frame.height,44)
+            }
+            guildShot(light ? "Guild Glass picker Feed light" : "Guild Glass picker Feed dark")
+            selectGuildSegment("Events")
+            XCTAssertTrue(guildSegment("Events").isSelected)
+            XCTAssertFalse(feed.isSelected)
+            selectGuildSegment("Members")
+            XCTAssertTrue(guildSegment("Members").isSelected)
+            XCTAssertTrue(app.buttons["guild.members.add"].waitForExistence(timeout:15))
+            XCTAssertEqual(guildPickers.count,1)
+            XCTAssertEqual(guildPicker.buttons.allElementsBoundByIndex.filter(\.isSelected).count,1)
+            guildShot(light ? "Guild Glass picker Members light" : "Guild Glass picker Members dark")
+        }
+    }
+
     func testGuildHubNativeSegmentsPinnedHeaderAndSectionActions() {
         XCUIDevice.shared.orientation = .portrait
         app=XCUIApplication()
@@ -2594,9 +2626,9 @@ final class RenfoUITests: XCTestCase {
         app.buttons["guild.editor.save"].tap();XCTAssertTrue(app.buttons["guild.sheet.retry"].waitForExistence(timeout:10));app.buttons["guild.sheet.retry"].tap()
         let guild=app.buttons.containing(.staticText,identifier:"Fixture Guild").firstMatch
         XCTAssertTrue(guild.waitForExistence(timeout:10));guild.tap()
-        let segments=app.segmentedControls.firstMatch
+        let segments=guildPicker
         XCTAssertTrue(segments.waitForExistence(timeout:10))
-        XCTAssertEqual(app.segmentedControls.count,1)
+        XCTAssertEqual(guildPickers.count,1)
         XCTAssertEqual(segments.buttons.count,3)
         XCTAssertTrue(guildSegment("Feed").isSelected,"Feed is the initial native segment")
         let header=guildHeader("Fixture Guild")
@@ -2617,7 +2649,7 @@ final class RenfoUITests: XCTestCase {
         app.swipeUp()
         app.swipeUp()
         XCTAssertTrue(app.navigationBars["Fixture Guild"].waitForExistence(timeout:5))
-        XCTAssertTrue(segments.exists && segments.isHittable)
+        XCTAssertTrue(segments.exists && guildPickerIsHittable)
         let bar=app.navigationBars["Fixture Guild"].frame
         XCTAssertLessThanOrEqual(abs(segments.frame.minY-bar.maxY),60)
         guildShot("Guild hub pinned segments and compact title")
@@ -2629,8 +2661,8 @@ final class RenfoUITests: XCTestCase {
         guildShot("Guild hub inline Events")
         app.swipeUp();app.swipeUp()
         XCTAssertTrue(app.navigationBars["Fixture Guild"].waitForExistence(timeout:5))
-        XCTAssertTrue(segments.exists && segments.isHittable)
-        XCTAssertEqual(app.segmentedControls.count,1)
+        XCTAssertTrue(segments.exists && guildPickerIsHittable)
+        XCTAssertEqual(guildPickers.count,1)
         XCTAssertLessThanOrEqual(abs(segments.frame.minY-app.navigationBars["Fixture Guild"].frame.maxY),60,
                                  "The same native grouped picker must pin with Events, not just Feed or Members")
         guildShot("Guild hub Events pinned segments")
@@ -2646,8 +2678,8 @@ final class RenfoUITests: XCTestCase {
         // list rather than merely confirming a single visible owner.
         app.swipeUp();app.swipeUp()
         XCTAssertTrue(app.navigationBars["Fixture Guild"].waitForExistence(timeout:5))
-        XCTAssertTrue(segments.exists && segments.isHittable)
-        XCTAssertEqual(app.segmentedControls.count,1,"The pinned header must not introduce a duplicate Picker")
+        XCTAssertTrue(segments.exists && guildPickerIsHittable)
+        XCTAssertEqual(guildPickers.count,1,"The pinned header must not introduce a duplicate Picker")
         XCTAssertTrue(guildSegment("Members").isSelected)
         XCTAssertLessThanOrEqual(abs(segments.frame.minY-app.navigationBars["Fixture Guild"].frame.maxY),60,
                                  "The grouped Members section must retain the same pinned native segment control")
@@ -2850,8 +2882,15 @@ final class RenfoUITests: XCTestCase {
     private func guildHeader(_ name:String)->XCUIElement {
         app.staticTexts.matching(NSPredicate(format:"identifier == %@ AND label == %@","guild.hub.name",name)).firstMatch
     }
+    private var guildPickers: XCUIElementQuery {
+        app.descendants(matching:.any).matching(identifier:"guild.hub.segments")
+    }
+    private var guildPicker: XCUIElement { guildPickers.firstMatch }
+    private var guildPickerIsHittable: Bool {
+        guildPicker.exists && ["Feed","Events","Members"].allSatisfy { guildSegment($0).isHittable }
+    }
     private func guildSegment(_ title:String)->XCUIElement {
-        app.segmentedControls.firstMatch.buttons[title]
+        guildPicker.buttons[title]
     }
     private func selectGuildSegment(_ title:String) {
         let segment=guildSegment(title)
@@ -2867,7 +2906,7 @@ final class RenfoUITests: XCTestCase {
         // List AX frame may extend behind the glass nav bar and debug footer.
         // The actual native segmented control and footer independently bound
         // the available activity region.
-        let segments=app.segmentedControls.firstMatch
+        let segments=guildPicker
         let footer=app.staticTexts["ui.fixture-transport"]
         XCTAssertTrue(segments.exists && footer.exists)
         let top=segments.frame.maxY,bottom=footer.frame.minY
@@ -3537,7 +3576,7 @@ final class RenfoUITests: XCTestCase {
         scrollTo(badge,requiresFullVisibility:false)
         XCTAssertTrue(badge.waitForExistence(timeout:10),"Account has its same-owner verified primary list")
         let name=guildHeader("Selected Guild")
-        let picker=app.segmentedControls.firstMatch
+        let picker=guildPicker
         let actualMore=app.buttons["guild.detail.manage"]
         let actualPost=app.buttons["guild.feed.new-post"]
         let privateMember=app.buttons["guild.member.22222222-2222-4222-8222-222222222222"]
@@ -3606,7 +3645,7 @@ final class RenfoUITests: XCTestCase {
                 let restingName=name.frame,restingPicker=picker.frame
                 func assertRestingChrome() {
                     XCTAssertTrue(name.exists && picker.exists)
-                    XCTAssertEqual(app.segmentedControls.count,1)
+                    XCTAssertEqual(guildPickers.count,1)
                     XCTAssertEqual(name.frame.minY,restingName.minY,accuracy:2)
                     XCTAssertEqual(picker.frame.minY,restingPicker.minY,accuracy:2)
                     XCTAssertEqual(picker.frame.width,restingPicker.width,accuracy:2)

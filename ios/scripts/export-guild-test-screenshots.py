@@ -120,6 +120,7 @@ ALLOWED = {
         "Guild Feed short content after repeated drags", "Guild Events short content after repeated drags",
         "Guild Events compact-height after repeated drags", "Guild Feed compact-height after repeated drags", "Guild Feed compact-height scrolled activity", "Guild Events compact-height scrolled activity",
     ),
+    "testGuildPickerGlassAppearance": ("Guild Glass picker Feed light", "Guild Glass picker Feed dark", "Guild Glass picker Members light", "Guild Glass picker Members dark"),
     "testGuildHubNativeSegmentsPinnedHeaderAndSectionActions": ("Guild hub initial Feed", "Guild hub pinned segments and compact title", "Guild hub inline Events", "Guild hub Events pinned segments", "Guild hub inline Members", "Guild hub grouped Members pinned segments"),
     "testGuildFeedLoadsFromGuildDetailAndCommentsOpen": ("Guild feed toolbar composer", "Guild new post sheet", "Guild post ambiguous receipt"),
     "testGuildEventsRetainCenteredEmptyStateAndRecoverAcrossNavigation": ("Guild events centered loading", "Guild events centered empty", "Guild events empty refresh error"),

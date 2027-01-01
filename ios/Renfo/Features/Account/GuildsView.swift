@@ -610,10 +610,61 @@ final class GuildActivityDraftJournal: ObservableObject {
     }
 }
 
-// One native segmented control is shared by the three inline activities.
+// One activity selector is shared by the three inline activities.
 enum GuildHubTab: String, CaseIterable, Identifiable, Hashable {
     case feed = "Feed", events = "Events", members = "Members"
     var id: String { rawValue }
+}
+
+/// The native glass surface is the single outer capsule. The selection
+/// thumb is a lightweight fill, not another glass surface or stock picker.
+private struct GuildGlassActivityPicker: View {
+    @Binding var selection: GuildHubTab
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var thumb
+
+    var body: some View {
+        if #available(iOS 26.0, *) {
+            HStack(spacing:0) {
+                ForEach(GuildHubTab.allCases) { tab in
+                    Button {
+                        selection=tab
+                    } label: {
+                        Text(tab.rawValue)
+                            .font(.subheadline.weight(.semibold))
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal:false,vertical:true)
+                            .padding(.horizontal,4)
+                            .padding(.vertical,6)
+                            .frame(maxWidth:.infinity,minHeight:44)
+                            .background {
+                                if selection == tab {
+                                    Capsule()
+                                        .fill(Color.primary.opacity(colorScheme == .dark ? 0.20 : 0.10))
+                                        .matchedGeometryEffect(id:"selected",in:thumb)
+                                }
+                            }
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(selection == tab ? .isSelected : [])
+                }
+            }
+            .padding(3)
+            .animation(reduceMotion ? nil : .snappy(duration:0.25),value:selection)
+            .glassEffect(.regular,in:.capsule)
+            .accessibilityElement(children:.contain)
+            .accessibilityLabel("Guild Activity")
+            .accessibilityIdentifier("guild.hub.segments")
+        } else {
+            Picker("Guild Activity",selection:$selection) {
+                ForEach(GuildHubTab.allCases) { tab in Text(tab.rawValue).tag(tab) }
+            }
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("guild.hub.segments")
+        }
+    }
 }
 
 @MainActor
@@ -663,7 +714,7 @@ struct GuildHubList<Rows: View>: View {
     @State private var compactTitle: Bool
     // Grouped Lists intentionally do not pin section headers. Preserve the
     // native grouped rows and reserve the picker’s intrinsic header height,
-    // while one stock segmented control follows the real scroll displacement.
+    // while one selector follows the real scroll displacement.
     @State private var groupedHeaderAnchor: CGRect?
     @State private var groupedScrollDisplacement: CGFloat = 0
 
@@ -795,12 +846,8 @@ struct GuildHubList<Rows: View>: View {
     }
 
     private var activityPicker: some View {
-        Picker("Guild Activity", selection:hub.selection) {
-            ForEach(GuildHubTab.allCases) { tab in Text(tab.rawValue).tag(tab) }
-        }
-        .pickerStyle(.segmented)
+        GuildGlassActivityPicker(selection:hub.selection)
         .disabled(switchLocked || hub.store.mutationLocked)
-        .accessibilityIdentifier("guild.hub.segments")
         .padding(.vertical,5)
         .textCase(nil)
         .onGeometryChange(for:CGFloat.self) {$0.size.height} action: {pickerHeight=$0}
