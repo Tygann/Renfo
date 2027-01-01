@@ -364,6 +364,10 @@ private struct RenfoTabsView: View {
             Group {
                 if let owner = session.userID {
                     GuildsView(entry: AccountGuildListRoute(owner: owner, depth: 0))
+                        // Match the existing Account sheet's native action tint.
+                        // The tab shell inherits a neutral accent for its chrome;
+                        // a white prominent face with a white label is unreadable.
+                        .tint(.blue)
                         .id(owner)
                 } else {
                     ContentUnavailableView {

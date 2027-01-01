@@ -197,7 +197,9 @@ final class RenfoUITests: XCTestCase {
         XCTAssertFalse(app.buttons["festival-map.stop-sharing"].exists)
         guilds.tap()
         XCTAssertTrue(app.staticTexts["No Guilds Yet"].waitForExistence(timeout:15))
-        XCTAssertTrue(app.buttons["guild.empty.join"].exists && app.buttons["guild.empty.join"].isEnabled)
+        let joinGuild=app.buttons["guild.empty.join"]
+        XCTAssertTrue(joinGuild.exists && joinGuild.isEnabled)
+        XCTAssertGreaterThan(nativeBluePillHeight(joinGuild),15,"The native Guilds Join action must render its visible blue face in dark mode")
         guildShot("Native Guilds tab empty join or create")
         people.tap()
         XCTAssertTrue(locate.waitForExistence(timeout:10),"The People navigation stack survives tab switches")
@@ -294,6 +296,12 @@ final class RenfoUITests: XCTestCase {
         guilds.tap()
         XCTAssertTrue(app.staticTexts["No Guilds Yet"].waitForExistence(timeout:15))
         XCTAssertTrue(guilds.isSelected)
+        XCUIDevice.shared.orientation = .portrait
+        expectation(for:NSPredicate {_,_ in self.app.frame.height > self.app.frame.width},evaluatedWith:nil)
+        waitForExpectations(timeout:10)
+        let joinGuild=app.buttons["guild.empty.join"]
+        XCTAssertTrue(joinGuild.waitForExistence(timeout:10) && joinGuild.isHittable)
+        XCTAssertGreaterThan(nativeBluePillHeight(joinGuild),15,"The native Guilds Join action must render its visible blue face in light mode")
     }
 
     func testFloatingFestivalSheetResizesAndKeepsSelectionAfterRotation() {
