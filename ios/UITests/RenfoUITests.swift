@@ -1770,6 +1770,13 @@ final class RenfoUITests: XCTestCase {
         XCTAssertFalse(app.buttons["guild.feed.new-post"].exists)
         XCTAssertTrue(app.buttons["guild.detail.manage"].exists)
         guildShot("Guild hub inline Events")
+        app.swipeUp();app.swipeUp()
+        XCTAssertTrue(app.navigationBars["Fixture Guild"].waitForExistence(timeout:5))
+        XCTAssertTrue(segments.exists && segments.isHittable)
+        XCTAssertEqual(app.segmentedControls.count,1)
+        XCTAssertLessThanOrEqual(abs(segments.frame.minY-app.navigationBars["Fixture Guild"].frame.maxY),60,
+                                 "The same native grouped picker must pin with Events, not just Feed or Members")
+        guildShot("Guild hub Events pinned segments")
         selectGuildSegment("Members")
         XCTAssertTrue(guildSegment("Members").isSelected)
         let member=app.buttons["guild.members.add"]
@@ -2635,6 +2642,8 @@ final class RenfoUITests: XCTestCase {
         let inviteToolbar=app.buttons["guild.members.add.toolbar"]
         let inviteRow=app.buttons["guild.members.add"]
         let empty=app.staticTexts["No Guild Activity Yet"]
+        let emptyEvents=app.staticTexts["No Upcoming Guild Events"]
+        let createEvent=app.buttons["guild.event.create"]
         for visit in 0..<3 {
             scrollTo(guilds);guilds.tap()
             // Detail response is held independently by the fixture, so this
@@ -2682,18 +2691,51 @@ final class RenfoUITests: XCTestCase {
                 XCTAssertTrue(inviteToolbar.exists && inviteToolbar.isEnabled)
                 XCTAssertTrue(inviteRow.exists)
                 XCTAssertFalse(actualPost.exists)
+                waitValue("ui.guild-portrait-reads","1",timeout:10)
+                guildShot("Guild Members initial portrait")
                 inviteToolbar.tap()
                 XCTAssertTrue(app.buttons["guild.manage.invite-friends"].waitForExistence(timeout:10))
                 XCTAssertEqual(app.buttons.matching(identifier:"guild.members.add.close").count,1)
                 app.buttons["guild.members.add.close"].tap()
-                selectGuildSegment("Feed")
-                XCTAssertTrue(empty.waitForExistence(timeout:2),"Keep the settled Feed during its deliberately delayed refresh")
-                XCTAssertFalse(guildHubPlaceholder("guild.feed.loading.viewport").exists)
-                XCTAssertFalse(inviteToolbar.exists)
-                selectGuildSegment("Members")
-                scrollTo(privateMember,requiresFullVisibility:false)
-                XCTAssertTrue(privateMember.exists && privateMember.isHittable)
-                XCTAssertTrue(inviteToolbar.exists && inviteToolbar.isEnabled)
+                selectGuildSegment("Events")
+                XCTAssertTrue(emptyEvents.waitForExistence(timeout:10))
+                XCTAssertTrue(createEvent.exists)
+                let restingName=name.frame,restingPicker=picker.frame
+                func assertRestingChrome() {
+                    XCTAssertTrue(name.exists && picker.exists)
+                    XCTAssertEqual(app.segmentedControls.count,1)
+                    XCTAssertEqual(name.frame.minY,restingName.minY,accuracy:2)
+                    XCTAssertEqual(picker.frame.minY,restingPicker.minY,accuracy:2)
+                    XCTAssertEqual(picker.frame.width,restingPicker.width,accuracy:2)
+                    XCTAssertEqual(picker.frame.height,restingPicker.height,accuracy:2)
+                    XCTAssertFalse(app.navigationBars["Selected Guild"].exists)
+                }
+                for _ in 0..<2 {
+                    // The fixture holds each warm authorization read for
+                    // eight seconds. Keep its prior empty state and don't
+                    // lock another native segment behind that harmless read.
+                    let feed=guildSegment("Feed")
+                    XCTAssertTrue(feed.isEnabled && feed.isHittable);feed.tap()
+                    XCTAssertTrue(empty.waitForExistence(timeout:2))
+                    XCTAssertFalse(guildHubPlaceholder("guild.feed.loading.viewport").exists)
+                    XCTAssertFalse(inviteToolbar.exists || createEvent.exists)
+                    assertRestingChrome()
+                    XCTAssertTrue(guildSegment("Events").isEnabled,
+                                  "A warm read is not a mutation and cannot block the picker")
+                    guildSegment("Events").tap()
+                    XCTAssertTrue(emptyEvents.waitForExistence(timeout:2))
+                    XCTAssertFalse(guildHubPlaceholder("guild.events.loading.viewport").exists)
+                    XCTAssertFalse(actualPost.exists || inviteToolbar.exists)
+                    assertRestingChrome()
+                    XCTAssertTrue(guildSegment("Members").isEnabled)
+                    guildSegment("Members").tap()
+                    XCTAssertTrue(privateMember.waitForExistence(timeout:2) && privateMember.isHittable)
+                    XCTAssertTrue(inviteToolbar.exists && inviteToolbar.isEnabled)
+                    XCTAssertFalse(actualPost.exists || createEvent.exists)
+                    assertRestingChrome()
+                    waitValue("ui.guild-portrait-reads","1",timeout:2)
+                }
+                guildShot("Guild Members retained portrait after rapid switching")
                 waitValue("ui.account-path-depths","0,1,2",timeout:2)
                 guildShot("Guild Members repeated selection and toolbar add")
             }
@@ -2701,6 +2743,62 @@ final class RenfoUITests: XCTestCase {
             XCTAssertTrue(guilds.waitForExistence(timeout:10),"Native Back returns directly to Account")
         }
         guildBack();XCTAssertTrue(guilds.waitForExistence(timeout:10))
+        XCTAssertEqual(app.staticTexts["ui.fixture-transport"].value as? String,"0")
+    }
+
+    func testGuildActivityDefinitiveDenialRequiresFreshMembershipAcrossSections() {
+        launch("guild-primary-route-cross-section-denied")
+        openAccount()
+        let guilds=app.buttons["account.guilds"];scrollTo(guilds);guilds.tap()
+        let post=app.staticTexts["Fixture authorized guild post"]
+        let member=app.buttons["guild.member.22222222-2222-4222-8222-222222222222"]
+        let membersAction=app.buttons["guild.members.add.toolbar"]
+        let more=app.buttons["guild.detail.manage"]
+        let error=guildHubPlaceholder("guild.events.error.viewport")
+        XCTAssertTrue(post.waitForExistence(timeout:15))
+        selectGuildSegment("Members")
+        XCTAssertTrue(member.waitForExistence(timeout:10))
+        waitValue("ui.guild-portrait-reads","1")
+        XCTAssertTrue(membersAction.isEnabled)
+        selectGuildSegment("Events")
+        XCTAssertTrue(error.waitForExistence(timeout:10))
+        XCTAssertTrue(app.staticTexts["Guild Unavailable"].exists)
+        XCTAssertFalse(app.buttons["guild.event.create"].isEnabled)
+        XCTAssertFalse(more.isEnabled)
+        XCTAssertFalse(member.exists || post.exists || membersAction.exists)
+        guildShot("Guild activity denial clears prior authorized rows")
+
+        // A user-requested change of segment requires a real detail request,
+        // not the previous membership or the old member portrait. The fixture
+        // first fails that request transiently while retaining the denial.
+        selectGuildSegment("Members")
+        XCTAssertTrue(guildSegment("Events").isSelected)
+        XCTAssertFalse(member.exists || post.exists || membersAction.exists)
+        let membershipError=app.staticTexts["Guild membership couldn’t be confirmed. Try again."]
+        XCTAssertTrue(membershipError.waitForExistence(timeout:10))
+        XCTAssertTrue(error.exists)
+        XCTAssertFalse(more.isEnabled)
+        guildShot("Guild activity denial remains after failed membership read")
+
+        // Only the next successful exact-owner membership response unlocks
+        // the selected member section, and its portrait is freshly acquired.
+        selectGuildSegment("Members")
+        XCTAssertFalse(member.exists || membersAction.exists)
+        XCTAssertTrue(member.waitForExistence(timeout:10))
+        XCTAssertTrue(membersAction.exists && membersAction.isEnabled)
+        waitValue("ui.guild-portrait-reads","2")
+        XCTAssertTrue(more.isEnabled)
+        guildShot("Guild membership freshly authorized after activity denial")
+
+        // Another definitive activity denial followed by a definitive detail
+        // denial must not restore any previous Feed, Members or action data.
+        selectGuildSegment("Events")
+        XCTAssertTrue(error.waitForExistence(timeout:10))
+        selectGuildSegment("Feed")
+        XCTAssertFalse(post.exists || member.exists || membersAction.exists)
+        XCTAssertTrue(app.staticTexts["That guild is no longer available."].waitForExistence(timeout:10))
+        XCTAssertFalse(post.exists || member.exists || membersAction.exists || app.buttons["guild.feed.new-post"].exists)
+        guildShot("Guild membership revoked after cross-section denial")
         XCTAssertEqual(app.staticTexts["ui.fixture-transport"].value as? String,"0")
     }
 
