@@ -366,44 +366,43 @@ final class RenfoUITests: XCTestCase {
     }
 
     // The native popup can be mid-relayout when XCTest queries an individual
-    // button. Snapshot the scoped popup rows together and require all actual
+    // button. Query scoped popup rows and require all actual
     // bounds to be nonzero, uniquely present, and inside the visible popup.
     // A bounded predicate waits for geometry rather than weakening the size
     // contract or repeatedly traversing the entire map accessibility tree.
     private func mapFestivalMenuRows(_ titles:[String],anchor:String,
                                      absent:[String]=[]) -> [String:NativeMapMenuRow] {
         let popup=app.collectionViews.containing(.button,identifier:anchor).firstMatch
-        XCTAssertTrue(popup.waitForExistence(timeout:5),"The actual native map options collection must be visible")
+        XCTAssertTrue(popup.waitForExistence(timeout:30),"The actual native map options collection must be visible")
         let screen=app.frame
         var rows=[String:NativeMapMenuRow]()
-        var forbidden=[String]()
-        let settled=XCTNSPredicateExpectation(predicate:NSPredicate { _,_ in
-            let visible=popup.frame.intersection(screen)
-            guard !visible.isEmpty else{return false}
-            // Retain live, title-scoped queries. Binding the element identity
-            // during native menu relayout invalidated the snapshot in Run58.
-            func query(_ title:String)->XCUIElementQuery {
-                popup.buttons.matching(NSPredicate(format:"label == %@ OR label BEGINSWITH %@",title,title+","))
-            }
-            let prohibited=NSCompoundPredicate(orPredicateWithSubpredicates:absent.map {
-                NSPredicate(format:"label == %@ OR label BEGINSWITH %@",$0,$0+",")
-            })
-            forbidden=(!absent.isEmpty && popup.buttons.matching(prohibited).firstMatch.exists)
-                ? absent.filter {query($0).firstMatch.exists} : []
-            var candidate=[String:NativeMapMenuRow]()
-            for title in titles {
-                let found=query(title)
-                guard found.count==1 else{return false}
+        // Run59's real wide submenu had all four 250×42pt rows visible,
+        // but one count/frame pair alone exhausted the shared 12s waiter.
+        // Bound each live row query independently; preserve unique, full
+        // geometry and popup containment for every actual native action.
+        func query(_ title:String)->XCUIElementQuery {
+            popup.buttons.matching(NSPredicate(format:"label == %@ OR label BEGINSWITH %@",title,title+","))
+        }
+        for title in titles {
+            let found=query(title)
+            var captured:NativeMapMenuRow?
+            let settled=XCTNSPredicateExpectation(predicate:NSPredicate { _,_ in
+                let visible=popup.frame.intersection(screen)
+                guard !visible.isEmpty,found.count==1 else{return false}
                 let item=found.firstMatch,frame=item.frame
                 guard frame.width>100,frame.height>=32,visible.contains(frame) else{return false}
-                candidate[title]=NativeMapMenuRow(button:item,frame:frame)
-            }
-            rows=candidate
-            return true
-        },object:popup)
-        XCTAssertEqual(XCTWaiter.wait(for:[settled],timeout:12),.completed,
-                       "Actual native menu must contain each unique visible row with full expected geometry: \(titles)")
-        XCTAssertTrue(forbidden.isEmpty,"The native popup must not flatten or expose these actions: \(forbidden)")
+                captured=NativeMapMenuRow(button:item,frame:frame)
+                return true
+            },object:popup)
+            XCTAssertEqual(XCTWaiter.wait(for:[settled],timeout:45),.completed,
+                           "Actual native menu must contain unique visible row with full expected geometry: \(title)")
+            if let captured {rows[title]=captured}
+        }
+        let prohibited=NSCompoundPredicate(orPredicateWithSubpredicates:absent.map {
+            NSPredicate(format:"label == %@ OR label BEGINSWITH %@",$0,$0+",")
+        })
+        XCTAssertTrue(absent.isEmpty || !popup.buttons.matching(prohibited).firstMatch.exists,
+                      "The native popup must not flatten or expose these actions: \(absent)")
         XCTAssertEqual(Set(rows.keys),Set(titles))
         return rows
     }
@@ -484,9 +483,9 @@ final class RenfoUITests: XCTestCase {
         tapMapFestivalMenuItem(title,anchor:rootAnchor)
         let choices=title=="Group By" ? groupChoices : sortChoices
         let anchor=choices[0]
-        XCTAssertTrue(app.buttons[anchor].waitForExistence(timeout:5),"\(title) must expand its native submenu")
-        _=mapFestivalMenuRows(choices,anchor:anchor)
+        XCTAssertTrue(app.buttons[anchor].waitForExistence(timeout:30),"\(title) must expand its native submenu")
         if let submenuShot {guildShot(submenuShot)}
+        _=mapFestivalMenuRows(choices,anchor:anchor)
         assertMapHeadingAdvances()
         let visible=mapFestivalMenuRows(choices,anchor:anchor)
         for choice in choices {
