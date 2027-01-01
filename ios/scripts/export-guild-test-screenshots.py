@@ -9,6 +9,7 @@ import shutil
 # Do not upload full result bundles, debug descriptions, or arbitrary screenshots
 # from PRs. Pair each approved synthetic fixture with its literal attachment names.
 ALLOWED = {
+    "testGuildPickerGlassAppearance": ("Guild Glass picker Feed light", "Guild Glass picker Feed dark", "Guild Glass picker Members light", "Guild Glass picker Members dark"),
     "testNativeTabsMapListAndPeopleLocateAcrossDestinations": (
         "Native Festivals tab list and toolbar", "Native Festivals tab map",
         "Native People tab friends and parties", "Native Guilds tab empty join or create",

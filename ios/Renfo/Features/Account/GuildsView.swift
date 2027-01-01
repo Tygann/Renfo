@@ -801,6 +801,10 @@ struct GuildHubList<Rows: View>: View {
         .pickerStyle(.segmented)
         .disabled(switchLocked || hub.store.mutationLocked)
         .accessibilityIdentifier("guild.hub.segments")
+        // Keep the stock native segmented selection and its accessibility.
+        // Only the surrounding capsule uses the system Liquid Glass material.
+        .padding(3)
+        .glassEffect(.regular.interactive(), in: .capsule)
         .padding(.vertical,5)
         .textCase(nil)
         .onGeometryChange(for:CGFloat.self) {$0.size.height} action: {pickerHeight=$0}

@@ -304,6 +304,28 @@ final class RenfoUITests: XCTestCase {
         XCTAssertGreaterThan(nativeBluePillHeight(joinGuild),15,"The native Guilds Join action must render its visible blue face in light mode")
     }
 
+    func testGuildPickerGlassAppearance() {
+        for light in [false,true] {
+            launch("guild-primary-route-known",light:light,tabs:true)
+            let guilds=renfoTab("Guilds")
+            XCTAssertTrue(guilds.waitForExistence(timeout:15));guilds.tap()
+            let name=guildHeader("Selected Guild")
+            XCTAssertTrue(name.waitForExistence(timeout:20))
+            let picker=app.segmentedControls["guild.hub.segments"]
+            XCTAssertTrue(picker.waitForExistence(timeout:15) && picker.isHittable)
+            XCTAssertEqual(app.segmentedControls.count,1)
+            XCTAssertTrue(guildSegment("Feed").isSelected)
+            guildShot(light ? "Guild Glass picker Feed light" : "Guild Glass picker Feed dark")
+            selectGuildSegment("Events")
+            XCTAssertTrue(guildSegment("Events").isSelected)
+            selectGuildSegment("Members")
+            XCTAssertTrue(guildSegment("Members").isSelected)
+            XCTAssertTrue(app.buttons["guild.members.add"].waitForExistence(timeout:10))
+            XCTAssertEqual(app.segmentedControls.count,1)
+            guildShot(light ? "Guild Glass picker Members light" : "Guild Glass picker Members dark")
+        }
+    }
+
     func testFloatingFestivalSheetResizesAndKeepsSelectionAfterRotation() {
         defer { XCUIDevice.shared.orientation = .portrait }
         launch("adaptive-browser")
