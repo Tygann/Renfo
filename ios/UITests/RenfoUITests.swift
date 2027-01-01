@@ -581,6 +581,8 @@ final class RenfoUITests: XCTestCase {
             }
             XCTAssertTrue(filter.waitForExistence(timeout:5)&&filter.isHittable)
             XCTAssertTrue(account.waitForExistence(timeout:5)&&account.isHittable)
+            print("MAP_TOOLBAR_GLASS \(shot): App=\(app.frame), filter=\(filter.frame), account=\(account.frame)")
+            guildShot(shot) // Capture the painted silhouette even if the measurement fails.
             XCTAssertGreaterThanOrEqual(filter.frame.width,42)
             XCTAssertGreaterThanOrEqual(filter.frame.height,42)
             XCTAssertEqual(filter.frame.width,filter.frame.height,accuracy:2)
@@ -591,10 +593,7 @@ final class RenfoUITests: XCTestCase {
             XCTAssertFalse(filter.frame.intersects(account.frame))
             let dx=abs(filter.frame.midX-account.frame.midX),dy=abs(filter.frame.midY-account.frame.midY)
             XCTAssertLessThan(min(dx,dy),8,"The native toolbar action centers must share their horizontal or vertical rail")
-            print("MAP_TOOLBAR_GLASS \(shot): App=\(app.frame), filter=\(filter.frame), account=\(account.frame)")
-            // The named full-screen image is reviewed for the actual glass
-            // silhouette, not inferred from the inner UIView hit frame.
-            guildShot(shot)
+
             if !large {
                 openMapFestivalSubmenu("Group By",selected:"None",submenuShot:wide ? "Festival map filter wide submenu" : "Festival map filter regular submenu")
                 tapMapFestivalMenuItem("State",anchor:"None")

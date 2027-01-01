@@ -208,24 +208,37 @@ struct FestivalView: View {
             .glassEffect(.regular, in: .capsule)
             .layoutPriority(1)
 
-            if !isCompactMapSheet && !wideSearchFocused {
-                optionsMenu
-                    .frame(width:44,height:44)
-                    .glassEffect(.regular.interactive(),in:.circle)
-            }
+            if !isCompactMapSheet && !wideSearchFocused { mapToolbarFilter }
+            mapToolbarAccount
+        }
+    }
 
+    // Host standard SwiftUI controls as views in the native toolbar rather
+    // than letting the toolbar promote a directly supplied Menu to its
+    // special context-menu item. The previous directly promoted control
+    // left the root menu visible after an actual submenu tap in this sheet.
+    // Both map-only controls get one native circular Glass effect, just
+    // like the existing wide header. Their native toolbar placement and
+    // the system's horizontal/vertical adaptation are unchanged.
+    private var mapToolbarFilter: some View {
+        HStack(spacing: 0) { optionsMenu }
+            .frame(width: 44, height: 44)
+            .glassEffect(.regular.interactive(), in: .circle)
+    }
+
+    private var mapToolbarAccount: some View {
+        HStack(spacing: 0) {
             Button {
                 wideSearchFocused = false
                 showSettingsView = true
-            } label: {
-                accountToolbarImage
-            }
-            .buttonStyle(.plain)
-            .glassEffect(.regular.interactive(), in: .circle)
-            .accessibilityIdentifier("festival-browser.account")
-            .accessibilityLabel("Account")
-            .accessibilityHint("Open account and settings")
+            } label: { accountToolbarImage }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("festival-browser.account")
+                .accessibilityLabel("Account")
+                .accessibilityHint("Open account and settings")
         }
+        .frame(width: 44, height: 44)
+        .glassEffect(.regular.interactive(), in: .circle)
     }
 
     private var placesCachedWarningAfterResults: Bool {
@@ -277,21 +290,16 @@ struct FestivalView: View {
                     .toolbar {
                         if #available(iOS 27.1, *), isMapSheet {
                             ToolbarItem(placement: .topBarPinnedTrailing) {
-                                Button {
-                                    showSettingsView = true
-                                } label: {
-                                    accountToolbarImage
-                                }
-                                .accessibilityIdentifier("festival-browser.account")
-                                .accessibilityLabel("Account")
-                                .accessibilityHint("Open account and settings")
+                                mapToolbarAccount
                             }
+                            .sharedBackgroundVisibility(.hidden)
                             .axisBehavior(.verticalPreferred)
                             .visibilityPriority(.high)
                             if !isCompactMapSheet {
                                 ToolbarItem(placement:.primaryAction) {
-                                    optionsMenu
+                                    mapToolbarFilter
                                 }
+                                .sharedBackgroundVisibility(.hidden)
                                 .axisBehavior(.verticalPreferred)
                             }
                         } else {
@@ -739,7 +747,11 @@ private struct FestivalNativeMapOptionsMenu:View,Equatable {
         } label:{
             Label("Festival options",systemImage:"line.3.horizontal.decrease")
                 .labelStyle(.iconOnly)
+                .frame(width: 44, height: 44)
+                .contentShape(Circle())
         }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
         .accessibilityLabel("Festival options")
         .accessibilityIdentifier("festival-browser.options")
     }
