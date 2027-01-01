@@ -78,6 +78,10 @@ private struct FestivalContentView: View {
         #if DEBUG && targetEnvironment(simulator)
         // Camera-only fixture: ensure the synthetic granted avatar is in view
         // without asking for a real location or modifying MapKit hit testing.
+        if UITestFixtures.tabsMapMarker {
+            return .region(MKCoordinateRegion(center: CLLocationCoordinate2D(latitude:30.001,longitude:-97.001),
+                                             span:MKCoordinateSpan(latitudeDelta:0.05,longitudeDelta:0.05)))
+        }
         if UITestFixtures.enabled, UITestFixtures.scenario == "people-granted-map" {
             return .region(MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: 30.001, longitude: -97.001),
                                            span: MKCoordinateSpan(latitudeDelta: 0.05, longitudeDelta: 0.05)))
@@ -207,7 +211,8 @@ private struct RenfoTabsView: View {
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var meetups = MeetupStore()
     @StateObject private var people = PeopleStore()
-    @State private var showMap = true
+    @AppStorage("tabsShowMap") private var showMap = true
+    @State private var lastMapCamera: MapCamera?
     @State private var profile: ProfileDestination?
     @State private var socialState: SocialState = .loading
     @State private var socialRetry = UUID()
@@ -285,13 +290,15 @@ private struct RenfoTabsView: View {
                 MapView(searchText: $searchText, selectedFestival: $selectedFestival,
                         mapPosition: $mapPosition, meetupStore: meetups,
                         peopleStore: people, managesSocialLifecycle: false,
-                        showsPeopleButton: false)
+                        showsPeopleButton: false,
+                        onCameraSettled: { lastMapCamera = $0 })
                     .navigationTitle("Festivals")
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
                         ToolbarItem(placement: .topBarLeading) {
                             Button("Show Festival List", systemImage: "list.bullet") {
                                 detailFestival = nil
+                                selectedFestival = nil
                                 showMap = false
                             }
                             .labelStyle(.iconOnly)
@@ -299,15 +306,34 @@ private struct RenfoTabsView: View {
                         }
                         RenfoTabAccountToolbarItem { profile = .settings }
                     }
-                    .navigationDestination(item: $detailFestival) { festival in
-                        FestivalDetailView(festival: festival)
-                    }
+            }
+            .sheet(item: $detailFestival, onDismiss: {
+                // Clearing native map selection allows reopening the same marker.
+                if detailFestival == nil { selectedFestival = nil }
+            }) { festival in
+                NavigationStack {
+                    FestivalDetailView(festival: festival)
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button(role: .close) { detailFestival = nil }
+                                    .accessibilityIdentifier("tabs.festival.detail.close")
+                            }
+                        }
+                }
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    RenfoTabSharingControl(people: people, meetups: meetups)
+                }
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+                .presentationCompactAdaptation(.none)
             }
             .fullScreenCover(item: $festivalLink) { link in FestivalLinkView(link: link) }
         } else {
             FestivalView(searchText: $searchText, detailFestival: $detailFestival,
                          festivalLink: $festivalLink, onShowMap: {
                 detailFestival = nil
+                selectedFestival = nil
+                if let lastMapCamera { mapPosition = .camera(lastMapCamera) }
                 showMap = true
             })
         }
@@ -320,6 +346,9 @@ private struct RenfoTabsView: View {
                            embedded: true, managesOwner: false,
                            openAccount: { profile = .settings },
                            locateOnMap: locateFriend)
+                // The neutral tab accent is for navigation chrome, not action
+                // faces. Match the existing native Friends and party sheets.
+                .tint(.blue)
                 .id(owner)
         } else {
             NavigationStack {
@@ -412,6 +441,7 @@ private struct RenfoTabsView: View {
               people.owner == owner, let coordinate = people.marker(id)?.coordinate else { return }
         selectedFestival = nil
         detailFestival = nil
+        lastMapCamera = nil
         mapPosition = .region(MKCoordinateRegion(center: coordinate,
             span: MKCoordinateSpan(latitudeDelta: 0.025, longitudeDelta: 0.025)))
         showMap = true

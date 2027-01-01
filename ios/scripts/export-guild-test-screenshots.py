@@ -9,6 +9,8 @@ import shutil
 # Do not upload full result bundles, debug descriptions, or arbitrary screenshots
 # from PRs. Pair each approved synthetic fixture with its literal attachment names.
 ALLOWED = {
+    "testNativeTabsFestivalMarkerSheetAndRememberedMapList": ("Native Festivals map marker detail sheet", "Native Festivals list remembered after relaunch"),
+    "testNativeTabsFriendsEmptyPrimaryActionContrast": ("Native People Add Friend empty light", "Native People Add Friend empty dark"),
     "testNativeTabsMapListAndPeopleLocateAcrossDestinations": (
         "Native Festivals tab list and toolbar", "Native Festivals tab map",
         "Native People tab friends and parties", "Native Guilds tab empty join or create",

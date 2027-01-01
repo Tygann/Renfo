@@ -10,6 +10,8 @@ enum UITestFixtures {
     static let enabled = ProcessInfo.processInfo.arguments.contains("--renfo-ui-tests")
     static let scenario = ProcessInfo.processInfo.environment["RENFO_UI_TEST_SCENARIO"] ?? "guest"
     static let tabsLayout = enabled && ProcessInfo.processInfo.environment["RENFO_UI_TEST_TABS"] == "1"
+    static let tabsMapMarker = tabsLayout && ProcessInfo.processInfo.environment["RENFO_UI_TABS_MAP_MARKER"] == "1"
+    static let tabsEmptyFriends = tabsLayout && ProcessInfo.processInfo.environment["RENFO_UI_TABS_EMPTY_FRIENDS"] == "1"
     static let holdPrimaryRoute = enabled && scenario.hasPrefix("guild-primary-route-") && ProcessInfo.processInfo.environment["RENFO_UI_HOLD_PRIMARY_ROUTE"] == "1"
     static let contributionDirectory: URL = {
         let raw = ProcessInfo.processInfo.environment["RENFO_UI_TEST_RUN_ID"] ?? ""
@@ -49,7 +51,9 @@ enum UITestFixtures {
             options: .init(auth: .init(storage: UITestMemoryStorage(), autoRefreshToken: false, emitLocalSessionAsInitialSession: true), global: .init(session: session)))
     }
     static var festival: Festival {
-        Festival(id: 901, name: festivalName, abbreviation: "", state: "TX", stateName: "Texas", modified: .distantPast, badgeKey: scenario == "badge-gallery" ? "badges/fixture-artwork.png" : nil)
+        var result=Festival(id: 901, name: festivalName, abbreviation: "", state: "TX", stateName: "Texas", modified: .distantPast, badgeKey: scenario == "badge-gallery" ? "badges/fixture-artwork.png" : nil)
+        if tabsMapMarker {result.latitude=30.003;result.longitude = -97.006}
+        return result
     }
     static var catalogFilterFestivals:[Festival] {
         var ash=festival;ash.name="Ashen Faire";ash.city="Denton";ash.state="TX";ash.stateName="TX"
@@ -584,6 +588,11 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
                 guard object["targetId"] as? String == id else { return (599, "{}") }; Self.peopleSharing = false
             case "stop_all": Self.peopleSharing = false
             default: return (599, "{}")
+            }
+            if UITestFixtures.tabsEmptyFriends {
+                guard op=="state" || op=="stop_all" else{return (599,"{}")}
+                let empty:[String:Any]=["members":[] as [Any],"serverNow":formatter.string(from:now)]
+                return (200,String(decoding:try! JSONSerialization.data(withJSONObject:empty),as:UTF8.self))
             }
             let incoming = ["people-granted-map","people-denied-map"].contains(scenario)
             let location: Any = incoming ? ["latitude":30.001,"longitude":-97.001,"expiresAt":formatter.string(from:now.addingTimeInterval(20))] : NSNull()
@@ -1419,6 +1428,7 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
             return (200, people ? "{\"enabled\":true,\"peopleEnabled\":true}" : (["friends-management", "friends-accepted", "friends-incoming", "friends-guild-badge", "friends-search-resume"].contains(scenario) ? "{\"enabled\":true}" : "{\"enabled\":false}"))
         }
         if ["friends-meetups-map", "people-granted-map", "people-denied-map", "party-invite-preview"].contains(scenario), path == "/api/friends", method == "POST" {
+            if UITestFixtures.tabsEmptyFriends {return (200,#"{"people":[],"blocked":[]}"#)}
             return (200, "{\"people\":[{\"id\":\"22222222-2222-4222-8222-222222222222\",\"username\":\"Fixture Friend\",\"status\":\"friend\"}],\"blocked\":[]}")
         }
         if ["friends-management", "friends-accepted", "friends-incoming", "friends-guild-badge", "friends-search-resume"].contains(scenario), path == "/api/friends", method == "POST" {

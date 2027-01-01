@@ -18,6 +18,7 @@ struct MapView: View {
     @StateObject private var people: PeopleStore
     private let managesSocialLifecycle: Bool
     private let showsPeopleButton: Bool
+    private let onCameraSettled: ((MapCamera) -> Void)?
     @ObservedObject private var favoritesManager = FavoritesManager.shared
     
     // Local UI State
@@ -39,7 +40,8 @@ struct MapView: View {
          mapSheetGeometry: FestivalMapSheetGeometry? = nil,
          wideMapLayout: WidePhoneMapLayout? = nil,
          meetupStore: MeetupStore? = nil, peopleStore: PeopleStore? = nil,
-         managesSocialLifecycle: Bool = true, showsPeopleButton: Bool = true) {
+         managesSocialLifecycle: Bool = true, showsPeopleButton: Bool = true,
+         onCameraSettled: ((MapCamera) -> Void)? = nil) {
         _searchText = searchText
         _selectedFestival = selectedFestival
         _mapPosition = mapPosition
@@ -50,6 +52,7 @@ struct MapView: View {
         _people = StateObject(wrappedValue: peopleStore ?? PeopleStore())
         self.managesSocialLifecycle = managesSocialLifecycle
         self.showsPeopleButton = showsPeopleButton
+        self.onCameraSettled = onCameraSettled
     }
 
     // Computed Data
@@ -190,6 +193,9 @@ struct MapView: View {
         .onMapCameraChange(frequency: .continuous) { context in
             if abs(context.camera.heading - cameraHeading) > 0.5 { cameraHeading = context.camera.heading }
         }
+        .onMapCameraChange(frequency: .onEnd) { context in
+            onCameraSettled?(context.camera)
+        }
         #if DEBUG && targetEnvironment(simulator)
         .overlay(alignment: .topLeading) {
             if UITestFixtures.enabled, UITestFixtures.scenario == "people-granted-map",
@@ -199,6 +205,13 @@ struct MapView: View {
                     .accessibilityIdentifier("ui.people-pin-projection")
                     .accessibilityValue("\(people.markers.count),\(point.x),\(point.y)")
                     .padding(2).background(.regularMaterial)
+                    .allowsHitTesting(false)
+            }
+            if UITestFixtures.tabsMapMarker, let festival=visibleFestivals.first,
+               let coordinate=coordinate(for:festival),let point=fixtureProxy?.convert(coordinate,to:.global) {
+                Text("Fixture festival projection").font(.caption2)
+                    .accessibilityIdentifier("ui.tabs.festival-projection")
+                    .accessibilityValue("\(point.x),\(point.y)")
                     .allowsHitTesting(false)
             }
             if UITestFixtures.enabled,UITestFixtures.scenario == "festival-filter-map" {

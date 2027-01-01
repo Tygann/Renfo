@@ -23,7 +23,7 @@ final class RenfoUITests: XCTestCase {
         }
         super.tearDown()
     }
-    private func launch(_ scenario: String, largeText: Bool = false, light: Bool = false, eventTransitions:Bool = false, festivalMenuHeadingNoise:Bool = false, holdPrimaryRoute:Bool = false, tabs:Bool = false, tabsRetry:Bool = false) {
+    private func launch(_ scenario: String, largeText: Bool = false, light: Bool = false, eventTransitions:Bool = false, festivalMenuHeadingNoise:Bool = false, holdPrimaryRoute:Bool = false, tabs:Bool = false, tabsRetry:Bool = false, tabsMapMarker:Bool = false, tabsEmptyFriends:Bool = false) {
         XCUIDevice.shared.orientation = .portrait
         app = XCUIApplication()
         app.launchArguments = ["--renfo-ui-tests", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
@@ -34,6 +34,8 @@ final class RenfoUITests: XCTestCase {
         if holdPrimaryRoute { app.launchEnvironment["RENFO_UI_HOLD_PRIMARY_ROUTE"] = "1" }
         if tabs { app.launchEnvironment["RENFO_UI_TEST_TABS"] = "1" }
         if tabsRetry { app.launchEnvironment["RENFO_UI_TABS_RETRY"] = "1" }
+        if tabsMapMarker { app.launchEnvironment["RENFO_UI_TABS_MAP_MARKER"] = "1" }
+        if tabsEmptyFriends { app.launchEnvironment["RENFO_UI_TABS_EMPTY_FRIENDS"] = "1" }
         if festivalMenuHeadingNoise { app.launchEnvironment["RENFO_UI_FESTIVAL_MENU_HEADING_NOISE"] = "1" }
         app.launchEnvironment["RENFO_UI_TEST_RUN_ID"] = UUID().uuidString
         app.launch()
@@ -334,6 +336,91 @@ final class RenfoUITests: XCTestCase {
         let joinGuild=app.buttons["guild.empty.join"]
         XCTAssertTrue(joinGuild.waitForExistence(timeout:10) && joinGuild.isHittable)
         XCTAssertGreaterThan(nativeBluePillHeight(joinGuild),15,"The native Guilds Join action must render its visible blue face in light mode")
+    }
+
+
+    func testNativeTabsFestivalMarkerSheetAndRememberedMapList() {
+        launch("guest",tabs:true,tabsMapMarker:true)
+        let list=app.buttons["tabs.festival.list"],map=app.buttons["tabs.festival.map"]
+        let close=app.buttons["tabs.festival.detail.close"]
+        let projection=app.staticTexts["ui.tabs.festival-projection"]
+        func projectedPoint()->CGPoint? {
+            guard let value=projection.value as? String else{return nil}
+            let fields=value.split(separator:",").compactMap { Double($0) }
+            guard fields.count==2, fields.allSatisfy({$0.isFinite}) else{return nil}
+            return CGPoint(x:fields[0],y:fields[1])
+        }
+        func tapMarker() {
+            XCTAssertTrue(projection.waitForExistence(timeout:15))
+            guard let point=projectedPoint() else {XCTFail("Missing MapKit marker projection");return}
+            XCTAssertTrue(app.frame.contains(point))
+            // Native Marker is bottom-anchored; tap the actual crown face.
+            app.coordinate(withNormalizedOffset:CGVector(dx:0,dy:0))
+                .withOffset(CGVector(dx:point.x-app.frame.minX,dy:point.y-app.frame.minY-16)).tap()
+            XCTAssertTrue(close.waitForExistence(timeout:12),"Map marker must present the native detail sheet")
+            XCTAssertTrue(close.isHittable)
+            XCTAssertTrue(app.buttons["Sheet Grabber"].exists,"Map details are a native sheet, not a navigation push")
+        }
+        XCTAssertTrue(list.waitForExistence(timeout:10))
+        tapMarker()
+        guildShot("Native Festivals map marker detail sheet")
+        close.tap()
+        XCTAssertTrue(list.waitForExistence(timeout:10) && list.isHittable)
+        tapMarker()
+        close.tap()
+        XCTAssertTrue(projection.waitForExistence(timeout:10))
+        guard let initial=projectedPoint() else{XCTFail("Missing initial map camera");return}
+        let start=app.coordinate(withNormalizedOffset:CGVector(dx:0.45,dy:0.38))
+        let end=app.coordinate(withNormalizedOffset:CGVector(dx:0.58,dy:0.46))
+        start.press(forDuration:0.1,thenDragTo:end)
+        let moved=XCTNSPredicateExpectation(predicate:NSPredicate {_,_ in
+            guard let point=projectedPoint() else{return false}
+            return hypot(point.x-initial.x,point.y-initial.y)>20
+        },object:nil)
+        XCTAssertEqual(XCTWaiter.wait(for:[moved],timeout:10),.completed)
+        guard let panned=projectedPoint() else{XCTFail("Missing moved map camera");return}
+        list.tap()
+        XCTAssertTrue(map.waitForExistence(timeout:10))
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format:"label CONTAINS %@",festival)).firstMatch.waitForExistence(timeout:10))
+        map.tap()
+        XCTAssertTrue(list.waitForExistence(timeout:10))
+        let restored=XCTNSPredicateExpectation(predicate:NSPredicate {_,_ in
+            guard let point=projectedPoint() else{return false}
+            return hypot(point.x-panned.x,point.y-panned.y)<=14
+        },object:nil)
+        XCTAssertEqual(XCTWaiter.wait(for:[restored],timeout:20),.completed,"Returning to the map restores its actual camera")
+        list.tap()
+        XCTAssertTrue(map.waitForExistence(timeout:10))
+        app.terminate();app.launch()
+        XCTAssertTrue(map.waitForExistence(timeout:15),"The real saved Map/List choice survives a cold relaunch")
+        XCTAssertFalse(list.exists)
+        guildShot("Native Festivals list remembered after relaunch")
+        map.tap()
+        XCTAssertTrue(list.waitForExistence(timeout:10))
+        app.terminate();app.launch()
+        XCTAssertTrue(list.waitForExistence(timeout:15),"The real saved map choice also survives relaunch")
+        XCTAssertFalse(map.exists)
+    }
+
+    func testNativeTabsFriendsEmptyPrimaryActionContrast() {
+        for light in [false,true] {
+            launch("people-granted-map",light:light,tabs:true,tabsEmptyFriends:true)
+            let people=renfoTab("People")
+            XCTAssertTrue(people.waitForExistence(timeout:15));people.tap()
+            let manage=app.buttons["Manage Friends"]
+            XCTAssertTrue(manage.waitForExistence(timeout:15));manage.tap()
+            XCTAssertTrue(app.staticTexts["No Friends Yet"].waitForExistence(timeout:15))
+            let add=app.buttons["friends.empty.add"]
+            XCTAssertTrue(add.waitForExistence(timeout:10) && add.isHittable && add.isEnabled)
+            XCTAssertGreaterThan(nativeBluePillHeight(add),15,"Add Friend must retain the readable native blue primary face")
+            guildShot(light ? "Native People Add Friend empty light" : "Native People Add Friend empty dark")
+            add.tap()
+            XCTAssertTrue(app.searchFields.firstMatch.waitForExistence(timeout:10))
+            closeAddFriendSheet()
+            XCTAssertTrue(add.waitForExistence(timeout:10))
+            XCTAssertEqual(app.staticTexts["ui.fixture-transport"].value as? String,"0")
+            app.terminate()
+        }
     }
 
     func testFloatingFestivalSheetResizesAndKeepsSelectionAfterRotation() {
