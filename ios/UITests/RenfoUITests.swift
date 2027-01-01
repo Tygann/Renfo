@@ -1682,8 +1682,9 @@ final class RenfoUITests: XCTestCase {
                 guard header.exists,picker.exists,title.exists else{return false}
                 return zip([header.frame.midY,picker.frame.midY,title.frame.midY],baseline).allSatisfy{abs($0.0-$0.1)<=4}
             }
-            XCTAssertEqual(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:predicate,object:self.app)],timeout:10),.completed,
-                           "The identity, selector and empty content must return to the same geometry")
+            let result=XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:predicate,object:self.app)],timeout:10)
+            XCTAssertEqual(result,.completed,
+                           "The identity, selector and empty content must return to the same geometry; expected \(baseline), got \([header.frame.midY,picker.frame.midY,title.frame.midY])")
             for (actual,expected) in zip(settle(title),baseline) {XCTAssertEqual(actual,expected,accuracy:4)}
         }
         func exercise(_ title:String,_ shot:String,shortViewport:Bool) {
@@ -2107,6 +2108,33 @@ final class RenfoUITests: XCTestCase {
         var last=first
         for x in blueColumns.dropFirst() { if x-last>7 { break }; last=x }
         return CGRect(x:crop.minX+CGFloat(first),y:crop.minY,width:CGFloat(last-first+1),height:crop.height)
+    }
+
+    private func fixtureGuildPortraitPixels(_ row:XCUIElement)->Int {
+        guard row.exists,row.isHittable else{return 0}
+        let crop=CGRect(x:row.frame.minX,y:row.frame.minY,width:min(80,row.frame.width),height:row.frame.height).integral
+        let format=UIGraphicsImageRendererFormat();format.scale=1;format.opaque=true
+        let image=UIGraphicsImageRenderer(size:crop.size,format:format).image { _ in
+            XCUIScreen.main.screenshot().image.draw(in:CGRect(x:-crop.minX,y:-crop.minY,width:app.frame.width,height:app.frame.height))
+        }
+        guard let cg=image.cgImage else{return 0}
+        var bytes=[UInt8](repeating:0,count:cg.width*cg.height*4)
+        let drew=bytes.withUnsafeMutableBytes {raw -> Bool in
+            guard let context=CGContext(data:raw.baseAddress,width:cg.width,height:cg.height,bitsPerComponent:8,
+                bytesPerRow:cg.width*4,space:CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue) else{return false}
+            context.draw(cg,in:CGRect(x:0,y:0,width:cg.width,height:cg.height));return true
+        }
+        guard drew else{return 0}
+        return stride(from:0,to:bytes.count,by:4).filter {i in
+            let r=Int(bytes[i]),g=Int(bytes[i+1]),b=Int(bytes[i+2])
+            return r>170 && b>80 && r-g>80 && b-g>40
+        }.count
+    }
+    private func waitForFixtureGuildPortrait(_ row:XCUIElement) {
+        let predicate=NSPredicate { _,_ in self.fixtureGuildPortraitPixels(row)>300 }
+        XCTAssertTrue(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:predicate,object:row)],timeout:8) == .completed,
+                      "The actual member portrait must render the synthetic image, not the fallback initials")
     }
 
     func testGuildMembersArtworkAlignedAtRegularAndAccessibilitySize() {
@@ -2692,6 +2720,7 @@ final class RenfoUITests: XCTestCase {
                 XCTAssertTrue(inviteRow.exists)
                 XCTAssertFalse(actualPost.exists)
                 waitValue("ui.guild-portrait-reads","1",timeout:10)
+                waitForFixtureGuildPortrait(privateMember)
                 guildShot("Guild Members initial portrait")
                 inviteToolbar.tap()
                 XCTAssertTrue(app.buttons["guild.manage.invite-friends"].waitForExistence(timeout:10))
@@ -2734,6 +2763,7 @@ final class RenfoUITests: XCTestCase {
                     XCTAssertFalse(actualPost.exists || createEvent.exists)
                     assertRestingChrome()
                     waitValue("ui.guild-portrait-reads","1",timeout:2)
+                    XCTAssertGreaterThan(fixtureGuildPortraitPixels(privateMember),300,"A warm member row must immediately draw its retained actual portrait, without an initials flash")
                 }
                 guildShot("Guild Members retained portrait after rapid switching")
                 waitValue("ui.account-path-depths","0,1,2",timeout:2)
@@ -2759,6 +2789,7 @@ final class RenfoUITests: XCTestCase {
         selectGuildSegment("Members")
         XCTAssertTrue(member.waitForExistence(timeout:10))
         waitValue("ui.guild-portrait-reads","1")
+        waitForFixtureGuildPortrait(member)
         XCTAssertTrue(membersAction.isEnabled)
         selectGuildSegment("Events")
         XCTAssertTrue(error.waitForExistence(timeout:10))
@@ -2787,6 +2818,7 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(member.waitForExistence(timeout:10))
         XCTAssertTrue(membersAction.exists && membersAction.isEnabled)
         waitValue("ui.guild-portrait-reads","2")
+        waitForFixtureGuildPortrait(member)
         XCTAssertTrue(more.isEnabled)
         guildShot("Guild membership freshly authorized after activity denial")
 

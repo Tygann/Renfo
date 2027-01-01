@@ -610,14 +610,17 @@ struct GuildHubContext {
 
 private struct GuildHubScrollMetrics: Equatable {
     let visibleHeight: CGFloat
+    let contentHeight: CGFloat
     let atRestingTop: Bool
 }
 private struct GuildHubActivityViewport: Equatable {
     var bottom: CGFloat?
+    var visibleHeight: CGFloat
+    var contentHeight: CGFloat
     var canMeasureRestingRow: Bool
 }
 private struct GuildHubActivityViewportKey: EnvironmentKey {
-    static let defaultValue = GuildHubActivityViewport(bottom:nil,canMeasureRestingRow:true)
+    static let defaultValue = GuildHubActivityViewport(bottom:nil,visibleHeight:0,contentHeight:0,canMeasureRestingRow:true)
 }
 private extension EnvironmentValues {
     var guildHubActivityViewport: GuildHubActivityViewport {
@@ -636,9 +639,8 @@ struct GuildHubList<Rows: View>: View {
     let rows: (CGFloat) -> Rows
     @State private var headerHeight: CGFloat = 180
     @State private var pickerHeight: CGFloat = 44
-    @State private var headerTop: CGFloat?
     @State private var pickerBottom: CGFloat?
-    @State private var metrics=GuildHubScrollMetrics(visibleHeight:0,atRestingTop:true)
+    @State private var metrics=GuildHubScrollMetrics(visibleHeight:0,contentHeight:0,atRestingTop:true)
     @State private var scrollPhase: ScrollPhase = .idle
     @State private var restorePinned: Bool
     @State private var compactTitle: Bool
@@ -661,18 +663,20 @@ struct GuildHubList<Rows: View>: View {
         // top. No moving global position may resize a List row mid-gesture.
         metrics.atRestingTop && scrollPhase == .idle
     }
-    private var activityViewport: GuildHubActivityViewport {
-        // UIKit's List viewport owns the actual navigation and bottom safe
-        // area insets. The first identity row anchors the visible top in
-        // global coordinates; its measured position is retained while scrolling.
-        let bottom=headerTop.flatMap { top in metrics.visibleHeight>0 ? top+metrics.visibleHeight : nil }
-        return GuildHubActivityViewport(bottom:bottom,canMeasureRestingRow:canMeasureRestingRows)
+    private func activityViewport(_ viewport:GeometryProxy)->GuildHubActivityViewport {
+        // The first grouped identity row is below an intrinsic native List
+        // inset. Its top is NOT the viewport origin. Use the actual outer
+        // safe-area pane, then calibrate the native content's trailing gap
+        // from ScrollGeometry rather than granting the inset twice.
+        GuildHubActivityViewport(bottom:viewport.frame(in:.global).maxY,
+            visibleHeight:metrics.visibleHeight,contentHeight:metrics.contentHeight,
+            canMeasureRestingRow:canMeasureRestingRows)
     }
-    private func estimatedActivityHeight(_ fallbackHeight:CGFloat)->CGFloat {
-        if let bottom=activityViewport.bottom,let pickerBottom {
+    private func estimatedActivityHeight(_ viewport:GeometryProxy)->CGFloat {
+        if let bottom=activityViewport(viewport).bottom,let pickerBottom {
             return max(200,bottom-pickerBottom)
         }
-        let height=metrics.visibleHeight>0 ? metrics.visibleHeight : fallbackHeight
+        let height=metrics.visibleHeight>0 ? metrics.visibleHeight : viewport.size.height
         return max(200,height-headerHeight-pickerHeight)
     }
     var body: some View {
@@ -693,7 +697,7 @@ struct GuildHubList<Rows: View>: View {
                                     .disabled(hub.store.busy).accessibilityIdentifier("guild.refresh")
                             }
                         }
-                        rows(estimatedActivityHeight(viewport.size.height))
+                        rows(estimatedActivityHeight(viewport))
                     } header: {
                         Color.clear
                             .frame(height:pickerHeight)
@@ -724,10 +728,11 @@ struct GuildHubList<Rows: View>: View {
                 // a short activity should not bounce merely because it is a List.
                 .scrollBounceBehavior(.basedOnSize,axes:.vertical)
                 .accessibilityIdentifier("guild.hub.list")
-                .environment(\.guildHubActivityViewport,activityViewport)
+                .environment(\.guildHubActivityViewport,activityViewport(viewport))
                 .onScrollGeometryChange(for: GuildHubScrollMetrics.self) { geometry in
                     GuildHubScrollMetrics(
                         visibleHeight:max(0,geometry.containerSize.height-geometry.contentInsets.top-geometry.contentInsets.bottom),
+                        contentHeight:geometry.contentSize.height,
                         atRestingTop:abs(geometry.contentOffset.y+geometry.contentInsets.top)<=0.5)
                 } action: { _, value in metrics=value }
                 .onScrollPhaseChange { _, phase in scrollPhase=phase }
@@ -812,11 +817,6 @@ struct GuildHubList<Rows: View>: View {
         .frame(maxWidth:.infinity).padding(.horizontal,20)
         .padding(.top,16).padding(.bottom,8)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headerHeight=$0 }
-        .onGeometryChange(for: CGFloat?.self) { [canMeasureRestingRows] proxy in
-            canMeasureRestingRows ? proxy.frame(in:.global).minY : nil
-        } action: { top in
-            if let top,canMeasureRestingRows {headerTop=top}
-        }
         .listRowInsets(EdgeInsets())
         .listRowBackground(Color.clear).listRowSeparator(.hidden)
     }
@@ -865,7 +865,8 @@ private struct GuildHubActivityHost<Members:View>: View {
 }
 
 /// Private portrait images are reused only in this authorized hub. The
-/// normal AsyncImage fetch remains authoritative, with no new disk cache.
+/// validated public avatar endpoint is fetched through the normal APIClient
+/// transport; no new disk cache, credential, or endpoint is introduced.
 /// Changing owner/guild recreates the host; revalidation/background clears it.
 @MainActor
 private final class GuildMemberPortraitMemory:ObservableObject {
@@ -891,23 +892,40 @@ private struct GuildMemberPortrait:View {
     let size:CGFloat
     let memory:GuildMemberPortraitMemory
 
+    private struct LoadKey:Hashable {
+        let url:URL?
+        let generation:UUID
+    }
+    @State private var resolved:Image?
+    @State private var resolvedKey:LoadKey?
+    private var key:LoadKey {LoadKey(url:url,generation:memory.generation)}
+
     var body:some View {
         Group {
-            if let url {
-                if let image=memory.image(for:url) {
-                    image.resizable().scaledToFill()
-                } else {
-                    let generation=memory.generation
-                    AsyncImage(url:url) { phase in
-                        if let image=phase.image {
-                            image.resizable().scaledToFill()
-                                .onAppear {memory.retain(image,for:url,generation:generation)}
-                        } else {fallback}
-                    }.id(generation)
-                }
+            if let url,let image=memory.image(for:url) ?? (resolvedKey == key ? resolved : nil) {
+                image.resizable().scaledToFill()
             } else {fallback}
         }
         .frame(width:size,height:size).clipShape(Circle()).accessibilityHidden(true)
+        .task(id:key) {
+            let request=key
+            guard let url=request.url,memory.image(for:url) == nil else{return}
+            do {
+                // Same validated avatar URL as PersonPortrait, but using the
+                // app's isolated testable transport instead of AsyncImage's
+                // internal URLSession. Backend returns bounded 256px artwork.
+                let result=try await APIClient.shared.request(url:url,headers:["Cache-Control":"no-store"],
+                    timeoutInterval:10,cachePolicy:.reloadIgnoringLocalCacheData)
+                guard !Task.isCancelled,request.generation == memory.generation,request.url == self.url,
+                      let decoded=UIImage(data:result.data) else{return}
+                let image=Image(uiImage:decoded)
+                memory.retain(image,for:url,generation:request.generation)
+                resolved=image;resolvedKey=request
+            } catch {
+                // Native initial fallback remains available on image absence,
+                // offline or cancellation. Never retain failed private data.
+            }
+        }
     }
     private var fallback:some View {
         ZStack {
@@ -927,10 +945,20 @@ struct GuildHubPlaceholder<Content: View>: View {
     @ViewBuilder var content: Content
     @Environment(\.guildHubActivityViewport) private var viewport
     @State private var restingRowTop: CGFloat?
+    @State private var measuredRowHeight:CGFloat?
+    @State private var calibratedHeight:CGFloat?
+    private struct NativeHeightSample:Equatable {
+        let row:CGFloat
+        let content:CGFloat
+        let visible:CGFloat
+    }
+    private var nativeHeightSample:NativeHeightSample? {
+        guard viewport.canMeasureRestingRow,let row=measuredRowHeight,row>0,
+              viewport.visibleHeight>0,viewport.contentHeight>=row else{return nil}
+        return NativeHeightSample(row:row,content:viewport.contentHeight,visible:viewport.visibleHeight)
+    }
     private var minimumHeight: CGFloat {
-        // Native List adds section-header spacing outside the picker view.
-        // Measure the actual first activity row at rest; don't recalculate
-        // from its moving frame while scrolling or pinning the selector.
+        if let calibratedHeight {return calibratedHeight}
         if let bottom=viewport.bottom,let top=restingRowTop {return max(200,bottom-top)}
         return height
     }
@@ -942,6 +970,21 @@ struct GuildHubPlaceholder<Content: View>: View {
                 canMeasure ? proxy.frame(in:.global).minY : nil
             } action: { top in
                 if let top,viewport.canMeasureRestingRow {restingRowTop=top}
+            }
+            .onGeometryChange(for:CGFloat?.self) { [canMeasure=viewport.canMeasureRestingRow] proxy in
+                canMeasure ? proxy.size.height : nil
+            } action: { size in
+                if let size,viewport.canMeasureRestingRow {measuredRowHeight=size}
+            }
+            .task(id:nativeHeightSample) {
+                guard let sample=nativeHeightSample else{return}
+                // Let matching List content and row geometry settle in the
+                // same layout update. Never recalibrate while dragging.
+                await Task.yield()
+                guard !Task.isCancelled,viewport.canMeasureRestingRow else{return}
+                let nonPlaceholder=max(0,sample.content-sample.row)
+                let available=max(200,floor(sample.visible-nonPlaceholder))
+                if abs(available-minimumHeight)>0.5 {calibratedHeight=available}
             }
             .accessibilityElement(children:.contain)
             .accessibilityIdentifier(identifier)

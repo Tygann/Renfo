@@ -380,7 +380,11 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
            url.host == RenfoAPIConfig.apiBaseURL.host,url.path=="/api/avatars/22222222-2222-4222-8222-222222222222" {
             Task { @MainActor in UITestNetworkMonitor.shared.guildPortraitReads += 1 }
             client?.urlProtocol(self,didReceive:HTTPURLResponse(url:url,statusCode:200,httpVersion:nil,headerFields:["Content-Type":"image/png","Cache-Control":"no-store"])!,cacheStoragePolicy:.notAllowed)
-            client?.urlProtocol(self,didLoad:UITestFixtures.png)
+            // Distinct synthetic pink portrait; no real avatar, and no
+            // HTTP cache. Native raster proof verifies the actual decoded
+            // image rather than merely observing the network counter.
+            let portrait=Data(base64Encoded:"iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAGUlEQVR4nGN8pzyFgRTARJLqUQ2jGoaUBgA6uwHF96K89gAAAABJRU5ErkJggg==")!
+            client?.urlProtocol(self,didLoad:portrait)
             client?.urlProtocolDidFinishLoading(self)
             return
         }
