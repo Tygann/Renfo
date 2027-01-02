@@ -207,3 +207,13 @@ same friend-request receipt after an interrupted response. A separate
 native People tab case uses accessibility text size and verifies the QR,
 Share control, and preview are reachable without sending a friend request.
 No real friendship, camera permission or location sample is used.
+
+## Party rendezvous focused verification (pending hosted native run)
+
+The synthetic Party flow verifies a user-selected stationary map center,
+same-revision retry after a lost mutation response, self-reported arrival and
+undo, clearing the point, and no live location sharing. A separate native
+People tab accessibility case checks that the meeting spot entry, map editor,
+name field, center selection and Save/close are reachable at accessibility
+text size without writing the draft. No live locations or real-world
+meeting spots are created.

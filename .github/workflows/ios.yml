@@ -143,6 +143,8 @@ jobs:
             RenfoUITests/RenfoUITests/testGuildMembersArtworkAlignedAtRegularAndAccessibilitySize
             RenfoUITests/RenfoUITests/testFriendsAcceptedRowOpensNativeDetailsAtAccessibilitySize
             RenfoUITests/RenfoUITests/testFriendsIncomingRequestAcceptsAndMovesToFriendList
+            RenfoUITests/RenfoUITests/testPartyRendezvousAndSelfReportedArrivalWithoutSharing
+            RenfoUITests/RenfoUITests/testNativeTabsPartyRendezvousAtAccessibilitySize
             RenfoUITests/RenfoUITests/testMeetupMapExplicitSharingStopsAndUnavailablePrecision
             RenfoUITests/RenfoUITests/testPeopleMapPinOpensPersonAtDefaultForeground
             RenfoUITests/RenfoUITests/testPeopleShowsGrantedFriendWithoutStartingLocationAndLetsMeStop

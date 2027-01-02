@@ -9,6 +9,8 @@ import shutil
 # Do not upload full result bundles, debug descriptions, or arbitrary screenshots
 # from PRs. Pair each approved synthetic fixture with its literal attachment names.
 ALLOWED = {
+    "testPartyRendezvousAndSelfReportedArrivalWithoutSharing": ("Party rendezvous recovered point", "Party manual arrival without sharing"),
+    "testNativeTabsPartyRendezvousAtAccessibilitySize": ("Native People rendezvous empty accessibility", "Native People rendezvous editor accessibility"),
     "testPersonalFriendLinkPreviewAndReceiptRecovery": ("Personal Friend QR", "Friend link explicit preview"),
     "testNativeTabsPersonalFriendLinkAtAccessibilitySize": ("Native People Friend QR accessibility", "Native People friend preview accessibility"),
     "testGuildEventCoordinationSharedRSVPAndPlanningActions": ("Guild event shared RSVP roster", "Guild event planning calendar and reminder"),

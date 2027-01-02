@@ -1408,6 +1408,85 @@ final class RenfoUITests: XCTestCase {
         XCTAssertEqual(app.secureTextFields["account.sign-in-password"].value as? String, "Required")
     }
 
+    func testPartyRendezvousAndSelfReportedArrivalWithoutSharing() {
+        launch("friends-meetups-map")
+        let people=app.buttons["festival-map.friends"]
+        XCTAssertTrue(people.waitForExistence(timeout:10));people.tap()
+        let create=app.buttons["parties.create.open"]
+        scrollTo(create);create.tap()
+        let name=app.textFields["meetups.name"]
+        XCTAssertTrue(name.waitForExistence(timeout:10))
+        if app.frame.width<600 {
+            app.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.485)).press(forDuration:0.1,thenDragTo:app.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.12)))
+        }
+        name.tap();name.typeText("Fixture Meetup")
+        let friend=app.buttons["parties.select.22222222-2222-4222-8222-222222222222"]
+        scrollTo(friend);friend.tap();XCTAssertTrue(friend.isSelected)
+        let createParty=app.buttons["meetups.create"]
+        scrollTo(createParty);createParty.tap()
+        let edit=app.buttons["parties.rendezvous.edit"]
+        XCTAssertTrue(edit.waitForExistence(timeout:10));scrollTo(edit);edit.tap()
+        let spotName=app.textFields["parties.rendezvous.picker.name"]
+        XCTAssertTrue(spotName.waitForExistence(timeout:10))
+        let center=app.buttons["parties.rendezvous.picker.center"]
+        scrollTo(center);center.tap()
+        spotName.tap();spotName.typeText("Fixture Gate")
+        let save=app.buttons["parties.rendezvous.picker.save"]
+        XCTAssertTrue(save.isEnabled);save.tap()
+        let retry=app.buttons["parties.rendezvous.retry"]
+        XCTAssertTrue(retry.waitForExistence(timeout:10));scrollTo(retry);retry.tap()
+        let point=app.staticTexts["parties.rendezvous.label"]
+        XCTAssertTrue(point.waitForExistence(timeout:10));XCTAssertTrue(point.label.contains("Fixture Gate"))
+        let pointShot=XCTAttachment(screenshot:app.screenshot())
+        pointShot.name="Party rendezvous recovered point";pointShot.lifetime = .keepAlways;add(pointShot)
+        let arrived=app.buttons["parties.arrival.toggle"]
+        scrollTo(arrived);arrived.tap()
+        expectation(for:NSPredicate(format:"label CONTAINS %@","Undo Arrived"),evaluatedWith:arrived);waitForExpectations(timeout:10)
+        XCTAssertFalse(app.staticTexts["meetups.sharing"].exists)
+        let arrivalShot=XCTAttachment(screenshot:app.screenshot())
+        arrivalShot.name="Party manual arrival without sharing";arrivalShot.lifetime = .keepAlways;add(arrivalShot)
+        arrived.tap()
+        expectation(for:NSPredicate(format:"label CONTAINS %@","I've Arrived"),evaluatedWith:arrived);waitForExpectations(timeout:10)
+        let clear=app.buttons["parties.rendezvous.clear"]
+        scrollTo(clear);clear.tap()
+        let confirmation=app.alerts["Clear the meeting spot?"]
+        XCTAssertTrue(confirmation.waitForExistence(timeout:10));tapNativeAlertAction(confirmation,label:"Clear")
+        XCTAssertTrue(app.staticTexts["parties.rendezvous.empty"].waitForExistence(timeout:10))
+        XCTAssertFalse(app.staticTexts["meetups.sharing"].exists)
+    }
+
+    func testNativeTabsPartyRendezvousAtAccessibilitySize() {
+        launch("friends-meetups-map",largeText:true,light:true,tabs:true)
+        let people=renfoTab("People")
+        XCTAssertTrue(people.waitForExistence(timeout:15));people.tap()
+        let create=app.buttons["parties.create.open"]
+        scrollTo(create,requiresFullVisibility:false);XCTAssertTrue(create.isHittable);create.tap()
+        let name=app.textFields["meetups.name"]
+        XCTAssertTrue(name.waitForExistence(timeout:10));scrollTo(name,requiresFullVisibility:false)
+        name.tap();name.typeText("Fixture Meetup")
+        let friend=app.buttons["parties.select.22222222-2222-4222-8222-222222222222"]
+        scrollTo(friend,requiresFullVisibility:false);friend.tap();XCTAssertTrue(friend.isSelected)
+        let createParty=app.buttons["meetups.create"]
+        scrollTo(createParty,requiresFullVisibility:false);XCTAssertTrue(createParty.isEnabled);createParty.tap()
+        let edit=app.buttons["parties.rendezvous.edit"]
+        XCTAssertTrue(edit.waitForExistence(timeout:10));scrollTo(edit,requiresFullVisibility:false)
+        XCTAssertTrue(edit.isHittable);guildShot("Native People rendezvous empty accessibility")
+        edit.tap()
+        let spotName=app.textFields["parties.rendezvous.picker.name"]
+        XCTAssertTrue(spotName.waitForExistence(timeout:10))
+        let center=app.buttons["parties.rendezvous.picker.center"]
+        scrollTo(center,requiresFullVisibility:false);XCTAssertTrue(center.isHittable);center.tap()
+        let save=app.buttons["parties.rendezvous.picker.save"]
+        XCTAssertFalse(save.isEnabled)
+        scrollTo(spotName,requiresFullVisibility:false);spotName.tap();spotName.typeText("Fixture Gate")
+        XCTAssertTrue(save.isEnabled&&save.isHittable)
+        guildShot("Native People rendezvous editor accessibility")
+        let close=app.buttons["parties.rendezvous.picker.close"]
+        XCTAssertTrue(close.exists&&close.isHittable);close.tap()
+        XCTAssertTrue(edit.waitForExistence(timeout:10))
+        XCTAssertFalse(app.staticTexts["meetups.sharing"].exists)
+    }
+
     func testMeetupMapExplicitSharingStopsAndUnavailablePrecision() {
         launch("friends-meetups-map")
         let button = app.buttons["festival-map.friends"]

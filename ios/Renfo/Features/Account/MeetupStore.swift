@@ -593,3 +593,144 @@ struct PeopleCommand: Encodable, Sendable {
         if needsStop, let previous { Task { _ = try? await execute(PeopleCommand(op: "stop_all"), owner: previous) } }
     }
 }
+
+// Stationary, user-chosen party coordination is independent from the live
+// location lease. No location provider, Nearby token or background upload.
+struct PartyRendezvous: Codable, Equatable, Sendable {
+    let label: String
+    let latitude: Double
+    let longitude: Double
+    var coordinate: CLLocationCoordinate2D { CLLocationCoordinate2D(latitude: latitude, longitude: longitude) }
+}
+struct PartyArrival: Decodable, Identifiable, Sendable {
+    let id: String
+    let alias: String
+    let arrived: Bool
+}
+struct PartyCoordination: Decodable, Sendable {
+    let groupId: String
+    let memberId: String
+    let isOwner: Bool
+    let meetingRevision: String
+    let arrivalRevision: String
+    let rendezvous: PartyRendezvous?
+    let members: [PartyArrival]
+    let serverNow: String
+    let expiresAt: String
+    var myArrival: Bool { members.first { $0.id == memberId }?.arrived == true }
+}
+struct PartyCoordinationCommand: Encodable, Sendable {
+    let op: String
+    let groupId: String
+    var expectedMeetingRevision: String? = nil
+    var expectedArrivalRevision: String? = nil
+    var label: String? = nil
+    var latitude: Double? = nil
+    var longitude: Double? = nil
+    var arrived: Bool? = nil
+}
+@MainActor final class PartyCoordinationStore: ObservableObject {
+    @Published private(set) var snapshot: PartyCoordination?
+    @Published private(set) var error: String?
+    @Published private(set) var notice: String?
+    @Published private(set) var loading = false
+    @Published private(set) var mutating = false
+    @Published private(set) var pending: PartyCoordinationCommand?
+    private let owner: String
+    private let group: String
+    private let clock = ContinuousClock()
+    private var generation = UUID()
+    private var work: Task<Void, Never>?
+    private var expiry: Task<Void, Never>?
+
+    init(owner: String, group: String) { self.owner=owner; self.group=group }
+    func reset() {
+        generation=UUID(); work?.cancel(); work=nil; expiry?.cancel(); expiry=nil
+        snapshot=nil; error=nil; notice=nil; loading=false; mutating=false; pending=nil
+    }
+    func refresh() async {
+        guard work==nil, pending==nil else { return }
+        let expected=generation
+        loading=snapshot==nil && error==nil
+        let task=Task { @MainActor [weak self] in
+            guard let self else { return }
+            defer { if self.generation==expected { self.work=nil;self.loading=false } }
+            do {
+                let result=try await self.execute(PartyCoordinationCommand(op:"coordination",groupId:self.group))
+                guard !Task.isCancelled,self.generation==expected else { return }
+                try self.apply(result)
+                self.error=nil
+            } catch {
+                guard !Task.isCancelled,self.generation==expected else { return }
+                self.snapshot=nil;self.error=error.localizedDescription
+            }
+        }
+        work=task;await task.value
+    }
+    func setPoint(_ point:PartyRendezvous, expected:String) {
+        guard snapshot?.isOwner==true else { return }
+        mutate(PartyCoordinationCommand(op:"set_rendezvous",groupId:group,expectedMeetingRevision:expected,label:point.label,latitude:point.latitude,longitude:point.longitude))
+    }
+    func clearPoint() {
+        guard let snapshot,snapshot.isOwner else { return }
+        mutate(PartyCoordinationCommand(op:"clear_rendezvous",groupId:group,expectedMeetingRevision:snapshot.meetingRevision))
+    }
+    func setArrival(_ arrived:Bool) {
+        guard let snapshot,snapshot.rendezvous != nil else { return }
+        mutate(PartyCoordinationCommand(op:"set_arrival",groupId:group,expectedMeetingRevision:snapshot.meetingRevision,expectedArrivalRevision:snapshot.arrivalRevision,arrived:arrived))
+    }
+    func retry() { if let pending { mutate(pending) } }
+    func reload() { pending=nil; Task { await refresh() } }
+    private func mutate(_ command:PartyCoordinationCommand) {
+        guard !mutating else { return }
+        generation=UUID();work?.cancel();let expected=generation
+        pending=command;mutating=true;loading=false;error=nil;notice=nil
+        work=Task { @MainActor [weak self] in
+            guard let self else { return }
+            defer { if self.generation==expected { self.work=nil;self.mutating=false } }
+            do {
+                let result=try await self.execute(command)
+                guard !Task.isCancelled,self.generation==expected else { return }
+                try self.apply(result);self.pending=nil
+                self.notice=command.op=="set_arrival" ? "Arrival status updated." : "Rendezvous updated."
+            } catch {
+                guard !Task.isCancelled,self.generation==expected else { return }
+                self.snapshot=nil;self.error=error.localizedDescription
+                if let api=error as? APIError {
+                    switch api {
+                    case .http(400,_),.http(401,_),.http(403,_),.http(404,_),.http(409,_),.missingAuthToken: self.pending=nil
+                    default: break
+                    }
+                }
+            }
+        }
+    }
+    private func execute(_ command:PartyCoordinationCommand) async throws -> (PartyCoordination, ContinuousClock.Instant) {
+        let started=clock.now
+        guard let session=await AuthService.shared.currentSession(),!session.isExpired,session.user.id.uuidString==owner else { throw APIError.missingAuthToken }
+        let response=try await APIClient.shared.request(url:RenfoAPIConfig.apiBaseURL.appending(path:"api/meetups"),
+            method:"POST",headers:["Authorization":"Bearer \\(session.accessToken)","Cache-Control":"no-store"],
+            body:JSONEncoder().encode(command),timeoutInterval:8,cachePolicy:.reloadIgnoringLocalCacheData)
+        return (try APIClient.shared.decode(PartyCoordination.self,from:response),started)
+    }
+    private func apply(_ value:(PartyCoordination, ContinuousClock.Instant)) throws {
+        let (result,started)=value
+        guard result.groupId.lowercased()==group.lowercased(),UUID(uuidString:result.memberId) != nil,
+              UUID(uuidString:result.meetingRevision) != nil,UUID(uuidString:result.arrivalRevision) != nil,
+              result.members.count<=8,Set(result.members.map(\.id)).count==result.members.count,
+              result.members.allSatisfy({UUID(uuidString:$0.id) != nil && !$0.alias.contains("@")}),
+              result.members.contains(where:{$0.id==result.memberId}),
+              let now=MeetupService.date(result.serverNow),let end=MeetupService.date(result.expiresAt) else { throw APIError.invalidResponse }
+        if let point=result.rendezvous {
+            guard CLLocationCoordinate2DIsValid(point.coordinate),!point.label.isEmpty,point.label.count<=60 else { throw APIError.invalidResponse }
+        }
+        let remaining=Duration.seconds(min(30,end.timeIntervalSince(now)))-started.duration(to:clock.now)
+        guard remaining > .zero else { throw APIError.http(statusCode:410,message:"Party ended or its status expired.") }
+        snapshot=result;expiry?.cancel()
+        expiry=Task { @MainActor [weak self] in
+            try? await Task.sleep(for:remaining)
+            guard !Task.isCancelled,let self else { return }
+            self.snapshot=nil;self.error="Party status expired. Refresh to check access."
+        }
+    }
+}

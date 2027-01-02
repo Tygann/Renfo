@@ -5,3 +5,4 @@
 • Open Attendance from a festival detail, save a dated plan as Only Me, explicitly share it with accepted friends, then remove it. Try a failed refresh and interrupted save; plans never imply location or check-ins.
 • Open a Guild Event, choose whether to share your RSVP identity, and review shared responses. Try the optional map point, Add to Calendar and private event reminder; clearing an RSVP or changing an event should clear an outdated local reminder.
 • In Add Friend, open Friend Links to generate, share or revoke a ten-minute QR/link, and explicitly preview and request a friendship. A link never shares your location.
+• In a Party, set a meeting spot on the map, mark yourself arrived or undo it, and clear or change the point. This never starts live location sharing.

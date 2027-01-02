@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import CoreLocation
+import MapKit
 import CoreImage.CIFilterBuiltins
 import Security
 import VisionKit
@@ -663,6 +664,10 @@ private struct PartyDetailView: View {
                         }
                     }
                 }
+                if let owner=store.owner,let group=party.meetupID {
+                    PartyCoordinationSection(owner:owner,group:group)
+                        .id(owner+":"+group)
+                }
                 if party.isOwner == true {
                     Section {
                         NavigationLink { InviteFriendsView(store: store) } label: { Label("Invite Friends", systemImage: "person.badge.plus") }
@@ -714,6 +719,158 @@ private struct PartyDetailView: View {
         if let origin = locationManager.userLocation, abs(origin.timestamp.timeIntervalSinceNow) <= 30,
            let label = FestivalDistance.label(miles: FestivalDistance.miles(from: origin.coordinate, to: marker.coordinate), locale: locale) { return "About \(label) away" }
         return "Approximate location live"
+    }
+}
+
+private struct RendezvousDraft: Identifiable {
+    let id=UUID()
+    let point:PartyRendezvous?
+    let revision:String
+    let editable:Bool
+}
+
+private struct PartyCoordinationSection: View {
+    @StateObject private var model:PartyCoordinationStore
+    @EnvironmentObject private var sessionStore:SessionStore
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var draft:RendezvousDraft?
+    @State private var confirmClear=false
+    let owner:String
+    let group:String
+    init(owner:String,group:String) {
+        self.owner=owner;self.group=group
+        _model=StateObject(wrappedValue:PartyCoordinationStore(owner:owner,group:group))
+    }
+    var body:some View {
+        Section("Rendezvous") {
+            if let state=model.snapshot,sessionStore.userID==owner,scenePhase != .background {
+                if let point=state.rendezvous {
+                    Label(point.label,systemImage:"mappin.circle")
+                        .accessibilityIdentifier("parties.rendezvous.label")
+                    Button("View Meeting Spot",systemImage:"map") {
+                        draft=RendezvousDraft(point:point,revision:state.meetingRevision,editable:false)
+                    }.accessibilityIdentifier("parties.rendezvous.map")
+                    Button(state.myArrival ? "Undo Arrived" : "I've Arrived",systemImage:state.myArrival ? "arrow.uturn.backward" : "checkmark.circle") {
+                        model.setArrival(!state.myArrival)
+                    }.disabled(model.mutating).accessibilityIdentifier("parties.arrival.toggle")
+                    ForEach(state.members) { member in
+                        HStack {
+                            Text(member.alias + (member.id==state.memberId ? " (You)" : ""))
+                            Spacer()
+                            Text(member.arrived ? "Arrived" : "Not marked arrived").font(.caption).foregroundStyle(member.arrived ? Color.green : .secondary)
+                        }.accessibilityElement(children:.combine).accessibilityIdentifier("parties.arrival.\(member.id)")
+                    }
+                } else { Text("No meeting spot yet.").foregroundStyle(.secondary).accessibilityIdentifier("parties.rendezvous.empty") }
+                if state.isOwner {
+                    Button(state.rendezvous==nil ? "Set Meeting Spot" : "Change Meeting Spot",systemImage:"mappin.and.ellipse") {
+                        draft=RendezvousDraft(point:state.rendezvous,revision:state.meetingRevision,editable:true)
+                    }.disabled(model.mutating).accessibilityIdentifier("parties.rendezvous.edit")
+                    if state.rendezvous != nil {
+                        Button("Clear Meeting Spot",systemImage:"xmark.circle",role:.destructive) {confirmClear=true}
+                            .disabled(model.mutating).accessibilityIdentifier("parties.rendezvous.clear")
+                    }
+                }
+                Text("Arrival is self-reported. This meeting spot is shared with the party, not your live location.").font(.footnote).foregroundStyle(.secondary)
+            }
+            if model.loading || model.mutating { ProgressView("Updating rendezvous…").accessibilityIdentifier("parties.rendezvous.loading") }
+            if let error=model.error {
+                Text(error).foregroundStyle(.secondary).accessibilityIdentifier("parties.rendezvous.error")
+                if model.pending != nil {
+                    Button("Retry") {model.retry()}.disabled(model.mutating).accessibilityIdentifier("parties.rendezvous.retry")
+                }
+                Button("Refresh Rendezvous") {model.reload()}.disabled(model.mutating).accessibilityIdentifier("parties.rendezvous.refresh")
+            }
+            if let notice=model.notice {Label(notice,systemImage:"checkmark.circle").foregroundStyle(.secondary).accessibilityIdentifier("parties.rendezvous.notice")}
+        }
+        .task(id: scenePhase == .active) {
+            guard scenePhase == .active,sessionStore.userID==owner else {model.reset();return}
+            await model.refresh()
+            while !Task.isCancelled {
+                try? await Task.sleep(for:.seconds(15))
+                guard !Task.isCancelled,sessionStore.userID==owner else{return}
+                await model.refresh()
+            }
+        }
+        .onDisappear {model.reset();draft=nil}
+        .onChange(of:sessionStore.userID) {_,_ in model.reset();draft=nil;confirmClear=false}
+        .onChange(of:scenePhase) {_,phase in if phase == .background {model.reset();draft=nil;confirmClear=false}}
+        .onChange(of:model.snapshot?.meetingRevision) {_,current in
+            // A revoked, expired or concurrently changed point cannot stay
+            // on a secondary map sheet after the parent loses that snapshot.
+            if let draft,draft.revision != current {self.draft=nil}
+            if current==nil {confirmClear=false}
+        }
+        .sheet(item:$draft) {value in
+            NavigationStack {
+                PartyRendezvousMap(draft:value) {point in model.setPoint(point,expected:value.revision);draft=nil}
+            }
+        }
+        .alert("Clear the meeting spot?",isPresented:$confirmClear) {
+            Button("Clear",role:.destructive) {model.clearPoint()}
+            Button("Cancel",role:.cancel) {}
+        } message:{Text("Everyone's arrival status will be reset.")}
+    }
+}
+
+private struct PartyRendezvousMap: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicType
+    let draft:RendezvousDraft
+    let save:(PartyRendezvous)->Void
+    @State private var label:String
+    @State private var selected:CLLocationCoordinate2D?
+    @State private var center:CLLocationCoordinate2D
+    @State private var position:MapCameraPosition
+    init(draft:RendezvousDraft,save:@escaping(PartyRendezvous)->Void) {
+        self.draft=draft;self.save=save
+        let local=LocationManager.shared.userLocation?.coordinate
+        let initial=draft.point?.coordinate ?? local ?? CLLocationCoordinate2D(latitude:39.83,longitude:-98.58)
+        let span=(draft.point != nil || local != nil) ? 0.025 : 35.0
+        _center=State(initialValue:initial);_position=State(initialValue:.region(MKCoordinateRegion(center:initial,span:MKCoordinateSpan(latitudeDelta:span,longitudeDelta:span))))
+        _selected=State(initialValue:draft.point?.coordinate);_label=State(initialValue:draft.point?.label ?? "")
+    }
+    private var valid:Bool {
+        guard let selected else{return false}
+        let clean=label.trimmingCharacters(in:.whitespacesAndNewlines)
+        return CLLocationCoordinate2DIsValid(selected) && !clean.isEmpty && clean.count<=60 && clean.rangeOfCharacter(from:.controlCharacters)==nil
+    }
+    var body:some View {
+        VStack(spacing:0) {
+            MapReader { proxy in
+                Map(position:$position) {
+                    if let selected {Marker("Meeting Spot",systemImage:"mappin",coordinate:selected).tint(.accentColor)}
+                }
+                .mapControls {MapCompass();MapScaleView()}
+                .onMapCameraChange(frequency:.onEnd) {context in center=context.region.center}
+                .onTapGesture(coordinateSpace:.local) {tap in
+                    if draft.editable,let coordinate=proxy.convert(tap,from:.local) {selected=coordinate}
+                }
+            }.accessibilityIdentifier("parties.rendezvous.picker.map")
+            if draft.editable {
+                Form {
+                    Section {
+                        TextField("Meeting spot name",text:$label).accessibilityIdentifier("parties.rendezvous.picker.name")
+                        Button("Use Map Center",systemImage:"scope") {selected=center}
+                            .accessibilityIdentifier("parties.rendezvous.picker.center")
+                        if let selected {Text(String(format:"%.5f, %.5f",selected.latitude,selected.longitude)).monospacedDigit().foregroundStyle(.secondary)}
+                    } footer:{Text("Move the map and set a pin. Saving shares the selected place with your party. It does not start location sharing. Everyone's arrival status resets if the point changes.")}
+                }.frame(maxHeight:dynamicType.isAccessibilitySize ? 360 : 240)
+            }
+        }
+        .navigationTitle(draft.editable ? "Meeting Spot" : (draft.point?.label ?? "Meeting Spot"))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement:.cancellationAction){Button("Close",systemImage:"xmark"){dismiss()}.labelStyle(.iconOnly).tint(.primary).accessibilityIdentifier("parties.rendezvous.picker.close")}
+            if draft.editable {
+                ToolbarItem(placement:.confirmationAction) {
+                    Button("Save") {
+                        guard let selected,valid else{return}
+                        save(PartyRendezvous(label:label.trimmingCharacters(in:.whitespacesAndNewlines),
+                            latitude:(selected.latitude*100000).rounded()/100000,longitude:(selected.longitude*100000).rounded()/100000))
+                    }.disabled(!valid).accessibilityIdentifier("parties.rendezvous.picker.save")
+                }
+            }
+        }
     }
 }
 
