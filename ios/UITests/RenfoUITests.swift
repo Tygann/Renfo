@@ -351,6 +351,47 @@ final class RenfoUITests: XCTestCase {
     }
 
 
+    func testFestivalAttendanceExplicitVisibilityAndInterruptedReceipt() {
+        launch("attendance",tabs:true,tabsMapMarker:true)
+        let list=app.buttons["tabs.festival.list"]
+        XCTAssertTrue(list.waitForExistence(timeout:15));list.tap()
+        let row=app.buttons.matching(NSPredicate(format:"label CONTAINS %@",festival)).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout:15));row.tap()
+        let entry=app.buttons["festival.attendance"]
+        scrollTo(entry);entry.tap()
+        let retry=app.buttons["attendance.retry"]
+        XCTAssertTrue(retry.waitForExistence(timeout:15))
+        XCTAssertFalse(app.buttons["attendance.save"].exists)
+        retry.tap()
+        let save=app.buttons["attendance.save"],picker=app.buttons["attendance.visibility"]
+        XCTAssertTrue(save.waitForExistence(timeout:15))
+        scrollTo(picker)
+        XCTAssertTrue((picker.value as? String ?? picker.label).contains("Only Me"),"New plans must be Private by default")
+        guildShot("Attendance default private and dates")
+        scrollTo(save);save.tap()
+        XCTAssertTrue(retry.waitForExistence(timeout:15),"Interrupted write must not display success")
+        retry.tap()
+        let retryWrite=app.buttons["attendance.retry-write"]
+        XCTAssertTrue(retryWrite.waitForExistence(timeout:15));scrollTo(retryWrite);retryWrite.tap()
+        let notice=app.descendants(matching:.any).matching(identifier:"attendance.success").firstMatch
+        XCTAssertTrue(notice.waitForExistence(timeout:15))
+        scrollTo(picker);picker.tap()
+        XCTAssertTrue(app.buttons["Friends"].waitForExistence(timeout:10));app.buttons["Friends"].tap()
+        XCTAssertTrue(save.isEnabled);scrollTo(save);save.tap()
+        let plan=app.buttons["attendance.plan"].firstMatch
+        XCTAssertTrue(plan.waitForExistence(timeout:15));scrollTo(plan)
+        XCTAssertTrue(plan.label.contains("Friends"))
+        let friend=app.descendants(matching:.any).matching(identifier:"attendance.friend").firstMatch
+        scrollTo(friend);XCTAssertTrue(friend.exists)
+        guildShot("Attendance shared friend plans")
+        let remove=app.buttons["attendance.remove"]
+        scrollTo(remove);remove.tap()
+        XCTAssertTrue(save.waitForExistence(timeout:15))
+        expectation(for:NSPredicate(format:"label == 'Add Plan'"),evaluatedWith:save)
+        waitForExpectations(timeout:15)
+        XCTAssertFalse(plan.exists)
+    }
+
     func testFestivalDetailWeatherLoadingKeepsNativeRowStable() {
         launch("guest",tabs:true,tabsMapMarker:true,weatherStability:true)
         let list=app.buttons["tabs.festival.list"]

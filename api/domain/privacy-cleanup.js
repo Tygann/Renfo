@@ -1,10 +1,11 @@
-import { purgeMeetups, purgePeople } from "./meetups.js";
+import { meetupRpc, purgeMeetups, purgePeople } from "./meetups.js";
 import { purgeFriendReceipts } from "./friends.js";
 
 const tasks = [
   ["parties", purgeMeetups],
   ["people", purgePeople],
   ["friend_receipts", purgeFriendReceipts],
+  ["attendance", (env) => meetupRpc(env, "renfo_purge_attendance", {})],
 ];
 const HOUR_MS = 60 * 60 * 1000;
 const MARKER_TTL_SECONDS = 48 * 60 * 60;

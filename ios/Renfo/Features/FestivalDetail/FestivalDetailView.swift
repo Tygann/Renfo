@@ -23,6 +23,7 @@ struct FestivalDetailView: View {
     @State private var showMailView = false
     @State private var showCardView = false
     @State private var showCheckIn = false
+    @State private var showAttendance = false
     @State private var cardOffset = CGSize.zero  // For swipe-to-dismiss
     @State private var hasMapImage: Bool = false
     @State private var hasCampImage: Bool = false
@@ -226,6 +227,9 @@ struct FestivalDetailView: View {
         }
         .sheet(isPresented: $showMailView) {
             mailMessage
+        }
+        .sheet(isPresented: $showAttendance) {
+            FestivalAttendanceView(festival: festival)
         }
         .sheet(isPresented: $showCheckIn) {
             FestivalCheckInView(festivals: [festival], selectedFestivalID: festival.id)
@@ -506,6 +510,11 @@ struct FestivalDetailView: View {
             if festival.discontinued == false {
                 FestivalScheduleView(festival: festival)
                     .id("\(festival.id):\(festival.modified.timeIntervalSince1970)")
+                if sessionStore.userID != nil {
+                    Button { showAttendance = true } label: {
+                        Label("Attendance", systemImage: "person.2")
+                    }.accessibilityIdentifier("festival.attendance")
+                }
 
                 // Weather
 //                weatherSection
@@ -1068,4 +1077,245 @@ private struct FestivalDetailToolbarLayout<Content: View>: View {
     @ViewBuilder let content: (HorizontalEdge?) -> Content
 
     var body: some View { content(edge) }
+}
+
+private struct AttendanceSlot: Codable, Sendable, Hashable {
+    let seasonId: String
+    let openingId: Int64?
+    var key: String { seasonId.lowercased() + ":" + (openingId.map { String($0) } ?? "season") }
+}
+private struct AttendanceChoice: Decodable, Identifiable, Sendable {
+    let seasonId: String
+    let openingId: Int64?
+    let label: String
+    let startDate: String
+    let endDate: String
+    var slot: AttendanceSlot { AttendanceSlot(seasonId: seasonId, openingId: openingId) }
+    var id: String { slot.key }
+    var title: String {
+        let dates = FestivalSchedulePresentation.rangeLabel(startDate, endDate, showYear: true)
+        return openingId == nil ? "\(label) season · \(dates)" : dates
+    }
+}
+private enum AttendanceVisibility: String, Codable, CaseIterable, Sendable {
+    case `private`, friends
+    var title: String { self == .private ? "Only Me" : "Friends" }
+}
+private struct AttendancePlan: Decodable, Identifiable, Sendable {
+    let seasonId: String
+    let openingId: Int64?
+    let visibility: AttendanceVisibility
+    var id: String { AttendanceSlot(seasonId: seasonId, openingId: openingId).key }
+}
+private struct AttendanceFriend: Decodable, Identifiable, Sendable {
+    let seasonId: String
+    let openingId: Int64?
+    let id: String
+    let username: String
+    var slot: AttendanceSlot { AttendanceSlot(seasonId: seasonId, openingId: openingId) }
+    var rowID: String { id + ":" + slot.key }
+}
+private struct AttendanceSnapshot: Decodable, Sendable {
+    let choices: [AttendanceChoice]
+    let mine: [AttendancePlan]
+    let friends: [AttendanceFriend]
+}
+private struct AttendanceCommand: Encodable, Sendable {
+    let op: String
+    let festivalId: Int
+    var seasonId: String? = nil
+    var openingId: Int64? = nil
+    var visibility: AttendanceVisibility? = nil
+    var startDate: String? = nil
+    var endDate: String? = nil
+    var requestId: UUID? = nil
+}
+@MainActor
+private final class FestivalAttendanceStore: ObservableObject {
+    @Published private(set) var snapshot: AttendanceSnapshot?
+    @Published private(set) var loading = false
+    @Published private(set) var writing = false
+    @Published private(set) var failed: String?
+    @Published private(set) var pending: AttendanceCommand?
+    @Published private(set) var notice: String?
+    private var generation = UUID()
+    private var scopedOwner: String?
+    private var festivalID: Int?
+    func matches(_ owner: String, _ festival: Int) -> Bool { scopedOwner == owner && festivalID == festival }
+    func clear(retainPending: Bool = false) {
+        generation = UUID(); snapshot = nil; loading = false; writing = false; failed = nil; notice = nil
+        if !retainPending { pending = nil; scopedOwner = nil; festivalID = nil }
+    }
+    private func request(_ command: AttendanceCommand, owner: String) async throws -> AttendanceSnapshot {
+        guard let session = await AuthService.shared.currentSession(), !session.isExpired,
+              session.user.id.uuidString.caseInsensitiveCompare(owner) == .orderedSame else { throw APIError.missingAuthToken }
+        let response = try await APIClient.shared.request(url: RenfoAPIConfig.apiBaseURL.appending(path:"api/attendance"),
+            method:"POST", headers:["Authorization":"Bearer \(session.accessToken)","Cache-Control":"no-store"],
+            body:JSONEncoder().encode(command), timeoutInterval:10, cachePolicy:.reloadIgnoringLocalCacheData)
+        try Task.checkCancellation()
+        return try APIClient.shared.decode(AttendanceSnapshot.self, from: response)
+    }
+    func refresh(owner: String, festival: Int) async {
+        if !matches(owner,festival) { clear(); scopedOwner = owner; festivalID = festival }
+        guard !loading, !writing else { return }
+        let token = generation; loading = true; snapshot = nil; failed = nil; notice = nil
+        defer { if token == generation { loading = false } }
+        do {
+            let value = try await request(AttendanceCommand(op:"list",festivalId:festival),owner:owner)
+            guard generation == token,!Task.isCancelled else {return}
+            snapshot = value
+        } catch {
+            guard generation == token,!Task.isCancelled else {return}
+            if GuildContentService.restricted(error) { pending = nil }
+            failed = (error as? APIError)?.errorDescription ?? "Attendance plans could not load."
+        }
+    }
+    func submit(_ command: AttendanceCommand, owner: String) async {
+        guard matches(owner,command.festivalId),snapshot != nil,!loading,!writing,
+              pending == nil || pending?.requestId == command.requestId else {return}
+        let token = generation; writing = true; pending = command; failed = nil; notice=nil
+        defer { if generation == token {writing = false} }
+        do {
+            let value = try await request(command,owner:owner)
+            guard generation == token,!Task.isCancelled else{return}
+            snapshot=value; pending=nil; notice=command.op=="remove" ? "Plan Removed" : "Plan Saved"
+        } catch {
+            guard generation == token,!Task.isCancelled else{return}
+            let message = (error as? APIError)?.errorDescription ?? "Attendance update could not be confirmed."
+            if GuildContentService.restricted(error) {
+                clear(retainPending:true); pending = nil
+            } else if let api=error as? APIError, case .http(let status, _) = api, status<500 {
+                pending = nil
+            }
+            snapshot=nil; failed=message
+        }
+    }
+}
+private struct FestivalAttendanceView: View {
+    let festival: Festival
+    @EnvironmentObject private var sessionStore: SessionStore
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dismiss) private var dismiss
+    @StateObject private var store = FestivalAttendanceStore()
+    @State private var choiceID: String?
+    @State private var visibility: AttendanceVisibility = .private
+    private var owner: String? { sessionStore.userID }
+    private var scoped: Bool {
+        guard let owner else {return false}
+        return store.matches(owner,festival.id) && scenePhase != .background
+    }
+    private var content: AttendanceSnapshot? { scoped ? store.snapshot : nil }
+    private var choice: AttendanceChoice? { content?.choices.first(where: {$0.id==choiceID}) }
+    private var existing: AttendancePlan? { content?.mine.first(where: {$0.id==choiceID}) }
+    private var canSave: Bool { choice != nil && store.pending == nil && !store.writing && !store.loading && scenePhase == .active && scoped }
+    private func select(_ id: String?) {
+        choiceID=id
+        visibility=content?.mine.first(where:{$0.id==id})?.visibility ?? .private
+    }
+    private func refresh() async {
+        guard let owner,scenePhase == .active else {return}
+        await store.refresh(owner:owner,festival:festival.id)
+        if let value=content {
+            select(value.choices.contains(where:{$0.id==choiceID}) ? choiceID : value.mine.first?.id ?? value.choices.first?.id)
+        }
+    }
+    private func submit(_ op: String) {
+        guard let owner, let choice, canSave else{return}
+        var command=AttendanceCommand(op:op,festivalId:festival.id,seasonId:choice.seasonId,openingId:choice.openingId,requestId:UUID())
+        if op=="set" { command.visibility=visibility; command.startDate=choice.startDate; command.endDate=choice.endDate }
+        Task { await store.submit(command,owner:owner); if store.pending==nil, let value=content {select(value.choices.contains(where:{$0.id==choiceID}) ? choiceID : value.choices.first?.id)} }
+    }
+    var body: some View {
+        NavigationStack {
+            Group {
+                if owner == nil {
+                    ContentUnavailableView("Sign In Required", systemImage:"person.crop.circle",description:Text("Sign in to make attendance plans."))
+                } else if let snapshot=content {
+                    List {
+                        Section {
+                            if let pending=store.pending, let owner {
+                                Button("Retry Same Update") {Task {await store.submit(pending,owner:owner);select(choiceID)}}
+                                    .disabled(store.writing).accessibilityIdentifier("attendance.retry-write")
+                                Text("A previous update could not be confirmed.").font(.footnote).foregroundStyle(.secondary)
+                            }
+                            if snapshot.choices.isEmpty {
+                                Text("No confirmed upcoming dates.").foregroundStyle(.secondary)
+                            } else {
+                                Picker("Dates", selection:Binding(get:{choiceID},set:select)) {
+                                    ForEach(snapshot.choices) {option in
+                                        Text(option.title).tag(Optional(option.id))
+                                    }
+                                }.accessibilityIdentifier("attendance.dates")
+                                Picker("Visible To", selection:$visibility) {
+                                    ForEach(AttendanceVisibility.allCases,id:\.self) {scope in Text(scope.title).tag(scope)}
+                                }.accessibilityIdentifier("attendance.visibility")
+                                Button(existing==nil ? "Add Plan" : "Save Plan") {submit("set")}
+                                    .disabled(!canSave || existing?.visibility==visibility)
+                                    .accessibilityIdentifier("attendance.save")
+                                if existing != nil {
+                                    Button("Remove Plan",role:.destructive) {submit("remove")}
+                                        .disabled(!canSave).accessibilityIdentifier("attendance.remove")
+                                }
+                                if store.writing {ProgressView("Saving…")}
+                            }
+                        } header:{Text("Your Plans")} footer:{
+                            Text("Only Me is the default. Friends shares your chosen faire dates with accepted friends only, not your location or check-ins. Plans expire after their dates.")
+                        }
+                        if !snapshot.mine.isEmpty {
+                            Section("Planned Visits") {
+                                ForEach(snapshot.mine){plan in
+                                    if let option=snapshot.choices.first(where:{$0.id==plan.id}) {
+                                        Button {
+                                            select(plan.id)
+                                        } label:{
+                                            VStack(alignment:.leading) {
+                                                Text(option.title).foregroundStyle(.primary)
+                                                Text(plan.visibility.title).font(.caption).foregroundStyle(.secondary)
+                                            }
+                                        }.accessibilityIdentifier("attendance.plan")
+                                    }
+                                }
+                            }
+                        }
+                        Section("Friends Attending") {
+                            if snapshot.friends.isEmpty {
+                                Text("No friends have shared plans.").foregroundStyle(.secondary)
+                                    .accessibilityIdentifier("attendance.friends.empty")
+                            } else {
+                                ForEach(snapshot.friends,id:\.rowID) {friend in
+                                    if let option=snapshot.choices.first(where:{$0.id==friend.slot.key}) {
+                                        VStack(alignment:.leading) {
+                                            Label(friend.username,systemImage:"person.crop.circle").font(.body)
+                                            Text(option.title).font(.caption).foregroundStyle(.secondary)
+                                        }.accessibilityIdentifier("attendance.friend")
+                                    }
+                                }
+                            }
+                        }
+                        if let notice=store.notice {Section{Label(notice,systemImage:"checkmark.circle").foregroundStyle(.green).accessibilityIdentifier("attendance.success")}}
+                    }.refreshable { await refresh() }
+                } else if scoped, let failed=store.failed {
+                    ContentUnavailableView {
+                        Label("Unable to Load Plans",systemImage:"exclamationmark.circle")
+                    } description:{Text(failed)} actions:{
+                        Button("Refresh") {Task{await refresh()}}.accessibilityIdentifier("attendance.retry")
+                    }
+                } else {
+                    ProgressView("Loading Plans").accessibilityIdentifier("attendance.loading")
+                }
+            }
+            .navigationTitle("Attendance")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {ToolbarItem(placement:.cancellationAction) {Button("Close",systemImage:"xmark"){dismiss()}.labelStyle(.iconOnly).disabled(store.writing).accessibilityIdentifier("attendance.close")}}
+        }
+        .interactiveDismissDisabled(store.writing)
+        .task(id:"\(owner ?? ""):\(scenePhase == .active)") {
+            guard let owner else {store.clear();choiceID=nil;return}
+            if !store.matches(owner,festival.id) {choiceID=nil;visibility = .private}
+            if scenePhase == .active {await refresh()}
+        }
+        .onChange(of:scenePhase){_,phase in
+            if phase == .background {store.clear(retainPending:true);choiceID=nil;visibility = .private}
+        }
+    }
 }
