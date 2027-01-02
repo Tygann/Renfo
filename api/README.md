@@ -129,8 +129,13 @@ and both directions of account blocks are rechecked at the RPC boundary.
 The feed and comments use indexed 20-row keyset pages, stable item UUIDs,
 revision checks for edits, and digest-only short-lived command receipts.
 The existing private report queue can review and remove reported posts/comments.
-No private response is cached or persisted in the browser, and no streaming
-or periodic polling is required.
+Members can add, change or remove one fixed reaction per post. Only current,
+active and unblocked members contribute to visible aggregate counts; no reactor
+roster is exposed. Leaving a guild or deleting a post/account removes its reactions.
+The reaction mutation uses the existing quota and digest-only receipt rules.
+Deploy the additive reaction migration before the Worker; existing clients ignore
+the new optional summary. No private response is cached or persisted in the browser,
+and no streaming or periodic polling is required.
 
 The authenticated POST /api/guild-events command links a guild event to a
 published faire, a start/end instant, the selected IANA timezone, and a
@@ -333,3 +338,12 @@ profile still exists and fails closed while cleanup is pending.
 The synthetic SQL regression runs in CI; repeat against independent real
 PostgreSQL with `python scripts/verify-account-deletion.py --bin-dir <local-pg-bin>`.
 Use only its temporary loopback fixture database, never a live account.
+
+### Optional Faire Profiles
+Authenticated POST /api/social-profile stores optional persona, interests, home faire and up to ten favorites separately from ordinary identity. Sharing is initially off and limited to mutually accepted, unblocked friends. Owners can stop sharing without validating or discarding saved details. Optional historic badges disclose only festival name and attendance year, delayed by seven days; no check-in time, distance or live location is exposed. Saves require a revision and stable request receipt. Reports snapshot only the shared persona/interests; authenticated moderators can dismiss or remove the reported revision, without changing later edits. Account deletion cascades profiles and reports. No profile data is persisted by clients, publicly indexed, or broadcast. Apply the additive migration before the Worker.
+
+### Optional Guild announcement preferences
+
+Guild members can opt in per guild to announcement notifications using POST /api/guild-announcements. The preference defaults off and is scoped to the current membership, with revision-safe enabling and an unconditional idempotent opt-out. Leaving or deleting the account deletes that preference. A rejoin never restores it. Pins and content permissions remain unchanged; the shared notification delivery service must recheck the preference, membership and blocks before sending generic device alerts.
+
+This stage records the opt-in only. Device delivery requires separately verified APNs infrastructure; no notifications are sent by this preference endpoint.
