@@ -14,6 +14,7 @@ enum UITestFixtures {
     static let tabsEmptyFriends = tabsLayout && ProcessInfo.processInfo.environment["RENFO_UI_TABS_EMPTY_FRIENDS"] == "1"
     static let tabsFriendHub = tabsLayout && ProcessInfo.processInfo.environment["RENFO_UI_TABS_FRIEND_HUB"] == "1"
     static let tabsFriendFocus = tabsLayout && ProcessInfo.processInfo.environment["RENFO_UI_TABS_FRIEND_FOCUS"] == "1"
+    static let holdWeatherResponse = enabled && ProcessInfo.processInfo.environment["RENFO_UI_WEATHER_STABILITY"] == "1"
     static let holdPrimaryRoute = enabled && scenario.hasPrefix("guild-primary-route-") && ProcessInfo.processInfo.environment["RENFO_UI_HOLD_PRIMARY_ROUTE"] == "1"
     static let contributionDirectory: URL = {
         let raw = ProcessInfo.processInfo.environment["RENFO_UI_TEST_RUN_ID"] ?? ""
@@ -200,6 +201,7 @@ private final class UITestMemoryStorage: AuthLocalStorage, @unchecked Sendable {
     @Published var unexpectedRequests = 0
     @Published var tagChecks = ""
     @Published var scheduleReads = 0
+    @Published var weatherReads = 0
     @Published var accountPathDepths:[Int] = []
     @Published var actions = 0
     @Published var socialFriendReads = 0
@@ -408,6 +410,19 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
     private static var primaryRouteDepth=0
     private static var primaryRouteReleased=false
     private static var heldPrimaryDetails:[DispatchWorkItem]=[]
+    private static var weatherReleased=false
+    private static var weatherReads=0
+    private static var heldWeatherResponses:[DispatchWorkItem]=[]
+    static func releaseWeatherResponse() {
+        lock.lock();weatherReleased=true
+        let items=heldWeatherResponses;heldWeatherResponses=[];lock.unlock()
+        for item in items {DispatchQueue.global().async(execute:item)}
+    }
+    private static func enqueueWeatherResponse(_ item:DispatchWorkItem)->Bool {
+        lock.lock();defer{lock.unlock()}
+        guard !weatherReleased else{return false}
+        heldWeatherResponses.append(item);return true
+    }
     static func recordPrimaryRouteDepth(_ depth:Int) {
         lock.lock();defer{lock.unlock()}
         if depth==2 && primaryRouteDepth != 2 {primaryRouteReleased=false}
@@ -540,7 +555,9 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
                 else { body = "{\"items\":[],\"nextOffset\":null,\"scheduleVersion\":14}" }
             case let datePath where datePath.lowercased() == "/api/v1/seasons/\(UITestFixtures.seasonID)/dates": body = UITestFixtures.openingsJSON
             case "/api/weather":
-                if ProcessInfo.processInfo.environment["RENFO_UI_WEATHER_STABILITY"] == "1" {
+                if UITestFixtures.holdWeatherResponse {
+                    Self.lock.lock();Self.weatherReads += 1;let read=Self.weatherReads;Self.lock.unlock()
+                    Task { @MainActor in UITestNetworkMonitor.shared.weatherReads = read }
                     body = #"{"currentWeather":{"temperature":72,"conditionCode":"Clear","metadata":{"units":"us"}},"forecastDaily":{"metadata":{"units":"us"},"days":[{"forecastStart":"2027-01-01","temperatureMax":76,"temperatureMin":62,"conditionCode":"Clear","precipitationChance":0.1}]}}"#
                 } else {body="{}"}
             case "/api/festivals": body = "[{\"id\":901,\"website\":\"https://published.example.invalid\"},{\"id\":902,\"website\":\"https://published.example.invalid\"}]"
@@ -551,8 +568,7 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
         }
         if status == 599 { Task { @MainActor in UITestNetworkMonitor.shared.unexpectedRequests += 1 } }
         // Give loading-state assertions a deterministic window without contacting a server.
-        let weatherDelay:Double? = path == "/api/weather" && ProcessInfo.processInfo.environment["RENFO_UI_WEATHER_STABILITY"] == "1" ? 22.0:nil
-        let delay = weatherDelay ?? badgeIntentDelay ?? primaryRouteDelay ?? guildEventTransitionDelay ?? guildFeedTransitionDelay ?? tagCheckDelay ?? (socialRead != nil ? (UITestFixtures.scenario == "social-navigation-cold" && socialRead?.number == 1 ? 8.0 : 6.0) : socialAvailability ? 3.0
+        let delay = badgeIntentDelay ?? primaryRouteDelay ?? guildEventTransitionDelay ?? guildFeedTransitionDelay ?? tagCheckDelay ?? (socialRead != nil ? (UITestFixtures.scenario == "social-navigation-cold" && socialRead?.number == 1 ? 8.0 : 6.0) : socialAvailability ? 3.0
             : UITestFixtures.scenario == "guild-interrupt" && path == "/api/guilds" && status == 503 ? 5.0
             : UITestFixtures.scenario == "guild-pending" && path == "/api/guilds" && status == 503 ? 2.0
             : UITestFixtures.scenario == "slow-history" && path.contains("festival-edits") ? 8.0 : 0.1)
@@ -575,6 +591,7 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
             }
         }
         work = item
+        if path == "/api/weather" && UITestFixtures.holdWeatherResponse && Self.enqueueWeatherResponse(item) {return}
         if holdPrimaryDetail && Self.enqueuePrimaryDetail(item) {return}
         DispatchQueue.global().asyncAfter(deadline: .now() + (holdPrimaryDetail ? 0.1 : delay), execute: item)
     }
@@ -1687,6 +1704,15 @@ struct UITestRootView: View {
                         Button("Revoke Fixture Grant"){UITestURLProtocol.revokeFixtureFriendFocus()}
                             .buttonStyle(.borderedProminent).accessibilityIdentifier("ui.revoke-friend-focus")
                     }
+                    if UITestFixtures.holdWeatherResponse {
+                        HStack {
+                            Text("Weather reads").accessibilityIdentifier("ui.weather-reads").accessibilityValue(String(monitor.weatherReads))
+                            Button("Release fixture weather") { UITestURLProtocol.releaseWeatherResponse() }
+                                .buttonStyle(.borderedProminent).accessibilityIdentifier("ui.release-weather")
+                        }
+                        .font(.caption2)
+                        .padding(.bottom, 60)
+                    }
                     Text("UI fixture transport")
                         .font(.caption2)
                         .accessibilityIdentifier("ui.fixture-transport")
@@ -1739,6 +1765,13 @@ struct UITestRootView: View {
             }
             if ["festival-distance-permission","festival-distance-persisted","festival-distance-restricted"].contains(UITestFixtures.scenario) {
                 UITestCatalogLocationControls()
+            }
+            if UITestFixtures.holdWeatherResponse {
+                HStack {
+                    Text("Weather reads").accessibilityIdentifier("ui.weather-reads").accessibilityValue(String(monitor.weatherReads))
+                    Button("Release fixture weather") { UITestURLProtocol.releaseWeatherResponse() }
+                        .accessibilityIdentifier("ui.release-weather")
+                }
             }
             if UITestFixtures.holdPrimaryRoute {
                 Button("Release fixture details") { UITestURLProtocol.releasePrimaryDetails() }
