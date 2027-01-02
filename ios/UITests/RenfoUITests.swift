@@ -3149,13 +3149,64 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(guild.waitForExistence(timeout:10));guild.tap()
         let newPost=app.buttons["guild.feed.new-post"];XCTAssertTrue(newPost.waitForExistence(timeout:10));newPost.tap()
         let draft=app.textFields["guild.feed.draft"];XCTAssertTrue(draft.waitForExistence(timeout:10));draft.tap();draft.typeText("Fixture photo post")
+        let keyboard=app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout:10),"Caption must use genuine native text input")
+        let keyboardDone=app.buttons["guild.feed.composer.keyboard-done"]
+        XCTAssertTrue(keyboardDone.waitForExistence(timeout:10) && keyboardDone.isHittable)
+        keyboardDone.tap()
+        XCTAssertTrue(keyboard.waitForNonExistence(timeout:10),"Close caption keyboard before opening native Photos")
+        XCTAssertEqual(draft.value as? String,"Fixture photo post")
         let picker=app.buttons["guild.feed.photo.add"];scrollTo(picker);picker.tap()
-        // The hosted simulator is seeded with one generated fixture photo
-        // by seed-guild-photo-fixture.sh; exercise the actual PhotosPicker.
-        let fixture=app.collectionViews.cells.firstMatch
-        XCTAssertTrue(fixture.waitForExistence(timeout:10),"The seeded native photo picker did not render a real selectable photo")
+
+        // Do not use the first app collection cell: it can be the composer
+        // caption row beneath the out-of-process system picker. Only a real
+        // hittable, square grid thumbnail with our seeded red pixel qualifies.
+        func isSeededRed(_ screenshot: XCUIScreenshot, at point: CGPoint) -> Bool {
+            let frame=app.frame
+            guard let screen=screenshot.image.cgImage,frame.width>0,frame.height>0 else{return false}
+            let x=Int((point.x-frame.minX)*CGFloat(screen.width)/frame.width)
+            let y=Int((point.y-frame.minY)*CGFloat(screen.height)/frame.height)
+            guard x>=0,y>=0,x<screen.width,y<screen.height,
+                  let cropped=screen.cropping(to:CGRect(x:CGFloat(x),y:CGFloat(y),width:1,height:1)) else{return false}
+            var rgba=[UInt8](repeating:0,count:4)
+            let drew=rgba.withUnsafeMutableBytes { buffer -> Bool in
+                guard let context=CGContext(data:buffer.baseAddress,width:1,height:1,bitsPerComponent:8,bytesPerRow:4,
+                    space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue) else{return false}
+                context.draw(cropped,in:CGRect(x:0,y:0,width:1,height:1));return true
+            }
+            return drew && rgba[0]>180 && rgba[1]<100 && rgba[2]<110
+        }
+        var fixture:XCUIElement?
+        for _ in 0..<12 {
+            let semantic=app.descendants(matching:.any).matching(NSPredicate(format:"label BEGINSWITH[c] %@ OR label ==[c] %@","Photo,","Photo")).allElementsBoundByIndex
+            let candidates=semantic + app.collectionViews.cells.allElementsBoundByIndex + app.images.allElementsBoundByIndex
+            let screen=XCUIScreen.main.screenshot()
+            fixture=candidates.first { cell in
+                guard cell.exists else{return false}
+                let rect=cell.frame
+                guard rect.width>=45,rect.height>=45,rect.width<=app.frame.width*0.48,
+                      rect.width/rect.height>=0.80,rect.width/rect.height<=1.25,
+                      app.frame.contains(rect),cell.isHittable else{return false}
+                return isSeededRed(screen,at:CGPoint(x:rect.midX,y:rect.midY))
+            }
+            if fixture != nil {break}
+            RunLoop.current.run(until:Date(timeIntervalSinceNow:0.5))
+        }
+        let pickerTree=XCTAttachment(string:app.debugDescription)
+        pickerTree.name="Synthetic Guild photo picker accessibility tree";pickerTree.lifetime = .keepAlways;add(pickerTree)
+        let pickerShot=XCTAttachment(screenshot:XCUIScreen.main.screenshot())
+        pickerShot.name=fixture == nil ? "Synthetic Guild photo picker failure screen" : "Guild photo actual system picker"
+        pickerShot.lifetime = .keepAlways;add(pickerShot)
+        guard let fixture else {
+            XCTFail("Native Photos picker did not expose a hittable square thumbnail with the seeded red fixture")
+            return
+        }
+        XCTAssertTrue(fixture.isHittable,"Actual native picker thumbnail must accept a real tap")
         fixture.tap()
-        let attached=app.images["Attached photo"];scrollTo(attached,requiresFullVisibility:false);XCTAssertTrue(attached.exists)
+        let attached=app.images["guild.feed.photo.preview"]
+        XCTAssertTrue(attached.waitForExistence(timeout:15),"Selecting the real fixture must render an attached photo")
+        scrollTo(attached,requiresFullVisibility:false);XCTAssertTrue(attached.isHittable)
+        XCTAssertEqual(attached.label,"Attached photo")
         guildShot("Guild photo native composer preview")
         let post=app.buttons["guild.feed.composer.submit"];XCTAssertTrue(post.isEnabled);post.tap()
         let uploadError=app.staticTexts["guild.feed.photo.error"];scrollTo(uploadError,requiresFullVisibility:false);XCTAssertTrue(uploadError.label.contains("Fixture photo upload interrupted"))

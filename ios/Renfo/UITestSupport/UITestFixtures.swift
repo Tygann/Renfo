@@ -3,6 +3,7 @@ import Foundation
 import SwiftUI
 import Supabase
 import CoreLocation
+import UIKit
 
 // Explicit UI-test launches only. No fixtures, storage overrides, or alternate
 // entry point are compiled into Release builds or physical-device builds.
@@ -1510,7 +1511,10 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
                 let id=query.first(where:{$0.name=="photoId"})?.value,UUID(uuidString:id) != nil,
                 request.value(forHTTPHeaderField:"Content-Type")=="image/jpeg" else{return (599,"{}")}
             let data=requestData()
-            guard data.count>3,data[0]==255,data[1]==216 else{return (599,"{}")}
+            // A real system-picker selection must normalize the exact seeded
+            // fixture dimensions, not select a stock/default simulator image.
+            guard data.count>3,data[0]==255,data[1]==216,
+                  let selected=UIImage(data:data)?.cgImage,selected.width==96,selected.height==96 else{return (599,"{}")}
             Self.lock.lock();defer{Self.lock.unlock()}
             guard Self.guildPhotoID==nil || (Self.guildPhotoID==id && Self.guildPhotoBytes==data) else{return (599,"{}")}
             Self.guildPhotoID=id;Self.guildPhotoBytes=data;Self.guildPhotoUploadRequests+=1

@@ -241,6 +241,7 @@ struct GuildFeedPresentation: DynamicProperty {
     @State private var editing: GuildFeedItem?
     @State private var editingReply: GuildFeedItem?
     @State private var confirm: GuildContentCommand?
+    @FocusState private var composerCaptionFocused: Bool
     @State private var photoSelection: PhotosPickerItem?
     @State private var photoData: Data?
     @State private var photoID: String?
@@ -408,6 +409,7 @@ struct GuildFeedPresentation: DynamicProperty {
                     Section {
                         TextField("Write a post", text: $draft, axis: .vertical)
                             .lineLimit(4...12)
+                            .focused($composerCaptionFocused)
                             .disabled(!canAct)
                             .accessibilityIdentifier("guild.feed.draft")
                     } footer: {
@@ -419,6 +421,7 @@ struct GuildFeedPresentation: DynamicProperty {
                             if let photoData, let image=UIImage(data:photoData) {
                                 Image(uiImage:image).resizable().scaledToFit().frame(maxHeight:220)
                                     .accessibilityLabel("Attached photo")
+                                    .accessibilityIdentifier("guild.feed.photo.preview")
                                 Button("Remove Photo",role:.destructive) {removeDraftPhoto()}
                                     .disabled(photoBusy || store.busy || store.retry != nil)
                             }
@@ -451,6 +454,11 @@ struct GuildFeedPresentation: DynamicProperty {
             .navigationBarTitleDisplayMode(.inline)
             .scrollDismissesKeyboard(.interactively)
             .toolbar {
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Done") { composerCaptionFocused = false }
+                        .accessibilityIdentifier("guild.feed.composer.keyboard-done")
+                }
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel", systemImage: "xmark") { removeDraftPhoto(); journal?.clear(); composing = false }
                         .labelStyle(.iconOnly).tint(.primary)
@@ -459,6 +467,7 @@ struct GuildFeedPresentation: DynamicProperty {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(editing == nil ? "Post" : "Save") {
+                        composerCaptionFocused = false
                         postDraft()
                     }
                     .buttonStyle(.borderedProminent)
@@ -470,6 +479,7 @@ struct GuildFeedPresentation: DynamicProperty {
         .interactiveDismissDisabled(store.busy || store.retry != nil || photoBusy)
         .onChange(of:photoSelection){_,item in
             guard let item else{return}
+            composerCaptionFocused = false
             preparePhoto(item)
         }
     }
@@ -501,7 +511,9 @@ struct GuildFeedPresentation: DynamicProperty {
                 guard let data=image.jpegData(compressionQuality:0.82),data.count<=5*1024*1024 else {
                     throw APIError.http(statusCode:400,message:"Choose a smaller photo.")
                 }
-                guard presentationID==token,currentScope,composing,scenePhase == .active else{return}
+                // The system photo picker may still be dismissing in an inactive scene.
+                // Keep only the explicitly selected in-memory draft; Post still requires active authorization.
+                guard presentationID==token,currentScope,composing,scenePhase != .background else{return}
                 let old=photoAttempted ? photoID:nil;photoData=data;photoID=UUID().uuidString.lowercased();photoUploaded=false;photoAttempted=false;savePhotoDraft()
                 if let old {try? await GuildPhotoService.cancel(owner:owner,guild:guild.id,photoID:old)}
             }catch{if presentationID==token,currentScope{photoError=(error as? APIError)?.errorDescription ?? "Unable to prepare photo. Try again."}}

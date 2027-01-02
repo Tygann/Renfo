@@ -25,7 +25,7 @@ ALLOWED = {
     "testFaireProfilePrivacyRetryAndStopSharing": ("Faire profile sharing defaults off", "Faire profile editing keyboard dismissed", "Faire profile interrupted save recovery", "Faire profile sharing stopped"),
     "testFriendFaireProfilePurgesAfterRevocation": ("Friend shared historic Faire profile",),
     "testGuildAnnouncementPreferenceOptInRetryOptOut": ("Guild announcement default off", "Guild announcement opt-out"),
-    "testGuildPhotoPostUsesActualPickerAndRetriesIndependently": ("Guild photo native composer preview", "Guild photo confirmed private post"),
+    "testGuildPhotoPostUsesActualPickerAndRetriesIndependently": ("Guild photo actual system picker", "Guild photo native composer preview", "Guild photo confirmed private post"),
 
     "testNativeTabsFriendFocusPreservesBrowsingPreferenceAndRevocation": ("Native temporary authorized friend focus", "Native browsing camera restored after friend revocation"),
     "testNativeTabsPeopleHubShowsFriendsAndRequestsWithoutLocationConsent": ("Native People hub direct friends and incoming request", "Native People hub nonsharing friend details", "Native People hub accepted request"),
