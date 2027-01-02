@@ -456,7 +456,7 @@ struct GuildFeedPresentation: DynamicProperty {
             .toolbar {
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
-                    Button("Done") { composerCaptionFocused = false }
+                    Button("Done") { finishComposerTextEntry() }
                         .accessibilityIdentifier("guild.feed.composer.keyboard-done")
                 }
                 ToolbarItem(placement: .cancellationAction) {
@@ -467,7 +467,7 @@ struct GuildFeedPresentation: DynamicProperty {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(editing == nil ? "Post" : "Save") {
-                        composerCaptionFocused = false
+                        finishComposerTextEntry()
                         postDraft()
                     }
                     .buttonStyle(.borderedProminent)
@@ -482,6 +482,12 @@ struct GuildFeedPresentation: DynamicProperty {
             composerCaptionFocused = false
             preparePhoto(item)
         }
+    }
+    private func finishComposerTextEntry() {
+        composerCaptionFocused = false
+        // Like the native Guild identity editor, this composer is hosted in
+        // a separate sheet scene. Clear the multiline UIKit responder too.
+        dismissKeyboard()
     }
     private func clearLocalPhoto() {
         photoSelection=nil;photoData=nil;photoID=nil;photoUploaded=false;photoAttempted=false;photoBusy=false;photoError=nil
