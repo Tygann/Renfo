@@ -23,7 +23,7 @@ final class RenfoUITests: XCTestCase {
         }
         super.tearDown()
     }
-    private func launch(_ scenario: String, largeText: Bool = false, light: Bool = false, eventTransitions:Bool = false, festivalMenuHeadingNoise:Bool = false, holdPrimaryRoute:Bool = false, tabs:Bool = false, tabsRetry:Bool = false, tabsMapMarker:Bool = false, tabsEmptyFriends:Bool = false, tabsFriendHub:Bool = false,tabsFriendFocus:Bool = false,weatherStability:Bool=false,guildReactions:Bool=false,socialProfile:Bool=false) {
+    private func launch(_ scenario: String, largeText: Bool = false, light: Bool = false, eventTransitions:Bool = false, festivalMenuHeadingNoise:Bool = false, holdPrimaryRoute:Bool = false, tabs:Bool = false, tabsRetry:Bool = false, tabsMapMarker:Bool = false, tabsEmptyFriends:Bool = false, tabsFriendHub:Bool = false,tabsFriendFocus:Bool = false,weatherStability:Bool=false,guildReactions:Bool=false,socialProfile:Bool=false,guildAnnouncements:Bool=false) {
         XCUIDevice.shared.orientation = .portrait
         app = XCUIApplication()
         app.launchArguments = ["--renfo-ui-tests", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
@@ -41,6 +41,7 @@ final class RenfoUITests: XCTestCase {
         if weatherStability {app.launchEnvironment["RENFO_UI_WEATHER_STABILITY"]="1"}
         if guildReactions {app.launchEnvironment["RENFO_UI_GUILD_REACTIONS"]="1"}
         if socialProfile {app.launchEnvironment["RENFO_UI_SOCIAL_PROFILE"]="1"}
+        if guildAnnouncements {app.launchEnvironment["RENFO_UI_GUILD_ANNOUNCEMENTS"]="1"}
         if festivalMenuHeadingNoise { app.launchEnvironment["RENFO_UI_FESTIVAL_MENU_HEADING_NOISE"] = "1" }
         app.launchEnvironment["RENFO_UI_TEST_RUN_ID"] = UUID().uuidString
         app.launch()
@@ -2940,6 +2941,30 @@ final class RenfoUITests: XCTestCase {
         XCTAssertFalse(draft.exists, "Only confirmed mutation dismisses the composer")
         XCTAssertEqual(app.staticTexts.matching(identifier:"Fixture new post").count,1)
     }
+    func testGuildAnnouncementPreferenceOptInRetryOptOut() {
+        launch("friends-management",guildAnnouncements:true)
+        openAccount()
+        let guilds=app.buttons["account.guilds"];scrollTo(guilds);guilds.tap()
+        let create=app.buttons["guild.empty.create"];XCTAssertTrue(create.waitForExistence(timeout:10));create.tap()
+        let name=app.textFields["Guild Name"];XCTAssertTrue(name.waitForExistence(timeout:10));name.tap();name.typeText("Fixture Guild")
+        let tag=app.textFields["Guild Tag"];XCTAssertTrue(tag.waitForExistence(timeout:10));tag.tap();tag.typeText("FIX1")
+        app.buttons["guild.editor.save"].tap();XCTAssertTrue(app.buttons["guild.sheet.retry"].waitForExistence(timeout:10));app.buttons["guild.sheet.retry"].tap()
+        let guild=app.buttons.containing(.staticText,identifier:"Fixture Guild").firstMatch
+        XCTAssertTrue(guild.waitForExistence(timeout:10));guild.tap()
+        let menu=app.buttons["guild.detail.manage"];XCTAssertTrue(menu.waitForExistence(timeout:10));menu.tap()
+        let settings=app.buttons["guild.announcements.open"];XCTAssertTrue(settings.waitForExistence(timeout:10));settings.tap()
+        let toggle=app.switches["guild.announcements.toggle"]
+        XCTAssertTrue(toggle.waitForExistence(timeout:10));XCTAssertEqual(toggle.value as? String,"0")
+        guildShot("Guild announcement default off")
+        toggle.coordinate(withNormalizedOffset:CGVector(dx:0.87,dy:0.5)).tap()
+        let retry=app.buttons["guild.announcements.retry"];scrollTo(retry);XCTAssertTrue(retry.waitForExistence(timeout:10));XCTAssertFalse(toggle.isEnabled)
+        retry.tap()
+        expectation(for:NSPredicate {_,_ in (toggle.value as? String)=="1" && toggle.isEnabled},evaluatedWith:toggle);waitForExpectations(timeout:10)
+        toggle.coordinate(withNormalizedOffset:CGVector(dx:0.87,dy:0.5)).tap()
+        expectation(for:NSPredicate {_,_ in (toggle.value as? String)=="0" && toggle.isEnabled},evaluatedWith:toggle);waitForExpectations(timeout:10)
+        guildShot("Guild announcement opt-out")
+    }
+
     func testGuildPostReactionsRetryChangeAndRemove() {
         launch("friends-management",guildReactions:true)
         openAccount()

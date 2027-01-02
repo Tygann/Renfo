@@ -5,6 +5,7 @@ import { handleBulkApproval } from "./bulk-review.js";
 import { handleMeetupsRequest } from "./meetups.js";
 import { handleFriendsRequest } from "./friends.js";
 import { handleGuildContentRequest } from "./guild-content.js";
+import { handleGuildAnnouncementRequest } from "./guild-announcements.js";
 import { handleGuildsRequest } from "./guilds.js";
 import { handleGuildReportRequest } from "./guild-moderation.js";
 import { handlePeopleRequest } from "./people.js";
@@ -41,6 +42,7 @@ export function routeApiRequest({ request, url, env, ctx, corsHeaders, handlers 
   }
   if (url.pathname === "/api/people") return handlePeopleRequest(request, env, corsHeaders);
   if (url.pathname === "/api/meetups") return handleMeetupsRequest(request, env, corsHeaders);
+  if (url.pathname === "/api/guild-announcements") return handleGuildAnnouncementRequest(request, env, corsHeaders);
   if (url.pathname === "/api/guild-feed") return handleGuildContentRequest(request, env, corsHeaders);
   if (url.pathname === "/api/guild-events") return handleGuildContentRequest(request, env, corsHeaders, true);
   if (url.pathname === "/api/guild-report") return handleGuildReportRequest(request, env, corsHeaders);

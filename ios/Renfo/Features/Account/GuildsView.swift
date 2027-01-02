@@ -1243,6 +1243,7 @@ struct GuildsView: View {
     @State private var preserveLandingFeedback = false
     @State private var edit = false
     @State private var manage = false
+    @State private var announcementSettings: GuildAnnouncementScope?
     @State private var memberManage = false
     @State private var resumedTitleMember: String?
     @State private var inviteTarget:FriendPerson?
@@ -2049,6 +2050,7 @@ struct GuildsView: View {
         .overlay { successOverlay(visible:!edit && !manage && !memberManage) }
         .onDisappear { store.dismissNotice() }
         .sheet(isPresented:$manage) { manageSheet.dynamicTypeSize(typeSize) }
+        .sheet(item:$announcementSettings) { scope in GuildAnnouncementSettingsView(scope:scope).dynamicTypeSize(typeSize) }
     }
 
     private func guildManageMenu(_ guild:GuildSummary)->some View {
@@ -2070,6 +2072,11 @@ struct GuildsView: View {
                 Button("Set as Primary Guild",systemImage:"checkmark.circle") {
                     updatePrimary(guild.id)
                 }.accessibilityIdentifier("guild.primary.set")
+            }
+            if let owner=sessionStore.userID {
+                Button("Announcement Notifications",systemImage:"bell") {
+                    announcementSettings=GuildAnnouncementScope(guildID:guild.id,guildName:guild.name,owner:owner)
+                }.accessibilityIdentifier("guild.announcements.open")
             }
             Button("Manage Guild",systemImage:"gearshape") { store.beginSheet(); directoryActions.resume(sessionStore.userID); manage=true }
                 .accessibilityIdentifier("guild.manage.open")

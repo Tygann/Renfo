@@ -335,6 +335,10 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
     private static var guildAcceptRequests = 0
     private static var guildDirectResponded = false
     private static var guildPeerBlocked = false
+    private static var guildAnnouncementEnabled=false
+    private static var guildAnnouncementRevision=0
+    private static var guildAnnouncementFirstID:String?
+    private static var guildAnnouncementWrites=0
     private static var guildFeedTransitionReads = 0
     private static var guildFeedCreateID: String?
     private static var guildFeedCreateRequestID: String?
@@ -1373,6 +1377,26 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
            object["guildId"] as? String=="44444444-4444-4444-8444-444444444444" {
             Self.lock.lock();defer{Self.lock.unlock()}
             return Self.guildJoined ? (200,#"{"items":[]}"#):(599,"{}")
+        }
+        if scenario=="friends-management",ProcessInfo.processInfo.environment["RENFO_UI_GUILD_ANNOUNCEMENTS"]=="1",path=="/api/guild-announcements",method=="POST" {
+            guard let object=try? JSONSerialization.jsonObject(with:requestData()) as? [String:Any],
+                let op=object["op"] as? String,object["guildId"] as? String=="33333333-3333-4333-8333-333333333333" else{return (599,"{}")}
+            Self.lock.lock();defer{Self.lock.unlock()}
+            let epoch="2027-01-01T00:00:00+00:00"
+            if op=="enable" {
+                guard let rid=object["requestId"] as? String,UUID(uuidString:rid) != nil,
+                    object["revision"] as? Int==0,object["membershipEpoch"] as? String==epoch,
+                    Self.guildAnnouncementFirstID==nil||Self.guildAnnouncementFirstID==rid else{return (599,"{}")}
+                Self.guildAnnouncementFirstID=rid;Self.guildAnnouncementWrites+=1
+                Self.guildAnnouncementEnabled=true;Self.guildAnnouncementRevision=1
+                if Self.guildAnnouncementWrites==1{return (503,#"{"message":"Fixture preference interrupted"}"#)}
+                guard Self.guildAnnouncementWrites==2 else{return (599,"{}")}
+            } else if op=="disable" {
+                guard let rid=object["requestId"] as? String,UUID(uuidString:rid) != nil,rid != Self.guildAnnouncementFirstID else{return (599,"{}")}
+                Self.guildAnnouncementEnabled=false;Self.guildAnnouncementRevision=2
+            } else if op != "read" {return (599,"{}")}
+            let response:[String:Any]=["enabled":Self.guildAnnouncementEnabled,"revision":Self.guildAnnouncementRevision,"membershipEpoch":epoch]
+            return (200,String(decoding:try! JSONSerialization.data(withJSONObject:response),as:UTF8.self))
         }
         if scenario == "friends-management", path == "/api/guild-feed", method == "POST" {
             guard let object=try? JSONSerialization.jsonObject(with:requestData()) as? [String:Any], let op=object["op"] as? String,

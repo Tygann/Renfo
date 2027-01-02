@@ -9,6 +9,10 @@ import {
 } from "./Guilds";
 import { GuildContentError, type ContentRun } from "./GuildFeed";
 import {
+  AnnouncementError,
+  type GuildAnnouncementRun,
+} from "./GuildAnnouncementSettings";
+import {
   GuildModerationQueue,
   GuildReportButton,
   type GuildReportRun,
@@ -259,6 +263,31 @@ async function guildCommand(
   if (body.op === "preview_link" && !data?.invite)
     throw new Error("Invitation unavailable.");
   return data;
+}
+function announcementRun(owner: string): GuildAnnouncementRun {
+  return async (command, signal) => {
+    const token = await getToken(owner);
+    if (!token || state.owner !== owner || signal.aborted)
+      throw new AnnouncementError("Sign in to continue.", 401);
+    const response = await fetch("/api/guild-announcements", {
+      method: "POST",
+      cache: "no-store",
+      signal,
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify(command),
+    });
+    const data = await response.json();
+    if (state.owner !== owner || signal.aborted)
+      throw new AnnouncementError("Sign in to continue.", 401);
+    if (!response.ok)
+      throw new AnnouncementError(
+        typeof data?.message === "string"
+          ? data.message
+          : "Announcement preference unavailable. Try again.",
+        response.status,
+      );
+    return data;
+  };
 }
 function guildContentRun(owner: string): ContentRun {
   return async (endpoint, command, signal) => {
@@ -533,6 +562,7 @@ export function FriendsDialog() {
                       owner={snapshot.owner!}
                       report={guildReportRun(snapshot.owner!)}
                       activity={guildContentRun(snapshot.owner!)}
+                      announcements={announcementRun(snapshot.owner!)}
                       run={(body, signal) => guildCommand(snapshot.owner!, body, signal)}
                       loadFriends={async (signal) =>
                         (

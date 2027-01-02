@@ -565,3 +565,97 @@ struct GuildFeedPresentation: DynamicProperty {
         }
     }
 }
+
+struct GuildAnnouncementScope: Identifiable {
+    let guildID:String
+    let guildName:String
+    let owner:String
+    var id:String {owner+":"+guildID}
+}
+private struct GuildAnnouncementPreference: Decodable,Sendable {
+    let enabled:Bool
+    let revision:Int
+    let membershipEpoch:String
+}
+private struct GuildAnnouncementCommand:Encodable,Sendable {
+    let op:String
+    let guildId:String
+    var requestId:UUID?=nil
+    var revision:Int?=nil
+    var membershipEpoch:String?=nil
+}
+struct GuildAnnouncementSettingsView: View {
+    let scope:GuildAnnouncementScope
+    @EnvironmentObject private var sessionStore:SessionStore
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.dismiss) private var dismiss
+    @State private var preference:GuildAnnouncementPreference?
+    @State private var pending:GuildAnnouncementCommand?
+    @State private var busy=false
+    @State private var error:String?
+    @State private var notice:String?
+    @State private var generation=UUID()
+    private var authorized:Bool {sessionStore.userID==scope.owner && phase == .active}
+    var body:some View {
+        NavigationStack {
+            Form {
+                if !authorized {
+                    ContentUnavailableView("Guild Unavailable",systemImage:"shield")
+                } else if let preference {
+                    Section {
+                        Toggle("Guild Announcement Alerts",isOn:Binding(get:{preference.enabled},set:{value in
+                            guard !busy,pending==nil else{return}
+                            let command=GuildAnnouncementCommand(op:value ? "enable":"disable",guildId:scope.guildID,requestId:UUID(),
+                                revision:value ? preference.revision:nil,membershipEpoch:value ? preference.membershipEpoch:nil)
+                            Task {await run(command)}
+                        })).disabled(busy||pending != nil).accessibilityIdentifier("guild.announcements.toggle")
+                    } footer: {
+                        Text("Receive alerts for new pinned posts in \(scope.guildName). Alerts require notifications enabled on your device. This does not share your location.")
+                    }
+                } else if error==nil {ProgressView("Loading Notification Preference…")}
+                if authorized && busy {ProgressView("Updating…")}
+                if authorized,let error {
+                    Section {
+                        Text(error).foregroundStyle(.secondary).accessibilityIdentifier("guild.announcements.error")
+                        if let pending {
+                            Button("Retry Same Update"){Task{await run(pending)}}.disabled(busy).accessibilityIdentifier("guild.announcements.retry")
+                            if pending.op=="enable" {
+                                Button("Turn Alerts Off",role:.destructive){Task{await run(GuildAnnouncementCommand(op:"disable",guildId:scope.guildID,requestId:UUID()))}}
+                                    .disabled(busy).accessibilityIdentifier("guild.announcements.disable")
+                            }
+                        } else {
+                            Button("Reload Preference"){Task{await run(GuildAnnouncementCommand(op:"read",guildId:scope.guildID))}}.disabled(busy)
+                        }
+                    }
+                }
+                if authorized,let notice {Section{Label(notice,systemImage:"checkmark.circle").accessibilityIdentifier("guild.announcements.notice")}}
+            }.navigationTitle("Announcement Notifications").navigationBarTitleDisplayMode(.inline)
+                .toolbar{ToolbarItem(placement:.cancellationAction){Button("Close",systemImage:"xmark"){dismiss()}.labelStyle(.iconOnly).disabled(busy)}}
+                .task(id:"\(sessionStore.userID ?? ""):\(phase == .active)") {
+                    guard authorized else {
+                        if sessionStore.userID != scope.owner {generation=UUID();preference=nil;pending=nil;busy=false}
+                        return
+                    }
+                    if pending==nil && !busy {await run(GuildAnnouncementCommand(op:"read",guildId:scope.guildID))}
+                }
+        }.interactiveDismissDisabled(busy)
+    }
+    @MainActor private func run(_ command:GuildAnnouncementCommand) async {
+        guard authorized,!busy else{return}
+        let token=generation;busy=true;error=nil;notice=nil
+        defer{if token==generation{busy=false}}
+        do {
+            let result=try await GuildContentService.execute(command,endpoint:"announcements",owner:scope.owner,as:GuildAnnouncementPreference.self)
+            guard token==generation,sessionStore.userID==scope.owner,!Task.isCancelled else{return}
+            guard result.revision>=0,!result.membershipEpoch.isEmpty,(command.op=="read" || result.enabled==(command.op=="enable")) else{throw APIError.invalidResponse}
+            preference=result;pending=nil
+            if command.op != "read" {notice=result.enabled ? "Announcement alerts enabled.":"Announcement alerts disabled."}
+        } catch {
+            guard token==generation,sessionStore.userID==scope.owner,!Task.isCancelled else{return}
+            if GuildContentService.restricted(error) {preference=nil;pending=nil}
+            else if let api=error as? APIError,case .http(let status,_)=api,status<500 {pending=nil;preference=nil}
+            else {pending=command.op=="read" ? nil:command}
+            self.error=(error as? APIError)?.errorDescription ?? "Announcement preference unavailable. Try again."
+        }
+    }
+}

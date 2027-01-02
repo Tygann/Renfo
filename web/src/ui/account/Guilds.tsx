@@ -2,6 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import type { ContentRun } from "./GuildFeed";
 import { GuildActivity } from "./GuildEvents";
 import {
+  GuildAnnouncementSettings,
+  type GuildAnnouncementRun,
+} from "./GuildAnnouncementSettings";
+import {
   GuildBadge,
   GuildIdentityFields,
   validGuildTag,
@@ -95,10 +99,12 @@ export function GuildsContent({
   owner,
   report,
   activity,
+  announcements,
 }: {
   owner: string;
   report: GuildReportRun;
   activity: ContentRun;
+  announcements: GuildAnnouncementRun;
   run: (body: GuildCommand, signal: AbortSignal) => Promise<GuildResponse>;
   loadFriends: (signal: AbortSignal) => Promise<Member[]>;
 }) {
@@ -441,6 +447,11 @@ export function GuildsContent({
                   run={report}
                 />
               )}
+              <GuildAnnouncementSettings
+                key={guild.id}
+                guildId={guild.id}
+                run={announcements}
+              />
               <GuildActivity
                 key={`${guild.id}:${activityGeneration}`}
                 guildId={guild.id}
