@@ -2,6 +2,11 @@ import "./GuildActivity.css";
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { GuildReportButton, type GuildReportRun } from "./GuildReports";
+import {
+  GuildPrivatePhoto,
+  MAX_GUILD_PHOTO_BYTES,
+  type GuildPhotoRun,
+} from "./GuildPhoto";
 export type ContentCommand = {
   op: string;
   guildId: string;
@@ -24,6 +29,7 @@ export type ContentCommand = {
   meetingSpot?: string;
   response?: string;
   reaction?: GuildPostReaction | "none";
+  photoId?: string;
 };
 export type GuildPostReaction = "like" | "love" | "cheer";
 export type ReactionSummary = Record<GuildPostReaction, number> & {
@@ -47,6 +53,7 @@ export type FeedItem = {
   pinned?: boolean;
   canPin?: boolean;
   reactions?: ReactionSummary;
+  photoId?: string;
 };
 export type EventItem = {
   id: string;
@@ -210,12 +217,14 @@ export function GuildFeed({
   renderEvent,
   events,
   report,
+  photos,
 }: {
   guildId: string;
   run: ContentRun;
   renderEvent?: (item: FeedItem) => ReactNode;
   events?: ReactNode;
   report: GuildReportRun;
+  photos?: GuildPhotoRun;
 }) {
   const state = useGuildContent(run);
   const [posts, setPosts] = useState<FeedItem[] | null>(null),
@@ -228,6 +237,65 @@ export function GuildFeed({
     [reply, setReply] = useState(""),
     [editReply, setEditReply] = useState<FeedItem | null>(null),
     [confirm, setConfirm] = useState<ContentCommand | null>(null);
+  const [photoFile, setPhotoFile] = useState<File | null>(null),
+    [photoId, setPhotoId] = useState<string | null>(null),
+    [photoUploaded, setPhotoUploaded] = useState(false),
+    [photoAttempted, setPhotoAttempted] = useState(false),
+    [photoBusy, setPhotoBusy] = useState(false),
+    [photoError, setPhotoError] = useState(""),
+    [previewURL, setPreviewURL] = useState<string | null>(null);
+  const photoController = useRef<AbortController | null>(null),
+    photoInput = useRef<HTMLInputElement>(null),
+    photoMounted = useRef(true);
+  useEffect(() => {
+    photoMounted.current = true;
+    return () => {
+      photoMounted.current = false;
+      photoController.current?.abort();
+      photoController.current = null;
+    };
+  }, [guildId]);
+  useEffect(() => {
+    if (!photoFile) {
+      setPreviewURL(null);
+      return;
+    }
+    const url = URL.createObjectURL(photoFile);
+    setPreviewURL(url);
+    return () => URL.revokeObjectURL(url);
+  }, [photoFile]);
+  function clearPhoto(cancel = false) {
+    if (cancel && photoAttempted && photoId && photos) {
+      void photos.cancel(guildId, photoId, AbortSignal.timeout(10000)).catch(() => {
+        /* Staging expiry durably removes abandoned uploads. */
+      });
+    }
+    setPhotoFile(null);
+    setPhotoId(null);
+    setPhotoUploaded(false);
+    setPhotoAttempted(false);
+    setPhotoError("");
+    if (photoInput.current) photoInput.current.value = "";
+  }
+  function choosePhoto(file: File | undefined) {
+    if (!file) return;
+    if (
+      !["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
+      file.size < 1 ||
+      file.size > MAX_GUILD_PHOTO_BYTES
+    ) {
+      setPhotoError("Choose a JPEG, PNG, or WebP photo up to 5 MB.");
+      if (photoInput.current) photoInput.current.value = "";
+      return;
+    }
+    if (photoAttempted && photoId && photos)
+      void photos.cancel(guildId, photoId, AbortSignal.timeout(10000)).catch(() => {});
+    setPhotoFile(file);
+    setPhotoId(crypto.randomUUID());
+    setPhotoAttempted(false);
+    setPhotoUploaded(false);
+    setPhotoError("");
+  }
   const selectedRef = useRef(selected);
   selectedRef.current = selected;
   const valid = (data: ContentResponse) => {
@@ -258,15 +326,65 @@ export function GuildFeed({
   useEffect(() => {
     void state.work(refresh);
   }, [guildId]);
-  const blocked = state.busy || !!state.retry;
+  const blocked = state.busy || !!state.retry || photoBusy;
   async function submit(command: ContentCommand) {
-    if ((await state.mutate("feed", command, refresh)) && command.op !== "react") {
-      setDraft("");
-      setEditing(null);
-      setReply("");
-      setEditReply(null);
+    if (await state.mutate("feed", command, refresh)) {
+      if (command.op === "create" || command.op === "edit") {
+        setDraft("");
+        setEditing(null);
+        clearPhoto();
+      }
+      if (command.op === "comment" || command.op === "edit_comment") {
+        setReply("");
+        setEditReply(null);
+      }
       setConfirm(null);
     }
+  }
+  async function submitPost() {
+    if (blocked || !draft.trim() || photoController.current) return;
+    if (!editing && photoFile && photoId && photos && !photoUploaded) {
+      const ctrl = new AbortController();
+      photoController.current = ctrl;
+      setPhotoBusy(true);
+      setPhotoError("");
+      setPhotoAttempted(true);
+      try {
+        await photos.upload(
+          guildId,
+          photoId,
+          photoFile,
+          AbortSignal.any([ctrl.signal, AbortSignal.timeout(30000)]),
+        );
+        if (ctrl.signal.aborted || !photoMounted.current) return;
+        setPhotoUploaded(true);
+        if (document.visibilityState !== "visible" || !navigator.onLine) {
+          setPhotoError("Photo uploaded. Return to this guild and press Post.");
+          return;
+        }
+        await issue(action("create", crypto.randomUUID(), { body: draft, photoId }));
+      } catch (err) {
+        if (!ctrl.signal.aborted && photoMounted.current)
+          setPhotoError(
+            err instanceof Error
+              ? err.message
+              : "Photo upload could not be confirmed. Retry Post.",
+          );
+      } finally {
+        if (photoController.current === ctrl) {
+          photoController.current = null;
+          if (photoMounted.current) setPhotoBusy(false);
+        }
+      }
+      return;
+    }
+    await issue(
+      action(editing ? "edit" : "create", editing?.id ?? crypto.randomUUID(), {
+        body: draft,
+        revision: editing?.revision,
+        ...(!editing && photoId ? { photoId } : {}),
+      }),
+    );
   }
   async function issue(command: ContentCommand) {
     return submit({ ...command, requestId: crypto.randomUUID() });
@@ -354,13 +472,7 @@ export function GuildFeed({
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          if (!blocked && draft.trim())
-            void issue(
-              action(editing ? "edit" : "create", editing?.id ?? crypto.randomUUID(), {
-                body: draft,
-                revision: editing?.revision,
-              }),
-            );
+          if (!blocked && draft.trim()) void submitPost();
         }}
       >
         <label>
@@ -373,6 +485,36 @@ export function GuildFeed({
             onChange={(e) => setDraft(e.target.value)}
           />
         </label>
+        {!editing && photos && (
+          <>
+            {previewURL && (
+              <div className="guildLocalPhoto">
+                <img src={previewURL} alt="Attached photo" />
+                <button
+                  type="button"
+                  className="toolbarButton toolbarButton--text"
+                  disabled={blocked}
+                  onClick={() => clearPhoto(true)}
+                >
+                  Remove Photo
+                </button>
+              </div>
+            )}
+            <label>
+              {photoFile ? "Replace Photo" : "Add Photo"}
+              <input
+                ref={photoInput}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                disabled={blocked}
+                onChange={(e) => choosePhoto(e.target.files?.[0])}
+              />
+            </label>
+            <p>One photo per post, shared only with this guild. Add a short caption.</p>
+            {photoBusy && <p role="status">Uploading Photo…</p>}
+            {photoError && <p role="alert">{photoError}</p>}
+          </>
+        )}
         <button
           className="toolbarButton toolbarButton--text"
           disabled={blocked || posts === null || !draft.trim()}
@@ -408,6 +550,9 @@ export function GuildFeed({
             {new Date(item.createdAt).toLocaleString()}
           </time>
           <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{item.body}</p>
+          {item.kind === "post" && item.photoId && photos && (
+            <GuildPrivatePhoto id={item.photoId} run={photos} />
+          )}
           {item.kind === "post" && item.reactions && (
             <div role="group" aria-label="Reactions" className="guildReactions">
               {reactionOptions.map(({ type, label, icon }) => (
@@ -460,7 +605,7 @@ export function GuildFeed({
           {item.kind === "post" && item.canEdit && (
             <button
               className="toolbarButton toolbarButton--text"
-              disabled={blocked}
+              disabled={blocked || !!photoFile}
               onClick={() => {
                 setEditing(item);
                 setDraft(item.body);

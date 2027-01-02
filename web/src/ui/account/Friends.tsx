@@ -1,3 +1,4 @@
+import type { GuildPhotoRun } from "./GuildPhoto";
 import { GuildBadge, type GuildBadgeValue } from "./GuildIdentity";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { FormEvent } from "react";
@@ -289,6 +290,80 @@ function announcementRun(owner: string): GuildAnnouncementRun {
     return data;
   };
 }
+function guildPhotosRun(owner: string): GuildPhotoRun {
+  async function request(
+    path: string,
+    signal: AbortSignal,
+    method = "GET",
+    file?: File,
+    report = false,
+  ) {
+    const token = await getToken(owner);
+    if (!token || state.owner !== owner || signal.aborted || (report && !state.moderator))
+      throw new GuildContentError("Guild access changed.", 401);
+    const response = await fetch("/api/guild-photo" + path, {
+      method,
+      signal,
+      cache: "no-store",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        ...(file ? { "Content-Type": file.type } : {}),
+      },
+      ...(file ? { body: file } : {}),
+    });
+    if (state.owner !== owner || signal.aborted || (report && !state.moderator))
+      throw new GuildContentError("Guild access changed.", 401);
+    if (!response.ok) {
+      const data = await response.json().catch(() => null);
+      throw new GuildContentError(
+        typeof data?.message === "string"
+          ? data.message
+          : "Photo unavailable. Try again.",
+        response.status,
+      );
+    }
+    return response;
+  }
+  const query = (guildId: string, photoId: string) =>
+    "?" + new URLSearchParams({ guildId, photoId }).toString();
+  return {
+    upload: async (guildId, photoId, file, signal) => {
+      const data = await (
+        await request(query(guildId, photoId), signal, "POST", file)
+      ).json();
+      if (data?.ok !== true || data.id !== photoId)
+        throw Error("Photo upload could not be confirmed.");
+    },
+    cancel: async (guildId, photoId, signal) => {
+      await request(query(guildId, photoId), signal, "DELETE");
+    },
+    read: async (id, signal, report = false) => {
+      if (!/^[a-f0-9-]{36}$/i.test(id)) throw Error("Invalid photo.");
+      const response = await request(
+        (report ? "/report/" : "/") + id,
+        signal,
+        "GET",
+        undefined,
+        report,
+      );
+      if (
+        response.headers.get("Content-Type") !== "image/webp" ||
+        Number(response.headers.get("Content-Length")) > 2 * 1024 * 1024
+      )
+        throw Error("Photo unavailable.");
+      const blob = await response.blob();
+      if (
+        blob.size < 1 ||
+        blob.size > 2 * 1024 * 1024 ||
+        state.owner !== owner ||
+        signal.aborted ||
+        (report && !state.moderator)
+      )
+        throw Error("Photo unavailable.");
+      return blob;
+    },
+  };
+}
 function guildContentRun(owner: string): ContentRun {
   return async (endpoint, command, signal) => {
     const token = await getToken(owner);
@@ -563,6 +638,7 @@ export function FriendsDialog() {
                       report={guildReportRun(snapshot.owner!)}
                       activity={guildContentRun(snapshot.owner!)}
                       announcements={announcementRun(snapshot.owner!)}
+                      photos={guildPhotosRun(snapshot.owner!)}
                       run={(body, signal) => guildCommand(snapshot.owner!, body, signal)}
                       loadFriends={async (signal) =>
                         (
@@ -575,6 +651,7 @@ export function FriendsDialog() {
                       <GuildModerationQueue
                         key={snapshot.owner + ":moderation"}
                         run={guildReportRun(snapshot.owner!)}
+                        photos={guildPhotosRun(snapshot.owner!)}
                       />
                     )}
                   </>

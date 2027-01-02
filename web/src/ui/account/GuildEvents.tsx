@@ -1,3 +1,4 @@
+import type { GuildPhotoRun } from "./GuildPhoto";
 import { useEffect, useRef, useState } from "react";
 import { GuildReportButton, type GuildReportRun } from "./GuildReports";
 import {
@@ -70,10 +71,12 @@ export function GuildActivity({
   guildId,
   run,
   report,
+  photos,
 }: {
   guildId: string;
   run: ContentRun;
   report: GuildReportRun;
+  photos?: GuildPhotoRun;
 }) {
   const [tab, setTab] = useState<"feed" | "events">("feed"),
     [opened, setOpened] = useState<string | null>(null);
@@ -106,6 +109,7 @@ export function GuildActivity({
           guildId={guildId}
           run={run}
           report={report}
+          photos={photos}
           renderEvent={(item) => (
             <button
               className="toolbarButton toolbarButton--text"

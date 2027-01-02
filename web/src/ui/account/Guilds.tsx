@@ -1,3 +1,4 @@
+import type { GuildPhotoRun } from "./GuildPhoto";
 import { useEffect, useRef, useState } from "react";
 import type { ContentRun } from "./GuildFeed";
 import { GuildActivity } from "./GuildEvents";
@@ -100,11 +101,13 @@ export function GuildsContent({
   report,
   activity,
   announcements,
+  photos,
 }: {
   owner: string;
   report: GuildReportRun;
   activity: ContentRun;
   announcements: GuildAnnouncementRun;
+  photos?: GuildPhotoRun;
   run: (body: GuildCommand, signal: AbortSignal) => Promise<GuildResponse>;
   loadFriends: (signal: AbortSignal) => Promise<Member[]>;
 }) {
@@ -457,6 +460,7 @@ export function GuildsContent({
                 guildId={guild.id}
                 run={activity}
                 report={report}
+                photos={photos}
               />
               <h4>Members</h4>
               <ul className="friendsList">

@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { GuildPrivatePhoto, type GuildPhotoRun } from "./GuildPhoto";
 export type ReportKind = "guild" | "member" | "post" | "comment" | "event" | "badge";
 type Reason = "harassment" | "objectionable" | "spam" | "other";
 export type GuildReportCommand = {
@@ -148,7 +149,14 @@ const moderationConfirmation = (kind: ReportKind, badgeOnly?: boolean) =>
       : kind === "member"
         ? "Remove the reported member from this guild and revoke their guild invitations?"
         : `Remove the reported ${kind}? This affects everyone in that guild.`;
-export function GuildModerationQueue({ run }: { run: GuildReportRun }) {
+export function GuildModerationQueue({
+  run,
+  photos,
+}: {
+  run: GuildReportRun;
+  photos?: GuildPhotoRun;
+}) {
+  const [reviewPhoto, setReviewPhoto] = useState<string | null>(null);
   const [items, setItems] = useState<GuildReportItem[] | null>(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
@@ -166,6 +174,7 @@ export function GuildModerationQueue({ run }: { run: GuildReportRun }) {
         if (!res.ok || res.id !== command.reportId)
           throw Error("Resolution not confirmed.");
         setConfirm(null);
+        setReviewPhoto(null);
         setNotice("Report resolved.");
         const next = await run({ op: "list" }, AbortSignal.timeout(10000));
         if (!Array.isArray(next.items)) throw Error("Queue unavailable.");
@@ -202,6 +211,21 @@ export function GuildModerationQueue({ run }: { run: GuildReportRun }) {
           <p style={{ overflowWrap: "anywhere", whiteSpace: "pre-wrap" }}>
             {r.content ?? "Content no longer available"}
           </p>
+          {r.kind === "post" && photos && (
+            <>
+              <button
+                disabled={busy}
+                onClick={() =>
+                  setReviewPhoto((previous) => (previous === r.id ? null : r.id))
+                }
+              >
+                {reviewPhoto === r.id ? "Hide Reported Photo" : "Check Reported Photo"}
+              </button>
+              {reviewPhoto === r.id && (
+                <GuildPrivatePhoto key={r.id} id={r.id} run={photos} report />
+              )}
+            </>
+          )}
           <button
             disabled={busy}
             onClick={() =>

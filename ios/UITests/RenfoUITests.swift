@@ -23,7 +23,7 @@ final class RenfoUITests: XCTestCase {
         }
         super.tearDown()
     }
-    private func launch(_ scenario: String, largeText: Bool = false, light: Bool = false, eventTransitions:Bool = false, festivalMenuHeadingNoise:Bool = false, holdPrimaryRoute:Bool = false, tabs:Bool = false, tabsRetry:Bool = false, tabsMapMarker:Bool = false, tabsEmptyFriends:Bool = false, tabsFriendHub:Bool = false,tabsFriendFocus:Bool = false,weatherStability:Bool=false,guildReactions:Bool=false,socialProfile:Bool=false,guildAnnouncements:Bool=false) {
+    private func launch(_ scenario: String, largeText: Bool = false, light: Bool = false, eventTransitions:Bool = false, festivalMenuHeadingNoise:Bool = false, holdPrimaryRoute:Bool = false, tabs:Bool = false, tabsRetry:Bool = false, tabsMapMarker:Bool = false, tabsEmptyFriends:Bool = false, tabsFriendHub:Bool = false,tabsFriendFocus:Bool = false,weatherStability:Bool=false,guildReactions:Bool=false,socialProfile:Bool=false,guildAnnouncements:Bool=false,guildPhoto:Bool=false) {
         XCUIDevice.shared.orientation = .portrait
         app = XCUIApplication()
         app.launchArguments = ["--renfo-ui-tests", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
@@ -42,6 +42,7 @@ final class RenfoUITests: XCTestCase {
         if guildReactions {app.launchEnvironment["RENFO_UI_GUILD_REACTIONS"]="1"}
         if socialProfile {app.launchEnvironment["RENFO_UI_SOCIAL_PROFILE"]="1"}
         if guildAnnouncements {app.launchEnvironment["RENFO_UI_GUILD_ANNOUNCEMENTS"]="1"}
+        if guildPhoto {app.launchEnvironment["RENFO_UI_GUILD_PHOTO"]="1"}
         if festivalMenuHeadingNoise { app.launchEnvironment["RENFO_UI_FESTIVAL_MENU_HEADING_NOISE"] = "1" }
         app.launchEnvironment["RENFO_UI_TEST_RUN_ID"] = UUID().uuidString
         app.launch()
@@ -2941,6 +2942,36 @@ final class RenfoUITests: XCTestCase {
         XCTAssertFalse(draft.exists, "Only confirmed mutation dismisses the composer")
         XCTAssertEqual(app.staticTexts.matching(identifier:"Fixture new post").count,1)
     }
+    func testGuildPhotoPostUsesActualPickerAndRetriesIndependently() {
+        launch("friends-management",guildPhoto:true)
+        openAccount()
+        let guilds=app.buttons["account.guilds"];scrollTo(guilds);guilds.tap()
+        let create=app.buttons["guild.empty.create"];XCTAssertTrue(create.waitForExistence(timeout:10));create.tap()
+        let name=app.textFields["Guild Name"];XCTAssertTrue(name.waitForExistence(timeout:10));name.tap();name.typeText("Fixture Guild")
+        let tag=app.textFields["Guild Tag"];XCTAssertTrue(tag.waitForExistence(timeout:10));tag.tap();tag.typeText("FIX1")
+        app.buttons["guild.editor.save"].tap();XCTAssertTrue(app.buttons["guild.sheet.retry"].waitForExistence(timeout:10));app.buttons["guild.sheet.retry"].tap()
+        let guild=app.buttons.containing(.staticText,identifier:"Fixture Guild").firstMatch
+        XCTAssertTrue(guild.waitForExistence(timeout:10));guild.tap()
+        let newPost=app.buttons["guild.feed.new-post"];XCTAssertTrue(newPost.waitForExistence(timeout:10));newPost.tap()
+        let draft=app.textFields["guild.feed.draft"];XCTAssertTrue(draft.waitForExistence(timeout:10));draft.tap();draft.typeText("Fixture photo post")
+        let picker=app.buttons["guild.feed.photo.add"];scrollTo(picker);picker.tap()
+        // The hosted simulator is seeded with one generated fixture photo
+        // by seed-guild-photo-fixture.sh; exercise the actual PhotosPicker.
+        let fixture=app.collectionViews.cells.firstMatch
+        XCTAssertTrue(fixture.waitForExistence(timeout:10),"The seeded native photo picker did not render a real selectable photo")
+        fixture.tap()
+        let attached=app.images["Attached photo"];scrollTo(attached,requiresFullVisibility:false);XCTAssertTrue(attached.exists)
+        guildShot("Guild photo native composer preview")
+        let post=app.buttons["guild.feed.composer.submit"];XCTAssertTrue(post.isEnabled);post.tap()
+        let uploadError=app.staticTexts["guild.feed.photo.error"];scrollTo(uploadError,requiresFullVisibility:false);XCTAssertTrue(uploadError.label.contains("Fixture photo upload interrupted"))
+        post.tap()
+        let retry=app.buttons["guild.feed.composer.retry"];scrollTo(retry);XCTAssertTrue(retry.waitForExistence(timeout:10));XCTAssertFalse(post.isEnabled)
+        retry.tap()
+        let photo=app.images["guild.feed.photo"];scrollTo(photo,requiresFullVisibility:false);XCTAssertTrue(photo.waitForExistence(timeout:10))
+        XCTAssertEqual(app.staticTexts.matching(identifier:"Fixture photo post").count,1)
+        guildShot("Guild photo confirmed private post")
+    }
+
     func testGuildAnnouncementPreferenceOptInRetryOptOut() {
         launch("friends-management",guildAnnouncements:true)
         openAccount()

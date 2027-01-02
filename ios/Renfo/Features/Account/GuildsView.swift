@@ -566,6 +566,10 @@ final class GuildActivityDraftJournal: ObservableObject {
         var itemID: String?
         var revision: Int?
         var receipt: GuildContentCommand?
+        var photoData: Data? = nil
+        var photoID: String? = nil
+        var photoUploaded = false
+        var photoAttempted = false
     }
     struct Event {
         var title: String

@@ -1,10 +1,12 @@
 import { purgeMeetups, purgePeople } from "./meetups.js";
 import { purgeFriendReceipts } from "./friends.js";
+import { purgeGuildPhotos } from "./guild-photos.js";
 
 const tasks = [
   ["parties", purgeMeetups],
   ["people", purgePeople],
   ["friend_receipts", purgeFriendReceipts],
+  ["guild_photos", purgeGuildPhotos],
 ];
 const HOUR_MS = 60 * 60 * 1000;
 const MARKER_TTL_SECONDS = 48 * 60 * 60;
