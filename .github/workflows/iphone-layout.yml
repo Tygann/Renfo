@@ -1,9 +1,8 @@
-name: iPhone layout checks
+name: iPhone layout checks (focused map search proof)
 
 on:
-  pull_request:
-    paths:
-      - '.github/workflows/iphone-layout.yml'
+  push:
+    branches: [arc/renfo-duo-map-search-proof]
   workflow_dispatch:
     inputs:
       devices:
@@ -33,7 +32,6 @@ jobs:
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
       SIMULATOR_CHOICE: ${{ matrix.device }}
-      SELECTOR: RenfoUITests/RenfoUITests/testMapAndFestivalHeaderLayoutCapture
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -70,28 +68,59 @@ jobs:
         timeout-minutes: 8
         run: xcrun simctl bootstatus "$SIMULATOR_ID" -b
       - name: Run focused layout smoke and verify execution
+        id: native-tests
         shell: bash
         run: |
+          selectors=(
+            RenfoUITests/RenfoUITests/testNativeTabsFullScreenMapControlsAndSearch
+            RenfoUITests/RenfoUITests/testNativeTabsMapSearchAtAccessibilitySizeAndCancel
+            RenfoUITests/RenfoUITests/testNativeTabsFestivalMarkerSheetAndRememberedMapList
+          )
+          args=()
+          for selector in "${selectors[@]}"; do args+=("-only-testing:$selector"); done
           result="$RUNNER_TEMP/iPhoneLayout.xcresult"
           xcodebuild test-without-building -project ios/Renfo.xcodeproj -scheme Renfo -configuration Debug \
             -derivedDataPath "$RUNNER_TEMP/RenfoLayoutDerivedData" \
             -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
-            "-only-testing:$SELECTOR" -parallel-testing-enabled NO -resultBundlePath "$result"
-          python3 -B ios/scripts/verify-xcresult-tests.py "$result" "$SELECTOR"
-      - name: Export layout captures
-        if: success() || failure()
+            "${args[@]}" -parallel-testing-enabled NO -resultBundlePath "$result"
+          python3 -B ios/scripts/verify-xcresult-tests.py "$result" "${selectors[@]}"
+      - name: Export allowlisted synthetic layout captures
+        if: ${{ !cancelled() }}
         shell: bash
+        env:
+          NATIVE_TEST_OUTCOME: ${{ steps.native-tests.outcome }}
         run: |
           if test -d "$RUNNER_TEMP/iPhoneLayout.xcresult"; then
             xcrun xcresulttool export attachments \
               --path "$RUNNER_TEMP/iPhoneLayout.xcresult" \
-              --output-path "$RUNNER_TEMP/iPhoneLayout"
+              --output-path "$RUNNER_TEMP/iPhoneLayoutRaw"
+            python3 -B - <<'PYTHON'
+          import importlib.util, os
+          from pathlib import Path
+          spec=importlib.util.spec_from_file_location("exporter", "ios/scripts/export-guild-test-screenshots.py")
+          exporter=importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(exporter)
+          exporter.ALLOWED={
+              "testNativeTabsFullScreenMapControlsAndSearch": ("Native full-screen map toolbar", "Native map search results", "Native map search opens festival detail"),
+              "testNativeTabsFestivalMarkerSheetAndRememberedMapList": ("Native Festivals map marker detail sheet", "Native Festivals list remembered after relaunch"),
+          }
+          root=Path(os.environ["RUNNER_TEMP"])
+          exporter.collect(root/"iPhoneLayoutRaw",root/"iPhoneLayout",require_all=os.environ["NATIVE_TEST_OUTCOME"]=="success")
+          PYTHON
           fi
-      - name: Upload fixture screenshots
-        if: success() || failure()
+      - name: Upload named fixture screenshots
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: iphone-layout-${{ matrix.device }}
           path: ${{ runner.temp }}/iPhoneLayout/*.png
-          retention-days: 7
-          if-no-files-found: error
+          retention-days: 3
+          if-no-files-found: ignore
+      - name: Save synthetic failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: iphone-layout-diagnostics-${{ matrix.device }}
+          path: ${{ runner.temp }}/iPhoneLayout.xcresult
+          retention-days: 3
+          if-no-files-found: ignore
