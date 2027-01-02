@@ -331,7 +331,9 @@ private struct RenfoTabsView: View {
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbarBackground(.hidden,for:.navigationBar)
                     .searchable(text:$searchText,isPresented:$mapSearchPresented,placement:.toolbar,prompt:"Search Festivals")
-                    .searchToolbarBehavior(.automatic)
+                    // Native inactive search is a compact button, not a full
+                    // field underneath the persistent tab bar.
+                    .searchToolbarBehavior(.minimize)
                     .searchSuggestions { mapSearchResults }
                     .toolbar {
                         DefaultToolbarItem(kind:.search,placement:.bottomBar)
