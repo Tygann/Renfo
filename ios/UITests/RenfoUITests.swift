@@ -393,7 +393,7 @@ final class RenfoUITests: XCTestCase {
         // Search must be a visible native compact control outside the three
         // tab targets, not an obscured full-width field behind the tab bar.
         if !vertical {
-            XCTAssertGreaterThan(idleSearch.frame.midY,app.frame.midY,"Search stays in the lower native toolbar")
+            XCTAssertLessThan(idleSearch.frame.midY,app.frame.midY,"Search stays in the upper native toolbar")
             XCTAssertLessThanOrEqual(idleSearch.frame.width,80,"Inactive search is a compact control")
             for title in ["Festivals","People","Guilds"] {
                 let tab=renfoTab(title)
