@@ -23,7 +23,7 @@ final class RenfoUITests: XCTestCase {
         }
         super.tearDown()
     }
-    private func launch(_ scenario: String, largeText: Bool = false, light: Bool = false, eventTransitions:Bool = false, festivalMenuHeadingNoise:Bool = false, holdPrimaryRoute:Bool = false, tabs:Bool = false, tabsRetry:Bool = false, tabsMapMarker:Bool = false, tabsEmptyFriends:Bool = false, tabsFriendHub:Bool = false,tabsFriendFocus:Bool = false,weatherStability:Bool=false) {
+    private func launch(_ scenario: String, largeText: Bool = false, light: Bool = false, eventTransitions:Bool = false, festivalMenuHeadingNoise:Bool = false, holdPrimaryRoute:Bool = false, tabs:Bool = false, tabsRetry:Bool = false, tabsMapMarker:Bool = false, tabsEmptyFriends:Bool = false, tabsFriendHub:Bool = false,tabsFriendFocus:Bool = false,weatherStability:Bool=false,eventCoordination:Bool=false) {
         XCUIDevice.shared.orientation = .portrait
         app = XCUIApplication()
         app.launchArguments = ["--renfo-ui-tests", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
@@ -31,6 +31,7 @@ final class RenfoUITests: XCTestCase {
         if light { app.launchArguments.append("--renfo-ui-light") }
         app.launchEnvironment["RENFO_UI_TEST_SCENARIO"] = scenario
         if eventTransitions { app.launchEnvironment["RENFO_UI_GUILD_EVENTS_TRANSITIONS"] = "1" }
+        if eventCoordination { app.launchEnvironment["RENFO_UI_GUILD_EVENT_COORDINATION"] = "1" }
         if holdPrimaryRoute { app.launchEnvironment["RENFO_UI_HOLD_PRIMARY_ROUTE"] = "1" }
         if tabs { app.launchEnvironment["RENFO_UI_TEST_TABS"] = "1" }
         if tabsRetry { app.launchEnvironment["RENFO_UI_TABS_RETRY"] = "1" }
@@ -2980,8 +2981,8 @@ final class RenfoUITests: XCTestCase {
         XCTAssertFalse(draft.exists, "Only confirmed mutation dismisses the composer")
         XCTAssertEqual(app.staticTexts.matching(identifier:"Fixture new post").count,1)
     }
-    private func openGuildEventsForTesting(largeText:Bool=false,transitionFixture:Bool=false) {
-        launch("friends-management",largeText:largeText,light:largeText,eventTransitions:transitionFixture)
+    private func openGuildEventsForTesting(largeText:Bool=false,transitionFixture:Bool=false,coordinationFixture:Bool=false) {
+        launch("friends-management",largeText:largeText,light:largeText,eventTransitions:transitionFixture,eventCoordination:coordinationFixture)
         openAccount()
         let guilds=app.buttons["account.guilds"];scrollTo(guilds);guilds.tap()
         let create=app.buttons["guild.empty.create"];XCTAssertTrue(create.waitForExistence(timeout:10));create.tap()
@@ -2992,6 +2993,34 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(guild.waitForExistence(timeout:10));scrollTo(guild);guild.tap()
         selectGuildSegment("Events")
     }
+
+    func testGuildEventCoordinationSharedRSVPAndPlanningActions() {
+        openGuildEventsForTesting(coordinationFixture:true)
+        let event=app.buttons.containing(.staticText,identifier:"Campfire").firstMatch
+        XCTAssertTrue(event.waitForExistence(timeout:10));event.tap()
+        let map=app.buttons["guild.event.map.view"]
+        scrollTo(map);XCTAssertTrue(map.exists)
+        let share=app.switches["guild.event.share-rsvp"]
+        scrollTo(share);XCTAssertEqual(share.value as? String,"0","Existing and new responses must not publish identities by default")
+        share.tap();XCTAssertEqual(share.value as? String,"1")
+        let going=app.buttons["Going"]
+        scrollTo(going);going.tap()
+        let attendee=app.descendants(matching:.any).matching(identifier:"guild.event.attendee")
+        let own=attendee.matching(NSPredicate(format:"label CONTAINS %@ OR value CONTAINS %@","Fixture User","Fixture User")).firstMatch
+        scrollTo(own);XCTAssertTrue(own.exists)
+        guildShot("Guild event shared RSVP roster")
+        let calendar=app.buttons["guild.event.calendar"],reminder=app.buttons["guild.event.reminder"]
+        scrollTo(calendar);XCTAssertTrue(calendar.isEnabled)
+        scrollTo(reminder);XCTAssertTrue(reminder.isEnabled)
+        guildShot("Guild event planning calendar and reminder")
+        scrollTo(share);share.tap()
+        expectation(for:NSPredicate{_,_ in share.exists && share.value as? String=="0" && !own.exists},evaluatedWith:nil)
+        waitForExpectations(timeout:15)
+        let clear=app.buttons["Clear RSVP"];scrollTo(clear);clear.tap()
+        expectation(for:NSPredicate{_,_ in !reminder.exists},evaluatedWith:nil)
+        waitForExpectations(timeout:15)
+    }
+
     func testGuildEventsShowLinkedFaireAndEventDetails() {
         openGuildEventsForTesting()
         let event=app.buttons.containing(.staticText,identifier:"Campfire").firstMatch

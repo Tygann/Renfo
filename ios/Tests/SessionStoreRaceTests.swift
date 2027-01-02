@@ -39,7 +39,9 @@ struct SessionStoreRaceTests {
         try await signOutStore.signIn(email: "test@example.com", password: "test-password")
         try expect(!signOutStore.isSignedIn && !signOutStore.profileReady, "Late profile response undid sign-out")
         try expect(signOutStore.userID == nil && signOutStore.userName == nil && signOutStore.avatarURL == nil, "Late profile response exposed signed-out account data")
-        print("PASS: sign-out still invalidates an in-flight profile response")
+        for _ in 0..<20 where GuildEventReminder.cancelledOwners.isEmpty {await Task.yield()}
+        try expect(GuildEventReminder.cancelledOwners.contains("11111111-1111-4111-8111-111111111111"), "Sign-out must invalidate account-scoped event reminders")
+        print("PASS: sign-out still invalidates an in-flight profile response and account reminders")
         AccountStubProtocol.reset(body: profile)
         let expiredAuth = AuthService()
         expiredAuth.session = Session(user: .init(id: UUID(uuidString: "11111111-1111-4111-8111-111111111111")!, email: "test@example.com"), accessToken: "expired-test-token", isExpired: true)

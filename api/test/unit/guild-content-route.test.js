@@ -33,3 +33,22 @@ test("guild content rejection is an actionable private error",async()=>{
  expect(response.status).toBe(400);expect(response.headers.get("Cache-Control")).toBe("no-store");
  expect(await response.json()).toEqual({message:"That text does not meet Guild community standards. Revise it and try again."});
 });
+
+test("guild event coordination validates and projects only optional meeting point and explicitly shared response fields",async()=>{
+ const event={id:post,title:"Fixture Campfire",festivalId:42,festivalName:"Fixture Faire",startsAt:"2027-04-02T04:00:00Z",endsAt:"2027-04-02T07:00:00Z",timezone:"America/Chicago",meetingSpot:"Camp pavilion",cancelled:false,revision:1,canManage:false,canReport:true,response:"going",counts:{going:1,maybe:0,notGoing:0},meetingPoint:{latitude:30,longitude:-97,private:"ignore"},attendees:[{id:actor,username:"Fixture Member",response:"going",email:"private@example.invalid"}],shareResponse:true,moreAttendees:false};
+ const fetch=vi.fn().mockResolvedValueOnce(json({id:actor})).mockResolvedValueOnce(json({event}))
+  .mockResolvedValueOnce(json({id:actor})).mockResolvedValueOnce(json({ok:true,id:post}))
+  .mockResolvedValueOnce(json({id:actor})).mockResolvedValueOnce(json({ok:true,id:post}))
+  .mockResolvedValueOnce(json({id:actor}));
+ vi.stubGlobal("fetch",fetch);
+ const response=await worker.fetch(req("events",{op:"detail",guildId:g,itemId:post,afterAttendeeId:actor}),env);
+ expect(response.status).toBe(200);
+ expect((await response.json()).event).toEqual({...event,meetingPoint:{latitude:30,longitude:-97},attendees:[{id:actor,username:"Fixture Member",response:"going"}]});
+ expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({actor,op:"detail",args:{guildId:g,itemId:post,afterAttendeeId:actor}});
+ expect((await worker.fetch(req("events",{op:"rsvp",guildId:g,itemId:post,requestId:reqId,response:"going",shareResponse:true}),env)).status).toBe(200);
+ expect(JSON.parse(fetch.mock.calls[3][1].body).args.shareResponse).toBe(true);
+ const edit={op:"edit",guildId:g,itemId:post,requestId:reqId,revision:1,title:event.title,festivalId:42,startsAt:event.startsAt,endsAt:event.endsAt,timezone:event.timezone,meetingSpot:event.meetingSpot};
+ expect((await worker.fetch(req("events",{...edit,meetingPoint:{latitude:30,longitude:-97,liveLocation:"ignore"}}),env)).status).toBe(200);
+ expect(JSON.parse(fetch.mock.calls[5][1].body).args.meetingPoint).toEqual({latitude:30,longitude:-97});
+ expect((await worker.fetch(req("events",{...edit,meetingPoint:{latitude:91,longitude:0}}),env)).status).toBe(400);
+});

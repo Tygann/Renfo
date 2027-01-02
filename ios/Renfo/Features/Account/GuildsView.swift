@@ -461,7 +461,10 @@ final class GuildScreenStore: ObservableObject {
             if command.op == "create_link" { shareCode = command.token }
             if command.op == "revoke_link" { shareCode = nil }
             if command.op == "accept_link" { clearPreview() }
-            if command.op == "leave" || command.op == "resign" { closeDetail() }
+            if command.op == "leave" || command.op == "resign" {
+                if let guildID=command.guildId {Task{await GuildEventReminder.cancelGuild(owner:owner,guild:guildID)}}
+                closeDetail()
+            }
             busy = false
             await refresh()
             guard current == generation else { return false }
@@ -577,6 +580,7 @@ final class GuildActivityDraftJournal: ObservableObject {
         var itemID: String?
         var revision: Int?
         var receipt: GuildEventCommand?
+        var meetingPoint: GuildMeetingPoint? = nil
     }
     struct MemberTitle {
         let memberID: String
