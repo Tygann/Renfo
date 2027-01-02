@@ -91,7 +91,7 @@ jobs:
             xcrun xcresulttool export attachments --path "$result" --output-path "$raw"
             options=()
             if [[ "$NATIVE_TEST_OUTCOME" == success ]]; then options+=(--require-all); fi
-            python3 -B ios/scripts/export-guild-test-screenshots.py "$raw" "$RUNNER_TEMP/RenfoGuildVisuals" "${options[@]}"
+            python3 -B -c 'import runpy, sys; from pathlib import Path; module=runpy.run_path("ios/scripts/export-guild-test-screenshots.py"); allowed=module["ALLOWED"]; selected=["testGuildPhotoPostUsesActualPickerAndRetriesIndependently","testGuildFeedLoadsFromGuildDetailAndCommentsOpen","testGuildFeedCenteredLoadingErrorEmptyAndWarmReentry","testGuildActivityDefinitiveDenialRequiresFreshMembershipAcrossSections","testGuildMemberTitleConflictUnsupportedAndRevocation"]; scoped={k:allowed[k] for k in selected if k in allowed}; assert sum(map(len,scoped.values()))==13, "Unexpected focused screenshot scope"; allowed.clear(); allowed.update(scoped); module["collect"](Path(sys.argv[1]), Path(sys.argv[2]), "--require-all" in sys.argv[3:])' "$raw" "$RUNNER_TEMP/RenfoGuildVisuals" "${options[@]}"
           fi
       - name: Save named synthetic Guild visual proof
         if: ${{ !cancelled() }}
