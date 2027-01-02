@@ -134,6 +134,27 @@ struct SocialProfileEditorView: View {
             if !authorized {
                 ContentUnavailableView("Profile Unavailable",systemImage:"person.crop.circle")
             } else if let profile {
+                // Recovery and privacy revocation are actionable even when
+                // the editor is long (large text or many profile choices).
+                // Put their native sections before the optional form fields.
+                if busy { Section { ProgressView("Saving…") } }
+                if let error {
+                    Section {
+                        Text(error).foregroundStyle(.secondary).accessibilityIdentifier("profile.error")
+                        if let pending {
+                            Button("Retry Same Update") { Task { await perform(pending) } }.disabled(busy).accessibilityIdentifier("profile.retry")
+                        } else {
+                            Button("Reload Profile") { Task { await load() } }.disabled(busy)
+                        }
+                    }
+                }
+                if let notice { Section { Label(notice,systemImage:"checkmark.circle").accessibilityIdentifier("profile.notice") } }
+                if profile.shareProfile == true || pending?.draft?.shareProfile == true {
+                    Section {
+                        Button("Stop Sharing Now",role:.destructive) { Task { await perform(SocialProfileCommand(op:"hide")) } }
+                            .disabled(busy).accessibilityIdentifier("profile.hide")
+                    } footer: {Text("Immediately hides your profile and visit history; your saved details remain private.")}
+                }
                 Section {
                     TextField("Faire Name or Persona",text:$draft.persona)
                         .focused($editorField,equals:.persona)
@@ -175,24 +196,6 @@ struct SocialProfileEditorView: View {
                 } footer: {
                     Text("Only accepted friends can see shared details. Visit history shows festival names and years after seven days, never check-in times or location. Neither setting shares live location.")
                 }.disabled(!editingAllowed)
-                if profile.shareProfile == true || pending?.draft?.shareProfile == true {
-                    Section {
-                        Button("Stop Sharing Now",role:.destructive) { Task { await perform(SocialProfileCommand(op:"hide")) } }
-                            .disabled(busy).accessibilityIdentifier("profile.hide")
-                    } footer: {Text("Immediately hides your profile and visit history; your saved details remain private.")}
-                }
-                if busy { Section { ProgressView("Saving…") } }
-                if let error {
-                    Section {
-                        Text(error).foregroundStyle(.secondary).accessibilityIdentifier("profile.error")
-                        if let pending {
-                            Button("Retry Same Update") { Task { await perform(pending) } }.disabled(busy).accessibilityIdentifier("profile.retry")
-                        } else {
-                            Button("Reload Profile") { Task { await load() } }.disabled(busy)
-                        }
-                    }
-                }
-                if let notice { Section { Label(notice,systemImage:"checkmark.circle").accessibilityIdentifier("profile.notice") } }
             } else if let error {
                 ContentUnavailableView {
                     Label("Profile Unavailable",systemImage:"exclamationmark.triangle")
