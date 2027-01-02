@@ -109,6 +109,26 @@ struct MapView: View {
         }
     }
 
+    private var tabMapStyleLocationItems: some ToolbarContent {
+        ToolbarItemGroup(placement:.primaryAction) {
+            // The native accessible label reports the current map style.
+            Button(isHybridStyle ? "Map style: Satellite":"Map style: Standard",
+                   systemImage:isHybridStyle ? "globe.americas.fill":"map.fill") {isHybridStyle.toggle()}
+                .labelStyle(.iconOnly).accessibilityIdentifier("festival-map.style")
+                .accessibilityHint("Switch map style")
+            Button(isCenteredOnUser ? "Show all festivals":"Center on my location",systemImage:isCenteredOnUser ? "location.fill":"location",action:toggleCenterOnUser)
+                .labelStyle(.iconOnly).accessibilityIdentifier("festival-map.location")
+        }
+    }
+
+    private var tabMapCheckInItem: some ToolbarContent {
+        ToolbarItem(placement:.primaryAction) {
+            Button("Festival check-in",systemImage:"checkmark.seal") {showCheckIn=true}
+                .labelStyle(.iconOnly).accessibilityIdentifier("festival-map.check-in")
+                .accessibilityHint("Check in at a festival to earn a badge")
+        }
+    }
+
     private func mapContent(viewportSize: CGSize) -> some View {
         #if DEBUG && targetEnvironment(simulator)
         MapReader { proxy in mapCanvas(viewportSize: viewportSize, fixtureProxy: proxy) }
@@ -262,23 +282,22 @@ struct MapView: View {
                         Button("Show Festival List",systemImage:"list.bullet",action:tabShowList)
                             .labelStyle(.iconOnly).accessibilityIdentifier("tabs.festival.list")
                     }
-                    ToolbarSpacer(.fixed,placement:.primaryAction)
-                    ToolbarItemGroup(placement:.primaryAction) {
-                        // Native toolbar buttons do not reliably bridge an
-                        // accessibilityValue to UIKit. Encode current style in
-                        // the accessible name so VoiceOver reports the state.
-                        Button(isHybridStyle ? "Map style: Satellite":"Map style: Standard",
-                               systemImage:isHybridStyle ? "globe.americas.fill":"map.fill") {isHybridStyle.toggle()}
-                            .labelStyle(.iconOnly).accessibilityIdentifier("festival-map.style")
-                            .accessibilityHint("Switch map style")
-                        Button(isCenteredOnUser ? "Show all festivals":"Center on my location",systemImage:isCenteredOnUser ? "location.fill":"location",action:toggleCenterOnUser)
-                            .labelStyle(.iconOnly).accessibilityIdentifier("festival-map.location")
-                    }
-                    ToolbarSpacer(.fixed,placement:.primaryAction)
-                    ToolbarItem(placement:.primaryAction) {
-                        Button("Festival check-in",systemImage:"checkmark.seal") {showCheckIn=true}
-                            .labelStyle(.iconOnly).accessibilityIdentifier("festival-map.check-in")
-                            .accessibilityHint("Check in at a festival to earn a badge")
+                    // Fixed gaps look correct horizontally but consume scarce
+                    // vertical rail space. Keep the system's own rail spacing.
+                    if #available(iOS 27.1, *) {
+                        ToolbarSpacer(.fixed,placement:.primaryAction)
+                            .axisBehavior(.horizontalOnly)
+                        tabMapStyleLocationItems
+                            .visibilityPriority(.high)
+                        ToolbarSpacer(.fixed,placement:.primaryAction)
+                            .axisBehavior(.horizontalOnly)
+                        tabMapCheckInItem
+                            .visibilityPriority(.high)
+                    } else {
+                        ToolbarSpacer(.fixed,placement:.primaryAction)
+                        tabMapStyleLocationItems
+                        ToolbarSpacer(.fixed,placement:.primaryAction)
+                        tabMapCheckInItem
                     }
                 }
             }
