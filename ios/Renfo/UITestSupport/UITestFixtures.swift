@@ -1702,6 +1702,15 @@ struct UITestRootView: View {
                         Button("Revoke Fixture Grant"){UITestURLProtocol.revokeFixtureFriendFocus()}
                             .buttonStyle(.borderedProminent).accessibilityIdentifier("ui.revoke-friend-focus")
                     }
+                    if UITestFixtures.holdWeatherResponse {
+                        HStack {
+                            Text("Weather reads").accessibilityIdentifier("ui.weather-reads").accessibilityValue(String(monitor.weatherReads))
+                            Button("Release fixture weather") { UITestURLProtocol.releaseWeatherResponse() }
+                                .buttonStyle(.borderedProminent).accessibilityIdentifier("ui.release-weather")
+                        }
+                        .font(.caption2)
+                        .padding(.bottom, 60)
+                    }
                     Text("UI fixture transport")
                         .font(.caption2)
                         .accessibilityIdentifier("ui.fixture-transport")

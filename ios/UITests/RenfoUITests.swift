@@ -359,17 +359,27 @@ final class RenfoUITests: XCTestCase {
         let loading=app.descendants(matching:.any).matching(identifier:"festival.weather.loading").firstMatch
         let forecast=app.descendants(matching:.any).matching(identifier:"festival.weather.forecast").firstMatch
         XCTAssertTrue(loading.waitForExistence(timeout:10),"The weather slot should appear before data arrives")
-        scrollTo(loading,requiresFullVisibility:false)
+        // A ProgressView is visible but deliberately noninteractive; XCTest
+        // reports isHittable=false even when its rendered frame is on screen.
+        // Verify the actual visible bounds instead of scrolling it as a button.
+        let weatherLabel = app.staticTexts["Weather"].firstMatch
+        if !app.frame.contains(loading.frame) { scrollTo(weatherLabel) }
         XCTAssertTrue(loading.exists && !forecast.exists,"Capture the real pending state, not settled weather")
-        let before=loading.frame.midY
+        let loadingFrame=loading.frame
+        XCTAssertFalse(loadingFrame.isEmpty)
+        XCTAssertTrue(app.frame.contains(loadingFrame))
+        XCTAssertGreaterThanOrEqual(loadingFrame.minY,app.navigationBars.allElementsBoundByIndex.last?.frame.maxY ?? 0)
+        XCTAssertLessThan(loadingFrame.maxY,app.staticTexts["ui.fixture-transport"].frame.minY)
+        let before=loadingFrame.midY
         guildShot("Festival detail stable weather loading")
         let release=app.buttons["ui.release-weather"]
         let reads=app.staticTexts["ui.weather-reads"]
-        XCTAssertTrue(release.exists && release.isHittable)
+        XCTAssertTrue(release.waitForExistence(timeout:10) && release.isHittable)
         XCTAssertEqual(reads.value as? String,"1","Exactly one pending weather request")
         release.tap()
         XCTAssertTrue(forecast.waitForExistence(timeout:35))
         XCTAssertFalse(loading.exists)
+        XCTAssertTrue(app.frame.contains(forecast.frame) && !forecast.frame.isEmpty)
         XCTAssertEqual(forecast.frame.midY,before,accuracy:10,"The weather row should not insert or move the surrounding content")
         guildShot("Festival detail stable weather forecast")
         festivalDetailBackButton.tap()
