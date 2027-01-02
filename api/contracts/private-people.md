@@ -33,12 +33,12 @@ Start/state response is `{token, serverNow, expiresAt}`. A null token and expiry
 
 ## Hourly privacy cleanup verification
 
-The existing hourly Worker schedule always runs all three privacy purges, even
+The existing hourly Worker schedule always runs all five privacy cleanup jobs, even
 during feature maintenance, independently of the festival monitor jobs. It
 writes a single private operational outcome marker to the existing KV namespace
 under `privacy-cleanup:v1:<scheduled UTC-hour epoch milliseconds>` after all
-three purges settle. Its only fields are scheduled/completed UTC timestamps and
-the fixed job names `parties`, `people`, `friend_receipts`, `account_media` with
+five jobs settle. Its only fields are scheduled/completed UTC timestamps and
+the fixed job names `parties`, `people`, `friend_receipts`, `account_media`, `attendance` with
 `success`/`failure` values. It expires after 48 hours (24 baseline writes a
 day); no new resource or user information is stored. The public festival feed
 and discovery journal use separate fixed keys, and no public endpoint reads

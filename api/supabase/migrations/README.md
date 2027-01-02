@@ -70,3 +70,20 @@ availability migration. It adds default-off discoverability without enrolling
 existing accounts and preserves exact lookup and relationship/privacy gates.
 Apply only once after the earlier ledger is reconciled and before enabling
 the matching Worker search routes; older clients can continue exact lookup.
+
+## Private attendance and Guild Event coordination
+
+After reconciling and applying the existing Guild and account-deletion
+migrations, apply only these two additive migrations in this order:
+
+- `20270102040800_private_festival_attendance.sql`
+- `20270102041600_guild_event_coordination.sql`
+
+Attendance is private by default and shared only with current accepted friends
+when explicitly selected. Existing Guild RSVP records receive a false sharing
+flag, not an opt-in. Apply and verify the database schema and role grants before
+deploying the matching Worker; old clients retain the existing Guild Events
+contract and do not need to supply meeting-point or RSVP-sharing fields. Do not
+rerun prior migrations or drop data to roll back; a former Worker version can
+operate with the additive schema. The hourly private cleanup marker retains all
+existing jobs and includes attendance.
