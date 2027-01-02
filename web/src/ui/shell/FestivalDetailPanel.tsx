@@ -8,6 +8,7 @@ import { StockToolbarGlyph } from "../shared/StockToolbarGlyph";
 import { DetailMenu } from "../detail/DetailMenu";
 import { GlassButton } from "@tygann/glasskit/react";
 import { PublicSchedule } from "../detail/PublicSchedule";
+import { DetailAttendance } from "../detail/Attendance";
 import {
   DetailLogo,
   DetailTitle,
@@ -80,6 +81,7 @@ export function FestivalDetailPanel() {
               </span>
               <DetailScheduleValue kind="time" />
             </div>
+            <DetailAttendance />
           </section>
           <DetailWeatherCard />
           <DetailAddress />

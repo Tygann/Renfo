@@ -3,6 +3,7 @@ import {
   dismissFestivalCardForSelection,
 } from "./ui/detail/FestivalCardDialog";
 import { favorites } from "./features/favorites.js";
+import { bindAttendanceToken,publishAttendanceContext } from "./ui/detail/Attendance";
 import { refreshAppIcons } from "./features/app-icons";
 import { backSocialSubpage } from "./ui/account/SocialPresentation";
 import { publishHeaderActions } from "./ui/account/HeaderActions.tsx";
@@ -3026,12 +3027,14 @@ function applyAuthSession(next) {
 
 function syncAuthUi() {
   bindFriendsToken(getBadgeAccountToken);
+  bindAttendanceToken(getBadgeAccountToken);
   bindMeetupToken(getBadgeAccountToken);
   syncFriendsIdentity(
     authSession?.user?.id ?? null,
     authAccountEditMode,
     authProfile?.role === "admin",
   );
+  publishAttendanceContext(authSession?.user?.id ?? null,selectedFestival&&!selectedFestival.discontinued?selectedFestival.id:null);
   if (incomingGuildPending && authSession?.user) {
     incomingGuildPending = false;
     appleGuildIntent = "";
@@ -6551,6 +6554,7 @@ function updateDetailPanel(f, options = {}) {
   const renderVersion = ++detailRenderVersion;
   dismissFestivalCardForSelection(f?.id);
   selectedFestival = f ?? null;
+  publishAttendanceContext(authSession?.user?.id ?? null,f&&!f.discontinued?f.id:null);
   if (!f) {
     void showPublicSchedule(null);
     detailEditExpanded = false;

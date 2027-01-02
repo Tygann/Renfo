@@ -39,6 +39,7 @@ test("Guild events choose a faire and timezone, confirm one RSVP, and open event
     if (b.op === "create") {
       expect(b.festivalId).toBe(2);
       expect(b.timezone).toBe("America/Chicago");
+      expect(b.meetingPoint).toEqual({latitude:30,longitude:-97});
       expect(b.startsAt).toBe(`${year}-04-02T04:00:00.000Z`);
       expect(b.endsAt).toBe(`${year}-04-02T07:00:00.000Z`);
       writes++;
@@ -51,6 +52,7 @@ test("Guild events choose a faire and timezone, confirm one RSVP, and open event
         startsAt: b.startsAt,
         endsAt: b.endsAt,
         meetingSpot: b.meetingSpot,
+        meetingPoint:b.meetingPoint,shareResponse:false,attendees:[],moreAttendees:false,
         cancelled: false,
         revision: 1,
         canManage: true,
@@ -63,9 +65,11 @@ test("Guild events choose a faire and timezone, confirm one RSVP, and open event
     if (b.op === "rsvp") {
       writes++;
       expect(b.response).toBe("going");
+      expect(b.shareResponse).toBe(true);
       event = {
         ...event,
         response: "going",
+        shareResponse:true,attendees:[{id:"owner",username:"Fixture User",response:"going"}],
         counts: { going: 1, maybe: 0, notGoing: 0 },
       };
       return r.fulfill({ json: { ok: true, id: b.itemId } });
@@ -87,6 +91,7 @@ test("Guild events choose a faire and timezone, confirm one RSVP, and open event
   await editor.getByLabel("Starts").fill(`${year}-04-01T23:00`);
   await editor.getByLabel("Ends").fill(`${year}-04-02T02:00`);
   await editor.getByLabel("Meeting spot").fill("Camp pavilion");
+  await editor.getByLabel("Latitude").fill("30");await editor.getByLabel("Longitude").fill("-97");
   await page.evaluate(() => {
     Object.defineProperty(globalThis.document, "visibilityState", {
       configurable: true,
@@ -104,6 +109,7 @@ test("Guild events choose a faire and timezone, confirm one RSVP, and open event
   });
   await expect(editor.getByLabel("Event title")).toHaveValue("Campfire");
   await expect(editor.getByLabel("Meeting spot")).toHaveValue("Camp pavilion");
+  await expect(editor.getByLabel("Latitude")).toHaveValue("30");await expect(editor.getByLabel("Longitude")).toHaveValue("-97");
   await expect(editor.getByRole("combobox", { name: "Faire", exact: true })).toHaveValue(
     "2",
   );
@@ -112,11 +118,18 @@ test("Guild events choose a faire and timezone, confirm one RSVP, and open event
   await expect(editor).toHaveCount(0);
   await events.getByRole("button", { name: "Campfire", exact: true }).click();
   await expect(events.getByText("Camp pavilion")).toBeVisible();
+  await expect(events.getByRole("link",{name:"View Meeting Point"})).toHaveAttribute("href",/https:\/\/maps.apple.com/);
+  await expect(events.getByLabel("Share my response with Guild members")).not.toBeChecked();
+  await events.getByLabel("Share my response with Guild members").check();
   await events.getByRole("button", { name: "Going", exact: true }).click();
   await expect(
     events.getByRole("button", { name: "Going", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
   expect(writes).toBe(2);
+  await expect(events.getByRole("region",{name:"Shared Responses"})).toContainText("Fixture User");
+  await events.getByLabel("Include a reminder one hour before").check();
+  const download=page.waitForEvent("download");await events.getByRole("button",{name:"Add to Calendar"}).click();
+  expect((await download).suggestedFilename()).toBe("renfo-event.ics");
   await page.getByRole("tab", { name: "Feed", exact: true }).click();
   await page.getByRole("button", { name: "View Event", exact: true }).click();
   await expect(events.getByText("Camp pavilion")).toBeVisible();

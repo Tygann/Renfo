@@ -1,5 +1,6 @@
 // Only user-entered drafts and explicit mutation receipts belong here. Never
-// retain server rows, account credentials, coordinates or location grants.
+// retain server rows, account credentials, live location coordinates or location grants.
+// Explicit, manually entered guild-event meeting points may be part of an event draft or retry receipt.
 export class SocialSession {
   readonly drafts = new Map<string, unknown>();
   constructor(readonly owner: string) {}

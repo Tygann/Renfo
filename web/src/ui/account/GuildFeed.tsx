@@ -34,6 +34,10 @@ export type ContentCommand = {
   timezone?: string;
   meetingSpot?: string;
   response?: string;
+  shareResponse?: boolean;
+  afterAttendeeId?: string;
+  meetingPoint?: { latitude: number; longitude: number };
+  clearMeetingPoint?: boolean;
 };
 export type FeedItem = {
   id: string;
@@ -63,6 +67,10 @@ export type EventItem = {
   canReport?: boolean;
   response?: string | null;
   counts?: { going: number; maybe: number; notGoing: number };
+  meetingPoint?: { latitude: number; longitude: number } | null;
+  shareResponse?: boolean;
+  attendees?: { id: string; username: string; response: 'going' | 'maybe' | 'not_going' }[];
+  moreAttendees?: boolean;
 };
 export type ContentResponse = {
   items?: FeedItem[] | EventItem[];

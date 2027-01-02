@@ -3,6 +3,7 @@ import { IconToolbarButton } from "../shared/TouchToolbar";
 import { StockToolbarGlyph } from "../shared/StockToolbarGlyph";
 import { SocialAction, SocialEmpty } from "./SocialPresentation";
 import { GuildComposeDialog } from "./GuildComposeDialog";
+import { downloadGuildEvent, meetingPointFromDraft, guildMeetingMapURL } from "./GuildEventPlanning";
 import { GuildReportButton, type GuildReportRun } from "./GuildReports";
 import {
   GuildFeed,
@@ -12,7 +13,7 @@ import {
   type EventItem,
 } from "./GuildFeed";
 
-type Faire = { id: number; name: string };
+type Faire = { id: number; name: string; latitude?: number; longitude?: number };
 type Draft = {
   title: string;
   festivalId: string;
@@ -20,6 +21,8 @@ type Draft = {
   endsAt: string;
   timezone: string;
   meetingSpot: string;
+  latitude?: string;
+  longitude?: string;
 };
 const initial = (): Draft => ({
   title: "",
@@ -28,6 +31,8 @@ const initial = (): Draft => ({
   endsAt: "",
   timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
   meetingSpot: "",
+  latitude: "",
+  longitude: "",
 });
 export function formatLocal(date: Date, zone: string) {
   const parts = new Intl.DateTimeFormat("en-CA", {
@@ -151,6 +156,10 @@ function GuildEvents({
     [faireError, setFaireError] = useState(false),
     [formError, setFormError] = useState("");
   const [cancelConfirm, setCancelConfirm] = useState(false);
+  const [shareDraft,setShareDraft] = useState(false);
+  const [attendeePageAdvanced,setAttendeePageAdvanced] = useState(false);
+  const [calendarAlarm,setCalendarAlarm] = useState(false);
+  useEffect(()=>{setShareDraft(false);setCalendarAlarm(false)},[selected]);
   const zones =
     typeof Intl.supportedValuesOf === "function"
       ? Intl.supportedValuesOf("timeZone")
@@ -172,10 +181,10 @@ function GuildEvents({
       throw Error("Invalid event page.");
     return data.items as EventItem[];
   }
-  async function getDetail(id: string, signal: AbortSignal) {
-    const res = await run("events", { op: "detail", guildId, itemId: id }, signal);
+  async function getDetail(id: string, signal: AbortSignal, afterAttendeeId?: string) {
+    const res = await run("events", { op: "detail", guildId, itemId: id, afterAttendeeId }, signal);
     if (!res.event || res.event.id !== id) throw Error("Invalid event details.");
-    if (!signal.aborted && selectedRef.current === id) setDetail(res.event);
+    if (!signal.aborted && selectedRef.current === id) {setDetail(res.event);setAttendeePageAdvanced(Boolean(afterAttendeeId));}
     return res.event;
   }
   async function refresh(signal: AbortSignal) {
@@ -268,6 +277,7 @@ function GuildEvents({
           : eventInstant(draft.endsAt, draft.timezone);
       if (Date.parse(endsAt) <= Date.parse(startsAt))
         throw Error("End time must be after start time.");
+      const meetingPoint=meetingPointFromDraft(draft.latitude??"",draft.longitude??"");
       void submit({
         op: detail ? "edit" : "create",
         guildId,
@@ -279,6 +289,7 @@ function GuildEvents({
         endsAt,
         timezone: draft.timezone,
         meetingSpot: draft.meetingSpot,
+        ...(meetingPoint ? {meetingPoint} : detail?.meetingPoint ? {clearMeetingPoint:true}:{}),
         revision: detail?.revision,
       });
     } catch (error) {
@@ -294,6 +305,8 @@ function GuildEvents({
       endsAt: formatLocal(new Date(detail.endsAt), detail.timezone),
       timezone: detail.timezone,
       meetingSpot: detail.meetingSpot,
+      latitude: detail.meetingPoint ? String(detail.meetingPoint.latitude):"",
+      longitude: detail.meetingPoint ? String(detail.meetingPoint.longitude):"",
     };
     setDraft(next);
     state.saveDraft({ draft: next, editId: detail.id, revision: detail.revision });
@@ -311,7 +324,7 @@ function GuildEvents({
       });
   };
   const field = (k: keyof Draft, value: string) => {
-    const next = { ...draft, [k]: value };
+    const next = { ...draft, [k]: value, ...(k==="festivalId"&&value!==draft.festivalId ? {latitude:"",longitude:""}:{}) };
     setDraft(next);
     state.saveDraft({ draft: next, editId: detail?.id, revision: detail?.revision });
   };
@@ -487,6 +500,20 @@ function GuildEvents({
                 disabled={blocked}
               />
             </label>
+            <fieldset>
+              <legend>Optional map point</legend>
+              <p>Enter a meeting place, not your current location. Visible only to current Guild members.</p>
+              <label>Latitude <input type="number" inputMode="decimal" min="-90" max="90" step="any" value={draft.latitude??""} onChange={(event)=>field("latitude",event.target.value)} disabled={blocked}/></label>
+              <label>Longitude <input type="number" inputMode="decimal" min="-180" max="180" step="any" value={draft.longitude??""} onChange={(event)=>field("longitude",event.target.value)} disabled={blocked}/></label>
+              {faires?.some(f=>String(f.id)===draft.festivalId&&typeof f.latitude==="number"&&typeof f.longitude==="number")&&(
+                <button type="button" className="toolbarButton toolbarButton--text" disabled={blocked} onClick={()=>{
+                  const faire=faires?.find(f=>String(f.id)===draft.festivalId);
+                  if(typeof faire?.latitude!=="number"||typeof faire.longitude!=="number")return;
+                  const next={...draft,latitude:String(faire.latitude),longitude:String(faire.longitude)};
+                  setDraft(next);state.saveDraft({draft:next,editId:detail?.id,revision:detail?.revision});
+                }}>Use Faire Location</button>
+              )}
+            </fieldset>
             {formError && <p role="alert">{formError}</p>}
             <button
               className="toolbarButton toolbarButton--text"
@@ -583,6 +610,7 @@ function GuildEvents({
             {formatDate(detail.endsAt, detail.timezone)} ({detail.timezone})
           </p>
           <p>{detail.meetingSpot}</p>
+          {detail.meetingPoint&&<a className="toolbarButton toolbarButton--text" href={guildMeetingMapURL(detail.meetingPoint)} target="_blank" rel="noopener noreferrer">View Meeting Point</a>}
           {detail.canReport && (
             <GuildReportButton
               guildId={guildId}
@@ -597,13 +625,17 @@ function GuildEvents({
           </p>
           {!detail.cancelled && Date.parse(detail.endsAt) > Date.now() && (
             <div role="group" aria-label="Your RSVP">
+              {detail.shareResponse!==undefined&&<label><input type="checkbox" checked={detail.response?detail.shareResponse:shareDraft} disabled={blocked} onChange={event=>{
+                if(detail.response)update("rsvp",{response:detail.response,shareResponse:event.target.checked});else setShareDraft(event.target.checked);
+              }}/>Share my response with Guild members</label>}
+              {detail.shareResponse!==undefined&&<p>Only shared responses show member names. All responses still count.</p>}
               {Object.entries(responseLabels).map(([value, label]) => (
                 <button
                   className="toolbarButton toolbarButton--text"
                   key={value}
                   disabled={blocked}
                   aria-pressed={detail.response === value}
-                  onClick={() => update("rsvp", { response: value })}
+                  onClick={() => update("rsvp", { response: value, ...(detail.shareResponse!==undefined ? {shareResponse:detail.response?detail.shareResponse:shareDraft}:{}) })}
                 >
                   {label}
                 </button>
@@ -619,6 +651,17 @@ function GuildEvents({
               Clear RSVP
             </button>
           )}
+          {detail.attendees&&<section aria-label="Shared Responses">
+            {detail.attendees.length===0?<p>No members have shared a response on this page.</p>:
+              detail.attendees.map(person=><p key={person.id}>{person.username} · {responseLabels[person.response]}</p>)}
+            {detail.moreAttendees&&<button className="toolbarButton toolbarButton--text" disabled={blocked} onClick={()=>void state.work(signal=>getDetail(detail.id,signal,detail.attendees?.at(-1)?.id))}>More Responses</button>}
+            {attendeePageAdvanced&&<button className="toolbarButton toolbarButton--text" disabled={blocked} onClick={()=>void state.work(signal=>getDetail(detail.id,signal))}>First Responses</button>}
+          </section>}
+          {!detail.cancelled&&Date.parse(detail.startsAt)>Date.now()&&<section aria-label="Planning">
+            <label><input type="checkbox" checked={calendarAlarm} onChange={event=>setCalendarAlarm(event.target.checked)} disabled={blocked}/>Include a reminder one hour before</label>
+            <button className="toolbarButton toolbarButton--text" disabled={blocked} onClick={()=>downloadGuildEvent(detail,calendarAlarm)}>Add to Calendar</button>
+            <p>Calendar copies are not automatically updated when the guild changes an event.</p>
+          </section>}
           {detail.canManage &&
             !detail.cancelled &&
             Date.parse(detail.endsAt) > Date.now() && (

@@ -201,3 +201,24 @@
   margin: 0;
   color: var(--subtext);
 }
+
+.guildActivity label:has(input[type="checkbox"]) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.guildActivity input[type="checkbox"] {
+  width: 20px;
+  min-height: 20px;
+  padding: 0;
+  accent-color: var(--text);
+}
+.guildActivity fieldset {
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.guildActivity fieldset > label {
+  margin-block: 8px;
+}
