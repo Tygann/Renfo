@@ -9,6 +9,7 @@ import shutil
 # Do not upload full result bundles, debug descriptions, or arbitrary screenshots
 # from PRs. Pair each approved synthetic fixture with its literal attachment names.
 ALLOWED = {
+    "testFestivalAttendanceExplicitVisibilityAndInterruptedReceipt": ("Attendance default private and dates", "Attendance shared friend plans"),
     "testContributionInitialJournalCheckBlocksEditingAndSubmission": ("Contribution journal loading locks form", "Contribution journal confirmed empty"),
     "testPublishedScheduleKeepsConfirmedOpeningsAcrossRefreshFailure": ("Festival schedule retained after refresh failure", "Festival schedule fresh empty result"),
     "testSubmissionDetailHidesPrivateSnapshotWhenAccessRevokedOnResume": ("Submission detail access revoked on resume",),

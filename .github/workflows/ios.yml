@@ -72,6 +72,7 @@ jobs:
             RenfoUITests/RenfoUITests/testReviewerQueueComparisonAndNotesDismissal
             RenfoUITests/RenfoUITests/testNativeTabsFriendFocusPreservesBrowsingPreferenceAndRevocation
             RenfoUITests/RenfoUITests/testNativeTabsPeopleHubShowsFriendsAndRequestsWithoutLocationConsent
+            RenfoUITests/RenfoUITests/testFestivalAttendanceExplicitVisibilityAndInterruptedReceipt
             RenfoUITests/RenfoUITests/testFestivalDetailWeatherLoadingKeepsNativeRowStable
             RenfoUITests/RenfoUITests/testNativeTabsFullScreenMapControlsAndSearch
             RenfoUITests/RenfoUITests/testNativeTabsFestivalMarkerSheetAndRememberedMapList

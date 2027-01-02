@@ -2,3 +2,4 @@
 • Switch between the festival map and list, browse friends and parties in People, and open your primary guild directly from Guilds.
 • Try Show on Map from a friend’s location details. Location sharing still requires consent and can be stopped while switching tabs.
 • Check that account/settings, native Back, guild sections, and guest sign-in behave correctly in both layouts.
+• Open Attendance from a festival detail, save a dated plan as Only Me, explicitly share it with accepted friends, then remove it. Try a failed refresh and interrupted save; plans never imply location or check-ins.
