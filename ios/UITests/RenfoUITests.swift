@@ -337,6 +337,23 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(app.buttons["tabs.festival.list"].waitForExistence(timeout:10))
         XCTAssertTrue(app.buttons["festival-map.style"].isHittable)
         assertTabAccountPlacement(before:["tabs.festival.list"])
+        let wideStyle=app.buttons["festival-map.style"]
+        let wideLocation=app.buttons["festival-map.location"]
+        let wideCheckIn=app.buttons["festival-map.check-in"]
+        let wideSearchButton=app.buttons.matching(NSPredicate(format:"label == %@ OR label == %@","Search","Search Festivals")).firstMatch
+        let wideSearchField=app.searchFields.firstMatch
+        let wideSearch = wideSearchButton.exists && wideSearchButton.isHittable ? wideSearchButton : wideSearchField
+        XCTAssertTrue(wideSearch.waitForExistence(timeout:10) && wideSearch.isHittable,"Native search remains accessible in wide layout")
+        let nativeRail=abs(festivals.frame.midX-guilds.frame.midX)<16 && abs(festivals.frame.midY-guilds.frame.midY)>40
+        if nativeRail {
+            assertTabAccountPlacement(before:["tabs.festival.list","festival-map.style","festival-map.location","festival-map.check-in"])
+            XCTAssertTrue(wideStyle.isHittable && wideLocation.isHittable && wideCheckIn.isHittable,"Direct map actions remain on the Duo rail")
+            XCTAssertGreaterThan(abs(wideSearch.frame.midX-wideStyle.frame.midX),48,"Search remains outside the Duo rail")
+        }
+        for tab in [festivals,people,guilds] {
+            let overlap=tab.frame.intersection(wideSearch.frame)
+            XCTAssertTrue(overlap.isNull || overlap.width<=2 || overlap.height<=2,"Search must not overlap destinations")
+        }
         guildShot("Native Festivals tab wide map")
         guilds.tap()
         XCTAssertTrue(app.staticTexts["No Guilds Yet"].waitForExistence(timeout:15))
@@ -481,15 +498,16 @@ final class RenfoUITests: XCTestCase {
         }
         // Search must be a visible native compact control outside the three
         // tab targets, not an obscured full-width field behind the tab bar.
-        if !vertical {
-            XCTAssertLessThan(idleSearch.frame.midY,app.frame.midY,"Search stays in the upper native toolbar")
-            XCTAssertLessThanOrEqual(idleSearch.frame.width,80,"Inactive search is a compact control")
-            for title in ["Festivals","People","Guilds"] {
-                let tab=renfoTab(title)
-                XCTAssertTrue(tab.exists)
-                let overlap=tab.frame.intersection(idleSearch.frame)
-                XCTAssertTrue(overlap.isNull || overlap.width<=2 || overlap.height<=2,"Search does not overlap \(title)")
-            }
+        XCTAssertLessThan(idleSearch.frame.midY,app.frame.midY,"Search stays in the upper native toolbar")
+        XCTAssertLessThanOrEqual(idleSearch.frame.width,80,"Inactive search is a compact control")
+        if vertical {
+            XCTAssertGreaterThan(abs(idleSearch.frame.midX-style.frame.midX),48,"Search must not occupy the native Duo rail")
+        }
+        for title in ["Festivals","People","Guilds"] {
+            let tab=renfoTab(title)
+            XCTAssertTrue(tab.exists)
+            let overlap=tab.frame.intersection(idleSearch.frame)
+            XCTAssertTrue(overlap.isNull || overlap.width<=2 || overlap.height<=2,"Search does not overlap \(title)")
         }
         idleSearch.tap()
         XCTAssertTrue(search.waitForExistence(timeout:10) && search.isHittable)
