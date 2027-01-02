@@ -44,6 +44,7 @@ struct FestivalEditView: View {
     private let submissionService = FestivalSubmissionService.shared
     private let states = FestivalFormStates.codes
 
+    private var journalReady: Bool { contribution.isReady(userID: editingUserID) }
     private var hasChanges: Bool {
         draftChanges().isEmpty == false || scheduleProposal != nil || pendingRetry || !uploads.isEmpty || contribution.pending != nil
     }
@@ -59,12 +60,12 @@ struct FestivalEditView: View {
                 if let userID = editingUserID, sessionStore.userID == userID {
                     FestivalContributionRecoverySection(store: contribution, userID: userID) { submissionSucceeded() }
                 }
-                fieldsView.disabled(isSubmitting || pendingRetry || contribution.pending != nil || contribution.isWorking || loadingImage)
+                fieldsView.disabled(!journalReady || isSubmitting || pendingRetry || contribution.pending != nil || contribution.isWorking || loadingImage)
                 FestivalAssetUploadSection(uploads: $uploads, isLoading: $loadingImage)
-                    .disabled(isSubmitting || pendingRetry || contribution.pending != nil || contribution.isWorking)
+                    .disabled(!journalReady || isSubmitting || pendingRetry || contribution.pending != nil || contribution.isWorking)
                 Section("Notes for Reviewer") {
                     TextField("Optional notes", text: $notes, axis: .vertical).lineLimit(3...6).keyboardDismissInput()
-                        .disabled(isSubmitting || pendingRetry || contribution.pending != nil || contribution.isWorking || loadingImage)
+                        .disabled(!journalReady || isSubmitting || pendingRetry || contribution.pending != nil || contribution.isWorking || loadingImage)
                 }
             }
             .navigationTitle("Edit Festival")
@@ -85,7 +86,7 @@ struct FestivalEditView: View {
                     Button(pendingRetry ? "Retry Original" : "Submit") {
                         submitEdit()
                     }
-                    .disabled(hasChanges == false || isSubmitting || contribution.isWorking || contribution.pending != nil || loadingImage || notes.utf16.count > 2000 || contribution.journalUnavailable)
+                    .disabled(!journalReady || hasChanges == false || isSubmitting || contribution.isWorking || contribution.pending != nil || loadingImage || notes.utf16.count > 2000 || contribution.journalUnavailable)
                 }
             }
             .actionSheet(isPresented: $showUnsavedChangesSheet) {
@@ -289,7 +290,7 @@ struct FestivalEditView: View {
     }
 
     private func submitEdit() {
-        guard sessionStore.isSignedIn, let userID = sessionStore.userID, userID == editingUserID else {
+        guard sessionStore.isSignedIn, let userID = sessionStore.userID, userID == editingUserID, contribution.isReady(userID: userID) else {
             dismissAfterAlert = false
             statusMessage = "Sign in before submitting festival edits."
             return

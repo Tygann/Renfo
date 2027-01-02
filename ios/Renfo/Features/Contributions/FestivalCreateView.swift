@@ -23,7 +23,7 @@ struct FestivalCreateView: View {
     @State private var closingTime = Date()
 
     private var hasDraft: Bool { fields.values.contains { !$0.isEmpty } || !notes.isEmpty || !uploads.isEmpty || includeDates || includeHours || contribution.pending != nil }
-    private var locked: Bool { contribution.isWorking || contribution.pending != nil || loadingImage }
+    private var locked: Bool { !contribution.isReady(userID: editingUserID) || contribution.isWorking || contribution.pending != nil || loadingImage }
     private var canSubmit: Bool {
         ["name", "address", "city", "state", "zip"].allSatisfy { !(fields[$0] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
         && notes.utf16.count <= 2000 && !locked && !contribution.journalUnavailable

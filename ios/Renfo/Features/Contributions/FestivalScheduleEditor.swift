@@ -14,6 +14,12 @@ struct FestivalScheduleEditor: View {
     @State private var drafts: [String: FestivalScheduleProposal] = [:]
     @State private var loadedSelection: String?
 
+    init(festivalID: Int, proposal: Binding<FestivalScheduleProposal?>) {
+        self.festivalID = festivalID
+        _proposal = proposal
+        _selection = State(initialValue: proposal.wrappedValue?.seasonId?.uuidString ?? "new")
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -21,6 +27,9 @@ struct FestivalScheduleEditor: View {
                     Section {
                         Picker("Season", selection: $selection) {
                             Text("New season").tag("new")
+                            if let proposal, let id = proposal.seasonId, !collection.items.contains(where: { $0.id == id }) {
+                                Text("\(proposal.season.label) · No longer listed").tag(id.uuidString)
+                            }
                             ForEach(collection.items) { season in
                                 Text(season.label + (season.needsReview ? " · Needs review" : "")).tag(season.id.uuidString)
                             }

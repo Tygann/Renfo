@@ -132,6 +132,32 @@ struct FestivalContributionContractTests {
         print("PASS: upload acknowledgement must match original asset and preview route")
 
         let store = FestivalContributionStore(kind: .create, service: service, tokenProvider: token)
+        SubmissionStubProtocol.reset { _ in (503, "{\"message\":\"Uncertain fixture\"}", 0) }
+        let beforeLoad = await store.submit(body: payload, userID: user)
+        try expect(!beforeLoad && SubmissionStubProtocol.captured().isEmpty, "Unconfirmed journal allowed a new submission")
+        await store.load(userID: user)
+        let ready = await store.isReady(userID: user)
+        try expect(ready, "Confirmed empty journal did not unlock the form")
+        let uncertainStore = await store.submit(body: payload, userID: user)
+        try expect(!uncertainStore && SubmissionStubProtocol.captured().count == 1, "Expected uncertain create with a saved receipt")
+        let prematureRetry = await store.submit(body: payload, userID: user)
+        try expect(!prematureRetry && SubmissionStubProtocol.captured().count == 1, "Fresh form silently retried an existing receipt")
+        SubmissionStubProtocol.reset { _ in (503, "{\"message\":\"Fixture history unavailable\"}", 0) }
+        await store.findCandidates(userID: user)
+        let failedLookup = await store.candidatesLoaded
+        try expect(!failedLookup, "Failed lookup was presented as a confirmed empty search")
+        SubmissionStubProtocol.reset { req in (200, req.url!.path.contains("schedule-submissions") ? "{\"items\":[],\"nextOffset\":null}" : "[]", 0) }
+        await store.findCandidates(userID: user)
+        let confirmedLookup = await store.candidatesLoaded
+        let emptyMatches = await store.candidates.isEmpty
+        try expect(confirmedLookup && emptyMatches, "Successful empty recovery lookup did not settle")
+        await store.load(userID: other)
+        let originalBlocked = await store.submit(body: payload, userID: user)
+        try expect(!originalBlocked, "Different owner could reuse a prior loaded journal")
+        await store.load(userID: user)
+        await store.discard(userID: user)
+        print("PASS: initial journal gate, explicit retry, honest recovery results and account scope")
+
         SubmissionStubProtocol.reset { _ in (400, "{\"message\":\"Correct the details\"}", 0) }
         let failed = await store.submit(body: payload, userID: user)
         let failureMessage = store.error

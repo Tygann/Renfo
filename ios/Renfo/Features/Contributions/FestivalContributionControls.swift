@@ -9,7 +9,13 @@ struct FestivalContributionRecoverySection: View {
     var showCandidates: Binding<Bool>? = nil
     @State private var confirmDiscard = false
     var body: some View {
-        if let pending = store.pending {
+        if !store.isReady(userID: userID) && (!store.journalUnavailable || store.journalLoading) {
+            Section {
+                if store.journalLoading || store.journalOwner != userID { ProgressView("Checking saved submission…") }
+                else { Button("Retry Loading Saved Submission") { Task { await store.load(userID: userID) } } }
+            }
+        }
+        if store.isReady(userID: userID), let pending = store.pending {
             Section {
                 Text(pending.uncertainCreate ? "The festival may already have been submitted. Check for the proposal before sending another one." : pending.submissionID == nil ? "Retry sends the original edit without creating a duplicate." : "Your proposal was submitted. \(pending.uploads.count) file(s) still need to be attached.")
                     .foregroundStyle(.secondary)
@@ -25,7 +31,7 @@ struct FestivalContributionRecoverySection: View {
                 }
                 Button(pending.uncertainCreate ? "Start Over…" : "Discard Local Retry…", role: .destructive) { confirmDiscard = true }
             } header: { Text("Submission in Progress") }
-            .disabled(store.isWorking)
+            .disabled(store.isWorking || store.journalLoading)
             .confirmationDialog("Discard local retry?", isPresented: $confirmDiscard, titleVisibility: .visible) {
                 Button("Discard Local Retry", role: .destructive) { Task { await store.discard(userID: userID) } }
             } message: {
@@ -52,12 +58,15 @@ struct FestivalCreationRecoveryView: View {
     var body: some View {
         NavigationStack {
             List {
-                if store.isWorking { ProgressView("Checking submissions…") }
-                if let error = store.error { Text(error).foregroundStyle(.red) }
-                if !store.isWorking && store.candidates.isEmpty {
+                if store.isWorking || (!store.candidatesLoaded && store.error == nil) { ProgressView("Checking submissions…") }
+                if let error = store.error {
+                    Text(error).foregroundStyle(.red)
+                    if !store.isWorking { Button("Retry") { Task { await store.findCandidates(userID: userID) } } }
+                }
+                if !store.isWorking && store.candidatesLoaded && store.candidates.isEmpty {
                     Text("No matching pending proposal was found. Check My Submissions before starting over.").foregroundStyle(.secondary)
                 }
-                ForEach(store.candidates) { candidate in
+                ForEach(store.candidatesLoaded && store.journalOwner == userID ? store.candidates : []) { candidate in
                     Button {
                         selected = candidate
                     } label: {

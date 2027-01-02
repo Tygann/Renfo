@@ -47,6 +47,7 @@ jobs:
           bash ios/scripts/test-my-submissions.sh
           bash ios/scripts/test-review-submissions.sh
           bash ios/scripts/test-bulk-review.sh
+          bash ios/scripts/test-festival-contributions.sh
       - name: Test local map heading validity and camera compensation
         run: bash ios/scripts/test-map-heading.sh
       - name: Build Renfo and smoke-test Settings and festival navigation
@@ -54,6 +55,13 @@ jobs:
         shell: bash
         run: |
           selectors=(
+            RenfoUITests/RenfoUITests/testContributionInitialJournalCheckBlocksEditingAndSubmission
+            RenfoUITests/RenfoUITests/testCreateRequiredFieldsCancellationAndSubmission
+            RenfoUITests/RenfoUITests/testUncertainCreationWithNoMatchKeepsRetryUntilExplicitDiscard
+            RenfoUITests/RenfoUITests/testInterruptedEditRelaunchRetriesTheOriginalReceipt
+            RenfoUITests/RenfoUITests/testUploadRecoveryAfterRelaunchSendsOnlyTheRemainingFile
+            RenfoUITests/RenfoUITests/testUncertainCreationRelaunchConfirmsExistingProposalBeforeUpload
+            RenfoUITests/RenfoUITests/testExistingScheduleDraftReopensWithOriginalSeason
             RenfoUITests/RenfoUITests/testPublishedScheduleKeepsConfirmedOpeningsAcrossRefreshFailure
             RenfoUITests/RenfoUITests/testPublishedScheduleShowsCancelledOpeningAndUnknownHours
             RenfoUITests/RenfoUITests/testEmptyScheduleFinishesLoadingWithoutAnEmptyCard

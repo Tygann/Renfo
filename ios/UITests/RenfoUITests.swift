@@ -23,7 +23,7 @@ final class RenfoUITests: XCTestCase {
         }
         super.tearDown()
     }
-    private func launch(_ scenario: String, largeText: Bool = false, light: Bool = false, eventTransitions:Bool = false, festivalMenuHeadingNoise:Bool = false, holdPrimaryRoute:Bool = false, tabs:Bool = false, tabsRetry:Bool = false, tabsMapMarker:Bool = false, tabsEmptyFriends:Bool = false, tabsFriendHub:Bool = false,tabsFriendFocus:Bool = false,weatherStability:Bool=false) {
+    private func launch(_ scenario: String, largeText: Bool = false, light: Bool = false, eventTransitions:Bool = false, festivalMenuHeadingNoise:Bool = false, holdPrimaryRoute:Bool = false, holdFirstGuildSwitch:Bool = false, tabs:Bool = false, tabsRetry:Bool = false, tabsMapMarker:Bool = false, tabsEmptyFriends:Bool = false, tabsFriendHub:Bool = false,tabsFriendFocus:Bool = false,weatherStability:Bool=false) {
         XCUIDevice.shared.orientation = .portrait
         app = XCUIApplication()
         app.launchArguments = ["--renfo-ui-tests", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
@@ -32,6 +32,7 @@ final class RenfoUITests: XCTestCase {
         app.launchEnvironment["RENFO_UI_TEST_SCENARIO"] = scenario
         if eventTransitions { app.launchEnvironment["RENFO_UI_GUILD_EVENTS_TRANSITIONS"] = "1" }
         if holdPrimaryRoute { app.launchEnvironment["RENFO_UI_HOLD_PRIMARY_ROUTE"] = "1" }
+        if holdFirstGuildSwitch { app.launchEnvironment["RENFO_UI_HOLD_FIRST_GUILD_SWITCH"] = "1" }
         if tabs { app.launchEnvironment["RENFO_UI_TEST_TABS"] = "1" }
         if tabsRetry { app.launchEnvironment["RENFO_UI_TABS_RETRY"] = "1" }
         if tabsMapMarker { app.launchEnvironment["RENFO_UI_TABS_MAP_MARKER"] = "1" }
@@ -3916,7 +3917,7 @@ final class RenfoUITests: XCTestCase {
 
     func testAccountMyGuildsSwitchesWithoutChangingPrimary() {
         for large in [false,true] {
-            launch("guild-primary-route-paginated",largeText:large)
+            launch("guild-primary-route-paginated",largeText:large,holdFirstGuildSwitch:true)
             openAccount()
             let guilds=app.buttons["account.guilds"];scrollTo(guilds);guilds.tap()
             let members=guildSegment("Members")
@@ -3937,9 +3938,18 @@ final class RenfoUITests: XCTestCase {
             first.tap()
             XCTAssertTrue(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate(format:"enabled == false"),object:first)],timeout:3) == .completed)
             closeMyGuilds()
+            // The controlled response is still held: AX lookups cannot consume
+            // a short timer and accidentally turn this into a successful switch.
+            let release=app.buttons["ui.release-first-guild-switch"]
+            XCTAssertTrue(release.waitForExistence(timeout:10))
+            XCTAssertTrue(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate(format:"value == %@", "held"),object:release)],timeout:5) == .completed)
             XCTAssertTrue(guildHeader("Selected Guild").exists)
+            release.tap()
+            XCTAssertTrue(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate(format:"value == %@", "released"),object:release)],timeout:5) == .completed)
             let changed=guildHeader("First page Guild")
             XCTAssertEqual(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate(format:"exists == true"),object:changed)],timeout:4),.timedOut)
+            XCTAssertTrue(guildHeader("Selected Guild").exists)
+            waitValue("ui.account-path-depths","0,1,2",timeout:10)
             openMyGuilds();XCTAssertTrue(first.waitForExistence(timeout:10));scrollTo(first);first.tap()
             // The target label also exists inside the picker while the delayed
             // response runs. First prove the actual modal is dismissed.
@@ -5044,6 +5054,25 @@ final class RenfoUITests: XCTestCase {
         app.buttons["Open Check-In"].tap()
         XCTAssertTrue(app.navigationBars["Festival Check-In"].waitForExistence(timeout: 10))
     }
+    func testContributionInitialJournalCheckBlocksEditingAndSubmission() {
+        launch("contribution-journal-loading")
+        openCreate()
+        let loading = app.staticTexts["Checking saved submission…"]
+        XCTAssertTrue(loading.waitForExistence(timeout: 4))
+        XCTAssertFalse(app.buttons["Submit"].isEnabled)
+        let name = app.textFields["Name"]
+        XCTAssertTrue(name.exists)
+        XCTAssertFalse(name.isEnabled)
+        let checking = XCTAttachment(screenshot: app.screenshot())
+        checking.name = "Contribution journal loading locks form"; checking.lifetime = .keepAlways; add(checking)
+        XCTAssertTrue(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate(format:"enabled == true"),object:name)],timeout:15) == .completed)
+        XCTAssertFalse(app.buttons["Submit"].isEnabled)
+        XCTAssertFalse(loading.exists)
+        waitValue("ui.action-count", "0")
+        let ready = XCTAttachment(screenshot: app.screenshot())
+        ready.name = "Contribution journal confirmed empty"; ready.lifetime = .keepAlways; add(ready)
+    }
+
     func testCreateRequiredFieldsCancellationAndSubmission() {
         launch("creation-form")
         openCreate()
@@ -5421,6 +5450,24 @@ final class RenfoUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Changes ready"].exists)
         waitValue("ui.action-count", "0")
     }
+    func testExistingScheduleDraftReopensWithOriginalSeason() {
+        launch("schedule-existing"); openFestivalEditor(); tapVisible("festival.edit-schedule")
+        XCTAssertTrue(app.staticTexts["Fixture schedule unavailable"].waitForExistence(timeout: 5)); app.buttons["Retry"].tap()
+        let picker = app.buttons["schedule.season-picker"]
+        XCTAssertTrue(picker.waitForExistence(timeout: 10)); picker.tap(); app.buttons["Fixture existing season"].tap()
+        enter("schedule.input.Source URL", "https://organizer.example.invalid/dates")
+        enter("schedule.evidence-excerpt", "Fixture announcement.")
+        XCTAssertTrue(app.buttons["Use Changes"].isEnabled); app.buttons["Use Changes"].tap()
+        XCTAssertTrue(app.navigationBars["Edit Festival"].waitForExistence(timeout: 5))
+        tapVisible("festival.edit-schedule")
+        XCTAssertTrue(picker.waitForExistence(timeout: 10))
+        XCTAssertTrue((picker.value as? String ?? picker.label).contains("Fixture existing season"))
+        XCTAssertFalse(picker.isEnabled)
+        XCTAssertTrue(app.buttons["Use Changes"].isEnabled)
+        app.navigationBars["Schedule"].buttons["Cancel"].tap()
+        waitValue("ui.action-count", "0")
+    }
+
     func testIncomingLinksReplacementFailureRetryAndReturn() {
         launch("links")
         app.open(URL(string: "renfo://f/901")!)
