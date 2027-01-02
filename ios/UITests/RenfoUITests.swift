@@ -5140,7 +5140,18 @@ final class RenfoUITests: XCTestCase {
         scrollTo(sharing);XCTAssertEqual(sharing.value as? String,"0");XCTAssertFalse(visits.isEnabled)
         guildShot("Faire profile sharing defaults off")
         scrollTo(persona);persona.tap();persona.typeText("Fixture Baron")
-        scrollTo(sharing);sharing.coordinate(withNormalizedOffset:CGVector(dx:0.87,dy:0.5)).tap()
+        let keyboard=app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout:10),"Actual profile text entry must open the native keyboard")
+        let done=app.buttons["profile.keyboard-done"]
+        XCTAssertTrue(done.waitForExistence(timeout:10) && done.isEnabled && done.isHittable,"Native keyboard toolbar must provide a usable Done action")
+        done.tap()
+        XCTAssertTrue(keyboard.waitForNonExistence(timeout:10),"Keyboard must dismiss before scrolling to consent controls")
+        XCTAssertEqual(persona.value as? String,"Fixture Baron")
+        scrollTo(sharing)
+        XCTAssertTrue(sharing.isHittable && sharing.isEnabled)
+        XCTAssertEqual(sharing.value as? String,"0")
+        guildShot("Faire profile editing keyboard dismissed")
+        sharing.coordinate(withNormalizedOffset:CGVector(dx:0.87,dy:0.5)).tap()
         scrollTo(visits);visits.coordinate(withNormalizedOffset:CGVector(dx:0.87,dy:0.5)).tap()
         let save=app.buttons["profile.save"];XCTAssertTrue(save.isEnabled);save.tap()
         let retry=app.buttons["profile.retry"];scrollTo(retry);XCTAssertTrue(retry.waitForExistence(timeout:10))
@@ -5150,6 +5161,9 @@ final class RenfoUITests: XCTestCase {
         scrollTo(sharing)
         expectation(for:NSPredicate(format:"value == %@", "0"),evaluatedWith:sharing);waitForExpectations(timeout:10)
         XCTAssertEqual(visits.value as? String,"0");XCTAssertFalse(visits.isEnabled)
+        // Stop Sharing must preserve the user's privately saved persona.
+        scrollTo(persona);XCTAssertEqual(persona.value as? String,"Fixture Baron")
+        scrollTo(sharing)
         guildShot("Faire profile sharing stopped")
     }
     func testFriendFaireProfilePurgesAfterRevocation() {
