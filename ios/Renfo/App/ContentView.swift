@@ -218,8 +218,8 @@ private struct RenfoTabsView: View {
     @StateObject private var friends = FriendsScreenStore()
     @AppStorage("tabsShowMap") private var showMap = true
     @AppStorage("tabsMapHybridStyle") private var tabsMapHybridStyle=false
-    @AppStorage(FestivalCatalogFilter.hideDiscontinuedKey) private var hideDiscontinuedFestivals=false
     @State private var mapSearchPresented=false
+    @State private var pendingMapSearchFestival: Festival?
     @State private var lastMapCamera: MapCamera?
     // Friend-derived coordinates never enter ordinary browsing state or defaults.
     @State private var temporaryFriendID:String?
@@ -294,7 +294,7 @@ private struct RenfoTabsView: View {
                 people.setOwner(nil)
             }
         }
-        .onChange(of:selection) {_,tab in if tab != 0 {mapSearchPresented=false;clearTemporaryFriendFocus()}}
+        .onChange(of:selection) {_,tab in if tab != 0 {pendingMapSearchFestival=nil;mapSearchPresented=false;clearTemporaryFriendFocus()}}
         .onChange(of:people.markers.map(\.id)) {_,_ in
             if let id=temporaryFriendID,people.marker(id)==nil {clearTemporaryFriendFocus()}
         }
@@ -330,19 +330,45 @@ private struct RenfoTabsView: View {
                     .navigationTitle("")
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbarBackground(.hidden,for:.navigationBar)
-                    .searchable(text:$searchText,isPresented:$mapSearchPresented,placement:.toolbar,prompt:"Search Festivals")
-                    // Keep native search horizontal and clear of the tab bar.
-                    // On Duo a leading symbol otherwise becomes another rail item.
-                    .searchToolbarBehavior(.minimize)
-                    .searchSuggestions { mapSearchResults }
-                    .toolbar {
-                        if #available(iOS 27.1, *) {
-                            DefaultToolbarItem(kind:.search,placement:.topBarLeading)
-                                .axisBehavior(.horizontalOnly)
-                        } else {
-                            DefaultToolbarItem(kind:.search,placement:.topBarLeading)
+                    // This real horizontal control is not a ToolbarItem: the
+                    // system cannot migrate it into the Duo vertical rail or More.
+                    .safeAreaInset(edge: .top, spacing: 0) {
+                        HStack {
+                            Button("Search Festivals", systemImage: "magnifyingglass") {
+                                pendingMapSearchFestival = nil
+                                mapSearchPresented = true
+                            }
+                            .labelStyle(.iconOnly)
+                            .buttonStyle(.glass)
+                            .accessibilityIdentifier("tabs.map.search.open")
+                            Spacer()
                         }
+                        .padding(.horizontal)
                     }
+            }
+            .sheet(isPresented: $mapSearchPresented, onDismiss: {
+                guard selection == 0, let festival = pendingMapSearchFestival else {
+                    pendingMapSearchFestival = nil
+                    return
+                }
+                pendingMapSearchFestival = nil
+                if temporaryFriendID != nil { clearTemporaryFriendFocus(); showMap = true }
+                searchText = ""
+                selectedFestival = festival
+                detailFestival = festival
+            }) {
+                MapFestivalSearchSheet(initialQuery: searchText) { query in
+                    if temporaryFriendID != nil { clearTemporaryFriendFocus(); showMap = true }
+                    searchText = query
+                    mapSearchPresented = false
+                } select: { festival in
+                    pendingMapSearchFestival = festival
+                    mapSearchPresented = false
+                } cancel: {
+                    mapSearchPresented = false
+                }
+                .presentationDetents([.large])
+                .presentationCompactAdaptation(.none)
             }
             .sheet(item: $detailFestival, onDismiss: {
                 // Clearing native map selection allows reopening the same marker.
@@ -373,34 +399,6 @@ private struct RenfoTabsView: View {
                 if let lastMapCamera { mapPosition = .camera(lastMapCamera) }
                 showMap = true
             })
-        }
-    }
-
-    @ViewBuilder private var mapSearchResults:some View {
-        let query=searchText.trimmingCharacters(in:.whitespacesAndNewlines)
-        if !query.isEmpty {
-            let matches=FestivalCatalogFilter.visible(dataManager.festivals,query:query,hideDiscontinued:hideDiscontinuedFestivals)
-                .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-            if dataManager.festivals.isEmpty && dataManager.isLoading {
-                ProgressView("Loading festivals…")
-            } else if matches.isEmpty {
-                Text(dataManager.loadErrorMessage ?? "No Matching Festivals").foregroundStyle(.secondary)
-            } else {
-                ForEach(matches) { festival in
-                    Button {
-                        // Searching for a festival is an explicit ordinary map
-                        // action, never a saved friend camera or automatic share.
-                        if temporaryFriendID != nil {clearTemporaryFriendFocus();showMap=true}
-                        mapSearchPresented=false
-                        searchText=""
-                        selectedFestival=festival
-                        detailFestival=festival
-                    } label: {
-                        Label(festival.name,systemImage:"crown")
-                    }
-                    .accessibilityIdentifier("tabs.map.search.result.\(festival.id)")
-                }
-            }
         }
     }
 
@@ -723,4 +721,81 @@ struct WidePhoneMapLayout {
     .environmentObject(FestivalBadgeStore())
     .environmentObject(ThemeManager())
     .environmentObject(AppColorManager())
+}
+
+
+/// A native sheet owns its visible horizontal text field and results. Its draft
+/// does not mutate the map until a user explicitly submits or picks a festival.
+private struct MapFestivalSearchSheet: View {
+    @EnvironmentObject private var dataManager: DataManager
+    @AppStorage(FestivalCatalogFilter.hideDiscontinuedKey) private var hideDiscontinued = false
+    @State private var query: String
+    @FocusState private var focused: Bool
+    let submit: (String) -> Void
+    let select: (Festival) -> Void
+    let cancel: () -> Void
+
+    init(initialQuery: String, submit: @escaping (String) -> Void,
+         select: @escaping (Festival) -> Void, cancel: @escaping () -> Void) {
+        _query = State(initialValue: initialQuery)
+        self.submit = submit
+        self.select = select
+        self.cancel = cancel
+    }
+
+    private var trimmed: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var matches: [Festival] {
+        FestivalCatalogFilter.visible(dataManager.festivals, query: trimmed, hideDiscontinued: hideDiscontinued)
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    TextField("Search Festivals", text: $query)
+                        .textFieldStyle(.roundedBorder)
+                        .focused($focused)
+                        .submitLabel(.search)
+                        .onSubmit { submit(trimmed) }
+                        .accessibilityIdentifier("tabs.map.search.query")
+                }
+                if dataManager.festivals.isEmpty && dataManager.isLoading {
+                    ProgressView("Loading festivals…")
+                } else if dataManager.festivals.isEmpty, let error = dataManager.loadErrorMessage {
+                    ContentUnavailableView {
+                        Label("Couldn't Load Festivals", systemImage: "exclamationmark.triangle")
+                    } description: {
+                        Text(error)
+                    } actions: {
+                        Button("Retry") { Task { await dataManager.fullRefresh() } }
+                    }
+                } else if !trimmed.isEmpty {
+                    if matches.isEmpty {
+                        ContentUnavailableView.search(text: trimmed)
+                    } else {
+                        ForEach(matches) { festival in
+                            Button { select(festival) } label: {
+                                Label(festival.name, systemImage: "crown")
+                            }
+                            .accessibilityIdentifier("tabs.map.search.result.\(festival.id)")
+                        }
+                    }
+                }
+            }
+            .navigationTitle("Search Festivals")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel", action: cancel)
+                        .accessibilityIdentifier("tabs.map.search.cancel")
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Search") { submit(trimmed) }
+                        .accessibilityIdentifier("tabs.map.search.submit")
+                }
+            }
+            .task { focused = true }
+        }
+    }
 }
