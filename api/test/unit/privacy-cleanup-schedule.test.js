@@ -16,6 +16,7 @@ const jobs = {
   people: "renfo_purge_people",
   friend_receipts: "renfo_purge_friend_receipts",
   account_media: "renfo_account_cleanup_claim",
+  attendance: "renfo_purge_attendance",
 };
 const failureDetail = "never-return-this-upstream-secret-or-coordinate";
 afterEach(() => {
@@ -54,7 +55,7 @@ async function tick({ failedJob = null, failMarker = false, missingKV = false } 
   return { put, env, ctx, results };
 }
 
-test("actual scheduled handler records only four successful purge outcomes in a bounded private marker", async () => {
+test("actual scheduled handler records only five successful purge outcomes in a bounded private marker", async () => {
   const { put, results } = await tick();
   expect(results.every((result) => result.status === "fulfilled")).toBe(true);
   expect(put).toHaveBeenCalledTimes(1);
@@ -65,7 +66,7 @@ test("actual scheduled handler records only four successful purge outcomes in a 
   expect(marker).toEqual({
     scheduledAt: new Date(scheduledTime).toISOString(),
     completedAt: expect.any(String),
-    jobs: { parties: "success", people: "success", friend_receipts: "success", account_media: "success" },
+    jobs: { parties: "success", people: "success", friend_receipts: "success", account_media: "success", attendance: "success" },
   });
   expect(Number.isFinite(Date.parse(marker.completedAt))).toBe(true);
   expect(body).not.toContain(failureDetail);

@@ -10,6 +10,7 @@ const date=v=>typeof v==="string"&&v.length<=40&&/(Z|[+-]\d\d:\d\d)$/.test(v)&&N
 const int=v=>Number.isSafeInteger(v)&&v>0;
 const bool=v=>typeof v==="boolean";
 const choices=new Set(["going","maybe","not_going"]);
+const point=v=>v&&typeof v==="object"&&!Array.isArray(v)&&typeof v.latitude==="number"&&Number.isFinite(v.latitude)&&v.latitude>=-90&&v.latitude<=90&&typeof v.longitude==="number"&&Number.isFinite(v.longitude)&&v.longitude>=-180&&v.longitude<=180;
 const feedOps=new Set(["list","comments","create","comment","edit","edit_comment","delete","delete_comment","pin"]);
 const eventOps=new Set(["list","detail","create","edit","cancel","rsvp","clear_rsvp"]);
 function validate(body,event){
@@ -20,6 +21,7 @@ function validate(body,event){
  if(!read||event&&op==="detail"){if(!validID(body.itemId))return null;args.itemId=body.itemId;}
  if(!read){if(!validID(body.requestId))return null;args.requestId=body.requestId;}
  if(!event&&["comment","comments"].includes(op)){if(!validID(body.postId))return null;args.postId=body.postId;}
+ if(event&&op==="detail"&&body.afterAttendeeId!==undefined){if(!validID(body.afterAttendeeId))return null;args.afterAttendeeId=body.afterAttendeeId;}
  if(event&&op==="list"&&(body.afterId!==undefined||body.afterAt!==undefined)){if(!validID(body.afterId)||!date(body.afterAt))return null;args.afterId=body.afterId;args.afterAt=body.afterAt;}
  if(!event&&read&&(body.beforeId!==undefined||body.beforeAt!==undefined||body.beforePinned!==undefined)){
   if(!validID(body.beforeId)||!date(body.beforeAt)||op==="list"&&!bool(body.beforePinned))return null;
@@ -31,8 +33,16 @@ function validate(body,event){
  if(event&&["create","edit"].includes(op)){
   if(!str(body.title,1,160)||!str(body.meetingSpot,1,500)||!str(body.timezone,1,100)||!int(body.festivalId)||!date(body.startsAt)||!date(body.endsAt))return null;
   Object.assign(args,{title:body.title.trim(),meetingSpot:body.meetingSpot.trim(),timezone:body.timezone,festivalId:body.festivalId,startsAt:body.startsAt,endsAt:body.endsAt});
+  if(body.meetingPoint!==undefined){
+   if(!point(body.meetingPoint)||body.clearMeetingPoint!==undefined)return null;
+   args.meetingPoint={latitude:body.meetingPoint.latitude,longitude:body.meetingPoint.longitude};
+  }else if(body.clearMeetingPoint!==undefined){
+   if(body.clearMeetingPoint!==true)return null;args.clearMeetingPoint=true;
+  }
  }
- if(event&&op==="rsvp"){if(!choices.has(body.response))return null;args.response=body.response;}
+ if(event&&op==="rsvp"){if(!choices.has(body.response))return null;args.response=body.response;
+  if(body.shareResponse!==undefined){if(!bool(body.shareResponse))return null;args.shareResponse=body.shareResponse;}
+ }
  return {op,args};
 }
 function post(x,comment){
@@ -47,6 +57,17 @@ function eventItem(x,detail){
  if(detail){
   if(!bool(x.canManage)||!bool(x.canReport)||(x.response!==null&&!choices.has(x.response))||!["going","maybe","notGoing"].every(k=>Number.isSafeInteger(x.counts?.[k])&&x.counts[k]>=0))throw Error("Invalid event");
   Object.assign(out,{canManage:x.canManage,canReport:x.canReport,response:x.response,counts:{going:x.counts.going,maybe:x.counts.maybe,notGoing:x.counts.notGoing}});
+  // Additive fields are omitted when talking to an older database.
+  if(x.meetingPoint!==undefined){if(x.meetingPoint!==null&&!point(x.meetingPoint))throw Error("Invalid meeting point");out.meetingPoint=x.meetingPoint===null?null:{latitude:x.meetingPoint.latitude,longitude:x.meetingPoint.longitude};}
+  if(x.attendees!==undefined||x.shareResponse!==undefined||x.moreAttendees!==undefined){
+   if(!Array.isArray(x.attendees)||x.attendees.length>100||!bool(x.shareResponse)||!bool(x.moreAttendees))throw Error("Invalid shared RSVP response");
+   const attendees=x.attendees.map(v=>{
+    if(!validID(v?.id)||!str(v.username,1,100)||v.username.includes("@")||!choices.has(v.response))throw Error("Invalid attendee");
+    return {id:v.id,username:v.username,response:v.response};
+   });
+   if(new Set(attendees.map(v=>v.id.toLowerCase())).size!==attendees.length||x.moreAttendees&&attendees.length!==100)throw Error("Invalid attendee page");
+   Object.assign(out,{attendees,shareResponse:x.shareResponse,moreAttendees:x.moreAttendees});
+  }
  }
  return out;
 }
