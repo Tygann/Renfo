@@ -2,6 +2,7 @@ import { SocialAction, SocialEmpty, useSocialBackAction } from "./SocialPresenta
 import { InviteQRCode } from "./InviteQRCode";
 import { isInvitationOrigin } from "./InvitationOrigin";
 import { useEffect, useRef, useState } from "react";
+import { PartyCoordinationPanel } from "./PartyCoordination";
 import {
   createMeetup,
   inviteFriend,
@@ -246,6 +247,7 @@ export function MeetupsContent({
               ))}
             </ul>
           </section>
+          <PartyCoordinationPanel key={current.id} groupId={current.id} />
           {current.isOwner && (
             <section>
               <h3>Invite a Friend</h3>
