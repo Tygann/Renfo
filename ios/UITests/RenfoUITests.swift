@@ -5269,7 +5269,14 @@ final class RenfoUITests: XCTestCase {
         let mute=app.buttons["messages.mute"];XCTAssertTrue(mute.waitForExistence(timeout:10));mute.tap()
         more.tap();XCTAssertTrue(app.buttons["Unmute Conversation"].waitForExistence(timeout:10));app.buttons["Unmute Conversation"].tap()
         let action=app.buttons["messages.actions.33333333-3333-4333-8333-333333333333"]
-        XCTAssertTrue(action.waitForExistence(timeout:10));scrollTo(action);action.tap()
+        // Sending anchors the newest bubble at the bottom; reveal the earlier message.
+        let history=app.scrollViews.firstMatch
+        XCTAssertTrue(history.waitForExistence(timeout:10))
+        for _ in 0..<5 where !action.exists || !action.isHittable { history.swipeDown() }
+        XCTAssertTrue(app.staticTexts["Fixture incoming message"].exists)
+        XCTAssertTrue(action.waitForExistence(timeout:10));scrollTo(action,requiresFullVisibility:false)
+        XCTAssertTrue(action.isEnabled && action.isHittable)
+        action.tap()
         let report=app.buttons["Report Message"];XCTAssertTrue(report.waitForExistence(timeout:10));report.tap()
         let submit=app.buttons["messages.submit-report"];XCTAssertTrue(submit.waitForExistence(timeout:10));submit.tap()
         XCTAssertTrue(app.staticTexts["Report submitted for review"].waitForExistence(timeout:15))
@@ -5284,8 +5291,13 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout:10));scrollTo(row);row.tap()
         let open=app.buttons["messages.friend.open"];XCTAssertTrue(open.waitForExistence(timeout:10));scrollTo(open);open.tap()
         XCTAssertTrue(app.staticTexts["Fixture incoming message"].waitForExistence(timeout:15))
-        let more=app.buttons["messages.more"];XCTAssertTrue(more.waitForExistence(timeout:10));more.tap()
-        let refresh=app.buttons["messages.refresh"];XCTAssertTrue(refresh.waitForExistence(timeout:10));refresh.tap()
+        // An enabled composer proves the authorized page and read acknowledgement
+        // completed before crossing the real foreground boundary. Polling may
+        // otherwise invalidate a native menu mid-tap.
+        let composer=app.descendants(matching:.any)["messages.compose"].firstMatch
+        XCTAssertTrue(composer.waitForExistence(timeout:10))
+        XCTAssertEqual(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate(format:"enabled == true"),object:composer)],timeout:10),.completed)
+        backgroundRenfoAndResume()
         XCTAssertTrue(app.staticTexts["Conversation Unavailable"].waitForExistence(timeout:15))
         XCTAssertFalse(app.staticTexts["Fixture incoming message"].exists)
         XCTAssertFalse(app.descendants(matching:.any)["messages.compose"].exists)
