@@ -56,6 +56,7 @@ enum UITestFixtures {
     static var festival: Festival {
         var result=Festival(id: 901, name: festivalName, abbreviation: "", state: "TX", stateName: "Texas", modified: .distantPast, badgeKey: scenario == "badge-gallery" ? "badges/fixture-artwork.png" : nil)
         if tabsMapMarker {result.latitude=30.003;result.longitude = -97.006}
+        if scenario == "attendance" {result.discontinued=false}
         if tabsFriendFocus {result.latitude=30.2;result.longitude = -97.2}
         return result
     }
@@ -335,6 +336,10 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
     private static var guildEventTransitionReads = 0
     private static var guildReportRequests = 0
     private static var guildReportRequestID: String?
+    private static var attendanceReads=0
+    private static var attendanceMine:String?
+    private static var attendanceRequests:[String:String]=[:]
+    private static var attendanceInterrupted=false
     private static var friendRequests = 0
     private static var friendStatus: String?
     private static var friendDiscoverable = false
@@ -599,6 +604,46 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
     }
     private func fixtureAction(path: String, method: String) -> (Int, String)? {
         let scenario = UITestFixtures.scenario
+        if scenario=="attendance",path=="/api/attendance",method=="POST" {
+            guard let object=try? JSONSerialization.jsonObject(with:requestData()) as? [String:Any],
+                  let op=object["op"] as? String,object["festivalId"] as? Int==901 else{return (599,"{}")}
+            Self.lock.lock();defer{Self.lock.unlock()}
+            let slot:[String:Any]=["seasonId":UITestFixtures.seasonID,"openingId":NSNull()]
+            let season=slot.merging(["label":"Fixture season","startDate":"2027-10-09","endDate":"2027-10-10"]){a,_ in a}
+            let friend=slot.merging(["id":"22222222-2222-4222-8222-222222222222","username":"Fixture Friend"]){a,_ in a}
+            if op=="list" {
+                guard Set(object.keys)==["op","festivalId"] else{return (599,"{}")}
+                Self.attendanceReads+=1
+                if Self.attendanceReads==1{return (503,#"{"message":"Fixture attendance unavailable"}"#)}
+            } else {
+                guard let rid=object["requestId"] as? String,UUID(uuidString:rid) != nil,
+                      (object["seasonId"] as? String)?.lowercased()==UITestFixtures.seasonID,
+                      object["openingId"] == nil else{return (599,"{}")}
+                let digest:String
+                if op=="set" {
+                    guard let scope=object["visibility"] as? String,["private","friends"].contains(scope),
+                        object["startDate"] as? String=="2027-10-09",object["endDate"] as? String=="2027-10-10" else{return (599,"{}")}
+                    digest="set:"+scope
+                    if let prior=Self.attendanceRequests[rid] {guard prior==digest else{return (599,"{}")}}
+                    else {
+                        // First private write commits, then transport fails. The retry
+                        // must reuse the exact receipt rather than submitting again.
+                        guard !(scope=="private" && Self.attendanceInterrupted) else{return (599,"{}")}
+                        Self.attendanceRequests[rid]=digest;Self.attendanceMine=scope
+                        if scope=="private" {
+                            Self.attendanceInterrupted=true
+                            return (503,#"{"message":"Fixture attendance update interrupted"}"#)
+                        }
+                    }
+                } else if op=="remove" {
+                    guard Self.attendanceMine=="friends" else{return (599,"{}")}
+                    digest="remove";Self.attendanceRequests[rid]=digest;Self.attendanceMine=nil
+                } else{return (599,"{}")}
+            }
+            let mine=Self.attendanceMine.map { value in [slot.merging(["visibility":value]){a,_ in a}] } ?? []
+            let result:[String:Any]=["choices":[season],"mine":mine,"friends":[friend]]
+            return (200,String(decoding:try! JSONSerialization.data(withJSONObject:result),as:UTF8.self))
+        }
         if ["friends-meetups-map", "people-granted-map", "people-denied-map", "party-invite-preview"].contains(scenario), path == "/api/people", method == "POST" {
             guard let object = try? JSONSerialization.jsonObject(with: requestData()) as? [String: Any], let op = object["op"] as? String else { return (599, "{}") }
             Self.lock.lock(); defer { Self.lock.unlock() }
