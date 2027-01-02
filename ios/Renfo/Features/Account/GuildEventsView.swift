@@ -330,7 +330,7 @@ struct GuildEventsPresentation: DynamicProperty {
         .onChange(of:store.authorizationDenied) { _,denied in
             if denied {
                 if journal?.matches(owner,guild.id,.events) == true { journal?.clear() }
-                editor=false;editorEvent=nil;choosingMeetingPoint=false;mapEvent=nil;calendarEvent=nil
+                editor=false;editorEvent=nil;choosingMeetingPoint=false;mapEvent=nil;calendarEvent=nil;shareRSVPDraft=false
             }
         }
         .onChange(of:store.events != nil) { _,loaded in if active,loaded { restoreEventDraftIfAuthorized() } }
@@ -343,6 +343,9 @@ struct GuildEventsPresentation: DynamicProperty {
         .onChange(of:spot) { _,_ in recordEventDraft() }
         .onChange(of:meetingPoint) { _,_ in recordEventDraft() }
         .onChange(of:store.detail?.id) { _,_ in shareRSVPDraft=false }
+        .onChange(of:store.detail?.response) { old,response in
+            if old != nil && response == nil { shareRSVPDraft=false }
+        }
         .task(id:"\(store.detail?.id ?? ""):\(store.detail?.revision ?? 0):\(store.detail?.response ?? ""):\(scenePhase == .active):\(active)") {
             reminderReady=false;reminderEnabled=false;reminderError=nil
             guard active,visible,scenePhase == .active,let event=store.detail else{return}
@@ -789,6 +792,9 @@ struct GuildEventsPresentation: DynamicProperty {
         Task {
             defer {if isEditorUpdate{savingEditor=false}}
             if await store.mutate(command,owner:owner){
+                // Consent belongs to the confirmed response, not the draft
+                // that created it. A later RSVP after clearing starts private.
+                if command.op=="rsvp" || command.op=="clear_rsvp" {shareRSVPDraft=false}
                 if isEditorUpdate,journal?.matches(owner,guild.id,.events) == true,
                    journal?.presentationID == presentation {journal?.clear()}
                 editor=false;cancelled=false
