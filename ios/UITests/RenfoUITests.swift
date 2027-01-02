@@ -363,6 +363,11 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(loading.exists && !forecast.exists,"Capture the real pending state, not settled weather")
         let before=loading.frame.midY
         guildShot("Festival detail stable weather loading")
+        let release=app.buttons["ui.release-weather"]
+        let reads=app.staticTexts["ui.weather-reads"]
+        XCTAssertTrue(release.exists && release.isHittable)
+        XCTAssertEqual(reads.value as? String,"1","Exactly one pending weather request")
+        release.tap()
         XCTAssertTrue(forecast.waitForExistence(timeout:35))
         XCTAssertFalse(loading.exists)
         XCTAssertEqual(forecast.frame.midY,before,accuracy:10,"The weather row should not insert or move the surrounding content")
@@ -371,6 +376,8 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(festivalRow.waitForExistence(timeout:10));festivalRow.tap()
         XCTAssertTrue(forecast.waitForExistence(timeout:10),"A confirmed forecast is cached for this place")
         XCTAssertFalse(loading.exists)
+        scrollTo(forecast,requiresFullVisibility:false)
+        XCTAssertEqual(reads.value as? String,"1","Reopening the same place uses the confirmed cached weather")
         guildShot("Festival detail cached forecast on reentry")
     }
 
