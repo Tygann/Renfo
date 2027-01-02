@@ -96,6 +96,7 @@ final class SessionStore: ObservableObject {
             isLoading = true
             defer { operationBusy = false; isLoading = false }
             do {
+                await SocialNotificationRegistration.shared.disableBeforeSignOut(owner:userID)
                 try await authService.signOut()
                 clearSession()
             } catch {
@@ -151,6 +152,7 @@ final class SessionStore: ObservableObject {
         do {
             let context = try await beginAccountOperation(requireProfile: false)
             defer { operationBusy = false; isLoading = false }
+            await SocialNotificationRegistration.shared.disableBeforeSignOut(owner:context.id)
             try await authService.deleteCurrentUserAccount()
             if userID == context.id { clearSession() }
         } catch {
@@ -189,12 +191,14 @@ final class SessionStore: ObservableObject {
 
     private func applySession(_ session: Session?, forceProfile: Bool = false) async {
         guard let session else {
+            SocialNotificationRegistration.shared.accountChanged(to:nil)
             sessionRevision += 1
             clearSession()
             if !operationBusy { isLoading = false }
             return
         }
         let id = session.user.id.uuidString
+        SocialNotificationRegistration.shared.accountChanged(to:id)
         let changedAccount = userID != id
         if changedAccount { clearSession() }
         userID = id

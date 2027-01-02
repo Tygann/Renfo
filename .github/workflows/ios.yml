@@ -78,6 +78,7 @@ jobs:
             RenfoUITests/RenfoUITests/testFaireProfilePrivacyRetryAndStopSharing
             RenfoUITests/RenfoUITests/testFriendFaireProfilePurgesAfterRevocation
             RenfoUITests/RenfoUITests/testGuildAnnouncementPreferenceOptInRetryOptOut
+            RenfoUITests/RenfoUITests/testDeviceNotificationSettingsUnverifiedProviderIsDisabled
             RenfoUITests/RenfoUITests/testPrivateMessagesFriendRetryAndModeration
             RenfoUITests/RenfoUITests/testPrivateMessagesRevocationClearsConfirmedContent
             RenfoUITests/RenfoUITests/testPrivateGuildMessageEntry

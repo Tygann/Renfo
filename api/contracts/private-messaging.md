@@ -30,9 +30,9 @@ Status mapping: 401 sign in, 403 moderator denial, 404 conversation/target unava
 
 Reconcile production migration history and actual social objects before applying new `20270102045042_private_social_messages.sql`; do not reapply historical migrations. Apply schema then verify RPC grants, non-member/pending/anonymous/block/delete, report moderation, and cleanup on disposable data before deploying matching Worker. Required focused native tests: actual People/Friend and Guild navigation, retry with same message UUID, unread/mute, report and revocation; check folded/wide, large text and background revalidation. Dev Web tests need both mobile widths and WebKit; keep public site unchanged until separately approved. No TestFlight or public backend rollout merely because this migration exists.
 
-## Shared future notification transport
+## Shared optional notification transport
 
-The app already has the development APS entitlement, but no registration/token/provider implementation was found. The user also requested optional Guild announcement notifications; use one shared transport rather than independent paid services. Event reminders can use local calendar/notification scheduling separately.
+The initial messaging batch has no live provider. An additive shared device registration and APNs outbox candidate is documented in [private notification delivery](private-notifications.md); keep its activation gated until signed physical-device and transport verification. Guild announcements share the same optional transport rather than independent paid services. Event reminders use local calendar/notification scheduling separately.
 
 - Add explicit per-account/device opt-in, APNs device-token registration through the same authenticated Worker, and service-role-only token storage with deletion/revocation on sign out, permission loss, device/account change and account deletion.
 - Build an idempotent bounded outbox with recipient, topic, target/event ID and retry metadata, never message text. Eligibility must be rechecked at delivery for friendship, membership, blocking, mute and preference; do not deliver based on stale membership or an expired device lease. Service logs contain fixed outcomes only, never provider tokens/content.

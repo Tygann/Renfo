@@ -10,6 +10,8 @@ import SwiftUI
 // MARK: - Main Application Entry Point
 @main
 struct RenfoApp: App {
+    @UIApplicationDelegateAdaptor(RenfoNotificationAppDelegate.self) private var notificationDelegate
+    @Environment(\.scenePhase) private var scenePhase
     // State Objects
     @StateObject private var sessionStore = SessionStore()
     @StateObject private var badgeStore = FestivalBadgeStore()
@@ -37,6 +39,9 @@ struct RenfoApp: App {
                 .task(id: sessionStore.userID) {
                     MessageSendJournal.shared.setOwner(sessionStore.userID)
                     await badgeStore.setAccount(sessionStore.userID)
+                }
+                .task(id:"\(sessionStore.userID ?? "guest"):\(scenePhase == .active)") {
+                    if scenePhase == .active {await SocialNotificationRegistration.shared.refreshOnActive(owner:sessionStore.userID)}
                 }
                 .task(id: "\(sessionStore.userID ?? "guest"):\(sessionStore.userRole ?? "")") {
                     PendingReviewCountStore.shared.setAccount(sessionStore.userID, reviewer: ["editor", "admin"].contains(sessionStore.userRole ?? ""))

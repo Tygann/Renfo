@@ -91,3 +91,14 @@ preferences, and moderation report snapshots. Reconcile the ledger before
 applying it, verify on disposable test data, then deploy the matching
 Worker including its hourly privacy cleanup job. See the
 [private messaging contract](../../contracts/private-messaging.md).
+
+## Optional private notification delivery
+
+`20270102045247_private_social_notifications.sql` follows private messages
+and the existing guild feed. It installs service-only device registration,
+revocation and outbox boundaries. Guild announcement delivery is closed
+unless the separate `20270102044515_guild_announcement_preferences.sql`
+migration and a member's explicit preference are present. Reconcile and verify
+both before deploying the matching Worker. No provider credentials or new
+cron schedule are included; see [private notifications](../../contracts/private-notifications.md)
+for the actual signed-device and transport activation gate.

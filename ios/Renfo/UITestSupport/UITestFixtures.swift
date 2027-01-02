@@ -204,6 +204,7 @@ private final class UITestMemoryStorage: AuthLocalStorage, @unchecked Sendable {
     @Published var tagChecks = ""
     @Published var scheduleReads = 0
     @Published var weatherReads = 0
+    @Published var notificationAvailabilityReads=0
     @Published var accountPathDepths:[Int] = []
     @Published var firstGuildSwitchGate = "waiting"
     @Published var actions = 0
@@ -1692,6 +1693,13 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
             if op=="detail" {return (200,String(decoding:try! JSONSerialization.data(withJSONObject:["event":event]),as:UTF8.self))}
             return (599,"{}")
         }
+        if path == "/api/notification-device",method=="POST",
+           ProcessInfo.processInfo.environment["RENFO_UI_NOTIFICATIONS"]=="1",
+           let object=try? JSONSerialization.jsonObject(with:requestData()) as? [String:Any] {
+            guard object["op"] as? String=="available",["development","production"].contains(object["environment"] as? String ?? ""),Set(object.keys)==["op","environment"] else{return (599,"{}")}
+            Task {@MainActor in UITestNetworkMonitor.shared.notificationAvailabilityReads+=1}
+            return (200,#"{"available":false}"#)
+        }
         if path == "/api/messages",method=="POST",
            ProcessInfo.processInfo.environment["RENFO_UI_MESSAGES"]=="1",
            let object=try? JSONSerialization.jsonObject(with:requestData()) as? [String:Any],let op=object["op"] as? String {
@@ -2077,6 +2085,10 @@ struct UITestRootView: View {
                 .accessibilityValue(String(monitor.unexpectedRequests))
             if ["schedule-display", "schedule-empty", "schedule-warm"].contains(UITestFixtures.scenario) { Text("Schedule reads").accessibilityIdentifier("ui.schedule-reads").accessibilityValue(String(monitor.scheduleReads)) }
             if UITestFixtures.scenario == "guild-tag-availability" { Text("Tag checks").accessibilityIdentifier("ui.tag-checks").accessibilityValue(monitor.tagChecks) }
+            if ProcessInfo.processInfo.environment["RENFO_UI_NOTIFICATIONS"]=="1" {
+                Text("Notification availability checks").accessibilityIdentifier("ui.notification-availability-reads")
+                    .accessibilityValue(String(monitor.notificationAvailabilityReads))
+            }
             // The AX5 Guild empty fixture uses only the transport invariant.
             // Two unrelated counters visually covered the bottom Create action
             // on hosted iPhone; preserve the actual native viewport and check.

@@ -342,7 +342,7 @@ struct MessageConversationView: View {
                 Button(muted ? "Unmute Conversation" : "Mute Conversation",systemImage:muted ? "bell" : "bell.slash") {
                     Task {await setMute(!muted)}
                 }.disabled(!canWrite).accessibilityIdentifier("messages.mute")
-                Text("Unread activity appears in Messages. Device notifications are not enabled yet.")
+                Text("Unread activity appears in Messages. Manage device alerts under Account, Notifications.")
                 if target.kind == .friend {
                     Button("Block Friend",systemImage:"hand.raised",role:.destructive){blockItem=nil;blockOpen=true}
                         .disabled(!canWrite)

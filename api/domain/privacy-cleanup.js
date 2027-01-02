@@ -9,6 +9,7 @@ const tasks = [
   ["attendance", (env) => meetupRpc(env, "renfo_purge_attendance", {})],
   ["guild_photos", purgeGuildPhotos],
   ["messages", env => meetupRpc(env, "renfo_purge_messages", {})],
+  ["notifications", env => meetupRpc(env, "renfo_purge_notifications", {})],
 ];
 const HOUR_MS = 60 * 60 * 1000;
 const MARKER_TTL_SECONDS = 48 * 60 * 60;

@@ -1,5 +1,6 @@
 import { buildCorsHeaders, jsonResponse } from "./lib/http.js";
 import { runPrivacyCleanup } from "./domain/privacy-cleanup.js";
+import { runNotificationDelivery } from "./domain/apns-notifications.js";
 import { authService } from "./domain/auth.js";
 import { badgeService } from "./domain/badges.js";
 import { festivalFeedCacheService } from "./domain/festival-feed-cache.js";
@@ -39,6 +40,12 @@ function createRoute(env, ctx, corsHeaders) {
 
 export default {
   async scheduled(controller, env, ctx) {
+    // This separate cadence is intentionally not provisioned in wrangler
+    // until APNs transport and actual device delivery are approved/verified.
+    if (controller.cron === "*/2 * * * *") {
+      ctx.waitUntil(runNotificationDelivery(env,controller.scheduledTime).catch(()=>{throw Error("Notification delivery unavailable");}));
+      return;
+    }
     const headers = new Headers();
     const callRenfo = createMonitorCaller("https://renfo.app", env, headers, createRoute(env, ctx, headers));
     ctx.waitUntil(runPrivacyCleanup(env, controller.scheduledTime));

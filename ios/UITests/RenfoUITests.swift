@@ -23,7 +23,7 @@ final class RenfoUITests: XCTestCase {
         }
         super.tearDown()
     }
-    private func launch(_ scenario: String, largeText: Bool = false, light: Bool = false, eventTransitions:Bool = false, festivalMenuHeadingNoise:Bool = false, holdPrimaryRoute:Bool = false, tabs:Bool = false, tabsRetry:Bool = false, tabsMapMarker:Bool = false, tabsEmptyFriends:Bool = false, tabsFriendHub:Bool = false,tabsFriendFocus:Bool = false,weatherStability:Bool=false,eventCoordination:Bool=false,guildReactions:Bool=false,socialProfile:Bool=false,guildAnnouncements:Bool=false,guildPhoto:Bool=false,messages:Bool=false,messagesRevoked:Bool=false,holdFirstGuildSwitch:Bool=false) {
+    private func launch(_ scenario: String, largeText: Bool = false, light: Bool = false, eventTransitions:Bool = false, festivalMenuHeadingNoise:Bool = false, holdPrimaryRoute:Bool = false, tabs:Bool = false, tabsRetry:Bool = false, tabsMapMarker:Bool = false, tabsEmptyFriends:Bool = false, tabsFriendHub:Bool = false,tabsFriendFocus:Bool = false,weatherStability:Bool=false,eventCoordination:Bool=false,guildReactions:Bool=false,socialProfile:Bool=false,guildAnnouncements:Bool=false,guildPhoto:Bool=false,messages:Bool=false,messagesRevoked:Bool=false,holdFirstGuildSwitch:Bool=false,notifications:Bool=false) {
         XCUIDevice.shared.orientation = .portrait
         app = XCUIApplication()
         app.launchArguments = ["--renfo-ui-tests", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
@@ -47,6 +47,7 @@ final class RenfoUITests: XCTestCase {
         if guildPhoto {app.launchEnvironment["RENFO_UI_GUILD_PHOTO"]="1"}
         if messages {app.launchEnvironment["RENFO_UI_MESSAGES"]="1"}
         if messagesRevoked {app.launchEnvironment["RENFO_UI_MESSAGES_REVOKE"]="1"}
+        if notifications {app.launchEnvironment["RENFO_UI_NOTIFICATIONS"]="1"}
         if festivalMenuHeadingNoise { app.launchEnvironment["RENFO_UI_FESTIVAL_MENU_HEADING_NOISE"] = "1" }
         app.launchEnvironment["RENFO_UI_TEST_RUN_ID"] = UUID().uuidString
         app.launch()
@@ -5089,6 +5090,24 @@ final class RenfoUITests: XCTestCase {
         backgroundRenfoAndResume()
         XCTAssertTrue(app.staticTexts["This profile is unavailable."].waitForExistence(timeout:10))
         XCTAssertFalse(persona.exists);XCTAssertFalse(visit.exists)
+    }
+
+    func testDeviceNotificationSettingsUnverifiedProviderIsDisabled() {
+        launch("friends-accepted",notifications:true)
+        openAccount()
+        let notifications=app.buttons["account.notifications"]
+        XCTAssertTrue(notifications.waitForExistence(timeout:10));scrollTo(notifications);notifications.tap()
+        XCTAssertTrue(app.staticTexts["Device notifications are not available yet. Unread activity remains in Messages."].waitForExistence(timeout:15))
+        XCTAssertFalse(app.switches["notifications.direct"].isEnabled)
+        XCTAssertFalse(app.switches["notifications.guild"].isEnabled)
+        XCTAssertFalse(app.switches["notifications.announcements"].isEnabled)
+        XCTAssertFalse(app.buttons["notifications.enable"].exists)
+        XCTAssertFalse(app.alerts.firstMatch.exists,"No system permission prompt without a verified provider and explicit opt-in")
+        let reads=app.staticTexts["ui.notification-availability-reads"]
+        XCTAssertTrue(reads.waitForExistence(timeout:10))
+        XCTAssertEqual(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate(format:"value == %@", "1"),object:reads)],timeout:10),.completed,
+            "Opening the actual settings must check the signed-in provider gate, not silently skip due to a missing environment")
+        guildShot("Device notification settings unavailable without provider")
     }
 
     func testPrivateMessagesFriendRetryAndModeration() {

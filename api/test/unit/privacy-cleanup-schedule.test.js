@@ -18,6 +18,7 @@ const jobs = {
   attendance: "renfo_purge_attendance",
   guild_photos: "renfo_guild_photo_cleanup",
   messages: "renfo_purge_messages",
+  notifications: "renfo_purge_notifications",
 };
 const failureDetail = "never-return-this-upstream-secret-or-coordinate";
 afterEach(() => {
@@ -68,7 +69,7 @@ test("actual scheduled handler records only fixed successful purge outcomes in a
   expect(marker).toEqual({
     scheduledAt: new Date(scheduledTime).toISOString(),
     completedAt: expect.any(String),
-    jobs: { parties: "success", people: "success", friend_receipts: "success", attendance: "success", guild_photos: "success", messages: "success" },
+    jobs: { parties: "success", people: "success", friend_receipts: "success", attendance: "success", guild_photos: "success", messages: "success", notifications: "success" },
   });
   expect(Number.isFinite(Date.parse(marker.completedAt))).toBe(true);
   expect(body).not.toContain(failureDetail);
@@ -118,4 +119,15 @@ test("a public catalog fallback always reads the fixed festival snapshot, never 
   expect(await result.json()).toEqual([]);
   expect(get).toHaveBeenCalledTimes(1);
   expect(get).toHaveBeenCalledWith("festival-feed-snapshot:v1");
+});
+
+test("unprovisioned notification cadence fails closed without touching hourly monitor jobs", async()=>{
+  const fetch=vi.fn();vi.stubGlobal("fetch",fetch);
+  const work=[];
+  await worker.scheduled({scheduledTime,cron:"*/2 * * * *"},{},{waitUntil(promise){work.push(promise)}});
+  await Promise.all(work);
+  expect(fetch).not.toHaveBeenCalled();
+  expect(monitoring.sources).not.toHaveBeenCalled();
+  expect(monitoring.discovery).not.toHaveBeenCalled();
+  expect(monitoring.routine).not.toHaveBeenCalled();
 });

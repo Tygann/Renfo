@@ -12,3 +12,5 @@
 • Create a Guild Feed post with one photo and caption. Retrying an interrupted upload or post should not duplicate anything; the image stays within the guild.
 
 Private Messages: open an accepted Friend to send a message, or Guild Messages in the guild menu. Check conversation privacy, retries, unread indicators, muting and reporting.
+
+Optional device notification settings: check availability, category selection, disabled state and account sign-out. Remote APNs delivery remains gated until provider and physical-device verification.

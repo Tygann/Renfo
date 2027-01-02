@@ -350,6 +350,11 @@ struct AccountView: View {
                                 AccountSettingsLabel(title: "Friends", symbol: "person.2", tint: .blue)
                             }.accessibilityIdentifier("account.friends")
                         }
+                        if let owner=sessionStore.userID {
+                            NavigationLink { SocialNotificationSettingsView(owner:owner) } label: {
+                                AccountSettingsLabel(title:"Notifications",symbol:"bell.fill",tint:.red)
+                            }.accessibilityIdentifier("account.notifications")
+                        }
                     }
                     AccountPrivacySection(discovery: social.discovery, guilds: social.guilds, friendsAvailable: friendsAvailable) {
                         if social.guilds.owner == sessionStore.userID && social.guilds.list?.badgeVisible == false {

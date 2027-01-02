@@ -9,6 +9,7 @@ import shutil
 # Do not upload full result bundles, debug descriptions, or arbitrary screenshots
 # from PRs. Pair each approved synthetic fixture with its literal attachment names.
 ALLOWED = {
+    "testDeviceNotificationSettingsUnverifiedProviderIsDisabled": ("Device notification settings unavailable without provider",),
     "testPrivateMessagesFriendRetryAndModeration": ("Private message retry and report confirmation",),
     "testPrivateMessagesRevocationClearsConfirmedContent": ("Revoked private conversation hides prior content",),
     "testPrivateGuildMessageEntry": ("Private guild conversation",),
