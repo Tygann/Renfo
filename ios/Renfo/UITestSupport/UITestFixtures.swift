@@ -14,6 +14,7 @@ enum UITestFixtures {
     static let tabsEmptyFriends = tabsLayout && ProcessInfo.processInfo.environment["RENFO_UI_TABS_EMPTY_FRIENDS"] == "1"
     static let tabsFriendHub = tabsLayout && ProcessInfo.processInfo.environment["RENFO_UI_TABS_FRIEND_HUB"] == "1"
     static let tabsFriendFocus = tabsLayout && ProcessInfo.processInfo.environment["RENFO_UI_TABS_FRIEND_FOCUS"] == "1"
+    static let holdFirstGuildSwitch = enabled && scenario == "guild-primary-route-paginated" && ProcessInfo.processInfo.environment["RENFO_UI_HOLD_FIRST_GUILD_SWITCH"] == "1"
     static let holdPrimaryRoute = enabled && scenario.hasPrefix("guild-primary-route-") && ProcessInfo.processInfo.environment["RENFO_UI_HOLD_PRIMARY_ROUTE"] == "1"
     static let contributionDirectory: URL = {
         let raw = ProcessInfo.processInfo.environment["RENFO_UI_TEST_RUN_ID"] ?? ""
@@ -201,6 +202,7 @@ private final class UITestMemoryStorage: AuthLocalStorage, @unchecked Sendable {
     @Published var tagChecks = ""
     @Published var scheduleReads = 0
     @Published var accountPathDepths:[Int] = []
+    @Published var firstGuildSwitchGate = "waiting"
     @Published var actions = 0
     @Published var socialFriendReads = 0
     @Published var socialFriendCompleted = 0
@@ -407,6 +409,7 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
     private var holdPrimaryDetail=false
     private static var primaryRouteDepth=0
     private static var primaryRouteReleased=false
+    private static var firstGuildSwitchStarted=false
     private static var heldPrimaryDetails:[DispatchWorkItem]=[]
     static func recordPrimaryRouteDepth(_ depth:Int) {
         lock.lock();defer{lock.unlock()}
@@ -569,7 +572,12 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
             }
         }
         work = item
-        if holdPrimaryDetail && Self.enqueuePrimaryDetail(item) {return}
+        if holdPrimaryDetail && Self.enqueuePrimaryDetail(item) {
+            if UITestFixtures.holdFirstGuildSwitch {
+                Task { @MainActor in UITestNetworkMonitor.shared.firstGuildSwitchGate = "held" }
+            }
+            return
+        }
         DispatchQueue.global().asyncAfter(deadline: .now() + (holdPrimaryDetail ? 0.1 : delay), execute: item)
     }
     private func recordAction() {
@@ -681,6 +689,13 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
                 // response, not merely observe the settled screen afterwards.
                 primaryRouteDelay=id==primary ? 5 : 3
                 holdPrimaryDetail=id==primary && UITestFixtures.holdPrimaryRoute
+                if id==first && UITestFixtures.holdFirstGuildSwitch {
+                    Self.lock.lock()
+                    let shouldHold = !Self.firstGuildSwitchStarted
+                    Self.firstGuildSwitchStarted = true
+                    Self.lock.unlock()
+                    holdPrimaryDetail = shouldHold
+                }
                 if known,id==primary {
                     Self.lock.lock();Self.knownPrimaryDetailReads += 1;let reads=Self.knownPrimaryDetailReads;Self.lock.unlock()
                     if crossDenied {
@@ -1733,6 +1748,15 @@ struct UITestRootView: View {
             }
             if ["festival-distance-permission","festival-distance-persisted","festival-distance-restricted"].contains(UITestFixtures.scenario) {
                 UITestCatalogLocationControls()
+            }
+            if UITestFixtures.holdFirstGuildSwitch {
+                Button("Release fixture switch") {
+                    UITestURLProtocol.releasePrimaryDetails()
+                    monitor.firstGuildSwitchGate = "released"
+                }
+                .accessibilityIdentifier("ui.release-first-guild-switch")
+                .accessibilityValue(monitor.firstGuildSwitchGate)
+                .font(.caption2).dynamicTypeSize(.large)
             }
             if UITestFixtures.holdPrimaryRoute {
                 Button("Release fixture details") { UITestURLProtocol.releasePrimaryDetails() }

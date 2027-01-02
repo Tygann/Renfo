@@ -23,7 +23,7 @@ final class RenfoUITests: XCTestCase {
         }
         super.tearDown()
     }
-    private func launch(_ scenario: String, largeText: Bool = false, light: Bool = false, eventTransitions:Bool = false, festivalMenuHeadingNoise:Bool = false, holdPrimaryRoute:Bool = false, tabs:Bool = false, tabsRetry:Bool = false, tabsMapMarker:Bool = false, tabsEmptyFriends:Bool = false, tabsFriendHub:Bool = false,tabsFriendFocus:Bool = false) {
+    private func launch(_ scenario: String, largeText: Bool = false, light: Bool = false, eventTransitions:Bool = false, festivalMenuHeadingNoise:Bool = false, holdPrimaryRoute:Bool = false, holdFirstGuildSwitch:Bool = false, tabs:Bool = false, tabsRetry:Bool = false, tabsMapMarker:Bool = false, tabsEmptyFriends:Bool = false, tabsFriendHub:Bool = false,tabsFriendFocus:Bool = false) {
         XCUIDevice.shared.orientation = .portrait
         app = XCUIApplication()
         app.launchArguments = ["--renfo-ui-tests", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
@@ -32,6 +32,7 @@ final class RenfoUITests: XCTestCase {
         app.launchEnvironment["RENFO_UI_TEST_SCENARIO"] = scenario
         if eventTransitions { app.launchEnvironment["RENFO_UI_GUILD_EVENTS_TRANSITIONS"] = "1" }
         if holdPrimaryRoute { app.launchEnvironment["RENFO_UI_HOLD_PRIMARY_ROUTE"] = "1" }
+        if holdFirstGuildSwitch { app.launchEnvironment["RENFO_UI_HOLD_FIRST_GUILD_SWITCH"] = "1" }
         if tabs { app.launchEnvironment["RENFO_UI_TEST_TABS"] = "1" }
         if tabsRetry { app.launchEnvironment["RENFO_UI_TABS_RETRY"] = "1" }
         if tabsMapMarker { app.launchEnvironment["RENFO_UI_TABS_MAP_MARKER"] = "1" }
@@ -3833,7 +3834,7 @@ final class RenfoUITests: XCTestCase {
 
     func testAccountMyGuildsSwitchesWithoutChangingPrimary() {
         for large in [false,true] {
-            launch("guild-primary-route-paginated",largeText:large)
+            launch("guild-primary-route-paginated",largeText:large,holdFirstGuildSwitch:true)
             openAccount()
             let guilds=app.buttons["account.guilds"];scrollTo(guilds);guilds.tap()
             let members=guildSegment("Members")
@@ -3854,9 +3855,18 @@ final class RenfoUITests: XCTestCase {
             first.tap()
             XCTAssertTrue(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate(format:"enabled == false"),object:first)],timeout:3) == .completed)
             closeMyGuilds()
+            // The controlled response is still held: AX lookups cannot consume
+            // a short timer and accidentally turn this into a successful switch.
+            let release=app.buttons["ui.release-first-guild-switch"]
+            XCTAssertTrue(release.waitForExistence(timeout:10))
+            XCTAssertTrue(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate(format:"value == %@", "held"),object:release)],timeout:5) == .completed)
             XCTAssertTrue(guildHeader("Selected Guild").exists)
+            release.tap()
+            XCTAssertTrue(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate(format:"value == %@", "released"),object:release)],timeout:5) == .completed)
             let changed=guildHeader("First page Guild")
             XCTAssertEqual(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate(format:"exists == true"),object:changed)],timeout:4),.timedOut)
+            XCTAssertTrue(guildHeader("Selected Guild").exists)
+            waitValue("ui.account-path-depths","0,1,2",timeout:10)
             openMyGuilds();XCTAssertTrue(first.waitForExistence(timeout:10));scrollTo(first);first.tap()
             // The target label also exists inside the picker while the delayed
             // response runs. First prove the actual modal is dismissed.
