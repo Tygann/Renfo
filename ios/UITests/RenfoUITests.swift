@@ -2719,7 +2719,7 @@ final class RenfoUITests: XCTestCase {
             XCTAssertTrue(guildPickerIsHittable)
             XCTAssertEqual(guildPickers.count,1)
             XCTAssertEqual(guildPicker.buttons.count,3)
-            XCTAssertNotEqual(guildPicker.elementType,.segmentedControl,"Regular size uses the single native glass surface")
+            XCTAssertEqual(guildPicker.elementType,.segmentedControl,"Experiment uses the actual UIKit segmented control")
             XCTAssertTrue(feed.isSelected)
             XCTAssertEqual(guildPicker.buttons.allElementsBoundByIndex.filter(\.isSelected).count,1)
             for title in ["Feed","Events","Members"] {

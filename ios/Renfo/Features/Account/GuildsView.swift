@@ -621,60 +621,73 @@ enum GuildHubTab: String, CaseIterable, Identifiable, Hashable {
 /// immediately, without animating the activity's rows or rebuilding glass.
 private struct GuildGlassActivityPicker: View {
     @Binding var selection: GuildHubTab
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         if #available(iOS 26.0, *), !dynamicTypeSize.isAccessibilitySize {
-            HStack(spacing:0) {
-                ForEach(GuildHubTab.allCases) { tab in
-                    Button {
-                        selection=tab
-                    } label: {
-                        Text(tab.rawValue)
-                            .font(.subheadline.weight(.semibold))
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal:false,vertical:true)
-                            .padding(.horizontal,4)
-                            .padding(.vertical,4)
-                            .frame(maxWidth:.infinity,minHeight:44)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(selection == tab ? .isSelected : [])
-                }
-            }
-            .padding(.horizontal,3)
-            .background {
-                ZStack(alignment:.topLeading) {
-                    // The glass is visually 40 points at normal text size;
-                    // the actual accessible buttons remain at least 44.
+            NativeGuildActivitySegments(selection:$selection)
+                .frame(maxWidth:.infinity)
+                .frame(height:44)
+                .background {
                     Color.clear
                         .glassEffect(.regular,in:.capsule)
                         .padding(.vertical,2)
-                    GeometryReader { proxy in
-                        let width=max(0,(proxy.size.width-6)/CGFloat(GuildHubTab.allCases.count))
-                        let index=GuildHubTab.allCases.firstIndex(of:selection) ?? 0
-                        Capsule()
-                            .fill(Color.primary.opacity(colorScheme == .dark ? 0.20 : 0.10))
-                            .frame(width:width,height:max(0,proxy.size.height-10))
-                            .offset(x:3+CGFloat(index)*width,y:5)
-                            .animation(reduceMotion ? nil : .easeOut(duration:0.16),value:selection)
-                    }
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
                 }
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-            }
-            .accessibilityElement(children:.contain)
-            .accessibilityLabel("Guild Activity")
-            .accessibilityIdentifier("guild.hub.segments")
         } else {
             Picker("Guild Activity",selection:$selection) {
                 ForEach(GuildHubTab.allCases) { tab in Text(tab.rawValue).tag(tab) }
             }
             .pickerStyle(.segmented)
             .accessibilityIdentifier("guild.hub.segments")
+        }
+    }
+}
+
+/// Isolated public UIKit experiment: make only the normal track transparent.
+/// Leave the selection tint, native tracking and selection animation alone.
+/// No global appearance changes or inspection of private subviews.
+private struct NativeGuildActivitySegments: UIViewRepresentable {
+    @Binding var selection: GuildHubTab
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeCoordinator() -> Coordinator { Coordinator(selection:$selection) }
+
+    func makeUIView(context: Context) -> UISegmentedControl {
+        let control=UISegmentedControl(items:GuildHubTab.allCases.map(\.rawValue))
+        control.backgroundColor = .clear
+        let format=UIGraphicsImageRendererFormat()
+        format.opaque=false
+        format.scale=1
+        let transparent=UIGraphicsImageRenderer(size:CGSize(width:1,height:1),format:format).image { _ in }
+        control.setBackgroundImage(transparent,for:.normal,barMetrics:.default)
+        control.accessibilityIdentifier="guild.hub.segments"
+        control.accessibilityLabel="Guild Activity"
+        control.addTarget(context.coordinator,action:#selector(Coordinator.changed(_:)),for:.valueChanged)
+        control.selectedSegmentIndex=GuildHubTab.allCases.firstIndex(of:selection) ?? 0
+        control.isEnabled=isEnabled
+        return control
+    }
+
+    func updateUIView(_ control: UISegmentedControl, context: Context) {
+        context.coordinator.selection=$selection
+        control.isEnabled=isEnabled
+        let index=GuildHubTab.allCases.firstIndex(of:selection) ?? 0
+        if control.selectedSegmentIndex != index {control.selectedSegmentIndex=index}
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UISegmentedControl, context: Context) -> CGSize? {
+        CGSize(width:proposal.width ?? uiView.intrinsicContentSize.width,height:proposal.height ?? 44)
+    }
+
+    @MainActor final class Coordinator: NSObject {
+        var selection: Binding<GuildHubTab>
+        init(selection:Binding<GuildHubTab>) {self.selection=selection}
+        @objc func changed(_ sender:UISegmentedControl) {
+            guard GuildHubTab.allCases.indices.contains(sender.selectedSegmentIndex) else {return}
+            let next=GuildHubTab.allCases[sender.selectedSegmentIndex]
+            if selection.wrappedValue != next {selection.wrappedValue=next}
         }
     }
 }
