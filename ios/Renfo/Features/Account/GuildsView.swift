@@ -616,14 +616,14 @@ enum GuildHubTab: String, CaseIterable, Identifiable, Hashable {
     var id: String { rawValue }
 }
 
-/// The native glass surface is the single outer capsule. The selection
-/// thumb is a lightweight fill, not another glass surface or stock picker.
+/// Keep one native glass surface and one persistent selection capsule.
+/// Only the capsule's offset animates. The selection binding changes
+/// immediately, without animating the activity's rows or rebuilding glass.
 private struct GuildGlassActivityPicker: View {
     @Binding var selection: GuildHubTab
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Namespace private var thumb
 
     var body: some View {
         if #available(iOS 26.0, *), !dynamicTypeSize.isAccessibilitySize {
@@ -637,24 +637,35 @@ private struct GuildGlassActivityPicker: View {
                             .multilineTextAlignment(.center)
                             .fixedSize(horizontal:false,vertical:true)
                             .padding(.horizontal,4)
-                            .padding(.vertical,6)
+                            .padding(.vertical,4)
                             .frame(maxWidth:.infinity,minHeight:44)
-                            .background {
-                                if selection == tab {
-                                    Capsule()
-                                        .fill(Color.primary.opacity(colorScheme == .dark ? 0.20 : 0.10))
-                                        .matchedGeometryEffect(id:"selected",in:thumb)
-                                }
-                            }
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(selection == tab ? .isSelected : [])
                 }
             }
-            .padding(3)
-            .animation(reduceMotion ? nil : .snappy(duration:0.25),value:selection)
-            .glassEffect(.regular,in:.capsule)
+            .padding(.horizontal,3)
+            .background {
+                ZStack(alignment:.topLeading) {
+                    // The glass is visually 40 points at normal text size;
+                    // the actual accessible buttons remain at least 44.
+                    Color.clear
+                        .glassEffect(.regular,in:.capsule)
+                        .padding(.vertical,2)
+                    GeometryReader { proxy in
+                        let width=max(0,(proxy.size.width-6)/CGFloat(GuildHubTab.allCases.count))
+                        let index=GuildHubTab.allCases.firstIndex(of:selection) ?? 0
+                        Capsule()
+                            .fill(Color.primary.opacity(colorScheme == .dark ? 0.20 : 0.10))
+                            .frame(width:width,height:max(0,proxy.size.height-10))
+                            .offset(x:3+CGFloat(index)*width,y:5)
+                            .animation(reduceMotion ? nil : .easeOut(duration:0.16),value:selection)
+                    }
+                }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
             .accessibilityElement(children:.contain)
             .accessibilityLabel("Guild Activity")
             .accessibilityIdentifier("guild.hub.segments")
@@ -729,9 +740,9 @@ struct GuildHubList<Rows: View>: View {
     @State private var measuredPickerHeight: CGFloat?
     private var pickerHeight: CGFloat {
         if let measuredPickerHeight { return measuredPickerHeight }
-        // Reserve the regular glass control's intrinsic 44-point targets,
-        // 3-point capsule inset and existing 5-point header inset up front.
-        if #available(iOS 26.0, *), !dynamicTypeSize.isAccessibilitySize { return 60 }
+        // Reserve the 44-point tap targets and existing 5-point header
+        // insets up front; the visual glass sits inside those targets.
+        if #available(iOS 26.0, *), !dynamicTypeSize.isAccessibilitySize { return 54 }
         return 44
     }
     @State private var pickerBottom: CGFloat?
