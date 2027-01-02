@@ -150,6 +150,8 @@ test("Guild feed reactions confirm changes, retry same write, and preserve the d
   const like = feed.getByRole("button", { name: "Like", exact: true });
   const love = feed.getByRole("button", { name: "Love", exact: true });
   await expect(like).toHaveAttribute("aria-pressed", "false");
+  await expect(feed.locator(".guildReactions")).toHaveCSS("display", "flex");
+  await expect(feed.locator(".guildReactions")).toHaveCSS("flex-wrap", "wrap");
   await feed.getByRole("button", { name: "Comments" }).click();
   await feed.getByRole("textbox", { name: "Comment", exact: true }).fill("Unsent draft");
   await like.click();
@@ -158,7 +160,9 @@ test("Guild feed reactions confirm changes, retry same write, and preserve the d
   await feed.getByRole("button", { name: "Retry same update" }).click();
   await expect(like).toHaveAttribute("aria-pressed", "true");
   await expect(like).toContainText("1");
-  await expect(feed.getByRole("textbox", { name: "Comment", exact: true })).toHaveValue("Unsent draft");
+  await expect(feed.getByRole("textbox", { name: "Comment", exact: true })).toHaveValue(
+    "Unsent draft",
+  );
   await love.click();
   await expect(love).toHaveAttribute("aria-pressed", "true");
   await expect(like).toHaveAttribute("aria-pressed", "false");

@@ -406,7 +406,12 @@ export function GuildFeed({
         setDraft(saved.body);
         setEditing(edit ?? null);
         setCompose(true);
-        const photo = state.scope?.read<{ file: File; id: string; attempted: boolean; uploaded: boolean }>(photoDraftKey);
+        const photo = state.scope?.read<{
+          file: File;
+          id: string;
+          attempted: boolean;
+          uploaded: boolean;
+        }>(photoDraftKey);
         if (photo && !edit) {
           setPhotoFile(photo.file);
           setPhotoId(photo.id);
@@ -417,7 +422,9 @@ export function GuildFeed({
         state.saveDraft(null);
         clearPhoto();
       }
-      const savedReply = state.scope?.read<{ postId: string; body: string }>(replyDraftKey);
+      const savedReply = state.scope?.read<{ postId: string; body: string }>(
+        replyDraftKey,
+      );
       if (savedReply && page.some((p) => p.id === savedReply.postId)) {
         selectedRef.current = savedReply.postId;
         setSelected(savedReply.postId);
@@ -488,7 +495,12 @@ export function GuildFeed({
       setPhotoBusy(true);
       setPhotoError("");
       setPhotoAttempted(true);
-      state.scope?.write(photoDraftKey, { file: photoFile, id: photoId, attempted: true, uploaded: false });
+      state.scope?.write(photoDraftKey, {
+        file: photoFile,
+        id: photoId,
+        attempted: true,
+        uploaded: false,
+      });
       try {
         await photos.upload(
           guildId,
@@ -497,7 +509,12 @@ export function GuildFeed({
           AbortSignal.any([ctrl.signal, AbortSignal.timeout(30000)]),
         );
         if (ctrl.signal.aborted || !photoMounted.current) return;
-        state.scope?.write(photoDraftKey, { file: photoFile, id: photoId, attempted: true, uploaded: true });
+        state.scope?.write(photoDraftKey, {
+          file: photoFile,
+          id: photoId,
+          attempted: true,
+          uploaded: true,
+        });
         setPhotoUploaded(true);
         if (document.visibilityState !== "visible" || !navigator.onLine) {
           setPhotoError("Photo uploaded. Return to this guild and press Post.");
@@ -665,36 +682,38 @@ export function GuildFeed({
                 }}
               />
             </label>
-        {!editing && photos && (
-          <>
-            {previewURL && (
-              <div className="guildLocalPhoto">
-                <img src={previewURL} alt="Attached photo" />
-                <button
-                  type="button"
-                  className="toolbarButton toolbarButton--text"
-                  disabled={blocked}
-                  onClick={() => clearPhoto(true)}
-                >
-                  Remove Photo
-                </button>
-              </div>
+            {!editing && photos && (
+              <>
+                {previewURL && (
+                  <div className="guildLocalPhoto">
+                    <img src={previewURL} alt="Attached photo" />
+                    <button
+                      type="button"
+                      className="toolbarButton toolbarButton--text"
+                      disabled={blocked}
+                      onClick={() => clearPhoto(true)}
+                    >
+                      Remove Photo
+                    </button>
+                  </div>
+                )}
+                <label>
+                  {photoFile ? "Replace Photo" : "Add Photo"}
+                  <input
+                    ref={photoInput}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    disabled={blocked}
+                    onChange={(e) => choosePhoto(e.target.files?.[0])}
+                  />
+                </label>
+                <p>
+                  One photo per post, shared only with this guild. Add a short caption.
+                </p>
+                {photoBusy && <p role="status">Uploading Photo…</p>}
+                {photoError && <p role="alert">{photoError}</p>}
+              </>
             )}
-            <label>
-              {photoFile ? "Replace Photo" : "Add Photo"}
-              <input
-                ref={photoInput}
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                disabled={blocked}
-                onChange={(e) => choosePhoto(e.target.files?.[0])}
-              />
-            </label>
-            <p>One photo per post, shared only with this guild. Add a short caption.</p>
-            {photoBusy && <p role="status">Uploading Photo…</p>}
-            {photoError && <p role="alert">{photoError}</p>}
-          </>
-        )}
             <button
               className="toolbarButton toolbarButton--text"
               disabled={blocked || posts === null || !draft.trim()}
@@ -899,7 +918,10 @@ export function GuildFeed({
                     disabled={blocked}
                     onChange={(e) => {
                       setReply(e.target.value);
-                      state.scope?.write(replyDraftKey, { postId: item.id, body: e.target.value });
+                      state.scope?.write(replyDraftKey, {
+                        postId: item.id,
+                        body: e.target.value,
+                      });
                     }}
                   />
                 </label>

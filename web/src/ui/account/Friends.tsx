@@ -805,8 +805,16 @@ export function FriendsDialog() {
           (permitted ? (
             snapshot.tab === "profile" ? (
               <>
-                <SocialProfileEditor key={snapshot.owner} run={socialProfileRun(snapshot.owner!)} />
-                {snapshot.moderator && <SocialProfileModerator key={snapshot.owner + ":moderator"} run={socialProfileRun(snapshot.owner!)} />}
+                <SocialProfileEditor
+                  key={snapshot.owner}
+                  run={socialProfileRun(snapshot.owner!)}
+                />
+                {snapshot.moderator && (
+                  <SocialProfileModerator
+                    key={snapshot.owner + ":moderator"}
+                    run={socialProfileRun(snapshot.owner!)}
+                  />
+                )}
               </>
             ) : snapshot.tab === "friends" ? (
               <FriendsContent

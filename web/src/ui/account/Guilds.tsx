@@ -1038,7 +1038,11 @@ export function GuildsContent({
               )}
               {tab === "members" && (
                 <div className="guildHubMembers">
-                  <GuildAnnouncementSettings key={guild.id} guildId={guild.id} run={announcements} />
+                  <GuildAnnouncementSettings
+                    key={guild.id}
+                    guildId={guild.id}
+                    run={announcements}
+                  />
                   {titleEditor && guild.role === "owner" && (
                     <GuildMemberTitleEditor
                       key={titleEditor.id}

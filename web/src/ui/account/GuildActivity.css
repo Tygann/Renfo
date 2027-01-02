@@ -221,6 +221,7 @@
 }
 .guildActivity fieldset > label {
   margin-block: 8px;
+}
 
 .guildReactions {
   display: flex;

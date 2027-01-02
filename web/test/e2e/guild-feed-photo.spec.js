@@ -94,13 +94,11 @@ test("Guild photo upload and post retry independently, one post, authenticated r
   await feed.getByRole("button", { name: "New Post", exact: true }).click();
   const composer = page.getByRole("dialog", { name: "New Post", exact: true });
   await composer.getByLabel("New post").fill("Fixture faire photo");
-  await composer
-    .getByLabel("Add Photo")
-    .setInputFiles({
-      name: "invalid.txt",
-      mimeType: "text/plain",
-      buffer: Buffer.from("invalid"),
-    });
+  await composer.getByLabel("Add Photo").setInputFiles({
+    name: "invalid.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("invalid"),
+  });
   await expect(
     composer.getByText("Choose a JPEG, PNG, or WebP photo up to 5 MB."),
   ).toBeVisible();
@@ -116,12 +114,18 @@ test("Guild photo upload and post retry independently, one post, authenticated r
   // Dev suspends its private social surface while backgrounded. Restore
   // only the user-picked in-memory file after fresh Guild authorization.
   await page.evaluate(() => {
-    Object.defineProperty(globalThis.document, "visibilityState", { configurable: true, value: "hidden" });
+    Object.defineProperty(globalThis.document, "visibilityState", {
+      configurable: true,
+      value: "hidden",
+    });
     globalThis.document.dispatchEvent(new Event("visibilitychange"));
   });
   await expect(composer).toHaveCount(0);
   await page.evaluate(() => {
-    Object.defineProperty(globalThis.document, "visibilityState", { configurable: true, value: "visible" });
+    Object.defineProperty(globalThis.document, "visibilityState", {
+      configurable: true,
+      value: "visible",
+    });
     globalThis.document.dispatchEvent(new Event("visibilitychange"));
   });
   await expect(composer.getByLabel("New post")).toHaveValue("Fixture faire photo");
@@ -136,6 +140,9 @@ test("Guild photo upload and post retry independently, one post, authenticated r
   await feed.locator(".guildPrivatePhoto").scrollIntoViewIfNeeded();
   await expect(picture).toBeVisible();
   await expect(picture).toHaveAttribute("src", /^blob:/);
+  await expect(feed.locator(".guildPrivatePhoto")).toHaveCSS("display", "grid");
+  await expect(feed.locator(".guildPrivatePhoto")).toHaveCSS("aspect-ratio", "4 / 3");
+  await expect(picture).toHaveCSS("object-fit", "contain");
   expect(uploads).toBe(2);
   expect(writes).toBe(2);
   expect(reads).toBeGreaterThanOrEqual(1);
