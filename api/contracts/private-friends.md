@@ -40,3 +40,35 @@ session. It can be revoked at any time without deleting friendships; blocks
 and friendship removals remain separately enforced. The setting is stored in
 a private RLS-protected table with no client or Realtime grants and cascades
 on account deletion. No opt-in is implied by signing in or receiving a request.
+
+## Temporary personal friend links
+
+A signed-in person can explicitly generate one personal, ten-minute QR link.
+The client creates a random 128-bit token and shares the canonical fragment
+`https://web.renfo.app/#friend=<32 hexadecimal characters>`. The authenticated
+Worker accepts `issue_link`, `preview_link`, `request_link` and `revoke_link` on
+the same endpoint. The token is never sent in a URL to the API; only SHA-256 is
+stored privately. A second link or explicit revocation invalidates the previous
+one; rename, account deletion, expiry, and either-direction blocking prevent
+resolution. Issual and lookup share the existing bounded quotas. A short-lived
+issuance journal prevents delayed retries from resurrecting revoked tokens.
+The hourly cleanup purges expired links and issuance journals.
+
+A preview returns only the same identity/status/avatar projection as username
+lookup plus a server-confirmed expiry. Preview never sends a friend request.
+The recipient must explicitly send `request_link` with the same token,
+previewed target ID, and unique request ID. The database rechecks the token,
+expiry, identity, and ordinary friendship authorization while locked before
+creating the usual pending relationship. An interrupted retry returns the
+existing receipt's current relationship state and never replays a revoked
+friendship. The original recipient must still accept. No profile discovery
+opt-in changes, location, membership or other private fields are implied.
+
+iOS uses the existing native QR scanner (explicit permission only) or paste;
+web provides an opaque shareable link and explicit preview. Clients clear
+their preview/link on owner switch, expiry and background; no disk cache.
+Web strips incoming fragments before navigation. Physical camera and
+canonical link behavior require real-device verification at rollout. Apply
+the new migration only after existing Friends/Guilds ledger is reconciled,
+then matching Worker; preview clients fail closed if unavailable. No new
+service or recurring payment is required.

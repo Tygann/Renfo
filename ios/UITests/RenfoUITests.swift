@@ -4700,6 +4700,67 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(join.waitForExistence(timeout:10))
     }
 
+    func testPersonalFriendLinkPreviewAndReceiptRecovery() {
+        launch("friends-management")
+        openAccount()
+        let friends=app.buttons["account.friends"]
+        XCTAssertTrue(friends.waitForExistence(timeout:10));scrollTo(friends);friends.tap()
+        XCTAssertTrue(app.staticTexts["No Friends Yet"].waitForExistence(timeout:10))
+        app.buttons["friends.add"].tap()
+        let open=app.buttons["friends.links.open"]
+        XCTAssertTrue(open.waitForExistence(timeout:10));open.tap()
+        XCTAssertTrue(app.navigationBars["Friend Links"].waitForExistence(timeout:10))
+        let generate=app.buttons["friends.links.generate"]
+        XCTAssertTrue(generate.waitForExistence(timeout:10));generate.tap()
+        let qr=app.descendants(matching:.any)["friends.links.qr"].firstMatch
+        XCTAssertTrue(qr.waitForExistence(timeout:10))
+        let qrShot=XCTAttachment(screenshot:app.screenshot())
+        qrShot.name="Personal Friend QR";qrShot.lifetime = .keepAlways;add(qrShot)
+        let revoke=app.buttons["friends.links.revoke"]
+        scrollTo(revoke);revoke.tap()
+        XCTAssertTrue(app.staticTexts["Friend link revoked."].waitForExistence(timeout:10));XCTAssertFalse(qr.exists)
+        let input=app.textFields["friends.links.input"], preview=app.buttons["friends.links.preview"]
+        scrollTo(input);input.tap();input.typeText("https://web.renfo.app/#friend="+String(repeating:"a",count:32))
+        scrollTo(preview);XCTAssertTrue(preview.isEnabled);preview.tap()
+        let send=app.buttons["friends.links.send"]
+        XCTAssertTrue(send.waitForExistence(timeout:10));XCTAssertTrue(app.staticTexts["Fixture Friend"].exists)
+        let previewShot=XCTAttachment(screenshot:app.screenshot())
+        previewShot.name="Friend link explicit preview";previewShot.lifetime = .keepAlways;add(previewShot)
+        XCTAssertFalse(app.staticTexts["Friend request sent."].exists)
+        scrollTo(send);send.tap()
+        let retry=app.buttons["friends.links.retry"]
+        XCTAssertTrue(retry.waitForExistence(timeout:10));scrollTo(retry);retry.tap()
+        XCTAssertTrue(app.staticTexts["Friend request sent."].waitForExistence(timeout:10))
+        XCTAssertFalse(send.exists)
+    }
+
+    func testNativeTabsPersonalFriendLinkAtAccessibilitySize() {
+        launch("friends-management",largeText:true,light:true,tabs:true)
+        let people=renfoTab("People")
+        XCTAssertTrue(people.waitForExistence(timeout:15));people.tap()
+        let add=app.buttons["friends.add"]
+        XCTAssertTrue(add.waitForExistence(timeout:15)&&add.isEnabled);add.tap()
+        let open=app.buttons["friends.links.open"]
+        XCTAssertTrue(open.waitForExistence(timeout:10)&&open.isHittable);open.tap()
+        let generate=app.buttons["friends.links.generate"]
+        XCTAssertTrue(generate.waitForExistence(timeout:10));scrollTo(generate,requiresFullVisibility:false);generate.tap()
+        let qr=app.descendants(matching:.any)["friends.links.qr"].firstMatch
+        XCTAssertTrue(qr.waitForExistence(timeout:10));scrollTo(qr,requiresFullVisibility:false)
+        guildShot("Native People Friend QR accessibility")
+        let share=app.buttons["friends.links.share"]
+        scrollTo(share,requiresFullVisibility:false);XCTAssertTrue(share.exists&&share.isHittable)
+        let revoke=app.buttons["friends.links.revoke"]
+        scrollTo(revoke,requiresFullVisibility:false);XCTAssertTrue(revoke.isHittable);revoke.tap()
+        XCTAssertTrue(app.staticTexts["Friend link revoked."].waitForExistence(timeout:10))
+        let input=app.textFields["friends.links.input"],preview=app.buttons["friends.links.preview"]
+        scrollTo(input,requiresFullVisibility:false);input.tap();input.typeText("https://web.renfo.app/#friend="+String(repeating:"a",count:32))
+        scrollTo(preview,requiresFullVisibility:false);XCTAssertTrue(preview.isEnabled&&preview.isHittable);preview.tap()
+        let send=app.buttons["friends.links.send"]
+        XCTAssertTrue(send.waitForExistence(timeout:10));scrollTo(send,requiresFullVisibility:false);XCTAssertTrue(send.isHittable)
+        XCTAssertFalse(app.staticTexts["Friend request sent."].exists)
+        guildShot("Native People friend preview accessibility")
+    }
+
     func testFriendsManagementRetriesSameRequestAndShowsBlockedState() {
         launch("friends-management")
         openAccount()

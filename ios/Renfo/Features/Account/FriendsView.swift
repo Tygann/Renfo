@@ -1,5 +1,7 @@
 import SwiftUI
 import Supabase
+import VisionKit
+import AVFoundation
 
 struct FriendPerson: Decodable, Identifiable, Sendable {
     enum Status: String, Decodable, Sendable { case none, incoming, outgoing, friend, blocked }
@@ -21,6 +23,7 @@ struct FriendCommand: Encodable, Sendable {
     var targetId: String? = nil
     var requestId: UUID? = nil
     var discoverable: Bool? = nil
+    var linkToken: String? = nil
 }
 
 struct FriendResponse: Decodable, Sendable {
@@ -31,6 +34,9 @@ struct FriendResponse: Decodable, Sendable {
     let discoverable: Bool?
     let enabled: Bool?
     let peopleEnabled: Bool?
+    let expiresAt: String?
+    let serverNow: String?
+    let revoked: Bool?
 }
 
 // Authenticated, no-store transport; no disk cache or location permission.
@@ -265,6 +271,11 @@ final class FriendsScreenStore: ObservableObject {
         start(FriendCommand(op: op, username: byUsername ? person.username : nil, targetId: person.id, requestId: UUID()))
     }
 
+    func requestLink(_ person: FriendPerson, token: String) {
+        guard canAct, person.status == .none else { return }
+        start(FriendCommand(op: "request_link", targetId: person.id, requestId: UUID(), linkToken: token))
+    }
+
     func refresh() async { if work == nil { await perform(FriendCommand(op: "list")) } }
     func reload() { start(FriendCommand(op: "list")) }
     func retryCommand() { if let retry { start(retry) } }
@@ -327,7 +338,7 @@ final class FriendsScreenStore: ObservableObject {
                 // Replayed requests return current server state, not necessarily
                 // the original action's effect (for example a withdrawn request).
                 switch command.op {
-                case "request":
+                case "request", "request_link":
                     notice = switch updated?.status {
                     case .outgoing: "Friend request sent."
                     case .incoming: "This friend has sent you a request."
@@ -689,6 +700,7 @@ struct AddFriendSheet: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var blocking: FriendPerson?
     @State private var searching = false
+    @State private var showFriendLinks = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -721,7 +733,15 @@ struct AddFriendSheet: View {
                         .disabled(store.busy)
                         .accessibilityIdentifier("friends.add.close")
                 }
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Friend Links", systemImage: "qrcode") { showFriendLinks = true }
+                        .labelStyle(.iconOnly).tint(.primary).disabled(!store.canAct)
+                        .accessibilityIdentifier("friends.links.open")
+                }
             }
+        }
+        .sheet(isPresented: $showFriendLinks) {
+            NavigationStack { FriendLinkSheet(store: store) }
         }
         .interactiveDismissDisabled(store.busy)
         .alert("Block this account?", isPresented: Binding(get: { blocking != nil }, set: { if !$0 { blocking = nil } }), presenting: blocking) { person in
@@ -807,6 +827,209 @@ struct AddFriendSheet: View {
         case .outgoing: Label("Request Sent", systemImage: "checkmark").foregroundStyle(.secondary)
         case .friend: Label("Friends", systemImage: "checkmark").foregroundStyle(.secondary)
         case .blocked: Text("Blocked").foregroundStyle(.secondary)
+        }
+    }
+}
+
+// An opaque link resolves to a candidate only. It never initiates a request
+// until the user explicitly taps Add Friend, and never grants location.
+func friendLinkToken(from value: String) -> String? {
+    let raw = value.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard let url = URLComponents(string: raw), url.scheme == "https", url.host == "web.renfo.app",
+          url.user == nil, url.password == nil, url.port == nil, url.query == nil,
+          url.path == "/" || url.path.isEmpty,
+          let fragment = url.fragment, fragment.hasPrefix("friend=") else { return nil }
+    let token = String(fragment.dropFirst("friend=".count))
+    guard token.count == 32, token.unicodeScalars.allSatisfy({"0123456789abcdefABCDEF".unicodeScalars.contains($0)}) else { return nil }
+    return token.lowercased()
+}
+
+private struct FriendLinkSheet: View {
+    @ObservedObject var store: FriendsScreenStore
+    @EnvironmentObject private var sessionStore: SessionStore
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dismiss) private var dismiss
+    @State private var url: URL?
+    @State private var input = ""
+    @State private var candidate: FriendPerson?
+    @State private var previewToken: String?
+    @State private var issuedDeadline: ContinuousClock.Instant?
+    @State private var previewDeadline: ContinuousClock.Instant?
+    @State private var issuedExpiry: Task<Void, Never>?
+    @State private var previewExpiry: Task<Void, Never>?
+    @State private var work: Task<Void, Never>?
+    @State private var generation = UUID()
+    @State private var working = false
+    @State private var scanner = false
+    @State private var error: String?
+    @State private var notice: String?
+    @State private var requesting = false
+    private let clock = ContinuousClock()
+    private var available: Bool { store.owner != nil && store.owner == sessionStore.userID && store.canAct && !working }
+
+    var body: some View {
+        List {
+            Section {
+                if let url, let deadline = issuedDeadline, deadline > clock.now {
+                    if let image = socialQRCode(url.absoluteString) {
+                        Image(uiImage: image).interpolation(.none).resizable().scaledToFit()
+                            .frame(maxWidth: 200, maxHeight: 200).padding(16)
+                            .background(Color.white, in: RoundedRectangle(cornerRadius: 8))
+                            .frame(maxWidth: .infinity)
+                            .accessibilityLabel("Personal friend QR code").accessibilityIdentifier("friends.links.qr")
+                    }
+                    ShareLink(item: url) { Label("Share Friend Link", systemImage: "square.and.arrow.up") }
+                        .accessibilityIdentifier("friends.links.share")
+                }
+                Button("Generate Friend Link", systemImage: "qrcode") { issue() }
+                    .disabled(!available).accessibilityIdentifier("friends.links.generate")
+                Button("Revoke Friend Link", systemImage: "link.badge.minus") { revoke() }
+                    .disabled(!available).accessibilityIdentifier("friends.links.revoke")
+            } header: { Text("My Friend Link") } footer: {
+                Text("Share with someone you meet. Only one link is active at a time, and it expires after ten minutes. Revoking it does not remove existing friends or requests.")
+            }
+            Section("Add Using a Link") {
+                TextField("Friend link", text: $input).keyboardType(.URL).textContentType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    .disabled(working || store.busy || store.retry?.requestId != nil).accessibilityIdentifier("friends.links.input")
+                    .onChange(of: input) { _, _ in clearPreview() }
+                Button("Preview Friend", systemImage: "person.crop.circle.badge.questionmark") { preview() }
+                    .disabled(!available || friendLinkToken(from: input) == nil).accessibilityIdentifier("friends.links.preview")
+                Button("Scan QR Code", systemImage: "qrcode.viewfinder") { requestScanner() }
+                    .disabled(!available).accessibilityIdentifier("friends.links.scan")
+                if let candidate, let token = previewToken, let deadline = previewDeadline, deadline > clock.now {
+                    FriendIdentityRow(person: candidate)
+                    if candidate.status == .none {
+                        Button("Add Friend") {
+                            requesting = true
+                            store.requestLink(candidate, token: token)
+                        }
+                        .buttonStyle(.borderedProminent).disabled(!available).accessibilityIdentifier("friends.links.send")
+                    } else {
+                        Text(candidate.status == .friend ? "Already friends" : candidate.status == .incoming ? "Incoming request — open Friends to respond." : "Request already sent")
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+            if working || store.busy { Section { ProgressView("Updating…") } }
+            if let error { Section { Text(error).foregroundStyle(.secondary).accessibilityIdentifier("friends.links.error") } }
+            if requesting, let error = store.error {
+                Section {
+                    Text(error).foregroundStyle(.secondary)
+                    Button("Retry Request") { store.retryCommand() }.disabled(store.busy || store.retry == nil)
+                        .accessibilityIdentifier("friends.links.retry")
+                    Button("Refresh Friends") { store.reload() }.disabled(store.busy)
+                }
+            }
+            if let notice { Section { Label(notice, systemImage: "checkmark.circle").foregroundStyle(.secondary).accessibilityIdentifier("friends.links.notice") } }
+            if requesting, let notice = store.notice { Section { Label(notice, systemImage: "checkmark.circle").accessibilityIdentifier("friends.links.sent") } }
+        }
+        .navigationTitle("Friend Links").navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark") { dismiss() }.labelStyle(.iconOnly).tint(.primary).disabled(store.busy) }
+        }
+        .interactiveDismissDisabled(store.busy)
+        .onChange(of: store.busy) { _, busy in
+            if requesting && !busy && store.error == nil { clearPreview(); input = "" }
+        }
+        .onChange(of: sessionStore.userID) { _, _ in clearPrivate(); dismiss() }
+        .onChange(of: scenePhase) { _, phase in if phase == .background { clearPrivate() } }
+        .onDisappear { clearPrivate() }
+        .sheet(isPresented: $scanner) {
+            NavigationStack {
+                PartyScanner { payload in
+                    scanner = false
+                    guard friendLinkToken(from: payload) != nil else { error = "This is not a Renfo friend link."; return }
+                    input = payload
+                    // Scan fills the link field; preview remains explicit.
+                } unavailable: { scanner = false; error = "Camera unavailable. Paste a friend link instead." }
+                .navigationTitle("Scan Friend Link").navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark") { scanner = false }.labelStyle(.iconOnly).tint(.primary) } }
+            }
+        }
+    }
+
+    private func clearPreview() {
+        previewExpiry?.cancel(); previewExpiry = nil; candidate = nil; previewToken = nil; previewDeadline = nil
+    }
+    private func clearIssued() {
+        issuedExpiry?.cancel(); issuedExpiry = nil; url = nil; issuedDeadline = nil
+    }
+    private func clearPrivate() {
+        generation = UUID(); work?.cancel(); work = nil; working = false; clearIssued(); clearPreview(); input = ""; scanner = false; error = nil; notice = nil
+    }
+    private func duration(_ response: FriendResponse, started: ContinuousClock.Instant) throws -> Duration {
+        guard let end = MeetupService.date(response.expiresAt), let now = MeetupService.date(response.serverNow) else { throw APIError.invalidResponse }
+        let seconds = end.timeIntervalSince(now)
+        guard seconds > 0 && seconds <= 600 else { throw APIError.invalidResponse }
+        let remaining = Duration.seconds(seconds) - started.duration(to: clock.now)
+        guard remaining > .zero else { throw APIError.invalidResponse }
+        return remaining
+    }
+    private func run(_ command: FriendCommand, apply: @escaping (FriendResponse, ContinuousClock.Instant) throws -> Void) {
+        guard available, let owner = store.owner else { return }
+        let expected = generation, started = clock.now
+        working = true; error = nil; notice = nil
+        work = Task { @MainActor in
+            defer { if generation == expected { working = false; work = nil } }
+            do {
+                let response = try await FriendsService.execute(command, owner: owner)
+                guard !Task.isCancelled, generation == expected, store.owner == owner, sessionStore.userID == owner else { return }
+                try apply(response, started)
+            } catch {
+                guard !Task.isCancelled, generation == expected, store.owner == owner, sessionStore.userID == owner else { return }
+                self.error = error.localizedDescription
+            }
+        }
+    }
+    private func issue() {
+        clearIssued()
+        guard let token = partyInviteToken(), let link = URL(string: "https://web.renfo.app/#friend=\(token)") else {
+            error = "Could not generate a link. Try again."; return
+        }
+        run(FriendCommand(op: "issue_link", linkToken: token)) { response, started in
+            let remaining = try duration(response, started: started)
+            url = link; issuedDeadline = clock.now.advanced(by: remaining)
+            issuedExpiry = Task { @MainActor in
+                try? await Task.sleep(for: remaining)
+                if !Task.isCancelled { clearIssued(); notice = "Friend link expired." }
+            }
+        }
+    }
+    private func revoke() {
+        clearIssued()
+        run(FriendCommand(op: "revoke_link")) { response, _ in
+            guard response.revoked == true else { throw APIError.invalidResponse }
+            notice = "Friend link revoked."
+        }
+    }
+    private func preview() {
+        clearPreview()
+        guard let token = friendLinkToken(from: input) else { return }
+        run(FriendCommand(op: "preview_link", linkToken: token)) { response, started in
+            guard let person = response.candidate, person.status != .blocked,
+                  UUID(uuidString: person.id) != nil, person.id.lowercased() != store.owner?.lowercased(),
+                  !person.username.contains("@") else { throw APIError.invalidResponse }
+            let remaining = try duration(response, started: started)
+            candidate = person; previewToken = token; previewDeadline = clock.now.advanced(by: remaining)
+            previewExpiry = Task { @MainActor in
+                try? await Task.sleep(for: remaining)
+                if !Task.isCancelled { clearPreview(); error = "Friend link expired. Ask for a new link." }
+            }
+        }
+    }
+    private func requestScanner() {
+        guard DataScannerViewController.isSupported else { error = "QR scanning is unavailable. Paste the link instead."; return }
+        let expected = generation
+        Task { @MainActor in
+            let allowed: Bool
+            switch AVCaptureDevice.authorizationStatus(for: .video) {
+            case .authorized: allowed = true
+            case .notDetermined: allowed = await AVCaptureDevice.requestAccess(for: .video)
+            default: allowed = false
+            }
+            guard generation == expected, sessionStore.userID == store.owner else { return }
+            if allowed && DataScannerViewController.isAvailable { scanner = true; error = nil }
+            else { error = "Camera access unavailable. Paste the link instead." }
         }
     }
 }

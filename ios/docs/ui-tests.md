@@ -198,3 +198,12 @@ gallery and existing account badge presentation. The gallery previews published
 festival artwork without attendance years; member and editor accounts have no
 gallery entry. A read-only check using the existing simulator session confirmed
 that real artwork loads in the grid and detail preview. No live writes were made.
+
+## Friend links focused verification (pending hosted native run)
+
+The synthetic Friends entry verifies generating and revoking a ten-minute
+QR link, explicitly previewing the intended candidate and retrying the
+same friend-request receipt after an interrupted response. A separate
+native People tab case uses accessibility text size and verifies the QR,
+Share control, and preview are reachable without sending a friend request.
+No real friendship, camera permission or location sample is used.

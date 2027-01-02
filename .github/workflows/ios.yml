@@ -110,6 +110,8 @@ jobs:
             RenfoUITests/RenfoUITests/testSocialNavigationRetainsEmptyAndAccountRowsDuringRefresh
             RenfoUITests/RenfoUITests/testSocialNavigationKeepsPopulatedRowsAndInvalidatesOnAccountChange
             RenfoUITests/RenfoUITests/testSocialNavigationColdLoadingAndOfflineRecovery
+            RenfoUITests/RenfoUITests/testPersonalFriendLinkPreviewAndReceiptRecovery
+            RenfoUITests/RenfoUITests/testNativeTabsPersonalFriendLinkAtAccessibilitySize
             RenfoUITests/RenfoUITests/testFriendsManagementRetriesSameRequestAndShowsBlockedState
             RenfoUITests/RenfoUITests/testGuildCreationRetryIsIdempotent
             RenfoUITests/RenfoUITests/testGuildIdentityPrimaryBadgeConsent
