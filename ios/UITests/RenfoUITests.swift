@@ -1456,11 +1456,28 @@ final class RenfoUITests: XCTestCase {
         scrollTo(edit);XCTAssertTrue(edit.exists && edit.isHittable);edit.tap()
         let spotName=app.textFields["parties.rendezvous.picker.name"]
         XCTAssertTrue(spotName.waitForExistence(timeout:10))
+        XCTAssertEqual(app.textFields.matching(identifier:"parties.rendezvous.picker.name").count,1,"One stable native rendezvous editor")
+        // The formerly duplicated sheet appeared briefly and disappeared at
+        // the end of its presentation animation. Verify settled presentation.
+        let disappeared=XCTNSPredicateExpectation(predicate:NSPredicate(format:"exists == false"),object:spotName)
+        disappeared.isInverted=true
+        XCTAssertEqual(XCTWaiter.wait(for:[disappeared],timeout:2),.completed)
+        XCTAssertTrue(app.descendants(matching:.any)["parties.rendezvous.picker.map"].firstMatch.exists)
+        scrollTo(spotName);XCTAssertTrue(spotName.exists && spotName.isHittable)
         let center=app.buttons["parties.rendezvous.picker.center"]
-        scrollTo(center);center.tap()
-        spotName.tap();spotName.typeText("Fixture Gate")
+        scrollTo(center);XCTAssertTrue(center.isHittable);center.tap()
+        let coordinate=app.staticTexts["parties.rendezvous.picker.coordinate"]
+        scrollTo(coordinate);let selectedCoordinate=coordinate.label
+        XCTAssertFalse(selectedCoordinate.isEmpty)
+        scrollTo(spotName);XCTAssertTrue(spotName.isHittable);spotName.tap();spotName.typeText("Fixture Gate")
+        let spotKeyboard=app.keyboards.firstMatch
+        XCTAssertTrue(spotKeyboard.waitForExistence(timeout:10))
+        let spotDone=spotKeyboard.buttons.matching(NSPredicate(format:"label ==[c] %@", "Done")).firstMatch
+        XCTAssertTrue(spotDone.exists && spotDone.isHittable);spotDone.tap()
+        XCTAssertTrue(spotKeyboard.waitForNonExistence(timeout:10))
+        scrollTo(coordinate);XCTAssertEqual(coordinate.label,selectedCoordinate,"The chosen stationary point must remain until explicit Save")
         let save=app.buttons["parties.rendezvous.picker.save"]
-        XCTAssertTrue(save.isEnabled);save.tap()
+        XCTAssertTrue(save.isEnabled && save.isHittable);save.tap()
         let retry=app.buttons["parties.rendezvous.retry"]
         XCTAssertTrue(retry.waitForExistence(timeout:10));scrollTo(retry);retry.tap()
         let point=app.staticTexts["parties.rendezvous.label"]
@@ -1509,11 +1526,28 @@ final class RenfoUITests: XCTestCase {
         edit.tap()
         let spotName=app.textFields["parties.rendezvous.picker.name"]
         XCTAssertTrue(spotName.waitForExistence(timeout:10))
+        XCTAssertEqual(app.textFields.matching(identifier:"parties.rendezvous.picker.name").count,1,"One stable native rendezvous editor")
+        // The formerly duplicated sheet appeared briefly and disappeared at
+        // the end of its presentation animation. Verify settled presentation.
+        let disappeared=XCTNSPredicateExpectation(predicate:NSPredicate(format:"exists == false"),object:spotName)
+        disappeared.isInverted=true
+        XCTAssertEqual(XCTWaiter.wait(for:[disappeared],timeout:2),.completed)
+        XCTAssertTrue(app.descendants(matching:.any)["parties.rendezvous.picker.map"].firstMatch.exists)
+        scrollTo(spotName);XCTAssertTrue(spotName.exists && spotName.isHittable)
         let center=app.buttons["parties.rendezvous.picker.center"]
         scrollTo(center);XCTAssertTrue(center.isHittable);center.tap()
+        let coordinate=app.staticTexts["parties.rendezvous.picker.coordinate"]
+        scrollTo(coordinate);let selectedCoordinate=coordinate.label
+        XCTAssertFalse(selectedCoordinate.isEmpty)
         let save=app.buttons["parties.rendezvous.picker.save"]
         XCTAssertFalse(save.isEnabled)
         scrollTo(spotName);spotName.tap();spotName.typeText("Fixture Gate")
+        let spotKeyboard=app.keyboards.firstMatch
+        XCTAssertTrue(spotKeyboard.waitForExistence(timeout:10))
+        let spotDone=spotKeyboard.buttons.matching(NSPredicate(format:"label ==[c] %@", "Done")).firstMatch
+        XCTAssertTrue(spotDone.exists && spotDone.isHittable);spotDone.tap()
+        XCTAssertTrue(spotKeyboard.waitForNonExistence(timeout:10))
+        scrollTo(coordinate);XCTAssertEqual(coordinate.label,selectedCoordinate,"The chosen stationary point must remain until explicit Cancel")
         XCTAssertTrue(save.isEnabled&&save.isHittable)
         guildShot("Native People rendezvous editor accessibility")
         let close=app.buttons["parties.rendezvous.picker.close"]
