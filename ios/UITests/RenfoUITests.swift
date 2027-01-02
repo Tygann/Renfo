@@ -2652,8 +2652,11 @@ final class RenfoUITests: XCTestCase {
             XCTAssertTrue(feed.isSelected)
             XCTAssertEqual(guildPicker.buttons.allElementsBoundByIndex.filter(\.isSelected).count,1)
             for title in ["Feed","Events","Members"] {
-                XCTAssertGreaterThanOrEqual(guildSegment(title).frame.height,44)
+                let frame=guildSegment(title).frame
+                XCTAssertGreaterThanOrEqual(frame.height,44,"Keep a full-size accessible hit target")
+                XCTAssertLessThanOrEqual(frame.height,46,"Regular picker must stay compact")
             }
+            XCTAssertLessThanOrEqual(guildPicker.frame.height,46,"The visual capsule sits within a compact hit area")
             assertTabAccountPlacement(before:["guild.detail.manage","guild.feed.new-post"])
             assertNeutralToolbarSymbol(app.buttons["guild.detail.manage"],light:light)
             assertNeutralToolbarSymbol(app.buttons["guild.feed.new-post"],light:light)
@@ -2673,6 +2676,19 @@ final class RenfoUITests: XCTestCase {
             assertGuildToolbarOrder("guild.members.add.toolbar")
             assertTabAccountPlacement(before:["guild.detail.manage","guild.members.add.toolbar"])
             guildShot(light ? "Guild Glass picker Members light" : "Guild Glass picker Members dark")
+            let rest = guildPicker.frame
+            // Exercise the existing warm destinations in quick succession.
+            // Selection is committed synchronously; there must be one
+            // selected segment and a single fixed-size accessibility group.
+            for title in ["Feed","Events","Members","Events","Feed"] {
+                guildSegment(title).tap()
+                XCTAssertTrue(guildSegment(title).isSelected)
+                XCTAssertEqual(guildPicker.buttons.allElementsBoundByIndex.filter(\.isSelected).count,1)
+                XCTAssertEqual(guildPickers.count,1)
+                XCTAssertEqual(guildPicker.frame.midX,rest.midX,accuracy:2)
+                XCTAssertEqual(guildPicker.frame.midY,rest.midY,accuracy:2)
+                XCTAssertEqual(guildPicker.frame.height,rest.height,accuracy:1)
+            }
         }
     }
 
