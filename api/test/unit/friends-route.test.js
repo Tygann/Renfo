@@ -128,3 +128,23 @@ test("explicit independent emblem pair stays minimal on accepted friend cards an
  const list=await (await worker.fetch(req({op:"list"}),env)).json();
  expect(list.people[0]).not.toHaveProperty("guildBadge");
 });
+
+test("friend link tokens are digested and only a safe preview is projected; no automatic mutation", async()=>{
+  const now=new Date().toISOString(), expiry=new Date(Date.now()+300000).toISOString(), token="ab".repeat(16);
+  const fetch=vi.fn().mockResolvedValueOnce(json({id:actor})).mockResolvedValueOnce(json({id:actor}))
+    .mockResolvedValueOnce(json({candidate:{id:other,username:"Example",status:"none",email:"secret",location:{latitude:1}},expiresAt:expiry,serverNow:now,digest:"secret"}))
+    .mockResolvedValueOnce(json({id:actor})).mockResolvedValueOnce(json({people:[],blocked:[]}));
+  vi.stubGlobal("fetch",fetch);
+  expect((await worker.fetch(req({op:"preview_link",linkToken:"not-valid"}),env)).status).toBe(400);
+  const response=await worker.fetch(req({op:"preview_link",linkToken:token,actor:other}),env);
+  expect(response.status).toBe(200);
+  expect(response.headers.get("cache-control")).toBe("no-store");
+  expect(await response.json()).toEqual({expiresAt:expiry,serverNow:now,candidate:{id:other,username:"Example",status:"none",avatar_url:`/api/avatars/${other}`}});
+  const preview=JSON.parse(fetch.mock.calls[2][1].body);
+  expect(fetch.mock.calls[2][0]).toContain("renfo_friend_link_command");
+  expect(preview).toMatchObject({actor,op:"preview_link",args:{digest:expect.stringMatching(/^[a-f0-9]{64}$/)}});
+  expect(JSON.stringify(preview)).not.toContain(token);
+  const sent=await worker.fetch(req({op:"request_link",linkToken:token,targetId:other,requestId:other}),env);
+  expect(sent.status).toBe(200);
+  expect(JSON.parse(fetch.mock.calls[4][1].body)).toEqual({actor,op:"request_link",args:{targetId:other,requestId:other,digest:preview.args.digest}});
+});

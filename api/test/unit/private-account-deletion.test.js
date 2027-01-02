@@ -13,7 +13,7 @@ test("account deletion uses live-session authority, reconciles restrictive relat
     await db.exec(fixture("social"));
     await db.exec(readFileSync(new URL(files.find(name=>name.endsWith("_account_deletion_cleanup.sql")),dir),"utf8"));
     // Reconcile the pre-existing fixture schedule subset to the published
-    // season/opening columns before applying the two new migrations in order.
+    // season/opening columns before applying the four new migrations in order.
     await db.exec(`alter table public.festivals add column discontinued boolean default false,
       add column legacy_season_id uuid;
       create table public.festival_seasons(id uuid primary key,festival_id bigint references public.festivals(id),
@@ -26,8 +26,8 @@ test("account deletion uses live-session authority, reconciles restrictive relat
       update public.festival_dates set season_id=public.fixture_id(801),start_date=current_date+6,end_date=current_date+7,
         record_kind='opening',event_status='scheduled',event_type='general_admission' where id=1;
       update renfo_guilds_private.events set festival_id=1 where id=public.fixture_id(703);`);
-    const [actor, survivor, guild, event, season, request] = (await db.query(
-      "select public.fixture_id(n) id from unnest(array[1,2,601,703,801,802]) n"
+    const [actor, survivor, guild, event, season, request, party, secondParty, legacyPeer] = (await db.query(
+      "select public.fixture_id(n) id from unnest(array[1,2,601,703,801,802,805,806,3]) n"
     )).rows.map(x=>x.id);
     const eventCall=async(user,op,args)=>(await db.query(
       "select public.renfo_guild_event_command($1,$2,$3) result",[user,op,JSON.stringify(args)]
@@ -35,14 +35,29 @@ test("account deletion uses live-session authority, reconciles restrictive relat
     const attendanceCall=async(user,op,args)=>(await db.query(
       "select public.renfo_attendance_command($1,$2,$3) result",[user,op,JSON.stringify({festivalId:1,...args})]
     )).rows[0].result;
+    const socialCall=async(fn,user,op,args={})=>(await db.query(
+      "select public."+fn+"($1,$2,$3) result",[user,op,JSON.stringify(args)]
+    )).rows[0].result;
+    const friend=(user,op,args)=>socialCall("renfo_friend_command",user,op,args);
+    const link=(user,op,args)=>socialCall("renfo_friend_link_command",user,op,args);
+    const meetup=(user,op,args)=>socialCall("renfo_meetup_command",user,op,args);
+    const coord=(user,op,args={})=>socialCall("renfo_party_coordination_command",user,op,{groupId:party,...args});
+    const digest="a".repeat(64), survivorDigest="b".repeat(64), peerDigest="c".repeat(64);
     const legacy={guildId:guild,itemId:event,response:"maybe",requestId:request};
     await db.exec("set role service_role");
     expect(await eventCall(actor,"rsvp",legacy)).toEqual({ok:true,id:event});
+    const beforeFriends=await friend(actor,"list");
+    const beforeParty=await meetup(actor,"create",{groupId:party,name:"Fixture Party"});
+    expect(beforeParty.id).toBe(party);
+    expect(beforeParty).not.toHaveProperty("rendezvous");
+    expect(await meetup(actor,"invite",{groupId:party,targetId:survivor,digest:"d".repeat(64)})).not.toHaveProperty("error");
+    expect((await meetup(survivor,"join",{digest:"d".repeat(64)})).id).toBe(party);
+    const oldParty=await meetup(survivor,"state",{groupId:party});
     const old=(await eventCall(survivor,"detail",{guildId:guild,itemId:event})).event;
     expect(old.counts).toEqual({going:1,maybe:1,notGoing:0});
     expect(old).not.toHaveProperty("attendees");
     await db.exec("reset role");
-    for(const suffix of ["_private_festival_attendance.sql","_guild_event_coordination.sql"]){
+    for(const suffix of ["_private_festival_attendance.sql","_guild_event_coordination.sql","_private_friend_links.sql","_private_party_coordination.sql"]){
       await db.exec(readFileSync(new URL(files.find(name=>name.endsWith(suffix)),dir),"utf8"));
     }
     for(const role of ["anon","authenticated"]){
@@ -51,16 +66,36 @@ test("account deletion uses live-session authority, reconciles restrictive relat
       await expect(eventCall(actor,"detail",{guildId:guild,itemId:event})).rejects.toThrow(/permission denied/);
       await expect(db.exec("select * from renfo_attendance_private.plans")).rejects.toThrow(/permission denied/);
       await expect(db.exec("select * from renfo_guilds_private.rsvps")).rejects.toThrow(/permission denied/);
+      await expect(link(actor,"preview_link",{digest})).rejects.toThrow(/permission denied/);
+      await expect(coord(actor,"coordination")).rejects.toThrow(/permission denied/);
+      for(const table of ["renfo_friends_private.links","renfo_friends_private.link_issues","renfo_meetups_private.groups","renfo_meetups_private.members"])
+        await expect(db.exec("select * from "+table)).rejects.toThrow(/permission denied/);
     }
     await db.exec("reset role");
     const rls=(await db.query(`select ns.nspname schema,c.relname name,c.relrowsecurity rls
       from pg_class c join pg_namespace ns on ns.oid=c.relnamespace
       where (ns.nspname='renfo_attendance_private' and c.relkind='r')
-       or (ns.nspname='renfo_guilds_private' and c.relname in ('events','rsvps')) order by ns.nspname,c.relname`)).rows;
-    expect(rls).toHaveLength(5);
+       or (ns.nspname='renfo_guilds_private' and c.relname in ('events','rsvps'))
+       or (ns.nspname='renfo_friends_private' and c.relname in ('links','link_issues'))
+       or (ns.nspname='renfo_meetups_private' and c.relname in ('groups','members')) order by ns.nspname,c.relname`)).rows;
+    expect(rls).toHaveLength(9);
     expect(rls.every(x=>x.rls)).toBe(true);
     await db.exec("set role service_role");
     expect(await eventCall(actor,"rsvp",legacy)).toEqual({ok:true,id:event});
+    expect(await friend(actor,"list")).toEqual(beforeFriends);
+    const migratedParty=await meetup(survivor,"state",{groupId:party});
+    expect({...migratedParty,serverNow:oldParty.serverNow}).toEqual(oldParty);
+    const meeting=await coord(actor,"coordination");
+    expect(meeting.rendezvous).toBeNull();
+    expect(meeting.members.every(m=>m.arrived===false)).toBe(true);
+    expect(await coord(actor,"set_rendezvous",{label:"Fixture Gate",latitude:30.12345,longitude:-97.12345,expectedMeetingRevision:meeting.meetingRevision})).not.toHaveProperty("error");
+    expect((await coord(survivor,"coordination")).rendezvous.label).toBe("Fixture Gate");
+    const oldClient=await meetup(survivor,"state",{groupId:party});
+    expect({...oldClient,serverNow:oldParty.serverNow}).toEqual(oldParty);
+    expect(await meetup(survivor,"create",{groupId:secondParty,name:"Surviving Party"})).not.toHaveProperty("error");
+    expect(await link(actor,"issue_link",{digest})).not.toHaveProperty("error");
+    expect(await link(survivor,"issue_link",{digest:survivorDigest})).not.toHaveProperty("error");
+    expect(await link(legacyPeer,"issue_link",{digest:peerDigest})).not.toHaveProperty("error");
     const migrated=(await eventCall(survivor,"detail",{guildId:guild,itemId:event})).event;
     expect(migrated).toEqual({...old,meetingPoint:null,shareResponse:false,attendees:[],moreAttendees:false});
     expect(await eventCall(actor,"rsvp",{...legacy,shareResponse:true,requestId:(await db.query("select public.fixture_id(803) id")).rows[0].id})).toEqual({ok:true,id:event});
@@ -73,7 +108,15 @@ test("account deletion uses live-session authority, reconciles restrictive relat
     expect((await attendanceCall(survivor,"list",{})).friends).toHaveLength(1);
     expect((await attendanceCall(survivor,"set",{...plan,visibility:"private",requestId:request})).mine).toHaveLength(1);
     await db.exec("reset role");
+    // Existing fixture uses real current and legacy deletion RPCs; add live
+    // link and stationary point state before they run, preserving other users.
     await db.exec(fixture("proof"));
+    for(const table of ["links","link_issues"]){
+      expect((await db.query("select count(*)::int n from renfo_friends_private."+table+" where owner_id in ($1,$2)",[actor,legacyPeer])).rows[0].n).toBe(0);
+      expect((await db.query("select count(*)::int n from renfo_friends_private."+table+" where owner_id=$1",[survivor])).rows[0].n).toBe(1);
+    }
+    expect((await db.query("select count(*)::int n from renfo_meetups_private.groups where id=$1",[party])).rows[0].n).toBe(0);
+    expect((await db.query("select count(*)::int n from renfo_meetups_private.groups where id=$1",[secondParty])).rows[0].n).toBe(1);
     // The actual legacy and current deletion RPCs retain their existing
     // behaviour and remove all new attendance rows/receipts/quota for actor.
     for(const [table,key] of [["plans","user_id"],["receipts","actor_id"],["quota","actor_id"]]){
@@ -81,6 +124,8 @@ test("account deletion uses live-session authority, reconciles restrictive relat
       expect((await db.query("select count(*)::int n from renfo_attendance_private."+table+" where "+key+"=$1",[survivor])).rows[0].n).toBe(1);
     }
     await db.exec("set role service_role");
+    expect(await coord(survivor,"coordination")).toEqual({error:"unavailable"});
+    expect(await link(survivor,"preview_link",{digest})).toEqual({error:"unavailable"});
     expect((await attendanceCall(survivor,"list",{})).friends).toEqual([]);
     expect((await eventCall(survivor,"detail",{guildId:guild,itemId:event})).event.attendees).toEqual([]);
   } finally { await db.close(); }

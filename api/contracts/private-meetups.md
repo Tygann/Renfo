@@ -17,3 +17,38 @@ Authenticated POST `/api/meetups`: `list`; `create` (groupId UUID + name); `invi
 The migration is additive, private-schema RLS enabled, no anon/authenticated grants, invoker RPC restricted to service_role. No Realtime publication. Current fixtures execute actual SQL using fictional local PGlite roles/auth rows and mocked Worker boundaries; verify actual project grant/advisor/security behavior in a separate safe environment before migration apply. Do not enable live unless user authorizes migrations and API deployment; deploy schema before new Worker/clients. Verify real regular and Duo layout, no native permission prompt until relevant active feature, denied/reduced-location and no direction, two compatible physical iPhones consenting to the same intended peer, token mismatch/revocation and background behavior, outdoors and crowded setting, accessible labels and haptics. No production test check-ins or real location disclosure merely to validate implementation. No app store release implied.
 
 Capacity: foreground map sharing uses one coarse write plus authorized peer snapshot every four seconds after the preceding operation completes (no separate Realtime session); eight continuously foreground participants would make at most roughly 120 Worker requests/minute excluding nearby token exchange. Native precision data is device-local; consent polling adds a small bounded active-session load only. This uses existing services, not a new subscription, but actual traffic/plan limits should be monitored before broader availability.
+
+## Shared rendezvous and self-reported arrival
+
+Separate from live location, an owner can explicitly choose a stationary
+meeting spot (label and a manually selected map coordinate, maximum five
+decimal places) for the current party. No device location permission or
+location sample is requested, stored or inferred by this feature. The map
+picker may use an already available local camera center, but only a user-selected
+map point is sent. Accepted, unblocked current members can view the point.
+Only a member may mark their **own** arrival or undo it; this is a statement
+they make, not verified presence or geofencing. The roster projection uses
+the existing mutual accepted-friend and active owner-member gates; revoked
+or expired membership cannot access the point or statuses. Changing or
+clearing the point resets all arrival statuses.
+
+Authenticated `POST /api/meetups` commands `coordination`, `set_rendezvous`,
+`clear_rendezvous`, and `set_arrival` use a separate restricted invoker RPC
+and the existing party actor/group locks. Writes require the current meeting
+revision, and arrival additionally requires the caller's own arrival
+revision. A retry of an already committed desired state is idempotent; a
+delayed contrary write cannot overwrite a newer point or arrival. The result
+is only the necessary point and visible members' names, scoped IDs, and
+self-reported statuses; no raw coordinates of people, tokens, history or
+extra account fields. Existing group/member columns expire and cascade with
+the original four-hour party and existing cleanup. No new realtime
+publication, service or paid dependency.
+
+Clients keep this snapshot only in the visible party and refresh every 15
+seconds while foregrounded, independently of the live location sampling
+loop. A timed lease (at most 30 seconds from a successful response) and
+offline/background/account changes clear unavailable data. A user sees an
+explicit retry on uncertain writes and no automatic sharing. Native map
+picker, real camera permissions and physical device/MapKit checks are
+required before public release; browser uses the existing MapKit SDK and
+falls back to manually entered meeting coordinates when unavailable.
