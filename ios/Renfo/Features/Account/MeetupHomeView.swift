@@ -838,7 +838,7 @@ private struct PartyRendezvousMap: View {
         VStack(spacing:0) {
             MapReader { proxy in
                 Map(position:$position) {
-                    if let selected {Marker("Meeting Spot",systemImage:"mappin",coordinate:selected).tint(.accentColor)}
+                    if let selected {Marker("Meeting Spot",systemImage:"mappin",coordinate:selected).tint(Color.accentColor)}
                 }
                 .mapControls {MapCompass();MapScaleView()}
                 .onMapCameraChange(frequency:.onEnd) {context in center=context.region.center}
