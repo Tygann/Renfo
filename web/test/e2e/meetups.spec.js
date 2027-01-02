@@ -513,6 +513,13 @@ test("rendezvous map selection and manual arrival work with no location permissi
   await expect(meeting.getByText("Arrived", { exact: true })).toBeVisible();
   await meeting.getByRole("button", { name: "Undo Arrived" }).click();
   await expect(meeting.getByRole("button", { name: "I've Arrived" })).toBeVisible();
+  await meeting.getByRole("button", { name: "View Meeting Spot" }).click();
+  await expect(meeting.getByRole("region", { name: "Meeting spot map" })).toBeVisible();
+  await page.evaluate(() => globalThis.dispatchEvent(new Event("pagehide")));
+  await expect(meeting.getByText("Fixture Gate", { exact: true })).toHaveCount(0);
+  await expect(meeting.getByRole("region", { name: "Meeting spot map" })).toHaveCount(0);
+  await page.evaluate(() => globalThis.dispatchEvent(new Event("pageshow")));
+  await expect(meeting.getByText("Fixture Gate", { exact: true })).toBeVisible();
   page.once("dialog", (dialog) => dialog.accept());
   await meeting.getByRole("button", { name: "Clear Meeting Spot" }).click();
   await expect(meeting.getByText("No meeting spot yet.")).toBeVisible();

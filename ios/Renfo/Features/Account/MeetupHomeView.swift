@@ -792,8 +792,14 @@ private struct PartyCoordinationSection: View {
             }
         }
         .onDisappear {model.reset();draft=nil}
-        .onChange(of:sessionStore.userID) {_,_ in model.reset();draft=nil}
-        .onChange(of:scenePhase) {_,phase in if phase == .background {model.reset();draft=nil}}
+        .onChange(of:sessionStore.userID) {_,_ in model.reset();draft=nil;confirmClear=false}
+        .onChange(of:scenePhase) {_,phase in if phase == .background {model.reset();draft=nil;confirmClear=false}}
+        .onChange(of:model.snapshot?.meetingRevision) {_,current in
+            // A revoked, expired or concurrently changed point cannot stay
+            // on a secondary map sheet after the parent loses that snapshot.
+            if let draft,draft.revision != current {self.draft=nil}
+            if current==nil {confirmClear=false}
+        }
         .sheet(item:$draft) {value in
             NavigationStack {
                 PartyRendezvousMap(draft:value) {point in model.setPoint(point,expected:value.revision);draft=nil}

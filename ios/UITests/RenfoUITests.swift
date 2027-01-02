@@ -1384,12 +1384,16 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(retry.waitForExistence(timeout:10));scrollTo(retry);retry.tap()
         let point=app.staticTexts["parties.rendezvous.label"]
         XCTAssertTrue(point.waitForExistence(timeout:10));XCTAssertTrue(point.label.contains("Fixture Gate"))
+        let pointShot=XCTAttachment(screenshot:app.screenshot())
+        pointShot.name="Party rendezvous recovered point";pointShot.lifetime = .keepAlways;add(pointShot)
         let arrived=app.buttons["parties.arrival.toggle"]
         scrollTo(arrived);arrived.tap()
-        expectation(for:NSPredicate(format:"label CONTAINS 'Undo Arrived'"),evaluatedWith:arrived);waitForExpectations(timeout:10)
+        expectation(for:NSPredicate(format:"label CONTAINS %@","Undo Arrived"),evaluatedWith:arrived);waitForExpectations(timeout:10)
         XCTAssertFalse(app.staticTexts["meetups.sharing"].exists)
+        let arrivalShot=XCTAttachment(screenshot:app.screenshot())
+        arrivalShot.name="Party manual arrival without sharing";arrivalShot.lifetime = .keepAlways;add(arrivalShot)
         arrived.tap()
-        expectation(for:NSPredicate(format:"label CONTAINS 'I've Arrived'"),evaluatedWith:arrived);waitForExpectations(timeout:10)
+        expectation(for:NSPredicate(format:"label CONTAINS %@","I've Arrived"),evaluatedWith:arrived);waitForExpectations(timeout:10)
         let clear=app.buttons["parties.rendezvous.clear"]
         scrollTo(clear);clear.tap()
         let confirmation=app.alerts["Clear the meeting spot?"]
@@ -4668,6 +4672,8 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(generate.waitForExistence(timeout:10));generate.tap()
         let qr=app.descendants(matching:.any)["friends.links.qr"].firstMatch
         XCTAssertTrue(qr.waitForExistence(timeout:10))
+        let qrShot=XCTAttachment(screenshot:app.screenshot())
+        qrShot.name="Personal Friend QR";qrShot.lifetime = .keepAlways;add(qrShot)
         let revoke=app.buttons["friends.links.revoke"]
         scrollTo(revoke);revoke.tap()
         XCTAssertTrue(app.staticTexts["Friend link revoked."].waitForExistence(timeout:10));XCTAssertFalse(qr.exists)
@@ -4676,6 +4682,8 @@ final class RenfoUITests: XCTestCase {
         scrollTo(preview);XCTAssertTrue(preview.isEnabled);preview.tap()
         let send=app.buttons["friends.links.send"]
         XCTAssertTrue(send.waitForExistence(timeout:10));XCTAssertTrue(app.staticTexts["Fixture Friend"].exists)
+        let previewShot=XCTAttachment(screenshot:app.screenshot())
+        previewShot.name="Friend link explicit preview";previewShot.lifetime = .keepAlways;add(previewShot)
         XCTAssertFalse(app.staticTexts["Friend request sent."].exists)
         scrollTo(send);send.tap()
         let retry=app.buttons["friends.links.retry"]

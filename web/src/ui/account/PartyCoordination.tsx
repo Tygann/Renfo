@@ -114,7 +114,9 @@ function MeetingMap({
       <div
         id={hostId}
         style={{ width: "100%", height: ready ? 240 : 0 }}
+        role="region"
         aria-label="Meeting spot map"
+        aria-hidden={!ready}
       />
       {ready && editable && (
         <button
@@ -160,6 +162,14 @@ export function PartyCoordinationPanel({ groupId }: { groupId: string }) {
     pendingRef.current = command;
     setPending(command);
   }
+  function clearPrivatePoint() {
+    setSnapshot(null);
+    setEditor(null);
+    setShowMap(false);
+    setLat("");
+    setLon("");
+    setLabel("");
+  }
   async function run(body: PartyCoordinationCommand, mutation = false) {
     if (!active.current || document.visibilityState !== "visible" || !navigator.onLine)
       return;
@@ -196,7 +206,7 @@ export function PartyCoordinationPanel({ groupId }: { groupId: string }) {
       setError("");
       window.clearTimeout(expiry.current);
       expiry.current = window.setTimeout(() => {
-        setSnapshot(null);
+        clearPrivatePoint();
         setError("Party status expired. Refresh to check access.");
       }, ms);
       if (mutation) {
@@ -207,7 +217,7 @@ export function PartyCoordinationPanel({ groupId }: { groupId: string }) {
       }
     } catch (e) {
       if (!active.current || inflight.current?.controller !== controller) return;
-      setSnapshot(null);
+      clearPrivatePoint();
       setError(
         controller.signal.aborted
           ? "Connection interrupted. Refresh or retry."
@@ -232,21 +242,20 @@ export function PartyCoordinationPanel({ groupId }: { groupId: string }) {
     active.current = true;
     void run({ op: "coordination" });
     const poll = window.setInterval(() => void run({ op: "coordination" }), 15000);
-    function visibility() {
-      if (document.visibilityState === "visible" && navigator.onLine) {
+    function visibility(event: Event) {
+      if (
+        event.type !== "pagehide" &&
+        document.visibilityState === "visible" &&
+        navigator.onLine
+      ) {
         void run({ op: "coordination" });
         return;
       }
       inflight.current?.controller.abort();
       inflight.current = null;
       window.clearTimeout(expiry.current);
-      setSnapshot(null);
+      clearPrivatePoint();
       retainPending(null);
-      setEditor(null);
-      setShowMap(false);
-      setLat("");
-      setLon("");
-      setLabel("");
       setNotice("");
       setMutating(false);
       setLoading(false);
@@ -255,6 +264,8 @@ export function PartyCoordinationPanel({ groupId }: { groupId: string }) {
     document.addEventListener("visibilitychange", visibility);
     window.addEventListener("offline", visibility);
     window.addEventListener("online", visibility);
+    window.addEventListener("pagehide", visibility);
+    window.addEventListener("pageshow", visibility);
     return () => {
       active.current = false;
       inflight.current?.controller.abort();
@@ -264,11 +275,21 @@ export function PartyCoordinationPanel({ groupId }: { groupId: string }) {
       document.removeEventListener("visibilitychange", visibility);
       window.removeEventListener("offline", visibility);
       window.removeEventListener("online", visibility);
+      window.removeEventListener("pagehide", visibility);
+      window.removeEventListener("pageshow", visibility);
     };
     // All request functions are bound to this keyed group; mutable request
     // state is in refs so the interval does not restart after a response.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [groupId]);
+  useEffect(() => {
+    if (editor && editor.revision !== snapshot?.meetingRevision) {
+      setEditor(null);
+      setLat("");
+      setLon("");
+      setLabel("");
+    }
+  }, [editor, snapshot?.meetingRevision]);
   function edit(state: PartyCoordination) {
     setEditor({ revision: state.meetingRevision, point: state.rendezvous });
     setShowMap(false);

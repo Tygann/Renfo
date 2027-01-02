@@ -7,7 +7,8 @@ test("party points are owner-selected, authorized and temporary; arrival is self
  const db=new PGlite();
  try{
   await db.exec(`create role anon;create role authenticated;create role service_role bypassrls;
-  create schema auth;create table auth.users(id uuid primary key,is_anonymous boolean not null default false);
+  create role fixture_auth_admin;create schema auth;create table auth.users(id uuid primary key,is_anonymous boolean not null default false);
+  grant usage on schema auth to fixture_auth_admin;grant select,delete on auth.users to fixture_auth_admin;
   create table public.profiles(id uuid primary key references auth.users(id) on delete cascade,username text);
   grant usage on schema auth to service_role;grant select on public.profiles to service_role;`);
   for(const [id,name] of [[a,"Owner"],[b,"Friend"],[c,"Second"],[d,"Outsider"],[anon,"Anonymous"]]){await db.query("insert into auth.users values($1,$2)",[id,id===anon]);await db.query("insert into public.profiles values($1,$2)",[id,name]);}
@@ -74,6 +75,17 @@ test("party points are owner-selected, authorized and temporary; arrival is self
   await db.query("update renfo_meetups_private.groups set expires_at=now()-interval '1 second' where id=$1",[groupId]);
   expect(await coord(a,"coordination")).toEqual({error:"unavailable"});
   await db.exec("select public.renfo_purge_meetups()");
+  expect((await db.query("select * from renfo_meetups_private.groups")).rows).toHaveLength(0);
+  // A fresh owner's deletion purges the stationary point and membership
+  // without granting the restricted auth deletion role any private reads.
+  const fresh=uid(101);
+  await party(a,"create",{groupId:fresh,name:"Second Faire"});
+  const freshState=await coord(a,"coordination",{groupId:fresh});
+  await coord(a,"set_rendezvous",{groupId:fresh,label:"Gate",latitude:1,longitude:2,expectedMeetingRevision:freshState.meetingRevision});
+  await db.exec("set role fixture_auth_admin");
+  await expect(db.exec("select * from renfo_meetups_private.groups")).rejects.toThrow(/permission denied/);
+  await db.query("delete from auth.users where id=$1",[a]);
+  await db.exec("set role service_role");
   expect((await db.query("select * from renfo_meetups_private.groups")).rows).toHaveLength(0);
  }finally{await db.close();}
 },30000);

@@ -873,7 +873,9 @@ private struct FriendLinkSheet: View {
                 if let url, let deadline = issuedDeadline, deadline > clock.now {
                     if let image = socialQRCode(url.absoluteString) {
                         Image(uiImage: image).interpolation(.none).resizable().scaledToFit()
-                            .frame(maxWidth: 200, maxHeight: 200).frame(maxWidth: .infinity)
+                            .frame(maxWidth: 200, maxHeight: 200).padding(16)
+                            .background(Color.white, in: RoundedRectangle(cornerRadius: 8))
+                            .frame(maxWidth: .infinity)
                             .accessibilityLabel("Personal friend QR code").accessibilityIdentifier("friends.links.qr")
                     }
                     ShareLink(item: url) { Label("Share Friend Link", systemImage: "square.and.arrow.up") }
@@ -887,7 +889,7 @@ private struct FriendLinkSheet: View {
                 Text("Share with someone you meet. Only one link is active at a time, and it expires after ten minutes. Revoking it does not remove existing friends or requests.")
             }
             Section("Add Using a Link") {
-                TextField("Friend link", text: $input).textContentType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                TextField("Friend link", text: $input).keyboardType(.URL).textContentType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                     .disabled(working || store.busy || store.retry?.requestId != nil).accessibilityIdentifier("friends.links.input")
                     .onChange(of: input) { _, _ in clearPreview() }
                 Button("Preview Friend", systemImage: "person.crop.circle.badge.questionmark") { preview() }

@@ -301,6 +301,20 @@ test("friend links are explicit, scoped, revocable and retry the same request", 
   expect(new URL(page.url()).hash).toBe("");
   expect(previews).toBe(0);
   expect(writes).toBe(0);
+  await expect(links.getByLabel("Friend link", { exact: true })).toHaveValue(
+    "https://web.renfo.app/#friend=" + token,
+  );
+  await page.evaluate(() => {
+    globalThis.location.hash = "#friend=" + "c".repeat(32);
+  });
+  await expect(links.getByLabel("Friend link", { exact: true })).toHaveValue(
+    "https://web.renfo.app/#friend=" + "c".repeat(32),
+  );
+  expect(new URL(page.url()).hash).toBe("");
+  expect(previews).toBe(0);
+  expect(writes).toBe(0);
+  await page.evaluate(() => globalThis.dispatchEvent(new Event("pagehide")));
+  await expect(links.getByLabel("Friend link", { exact: true })).toHaveValue("");
   await links.getByRole("button", { name: "Generate Friend Link" }).click();
   await expect(links.getByLabel("Share Friend Link")).toHaveValue(
     new RegExp("^https://web\\.renfo\\.app/#friend=[a-f0-9]{32}$"),

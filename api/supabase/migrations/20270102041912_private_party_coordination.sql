@@ -36,9 +36,9 @@ begin
   perform pg_advisory_xact_lock(hashtextextended(gid::text,2));
   t:=clock_timestamp();
   if not renfo_friends_private.account_active(actor) then return jsonb_build_object('error','not_signed_in'); end if;
-  select * into party from renfo_meetups_private.groups g where g.id=gid and g.expires_at>t;
+  select * into party from renfo_meetups_private.groups g where g.id=gid and g.expires_at>t for key share;
   if not found then return jsonb_build_object('error','unavailable'); end if;
-  select * into me from renfo_meetups_private.members m where m.group_id=gid and m.user_id=actor;
+  select * into me from renfo_meetups_private.members m where m.group_id=gid and m.user_id=actor for key share;
   if not found or (party.owner<>actor and not renfo_meetups_private.are_friends(actor,party.owner)) then
     return jsonb_build_object('error','unavailable');
   end if;
