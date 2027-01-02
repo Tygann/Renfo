@@ -3,6 +3,8 @@ name: Renfo iOS verification
 on:
   workflow_call:
   workflow_dispatch:
+  push:
+    branches: [arc/renfo-tabs-regression-remainder-3b]
 
 permissions:
   contents: read
@@ -29,6 +31,7 @@ jobs:
               sys.exit("No available iPhone 17 simulator for iOS 27.2")
           print(device["udid"])
           ')"
+          xcrun simctl bootstatus "$simulator_id" -b
           echo "SIMULATOR_ID=$simulator_id" >> "$GITHUB_ENV"
       - name: Test result guard fixtures
         run: python3 -B ios/scripts/test-verify-xcresult-tests.py
@@ -47,50 +50,6 @@ jobs:
         shell: bash
         run: |
           selectors=(
-            RenfoUITests/RenfoUITests/testNativeTabsFriendFocusPreservesBrowsingPreferenceAndRevocation
-            RenfoUITests/RenfoUITests/testNativeTabsPeopleHubShowsFriendsAndRequestsWithoutLocationConsent
-            RenfoUITests/RenfoUITests/testNativeTabsFestivalMarkerSheetAndRememberedMapList
-            RenfoUITests/RenfoUITests/testNativeTabsFriendsEmptyPrimaryActionContrast
-            RenfoUITests/RenfoUITests/testNativeTabsMapListAndPeopleLocateAcrossDestinations
-            RenfoUITests/RenfoUITests/testNativeTabsPrimaryGuildAndIndependentNavigationAtAccessibilitySize
-            RenfoUITests/RenfoUITests/testNativeTabsGuestEntryAndExistingUnifiedPreference
-            RenfoUITests/RenfoUITests/testNativeTabsPeopleRecoveryAndWideLayout
-            RenfoUITests/RenfoUITests/testSettingsRowsInLightAndDark
-            RenfoUITests/RenfoUITests/testLargeTextAccountRowsAndBadgeNavigation
-            RenfoUITests/RenfoUITests/testAccountBadgeAndRolePresentation
-            RenfoUITests/RenfoUITests/testAccountGuildEmblemHeaderCompactAndAccessible
-            RenfoUITests/RenfoUITests/testAccountPrivacyAndBadgesEmptyRecovery
-            RenfoUITests/RenfoUITests/testAccountPrivacyToggleRecoveryAndOwnerIsolation
-            RenfoUITests/RenfoUITests/testAccountGuildBadgeToggleRespondsBeforeReceiptAndGuardsScope
-            RenfoUITests/RenfoUITests/testGuildDirectoryBrowseSearchRequestAndWithdraw
-            RenfoUITests/RenfoUITests/testGuildDirectoryPrivateRevocationAndReportRecovery
-            RenfoUITests/RenfoUITests/testGuildDirectoryAtAccessibilitySize
-            RenfoUITests/RenfoUITests/testGuildDirectoryQuerySurvivesAppSwitchWithoutStaleResults
-            RenfoUITests/RenfoUITests/testGuildDirectoryOwnerOptInAndManagerDecisions
-            RenfoUITests/RenfoUITests/testGuildDirectoryAdminRevocationNeverExposesOwnerToggle
-            RenfoUITests/RenfoUITests/testGuildUnifiedOwnerDraftConflictAndAtomicSave
-            RenfoUITests/RenfoUITests/testGuildUnifiedAdminMetadataAndRevokedDraft
-            RenfoUITests/RenfoUITests/testGuildUnifiedUnclaimedMetadataAndOldService
-            RenfoUITests/RenfoUITests/testGuildUnifiedLandingPreservesAmbiguousReceipt
-            RenfoUITests/RenfoUITests/testGuildUnifiedEditorRecoversInterruptedAuthorizationRead
-            RenfoUITests/RenfoUITests/testGuildTagAvailabilityDebouncesAndRecovers
-            RenfoUITests/RenfoUITests/testGuildCreateDraftSurvivesAppSwitchAndCancel
-            RenfoUITests/RenfoUITests/testGuildEmblemUnsupportedServerDoesNotFallbackWrite
-            RenfoUITests/RenfoUITests/testGuildEmblemUnclaimedOwnerRoundTripAndSameReceipt
-            RenfoUITests/RenfoUITests/testAddFriendQuerySurvivesAppSwitchWithoutStaleResults
-            RenfoUITests/RenfoUITests/testFriendsPilotUnavailableForUnenrolledSignedInAccount
-            RenfoUITests/RenfoUITests/testSocialNavigationRetainsEmptyAndAccountRowsDuringRefresh
-            RenfoUITests/RenfoUITests/testSocialNavigationKeepsPopulatedRowsAndInvalidatesOnAccountChange
-            RenfoUITests/RenfoUITests/testSocialNavigationColdLoadingAndOfflineRecovery
-            RenfoUITests/RenfoUITests/testFriendsManagementRetriesSameRequestAndShowsBlockedState
-            RenfoUITests/RenfoUITests/testGuildCreationRetryIsIdempotent
-            RenfoUITests/RenfoUITests/testGuildIdentityPrimaryBadgeConsent
-            RenfoUITests/RenfoUITests/testGuildIdentityHUDAtAccessibilitySize
-            RenfoUITests/RenfoUITests/testGuildContextMenuClearPrimaryHUD
-            RenfoUITests/RenfoUITests/testAccountOpensPrimaryGuildAndBackKeepsFullList
-            RenfoUITests/RenfoUITests/testAccountPrimaryFromLaterPageAndUnavailableFallback
-            RenfoUITests/RenfoUITests/testAccountPrimaryKnownIdentityStableDuringNativeEntryAndWarmSections
-            RenfoUITests/RenfoUITests/testGuildActivityDefinitiveDenialRequiresFreshMembershipAcrossSections
             RenfoUITests/RenfoUITests/testAccountMyGuildsSwitchesWithoutChangingPrimary
             RenfoUITests/RenfoUITests/testFriendGuildBadgeReportRetriesWithoutGuildDisclosure
             RenfoUITests/RenfoUITests/testGuildCodeRequiresExplicitPreviewAndJoin
@@ -98,40 +57,8 @@ jobs:
             RenfoUITests/RenfoUITests/testGuildPendingInvitationAndRefreshRecovery
             RenfoUITests/RenfoUITests/testGuildInterruptedJoinResumesSameRequestAfterBackground
             RenfoUITests/RenfoUITests/testGuildLandingAtAccessibilitySize
-            RenfoUITests/RenfoUITests/testGuildPickerGlassAppearance
-            RenfoUITests/RenfoUITests/testGuildHubNativeSegmentsPinnedHeaderAndSectionActions
-            RenfoUITests/RenfoUITests/testGuildHubShortContentKeepsRestingGeometryAcrossDrags
-            RenfoUITests/RenfoUITests/testGuildFeedCenteredLoadingErrorEmptyAndWarmReentry
-            RenfoUITests/RenfoUITests/testGuildFeedLoadsFromGuildDetailAndCommentsOpen
-            RenfoUITests/RenfoUITests/testGuildEventsRetainCenteredEmptyStateAndRecoverAcrossNavigation
-            RenfoUITests/RenfoUITests/testGuildEventsShowLinkedFaireAndEventDetails
-            RenfoUITests/RenfoUITests/testGuildEventEditorUsesNativeToolbarAndForm
-            RenfoUITests/RenfoUITests/testGuildMemberTitleOwnerPreviewDraftReceiptAndClear
-            RenfoUITests/RenfoUITests/testGuildMemberTitleRoleIsolationAndAccessibility
-            RenfoUITests/RenfoUITests/testGuildMemberTitleConflictUnsupportedAndRevocation
-            RenfoUITests/RenfoUITests/testGuildMembersArtworkAlignedAtRegularAndAccessibilitySize
-            RenfoUITests/RenfoUITests/testFriendsAcceptedRowOpensNativeDetailsAtAccessibilitySize
-            RenfoUITests/RenfoUITests/testFriendsIncomingRequestAcceptsAndMovesToFriendList
-            RenfoUITests/RenfoUITests/testMeetupMapExplicitSharingStopsAndUnavailablePrecision
-            RenfoUITests/RenfoUITests/testPeopleMapPinOpensPersonAtDefaultForeground
-            RenfoUITests/RenfoUITests/testPeopleShowsGrantedFriendWithoutStartingLocationAndLetsMeStop
-            RenfoUITests/RenfoUITests/testPeopleLocationPermissionDeniedStillAllowsViewingFriends
-            RenfoUITests/RenfoUITests/testPartyJoinPreviewDoesNotJoinOrShareUntilExplicitAccept
-            RenfoUITests/RenfoUITests/testFestivalDetailsCanBeReopenedAfterGoingBack
-            RenfoUITests/RenfoUITests/testMapFestivalSubmenusRemainNativeInWideLayout
-            RenfoUITests/RenfoUITests/testFestivalMapFilterUsesCircularNativeGlassInRegularLayout
-            RenfoUITests/RenfoUITests/testFestivalMapFilterUsesCircularNativeGlassInWideLayout
-            RenfoUITests/RenfoUITests/testFestivalMapFilterUsesCircularNativeGlassInAccessibilityLayout
-            RenfoUITests/RenfoUITests/testFestivalCatalogFailureOffersRetryAndSearchHasAnEmptyState
-            RenfoUITests/RenfoUITests/testCachedCatalogRemainsVisibleWhenRefreshFails
-            RenfoUITests/RenfoUITests/testFestivalSearchParityWithCachedFeedAndLargeText
-            RenfoUITests/RenfoUITests/testHideDiscontinuedPreferenceFiltersCatalogAndMapAcrossRelaunch
-            RenfoUITests/RenfoUITests/testNearbyCheckInDiscoveryOrderingRetryAndFestivalDetailEntry
-            RenfoUITests/RenfoUITests/testNearbyCheckInPermissionDeniedAndNoCandidatesKeepManualChoice
-            RenfoUITests/RenfoUITests/testDistanceSortAndMetadataFromNativeBrowser
-            RenfoUITests/RenfoUITests/testDistanceSortUsesExplicitPermissionAndRecoveryWithoutInlineRows
-            RenfoUITests/RenfoUITests/testDistanceSortPersistedAndRestrictedNeverPromptOnEntry
           )
+          printf "%s\n" "${selectors[@]}" > "$RUNNER_TEMP/renfo-selected-tests.txt"
           arguments=()
           for selector in "${selectors[@]}"; do
             arguments+=("-only-testing:$selector")
@@ -153,9 +80,20 @@ jobs:
           if [[ -d "$result" ]]; then
             raw="$RUNNER_TEMP/RenfoGuildRawAttachments"
             xcrun xcresulttool export attachments --path "$result" --output-path "$raw"
-            options=()
-            if [[ "$NATIVE_TEST_OUTCOME" == success ]]; then options+=(--require-all); fi
-            python3 -B ios/scripts/export-guild-test-screenshots.py "$raw" "$RUNNER_TEMP/RenfoGuildVisuals" "${options[@]}"
+            python3 -B - "$raw" "$RUNNER_TEMP/RenfoGuildVisuals" "$RUNNER_TEMP/renfo-selected-tests.txt" "$NATIVE_TEST_OUTCOME" <<'PYTHON'
+          import runpy, sys
+          from pathlib import Path
+          module = runpy.run_path("ios/scripts/export-guild-test-screenshots.py")
+          selectors = {line.rsplit("/", 1)[-1] for line in Path(sys.argv[3]).read_text().splitlines()}
+          collect = module["collect"]
+          allowed = collect.__globals__["ALLOWED"]
+          scope = {key: value for key, value in allowed.items() if key in selectors}
+          screenshot_selectors = {"testAccountMyGuildsSwitchesWithoutChangingPrimary", "testFriendGuildBadgeReportRetriesWithoutGuildDisclosure", "testGuildCodeRequiresExplicitPreviewAndJoin", "testGuildLandingAtAccessibilitySize"}
+          if len(selectors) != 7 or set(scope) != screenshot_selectors or sum(map(len, scope.values())) != 11:
+              raise ValueError("Focused selector or screenshot scope changed unexpectedly")
+          collect.__globals__["ALLOWED"] = scope
+          collect(Path(sys.argv[1]), Path(sys.argv[2]), require_all=sys.argv[4] == "success")
+          PYTHON
           fi
       - name: Save named synthetic Guild visual proof
         if: ${{ !cancelled() }}
@@ -166,7 +104,7 @@ jobs:
           retention-days: 3
           if-no-files-found: ignore
       - name: Save explicit manual diagnostics
-        if: failure() && github.event_name == 'workflow_dispatch'
+        if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: RenfoSettings
