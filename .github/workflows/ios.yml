@@ -38,6 +38,8 @@ jobs:
         run: |
           bash ios/scripts/test-festival-feed.sh
           bash ios/scripts/test-festival-schedules.sh
+      - name: Test account owner transition and reminder invalidation contracts
+        run: bash ios/scripts/test-account-contracts.sh
       - name: Test exact guild emblem and alias wire contracts
         run: bash ios/scripts/test-guild-emblem.sh
       - name: Test exact Guild directory read, cursor and receipt contracts
@@ -72,6 +74,7 @@ jobs:
             RenfoUITests/RenfoUITests/testReviewerQueueComparisonAndNotesDismissal
             RenfoUITests/RenfoUITests/testNativeTabsFriendFocusPreservesBrowsingPreferenceAndRevocation
             RenfoUITests/RenfoUITests/testNativeTabsPeopleHubShowsFriendsAndRequestsWithoutLocationConsent
+            RenfoUITests/RenfoUITests/testFestivalAttendanceExplicitVisibilityAndInterruptedReceipt
             RenfoUITests/RenfoUITests/testFestivalDetailWeatherLoadingKeepsNativeRowStable
             RenfoUITests/RenfoUITests/testNativeTabsFullScreenMapControlsAndSearch
             RenfoUITests/RenfoUITests/testNativeTabsFestivalMarkerSheetAndRememberedMapList
@@ -129,6 +132,7 @@ jobs:
             RenfoUITests/RenfoUITests/testGuildFeedCenteredLoadingErrorEmptyAndWarmReentry
             RenfoUITests/RenfoUITests/testGuildFeedLoadsFromGuildDetailAndCommentsOpen
             RenfoUITests/RenfoUITests/testGuildEventsRetainCenteredEmptyStateAndRecoverAcrossNavigation
+            RenfoUITests/RenfoUITests/testGuildEventCoordinationSharedRSVPAndPlanningActions
             RenfoUITests/RenfoUITests/testGuildEventsShowLinkedFaireAndEventDetails
             RenfoUITests/RenfoUITests/testGuildEventEditorUsesNativeToolbarAndForm
             RenfoUITests/RenfoUITests/testGuildMemberTitleOwnerPreviewDraftReceiptAndClear
