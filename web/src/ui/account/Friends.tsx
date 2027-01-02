@@ -15,6 +15,13 @@ import {
 } from "./GuildReports";
 import { MeetupsContent } from "./Meetups";
 import { syncMeetupOwner } from "./MeetupState";
+import {
+  SocialProfileEditor,
+  FriendSocialProfile,
+  SocialProfileModerator,
+  SocialProfileError,
+  type SocialProfileRun,
+} from "./SocialProfile";
 
 type Status = "friend" | "incoming" | "outgoing" | "none" | "blocked";
 type Person = {
@@ -44,7 +51,7 @@ type State = {
   editing: boolean;
   moderator: boolean;
   available: boolean | null;
-  tab: "friends" | "meetups" | "guilds";
+  tab: "friends" | "meetups" | "guilds" | "profile";
 };
 let state: State = {
   owner: null,
@@ -134,7 +141,9 @@ export function syncFriendsIdentity(
     void refreshAvailability();
   } else publish({ editing, moderator });
 }
-export function openFriends(tab: "friends" | "meetups" | "guilds" = "friends") {
+export function openFriends(
+  tab: "friends" | "meetups" | "guilds" | "profile" = "friends",
+) {
   if (state.opened) {
     publish({ tab });
     return;
@@ -184,6 +193,31 @@ async function command(
           : Array.isArray(data?.people) && Array.isArray(data?.blocked);
   if (!valid) throw new Error("Could not confirm Friends. Refresh and try again.");
   return data;
+}
+function socialProfileRun(owner: string): SocialProfileRun {
+  return async (body, signal) => {
+    const token = await getToken(owner);
+    if (!token || state.owner !== owner || signal.aborted)
+      throw new SocialProfileError("Sign in to use Faire Profile.", 401);
+    const response = await fetch("/api/social-profile", {
+      method: "POST",
+      cache: "no-store",
+      signal,
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const data = await response.json();
+    if (state.owner !== owner || signal.aborted)
+      throw new SocialProfileError("Sign in to use Faire Profile.", 401);
+    if (!response.ok)
+      throw new SocialProfileError(
+        typeof data?.message === "string"
+          ? data.message
+          : "Profile unavailable. Try again.",
+        response.status,
+      );
+    return data;
+  };
 }
 async function guildCommand(
   owner: string,
@@ -371,6 +405,22 @@ export function AccountGuildBadge() {
     <GuildBadge badge={shown.badge} />
   ) : null;
 }
+export function AccountSocialProfileButton() {
+  const snapshot = useFriends();
+  if (!snapshot.owner || snapshot.editing) return null;
+  return (
+    <button
+      type="button"
+      className="row panelRow sectionRow friendsAccountRow"
+      onClick={() => openFriends("profile")}
+    >
+      <span className="rowMain">
+        <span className="rowTitle">Faire Profile</span>
+      </span>
+      <span aria-hidden="true">›</span>
+    </button>
+  );
+}
 export function AccountGuildsButton() {
   const snapshot = useFriends();
   if (!snapshot.owner || snapshot.editing) return null;
@@ -389,12 +439,18 @@ export function AccountGuildsButton() {
 }
 export function FriendsDialog() {
   const snapshot = useFriends();
+  const label =
+    snapshot.tab === "guilds"
+      ? "Guilds"
+      : snapshot.tab === "profile"
+        ? "Faire Profile"
+        : "Friends";
   return (
     <div id="friendsModal" hidden>
       <button
         className="friendsBackdrop"
         type="button"
-        aria-label={snapshot.tab === "guilds" ? "Dismiss Guilds" : "Dismiss Friends"}
+        aria-label={`Dismiss ${label}`}
         onClick={closeFriends}
       />
       <section
@@ -405,12 +461,12 @@ export function FriendsDialog() {
         tabIndex={-1}
       >
         <header className="friendsHeader">
-          <h2 id="friendsTitle">{snapshot.tab === "guilds" ? "Guilds" : "Friends"}</h2>
+          <h2 id="friendsTitle">{label}</h2>
           <button
             className="toolbarButton toolbarButton--icon"
             data-panel-material=""
             type="button"
-            aria-label={snapshot.tab === "guilds" ? "Close Guilds" : "Close Friends"}
+            aria-label={`Close ${label}`}
             onClick={closeFriends}
           >
             ×
@@ -419,9 +475,11 @@ export function FriendsDialog() {
         <div className="friendsScrollBody">
           {snapshot.opened &&
             (snapshot.owner &&
-            (snapshot.available === true || snapshot.tab === "guilds") ? (
+            (snapshot.available === true ||
+              snapshot.tab === "guilds" ||
+              snapshot.tab === "profile") ? (
               <>
-                {snapshot.available === true && (
+                {snapshot.available === true && snapshot.tab !== "profile" && (
                   <div
                     className="friendsTabs segmentedControl"
                     role="group"
@@ -453,7 +511,20 @@ export function FriendsDialog() {
                     </button>
                   </div>
                 )}
-                {snapshot.tab === "friends" ? (
+                {snapshot.tab === "profile" ? (
+                  <>
+                    <SocialProfileEditor
+                      key={snapshot.owner}
+                      run={socialProfileRun(snapshot.owner!)}
+                    />
+                    {snapshot.moderator && (
+                      <SocialProfileModerator
+                        key={snapshot.owner + ":moderator"}
+                        run={socialProfileRun(snapshot.owner!)}
+                      />
+                    )}
+                  </>
+                ) : snapshot.tab === "friends" ? (
                   <FriendsContent key={snapshot.owner} owner={snapshot.owner} />
                 ) : snapshot.tab === "guilds" ? (
                   <>
@@ -612,6 +683,7 @@ function FriendDiscoverability({ owner }: { owner: string }) {
 
 function FriendsContent({ owner }: { owner: string }) {
   const [people, setPeople] = useState<Person[] | null>(null);
+  const [profileTarget, setProfileTarget] = useState<string | null>(null);
   const [blocked, setBlocked] = useState<Person[]>([]);
   const [username, setUsername] = useState("");
   const [candidates, setCandidates] = useState<Person[] | null>(null);
@@ -853,6 +925,27 @@ function FriendsContent({ owner }: { owner: string }) {
           )}
         </div>
         {actions(person)}
+        {person.status === "friend" && (
+          <button
+            type="button"
+            className="toolbarButton toolbarButton--text"
+            aria-label={`View Faire Profile of ${person.username}`}
+            aria-expanded={profileTarget === person.id}
+            disabled={busy || !!retry?.requestId}
+            onClick={() =>
+              setProfileTarget((previous) => (previous === person.id ? null : person.id))
+            }
+          >
+            Profile
+          </button>
+        )}
+        {person.status === "friend" && profileTarget === person.id && !busy && (
+          <FriendSocialProfile
+            key={owner + ":" + person.id}
+            targetId={person.id}
+            run={socialProfileRun(owner)}
+          />
+        )}
       </li>
     );
   }

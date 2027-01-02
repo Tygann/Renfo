@@ -1,4 +1,8 @@
-import { AccountFriendsButton, AccountGuildsButton } from "../account/Friends";
+import {
+  AccountFriendsButton,
+  AccountGuildsButton,
+  AccountSocialProfileButton,
+} from "../account/Friends";
 import { SettingsPage } from "../settings/SettingsRoute";
 import {
   AccountAvatar,
@@ -148,6 +152,7 @@ export function AccountPanel() {
               hidden
             />
           </section>
+          <AccountSocialProfileButton />
           <AccountFriendsButton />
           <AccountGuildsButton />
           <form id="authAccountEditForm" hidden>

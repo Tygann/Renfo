@@ -314,6 +314,16 @@ struct AccountView: View {
             } else {
                 if sessionStore.isSignedIn {
                     Section {
+                        if let owner=sessionStore.userID {
+                            NavigationLink { SocialProfileEditorView(owner:owner) } label: {
+                                AccountSettingsLabel(title:"Faire Profile",symbol:"person.text.rectangle",tint:.blue)
+                            }.accessibilityIdentifier("account.faire-profile")
+                            if sessionStore.userRole=="admin" {
+                                NavigationLink {SocialProfileModerationView(owner:owner)} label: {
+                                    AccountSettingsLabel(title:"Profile Reports",symbol:"shield.lefthalf.filled",tint:.orange)
+                                }
+                            }
+                        }
                         NavigationLink { FestivalBadgeView() } label: {
                             HStack {
                                 AccountSettingsLabel(title: "Badges", symbol: "rosette", tint: .orange)

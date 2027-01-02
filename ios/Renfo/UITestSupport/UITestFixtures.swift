@@ -262,6 +262,13 @@ private struct UITestCatalogLocationControls:View {
 private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
     private static let lock = NSLock()
     private static var profileReads = 0
+    private static var socialProfileRevision=0
+    private static var socialProfilePersona=""
+    private static var socialProfileShared=false
+    private static var socialProfileVisits=false
+    private static var socialProfileSaveID:String?
+    private static var socialProfileWrites=0
+    private static var socialProfilePeerReads=0
     private static var proposalKey = UITestFixtures.savedContribution?.key.uuidString
     private static var proposalBody = UITestFixtures.savedContribution?.body
     private static var proposalPosts = 0
@@ -1580,6 +1587,32 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
             let people = Self.friendStatus.flatMap { $0 == "blocked" ? nil : person($0) }.map { [$0] } ?? []
             let blocked = Self.friendStatus == "blocked" ? [person("blocked")] : []
             return (200, String(decoding: try! JSONSerialization.data(withJSONObject: ["people": people, "blocked": blocked]), as: UTF8.self))
+        }
+        if scenario=="friends-accepted",ProcessInfo.processInfo.environment["RENFO_UI_SOCIAL_PROFILE"]=="1",path=="/api/social-profile",method=="POST" {
+            guard let object=try? JSONSerialization.jsonObject(with:requestData()) as? [String:Any],let op=object["op"] as? String else{return (599,"{}")}
+            Self.lock.lock();defer{Self.lock.unlock()}
+            if op=="friend" {
+                guard object["targetId"] as? String=="22222222-2222-4222-8222-222222222222" else{return (599,"{}")}
+                Self.socialProfilePeerReads+=1
+                if Self.socialProfilePeerReads>1{return (404,#"{"message":"This profile is unavailable."}"#)}
+                return (200,#"{"profile":{"revision":1,"persona":"Fixture Baron","interests":"Music","homeFaire":null,"favoriteFaires":[],"visits":[{"id":7,"name":"Historical Faire","year":2025}]}}"#)
+            }
+            if op=="save" {
+                guard let rid=object["requestId"] as? String,UUID(uuidString:rid) != nil,
+                    object["revision"] as? Int==0,object["persona"] as? String=="Fixture Baron",
+                    object["shareProfile"] as? Bool==true,object["shareVisitHistory"] as? Bool==true,
+                    object["homeFaireId"] is NSNull, (object["favoriteFaireIds"] as? [Int])?.isEmpty==true else{return (599,"{}")}
+                guard Self.socialProfileSaveID==nil||Self.socialProfileSaveID==rid else{return (599,"{}")}
+                Self.socialProfileSaveID=rid;Self.socialProfileWrites+=1
+                Self.socialProfileRevision=1;Self.socialProfilePersona="Fixture Baron";Self.socialProfileShared=true;Self.socialProfileVisits=true
+                if Self.socialProfileWrites==1{return (503,#"{"message":"Fixture save interrupted"}"#)}
+                guard Self.socialProfileWrites==2 else{return (599,"{}")}
+            } else if op=="hide" {
+                Self.socialProfileRevision+=1;Self.socialProfileShared=false;Self.socialProfileVisits=false
+            } else if op != "read" {return (599,"{}")}
+            let profile:[String:Any]=["revision":Self.socialProfileRevision,"persona":Self.socialProfilePersona,"interests":"","homeFaire":NSNull(),
+                "favoriteFaires":[],"shareProfile":Self.socialProfileShared,"shareVisitHistory":Self.socialProfileVisits]
+            return (200,String(decoding:try! JSONSerialization.data(withJSONObject:["profile":profile]),as:UTF8.self))
         }
         if scenario == "account-save", path == "/api/profile", method == "PATCH" {
             let object = try? JSONSerialization.jsonObject(with: requestData()) as? [String: Any]

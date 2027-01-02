@@ -181,3 +181,6 @@ epoch. Moderators can clear only the current reported tag and its visibility;
 a newer corrected tag, guild name/content, and membership are unaffected by a
 badge-only report. Ordinary guild reports include the tag snapshot. Reviewed
 tag evidence follows the same 30-day retention as other reported text.
+
+### Optional Faire Profiles
+Authenticated POST /api/social-profile stores optional persona, interests, home faire and up to ten favorites separately from ordinary identity. Sharing is initially off and limited to mutually accepted, unblocked friends. Owners can stop sharing without validating or discarding saved details. Optional historic badges disclose only festival name and attendance year, delayed by seven days; no check-in time, distance or live location is exposed. Saves require a revision and stable request receipt. Reports snapshot only the shared persona/interests; authenticated moderators can dismiss or remove the reported revision, without changing later edits. Account deletion cascades profiles and reports. No profile data is persisted by clients, publicly indexed, or broadcast. Apply the additive migration before the Worker.

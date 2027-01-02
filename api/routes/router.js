@@ -9,6 +9,7 @@ import { handleGuildsRequest } from "./guilds.js";
 import { handleGuildReportRequest } from "./guild-moderation.js";
 import { handlePeopleRequest } from "./people.js";
 import { handleProfileRequest } from "./profiles.js";
+import { handleSocialProfileRequest } from "./social-profile.js";
 import { handleAvatarRequest } from "./avatars.js";
 import { readAvatar } from "../domain/avatars.js";
 import { handleMonitorAuditHistory, handleMonitorJournal } from "./monitor-journal.js";
@@ -45,6 +46,7 @@ export function routeApiRequest({ request, url, env, ctx, corsHeaders, handlers 
   if (url.pathname === "/api/guild-report") return handleGuildReportRequest(request, env, corsHeaders);
   if (url.pathname === "/api/guilds") return handleGuildsRequest(request, env, corsHeaders);
   if (url.pathname === "/api/friends") return handleFriendsRequest(request, env, corsHeaders);
+  if (url.pathname === "/api/social-profile") return handleSocialProfileRequest(request, env, corsHeaders);
   if (url.pathname === "/api/profile/avatar") return handleAvatarRequest(request, env, corsHeaders);
   const avatarMatch = url.pathname.match(/^\/api\/avatars\/([0-9a-f-]{36})$/i);
   if (avatarMatch && request.method === "GET") return readAvatar(env, avatarMatch[1].toLowerCase(), corsHeaders);

@@ -23,7 +23,7 @@ final class RenfoUITests: XCTestCase {
         }
         super.tearDown()
     }
-    private func launch(_ scenario: String, largeText: Bool = false, light: Bool = false, eventTransitions:Bool = false, festivalMenuHeadingNoise:Bool = false, holdPrimaryRoute:Bool = false, tabs:Bool = false, tabsRetry:Bool = false, tabsMapMarker:Bool = false, tabsEmptyFriends:Bool = false, tabsFriendHub:Bool = false,tabsFriendFocus:Bool = false,weatherStability:Bool=false,guildReactions:Bool=false) {
+    private func launch(_ scenario: String, largeText: Bool = false, light: Bool = false, eventTransitions:Bool = false, festivalMenuHeadingNoise:Bool = false, holdPrimaryRoute:Bool = false, tabs:Bool = false, tabsRetry:Bool = false, tabsMapMarker:Bool = false, tabsEmptyFriends:Bool = false, tabsFriendHub:Bool = false,tabsFriendFocus:Bool = false,weatherStability:Bool=false,guildReactions:Bool=false,socialProfile:Bool=false) {
         XCUIDevice.shared.orientation = .portrait
         app = XCUIApplication()
         app.launchArguments = ["--renfo-ui-tests", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
@@ -40,6 +40,7 @@ final class RenfoUITests: XCTestCase {
         if tabsFriendFocus { app.launchEnvironment["RENFO_UI_TABS_FRIEND_FOCUS"] = "1" }
         if weatherStability {app.launchEnvironment["RENFO_UI_WEATHER_STABILITY"]="1"}
         if guildReactions {app.launchEnvironment["RENFO_UI_GUILD_REACTIONS"]="1"}
+        if socialProfile {app.launchEnvironment["RENFO_UI_SOCIAL_PROFILE"]="1"}
         if festivalMenuHeadingNoise { app.launchEnvironment["RENFO_UI_FESTIVAL_MENU_HEADING_NOISE"] = "1" }
         app.launchEnvironment["RENFO_UI_TEST_RUN_ID"] = UUID().uuidString
         app.launch()
@@ -4764,6 +4765,43 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Fixture report interrupted"].waitForExistence(timeout:10))
         app.buttons["Retry Report"].tap()
         XCTAssertTrue(app.staticTexts["Report submitted for review"].waitForExistence(timeout:10))
+    }
+
+    func testFaireProfilePrivacyRetryAndStopSharing() {
+        launch("friends-accepted",socialProfile:true)
+        openAccount()
+        let row=app.buttons["account.faire-profile"];scrollTo(row);row.tap()
+        let persona=app.textFields["profile.persona"];XCTAssertTrue(persona.waitForExistence(timeout:10))
+        let sharing=app.switches["profile.share"],visits=app.switches["profile.share-visits"]
+        scrollTo(sharing);XCTAssertEqual(sharing.value as? String,"0");XCTAssertFalse(visits.isEnabled)
+        guildShot("Faire profile sharing defaults off")
+        scrollTo(persona);persona.tap();persona.typeText("Fixture Baron")
+        scrollTo(sharing);sharing.coordinate(withNormalizedOffset:CGVector(dx:0.87,dy:0.5)).tap()
+        scrollTo(visits);visits.coordinate(withNormalizedOffset:CGVector(dx:0.87,dy:0.5)).tap()
+        let save=app.buttons["profile.save"];XCTAssertTrue(save.isEnabled);save.tap()
+        let retry=app.buttons["profile.retry"];scrollTo(retry);XCTAssertTrue(retry.waitForExistence(timeout:10))
+        XCTAssertFalse(save.isEnabled);retry.tap()
+        let notice=app.staticTexts["profile.notice"];scrollTo(notice);XCTAssertTrue(notice.label.contains("Profile saved."))
+        let hide=app.buttons["profile.hide"];scrollTo(hide);hide.tap()
+        scrollTo(sharing)
+        expectation(for:NSPredicate(format:"value == %@", "0"),evaluatedWith:sharing);waitForExpectations(timeout:10)
+        XCTAssertEqual(visits.value as? String,"0");XCTAssertFalse(visits.isEnabled)
+        guildShot("Faire profile sharing stopped")
+    }
+    func testFriendFaireProfilePurgesAfterRevocation() {
+        launch("friends-accepted",socialProfile:true)
+        openAccount()
+        let friends=app.buttons["account.friends"];scrollTo(friends);friends.tap()
+        let row=app.buttons["friends.person.22222222-2222-4222-8222-222222222222"];scrollTo(row);row.tap()
+        let profile=app.buttons["friends.faire-profile"];scrollTo(profile);profile.tap()
+        let persona=app.descendants(matching:.any).matching(identifier:"profile.peer.persona").firstMatch
+        let visit=app.descendants(matching:.any).matching(identifier:"profile.peer.visit.7:2025").firstMatch
+        scrollTo(persona,requiresFullVisibility:false);XCTAssertTrue(persona.waitForExistence(timeout:10))
+        scrollTo(visit,requiresFullVisibility:false);XCTAssertTrue(visit.exists)
+        guildShot("Friend shared historic Faire profile")
+        backgroundRenfoAndResume()
+        XCTAssertTrue(app.staticTexts["This profile is unavailable."].waitForExistence(timeout:10))
+        XCTAssertFalse(persona.exists);XCTAssertFalse(visit.exists)
     }
 
     func testFriendsAcceptedRowOpensNativeDetailsAtAccessibilitySize() {
