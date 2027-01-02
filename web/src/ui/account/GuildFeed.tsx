@@ -13,6 +13,11 @@ import {
   clearGuildActivityRoute,
   isSocialSessionCurrent,
 } from "./SocialSession";
+import {
+  GuildPrivatePhoto,
+  MAX_GUILD_PHOTO_BYTES,
+  type GuildPhotoRun,
+} from "./GuildPhoto";
 export type ContentCommand = {
   op: string;
   guildId: string;
@@ -38,7 +43,18 @@ export type ContentCommand = {
   afterAttendeeId?: string;
   meetingPoint?: { latitude: number; longitude: number };
   clearMeetingPoint?: boolean;
+  reaction?: GuildPostReaction | "none";
+  photoId?: string;
 };
+export type GuildPostReaction = "like" | "love" | "cheer";
+export type ReactionSummary = Record<GuildPostReaction, number> & {
+  mine: GuildPostReaction | null;
+};
+const reactionOptions = [
+  { type: "like", label: "Like", icon: "👍" },
+  { type: "love", label: "Love", icon: "❤️" },
+  { type: "cheer", label: "Cheer", icon: "👏" },
+] as const;
 export type FeedItem = {
   id: string;
   authorId: string;
@@ -51,6 +67,8 @@ export type FeedItem = {
   kind?: "post" | "event";
   pinned?: boolean;
   canPin?: boolean;
+  reactions?: ReactionSummary;
+  photoId?: string;
 };
 export type EventItem = {
   id: string;
@@ -269,6 +287,7 @@ export function GuildFeed({
   events,
   report,
   onLockChange,
+  photos,
 }: {
   onLockChange: (locked: boolean) => void;
   guildId: string;
@@ -277,6 +296,7 @@ export function GuildFeed({
   renderEvent?: (item: FeedItem) => ReactNode;
   events?: ReactNode;
   report: GuildReportRun;
+  photos?: GuildPhotoRun;
 }) {
   const state = useGuildContent(run, owner, guildId, "feed");
   const restored = useRef(false);
@@ -291,6 +311,72 @@ export function GuildFeed({
     [reply, setReply] = useState(""),
     [editReply, setEditReply] = useState<FeedItem | null>(null),
     [confirm, setConfirm] = useState<ContentCommand | null>(null);
+  const [photoFile, setPhotoFile] = useState<File | null>(null),
+    [photoId, setPhotoId] = useState<string | null>(null),
+    [photoUploaded, setPhotoUploaded] = useState(false),
+    [photoAttempted, setPhotoAttempted] = useState(false),
+    [photoBusy, setPhotoBusy] = useState(false),
+    [photoError, setPhotoError] = useState(""),
+    [previewURL, setPreviewURL] = useState<string | null>(null);
+  // User-picked local files and their upload receipt may survive an in-memory
+  // composer remount; never store a downloaded Guild image here.
+  const photoDraftKey = state.draftKey + ":photo";
+  const replyDraftKey = state.draftKey + ":reply";
+  const photoController = useRef<AbortController | null>(null),
+    photoInput = useRef<HTMLInputElement>(null),
+    photoMounted = useRef(true);
+  useEffect(() => {
+    photoMounted.current = true;
+    return () => {
+      photoMounted.current = false;
+      photoController.current?.abort();
+      photoController.current = null;
+    };
+  }, [guildId]);
+  useEffect(() => {
+    if (!photoFile) {
+      setPreviewURL(null);
+      return;
+    }
+    const url = URL.createObjectURL(photoFile);
+    setPreviewURL(url);
+    return () => URL.revokeObjectURL(url);
+  }, [photoFile]);
+  function clearPhoto(cancel = false) {
+    if (cancel && photoAttempted && photoId && photos) {
+      void photos.cancel(guildId, photoId, AbortSignal.timeout(10000)).catch(() => {
+        /* Staging expiry durably removes abandoned uploads. */
+      });
+    }
+    state.scope?.write(photoDraftKey, null);
+    setPhotoFile(null);
+    setPhotoId(null);
+    setPhotoUploaded(false);
+    setPhotoAttempted(false);
+    setPhotoError("");
+    if (photoInput.current) photoInput.current.value = "";
+  }
+  function choosePhoto(file: File | undefined) {
+    if (!file) return;
+    if (
+      !["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
+      file.size < 1 ||
+      file.size > MAX_GUILD_PHOTO_BYTES
+    ) {
+      setPhotoError("Choose a JPEG, PNG, or WebP photo up to 5 MB.");
+      if (photoInput.current) photoInput.current.value = "";
+      return;
+    }
+    if (photoAttempted && photoId && photos)
+      void photos.cancel(guildId, photoId, AbortSignal.timeout(10000)).catch(() => {});
+    const id = crypto.randomUUID();
+    state.scope?.write(photoDraftKey, { file, id, attempted: false, uploaded: false });
+    setPhotoFile(file);
+    setPhotoId(id);
+    setPhotoAttempted(false);
+    setPhotoUploaded(false);
+    setPhotoError("");
+  }
   const selectedRef = useRef(selected);
   selectedRef.current = selected;
   const valid = (data: ContentResponse) => {
@@ -320,7 +406,23 @@ export function GuildFeed({
         setDraft(saved.body);
         setEditing(edit ?? null);
         setCompose(true);
-      } else if (saved) state.saveDraft(null);
+        const photo = state.scope?.read<{ file: File; id: string; attempted: boolean; uploaded: boolean }>(photoDraftKey);
+        if (photo && !edit) {
+          setPhotoFile(photo.file);
+          setPhotoId(photo.id);
+          setPhotoAttempted(photo.attempted);
+          setPhotoUploaded(photo.uploaded);
+        }
+      } else if (saved) {
+        state.saveDraft(null);
+        clearPhoto();
+      }
+      const savedReply = state.scope?.read<{ postId: string; body: string }>(replyDraftKey);
+      if (savedReply && page.some((p) => p.id === savedReply.postId)) {
+        selectedRef.current = savedReply.postId;
+        setSelected(savedReply.postId);
+        setReply(savedReply.body);
+      } else if (savedReply) state.scope?.write(replyDraftKey, null);
     }
     if (selectedRef.current && !page.some((p) => p.id === selectedRef.current)) {
       selectedRef.current = null;
@@ -339,21 +441,91 @@ export function GuildFeed({
   useEffect(() => {
     void state.work(refresh);
   }, [guildId]);
-  const blocked = state.busy || !!state.retry;
+  useEffect(() => {
+    if (!state.restricted) return;
+    photoController.current?.abort();
+    photoController.current = null;
+    setPhotoBusy(false);
+    clearPhoto();
+    setCompose(false);
+    setEditing(null);
+    setDraft("");
+    setPosts(null);
+    setSelected(null);
+    setComments(null);
+    setReply("");
+    setEditReply(null);
+    // Access loss clears all user-entry state and ephemeral media.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.restricted]);
+  const blocked = state.busy || !!state.retry || photoBusy;
   useEffect(() => {
     onLockChange(blocked || compose);
     return () => onLockChange(false);
   }, [blocked, compose, onLockChange]);
   async function submit(command: ContentCommand) {
     if (await state.mutate("feed", command, refresh)) {
-      state.saveDraft(null);
-      setCompose(false);
-      setDraft("");
-      setEditing(null);
-      setReply("");
-      setEditReply(null);
+      if (command.op === "create" || command.op === "edit") {
+        state.saveDraft(null);
+        setCompose(false);
+        setDraft("");
+        setEditing(null);
+        clearPhoto();
+      }
+      if (command.op === "comment" || command.op === "edit_comment") {
+        state.scope?.write(replyDraftKey, null);
+        setReply("");
+        setEditReply(null);
+      }
       setConfirm(null);
     }
+  }
+  async function submitPost() {
+    if (blocked || !draft.trim() || photoController.current) return;
+    if (!editing && photoFile && photoId && photos && !photoUploaded) {
+      const ctrl = new AbortController();
+      photoController.current = ctrl;
+      setPhotoBusy(true);
+      setPhotoError("");
+      setPhotoAttempted(true);
+      state.scope?.write(photoDraftKey, { file: photoFile, id: photoId, attempted: true, uploaded: false });
+      try {
+        await photos.upload(
+          guildId,
+          photoId,
+          photoFile,
+          AbortSignal.any([ctrl.signal, AbortSignal.timeout(30000)]),
+        );
+        if (ctrl.signal.aborted || !photoMounted.current) return;
+        state.scope?.write(photoDraftKey, { file: photoFile, id: photoId, attempted: true, uploaded: true });
+        setPhotoUploaded(true);
+        if (document.visibilityState !== "visible" || !navigator.onLine) {
+          setPhotoError("Photo uploaded. Return to this guild and press Post.");
+          return;
+        }
+        await issue(action("create", crypto.randomUUID(), { body: draft, photoId }));
+      } catch (err) {
+        if (!ctrl.signal.aborted && photoMounted.current)
+          setPhotoError(
+            err instanceof Error
+              ? err.message
+              : "Photo upload could not be confirmed. Retry Post.",
+          );
+      } finally {
+        if (photoController.current === ctrl) {
+          photoController.current = null;
+          if (photoMounted.current) setPhotoBusy(false);
+        }
+      }
+      return;
+    }
+    await issue(
+      action(editing ? "edit" : "create", editing?.id ?? crypto.randomUUID(), {
+        body: draft,
+        revision: editing?.revision,
+        ...(!editing && photoId ? { photoId } : {}),
+      }),
+    );
   }
   async function issue(command: ContentCommand) {
     return submit({ ...command, requestId: crypto.randomUUID() });
@@ -364,6 +536,7 @@ export function GuildFeed({
     setComments(null);
     setReply("");
     setEditReply(null);
+    state.scope?.write(replyDraftKey, { postId: id, body: "" });
     await state.work(async (signal) => {
       const page = valid(await run("feed", feedPage([], guildId, id), signal));
       if (!signal.aborted && selectedRef.current === id) {
@@ -456,6 +629,7 @@ export function GuildFeed({
             setCompose(false);
             setEditing(null);
             setDraft("");
+            clearPhoto(true);
           }}
         >
           {state.error && <p role="alert">{state.error}</p>}
@@ -471,17 +645,7 @@ export function GuildFeed({
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              if (!blocked && draft.trim())
-                void issue(
-                  action(
-                    editing ? "edit" : "create",
-                    editing?.id ?? crypto.randomUUID(),
-                    {
-                      body: draft,
-                      revision: editing?.revision,
-                    },
-                  ),
-                );
+              if (!blocked && draft.trim()) void submitPost();
             }}
           >
             <label>
@@ -501,6 +665,36 @@ export function GuildFeed({
                 }}
               />
             </label>
+        {!editing && photos && (
+          <>
+            {previewURL && (
+              <div className="guildLocalPhoto">
+                <img src={previewURL} alt="Attached photo" />
+                <button
+                  type="button"
+                  className="toolbarButton toolbarButton--text"
+                  disabled={blocked}
+                  onClick={() => clearPhoto(true)}
+                >
+                  Remove Photo
+                </button>
+              </div>
+            )}
+            <label>
+              {photoFile ? "Replace Photo" : "Add Photo"}
+              <input
+                ref={photoInput}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                disabled={blocked}
+                onChange={(e) => choosePhoto(e.target.files?.[0])}
+              />
+            </label>
+            <p>One photo per post, shared only with this guild. Add a short caption.</p>
+            {photoBusy && <p role="status">Uploading Photo…</p>}
+            {photoError && <p role="alert">{photoError}</p>}
+          </>
+        )}
             <button
               className="toolbarButton toolbarButton--text"
               disabled={blocked || posts === null || !draft.trim()}
@@ -517,6 +711,7 @@ export function GuildFeed({
                 setCompose(false);
                 setEditing(null);
                 setDraft("");
+                clearPhoto(true);
               }}
             >
               Cancel
@@ -544,6 +739,35 @@ export function GuildFeed({
             {new Date(item.createdAt).toLocaleString()}
           </time>
           <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{item.body}</p>
+          {item.kind === "post" && item.photoId && photos && (
+            <GuildPrivatePhoto id={item.photoId} run={photos} />
+          )}
+          {item.kind === "post" && item.reactions && (
+            <div role="group" aria-label="Reactions" className="guildReactions">
+              {reactionOptions.map(({ type, label, icon }) => (
+                <button
+                  key={type}
+                  type="button"
+                  className="toolbarButton toolbarButton--text"
+                  disabled={blocked}
+                  aria-label={label}
+                  aria-pressed={item.reactions!.mine === type}
+                  aria-description={String(item.reactions![type])}
+                  onClick={() =>
+                    void issue(
+                      action("react", item.id, {
+                        reaction: item.reactions!.mine === type ? "none" : type,
+                      }),
+                    )
+                  }
+                >
+                  <span aria-hidden="true">
+                    {icon} {item.reactions![type]}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
           {item.kind === "event" && renderEvent?.(item)}
           {!item.canEdit && (
             <GuildReportButton
@@ -562,6 +786,7 @@ export function GuildFeed({
                 setSelected(null);
                 selectedRef.current = null;
                 setComments(null);
+                state.scope?.write(replyDraftKey, null);
               } else void choose(item.id);
             }}
           >
@@ -570,7 +795,7 @@ export function GuildFeed({
           {item.kind === "post" && item.canEdit && (
             <button
               className="toolbarButton toolbarButton--text"
-              disabled={blocked}
+              disabled={blocked || !!photoFile}
               onClick={() => {
                 setEditing(item);
                 setDraft(item.body);
@@ -672,7 +897,10 @@ export function GuildFeed({
                     maxLength={2000}
                     value={reply}
                     disabled={blocked}
-                    onChange={(e) => setReply(e.target.value)}
+                    onChange={(e) => {
+                      setReply(e.target.value);
+                      state.scope?.write(replyDraftKey, { postId: item.id, body: e.target.value });
+                    }}
                   />
                 </label>
                 <button

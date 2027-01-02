@@ -1,3 +1,4 @@
+import type { GuildPhotoRun } from "./GuildPhoto";
 import { useEffect, useRef, useState } from "react";
 import { IconToolbarButton } from "../shared/TouchToolbar";
 import { StockToolbarGlyph } from "../shared/StockToolbarGlyph";
@@ -87,6 +88,7 @@ export function GuildActivity({
   tab,
   onTabChange,
   onLockChange,
+  photos,
 }: {
   guildId: string;
   owner: string;
@@ -95,6 +97,7 @@ export function GuildActivity({
   tab: "feed" | "events";
   onTabChange: (tab: "feed" | "events") => void;
   onLockChange: (locked: boolean) => void;
+  photos?: GuildPhotoRun;
 }) {
   const [opened, setOpened] = useState<string | null>(null);
   useEffect(() => {
@@ -107,6 +110,7 @@ export function GuildActivity({
       run={run}
       report={report}
       onLockChange={onLockChange}
+      photos={photos}
       renderEvent={(item) => (
         <button
           className="toolbarButton toolbarButton--text"

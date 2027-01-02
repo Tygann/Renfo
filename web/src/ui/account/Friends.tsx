@@ -17,6 +17,7 @@ import {
 } from "../shared/StockToolbarGlyph";
 import { AppIcon } from "../shared/AppIcon";
 import { GuildBadgePreference } from "./GuildBadgePreference";
+import type { GuildPhotoRun } from "./GuildPhoto";
 import { GuildBadge, type GuildBadgeValue } from "./GuildIdentity";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { FormEvent } from "react";
@@ -33,6 +34,10 @@ import {
 } from "./GuildDirectoryApi";
 import { GuildContentError, type ContentRun } from "./GuildFeed";
 import {
+  AnnouncementError,
+  type GuildAnnouncementRun,
+} from "./GuildAnnouncementSettings";
+import {
   GuildModerationQueue,
   GuildReportButton,
   type GuildReportRun,
@@ -46,6 +51,13 @@ import {
   isSocialSessionCurrent,
 } from "./SocialSession";
 import { bindPeopleToken, syncPeopleOwner, selectPeopleMember } from "./PeopleState";
+import {
+  SocialProfileEditor,
+  FriendSocialProfile,
+  SocialProfileModerator,
+  SocialProfileError,
+  type SocialProfileRun,
+} from "./SocialProfile";
 
 type Status = "friend" | "incoming" | "outgoing" | "none" | "blocked";
 type Person = {
@@ -87,7 +99,8 @@ type State = {
     | "guilds"
     | "discovery"
     | "reports"
-    | "guild-badge";
+    | "guild-badge"
+    | "profile";
   incomingFriendLink: string;
 };
 let state: State = {
@@ -295,6 +308,31 @@ async function command(
   if (!valid) throw new Error("Could not confirm Friends. Refresh and try again.");
   return data;
 }
+function socialProfileRun(owner: string): SocialProfileRun {
+  return async (body, signal) => {
+    const token = await getToken(owner);
+    if (!token || state.owner !== owner || signal.aborted)
+      throw new SocialProfileError("Sign in to use Faire Profile.", 401);
+    const response = await fetch("/api/social-profile", {
+      method: "POST",
+      cache: "no-store",
+      signal,
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const data = await response.json();
+    if (state.owner !== owner || signal.aborted)
+      throw new SocialProfileError("Sign in to use Faire Profile.", 401);
+    if (!response.ok)
+      throw new SocialProfileError(
+        typeof data?.message === "string"
+          ? data.message
+          : "Profile unavailable. Try again.",
+        response.status,
+      );
+    return data;
+  };
+}
 async function guildCommand(
   owner: string,
   body: GuildCommand,
@@ -362,6 +400,105 @@ function guildDirectoryRun(owner: string): DirectoryRun {
         response.status,
       );
     return parseDirectoryResponse(body, data);
+  };
+}
+function announcementRun(owner: string): GuildAnnouncementRun {
+  return async (command, signal) => {
+    const token = await getToken(owner);
+    if (!token || state.owner !== owner || signal.aborted)
+      throw new AnnouncementError("Sign in to continue.", 401);
+    const response = await fetch("/api/guild-announcements", {
+      method: "POST",
+      cache: "no-store",
+      signal,
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify(command),
+    });
+    const data = await response.json();
+    if (state.owner !== owner || signal.aborted)
+      throw new AnnouncementError("Sign in to continue.", 401);
+    if (!response.ok)
+      throw new AnnouncementError(
+        typeof data?.message === "string"
+          ? data.message
+          : "Announcement preference unavailable. Try again.",
+        response.status,
+      );
+    return data;
+  };
+}
+function guildPhotosRun(owner: string): GuildPhotoRun {
+  async function request(
+    path: string,
+    signal: AbortSignal,
+    method = "GET",
+    file?: File,
+    report = false,
+  ) {
+    const token = await getToken(owner);
+    if (!token || state.owner !== owner || signal.aborted || (report && !state.moderator))
+      throw new GuildContentError("Guild access changed.", 401);
+    const response = await fetch("/api/guild-photo" + path, {
+      method,
+      signal,
+      cache: "no-store",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        ...(file ? { "Content-Type": file.type } : {}),
+      },
+      ...(file ? { body: file } : {}),
+    });
+    if (state.owner !== owner || signal.aborted || (report && !state.moderator))
+      throw new GuildContentError("Guild access changed.", 401);
+    if (!response.ok) {
+      const data = await response.json().catch(() => null);
+      throw new GuildContentError(
+        typeof data?.message === "string"
+          ? data.message
+          : "Photo unavailable. Try again.",
+        response.status,
+      );
+    }
+    return response;
+  }
+  const query = (guildId: string, photoId: string) =>
+    "?" + new URLSearchParams({ guildId, photoId }).toString();
+  return {
+    upload: async (guildId, photoId, file, signal) => {
+      const data = await (
+        await request(query(guildId, photoId), signal, "POST", file)
+      ).json();
+      if (data?.ok !== true || data.id !== photoId)
+        throw Error("Photo upload could not be confirmed.");
+    },
+    cancel: async (guildId, photoId, signal) => {
+      await request(query(guildId, photoId), signal, "DELETE");
+    },
+    read: async (id, signal, report = false) => {
+      if (!/^[a-f0-9-]{36}$/i.test(id)) throw Error("Invalid photo.");
+      const response = await request(
+        (report ? "/report/" : "/") + id,
+        signal,
+        "GET",
+        undefined,
+        report,
+      );
+      if (
+        response.headers.get("Content-Type") !== "image/webp" ||
+        Number(response.headers.get("Content-Length")) > 2 * 1024 * 1024
+      )
+        throw Error("Photo unavailable.");
+      const blob = await response.blob();
+      if (
+        blob.size < 1 ||
+        blob.size > 2 * 1024 * 1024 ||
+        state.owner !== owner ||
+        signal.aborted ||
+        (report && !state.moderator)
+      )
+        throw Error("Photo unavailable.");
+      return blob;
+    },
   };
 }
 function guildContentRun(owner: string): ContentRun {
@@ -442,6 +579,7 @@ const socialTitles = {
   discovery: "Friend Discovery",
   reports: "Guild Reports",
   "guild-badge": "Guild Badge",
+  profile: "Faire Profile",
 } as const;
 export function useSocialTitle() {
   const snapshot = useFriends();
@@ -512,6 +650,7 @@ export function AccountSocialRows() {
               />
             </>
           )}
+          <SocialAccountRow tab="profile" label="Faire Profile" icon="user" />
           <SocialAccountRow
             tab="guilds"
             label="Guilds"
@@ -627,6 +766,7 @@ export function FriendsDialog() {
       ? snapshot.moderator
       : snapshot.tab === "guilds" ||
         snapshot.tab === "guild-badge" ||
+        snapshot.tab === "profile" ||
         (snapshot.tab === "people"
           ? snapshot.peopleAvailable
           : snapshot.available === true));
@@ -663,7 +803,12 @@ export function FriendsDialog() {
       <div className="settingsPageBody socialPageBody" data-lg-ignore>
         {snapshot.opened &&
           (permitted ? (
-            snapshot.tab === "friends" ? (
+            snapshot.tab === "profile" ? (
+              <>
+                <SocialProfileEditor key={snapshot.owner} run={socialProfileRun(snapshot.owner!)} />
+                {snapshot.moderator && <SocialProfileModerator key={snapshot.owner + ":moderator"} run={socialProfileRun(snapshot.owner!)} />}
+              </>
+            ) : snapshot.tab === "friends" ? (
               <FriendsContent
                 key={snapshot.owner}
                 owner={snapshot.owner!}
@@ -688,6 +833,8 @@ export function FriendsDialog() {
                 onBack={() => closeFriends()}
                 report={guildReportRun(snapshot.owner!)}
                 activity={guildContentRun(snapshot.owner!)}
+                announcements={announcementRun(snapshot.owner!)}
+                photos={guildPhotosRun(snapshot.owner!)}
                 directory={guildDirectoryRun(snapshot.owner!)}
                 run={(body, signal) => guildCommand(snapshot.owner!, body, signal)}
                 loadFriends={async (signal) =>
@@ -1142,6 +1289,7 @@ function FriendsContent({
     if (initialFriendLink) setAdding(true);
   }, [initialFriendLink]);
   const [people, setPeople] = useState<Person[] | null>(null);
+  const [profileTarget, setProfileTarget] = useState<string | null>(null);
   const [blocked, setBlocked] = useState<Person[]>([]);
   const [username, setUsername] = useState("");
   const [candidates, setCandidates] = useState<Person[] | null>(null);
@@ -1467,6 +1615,27 @@ function FriendsContent({
           )}
         </div>
         {actions(person)}
+        {person.status === "friend" && (
+          <button
+            type="button"
+            className="toolbarButton toolbarButton--text"
+            aria-label={`View Faire Profile of ${person.username}`}
+            aria-expanded={profileTarget === person.id}
+            disabled={busy || !!retry?.requestId}
+            onClick={() =>
+              setProfileTarget((previous) => (previous === person.id ? null : person.id))
+            }
+          >
+            Profile
+          </button>
+        )}
+        {person.status === "friend" && profileTarget === person.id && !busy && (
+          <FriendSocialProfile
+            key={owner + ":" + person.id}
+            targetId={person.id}
+            run={socialProfileRun(owner)}
+          />
+        )}
       </li>
     );
   }

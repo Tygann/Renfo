@@ -11,11 +11,16 @@ import { GlassSegmented, GlassSegmentedItem } from "@tygann/glasskit/react";
 import { glassControlThemes } from "@tygann/glasskit/theme";
 import { useTouchControls } from "../shared/ControlDensity";
 import { AppIcon } from "../shared/AppIcon";
+import type { GuildPhotoRun } from "./GuildPhoto";
 import type { ContentRun } from "./GuildFeed";
 import { GuildActivity } from "./GuildEvents";
 import { GuildComposeDialog } from "./GuildComposeDialog";
 import { InviteQRCode } from "./InviteQRCode";
 import { GuildMemberTitleEditor, memberTitle } from "./GuildMemberTitle";
+import {
+  GuildAnnouncementSettings,
+  type GuildAnnouncementRun,
+} from "./GuildAnnouncementSettings";
 import {
   GuildBadge,
   GuildTagField,
@@ -148,12 +153,16 @@ export function GuildsContent({
   activity,
   directory,
   onBack,
+  announcements,
+  photos,
 }: {
   onBack: () => void;
   owner: string;
   report: GuildReportRun;
   activity: ContentRun;
   directory: DirectoryRun;
+  announcements: GuildAnnouncementRun;
+  photos?: GuildPhotoRun;
   run: (body: GuildCommand, signal: AbortSignal) => Promise<GuildResponse>;
   loadFriends: (signal: AbortSignal) => Promise<Member[]>;
 }) {
@@ -1021,6 +1030,7 @@ export function GuildsContent({
                   owner={owner}
                   run={activity}
                   report={report}
+                  photos={photos}
                   tab={tab}
                   onTabChange={setTab}
                   onLockChange={setActivityLocked}
@@ -1028,6 +1038,7 @@ export function GuildsContent({
               )}
               {tab === "members" && (
                 <div className="guildHubMembers">
+                  <GuildAnnouncementSettings key={guild.id} guildId={guild.id} run={announcements} />
                   {titleEditor && guild.role === "owner" && (
                     <GuildMemberTitleEditor
                       key={titleEditor.id}
