@@ -1451,7 +1451,7 @@ final class RenfoUITests: XCTestCase {
         let createParty=app.buttons["meetups.create"]
         scrollTo(createParty);createParty.tap()
         let edit=app.buttons["parties.rendezvous.edit"]
-        XCTAssertTrue(edit.waitForExistence(timeout:10));scrollTo(edit);edit.tap()
+        scrollTo(edit);XCTAssertTrue(edit.exists && edit.isHittable);edit.tap()
         let spotName=app.textFields["parties.rendezvous.picker.name"]
         XCTAssertTrue(spotName.waitForExistence(timeout:10))
         let center=app.buttons["parties.rendezvous.picker.center"]
@@ -1490,26 +1490,33 @@ final class RenfoUITests: XCTestCase {
         let name=app.textFields["meetups.name"]
         XCTAssertTrue(name.waitForExistence(timeout:10));scrollTo(name,requiresFullVisibility:false)
         name.tap();name.typeText("Fixture Meetup")
+        let keyboard=app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 10))
+        let done=keyboard.buttons.matching(NSPredicate(format:"label ==[c] %@", "Done")).firstMatch
+        XCTAssertTrue(done.exists && done.isHittable, "Native Done must dismiss the keyboard")
+        done.tap()
+        XCTAssertTrue(keyboard.waitForNonExistence(timeout: 10))
         let friend=app.buttons["parties.select.22222222-2222-4222-8222-222222222222"]
         scrollTo(friend,requiresFullVisibility:false);friend.tap();XCTAssertTrue(friend.isSelected)
         let createParty=app.buttons["meetups.create"]
-        scrollTo(createParty,requiresFullVisibility:false);XCTAssertTrue(createParty.isEnabled);createParty.tap()
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "Name editing should remain dismissed while selecting friends")
+        scrollTo(createParty);XCTAssertTrue(createParty.isEnabled && createParty.isHittable);createParty.tap()
         let edit=app.buttons["parties.rendezvous.edit"]
-        XCTAssertTrue(edit.waitForExistence(timeout:10));scrollTo(edit,requiresFullVisibility:false)
+        scrollTo(edit);XCTAssertTrue(edit.exists && edit.isHittable)
         XCTAssertTrue(edit.isHittable);guildShot("Native People rendezvous empty accessibility")
         edit.tap()
         let spotName=app.textFields["parties.rendezvous.picker.name"]
         XCTAssertTrue(spotName.waitForExistence(timeout:10))
         let center=app.buttons["parties.rendezvous.picker.center"]
-        scrollTo(center,requiresFullVisibility:false);XCTAssertTrue(center.isHittable);center.tap()
+        scrollTo(center);XCTAssertTrue(center.isHittable);center.tap()
         let save=app.buttons["parties.rendezvous.picker.save"]
         XCTAssertFalse(save.isEnabled)
-        scrollTo(spotName,requiresFullVisibility:false);spotName.tap();spotName.typeText("Fixture Gate")
+        scrollTo(spotName);spotName.tap();spotName.typeText("Fixture Gate")
         XCTAssertTrue(save.isEnabled&&save.isHittable)
         guildShot("Native People rendezvous editor accessibility")
         let close=app.buttons["parties.rendezvous.picker.close"]
         XCTAssertTrue(close.exists&&close.isHittable);close.tap()
-        XCTAssertTrue(edit.waitForExistence(timeout:10))
+        scrollTo(edit);XCTAssertTrue(edit.exists && edit.isHittable)
         XCTAssertFalse(app.staticTexts["meetups.sharing"].exists)
     }
 
