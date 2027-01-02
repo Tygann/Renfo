@@ -367,7 +367,11 @@ final class RenfoUITests: XCTestCase {
         let save=app.buttons["attendance.save"],picker=app.buttons["attendance.visibility"]
         XCTAssertTrue(save.waitForExistence(timeout:15))
         scrollTo(picker)
-        XCTAssertTrue((picker.value as? String ?? picker.label).contains("Only Me"),"New plans must be Private by default")
+        // Native SwiftUI menu rows on this runtime report the selected
+        // text in the accessibility label (and visible child), not value.
+        XCTAssertEqual(picker.label,"Visible To, Only Me","New plans must be Private by default")
+        XCTAssertTrue(picker.staticTexts["Only Me"].exists,"The private option must also be visible in the actual row")
+        XCTAssertFalse(picker.staticTexts["Friends"].exists,"A new plan must not display the shared option as selected")
         guildShot("Attendance default private and dates")
         scrollTo(save);save.tap()
         XCTAssertTrue(retry.waitForExistence(timeout:15),"Interrupted write must not display success")
