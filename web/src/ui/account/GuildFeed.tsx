@@ -69,7 +69,11 @@ export type EventItem = {
   counts?: { going: number; maybe: number; notGoing: number };
   meetingPoint?: { latitude: number; longitude: number } | null;
   shareResponse?: boolean;
-  attendees?: { id: string; username: string; response: 'going' | 'maybe' | 'not_going' }[];
+  attendees?: {
+    id: string;
+    username: string;
+    response: "going" | "maybe" | "not_going";
+  }[];
   moreAttendees?: boolean;
 };
 export type ContentResponse = {
