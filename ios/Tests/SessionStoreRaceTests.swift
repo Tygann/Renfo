@@ -70,6 +70,31 @@ struct SessionStoreRaceTests {
         } catch APIError.missingAuthToken {} catch { throw error }
         try expect(AccountStubProtocol.captured().isEmpty && !expiredStore.isLoading, "Previously loaded profile allowed an account write with an expired token")
         print("PASS: cached profile does not authorize account writes after token expiry")
-        print("5 session race checks passed")
+        let registration = SocialNotificationRegistration.shared
+        let activeID = "11111111-1111-4111-8111-111111111111"
+        let otherID = "22222222-2222-4222-8222-222222222222"
+        let lifecycleAuth = AuthService()
+        let lifecycleStore = SessionStore(authService: lifecycleAuth, profileService: service)
+        try await Task.sleep(for: .milliseconds(30))
+        AccountStubProtocol.reset(body: profile)
+        registration.resetTrace()
+        try await lifecycleStore.signIn(email: "test@example.com", password: "test-password")
+        try expect(registration.owner == activeID, "Notification registration must receive the restored account owner")
+        lifecycleAuth.session = Session(user: .init(id: UUID(uuidString: otherID)!, email: "other@example.test"), accessToken: "fixture-other")
+        await lifecycleAuth.emitCurrentSession()
+        try expect(registration.owner == otherID, "Notification registration did not switch to the current account owner")
+        registration.resetTrace()
+        lifecycleStore.signOut()
+        for _ in 0..<100 where lifecycleStore.isSignedIn { try await Task.sleep(for: .milliseconds(5)) }
+        try expect(!lifecycleStore.isSignedIn && registration.owner == nil, "Explicit sign-out did not clear notification account ownership")
+        try expect(registration.calls == ["disable:" + otherID, "disabled:" + otherID, "auth-sign-out:" + otherID, "account:nil"], "Notification disable must finish before auth sign-out for the current owner")
+        AccountStubProtocol.reset(body: profile)
+        try await lifecycleStore.signIn(email: "test@example.com", password: "test-password")
+        registration.resetTrace()
+        await lifecycleStore.deleteUserAccount()
+        try expect(!lifecycleStore.isSignedIn && registration.owner == nil, "Explicit account deletion did not clear notification ownership")
+        try expect(registration.calls == ["disable:" + activeID, "disabled:" + activeID, "auth-delete:" + activeID, "auth-sign-out:" + activeID, "account:nil"], "Notification disable must finish before account deletion")
+        print("PASS: account switch, sign-out and deletion preserve notification owner and awaited revoke ordering")
+        print("6 session race checks passed")
     }
 }
