@@ -4611,6 +4611,36 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(join.waitForExistence(timeout:10))
     }
 
+    func testPersonalFriendLinkPreviewAndReceiptRecovery() {
+        launch("friends-management")
+        openAccount()
+        let friends=app.buttons["account.friends"]
+        XCTAssertTrue(friends.waitForExistence(timeout:10));scrollTo(friends);friends.tap()
+        XCTAssertTrue(app.staticTexts["No Friends Yet"].waitForExistence(timeout:10))
+        app.buttons["friends.add"].tap()
+        let open=app.buttons["friends.links.open"]
+        XCTAssertTrue(open.waitForExistence(timeout:10));open.tap()
+        XCTAssertTrue(app.navigationBars["Friend Links"].waitForExistence(timeout:10))
+        let generate=app.buttons["friends.links.generate"]
+        XCTAssertTrue(generate.waitForExistence(timeout:10));generate.tap()
+        let qr=app.descendants(matching:.any)["friends.links.qr"].firstMatch
+        XCTAssertTrue(qr.waitForExistence(timeout:10))
+        let revoke=app.buttons["friends.links.revoke"]
+        scrollTo(revoke);revoke.tap()
+        XCTAssertTrue(app.staticTexts["Friend link revoked."].waitForExistence(timeout:10));XCTAssertFalse(qr.exists)
+        let input=app.textFields["friends.links.input"], preview=app.buttons["friends.links.preview"]
+        scrollTo(input);input.tap();input.typeText("https://web.renfo.app/#friend="+String(repeating:"a",count:32))
+        scrollTo(preview);XCTAssertTrue(preview.isEnabled);preview.tap()
+        let send=app.buttons["friends.links.send"]
+        XCTAssertTrue(send.waitForExistence(timeout:10));XCTAssertTrue(app.staticTexts["Fixture Friend"].exists)
+        XCTAssertFalse(app.staticTexts["Friend request sent."].exists)
+        scrollTo(send);send.tap()
+        let retry=app.buttons["friends.links.retry"]
+        XCTAssertTrue(retry.waitForExistence(timeout:10));scrollTo(retry);retry.tap()
+        XCTAssertTrue(app.staticTexts["Friend request sent."].waitForExistence(timeout:10))
+        XCTAssertFalse(send.exists)
+    }
+
     func testFriendsManagementRetriesSameRequestAndShowsBlockedState() {
         launch("friends-management")
         openAccount()

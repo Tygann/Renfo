@@ -1,0 +1,58 @@
+import {readFileSync,readdirSync} from "node:fs";
+import {PGlite} from "@electric-sql/pglite";
+import {expect,test} from "vitest";
+const uid=n=>`00000000-0000-4000-8000-${String(n).padStart(12,"0")}`;
+const [a,b,c,anon]=[1,2,3,4].map(uid);
+const first="a".repeat(64), second="b".repeat(64), third="c".repeat(64), fourth="d".repeat(64), fifth="e".repeat(64);
+test("temporary friend links are private, authenticated, revocable and do not imply friendship",async()=>{
+ const db=new PGlite();
+ try {
+  await db.exec(`create role anon;create role authenticated;create role service_role bypassrls;create schema auth;create table auth.users(id uuid primary key,is_anonymous boolean not null default false);create table public.profiles(id uuid primary key references auth.users(id) on delete cascade,username text,role text not null default 'user');grant select on public.profiles to service_role;grant usage on schema auth to service_role;`);
+  for(const [id,name] of [[a,"Example"],[b,"Friend"],[c,"Other"],[anon,"Anon"]]){await db.query("insert into auth.users values($1,$2)",[id,id===anon]);await db.query("insert into public.profiles(id,username) values($1,$2)",[id,name]);}
+  const dir=new URL("../../supabase/migrations/",import.meta.url),files=readdirSync(dir);
+  for(const suffix of ["_private_friends.sql","_private_meetup_sharing.sql","_private_people_sharing.sql","_private_people_nearby.sql","_general_social_availability.sql","_private_friend_discoverability.sql","_private_guilds.sql","_guild_moderation.sql","_private_friend_links.sql"])await db.exec(readFileSync(new URL(files.find(n=>n.endsWith(suffix)),dir),"utf8"));
+  const command=async(fn,actor,op,args={})=>(await db.query(`select public.${fn}($1,$2,$3) result`,[actor,op,JSON.stringify(args)])).rows[0].result;
+  const link=(actor,op,args={})=>command("renfo_friend_link_command",actor,op,args);
+  const friend=(actor,op,args={})=>command("renfo_friend_command",actor,op,args);
+  await db.exec("set role authenticated");
+  await expect(link(a,"issue_link",{digest:first})).rejects.toThrow(/permission denied/);
+  await expect(db.exec("select * from renfo_friends_private.links")).rejects.toThrow(/permission denied/);
+  await db.exec("set role service_role");
+  expect(await link(anon,"issue_link",{digest:first})).toEqual({error:"not_signed_in"});
+  expect(await link(a,"issue_link",{digest:"bad"})).toEqual({error:"invalid_request"});
+  const issued=await link(a,"issue_link",{digest:first});
+  expect(Date.parse(issued.expiresAt)-Date.parse(issued.serverNow)).toBe(600000);
+  expect((await link(a,"issue_link",{digest:first})).expiresAt).toBe(issued.expiresAt);
+  expect(await link(a,"preview_link",{digest:first})).toEqual({error:"unavailable"});
+  expect((await link(b,"preview_link",{digest:first})).candidate).toEqual({id:a,username:"Example",status:"none"});
+  expect((await friend(a,"list")).people).toHaveLength(0);
+  expect(await link(b,"request_link",{digest:first,targetId:c,requestId:uid(100)})).toEqual({error:"unavailable"});
+  await link(a,"issue_link",{digest:second});
+  expect(await link(b,"preview_link",{digest:first})).toEqual({error:"unavailable"});
+  expect(await link(b,"request_link",{digest:first,targetId:a,requestId:uid(100)})).toEqual({error:"unavailable"});
+  expect((await link(b,"request_link",{digest:second,targetId:a,requestId:uid(101)})).people[0].status).toBe("outgoing");
+  expect((await friend(a,"list")).people[0].status).toBe("incoming");
+  expect(await link(a,"revoke_link")).toEqual({revoked:true});
+  expect(await link(c,"preview_link",{digest:second})).toEqual({error:"unavailable"});
+  expect(await link(a,"issue_link",{digest:second})).toEqual({error:"refresh_required"});
+  expect((await link(b,"request_link",{digest:second,targetId:a,requestId:uid(101)})).people[0].status).toBe("outgoing");
+  await friend(b,"cancel",{targetId:a,requestId:uid(102)});
+  expect((await link(b,"request_link",{digest:second,targetId:a,requestId:uid(101)})).people).toHaveLength(0);
+  await link(a,"issue_link",{digest:third});
+  await friend(a,"block",{targetId:b,username:"Friend",requestId:uid(103)});
+  expect(await link(b,"preview_link",{digest:third})).toEqual({error:"unavailable"});
+  expect(await link(b,"request_link",{digest:third,targetId:a,requestId:uid(104)})).toEqual({error:"unavailable"});
+  expect((await link(c,"preview_link",{digest:third})).candidate.id).toBe(a);
+  await db.exec("reset role");await db.query("update public.profiles set username='Renamed' where id=$1",[a]);await db.exec("set role service_role");
+  expect(await link(c,"preview_link",{digest:third})).toEqual({error:"unavailable"});
+  expect(await link(a,"issue_link",{digest:third})).toEqual({error:"refresh_required"});
+  await link(a,"issue_link",{digest:fourth});
+  await db.query("update renfo_friends_private.links set expires_at=now()-interval '1 second' where owner_id=$1",[a]);
+  expect(await link(c,"preview_link",{digest:fourth})).toEqual({error:"unavailable"});
+  await db.exec("select public.renfo_purge_friend_receipts()");
+  expect((await db.query("select count(*)::int n from renfo_friends_private.links")).rows[0].n).toBe(0);
+  await link(a,"issue_link",{digest:fifth});
+  await db.exec("reset role");await db.query("delete from auth.users where id=$1",[a]);
+  expect((await db.query("select count(*)::int n from renfo_friends_private.links")).rows[0].n).toBe(0);
+ } finally { await db.close(); }
+},30000);

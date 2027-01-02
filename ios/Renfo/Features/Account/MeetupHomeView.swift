@@ -574,7 +574,7 @@ private struct JoinPartyView: View {
     }
 }
 
-private struct PartyScanner: UIViewControllerRepresentable {
+struct PartyScanner: UIViewControllerRepresentable {
     let onCode: (String) -> Void
     let unavailable: () -> Void
     func makeCoordinator() -> Coordinator { Coordinator(onCode: onCode, unavailable: unavailable) }
@@ -813,21 +813,22 @@ private struct PartyInvitationView: View {
         ScrollView {
             VStack(spacing: 16) {
                 Text("Invite \(invite.name)").font(.title2.weight(.semibold))
-                if let image = qrImage(invite.url.absoluteString) { Image(uiImage: image).interpolation(.none).resizable().scaledToFit().frame(width: 220, height: 220).accessibilityLabel("Private party invitation QR code") }
+                if let image = socialQRCode(invite.url.absoluteString) { Image(uiImage: image).interpolation(.none).resizable().scaledToFit().frame(width: 220, height: 220).accessibilityLabel("Private party invitation QR code") }
                 Text("Only this invited, signed-in friend can join. Expires in ten minutes.").foregroundStyle(.secondary).multilineTextAlignment(.center)
                 ShareLink(item: invite.url) { Label("Share Invitation", systemImage: "square.and.arrow.up") }.buttonStyle(.glassProminent)
             }.padding().frame(maxWidth: .infinity)
         }.navigationTitle("Invitation").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark") { dismiss() }.labelStyle(.iconOnly).tint(.primary) } }
     }
-    private func qrImage(_ value: String) -> UIImage? {
-        let filter = CIFilter.qrCodeGenerator(); filter.message = Data(value.utf8)
-        guard let output = filter.outputImage?.transformed(by: CGAffineTransform(scaleX: 8, y: 8)), let image = CIContext().createCGImage(output, from: output.extent) else { return nil }
-        return UIImage(cgImage: image)
-    }
 }
 
-private func partyInviteToken() -> String? {
+func socialQRCode(_ value: String) -> UIImage? {
+    let filter = CIFilter.qrCodeGenerator(); filter.message = Data(value.utf8)
+    guard let output = filter.outputImage?.transformed(by: CGAffineTransform(scaleX: 8, y: 8)), let image = CIContext().createCGImage(output, from: output.extent) else { return nil }
+    return UIImage(cgImage: image)
+}
+
+func partyInviteToken() -> String? {
     var bytes = [UInt8](repeating: 0, count: 16)
     guard SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes) == errSecSuccess else { return nil }
     return bytes.map { String(format: "%02x", $0) }.joined()

@@ -70,3 +70,9 @@ availability migration. It adds default-off discoverability without enrolling
 existing accounts and preserves exact lookup and relationship/privacy gates.
 Apply only once after the earlier ledger is reconciled and before enabling
 the matching Worker search routes; older clients can continue exact lookup.
+
+The additive `20270102041124_private_friend_links.sql` migration follows the
+Friends and Guilds migrations. It adds private hashed friend-link records,
+bounded issuance replay protection, and expiry-only cleanup in the existing
+hourly job. Verify service-only grants and synthetic token revocation and
+request receipts before live schema/Worker rollout.

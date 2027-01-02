@@ -5,9 +5,10 @@ import { jsonResponse } from "../lib/http.js";
 import { enrichFriendGuildBadges } from "../domain/guild-identity.js";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const ops = new Set(["availability", "list", "lookup", "search", "discoverability", "set_discoverability", "request", "accept", "decline", "cancel", "remove", "block", "unblock"]);
+const ops = new Set(["availability", "list", "lookup", "search", "discoverability", "set_discoverability", "request", "accept", "decline", "cancel", "remove", "block", "unblock", "issue_link", "revoke_link", "preview_link", "request_link"]);
 const usernameOps = new Set(["lookup", "search", "request"]);
-const noTargetOps = new Set(["list", "lookup", "search", "discoverability", "set_discoverability"]);
+const noTargetOps = new Set(["list", "lookup", "search", "discoverability", "set_discoverability", "issue_link", "revoke_link", "preview_link"]);
+const linkOps = new Set(["issue_link", "revoke_link", "preview_link", "request_link"]);
 const statuses = new Set(["none", "outgoing", "incoming", "friend", "blocked"]);
 const errors = {
   pilot_unavailable: [403, "Friends are not available for this account."],
@@ -76,10 +77,28 @@ export async function handleFriendsRequest(request, env, corsHeaders) {
       if (!uuid.test(body.requestId)) return jsonResponse(400, { message: "Invalid Friends request." }, corsHeaders);
       args.requestId = body.requestId;
     }
-    const result = await runFriendCommand(env, auth.user.id, op, args);
+    if (linkOps.has(op) && op !== "revoke_link") {
+      if (typeof body.linkToken !== "string" || !/^[a-f0-9]{32}$/i.test(body.linkToken)) return jsonResponse(400, { message: "Invalid friend link." }, corsHeaders);
+      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(body.linkToken.toLowerCase()));
+      args.digest = [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2,"0")).join("");
+    }
+    const result = await runFriendCommand(env, auth.user.id, op, args, linkOps.has(op));
     if (result?.error) {
       const [status, message] = errors[result.error] ?? [503, "Friends are unavailable. Try again."];
       return jsonResponse(status, { message }, corsHeaders);
+    }
+    if (op === "revoke_link") {
+      if (result?.revoked !== true) throw new Error("Invalid link response");
+      return jsonResponse(200, { revoked: true }, corsHeaders);
+    }
+    if (op === "issue_link" || op === "preview_link") {
+      const expiresAt = result?.expiresAt, serverNow = result?.serverNow;
+      if (typeof expiresAt !== "string" || typeof serverNow !== "string" ||
+          !Number.isFinite(Date.parse(expiresAt)) || !Number.isFinite(Date.parse(serverNow)) ||
+          Date.parse(expiresAt) <= Date.parse(serverNow) || Date.parse(expiresAt) - Date.parse(serverNow) > 600000) throw new Error("Invalid link response");
+      const candidate = op === "preview_link" ? projectPerson(result.candidate) : null;
+      if (candidate && (candidate.id.toLowerCase() === auth.user.id.toLowerCase() || candidate.status === "blocked" || candidate.username.includes("@"))) throw new Error("Invalid link response");
+      return jsonResponse(200, { expiresAt, serverNow, ...(candidate ? { candidate } : {}) }, corsHeaders);
     }
     if (op === "discoverability" || op === "set_discoverability") {
       if (typeof result?.discoverable !== "boolean") throw new Error("Invalid discoverability response");

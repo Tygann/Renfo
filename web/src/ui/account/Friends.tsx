@@ -30,6 +30,7 @@ type Command = {
   targetId?: string;
   requestId?: string;
   discoverable?: boolean;
+  linkToken?: string;
 };
 type Result = {
   people?: Person[];
@@ -37,6 +38,9 @@ type Result = {
   candidate?: Person;
   candidates?: Person[];
   discoverable?: boolean;
+  expiresAt?: string;
+  serverNow?: string;
+  revoked?: boolean;
 };
 type State = {
   owner: string | null;
@@ -45,6 +49,7 @@ type State = {
   moderator: boolean;
   available: boolean | null;
   tab: "friends" | "meetups" | "guilds";
+  incomingFriendLink: string;
 };
 let state: State = {
   owner: null,
@@ -53,6 +58,7 @@ let state: State = {
   moderator: false,
   available: null,
   tab: "friends",
+  incomingFriendLink: "",
 };
 let getToken: (owner: string) => Promise<string> = async () => "";
 const listeners = new Set<() => void>();
@@ -130,9 +136,18 @@ export function syncFriendsIdentity(
   if (ownerChanged) {
     availabilityGeneration++;
     syncMeetupOwner(null);
-    publish({ owner, editing, moderator, available: null });
+    publish({
+      owner,
+      editing,
+      moderator,
+      available: null,
+      incomingFriendLink: state.owner ? "" : state.incomingFriendLink,
+    });
     void refreshAvailability();
   } else publish({ editing, moderator });
+}
+export function setIncomingFriendLink(token: string) {
+  if (/^[a-f0-9]{32}$/i.test(token)) publish({ incomingFriendLink: token.toLowerCase() });
 }
 export function openFriends(tab: "friends" | "meetups" | "guilds" = "friends") {
   if (state.opened) {
@@ -144,7 +159,7 @@ export function openFriends(tab: "friends" | "meetups" | "guilds" = "friends") {
 }
 export function closeFriends() {
   if (!state.opened) return;
-  publish({ opened: false });
+  publish({ opened: false, incomingFriendLink: "" });
   modal.close();
 }
 
@@ -170,18 +185,30 @@ async function command(
         ? data.message
         : "Friends are unavailable. Try again.",
     );
+  if (state.owner !== owner || signal.aborted) throw new Error("Sign in to use Friends.");
   const valid =
-    body.op === "lookup"
-      ? !!data?.candidate
-      : body.op === "search"
-        ? Array.isArray(data?.candidates) &&
-          data.candidates.length <= 10 &&
-          new Set(data.candidates.map((p: Person) => p.id)).size ===
-            data.candidates.length
-        : body.op === "discoverability" || body.op === "set_discoverability"
-          ? typeof data?.discoverable === "boolean" &&
-            (body.discoverable === undefined || data.discoverable === body.discoverable)
-          : Array.isArray(data?.people) && Array.isArray(data?.blocked);
+    body.op === "issue_link" || body.op === "preview_link"
+      ? typeof data?.expiresAt === "string" &&
+        typeof data?.serverNow === "string" &&
+        Number.isFinite(Date.parse(data.expiresAt)) &&
+        Number.isFinite(Date.parse(data.serverNow)) &&
+        Date.parse(data.expiresAt) > Date.parse(data.serverNow) &&
+        Date.parse(data.expiresAt) - Date.parse(data.serverNow) <= 600000 &&
+        (body.op === "issue_link" || !!data?.candidate)
+      : body.op === "revoke_link"
+        ? data?.revoked === true
+        : body.op === "lookup"
+          ? !!data?.candidate
+          : body.op === "search"
+            ? Array.isArray(data?.candidates) &&
+              data.candidates.length <= 10 &&
+              new Set(data.candidates.map((p: Person) => p.id)).size ===
+                data.candidates.length
+            : body.op === "discoverability" || body.op === "set_discoverability"
+              ? typeof data?.discoverable === "boolean" &&
+                (body.discoverable === undefined ||
+                  data.discoverable === body.discoverable)
+              : Array.isArray(data?.people) && Array.isArray(data?.blocked);
   if (!valid) throw new Error("Could not confirm Friends. Refresh and try again.");
   return data;
 }
@@ -454,7 +481,11 @@ export function FriendsDialog() {
                   </div>
                 )}
                 {snapshot.tab === "friends" ? (
-                  <FriendsContent key={snapshot.owner} owner={snapshot.owner} />
+                  <FriendsContent
+                    key={snapshot.owner}
+                    owner={snapshot.owner}
+                    initialFriendLink={snapshot.incomingFriendLink}
+                  />
                 ) : snapshot.tab === "guilds" ? (
                   <>
                     <GuildsContent
@@ -610,7 +641,265 @@ function FriendDiscoverability({ owner }: { owner: string }) {
   );
 }
 
-function FriendsContent({ owner }: { owner: string }) {
+// A URL fragment is an opaque, ten-minute credential, not a relationship.
+// The browser strips it from navigation and keeps it only in owner-scoped memory.
+function friendLinkToken(value: string): string | null {
+  try {
+    const url = new URL(value.trim());
+    if (
+      url.protocol !== "https:" ||
+      url.host !== "web.renfo.app" ||
+      url.username ||
+      url.password ||
+      url.search ||
+      url.pathname !== "/"
+    )
+      return null;
+    return url.hash.match(/^#friend=([a-f0-9]{32})$/i)?.[1]?.toLowerCase() ?? null;
+  } catch {
+    return null;
+  }
+}
+function FriendLinks({
+  owner,
+  initialToken,
+  disabled,
+  request,
+}: {
+  owner: string;
+  initialToken: string;
+  disabled: boolean;
+  request: (person: Person, token: string) => void;
+}) {
+  const [issued, setIssued] = useState("");
+  const [input, setInput] = useState(
+    initialToken ? `https://web.renfo.app/#friend=${initialToken}` : "",
+  );
+  const [candidate, setCandidate] = useState<{
+    person: Person;
+    token: string;
+    deadline: number;
+  } | null>(null);
+  const [working, setWorking] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const pending = useRef<AbortController | null>(null);
+  const issuedTimer = useRef<number | undefined>(undefined);
+  const previewTimer = useRef<number | undefined>(undefined);
+  const active = useRef(true);
+  function clearIssued() {
+    window.clearTimeout(issuedTimer.current);
+    setIssued("");
+  }
+  function clearPreview() {
+    window.clearTimeout(previewTimer.current);
+    setCandidate(null);
+  }
+  useEffect(() => {
+    active.current = true;
+    function clearPrivate() {
+      if (document.visibilityState === "visible" && navigator.onLine) return;
+      pending.current?.abort();
+      pending.current = null;
+      setWorking(false);
+      clearIssued();
+      clearPreview();
+      setInput("");
+      setError("");
+      setNotice("");
+    }
+    document.addEventListener("visibilitychange", clearPrivate);
+    window.addEventListener("offline", clearPrivate);
+    return () => {
+      active.current = false;
+      pending.current?.abort();
+      pending.current = null;
+      window.clearTimeout(issuedTimer.current);
+      window.clearTimeout(previewTimer.current);
+      document.removeEventListener("visibilitychange", clearPrivate);
+      window.removeEventListener("offline", clearPrivate);
+    };
+  }, [owner]);
+  async function run(body: Command, apply: (result: Result, elapsed: number) => void) {
+    if (pending.current || disabled) return;
+    const controller = new AbortController();
+    pending.current = controller;
+    const started = performance.now();
+    const timer = window.setTimeout(() => controller.abort(), 10000);
+    setWorking(true);
+    setError("");
+    setNotice("");
+    try {
+      const result = await command(owner, body, controller.signal);
+      if (
+        active.current &&
+        state.owner === owner &&
+        pending.current === controller &&
+        !controller.signal.aborted
+      )
+        apply(result, performance.now() - started);
+    } catch (err) {
+      if (active.current && state.owner === owner && pending.current === controller)
+        setError(
+          controller.signal.aborted
+            ? "Connection interrupted. Try again."
+            : err instanceof Error
+              ? err.message
+              : "Friend link unavailable.",
+        );
+    } finally {
+      window.clearTimeout(timer);
+      if (pending.current === controller) {
+        pending.current = null;
+        if (active.current) setWorking(false);
+      }
+    }
+  }
+  function remaining(result: Result, elapsed: number) {
+    const ms =
+      Date.parse(result.expiresAt ?? "") - Date.parse(result.serverNow ?? "") - elapsed;
+    if (!Number.isFinite(ms) || ms <= 0 || ms > 600000)
+      throw new Error("Friend link expired. Try again.");
+    return ms;
+  }
+  function issue() {
+    clearIssued();
+    const token = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
+      byte.toString(16).padStart(2, "0"),
+    ).join("");
+    void run({ op: "issue_link", linkToken: token }, (result, elapsed) => {
+      const ms = remaining(result, elapsed);
+      setIssued(`https://web.renfo.app/#friend=${token}`);
+      issuedTimer.current = window.setTimeout(() => {
+        clearIssued();
+        setNotice("Friend link expired.");
+      }, ms);
+    });
+  }
+  function revoke() {
+    clearIssued();
+    void run({ op: "revoke_link" }, () => setNotice("Friend link revoked."));
+  }
+  function preview() {
+    clearPreview();
+    const token = friendLinkToken(input);
+    if (!token) return;
+    void run({ op: "preview_link", linkToken: token }, (result, elapsed) => {
+      const person = result.candidate;
+      if (
+        !person ||
+        person.id.toLowerCase() === owner.toLowerCase() ||
+        person.status === "blocked" ||
+        typeof person.username !== "string" ||
+        person.username.includes("@")
+      )
+        throw new Error("Friend link unavailable.");
+      const ms = remaining(result, elapsed);
+      setCandidate({ person, token, deadline: performance.now() + ms });
+      previewTimer.current = window.setTimeout(() => {
+        clearPreview();
+        setError("Friend link expired. Ask for a new link.");
+      }, ms);
+    });
+  }
+  const inactive = disabled || working;
+  return (
+    <section aria-label="Friend Links" className="friendsContent">
+      <h3>Friend Links</h3>
+      <p className="detailEditHelpText">
+        Share a link with someone you meet. One link at a time; it expires in ten minutes.
+        Existing friends and requests are unaffected by revocation.
+      </p>
+      <div className="friendsActions">
+        <button
+          type="button"
+          className="toolbarButton toolbarButton--text"
+          disabled={inactive}
+          onClick={issue}
+        >
+          Generate Friend Link
+        </button>
+        <button
+          type="button"
+          className="toolbarButton toolbarButton--text"
+          disabled={inactive}
+          onClick={revoke}
+        >
+          Revoke Friend Link
+        </button>
+      </div>
+      {issued && (
+        <label>
+          Share Friend Link
+          <input value={issued} readOnly onFocus={(event) => event.target.select()} />
+        </label>
+      )}
+      <label htmlFor="friendLinkInput">Friend link</label>
+      <input
+        id="friendLinkInput"
+        type="url"
+        autoComplete="off"
+        value={input}
+        disabled={inactive}
+        onChange={(event) => {
+          setInput(event.target.value);
+          clearPreview();
+        }}
+      />
+      <button
+        type="button"
+        className="toolbarButton toolbarButton--text"
+        disabled={inactive || !friendLinkToken(input)}
+        onClick={preview}
+      >
+        Preview Friend
+      </button>
+      {candidate && (
+        <div aria-label="Friend Link Preview">
+          <p>{candidate.person.username}</p>
+          {candidate.person.status === "none" ? (
+            <button
+              type="button"
+              className="toolbarButton toolbarButton--text"
+              disabled={inactive}
+              onClick={() => {
+                if (performance.now() >= candidate.deadline) {
+                  clearPreview();
+                  setError("Friend link expired. Ask for a new link.");
+                  return;
+                }
+                request(candidate.person, candidate.token);
+                clearPreview();
+                setInput("");
+              }}
+            >
+              Add Friend
+            </button>
+          ) : (
+            <p>
+              {candidate.person.status === "friend"
+                ? "Already friends"
+                : candidate.person.status === "incoming"
+                  ? "Incoming request — open Friends to respond."
+                  : "Request already sent"}
+            </p>
+          )}
+        </div>
+      )}
+      {working && <p role="status">Updating…</p>}
+      {error && <p role="alert">{error}</p>}
+      {notice && <p role="status">{notice}</p>}
+    </section>
+  );
+}
+
+function FriendsContent({
+  owner,
+  initialFriendLink,
+}: {
+  owner: string;
+  initialFriendLink: string;
+}) {
   const [people, setPeople] = useState<Person[] | null>(null);
   const [blocked, setBlocked] = useState<Person[]>([]);
   const [username, setUsername] = useState("");
@@ -903,6 +1192,19 @@ function FriendsContent({ owner }: { owner: string }) {
         ) : (
           <p role="status">No matching usernames.</p>
         ))}
+      <FriendLinks
+        owner={owner}
+        initialToken={initialFriendLink}
+        disabled={busy || !!retry?.requestId}
+        request={(person, token) =>
+          void run({
+            op: "request_link",
+            targetId: person.id,
+            requestId: crypto.randomUUID(),
+            linkToken: token,
+          })
+        }
+      />
       <FriendDiscoverability key={owner} owner={owner} />
       {error && (
         <div role="alert">

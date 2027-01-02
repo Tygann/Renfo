@@ -42,6 +42,7 @@ import {
   isFriendsOpen,
   closeFriends,
   openFriends,
+  setIncomingFriendLink,
 } from "./ui/account/Friends.tsx";
 import { bindMapControls, updateMapControls } from "./ui/map/MapControlState.ts";
 import { getSubmissionAssetLabel } from "./features/submission-assets.js";
@@ -765,6 +766,7 @@ let mobileSheetLockSyncRaf = null;
 let mobileSheetUiStateSignature = "";
 let authSession = null;
 let incomingMeetupPending = false;
+let incomingFriendPending = false;
 let incomingGuildPending = false;
 let authProfile = null;
 let authBusy = false;
@@ -2950,6 +2952,10 @@ function syncAuthUi() {
   if (incomingGuildPending && authSession?.user) {
     incomingGuildPending = false;
     openFriends("guilds");
+  }
+  if (incomingFriendPending && authSession?.user) {
+    incomingFriendPending = false;
+    openFriends("friends");
   }
   if (incomingMeetupPending && authSession?.user) {
     incomingMeetupPending = false;
@@ -7502,6 +7508,17 @@ async function main() {
 
 initializePanelMaterial();
 initializeMeetupLifecycle();
+const incomingFriend = window.location.hash.match(/^#friend=([a-f0-9]{32})$/i);
+if (incomingFriend) {
+  setIncomingFriendLink(incomingFriend[1]);
+  incomingFriendPending = true;
+  history.replaceState(
+    history.state,
+    "",
+    window.location.pathname + window.location.search,
+  );
+  openFriends("friends");
+}
 const incomingMeetup = window.location.hash.match(/^#meetup=([a-f0-9]{32})$/i);
 if (incomingMeetup) {
   setInvitationToken(incomingMeetup[1]);

@@ -1528,12 +1528,32 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
                 }
                 return (200, String(decoding: try! JSONSerialization.data(withJSONObject: ["candidates":candidates]), as: UTF8.self))
             }
+            if scenario == "friends-management", ["issue_link", "preview_link", "revoke_link"].contains(operation) {
+                if operation == "revoke_link" {
+                    guard Set(object.keys)==["op"] else { return (599,"{}") }
+                    return (200,#"{"revoked":true}"#)
+                }
+                guard Set(object.keys)==["op","linkToken"], let token=object["linkToken"] as? String,
+                    token.count==32, token.unicodeScalars.allSatisfy({"0123456789abcdef".unicodeScalars.contains($0)}) else { return (599,"{}") }
+                if operation=="preview_link" && token != String(repeating:"a",count:32) {
+                    return (404,#"{"message":"Fixture friend link unavailable"}"#)
+                }
+                let formatter=ISO8601DateFormatter()
+                let now=Date()
+                var result:[String:Any]=["serverNow":formatter.string(from:now),"expiresAt":formatter.string(from:now.addingTimeInterval(540))]
+                if operation=="preview_link" { result["candidate"]=person(Self.friendStatus ?? "none") }
+                return (200,String(decoding:try! JSONSerialization.data(withJSONObject:result),as:UTF8.self))
+            }
             if operation == "lookup" {
                 guard object["username"] as? String == "Fixture Friend" else { return (599, "{}") }
                 return (200, String(decoding: try! JSONSerialization.data(withJSONObject: ["candidate": person(Self.friendStatus ?? "none")]), as: UTF8.self))
             }
-            if operation == "request" {
-                guard object["username"] as? String == "Fixture Friend", object["targetId"] as? String == id, let key = object["requestId"] as? String,
+            if operation == "request" || operation == "request_link" {
+                if operation == "request_link" {
+                    guard scenario=="friends-management", Set(object.keys)==["op","linkToken","targetId","requestId"],
+                          object["linkToken"] as? String == String(repeating:"a", count:32) else { return (599,"{}") }
+                } else { guard object["username"] as? String == "Fixture Friend" else { return (599,"{}") } }
+                guard object["targetId"] as? String == id, let key = object["requestId"] as? String,
                       UUID(uuidString: key) != nil, Self.friendRequestID == nil || Self.friendRequestID == key else { return (599, "{}") }
                 Self.friendRequestID = key; Self.friendRequests += 1; Self.friendStatus = "outgoing"
                 if Self.friendRequests == 1 { return (503, "{\"message\":\"Fixture connection interrupted\"}") }
