@@ -76,3 +76,8 @@ Friends and Guilds migrations. It adds private hashed friend-link records,
 bounded issuance replay protection, and expiry-only cleanup in the existing
 hourly job. Verify service-only grants and synthetic token revocation and
 request receipts before live schema/Worker rollout.
+
+`20270102041912_private_party_coordination.sql` adds only a stationary
+owner-selected rendezvous, per-member self-reported arrival, and private
+revision guards to expiring Parties. Existing location/nearby columns,
+permissions, invite rules and hourly cleanup remain intact.

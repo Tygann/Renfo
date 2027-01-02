@@ -118,6 +118,14 @@ function clearLive() {
     : null;
   publish({ sharing: false, busy: false, markers: [], current, preview: null });
 }
+export class MeetupCommandError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
 async function post(
   body: Record<string, unknown>,
   signal?: AbortSignal,
@@ -137,8 +145,9 @@ async function post(
   });
   const data = await response.json();
   if (!response.ok)
-    throw new Error(
+    throw new MeetupCommandError(
       typeof data?.message === "string" ? data.message : "Meetups are unavailable.",
+      response.status,
     );
   return data;
 }
@@ -489,4 +498,77 @@ export function initializeMeetupLifecycle() {
       publish({ error: "Offline. Sharing stopped." });
     }
   });
+}
+
+// Party rendezvous is a stationary shared point, not a device position or
+// a location lease. Its request lifecycle is separate from the live-map poll.
+export type PartyPoint = { label: string; latitude: number; longitude: number };
+export type PartyArrival = { id: string; alias: string; arrived: boolean };
+export type PartyCoordination = {
+  groupId: string;
+  memberId: string;
+  isOwner: boolean;
+  meetingRevision: string;
+  arrivalRevision: string;
+  rendezvous: PartyPoint | null;
+  members: PartyArrival[];
+  serverNow: string;
+  expiresAt: string;
+};
+export type PartyCoordinationCommand = {
+  op: "coordination" | "set_rendezvous" | "clear_rendezvous" | "set_arrival";
+  expectedMeetingRevision?: string;
+  expectedArrivalRevision?: string;
+  label?: string;
+  latitude?: number;
+  longitude?: number;
+  arrived?: boolean;
+};
+export async function fetchPartyCoordination(
+  groupId: string,
+  body: PartyCoordinationCommand,
+  signal: AbortSignal,
+): Promise<PartyCoordination> {
+  const expectedOwner = owner;
+  if (!expectedOwner || state.current?.id !== groupId || signal.aborted)
+    throw new Error("Party unavailable.");
+  const result = await post({ ...body, groupId }, signal, expectedOwner);
+  if (owner !== expectedOwner || state.current?.id !== groupId || signal.aborted)
+    throw new Error("Party changed.");
+  const id = (value: unknown) =>
+    typeof value === "string" &&
+    /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value);
+  if (
+    !result ||
+    result.groupId !== groupId ||
+    !id(result.memberId) ||
+    !id(result.meetingRevision) ||
+    !id(result.arrivalRevision) ||
+    typeof result.isOwner !== "boolean" ||
+    !Number.isFinite(Date.parse(result.serverNow)) ||
+    !Number.isFinite(Date.parse(result.expiresAt)) ||
+    !Array.isArray(result.members) ||
+    result.members.length > 8 ||
+    result.members.some(
+      (m: PartyArrival) =>
+        !id(m.id) ||
+        typeof m.alias !== "string" ||
+        m.alias.includes("@") ||
+        typeof m.arrived !== "boolean",
+    ) ||
+    new Set(result.members.map((m: PartyArrival) => m.id)).size !==
+      result.members.length ||
+    !result.members.some((m: PartyArrival) => m.id === result.memberId) ||
+    (result.rendezvous !== null &&
+      (!result.rendezvous ||
+        typeof result.rendezvous.label !== "string" ||
+        !result.rendezvous.label.trim() ||
+        result.rendezvous.label.length > 60 ||
+        !Number.isFinite(result.rendezvous.latitude) ||
+        !Number.isFinite(result.rendezvous.longitude) ||
+        Math.abs(result.rendezvous.latitude) > 90 ||
+        Math.abs(result.rendezvous.longitude) > 180))
+  )
+    throw new Error("Could not confirm party coordination.");
+  return result;
 }

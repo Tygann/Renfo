@@ -64,6 +64,23 @@ async function fixture(page, denied = false, sessionDelay = 0, peerLease = 20000
       gid = body.groupId;
     }
     expect(body.groupId).toBe(gid);
+    if (body.op === "coordination")
+      return r.fulfill({
+        json: {
+          groupId: gid,
+          memberId: member,
+          isOwner: true,
+          meetingRevision: revision,
+          arrivalRevision: revision,
+          rendezvous: null,
+          serverNow: now.toISOString(),
+          expiresAt: ends,
+          members: [
+            { id: member, alias: "Fixture", arrived: false },
+            { id: person, alias: "Fixture Friend", arrived: false },
+          ],
+        },
+      });
     if (body.op === "start") {
       counts.start++;
       sharing = true;
@@ -302,6 +319,25 @@ test("private invite link previews actual members and accepts only on explicit c
         },
       });
     }
+    if (body.op === "coordination") {
+      expect(body.groupId).toBe(groupId);
+      return route.fulfill({
+        json: {
+          groupId,
+          memberId: member,
+          isOwner: false,
+          meetingRevision: revision,
+          arrivalRevision: revision,
+          rendezvous: null,
+          serverNow: now.toISOString(),
+          expiresAt,
+          members: [
+            { id: member, alias: "Fixture", arrived: false },
+            { id: person, alias: "Fixture Friend", arrived: false },
+          ],
+        },
+      });
+    }
     if (body.op === "join") {
       expect(previews).toBe(1);
       expect(body).toEqual({ op: "join", inviteId });
@@ -382,4 +418,104 @@ test("pasted invitation only accepts a Renfo URL or exact invitation code", asyn
   await expect(review).toBeEnabled();
   await input.fill("abcdef0123456789abcdef0123456789");
   await expect(review).toBeEnabled();
+});
+
+test("rendezvous map selection and manual arrival work with no location permission and retry a committed write", async ({
+  page,
+}) => {
+  const counts = await fixture(page, true);
+  let point = null,
+    arrived = false,
+    writes = 0,
+    first,
+    meetingRevision = revision,
+    arrivalRevision = revision;
+  const revised = "00000000-0000-4000-8000-000000000005";
+  await page.route("**/api/meetups", async (route) => {
+    const body = route.request().postDataJSON();
+    if (
+      !["coordination", "set_rendezvous", "set_arrival", "clear_rendezvous"].includes(
+        body.op,
+      )
+    )
+      return route.fallback();
+    const now = new Date(),
+      expiresAt = new Date(now.getTime() + 600000).toISOString();
+    if (body.op === "set_rendezvous") {
+      writes++;
+      first ??= body;
+      expect(body).toEqual(first);
+      expect(body.expectedMeetingRevision).toBe(revision);
+      expect(body.label).toBe("Fixture Gate");
+      expect(body.latitude).toBe(39.83);
+      expect(body.longitude).toBe(-98.58);
+      point = { label: body.label, latitude: body.latitude, longitude: body.longitude };
+      meetingRevision = revised;
+      if (writes === 1)
+        return route.fulfill({
+          status: 503,
+          json: { message: "Fixture rendezvous interrupted" },
+        });
+    }
+    if (body.op === "set_arrival") {
+      expect(body.expectedMeetingRevision).toBe(meetingRevision);
+      expect(body.expectedArrivalRevision).toBe(arrivalRevision);
+      expect(body).not.toHaveProperty("latitude");
+      expect(body).not.toHaveProperty("peerId");
+      arrived = body.arrived;
+      arrivalRevision = crypto.randomUUID();
+    }
+    if (body.op === "clear_rendezvous") {
+      expect(body.expectedMeetingRevision).toBe(meetingRevision);
+      point = null;
+      arrived = false;
+      meetingRevision = crypto.randomUUID();
+    }
+    return route.fulfill({
+      json: {
+        groupId: body.groupId,
+        memberId: member,
+        isOwner: true,
+        meetingRevision,
+        arrivalRevision,
+        rendezvous: point,
+        serverNow: now.toISOString(),
+        expiresAt,
+        members: [
+          { id: member, alias: "Fixture", arrived },
+          { id: person, alias: "Fixture Friend", arrived: false },
+        ],
+      },
+    });
+  });
+  await page.goto("/");
+  await page.locator("#mapFriendsBtn").click();
+  const dialog = page.getByRole("dialog", { name: "Friends" });
+  await dialog.getByLabel("Meetup name").fill("Fixture Meetup");
+  await dialog.getByRole("button", { name: "Create Meetup" }).click();
+  const meeting = dialog.getByRole("region", { name: "Rendezvous" });
+  await expect(meeting.getByText("No meeting spot yet.")).toBeVisible();
+  await meeting.getByRole("button", { name: "Set Meeting Spot" }).click();
+  await meeting.getByLabel("Meeting spot name").fill("Fixture Gate");
+  await expect(meeting.getByRole("button", { name: "Save Meeting Spot" })).toBeDisabled();
+  await meeting.getByRole("button", { name: "Use Map Center" }).click();
+  await expect(meeting.getByLabel("Latitude")).toHaveValue("39.83");
+  await expect(meeting.getByLabel("Longitude")).toHaveValue("-98.58");
+  await meeting.getByRole("button", { name: "Save Meeting Spot" }).click();
+  await expect(meeting.getByRole("alert")).toContainText(
+    "Fixture rendezvous interrupted",
+  );
+  await meeting.getByRole("button", { name: "Retry", exact: true }).click();
+  await expect(meeting.getByText("Fixture Gate", { exact: true })).toBeVisible();
+  expect(writes).toBe(2);
+  await meeting.getByRole("button", { name: "I've Arrived" }).click();
+  await expect(meeting.getByRole("button", { name: "Undo Arrived" })).toBeVisible();
+  await expect(meeting.getByText("Arrived", { exact: true })).toBeVisible();
+  await meeting.getByRole("button", { name: "Undo Arrived" }).click();
+  await expect(meeting.getByRole("button", { name: "I've Arrived" })).toBeVisible();
+  page.once("dialog", (dialog) => dialog.accept());
+  await meeting.getByRole("button", { name: "Clear Meeting Spot" }).click();
+  await expect(meeting.getByText("No meeting spot yet.")).toBeVisible();
+  expect(await page.evaluate(() => globalThis.meetupLocationRequests)).toBe(0);
+  expect(counts).toEqual({ start: 0, location: 0, stop: 0, invite: 0 });
 });

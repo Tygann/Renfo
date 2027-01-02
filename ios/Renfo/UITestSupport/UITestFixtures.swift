@@ -351,6 +351,11 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
     private static var badgeIntentPrimarySwitched=false
     private static let socialOtherOwner = "88888888-8888-4888-8888-888888888888"
     private static var meetupID: String?
+    private static var partyMeetingRevision="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    private static var partyArrivalRevision="bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+    private static var partyMeetingPoint:[String:Any]?
+    private static var partyPointWrites=0
+    private static var partyArrived=false
     private static var meetupSharing = false
     private static var peopleSharing = false
     private static var tabsAvailabilityReads = 0
@@ -663,6 +668,41 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
             }
             guard let id = Self.meetupID else { return (599, "{}") }
             let revision = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+            if ["coordination","set_rendezvous","clear_rendezvous","set_arrival"].contains(op) {
+                let owner=scenario != "party-invite-preview"
+                if op=="coordination" {guard Set(object.keys)==["op","groupId"] else{return(599,"{}")}}
+                if op=="set_rendezvous" {
+                    guard owner,Set(object.keys)==["op","groupId","expectedMeetingRevision","label","latitude","longitude"],
+                          object["expectedMeetingRevision"] as? String==revision,
+                          object["label"] as? String=="Fixture Gate",let lat=object["latitude"] as? Double,let lon=object["longitude"] as? Double,
+                          abs(lat)<=90,abs(lon)<=180,(lat*100000).rounded()/100000==lat,(lon*100000).rounded()/100000==lon,!Self.meetupSharing else{return(599,"{}")}
+                    Self.partyPointWrites+=1
+                    if let saved=Self.partyMeetingPoint {
+                        guard saved["latitude"] as? Double==lat,saved["longitude"] as? Double==lon,Self.partyPointWrites==2 else{return(599,"{}")}
+                    } else {
+                        Self.partyMeetingPoint=["label":"Fixture Gate","latitude":lat,"longitude":lon]
+                        Self.partyMeetingRevision="cccccccc-cccc-4ccc-8ccc-cccccccccccc"
+                        return (503,#"{"message":"Fixture meeting spot response interrupted"}"#)
+                    }
+                }
+                if op=="set_arrival" {
+                    guard Set(object.keys)==["op","groupId","expectedMeetingRevision","expectedArrivalRevision","arrived"],Self.partyMeetingPoint != nil,
+                          object["expectedMeetingRevision"] as? String==Self.partyMeetingRevision,
+                          object["expectedArrivalRevision"] as? String==Self.partyArrivalRevision,
+                          let arrived=object["arrived"] as? Bool,!Self.meetupSharing else{return(599,"{}")}
+                    Self.partyArrived=arrived;Self.partyArrivalRevision=UUID().uuidString.lowercased()
+                }
+                if op=="clear_rendezvous" {
+                    guard owner,Set(object.keys)==["op","groupId","expectedMeetingRevision"],
+                          object["expectedMeetingRevision"] as? String==Self.partyMeetingRevision else{return(599,"{}")}
+                    Self.partyMeetingPoint=nil;Self.partyArrived=false;Self.partyMeetingRevision=UUID().uuidString.lowercased()
+                }
+                let result:[String:Any]=["groupId":id,"memberId":mine,"isOwner":owner,"meetingRevision":Self.partyMeetingRevision,
+                    "arrivalRevision":Self.partyArrivalRevision,"serverNow":formatter.string(from:now),"expiresAt":formatter.string(from:now.addingTimeInterval(14400)),
+                    "rendezvous":Self.partyMeetingPoint.map{$0 as Any} ?? NSNull(),
+                    "members":[["id":mine,"alias":"Fixture User","arrived":Self.partyArrived],["id":peer,"alias":"Fixture Friend","arrived":false]]]
+                return (200,String(decoding:try! JSONSerialization.data(withJSONObject:result),as:UTF8.self))
+            }
             if op == "invite" {
                 guard object["targetId"] as? String == "22222222-2222-4222-8222-222222222222", (object["inviteToken"] as? String)?.count == 32, !Self.partyInvited, !Self.meetupSharing else { return (599, "{}") }
                 Self.partyInvited = true
