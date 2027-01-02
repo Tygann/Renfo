@@ -285,6 +285,16 @@ struct GuildEventsPresentation: DynamicProperty {
         }
     }
     func decorate<Content: View>(_ content:Content)->some View {
+        // Keep the modifier groups as separately type-checked opaque views.
+        // Their original ordering and presentation identity stay unchanged.
+        let chrome = decorateChrome(content)
+        let lifecycle = decorateLifecycle(chrome)
+        let draft = decorateDraft(lifecycle)
+        let draftFields = decorateDraftFields(draft)
+        let planning = decoratePlanning(draftFields)
+        return decoratePresentations(planning)
+    }
+    private func decorateChrome<Content: View>(_ content:Content)->some View {
         content
         .toolbar {
             if hub == nil,active,(!inScope || store.selected == nil),visible {
@@ -297,6 +307,9 @@ struct GuildEventsPresentation: DynamicProperty {
                 TransientSuccessHUD(message:notice,accessibilityID:"guild.event.notice")
             }
         }
+    }
+    private func decorateLifecycle<Content: View>(_ content:Content)->some View {
+        content
         .task(id:"\(sessionStore.userID ?? ""):\(scenePhase == .active):\(active)") {
             guard active else{return}
             guard sessionStore.userID==owner else {
@@ -333,15 +346,24 @@ struct GuildEventsPresentation: DynamicProperty {
                 editor=false;editorEvent=nil;choosingMeetingPoint=false;mapEvent=nil;calendarEvent=nil;shareRSVPDraft=false
             }
         }
+    }
+    private func decorateDraft<Content: View>(_ content:Content)->some View {
+        content
         .onChange(of:store.events != nil) { _,loaded in if active,loaded { restoreEventDraftIfAuthorized() } }
         .onChange(of:store.detail?.id) { _,_ in if active {restoreEventDraftIfAuthorized()} }
         .onChange(of:title) { _,_ in recordEventDraft() }
         .onChange(of:festival) { _,_ in recordEventDraft() }
         .onChange(of:starts) { _,_ in recordEventDraft() }
+    }
+    private func decorateDraftFields<Content: View>(_ content:Content)->some View {
+        content
         .onChange(of:ends) { _,_ in recordEventDraft() }
         .onChange(of:zone) { _,_ in recordEventDraft() }
         .onChange(of:spot) { _,_ in recordEventDraft() }
         .onChange(of:meetingPoint) { _,_ in recordEventDraft() }
+    }
+    private func decoratePlanning<Content: View>(_ content:Content)->some View {
+        content
         .onChange(of:store.detail?.id) { _,_ in shareRSVPDraft=false }
         .onChange(of:store.detail?.response) { old,response in
             if old != nil && response == nil { shareRSVPDraft=false }
@@ -358,6 +380,9 @@ struct GuildEventsPresentation: DynamicProperty {
             try? await Task.sleep(for:.seconds(2))
             if !Task.isCancelled && store.notice==notice {store.notice=nil}
         }
+    }
+    private func decoratePresentations<Content: View>(_ content:Content)->some View {
+        content
         .sheet(isPresented:$editor,onDismiss:{
             if journal?.suspended != true,journal?.presentationID == presentationID { journal?.clear() }
         }){editorView}
