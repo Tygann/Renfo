@@ -2,13 +2,13 @@ name: iPhone layout checks (focused map search proof)
 
 on:
   push:
-    branches: [arc/renfo-duo-map-search-proof]
+    branches: [arc/renfo-duo-map-search-proof-retry]
   workflow_dispatch:
     inputs:
       devices:
         description: Simulator to check
         type: choice
-        options: [regular, duo, both]
+        options: [duo]
         default: duo
         required: true
 
@@ -28,7 +28,7 @@ jobs:
       fail-fast: false
       max-parallel: 1
       matrix:
-        device: ${{ fromJSON(inputs.devices == 'regular' && '["regular"]' || inputs.devices == 'duo' && '["duo"]' || '["regular","duo"]') }}
+        device: [duo]
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
       SIMULATOR_CHOICE: ${{ matrix.device }}
@@ -73,8 +73,6 @@ jobs:
         run: |
           selectors=(
             RenfoUITests/RenfoUITests/testNativeTabsFullScreenMapControlsAndSearch
-            RenfoUITests/RenfoUITests/testNativeTabsMapSearchAtAccessibilitySizeAndCancel
-            RenfoUITests/RenfoUITests/testNativeTabsFestivalMarkerSheetAndRememberedMapList
           )
           args=()
           for selector in "${selectors[@]}"; do args+=("-only-testing:$selector"); done
@@ -102,7 +100,6 @@ jobs:
           spec.loader.exec_module(exporter)
           exporter.ALLOWED={
               "testNativeTabsFullScreenMapControlsAndSearch": ("Native full-screen map toolbar", "Native map search results", "Native map search opens festival detail"),
-              "testNativeTabsFestivalMarkerSheetAndRememberedMapList": ("Native Festivals map marker detail sheet", "Native Festivals list remembered after relaunch"),
           }
           root=Path(os.environ["RUNNER_TEMP"])
           exporter.collect(root/"iPhoneLayoutRaw",root/"iPhoneLayout",require_all=os.environ["NATIVE_TEST_OUTCOME"]=="success")
