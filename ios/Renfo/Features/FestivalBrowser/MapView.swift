@@ -264,9 +264,13 @@ struct MapView: View {
                     }
                     ToolbarSpacer(.fixed,placement:.primaryAction)
                     ToolbarItemGroup(placement:.primaryAction) {
-                        Button("Map Style",systemImage:isHybridStyle ? "globe.americas.fill":"map.fill") {isHybridStyle.toggle()}
+                        // Native toolbar buttons do not reliably bridge an
+                        // accessibilityValue to UIKit. Encode current style in
+                        // the accessible name so VoiceOver reports the state.
+                        Button(isHybridStyle ? "Map style: Satellite":"Map style: Standard",
+                               systemImage:isHybridStyle ? "globe.americas.fill":"map.fill") {isHybridStyle.toggle()}
                             .labelStyle(.iconOnly).accessibilityIdentifier("festival-map.style")
-                            .accessibilityLabel("Map style").accessibilityValue(isHybridStyle ? "Satellite":"Standard")
+                            .accessibilityHint("Switch map style")
                         Button(isCenteredOnUser ? "Show all festivals":"Center on my location",systemImage:isCenteredOnUser ? "location.fill":"location",action:toggleCenterOnUser)
                             .labelStyle(.iconOnly).accessibilityIdentifier("festival-map.location")
                     }

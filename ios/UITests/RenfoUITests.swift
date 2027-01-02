@@ -396,26 +396,39 @@ final class RenfoUITests: XCTestCase {
             XCTAssertLessThan(style.frame.midY,app.frame.midY)
         }
         guildShot("Native full-screen map toolbar")
-        let original=style.value as? String
+        let original=style.label
+        XCTAssertTrue(["Map style: Standard","Map style: Satellite"].contains(original))
+        let changed=original == "Map style: Standard" ? "Map style: Satellite":"Map style: Standard"
         style.tap()
-        let changed=style.value as? String
-        XCTAssertNotNil(original)
-        XCTAssertNotEqual(changed,original)
+        XCTAssertTrue(style.waitForExistence(timeout:10))
+        XCTAssertEqual(style.label,changed,"The toolbar announces the current map style")
         list.tap()
         XCTAssertTrue(map.waitForExistence(timeout:10));map.tap()
         XCTAssertTrue(style.waitForExistence(timeout:10))
-        XCTAssertEqual(style.value as? String,changed,"Tabs Map/List keeps the chosen map style")
+        XCTAssertEqual(style.label,changed,"Tabs Map/List keeps the chosen map style")
         style.tap()
-        XCTAssertEqual(style.value as? String,original)
+        XCTAssertEqual(style.label,original)
         let search=app.searchFields.firstMatch
-        if !(search.exists && search.isHittable) {
-            let button=app.buttons.matching(NSPredicate(format:"label == %@","Search")).firstMatch
-            XCTAssertTrue(button.waitForExistence(timeout:10) && button.isHittable)
-            if !vertical {XCTAssertGreaterThan(button.frame.midY,app.frame.midY,"Search stays in the lower native toolbar")}
-            button.tap()
-        } else if !vertical {
-            XCTAssertGreaterThan(search.frame.midY,app.frame.midY,"Search stays in the lower native toolbar")
+        let button=app.buttons.matching(NSPredicate(format:"label == %@ OR label == %@","Search","Search Festivals")).firstMatch
+        let idleSearch:XCUIElement
+        if button.exists && button.isHittable {idleSearch=button}
+        else {
+            XCTAssertTrue(search.waitForExistence(timeout:10) && search.isHittable)
+            idleSearch=search
         }
+        // Search must be a visible native compact control outside the three
+        // tab targets, not an obscured full-width field behind the tab bar.
+        if !vertical {
+            XCTAssertLessThan(idleSearch.frame.midY,app.frame.midY,"Search stays in the upper native toolbar")
+            XCTAssertLessThanOrEqual(idleSearch.frame.width,80,"Inactive search is a compact control")
+            for title in ["Festivals","People","Guilds"] {
+                let tab=renfoTab(title)
+                XCTAssertTrue(tab.exists)
+                let overlap=tab.frame.intersection(idleSearch.frame)
+                XCTAssertTrue(overlap.isNull || overlap.width<=2 || overlap.height<=2,"Search does not overlap \(title)")
+            }
+        }
+        idleSearch.tap()
         XCTAssertTrue(search.waitForExistence(timeout:10) && search.isHittable)
         search.tap();search.typeText("Fixture Renaissance")
         let result=app.buttons.matching(NSPredicate(format:"identifier BEGINSWITH %@ AND label CONTAINS %@","tabs.map.search.result.",festival)).firstMatch
@@ -2736,8 +2749,11 @@ final class RenfoUITests: XCTestCase {
             XCTAssertTrue(feed.isSelected)
             XCTAssertEqual(guildPicker.buttons.allElementsBoundByIndex.filter(\.isSelected).count,1)
             for title in ["Feed","Events","Members"] {
-                XCTAssertGreaterThanOrEqual(guildSegment(title).frame.height,44)
+                let frame=guildSegment(title).frame
+                XCTAssertGreaterThanOrEqual(frame.height,44,"Keep a full-size accessible hit target")
+                XCTAssertLessThanOrEqual(frame.height,46,"Regular picker must stay compact")
             }
+            XCTAssertLessThanOrEqual(guildPicker.frame.height,46,"The visual capsule sits within a compact hit area")
             assertTabAccountPlacement(before:["guild.detail.manage","guild.feed.new-post"])
             assertNeutralToolbarSymbol(app.buttons["guild.detail.manage"],light:light)
             assertNeutralToolbarSymbol(app.buttons["guild.feed.new-post"],light:light)
@@ -2757,6 +2773,19 @@ final class RenfoUITests: XCTestCase {
             assertGuildToolbarOrder("guild.members.add.toolbar")
             assertTabAccountPlacement(before:["guild.detail.manage","guild.members.add.toolbar"])
             guildShot(light ? "Guild Glass picker Members light" : "Guild Glass picker Members dark")
+            let rest = guildPicker.frame
+            // Exercise the existing warm destinations in quick succession.
+            // Selection is committed synchronously; there must be one
+            // selected segment and a single fixed-size accessibility group.
+            for title in ["Feed","Events","Members","Events","Feed"] {
+                guildSegment(title).tap()
+                XCTAssertTrue(guildSegment(title).isSelected)
+                XCTAssertEqual(guildPicker.buttons.allElementsBoundByIndex.filter(\.isSelected).count,1)
+                XCTAssertEqual(guildPickers.count,1)
+                XCTAssertEqual(guildPicker.frame.midX,rest.midX,accuracy:2)
+                XCTAssertEqual(guildPicker.frame.midY,rest.midY,accuracy:2)
+                XCTAssertEqual(guildPicker.frame.height,rest.height,accuracy:1)
+            }
         }
     }
 
