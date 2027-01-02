@@ -26,8 +26,14 @@ final class AuthService: @unchecked Sendable {
         return session!
     }
     func signInWithApple(idToken: String) async throws -> Session { try await signIn(email: "test@example.com", password: "") }
-    func signOut() async throws { session = nil; await handler?(nil) }
-    func deleteCurrentUserAccount() async throws { try await signOut() }
+    func signOut() async throws {
+        await MainActor.run { SocialNotificationRegistration.shared.recordAuthOperation("auth-sign-out", owner: self.session?.user.id.uuidString) }
+        session = nil; await handler?(nil)
+    }
+    func deleteCurrentUserAccount() async throws {
+        await MainActor.run { SocialNotificationRegistration.shared.recordAuthOperation("auth-delete", owner: self.session?.user.id.uuidString) }
+        try await signOut()
+    }
     func updateCurrentPassword(_ password: String, expectedUserID: String) async throws {}
     func updateCurrentEmail(_ email: String, expectedUserID: String) async throws {}
     @MainActor func emitCurrentSession() async { await handler?(session) }
@@ -39,4 +45,27 @@ enum GuildEventReminder {
     static var keptOwners:[String]=[]
     static func cancelOwner(_ owner:String) async {cancelledOwners.append(owner)}
     static func cancelOtherOwners(_ owner:String) async {keptOwners.append(owner)}
+}
+
+// Host harness boundary only: the real registration implementation uses iOS
+// UIApplication, APNs and Keychain. Record the exact lifecycle contract here;
+// the app target compiles the real implementation and UI tests verify its gate.
+@MainActor
+final class SocialNotificationRegistration {
+    static let shared = SocialNotificationRegistration()
+    private(set) var calls: [String] = []
+    private(set) var owner: String?
+    func resetTrace() { calls = [] }
+    func accountChanged(to next: String?) {
+        owner = next
+        calls.append("account:" + (next ?? "nil"))
+    }
+    func disableBeforeSignOut(owner expected: String?) async {
+        calls.append("disable:" + (expected ?? "nil"))
+        await Task.yield()
+        calls.append("disabled:" + (expected ?? "nil"))
+    }
+    func recordAuthOperation(_ operation: String, owner: String?) {
+        calls.append(operation + ":" + (owner ?? "nil"))
+    }
 }
