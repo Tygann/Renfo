@@ -344,6 +344,23 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(app.buttons["tabs.festival.list"].waitForExistence(timeout:10))
         XCTAssertTrue(app.buttons["festival-map.style"].isHittable)
         assertTabAccountPlacement(before:["tabs.festival.list"])
+        let wideStyle=app.buttons["festival-map.style"]
+        let wideLocation=app.buttons["festival-map.location"]
+        let wideCheckIn=app.buttons["festival-map.check-in"]
+        let wideSearchButton=app.buttons.matching(NSPredicate(format:"label == %@ OR label == %@","Search","Search Festivals")).firstMatch
+        let wideSearchField=app.searchFields.firstMatch
+        let wideSearch = wideSearchButton.exists && wideSearchButton.isHittable ? wideSearchButton : wideSearchField
+        XCTAssertTrue(wideSearch.waitForExistence(timeout:10) && wideSearch.isHittable,"Native search remains accessible in wide layout")
+        let nativeRail=abs(festivals.frame.midX-guilds.frame.midX)<16 && abs(festivals.frame.midY-guilds.frame.midY)>40
+        if nativeRail {
+            assertTabAccountPlacement(before:["tabs.festival.list","festival-map.style","festival-map.location","festival-map.check-in"])
+            XCTAssertTrue(wideStyle.isHittable && wideLocation.isHittable && wideCheckIn.isHittable,"Direct map actions remain on the Duo rail")
+            XCTAssertGreaterThan(abs(wideSearch.frame.midX-wideStyle.frame.midX),48,"Search remains outside the Duo rail")
+        }
+        for tab in [festivals,people,guilds] {
+            let overlap=tab.frame.intersection(wideSearch.frame)
+            XCTAssertTrue(overlap.isNull || overlap.width<=2 || overlap.height<=2,"Search must not overlap destinations")
+        }
         guildShot("Native Festivals tab wide map")
         guilds.tap()
         XCTAssertTrue(app.staticTexts["No Guilds Yet"].waitForExistence(timeout:15))
@@ -488,15 +505,16 @@ final class RenfoUITests: XCTestCase {
         }
         // Search must be a visible native compact control outside the three
         // tab targets, not an obscured full-width field behind the tab bar.
-        if !vertical {
-            XCTAssertLessThan(idleSearch.frame.midY,app.frame.midY,"Search stays in the upper native toolbar")
-            XCTAssertLessThanOrEqual(idleSearch.frame.width,80,"Inactive search is a compact control")
-            for title in ["Festivals","People","Guilds"] {
-                let tab=renfoTab(title)
-                XCTAssertTrue(tab.exists)
-                let overlap=tab.frame.intersection(idleSearch.frame)
-                XCTAssertTrue(overlap.isNull || overlap.width<=2 || overlap.height<=2,"Search does not overlap \(title)")
-            }
+        XCTAssertLessThan(idleSearch.frame.midY,app.frame.midY,"Search stays in the upper native toolbar")
+        XCTAssertLessThanOrEqual(idleSearch.frame.width,80,"Inactive search is a compact control")
+        if vertical {
+            XCTAssertGreaterThan(abs(idleSearch.frame.midX-style.frame.midX),48,"Search must not occupy the native Duo rail")
+        }
+        for title in ["Festivals","People","Guilds"] {
+            let tab=renfoTab(title)
+            XCTAssertTrue(tab.exists)
+            let overlap=tab.frame.intersection(idleSearch.frame)
+            XCTAssertTrue(overlap.isNull || overlap.width<=2 || overlap.height<=2,"Search does not overlap \(title)")
         }
         idleSearch.tap()
         XCTAssertTrue(search.waitForExistence(timeout:10) && search.isHittable)
@@ -3183,24 +3201,74 @@ final class RenfoUITests: XCTestCase {
         let map=app.buttons["guild.event.map.view"]
         scrollTo(map);XCTAssertTrue(map.exists)
         let share=app.switches["guild.event.share-rsvp"]
-        scrollTo(share);XCTAssertEqual(share.value as? String,"0","Existing and new responses must not publish identities by default")
-        share.tap();XCTAssertEqual(share.value as? String,"1")
+        let control=share.switches.firstMatch
         let going=app.buttons["Going"]
-        scrollTo(going);going.tap()
-        let attendee=app.descendants(matching:.any).matching(identifier:"guild.event.attendee")
-        let own=attendee.matching(NSPredicate(format:"label CONTAINS %@ OR value CONTAINS %@","Fixture User","Fixture User")).firstMatch
-        scrollTo(own);XCTAssertTrue(own.exists)
-        guildShot("Guild event shared RSVP roster")
+        let clear=app.buttons["Clear RSVP"]
+        let own=app.cells.containing(.staticText,identifier:"Fixture User").firstMatch
+        let friend=app.cells.containing(.staticText,identifier:"Fixture Friend").firstMatch
         let calendar=app.buttons["guild.event.calendar"],reminder=app.buttons["guild.event.reminder"]
+        func backTo(_ element:XCUIElement) {
+            // Lazy native List rows above the viewport may not be exposed
+            // until the user scrolls toward them.
+            for _ in 0..<6 where !element.exists {app.swipeDown()}
+            scrollTo(element)
+        }
+        func shareState(_ expected:String) {
+            backTo(share)
+            XCTAssertTrue(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:NSPredicate(format:"value == %@ AND enabled == true",expected),object:share)],timeout:15) == .completed)
+        }
+        func toggleShare() {
+            backTo(share)
+            // SwiftUI exposes an outer labelled accessibility Switch, but
+            // tapping its centre lands on the text, not the native control.
+            XCTAssertEqual(share.switches.count,1)
+            XCTAssertTrue(control.exists && control.isEnabled && control.isHittable)
+            control.tap()
+        }
+        func ownShared() {
+            scrollTo(own);XCTAssertTrue(own.exists)
+            XCTAssertEqual(own.staticTexts["guild.event.attendee"].label,"Going")
+        }
+        func privateRoster() {
+            // The existing visible friend and nearby Planning row anchor
+            // the roster in the rendered viewport before asserting absence.
+            scrollTo(friend);scrollTo(calendar)
+            XCTAssertTrue(friend.exists && friend.isHittable && calendar.isHittable)
+            XCTAssertEqual(friend.staticTexts["guild.event.attendee"].label,"Going")
+            XCTAssertFalse(own.exists,"Private RSVP identity must not be in the rendered roster")
+        }
+        func checkCount(_ count:Int) {
+            let counts=app.staticTexts["\(count) Going · 0 Maybe · 0 Not Going"]
+            backTo(counts);XCTAssertTrue(counts.exists)
+        }
+        scrollTo(share);XCTAssertEqual(share.value as? String,"0","Existing and new responses must not publish identities by default")
+        waitValue("ui.action-count","0")
+        toggleShare();shareState("1")
+        waitValue("ui.action-count","0") // draft alone is not a published RSVP
+        scrollTo(going);going.tap()
+        waitValue("ui.action-count","1");shareState("1")
+        ownShared()
+        guildShot("Guild event shared RSVP roster")
         scrollTo(calendar);XCTAssertTrue(calendar.isEnabled)
         scrollTo(reminder);XCTAssertTrue(reminder.isEnabled)
         guildShot("Guild event planning calendar and reminder")
-        scrollTo(share);share.tap()
-        expectation(for:NSPredicate{_,_ in share.exists && share.value as? String=="0" && !own.exists},evaluatedWith:nil)
-        waitForExpectations(timeout:15)
-        let clear=app.buttons["Clear RSVP"];scrollTo(clear);clear.tap()
-        expectation(for:NSPredicate{_,_ in !reminder.exists},evaluatedWith:nil)
-        waitForExpectations(timeout:15)
+        toggleShare()
+        waitValue("ui.action-count","2");shareState("0")
+        checkCount(2);privateRoster() // revoke identity without removing RSVP
+        toggleShare()
+        waitValue("ui.action-count","3");shareState("1");ownShared()
+        backTo(clear);clear.tap()
+        waitValue("ui.action-count","4");shareState("0");checkCount(1)
+        privateRoster();XCTAssertFalse(reminder.exists)
+        // Clearing a shared response must reset the next RSVP to Only Me.
+        backTo(share);XCTAssertEqual(share.value as? String,"0")
+        scrollTo(going);going.tap()
+        waitValue("ui.action-count","5");shareState("0");checkCount(2)
+        privateRoster()
+        scrollTo(reminder);XCTAssertTrue(reminder.isEnabled)
+        backTo(clear);clear.tap()
+        waitValue("ui.action-count","6");shareState("0");checkCount(1)
+        privateRoster();XCTAssertFalse(reminder.exists)
     }
 
     func testGuildEventsShowLinkedFaireAndEventDetails() {

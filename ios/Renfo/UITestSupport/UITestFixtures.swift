@@ -1649,9 +1649,15 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
                         let shared=object["shareResponse"] as? Bool,
                         let rid=object["requestId"] as? String,UUID(uuidString:rid) != nil else{return (599,"{}")}
                     Self.coordinationRSVP=response;Self.coordinationShared=shared
+                    Self.actions += 1; let count=Self.actions
+                    Task { @MainActor in UITestNetworkMonitor.shared.actions=count }
                     return (200,String(decoding:try! JSONSerialization.data(withJSONObject:["ok":true,"id":eventID]),as:UTF8.self))
                 } else if op=="clear_rsvp" {
+                    guard object["itemId"] as? String==eventID,
+                        let rid=object["requestId"] as? String,UUID(uuidString:rid) != nil else{return (599,"{}")}
                     Self.coordinationRSVP=nil;Self.coordinationShared=false
+                    Self.actions += 1; let count=Self.actions
+                    Task { @MainActor in UITestNetworkMonitor.shared.actions=count }
                     return (200,String(decoding:try! JSONSerialization.data(withJSONObject:["ok":true,"id":eventID]),as:UTF8.self))
                 }
                 event["response"]=Self.coordinationRSVP.map{$0 as Any} ?? NSNull()
