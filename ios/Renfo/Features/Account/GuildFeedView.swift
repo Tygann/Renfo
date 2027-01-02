@@ -9,9 +9,28 @@ struct GuildContentCommand: Encodable, Sendable {
     var body: String? = nil
     var revision: Int? = nil
     var pinned: Bool? = nil
+    var reaction: String? = nil
     var beforeId: String? = nil
     var beforeAt: String? = nil
     var beforePinned: Bool? = nil
+}
+enum GuildPostReaction: String, CaseIterable, Decodable, Sendable {
+    case like, love, cheer
+    var title: String {
+        switch self { case .like: "Like"; case .love: "Love"; case .cheer: "Cheer" }
+    }
+    var symbol: String {
+        switch self { case .like: "hand.thumbsup"; case .love: "heart"; case .cheer: "hands.clap" }
+    }
+}
+struct GuildPostReactions: Decodable, Sendable {
+    let like: Int
+    let love: Int
+    let cheer: Int
+    let mine: GuildPostReaction?
+    func count(_ reaction: GuildPostReaction) -> Int {
+        switch reaction { case .like: like; case .love: love; case .cheer: cheer }
+    }
 }
 struct GuildFeedItem: Decodable, Identifiable, Sendable {
     let id: String
@@ -25,6 +44,7 @@ struct GuildFeedItem: Decodable, Identifiable, Sendable {
     var kind: String?
     var pinned: Bool?
     var canPin: Bool?
+    var reactions: GuildPostReactions?
     var displayedTime: String {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
@@ -448,8 +468,8 @@ struct GuildFeedPresentation: DynamicProperty {
         journal.suspended=false; composing=true
     }
     private func valid(_ text: String, _ max: Int) -> Bool { !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && text.count <= max }
-    private func command(_ op: String, id: String, postId: String? = nil, body: String? = nil, rev: Int? = nil, pinned: Bool? = nil) -> GuildContentCommand {
-        GuildContentCommand(op: op, guildId: guild.id, itemId: id, postId: postId, requestId: UUID(), body: body, revision: rev, pinned: pinned)
+    private func command(_ op: String, id: String, postId: String? = nil, body: String? = nil, rev: Int? = nil, pinned: Bool? = nil, reaction: String? = nil) -> GuildContentCommand {
+        GuildContentCommand(op: op, guildId: guild.id, itemId: id, postId: postId, requestId: UUID(), body: body, revision: rev, pinned: pinned, reaction: reaction)
     }
     private func submit(_ command: GuildContentCommand) {
         let editorCommand=command.op == "create" || command.op == "edit"
@@ -466,7 +486,7 @@ struct GuildFeedPresentation: DynamicProperty {
                     if journal?.matches(owner,guild.id,.feed) == true,
                        journal?.presentationID == presentation { journal?.clear() }
                     composing = false; draft = ""; editing = nil
-                } else {
+                } else if command.op != "react" {
                     reply = ""; editingReply = nil; confirm = nil
                 }
             } else if editorCommand, journal?.matches(owner,guild.id,.feed) == true,
@@ -474,6 +494,24 @@ struct GuildFeedPresentation: DynamicProperty {
                       !store.authorizationDenied {
                 journal?.feed?.receipt=store.retry
             }
+        }
+    }
+    @ViewBuilder private func reactionButtons(_ item: GuildFeedItem, _ summary: GuildPostReactions) -> some View {
+        ForEach(GuildPostReaction.allCases, id: \.rawValue) { reaction in
+            Button {
+                submit(command("react", id: item.id, reaction: summary.mine == reaction ? "none" : reaction.rawValue))
+            } label: {
+                Label("\(summary.count(reaction))", systemImage: reaction.symbol + (summary.mine == reaction ? ".fill" : ""))
+                    .foregroundStyle(summary.mine == reaction ? Color.accentColor : Color.secondary)
+                    .fixedSize()
+                    .frame(minHeight: 44)
+            }
+            .buttonStyle(.borderless)
+            .disabled(!canAct)
+            .accessibilityLabel(reaction.title)
+            .accessibilityValue("\(summary.count(reaction))")
+            .accessibilityAddTraits(summary.mine == reaction ? .isSelected : [])
+            .accessibilityIdentifier("guild.feed.reaction.\(reaction.rawValue)")
         }
     }
     @ViewBuilder private func postSection(_ item: GuildFeedItem) -> some View {
@@ -487,6 +525,12 @@ struct GuildFeedPresentation: DynamicProperty {
                 }
                 Text(item.displayedTime).font(.caption).foregroundStyle(.secondary)
                 Text(item.body).font(.body).fixedSize(horizontal: false, vertical: true)
+                if item.kind == "post", let reactions = item.reactions {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 16) { reactionButtons(item, reactions) }
+                        VStack(alignment: .leading) { reactionButtons(item, reactions) }
+                    }
+                }
             }
             Button(store.selected == item.id ? "Hide Comments" : "Comments") {
                 reply = ""; editingReply = nil

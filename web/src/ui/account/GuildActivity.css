@@ -47,3 +47,13 @@
   margin-inline-end: 4px;
   margin-block: 4px;
 }
+
+.guildReactions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.guildReactions button[aria-pressed="true"] {
+  font-weight: 600;
+  text-decoration: underline;
+}

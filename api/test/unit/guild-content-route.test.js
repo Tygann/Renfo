@@ -33,3 +33,22 @@ test("guild content rejection is an actionable private error",async()=>{
  expect(response.status).toBe(400);expect(response.headers.get("Cache-Control")).toBe("no-store");
  expect(await response.json()).toEqual({message:"That text does not meet Guild community standards. Revise it and try again."});
 });
+
+test("reaction requests allow only fixed choices and expose aggregate summaries, not reactor identities",async()=>{
+ const fixture={id:post,authorId:id(5),username:"Member",body:"Hello",createdAt:"2027-01-01T00:00:00Z",revision:1,canEdit:false,canDelete:false,kind:"post",pinned:false,canPin:false};
+ const fetch=vi.fn()
+ .mockResolvedValueOnce(json({id:actor}))
+ .mockResolvedValueOnce(json({id:actor})).mockResolvedValueOnce(json({ok:true,id:post}))
+ .mockResolvedValueOnce(json({id:actor})).mockResolvedValueOnce(json({items:[{...fixture,reactions:{like:1,love:0,cheer:0,mine:"like",reactorIds:[id(7)]}}]}))
+ .mockResolvedValueOnce(json({id:actor})).mockResolvedValueOnce(json({items:[{...fixture,reactions:{like:-1,love:0,cheer:0,mine:null}}]}));
+ vi.stubGlobal("fetch",fetch);
+ expect((await worker.fetch(req("feed",{op:"react",guildId:g,itemId:post,requestId:reqId,reaction:"custom"}),env)).status).toBe(400);
+ expect(fetch).toHaveBeenCalledTimes(1);
+ expect((await worker.fetch(req("feed",{op:"react",guildId:g,itemId:post,requestId:reqId,reaction:"like",actor:g}),env)).status).toBe(200);
+ expect(fetch.mock.calls.at(-1)[0].toString()).toContain("/rpc/renfo_guild_feed_reactions");
+ expect(JSON.parse(fetch.mock.calls.at(-1)[1].body)).toEqual({actor,op:"react",args:{guildId:g,itemId:post,requestId:reqId,reaction:"like"}});
+ const response=await worker.fetch(req("feed",{op:"list",guildId:g}),env);
+ expect(response.headers.get("Cache-Control")).toBe("no-store");
+ expect(await response.json()).toEqual({items:[{...fixture,reactions:{like:1,love:0,cheer:0,mine:"like"}}]});
+ expect((await worker.fetch(req("feed",{op:"list",guildId:g}),env)).status).toBe(503);
+});

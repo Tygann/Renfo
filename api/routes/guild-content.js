@@ -10,7 +10,8 @@ const date=v=>typeof v==="string"&&v.length<=40&&/(Z|[+-]\d\d:\d\d)$/.test(v)&&N
 const int=v=>Number.isSafeInteger(v)&&v>0;
 const bool=v=>typeof v==="boolean";
 const choices=new Set(["going","maybe","not_going"]);
-const feedOps=new Set(["list","comments","create","comment","edit","edit_comment","delete","delete_comment","pin"]);
+const reactions=new Set(["like","love","cheer"]);
+const feedOps=new Set(["list","comments","create","comment","edit","edit_comment","delete","delete_comment","pin","react"]);
 const eventOps=new Set(["list","detail","create","edit","cancel","rsvp","clear_rsvp"]);
 function validate(body,event){
  const op=body?.op,args={};
@@ -27,6 +28,7 @@ function validate(body,event){
  }
  if(["edit","edit_comment","cancel"].includes(op)){if(!int(body.revision))return null;args.revision=body.revision;}
  if(!event&&["create","comment","edit","edit_comment"].includes(op)){if(!str(body.body,1,["comment","edit_comment"].includes(op)?2000:4000))return null;args.body=body.body.trim();}
+ if(!event&&op==="react"){if(body.reaction!=="none"&&!reactions.has(body.reaction))return null;args.reaction=body.reaction;}
  if(!event&&op==="pin"){if(!bool(body.pinned))return null;args.pinned=body.pinned;}
  if(event&&["create","edit"].includes(op)){
   if(!str(body.title,1,160)||!str(body.meetingSpot,1,500)||!str(body.timezone,1,100)||!int(body.festivalId)||!date(body.startsAt)||!date(body.endsAt))return null;
@@ -39,6 +41,12 @@ function post(x,comment){
  if(!validID(x?.id)||!validID(x.authorId)||!str(x.username,1,100)||!str(x.body,1,comment?2000:4000)||!date(x.createdAt)||!int(x.revision)||!bool(x.canEdit)||!bool(x.canDelete))throw Error("Invalid post");
  const out={id:x.id,authorId:x.authorId,username:x.username,body:x.body,createdAt:x.createdAt,revision:x.revision,canEdit:x.canEdit,canDelete:x.canDelete};
  if(!comment){if(!["post","event"].includes(x.kind)||!bool(x.pinned)||!bool(x.canPin))throw Error("Invalid post");Object.assign(out,{kind:x.kind,pinned:x.pinned,canPin:x.canPin});}
+ if(!comment&&x.kind==="post"&&x.reactions!==undefined){
+  const r=x.reactions;
+  if(!r||!["like","love","cheer"].every(k=>Number.isSafeInteger(r[k])&&r[k]>=0)||
+    (r.mine!==null&&!reactions.has(r.mine)))throw Error("Invalid reactions");
+  out.reactions={like:r.like,love:r.love,cheer:r.cheer,mine:r.mine};
+ }
  return out;
 }
 function eventItem(x,detail){
@@ -62,7 +70,7 @@ export async function handleGuildContentRequest(request,env,corsHeaders,event=fa
  const validated=validate(body,event);
  if(!validated)return jsonResponse(400,{message:"Invalid request."},corsHeaders);
  try{
-  const {op,args}=validated,result=await meetupRpc(env,event?"renfo_guild_event_command":"renfo_guild_feed_command",{actor:auth.user.id,op,args});
+  const {op,args}=validated,result=await meetupRpc(env,event?"renfo_guild_event_command":(["list","react"].includes(op)?"renfo_guild_feed_reactions":"renfo_guild_feed_command"),{actor:auth.user.id,op,args});
   if(result?.error){const [status,message]=errors[result.error]??[503,"Unable to load Guilds. Try again."];return jsonResponse(status,{message},corsHeaders);}
   if(op==="list"||op==="comments"){
    if(!Array.isArray(result.items)||result.items.length>20)throw Error("Invalid page");

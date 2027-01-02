@@ -23,7 +23,7 @@ final class RenfoUITests: XCTestCase {
         }
         super.tearDown()
     }
-    private func launch(_ scenario: String, largeText: Bool = false, light: Bool = false, eventTransitions:Bool = false, festivalMenuHeadingNoise:Bool = false, holdPrimaryRoute:Bool = false, tabs:Bool = false, tabsRetry:Bool = false, tabsMapMarker:Bool = false, tabsEmptyFriends:Bool = false, tabsFriendHub:Bool = false,tabsFriendFocus:Bool = false,weatherStability:Bool=false) {
+    private func launch(_ scenario: String, largeText: Bool = false, light: Bool = false, eventTransitions:Bool = false, festivalMenuHeadingNoise:Bool = false, holdPrimaryRoute:Bool = false, tabs:Bool = false, tabsRetry:Bool = false, tabsMapMarker:Bool = false, tabsEmptyFriends:Bool = false, tabsFriendHub:Bool = false,tabsFriendFocus:Bool = false,weatherStability:Bool=false,guildReactions:Bool=false) {
         XCUIDevice.shared.orientation = .portrait
         app = XCUIApplication()
         app.launchArguments = ["--renfo-ui-tests", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
@@ -39,6 +39,7 @@ final class RenfoUITests: XCTestCase {
         if tabsFriendHub { app.launchEnvironment["RENFO_UI_TABS_FRIEND_HUB"] = "1" }
         if tabsFriendFocus { app.launchEnvironment["RENFO_UI_TABS_FRIEND_FOCUS"] = "1" }
         if weatherStability {app.launchEnvironment["RENFO_UI_WEATHER_STABILITY"]="1"}
+        if guildReactions {app.launchEnvironment["RENFO_UI_GUILD_REACTIONS"]="1"}
         if festivalMenuHeadingNoise { app.launchEnvironment["RENFO_UI_FESTIVAL_MENU_HEADING_NOISE"] = "1" }
         app.launchEnvironment["RENFO_UI_TEST_RUN_ID"] = UUID().uuidString
         app.launch()
@@ -2937,6 +2938,35 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(newItem.waitForExistence(timeout:10))
         XCTAssertFalse(draft.exists, "Only confirmed mutation dismisses the composer")
         XCTAssertEqual(app.staticTexts.matching(identifier:"Fixture new post").count,1)
+    }
+    func testGuildPostReactionsRetryChangeAndRemove() {
+        launch("friends-management",guildReactions:true)
+        openAccount()
+        let guilds=app.buttons["account.guilds"];scrollTo(guilds);guilds.tap()
+        let create=app.buttons["guild.empty.create"];XCTAssertTrue(create.waitForExistence(timeout:10));create.tap()
+        let name=app.textFields["Guild Name"];XCTAssertTrue(name.waitForExistence(timeout:10));name.tap();name.typeText("Fixture Guild")
+        let tag=app.textFields["Guild Tag"];XCTAssertTrue(tag.waitForExistence(timeout:10));tag.tap();tag.typeText("FIX1")
+        app.buttons["guild.editor.save"].tap();XCTAssertTrue(app.buttons["guild.sheet.retry"].waitForExistence(timeout:10));app.buttons["guild.sheet.retry"].tap()
+        let guild=app.buttons.containing(.staticText,identifier:"Fixture Guild").firstMatch
+        XCTAssertTrue(guild.waitForExistence(timeout:10));guild.tap()
+        let like=app.buttons["guild.feed.reaction.like"],love=app.buttons["guild.feed.reaction.love"]
+        scrollTo(like);XCTAssertTrue(like.waitForExistence(timeout:10))
+        XCTAssertFalse(like.isSelected);XCTAssertEqual(like.value as? String,"0")
+        like.tap()
+        let retry=app.buttons["guild.feed.retry"];scrollTo(retry);XCTAssertTrue(retry.waitForExistence(timeout:10))
+        XCTAssertFalse(love.isEnabled);XCTAssertTrue(app.staticTexts["guild.feed.error"].exists)
+        retry.tap()
+        expectation(for:NSPredicate { _,_ in like.isSelected && (like.value as? String) == "1" && like.isEnabled },evaluatedWith:like)
+        waitForExpectations(timeout:10)
+        guildShot("Guild post reaction confirmed")
+        scrollTo(love);love.tap()
+        expectation(for:NSPredicate { _,_ in love.isSelected && (love.value as? String) == "1" && love.isEnabled },evaluatedWith:love)
+        waitForExpectations(timeout:10)
+        XCTAssertFalse(like.isSelected);XCTAssertEqual(like.value as? String,"0")
+        love.tap()
+        expectation(for:NSPredicate { _,_ in !love.isSelected && (love.value as? String) == "0" && love.isEnabled },evaluatedWith:love)
+        waitForExpectations(timeout:10)
+        guildShot("Guild post reaction removed")
     }
     private func openGuildEventsForTesting(largeText:Bool=false,transitionFixture:Bool=false) {
         launch("friends-management",largeText:largeText,light:largeText,eventTransitions:transitionFixture)

@@ -23,7 +23,17 @@ export type ContentCommand = {
   timezone?: string;
   meetingSpot?: string;
   response?: string;
+  reaction?: GuildPostReaction | "none";
 };
+export type GuildPostReaction = "like" | "love" | "cheer";
+export type ReactionSummary = Record<GuildPostReaction, number> & {
+  mine: GuildPostReaction | null;
+};
+const reactionOptions = [
+  { type: "like", label: "Like", icon: "👍" },
+  { type: "love", label: "Love", icon: "❤️" },
+  { type: "cheer", label: "Cheer", icon: "👏" },
+] as const;
 export type FeedItem = {
   id: string;
   authorId: string;
@@ -36,6 +46,7 @@ export type FeedItem = {
   kind?: "post" | "event";
   pinned?: boolean;
   canPin?: boolean;
+  reactions?: ReactionSummary;
 };
 export type EventItem = {
   id: string;
@@ -249,7 +260,7 @@ export function GuildFeed({
   }, [guildId]);
   const blocked = state.busy || !!state.retry;
   async function submit(command: ContentCommand) {
-    if (await state.mutate("feed", command, refresh)) {
+    if ((await state.mutate("feed", command, refresh)) && command.op !== "react") {
       setDraft("");
       setEditing(null);
       setReply("");
@@ -397,6 +408,32 @@ export function GuildFeed({
             {new Date(item.createdAt).toLocaleString()}
           </time>
           <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{item.body}</p>
+          {item.kind === "post" && item.reactions && (
+            <div role="group" aria-label="Reactions" className="guildReactions">
+              {reactionOptions.map(({ type, label, icon }) => (
+                <button
+                  key={type}
+                  type="button"
+                  className="toolbarButton toolbarButton--text"
+                  disabled={blocked}
+                  aria-label={label}
+                  aria-pressed={item.reactions!.mine === type}
+                  aria-description={String(item.reactions![type])}
+                  onClick={() =>
+                    void issue(
+                      action("react", item.id, {
+                        reaction: item.reactions!.mine === type ? "none" : type,
+                      }),
+                    )
+                  }
+                >
+                  <span aria-hidden="true">
+                    {icon} {item.reactions![type]}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
           {item.kind === "event" && renderEvent?.(item)}
           {!item.canEdit && (
             <GuildReportButton

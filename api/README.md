@@ -129,8 +129,13 @@ and both directions of account blocks are rechecked at the RPC boundary.
 The feed and comments use indexed 20-row keyset pages, stable item UUIDs,
 revision checks for edits, and digest-only short-lived command receipts.
 The existing private report queue can review and remove reported posts/comments.
-No private response is cached or persisted in the browser, and no streaming
-or periodic polling is required.
+Members can add, change or remove one fixed reaction per post. Only current,
+active and unblocked members contribute to visible aggregate counts; no reactor
+roster is exposed. Leaving a guild or deleting a post/account removes its reactions.
+The reaction mutation uses the existing quota and digest-only receipt rules.
+Deploy the additive reaction migration before the Worker; existing clients ignore
+the new optional summary. No private response is cached or persisted in the browser,
+and no streaming or periodic polling is required.
 
 The authenticated POST /api/guild-events command links a guild event to a
 published faire, a start/end instant, the selected IANA timezone, and a

@@ -332,6 +332,9 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
     private static var guildFeedCreateID: String?
     private static var guildFeedCreateRequestID: String?
     private static var guildFeedCreateRequests = 0
+    private static var guildReaction: String?
+    private static var guildReactionRequests = 0
+    private static var guildReactionFirstRequestID: String?
     private static var guildEventTransitionReads = 0
     private static var guildReportRequests = 0
     private static var guildReportRequestID: String?
@@ -1381,6 +1384,13 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
                     return (200,#"{"items":[]}"#)
                 }
                 var posts:[[String:Any]] = [ ["id":"66666666-6666-4666-8666-666666666666","authorId":"22222222-2222-4222-8222-222222222222","username":"Fixture Member","body":"Meet at the pavilion","createdAt":"2026-12-29T16:00:00Z","revision":1,"canEdit":false,"canDelete":true,"canPin":true,"kind":"post","pinned":true] ]
+                if ProcessInfo.processInfo.environment["RENFO_UI_GUILD_REACTIONS"] == "1" {
+                    let mine = Self.guildReaction
+                    posts[0]["reactions"] = ["like": mine == "like" ? 1 : 0,
+                                              "love": mine == "love" ? 1 : 0,
+                                              "cheer": mine == "cheer" ? 1 : 0,
+                                              "mine": mine.map { $0 as Any } ?? NSNull()]
+                }
                 if ProcessInfo.processInfo.environment["RENFO_UI_GUILD_HUB_SCROLL"] == "1" {
                     for index in 1...8 {
                         let id=String(format:"88888888-8888-4888-8888-%012d",index)
@@ -1395,6 +1405,25 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
                 return (200,String(decoding:try! JSONSerialization.data(withJSONObject:["items":posts]),as:UTF8.self))
             }
             if op=="comments" { return (200,#"{"items":[]}"#) }
+            if op == "react", ProcessInfo.processInfo.environment["RENFO_UI_GUILD_REACTIONS"] == "1",
+               let rid=object["requestId"] as? String, UUID(uuidString:rid) != nil,
+               let id=object["itemId"] as? String, id == "66666666-6666-4666-8666-666666666666",
+               let reaction=object["reaction"] as? String, ["like","love","cheer","none"].contains(reaction) {
+                Self.guildReactionRequests += 1
+                if Self.guildReactionRequests == 1 {
+                    guard reaction == "like" else {return (599,"{}")}
+                    Self.guildReactionFirstRequestID=rid;Self.guildReaction=reaction
+                    return (503,#"{"message":"Fixture reaction interrupted"}"#)
+                }
+                if Self.guildReactionRequests == 2 {
+                    guard rid == Self.guildReactionFirstRequestID,reaction == "like" else {return (599,"{}")}
+                } else {
+                    guard rid != Self.guildReactionFirstRequestID,
+                          (Self.guildReactionRequests == 3 && reaction == "love") || (Self.guildReactionRequests == 4 && reaction == "none") else {return (599,"{}")}
+                }
+                Self.guildReaction = reaction == "none" ? nil : reaction
+                return (200,String(decoding:try! JSONSerialization.data(withJSONObject:["ok":true,"id":id]),as:UTF8.self))
+            }
             if op=="create", let rid=object["requestId"] as? String, let id=object["itemId"] as? String,
                object["body"] as? String == "Fixture new post" {
                 guard Self.guildFeedCreateRequestID == nil || Self.guildFeedCreateRequestID == rid,
