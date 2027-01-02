@@ -32,3 +32,11 @@ final class AuthService: @unchecked Sendable {
     func updateCurrentEmail(_ email: String, expectedUserID: String) async throws {}
     @MainActor func emitCurrentSession() async { await handler?(session) }
 }
+
+@MainActor
+enum GuildEventReminder {
+    static var cancelledOwners:[String]=[]
+    static var keptOwners:[String]=[]
+    static func cancelOwner(_ owner:String) async {cancelledOwners.append(owner)}
+    static func cancelOtherOwners(_ owner:String) async {keptOwners.append(owner)}
+}

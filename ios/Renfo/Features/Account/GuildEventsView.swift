@@ -1,4 +1,24 @@
 import SwiftUI
+import MapKit
+import EventKit
+import EventKitUI
+import UserNotifications
+
+struct GuildMeetingPoint: Codable, Equatable, Sendable {
+    let latitude: Double
+    let longitude: Double
+    var coordinate: CLLocationCoordinate2D { CLLocationCoordinate2D(latitude:latitude, longitude:longitude) }
+    init(latitude:Double,longitude:Double) { self.latitude=latitude; self.longitude=longitude }
+    init(_ coordinate:CLLocationCoordinate2D) {
+        latitude=(coordinate.latitude*100000).rounded()/100000
+        longitude=(coordinate.longitude*100000).rounded()/100000
+    }
+}
+struct GuildEventAttendee: Decodable, Identifiable, Sendable {
+    let id:String
+    let username:String
+    let response:String
+}
 
 struct GuildEvent: Decodable, Identifiable, Sendable {
     let id: String
@@ -15,6 +35,10 @@ struct GuildEvent: Decodable, Identifiable, Sendable {
     var canReport: Bool?
     var response: String?
     var counts: Counts?
+    var meetingPoint: GuildMeetingPoint? = nil
+    var attendees: [GuildEventAttendee]? = nil
+    var shareResponse: Bool? = nil
+    var moreAttendees: Bool? = nil
     struct Counts: Decodable, Sendable { let going: Int; let maybe: Int; let notGoing: Int }
     var start: Date? { Self.parse(startsAt) }
     var end: Date? { Self.parse(endsAt) }
@@ -48,6 +72,10 @@ struct GuildEventCommand: Encodable, Sendable {
     var response: String? = nil
     var afterId: String? = nil
     var afterAt: String? = nil
+    var meetingPoint: GuildMeetingPoint? = nil
+    var clearMeetingPoint: Bool? = nil
+    var shareResponse: Bool? = nil
+    var afterAttendeeId: String? = nil
 }
 struct GuildEventResponse: Decodable, Sendable {
     var items: [GuildEvent]?
@@ -63,6 +91,7 @@ final class GuildEventsStore: ObservableObject {
     @Published var busy = false
     @Published private(set) var writing = false
     @Published var more = false
+    @Published private(set) var attendeePageAdvanced=false
     @Published var error: String?
     @Published var notice: String?
     @Published var retry: GuildEventCommand?
@@ -97,7 +126,10 @@ final class GuildEventsStore: ObservableObject {
         faires=nil;faireError=false;authorizationDenied=false;verifiedForEntry=false
     }
     private func fail(_ err: Error) {
-        if GuildContentService.restricted(err) { events=nil;detail=nil;selected=nil;retry=nil;authorizationDenied=true;verifiedForEntry=false }
+        if GuildContentService.restricted(err) {
+            events=nil;detail=nil;selected=nil;retry=nil;authorizationDenied=true;verifiedForEntry=false
+            if let scopeOwner,let scopeGuild {Task{await GuildEventReminder.cancelGuild(owner:scopeOwner,guild:scopeGuild)}}
+        }
         error=(err as? APIError)?.errorDescription ?? "Events couldn't refresh. Try again."
         if GuildContentService.restricted(err),let scopeOwner,let scopeGuild {onAccessDenied?(scopeOwner,scopeGuild)}
     }
@@ -115,7 +147,7 @@ final class GuildEventsStore: ObservableObject {
         let res=try await run(GuildEventCommand(op:"detail",guildId:guild,itemId:id),owner:owner)
         guard let event=res.event,event.id.caseInsensitiveCompare(id) == .orderedSame else{throw APIError.invalidResponse}
         guard generation==token,selected==id,!Task.isCancelled else{return}
-        detail=event
+        detail=event;attendeePageAdvanced=false
     }
     func refresh(_ guild:String,owner:String) async {
         guard matches(owner:owner,guild:guild),!busy,retry==nil else{return}
@@ -144,6 +176,20 @@ final class GuildEventsStore: ObservableObject {
             let old=events ?? [];events=old+page.filter{candidate in !old.contains(where:{$0.id==candidate.id})};more=page.count==20
         }catch{if token==generation,!Task.isCancelled{fail(error)}}
     }
+    func nextAttendees(_ guild:String,owner:String) async {
+        guard matches(owner:owner,guild:guild),!busy,retry==nil,let current=detail,current.moreAttendees==true,
+              let last=current.attendees?.last else{return}
+        let token=generation;busy=true;error=nil
+        defer{if token==generation{busy=false}}
+        do {
+            let response=try await run(GuildEventCommand(op:"detail",guildId:guild,itemId:current.id,afterAttendeeId:last.id),owner:owner)
+            guard token==generation,selected==current.id,!Task.isCancelled else{return}
+            guard let refreshed=response.event,refreshed.id==current.id,refreshed.attendees != nil else{throw APIError.invalidResponse}
+            // Replace the attendee page rather than carrying names from a
+            // previous authorization snapshot after a response/privacy change.
+            detail=refreshed;attendeePageAdvanced=true
+        } catch {if token==generation,!Task.isCancelled{fail(error)}}
+    }
     func loadFaires() async {
         let token=generation;faireError=false
         do{
@@ -165,6 +211,9 @@ final class GuildEventsStore: ObservableObject {
             retry=GuildContentService.retryable(error) ? command:nil;fail(error);return false
         }
         retry=nil;notice="Updated."
+        if ["cancel","edit","clear_rsvp"].contains(command.op) || (command.op=="rsvp" && command.response=="not_going") {
+            if let id=command.itemId {GuildEventReminder.cancel(owner:owner,guild:command.guildId,id:id)}
+        }
         do{try await list(command.guildId,owner:owner,token:token)}
         catch{if token==generation,!Task.isCancelled{fail(error)}}
         return generation==token && !Task.isCancelled
@@ -200,6 +249,20 @@ struct GuildEventsPresentation: DynamicProperty {
     @State private var zone=TimeZone.current.identifier
     @State private var spot=""
     @State private var cancelled=false
+    @State private var meetingPoint:GuildMeetingPoint?
+    @State private var choosingMeetingPoint=false
+    @State private var mapEvent:GuildEvent?
+    @State private var calendarEvent:GuildEvent?
+    @State private var calendarSavedIDs:Set<String> = []
+    @State private var shareRSVPDraft=false
+    @State private var reminderEnabled=false
+    @State private var reminderReady=false
+    @State private var reminderBusy=false
+    @State private var reminderError:String?
+    private var festivalCoordinate:CLLocationCoordinate2D? {
+        guard let festival,let coordinate=store.faires?.first(where:{$0.id==festival})?.coordinate,CLLocationCoordinate2DIsValid(coordinate) else{return nil}
+        return coordinate
+    }
     private var inScope: Bool { store.matches(owner:owner,guild:guild.id) }
     private var visible: Bool { sessionStore.userID == owner && scenePhase != .background }
     private var canAct:Bool{hub?.store.activityAccessNeedsRevalidation != true && inScope && store.verifiedForEntry && !store.busy && store.retry==nil && sessionStore.userID==owner && scenePhase == .active && store.events != nil && !store.authorizationDenied}
@@ -261,12 +324,13 @@ struct GuildEventsPresentation: DynamicProperty {
             if phase == .background {
                 if journal?.matches(owner,guild.id,.events) == true { journal?.suspended=true }
                 if inScope {store.invalidate()};editorEvent=nil;cancelled=false;savingEditor=false
+                choosingMeetingPoint=false;mapEvent=nil;calendarEvent=nil;shareRSVPDraft=false
             }
         }
         .onChange(of:store.authorizationDenied) { _,denied in
             if denied {
                 if journal?.matches(owner,guild.id,.events) == true { journal?.clear() }
-                editor=false;editorEvent=nil
+                editor=false;editorEvent=nil;choosingMeetingPoint=false;mapEvent=nil;calendarEvent=nil
             }
         }
         .onChange(of:store.events != nil) { _,loaded in if active,loaded { restoreEventDraftIfAuthorized() } }
@@ -277,6 +341,15 @@ struct GuildEventsPresentation: DynamicProperty {
         .onChange(of:ends) { _,_ in recordEventDraft() }
         .onChange(of:zone) { _,_ in recordEventDraft() }
         .onChange(of:spot) { _,_ in recordEventDraft() }
+        .onChange(of:meetingPoint) { _,_ in recordEventDraft() }
+        .onChange(of:store.detail?.id) { _,_ in shareRSVPDraft=false }
+        .task(id:"\(store.detail?.id ?? ""):\(store.detail?.revision ?? 0):\(store.detail?.response ?? ""):\(scenePhase == .active):\(active)") {
+            reminderReady=false;reminderEnabled=false;reminderError=nil
+            guard active,visible,scenePhase == .active,let event=store.detail else{return}
+            let enabled=await GuildEventReminder.isScheduled(owner:owner,guild:guild.id,event:event)
+            guard !Task.isCancelled,store.detail?.id==event.id,store.detail?.revision==event.revision,visible else{return}
+            reminderEnabled=enabled;reminderReady=true
+        }
         .task(id:store.notice) {
             guard let notice=store.notice else{return}
             try? await Task.sleep(for:.seconds(2))
@@ -285,6 +358,15 @@ struct GuildEventsPresentation: DynamicProperty {
         .sheet(isPresented:$editor,onDismiss:{
             if journal?.suspended != true,journal?.presentationID == presentationID { journal?.clear() }
         }){editorView}
+        .sheet(item:$mapEvent) {event in
+            if let point=event.meetingPoint {GuildMeetingPointViewer(title:event.title,point:point)}
+        }
+        .sheet(item:$calendarEvent) {event in
+            GuildCalendarEditor(event:event) {saved in
+                if saved {calendarSavedIDs.insert(event.id)}
+                calendarEvent=nil
+            }
+        }
         .confirmationDialog("Cancel this event for everyone?",isPresented:$cancelled){
             Button("Cancel Event",role:.destructive){if let item=store.detail{submit(command("cancel",event:item,rev:item.revision))}}
             Button("Keep Event",role:.cancel){}
@@ -486,17 +568,60 @@ struct GuildEventsPresentation: DynamicProperty {
             LabeledContent("Ends",value:event.display(event.end))
             LabeledContent("Timezone",value:event.timezone).accessibilityIdentifier("guild.event.detail.timezone")
             LabeledContent("Meeting Spot",value:event.meetingSpot).accessibilityIdentifier("guild.event.detail.spot")
+            if event.meetingPoint != nil {
+                Button("View Meeting Point",systemImage:"map") {mapEvent=event}.disabled(!canAct).accessibilityIdentifier("guild.event.map.view")
+            }
         }
         activitySection("RSVP"){
             if let counts=event.counts{Text("\(counts.going) Going · \(counts.maybe) Maybe · \(counts.notGoing) Not Going").font(.subheadline)}
             if !event.cancelled,(event.end ?? .distantPast)>Date(){
+                if event.shareResponse != nil {
+                    Toggle("Share my response with Guild members",isOn:Binding(get:{event.response == nil ? shareRSVPDraft : event.shareResponse == true},set:{value in
+                        if let response=event.response {submit(command("rsvp",event:event,response:response,share:value))}
+                        else {shareRSVPDraft=value}
+                    })).disabled(!canAct).accessibilityIdentifier("guild.event.share-rsvp")
+                    Text("Only responses that members choose to share show their names. All responses still count.").font(.footnote).foregroundStyle(.secondary)
+                }
                 ForEach(["going","maybe","not_going"],id:\.self){choice in
-                    Button{submit(command("rsvp",event:event,response:choice))}label:{
+                    Button{submit(command("rsvp",event:event,response:choice,share:event.shareResponse == nil ? nil : event.response == nil ? shareRSVPDraft : event.shareResponse))}label:{
                         HStack{Text(choice=="going" ? "Going":choice=="maybe" ? "Maybe":"Not Going");Spacer();if event.response==choice{Image(systemName:"checkmark").accessibilityLabel("Selected")}}
                     }.disabled(!canAct)
                 }
             }
             if event.response != nil{Button("Clear RSVP"){submit(command("clear_rsvp",event:event))}.disabled(!canAct)}
+        }
+        if let attendees=event.attendees {
+            activitySection("Shared Responses") {
+                if attendees.isEmpty {Text("No members have shared a response on this page.").foregroundStyle(.secondary)}
+                ForEach(attendees) {attendee in
+                    LabeledContent {
+                        Text(attendee.response=="going" ? "Going":attendee.response=="maybe" ? "Maybe":"Not Going").foregroundStyle(.secondary)
+                    } label:{ Label(attendee.username,systemImage:"person.crop.circle") }
+                        .accessibilityIdentifier("guild.event.attendee")
+                }
+                if event.moreAttendees==true {Button("More Responses"){Task {await store.nextAttendees(guild.id,owner:owner)}}.disabled(!canAct)}
+                if store.attendeePageAdvanced {Button("First Responses"){Task{await retryRead()}}.disabled(!canAct)}
+            }
+        }
+        if !event.cancelled,(event.start ?? .distantPast)>Date(),event.end != nil {
+            activitySection("Planning") {
+                Button(calendarSavedIDs.contains(event.id) ? "Added to Calendar":"Add to Calendar",systemImage:"calendar.badge.plus"){calendarEvent=event}
+                    .disabled(!canAct || calendarSavedIDs.contains(event.id)).accessibilityIdentifier("guild.event.calendar")
+                Text("Calendar copies are not automatically updated when the guild changes an event.").font(.footnote).foregroundStyle(.secondary)
+                if event.response=="going" || event.response=="maybe" {
+                    if reminderBusy || !reminderReady {ProgressView("Checking reminder…")}
+                    else {
+                        Button(reminderEnabled ? "Remove Reminder":"Remind Me",systemImage:reminderEnabled ? "bell.slash":"bell") {
+                            toggleReminder(event)
+                        }.disabled(!canAct).accessibilityIdentifier("guild.event.reminder")
+                        Text("A private reminder on this device, one hour before the event (or shortly before if it starts sooner). Check Renfo for event changes.").font(.footnote).foregroundStyle(.secondary)
+                        if let reminderError {
+                            Text(reminderError).font(.footnote).foregroundStyle(.secondary)
+                            Button("Notification Settings"){if let url=URL(string:UIApplication.openSettingsURLString) {UIApplication.shared.open(url)}}
+                        }
+                    }
+                }
+            }
         }
         if event.canManage==true && !event.cancelled && (event.end ?? .distantPast)>Date(){
             activitySection{Button("Edit Event"){openEditor(event)}.disabled(!canAct);Button("Cancel Event",role:.destructive){cancelled=true}.disabled(!canAct)}
@@ -505,15 +630,15 @@ struct GuildEventsPresentation: DynamicProperty {
     }
     private func openEditor(_ event:GuildEvent?){
         editorEvent=event;title=event?.title ?? "";festival=event?.festivalId;starts=event?.start ?? Date().addingTimeInterval(3600);ends=event?.end ?? Date().addingTimeInterval(7200)
-        zone=event?.timezone ?? TimeZone.current.identifier;spot=event?.meetingSpot ?? "";editor=true
+        zone=event?.timezone ?? TimeZone.current.identifier;spot=event?.meetingSpot ?? "";meetingPoint=event?.meetingPoint;editor=true
         journal?.begin(owner,guild.id,.events)
         presentationID=UUID();journal?.presentationID=presentationID
-        journal?.event=GuildActivityDraftJournal.Event(title:title,festival:festival,starts:starts,ends:ends,zone:zone,spot:spot,itemID:event?.id,revision:event?.revision)
+        journal?.event=GuildActivityDraftJournal.Event(title:title,festival:festival,starts:starts,ends:ends,zone:zone,spot:spot,itemID:event?.id,revision:event?.revision,meetingPoint:meetingPoint)
     }
     private func recordEventDraft() {
         guard journal?.matches(owner,guild.id,.events) == true,journal?.suspended == false,
               var saved=journal?.event else{return}
-        saved.title=title;saved.festival=festival;saved.starts=starts;saved.ends=ends;saved.zone=zone;saved.spot=spot
+        saved.title=title;saved.festival=festival;saved.starts=starts;saved.ends=ends;saved.zone=zone;saved.spot=spot;saved.meetingPoint=meetingPoint
         journal?.event=saved
     }
     private func restoreEventDraftIfAuthorized() {
@@ -528,7 +653,7 @@ struct GuildEventsPresentation: DynamicProperty {
             }
             editorEvent=current
         } else { editorEvent=nil }
-        title=saved.title;festival=saved.festival;starts=saved.starts;ends=saved.ends;zone=saved.zone;spot=saved.spot
+        title=saved.title;festival=saved.festival;starts=saved.starts;ends=saved.ends;zone=saved.zone;spot=saved.spot;meetingPoint=saved.meetingPoint
         store.retry=saved.receipt
         if saved.receipt != nil {store.error="The update couldn’t be confirmed. Retry the same request."}
         presentationID=UUID();journal.presentationID=presentationID
@@ -552,7 +677,7 @@ struct GuildEventsPresentation: DynamicProperty {
                         TextField("Event Title",text:$title).focused($editorField,equals:.title)
                             .accessibilityIdentifier("guild.event.title").disabled(!canAct)
                         if let faires=store.faires {
-                            Picker("Faire",selection:$festival){
+                            Picker("Faire",selection:Binding(get:{festival},set:{value in if value != festival {meetingPoint=nil};festival=value})){
                                 Text("Choose Faire").tag(nil as Int?)
                                 ForEach(faires){faire in Text(faire.name).tag(Optional(faire.id))}
                             }.disabled(!canAct).accessibilityIdentifier("guild.event.faire")
@@ -576,6 +701,12 @@ struct GuildEventsPresentation: DynamicProperty {
                     Section("Meeting Spot") {
                         TextField("Where to meet",text:$spot,axis:.vertical).lineLimit(2...5)
                             .focused($editorField,equals:.spot).disabled(!canAct).accessibilityIdentifier("guild.event.spot")
+                        if festivalCoordinate != nil || meetingPoint != nil {
+                            Button(meetingPoint == nil ? "Add Map Point":"Edit Map Point",systemImage:"map.pin"){choosingMeetingPoint=true}
+                                .disabled(!canAct).accessibilityIdentifier("guild.event.map.edit")
+                            if meetingPoint != nil {Button("Remove Map Point",role:.destructive){meetingPoint=nil}.disabled(!canAct)}
+                            Text("The optional map point is visible to current Guild members, not your live location.").font(.footnote).foregroundStyle(.secondary)
+                        }
                     }
                 } else { ContentUnavailableView("Guild Unavailable",systemImage:"shield") }
             }
@@ -601,6 +732,13 @@ struct GuildEventsPresentation: DynamicProperty {
             }
             .task{if store.faires==nil && sessionStore.userID==owner && scenePhase != .background{await store.loadFaires()}}
             .interactiveDismissDisabled(store.busy||store.retry != nil)
+            .sheet(isPresented:$choosingMeetingPoint) {
+                if let initial=meetingPoint?.coordinate ?? festivalCoordinate {
+                    GuildMeetingPointPicker(initial:initial) {point in
+                        if canAct {meetingPoint=point};choosingMeetingPoint=false
+                    }
+                }
+            }
         }
     }
     private func save(){
@@ -609,10 +747,34 @@ struct GuildEventsPresentation: DynamicProperty {
         // Preserve sub-second start on an in-progress event when unchanged.
         let startString=event?.start==starts ? event!.startsAt:formatter.string(from:starts)
         let endString=event?.end==ends ? event!.endsAt:formatter.string(from:ends)
-        submit(GuildEventCommand(op:event==nil ? "create":"edit",guildId:guild.id,itemId:event?.id ?? UUID().uuidString,requestId:UUID(),title:title,festivalId:festival,startsAt:startString,endsAt:endString,timezone:zone,meetingSpot:spot,revision:event?.revision))
+        submit(GuildEventCommand(op:event==nil ? "create":"edit",guildId:guild.id,itemId:event?.id ?? UUID().uuidString,requestId:UUID(),title:title,festivalId:festival,startsAt:startString,endsAt:endString,timezone:zone,meetingSpot:spot,revision:event?.revision,meetingPoint:meetingPoint,clearMeetingPoint:event?.meetingPoint != nil && meetingPoint == nil ? true:nil))
     }
-    private func command(_ op:String,event:GuildEvent,rev:Int?=nil,response:String?=nil)->GuildEventCommand{
-        GuildEventCommand(op:op,guildId:guild.id,itemId:event.id,requestId:UUID(),revision:rev,response:response)
+    private func command(_ op:String,event:GuildEvent,rev:Int?=nil,response:String?=nil,share:Bool?=nil)->GuildEventCommand{
+        GuildEventCommand(op:op,guildId:guild.id,itemId:event.id,requestId:UUID(),revision:rev,response:response,shareResponse:share)
+    }
+    private func toggleReminder(_ event:GuildEvent) {
+        guard canAct,store.error==nil,!reminderBusy,reminderReady else{return}
+        reminderBusy=true;reminderError=nil
+        if reminderEnabled {
+            GuildEventReminder.cancel(owner:owner,guild:guild.id,id:event.id)
+            reminderEnabled=false;reminderBusy=false
+            return
+        }
+        Task {
+            defer {reminderBusy=false}
+            do {
+                let permitted=try await UNUserNotificationCenter.current().requestAuthorization(options:[.alert,.sound])
+                guard permitted else {reminderError="Notifications are not permitted. You can enable them in Settings.";return}
+                guard canAct,store.detail?.id==event.id,store.detail?.revision==event.revision,store.error==nil else {
+                    reminderError="The event changed. Refresh and try again.";return
+                }
+                try await GuildEventReminder.schedule(owner:owner,guild:guild.id,event:event)
+                guard visible,sessionStore.userID==owner,store.detail?.id==event.id,store.detail?.revision==event.revision else {
+                    GuildEventReminder.cancel(owner:owner,guild:guild.id,id:event.id);return
+                }
+                reminderEnabled=true
+            } catch {reminderError="Unable to schedule the reminder. Try again."}
+        }
     }
     private func submit(_ command:GuildEventCommand){
         guard hub?.store.activityAccessNeedsRevalidation != true,visible,scenePhase == .active else{return}
@@ -651,5 +813,147 @@ struct GuildEventsView: View {
         presentation.decorate(presentation.standaloneContent
             .navigationTitle("Guild Events").navigationBarTitleDisplayMode(.inline))
             .refreshable {await presentation.refresh()}
+    }
+}
+
+private struct GuildMeetingPointPicker: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var position: MapCameraPosition
+    @State private var point: GuildMeetingPoint
+    let onConfirm:(GuildMeetingPoint)->Void
+    init(initial:CLLocationCoordinate2D,onConfirm:@escaping (GuildMeetingPoint)->Void) {
+        _point=State(initialValue:GuildMeetingPoint(initial))
+        _position=State(initialValue:.region(MKCoordinateRegion(center:initial,latitudinalMeters:600,longitudinalMeters:600)))
+        self.onConfirm=onConfirm
+    }
+    var body:some View {
+        NavigationStack {
+            Map(position:$position,interactionModes:[.pan,.zoom]) { }
+                .onMapCameraChange(frequency:.onEnd){context in
+                    if CLLocationCoordinate2DIsValid(context.region.center) {point=GuildMeetingPoint(context.region.center)}
+                }
+                .overlay {
+                    Image(systemName:"scope").font(.largeTitle.weight(.medium)).foregroundStyle(.red)
+                        .background(.thinMaterial,in:.circle).allowsHitTesting(false).accessibilityHidden(true)
+                }
+                .safeAreaInset(edge:.bottom){
+                    Text("Move the map so the crosshair marks where the guild will meet.")
+                        .font(.subheadline).padding().frame(maxWidth:.infinity).background(.regularMaterial)
+                }
+                .navigationTitle("Meeting Point").navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement:.cancellationAction){Button("Cancel"){dismiss()}}
+                    ToolbarItem(placement:.confirmationAction){Button("Set Point"){onConfirm(point);dismiss()}.accessibilityIdentifier("guild.event.map.confirm")}
+                }
+        }
+    }
+}
+private struct GuildMeetingPointViewer: View {
+    @Environment(\.dismiss) private var dismiss
+    let title:String
+    let point:GuildMeetingPoint
+    var body:some View {
+        NavigationStack {
+            Map(initialPosition:.region(MKCoordinateRegion(center:point.coordinate,latitudinalMeters:600,longitudinalMeters:600))) {
+                Marker("Meeting Point",coordinate:point.coordinate)
+            }
+            .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+            .toolbar {ToolbarItem(placement:.cancellationAction){Button("Close",systemImage:"xmark"){dismiss()}.labelStyle(.iconOnly)}}
+        }
+    }
+}
+private struct GuildCalendarEditor: UIViewControllerRepresentable {
+    let event:GuildEvent
+    let onComplete:(Bool)->Void
+    func makeCoordinator()->Coordinator {Coordinator(onComplete:onComplete)}
+    func makeUIViewController(context:Context)->EKEventEditViewController {
+        // iOS 17+ EventKitUI is an out-of-process, user-driven editor. Never
+        // request broad Calendar access or write to a calendar directly.
+        let store=context.coordinator.store
+        let entry=EKEvent(eventStore:store)
+        entry.title=event.title
+        entry.startDate=event.start ?? Date()
+        entry.endDate=event.end ?? Date().addingTimeInterval(3600)
+        entry.timeZone=TimeZone(identifier:event.timezone)
+        entry.location=event.meetingSpot
+        if let point=event.meetingPoint {
+            let location=EKStructuredLocation(title:event.meetingSpot)
+            location.geoLocation=CLLocation(latitude:point.latitude,longitude:point.longitude)
+            entry.structuredLocation=location
+        }
+        let controller=EKEventEditViewController()
+        controller.eventStore=store;controller.event=entry;controller.editViewDelegate=context.coordinator
+        return controller
+    }
+    func updateUIViewController(_ controller:EKEventEditViewController,context:Context){}
+    final class Coordinator:NSObject,EKEventEditViewDelegate {
+        let store=EKEventStore()
+        let onComplete:(Bool)->Void
+        init(onComplete:@escaping (Bool)->Void){self.onComplete=onComplete}
+        func eventEditViewController(_ controller:EKEventEditViewController,didCompleteWith action:EKEventEditViewAction){
+            onComplete(action == .saved)
+        }
+    }
+}
+@MainActor
+enum GuildEventReminder {
+    private static let prefix="renfo.guild-event-reminder:"
+    private static func ownerPrefix(_ owner:String)->String {prefix+owner.lowercased()+":"}
+    private static func guildPrefix(_ owner:String,_ guild:String)->String {ownerPrefix(owner)+guild.lowercased()+":"}
+    private static func key(_ owner:String,_ guild:String,_ id:String)->String {guildPrefix(owner,guild)+id.lowercased()}
+    private static var center:UNUserNotificationCenter {UNUserNotificationCenter.current()}
+    static func cancel(owner:String,guild:String,id:String) {
+        let identifier=key(owner,guild,id)
+        center.removePendingNotificationRequests(withIdentifiers:[identifier])
+        center.removeDeliveredNotifications(withIdentifiers:[identifier])
+    }
+    private static func clearMatching(_ matches:(String)->Bool) async {
+        let pending=await center.pendingNotificationRequests()
+        center.removePendingNotificationRequests(withIdentifiers:pending.map(\.identifier).filter(matches))
+        let delivered=await center.deliveredNotifications()
+        center.removeDeliveredNotifications(withIdentifiers:delivered.map{$0.request.identifier}.filter(matches))
+    }
+    static func cancelGuild(owner:String,guild:String) async {
+        let scope=guildPrefix(owner,guild)
+        await clearMatching{ $0.hasPrefix(scope) }
+    }
+    static func cancelOwner(_ owner:String) async {
+        let scope=ownerPrefix(owner)
+        await clearMatching{ $0.hasPrefix(scope) }
+    }
+    static func cancelOtherOwners(_ owner:String) async {
+        let keep=ownerPrefix(owner)
+        await clearMatching{ $0.hasPrefix(prefix) && !$0.hasPrefix(keep) }
+    }
+    static func eligible(_ event:GuildEvent)->Bool {
+        !event.cancelled && (event.start ?? .distantPast)>Date() && (event.response=="going" || event.response=="maybe")
+    }
+    static func isScheduled(owner:String,guild:String,event:GuildEvent)async->Bool {
+        let identifier=key(owner,guild,event.id)
+        let requests=await center.pendingNotificationRequests()
+        guard let request=requests.first(where:{$0.identifier==identifier}) else{return false}
+        guard eligible(event), request.content.userInfo["revision"] as? Int==event.revision else {
+            cancel(owner:owner,guild:guild,id:event.id);return false
+        }
+        let settings=await center.notificationSettings()
+        guard settings.authorizationStatus != .denied else {
+            cancel(owner:owner,guild:guild,id:event.id);return false
+        }
+        return true
+    }
+    static func schedule(owner:String,guild:String,event:GuildEvent) async throws {
+        guard eligible(event),let start=event.start else {throw APIError.invalidResponse}
+        let remaining=start.timeIntervalSinceNow
+        let lead=remaining>=3600 ? 3600 : min(900,max(1,remaining/2))
+        let delay=max(1,remaining-lead)
+        let content=UNMutableNotificationContent()
+        // No guild name, event title, location or identity on the lock screen.
+        // A generic prompt remains truthful if remote changes occurred while offline.
+        content.title="Renfo Event Reminder"
+        content.body="Open Renfo to check your current guild event details."
+        content.sound = .default
+        content.userInfo=["revision":event.revision]
+        let trigger=UNTimeIntervalNotificationTrigger(timeInterval:delay,repeats:false)
+        try await center.add(UNNotificationRequest(identifier:key(owner,guild,event.id),content:content,trigger:trigger))
     }
 }

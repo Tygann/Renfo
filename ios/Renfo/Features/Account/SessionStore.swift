@@ -198,6 +198,7 @@ final class SessionStore: ObservableObject {
         let changedAccount = userID != id
         if changedAccount { clearSession() }
         userID = id
+        if changedAccount {Task{await GuildEventReminder.cancelOtherOwners(id)}}
         userEmail = session.user.email
         pendingEmail = session.user.newEmail
         isSignedIn = true
@@ -237,6 +238,7 @@ final class SessionStore: ObservableObject {
     }
 
     private func clearSession() {
+        if let previous=userID {Task{await GuildEventReminder.cancelOwner(previous)}}
         accountGeneration += 1
         isSignedIn = false
         userID = nil

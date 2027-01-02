@@ -91,6 +91,7 @@ final class GuildScreenStore: ObservableObject {
     private func suspendActivityAccess(owner:String,guild:String,denied:GuildHubTab) {
         guard self.owner == owner,selectedID == guild,var identity=detail?.guild,identity.id == guild else{return}
         activityAccessNeedsRevalidation=true
+        Task{await GuildEventReminder.cancelGuild(owner:owner,guild:guild)}
         if denied == .feed {eventActivity.invalidate()} else {feedActivity.invalidate()}
         identity.role=nil
         detail=GuildResponse(guild:identity)
@@ -114,6 +115,7 @@ final class GuildScreenStore: ObservableObject {
         } catch {
             guard token == generation,self.owner == owner,selectedID == guild,!Task.isCancelled else{return false}
             if GuildContentService.restricted(error) {
+                Task{await GuildEventReminder.cancelGuild(owner:owner,guild:guild)}
                 closeDetail();detailUnavailable=true
                 if case .missingAuthToken? = error as? APIError {authorizationDenied=true;list=nil}
                 if case .http(401,_)? = error as? APIError {authorizationDenied=true;list=nil}
@@ -230,6 +232,7 @@ final class GuildScreenStore: ObservableObject {
                     if !activityAccessNeedsRevalidation {detail = next; detailUnavailable = false}
                 } catch APIError.http(let status, _) where status == 401 || status == 403 || status == 404 {
                     guard current == generation else { return }
+                    Task{await GuildEventReminder.cancelGuild(owner:owner,guild:id)}
                     closeDetail(); detailUnavailable = true
                     if status == 401 { authorizationDenied = true; list = nil }
                     self.error = "That guild is no longer available."
@@ -461,7 +464,10 @@ final class GuildScreenStore: ObservableObject {
             if command.op == "create_link" { shareCode = command.token }
             if command.op == "revoke_link" { shareCode = nil }
             if command.op == "accept_link" { clearPreview() }
-            if command.op == "leave" || command.op == "resign" { closeDetail() }
+            if command.op == "leave" || command.op == "resign" {
+                if let guildID=command.guildId {Task{await GuildEventReminder.cancelGuild(owner:owner,guild:guildID)}}
+                closeDetail()
+            }
             busy = false
             await refresh()
             guard current == generation else { return false }
@@ -577,6 +583,7 @@ final class GuildActivityDraftJournal: ObservableObject {
         var itemID: String?
         var revision: Int?
         var receipt: GuildEventCommand?
+        var meetingPoint: GuildMeetingPoint? = nil
     }
     struct MemberTitle {
         let memberID: String

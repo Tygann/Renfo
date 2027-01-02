@@ -336,6 +336,8 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
     private static var guildFeedCreateRequestID: String?
     private static var guildFeedCreateRequests = 0
     private static var guildEventTransitionReads = 0
+    private static var coordinationRSVP:String?
+    private static var coordinationShared=false
     private static var guildReportRequests = 0
     private static var guildReportRequestID: String?
     private static var attendanceReads=0
@@ -1482,7 +1484,31 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
         }
         if scenario=="friends-management",path=="/api/guild-events",method=="POST" {
             guard let object=try? JSONSerialization.jsonObject(with:requestData()) as? [String:Any],let op=object["op"] as? String,object["guildId"] as? String=="33333333-3333-4333-8333-333333333333" else{return (599,"{}")}
-            let event:[String:Any]=["id":"77777777-7777-4777-8777-777777777777","title":"Campfire","festivalId":1,"festivalName":"Mock Festival One","startsAt":ISO8601DateFormatter().string(from:Date().addingTimeInterval(86400)),"endsAt":ISO8601DateFormatter().string(from:Date().addingTimeInterval(97200)),"timezone":"America/Chicago","meetingSpot":"Camp pavilion","cancelled":false,"revision":1,"canManage":true,"canReport":false,"response":NSNull(),"counts":["going":0,"maybe":0,"notGoing":0]]
+            var event:[String:Any]=["id":"77777777-7777-4777-8777-777777777777","title":"Campfire","festivalId":1,"festivalName":"Mock Festival One","startsAt":ISO8601DateFormatter().string(from:Date().addingTimeInterval(86400)),"endsAt":ISO8601DateFormatter().string(from:Date().addingTimeInterval(97200)),"timezone":"America/Chicago","meetingSpot":"Camp pavilion","cancelled":false,"revision":1,"canManage":true,"canReport":false,"response":NSNull(),"counts":["going":0,"maybe":0,"notGoing":0]]
+            if ProcessInfo.processInfo.environment["RENFO_UI_GUILD_EVENT_COORDINATION"]=="1" {
+                Self.lock.lock();defer{Self.lock.unlock()}
+                let eventID="77777777-7777-4777-8777-777777777777"
+                if op=="rsvp" {
+                    guard object["itemId"] as? String==eventID,
+                        let response=object["response"] as? String,["going","maybe","not_going"].contains(response),
+                        let shared=object["shareResponse"] as? Bool,
+                        let rid=object["requestId"] as? String,UUID(uuidString:rid) != nil else{return (599,"{}")}
+                    Self.coordinationRSVP=response;Self.coordinationShared=shared
+                    return (200,String(decoding:try! JSONSerialization.data(withJSONObject:["ok":true,"id":eventID]),as:UTF8.self))
+                } else if op=="clear_rsvp" {
+                    Self.coordinationRSVP=nil;Self.coordinationShared=false
+                    return (200,String(decoding:try! JSONSerialization.data(withJSONObject:["ok":true,"id":eventID]),as:UTF8.self))
+                }
+                event["response"]=Self.coordinationRSVP.map{$0 as Any} ?? NSNull()
+                event["shareResponse"]=Self.coordinationShared
+                event["meetingPoint"]=["latitude":30.0,"longitude":-97.0]
+                var attendees:[[String:Any]]=[["id":"22222222-2222-4222-8222-222222222222","username":"Fixture Friend","response":"going"]]
+                if Self.coordinationShared,let response=Self.coordinationRSVP {
+                    attendees.append(["id":UITestFixtures.userID,"username":"Fixture User","response":response])
+                }
+                event["attendees"]=attendees;event["moreAttendees"]=false
+                event["counts"]=["going":1+(Self.coordinationRSVP=="going" ? 1:0),"maybe":Self.coordinationRSVP=="maybe" ? 1:0,"notGoing":Self.coordinationRSVP=="not_going" ? 1:0]
+            }
             if op=="list" {
                 if ProcessInfo.processInfo.environment["RENFO_UI_GUILD_HUB_SHORT"] == "1" { return (200,#"{"items":[]}"#) }
                 if ProcessInfo.processInfo.environment["RENFO_UI_GUILD_EVENTS_TRANSITIONS"] == "1" {
