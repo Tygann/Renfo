@@ -1,8 +1,18 @@
 import Foundation
 
+struct FestivalScheduleScope: Hashable, Sendable {
+    let festivalID: Int
+    let catalogRevision: Date
+}
+struct FestivalVisitorSchedule: Sendable {
+    let season: FestivalSeason?
+    let openings: [FestivalOpening]
+}
+
 actor FestivalScheduleRepository {
     static let shared = FestivalScheduleRepository()
     private let client: APIClient
+    private var visitorReads: [FestivalScheduleScope: Task<FestivalVisitorSchedule, Error>] = [:]
 
     init(client: APIClient = .shared) {
         self.client = client
@@ -33,6 +43,29 @@ actor FestivalScheduleRepository {
             guard next > offset else { throw APIError.invalidResponse }
             offset = next
         }
+    }
+
+    // Only visitor-facing reads share work; editing/version preflight remains fresh.
+    func visitorSchedule(scope: FestivalScheduleScope) async throws -> FestivalVisitorSchedule {
+        try Task.checkCancellation()
+        if let existing = visitorReads[scope] {
+            let result = try await existing.value
+            try Task.checkCancellation()
+            return result
+        }
+        let task = Task<FestivalVisitorSchedule, Error> {
+            let seasons = try await self.seasons(festivalID: scope.festivalID)
+            let visible = FestivalSchedulePresentation.visibleSeason(seasons)
+            let dates: [FestivalOpening]
+            if let visible { dates = try await self.openings(seasonID: visible.id) }
+            else { dates = [] }
+            return FestivalVisitorSchedule(season: visible, openings: dates)
+        }
+        visitorReads[scope] = task
+        defer { visitorReads[scope] = nil }
+        let result = try await task.value
+        try Task.checkCancellation()
+        return result
     }
 
     func seasons(festivalID: Int) async throws -> [FestivalSeason] {

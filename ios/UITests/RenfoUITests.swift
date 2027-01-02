@@ -5470,6 +5470,28 @@ final class RenfoUITests: XCTestCase {
         waitValue("ui.journal-state", "0")
         waitValue("ui.action-count", "1")
     }
+    func testPublishedScheduleKeepsConfirmedOpeningsAcrossRefreshFailure() {
+        launch("schedule-warm")
+        let disclosure = app.buttons["schedule.disclosure"]
+        XCTAssertTrue(disclosure.waitForExistence(timeout: 10)); disclosure.tap()
+        XCTAssertTrue(app.staticTexts["Cancelled"].waitForExistence(timeout: 5))
+        waitValue("ui.schedule-reads", "1")
+        backgroundRenfoAndResume()
+        waitValue("ui.schedule-reads", "2")
+        XCTAssertTrue(app.staticTexts["Schedule may be outdated"].waitForExistence(timeout: 10))
+        XCTAssertTrue(disclosure.exists)
+        XCTAssertTrue(app.staticTexts["Cancelled"].exists, "Confirmed openings collapsed or disappeared during failed refresh")
+        let stale = XCTAttachment(screenshot: app.screenshot())
+        stale.name = "Festival schedule retained after refresh failure"; stale.lifetime = .keepAlways; add(stale)
+        app.buttons["Retry schedule"].tap()
+        waitValue("ui.schedule-reads", "3")
+        XCTAssertTrue(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: disclosure)], timeout: 10) == .completed)
+        XCTAssertFalse(app.staticTexts["Cancelled"].exists, "Confirmed empty refresh retained obsolete schedule")
+        XCTAssertFalse(app.staticTexts["Schedule may be outdated"].exists)
+        let cleared = XCTAttachment(screenshot: app.screenshot())
+        cleared.name = "Festival schedule fresh empty result"; cleared.lifetime = .keepAlways; add(cleared)
+    }
+
     func testEmptyScheduleFinishesLoadingWithoutAnEmptyCard() {
         launch("schedule-empty")
         waitValue("ui.schedule-reads", "1")

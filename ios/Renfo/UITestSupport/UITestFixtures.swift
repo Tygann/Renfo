@@ -119,7 +119,7 @@ enum UITestFixtures {
     }
     static var openingsJSON: String {
         """
-        {"items":[{"id":77,"start_date":"2027-10-09","end_date":"2027-10-09","opening_time":"10:00:00","closing_time":null,"event_type":"general_admission","event_status":"\(scenario == "schedule-display" ? "cancelled" : "scheduled")","admission_type":"unknown","theme":"Fixture opening"}],"nextOffset":null}
+        {"items":[{"id":77,"start_date":"2027-10-09","end_date":"2027-10-09","opening_time":"10:00:00","closing_time":null,"event_type":"general_admission","event_status":"\(["schedule-display", "schedule-warm"].contains(scenario) ? "cancelled" : "scheduled")","admission_type":"unknown","theme":"Fixture opening"}],"nextOffset":null}
         """
     }
     static var nearbyCheckInFestivals: [Festival] {
@@ -535,7 +535,8 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
                 Self.lock.lock(); Self.scheduleReads += 1; let read = Self.scheduleReads; Self.lock.unlock()
                 Task { @MainActor in UITestNetworkMonitor.shared.scheduleReads = read }
                 if UITestFixtures.scenario == "schedule-existing", read == 1 { status = 503; body = "{\"message\":\"Fixture schedule unavailable\"}" }
-                else if ["schedule-existing", "schedule-display"].contains(UITestFixtures.scenario) { body = UITestFixtures.seasonsJSON }
+                else if UITestFixtures.scenario == "schedule-warm" && read == 2 { status = 503; body = "{\"message\":\"Fixture schedule unavailable\"}" }
+                else if ["schedule-existing", "schedule-display"].contains(UITestFixtures.scenario) || (UITestFixtures.scenario == "schedule-warm" && read == 1) { body = UITestFixtures.seasonsJSON }
                 else { body = "{\"items\":[],\"nextOffset\":null,\"scheduleVersion\":14}" }
             case let datePath where datePath.lowercased() == "/api/v1/seasons/\(UITestFixtures.seasonID)/dates": body = UITestFixtures.openingsJSON
             case "/api/weather":
@@ -1644,7 +1645,7 @@ struct UITestRootView: View {
                     } else if UITestFixtures.scenario.hasPrefix("checkin-") {
                         Button("Open Check-In") { showCheckIn = true }.disabled(!ready)
                         if ready { Text("Fixture ready").accessibilityIdentifier("ui.fixture-ready") }
-                    } else if ["schedule-display", "schedule-empty"].contains(UITestFixtures.scenario) {
+                    } else if ["schedule-display", "schedule-empty", "schedule-warm"].contains(UITestFixtures.scenario) {
                         Form { Section { FestivalScheduleView(festival: UITestFixtures.festival) } }
                     } else if UITestFixtures.scenario == "links" {
                         List {
@@ -1723,7 +1724,7 @@ struct UITestRootView: View {
         VStack(spacing: 0) {
             Text("UI fixture transport").accessibilityIdentifier(editor ? "ui.editor-transport" : "ui.fixture-transport")
                 .accessibilityValue(String(monitor.unexpectedRequests))
-            if ["schedule-display", "schedule-empty"].contains(UITestFixtures.scenario) { Text("Schedule reads").accessibilityIdentifier("ui.schedule-reads").accessibilityValue(String(monitor.scheduleReads)) }
+            if ["schedule-display", "schedule-empty", "schedule-warm"].contains(UITestFixtures.scenario) { Text("Schedule reads").accessibilityIdentifier("ui.schedule-reads").accessibilityValue(String(monitor.scheduleReads)) }
             if UITestFixtures.scenario == "guild-tag-availability" { Text("Tag checks").accessibilityIdentifier("ui.tag-checks").accessibilityValue(monitor.tagChecks) }
             // The AX5 Guild empty fixture uses only the transport invariant.
             // Two unrelated counters visually covered the bottom Create action

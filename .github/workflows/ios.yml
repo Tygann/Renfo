@@ -35,7 +35,9 @@ jobs:
       - name: Test synthetic screenshot artifact filter
         run: python3 -B ios/scripts/test-export-guild-test-screenshots.py
       - name: Test festival feed failure and recovery contracts
-        run: bash ios/scripts/test-festival-feed.sh
+        run: |
+          bash ios/scripts/test-festival-feed.sh
+          bash ios/scripts/test-festival-schedules.sh
       - name: Test exact guild emblem and alias wire contracts
         run: bash ios/scripts/test-guild-emblem.sh
       - name: Test exact Guild directory read, cursor and receipt contracts
@@ -52,6 +54,10 @@ jobs:
         shell: bash
         run: |
           selectors=(
+            RenfoUITests/RenfoUITests/testPublishedScheduleKeepsConfirmedOpeningsAcrossRefreshFailure
+            RenfoUITests/RenfoUITests/testPublishedScheduleShowsCancelledOpeningAndUnknownHours
+            RenfoUITests/RenfoUITests/testEmptyScheduleFinishesLoadingWithoutAnEmptyCard
+            RenfoUITests/RenfoUITests/testExistingScheduleRetryCancelOpeningAndDiscard
             RenfoUITests/RenfoUITests/testSubmissionDetailHidesPrivateSnapshotWhenAccessRevokedOnResume
             RenfoUITests/RenfoUITests/testSubmissionLoadingNavigationAndMemberAccess
             RenfoUITests/RenfoUITests/testHistoryFailureRetryAndStatusFilter

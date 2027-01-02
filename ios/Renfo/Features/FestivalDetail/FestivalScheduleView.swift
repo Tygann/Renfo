@@ -4,10 +4,12 @@ import SwiftUI
 struct FestivalScheduleView: View {
     let festival: Festival
     @StateObject private var store: FestivalScheduleStore
+    @Environment(\.scenePhase) private var scenePhase
     @State private var expanded = false
+    @State private var suspended = false
     init(festival: Festival) {
         self.festival = festival
-        _store = StateObject(wrappedValue: FestivalScheduleStore(festivalID: festival.id))
+        _store = StateObject(wrappedValue: FestivalScheduleStore(festivalID: festival.id, catalogRevision: festival.modified))
     }
     private var season: FestivalSeason? { store.season }
     private var openings: [FestivalOpening] { store.openings }
@@ -24,7 +26,7 @@ struct FestivalScheduleView: View {
 
     var body: some View {
         Group {
-            if loading && start == nil && end == nil {
+            if loading && !store.hasLoaded && start == nil && end == nil {
                 ProgressView("Loading schedule…")
             }
             if start != nil || end != nil {
@@ -40,11 +42,17 @@ struct FestivalScheduleView: View {
                     .foregroundStyle(.primary)
             }
             if failed {
-                Button { expanded = false; store.reload() } label: {
+                if store.hasLoaded { Label("Schedule may be outdated", systemImage: "exclamationmark.triangle").foregroundStyle(.secondary) }
+                Button { store.reload() } label: {
                     Label("Retry schedule", systemImage: "arrow.clockwise")
                 }
                 .accessibilityHint("The opening schedule could not be loaded.")
+                .disabled(loading)
             }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background { suspended = true; store.suspend() }
+            else if phase == .active && suspended { suspended = false; store.reload() }
         }
     }
 
@@ -52,7 +60,7 @@ struct FestivalScheduleView: View {
         HStack {
             Label(FestivalSchedulePresentation.rangeLabel(start, end), systemImage: "calendar")
                 .foregroundStyle(.primary)
-            if loading { Spacer(); ProgressView().controlSize(.small) }
+            if loading && !store.hasLoaded { Spacer(); ProgressView().controlSize(.small) }
         }
     }
 

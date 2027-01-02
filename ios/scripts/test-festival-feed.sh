@@ -13,6 +13,9 @@ swiftc -swift-version 5 -parse-as-library \
   "$app_root/Renfo/Core/Festivals/CachedFestivalFeed.swift" \
   "$app_root/Renfo/Core/Festivals/FestivalStore.swift" \
   "$app_root/Renfo/Core/Festivals/FestivalRepository.swift" \
+  "$app_root/Renfo/Core/Festivals/FestivalSchedule.swift" \
+  "$app_root/Renfo/Core/Festivals/FestivalSchedulePresentation.swift" \
+  "$app_root/Renfo/Core/Festivals/FestivalScheduleRepository.swift" \
   "$app_root/Renfo/Core/Images/FestivalLogoSource.swift" \
   "$app_root/Renfo/Features/Contributions/FestivalAssetService.swift" \
   "$app_root/Renfo/Features/Contributions/FestivalPlaceResolver.swift" \

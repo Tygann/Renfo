@@ -180,6 +180,28 @@ struct FestivalFeedContractTests {
         let other = await resolver.resolveCoordinate(for: canceledValue)
         try expect(canceledResult == nil && other != nil, "Canceled caller published a location or spoiled same-place lookup")
         print("PASS: place resolution coalescing, address identity, published coordinates, transient recovery and cancellation")
+        let schedule = FestivalScheduleRepository(client: APIClient(session: URLSession(configuration: configuration)))
+        let scope = FestivalScheduleScope(festivalID: 901, catalogRevision: Date(timeIntervalSince1970: 1))
+        AccountStubProtocol.reset(body: "{\"items\":[],\"scheduleVersion\":14,\"nextOffset\":null}")
+        async let visitorA = schedule.visitorSchedule(scope: scope)
+        async let visitorB = schedule.visitorSchedule(scope: scope)
+        let (emptyA, emptyB) = try await (visitorA, visitorB)
+        try expect(emptyA.season == nil && emptyB.openings.isEmpty && AccountStubProtocol.captured().count == 1,
+                   "Concurrent public schedule reads did not coalesce or confused confirmed empty")
+        _ = try await schedule.collection(festivalID: 901)
+        try expect(AccountStubProtocol.captured().count == 2, "Editing version preflight was inappropriately cached")
+        let newRevision = FestivalScheduleScope(festivalID: 901, catalogRevision: Date(timeIntervalSince1970: 2))
+        AccountStubProtocol.reset(status: 503, body: "{\"error\":\"fixture schedule unavailable\"}")
+        do {
+            _ = try await schedule.visitorSchedule(scope: newRevision)
+            throw ContractFailure(message: "New catalog revision reused previous empty schedule")
+        } catch APIError.http(let status, _) {
+            try expect(status == 503, "Schedule refresh error was mistaken for an empty schedule")
+        }
+        AccountStubProtocol.reset(body: "{\"items\":[],\"scheduleVersion\":15,\"nextOffset\":null}")
+        _ = try await schedule.visitorSchedule(scope: newRevision)
+        try expect(AccountStubProtocol.captured().count == 1, "Schedule error poisoned later retry")
+        print("PASS: public schedule coalescing, fresh editing versions, revision and retry")
         print("PASS: initial failure, live catalog, cached offline fallback, recovery and malformed feed")
     }
 }
