@@ -5,7 +5,7 @@ import { SocialAction } from "./SocialPresentation";
 import { AppIcon } from "../shared/AppIcon";
 import "./InviteQRCode.css";
 
-type InviteKind = "guild" | "meetup";
+type InviteKind = "guild" | "meetup" | "friend";
 const quietZone = 4;
 
 // The encoder never receives a pasted URL or an arbitrary origin. Only an
@@ -29,6 +29,8 @@ export function inviteLinkKind(value: string): InviteKind | null {
     )
       return "guild";
     if (/^#meetup=[a-f0-9]{32}$/i.test(u.hash)) return "meetup";
+    if (u.origin === "https://web.renfo.app" && /^#friend=[a-f0-9]{32}$/i.test(u.hash))
+      return "friend";
   } catch {
     /* Invalid links are not presented or encoded. */
   }

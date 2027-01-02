@@ -73,6 +73,7 @@ import {
   closeFriends,
   openFriends,
   openPeople,
+  setIncomingFriendLink,
 } from "./ui/account/Friends.tsx";
 import {
   bindPeopleMap,
@@ -768,6 +769,7 @@ const deletedAccountOwners = new Set();
 let incomingMeetupPending = false;
 let appleMeetupIntent = "";
 let appleGuildIntent = "";
+let incomingFriendPending = false;
 let incomingGuildPending = false;
 let authProfile = null;
 let authBusy = false;
@@ -3042,6 +3044,10 @@ function syncAuthUi() {
     incomingGuildPending = false;
     appleGuildIntent = "";
     openFriends("guilds");
+  }
+  if (incomingFriendPending && authSession?.user) {
+    incomingFriendPending = false;
+    openFriends("friends");
   }
   if (incomingMeetupPending && authSession?.user) {
     incomingMeetupPending = false;
@@ -5633,7 +5639,7 @@ $deleteConfirm?.addEventListener("click", async () => {
     const sameOwner = current();
     if (sameOwner) {
       pendingPostAuthRoute = "";
-      incomingGuildPending = incomingMeetupPending = false;
+      incomingGuildPending = incomingMeetupPending = incomingFriendPending = false;
       appleGuildIntent = appleMeetupIntent = "";
       applyAuthSession(null);
       setAuthMode("signIn");
@@ -7730,6 +7736,20 @@ async function main() {
 
 initializeMeetupLifecycle();
 initializePeopleLifecycle();
+function consumeIncomingFriendLink() {
+  const incomingFriend = window.location.hash.match(/^#friend=([a-f0-9]{32})$/i);
+  if (!incomingFriend) return;
+  setIncomingFriendLink(incomingFriend[1]);
+  incomingFriendPending = !authSession?.user;
+  history.replaceState(
+    history.state,
+    "",
+    window.location.pathname + window.location.search,
+  );
+  openFriends("friends");
+}
+consumeIncomingFriendLink();
+window.addEventListener("hashchange", consumeIncomingFriendLink);
 const incomingMeetup = window.location.hash.match(/^#meetup=([a-f0-9]{32})$/i);
 if (incomingMeetup) {
   appleMeetupIntent = incomingMeetup[1];

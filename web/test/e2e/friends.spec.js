@@ -326,6 +326,7 @@ test("non-enrolled signed-in account cannot open or use Friends; deep link repor
 for (const [kind, token] of [
   ["guild", "11111111-1111-4111-8111-111111111111"],
   ["meetup", "a".repeat(32)],
+  ["friend", "a".repeat(32)],
 ]) {
   test(`signed-out ${kind} invitation never fetches private data`, async ({ page }) => {
     await stubMobileApp(page, { standaloneApp: true });
@@ -350,7 +351,7 @@ for (const [kind, token] of [
     );
     await page.goto(`/#${kind}=${token}`);
     const dialog = page.getByRole("dialog", {
-      name: kind === "guild" ? "Guilds" : "Meetups",
+      name: kind === "guild" ? "Guilds" : kind === "friend" ? "Friends" : "Meetups",
     });
     await expect(dialog.getByText(/Sign in to your Renfo account/)).toBeVisible();
     await expect(page.locator("#mapFriendsBtn")).toBeHidden();
@@ -363,3 +364,123 @@ for (const [kind, token] of [
     expect(privateRequests).toBe(0);
   });
 }
+
+test("friend links are explicit, scoped, revocable and retry the same request", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await stubMobileApp(page, { standaloneApp: true });
+  await page.route("**/src/lib/auth.js", (route) =>
+    route.fulfill({
+      contentType: "text/javascript",
+      body: `
+    const session={user:{id:"owner",email:"owner@example.invalid"},access_token:"fixture-token"};
+    export const isAuthConfigured=()=>true; export const getCurrentSession=async()=>session;
+    export const getCurrentProfile=async()=>({username:"Fixture",role:"user"}); export const onAuthStateChange=()=>{};
+    export const signInWithPassword=async()=>{}; export const signOut=async()=>{}; export const signUpWithPassword=async()=>{};
+    export const updateCurrentAvatar=async()=>{}; export const updateCurrentProfile=async()=>{}; export const updateCurrentPassword=async()=>{}; export const updateCurrentEmail=async()=>{};
+  `,
+    }),
+  );
+  await page.route("**/api/meetups", (route) =>
+    route.fulfill({
+      json: { groups: [], invitations: [], serverNow: new Date().toISOString() },
+    }),
+  );
+  await page.route("**/api/festival-badges", (route) => route.fulfill({ json: [] }));
+  const token = "a".repeat(32);
+  let writes = 0,
+    receipt,
+    issued,
+    people = [],
+    previews = 0;
+  await page.route("**/api/friends", async (route) => {
+    const body = route.request().postDataJSON();
+    expect(route.request().headers().authorization).toBe("Bearer fixture-token");
+    const timing = {
+      serverNow: new Date().toISOString(),
+      expiresAt: new Date(Date.now() + 300000).toISOString(),
+    };
+    if (body.op === "availability") return route.fulfill({ json: { enabled: true } });
+    if (body.op === "discoverability")
+      return route.fulfill({ json: { discoverable: false } });
+    if (body.op === "issue_link") {
+      expect(body.linkToken).toMatch(/^[a-f0-9]{32}$/);
+      issued = body.linkToken;
+      return route.fulfill({ json: timing });
+    }
+    if (body.op === "revoke_link") {
+      issued = undefined;
+      return route.fulfill({ json: { revoked: true } });
+    }
+    if (body.op === "preview_link") {
+      previews++;
+      if (body.linkToken !== token)
+        return route.fulfill({ status: 404, json: { message: "Fixture expired link" } });
+      return route.fulfill({ json: { ...timing, candidate: bob } });
+    }
+    if (body.op === "request_link") {
+      expect(body.linkToken).toBe(token);
+      expect(body.targetId).toBe(bob.id);
+      expect(body).not.toHaveProperty("username");
+      expect(body).not.toHaveProperty("location");
+      writes++;
+      receipt ??= body.requestId;
+      expect(body.requestId).toBe(receipt);
+      people = [{ ...bob, status: "outgoing" }];
+      if (writes === 1)
+        return route.fulfill({
+          status: 503,
+          json: { message: "Fixture request interrupted" },
+        });
+    }
+    return route.fulfill({ json: { people, blocked: [] } });
+  });
+  await page.goto("/#friend=" + token);
+  const dialog = page.locator("#authDialog");
+  const links = dialog.getByRole("region", { name: "Friend Links" });
+  await expect(links).toBeVisible();
+  expect(new URL(page.url()).hash).toBe("");
+  expect(previews).toBe(0);
+  expect(writes).toBe(0);
+  await expect(links.getByLabel("Friend link", { exact: true })).toHaveValue(
+    "https://web.renfo.app/#friend=" + token,
+  );
+  await page.evaluate(() => {
+    globalThis.location.hash = "#friend=" + "c".repeat(32);
+  });
+  await expect(links.getByLabel("Friend link", { exact: true })).toHaveValue(
+    "https://web.renfo.app/#friend=" + "c".repeat(32),
+  );
+  expect(new URL(page.url()).hash).toBe("");
+  expect(previews).toBe(0);
+  expect(writes).toBe(0);
+  await page.evaluate(() => globalThis.dispatchEvent(new Event("pagehide")));
+  await expect(links.getByLabel("Friend link", { exact: true })).toHaveValue("");
+  await links.getByRole("button", { name: "Generate Friend Link" }).click();
+  await expect(links.getByLabel("Share Friend Link")).toHaveValue(
+    new RegExp("^https://web\\.renfo\\.app/#friend=[a-f0-9]{32}$"),
+  );
+  expect(issued).toBeTruthy();
+  await expect(links.getByRole("img", { name: "Invitation QR code" })).toBeVisible();
+  await links.getByRole("button", { name: "Revoke Friend Link" }).click();
+  await expect(links.getByLabel("Share Friend Link")).toHaveCount(0);
+  expect(issued).toBeUndefined();
+  const input = links.getByLabel("Friend link", { exact: true });
+  await input.fill("https://example.invalid/#friend=" + token);
+  await expect(links.getByRole("button", { name: "Preview Friend" })).toBeDisabled();
+  await input.fill("https://web.renfo.app/#friend=" + "b".repeat(32));
+  await links.getByRole("button", { name: "Preview Friend" }).click();
+  await expect(links.getByRole("alert")).toContainText("Fixture expired link");
+  await input.fill("https://web.renfo.app/#friend=" + token);
+  await links.getByRole("button", { name: "Preview Friend" }).click();
+  await expect(links.getByText(bob.username)).toBeVisible();
+  expect(writes).toBe(0);
+  await links.getByRole("button", { name: "Add Friend" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("Fixture request interrupted");
+  await dialog.getByRole("button", { name: "Retry", exact: true }).click();
+  await expect(
+    dialog.getByRole("button", { name: "Cancel request Faire Friend" }),
+  ).toBeVisible();
+  expect(writes).toBe(2);
+});

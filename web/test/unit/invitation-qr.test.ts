@@ -34,3 +34,11 @@ describe("local invitation QR encoding", () => {
       expect(inviteQRCode(invalid)).toBeNull();
   });
 });
+
+it("encodes only canonical production friend QR links", () => {
+  const link = "https://web.renfo.app/#friend=" + "f".repeat(32);
+  expect(inviteLinkKind(link)).toBe("friend");
+  expect(inviteQRCode(link)?.path).toBeTruthy();
+  expect(inviteQRCode(link.replace("web.renfo.app", "dev.renfo.app"))).toBeNull();
+  expect(inviteQRCode(link + "?unsafe")).toBeNull();
+});
