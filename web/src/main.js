@@ -7508,10 +7508,11 @@ async function main() {
 
 initializePanelMaterial();
 initializeMeetupLifecycle();
-const incomingFriend = window.location.hash.match(/^#friend=([a-f0-9]{32})$/i);
-if (incomingFriend) {
+function consumeIncomingFriendLink() {
+  const incomingFriend = window.location.hash.match(/^#friend=([a-f0-9]{32})$/i);
+  if (!incomingFriend) return;
   setIncomingFriendLink(incomingFriend[1]);
-  incomingFriendPending = true;
+  incomingFriendPending = !authSession?.user;
   history.replaceState(
     history.state,
     "",
@@ -7519,6 +7520,8 @@ if (incomingFriend) {
   );
   openFriends("friends");
 }
+consumeIncomingFriendLink();
+window.addEventListener("hashchange", consumeIncomingFriendLink);
 const incomingMeetup = window.location.hash.match(/^#meetup=([a-f0-9]{32})$/i);
 if (incomingMeetup) {
   setInvitationToken(incomingMeetup[1]);

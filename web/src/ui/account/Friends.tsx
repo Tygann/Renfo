@@ -93,6 +93,13 @@ export function bindFriendsToken(provider: (owner: string) => Promise<string>) {
     lifecycleBound = true;
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") void refreshAvailability();
+      else if (state.incomingFriendLink) publish({ incomingFriendLink: "" });
+    });
+    window.addEventListener("offline", () => {
+      if (state.incomingFriendLink) publish({ incomingFriendLink: "" });
+    });
+    window.addEventListener("pagehide", () => {
+      if (state.incomingFriendLink) publish({ incomingFriendLink: "" });
     });
     window.addEventListener("online", () => void refreshAvailability());
   }
@@ -532,7 +539,9 @@ export function FriendsDialog() {
               <p>
                 {snapshot.tab === "guilds"
                   ? "Sign in to your Renfo account to use Guilds. Membership does not share your location."
-                  : "Sign in to your Renfo account to add friends. Friendship does not share your location."}
+                  : snapshot.incomingFriendLink
+                    ? "Sign in to preview this friend link. If you return from another page, reopen the link. Friendship does not share your location."
+                    : "Sign in to your Renfo account to add friends. Friendship does not share your location."}
               </p>
             ))}
         </div>
@@ -697,8 +706,13 @@ function FriendLinks({
   }
   useEffect(() => {
     active.current = true;
-    function clearPrivate() {
-      if (document.visibilityState === "visible" && navigator.onLine) return;
+    function clearPrivate(event: Event) {
+      if (
+        event.type !== "pagehide" &&
+        document.visibilityState === "visible" &&
+        navigator.onLine
+      )
+        return;
       pending.current?.abort();
       pending.current = null;
       setWorking(false);
@@ -710,6 +724,7 @@ function FriendLinks({
     }
     document.addEventListener("visibilitychange", clearPrivate);
     window.addEventListener("offline", clearPrivate);
+    window.addEventListener("pagehide", clearPrivate);
     return () => {
       active.current = false;
       pending.current?.abort();
@@ -718,8 +733,21 @@ function FriendLinks({
       window.clearTimeout(previewTimer.current);
       document.removeEventListener("visibilitychange", clearPrivate);
       window.removeEventListener("offline", clearPrivate);
+      window.removeEventListener("pagehide", clearPrivate);
     };
   }, [owner]);
+  useEffect(() => {
+    if (!initialToken || state.owner !== owner) return;
+    pending.current?.abort();
+    pending.current = null;
+    setWorking(false);
+    clearPreview();
+    setInput(`https://web.renfo.app/#friend=${initialToken}`);
+    setError("");
+    // Consume the handoff. A hidden background surface cannot restore it by
+    // changing tabs, and opening another link updates this same mounted view.
+    if (state.incomingFriendLink === initialToken) publish({ incomingFriendLink: "" });
+  }, [initialToken, owner]);
   async function run(body: Command, apply: (result: Result, elapsed: number) => void) {
     if (pending.current || disabled) return;
     const controller = new AbortController();
@@ -829,10 +857,31 @@ function FriendLinks({
         </button>
       </div>
       {issued && (
-        <label>
-          Share Friend Link
-          <input value={issued} readOnly onFocus={(event) => event.target.select()} />
-        </label>
+        <>
+          <label>
+            Share Friend Link
+            <input value={issued} readOnly onFocus={(event) => event.target.select()} />
+          </label>
+          <button
+            type="button"
+            className="toolbarButton toolbarButton--text"
+            disabled={inactive}
+            onClick={() =>
+              void (async () => {
+                try {
+                  if (!navigator.clipboard) throw new Error();
+                  await navigator.clipboard.writeText(issued);
+                  if (active.current) setNotice("Friend link copied.");
+                } catch {
+                  if (active.current)
+                    setError("Could not copy automatically. Select the link to copy it.");
+                }
+              })()
+            }
+          >
+            Copy Friend Link
+          </button>
+        </>
       )}
       <label htmlFor="friendLinkInput">Friend link</label>
       <input

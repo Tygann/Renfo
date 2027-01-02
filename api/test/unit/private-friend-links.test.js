@@ -54,5 +54,6 @@ test("temporary friend links are private, authenticated, revocable and do not im
   await link(a,"issue_link",{digest:fifth});
   await db.exec("reset role");await db.query("delete from auth.users where id=$1",[a]);
   expect((await db.query("select count(*)::int n from renfo_friends_private.links")).rows[0].n).toBe(0);
+  expect((await db.query("select count(*)::int n from renfo_friends_private.link_issues where owner_id=$1",[a])).rows[0].n).toBe(0);
  } finally { await db.close(); }
 },30000);

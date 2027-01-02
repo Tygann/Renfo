@@ -4625,6 +4625,8 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(generate.waitForExistence(timeout:10));generate.tap()
         let qr=app.descendants(matching:.any)["friends.links.qr"].firstMatch
         XCTAssertTrue(qr.waitForExistence(timeout:10))
+        let qrShot=XCTAttachment(screenshot:app.screenshot())
+        qrShot.name="Personal Friend QR";qrShot.lifetime = .keepAlways;add(qrShot)
         let revoke=app.buttons["friends.links.revoke"]
         scrollTo(revoke);revoke.tap()
         XCTAssertTrue(app.staticTexts["Friend link revoked."].waitForExistence(timeout:10));XCTAssertFalse(qr.exists)
@@ -4633,6 +4635,8 @@ final class RenfoUITests: XCTestCase {
         scrollTo(preview);XCTAssertTrue(preview.isEnabled);preview.tap()
         let send=app.buttons["friends.links.send"]
         XCTAssertTrue(send.waitForExistence(timeout:10));XCTAssertTrue(app.staticTexts["Fixture Friend"].exists)
+        let previewShot=XCTAttachment(screenshot:app.screenshot())
+        previewShot.name="Friend link explicit preview";previewShot.lifetime = .keepAlways;add(previewShot)
         XCTAssertFalse(app.staticTexts["Friend request sent."].exists)
         scrollTo(send);send.tap()
         let retry=app.buttons["friends.links.retry"]
