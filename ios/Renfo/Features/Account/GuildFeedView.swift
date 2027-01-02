@@ -1,5 +1,6 @@
 import SwiftUI
 import PhotosUI
+import UIKit
 
 struct GuildContentCommand: Encodable, Sendable {
     let op: String
@@ -487,7 +488,7 @@ struct GuildFeedPresentation: DynamicProperty {
         composerCaptionFocused = false
         // Like the native Guild identity editor, this composer is hosted in
         // a separate sheet scene. Clear the multiline UIKit responder too.
-        dismissKeyboard()
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
     private func clearLocalPhoto() {
         photoSelection=nil;photoData=nil;photoID=nil;photoUploaded=false;photoAttempted=false;photoBusy=false;photoError=nil
