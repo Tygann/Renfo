@@ -442,18 +442,10 @@ final class RenfoUITests: XCTestCase {
         XCTAssertEqual(style.label,changed,"Tabs Map/List keeps the chosen map style")
         style.tap()
         XCTAssertEqual(style.label,original)
-        let search=app.searchFields.firstMatch
-        let button=app.buttons.matching(NSPredicate(format:"label == %@ OR label == %@","Search","Search Festivals")).firstMatch
-        let idleSearch:XCUIElement
-        if button.exists && button.isHittable {idleSearch=button}
-        else {
-            XCTAssertTrue(search.waitForExistence(timeout:10) && search.isHittable)
-            idleSearch=search
-        }
-        // Search must be a visible native compact control outside the three
-        // tab targets, not an obscured full-width field behind the tab bar.
-        XCTAssertLessThan(idleSearch.frame.midY,app.frame.midY,"Search stays in the upper native toolbar")
-        XCTAssertLessThanOrEqual(idleSearch.frame.width,80,"Inactive search is a compact control")
+        let idleSearch=app.buttons["tabs.map.search.open"]
+        XCTAssertTrue(idleSearch.waitForExistence(timeout:10) && idleSearch.isHittable)
+        XCTAssertEqual(app.buttons.matching(identifier:"tabs.map.search.open").count,1)
+        XCTAssertLessThan(idleSearch.frame.midY,app.frame.midY)
         if vertical {
             XCTAssertGreaterThan(abs(idleSearch.frame.midX-style.frame.midX),48,"Search must not occupy the native Duo rail")
         }
@@ -464,8 +456,22 @@ final class RenfoUITests: XCTestCase {
             XCTAssertTrue(overlap.isNull || overlap.width<=2 || overlap.height<=2,"Search does not overlap \(title)")
         }
         idleSearch.tap()
+        let search=app.textFields["tabs.map.search.query"]
         XCTAssertTrue(search.waitForExistence(timeout:10) && search.isHittable)
-        search.tap();search.typeText("Fixture Renaissance")
+        XCTAssertTrue(app.frame.contains(search.frame))
+        XCTAssertGreaterThan(search.frame.width,140,"Actual visible horizontal text input, not a collapsed icon")
+        search.tap(); search.typeText("Texas")
+        XCTAssertEqual(search.value as? String,"Texas")
+        app.buttons["tabs.map.search.submit"].tap()
+        XCTAssertTrue(idleSearch.waitForExistence(timeout:10) && idleSearch.isHittable)
+        XCTAssertFalse(search.exists)
+        for control in [style,location,checkIn,list] { XCTAssertTrue(control.exists && control.isHittable) }
+        idleSearch.tap()
+        XCTAssertTrue(search.waitForExistence(timeout:10) && search.isHittable)
+        XCTAssertEqual(search.value as? String,"Texas","Submitted query retained")
+        search.tap(); search.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue,count:5))
+        search.typeText("Fixture Renaissance")
+        XCTAssertEqual(search.value as? String,"Fixture Renaissance")
         let result=app.buttons.matching(NSPredicate(format:"identifier BEGINSWITH %@ AND label CONTAINS %@","tabs.map.search.result.",festival)).firstMatch
         XCTAssertTrue(result.waitForExistence(timeout:15) && result.isHittable)
         guildShot("Native map search results")
@@ -479,6 +485,28 @@ final class RenfoUITests: XCTestCase {
         let checkInClose=app.navigationBars["Festival Check-In"].buttons["Close"]
         XCTAssertTrue(checkInClose.exists && checkInClose.isHittable);checkInClose.tap()
         XCTAssertTrue(list.waitForExistence(timeout:10))
+    }
+
+    func testNativeTabsMapSearchAtAccessibilitySizeAndCancel() {
+        launch("guest",largeText:true,tabs:true,tabsMapMarker:true)
+        let open=app.buttons["tabs.map.search.open"]
+        XCTAssertTrue(open.waitForExistence(timeout:15) && open.isHittable)
+        open.tap()
+        let field=app.textFields["tabs.map.search.query"]
+        XCTAssertTrue(field.waitForExistence(timeout:10) && field.isHittable)
+        XCTAssertTrue(app.frame.contains(field.frame))
+        XCTAssertGreaterThan(field.frame.width,140)
+        field.tap(); field.typeText("NoSuchFixtureZZZ")
+        XCTAssertEqual(field.value as? String,"NoSuchFixtureZZZ")
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format:"identifier BEGINSWITH %@","tabs.map.search.result.")).firstMatch.exists)
+        app.buttons["tabs.map.search.cancel"].tap()
+        XCTAssertTrue(open.waitForExistence(timeout:10) && open.isHittable)
+        open.tap()
+        XCTAssertTrue(field.waitForExistence(timeout:10) && field.isHittable)
+        XCTAssertNotEqual(field.value as? String,"NoSuchFixtureZZZ","Cancel must not commit the query")
+        app.buttons["tabs.map.search.cancel"].tap()
+        XCTAssertTrue(open.waitForExistence(timeout:10) && open.isHittable)
+        XCTAssertEqual(app.buttons.matching(identifier:"tabs.map.search.open").count,1)
     }
 
     func testNativeTabsFestivalMarkerSheetAndRememberedMapList() {
