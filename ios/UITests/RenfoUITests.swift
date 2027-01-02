@@ -162,8 +162,20 @@ final class RenfoUITests: XCTestCase {
 
     // These exercise the actual ContentView using the existing saved Tabs
     // preference, not a substitute fixture-only navigation shell.
+    private func renfoTabMatches(_ title: String) -> XCUIElementQuery {
+        // Regular phones export a native TabBar. Unfolded Duo exports the
+        // same native Tab destinations as Buttons in its system Toolbar.
+        if app.tabBars.count > 0 {
+            return app.tabBars.buttons.matching(NSPredicate(format: "label == %@", title))
+        }
+        let nativeSymbols = ["Festivals": "crown.fill", "People": "person.2.fill", "Guilds": "shield.lefthalf.filled"]
+        return app.toolbars.buttons.matching(NSPredicate(
+            format: "label == %@ AND identifier == %@", title, nativeSymbols[title] ?? ""
+        ))
+    }
+
     private func renfoTab(_ title: String) -> XCUIElement {
-        app.tabBars.buttons[title]
+        renfoTabMatches(title).firstMatch
     }
 
 
@@ -172,8 +184,24 @@ final class RenfoUITests: XCTestCase {
     private func assertTabAccountPlacement(_ identifier: String = "tabs.account", openSettings: Bool = false, before actions: [String] = []) {
         let account=app.buttons[identifier]
         XCTAssertTrue(account.waitForExistence(timeout:10) && account.isHittable)
-        let frames=["Festivals","People","Guilds"].map { renfoTab($0).frame }
+        let titles = ["Festivals", "People", "Guilds"]
+        let targets = titles.map { renfoTab($0) }
+        for (title, target) in zip(titles, targets) {
+            XCTAssertTrue(target.waitForExistence(timeout:10) && target.isHittable, "Native tab \(title) is visible and hittable")
+            XCTAssertEqual(renfoTabMatches(title).count, 1, "Exactly one native tab named \(title)")
+            guard target.exists else { return }
+            XCTAssertTrue(app.frame.contains(target.frame) && !target.frame.isEmpty)
+        }
+        let frames = targets.map(\.frame)
         let vertical=abs(frames[0].midX-frames[2].midX)<15 && abs(frames[0].midY-frames[2].midY)>40
+        if app.tabBars.count == 0 {
+            XCTAssertTrue(vertical,"Native system Toolbar fallback must be a vertical tab rail")
+            for frame in frames { XCTAssertEqual(frame.midX,frames[0].midX,accuracy:15) }
+            // Native Duo's 58pt accessible hit rectangles overlap slightly;
+            // the actual target centers are separate, ordered 50pt apart.
+            XCTAssertGreaterThan(frames[1].midY-frames[0].midY,40)
+            XCTAssertGreaterThan(frames[2].midY-frames[1].midY,40)
+        }
         if vertical {
             XCTAssertEqual(account.frame.midX,frames[1].midX,accuracy:16,"Account belongs in the system vertical rail when the tabs are vertical")
             XCTAssertLessThan(account.frame.midY,frames.map { $0.minY }.min()!,"Account belongs above the destinations within the same rail")
@@ -466,6 +494,8 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(idleSearch.waitForExistence(timeout:10) && idleSearch.isHittable)
         XCTAssertFalse(search.exists)
         for control in [style,location,checkIn,list] { XCTAssertTrue(control.exists && control.isHittable) }
+        assertTabAccountPlacement(before:["tabs.festival.list","festival-map.style","festival-map.location","festival-map.check-in"])
+        XCTAssertTrue(renfoTab("Festivals").isSelected)
         idleSearch.tap()
         XCTAssertTrue(search.waitForExistence(timeout:10) && search.isHittable)
         XCTAssertEqual(search.value as? String,"Texas","Submitted query retained")
