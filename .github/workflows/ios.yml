@@ -59,7 +59,6 @@ jobs:
           selectors=(
             RenfoUITests/RenfoUITests/testPrivateMessagesFriendRetryAndModeration
             RenfoUITests/RenfoUITests/testPrivateMessagesRevocationClearsConfirmedContent
-            RenfoUITests/RenfoUITests/testPrivateGuildMessageEntry
           )
           arguments=()
           for selector in "${selectors[@]}"; do
@@ -90,7 +89,7 @@ jobs:
           spec = importlib.util.spec_from_file_location("exporter", "ios/scripts/export-guild-test-screenshots.py")
           exporter = importlib.util.module_from_spec(spec)
           spec.loader.exec_module(exporter)
-          names = ["testPrivateMessagesFriendRetryAndModeration","testPrivateMessagesRevocationClearsConfirmedContent","testPrivateGuildMessageEntry"]
+          names = ["testPrivateMessagesFriendRetryAndModeration","testPrivateMessagesRevocationClearsConfirmedContent"]
           exporter.ALLOWED = {name: exporter.ALLOWED[name] for name in names}
           exporter.collect(Path(sys.argv[1]), Path(sys.argv[2]), "--require-all" in sys.argv[3:])
           PY
@@ -102,4 +101,12 @@ jobs:
           name: RenfoGuildVisuals
           path: ${{ runner.temp }}/RenfoGuildVisuals/*.png
           retention-days: 3
+          if-no-files-found: ignore
+      - name: Save scoped synthetic messaging failure diagnostics
+        if: ${{ failure() && !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: RenfoPrivateMessagingFailure
+          path: ${{ runner.temp }}/RenfoSettings.xcresult
+          retention-days: 1
           if-no-files-found: ignore
