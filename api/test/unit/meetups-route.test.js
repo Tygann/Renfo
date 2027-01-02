@@ -35,3 +35,20 @@ test("ordinary signed-in users may list parties but anonymous accounts cannot ac
   expect(await (await worker.fetch(req({op:"list",actor:groupId}),env)).json()).toEqual({groups:[],invitations:[],serverNow:"2026-12-28T00:00:00Z"});
   expect(JSON.parse(fetch.mock.calls[2][1].body)).toEqual({actor,op:"list",args:{}});
 });
+
+test("rendezvous is a separate bounded manual point, arrival cannot spoof another member or location",async()=>{
+ const now=new Date().toISOString(),expiresAt=new Date(Date.now()+300000).toISOString();
+ const safe={groupId,memberId:actor,isOwner:true,meetingRevision:revision,arrivalRevision:revision,serverNow:now,expiresAt,rendezvous:{label:"Gate",latitude:31.12345,longitude:-98.54321},members:[{id:actor,alias:"Owner",arrived:true}]};
+ const upstream={...safe,email:"private",members:[{...safe.members[0],location:{latitude:1},email:"private"}],rendezvous:{...safe.rendezvous,personalLocation:"private"}};
+ const fetch=vi.fn().mockResolvedValueOnce(json({id:actor})).mockResolvedValueOnce(json({id:actor})).mockResolvedValueOnce(json(upstream)).mockResolvedValueOnce(json({id:actor})).mockResolvedValueOnce(json(upstream));vi.stubGlobal("fetch",fetch);
+ const point={op:"set_rendezvous",groupId,expectedMeetingRevision:revision,label:" Gate ",latitude:31.12345,longitude:-98.54321};
+ expect((await worker.fetch(req({...point,latitude:31.123456}),env)).status).toBe(400);
+ const response=await worker.fetch(req({...point,actor:groupId,targetId:groupId}),env);
+ expect(response.status).toBe(200);expect(response.headers.get("cache-control")).toBe("no-store");
+ expect(await response.json()).toEqual(safe);
+ expect(fetch.mock.calls[2][0]).toContain("renfo_party_coordination_command");
+ expect(JSON.parse(fetch.mock.calls[2][1].body)).toEqual({actor,op:"set_rendezvous",args:{groupId,expectedMeetingRevision:revision,label:"Gate",latitude:31.12345,longitude:-98.54321}});
+ const arrival={op:"set_arrival",groupId,expectedMeetingRevision:revision,expectedArrivalRevision:revision,arrived:true,peerId:groupId,latitude:1};
+ expect((await worker.fetch(req(arrival),env)).status).toBe(200);
+ expect(JSON.parse(fetch.mock.calls[4][1].body)).toEqual({actor,op:"set_arrival",args:{groupId,expectedMeetingRevision:revision,expectedArrivalRevision:revision,arrived:true}});
+});

@@ -87,3 +87,17 @@ contract and do not need to supply meeting-point or RSVP-sharing fields. Do not
 rerun prior migrations or drop data to roll back; a former Worker version can
 operate with the additive schema. The hourly private cleanup marker retains all
 existing jobs and includes attendance.
+
+## Personal Friend links and Party rendezvous
+
+The additive `20270102043540_private_friend_links.sql` migration follows the
+Attendance and Guild Event coordination migrations. Apply it before the
+Party rendezvous migration. It adds private hashed friend-link records,
+bounded issuance replay protection, and expiry-only cleanup in the existing
+hourly job. Verify service-only grants and synthetic token revocation and
+request receipts before live schema/Worker rollout.
+
+`20270102043819_private_party_coordination.sql` adds only a stationary
+owner-selected rendezvous, per-member self-reported arrival, and private
+revision guards to expiring Parties. Existing location/nearby columns,
+permissions, invite rules and hourly cleanup remain intact.

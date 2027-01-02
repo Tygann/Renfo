@@ -84,7 +84,7 @@ Each festival and scope can have multiple sources. The runner records byte-level
 and retry outcomes. A changed fingerprint is a research lead and does not
 publish or submit a festival change.
 
-[Private Friends](contracts/private-friends.md) documents the authenticated friendship lifecycle, private schema, retry, abuse and deployment boundaries. No location access is granted by a friendship.
+[Private Friends](contracts/private-friends.md) documents the authenticated friendship lifecycle, private schema, retry, abuse and deployment boundaries. No location access is granted by a friendship. Temporary personal friend links use the same authenticated preview and pending request flow, with expiry and revocation.
 
 [Private Meetups and Nearby Interaction](contracts/private-meetups.md) defines separate mutual consent, targeted expiring invite, foreground coarse-sharing and native peer-ranging privacy boundaries. This is source-only pending migration, hosted and physical review.
 
