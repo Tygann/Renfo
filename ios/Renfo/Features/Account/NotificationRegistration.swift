@@ -92,7 +92,7 @@ private enum NotificationDeviceService {
         var headers=["Cache-Control":"no-store"]
         if let owner {
             guard let session=await AuthService.shared.currentSession(),!session.isExpired,
-                session.user.id.uuidString.caseInsensitiveCompare(owner)==.orderedSame else{throw APIError.missingAuthToken}
+                session.user.id.uuidString.caseInsensitiveCompare(owner) == .orderedSame else{throw APIError.missingAuthToken}
             headers["Authorization"]="Bearer \(session.accessToken)"
         }
         let response=try await APIClient.shared.request(url:RenfoAPIConfig.apiBaseURL.appending(path:"api/notification-device"),
@@ -129,7 +129,7 @@ final class SocialNotificationRegistration:ObservableObject {
         do {
             record=try NotificationInstallationKeychain.read()
             pendingRevocation=record?.pendingRevocation==true
-        }catch{storageAvailable=false;error="Device notification storage is unavailable."}
+        }catch{storageAvailable=false;self.error="Device notification storage is unavailable."}
     }
 
     func accountChanged(to next:String?) {
@@ -156,7 +156,7 @@ final class SocialNotificationRegistration:ObservableObject {
             available=result.available==true
         }catch {
             guard owner==expected,request==requestGeneration else{return}
-            available=false;error="Unable to confirm device notification availability. Try again."
+            available=false;self.error="Unable to confirm device notification availability. Try again."
         }
         #if DEBUG && targetEnvironment(simulator)
         if UITestFixtures.enabled {return}
@@ -193,7 +193,7 @@ final class SocialNotificationRegistration:ObservableObject {
             await reserveAndRegister(value,owner:expected,environment:environment,request:request)
         }catch{
             guard owner==expected,requestGeneration==request else{return}
-            busy=false;error="Unable to enable device notifications. Try again."
+            busy=false;self.error="Unable to enable device notifications. Try again."
         }
     }
 
@@ -339,7 +339,7 @@ final class SocialNotificationRegistration:ObservableObject {
         catch {
             // Keep the proof in memory to make the best-effort revocation
             // possible even if the Keychain write failed unexpectedly.
-            record=value;pendingRevocation=true;error="Local notifications are off, but device revocation must be retried."
+            record=value;pendingRevocation=true;self.error="Local notifications are off, but device revocation must be retried."
         }
     }
 
