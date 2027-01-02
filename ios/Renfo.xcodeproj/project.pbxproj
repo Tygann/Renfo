@@ -13,6 +13,7 @@
 		AAEFC1022FA0000100A10001 /* NearbyFriendView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAEFC1032FA0000100A10001 /* NearbyFriendView.swift */; };
 		AAEFC1002FA0000100A10001 /* MeetupStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAEFC1012FA0000100A10001 /* MeetupStore.swift */; };
 		BFCFA1002FA0000100A10001 /* GuildsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BFCFA1012FA0000100A10001 /* GuildsView.swift */; };
+		8ACB110A27F6000000000002 /* MessagesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8ACB110A27F6000000000001 /* MessagesView.swift */; };
 		BFCFA1002FA0000100A10002 /* GuildReportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BFCFA1012FA0000100A10002 /* GuildReportView.swift */; };
 		BFCFA1002FA0000100A10003 /* GuildFeedView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BFCFA1012FA0000100A10003 /* GuildFeedView.swift */; };
 		BFCFA1002FA0000100A10004 /* GuildEventsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BFCFA1012FA0000100A10004 /* GuildEventsView.swift */; };
@@ -191,6 +192,7 @@
 		AAEFC1032FA0000100A10001 /* NearbyFriendView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NearbyFriendView.swift; sourceTree = "<group>"; };
 		AAEFC1012FA0000100A10001 /* MeetupStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeetupStore.swift; sourceTree = "<group>"; };
 		BFCFA1012FA0000100A10001 /* GuildsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuildsView.swift; sourceTree = "<group>"; };
+		8ACB110A27F6000000000001 /* MessagesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessagesView.swift; sourceTree = "<group>"; };
 		BFCFA1012FA0000100A10002 /* GuildReportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuildReportView.swift; sourceTree = "<group>"; };
 		BFCFA1012FA0000100A10003 /* GuildFeedView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuildFeedView.swift; sourceTree = "<group>"; };
 		BFCFA1012FA0000100A10004 /* GuildEventsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuildEventsView.swift; sourceTree = "<group>"; };
@@ -718,6 +720,7 @@
 				2FCFDC082CA1E3E2000ADED7 /* AccountView.swift */,
 				A3CFA1012FB0000100A10101 /* SocialProfileView.swift */,
 				BFCFA1012FA0000100A10001 /* GuildsView.swift */,
+				8ACB110A27F6000000000001 /* MessagesView.swift */,
 				BFCFA1012FA0000100A10002 /* GuildReportView.swift */,
 				BFCFA1012FA0000100A10003 /* GuildFeedView.swift */,
 				BFCFA1012FA0000100A10004 /* GuildEventsView.swift */,
@@ -1026,6 +1029,7 @@
 				2F612F612C7533EC00E96B51 /* Merchant.swift in Sources */,
 				2FCFDC092CA1E3E5000ADED7 /* AccountView.swift in Sources */,
 				BFCFA1002FA0000100A10001 /* GuildsView.swift in Sources */,
+				8ACB110A27F6000000000002 /* MessagesView.swift in Sources */,
 				BFCFA1002FA0000100A10002 /* GuildReportView.swift in Sources */,
 				BFCFA1002FA0000100A10003 /* GuildFeedView.swift in Sources */,
 				A3CFA1002FB0000100A10101 /* SocialProfileView.swift in Sources */,
