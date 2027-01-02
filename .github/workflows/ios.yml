@@ -84,6 +84,7 @@ jobs:
             RenfoUITests/RenfoUITests/testFestivalAttendanceExplicitVisibilityAndInterruptedReceipt
             RenfoUITests/RenfoUITests/testFestivalDetailWeatherLoadingKeepsNativeRowStable
             RenfoUITests/RenfoUITests/testNativeTabsFullScreenMapControlsAndSearch
+            RenfoUITests/RenfoUITests/testNativeTabsMapSearchAtAccessibilitySizeAndCancel
             RenfoUITests/RenfoUITests/testNativeTabsFestivalMarkerSheetAndRememberedMapList
             RenfoUITests/RenfoUITests/testNativeTabsFriendsEmptyPrimaryActionContrast
             RenfoUITests/RenfoUITests/testNativeTabsMapListAndPeopleLocateAcrossDestinations

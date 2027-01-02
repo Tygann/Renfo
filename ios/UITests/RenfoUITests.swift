@@ -167,8 +167,20 @@ final class RenfoUITests: XCTestCase {
 
     // These exercise the actual ContentView using the existing saved Tabs
     // preference, not a substitute fixture-only navigation shell.
+    private func renfoTabMatches(_ title: String) -> XCUIElementQuery {
+        // Regular phones export a native TabBar. Unfolded Duo exports the
+        // same native Tab destinations as Buttons in its system Toolbar.
+        if app.tabBars.count > 0 {
+            return app.tabBars.buttons.matching(NSPredicate(format: "label == %@", title))
+        }
+        let nativeSymbols = ["Festivals": "crown.fill", "People": "person.2.fill", "Guilds": "shield.lefthalf.filled"]
+        return app.toolbars.buttons.matching(NSPredicate(
+            format: "label == %@ AND identifier == %@", title, nativeSymbols[title] ?? ""
+        ))
+    }
+
     private func renfoTab(_ title: String) -> XCUIElement {
-        app.tabBars.buttons[title]
+        renfoTabMatches(title).firstMatch
     }
 
 
@@ -177,8 +189,24 @@ final class RenfoUITests: XCTestCase {
     private func assertTabAccountPlacement(_ identifier: String = "tabs.account", openSettings: Bool = false, before actions: [String] = []) {
         let account=app.buttons[identifier]
         XCTAssertTrue(account.waitForExistence(timeout:10) && account.isHittable)
-        let frames=["Festivals","People","Guilds"].map { renfoTab($0).frame }
+        let titles = ["Festivals", "People", "Guilds"]
+        let targets = titles.map { renfoTab($0) }
+        for (title, target) in zip(titles, targets) {
+            XCTAssertTrue(target.waitForExistence(timeout:10) && target.isHittable, "Native tab \(title) is visible and hittable")
+            XCTAssertEqual(renfoTabMatches(title).count, 1, "Exactly one native tab named \(title)")
+            guard target.exists else { return }
+            XCTAssertTrue(app.frame.contains(target.frame) && !target.frame.isEmpty)
+        }
+        let frames = targets.map(\.frame)
         let vertical=abs(frames[0].midX-frames[2].midX)<15 && abs(frames[0].midY-frames[2].midY)>40
+        if app.tabBars.count == 0 {
+            XCTAssertTrue(vertical,"Native system Toolbar fallback must be a vertical tab rail")
+            for frame in frames { XCTAssertEqual(frame.midX,frames[0].midX,accuracy:15) }
+            // Native Duo's 58pt accessible hit rectangles overlap slightly;
+            // the actual target centers are separate, ordered 50pt apart.
+            XCTAssertGreaterThan(frames[1].midY-frames[0].midY,40)
+            XCTAssertGreaterThan(frames[2].midY-frames[1].midY,40)
+        }
         if vertical {
             XCTAssertEqual(account.frame.midX,frames[1].midX,accuracy:16,"Account belongs in the system vertical rail when the tabs are vertical")
             XCTAssertLessThan(account.frame.midY,frames.map { $0.minY }.min()!,"Account belongs above the destinations within the same rail")
@@ -492,18 +520,10 @@ final class RenfoUITests: XCTestCase {
         XCTAssertEqual(style.label,changed,"Tabs Map/List keeps the chosen map style")
         style.tap()
         XCTAssertEqual(style.label,original)
-        let search=app.searchFields.firstMatch
-        let button=app.buttons.matching(NSPredicate(format:"label == %@ OR label == %@","Search","Search Festivals")).firstMatch
-        let idleSearch:XCUIElement
-        if button.exists && button.isHittable {idleSearch=button}
-        else {
-            XCTAssertTrue(search.waitForExistence(timeout:10) && search.isHittable)
-            idleSearch=search
-        }
-        // Search must be a visible native compact control outside the three
-        // tab targets, not an obscured full-width field behind the tab bar.
-        XCTAssertLessThan(idleSearch.frame.midY,app.frame.midY,"Search stays in the upper native toolbar")
-        XCTAssertLessThanOrEqual(idleSearch.frame.width,80,"Inactive search is a compact control")
+        let idleSearch=app.buttons["tabs.map.search.open"]
+        XCTAssertTrue(idleSearch.waitForExistence(timeout:10) && idleSearch.isHittable)
+        XCTAssertEqual(app.buttons.matching(identifier:"tabs.map.search.open").count,1)
+        XCTAssertLessThan(idleSearch.frame.midY,app.frame.midY)
         if vertical {
             XCTAssertGreaterThan(abs(idleSearch.frame.midX-style.frame.midX),48,"Search must not occupy the native Duo rail")
         }
@@ -514,8 +534,24 @@ final class RenfoUITests: XCTestCase {
             XCTAssertTrue(overlap.isNull || overlap.width<=2 || overlap.height<=2,"Search does not overlap \(title)")
         }
         idleSearch.tap()
+        let search=app.textFields["tabs.map.search.query"]
         XCTAssertTrue(search.waitForExistence(timeout:10) && search.isHittable)
-        search.tap();search.typeText("Fixture Renaissance")
+        XCTAssertTrue(app.frame.contains(search.frame))
+        XCTAssertGreaterThan(search.frame.width,140,"Actual visible horizontal text input, not a collapsed icon")
+        search.tap(); search.typeText("Texas")
+        XCTAssertEqual(search.value as? String,"Texas")
+        app.buttons["tabs.map.search.submit"].tap()
+        XCTAssertTrue(idleSearch.waitForExistence(timeout:10) && idleSearch.isHittable)
+        XCTAssertFalse(search.exists)
+        for control in [style,location,checkIn,list] { XCTAssertTrue(control.exists && control.isHittable) }
+        assertTabAccountPlacement(before:["tabs.festival.list","festival-map.style","festival-map.location","festival-map.check-in"])
+        XCTAssertTrue(renfoTab("Festivals").isSelected)
+        idleSearch.tap()
+        XCTAssertTrue(search.waitForExistence(timeout:10) && search.isHittable)
+        XCTAssertEqual(search.value as? String,"Texas","Submitted query retained")
+        search.tap(); search.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue,count:5))
+        search.typeText("Fixture Renaissance")
+        XCTAssertEqual(search.value as? String,"Fixture Renaissance")
         let result=app.buttons.matching(NSPredicate(format:"identifier BEGINSWITH %@ AND label CONTAINS %@","tabs.map.search.result.",festival)).firstMatch
         XCTAssertTrue(result.waitForExistence(timeout:15) && result.isHittable)
         guildShot("Native map search results")
@@ -529,6 +565,28 @@ final class RenfoUITests: XCTestCase {
         let checkInClose=app.navigationBars["Festival Check-In"].buttons["Close"]
         XCTAssertTrue(checkInClose.exists && checkInClose.isHittable);checkInClose.tap()
         XCTAssertTrue(list.waitForExistence(timeout:10))
+    }
+
+    func testNativeTabsMapSearchAtAccessibilitySizeAndCancel() {
+        launch("guest",largeText:true,tabs:true,tabsMapMarker:true)
+        let open=app.buttons["tabs.map.search.open"]
+        XCTAssertTrue(open.waitForExistence(timeout:15) && open.isHittable)
+        open.tap()
+        let field=app.textFields["tabs.map.search.query"]
+        XCTAssertTrue(field.waitForExistence(timeout:10) && field.isHittable)
+        XCTAssertTrue(app.frame.contains(field.frame))
+        XCTAssertGreaterThan(field.frame.width,140)
+        field.tap(); field.typeText("NoSuchFixtureZZZ")
+        XCTAssertEqual(field.value as? String,"NoSuchFixtureZZZ")
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format:"identifier BEGINSWITH %@","tabs.map.search.result.")).firstMatch.exists)
+        app.buttons["tabs.map.search.cancel"].tap()
+        XCTAssertTrue(open.waitForExistence(timeout:10) && open.isHittable)
+        open.tap()
+        XCTAssertTrue(field.waitForExistence(timeout:10) && field.isHittable)
+        XCTAssertNotEqual(field.value as? String,"NoSuchFixtureZZZ","Cancel must not commit the query")
+        app.buttons["tabs.map.search.cancel"].tap()
+        XCTAssertTrue(open.waitForExistence(timeout:10) && open.isHittable)
+        XCTAssertEqual(app.buttons.matching(identifier:"tabs.map.search.open").count,1)
     }
 
     func testNativeTabsFestivalMarkerSheetAndRememberedMapList() {
