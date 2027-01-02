@@ -143,6 +143,55 @@ struct FestivalFeedContractTests {
         try expect(!FestivalNearbyCheckIn.hasCheckInLocation(discontinued) && !FestivalNearbyCheckIn.hasCheckInLocation(missing),"Unavailable facilities must not offer a detail check-in")
         print("PASS: nearby check-in advisory radius, status, invalid coordinate and deterministic tie ordering")
         print("PASS: catalog straight-line distance and stable ordering")
+        // Exercise the actual public place resolver with a deterministic provider.
+        let lookup = GeocodeFixture()
+        let resolver = FestivalPlaceResolver(lookup: { await lookup.resolve($0) })
+        var addressA = Festival.sample
+        addressA.latitude = nil; addressA.longitude = nil; addressA.address = "Fixture Address A"
+        let addressAValue = addressA
+        async let mapLookup = resolver.resolveCoordinate(for: addressAValue)
+        async let detailLookup = resolver.resolveCoordinate(for: addressAValue)
+        let (mapResult, detailResult) = await (mapLookup, detailLookup)
+        let initialCalls = await lookup.count
+        try expect(initialCalls == 1 && mapResult?.latitude == 31 && detailResult?.latitude == 31,
+                   "Concurrent map/detail place resolution duplicated work")
+        var addressB = addressA; addressB.address = "Fixture Address B"
+        try expect(resolver.lookupKey(for: addressA) != resolver.lookupKey(for: addressB), "Address correction did not invalidate place key")
+        let corrected = await resolver.resolveCoordinate(for: addressB)
+        let old = await resolver.resolveCoordinate(for: addressA)
+        let correctedCalls = await lookup.count
+        try expect(corrected?.latitude == 32 && old?.latitude == 31 && correctedCalls == 2, "Address correction reused stale cached geography")
+        var published = addressB; published.latitude = 35; published.longitude = -90
+        let exact = await resolver.resolveCoordinate(for: published)
+        let publishedCalls = await lookup.count
+        try expect(exact?.latitude == 35 && publishedCalls == 2 && resolver.lookupKey(for: published) != resolver.lookupKey(for: addressB),
+                   "Published coordinates did not override the geocode")
+        var retry = addressA; retry.address = "Fixture Retry"
+        let firstFailure = await resolver.resolveCoordinate(for: retry)
+        let recovered = await resolver.resolveCoordinate(for: retry)
+        try expect(firstFailure == nil && recovered?.latitude == 31, "Transient geocode error was cached as a permanent miss")
+        var canceled = addressA; canceled.address = "Fixture Canceled"
+        let canceledValue = canceled
+        let beforeCancel = await lookup.count
+        let waiter = Task { await resolver.resolveCoordinate(for: canceledValue) }
+        while await lookup.count == beforeCancel { try await Task.sleep(nanoseconds: 1_000_000) }
+        waiter.cancel()
+        let canceledResult = await waiter.value
+        let other = await resolver.resolveCoordinate(for: canceledValue)
+        try expect(canceledResult == nil && other != nil, "Canceled caller published a location or spoiled same-place lookup")
+        print("PASS: place resolution coalescing, address identity, published coordinates, transient recovery and cancellation")
         print("PASS: initial failure, live catalog, cached offline fallback, recovery and malformed feed")
+    }
+}
+
+private actor GeocodeFixture {
+    private var requests: [String] = []
+    var count: Int { requests.count }
+    func resolve(_ query: String) async -> CLLocationCoordinate2D? {
+        requests.append(query)
+        let attempt = requests.filter { $0 == query }.count
+        try? await Task.sleep(nanoseconds: 60_000_000)
+        if query.contains("Retry"), attempt == 1 { return nil }
+        return CLLocationCoordinate2D(latitude: query.contains("Address B") ? 32 : 31, longitude: -90)
     }
 }

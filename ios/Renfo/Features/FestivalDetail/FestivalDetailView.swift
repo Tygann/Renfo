@@ -35,7 +35,7 @@ struct FestivalDetailView: View {
     @State private var logoLoaded: Bool = false
     @State private var showPopover = false
     @State private var showSignInAlert = false
-    @State private var resolvedCoordinate: CLLocationCoordinate2D?
+    @State private var resolvedPlace: (key: FestivalPlaceLookupKey, coordinate: CLLocationCoordinate2D)?
     
     @Namespace var animation
     
@@ -63,7 +63,8 @@ struct FestivalDetailView: View {
     }
 
     private var effectiveCoordinate: CLLocationCoordinate2D? {
-        festival.coordinate ?? resolvedCoordinate
+        if let published = festival.coordinate, CLLocationCoordinate2DIsValid(published) { return published }
+        return resolvedPlace?.key == FestivalPlaceResolver.shared.lookupKey(for: festival) ? resolvedPlace?.coordinate : nil
     }
 
     private var weatherLoadKey: String {
@@ -236,8 +237,11 @@ struct FestivalDetailView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { locationManager.refreshLocation() }
         }
-        .task(id: festival.id) {
-            resolvedCoordinate = await FestivalPlaceResolver.shared.resolveCoordinate(for: festival)
+        .task(id: FestivalPlaceResolver.shared.lookupKey(for: festival)) {
+            let key = FestivalPlaceResolver.shared.lookupKey(for: festival)
+            let coordinate = await FestivalPlaceResolver.shared.resolveCoordinate(for: festival)
+            guard !Task.isCancelled else { return }
+            resolvedPlace = coordinate.map { (key, $0) }
         }
         .task(id:"\(weatherLoadKey):\(weatherRetry):\(scenePhase == .active)") {
             guard scenePhase == .active else{return}

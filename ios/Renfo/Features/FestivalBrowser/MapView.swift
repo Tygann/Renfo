@@ -43,7 +43,7 @@ struct MapView: View {
             else {unifiedHybridStyle=newValue}
         }
     }
-    @State private var resolvedCoordinates: [Int: CLLocationCoordinate2D] = [:]
+    @State private var resolvedCoordinates: [FestivalPlaceLookupKey: CLLocationCoordinate2D] = [:]
 
     init(searchText: Binding<String>, selectedFestival: Binding<Festival?>,
          mapPosition: Binding<MapCameraPosition>, showsSearch: Bool = true,
@@ -229,7 +229,7 @@ struct MapView: View {
             }
         }
         #endif
-        .task(id: filteredFestivals.map(\.id)) {
+        .task(id: filteredFestivals.map { FestivalPlaceResolver.shared.lookupKey(for: $0) }) {
             await resolveMissingCoordinates()
         }
         .onChange(of: locationManager.userLocation) { _, location in
@@ -440,17 +440,19 @@ struct MapView: View {
     #endif
 
     private func coordinate(for festival: Festival) -> CLLocationCoordinate2D? {
-        festival.coordinate ?? resolvedCoordinates[festival.id]
+        if let published = festival.coordinate, CLLocationCoordinate2DIsValid(published) { return published }
+        return resolvedCoordinates[FestivalPlaceResolver.shared.lookupKey(for: festival)]
     }
 
-    private func resolveMissingCoordinates() async {
+    @MainActor private func resolveMissingCoordinates() async {
+        let validKeys = Set(dataManager.festivals.map { FestivalPlaceResolver.shared.lookupKey(for: $0) })
+        resolvedCoordinates = resolvedCoordinates.filter { validKeys.contains($0.key) }
         for festival in filteredFestivals where coordinate(for: festival) == nil {
-            guard let coordinate = await FestivalPlaceResolver.shared.resolveCoordinate(for: festival) else {
-                continue
-            }
-            await MainActor.run {
-                resolvedCoordinates[festival.id] = coordinate
-            }
+            guard !Task.isCancelled else { return }
+            let key = FestivalPlaceResolver.shared.lookupKey(for: festival)
+            guard let coordinate = await FestivalPlaceResolver.shared.resolveCoordinate(for: festival) else { continue }
+            guard !Task.isCancelled else { return }
+            resolvedCoordinates[key] = coordinate
         }
     }
 }
