@@ -114,6 +114,8 @@ struct SocialProfileEditorView: View {
     @State private var error: String?
     @State private var notice: String?
     @State private var generation = UUID()
+    private enum EditorField: Hashable { case persona, interests }
+    @FocusState private var editorField: EditorField?
     private var authorized: Bool { sessionStore.userID == owner && phase == .active }
     private var editingAllowed: Bool { authorized && !busy && pending == nil }
     private var canSave: Bool {
@@ -133,8 +135,15 @@ struct SocialProfileEditorView: View {
                 ContentUnavailableView("Profile Unavailable",systemImage:"person.crop.circle")
             } else if let profile {
                 Section {
-                    TextField("Faire Name or Persona",text:$draft.persona).accessibilityIdentifier("profile.persona")
-                    TextField("Interests",text:$draft.interests,axis:.vertical).lineLimit(2...4).accessibilityIdentifier("profile.interests")
+                    TextField("Faire Name or Persona",text:$draft.persona)
+                        .focused($editorField,equals:.persona)
+                        .submitLabel(.done)
+                        .onSubmit { editorField=nil }
+                        .accessibilityIdentifier("profile.persona")
+                    TextField("Interests",text:$draft.interests,axis:.vertical)
+                        .lineLimit(2...4)
+                        .focused($editorField,equals:.interests)
+                        .accessibilityIdentifier("profile.interests")
                 } header: { Text("About") } footer: { Text("Optional. 60 characters for your persona, 160 for your interests.") }
                 .disabled(!editingAllowed)
                 Section {
@@ -194,10 +203,17 @@ struct SocialProfileEditorView: View {
         }
         .navigationTitle("Faire Profile")
         .navigationBarTitleDisplayMode(.inline)
+        .scrollDismissesKeyboard(.interactively)
         .toolbar {
+            ToolbarItemGroup(placement:.keyboard) {
+                Spacer()
+                Button("Done") { editorField=nil }
+                    .accessibilityIdentifier("profile.keyboard-done")
+            }
             ToolbarItem(placement:.confirmationAction) {
                 Button("Save") {
                     guard let profile,canSave else{return}
+                    editorField=nil
                     let command=SocialProfileCommand(op:"save",revision:profile.revision,requestId:UUID(),draft:draft)
                     Task { await perform(command) }
                 }.disabled(!canSave).accessibilityIdentifier("profile.save")

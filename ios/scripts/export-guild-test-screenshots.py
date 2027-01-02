@@ -25,7 +25,7 @@ ALLOWED = {
     "testSubmissionLoadingNavigationAndMemberAccess": ("Submission history initial loading", "Submission history warm return"),
     "testReviewerQueueComparisonAndNotesDismissal": ("Reviewer keyboard dismissal bar",),
     "testGuildPostReactionsRetryChangeAndRemove": ("Guild post reaction confirmed", "Guild post reaction removed"),
-    "testFaireProfilePrivacyRetryAndStopSharing": ("Faire profile sharing defaults off", "Faire profile sharing stopped"),
+    "testFaireProfilePrivacyRetryAndStopSharing": ("Faire profile sharing defaults off", "Faire profile editing keyboard dismissed", "Faire profile sharing stopped"),
     "testFriendFaireProfilePurgesAfterRevocation": ("Friend shared historic Faire profile",),
     "testGuildAnnouncementPreferenceOptInRetryOptOut": ("Guild announcement default off", "Guild announcement opt-out"),
     "testGuildPhotoPostUsesActualPickerAndRetriesIndependently": ("Guild photo native composer preview", "Guild photo confirmed private post"),
