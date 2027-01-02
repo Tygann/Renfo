@@ -265,6 +265,7 @@ struct MessageConversationView: View {
                             }.padding()
                         }
                         .defaultScrollAnchor(.bottom)
+                        .scrollDismissesKeyboard(.interactively)
                         .refreshable { await load() }
                         .onChange(of:items?.first?.id) { old,new in
                             if let new,old == nil {proxy.scrollTo(new,anchor:.bottom)}
@@ -367,7 +368,7 @@ struct MessageConversationView: View {
             }
         }
         .frame(maxWidth:.infinity,alignment:item.mine ? .trailing:.leading)
-        .accessibilityIdentifier("messages.row.\(item.id)")
+
     }
 
     private func clear() {
