@@ -709,7 +709,7 @@ struct PartyCoordinationCommand: Encodable, Sendable {
         let started=clock.now
         guard let session=await AuthService.shared.currentSession(),!session.isExpired,session.user.id.uuidString==owner else { throw APIError.missingAuthToken }
         let response=try await APIClient.shared.request(url:RenfoAPIConfig.apiBaseURL.appending(path:"api/meetups"),
-            method:"POST",headers:["Authorization":"Bearer \\(session.accessToken)","Cache-Control":"no-store"],
+            method:"POST",headers:["Authorization":"Bearer \(session.accessToken)","Cache-Control":"no-store"],
             body:JSONEncoder().encode(command),timeoutInterval:8,cachePolicy:.reloadIgnoringLocalCacheData)
         return (try APIClient.shared.decode(PartyCoordination.self,from:response),started)
     }
