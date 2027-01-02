@@ -421,6 +421,7 @@ private struct CreatePartyView: View {
     @EnvironmentObject private var session: SessionStore
     let finish: () -> Void
     @State private var name = ""
+    @FocusState private var nameFocused: Bool
     @State private var partyID = UUID()
     @State private var friends: [FriendPerson]?
     @State private var selected: Set<String> = []
@@ -430,6 +431,7 @@ private struct CreatePartyView: View {
         List {
             Section {
                 TextField("Party name (optional)", text: $name).accessibilityIdentifier("meetups.name")
+                    .focused($nameFocused).submitLabel(.done).onSubmit { nameFocused = false }
                     .disabled(store.hasPendingParty || store.busy)
             }
             Section("Choose Friends") {
@@ -459,6 +461,7 @@ private struct CreatePartyView: View {
                 if store.hasCreatedPendingParty, !store.busy { Button("View Party") { finish() } }
             } footer: { Text("Friends must accept their own invitations. Parties expire after four hours. Joining never starts location sharing.") }
         }
+        .scrollDismissesKeyboard(.interactively)
         .navigationTitle("Create Party").navigationBarTitleDisplayMode(.inline)
         .task(id: session.userID) { await load() }
         .onChange(of: store.busy) { _, value in
@@ -479,6 +482,7 @@ private struct CreatePartyView: View {
     }
     private func create() {
         guard !store.busy else { return }
+        nameFocused = false
         submitting = true
         if store.hasPendingParty { store.retryParty(); return }
         let chosen = (friends ?? []).filter { selected.contains($0.id) }
