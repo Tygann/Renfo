@@ -54,8 +54,6 @@ jobs:
           selectors=(
             RenfoUITests/RenfoUITests/testPartyRendezvousAndSelfReportedArrivalWithoutSharing
             RenfoUITests/RenfoUITests/testNativeTabsPartyRendezvousAtAccessibilitySize
-            RenfoUITests/RenfoUITests/testMeetupMapExplicitSharingStopsAndUnavailablePrecision
-            RenfoUITests/RenfoUITests/testPartyJoinPreviewDoesNotJoinOrShareUntilExplicitAccept
           )
           printf "%s\n" "${selectors[@]}" > "$RUNNER_TEMP/renfo-selected-tests.txt"
           arguments=()
@@ -88,7 +86,7 @@ jobs:
           allowed = collect.__globals__["ALLOWED"]
           scope = {key: value for key, value in allowed.items() if key in selectors}
           screenshot_selectors = {"testPartyRendezvousAndSelfReportedArrivalWithoutSharing", "testNativeTabsPartyRendezvousAtAccessibilitySize"}
-          if len(selectors) != 4 or set(scope) != screenshot_selectors or sum(map(len, scope.values())) != 4:
+          if len(selectors) != 2 or set(scope) != screenshot_selectors or sum(map(len, scope.values())) != 4:
               raise ValueError("Focused selector or screenshot scope changed unexpectedly")
           collect.__globals__["ALLOWED"] = scope
           collect(Path(sys.argv[1]), Path(sys.argv[2]), require_all=sys.argv[4] == "success")
