@@ -5552,9 +5552,12 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Edit Festival"].waitForExistence(timeout: 5))
         tapVisible("festival.edit-schedule")
         XCTAssertTrue(picker.waitForExistence(timeout: 10))
-        XCTAssertTrue((picker.value as? String ?? picker.label).contains("Fixture existing season"))
+        // Native menu labels include the selected season; the value may be empty.
+        XCTAssertEqual(picker.label, "Season, Fixture existing season")
+        XCTAssertTrue(picker.staticTexts["Fixture existing season"].exists)
         XCTAssertFalse(picker.isEnabled)
         XCTAssertTrue(app.buttons["Use Changes"].isEnabled)
+        guildShot("Existing schedule draft restored")
         app.navigationBars["Schedule"].buttons["Cancel"].tap()
         waitValue("ui.action-count", "0")
     }
