@@ -388,6 +388,11 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
     private static var meetupSharing = false
     private static var peopleSharing = false
     private static var tabsAvailabilityReads = 0
+    private static var fixtureMessageID: String?
+    private static var fixtureMessageSends=0
+    private static var fixtureMessageRead=false
+    private static var fixtureMessageMuted=false
+    private static var fixtureMessageReported=false
     private static var tabsFriendAccepted = false
     private static var tabsFocusRevoked=false
     static func revokeFixtureFriendFocus() {lock.lock();tabsFocusRevoked=true;lock.unlock()}
@@ -1686,6 +1691,45 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
             }
             if op=="detail" {return (200,String(decoding:try! JSONSerialization.data(withJSONObject:["event":event]),as:UTF8.self))}
             return (599,"{}")
+        }
+        if path == "/api/messages",method=="POST",
+           ProcessInfo.processInfo.environment["RENFO_UI_MESSAGES"]=="1",
+           let object=try? JSONSerialization.jsonObject(with:requestData()) as? [String:Any],let op=object["op"] as? String {
+            let guild=scenario.hasPrefix("guild-primary-route-")
+            let target=guild ? "44444444-4444-4444-8444-444444444444" : "22222222-2222-4222-8222-222222222222"
+            let peer="22222222-2222-4222-8222-222222222222",message="33333333-3333-4333-8333-333333333333"
+            let sent="2027-01-01T02:00:00Z"
+            func response(_ value:[String:Any])->(Int,String) {(200,String(decoding:try! JSONSerialization.data(withJSONObject:value),as:UTF8.self))}
+            Self.lock.lock();defer {Self.lock.unlock()}
+            if op=="inbox" {
+                guard Set(object.keys)==["op"] else{return (599,"{}")}
+                return response(["items":[["id":"99999999-9999-4999-8999-999999999999","kind":"friend","targetId":target,"title":"Fixture Friend","latestAt":sent,"muted":Self.fixtureMessageMuted,"unread":!Self.fixtureMessageRead]],"hasMore":false])
+            }
+            guard object["kind"] as? String==(guild ? "guild":"friend"),object["targetId"] as? String==target else{return (599,"{}")}
+            let incoming:[String:Any]=["id":message,"authorId":peer,"username":"Fixture Friend","body":"Fixture incoming message","sentAt":sent,"mine":false]
+            switch op {
+            case "list":
+                if ProcessInfo.processInfo.environment["RENFO_UI_MESSAGES_REVOKE"]=="1",Self.fixtureMessageRead {return (404,#"{"message":"Conversation unavailable"}"#)}
+                var items=[incoming]
+                if let id=Self.fixtureMessageID {items.insert(["id":id,"authorId":UITestFixtures.userID,"username":"Fixture User","body":"Fixture reply","sentAt":"2027-01-01T02:01:00Z","mine":true],at:0)}
+                return response(["items":items,"hasMore":false,"muted":Self.fixtureMessageMuted,"unread":!Self.fixtureMessageRead])
+            case "read":
+                guard let id=object["messageId"] as? String,id==message || id==Self.fixtureMessageID else{return (599,"{}")}
+                Self.fixtureMessageRead=true;return response(["ok":true,"id":id])
+            case "send":
+                guard object["body"] as? String=="Fixture reply",let id=object["messageId"] as? String,UUID(uuidString:id) != nil,Self.fixtureMessageID==nil || Self.fixtureMessageID==id else{return (599,"{}")}
+                Self.fixtureMessageID=id;Self.fixtureMessageSends+=1
+                if Self.fixtureMessageSends==1 {return (503,#"{"message":"Fixture send interrupted"}"#)}
+                guard Self.fixtureMessageSends==2 else{return (599,"{}")}
+                return response(["ok":true,"id":id])
+            case "mute":
+                guard let value=object["muted"] as? Bool else{return (599,"{}")}
+                Self.fixtureMessageMuted=value;return response(["ok":true,"muted":value])
+            case "report":
+                guard object["messageId"] as? String==message,object["reason"] as? String=="harassment" else{return (599,"{}")}
+                Self.fixtureMessageReported=true;return response(["ok":true,"id":"88888888-8888-4888-8888-888888888888"])
+            default:return (599,"{}")
+            }
         }
         if path == "/api/friends", method == "POST",
            let object = try? JSONSerialization.jsonObject(with: requestData()) as? [String: Any],

@@ -17,6 +17,7 @@ const jobs = {
   friend_receipts: "renfo_purge_friend_receipts",
   attendance: "renfo_purge_attendance",
   guild_photos: "renfo_guild_photo_cleanup",
+  messages: "renfo_purge_messages",
 };
 const failureDetail = "never-return-this-upstream-secret-or-coordinate";
 afterEach(() => {
@@ -67,7 +68,7 @@ test("actual scheduled handler records only fixed successful purge outcomes in a
   expect(marker).toEqual({
     scheduledAt: new Date(scheduledTime).toISOString(),
     completedAt: expect.any(String),
-    jobs: { parties: "success", people: "success", friend_receipts: "success", attendance: "success", guild_photos: "success" },
+    jobs: { parties: "success", people: "success", friend_receipts: "success", attendance: "success", guild_photos: "success", messages: "success" },
   });
   expect(Number.isFinite(Date.parse(marker.completedAt))).toBe(true);
   expect(body).not.toContain(failureDetail);

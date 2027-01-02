@@ -64,6 +64,12 @@ struct MeetupHomeView: View {
                 } else {
                     legacyFriendSections
                 }
+                if let owner=sessionStore.userID {
+                    Section {
+                        NavigationLink { MessageInboxView(owner:owner) } label: { Label("Messages",systemImage:"message") }
+                            .accessibilityIdentifier("messages.inbox.open")
+                    }
+                }
                 if embedded, people.hasActiveOrPendingSharing {
                     Section { Button("Stop Sharing", systemImage: "location.slash", role: .destructive) { people.stop() } }
                 }

@@ -10,3 +10,5 @@
 • Open Account → Faire Profile to set your optional persona, home faire, favorites, and friend-only sharing. Visit history stays private unless separately enabled.
 • In a guild’s More menu, try Announcement Notifications. It is off by default and can be turned off without losing membership.
 • Create a Guild Feed post with one photo and caption. Retrying an interrupted upload or post should not duplicate anything; the image stays within the guild.
+
+Private Messages: open an accepted Friend to send a message, or Guild Messages in the guild menu. Check conversation privacy, retries, unread indicators, muting and reporting.

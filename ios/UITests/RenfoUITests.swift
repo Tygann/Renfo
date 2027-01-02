@@ -23,7 +23,7 @@ final class RenfoUITests: XCTestCase {
         }
         super.tearDown()
     }
-    private func launch(_ scenario: String, largeText: Bool = false, light: Bool = false, eventTransitions:Bool = false, festivalMenuHeadingNoise:Bool = false, holdPrimaryRoute:Bool = false, holdFirstGuildSwitch:Bool = false, tabs:Bool = false, tabsRetry:Bool = false, tabsMapMarker:Bool = false, tabsEmptyFriends:Bool = false, tabsFriendHub:Bool = false,tabsFriendFocus:Bool = false,weatherStability:Bool=false,eventCoordination:Bool=false,guildReactions:Bool=false,socialProfile:Bool=false,guildAnnouncements:Bool=false,guildPhoto:Bool=false) {
+    private func launch(_ scenario: String, largeText: Bool = false, light: Bool = false, eventTransitions:Bool = false, festivalMenuHeadingNoise:Bool = false, holdPrimaryRoute:Bool = false, tabs:Bool = false, tabsRetry:Bool = false, tabsMapMarker:Bool = false, tabsEmptyFriends:Bool = false, tabsFriendHub:Bool = false,tabsFriendFocus:Bool = false,weatherStability:Bool=false,eventCoordination:Bool=false,guildReactions:Bool=false,socialProfile:Bool=false,guildAnnouncements:Bool=false,guildPhoto:Bool=false,messages:Bool=false,messagesRevoked:Bool=false,holdFirstGuildSwitch:Bool=false) {
         XCUIDevice.shared.orientation = .portrait
         app = XCUIApplication()
         app.launchArguments = ["--renfo-ui-tests", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
@@ -45,6 +45,8 @@ final class RenfoUITests: XCTestCase {
         if socialProfile {app.launchEnvironment["RENFO_UI_SOCIAL_PROFILE"]="1"}
         if guildAnnouncements {app.launchEnvironment["RENFO_UI_GUILD_ANNOUNCEMENTS"]="1"}
         if guildPhoto {app.launchEnvironment["RENFO_UI_GUILD_PHOTO"]="1"}
+        if messages {app.launchEnvironment["RENFO_UI_MESSAGES"]="1"}
+        if messagesRevoked {app.launchEnvironment["RENFO_UI_MESSAGES_REVOKE"]="1"}
         if festivalMenuHeadingNoise { app.launchEnvironment["RENFO_UI_FESTIVAL_MENU_HEADING_NOISE"] = "1" }
         app.launchEnvironment["RENFO_UI_TEST_RUN_ID"] = UUID().uuidString
         app.launch()
@@ -5087,6 +5089,57 @@ final class RenfoUITests: XCTestCase {
         backgroundRenfoAndResume()
         XCTAssertTrue(app.staticTexts["This profile is unavailable."].waitForExistence(timeout:10))
         XCTAssertFalse(persona.exists);XCTAssertFalse(visit.exists)
+    }
+
+    func testPrivateMessagesFriendRetryAndModeration() {
+        launch("friends-accepted",messages:true)
+        openAccount()
+        let friends=app.buttons["account.friends"];scrollTo(friends);friends.tap()
+        let row=app.buttons["friends.person.22222222-2222-4222-8222-222222222222"]
+        XCTAssertTrue(row.waitForExistence(timeout:10));scrollTo(row);row.tap()
+        let open=app.buttons["messages.friend.open"];XCTAssertTrue(open.waitForExistence(timeout:10));scrollTo(open);open.tap()
+        XCTAssertTrue(app.staticTexts["Fixture incoming message"].waitForExistence(timeout:15))
+        let compose=app.descendants(matching:.any)["messages.compose"].firstMatch
+        XCTAssertTrue(compose.waitForExistence(timeout:10));compose.tap();compose.typeText("Fixture reply")
+        let send=app.buttons["messages.send"];XCTAssertTrue(send.isEnabled);send.tap()
+        let retry=app.buttons["messages.retry-send"];XCTAssertTrue(retry.waitForExistence(timeout:15));retry.tap()
+        XCTAssertTrue(app.staticTexts["Fixture reply"].waitForExistence(timeout:15))
+        XCTAssertEqual(app.staticTexts.matching(identifier:"Fixture reply").count,1)
+        let more=app.buttons["messages.more"];XCTAssertTrue(more.waitForExistence(timeout:10));more.tap()
+        let mute=app.buttons["messages.mute"];XCTAssertTrue(mute.waitForExistence(timeout:10));mute.tap()
+        more.tap();XCTAssertTrue(app.buttons["Unmute Conversation"].waitForExistence(timeout:10));app.buttons["Unmute Conversation"].tap()
+        let action=app.buttons["messages.actions.33333333-3333-4333-8333-333333333333"]
+        XCTAssertTrue(action.waitForExistence(timeout:10));scrollTo(action);action.tap()
+        let report=app.buttons["Report Message"];XCTAssertTrue(report.waitForExistence(timeout:10));report.tap()
+        let submit=app.buttons["messages.submit-report"];XCTAssertTrue(submit.waitForExistence(timeout:10));submit.tap()
+        XCTAssertTrue(app.staticTexts["Report submitted for review"].waitForExistence(timeout:15))
+        guildShot("Private message retry and report confirmation")
+    }
+
+    func testPrivateMessagesRevocationClearsConfirmedContent() {
+        launch("friends-accepted",messages:true,messagesRevoked:true)
+        openAccount()
+        let friends=app.buttons["account.friends"];scrollTo(friends);friends.tap()
+        let row=app.buttons["friends.person.22222222-2222-4222-8222-222222222222"]
+        XCTAssertTrue(row.waitForExistence(timeout:10));scrollTo(row);row.tap()
+        let open=app.buttons["messages.friend.open"];XCTAssertTrue(open.waitForExistence(timeout:10));scrollTo(open);open.tap()
+        XCTAssertTrue(app.staticTexts["Fixture incoming message"].waitForExistence(timeout:15))
+        let more=app.buttons["messages.more"];XCTAssertTrue(more.waitForExistence(timeout:10));more.tap()
+        let refresh=app.buttons["messages.refresh"];XCTAssertTrue(refresh.waitForExistence(timeout:10));refresh.tap()
+        XCTAssertTrue(app.staticTexts["Conversation Unavailable"].waitForExistence(timeout:15))
+        XCTAssertFalse(app.staticTexts["Fixture incoming message"].exists)
+        XCTAssertFalse(app.descendants(matching:.any)["messages.compose"].exists)
+        guildShot("Revoked private conversation hides prior content")
+    }
+
+    func testPrivateGuildMessageEntry() {
+        launch("guild-primary-route-known",tabs:true,messages:true)
+        let guilds=renfoTab("Guilds");XCTAssertTrue(guilds.waitForExistence(timeout:15));guilds.tap()
+        let more=app.buttons["guild.detail.manage"];XCTAssertTrue(more.waitForExistence(timeout:20));more.tap()
+        let entry=app.buttons["messages.guild.open"];XCTAssertTrue(entry.waitForExistence(timeout:10));entry.tap()
+        XCTAssertTrue(app.staticTexts["Fixture incoming message"].waitForExistence(timeout:15))
+        XCTAssertTrue(app.staticTexts["Fixture Friend"].exists)
+        guildShot("Private guild conversation")
     }
 
     func testFriendsAcceptedRowOpensNativeDetailsAtAccessibilitySize() {

@@ -34,7 +34,10 @@ struct RenfoApp: App {
 //                )
                 .environmentObject(sessionStore) // Provide sessionStore to the views
                 .environmentObject(badgeStore)
-                .task(id: sessionStore.userID) { await badgeStore.setAccount(sessionStore.userID) }
+                .task(id: sessionStore.userID) {
+                    MessageSendJournal.shared.setOwner(sessionStore.userID)
+                    await badgeStore.setAccount(sessionStore.userID)
+                }
                 .task(id: "\(sessionStore.userID ?? "guest"):\(sessionStore.userRole ?? "")") {
                     PendingReviewCountStore.shared.setAccount(sessionStore.userID, reviewer: ["editor", "admin"].contains(sessionStore.userRole ?? ""))
                 }

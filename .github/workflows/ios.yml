@@ -78,6 +78,9 @@ jobs:
             RenfoUITests/RenfoUITests/testFaireProfilePrivacyRetryAndStopSharing
             RenfoUITests/RenfoUITests/testFriendFaireProfilePurgesAfterRevocation
             RenfoUITests/RenfoUITests/testGuildAnnouncementPreferenceOptInRetryOptOut
+            RenfoUITests/RenfoUITests/testPrivateMessagesFriendRetryAndModeration
+            RenfoUITests/RenfoUITests/testPrivateMessagesRevocationClearsConfirmedContent
+            RenfoUITests/RenfoUITests/testPrivateGuildMessageEntry
             RenfoUITests/RenfoUITests/testGuildPhotoPostUsesActualPickerAndRetriesIndependently
             RenfoUITests/RenfoUITests/testNativeTabsFriendFocusPreservesBrowsingPreferenceAndRevocation
             RenfoUITests/RenfoUITests/testNativeTabsPeopleHubShowsFriendsAndRequestsWithoutLocationConsent

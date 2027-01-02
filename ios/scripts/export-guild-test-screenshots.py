@@ -9,6 +9,9 @@ import shutil
 # Do not upload full result bundles, debug descriptions, or arbitrary screenshots
 # from PRs. Pair each approved synthetic fixture with its literal attachment names.
 ALLOWED = {
+    "testPrivateMessagesFriendRetryAndModeration": ("Private message retry and report confirmation",),
+    "testPrivateMessagesRevocationClearsConfirmedContent": ("Revoked private conversation hides prior content",),
+    "testPrivateGuildMessageEntry": ("Private guild conversation",),
     "testPartyRendezvousAndSelfReportedArrivalWithoutSharing": ("Party rendezvous recovered point", "Party manual arrival without sharing"),
     "testNativeTabsPartyRendezvousAtAccessibilitySize": ("Native People rendezvous empty accessibility", "Native People rendezvous editor accessibility"),
     "testPersonalFriendLinkPreviewAndReceiptRecovery": ("Personal Friend QR", "Friend link explicit preview"),

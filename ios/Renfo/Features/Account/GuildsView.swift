@@ -1210,6 +1210,7 @@ struct GuildsView: View {
     @State private var primaryShortcut: String?
     @ObservedObject private var activityDraft:GuildActivityDraftJournal
     @State private var activityRoute: GuildActivityDraftJournal.Route?
+    @State private var messageTarget: MessageTarget?
     @State private var hubTab: GuildHubTab = .feed
     @State private var hubGuildID: String?
     @State private var hubCompactTitle = false
@@ -2062,10 +2063,18 @@ struct GuildsView: View {
         .onDisappear { store.dismissNotice() }
         .sheet(isPresented:$manage) { manageSheet.dynamicTypeSize(typeSize) }
         .sheet(item:$announcementSettings) { scope in GuildAnnouncementSettingsView(scope:scope).dynamicTypeSize(typeSize) }
+        .navigationDestination(item:$messageTarget) { target in
+            if let owner=sessionStore.userID {MessageConversationView(owner:owner,target:target)}
+        }
+        .onChange(of:sessionStore.userID) {_,_ in messageTarget=nil}
     }
 
     private func guildManageMenu(_ guild:GuildSummary)->some View {
         Menu {
+            if guild.role != nil {
+                Button("Guild Messages",systemImage:"message") {messageTarget = .init(kind:.guild,targetId:guild.id,title:guild.name)}
+                    .accessibilityIdentifier("messages.guild.open")
+            }
             if rootGuildID != nil {
                 Button("My Guilds",systemImage:"shield") {myGuilds=true}
                     .disabled(activityDraft.suspended).accessibilityIdentifier("guild.detail.my-guilds")

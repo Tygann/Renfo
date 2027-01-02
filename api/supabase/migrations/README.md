@@ -81,3 +81,13 @@ request receipts before live schema/Worker rollout.
 owner-selected rendezvous, per-member self-reported arrival, and private
 revision guards to expiring Parties. Existing location/nearby columns,
 permissions, invite rules and hourly cleanup remain intact.
+
+## Private social messages
+
+The additive `20270102045042_private_social_messages.sql` migration must follow
+the existing Friends, People, Guilds and Guild moderation migrations. It
+adds a private message schema, service-only RPCs, per-thread read/mute
+preferences, and moderation report snapshots. Reconcile the ledger before
+applying it, verify on disposable test data, then deploy the matching
+Worker including its hourly privacy cleanup job. See the
+[private messaging contract](../../contracts/private-messaging.md).

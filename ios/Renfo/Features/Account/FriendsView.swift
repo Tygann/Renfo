@@ -1161,6 +1161,9 @@ struct FriendDetailView: View {
                         Section {
                             NavigationLink("Faire Profile") {FriendSocialProfileView(owner:owner,target:id,friends:store)}
                                 .accessibilityIdentifier("friends.faire-profile")
+                            NavigationLink { MessageConversationView(owner:owner,target:.init(kind:.friend,targetId:person.id,title:person.username)) } label: {
+                                Label("Message",systemImage:"message")
+                            }.accessibilityIdentifier("messages.friend.open")
                         }
                     }
                     if let badge=person.guildBadge, let owner=sessionStore.userID { Section { GuildReportButton(guildId:nil,kind:"badge",targetId:person.id,owner:owner,targetLabel:"Guild Badge",observedTag:badge.tag).id(badge.tag) } }
