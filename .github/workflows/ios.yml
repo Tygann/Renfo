@@ -52,6 +52,8 @@ jobs:
           bash ios/scripts/test-festival-contributions.sh
       - name: Test local map heading validity and camera compensation
         run: bash ios/scripts/test-map-heading.sh
+      - name: Seed disposable simulator with a synthetic Guild photo
+        run: bash ios/scripts/seed-guild-photo-fixture.sh "$SIMULATOR_ID"
       - name: Build Renfo and smoke-test Settings and festival navigation
         id: native-tests
         shell: bash
@@ -72,6 +74,11 @@ jobs:
             RenfoUITests/RenfoUITests/testSubmissionLoadingNavigationAndMemberAccess
             RenfoUITests/RenfoUITests/testHistoryFailureRetryAndStatusFilter
             RenfoUITests/RenfoUITests/testReviewerQueueComparisonAndNotesDismissal
+            RenfoUITests/RenfoUITests/testGuildPostReactionsRetryChangeAndRemove
+            RenfoUITests/RenfoUITests/testFaireProfilePrivacyRetryAndStopSharing
+            RenfoUITests/RenfoUITests/testFriendFaireProfilePurgesAfterRevocation
+            RenfoUITests/RenfoUITests/testGuildAnnouncementPreferenceOptInRetryOptOut
+            RenfoUITests/RenfoUITests/testGuildPhotoPostUsesActualPickerAndRetriesIndependently
             RenfoUITests/RenfoUITests/testNativeTabsFriendFocusPreservesBrowsingPreferenceAndRevocation
             RenfoUITests/RenfoUITests/testNativeTabsPeopleHubShowsFriendsAndRequestsWithoutLocationConsent
             RenfoUITests/RenfoUITests/testFestivalAttendanceExplicitVisibilityAndInterruptedReceipt

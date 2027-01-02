@@ -23,7 +23,7 @@ final class RenfoUITests: XCTestCase {
         }
         super.tearDown()
     }
-    private func launch(_ scenario: String, largeText: Bool = false, light: Bool = false, eventTransitions:Bool = false, festivalMenuHeadingNoise:Bool = false, holdPrimaryRoute:Bool = false, holdFirstGuildSwitch:Bool = false, tabs:Bool = false, tabsRetry:Bool = false, tabsMapMarker:Bool = false, tabsEmptyFriends:Bool = false, tabsFriendHub:Bool = false,tabsFriendFocus:Bool = false,weatherStability:Bool=false,eventCoordination:Bool=false) {
+    private func launch(_ scenario: String, largeText: Bool = false, light: Bool = false, eventTransitions:Bool = false, festivalMenuHeadingNoise:Bool = false, holdPrimaryRoute:Bool = false, tabs:Bool = false, tabsRetry:Bool = false, tabsMapMarker:Bool = false, tabsEmptyFriends:Bool = false, tabsFriendHub:Bool = false,tabsFriendFocus:Bool = false,weatherStability:Bool=false,eventCoordination:Bool=false,guildReactions:Bool=false,socialProfile:Bool=false,guildAnnouncements:Bool=false,guildPhoto:Bool=false) {
         XCUIDevice.shared.orientation = .portrait
         app = XCUIApplication()
         app.launchArguments = ["--renfo-ui-tests", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
@@ -41,6 +41,10 @@ final class RenfoUITests: XCTestCase {
         if tabsFriendHub { app.launchEnvironment["RENFO_UI_TABS_FRIEND_HUB"] = "1" }
         if tabsFriendFocus { app.launchEnvironment["RENFO_UI_TABS_FRIEND_FOCUS"] = "1" }
         if weatherStability {app.launchEnvironment["RENFO_UI_WEATHER_STABILITY"]="1"}
+        if guildReactions {app.launchEnvironment["RENFO_UI_GUILD_REACTIONS"]="1"}
+        if socialProfile {app.launchEnvironment["RENFO_UI_SOCIAL_PROFILE"]="1"}
+        if guildAnnouncements {app.launchEnvironment["RENFO_UI_GUILD_ANNOUNCEMENTS"]="1"}
+        if guildPhoto {app.launchEnvironment["RENFO_UI_GUILD_PHOTO"]="1"}
         if festivalMenuHeadingNoise { app.launchEnvironment["RENFO_UI_FESTIVAL_MENU_HEADING_NOISE"] = "1" }
         app.launchEnvironment["RENFO_UI_TEST_RUN_ID"] = UUID().uuidString
         app.launch()
@@ -3070,6 +3074,89 @@ final class RenfoUITests: XCTestCase {
         XCTAssertFalse(draft.exists, "Only confirmed mutation dismisses the composer")
         XCTAssertEqual(app.staticTexts.matching(identifier:"Fixture new post").count,1)
     }
+    func testGuildPhotoPostUsesActualPickerAndRetriesIndependently() {
+        launch("friends-management",guildPhoto:true)
+        openAccount()
+        let guilds=app.buttons["account.guilds"];scrollTo(guilds);guilds.tap()
+        let create=app.buttons["guild.empty.create"];XCTAssertTrue(create.waitForExistence(timeout:10));create.tap()
+        let name=app.textFields["Guild Name"];XCTAssertTrue(name.waitForExistence(timeout:10));name.tap();name.typeText("Fixture Guild")
+        let tag=app.textFields["Guild Tag"];XCTAssertTrue(tag.waitForExistence(timeout:10));tag.tap();tag.typeText("FIX1")
+        app.buttons["guild.editor.save"].tap();XCTAssertTrue(app.buttons["guild.sheet.retry"].waitForExistence(timeout:10));app.buttons["guild.sheet.retry"].tap()
+        let guild=app.buttons.containing(.staticText,identifier:"Fixture Guild").firstMatch
+        XCTAssertTrue(guild.waitForExistence(timeout:10));guild.tap()
+        let newPost=app.buttons["guild.feed.new-post"];XCTAssertTrue(newPost.waitForExistence(timeout:10));newPost.tap()
+        let draft=app.textFields["guild.feed.draft"];XCTAssertTrue(draft.waitForExistence(timeout:10));draft.tap();draft.typeText("Fixture photo post")
+        let picker=app.buttons["guild.feed.photo.add"];scrollTo(picker);picker.tap()
+        // The hosted simulator is seeded with one generated fixture photo
+        // by seed-guild-photo-fixture.sh; exercise the actual PhotosPicker.
+        let fixture=app.collectionViews.cells.firstMatch
+        XCTAssertTrue(fixture.waitForExistence(timeout:10),"The seeded native photo picker did not render a real selectable photo")
+        fixture.tap()
+        let attached=app.images["Attached photo"];scrollTo(attached,requiresFullVisibility:false);XCTAssertTrue(attached.exists)
+        guildShot("Guild photo native composer preview")
+        let post=app.buttons["guild.feed.composer.submit"];XCTAssertTrue(post.isEnabled);post.tap()
+        let uploadError=app.staticTexts["guild.feed.photo.error"];scrollTo(uploadError,requiresFullVisibility:false);XCTAssertTrue(uploadError.label.contains("Fixture photo upload interrupted"))
+        post.tap()
+        let retry=app.buttons["guild.feed.composer.retry"];scrollTo(retry);XCTAssertTrue(retry.waitForExistence(timeout:10));XCTAssertFalse(post.isEnabled)
+        retry.tap()
+        let photo=app.images["guild.feed.photo"];scrollTo(photo,requiresFullVisibility:false);XCTAssertTrue(photo.waitForExistence(timeout:10))
+        XCTAssertEqual(app.staticTexts.matching(identifier:"Fixture photo post").count,1)
+        guildShot("Guild photo confirmed private post")
+    }
+
+    func testGuildAnnouncementPreferenceOptInRetryOptOut() {
+        launch("friends-management",guildAnnouncements:true)
+        openAccount()
+        let guilds=app.buttons["account.guilds"];scrollTo(guilds);guilds.tap()
+        let create=app.buttons["guild.empty.create"];XCTAssertTrue(create.waitForExistence(timeout:10));create.tap()
+        let name=app.textFields["Guild Name"];XCTAssertTrue(name.waitForExistence(timeout:10));name.tap();name.typeText("Fixture Guild")
+        let tag=app.textFields["Guild Tag"];XCTAssertTrue(tag.waitForExistence(timeout:10));tag.tap();tag.typeText("FIX1")
+        app.buttons["guild.editor.save"].tap();XCTAssertTrue(app.buttons["guild.sheet.retry"].waitForExistence(timeout:10));app.buttons["guild.sheet.retry"].tap()
+        let guild=app.buttons.containing(.staticText,identifier:"Fixture Guild").firstMatch
+        XCTAssertTrue(guild.waitForExistence(timeout:10));guild.tap()
+        let menu=app.buttons["guild.detail.manage"];XCTAssertTrue(menu.waitForExistence(timeout:10));menu.tap()
+        let settings=app.buttons["guild.announcements.open"];XCTAssertTrue(settings.waitForExistence(timeout:10));settings.tap()
+        let toggle=app.switches["guild.announcements.toggle"]
+        XCTAssertTrue(toggle.waitForExistence(timeout:10));XCTAssertEqual(toggle.value as? String,"0")
+        guildShot("Guild announcement default off")
+        toggle.coordinate(withNormalizedOffset:CGVector(dx:0.87,dy:0.5)).tap()
+        let retry=app.buttons["guild.announcements.retry"];scrollTo(retry);XCTAssertTrue(retry.waitForExistence(timeout:10));XCTAssertFalse(toggle.isEnabled)
+        retry.tap()
+        expectation(for:NSPredicate {_,_ in (toggle.value as? String)=="1" && toggle.isEnabled},evaluatedWith:toggle);waitForExpectations(timeout:10)
+        toggle.coordinate(withNormalizedOffset:CGVector(dx:0.87,dy:0.5)).tap()
+        expectation(for:NSPredicate {_,_ in (toggle.value as? String)=="0" && toggle.isEnabled},evaluatedWith:toggle);waitForExpectations(timeout:10)
+        guildShot("Guild announcement opt-out")
+    }
+
+    func testGuildPostReactionsRetryChangeAndRemove() {
+        launch("friends-management",guildReactions:true)
+        openAccount()
+        let guilds=app.buttons["account.guilds"];scrollTo(guilds);guilds.tap()
+        let create=app.buttons["guild.empty.create"];XCTAssertTrue(create.waitForExistence(timeout:10));create.tap()
+        let name=app.textFields["Guild Name"];XCTAssertTrue(name.waitForExistence(timeout:10));name.tap();name.typeText("Fixture Guild")
+        let tag=app.textFields["Guild Tag"];XCTAssertTrue(tag.waitForExistence(timeout:10));tag.tap();tag.typeText("FIX1")
+        app.buttons["guild.editor.save"].tap();XCTAssertTrue(app.buttons["guild.sheet.retry"].waitForExistence(timeout:10));app.buttons["guild.sheet.retry"].tap()
+        let guild=app.buttons.containing(.staticText,identifier:"Fixture Guild").firstMatch
+        XCTAssertTrue(guild.waitForExistence(timeout:10));guild.tap()
+        let like=app.buttons["guild.feed.reaction.like"],love=app.buttons["guild.feed.reaction.love"]
+        scrollTo(like);XCTAssertTrue(like.waitForExistence(timeout:10))
+        XCTAssertFalse(like.isSelected);XCTAssertEqual(like.value as? String,"0")
+        like.tap()
+        let retry=app.buttons["guild.feed.retry"];scrollTo(retry);XCTAssertTrue(retry.waitForExistence(timeout:10))
+        XCTAssertFalse(love.isEnabled);XCTAssertTrue(app.staticTexts["guild.feed.error"].exists)
+        retry.tap()
+        expectation(for:NSPredicate { _,_ in like.isSelected && (like.value as? String) == "1" && like.isEnabled },evaluatedWith:like)
+        waitForExpectations(timeout:10)
+        guildShot("Guild post reaction confirmed")
+        scrollTo(love);love.tap()
+        expectation(for:NSPredicate { _,_ in love.isSelected && (love.value as? String) == "1" && love.isEnabled },evaluatedWith:love)
+        waitForExpectations(timeout:10)
+        XCTAssertFalse(like.isSelected);XCTAssertEqual(like.value as? String,"0")
+        love.tap()
+        expectation(for:NSPredicate { _,_ in !love.isSelected && (love.value as? String) == "0" && love.isEnabled },evaluatedWith:love)
+        waitForExpectations(timeout:10)
+        guildShot("Guild post reaction removed")
+    }
     private func openGuildEventsForTesting(largeText:Bool=false,transitionFixture:Bool=false,coordinationFixture:Bool=false) {
         launch("friends-management",largeText:largeText,light:largeText,eventTransitions:transitionFixture,eventCoordination:coordinationFixture)
         openAccount()
@@ -4963,6 +5050,43 @@ final class RenfoUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Fixture report interrupted"].waitForExistence(timeout:10))
         app.buttons["Retry Report"].tap()
         XCTAssertTrue(app.staticTexts["Report submitted for review"].waitForExistence(timeout:10))
+    }
+
+    func testFaireProfilePrivacyRetryAndStopSharing() {
+        launch("friends-accepted",socialProfile:true)
+        openAccount()
+        let row=app.buttons["account.faire-profile"];scrollTo(row);row.tap()
+        let persona=app.textFields["profile.persona"];XCTAssertTrue(persona.waitForExistence(timeout:10))
+        let sharing=app.switches["profile.share"],visits=app.switches["profile.share-visits"]
+        scrollTo(sharing);XCTAssertEqual(sharing.value as? String,"0");XCTAssertFalse(visits.isEnabled)
+        guildShot("Faire profile sharing defaults off")
+        scrollTo(persona);persona.tap();persona.typeText("Fixture Baron")
+        scrollTo(sharing);sharing.coordinate(withNormalizedOffset:CGVector(dx:0.87,dy:0.5)).tap()
+        scrollTo(visits);visits.coordinate(withNormalizedOffset:CGVector(dx:0.87,dy:0.5)).tap()
+        let save=app.buttons["profile.save"];XCTAssertTrue(save.isEnabled);save.tap()
+        let retry=app.buttons["profile.retry"];scrollTo(retry);XCTAssertTrue(retry.waitForExistence(timeout:10))
+        XCTAssertFalse(save.isEnabled);retry.tap()
+        let notice=app.staticTexts["profile.notice"];scrollTo(notice);XCTAssertTrue(notice.label.contains("Profile saved."))
+        let hide=app.buttons["profile.hide"];scrollTo(hide);hide.tap()
+        scrollTo(sharing)
+        expectation(for:NSPredicate(format:"value == %@", "0"),evaluatedWith:sharing);waitForExpectations(timeout:10)
+        XCTAssertEqual(visits.value as? String,"0");XCTAssertFalse(visits.isEnabled)
+        guildShot("Faire profile sharing stopped")
+    }
+    func testFriendFaireProfilePurgesAfterRevocation() {
+        launch("friends-accepted",socialProfile:true)
+        openAccount()
+        let friends=app.buttons["account.friends"];scrollTo(friends);friends.tap()
+        let row=app.buttons["friends.person.22222222-2222-4222-8222-222222222222"];scrollTo(row);row.tap()
+        let profile=app.buttons["friends.faire-profile"];scrollTo(profile);profile.tap()
+        let persona=app.descendants(matching:.any).matching(identifier:"profile.peer.persona").firstMatch
+        let visit=app.descendants(matching:.any).matching(identifier:"profile.peer.visit.7:2025").firstMatch
+        scrollTo(persona,requiresFullVisibility:false);XCTAssertTrue(persona.waitForExistence(timeout:10))
+        scrollTo(visit,requiresFullVisibility:false);XCTAssertTrue(visit.exists)
+        guildShot("Friend shared historic Faire profile")
+        backgroundRenfoAndResume()
+        XCTAssertTrue(app.staticTexts["This profile is unavailable."].waitForExistence(timeout:10))
+        XCTAssertFalse(persona.exists);XCTAssertFalse(visit.exists)
     }
 
     func testFriendsAcceptedRowOpensNativeDetailsAtAccessibilitySize() {

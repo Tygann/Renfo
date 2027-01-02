@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A3CFA1002FB0000100A10101 /* SocialProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3CFA1012FB0000100A10101 /* SocialProfileView.swift */; };
 		AAEFB1002FA0000100A10001 /* MapHeadingReading.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAEFB1012FA0000100A10001 /* MapHeadingReading.swift */; };
 		AAEFC1042FA0000100A10001 /* MeetupHomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAEFC1052FA0000100A10001 /* MeetupHomeView.swift */; };
 		AAEFC1022FA0000100A10001 /* NearbyFriendView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAEFC1032FA0000100A10001 /* NearbyFriendView.swift */; };
@@ -184,6 +185,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		A3CFA1012FB0000100A10101 /* SocialProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SocialProfileView.swift; sourceTree = "<group>"; };
 		AAEFB1012FA0000100A10001 /* MapHeadingReading.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapHeadingReading.swift; sourceTree = "<group>"; };
 		AAEFC1052FA0000100A10001 /* MeetupHomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeetupHomeView.swift; sourceTree = "<group>"; };
 		AAEFC1032FA0000100A10001 /* NearbyFriendView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NearbyFriendView.swift; sourceTree = "<group>"; };
@@ -714,6 +716,7 @@
 			isa = PBXGroup;
 			children = (
 				2FCFDC082CA1E3E2000ADED7 /* AccountView.swift */,
+				A3CFA1012FB0000100A10101 /* SocialProfileView.swift */,
 				BFCFA1012FA0000100A10001 /* GuildsView.swift */,
 				BFCFA1012FA0000100A10002 /* GuildReportView.swift */,
 				BFCFA1012FA0000100A10003 /* GuildFeedView.swift */,
@@ -1025,6 +1028,7 @@
 				BFCFA1002FA0000100A10001 /* GuildsView.swift in Sources */,
 				BFCFA1002FA0000100A10002 /* GuildReportView.swift in Sources */,
 				BFCFA1002FA0000100A10003 /* GuildFeedView.swift in Sources */,
+				A3CFA1002FB0000100A10101 /* SocialProfileView.swift in Sources */,
 				BFCFA1002FA0000100A10004 /* GuildEventsView.swift in Sources */,
 				BFCFA1002FA0000100A10005 /* GuildIdentity.swift in Sources */,
 				BFCFA1002FA0000100A10006 /* GuildEmblemModel.swift in Sources */,

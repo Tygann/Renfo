@@ -1,4 +1,5 @@
 import SwiftUI
+import PhotosUI
 
 struct GuildContentCommand: Encodable, Sendable {
     let op: String
@@ -9,9 +10,29 @@ struct GuildContentCommand: Encodable, Sendable {
     var body: String? = nil
     var revision: Int? = nil
     var pinned: Bool? = nil
+    var reaction: String? = nil
+    var photoId: String? = nil
     var beforeId: String? = nil
     var beforeAt: String? = nil
     var beforePinned: Bool? = nil
+}
+enum GuildPostReaction: String, CaseIterable, Decodable, Sendable {
+    case like, love, cheer
+    var title: String {
+        switch self { case .like: "Like"; case .love: "Love"; case .cheer: "Cheer" }
+    }
+    var symbol: String {
+        switch self { case .like: "hand.thumbsup"; case .love: "heart"; case .cheer: "hands.clap" }
+    }
+}
+struct GuildPostReactions: Decodable, Sendable {
+    let like: Int
+    let love: Int
+    let cheer: Int
+    let mine: GuildPostReaction?
+    func count(_ reaction: GuildPostReaction) -> Int {
+        switch reaction { case .like: like; case .love: love; case .cheer: cheer }
+    }
 }
 struct GuildFeedItem: Decodable, Identifiable, Sendable {
     let id: String
@@ -25,6 +46,8 @@ struct GuildFeedItem: Decodable, Identifiable, Sendable {
     var kind: String?
     var pinned: Bool?
     var canPin: Bool?
+    var reactions: GuildPostReactions?
+    var photoId: String?
     var displayedTime: String {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
@@ -218,6 +241,13 @@ struct GuildFeedPresentation: DynamicProperty {
     @State private var editing: GuildFeedItem?
     @State private var editingReply: GuildFeedItem?
     @State private var confirm: GuildContentCommand?
+    @State private var photoSelection: PhotosPickerItem?
+    @State private var photoData: Data?
+    @State private var photoID: String?
+    @State private var photoUploaded=false
+    @State private var photoAttempted=false
+    @State private var photoBusy=false
+    @State private var photoError: String?
     init(guild: GuildSummary, owner: String, journal: GuildActivityDraftJournal? = nil,
          store: GuildFeedStore? = nil, hub: GuildHubContext) {
         self.guild = guild; self.owner = owner; self.journal = journal; self.hub=hub
@@ -236,7 +266,7 @@ struct GuildFeedPresentation: DynamicProperty {
             && store.posts == nil && store.error == nil && store.retry == nil))
     }
 
-    var switchLocked: Bool { composing || confirm != nil || store.retry != nil || store.writing }
+    var switchLocked: Bool { composing || confirm != nil || store.retry != nil || store.writing || photoBusy }
     private var active: Bool { hub.selection.wrappedValue == .feed }
     @ViewBuilder func rows(_ height: CGFloat) -> some View {
             if sessionStore.userID != owner || scenePhase == .background {
@@ -295,7 +325,7 @@ struct GuildFeedPresentation: DynamicProperty {
         .accessibilityHidden(active && composing)
         .sheet(isPresented: $composing, onDismiss: {
             if journal?.suspended != true,journal?.presentationID == presentationID { journal?.clear() }
-            draft = ""; editing = nil
+            draft = ""; editing = nil; clearLocalPhoto()
         }) { composer }
         .onChange(of:draft) { _, value in
             if journal?.matches(owner,guild.id,.feed) == true, journal?.suspended != true {
@@ -308,7 +338,7 @@ struct GuildFeedPresentation: DynamicProperty {
         .task(id: "\(sessionStore.userID ?? ""):\(scenePhase == .active):\(active)") {
             guard active else{return}
             guard sessionStore.userID == owner else {
-                journal?.clear(); store.invalidate(); draft = ""; reply = ""; editing = nil; editingReply = nil; confirm = nil; composing = false
+                journal?.clear(); store.invalidate(); draft = ""; reply = ""; editing = nil; editingReply = nil; confirm = nil; composing = false; clearLocalPhoto()
                 return
             }
             if scenePhase == .active,!hub.store.activityAccessNeedsRevalidation {
@@ -327,7 +357,7 @@ struct GuildFeedPresentation: DynamicProperty {
             }
         }
         .onChange(of: store.authorizationDenied) { _, denied in
-            if denied { if journal?.matches(owner,guild.id,.feed) == true { journal?.clear() }; composing = false; draft = ""; editing = nil; reply = ""; editingReply = nil }
+            if denied { if journal?.matches(owner,guild.id,.feed) == true { journal?.clear() }; composing = false; draft = ""; editing = nil; reply = ""; editingReply = nil; clearLocalPhoto() }
         }
         .onChange(of: store.busy) { _, busy in
             if active,!hub.store.activityAccessNeedsRevalidation,!busy, scenePhase == .active, currentScope, store.posts == nil,
@@ -384,6 +414,21 @@ struct GuildFeedPresentation: DynamicProperty {
                         Text("\(draft.count) / 4000")
                             .foregroundStyle(draft.count > 4000 ? Color.red : Color.secondary)
                     }
+                    if editing == nil {
+                        Section {
+                            if let photoData, let image=UIImage(data:photoData) {
+                                Image(uiImage:image).resizable().scaledToFit().frame(maxHeight:220)
+                                    .accessibilityLabel("Attached photo")
+                                Button("Remove Photo",role:.destructive) {removeDraftPhoto()}
+                                    .disabled(photoBusy || store.busy || store.retry != nil)
+                            }
+                            PhotosPicker(selection:$photoSelection,matching:.images) {
+                                Label(photoData==nil ? "Add Photo":"Replace Photo",systemImage:"photo")
+                            }.accessibilityIdentifier("guild.feed.photo.add").disabled(!canAct || photoBusy)
+                            if photoBusy {ProgressView("Preparing Photo…")}
+                            if let photoError {Text(photoError).foregroundStyle(.secondary).accessibilityIdentifier("guild.feed.photo.error")}
+                        } footer: {Text("One photo per post, shared only with this guild. Add a short caption.")}
+                    }
                     if store.busy || store.error != nil || store.retry != nil {
                         Section {
                             if store.busy { ProgressView(store.posts == nil ? "Refreshing…" : "Posting…") }
@@ -407,28 +452,92 @@ struct GuildFeedPresentation: DynamicProperty {
             .scrollDismissesKeyboard(.interactively)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel", systemImage: "xmark") { journal?.clear(); composing = false }
+                    Button("Cancel", systemImage: "xmark") { removeDraftPhoto(); journal?.clear(); composing = false }
                         .labelStyle(.iconOnly).tint(.primary)
-                        .disabled(store.busy || store.retry != nil)
+                        .disabled(store.busy || store.retry != nil || photoBusy)
                         .accessibilityIdentifier("guild.feed.composer.cancel")
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(editing == nil ? "Post" : "Save") {
-                        submit(command(editing == nil ? "create" : "edit", id: editing?.id ?? UUID().uuidString, body: draft, rev: editing?.revision))
+                        postDraft()
                     }
                     .buttonStyle(.borderedProminent)
-                    .disabled(!canAct || !valid(draft, 4000) || scenePhase != .active)
+                    .disabled(!canAct || !valid(draft, 4000) || scenePhase != .active || photoBusy)
                     .accessibilityIdentifier("guild.feed.composer.submit")
                 }
             }
         }
-        .interactiveDismissDisabled(store.busy || store.retry != nil)
+        .interactiveDismissDisabled(store.busy || store.retry != nil || photoBusy)
+        .onChange(of:photoSelection){_,item in
+            guard let item else{return}
+            preparePhoto(item)
+        }
+    }
+    private func clearLocalPhoto() {
+        photoSelection=nil;photoData=nil;photoID=nil;photoUploaded=false;photoAttempted=false;photoBusy=false;photoError=nil
+    }
+    private func savePhotoDraft() {
+        if journal?.matches(owner,guild.id,.feed)==true {
+            journal?.feed?.photoData=photoData;journal?.feed?.photoID=photoID;journal?.feed?.photoUploaded=photoUploaded;journal?.feed?.photoAttempted=photoAttempted
+        }
+    }
+    private func removeDraftPhoto() {
+        let old=photoAttempted ? photoID:nil
+        clearLocalPhoto();savePhotoDraft()
+        // No attached post is deleted. An offline removal is still safe:
+        // abandoned private uploads expire and the server queues deletion.
+        if let old,currentScope {Task{try? await GuildPhotoService.cancel(owner:owner,guild:guild.id,photoID:old)}}
+    }
+    private func preparePhoto(_ item:PhotosPickerItem) {
+        guard currentScope,composing,editing==nil,!photoBusy else{return}
+        let token=presentationID;photoBusy=true;photoError=nil
+        Task {
+            defer{if presentationID==token{photoBusy=false;photoSelection=nil}}
+            do {
+                guard let raw=try await item.loadTransferable(type:Data.self),raw.count<=30*1024*1024 else {
+                    throw APIError.http(statusCode:400,message:"Choose a smaller photo.")
+                }
+                let image=try AvatarImageService.image(from:raw)
+                guard let data=image.jpegData(compressionQuality:0.82),data.count<=5*1024*1024 else {
+                    throw APIError.http(statusCode:400,message:"Choose a smaller photo.")
+                }
+                guard presentationID==token,currentScope,composing,scenePhase == .active else{return}
+                let old=photoAttempted ? photoID:nil;photoData=data;photoID=UUID().uuidString.lowercased();photoUploaded=false;photoAttempted=false;savePhotoDraft()
+                if let old {try? await GuildPhotoService.cancel(owner:owner,guild:guild.id,photoID:old)}
+            }catch{if presentationID==token,currentScope{photoError=(error as? APIError)?.errorDescription ?? "Unable to prepare photo. Try again."}}
+        }
+    }
+    private func postDraft() {
+        guard canAct,!photoBusy,valid(draft,4000) else{return}
+        if let data=photoData,let id=photoID,editing==nil,!photoUploaded {
+            let token=presentationID;photoBusy=true;photoError=nil;photoAttempted=true;savePhotoDraft()
+            Task {
+                defer{if presentationID==token{photoBusy=false}}
+                do {
+                    try await GuildPhotoService.upload(owner:owner,guild:guild.id,photoID:id,data:data)
+                    guard presentationID==token,currentScope,composing else{return}
+                    photoUploaded=true;savePhotoDraft()
+                    // Backgrounding retains the verified upload with the draft;
+                    // only an active owner-scoped composer may publish.
+                    if scenePhase == .active,canAct {
+                        submit(command("create",id:UUID().uuidString,body:draft,photoId:id))
+                    }
+                } catch {
+                    if presentationID==token,currentScope {
+                        if GuildContentService.restricted(error){journal?.clear();composing=false;clearLocalPhoto();store.invalidate()}
+                        else {photoError=(error as? APIError)?.errorDescription ?? "Photo upload could not be confirmed. Retry Post."}
+                    }
+                }
+            }
+        } else {
+            submit(command(editing == nil ? "create" : "edit",id:editing?.id ?? UUID().uuidString,body:draft,rev:editing?.revision,photoId:editing==nil ? photoID:nil))
+        }
     }
     private func beginComposer(_ item:GuildFeedItem?) {
         journal?.begin(owner,guild.id,.feed)
         presentationID=UUID();journal?.presentationID=presentationID
         journal?.feed=GuildActivityDraftJournal.Feed(body:item?.body ?? "",itemID:item?.id,revision:item?.revision)
-        draft=item?.body ?? ""; editing=item; composing=true
+        clearLocalPhoto();draft=item?.body ?? ""; editing=item; composing=true
     }
     private func restoreDraftIfAuthorized() {
         guard active,!Task.isCancelled,!hub.store.activityAccessNeedsRevalidation,let journal,currentScope,journal.matches(sessionStore.userID,guild.id,.feed),journal.suspended,
@@ -442,14 +551,14 @@ struct GuildFeedPresentation: DynamicProperty {
             }
             editing=post
         } else { editing=nil }
-        draft=saved.body; store.retry=saved.receipt
+        draft=saved.body; store.retry=saved.receipt;photoData=saved.photoData;photoID=saved.photoID;photoUploaded=saved.photoUploaded;photoAttempted=saved.photoAttempted;photoError=nil;photoBusy=false
         if saved.receipt != nil { store.error="The update couldn’t be confirmed. Retry the same request." }
         presentationID=UUID();journal.presentationID=presentationID
         journal.suspended=false; composing=true
     }
     private func valid(_ text: String, _ max: Int) -> Bool { !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && text.count <= max }
-    private func command(_ op: String, id: String, postId: String? = nil, body: String? = nil, rev: Int? = nil, pinned: Bool? = nil) -> GuildContentCommand {
-        GuildContentCommand(op: op, guildId: guild.id, itemId: id, postId: postId, requestId: UUID(), body: body, revision: rev, pinned: pinned)
+    private func command(_ op: String, id: String, postId: String? = nil, body: String? = nil, rev: Int? = nil, pinned: Bool? = nil, reaction: String? = nil, photoId: String? = nil) -> GuildContentCommand {
+        GuildContentCommand(op: op, guildId: guild.id, itemId: id, postId: postId, requestId: UUID(), body: body, revision: rev, pinned: pinned, reaction: reaction, photoId:photoId)
     }
     private func submit(_ command: GuildContentCommand) {
         let editorCommand=command.op == "create" || command.op == "edit"
@@ -465,8 +574,8 @@ struct GuildFeedPresentation: DynamicProperty {
                 if command.op == "create" || command.op == "edit" {
                     if journal?.matches(owner,guild.id,.feed) == true,
                        journal?.presentationID == presentation { journal?.clear() }
-                    composing = false; draft = ""; editing = nil
-                } else {
+                    composing = false; draft = ""; editing = nil; clearLocalPhoto()
+                } else if command.op != "react" {
                     reply = ""; editingReply = nil; confirm = nil
                 }
             } else if editorCommand, journal?.matches(owner,guild.id,.feed) == true,
@@ -474,6 +583,24 @@ struct GuildFeedPresentation: DynamicProperty {
                       !store.authorizationDenied {
                 journal?.feed?.receipt=store.retry
             }
+        }
+    }
+    @ViewBuilder private func reactionButtons(_ item: GuildFeedItem, _ summary: GuildPostReactions) -> some View {
+        ForEach(GuildPostReaction.allCases, id: \.rawValue) { reaction in
+            Button {
+                submit(command("react", id: item.id, reaction: summary.mine == reaction ? "none" : reaction.rawValue))
+            } label: {
+                Label("\(summary.count(reaction))", systemImage: reaction.symbol + (summary.mine == reaction ? ".fill" : ""))
+                    .foregroundStyle(summary.mine == reaction ? Color.accentColor : Color.secondary)
+                    .fixedSize()
+                    .frame(minHeight: 44)
+            }
+            .buttonStyle(.borderless)
+            .disabled(!canAct)
+            .accessibilityLabel(reaction.title)
+            .accessibilityValue("\(summary.count(reaction))")
+            .accessibilityAddTraits(summary.mine == reaction ? .isSelected : [])
+            .accessibilityIdentifier("guild.feed.reaction.\(reaction.rawValue)")
         }
     }
     @ViewBuilder private func postSection(_ item: GuildFeedItem) -> some View {
@@ -487,6 +614,15 @@ struct GuildFeedPresentation: DynamicProperty {
                 }
                 Text(item.displayedTime).font(.caption).foregroundStyle(.secondary)
                 Text(item.body).font(.body).fixedSize(horizontal: false, vertical: true)
+                if item.kind=="post",let photoId=item.photoId {
+                    GuildPrivatePhotoView(owner:owner,photoID:photoId,authorized:currentScope && !hub.store.activityAccessNeedsRevalidation && store.verifiedForEntry && !store.authorizationDenied)
+                }
+                if item.kind == "post", let reactions = item.reactions {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 16) { reactionButtons(item, reactions) }
+                        VStack(alignment: .leading) { reactionButtons(item, reactions) }
+                    }
+                }
             }
             Button(store.selected == item.id ? "Hide Comments" : "Comments") {
                 reply = ""; editingReply = nil
@@ -519,5 +655,163 @@ struct GuildFeedPresentation: DynamicProperty {
                 } else if store.busy { ProgressView("Loading Comments") }
             }
         }
+    }
+}
+
+struct GuildAnnouncementScope: Identifiable {
+    let guildID:String
+    let guildName:String
+    let owner:String
+    var id:String {owner+":"+guildID}
+}
+private struct GuildAnnouncementPreference: Decodable,Sendable {
+    let enabled:Bool
+    let revision:Int
+    let membershipEpoch:String
+}
+private struct GuildAnnouncementCommand:Encodable,Sendable {
+    let op:String
+    let guildId:String
+    var requestId:UUID?=nil
+    var revision:Int?=nil
+    var membershipEpoch:String?=nil
+}
+struct GuildAnnouncementSettingsView: View {
+    let scope:GuildAnnouncementScope
+    @EnvironmentObject private var sessionStore:SessionStore
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.dismiss) private var dismiss
+    @State private var preference:GuildAnnouncementPreference?
+    @State private var pending:GuildAnnouncementCommand?
+    @State private var busy=false
+    @State private var error:String?
+    @State private var notice:String?
+    @State private var generation=UUID()
+    private var authorized:Bool {sessionStore.userID==scope.owner && phase == .active}
+    var body:some View {
+        NavigationStack {
+            Form {
+                if !authorized {
+                    ContentUnavailableView("Guild Unavailable",systemImage:"shield")
+                } else if let preference {
+                    Section {
+                        Toggle("Guild Announcement Alerts",isOn:Binding(get:{preference.enabled},set:{value in
+                            guard !busy,pending==nil else{return}
+                            let command=GuildAnnouncementCommand(op:value ? "enable":"disable",guildId:scope.guildID,requestId:UUID(),
+                                revision:value ? preference.revision:nil,membershipEpoch:value ? preference.membershipEpoch:nil)
+                            Task {await run(command)}
+                        })).disabled(busy||pending != nil).accessibilityIdentifier("guild.announcements.toggle")
+                    } footer: {
+                        Text("Receive alerts for new pinned posts in \(scope.guildName). Alerts require notifications enabled on your device. This does not share your location.")
+                    }
+                } else if error==nil {ProgressView("Loading Notification Preference…")}
+                if authorized && busy {ProgressView("Updating…")}
+                if authorized,let error {
+                    Section {
+                        Text(error).foregroundStyle(.secondary).accessibilityIdentifier("guild.announcements.error")
+                        if let pending {
+                            Button("Retry Same Update"){Task{await run(pending)}}.disabled(busy).accessibilityIdentifier("guild.announcements.retry")
+                            if pending.op=="enable" {
+                                Button("Turn Alerts Off",role:.destructive){Task{await run(GuildAnnouncementCommand(op:"disable",guildId:scope.guildID,requestId:UUID()))}}
+                                    .disabled(busy).accessibilityIdentifier("guild.announcements.disable")
+                            }
+                        } else {
+                            Button("Reload Preference"){Task{await run(GuildAnnouncementCommand(op:"read",guildId:scope.guildID))}}.disabled(busy)
+                        }
+                    }
+                }
+                if authorized,let notice {Section{Label(notice,systemImage:"checkmark.circle").accessibilityIdentifier("guild.announcements.notice")}}
+            }.navigationTitle("Announcement Notifications").navigationBarTitleDisplayMode(.inline)
+                .toolbar{ToolbarItem(placement:.cancellationAction){Button("Close",systemImage:"xmark"){dismiss()}.labelStyle(.iconOnly).disabled(busy)}}
+                .task(id:"\(sessionStore.userID ?? ""):\(phase == .active)") {
+                    guard authorized else {
+                        if sessionStore.userID != scope.owner {generation=UUID();preference=nil;pending=nil;busy=false}
+                        return
+                    }
+                    if pending==nil && !busy {await run(GuildAnnouncementCommand(op:"read",guildId:scope.guildID))}
+                }
+        }.interactiveDismissDisabled(busy)
+    }
+    @MainActor private func run(_ command:GuildAnnouncementCommand) async {
+        guard authorized,!busy else{return}
+        let token=generation;busy=true;error=nil;notice=nil
+        defer{if token==generation{busy=false}}
+        do {
+            let result=try await GuildContentService.execute(command,endpoint:"announcements",owner:scope.owner,as:GuildAnnouncementPreference.self)
+            guard token==generation,sessionStore.userID==scope.owner,!Task.isCancelled else{return}
+            guard result.revision>=0,!result.membershipEpoch.isEmpty,(command.op=="read" || result.enabled==(command.op=="enable")) else{throw APIError.invalidResponse}
+            preference=result;pending=nil
+            if command.op != "read" {notice=result.enabled ? "Announcement alerts enabled.":"Announcement alerts disabled."}
+        } catch {
+            guard token==generation,sessionStore.userID==scope.owner,!Task.isCancelled else{return}
+            if GuildContentService.restricted(error) {preference=nil;pending=nil}
+            else if let api=error as? APIError,case .http(let status,_)=api,status<500 {pending=nil;preference=nil}
+            else {pending=command.op=="read" ? nil:command}
+            self.error=(error as? APIError)?.errorDescription ?? "Announcement preference unavailable. Try again."
+        }
+    }
+}
+
+enum GuildPhotoService {
+    private struct Ack:Decodable {let ok:Bool;let id:String}
+    private static func token(_ owner:String) async throws -> String {
+        guard let session=await AuthService.shared.currentSession(),!session.isExpired,
+              session.user.id.uuidString.caseInsensitiveCompare(owner) == .orderedSame else{throw APIError.missingAuthToken}
+        return session.accessToken
+    }
+    private static func url(guild:String,photoID:String) throws -> URL {
+        var parts=URLComponents(url:RenfoAPIConfig.apiBaseURL.appending(path:"api/guild-photo"),resolvingAgainstBaseURL:false)
+        parts?.queryItems=[URLQueryItem(name:"guildId",value:guild),URLQueryItem(name:"photoId",value:photoID)]
+        guard let url=parts?.url else{throw APIError.invalidURL};return url
+    }
+    static func upload(owner:String,guild:String,photoID:String,data:Data) async throws {
+        let credential=try await token(owner),url=try url(guild:guild,photoID:photoID)
+        let result=try await APIClient.shared.request(url:url,method:"POST",headers:["Authorization":"Bearer \(credential)","Content-Type":"image/jpeg","Cache-Control":"no-store"],body:data,timeoutInterval:30,cachePolicy:.reloadIgnoringLocalCacheData)
+        let ack=try APIClient.shared.decode(Ack.self,from:result)
+        guard ack.ok,ack.id.caseInsensitiveCompare(photoID) == .orderedSame else{throw APIError.invalidResponse}
+    }
+    static func cancel(owner:String,guild:String,photoID:String) async throws {
+        let credential=try await token(owner),url=try url(guild:guild,photoID:photoID)
+        _=try await APIClient.shared.request(url:url,method:"DELETE",headers:["Authorization":"Bearer \(credential)","Cache-Control":"no-store"],timeoutInterval:10,cachePolicy:.reloadIgnoringLocalCacheData)
+    }
+    static func read(owner:String,photoID:String) async throws -> Data {
+        guard UUID(uuidString:photoID) != nil else{throw APIError.invalidResponse}
+        let credential=try await token(owner)
+        let result=try await APIClient.shared.request(url:RenfoAPIConfig.apiBaseURL.appending(path:"api/guild-photo/\(photoID)"),headers:["Authorization":"Bearer \(credential)","Cache-Control":"no-store"],timeoutInterval:15,cachePolicy:.reloadIgnoringLocalCacheData)
+        guard result.response.value(forHTTPHeaderField:"Content-Type")?.contains("image/webp")==true,result.data.count<=2*1024*1024 else{throw APIError.invalidResponse}
+        return result.data
+    }
+}
+private struct GuildPrivatePhotoView: View {
+    let owner:String
+    let photoID:String
+    let authorized:Bool
+    @EnvironmentObject private var sessionStore:SessionStore
+    @Environment(\.scenePhase) private var phase
+    @State private var image:UIImage?
+    @State private var failed=false
+    @State private var attempt=0
+    private var visible:Bool{authorized && phase == .active && sessionStore.userID==owner}
+    var body:some View {
+        Group {
+            if visible,let image {
+                Image(uiImage:image).resizable().scaledToFit().frame(height:220)
+                    .accessibilityLabel("Guild post photo").accessibilityIdentifier("guild.feed.photo")
+            } else if visible && failed {
+                Button("Photo unavailable. Retry"){attempt+=1}.font(.footnote).frame(maxWidth:.infinity,minHeight:220)
+            } else if visible {ProgressView("Loading Photo…").frame(maxWidth:.infinity,minHeight:220)}
+            else if phase == .active && sessionStore.userID==owner { Color.clear.frame(height:220).accessibilityHidden(true) }
+        }
+        .task(id:"\(photoID):\(visible):\(attempt)") {
+            image=nil;failed=false
+            guard visible else{return}
+            do{
+                let data=try await GuildPhotoService.read(owner:owner,photoID:photoID)
+                guard visible,!Task.isCancelled else{return}
+                guard let decoded=UIImage(data:data) else{throw APIError.invalidResponse}
+                image=decoded
+            }catch{if visible,!Task.isCancelled{failed=true}}
+        }
+        .onDisappear{image=nil;failed=false}
     }
 }

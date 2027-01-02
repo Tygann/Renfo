@@ -6,3 +6,7 @@
 • Open a Guild Event, choose whether to share your RSVP identity, and review shared responses. Try the optional map point, Add to Calendar and private event reminder; clearing an RSVP or changing an event should clear an outdated local reminder.
 • In Add Friend, open Friend Links to generate, share or revoke a ten-minute QR/link, and explicitly preview and request a friendship. A link never shares your location.
 • In a Party, set a meeting spot on the map, mark yourself arrived or undo it, and clear or change the point. This never starts live location sharing.
+• In Guild Feed, try adding, changing, and removing a reaction on a post. Verify a confirmed update doesn't clear an in-progress comment.
+• Open Account → Faire Profile to set your optional persona, home faire, favorites, and friend-only sharing. Visit history stays private unless separately enabled.
+• In a guild’s More menu, try Announcement Notifications. It is off by default and can be turned off without losing membership.
+• Create a Guild Feed post with one photo and caption. Retrying an interrupted upload or post should not duplicate anything; the image stays within the guild.

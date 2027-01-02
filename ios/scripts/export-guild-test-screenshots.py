@@ -20,6 +20,12 @@ ALLOWED = {
     "testSubmissionDetailHidesPrivateSnapshotWhenAccessRevokedOnResume": ("Submission detail access revoked on resume",),
     "testSubmissionLoadingNavigationAndMemberAccess": ("Submission history initial loading", "Submission history warm return"),
     "testReviewerQueueComparisonAndNotesDismissal": ("Reviewer keyboard dismissal bar",),
+    "testGuildPostReactionsRetryChangeAndRemove": ("Guild post reaction confirmed", "Guild post reaction removed"),
+    "testFaireProfilePrivacyRetryAndStopSharing": ("Faire profile sharing defaults off", "Faire profile sharing stopped"),
+    "testFriendFaireProfilePurgesAfterRevocation": ("Friend shared historic Faire profile",),
+    "testGuildAnnouncementPreferenceOptInRetryOptOut": ("Guild announcement default off", "Guild announcement opt-out"),
+    "testGuildPhotoPostUsesActualPickerAndRetriesIndependently": ("Guild photo native composer preview", "Guild photo confirmed private post"),
+
     "testNativeTabsFriendFocusPreservesBrowsingPreferenceAndRevocation": ("Native temporary authorized friend focus", "Native browsing camera restored after friend revocation"),
     "testNativeTabsPeopleHubShowsFriendsAndRequestsWithoutLocationConsent": ("Native People hub direct friends and incoming request", "Native People hub nonsharing friend details", "Native People hub accepted request"),
     "testFestivalDetailWeatherLoadingKeepsNativeRowStable": ("Festival detail stable weather loading", "Festival detail stable weather forecast", "Festival detail cached forecast on reentry"),

@@ -1157,6 +1157,12 @@ struct FriendDetailView: View {
                     Section { Label(notice, systemImage: "checkmark.circle").foregroundStyle(.secondary).accessibilityIdentifier("friends.notice") }
                 }
                 if person.status == .friend {
+                    if let owner=sessionStore.userID {
+                        Section {
+                            NavigationLink("Faire Profile") {FriendSocialProfileView(owner:owner,target:id,friends:store)}
+                                .accessibilityIdentifier("friends.faire-profile")
+                        }
+                    }
                     if let badge=person.guildBadge, let owner=sessionStore.userID { Section { GuildReportButton(guildId:nil,kind:"badge",targetId:person.id,owner:owner,targetLabel:"Guild Badge",observedTag:badge.tag).id(badge.tag) } }
                     if let locationStore {
                         FriendLocationActions(people:locationStore,id:id,locateOnMap:locateOnMap,showSummary:true)

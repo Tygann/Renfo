@@ -16,6 +16,7 @@ const jobs = {
   people: "renfo_purge_people",
   friend_receipts: "renfo_purge_friend_receipts",
   attendance: "renfo_purge_attendance",
+  guild_photos: "renfo_guild_photo_cleanup",
 };
 const failureDetail = "never-return-this-upstream-secret-or-coordinate";
 afterEach(() => {
@@ -29,6 +30,7 @@ async function tick({ failedJob = null, failMarker = false, missingKV = false } 
     const rpc = Object.values(jobs).find((name) => String(url).endsWith("/rpc/" + name));
     if (!rpc) throw new Error("unexpected fixture network");
     if (rpc === jobs[failedJob]) return new Response(failureDetail, { status: 503 });
+    if (rpc === jobs.guild_photos) return new Response(JSON.stringify({tokens:[]}));
     return new Response(null, { status: 204 });
   });
   // No live requests, including when the feature maintenance switch is off.
@@ -39,6 +41,7 @@ async function tick({ failedJob = null, failMarker = false, missingKV = false } 
     SUPABASE_API_KEY: "fixture-public",
     SUPABASE_SERVICE_ROLE_KEY: "fixture-server",
     RENFO_FRIENDS_ENABLED: "false",
+    SUBMISSION_ASSETS_PRIVATE:{get:vi.fn(),put:vi.fn(),head:vi.fn(),delete:vi.fn()},
     ...(missingKV ? {} : { FESTIVAL_SNAPSHOT_KV: { put } }),
   };
   const pending = [];
@@ -53,7 +56,7 @@ async function tick({ failedJob = null, failMarker = false, missingKV = false } 
   return { put, env, ctx, results };
 }
 
-test("actual scheduled handler records only four successful purge outcomes in a bounded private marker", async () => {
+test("actual scheduled handler records only fixed successful purge outcomes in a bounded private marker", async () => {
   const { put, results } = await tick();
   expect(results.every((result) => result.status === "fulfilled")).toBe(true);
   expect(put).toHaveBeenCalledTimes(1);
@@ -64,7 +67,7 @@ test("actual scheduled handler records only four successful purge outcomes in a 
   expect(marker).toEqual({
     scheduledAt: new Date(scheduledTime).toISOString(),
     completedAt: expect.any(String),
-    jobs: { parties: "success", people: "success", friend_receipts: "success", attendance: "success" },
+    jobs: { parties: "success", people: "success", friend_receipts: "success", attendance: "success", guild_photos: "success" },
   });
   expect(Number.isFinite(Date.parse(marker.completedAt))).toBe(true);
   expect(body).not.toContain(failureDetail);

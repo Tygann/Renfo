@@ -129,8 +129,13 @@ and both directions of account blocks are rechecked at the RPC boundary.
 The feed and comments use indexed 20-row keyset pages, stable item UUIDs,
 revision checks for edits, and digest-only short-lived command receipts.
 The existing private report queue can review and remove reported posts/comments.
-No private response is cached or persisted in the browser, and no streaming
-or periodic polling is required.
+Members can add, change or remove one fixed reaction per post. Only current,
+active and unblocked members contribute to visible aggregate counts; no reactor
+roster is exposed. Leaving a guild or deleting a post/account removes its reactions.
+The reaction mutation uses the existing quota and digest-only receipt rules.
+Deploy the additive reaction migration before the Worker; existing clients ignore
+the new optional summary. No private response is cached or persisted in the browser,
+and no streaming or periodic polling is required.
 
 The authenticated POST /api/guild-events command links a guild event to a
 published faire, a start/end instant, the selected IANA timezone, and a
@@ -176,3 +181,10 @@ epoch. Moderators can clear only the current reported tag and its visibility;
 a newer corrected tag, guild name/content, and membership are unaffected by a
 badge-only report. Ordinary guild reports include the tag snapshot. Reviewed
 tag evidence follows the same 30-day retention as other reported text.
+
+### Optional Faire Profiles
+Authenticated POST /api/social-profile stores optional persona, interests, home faire and up to ten favorites separately from ordinary identity. Sharing is initially off and limited to mutually accepted, unblocked friends. Owners can stop sharing without validating or discarding saved details. Optional historic badges disclose only festival name and attendance year, delayed by seven days; no check-in time, distance or live location is exposed. Saves require a revision and stable request receipt. Reports snapshot only the shared persona/interests; authenticated moderators can dismiss or remove the reported revision, without changing later edits. Account deletion cascades profiles and reports. No profile data is persisted by clients, publicly indexed, or broadcast. Apply the additive migration before the Worker.
+
+Guild members can opt in per guild to announcement notifications using POST /api/guild-announcements. The preference defaults off and is scoped to the current membership, with revision-safe enabling and an unconditional idempotent opt-out. Leaving or deleting the account deletes that preference. A rejoin never restores it. Pins and content permissions remain unchanged; the shared notification delivery service must recheck the preference, membership and blocks before sending generic device alerts.
+
+Guild Feed photos use the existing private submission R2 binding under the isolated guild-feed/photos/v1 prefix; no public image URL or new paid service. The server re-decodes supplied JPEG/PNG/WebP using the existing Images binding, strips metadata from the resulting WebP, caps 5 MiB input, 2 MiB output and 1600-pixel sides, and reserves a stable random private object token before writing. Each captioned post supports one photo, attached atomically by the original feed receipt. Authenticated reads require current membership, active uploader and block checks; moderators may check a reported photo only while its report remains pending. Private image URLs are no-store and clients use transient in-memory display. Membership, post or account deletion removes authorization immediately and queues eventual object deletion; abandoned reservations expire after one hour and the existing scheduled cleanup acknowledges only deleted object tokens. Conservative production limits are 20 new uploads/member/day, 500 new upload reservations/month and 512 MiB for this namespace, including pending/queued objects. These limits keep this feature bounded within existing included capacity; verify account-level remaining R2/Images allowance before deploying. Do not expose the private bucket publicly. Apply reaction and photo migrations before the Worker.

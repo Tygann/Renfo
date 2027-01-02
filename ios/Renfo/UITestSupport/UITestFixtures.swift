@@ -265,6 +265,13 @@ private struct UITestCatalogLocationControls:View {
 private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
     private static let lock = NSLock()
     private static var profileReads = 0
+    private static var socialProfileRevision=0
+    private static var socialProfilePersona=""
+    private static var socialProfileShared=false
+    private static var socialProfileVisits=false
+    private static var socialProfileSaveID:String?
+    private static var socialProfileWrites=0
+    private static var socialProfilePeerReads=0
     private static var proposalKey = UITestFixtures.savedContribution?.key.uuidString
     private static var proposalBody = UITestFixtures.savedContribution?.body
     private static var proposalPosts = 0
@@ -331,10 +338,23 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
     private static var guildAcceptRequests = 0
     private static var guildDirectResponded = false
     private static var guildPeerBlocked = false
+    private static var guildAnnouncementEnabled=false
+    private static var guildAnnouncementRevision=0
+    private static var guildAnnouncementFirstID:String?
+    private static var guildAnnouncementWrites=0
     private static var guildFeedTransitionReads = 0
     private static var guildFeedCreateID: String?
     private static var guildFeedCreateRequestID: String?
     private static var guildFeedCreateRequests = 0
+    private static var guildPhotoID:String?
+    private static var guildPhotoBytes:Data?
+    private static var guildPhotoUploadRequests=0
+    private static var guildPhotoPostID:String?
+    private static var guildPhotoPostReceipt:String?
+    private static var guildPhotoPostRequests=0
+    private static var guildReaction: String?
+    private static var guildReactionRequests = 0
+    private static var guildReactionFirstRequestID: String?
     private static var guildEventTransitionReads = 0
     private static var coordinationRSVP:String?
     private static var coordinationShared=false
@@ -470,6 +490,17 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
             client?.urlProtocol(self,didLoad:portrait)
             client?.urlProtocolDidFinishLoading(self)
             return
+        }
+        if method=="GET",UITestFixtures.scenario=="friends-management",ProcessInfo.processInfo.environment["RENFO_UI_GUILD_PHOTO"]=="1",
+           url.host == RenfoAPIConfig.apiBaseURL.host,url.path.hasPrefix("/api/guild-photo/"),request.value(forHTTPHeaderField:"Authorization")=="Bearer ui-fixture-token" {
+            Self.lock.lock()
+            let permitted=Self.guildPhotoPostRequests==2 && url.lastPathComponent==Self.guildPhotoID
+            Self.lock.unlock()
+            if permitted {
+                let bytes=Data(base64Encoded:"UklGRjgAAABXRUJQVlA4ICwAAACQAQCdASoIAAgAAUAmJaACdLoAA5gA/vNpl9ahGHM5v/tof/rQ//Wh/2QAAA==")!
+                client?.urlProtocol(self,didReceive:HTTPURLResponse(url:url,statusCode:200,httpVersion:nil,headerFields:["Content-Type":"image/webp","Cache-Control":"private, no-store"])!,cacheStoragePolicy:.notAllowed)
+                client?.urlProtocol(self,didLoad:bytes);client?.urlProtocolDidFinishLoading(self);return
+            }
         }
         if method == "GET", (url.host == "assets.renfo.invalid" && url.path == "/avatar.png") || (UITestFixtures.scenario == "badge-gallery" && url.host == RenfoAPIConfig.assetsBaseURL.host && url.lastPathComponent == "fixture-artwork.png") {
             client?.urlProtocol(self, didReceive: HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": "image/png"])!, cacheStoragePolicy: .notAllowed)
@@ -1473,6 +1504,40 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
             Self.lock.lock();defer{Self.lock.unlock()}
             return Self.guildJoined ? (200,#"{"items":[]}"#):(599,"{}")
         }
+        if scenario=="friends-management",ProcessInfo.processInfo.environment["RENFO_UI_GUILD_PHOTO"]=="1",path=="/api/guild-photo",method=="POST" {
+            guard let url=request.url,let query=URLComponents(url:url,resolvingAgainstBaseURL:false)?.queryItems,
+                query.first(where:{$0.name=="guildId"})?.value=="33333333-3333-4333-8333-333333333333",
+                let id=query.first(where:{$0.name=="photoId"})?.value,UUID(uuidString:id) != nil,
+                request.value(forHTTPHeaderField:"Content-Type")=="image/jpeg" else{return (599,"{}")}
+            let data=requestData()
+            guard data.count>3,data[0]==255,data[1]==216 else{return (599,"{}")}
+            Self.lock.lock();defer{Self.lock.unlock()}
+            guard Self.guildPhotoID==nil || (Self.guildPhotoID==id && Self.guildPhotoBytes==data) else{return (599,"{}")}
+            Self.guildPhotoID=id;Self.guildPhotoBytes=data;Self.guildPhotoUploadRequests+=1
+            if Self.guildPhotoUploadRequests==1{return (503,#"{"message":"Fixture photo upload interrupted"}"#)}
+            guard Self.guildPhotoUploadRequests==2 else{return (599,"{}")}
+            return (200,String(decoding:try! JSONSerialization.data(withJSONObject:["ok":true,"id":id]),as:UTF8.self))
+        }
+        if scenario=="friends-management",ProcessInfo.processInfo.environment["RENFO_UI_GUILD_ANNOUNCEMENTS"]=="1",path=="/api/guild-announcements",method=="POST" {
+            guard let object=try? JSONSerialization.jsonObject(with:requestData()) as? [String:Any],
+                let op=object["op"] as? String,object["guildId"] as? String=="33333333-3333-4333-8333-333333333333" else{return (599,"{}")}
+            Self.lock.lock();defer{Self.lock.unlock()}
+            let epoch="2027-01-01T00:00:00+00:00"
+            if op=="enable" {
+                guard let rid=object["requestId"] as? String,UUID(uuidString:rid) != nil,
+                    object["revision"] as? Int==0,object["membershipEpoch"] as? String==epoch,
+                    Self.guildAnnouncementFirstID==nil||Self.guildAnnouncementFirstID==rid else{return (599,"{}")}
+                Self.guildAnnouncementFirstID=rid;Self.guildAnnouncementWrites+=1
+                Self.guildAnnouncementEnabled=true;Self.guildAnnouncementRevision=1
+                if Self.guildAnnouncementWrites==1{return (503,#"{"message":"Fixture preference interrupted"}"#)}
+                guard Self.guildAnnouncementWrites==2 else{return (599,"{}")}
+            } else if op=="disable" {
+                guard let rid=object["requestId"] as? String,UUID(uuidString:rid) != nil,rid != Self.guildAnnouncementFirstID else{return (599,"{}")}
+                Self.guildAnnouncementEnabled=false;Self.guildAnnouncementRevision=2
+            } else if op != "read" {return (599,"{}")}
+            let response:[String:Any]=["enabled":Self.guildAnnouncementEnabled,"revision":Self.guildAnnouncementRevision,"membershipEpoch":epoch]
+            return (200,String(decoding:try! JSONSerialization.data(withJSONObject:response),as:UTF8.self))
+        }
         if scenario == "friends-management", path == "/api/guild-feed", method == "POST" {
             guard let object=try? JSONSerialization.jsonObject(with:requestData()) as? [String:Any], let op=object["op"] as? String,
                   object["guildId"] as? String=="33333333-3333-4333-8333-333333333333" else{return (599,"{}")}
@@ -1490,6 +1555,13 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
                     return (200,#"{"items":[]}"#)
                 }
                 var posts:[[String:Any]] = [ ["id":"66666666-6666-4666-8666-666666666666","authorId":"22222222-2222-4222-8222-222222222222","username":"Fixture Member","body":"Meet at the pavilion","createdAt":"2026-12-29T16:00:00Z","revision":1,"canEdit":false,"canDelete":true,"canPin":true,"kind":"post","pinned":true] ]
+                if ProcessInfo.processInfo.environment["RENFO_UI_GUILD_REACTIONS"] == "1" {
+                    let mine = Self.guildReaction
+                    posts[0]["reactions"] = ["like": mine == "like" ? 1 : 0,
+                                              "love": mine == "love" ? 1 : 0,
+                                              "cheer": mine == "cheer" ? 1 : 0,
+                                              "mine": mine.map { $0 as Any } ?? NSNull()]
+                }
                 if ProcessInfo.processInfo.environment["RENFO_UI_GUILD_HUB_SCROLL"] == "1" {
                     for index in 1...8 {
                         let id=String(format:"88888888-8888-4888-8888-%012d",index)
@@ -1498,12 +1570,44 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
                             "canEdit":false,"canDelete":true,"canPin":true,"kind":"post","pinned":false])
                     }
                 }
+                if Self.guildPhotoPostRequests==2,let id=Self.guildPhotoPostID,let photo=Self.guildPhotoID {
+                    posts.append(["id":id,"authorId":"11111111-1111-4111-8111-111111111111","username":"Fixture User","body":"Fixture photo post","createdAt":"2026-12-29T17:00:00Z","revision":1,"canEdit":true,"canDelete":true,"canPin":true,"kind":"post","pinned":false,"photoId":photo])
+                }
                 if Self.guildFeedCreateRequests == 2, let id=Self.guildFeedCreateID {
                     posts.append(["id":id,"authorId":"11111111-1111-4111-8111-111111111111","username":"Fixture User","body":"Fixture new post","createdAt":"2026-12-29T17:00:00Z","revision":1,"canEdit":true,"canDelete":true,"canPin":true,"kind":"post","pinned":false])
                 }
                 return (200,String(decoding:try! JSONSerialization.data(withJSONObject:["items":posts]),as:UTF8.self))
             }
             if op=="comments" { return (200,#"{"items":[]}"#) }
+            if op == "react", ProcessInfo.processInfo.environment["RENFO_UI_GUILD_REACTIONS"] == "1",
+               let rid=object["requestId"] as? String, UUID(uuidString:rid) != nil,
+               let id=object["itemId"] as? String, id == "66666666-6666-4666-8666-666666666666",
+               let reaction=object["reaction"] as? String, ["like","love","cheer","none"].contains(reaction) {
+                Self.guildReactionRequests += 1
+                if Self.guildReactionRequests == 1 {
+                    guard reaction == "like" else {return (599,"{}")}
+                    Self.guildReactionFirstRequestID=rid;Self.guildReaction=reaction
+                    return (503,#"{"message":"Fixture reaction interrupted"}"#)
+                }
+                if Self.guildReactionRequests == 2 {
+                    guard rid == Self.guildReactionFirstRequestID,reaction == "like" else {return (599,"{}")}
+                } else {
+                    guard rid != Self.guildReactionFirstRequestID,
+                          (Self.guildReactionRequests == 3 && reaction == "love") || (Self.guildReactionRequests == 4 && reaction == "none") else {return (599,"{}")}
+                }
+                Self.guildReaction = reaction == "none" ? nil : reaction
+                return (200,String(decoding:try! JSONSerialization.data(withJSONObject:["ok":true,"id":id]),as:UTF8.self))
+            }
+            if op=="create",ProcessInfo.processInfo.environment["RENFO_UI_GUILD_PHOTO"]=="1",object["body"] as? String=="Fixture photo post" {
+                guard let rid=object["requestId"] as? String,let id=object["itemId"] as? String,
+                    UUID(uuidString:rid) != nil,UUID(uuidString:id) != nil,
+                    Self.guildPhotoUploadRequests==2,object["photoId"] as? String==Self.guildPhotoID,
+                    Self.guildPhotoPostReceipt==nil||(Self.guildPhotoPostReceipt==rid&&Self.guildPhotoPostID==id) else{return (599,"{}")}
+                Self.guildPhotoPostReceipt=rid;Self.guildPhotoPostID=id;Self.guildPhotoPostRequests+=1
+                if Self.guildPhotoPostRequests==1{return (503,#"{"message":"Fixture photo post interrupted"}"#)}
+                guard Self.guildPhotoPostRequests==2 else{return (599,"{}")}
+                return (200,String(decoding:try! JSONSerialization.data(withJSONObject:["ok":true,"id":id]),as:UTF8.self))
+            }
             if op=="create", let rid=object["requestId"] as? String, let id=object["itemId"] as? String,
                object["body"] as? String == "Fixture new post" {
                 guard Self.guildFeedCreateRequestID == nil || Self.guildFeedCreateRequestID == rid,
@@ -1704,6 +1808,32 @@ private final class UITestURLProtocol: URLProtocol, @unchecked Sendable {
             let people = Self.friendStatus.flatMap { $0 == "blocked" ? nil : person($0) }.map { [$0] } ?? []
             let blocked = Self.friendStatus == "blocked" ? [person("blocked")] : []
             return (200, String(decoding: try! JSONSerialization.data(withJSONObject: ["people": people, "blocked": blocked]), as: UTF8.self))
+        }
+        if scenario=="friends-accepted",ProcessInfo.processInfo.environment["RENFO_UI_SOCIAL_PROFILE"]=="1",path=="/api/social-profile",method=="POST" {
+            guard let object=try? JSONSerialization.jsonObject(with:requestData()) as? [String:Any],let op=object["op"] as? String else{return (599,"{}")}
+            Self.lock.lock();defer{Self.lock.unlock()}
+            if op=="friend" {
+                guard object["targetId"] as? String=="22222222-2222-4222-8222-222222222222" else{return (599,"{}")}
+                Self.socialProfilePeerReads+=1
+                if Self.socialProfilePeerReads>1{return (404,#"{"message":"This profile is unavailable."}"#)}
+                return (200,#"{"profile":{"revision":1,"persona":"Fixture Baron","interests":"Music","homeFaire":null,"favoriteFaires":[],"visits":[{"id":7,"name":"Historical Faire","year":2025}]}}"#)
+            }
+            if op=="save" {
+                guard let rid=object["requestId"] as? String,UUID(uuidString:rid) != nil,
+                    object["revision"] as? Int==0,object["persona"] as? String=="Fixture Baron",
+                    object["shareProfile"] as? Bool==true,object["shareVisitHistory"] as? Bool==true,
+                    object["homeFaireId"] is NSNull, (object["favoriteFaireIds"] as? [Int])?.isEmpty==true else{return (599,"{}")}
+                guard Self.socialProfileSaveID==nil||Self.socialProfileSaveID==rid else{return (599,"{}")}
+                Self.socialProfileSaveID=rid;Self.socialProfileWrites+=1
+                Self.socialProfileRevision=1;Self.socialProfilePersona="Fixture Baron";Self.socialProfileShared=true;Self.socialProfileVisits=true
+                if Self.socialProfileWrites==1{return (503,#"{"message":"Fixture save interrupted"}"#)}
+                guard Self.socialProfileWrites==2 else{return (599,"{}")}
+            } else if op=="hide" {
+                Self.socialProfileRevision+=1;Self.socialProfileShared=false;Self.socialProfileVisits=false
+            } else if op != "read" {return (599,"{}")}
+            let profile:[String:Any]=["revision":Self.socialProfileRevision,"persona":Self.socialProfilePersona,"interests":"","homeFaire":NSNull(),
+                "favoriteFaires":[],"shareProfile":Self.socialProfileShared,"shareVisitHistory":Self.socialProfileVisits]
+            return (200,String(decoding:try! JSONSerialization.data(withJSONObject:["profile":profile]),as:UTF8.self))
         }
         if scenario == "account-save", path == "/api/profile", method == "PATCH" {
             let object = try? JSONSerialization.jsonObject(with: requestData()) as? [String: Any]
